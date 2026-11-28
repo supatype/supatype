@@ -91,8 +91,14 @@ An update that tries to change one is refused with
 record and delete the old one.
 
 A push that would create a **new** model with a typed key is refused. The refusal names the model
-and the key column, and nothing is applied. A table that already exists with a typed key is left as
-it is, so adopting a database or pulling it with `supatype pull` is never refused.
+and the key column, and nothing is applied. A table that already exists in the database you push to
+is left as it is.
+
+**Upgrading a project that already has a typed key.** "New" means new to the database being pushed
+to. An empty database, such as a fresh staging environment, CI or a teammate's first `supatype dev`,
+has none of your tables, so a model declared `code: PrimaryKey<string>` is refused there. Change it
+to `code: NaturalKey<string>`. Nothing in the database changes: the key is already fixed. `supatype
+pull` writes `NaturalKey<>` for a key the database does not fill, so a pulled schema pushes anywhere.
 
 The recommended pattern is the hidden `id` plus a unique lookup field. The `id` never changes, and
 the slug can be renamed:
