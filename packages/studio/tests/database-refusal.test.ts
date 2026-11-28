@@ -119,4 +119,19 @@ describe("explainRefusal", () => {
       details: "could not serialize access due to concurrent update",
     })
   })
+
+  // The database (or, before a project is pushed with it, the gateway) refuses a Studio edit that
+  // changes a column the database or the record's creator sets. The text is the same from both.
+  it("puts a Studio protected-column refusal on the one field it names", () => {
+    const message = 'Studio cannot change slug on "speaker": it is set by the database or by who created the record'
+    const out = explain({ code: "P0001", message })
+    expect(out).toMatchObject({ field: "slug", message: "can't be changed in Studio: the database or the record's creator sets it" })
+    expect(out.details).toContain(message)
+  })
+
+  it("keeps the server's sentence as the banner when the refusal names several fields", () => {
+    const message = 'Studio cannot change slug, email on "speaker": it is set by the database or by who created the record'
+    const out = explain({ message })
+    expect(out).toMatchObject({ field: null, banner: message })
+  })
 })

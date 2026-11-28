@@ -146,6 +146,19 @@ const permission: Explainer = ({ error, fields }) => {
   return { banner: "You do not have permission to make this change." }
 }
 
+/**
+ * A Studio edit to a column the database or the record's creator sets (an owner field, a database-made
+ * key, `created_at`). The database's trigger and the gateway's older check word it the same way:
+ * `Studio cannot change a, b on "table": ...`. One named field gets the words under its input;
+ * several keep the server's own sentence, which already names them.
+ */
+const studioProtected: Explainer = ({ error, fields }) => {
+  const columns = /^Studio cannot change (.+?) on "/.exec(error.message)?.[1]?.split(", ") ?? []
+  const field = columns.length === 1 ? fieldNamed(fields, columns[0]) : undefined
+  if (field !== undefined) return { field, message: "can't be changed in Studio: the database or the record's creator sets it" }
+  return { banner: error.message }
+}
+
 /** The Studio proxy refusing the caller's Studio role, or a service-role-only upstream refusing them. */
 const studioRole: Explainer = () => ({ banner: "This change isn't allowed by your Studio role." })
 
@@ -176,6 +189,7 @@ const BY_WORDING: ReadonlyArray<readonly [RegExp, Explainer]> = [
   [/violates foreign key constraint/, foreignKey],
   [/invalid input (?:syntax|value) for/, invalidInput],
   [/value too long for type/, tooLong],
+  [/^Studio cannot change /, studioProtected],
   [/^Studio role "|service_role required/, studioRole],
   [/permission denied|not permitted|row-level security/, permission],
   [/invalid geometry/i, geometry],
