@@ -158,6 +158,12 @@ function modelRules(mo: Record<string, unknown>): Pick<ModelConfig, "constraints
   }
 }
 
+/** The columns the Studio guard keeps, when the engine names any. */
+function modelStudioKeeps(mo: Record<string, unknown>): Pick<ModelConfig, "studioKeeps"> {
+  const keeps = mo["studioKeeps"]
+  return isStringArray(keeps) && keeps.length > 0 ? { studioKeeps: keeps } : {}
+}
+
 const isEngineSort = isShape({ field: isString, direction: isOneOf(["asc", "desc"] as const) })
 
 /**
@@ -205,6 +211,7 @@ function normalizeModel(mo: Record<string, unknown>): ModelConfig {
     timestamps: Boolean(mo["timestamps"] ?? false),
     hasHooks: Boolean(mo["hasHooks"] ?? false),
     ...modelRules(mo),
+    ...modelStudioKeeps(mo),
   }
 }
 

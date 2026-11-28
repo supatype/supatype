@@ -13,7 +13,7 @@ import type { FieldConfig, ModelConfig } from "../config.js"
 import { useAdminConfig } from "../hooks/useAdminConfig.js"
 import { readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
-import { applyFieldAccess, lockedColumns, possiblyWithheldColumns, withPossiblyWithheld } from "../lib/field-access-layout.js"
+import { applyFieldAccess, applyStudioKeeps, lockedColumns, possiblyWithheldColumns, studioKeptColumns, withPossiblyWithheld } from "../lib/field-access-layout.js"
 import { useMaskableColumns } from "../hooks/useMaskableColumns.js"
 import { isOperationOffered, useStudioFieldAccess } from "../hooks/useStudioFieldAccess.js"
 import { useRecordAccess } from "../hooks/useRecordAccess.js"
@@ -145,9 +145,15 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     })()
   }, [client, model, recordId, formNonce])
 
+  // The columns the database's Studio guard keeps are never sent from Studio, on create or update.
+  const studioKept = studioKeptColumns(model, capability.mode)
   const locked = isCreate
-    ? []
-    : [...lockedColumns(fieldAccess, model.tableName, recordAccess.fields), ...possiblyWithheldColumns(maskable, values)]
+    ? studioKept
+    : [
+        ...lockedColumns(fieldAccess, model.tableName, recordAccess.fields),
+        ...possiblyWithheldColumns(maskable, values),
+        ...studioKept,
+      ]
   const { saving, persist } = useRecordPersist(model, recordId, values, refusal, locked, baseline)
 
   const handleChange = useCallback((fieldName: string, value: unknown) => {
@@ -237,8 +243,8 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   // record withholds shows the padlock, one the caller cannot write on it becomes a disabled input,
   // and one no caller can supply is left out of a create form instead of rendered as an input
   // nobody can satisfy.
-  const accessibleMainFields = readOnlyUnless(canWrite, withPossiblyWithheld(applyFieldAccess(mainFields, fieldAccess, model.tableName, isCreate, recordAccess.fields), maskable, values))
-  const accessibleMetaFields = readOnlyUnless(canWrite, withPossiblyWithheld(applyFieldAccess(metaFields, fieldAccess, model.tableName, isCreate, recordAccess.fields), maskable, values))
+  const accessibleMainFields = readOnlyUnless(canWrite, withPossiblyWithheld(applyStudioKeeps(applyFieldAccess(mainFields, fieldAccess, model.tableName, isCreate, recordAccess.fields), studioKept), maskable, values))
+  const accessibleMetaFields = readOnlyUnless(canWrite, withPossiblyWithheld(applyStudioKeeps(applyFieldAccess(metaFields, fieldAccess, model.tableName, isCreate, recordAccess.fields), studioKept), maskable, values))
 
   const livePreviewConfig = config.livePreview?.[model.name]
   // Where this record renders, or "" when the project named no address for it. Computed once and

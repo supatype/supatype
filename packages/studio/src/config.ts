@@ -124,6 +124,12 @@ export interface ModelConfig {
   defaultSort?: ListOrder
   /** Field configurations for edit view. */
   fields: FieldConfig[]
+  /**
+   * The columns the database's Studio guard keeps: owner fields, a database-filled key,
+   * created_at and stamped timestamps. A caller acting in Studio mode sees them read only and
+   * never sends them. Absent when the model has none.
+   */
+  studioKeeps?: string[]
   /** List view column order (field names). */
   listColumns: string[]
   /** Fields included in text search. */

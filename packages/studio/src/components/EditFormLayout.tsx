@@ -72,6 +72,7 @@ export function EditFormLayout({
             defaultLocale={defaultLocale}
             recordSyncKey={recordSyncKey}
             slugFollowSource={slugFollowSource}
+            isCreate={isCreate === true}
             {...(fieldErrors !== undefined && { fieldErrors })}
           />
         </form>

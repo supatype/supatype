@@ -359,6 +359,7 @@ const SUPATYPE_CHECKER_STUB_SOURCE = `
 export type Optional<T> = T;
 export type Unique<T> = T;
 export type PrimaryKey<T> = T;
+export type NaturalKey<T> = T;
 export type Localized<T> = T;
 export type NotLocalized<T> = T;
 export type Default<T, V> = T;

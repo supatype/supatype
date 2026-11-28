@@ -111,7 +111,9 @@ export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): R
   const canWrite = useContentWriteOffered()
   // Before the first save there is no row: its key is not a field to fill in.
   const isCreate = rowKey(values) === undefined
-  const split = splitEditFields(globalConfig.fields, { primaryKey: PRIMARY_KEY, isCreate, timestamps: hasTimestamps(globalConfig) })
+  // A global's key is always the database's: read only, so a create form leaves it out.
+  const fields = globalConfig.fields.map((f) => (f.name === PRIMARY_KEY ? { ...f, readOnly: true } : f))
+  const split = splitEditFields(fields, { primaryKey: PRIMARY_KEY, isCreate, timestamps: hasTimestamps(globalConfig) })
 
   if (loading) return <div className="st-global-edit st-edit-loading">Loading...</div>
 

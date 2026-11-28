@@ -10,14 +10,29 @@ import { createDraft, createRecord, type RecordError } from "../lib/publishing.j
 /** A write's outcome: the record's id, or why it was refused. */
 type Written = { id: string; error: null } | { id: null; error: RecordError }
 
+/** Whether a create sends the key: the editor typed it, because the database does not fill it. */
+function keyIsTyped(model: ModelConfig): boolean {
+  return model.fields.find((f) => f.name === model.primaryKey)?.readOnly !== true
+}
+
 /**
- * The form's values as the API takes them, less the primary key, which no write may set, and less
- * the columns this caller may not send for this record (see `lockedColumns`).
+ * The form's values as the API takes them, less the primary key, and less the columns this caller
+ * may not send for this record (see `lockedColumns`).
+ *
+ * The key is sent on create when the editor typed it, and never on an update: a typed key is
+ * fixed for the life of the record, and a database-filled one is the database's to set.
  */
-function payload(model: ModelConfig, values: Record<string, unknown>, omit: readonly string[]): Record<string, unknown> {
-  const { [model.primaryKey]: _pk, ...rest } = serializeRecordForApi(model, values)
-  for (const column of omit) delete rest[column]
-  return rest
+function payload(
+  model: ModelConfig,
+  values: Record<string, unknown>,
+  omit: readonly string[],
+  creating = false,
+): Record<string, unknown> {
+  const { [model.primaryKey]: key, ...rest } = serializeRecordForApi(model, values)
+  const sent: Record<string, unknown> =
+    creating && keyIsTyped(model) && key !== undefined ? { [model.primaryKey]: key, ...rest } : rest
+  for (const column of omit) delete sent[column]
+  return sent
 }
 
 /**
@@ -50,7 +65,7 @@ async function write(
   omit: readonly string[],
   baseline: Record<string, unknown> | null,
 ): Promise<Written> {
-  const full = payload(model, values, omit)
+  const full = payload(model, values, omit, recordId === undefined)
   if (recordId === undefined) {
     const created = await createRecord(client, model, full)
     return created.error === null && created.id !== null

@@ -14,7 +14,6 @@ export function isMetadataField(field: FieldConfig, ctx: SplitEditFieldsContext)
   if (field.hidden) return false
   if (field.readOnly) return true
   if (!ctx.isCreate && field.name === ctx.primaryKey) return true
-  if (field.widget === "uuid" && field.name === ctx.primaryKey) return true
   if (field.options?.["studioTimestampDefault"] === "now") return true
   if (
     ctx.timestamps &&
@@ -37,7 +36,9 @@ export function splitEditFields(
   const visible = sortFields(
     fields.filter((f) => {
       if (f.hidden) return false
-      if (ctx.isCreate && f.name === ctx.primaryKey) return false
+      // A key the database fills is read only in the admin config and is left off a create form.
+      // A typed key has to be entered, so it stays.
+      if (ctx.isCreate && f.name === ctx.primaryKey && f.readOnly === true) return false
       return true
     }),
   )
@@ -46,7 +47,6 @@ export function splitEditFields(
   const metaFields = visible
     .filter((f) => isMetadataField(f, ctx))
     .filter((f) => {
-      if (ctx.isCreate && f.name === ctx.primaryKey) return false
       if (ctx.isCreate && (f.name === "created_at" || f.name === "updated_at")) return false
       return true
     })

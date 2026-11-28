@@ -334,7 +334,28 @@ export type ComputedFrom<
   TValue,
   TSources extends string | readonly string[] = "title",
 > = Modifier<"ComputedFrom", TValue>
+/**
+ * Marks a field as the primary key. Needed only for a key that is not called `id`, or for a
+ * composite key.
+ *
+ * A key the database fills (`PrimaryKey<UUID>`, `PrimaryKey<Identity<number>>`) is safe. A key
+ * you type yourself (`PrimaryKey<string>`) is fixed forever: it can never be changed, by Studio,
+ * the API or anything else, because every draft, relation and URL points at it. For a record with
+ * a human name that editors may rename, keep the hidden `id: UUID` and add a unique lookup
+ * field instead: `slug: Unique<Slug<"title">>`. A new model with a typed key is refused at
+ * push unless it uses {@link NaturalKey}.
+ */
 export type PrimaryKey<T> = Modifier<"PrimaryKey", T>
+/**
+ * A typed primary key for a value that truly never changes, such as an ISO country code or a
+ * currency code. It is a {@link PrimaryKey} that says the author chose the key on purpose.
+ *
+ * Use it only when the value is fixed for the life of the record. It can never change, by Studio,
+ * the API or anything else, and changing it later means deleting the record and creating a new
+ * one. If the value might ever be renamed (a slug, a title, a username), use the hidden
+ * `id: UUID` plus `Unique<>` instead.
+ */
+export type NaturalKey<T> = Modifier<"NaturalKey", T>
 /**
  * An identity column: `Identity<number>` is `Int<{ identity: "always" }>`, `Identity<bigint,
  * "by-default">` is `BigInt<{ identity: "by-default" }>`. `Identity<SmallInt>` declares a `SMALLINT`

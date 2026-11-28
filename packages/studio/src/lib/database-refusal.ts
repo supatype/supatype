@@ -153,9 +153,29 @@ const permission: Explainer = ({ error, fields }) => {
  * several keep the server's own sentence, which already names them.
  */
 const studioProtected: Explainer = ({ error, fields }) => {
-  const columns = /^Studio cannot change (.+?) on "/.exec(error.message)?.[1]?.split(", ") ?? []
-  const field = columns.length === 1 ? fieldNamed(fields, columns[0]) : undefined
+  const field = onlyChangedField(fields, error.message, /^Studio cannot change (.+?) on "/)
   if (field !== undefined) return { field, message: "can't be changed in Studio: the database or the record's creator sets it" }
+  return { banner: error.message }
+}
+
+/**
+ * The one form field a "cannot change a, b on" refusal names, or undefined when it names none, no
+ * field of the form, or several. `pattern` captures the comma-separated column list.
+ */
+function onlyChangedField(fields: readonly FieldConfig[], message: string, pattern: RegExp): FieldConfig | undefined {
+  const columns = pattern.exec(message)?.[1]?.split(", ") ?? []
+  return columns.length === 1 ? fieldNamed(fields, columns[0]) : undefined
+}
+
+/**
+ * An update that changes a typed key, which the database refuses from every writer:
+ * `Cannot change a, b on "table": it is the record's key`. A key is fixed for the life of the record,
+ * so the way forward is a new one. One named field gets the words under its input; several keep
+ * the server's own sentence, which already names them.
+ */
+const keyGuard: Explainer = ({ error, fields }) => {
+  const field = onlyChangedField(fields, error.message, /^Cannot change (.+?) on "/)
+  if (field !== undefined) return { field, message: "can't be changed: it is the record's key. Create a new record instead" }
   return { banner: error.message }
 }
 
@@ -190,6 +210,7 @@ const BY_WORDING: ReadonlyArray<readonly [RegExp, Explainer]> = [
   [/invalid input (?:syntax|value) for/, invalidInput],
   [/value too long for type/, tooLong],
   [/^Studio cannot change /, studioProtected],
+  [/^Cannot change .+ on ".+": it is the record's key/, keyGuard],
   [/^Studio role "|service_role required/, studioRole],
   [/permission denied|not permitted|row-level security/, permission],
   [/invalid geometry/i, geometry],

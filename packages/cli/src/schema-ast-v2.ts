@@ -124,6 +124,8 @@ export interface FieldAnnotations {
 export interface KernelFieldFacts {
   required?: boolean
   primaryKey?: boolean
+  /** A typed key declared to never change (`NaturalKey<T>`). Always with `primaryKey`. */
+  naturalKey?: boolean
   default?: DefaultAst
   localized?: boolean
   cardinality?: string
@@ -457,6 +459,7 @@ export function emitField(parsed: ParsedField): FieldAstV2 {
   const kernel = parsed.kernel
   if (kernel.required !== undefined) wire.required = kernel.required
   if (kernel.primaryKey) wire.primaryKey = true
+  if (kernel.naturalKey) wire.naturalKey = true
   if (kernel.default !== undefined) wire.default = kernel.default
   if (kernel.localized) wire.localized = true
   if (kernel.cardinality !== undefined) wire.cardinality = kernel.cardinality

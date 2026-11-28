@@ -17,7 +17,7 @@ import { assertCloudAuthSettings } from "./auth-settings-push.js"
 import type { DiffResult } from "./engine-client.js"
 import type { DriftedObject } from "./diff-output.js"
 import { destructiveLines } from "./destructive-consent.js"
-import { classifyPushRefusal, type PushRefusal } from "./push-refusal.js"
+import { classifyPushRefusal, explainRefusal, type PushRefusal } from "./push-refusal.js"
 import { buildSchemaSourcesPayload } from "./schema-sources.js"
 import { schemaPgSchema, targetSchemaPush, type DeployTarget } from "./resolve-target.js"
 
@@ -50,6 +50,7 @@ export type PushRefusalReason =
   | "destructive"
   | "production"
   | "unmanaged-tables"
+  | "typed-primary-key"
   | "security-drift"
   | "engine-busy"
   | "database-not-ready"
@@ -142,6 +143,11 @@ function refusalNote(refusal: PushRefusal): RefusalNote | undefined {
           `${NOTHING_APPLIED}the schema declares models for tables Supatype does not manage (${refusal.tables.join(", ")}). ` +
           "Tell the user to run `supatype push` in a terminal, which offers to adopt them.",
         extra: { tables: refusal.tables },
+      }
+    case "typed-primary-key":
+      return {
+        reason: "typed-primary-key",
+        message: `${explainRefusal(refusal, { command: "supatype push" }).headline} Tell the user: only they can change the schema.`,
       }
     case "security-drift":
       return {

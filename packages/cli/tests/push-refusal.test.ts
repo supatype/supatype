@@ -252,3 +252,51 @@ describe("drift_changed: a rebaseline refused because the drift moved after its 
     expect(text).toContain("Run `supatype doctor --rebaseline` again to review the drift as it is now.")
   })
 })
+
+describe("typed_primary_key: a new model keyed on a column the database does not fill", () => {
+  const TYPED = {
+    status: "refused",
+    reason: "typed_primary_key",
+    model: "Country",
+    table: "country",
+    columns: ["code"],
+    message:
+      'Model "Country" has a typed primary key (code). A typed key can never change. Use `id: UUID` and `Unique<>` for the lookup column, or declare it `NaturalKey<>`. Nothing was applied.',
+  }
+  const EXPECTED = { kind: "typed-primary-key", model: "Country", table: "country", columns: ["code"], message: TYPED.message }
+
+  it("is read by code from the binary's line, a server's 409 body, and the docker path", async () => {
+    const { classifyPushRefusal } = await refusal()
+    const fromBinary = classifyPushRefusal(new EngineError("Engine /push failed (exit 1): x", "/push", 1, JSON.stringify(TYPED)))
+    expect(fromBinary).toEqual(EXPECTED)
+    const { status: _status, ...body } = TYPED
+    const fromServer = classifyPushRefusal(new TargetApiError(TYPED.message, 409, "typed_primary_key", { error: TYPED.message, ...body }))
+    expect(fromServer).toEqual(EXPECTED)
+    expect(classifyPushRefusal(composeFailure(JSON.stringify(TYPED), `Error: ${TYPED.message}`))).toEqual(EXPECTED)
+  })
+
+  it("prints the engine's message plainly, with no hint of its own", async () => {
+    const text = await explained(new EngineError("x", "/push", 1, JSON.stringify(TYPED)), "supatype push")
+    expect(text).toBe(TYPED.message)
+  })
+
+  it("says what happened when the engine sent no message", async () => {
+    const { message: _message, ...bare } = TYPED
+    const text = await explained(new EngineError("x", "/push", 1, JSON.stringify(bare)), "supatype push")
+    expect(text).toContain('"Country"')
+    expect(text).toContain("code")
+    expect(text).toContain("Nothing was applied")
+  })
+
+  it("ends a push non-zero, saying the message and not the raw JSON", async () => {
+    const { explainingRefusal } = await refusal()
+    vi.spyOn(process, "exit").mockImplementation(() => {
+      throw new Error("exit")
+    })
+    const failing = () => Promise.reject(composeFailure(JSON.stringify(TYPED), "Error: refused"))
+    await expect(explainingRefusal("supatype push", failing)).rejects.toThrow("exit")
+    const said = lines.join("\n")
+    expect(said).toContain(TYPED.message)
+    expect(said).not.toContain('"reason"')
+  })
+})
