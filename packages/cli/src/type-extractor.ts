@@ -698,16 +698,11 @@ function parseFieldType(
         continue
       }
       case "PrimaryKey":
-        flags.primaryKey = true
-        flags.required = true
-        flags.unique = true
-        current = current.typeArguments?.[0] ?? current
-        continue
       case "NaturalKey":
         flags.primaryKey = true
-        flags.naturalKey = true
         flags.required = true
         flags.unique = true
+        if (typeName === "NaturalKey") flags.naturalKey = true
         current = current.typeArguments?.[0] ?? current
         continue
       case "Default": {

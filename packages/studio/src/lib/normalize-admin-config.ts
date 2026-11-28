@@ -164,6 +164,11 @@ function modelStudioKeeps(mo: Record<string, unknown>): Pick<ModelConfig, "studi
   return isStringArray(keeps) && keeps.length > 0 ? { studioKeeps: keeps } : {}
 }
 
+/** `primaryKeyTyped`, set only when the engine says the caller types the key. */
+function typedKeyFlag(raw: Record<string, unknown>): { primaryKeyTyped?: true } {
+  return raw["primaryKeyTyped"] === true ? { primaryKeyTyped: true } : {}
+}
+
 const isEngineSort = isShape({ field: isString, direction: isOneOf(["asc", "desc"] as const) })
 
 /**
@@ -196,6 +201,7 @@ function normalizeModel(mo: Record<string, unknown>): ModelConfig {
     tableName,
     apiPath: `/rest/v1/${tableName}`,
     ...modelOrder(mo),
+    ...typedKeyFlag(mo),
     fields,
     listColumns: isStringArray(listColumns) ? listColumns : [],
     // A model may say which columns to search, or the columns may say it themselves with
@@ -225,6 +231,7 @@ function normalizeGlobal(go: Record<string, unknown>): GlobalConfig {
     tableName,
     apiPath: `/rest/v1/${tableName}`,
     fields: mapEngineFields(go["fields"]),
+    ...typedKeyFlag(go),
   }
 }
 

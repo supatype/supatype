@@ -7,7 +7,18 @@ import {
 export interface SplitEditFieldsContext {
   primaryKey: string
   isCreate: boolean
+  /** The key is typed by the caller (see {@link keyIsEntered}), so a create form asks for it. */
+  keyEntered?: boolean
   timestamps?: boolean
+}
+
+/**
+ * Whether the caller types this model's (or global's) key, because the database does not fill it.
+ * The one place that reads the engine's flag: an older config without it means the key is not
+ * entered, which is the behaviour from before the flag.
+ */
+export function keyIsEntered(config: { primaryKeyTyped?: boolean }): boolean {
+  return config.primaryKeyTyped === true
 }
 
 export function isMetadataField(field: FieldConfig, ctx: SplitEditFieldsContext): boolean {
@@ -36,9 +47,8 @@ export function splitEditFields(
   const visible = sortFields(
     fields.filter((f) => {
       if (f.hidden) return false
-      // A key the database fills is read only in the admin config and is left off a create form.
-      // A typed key has to be entered, so it stays.
-      if (ctx.isCreate && f.name === ctx.primaryKey && f.readOnly === true) return false
+      // A key the database fills is left off a create form. A typed key has to be entered.
+      if (ctx.isCreate && f.name === ctx.primaryKey && ctx.keyEntered !== true) return false
       return true
     }),
   )

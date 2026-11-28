@@ -69,7 +69,7 @@ const PULLED_IMAGE = /"([\w.-]+(?::\d+)?\/[\w./-]+(?::[\w.-]+)?(?:@sha256:[0-9a-
 export type PushRefusal =
   | { kind: "unmanaged-tables"; tables: string[] }
   /** A new model keyed on a column the database does not fill, which is fixed for good. */
-  | { kind: "typed-primary-key"; model: string; table: string; columns: string[]; message: string }
+  | { kind: "typed-primary-key"; message: string }
   | { kind: "destructive"; count: number }
   | { kind: "security-drift"; objects: DriftedObject[] }
   | { kind: "engine-busy" }
@@ -164,25 +164,14 @@ function byCode(code: string | undefined, line: JsonObject | undefined): PushRef
   }
 }
 
-function typedPrimaryKeyOf(line: JsonObject | undefined): PushRefusal {
-  const model = line?.["model"]
-  const table = line?.["table"]
-  const message = line?.["message"]
-  return {
-    kind: "typed-primary-key",
-    model: isString(model) ? model : "",
-    table: isString(table) ? table : "",
-    columns: stringsOf(line?.["columns"]),
-    message: isString(message) ? message : "",
-  }
-}
+/** What a typed-primary-key refusal says when the engine sent no message of its own. */
+const TYPED_PRIMARY_KEY_FALLBACK =
+  "The engine refused the schema push: a new model has a typed primary key, which can never change. Nothing was applied."
 
-/** The engine's own message, or a sentence from what it named when it sent none. */
-function typedPrimaryKeyHeadline(refusal: Extract<PushRefusal, { kind: "typed-primary-key" }>): string {
-  if (refusal.message !== "") return refusal.message
-  const named = refusal.model === "" ? "a new model" : `model "${refusal.model}"`
-  const columns = refusal.columns.length === 0 ? "" : ` (${refusal.columns.join(", ")})`
-  return `The engine refused the schema push: ${named} has a typed primary key${columns}, which can never change. Nothing was applied.`
+/** The refusal, carrying the engine's own message. */
+function typedPrimaryKeyOf(line: JsonObject | undefined): PushRefusal {
+  const message = line?.["message"]
+  return { kind: "typed-primary-key", message: isString(message) && message !== "" ? message : TYPED_PRIMARY_KEY_FALLBACK }
 }
 
 function driftedObjectsOf(value: unknown): DriftedObject[] {
@@ -254,7 +243,7 @@ export function explainRefusal(refusal: PushRefusal, context: RefusalContext): R
         hints: [`Run \`supatype adopt\` to bring them under management (it shows what it takes first), then ${retry}.`],
       }
     case "typed-primary-key":
-      return { headline: typedPrimaryKeyHeadline(refusal), hints: [] }
+      return { headline: refusal.message, hints: [] }
     case "destructive":
       return {
         headline: `This schema change would drop data: ${refusal.count} destructive operation(s). Nothing was applied.`,

@@ -74,16 +74,16 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 }
 
-async function open(): Promise<void> {
+async function open(global: GlobalConfig = SETTINGS): Promise<void> {
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
   await act(async () => {
     root!.render(
-      <AdminConfigContext.Provider value={testConfig({ globals: [SETTINGS] })}>
+      <AdminConfigContext.Provider value={testConfig({ globals: [global] })}>
         <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })}>
           <LocaleContext.Provider value={LOCALE}>
-            <GlobalEditView global={SETTINGS} />
+            <GlobalEditView global={global} />
           </LocaleContext.Provider>
         </AdminClientContext.Provider>
       </AdminConfigContext.Provider>,
@@ -172,6 +172,12 @@ describe("saving Site settings", () => {
     await save()
     expect(calls).toEqual(["PATCH ?id=eq.s1&select=*"])
     expect(writes).toEqual([{ title: "Renamed", venue: ROW.venue }])
+  })
+
+  it("asks for the key on the first save when the config says the caller types it", async () => {
+    stubFetch({ status: 201, body: {} }, null)
+    await open({ ...SETTINGS, primaryKeyTyped: true })
+    expect(container.querySelector("#field-id")).not.toBeNull()
   })
 
   it("inserts the row on the first save, with no key to fill in, then updates it", async () => {

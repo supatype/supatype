@@ -3,17 +3,13 @@ import type { SupatypeClient } from "@supatype/client"
 import type { ModelConfig } from "../config.js"
 import { useAdminClient } from "./useAdminClient.js"
 import { serializeRecordForApi } from "../lib/recordValues.js"
+import { keyIsEntered } from "../lib/edit-field-layout.js"
 import { changedFields } from "../lib/changedFields.js"
 import { clearRefusal, passesChecks, reportRefusal, type RefusalReport } from "../lib/write-error.js"
 import { createDraft, createRecord, type RecordError } from "../lib/publishing.js"
 
 /** A write's outcome: the record's id, or why it was refused. */
 type Written = { id: string; error: null } | { id: null; error: RecordError }
-
-/** Whether a create sends the key: the editor typed it, because the database does not fill it. */
-function keyIsTyped(model: ModelConfig): boolean {
-  return model.fields.find((f) => f.name === model.primaryKey)?.readOnly !== true
-}
 
 /**
  * The form's values as the API takes them, less the primary key, and less the columns this caller
@@ -28,11 +24,9 @@ function payload(
   omit: readonly string[],
   creating = false,
 ): Record<string, unknown> {
-  const { [model.primaryKey]: key, ...rest } = serializeRecordForApi(model, values)
-  const sent: Record<string, unknown> =
-    creating && keyIsTyped(model) && key !== undefined ? { [model.primaryKey]: key, ...rest } : rest
-  for (const column of omit) delete sent[column]
-  return sent
+  const dropped = new Set(omit)
+  if (!(creating && keyIsEntered(model))) dropped.add(model.primaryKey)
+  return Object.fromEntries(Object.entries(serializeRecordForApi(model, values)).filter(([column]) => !dropped.has(column)))
 }
 
 /**

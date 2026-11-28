@@ -122,7 +122,15 @@ export function introspectColumnToColumnInfo(
  */
 function isKeyColumn(col: DbColumnState, primaryKey: readonly string[] | undefined): boolean {
   if (primaryKey !== undefined && primaryKey.length > 0) return primaryKey.includes(col.name)
-  return col.name === "id" && (col.udtName === "uuid" || col.dataType.includes("uuid"))
+  return isImplicitUuidId(col.name, col.udtName || col.dataType)
+}
+
+/**
+ * The one uuid column named `id`: the key the extractor takes for a model without declaring it,
+ * and the column pull drafts as `id: UUID`.
+ */
+function isImplicitUuidId(name: string, pgType: string): boolean {
+  return name === "id" && pgType.toLowerCase().includes("uuid")
 }
 
 /**
@@ -145,8 +153,7 @@ function primaryKeyColumns(
  * declared `PrimaryKey<>`.
  */
 function keyNeedsWrapper(col: ColumnInfo, key: readonly string[]): boolean {
-  const implicit = key.length <= 1 && col.name === "id" && col.pgType.toLowerCase().includes("uuid")
-  return col.isPrimary && !implicit
+  return col.isPrimary && !(key.length <= 1 && isImplicitUuidId(col.name, col.pgType))
 }
 
 /**
@@ -244,7 +251,7 @@ function namedField(col: ColumnInfo, type: string): string | undefined {
   if (type.includes("uuid") && referencesAuthUser(col)) {
     return authUserIdField(col)
   }
-  if (name === "id" && type.includes("uuid")) {
+  if (isImplicitUuidId(name, type)) {
     return `id: UUID`
   }
   if (name.endsWith("_id") && type.includes("uuid")) {
