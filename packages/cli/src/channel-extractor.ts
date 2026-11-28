@@ -288,6 +288,10 @@ function checkRule(scope: RuleScope, rule: unknown, at: RulePosition): void {
     case "matches":
       if (!at.inFilter) refuseUnknownColumn(scope, rule["column"])
       return
+    case "memberOf":
+      throw new Error(
+        `MemberOf<> in the ${scope.operation} rule of ${scope.channel} needs a row to read its group from, and a channel has none.`,
+      )
     case "owner":
       if (!at.inFilter) {
         throw new Error(`Owner<> in the ${scope.operation} rule of ${scope.channel} needs a row, and a channel has none.`)
