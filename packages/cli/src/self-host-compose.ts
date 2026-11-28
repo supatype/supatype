@@ -655,6 +655,50 @@ function serviceSwitchesForCompose(config: SupatypeProjectConfig): string {
     .join("")
 }
 
+/** The port the MCP service listens on inside its container, and where Kong sends MCP traffic. */
+export const MCP_LISTEN_PORT = 8090
+
+/** The MCP endpoint's public URL, as a compose reference built on the project's public address. */
+function mcpResourceUrl(publicApiUrl: string): string {
+  return `${publicApiUrl}/mcp`
+}
+
+/** What {@link mcpServiceBlock} needs from the surrounding generator. */
+interface McpServiceInputs {
+  projectRef: string
+  publicApiUrl: string
+  /** The `server` service's `image:` expression, so the two services can never run different builds. */
+  serverImage: string
+}
+
+/**
+ * The `mcp` service: the project MCP server, a second binary (`supatype-mcp`) in the same image as
+ * `server`. It serves one project, so it is told which. It holds no secret and no database
+ * connection: the server checks every token and Studio role for it (`/studio/auth/verify`), lists
+ * the models (`/studio/models`), and runs every tool call as the caller through its Studio proxy.
+ * The public URL gives the MCP its own address (`<url>/mcp`) and the sign-in server's
+ * (`<url>/auth/v1`), which it checks each token against. Always generated, and Kong routes `/mcp`
+ * and the protected-resource documents to it.
+ */
+function mcpServiceBlock(i: McpServiceInputs): string {
+  return `  mcp:
+    image: ${i.serverImage}
+${SERVICE_DEFAULTS}
+    entrypoint: ["supatype-mcp"]
+    expose:
+      - "${MCP_LISTEN_PORT}"
+    environment:
+      SUPATYPE_MCP_PROJECT_REF: ${JSON.stringify(i.projectRef)}
+      SUPATYPE_MCP_PUBLIC_URL: ${i.publicApiUrl}
+      SUPATYPE_MCP_LISTEN: ":${MCP_LISTEN_PORT}"
+      SUPATYPE_MCP_GATEWAY_URL: http://server:9999
+    depends_on:
+      server:
+        condition: service_started
+
+`
+}
+
 function serverAppEnvForCompose(config: SupatypeProjectConfig, devLocal: boolean, cwd: string): string {
   const mode = config.app.mode ?? "none"
   const lines = [`      SUPATYPE_APP_MODE: ${mode}`]
@@ -983,6 +1027,8 @@ ${SERVICE_DEFAULTS}
         condition: service_healthy
 `
   const dbDependency = external ? "" : `    depends_on:\n${dbDependencyClause}`
+  const serverImage = `\${SUPATYPE_SERVER_IMAGE:-\${SUPATYPE_AUTH_IMAGE:-${RELEASE_IMAGES.server}}}`
+  const mcpBlock = mcpServiceBlock({ projectRef: config.project.name, publicApiUrl, serverImage })
 
   // Storage waits for the object store, not only the database.
   //
@@ -1321,7 +1367,7 @@ ${mounts.projectWritable}
       SUPATYPE_SERVICE_ROLE_KEY: \${SERVICE_ROLE_KEY:?SERVICE_ROLE_KEY is missing from .env}
 ${realtimeControlPlaneEnv}${dbDependency}
   server:
-    image: \${SUPATYPE_SERVER_IMAGE:-\${SUPATYPE_AUTH_IMAGE:-${RELEASE_IMAGES.server}}}
+    image: ${serverImage}
 ${LOGGING}
     # host.docker.internal is a Docker Desktop name. On Linux it does not resolve unless it is
     # mapped, so a project proxying the site or Studio to something on the host worked on macOS
@@ -1376,6 +1422,15 @@ ${keyspaceServerEnv(config, keyspacePasswordFile)}${appEnv}
       SUPATYPE_API_HOST: 0.0.0.0
       SUPATYPE_API_PORT: 9999
       SUPATYPE_API_EXTERNAL_URL: ${publicApiUrl}
+      # Where the server sends a browser to approve an MCP client's sign-in. Studio serves the page
+      # at this path, and an absolute address keeps it on the public host whatever the server's own.
+      SUPATYPE_OAUTH_SERVER_AUTHORIZATION_PATH: ${publicApiUrl}/studio/oauth/consent
+      # The OAuth server is what an MCP client signs in through. Clients register themselves (RFC
+      # 7591), so dynamic registration is on, and tokens are issued only for the project's own MCP
+      # endpoint, which is what the mcp service checks the audience against.
+      SUPATYPE_OAUTH_SERVER_ENABLED: "true"
+      SUPATYPE_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: "true"
+      SUPATYPE_OAUTH_SERVER_ALLOWED_RESOURCES: ${mcpResourceUrl(publicApiUrl)}
       # The client address the per-client limits (verify, OTP, sign-up, recover, token refresh)
       # count against. Kong writes X-Real-IP from the connection and replaces any the client sent;
       # X-Forwarded-For would keep the client's own text at the front. Unset, no request through
@@ -1433,7 +1488,7 @@ ${dbDependencyClause}${keyspaceInPg ? "" : "      valkey:\n        condition: se
 ${realtimeDependency}      control-plane:
         condition: service_started
 
-${objectStoreBlock}
+${mcpBlock}${objectStoreBlock}
   schema-engine:
     image: \${${ENGINE_SERVICE.imageVariable}:-${ENGINE_SERVICE.defaultImage}}
 ${LOGGING}

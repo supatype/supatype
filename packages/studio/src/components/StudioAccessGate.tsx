@@ -7,7 +7,7 @@ import { StudioAuthClientContext } from "../hooks/useAdminClient.js"
 import { useStudioAccess, type UseStudioAccessReturn } from "../hooks/useStudioAccess.js"
 import { useStudioAuth } from "../hooks/useStudioAuth.js"
 import { useStudioSignInMethods } from "../hooks/useStudioSignInMethods.js"
-import { StudioLogin } from "../views/StudioLogin.js"
+import { StudioLogin, type StudioLoginIntro } from "../views/StudioLogin.js"
 import { Button } from "./ui.js"
 
 /** Both clients read and write the one session, under this key. */
@@ -89,10 +89,11 @@ function StudioAccessGateInner({
   return children(proxyClient)
 }
 
-function CheckingAccess(): React.ReactElement {
+/** The full-screen wait shown while a sign-in or an access check is under way. */
+export function CheckingAccess({ message = "Checking access…" }: { message?: string }): React.ReactElement {
   return (
     <div className="flex items-center justify-center h-screen bg-background">
-      <div className="text-muted-foreground text-sm">Checking access…</div>
+      <div className="text-muted-foreground text-sm">{message}</div>
     </div>
   )
 }
@@ -100,11 +101,12 @@ function CheckingAccess(): React.ReactElement {
 type GateConnection = Pick<StudioAccessGateProps, "apiBaseUrl" | "anonKey" | "authClient">
 
 /** The sign-in page: email and password, SAML single sign-on, and the project's OAuth providers. */
-function StudioSignInPage({ connection, signIn }: { connection: GateConnection; signIn: UseStudioAccessReturn["signIn"] }): React.ReactElement {
+export function StudioSignInPage({ connection, signIn, intro }: { connection: GateConnection; signIn: UseStudioAccessReturn["signIn"]; intro?: StudioLoginIntro }): React.ReactElement {
   const external = useStudioSignInMethods(connection.apiBaseUrl, connection.anonKey, connection.authClient)
   return (
     <StudioLogin
       apiBaseUrl={connection.apiBaseUrl}
+      {...(intro !== undefined && { intro })}
       signIn={{
         methods: external.methods,
         initialError: external.redirectError,

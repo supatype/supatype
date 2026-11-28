@@ -46,12 +46,44 @@ export interface ManifestTableEntry {
 /** Table to its after-hook column settings and key. */
 export type TableMap = Record<string, ManifestTableEntry>
 
+/** One field of a model, as an agent reads it: its column, its kind in the schema, and whether it is required. */
+export interface ManifestModelField {
+  name: string
+  type: string
+  required?: boolean
+}
+
+/**
+ * One model's summary, for a reader that wants to know what the project holds without the schema
+ * file: its Studio label when the schema sets one (`label` in the model's options), whether it keeps
+ * versions, and its fields. No access rules and no defaults. Every key is left out when empty, so a
+ * reader that predates the map ignores it and a manifest without it means "no summary".
+ */
+export interface ManifestModelEntry {
+  label?: string
+  /** The Postgres table, left out when it is the model name. */
+  table?: string
+  /** The key column, left out when it is `id`. */
+  primaryKey?: string
+  /** True when the model keeps drafts; left out otherwise. */
+  drafts?: boolean
+  versions?: boolean
+  fields?: ManifestModelField[]
+}
+
+/**
+ * Model name to its summary. A map of its own rather than more keys in `tables`: `tables` holds only
+ * hooked tables and is keyed by table, while this holds every model, keyed by the name the schema gives it.
+ */
+export type ModelMap = Record<string, ManifestModelEntry>
+
 /** The manifest's maps, keyed as the manifest keys them. */
 export interface ManifestMaps {
   hooks: HookMap
   validators: HookMap
   cache: CacheMap
   tables: TableMap
+  models: ModelMap
 }
 
 const isHookEntry = isShape({
@@ -79,12 +111,27 @@ export const isTableMap = isRecordOf(
   }),
 )
 
+const isModelField = isShape({ name: isString, type: isString, required: optional(isBoolean) })
+
+/** A model map: each entry's label, table, key, drafts and versions flags and fields, each of its type. */
+export const isModelMap = isRecordOf(
+  isShape({
+    label: optional(isString),
+    table: optional(isString),
+    primaryKey: optional(isString),
+    drafts: optional(isBoolean),
+    versions: optional(isBoolean),
+    fields: optional(isArrayOf(isModelField)),
+  }),
+)
+
 const HOOK_DEPLOY_BODY = {
   handlers: optional(isArrayOf(isShape({ name: isUnknown, source: isString, files: optional(isRecordOf(isString)) }))),
   map: optional(isUnknown),
   validators: optional(isUnknown),
   cache: optional(isUnknown),
   tables: optional(isUnknown),
+  models: optional(isUnknown),
   keep: optional(isArrayOf(isString)),
 } as const
 
@@ -92,9 +139,9 @@ const HOOK_DEPLOY_BODY = {
  * `POST /projects/:ref/hooks/deploy`: `handlers`, each a name and its flattened source, the adapter
  * among them as {@link ADAPTER_NAME}, and for a hook of more than one file sent to a target that
  * takes them, `files`: every file of its directory by `/` path, as written; `map`, the hook map;
- * `validators`, `cache` and `tables`, the manifest's other maps; and `keep`, the hooks the sender
+ * `validators`, `cache`, `tables` and `models`, the manifest's other maps; and `keep`, the hooks the sender
  * could not deploy (they failed its checks), whose code on the target stays exactly as it is. The
- * maps are checked with {@link isHookMap}, {@link isCacheMap} and {@link isTableMap} by the reader,
+ * maps are checked with {@link isHookMap}, {@link isCacheMap}, {@link isTableMap} and {@link isModelMap} by the reader,
  * which says which is wrong.
  *
  * Each hook passes or fails on its own: a hook that fails keeps its last good version where it has

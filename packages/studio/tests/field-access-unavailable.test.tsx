@@ -9,7 +9,7 @@ import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { LocaleContext, type LocaleState } from "../src/hooks/useLocale.js"
 import { isJsonObject } from "../src/lib/json.js"
-import { testClient, testConfig, testField, testModel } from "./support.js"
+import { testClient, testConfig, testField, testModel, typeIntoField } from "./support.js"
 
 /**
  * Fresh-test local21 B2: the gateway answered `GET /studio/session` with Studio's index.html, the
@@ -107,6 +107,7 @@ describe("field access Studio could not read", () => {
 
   it("leaves that column out of a save", async () => {
     await render(<EditView model={AUTHOR} recordId="a2" onNavigate={() => {}} />)
+    await typeIntoField(container, "name", "Renamed")
     const save = [...container.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === "Save")
     await act(async () => save?.click())
     await settle()
@@ -153,6 +154,7 @@ describe("a session that marks its field access unavailable", () => {
     await render(<EditView model={AUTHOR} recordId="a2" onNavigate={() => {}} />)
     expect(container.querySelector("#field-email")).toBeNull()
     expect(container.querySelector(UNKNOWN)).not.toBeNull()
+    await typeIntoField(container, "name", "Renamed")
     const save = [...container.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === "Save")
     await act(async () => save?.click())
     await settle()

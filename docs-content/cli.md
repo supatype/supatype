@@ -57,6 +57,7 @@ Commands marked **Cloud** need Supatype Cloud, which is in closed beta ([request
 | `keys` | Generate ANON_KEY and SERVICE_ROLE_KEY JWTs from your JWT_SECRET and fill the blank ones in .env (printed instead when there is no .env, or with --print) | `--print [target]`, `--env <name>` and `--allow-local` (with `--print frontend`), `--force`, `--secret <secret>`, `--exp-years <years>` (default 10), `--write` |
 | `status` | Show linked target status or local stack services | `--env <name>` |
 | `logs` | Tail logs from the local stack | `--service <name>`, `--since <duration>` (default 5m), `-f, --follow` |
+| `mcp` | Start an MCP server over stdio so a coding agent can read this project's schema, diff, status and logs, push the schema, generate types and search the docs. Run it from the project directory. It prints nothing itself. See [MCP servers](/docs/mcp.html) |  |
 | `app add [dir]` | Configure app routing: `--static` for a built site, or proxy to a dev server | `--static`, `--port <port>` (default 3000), `--upstream <url>` |
 | `app remove` | Set app.mode=none in supatype.config.ts |  |
 | `admin create-user` | Create an admin user for the admin panel | `--email`, `--password` (asked for if left out), `--role` (default `admin`) |

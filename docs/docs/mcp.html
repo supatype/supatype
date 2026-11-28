@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0A0A0C" />
+  <link rel="icon" type="image/svg+xml" href="/supatype-icon.svg" />
+  <link rel="apple-touch-icon" href="/supatype-icon.svg" />
+  <title>MCP servers | Supatype</title>
+  <meta name="description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp) or the project MCP: how to add each, what the tools do, who can use them and the limits." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.supatype.com/docs/mcp.html" />
+  <link rel="alternate" type="text/plain" href="https://www.supatype.com/llms.txt" title="llms.txt" />
+  <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="https://www.supatype.com/changelog.xml" />
+  <meta property="og:site_name" content="Supatype" />
+  <meta property="og:title" content="MCP servers | Supatype" />
+  <meta property="og:description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp) or the project MCP: how to add each, what the tools do, who can use them and the limits." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.supatype.com/docs/mcp.html" />
+  <meta property="og:image" content="https://www.supatype.com/og/mcp.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/site.css?v=f24f0508fd" />
+</head>
+<body class="docs-page">
+
+<a href="#main" class="btn btn-primary btn-sm skip-link">Skip to content</a>
+
+<header class="site-header">
+  <nav class="nav" aria-label="Main">
+    <a href="/" class="nav-logo"><img src="/supatype.svg" alt="Supatype" width="141" height="26" /></a>
+    <div class="nav-links">
+      <a href="/#how-it-works">How it works</a>
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/docs/#self-host">Self-hosting</a>
+      <a href="/deploy-vm-github-actions.html">Guides</a>
+    </div>
+    <div class="nav-end">
+      <a href="https://discord.gg/TzMtynufEH" class="nav-sec" target="_blank" rel="noopener">Discord</a>
+      <a href="https://github.com/supatype/supatype" class="nav-sec" target="_blank" rel="noopener">GitHub</a>
+      <a href="/docs/#local-dev" class="btn btn-primary btn-sm" data-event="get_started_clicked" data-where="nav">Get started</a>
+      <button type="button" class="icon-btn nav-menu" aria-label="Menu" aria-expanded="false" aria-controls="nav-drawer">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+  </nav>
+  <div class="nav-drawer" id="nav-drawer" hidden>
+    <ul>
+      <li><a href="/#how-it-works">How it works</a></li>
+      <li><a href="/docs/" aria-current="true">Docs</a></li>
+      <li><a href="/docs/#self-host">Self-hosting</a></li>
+      <li><a href="/deploy-vm-github-actions.html">Guides</a></li>
+      <li><a href="https://discord.gg/TzMtynufEH" target="_blank" rel="noopener">Discord</a></li>
+      <li><a href="https://github.com/supatype/supatype" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<div class="docs">
+
+  <button type="button" class="docs-menu" aria-expanded="false" aria-controls="docs-side">
+    <span>Build: MCP servers</span>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg>
+  </button>
+
+  <nav class="docs-side" id="docs-side" aria-label="Docs">
+    <div><span class="label">GET STARTED</span><ul>
+      <li><a href="/docs/#local-dev">Local development</a></li>
+      <li><a href="/docs/#self-host">Self-hosting</a></li>
+    </ul></div>
+    <div><span class="label">BUILD</span><ul>
+      <li><a href="/docs/schema.html">Schema</a></li>
+      <li><a href="/docs/client.html">Client</a></li>
+      <li><a href="/docs/frameworks.html">Frameworks</a></li>
+      <li><a href="/docs/auth.html">Auth</a></li>
+      <li><a href="/docs/sso.html">Single sign-on</a></li>
+      <li><a href="/docs/storage.html">Storage</a></li>
+      <li><a href="/docs/realtime.html">Realtime</a></li>
+      <li><a href="/docs/functions.html">Functions</a></li>
+      <li><a href="/docs/seeding.html">Seeding</a></li>
+      <li><a href="/docs/studio.html">Studio</a></li>
+      <li><a href="/docs/studio-roles.html">Studio roles</a></li>
+      <li><a href="/docs/mcp.html" aria-current="page">MCP servers</a></li>
+    </ul></div>
+    <div><span class="label">OPERATE</span><ul>
+      <li><a href="/docs/#deploy-changes">Deploy changes</a></li>
+      <li><a href="/docs/deploying-your-frontend.html">Deploy your frontend</a></li>
+      <li><a href="/docs/#upgrading">Upgrading Supatype</a></li>
+      <li><a href="/docs/#production">Running in production</a></li>
+    </ul></div>
+    <div><span class="label">GUIDES</span><ul>
+      <li><a href="/deploy-vm-github-actions.html">VM + GitHub Actions</a></li>
+      <li><a href="/from-supabase.html">Coming from Supabase</a></li>
+      <li><a href="/from-prisma.html">Coming from Prisma</a></li>
+    </ul></div>
+    <div><span class="label">POSTGRES</span><ul>
+      <li><a href="/postgres.html">The image</a></li>
+      <li><a href="/postgres/pg-keyspace.html">pg_keyspace</a></li>
+      <li><a href="/postgres/pg-topics.html">pg_topics</a></li>
+      <li><a href="/postgres/pg-guard.html">pg_guard</a></li>
+      <li><a href="/postgres/supatype-mask.html">supatype_mask</a></li>
+    </ul></div>
+    <div><span class="label">REFERENCE</span><ul>
+      <li><a href="/docs/cli.html">CLI</a></li>
+      <li><a href="/docs/versions.html">Versions</a></li>
+    </ul></div>
+    <div><span class="label">MORE</span><ul>
+      <li><a href="/licensing.html">Licensing</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+      <li><a href="/changelog.html">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+  </nav>
+
+  <main class="doc" id="main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/docs/">Docs</a> / MCP servers</nav>
+    <h1>MCP servers</h1>
+    <p class="intro">MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has two MCP servers: one for working on your project's code and schema, and one for the content in a running project.</p>
+    <p class="pre-release">Pre-1.0: APIs and config may change between releases.</p>
+
+    <h2 id="which">Which one to use</h2>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col"></th><th scope="col">Developer MCP</th><th scope="col">Project MCP</th></tr></thead>
+      <tbody>
+        <tr><td>For</td><td>Changing the project: schema, types, pushes, logs, docs</td><td>Working with the records in a running project</td></tr>
+        <tr><td>Runs</td><td>On your machine, started by the agent with <code>supatype mcp</code></td><td>As a service next to your project, at <code>/mcp</code> on its API URL</td></tr>
+        <tr><td>Talks over</td><td>Standard input and output</td><td>Streamable HTTP</td></tr>
+        <tr><td>Sign-in</td><td>None. It uses your machine and your linked project</td><td>Your Studio login, approved in the browser</td></tr>
+        <tr><td>Acts as</td><td>You, through the CLI</td><td>You, with your Studio role</td></tr>
+      </tbody>
+    </table></div>
+    <p>Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. You can add both.</p>
+
+    <h2 id="developer">Developer MCP</h2>
+    <p><code>supatype mcp</code> starts an MCP server over standard input and output, for the project in the current directory. It prints nothing else, because the output carries the protocol. It finds the project's config and target the way every other command does, so it works against the local stack, a linked self-hosted server or a linked Supatype Cloud project. See <a href="/docs/cli.html#mcp"><code>supatype mcp</code></a> in the CLI reference.</p>
+
+    <h3 id="dev-add">Add it to your agent</h3>
+    <p>Claude Code. Run this in the project directory:</p>
+    <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="pr">$</span> claude mcp add supatype -- supatype mcp</pre></div>
+    <p>Cursor. Add this to <code>.cursor/mcp.json</code> in the project:</p>
+    <div class="cb"><div class="cb-bar"><span>.cursor/mcp.json</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"supatype"</span>: {
+      <span class="s">"command"</span>: <span class="s">"supatype"</span>,
+      <span class="s">"args"</span>: [<span class="s">"mcp"</span>]
+    }
+  }
+}</pre></div>
+    <p>Claude Desktop reads the same <code>mcpServers</code> shape from <code>claude_desktop_config.json</code>. The server needs to start in your project directory, and this page does not cover how Claude Desktop sets that. Use Claude Code or Cursor for the developer MCP.</p>
+    <p>The <code>supatype</code> command must be on your <code>PATH</code>.</p>
+
+    <h3 id="dev-tools">Tools</h3>
+    <p>Every tool returns structured data. A failure comes back as a tool error with the real message, and the server keeps running.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Arguments</th></tr></thead>
+      <tbody>
+        <tr><td><code>get_schema</code></td><td>The project's models, fields and access rules, as compiled from the schema files, with its buckets, channels and warnings</td><td></td></tr>
+        <tr><td><code>diff</code></td><td>What <code>supatype diff</code> shows: the operations a push would apply and the engine's warnings, and whether any operation is destructive. Changes nothing</td><td><code>env</code></td></tr>
+        <tr><td><code>push</code></td><td>Applies the schema, as <code>supatype push</code> does, but never asks a question. See <a href="#dev-push">Push rules</a></td><td><code>env</code>, <code>confirmDestructive</code></td></tr>
+        <tr><td><code>generate_types</code></td><td>Writes the generated types, client and hook types, as <code>supatype generate</code> does, and lists the files it wrote. It writes local files only</td><td></td></tr>
+        <tr><td><code>status</code></td><td>What <code>supatype status</code> reports: the linked target, or the local stack's services</td><td><code>env</code></td></tr>
+        <tr><td><code>logs</code></td><td>Recent logs from the local Docker stack. It never follows</td><td><code>service</code>, <code>since</code> (such as <code>5m</code> or <code>1h</code>), <code>tail</code> (1 to 1000, default 100)</td></tr>
+        <tr><td><code>search_docs</code></td><td>Searches the documentation bundled with the CLI and returns the five best sections, each with an excerpt</td><td><code>query</code></td></tr>
+      </tbody>
+    </table></div>
+    <p><code>env</code> names the environment when the project is linked, as <code>--env</code> does on the commands.</p>
+
+    <h3 id="dev-push">Push rules</h3>
+    <p>A person is not at the other end to answer a prompt, so <code>push</code> decides from its arguments what <code>supatype push</code> would have asked.</p>
+    <ul>
+      <li>A diff with no destructive operation is applied.</li>
+      <li>A diff with a destructive operation, an operation that drops data, is refused. The refusal returns the diff and names <code>confirmDestructive</code>.</li>
+      <li>A push to a linked environment named <code>production</code> is refused, destructive or not. This covers a linked Supatype Cloud or self-hosted environment with that name. The local stack and a direct database connection are not treated as production.</li>
+      <li>Both refusals lift when the call carries <code>confirmDestructive: true</code>.</li>
+    </ul>
+    <p>The refusal text tells the agent to show you the operations first and to pass the flag only if you agree. Nothing is applied when a push is refused.</p>
+    <p>Some refusals need a person at a terminal. The agent gets a message that says so, and the plan with it:</p>
+    <ul>
+      <li>The schema declares models for tables Supatype does not manage. The message names them and says to run <code>supatype push</code> in a terminal, which offers to adopt them.</li>
+      <li>Objects that decide who may read or write were changed outside Supatype. The message says to run <code>supatype push</code> in a terminal to review them, or <code>supatype push --overwrite-drift</code> to put Supatype's definitions back.</li>
+      <li>The engine is busy with another push. Try again shortly.</li>
+      <li>A direct database connection is missing something Supatype needs. The refusal lists the gaps.</li>
+    </ul>
+    <div class="callout warn">
+      <span class="callout-label">PRODUCTION</span>
+      <p><code>confirmDestructive: true</code> allows a destructive push and a push to production. Set up your agent so it asks you before it passes the flag.</p>
+    </div>
+
+    <h2 id="project">Project MCP</h2>
+    <p>A running project serves an MCP endpoint at <code>/mcp</code> on its API URL. An agent signs in as you and works with the project's records using your Studio role. A self-hosted stack generated by the CLI runs it automatically, so the address is the project's public API URL plus <code>/mcp</code>. For a project at <code>https://api.example.com</code>, that is <code>https://api.example.com/mcp</code>.</p>
+
+    <h3 id="project-add">Add it to your agent</h3>
+    <p>Claude Code:</p>
+    <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="pr">$</span> claude mcp add --transport http myproject https://api.example.com/mcp</pre></div>
+    <p>Cursor, in <code>.cursor/mcp.json</code>:</p>
+    <div class="cb"><div class="cb-bar"><span>.cursor/mcp.json</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"myproject"</span>: {
+      <span class="s">"url"</span>: <span class="s">"https://api.example.com/mcp"</span>
+    }
+  }
+}</pre></div>
+    <p><code>myproject</code> is a name you choose. Use one name per project if an agent works with several.</p>
+
+    <h3 id="project-signin">Sign-in and approval</h3>
+    <p>The first time the agent connects, it opens your browser at the project's approval page, <code>/studio/oauth/consent</code> on the API URL. Sign in with your Studio login and choose Approve. The agent then holds a token for that project's MCP endpoint and nothing else.</p>
+    <p>Only Studio members can use it. If you have no Studio role in the project, the agent's calls are refused. Give someone a role as described in <a href="/docs/studio-roles.html#grant">Studio roles</a>.</p>
+
+    <h3 id="project-roles">What each role can do</h3>
+    <p>The agent acts with your Studio role, so it can do what you can do in Studio's content screens, and no more. The tools it is shown depend on the role.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Can</th><th scope="col">Admin</th><th scope="col">Developer</th><th scope="col">Editor</th><th scope="col">Viewer</th></tr></thead>
+      <tbody>
+        <tr><td>List models, read records, list versions</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+        <tr><td>Create, update and delete records</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td></tr>
+        <tr><td>Save drafts, publish, unpublish and make preview links</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td></tr>
+        <tr><td>Ask to act elevated</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td></tr>
+      </tbody>
+    </table></div>
+    <p>A viewer sees only the read tools. The other roles see every tool.</p>
+
+    <h3 id="project-tools">Tools</h3>
+    <p>Each tool takes the model as an argument, by the name <code>list_models</code> returns.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>list_models</code></td><td>Lists the models in the project</td></tr>
+        <tr><td><code>describe_model</code></td><td>One model's table, key column and fields, and whether it keeps drafts</td></tr>
+        <tr><td><code>list_records</code></td><td>Records of a model, with filters, order, columns and paging. See <a href="#project-filters">Filters</a></td></tr>
+        <tr><td><code>get_record</code></td><td>One record by its key</td></tr>
+        <tr><td><code>create_record</code></td><td>Creates a record. On a model with drafts it is created as an unpublished draft</td></tr>
+        <tr><td><code>update_record</code></td><td>Changes fields of a record by its key. On a model with drafts it saves a draft</td></tr>
+        <tr><td><code>delete_record</code></td><td>Deletes a record by its key and returns it. This cannot be undone</td></tr>
+        <tr><td><code>save_draft</code></td><td>Saves a new draft of a record on a model with drafts. The live record does not change</td></tr>
+        <tr><td><code>publish</code></td><td>Publishes a record's draft: the latest, or the <code>version</code> you name, in all locales or the <code>locales</code> you name</td></tr>
+        <tr><td><code>unpublish</code></td><td>Takes a record off, in all locales or the <code>locales</code> you name</td></tr>
+        <tr><td><code>preview_link</code></td><td>Makes a link that lets someone without an account read one record's draft. Its code is shown once. <code>ttl</code> sets how many seconds it lasts</td></tr>
+        <tr><td><code>list_versions</code></td><td>A record's version history, newest first, with each version's status and locales</td></tr>
+      </tbody>
+    </table></div>
+    <p><code>create_record</code> and <code>update_record</code> take <code>values</code>, a JSON object of field names and values, with at least one field. A write goes through the project's API, so its field rules, hooks and validation apply, as they do in Studio.</p>
+
+    <h3 id="project-drafts">Drafts and publishing</h3>
+    <p>On a model with drafts, <code>create_record</code> and <code>update_record</code> never change the live record. They store a draft, and the answer says so. The record goes live only when the agent calls <code>publish</code>. <code>list_versions</code> shows the versions to choose from.</p>
+    <p><code>save_draft</code>, <code>publish</code>, <code>unpublish</code>, <code>preview_link</code> and <code>list_versions</code> apply to models that keep drafts. On any other model they return an error that says to use <code>create_record</code>, <code>update_record</code> and <code>delete_record</code>. Reads take <code>draft: true</code> to show unpublished edits on a model with drafts. See <a href="/docs/studio-roles.html#drafts">Drafts and publishing</a> and <a href="/docs/schema.html">Schema</a> for how a model gets drafts.</p>
+
+    <h3 id="project-filters">Filters</h3>
+    <p><code>list_records</code> takes <code>filter</code>, an object of field names to <code>operator.value</code>, such as <code>{"status": "eq.published", "views": "gte.100"}</code>. Filters combine with AND. The operators are:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Operator</th><th scope="col">Matches</th></tr></thead>
+      <tbody>
+        <tr><td><code>eq</code>, <code>neq</code></td><td>Equal, not equal</td></tr>
+        <tr><td><code>gt</code>, <code>gte</code>, <code>lt</code>, <code>lte</code></td><td>Greater than, at least, less than, at most</td></tr>
+        <tr><td><code>like</code>, <code>ilike</code></td><td>A pattern, case sensitive or not</td></tr>
+        <tr><td><code>is</code></td><td>Null, true or false, such as <code>is.null</code></td></tr>
+        <tr><td><code>in</code></td><td>One of a list, such as <code>in.(a,b)</code></td></tr>
+        <tr><td><code>cs</code>, <code>cd</code></td><td>Contains, is contained by</td></tr>
+      </tbody>
+    </table></div>
+    <p>A field the model does not have, or any other operator, is refused with a message that says why. Other arguments are <code>order</code> (a field name with an optional <code>.asc</code> or <code>.desc</code>), <code>columns</code>, <code>limit</code> and <code>offset</code>.</p>
+
+    <h3 id="project-modes">Elevated mode and auditing</h3>
+    <p>Each call runs in an acting mode, chosen the way Studio chooses it:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Call</th><th scope="col">Mode</th></tr></thead>
+      <tbody>
+        <tr><td>A read, with no <code>elevated</code> argument</td><td>Full access for an admin or developer. Studio mode for an editor or viewer</td></tr>
+        <tr><td>A write, with no <code>elevated</code> argument</td><td>Studio mode, for every role</td></tr>
+        <tr><td><code>elevated: true</code></td><td>Full access. Only admins and developers may ask. Other roles get an error</td></tr>
+        <tr><td><code>elevated: false</code></td><td>Studio mode</td></tr>
+      </tbody>
+    </table></div>
+    <p>Full access acts as the service role: your app's row rules and field masks do not apply. In Studio mode your app's row rules are skipped, and field rules and masks still apply. The same words are explained in <a href="/docs/studio-roles.html#modes">Full access and Studio mode</a>.</p>
+    <p>A role that is not allowed to read or write, or to act elevated, is refused with an error. It is never quietly given less, so an empty result is a real empty result.</p>
+    <p>Every call is recorded with the person who signed in, the agent (its OAuth client), the tool, the mode it ran in and the result. A refused call is recorded too.</p>
+
+    <h3 id="project-limits">Limits</h3>
+    <ul>
+      <li><code>list_records</code> returns 1 to 100 records per call, 20 if you do not say. Page with <code>offset</code>.</li>
+      <li>Each project has a cap on tool calls in flight at once. It is 8 unless the service is set otherwise with <code>SUPATYPE_MCP_MAX_CONCURRENT_CALLS</code>. A call over the cap is refused at once with "too many tool calls in flight for this project, retry shortly".</li>
+    </ul>
+
+    <nav class="pn" aria-label="More pages">
+      <a href="/docs/studio-roles.html"><small>PREVIOUS</small><span>Studio roles</span></a>
+      <a href="/docs/deploying-your-frontend.html" class="next"><small>NEXT</small><span>Deploy your frontend</span></a>
+    </nav>
+  </main>
+
+  <nav class="toc" aria-label="On this page">
+    <span class="label">ON THIS PAGE</span>
+    <a href="#which">Which one to use</a>
+    <a href="#developer">Developer MCP</a>
+    <a href="#project">Project MCP</a>
+  </nav>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap footer-base footer-slim">
+    <span>© Supatype Ltd, a UK company · Zero drift.</span>
+    <span>SDKs and server MIT · CLI and services Apache 2.0 · Schema engine BSL 1.1 · <a href="/licensing.html">Licensing</a> · <a href="/privacy.html">Privacy</a> · <a href="/#contact">Book a call</a></span>
+  </div>
+</footer>
+
+<script src="/site.js?v=bbe338fcd9"></script>
+</body>
+</html>

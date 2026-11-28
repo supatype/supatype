@@ -15,7 +15,7 @@ import { schemaPathFromProject } from "../project-config.js"
 import { error, info, plain } from "../ui/messages.js"
 import { nextSteps } from "../ui/next-steps.js"
 import { assertCloudAuthSettings, pushAuthSettings } from "../auth-settings-push.js"
-import { runPostApplySteps } from "./push.js"
+import { checkHooksBeforeSchema, runPostApplySteps } from "./push.js"
 
 interface CloudConfig {
   apiUrl: string
@@ -132,6 +132,9 @@ export async function pushSchemaToLinkedProject(
   // Before the schema is applied: a config Cloud cannot take is refused with nothing changed.
   assertCloudAuthSettings(config, target)
   const ast = withPublishing(loadSchemaAst(schemaPathFromProject(config, cwd), cwd), config)
+  // The hooks are checked with Cloud first: a deploy it would refuse stops here, before the schema.
+  const hooks = await checkHooksBeforeSchema(cwd, config, target, ast)
+  if (hooks === null) return
   info(`Pushing schema to ${target.mode} project ${target.projectRef} (${target.environment})...`)
 
   const result = await targetSchemaPush(target, ast, {
@@ -146,7 +149,7 @@ export async function pushSchemaToLinkedProject(
   // schema, so a project deployed and never pushed ran without its hooks and field validators, and
   // a hook changed since the last push kept running its old code. Each step reports its own failure
   // and ends the command non-zero (post-apply.ts).
-  await runPostApplySteps(cwd, config, target, ast)
+  await runPostApplySteps(cwd, config, target, ast, hooks)
   await pushAuthSettings(cwd, config, target, { resetOverrides: opts?.resetAuthOverrides === true })
 }
 

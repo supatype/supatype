@@ -7,6 +7,9 @@ import { createClient, type SupatypeClient } from "@supatype/client"
 import { mockConfig } from "./fixtures/mockConfig.js"
 import { StudioConfigError } from "./components/StudioConfigError.js"
 import { StudioAccessGate } from "./components/StudioAccessGate.js"
+import { OAuthConsentGate, PendingConsentRedirect } from "./components/OAuthConsentGate.js"
+import { authorizationIdFrom, isConsentPath } from "./lib/oauth-consent.js"
+import { OAuthConsentMissing } from "./views/OAuthConsent.js"
 import type { AdminConfig } from "./config.js"
 import "./globals.css"
 import { fetchStudioConfig } from "./lib/studio-config-fetch.js"
@@ -143,16 +146,27 @@ function studioAuthClient(apiBaseUrl: string, anonKey: string): SupatypeClient {
   return authClientSingleton
 }
 
-function App(): React.ReactElement {
-  const apiBaseUrl = resolveApiBase()
-  const anonKey = resolveAnonKey()
+interface RoutedProps {
+  apiBaseUrl: string
+  anonKey: string
+  authClient: SupatypeClient
+}
+
+/** A client's connection request, or the notice that the address names none. */
+function ConsentPage({ apiBaseUrl, anonKey, authClient }: RoutedProps): React.ReactElement {
+  const authorizationId = authorizationIdFrom(window.location.search)
+  if (authorizationId === null) return <OAuthConsentMissing />
+  return <OAuthConsentGate endpoint={{ apiBaseUrl, anonKey }} authClient={authClient} authorizationId={authorizationId} />
+}
+
+/** The page the address names: a client's connection request, the demo, or Studio behind its sign-in. */
+function Routed(props: RoutedProps): React.ReactElement {
+  const { apiBaseUrl, anonKey, authClient } = props
   const [demoMode, setDemoMode] = useState(readDemoSession)
 
-  useEffect(warnIfBrowserServiceRoleKey, [])
-
-  const authClient = studioAuthClient(apiBaseUrl, anonKey)
-
-  const enterDemo = () => setDemoMode(true)
+  // A client's connection request is answered by whoever is signed in to the project, with no Studio
+  // role needed, so it is decided before the Studio access gate rather than inside it.
+  if (isConsentPath(window.location.pathname, studioBasename())) return <ConsentPage {...props} />
 
   // Demo mode never talks to a real project, so it needs no privilege at all.
   if (demoMode) {
@@ -161,17 +175,24 @@ function App(): React.ReactElement {
 
   // There is one path now: sign in, then every privileged call is proxied.
   return (
-    <StudioAccessGate apiBaseUrl={apiBaseUrl} anonKey={anonKey} authClient={authClient}>
-      {(proxyClient) => (
-        <StudioShell
-          client={proxyClient}
-          apiBaseUrl={apiBaseUrl}
-          demoMode={false}
-          onEnterDemo={enterDemo}
-        />
-      )}
-    </StudioAccessGate>
+    <>
+      <PendingConsentRedirect authClient={authClient} basename={studioBasename()} />
+      <StudioAccessGate apiBaseUrl={apiBaseUrl} anonKey={anonKey} authClient={authClient}>
+        {(proxyClient) => (
+          <StudioShell client={proxyClient} apiBaseUrl={apiBaseUrl} demoMode={false} onEnterDemo={() => setDemoMode(true)} />
+        )}
+      </StudioAccessGate>
+    </>
   )
+}
+
+function App(): React.ReactElement {
+  const apiBaseUrl = resolveApiBase()
+  const anonKey = resolveAnonKey()
+
+  useEffect(warnIfBrowserServiceRoleKey, [])
+
+  return <Routed apiBaseUrl={apiBaseUrl} anonKey={anonKey} authClient={studioAuthClient(apiBaseUrl, anonKey)} />
 }
 
 const root = document.getElementById("root")

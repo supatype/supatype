@@ -47,6 +47,9 @@ function studioStripPath(opts: RuntimeRouteOptions): boolean {
 
 const SERVER_GATEWAY = "http://server:9999"
 
+/** The project MCP service (`supatype-mcp`, a second binary in the server image) inside the compose network. */
+const MCP_SERVICE_URL = "http://mcp:8090"
+
 /**
  * The `/studio/` paths the server answers itself (int-authsrv `internal/gateway/routes.go`), each
  * a longer prefix than Studio's `/studio/` so Kong sends it to the server, not to Studio's static
@@ -151,6 +154,17 @@ function runtimeRouteSpecUnified(opts: RuntimeRouteOptions): RuntimeRoute[] {
       stripPath: false,
     },
     ...studioServerRoutes((name) => `supatype-server-${name}`),
+    // The project MCP service, its own container. `~/mcp$` is the endpoint alone (a prefix would also
+    // take /mcpanything), and the protected-resource documents are regexes or longer prefixes than
+    // "/", so they win over the app route below. The paths are kept as sent: the service answers them
+    // where they are.
+    {
+      name: "mcp",
+      serviceName: "supatype-mcp",
+      serviceUrl: MCP_SERVICE_URL,
+      paths: ["~/mcp$", "/.well-known/oauth-protected-resource/mcp", "~/\\.well-known/oauth-protected-resource$"],
+      stripPath: false,
+    },
     {
       name: "studio-exact",
       serviceName: "studio-exact",

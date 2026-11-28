@@ -50,7 +50,11 @@
   </url>
   <url>
     <loc>https://www.supatype.com/docs/studio-roles.html</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-11-27</lastmod>
+  </url>
+  <url>
+    <loc>https://www.supatype.com/docs/mcp.html</loc>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://www.supatype.com/docs/deploying-your-frontend.html</loc>
@@ -90,7 +94,7 @@
   </url>
   <url>
     <loc>https://www.supatype.com/docs/cli.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://www.supatype.com/docs/versions.html</loc>
@@ -106,7 +110,7 @@
   </url>
   <url>
     <loc>https://www.supatype.com/changelog.html</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://www.supatype.com/llms.txt</loc>

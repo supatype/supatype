@@ -266,3 +266,14 @@ export function isolateEachTest(...extra: VirtualTimer[]): void {
     }
   })
 }
+
+/** Type `text` into the form input for `name`, as a person would, so the form holds an edit. */
+export async function typeIntoField(container: ParentNode, name: string, text: string): Promise<void> {
+  const box = container.querySelector<HTMLInputElement>(`#field-${name}`)
+  if (box === null) throw new Error(`no input for ${name}`)
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+  await reactAct(async () => {
+    setter?.call(box, text)
+    box.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}

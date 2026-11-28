@@ -419,6 +419,33 @@ describe("hooks deploy route", () => {
     assert.deepEqual(tree(tmp), before)
   })
 
+  // A summary of every model, for the project MCP service: a map of its own, kept like the others.
+  const MODELS = { Note: { label: "Note", versions: true, fields: [{ name: "id", type: "uuid", required: true }, { name: "title", type: "text" }] } }
+
+  test("writes the model map beside the table map", async () => {
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, models: MODELS })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["models"], MODELS)
+  })
+
+  test("leaves the model map as it is when a deploy does not send one", async () => {
+    await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, models: MODELS })
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["models"], MODELS)
+  })
+
+  test("refuses a model map whose entries are not the manifest's", async () => {
+    const before = tree(tmp)
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, {
+      handlers: [],
+      map: {},
+      models: { Note: { fields: [{ name: "id" }] } },
+    })
+    assert.equal(res.status, 400)
+    assert.deepEqual(tree(tmp), before)
+  })
+
   test("refuses a cache map whose settings are not the manifest's", async () => {
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [], map: {}, cache: { note: { maxTtl: "60" } } })
     assert.equal(res.status, 400)

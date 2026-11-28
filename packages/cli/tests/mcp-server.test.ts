@@ -1,0 +1,91 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
+import { afterEach, describe, expect, it } from "vitest"
+import { createMcpServer, keepStdoutForProtocol } from "../src/mcp/server.js"
+import { fixtureProject } from "./support/mcp-fixture.js"
+
+/** A client linked to the server over memory, for the project in `cwd`. */
+async function connect(cwd: string): Promise<Client> {
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+  const server = createMcpServer(cwd)
+  const client = new Client({ name: "test", version: "0.0.0" })
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  return client
+}
+
+let open: Client | undefined
+
+afterEach(async () => {
+  await open?.close()
+  open = undefined
+})
+
+function textOf(result: Awaited<ReturnType<Client["callTool"]>>): string {
+  const content = result["content"] as Array<{ type: string; text?: string }>
+  return content.map((part) => part.text ?? "").join("")
+}
+
+describe("supatype mcp over the protocol", () => {
+  it("lists the tools, with push marked destructive", async () => {
+    open = await connect(fixtureProject())
+    const { tools } = await open.listTools()
+    expect(tools.map((t) => t.name).sort()).toEqual(["diff", "generate_types", "get_schema", "logs", "push", "search_docs", "status"])
+    const readOnly = tools.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name)
+    expect(readOnly).not.toContain("generate_types")
+    expect(readOnly).not.toContain("push")
+    expect(readOnly).toContain("get_schema")
+  })
+
+  it("answers search_docs with titled excerpts", async () => {
+    open = await connect(fixtureProject())
+    const result = await open.callTool({ name: "search_docs", arguments: { query: "row level security" } })
+    expect(result["isError"]).toBeFalsy()
+    const { results } = result["structuredContent"] as { results: Array<{ title: string; excerpt: string }> }
+    expect(results.length).toBeGreaterThan(0)
+    expect(results.length).toBeLessThanOrEqual(5)
+    expect(results[0]?.title).toBeTruthy()
+  })
+
+  it("answers get_schema from the fixture project", async () => {
+    open = await connect(fixtureProject())
+    const result = await open.callTool({ name: "get_schema", arguments: {} })
+    expect(result["isError"]).toBeFalsy()
+    const schema = result["structuredContent"] as { models: Array<{ name: string; access: Record<string, unknown> }> }
+    expect(schema.models.map((m) => m.name)).toEqual(["Post"])
+    expect(schema.models[0]?.access["update"]).toEqual({ type: "owner", field: "authorId" })
+    expect(JSON.parse(textOf(result))).toEqual(schema)
+  })
+
+  it("returns a failing tool's real message as an error result and keeps serving", async () => {
+    open = await connect(fixtureProject())
+    const failed = await open.callTool({ name: "logs", arguments: {} })
+    expect(failed["isError"]).toBe(true)
+    expect(textOf(failed)).toContain("No generated compose file here.")
+    const after = await open.callTool({ name: "search_docs", arguments: { query: "storage" } })
+    expect(after["isError"]).toBeFalsy()
+  })
+
+  it("rejects a log window that is not a duration", async () => {
+    open = await connect(fixtureProject())
+    const result = await open.callTool({ name: "logs", arguments: { since: "5m; rm -rf /" } })
+    expect(result["isError"]).toBe(true)
+  })
+})
+
+describe("keepStdoutForProtocol", () => {
+  it("sends console.log to stderr and restores it", () => {
+    const original = console.log
+    const originalError = console.error
+    const errors: unknown[][] = []
+    console.error = (...args: unknown[]) => void errors.push(args)
+    const restore = keepStdoutForProtocol()
+    try {
+      console.log("not on stdout")
+    } finally {
+      restore()
+      console.error = originalError
+    }
+    expect(errors).toEqual([["not on stdout"]])
+    expect(console.log).toBe(original)
+  })
+})

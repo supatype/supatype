@@ -126,7 +126,7 @@ function draftModelsDocument(ast: unknown): { version: number; tables: Record<st
 }
 
 /** The field marked as the key, else `id`, which is what the engine keys a model by when none is. */
-function primaryKeyColumn(fields: Record<string, unknown> | undefined): string {
+export function primaryKeyColumn(fields: Record<string, unknown> | undefined): string {
   const keyed = Object.entries(fields ?? {}).find(([, meta]) => objectAt(meta)?.["primaryKey"] === true)
   return keyed?.[0] ?? "id"
 }

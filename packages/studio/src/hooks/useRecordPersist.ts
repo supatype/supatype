@@ -3,6 +3,7 @@ import type { SupatypeClient } from "@supatype/client"
 import type { ModelConfig } from "../config.js"
 import { useAdminClient } from "./useAdminClient.js"
 import { serializeRecordForApi } from "../lib/recordValues.js"
+import { changedFields } from "../lib/changedFields.js"
 import { clearRefusal, passesChecks, reportRefusal, type RefusalReport } from "../lib/write-error.js"
 import { createDraft, createRecord, type RecordError } from "../lib/publishing.js"
 
@@ -20,7 +21,23 @@ function payload(model: ModelConfig, values: Record<string, unknown>, omit: read
 }
 
 /**
+ * What an existing record's save sends: the fields that differ from `baseline`, both read the way
+ * a write reads them, so a blank and a null are the same value. Everything, when nothing was loaded.
+ */
+function changes(
+  model: ModelConfig,
+  baseline: Record<string, unknown> | null,
+  body: Record<string, unknown>,
+  omit: readonly string[],
+): Record<string, unknown> {
+  return baseline === null ? body : changedFields(payload(model, baseline, omit), body)
+}
+
+/**
  * Write the form: create the record, save a draft of it, or update it in place.
+ *
+ * An existing record gets only the fields that changed, and nothing at all when none did. A draft
+ * is saved the same way: `create_draft` merges what it is given onto the newest version.
  *
  * On a model with drafts saving records a draft and the live row does not move, so an author can
  * save work in progress on a published record without the world seeing it.
@@ -31,14 +48,17 @@ async function write(
   recordId: string | undefined,
   values: Record<string, unknown>,
   omit: readonly string[],
+  baseline: Record<string, unknown> | null,
 ): Promise<Written> {
-  const body = payload(model, values, omit)
+  const full = payload(model, values, omit)
   if (recordId === undefined) {
-    const created = await createRecord(client, model, body)
+    const created = await createRecord(client, model, full)
     return created.error === null && created.id !== null
       ? { id: created.id, error: null }
       : { id: null, error: created.error ?? { message: "No data returned" } }
   }
+  const body = changes(model, baseline, full, omit)
+  if (Object.keys(body).length === 0) return { id: recordId, error: null }
   if (model.versions?.drafts === true) {
     const drafted = await createDraft(client, model, recordId, body)
     return drafted.error === null ? { id: recordId, error: null } : { id: null, error: { message: drafted.error } }
@@ -53,6 +73,8 @@ async function write(
  * One call rather than a handler per button because three things save: the form's Save, the
  * panel's Save draft, and Publish, which saves unsaved edits before it publishes them.
  *
+ * `baseline` is the record as last loaded or saved, which a save is compared with.
+ *
  * `locked` names the columns the save leaves alone: they are neither sent nor checked, since the
  * caller can neither see nor change them, and a withheld required column would otherwise read as
  * empty and stop every save.
@@ -63,6 +85,7 @@ export function useRecordPersist(
   values: Record<string, unknown>,
   report: RefusalReport,
   locked: readonly string[] = [],
+  baseline: Record<string, unknown> | null = null,
 ): { saving: boolean; persist: () => Promise<string | null> } {
   const client = useAdminClient()
   const [saving, setSaving] = useState(false)
@@ -73,7 +96,7 @@ export function useRecordPersist(
     setSaving(true)
     clearRefusal(report)
     try {
-      const written = await write(client, model, recordId, values, locked)
+      const written = await write(client, model, recordId, values, locked, baseline)
       if (written.error !== null) reportRefusal(report, written.error, model.fields, values)
       return written.id
     } catch (err) {

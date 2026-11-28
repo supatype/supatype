@@ -275,6 +275,11 @@ jobs:
       - name: The CLI's copy of the worker is current
         run: node scripts/functions-worker-source.mjs generate --check
 
+      # `supatype mcp`'s search_docs searches docs/llms-full.txt, which the CLI carries as a generated
+      # module because a compiled binary has no file beside it; this refuses a docs change without it.
+      - name: The CLI's copy of the docs is current
+        run: node scripts/llms-docs.mjs generate --check
+
   docker:
     runs-on: ubuntu-latest
     steps:

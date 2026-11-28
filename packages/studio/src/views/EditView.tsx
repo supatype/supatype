@@ -47,6 +47,8 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const config = useAdminConfig()
   const { currentLocale, defaultLocale } = useLocale()
   const [values, setValues] = useState<Record<string, unknown>>(draft?.values ?? {})
+  // The record as last loaded or saved: a save sends what differs from it.
+  const [baseline, setBaseline] = useState<Record<string, unknown> | null>(null)
   const [loading, setLoading] = useState(!!recordId)
   // The id names no record (no row has it, or it is not an id at all): a not-found page, not a form.
   const [notFound, setNotFound] = useState(false)
@@ -132,6 +134,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
           setError(loaded.error)
         } else if (loaded.values !== null) {
           setValues(loaded.values)
+          setBaseline(loaded.values)
           setDirty(false)
         }
       } catch (err) {
@@ -145,7 +148,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const locked = isCreate
     ? []
     : [...lockedColumns(fieldAccess, model.tableName, recordAccess.fields), ...possiblyWithheldColumns(maskable, values)]
-  const { saving, persist } = useRecordPersist(model, recordId, values, refusal, locked)
+  const { saving, persist } = useRecordPersist(model, recordId, values, refusal, locked, baseline)
 
   const handleChange = useCallback((fieldName: string, value: unknown) => {
     setDirty(true)
@@ -169,8 +172,12 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   }
 
   const persistAndMark = async (): Promise<string | null> => {
+    const sent = values
     const id = await persist()
-    if (id !== null) setDirty(false)
+    if (id !== null) {
+      setDirty(false)
+      setBaseline(sent)
+    }
     return id
   }
 

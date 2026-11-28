@@ -7,7 +7,7 @@ import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { LocaleContext, type LocaleState } from "../src/hooks/useLocale.js"
 import type { ModelConfig } from "../src/config.js"
-import { testClient, testConfig, testField, testModel } from "./support.js"
+import { testClient, testConfig, testField, testModel, typeIntoField } from "./support.js"
 
 /**
  * A draft may leave a required field empty: the table's NOT NULL only holds once it is published.
@@ -111,6 +111,7 @@ describe("saving a draft with a required field empty", () => {
 
   it("saves the draft once answered", async () => {
     await open(DRAFTS)
+    await typeIntoField(document.body, "bio", "Notes")
     await click("Save draft")
     const asked = dialog()
     if (asked === null) throw new Error("not asked")
@@ -131,6 +132,7 @@ describe("saving a draft with a required field empty", () => {
 
   it("does not count a blank slug its source will fill", async () => {
     await open({ ...DRAFTS, fields: FIELDS.filter((f) => f.name !== "email") })
+    await typeIntoField(document.body, "bio", "Notes")
     await click("Save draft")
     expect(dialog()).toBeNull()
     expect(writes).toEqual(["create_draft"])
@@ -140,6 +142,7 @@ describe("saving a draft with a required field empty", () => {
 describe("a model without drafts", () => {
   it("asks nothing, and the database's refusal says the field is required", async () => {
     await open({ ...DRAFTS, versions: null })
+    await typeIntoField(document.body, "bio", "Notes")
     await click("Save")
     expect(dialog()).toBeNull()
     expect(writes).toEqual(["PATCH"])

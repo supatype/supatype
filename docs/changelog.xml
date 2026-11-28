@@ -5,8 +5,15 @@
   <link href="https://www.supatype.com/changelog.xml" rel="self" />
   <link href="https://www.supatype.com/changelog.html" />
   <id>https://www.supatype.com/changelog.html</id>
-  <updated>2026-10-27T12:16:36Z</updated>
+  <updated>2026-11-27T17:00:00Z</updated>
   <author><name>Supatype Ltd</name></author>
+  <entry>
+    <title>Supatype next release: MCP servers</title>
+    <link href="https://www.supatype.com/changelog.html#next-release" />
+    <id>https://www.supatype.com/changelog.html#next-release</id>
+    <updated>2026-11-27T17:00:00Z</updated>
+    <summary>supatype mcp gives a coding agent the project's schema, diff, push, types, status, logs and docs. A self-hosted stack serves a project MCP at /mcp, where an agent works with records, drafts and publishing as the signed-in person's Studio role.</summary>
+  </entry>
   <entry>
     <title>Supatype 0.7.0</title>
     <link href="https://www.supatype.com/changelog.html#v0-7-0" />

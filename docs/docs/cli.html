@@ -82,6 +82,7 @@
       <li><a href="/docs/seeding.html">Seeding</a></li>
       <li><a href="/docs/studio.html">Studio</a></li>
       <li><a href="/docs/studio-roles.html">Studio roles</a></li>
+      <li><a href="/docs/mcp.html">MCP servers</a></li>
     </ul></div>
     <div><span class="label">OPERATE</span><ul>
       <li><a href="/docs/#deploy-changes">Deploy changes</a></li>
@@ -149,6 +150,7 @@
         <tr><td><code>keys</code></td><td>Generate ANON_KEY and SERVICE_ROLE_KEY JWTs from your JWT_SECRET and fill the blank ones in .env (printed instead when there is no .env, or with --print)</td><td><code>--print [target]</code>, <code>--env &lt;name&gt;</code> and <code>--allow-local</code> (with <code>--print frontend</code>), <code>--force</code>, <code>--secret &lt;secret&gt;</code>, <code>--exp-years &lt;years&gt;</code> (default 10), <code>--write</code></td></tr>
         <tr><td><code>status</code></td><td>Show linked target status or local stack services</td><td><code>--env &lt;name&gt;</code></td></tr>
         <tr><td><code>logs</code></td><td>Tail logs from the local stack</td><td><code>--service &lt;name&gt;</code>, <code>--since &lt;duration&gt;</code> (default 5m), <code>-f, --follow</code></td></tr>
+        <tr id="mcp"><td><code>mcp</code></td><td>Start an MCP server over stdio so a coding agent can read this project's schema, diff, status and logs, push the schema, generate types and search the docs. Run it from the project directory. It prints nothing itself. See <a href="/docs/mcp.html">MCP servers</a></td><td></td></tr>
         <tr><td><code>app add [dir]</code></td><td>Configure app routing: <code>--static</code> for a built site, or proxy to a dev server</td><td><code>--static</code>, <code>--port &lt;port&gt;</code> (default 3000), <code>--upstream &lt;url&gt;</code></td></tr>
         <tr><td><code>app remove</code></td><td>Set app.mode=none in supatype.config.ts</td><td></td></tr>
         <tr><td><code>admin create-user</code></td><td>Create an admin user for the admin panel</td><td><code>--email</code>, <code>--password</code> (asked for if left out), <code>--role</code> (default <code>admin</code>)</td></tr>

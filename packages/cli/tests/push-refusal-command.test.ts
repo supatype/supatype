@@ -62,8 +62,9 @@ vi.mock("../src/rest-ready.js", () => ({ waitForRestReady: async () => true }))
 const hooksDeploy = vi.hoisted(() => ({ fails: false }))
 vi.mock("../src/target-client.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/target-client.js")>()),
-  targetFetch: async () => {
-    if (hooksDeploy.fails) throw new Error("Route not found")
+  // Only the deploy fails: the check before the schema is answered, so the push gets as far as the deploy.
+  targetFetch: async (_baseUrl: string, _apiPrefix: string, opts: { path: string }) => {
+    if (hooksDeploy.fails && opts.path.endsWith("/hooks/deploy")) throw new Error("Route not found")
     return {}
   },
 }))

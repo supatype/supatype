@@ -82,6 +82,7 @@
       <li><a href="/docs/seeding.html">Seeding</a></li>
       <li><a href="/docs/studio.html">Studio</a></li>
       <li><a href="/docs/studio-roles.html">Studio roles</a></li>
+      <li><a href="/docs/mcp.html">MCP servers</a></li>
     </ul></div>
     <div><span class="label">OPERATE</span><ul>
       <li><a href="/docs/#deploy-changes">Deploy changes</a></li>
@@ -360,7 +361,7 @@ server: {
     <p>The next <code>supatype self-host compose up -d</code> gives the server <code>SUPATYPE_PUBLIC_ENV=false</code>, and both addresses answer 404. A deployment that means to publish and cannot (no anon key, no URL, or a service role key in <code>SUPATYPE_ANON_KEY</code>) answers <code>/supatype-env.json</code> with 503 instead, with no caching and a body naming every setting to fix, and <code>/supatype-env.js</code> with 200, not cached, setting only <code>error</code> to the same text, which the browser client throws on its first request. <code>supatype dev</code> does the same. Turning them off does not make the anon key secret: every client of the API still holds it. It only stops the server publishing it, and <code>supatype build</code> for that deployment then needs <code>SUPATYPE_ANON_KEY</code> set.</p>
 
     <nav class="pn" aria-label="More pages">
-      <a href="/docs/studio-roles.html"><small>PREVIOUS</small><span>Studio roles</span></a>
+      <a href="/docs/mcp.html"><small>PREVIOUS</small><span>MCP servers</span></a>
       <a href="/deploy-vm-github-actions.html" class="next"><small>NEXT</small><span>Deploy to a VM with GitHub Actions</span></a>
     </nav>
   </main>

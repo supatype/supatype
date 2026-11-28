@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isTableMap, unflattenHookSource } from "../src/index.js"
+import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isModelMap, isTableMap, unflattenHookSource } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -43,6 +43,32 @@ describe("the hook deploy contract", () => {
     expect(isTableMap({ t: { columns: {}, restrictedColumns: "secret", primaryKey: [] } })).toBe(false)
     expect(isTableMap({ t: { columns: {}, restrictedColumns: [], primaryKey: [1] } })).toBe(false)
     expect(isHookDeployBody({ handlers: [], map: {}, tables })).toBe(true)
+  })
+
+  it("reads a model map: label, versions and fields, each optional", () => {
+    expect(isModelMap({ Post: { label: "Article", versions: true, fields: [{ name: "id", type: "uuid", required: true }, { name: "title", type: "text" }] } })).toBe(true)
+    // An entry may say nothing: a manifest from before the map has no entry at all.
+    expect(isModelMap({ Post: {} })).toBe(true)
+    expect(isModelMap({ Post: { versions: "yes" } })).toBe(false)
+    expect(isModelMap({ Post: { fields: [{ name: "id" }] } })).toBe(false)
+    expect(isModelMap({ Post: { fields: [{ name: "id", type: "uuid", required: 1 }] } })).toBe(false)
+    expect(isHookDeployBody({ handlers: [], map: {}, models: { Post: {} } })).toBe(true)
+  })
+
+  it("reads the table, primaryKey and drafts keys of a model entry, each of its type", () => {
+    expect(isModelMap({ Post: { table: "posts", primaryKey: "code", drafts: true } })).toBe(true)
+    expect(isModelMap({ Post: { table: 3 } })).toBe(false)
+    expect(isModelMap({ Post: { primaryKey: ["a"] } })).toBe(false)
+    expect(isModelMap({ Post: { drafts: "yes" } })).toBe(false)
+  })
+
+  it("writes the model map beside the others, and removes it when empty", () => {
+    const manifest: Record<string, unknown> = { hooks: { t: { afterChange: { function: "h" } } } }
+    const models = { Post: { versions: true as const, fields: [{ name: "id", type: "uuid", required: true as const }] } }
+    expect(applyManifestMaps(manifest, { models })).toBe(true)
+    expect(manifest).toEqual({ hooks: { t: { afterChange: { function: "h" } } }, models })
+    expect(applyManifestMaps(manifest, { models: {} })).toBe(true)
+    expect(manifest).toEqual({ hooks: { t: { afterChange: { function: "h" } } } })
   })
 
   it("keeps the table map beside the hook map, never inside it", () => {

@@ -82,6 +82,7 @@
       <li><a href="/docs/seeding.html">Seeding</a></li>
       <li><a href="/docs/studio.html">Studio</a></li>
       <li><a href="/docs/studio-roles.html">Studio roles</a></li>
+      <li><a href="/docs/mcp.html">MCP servers</a></li>
     </ul></div>
     <div><span class="label">OPERATE</span><ul>
       <li><a href="/docs/#deploy-changes">Deploy changes</a></li>
@@ -117,6 +118,13 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / Changelog</nav>
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
+
+    <h2 id="next-release">Next release</h2>
+    <p class="pre-release">Not released yet</p>
+    <ul>
+      <li><strong>MCP servers.</strong> <code>supatype mcp</code> starts a developer MCP server over stdio, so a coding agent can read the schema, diff, push, generate types, read status and logs, and search the docs. A destructive push, or a push to a linked <code>production</code> environment, is refused unless the call passes <code>confirmDestructive: true</code>.</li>
+      <li><strong>Project MCP.</strong> A self-hosted stack serves an MCP endpoint at <code>/mcp</code> on its API URL. An agent signs in with a Studio login and approves in the browser, then works with records, drafts and publishing using that person's Studio role. See <a href="/docs/mcp.html">MCP servers</a>.</li>
+    </ul>
 
     <h2 id="v0-7-0">0.7.0</h2>
     <p class="pre-release">27 October 2026</p>
