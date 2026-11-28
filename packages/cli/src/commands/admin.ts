@@ -539,6 +539,11 @@ export function clearAdminSeedPassword(cwd: string): void {
   }
 }
 
+/** What `create-user` says once the user exists: only an admin is called an admin. */
+export function createdUserNotice(role: string): string {
+  return role === "admin" ? "Admin user created successfully." : `Studio user created with the ${role} role.`
+}
+
 export async function hashPasswordForAuth(password: string): Promise<string> {
   return bcrypt.hash(password, BCRYPT_ROUNDS)
 }
@@ -567,7 +572,7 @@ async function createAdminUser(
   const userId = await insertAuthUser(query, normalized, aud, await hashPasswordForAuth(password))
   await recordStudioMembership(query, userId, role)
   if (!opts.quiet) {
-    info("Admin user created successfully.")
+    info(createdUserNotice(role))
     plain(`  ID:    ${userId}`)
     plain(`  Email: ${normalized}`)
     plain(`  Role:  ${role}`)
