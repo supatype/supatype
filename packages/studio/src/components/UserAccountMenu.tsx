@@ -81,7 +81,7 @@ export interface UserAccountMenuProps {
 }
 
 export function UserAccountMenu({ demoMode }: UserAccountMenuProps): React.ReactElement {
-  const { user, loading, signOut } = useStudioAuth()
+  const { user, loading, signOut, signOutEverywhere } = useStudioAuth()
   const cloudUrl = useCloudUrl()
   const [cookieUser, setCookieUser] = useState<PlatformCookieUser | null>(null)
 
@@ -155,6 +155,14 @@ export function UserAccountMenu({ demoMode }: UserAccountMenuProps): React.React
           }}
         >
           Sign out
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={(e) => {
+            e.preventDefault()
+            void signOutEverywhere()
+          }}
+        >
+          Sign out everywhere
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
