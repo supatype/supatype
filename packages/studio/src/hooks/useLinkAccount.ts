@@ -1,12 +1,10 @@
-import { useCallback, useState } from "react"
+import { useCallback } from "react"
 import type { SupatypeClient } from "@supatype/client"
 import { readJsonObject } from "../lib/json.js"
 import { studioAuthHeaders } from "../lib/studio-auth-headers.js"
 import { studioGatewayHeaders } from "../lib/studio-gateway-headers.js"
 import { membershipBase } from "../lib/membership-url.js"
 import { useAdminClient } from "./useAdminClient.js"
-
-export type LinkState = { status: "idle" | "working" } | { status: "error"; message: string }
 
 /** What an error answer says, from the shapes the project's auth and the control plane use. */
 async function errorMessage(res: Response, fallback: string): Promise<string> {
@@ -50,27 +48,15 @@ async function storeLink(client: SupatypeClient, accessToken: string): Promise<v
  * The member signs in once to the project's own auth; the token that sign-in returns goes straight
  * to the control plane, which checks it with the project's secret and that its email is the
  * account's, and stores the link. The token is held only for that one request, never stored.
+ * The returned function rejects with the reason when the link is refused.
  */
-export function useLinkAccount(onLinked: () => void): {
-  state: LinkState
-  link: (email: string, password: string) => Promise<void>
-} {
+export function useLinkAccount(onLinked: () => void): (email: string, password: string) => Promise<void> {
   const client = useAdminClient()
-  const [state, setState] = useState<LinkState>({ status: "idle" })
-
-  const link = useCallback(
+  return useCallback(
     async (email: string, password: string) => {
-      setState({ status: "working" })
-      try {
-        await storeLink(client, await signInToProject(client, email, password))
-        setState({ status: "idle" })
-        onLinked()
-      } catch (err) {
-        setState({ status: "error", message: err instanceof Error ? err.message : "Your account could not be linked" })
-      }
+      await storeLink(client, await signInToProject(client, email, password))
+      onLinked()
     },
     [client, onLinked],
   )
-
-  return { state, link }
 }
