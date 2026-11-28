@@ -50,6 +50,8 @@ import {
   CONTROL_PLANE_SECRET_ENV,
   FORWARDING_SECRET_ENV,
   ensureForwardingSecret,
+  MCP_GATEWAY_KEY_ENV,
+  ensureMcpGatewayKey,
   ENV_FILE_OVER_SHELL,
   SQL_EDITOR_PASSWORD_ENV,
   ensureControlPlaneSecret,
@@ -106,6 +108,14 @@ const CONTROL_PLANE_SECRET_REQUIRED =
 function forwardingSecretRequired(name: string = FORWARDING_SECRET_ENV): string {
   return `${name}: \${${FORWARDING_SECRET_ENV}:?${FORWARDING_SECRET_ENV} is missing from .env}`
 }
+
+/**
+ * The MCP gateway key as the server and the `mcp` service receive it: required, like the forwarding
+ * secret, since writeSelfHostCompose generates it first. The server admits an MCP token only on a call
+ * the MCP proved with it (Decision-MCP-Token-Passthrough-2026-11-28).
+ */
+const MCP_GATEWAY_KEY_REQUIRED =
+  `${MCP_GATEWAY_KEY_ENV}: \${${MCP_GATEWAY_KEY_ENV}:?${MCP_GATEWAY_KEY_ENV} is missing from .env}`
 
 /**
  * The keyspace password as the db, the server and Kong receive it, when the keyspace requires one
@@ -673,8 +683,9 @@ interface McpServiceInputs {
 
 /**
  * The `mcp` service: the project MCP server, a second binary (`supatype-mcp`) in the same image as
- * `server`. It serves one project, so it is told which. It holds no secret and no database
- * connection: the server checks every token and Studio role for it (`/studio/auth/verify`), lists
+ * `server`. It serves one project, so it is told which. It holds no project secret and no database
+ * connection, only the MCP gateway key it proves its calls with: the server checks every token and
+ * Studio role for it (`/studio/auth/verify`), lists
  * the models (`/studio/models`), and runs every tool call as the caller through its Studio proxy.
  * The public URL gives the MCP its own address (`<url>/mcp`) and the sign-in server's
  * (`<url>/auth/v1`), which it checks each token against. Always generated, and Kong routes `/mcp`
@@ -692,6 +703,8 @@ ${SERVICE_DEFAULTS}
       SUPATYPE_MCP_PUBLIC_URL: ${i.publicApiUrl}
       SUPATYPE_MCP_LISTEN: ":${MCP_LISTEN_PORT}"
       SUPATYPE_MCP_GATEWAY_URL: http://server:9999
+      # Every call to the server is proved with this; the server refuses an MCP token without it.
+      ${MCP_GATEWAY_KEY_REQUIRED}
     depends_on:
       server:
         condition: service_started
@@ -1244,6 +1257,9 @@ ${SERVICE_DEFAULTS}
       PGRST_DB_SCHEMA: "${postgrestSchemas.PGRST_DB_SCHEMA}"
       PGRST_DB_ANON_ROLE: anon
       PGRST_JWT_SECRET: \${JWT_SECRET:?JWT_SECRET is missing from .env}
+      # The audience the server issues sessions with (SUPATYPE_JWT_AUD). A token naming only another
+      # audience, such as an MCP client's, is refused; the API keys name none and still work.
+      PGRST_JWT_AUD: authenticated
       # Also the search path pg_graphql reflects: "api" under tier 2, so GraphQL serves the masked
       # views and never the base tables, and "public" otherwise. Decided by the same tier as above.
       PGRST_DB_EXTRA_SEARCH_PATH: ${postgrestSchemas.PGRST_DB_EXTRA_SEARCH_PATH}
@@ -1431,6 +1447,9 @@ ${keyspaceServerEnv(config, keyspacePasswordFile)}${appEnv}
       SUPATYPE_OAUTH_SERVER_ENABLED: "true"
       SUPATYPE_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: "true"
       SUPATYPE_OAUTH_SERVER_ALLOWED_RESOURCES: ${mcpResourceUrl(publicApiUrl)}
+      # Those tokens name only the MCP, so the server admits one only on the MCP's own routes and
+      # only on a call the mcp service proved with this key. Everywhere else it is refused.
+      ${MCP_GATEWAY_KEY_REQUIRED}
       # The client address the per-client limits (verify, OTP, sign-up, recover, token refresh)
       # count against. Kong writes X-Real-IP from the connection and replaces any the client sent;
       # X-Forwarded-For would keep the client's own text at the front. Unset, no request through
@@ -1813,6 +1832,7 @@ export function writeSelfHostCompose(
   // Before the file that requires it is written, so no stack is ever rendered without one.
   ensureControlPlaneSecret(cwd)
   ensureForwardingSecret(cwd)
+  ensureMcpGatewayKey(cwd)
   // The keyspace password the same way, where the keyspace requires one (N-RB2) and the project
   // keeps it in .env. An existing project gets one on its next dev or up, and compose recreates db
   // and server with it.

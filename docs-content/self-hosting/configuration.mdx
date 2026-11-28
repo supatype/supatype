@@ -62,6 +62,7 @@ because you changed `supatype.config.ts` is not a hand edit and gets no warning.
 | `ANON_KEY` | None | The public API key, a JWT signed with `JWT_SECRET`. `supatype self-host compose up` mints it when it is blank |
 | `SERVICE_ROLE_KEY` | None | The admin API key, minted the same way. Required by the control plane |
 | `SUPATYPE_CONTROL_PLANE_SECRET` | Generated | Shared by the API server and the control plane only. Every `self-host compose` command writes one into `.env` when it is missing |
+| `SUPATYPE_MCP_GATEWAY_KEY` | Generated | Shared by the API server and the MCP service only. The server accepts an MCP client's token only on a call the MCP proved with it, so the token works nowhere but the MCP. Generated the same way |
 | `SUPATYPE_KEYSPACE_PASSWORD` | Generated | The cache's password, required when the cache runs inside Postgres on `supatype/postgres` 17.2.13 or later. Generated the same way. See [Cache](#cache) |
 
 Access tokens expire after 3600 seconds. The generated file fixes this value; `.env` does not

@@ -30,6 +30,7 @@ import {
   givenJwtSecret,
   KEYSPACE_PASSWORD_ENV,
   KEYSPACE_USERNAME,
+  MCP_GATEWAY_KEY_ENV,
   newJwtSecret,
   OBJECT_STORE_ACCESS_KEY_ENV,
   OBJECT_STORE_SECRET_KEY_ENV,
@@ -1631,6 +1632,10 @@ ${CONTROL_PLANE_SECRET_ENV}=${generateControlPlaneSecret()}`)
   sections.push(`# Held by the API server, the gateway and the functions worker. The server believes a client address
 # passed on in a header only on a request that carries it; code in a function never sees it.
 ${FORWARDING_SECRET_ENV}=${generateControlPlaneSecret()}`)
+
+  sections.push(`# Held by the API server and the MCP service only. The server accepts an MCP client's token only on
+# a call the MCP service proved with it, so the token is no use anywhere but the MCP.
+${MCP_GATEWAY_KEY_ENV}=${generateControlPlaneSecret()}`)
 
   // Dev wrote it on first start, appended with no comment (0.9.2 release test round 2, R2-S14).
   sections.push(`# The cache's password when the cache runs in Postgres (pg_keyspace): the keyspace user

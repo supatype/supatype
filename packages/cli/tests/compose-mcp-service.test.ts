@@ -45,11 +45,25 @@ describe("compose mcp service", () => {
     expect(mcp).not.toContain("SUPATYPE_MCP_RESOURCE_URL")
   })
 
-  it("holds no secret and no database: the server checks every token", () => {
+  it("holds no project secret and no database: the server checks every token", () => {
     for (const name of ["JWT_SECRET", "DATABASE_URL", "SITE_URL", "MANIFEST_PATH", "SERVICE_ROLE"]) {
       expect(mcp).not.toContain(name)
     }
     expect(mcp).not.toContain("volumes:")
+  })
+
+  // Decision-MCP-Token-Passthrough-2026-11-28: the server admits an MCP token only on a call the MCP
+  // proved with this key, so the MCP and the server read the same generated value from .env.
+  it("proves its calls to the server with the MCP gateway key the server holds too", () => {
+    const required = "SUPATYPE_MCP_GATEWAY_KEY: ${SUPATYPE_MCP_GATEWAY_KEY:?SUPATYPE_MCP_GATEWAY_KEY is missing from .env}"
+    expect(mcp).toContain(required)
+    expect(server).toContain(required)
+  })
+
+  it("has PostgREST accept only the server's user audience, so an MCP token is refused on the data API", () => {
+    const postgrest = all.get("postgrest") ?? ""
+    expect(postgrest).toContain("PGRST_JWT_AUD: authenticated")
+    expect(server).toContain("SUPATYPE_JWT_AUD: authenticated")
   })
 
   it("starts after the server and waits for nothing else", () => {

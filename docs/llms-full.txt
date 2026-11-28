@@ -4120,6 +4120,8 @@ Cursor, in `.cursor/mcp.json`:
 
 The first time the agent connects, it opens your browser at the project's approval page, `/studio/oauth/consent` on the API URL. Sign in with your Studio login and choose Approve. The agent then holds a token for that project's MCP endpoint and nothing else.
 
+That token works only through the MCP. Sent straight to the project's API, its auth routes or Studio, it is refused, so a leaked token cannot skip the MCP's tools, limits and audit. The MCP proves each call it makes to the API server with a key only the two of them hold: `SUPATYPE_MCP_GATEWAY_KEY`, which a self-hosted stack generates into `.env` (see [Configuration](https://www.supatype.com/docs/self-hosting/configuration.html)). Agent sign-in checks are reused for up to 10 seconds; removing someone's Studio role still stops their data calls at once.
+
 Only Studio members can use it. If you have no Studio role in the project, the agent's calls are refused. Give someone a role as described in [Studio roles](https://www.supatype.com/docs/studio-roles.html#grant).
 
 #### What each role can do

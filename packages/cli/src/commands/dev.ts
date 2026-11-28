@@ -778,6 +778,8 @@ export function registerDev(program: Command): void {
           PGRST_SERVER_PORT: postgrestPort,
           PGRST_SERVER_HOST: "127.0.0.1",
           PGRST_JWT_SECRET: serverEnv["SUPATYPE_JWT_SECRET"] ?? "",
+          // As on a compose stack: a token naming only another audience (an MCP client's) is refused.
+          PGRST_JWT_AUD: serverEnv["SUPATYPE_JWT_AUD"] ?? "authenticated",
           PGRST_LOG_LEVEL: "warn",
           // The caller marker after-hooks read from the change log, as on a compose stack.
           ...postgrestHookActorEnv(config),

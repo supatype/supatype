@@ -112,6 +112,9 @@ exports[`self-host auth output is pinned > compose server environment 1`] = `
       SUPATYPE_OAUTH_SERVER_ENABLED: "true"
       SUPATYPE_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: "true"
       SUPATYPE_OAUTH_SERVER_ALLOWED_RESOURCES: \${API_EXTERNAL_URL:-http://localhost:\${SUPATYPE_KONG_PORT:-18473}}/mcp
+      # Those tokens name only the MCP, so the server admits one only on the MCP's own routes and
+      # only on a call the mcp service proved with this key. Everywhere else it is refused.
+      SUPATYPE_MCP_GATEWAY_KEY: \${SUPATYPE_MCP_GATEWAY_KEY:?SUPATYPE_MCP_GATEWAY_KEY is missing from .env}
       # The client address the per-client limits (verify, OTP, sign-up, recover, token refresh)
       # count against. Kong writes X-Real-IP from the connection and replaces any the client sent;
       # X-Forwarded-For would keep the client's own text at the front. Unset, no request through
