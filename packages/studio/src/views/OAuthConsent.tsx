@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useCallback, useEffect, useState } from "react"
-import { Button, Card } from "../components/ui.js"
+import { ConsentNotice, ConsentPage, ConsentRefused } from "../components/ConsentPage.js"
 import { OAuthConsentCard, type ConsentSummaryData } from "../components/OAuthConsentCard.js"
 import { browserNavigation } from "../lib/browser-navigation.js"
 import {
@@ -68,14 +68,6 @@ function useLookup(connection: ConsentConnection, authorizationId: string): [Pha
   return [phase, setPhase, () => setAttempt((n) => n + 1)]
 }
 
-function Page({ children }: { children: React.ReactNode }): React.ReactElement {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12">
-      <Card className="w-full max-w-md space-y-4 p-6">{children}</Card>
-    </div>
-  )
-}
-
 interface AskProps {
   request: ConsentRequest
   projectName: string
@@ -92,38 +84,9 @@ function Ask({ request, projectName, onAnswer }: AskProps): React.ReactElement {
     redirectDisplay: "address",
   }
   return (
-    <Page>
+    <ConsentPage>
       <OAuthConsentCard summary={summary} onAnswer={onAnswer} />
-    </Page>
-  )
-}
-
-function Refused({ error, onRetry, onSignOut }: { error: ConsentError; onRetry(): void; onSignOut(): void }): React.ReactElement {
-  return (
-    <Page>
-      <h1 className="text-lg font-semibold text-foreground">This request cannot be completed</h1>
-      <p className="text-sm text-destructive-text" role="alert">
-        {error.message}
-      </p>
-      <div className="flex gap-2">
-        <Button type="button" size="md" className="flex-1 justify-center" onClick={onSignOut}>
-          Sign out
-        </Button>
-        <Button type="button" variant="primary" size="md" className="flex-1 justify-center" onClick={onRetry}>
-          Try again
-        </Button>
-      </div>
-    </Page>
-  )
-}
-
-/** The page when its address names no request: nothing to look up, so it says so. */
-export function OAuthConsentMissing(): React.ReactElement {
-  return (
-    <Page>
-      <h1 className="text-lg font-semibold text-foreground">No request to approve</h1>
-      <p className="text-sm text-muted-foreground">This page is opened by an application asking to connect. Start the connection from that application.</p>
-    </Page>
+    </ConsentPage>
   )
 }
 
@@ -144,10 +107,6 @@ export function OAuthConsent({ request, onSignOut }: OAuthConsentProps): React.R
     [connection, authorizationId, setPhase],
   )
   if (phase.kind === "ask") return <Ask request={phase.request} projectName={projectName} onAnswer={answer} />
-  if (phase.kind === "refused") return <Refused error={phase.error} onRetry={retry} onSignOut={signOut} />
-  return (
-    <Page>
-      <p className="text-center text-sm text-muted-foreground">{phase.kind === "leaving" ? "Sending you back to the app..." : "Checking this request..."}</p>
-    </Page>
-  )
+  if (phase.kind === "refused") return <ConsentRefused message={phase.error.message} onRetry={retry} onSignOut={signOut} />
+  return <ConsentNotice text={phase.kind === "leaving" ? "Sending you back to the app..." : "Checking this request..."} />
 }

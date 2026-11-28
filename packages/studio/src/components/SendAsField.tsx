@@ -1,7 +1,7 @@
 import React from "react"
 import type { SendAsState } from "../hooks/useSendAs.js"
 import { isSendAs, SEND_AS_LABELS } from "../lib/send-as.js"
-import { LinkAccountForm } from "./LinkAccountPrompt.js"
+import { AdminLinkAccountForm } from "./LinkAccountPrompt.js"
 import { Input, Select } from "./ui.js"
 
 /**
@@ -34,7 +34,7 @@ export function SendAsField({ sendAs }: { sendAs: SendAsState }): React.ReactEle
           className="font-mono text-xs"
         />
       ) : null}
-      {sendAs.needsLink ? <LinkAccountForm heading="Link your account to send as yourself" /> : null}
+      {sendAs.needsLink ? <AdminLinkAccountForm heading="Link your account to send as yourself" /> : null}
     </div>
   )
 }
