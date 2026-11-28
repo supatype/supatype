@@ -182,7 +182,7 @@ export function registerAdmin(program: Command): void {
         const role = opts.role
         assertStudioRole(role)
 
-        info(`Creating admin user: ${email} (role: ${role})...`)
+        info(creatingUserNotice(email, role))
 
         const compose =
           opts.connection === undefined ? resolveDockerComposeContext(cwd, config) : null
@@ -537,6 +537,11 @@ export function clearAdminSeedPassword(cwd: string): void {
   if (wasSet) {
     info(`Removed ${ADMIN_PASSWORD_ENV} from .env: it only seeds the first admin user, and that user now exists. Keep the password somewhere safe; to add another admin run: supatype admin create-user`)
   }
+}
+
+/** What `create-user` says before it creates the user: only an admin is called an admin. */
+export function creatingUserNotice(email: string, role: string): string {
+  return `Creating ${role === "admin" ? "admin" : "Studio"} user: ${email} (role: ${role})...`
 }
 
 /** What `create-user` says once the user exists: only an admin is called an admin. */
