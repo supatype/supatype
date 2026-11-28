@@ -2114,16 +2114,105 @@ function resolveModelOptions(
   )
 }
 
+/** A model's `membership` declaration, as the engine reads it from the model options. */
+interface ParsedMembership {
+  user: string
+  group: string
+  role?: string
+  roles?: string[]
+}
+
 interface MetaLiteral {
   tableName?: string
   label?: string
   labelPlural?: string
+  membership?: ParsedMembership
   singleton?: boolean
   timestamps?: boolean
   softDelete?: boolean
   autoLocalize?: boolean
   versions?: ParsedVersions
   searchable?: string[]
+}
+
+const MEMBERSHIP_KEYS = ["user", "group", "role", "roles"] as const
+
+/** One `membership` column name, which is rendered as a SQL identifier, so it must be one. */
+function membershipColumn(node: ts.TypeNode, key: string, model: string): string {
+  const value = literalStringType(node)
+  if (value === null || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) {
+    throw new Error(`Model "${model}": \`membership.${key}\` must be a column name as a string literal.`)
+  }
+  return value
+}
+
+/** `roles: ["member", "writer", "admin"]`, lowest rank first: non-empty, no repeats, no quotes. */
+function membershipRoles(node: ts.TypeNode, model: string): string[] {
+  if (!ts.isTupleTypeNode(node)) {
+    throw new Error(
+      `Model "${model}": \`membership.roles\` must be a tuple of role names, lowest rank first, ` +
+        `as in \`roles: ["member", "admin"]\`.`,
+    )
+  }
+  const roles = node.elements.map((element) => {
+    const role = literalStringType(element)
+    if (role === null || role === "" || /['"]/.test(role)) {
+      throw new Error(
+        `Model "${model}": \`membership.roles\` takes non-empty string literals without quote characters.`,
+      )
+    }
+    return role
+  })
+  if (roles.length === 0) {
+    throw new Error(`Model "${model}": \`membership.roles\` needs at least one role.`)
+  }
+  if (new Set(roles).size !== roles.length) {
+    throw new Error(`Model "${model}": \`membership.roles\` lists a role more than once.`)
+  }
+  return roles
+}
+
+/** The `membership` members of a model's meta, by key. */
+function membershipMembers(node: ts.TypeLiteralNode): Map<string, ts.TypeNode> {
+  const found = new Map<string, ts.TypeNode>()
+  for (const member of node.members) {
+    if (!ts.isPropertySignature(member) || !member.type) continue
+    const key = getPropertyName(member.name)
+    if (key !== null && (MEMBERSHIP_KEYS as readonly string[]).includes(key)) found.set(key, member.type)
+  }
+  return found
+}
+
+/**
+ * Read a model's `membership` block. `user` and `group` are required; `role` and `roles` come
+ * together, because a role column with no ranking cannot be compared and a ranking with no column
+ * has nothing to rank.
+ */
+function parseMembership(node: ts.TypeNode, model: string): ParsedMembership {
+  if (!ts.isTypeLiteralNode(node)) {
+    throw new Error(
+      `Model "${model}": \`membership\` must be an object, as in ` +
+        `\`membership: { user: "user_id", group: "org_id" }\`.`,
+    )
+  }
+  const found = membershipMembers(node)
+  const user = found.get("user")
+  const group = found.get("group")
+  if (user === undefined) throw new Error(`Model "${model}": \`membership\` needs a \`user\` column.`)
+  if (group === undefined) throw new Error(`Model "${model}": \`membership\` needs a \`group\` column.`)
+  const role = found.get("role")
+  const roles = found.get("roles")
+  if ((role === undefined) !== (roles === undefined)) {
+    throw new Error(`Model "${model}": \`membership.role\` and \`membership.roles\` go together, give both or neither.`)
+  }
+  return {
+    user: membershipColumn(user, "user", model),
+    group: membershipColumn(group, "group", model),
+    ...(role !== undefined && roles !== undefined && {
+      role: membershipColumn(role, "role", model),
+      roles: membershipRoles(roles, model),
+    }),
+  }
 }
 
 function parseMetaLiteral(
@@ -2158,6 +2247,8 @@ function parseMetaLiteral(
     } else if (key === "versions") {
       const versions = parseVersions(member.type, sourceFile, resolveCtx, modelName)
       if (versions !== undefined) result.versions = versions
+    } else if (key === "membership") {
+      result.membership = parseMembership(member.type, modelName)
     } else if (key === "tableName" || key === "label" || key === "labelPlural") {
       const text = literalStringType(member.type)
       if (text !== null) result[key] = text
@@ -2221,6 +2312,7 @@ function parseModelMeta(
   if (literal.versions !== undefined) options.versions = literal.versions
   if (literal.label !== undefined) options.label = literal.label
   if (literal.labelPlural !== undefined) options.labelPlural = literal.labelPlural
+  if (literal.membership !== undefined) options.membership = literal.membership
 
   const access = parseModelAccess(metaArg, sourceFile, modelName, fields, resolveCtx)
   if (literal.versions !== undefined) assertVersionsWithoutFieldRules(access, modelName)
@@ -2395,6 +2487,7 @@ const CONSTRAINT_FORBIDDEN_OPERANDS: Record<string, string> = {
   fromNow: "a constraint cannot read the clock",
   rows: "a CHECK constraint cannot query another table",
   exists: "a CHECK constraint cannot query another table",
+  memberOf: "a CHECK constraint cannot query the members table",
 }
 
 /**
@@ -3094,6 +3187,7 @@ const ACCESS_RULE_FORMS = {
   NotNull: "NotNull<operand>",
   Exists: "Exists<source>",
   In: 'In<"column", source>',
+  MemberOf: 'MemberOf<"column", "minRole"?, "table"?>',
   BucketPublic: "BucketPublic",
   BucketPrivate: "BucketPrivate",
   BucketLoggedIn: "BucketLoggedIn",
@@ -3361,10 +3455,45 @@ function parseAccessRule(
         source: parseMembershipSource(args[1]!, sourceFile, resolveCtx),
       }
     }
+    case "MemberOf":
+      return parseMemberOfRule(typeNode.typeArguments ?? [])
     default: {
       const unhandled: never = ref
       throw new Error(unknownAccessRuleMessage(unhandled))
     }
+  }
+}
+
+/** A `MemberOf<>` optional argument: absent, `never` (the type's own default), or a string literal. */
+function optionalMemberOfArg(node: ts.TypeNode | undefined, what: string): string | undefined {
+  if (node === undefined || node.kind === ts.SyntaxKind.NeverKeyword) return undefined
+  const value = literalStringType(node)
+  if (value === null) {
+    throw new Error(`\`MemberOf<>\` needs the ${what} as a string literal.`)
+  }
+  if (/['"]/.test(value)) {
+    throw new Error(`The ${what} "${value}" in \`MemberOf<>\` contains a quote character.`)
+  }
+  return value
+}
+
+/** `MemberOf<"org_id", "writer", "org_members">`: the group column, then a minimum role and the members table. */
+function parseMemberOfRule(args: readonly ts.TypeNode[]): Record<string, unknown> {
+  if (args.length > 3) {
+    throw new Error(
+      "`MemberOf<>` takes at most three arguments: the column, a minimum role and the members table, " +
+        'as in `MemberOf<"org_id", "writer">`.',
+    )
+  }
+  const column = stringLiteralArg(args[0], "MemberOf", "column")
+  const minRole = optionalMemberOfArg(args[1], "minimum role")
+  const hasTable = optionalMemberOfArg(args[2], "members table") !== undefined
+  const table = hasTable ? stringLiteralArg(args[2], "MemberOf", "members table") : undefined
+  return {
+    type: "memberOf",
+    column,
+    ...(minRole !== undefined && { minRole }),
+    ...(table !== undefined && { table }),
   }
 }
 

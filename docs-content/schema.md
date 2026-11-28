@@ -211,6 +211,7 @@ An operation with no rule is denied. A model with no `access` at all is not reac
 | `Eq`, `Neq`, `Gt`, `Gte`, `Lt`, `Lte`, `Like` | A comparison, such as `Lte<"published_at", Now>` |
 | `In<"site_id", Rows<"user_sites", "site_id", Eq<"user_id", AuthUid>>>` | The column's value is in the set: rows of another table, `Values<["draft", "review"]>`, or a claim holding an array |
 | `Exists<Rows<...>>` | The set is not empty, whatever the row holds |
+| `MemberOf<"org_id", "writer">` | The caller belongs to the group in that column, at that role or above. Declare the members table once with `membership`; see [Access rules](/docs/schema/access-rules.html#team-membership-with-memberof) |
 
 In a comparison, a plain string names a column. Wrap a constant in `Literal<>`. `Now`, `AuthUid` and `Claim<"app_metadata.plan">` are also available. `IsNull<"col">` and `NotNull<"col">` test for null.
 
