@@ -181,6 +181,9 @@ function snakeCaseUser(user: Record<string, unknown>, accessToken: string): Reco
   return normalized
 }
 
+/** Which sessions a sign-out ends: all of the user's, this device's only, or all but this one. */
+export type SignOutScope = "global" | "local" | "others"
+
 export class AuthClient {
   private readonly urlSource: Deferred<string>
   private readonly baseHeadersSource: Deferred<Record<string, string>>
@@ -800,9 +803,16 @@ export class AuthClient {
     return { data: {}, error: await this._parseError(res) }
   }
 
-  async signOut(): Promise<{ error: SupatypeError | null }> {
+  /**
+   * Ends the session on the server and clears it here. With no `scope` the server applies
+   * `global`, which ends every session the user has. `local` ends only this one and `others`
+   * ends all but this one.
+   */
+  async signOut(options?: { scope?: SignOutScope | undefined }): Promise<{ error: SupatypeError | null }> {
     if (this.currentSession !== null) {
-      await this.send(`${this.url}/logout`, {
+      const scope = options?.scope
+      const query = scope !== undefined ? `?scope=${scope}` : ""
+      await this.send(`${this.url}/logout${query}`, {
         method: "POST",
         headers: {
           ...this.baseHeaders,
