@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { isArrayOf, isString } from "@supatype/shared"
+import type { DiffStep } from "../src/commands/diff.js"
 import type { DiffResult } from "../src/engine-client.js"
+import { expectShape } from "./support/json.js"
 import { fixtureProject } from "./support/mcp-fixture.js"
+
+const isDiffStep = (value: unknown): value is DiffStep => typeof value === "function"
 
 const diffProject = vi.hoisted(() => vi.fn())
 const generateTypes = vi.hoisted(() => vi.fn())
@@ -44,7 +49,7 @@ describe("get_schema", () => {
 
 describe("diff", () => {
   const plan = (risk: "safe" | "destructive"): DiffResult => ({
-    operations: [{ type: "drop_column", risk } as unknown as DiffResult["operations"][number]],
+    operations: [{ type: "drop_column", risk }],
     warnings: ["careful"],
   })
 
@@ -60,7 +65,7 @@ describe("diff", () => {
   it("runs every step silently, with no spinner", async () => {
     diffProject.mockResolvedValue({ diff: plan("safe"), target: { mode: "local", environment: "local" } })
     expect((await getDiff("/p")).destructive).toBe(false)
-    const step = diffProject.mock.calls[0]?.[2] as <T>(message: string, task: () => Promise<T>) => Promise<T>
+    const step = expectShape(diffProject.mock.calls[0]?.[2], isDiffStep)
     await expect(step("Computing diff", async () => 7)).resolves.toBe(7)
   })
 })
@@ -88,7 +93,7 @@ describe("logs", () => {
   it("asks for a bounded tail and never follows", async () => {
     askDocker.mockResolvedValue(answered)
     const report = await getLogs("/p", { service: "db", since: "10m", tail: 50 })
-    const args = askDocker.mock.calls[0]?.[0] as string[]
+    const args = expectShape(askDocker.mock.calls[0]?.[0], isArrayOf(isString))
     expect(args).toEqual(expect.arrayContaining(["logs", "--tail", "50", "--since", "10m", "db"]))
     expect(args).not.toContain("--follow")
     expect(report.output).toBe("db  | ready\n")

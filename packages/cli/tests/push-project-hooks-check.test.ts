@@ -3,11 +3,15 @@ import { createServer, type IncomingMessage, type Server } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { DeployTarget } from "../src/resolve-target.js"
+import { requireTarget } from "./support/deploy-target.js"
+import type { ProjectDiff } from "../src/commands/diff.js"
 import { projectConfig } from "./support/project-config.js"
+import { emptyAst } from "./support/schema-ast.js"
 import { portOf } from "./support/ports.js"
 
 const calls = vi.hoisted(() => [] as string[])
-const targetRef = vi.hoisted(() => ({ current: undefined as unknown }))
+const targetRef = vi.hoisted(() => ({ current: undefined as DeployTarget | undefined }))
 
 vi.mock("../src/resolve-target.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/resolve-target.js")>()
@@ -91,7 +95,7 @@ afterEach(() => {
   process.exitCode = undefined
 })
 
-const project = () => ({ diff: { operations: [] }, target: targetRef.current, cwd, config: projectConfig(), ast: { models: [] } }) as never
+const project = (): ProjectDiff => ({ diff: { operations: [] }, target: requireTarget(targetRef.current), cwd, config: projectConfig(), ast: emptyAst() })
 const apply = () => defaultPushDeps.apply(project(), { force: false, env: "staging" })
 
 describe("the MCP push and the hooks check", () => {

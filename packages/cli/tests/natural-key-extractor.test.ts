@@ -1,10 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { isJsonObject } from "@supatype/shared"
 import { afterEach, describe, expect, it } from "vitest"
 import { generateInsertType, generateRowType } from "../src/augmentation-generator.js"
 import type { FieldAstV2 } from "../src/schema-ast-v2.js"
 import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { expectShape } from "./support/json.js"
 
 // NaturalKey<T>: a typed primary key that is declared to never change. On the wire it is the same
 // field as PrimaryKey<T> plus naturalKey: true.
@@ -36,7 +38,7 @@ describe("NaturalKey", () => {
     expect(fields["code"]).toMatchObject({ primaryKey: true, required: true, naturalKey: true })
     expect(fields["other"]).toMatchObject({ primaryKey: true, required: true })
     expect(fields["other"]).not.toHaveProperty("naturalKey")
-    const { naturalKey: _drop, ...rest } = fields["code"] as Record<string, unknown>
+    const { naturalKey: _drop, ...rest } = expectShape(fields["code"], isJsonObject)
     expect(rest).toEqual(fields["other"])
   })
 

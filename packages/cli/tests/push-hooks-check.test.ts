@@ -1,10 +1,12 @@
 import { createServer, type IncomingMessage, type Server } from "node:http"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { DeployTarget } from "../src/resolve-target.js"
+import { requireTarget } from "./support/deploy-target.js"
 import { projectConfig } from "./support/project-config.js"
 import { portOf } from "./support/ports.js"
 
 const calls = vi.hoisted(() => [] as string[])
-const targetRef = vi.hoisted(() => ({ current: undefined as unknown }))
+const targetRef = vi.hoisted(() => ({ current: undefined as DeployTarget | undefined }))
 
 vi.mock("../src/resolve-target.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/resolve-target.js")>()
@@ -111,7 +113,7 @@ describe("what the person sees when the check refuses", () => {
   it("push: both lines are on stderr, together", async () => {
     const { checkHooksBeforeSchema } = await import("../src/commands/push.js")
     const { err, out } = await streamsOfRefusedPush(() =>
-      checkHooksBeforeSchema(process.cwd(), projectConfig(), targetRef.current as never, { models: [] }),
+      checkHooksBeforeSchema(process.cwd(), projectConfig(), requireTarget(targetRef.current), { models: [] }),
     )
     expect(err).toContain("Staging allows 20 hooks.")
     expect(err).toContain("Nothing was changed.")

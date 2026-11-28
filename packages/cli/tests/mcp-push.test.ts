@@ -1,22 +1,29 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
+import { isArrayOf, isShape, isString, isUnknown } from "@supatype/shared"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EngineError, type DiffResult } from "../src/engine-client.js"
 import { createMcpServer, keepStdoutForProtocol } from "../src/mcp/server.js"
 import { DatabaseNotReady, isProductionTarget, pushProject, type PushDeps, type PushOutcome } from "../src/push-project.js"
 import { fixtureProject } from "./support/mcp-fixture.js"
+import { projectConfig } from "./support/project-config.js"
+import { emptyAst } from "./support/schema-ast.js"
+import { expectShape } from "./support/json.js"
 
 type Project = Awaited<ReturnType<PushDeps["diff"]>>
 
 const plan = (risk: "safe" | "destructive"): DiffResult => ({
-  operations: [{ type: "drop_column", risk } as unknown as DiffResult["operations"][number]],
+  operations: [{ type: "drop_column", risk }],
   warnings: ["careful"],
 })
 
 /** A diff of `risk` read from `target`, as `diffProject` answers it. */
 function projectDiff(risk: "safe" | "destructive", target: Project["target"]): Project {
-  return { diff: plan(risk), target, cwd: "/p", config: {} as Project["config"], ast: {} as Project["ast"] }
+  return { diff: plan(risk), target, cwd: "/p", config: projectConfig(), ast: emptyAst() }
 }
+
+const isStatus = isShape({ status: isString })
+const isRefusal = isShape({ status: isString, reason: isString, flag: isString, operations: isArrayOf(isUnknown) })
 
 const LOCAL = { mode: "local", environment: "local" } as const
 const PRODUCTION = { mode: "cloud", environment: "production" } as const
@@ -179,7 +186,7 @@ describe("push over the protocol", () => {
     open = await connect(fixtureProject(), fakes(projectDiff("destructive", LOCAL)).deps)
     const result = await open.callTool({ name: "push", arguments: {} })
     expect(result["isError"]).toBeFalsy()
-    const content = result["structuredContent"] as { status: string; reason: string; flag: string; operations: unknown[] }
+    const content = expectShape(result["structuredContent"], isRefusal)
     expect(content).toMatchObject({ status: "refused", reason: "destructive", flag: "confirmDestructive" })
     expect(content.operations).toHaveLength(1)
   })
@@ -188,7 +195,7 @@ describe("push over the protocol", () => {
     const { deps, apply } = fakes(projectDiff("destructive", LOCAL))
     open = await connect(fixtureProject(), deps)
     const result = await open.callTool({ name: "push", arguments: { confirmDestructive: true } })
-    expect((result["structuredContent"] as { status: string }).status).toBe("applied")
+    expect(expectShape(result["structuredContent"], isStatus).status).toBe("applied")
     expect(apply).toHaveBeenCalledWith(expect.anything(), { force: true })
   })
 

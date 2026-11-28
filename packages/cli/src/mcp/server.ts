@@ -8,6 +8,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js"
+import { parseJsonObject } from "@supatype/shared"
 import { z } from "zod"
 import { cliPackageVersion } from "../cli-package-version.js"
 import { errorMessage } from "../error-message.js"
@@ -25,7 +26,9 @@ interface ToolReply {
 
 /** A tool's data as a reply. Structured content is an object; the text is the same data. */
 function ok(data: object): ToolReply {
-  const structured = JSON.parse(JSON.stringify(data)) as Record<string, unknown>
+  const parsed = parseJsonObject(JSON.stringify(data))
+  if (!parsed.ok) throw new Error("A tool answered something that is not a JSON object.")
+  const structured = parsed.value
   return { content: [{ type: "text", text: JSON.stringify(structured, null, 2) }], structuredContent: structured }
 }
 

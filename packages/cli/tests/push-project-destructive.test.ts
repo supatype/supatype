@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest"
 import type { DiffResult } from "../src/engine-client.js"
 import { pushProject, type PushDeps } from "../src/push-project.js"
+import { projectConfig } from "./support/project-config.js"
+import { emptyAst } from "./support/schema-ast.js"
 
 type Project = Awaited<ReturnType<PushDeps["diff"]>>
 
 const LOCAL = { mode: "local", environment: "local" } as const
 
 const dangerOnly: DiffResult = {
-  operations: [{ type: "alter_column", risk: "danger", warning: "narrows a column" } as unknown as DiffResult["operations"][number]],
+  operations: [{ type: "alter_column", risk: "danger", warning: "narrows a column" }],
 }
 
 const reconcileOnly: DiffResult = {
@@ -16,7 +18,7 @@ const reconcileOnly: DiffResult = {
 }
 
 function project(diff: DiffResult): Project {
-  return { diff, target: LOCAL, cwd: "/p", config: {} as Project["config"], ast: {} as Project["ast"] }
+  return { diff, target: LOCAL, cwd: "/p", config: projectConfig(), ast: emptyAst() }
 }
 
 describe("push: what counts as destructive", () => {
