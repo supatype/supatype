@@ -293,6 +293,7 @@
         <tr><td><code>Eq</code>, <code>Neq</code>, <code>Gt</code>, <code>Gte</code>, <code>Lt</code>, <code>Lte</code>, <code>Like</code></td><td>A comparison, such as <code>Lte&lt;"published_at", Now&gt;</code></td></tr>
         <tr><td><code>In&lt;"site_id", Rows&lt;"user_sites", "site_id", Eq&lt;"user_id", AuthUid&gt;&gt;&gt;</code></td><td>The column's value is in the set: rows of another table, <code>Values&lt;["draft", "review"]&gt;</code>, or a claim holding an array</td></tr>
         <tr><td><code>Exists&lt;Rows&lt;...&gt;&gt;</code></td><td>The set is not empty, whatever the row holds</td></tr>
+        <tr><td><code>MemberOf&lt;"org_id", "writer"&gt;</code></td><td>The caller belongs to the group in that column, at that role or above. Declare the members table once with <code>membership</code>; see <a href="/docs/schema/access-rules.html#team-membership-with-memberof">Access rules</a></td></tr>
       </tbody>
     </table></div>
     <p>In a comparison, a plain string names a column. Wrap a constant in <code>Literal&lt;&gt;</code>. <code>Now</code>, <code>AuthUid</code> and <code>Claim&lt;"app_metadata.plan"&gt;</code> are also available. <code>IsNull&lt;"col"&gt;</code> and <code>NotNull&lt;"col"&gt;</code> test for null.</p>
