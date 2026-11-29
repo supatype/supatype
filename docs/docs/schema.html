@@ -151,6 +151,7 @@
         <tr><td><code>autoLocalize: true</code></td><td>Makes copy fields localized by default. Wrap one in <code>NotLocalized&lt;&gt;</code> to opt out</td></tr>
         <tr><td><code>hooks</code>, <code>validate</code></td><td>Runs an edge function before or after an API write, or to check one field. They do not run for direct SQL or seeds</td></tr>
         <tr><td><code>cache</code></td><td>Says how reads of the model may be cached</td></tr>
+        <tr><td><code>mcp</code></td><td>Opts the model in to the <a href="/docs/mcp.html#app">app MCP</a>, so the people who use your app can reach it through their agent: a <code>description</code>, the <code>expose</code>d operations, an optional <code>toolPrefix</code> and <code>fields</code>. A model with no <code>mcp</code> block has no MCP tools</td></tr>
       </tbody>
     </table></div>
     <p>An index is <code>{ fields: ["a", "b"] }</code>, with <code>unique: true</code> and <code>name</code> if you need them. <code>using</code> picks the method: <code>"btree"</code> (the default), <code>"gin"</code>, <code>"gist"</code>, <code>"hnsw"</code> or <code>"brin"</code>. An <code>"hnsw"</code> index is for <code>Vector</code> fields only. Its <code>distance</code> is <code>"cosine"</code> (the default), <code>"l2"</code> or <code>"innerProduct"</code>. A <code>distance</code> on any other index is refused.</p>

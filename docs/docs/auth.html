@@ -315,6 +315,29 @@ window.location.assign(data.url)
 }</pre></div>
     <p><code>AuthGate</code> renders its children only when there is a session, and <code>fallback</code> otherwise. The native <code>OAuthButton</code> uses PKCE and opens the provider in <code>expo-web-browser</code>. Wrap the tree in <code>AuthThemeProvider</code> to change colours and spacing.</p>
 
+    <h2 id="mcp-keys">MCP connections and keys</h2>
+    <p>The auth server is also the sign-in for your app's <a href="/docs/mcp.html#app">app MCP</a>: an agent that connects to <code>/mcp/v1</code> is sent to the auth server to authorize, and the person who approves it is one of your users. Nothing here needs a Studio role.</p>
+
+    <h3 id="mcp-consent">The approval page</h3>
+    <p>The auth server serves a default approval page at <code>/auth/v1/oauth/consent</code> on the project's API URL. It signs the person in with the sign-in methods the project has switched on, shows which agent is asking and the address it will return to, and shows whether the agent may only read or also write (the <code>mcp:read</code> and <code>mcp:write</code> scopes). Approve or Deny sends the person back to the agent. The page is the same on a self-hosted stack and on Supatype Cloud.</p>
+    <p>To approve on your own domain, set <code>mcp.app.consentUrl</code> in <code>supatype.config.ts</code> and the auth server sends app MCP approvals there instead. Studio's own MCP approvals keep going to Studio's page. See <a href="/docs/mcp.html#app-signin">Sign-in and approval</a> for the setting.</p>
+    <p>A page of your own does three things: it reads the approval request the auth server hands it, signs the person in if they are not, and posts their choice. <code>&lt;McpConsent /&gt;</code> in <code>@supatype/react</code> does all three, and the same calls are available as <code>auth.oauth</code> in <code>@supatype/client</code>: <code>getAuthorization(id)</code>, <code>approve(id)</code> and <code>deny(id)</code>, for an app that is not React.</p>
+
+    <h3 id="mcp-grants">Connected agents</h3>
+    <p>A signed-in user can list the agents they have approved and cut one off. <code>auth.oauth.listGrants()</code> returns them and <code>auth.oauth.revokeGrant(clientId)</code> removes one. A revoked agent holds a token for at most 10 more minutes, and its refresh token stops working at once.</p>
+
+    <h3 id="mcp-user-keys">Per-user keys</h3>
+    <p>A user who wants to connect a script, or an agent that has no browser, can make a key instead. The user's own session calls these routes on the auth server:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Route</th><th scope="col">Does</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /auth/v1/user/mcp-keys</code></td><td>Makes a key from <code>{ "name": "...", "scopes": ["mcp:read"] }</code>. The answer holds the key, which starts with <code>stmcp_</code>. It is shown once and only a hash of it is stored</td></tr>
+        <tr><td><code>GET /auth/v1/user/mcp-keys</code></td><td>Lists the user's keys, with each one's name, scopes, creation time and last use. Never the key itself</td></tr>
+        <tr><td><code>DELETE /auth/v1/user/mcp-keys/{id}</code></td><td>Revokes a key. A revoked key makes no new connections, and one already connected stops within 5 minutes</td></tr>
+      </tbody>
+    </table></div>
+    <p>A key is sent as the bearer token to <code>/mcp/v1</code> and is valid nowhere else: the REST, storage and auth APIs refuse it. The agent acts as the user who made it, under your access rules, and its calls are logged with the key's id as the client. Deleting the user deletes their keys.</p>
+
     <h2 id="config">Configuration</h2>
     <h3>Email delivery</h3>
     <p>Confirmation, magic link and reset emails go through the <code>email</code> block in <code>supatype.config.ts</code>:</p>
@@ -404,6 +427,7 @@ window.location.assign(data.url)
     <a href="#sessions">Sessions and tokens</a>
     <a href="#access">Access rules</a>
     <a href="#ui">Pre-built UI</a>
+    <a href="#mcp-keys">MCP connections and keys</a>
     <a href="#config">Configuration</a>
   </nav>
 </div>

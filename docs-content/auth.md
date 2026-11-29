@@ -256,6 +256,34 @@ export default function App() {
 
 `AuthGate` renders its children only when there is a session, and `fallback` otherwise. The native `OAuthButton` uses PKCE and opens the provider in `expo-web-browser`. Wrap the tree in `AuthThemeProvider` to change colours and spacing.
 
+<h2 id="mcp-keys">MCP connections and keys</h2>
+
+The auth server is also the sign-in for your app's [app MCP](/docs/mcp.html#app): an agent that connects to `/mcp/v1` is sent to the auth server to authorize, and the person who approves it is one of your users. Nothing here needs a Studio role.
+
+<h3 id="mcp-consent">The approval page</h3>
+
+The auth server serves a default approval page at `/auth/v1/oauth/consent` on the project's API URL. It signs the person in with the sign-in methods the project has switched on, shows which agent is asking and the address it will return to, and shows whether the agent may only read or also write (the `mcp:read` and `mcp:write` scopes). Approve or Deny sends the person back to the agent. The page is the same on a self-hosted stack and on Supatype Cloud.
+
+To approve on your own domain, set `mcp.app.consentUrl` in `supatype.config.ts` and the auth server sends app MCP approvals there instead. Studio's own MCP approvals keep going to Studio's page. See [Sign-in and approval](/docs/mcp.html#app-signin) for the setting.
+
+A page of your own does three things: it reads the approval request the auth server hands it, signs the person in if they are not, and posts their choice. `<McpConsent />` in `@supatype/react` does all three, and the same calls are available as `auth.oauth` in `@supatype/client`: `getAuthorization(id)`, `approve(id)` and `deny(id)`, for an app that is not React.
+
+<h3 id="mcp-grants">Connected agents</h3>
+
+A signed-in user can list the agents they have approved and cut one off. `auth.oauth.listGrants()` returns them and `auth.oauth.revokeGrant(clientId)` removes one. A revoked agent holds a token for at most 10 more minutes, and its refresh token stops working at once.
+
+<h3 id="mcp-user-keys">Per-user keys</h3>
+
+A user who wants to connect a script, or an agent that has no browser, can make a key instead. The user's own session calls these routes on the auth server:
+
+| Route | Does |
+| --- | --- |
+| `POST /auth/v1/user/mcp-keys` | Makes a key from `{ "name": "...", "scopes": ["mcp:read"] }`. The answer holds the key, which starts with `stmcp_`. It is shown once and only a hash of it is stored |
+| `GET /auth/v1/user/mcp-keys` | Lists the user's keys, with each one's name, scopes, creation time and last use. Never the key itself |
+| `DELETE /auth/v1/user/mcp-keys/{id}` | Revokes a key. A revoked key makes no new connections, and one already connected stops within 5 minutes |
+
+A key is sent as the bearer token to `/mcp/v1` and is valid nowhere else: the REST, storage and auth APIs refuse it. The agent acts as the user who made it, under your access rules, and its calls are logged with the key's id as the client. Deleting the user deletes their keys.
+
 <h2 id="config">Configuration</h2>
 
 ### Email delivery
