@@ -103,7 +103,7 @@ describe("oauth.getAuthorization", () => {
   it("says so when the answer is not a request it can read", async () => {
     const { client } = signedIn()
     vi.stubGlobal("fetch", fetchReturning({ nothing: true }))
-    expect((await client.oauth.getAuthorization("a")).error?.message).toContain("could not read")
+    expect((await client.oauth.getAuthorization("a")).error?.code).toBe("unreadable_response")
   })
 
   it("refuses without a session and sends nothing", async () => {

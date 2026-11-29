@@ -98,6 +98,7 @@ export type AnyClient = SupatypeClient<AnyDatabase>
 export type { QueryCacheOptions, CacheStatus } from "./query-cache.js"
 export { AuthClient, SSO_PROVIDER, ssoDomain } from "./auth.js"
 export type { SignOutScope } from "./auth.js"
+export { UNREADABLE_RESPONSE } from "./auth-oauth.js"
 export type {
   CreatedMcpKey,
   McpKey,

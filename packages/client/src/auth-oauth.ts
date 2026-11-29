@@ -124,8 +124,11 @@ const isCreatedKeyBody = isShape({
   created_at: optional(isString),
 })
 
+/** The `code` of the error a successful answer of an unexpected shape comes back as. */
+export const UNREADABLE_RESPONSE = "unreadable_response"
+
 function unreadable(): SupatypeError {
-  return new SupatypeError({ message: "The auth server sent an answer this client could not read." })
+  return new SupatypeError({ message: "The auth server sent an answer this client could not read.", code: UNREADABLE_RESPONSE })
 }
 
 function text(source: Record<string, unknown> | undefined, key: string): string {
