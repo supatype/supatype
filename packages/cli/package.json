@@ -36,7 +36,7 @@
     }
   },
   "scripts": {
-    "build": "node ../../scripts/release-images.mjs generate && node ../../scripts/functions-worker-source.mjs generate && node ../../scripts/typescript-libs.mjs generate && tsc --project tsconfig.json && node --input-type=module -e \"import{cpSync,mkdirSync}from'node:fs';const a='dist/assets';mkdirSync(a,{recursive:true});cpSync('assets/supatype-logo-wordmark.ascii.txt',a+'/supatype-logo-wordmark.ascii.txt')\"",
+    "build": "node ../../scripts/release-images.mjs generate && node ../../scripts/functions-worker-source.mjs generate && node ../../scripts/typescript-libs.mjs generate && node ../../scripts/llms-docs.mjs generate && tsc --project tsconfig.json && node --input-type=module -e \"import{cpSync,mkdirSync}from'node:fs';const a='dist/assets';mkdirSync(a,{recursive:true});cpSync('assets/supatype-logo-wordmark.ascii.txt',a+'/supatype-logo-wordmark.ascii.txt')\"",
     "dev": "tsc --project tsconfig.json --watch",
     "typecheck": "tsc --project tests/tsconfig.json --noEmit && tsc --project bin/tsconfig.json",
     "typecheck:tests": "tsc --project tests/tsconfig.json --noEmit",
@@ -52,6 +52,7 @@
     "typescript": "^5"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22",
     "@types/pg": "^8",
@@ -67,6 +68,7 @@
     "semver": "7.8.5",
     "ts-morph": "^28.0.0",
     "tsx": "^4.19.2",
-    "vitest": "^4.0.18"
+    "vitest": "^4.0.18",
+    "zod": "3.25.76"
   }
 }

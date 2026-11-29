@@ -303,6 +303,30 @@ describe("AuthClient.signOut()", () => {
     expect(init.method).toBe("POST")
   })
 
+  it("sends no scope by default, so the server signs out everywhere", async () => {
+    const client = freshClient()
+    vi.stubGlobal("fetch", mockFetch(TOKEN_RESPONSE))
+    await client.signInWithPassword({ email: "a@b.com", password: "pass" })
+
+    const logoutFetch = fetchReturning(null, 204)
+    vi.stubGlobal("fetch", logoutFetch)
+    await client.signOut()
+
+    expect(fetchCall(logoutFetch).url).toBe(`${SUPATYPE_URL}/logout`)
+  })
+
+  it.each(["local", "global", "others"] as const)("sends scope=%s when asked", async (scope) => {
+    const client = freshClient()
+    vi.stubGlobal("fetch", mockFetch(TOKEN_RESPONSE))
+    await client.signInWithPassword({ email: "a@b.com", password: "pass" })
+
+    const logoutFetch = fetchReturning(null, 204)
+    vi.stubGlobal("fetch", logoutFetch)
+    await client.signOut({ scope })
+
+    expect(fetchCall(logoutFetch).url).toBe(`${SUPATYPE_URL}/logout?scope=${scope}`)
+  })
+
   it("clears session after sign out", async () => {
     const client = freshClient()
     vi.stubGlobal("fetch", mockFetch(TOKEN_RESPONSE))

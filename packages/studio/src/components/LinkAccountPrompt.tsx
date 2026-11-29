@@ -24,48 +24,102 @@ export function LinkAccountPrompt({ onLinked = reloadStudio }: { onLinked?: () =
   const { mode, identityLink } = useStudioCapability()
   const rowsOnScreen = useProjectRowsOnScreen()
   if (mode !== "self" || identityLink?.linked !== false || !rowsOnScreen) return null
-  return <LinkAccountForm onLinked={onLinked} />
+  return <AdminLinkAccountForm onLinked={onLinked} />
+}
+
+/** Words the link form shows; each defaults to Studio's own. A host with other wording passes them all. */
+export interface LinkAccountCopy {
+  heading: string
+  description: string
+  submitLabel: string
+  workingLabel: string
+}
+
+const STUDIO_COPY: LinkAccountCopy = {
+  heading: "Link your account to see this project's data",
+  description:
+    "Studio shows you this project's data as its own access rules show it to you. Sign in once with your login for this project, using the same email as your Supatype account.",
+  submitLabel: "Link account",
+  workingLabel: "Linking…",
+}
+
+export interface LinkAccountFormProps {
+  /** Signs in and stores the link. Rejects with the reason it was refused, which the form shows. */
+  link: (email: string, password: string) => Promise<void>
+  copy?: Partial<LinkAccountCopy>
+  /** Adds a Cancel button beside the submit button. */
+  onCancel?: () => void
+  /** `false` drops the surrounding Card, for a host that already puts the form in one. */
+  framed?: boolean
+}
+
+type LinkState = { status: "idle" | "working" } | { status: "error"; message: string }
+
+function useSubmit(link: LinkAccountFormProps["link"]): [LinkState, (email: string, password: string) => void] {
+  const [state, setState] = useState<LinkState>({ status: "idle" })
+  const submit = (email: string, password: string): void => {
+    setState({ status: "working" })
+    link(email, password).then(
+      () => setState({ status: "idle" }),
+      (err: unknown) => setState({ status: "error", message: err instanceof Error ? err.message : "Your account could not be linked" }),
+    )
+  }
+  return [state, submit]
 }
 
 /**
- * The sign-in that links the account. Also shown under "Send as" when a request builder is set to
- * send as the member and they have no link: Cloud refuses that request until they link one.
+ * The sign-in that links an account, with the way it links injected so a host that has no admin
+ * client (Cloud's consent page) can supply its own. Studio's own callers use
+ * `AdminLinkAccountForm`.
  */
-export function LinkAccountForm({
+export function LinkAccountForm({ link, copy, onCancel, framed = true }: LinkAccountFormProps): React.ReactElement {
+  const words = { ...STUDIO_COPY, ...copy }
+  const [state, submitLink] = useSubmit(link)
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const working = state.status === "working"
+
+  function submit(event: React.FormEvent): void {
+    event.preventDefault()
+    submitLink(email.trim(), password)
+  }
+
+  const form = (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-sm font-medium text-foreground">{words.heading}</h2>
+        <p className="mt-1 text-xs text-muted-foreground">{words.description}</p>
+      </div>
+      <Input name="email" type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <Input name="password" type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      {state.status === "error" ? <ErrorBanner message={state.message} /> : null}
+      <div className="flex gap-2">
+        {onCancel !== undefined && (
+          <Button type="button" size="md" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+        <Button type="submit" variant="primary" disabled={working}>
+          {working ? words.workingLabel : words.submitLabel}
+        </Button>
+      </div>
+    </form>
+  )
+  return framed ? <Card className="mb-4 p-4">{form}</Card> : form
+}
+
+/**
+ * The link form wired to this Studio's admin client. Also shown under "Send as" when a request
+ * builder is set to send as the member and they have no link: Cloud refuses that request until
+ * they link one.
+ */
+export function AdminLinkAccountForm({
   onLinked = reloadStudio,
-  heading = "Link your account to see this project's data",
+  heading,
 }: {
   onLinked?: () => void
   heading?: string
 }): React.ReactElement {
-  const { state, link } = useLinkAccount(onLinked)
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-
-  function submit(event: React.FormEvent): void {
-    event.preventDefault()
-    void link(email.trim(), password)
-  }
-
-  return (
-    <Card className="mb-4 p-4">
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <div>
-          <h2 className="text-sm font-medium text-foreground">{heading}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Studio shows you this project's data as its own access rules show it to you. Sign in once with
-            your login for this project, using the same email as your Supatype account.
-          </p>
-        </div>
-        <Input name="email" type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <Input name="password" type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        {state.status === "error" ? <ErrorBanner message={state.message} /> : null}
-        <div>
-          <Button type="submit" variant="primary" disabled={state.status === "working"}>
-            {state.status === "working" ? "Linking…" : "Link account"}
-          </Button>
-        </div>
-      </form>
-    </Card>
-  )
+  const link = useLinkAccount(onLinked)
+  return <LinkAccountForm link={link} {...(heading !== undefined && { copy: { heading } })} />
 }

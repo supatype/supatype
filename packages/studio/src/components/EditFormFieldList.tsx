@@ -14,6 +14,8 @@ export interface EditFormFieldListProps {
   recordSyncKey: string
   slugFollowSource: boolean
   variant?: "default" | "meta"
+  /** The key can be typed here: a new record whose key the database does not fill. */
+  keyEditable?: boolean
   /** Per-field messages from the last refused save, keyed by column. */
   fieldErrors?: Record<string, string>
 }
@@ -28,6 +30,7 @@ export function EditFormFieldList({
   recordSyncKey,
   slugFollowSource,
   variant = "default",
+  keyEditable = false,
   fieldErrors,
 }: EditFormFieldListProps): React.ReactElement {
   return (
@@ -55,7 +58,7 @@ export function EditFormFieldList({
           readOnly={
             variant === "meta" ||
             fieldConfig.readOnly === true ||
-            fieldConfig.name === primaryKey
+            (!keyEditable && fieldConfig.name === primaryKey)
           }
           record={values}
           currentLocale={currentLocale}

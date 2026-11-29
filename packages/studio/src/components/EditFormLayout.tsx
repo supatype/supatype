@@ -19,6 +19,8 @@ export interface EditFormLayoutProps {
   /** When the last save landed; the sidebar says "Saved" beside Save for a moment. */
   savedAt?: number | null
   isCreate?: boolean
+  /** The caller types the key (see `keyIsEntered`), so a create form lets them. */
+  keyEntered?: boolean
   onDuplicate?: () => void
   onDelete?: () => void
   /** Opens the preview slide-over. Rendered in the sidebar, beside the record's other actions. */
@@ -44,6 +46,7 @@ export function EditFormLayout({
   onSave,
   savedAt,
   isCreate,
+  keyEntered,
   onDuplicate,
   onDelete,
   previewAction,
@@ -72,6 +75,7 @@ export function EditFormLayout({
             defaultLocale={defaultLocale}
             recordSyncKey={recordSyncKey}
             slugFollowSource={slugFollowSource}
+            keyEditable={isCreate === true && keyEntered === true}
             {...(fieldErrors !== undefined && { fieldErrors })}
           />
         </form>

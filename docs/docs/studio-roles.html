@@ -82,6 +82,7 @@
       <li><a href="/docs/seeding.html">Seeding</a></li>
       <li><a href="/docs/studio.html">Studio</a></li>
       <li><a href="/docs/studio-roles.html" aria-current="page">Studio roles</a></li>
+      <li><a href="/docs/mcp.html">MCP servers</a></li>
     </ul></div>
     <div><span class="label">OPERATE</span><ul>
       <li><a href="/docs/#deploy-changes">Deploy changes</a></li>
@@ -169,6 +170,7 @@
     <p>Admins and developers work with full access. Studio acts for them as the service role, so your app's access rules and field masks do not apply. An amber "Full access" banner shows while project rows are on screen. Every change is recorded.</p>
     <p>Editors and viewers work in Studio mode. Your app's row rules are skipped, so the Studio role decides which rows they reach. Field rules still apply, so masked columns stay masked. Every change is recorded.</p>
     <p>There is no switch for this on content screens. To see data as an app user would, use <a href="#send-as">Send as</a>.</p>
+    <p>The project MCP, which lets an agent work with a running project's records, acts with the signed-in person's Studio role: a viewer's agent can only read, and only an admin's or developer's agent may ask for full access. See <a href="/docs/mcp.html#project-roles">MCP servers</a>.</p>
 
     <h2 id="masking">Field masking</h2>
     <p>A column with a <a href="/docs/schema.html#field-rules">field rule</a> shows a padlock in Studio:</p>
@@ -229,7 +231,7 @@
 
     <nav class="pn" aria-label="More pages">
       <a href="/docs/studio.html"><small>PREVIOUS</small><span>Studio</span></a>
-      <a href="/docs/deploying-your-frontend.html" class="next"><small>NEXT</small><span>Deploy your frontend</span></a>
+      <a href="/docs/mcp.html" class="next"><small>NEXT</small><span>MCP servers</span></a>
     </nav>
   </main>
 

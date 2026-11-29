@@ -13,16 +13,24 @@ export function registerGenerate(program: Command): void {
     .command("generate")
     .description("Regenerate TypeScript types without running a migration")
     .action(async () => {
-      // Before the schema, so a schema that fails to load does not keep a broken route (RB6).
-      upgradeNextRuntimeEnvRoute(process.cwd())
-      info("Loading schema...")
       try {
-        for (const message of await regenerateTypes(process.cwd())) info(message)
+        for (const message of await generateTypes(process.cwd(), () => info("Loading schema..."))) info(message)
       } catch (err) {
         error(errorMessage(err))
         process.exit(1)
       }
     })
+}
+
+/**
+ * `supatype generate` as data: the messages saying what was written. `beforeLoad` runs once the
+ * Next.js route is upgraded and before the schema loads, for the command's progress line.
+ */
+export async function generateTypes(cwd: string, beforeLoad?: () => void): Promise<string[]> {
+  // Before the schema, so a schema that fails to load does not keep a broken route (RB6).
+  upgradeNextRuntimeEnvRoute(cwd)
+  beforeLoad?.()
+  return regenerateTypes(cwd)
 }
 
 /**

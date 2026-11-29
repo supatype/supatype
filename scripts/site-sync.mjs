@@ -26,7 +26,7 @@ const sidebar = [
   ["BUILD", "Docs", [
     ["Schema", "/docs/schema.html"], ["Client", "/docs/client.html"], ["Frameworks", "/docs/frameworks.html"], ["Auth", "/docs/auth.html"],
     ["Single sign-on", "/docs/sso.html"], ["Storage", "/docs/storage.html"], ["Realtime", "/docs/realtime.html"], ["Functions", "/docs/functions.html"],
-    ["Seeding", "/docs/seeding.html"], ["Studio", "/docs/studio.html"], ["Studio roles", "/docs/studio-roles.html"],
+    ["Seeding", "/docs/seeding.html"], ["Studio", "/docs/studio.html"], ["Studio roles", "/docs/studio-roles.html"], ["MCP servers", "/docs/mcp.html"],
   ]],
   ["OPERATE", "Docs", [["Deploy changes", "/docs/#deploy-changes"], ["Deploy your frontend", "/docs/deploying-your-frontend.html"], ["Upgrading Supatype", "/docs/#upgrading"], ["Running in production", "/docs/#production"]]],
   ["GUIDES", "Guides", [

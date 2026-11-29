@@ -25,6 +25,7 @@ vi.mock("../src/config.js", async (importOriginal) => {
   }
 })
 vi.mock("../src/commands/push.js", () => ({
+  checkHooksBeforeSchema: async () => undefined,
   runPostApplySteps: async () => {
     steps.push("post-apply")
     return false

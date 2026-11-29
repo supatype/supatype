@@ -4,6 +4,7 @@ import type { SupatypeClient, SupatypeError } from "@supatype/client"
 import { useCallback, useEffect, useState } from "react"
 import { bodyErrorText, isJsonObject } from "../lib/json.js"
 import { studioGatewayHeaders } from "../lib/studio-gateway-headers.js"
+import { signInWithPassword } from "../lib/password-sign-in.js"
 import { useStudioAuth } from "./useStudioAuth.js"
 
 export type StudioAccessPhase = "loading" | "login" | "forbidden" | "ready"
@@ -72,11 +73,7 @@ export function useStudioAccess({ apiBaseUrl, authClient }: UseStudioAccessOptio
 
   const signIn = useCallback(
     async (email: string, password: string, captchaToken?: string) => {
-      const result = await authClient.auth.signInWithPassword({
-        email,
-        password,
-        ...(captchaToken !== undefined && { options: { captchaToken } }),
-      })
+      const result = await signInWithPassword(authClient, email, password, captchaToken)
       if (result.error === null) {
         setVerifyGeneration((g) => g + 1)
       }

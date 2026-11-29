@@ -38,6 +38,8 @@ The table name is the type name in snake case: `Post` becomes `post`, `BlogPost`
 
 An `id: UUID` field becomes the primary key, and the database fills it in. A model with no `id` field and no `PrimaryKey<>` gets one anyway: an `id UUID` primary key filled by `gen_random_uuid()`. Wrap another field in `PrimaryKey<>` to key the model by it instead.
 
+A key you type yourself, such as `slug: PrimaryKey<string>`, is fixed forever. It can never be changed, by Studio, the API or anything else, because drafts, relations and URLs all point at it. To let editors rename a record, keep the hidden `id` and add a unique lookup field: `id: UUID` and `slug: Unique<Slug<"title">>`. A push that would create a new model with a typed key is refused, with a message naming the model, unless the key is wrapped in `NaturalKey<>`. Use `NaturalKey<>` only for a value that truly never changes, such as an ISO country code. A model already in the database is left as it is. On an empty database, such as a fresh environment or CI, an existing model with `PrimaryKey<string>` counts as new: change it to `NaturalKey<string>`, which changes nothing in the database.
+
 The second argument also takes these options:
 
 | Option | Does |

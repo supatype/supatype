@@ -1,4 +1,5 @@
-import type { FieldConfig } from "../config.js"
+import type { FieldConfig, ModelConfig } from "../config.js"
+import type { ActingMode } from "./acting-mode.js"
 import {
   isFieldAllowedOnRecord,
   isFieldCreatable,
@@ -77,6 +78,21 @@ export function lockedColumns(
       !isFieldAllowedOnRecord(access, table, column, "read", record) ||
       !isFieldAllowedOnRecord(access, table, column, "write", record),
   )
+}
+
+/**
+ * The columns the database's Studio guard keeps for a caller acting in `mode`: the model's
+ * `studioKeeps` in Studio mode, none in any other. A save leaves these out of its body, on create
+ * and on update, so the guard never has to refuse what the form sent.
+ */
+export function studioKeptColumns(model: ModelConfig, mode: ActingMode): string[] {
+  return mode === "studio" ? (model.studioKeeps ?? []) : []
+}
+
+/** `fields` with the kept columns read only. Returned as given when nothing is kept. */
+export function applyStudioKeeps(fields: FieldConfig[], kept: readonly string[]): FieldConfig[] {
+  if (kept.length === 0) return fields
+  return fields.map((field) => (kept.includes(field.name) ? { ...field, readOnly: true } : field))
 }
 
 /**

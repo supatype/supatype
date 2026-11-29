@@ -23,6 +23,9 @@ import { errorMessage } from "./error-message.js"
 /** The `reason` the engine gives a push that declares tables Supatype does not manage. */
 const UNMANAGED_MODEL_TABLES = "unmanaged_model_tables"
 
+/** The `reason` the engine gives a push that would create a model keyed on a typed column. */
+const TYPED_PRIMARY_KEY = "typed_primary_key"
+
 /** An engine older than the JSON refusal says this and nothing machine-readable. */
 const LEGACY_UNMANAGED_WORDING = /declares model\(s\) for table\(s\) Supatype does not manage: ([^\n]+?)\.(?:\n|$)/i
 
@@ -65,6 +68,8 @@ const PULLED_IMAGE = /"([\w.-]+(?::\d+)?\/[\w./-]+(?::[\w.-]+)?(?:@sha256:[0-9a-
 
 export type PushRefusal =
   | { kind: "unmanaged-tables"; tables: string[] }
+  /** A new model keyed on a column the database does not fill, which is fixed for good. */
+  | { kind: "typed-primary-key"; message: string }
   | { kind: "destructive"; count: number }
   | { kind: "security-drift"; objects: DriftedObject[] }
   | { kind: "engine-busy" }
@@ -146,6 +151,8 @@ function byCode(code: string | undefined, line: JsonObject | undefined): PushRef
   switch (code) {
     case UNMANAGED_MODEL_TABLES:
       return { kind: "unmanaged-tables", tables: stringsOf(line?.["tables"]) }
+    case TYPED_PRIMARY_KEY:
+      return typedPrimaryKeyOf(line)
     case SECURITY_DRIFT:
       return { kind: "security-drift", objects: driftedObjectsOf(line?.["objects"]) }
     case ENGINE_BUSY:
@@ -155,6 +162,16 @@ function byCode(code: string | undefined, line: JsonObject | undefined): PushRef
     default:
       return null
   }
+}
+
+/** What a typed-primary-key refusal says when the engine sent no message of its own. */
+const TYPED_PRIMARY_KEY_FALLBACK =
+  "The engine refused the schema push: a new model has a typed primary key, which can never change. Nothing was applied."
+
+/** The refusal, carrying the engine's own message. */
+function typedPrimaryKeyOf(line: JsonObject | undefined): PushRefusal {
+  const message = line?.["message"]
+  return { kind: "typed-primary-key", message: isString(message) && message !== "" ? message : TYPED_PRIMARY_KEY_FALLBACK }
 }
 
 function driftedObjectsOf(value: unknown): DriftedObject[] {
@@ -225,6 +242,8 @@ export function explainRefusal(refusal: PushRefusal, context: RefusalContext): R
         headline: `The engine refused the schema push: these tables exist and Supatype did not create them: ${refusal.tables.join(", ")}. Nothing was applied.`,
         hints: [`Run \`supatype adopt\` to bring them under management (it shows what it takes first), then ${retry}.`],
       }
+    case "typed-primary-key":
+      return { headline: refusal.message, hints: [] }
     case "destructive":
       return {
         headline: `This schema change would drop data: ${refusal.count} destructive operation(s). Nothing was applied.`,

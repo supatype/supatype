@@ -4,7 +4,7 @@ import { EditFormLayout } from "../components/EditFormLayout.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
 import type { GlobalConfig } from "../config.js"
-import { readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
+import { keyIsEntered, readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
 import { isJsonObject } from "../lib/json.js"
 import { serializeRecordForApi } from "../lib/recordValues.js"
 import { clearRefusal, passesChecks, reportRefusal } from "../lib/write-error.js"
@@ -111,7 +111,13 @@ export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): R
   const canWrite = useContentWriteOffered()
   // Before the first save there is no row: its key is not a field to fill in.
   const isCreate = rowKey(values) === undefined
-  const split = splitEditFields(globalConfig.fields, { primaryKey: PRIMARY_KEY, isCreate, timestamps: hasTimestamps(globalConfig) })
+  const keyEntered = keyIsEntered(globalConfig)
+  const split = splitEditFields(globalConfig.fields, {
+    primaryKey: PRIMARY_KEY,
+    isCreate,
+    keyEntered,
+    timestamps: hasTimestamps(globalConfig),
+  })
 
   if (loading) return <div className="st-global-edit st-edit-loading">Loading...</div>
 
@@ -133,6 +139,7 @@ export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): R
         savedAt={savedAt}
         {...(canWrite && { onSave: () => { void save() } })}
         isCreate={isCreate}
+        keyEntered={keyEntered}
         fieldErrors={problems.fieldErrors}
       />
     </div>

@@ -621,6 +621,7 @@ function parseFieldType(
     unique: false,
     index: false,
     primaryKey: false,
+    naturalKey: false,
     serverGenerated: false,
     relationCardinality: undefined as "one" | "many" | undefined,
     relationTarget: undefined as string | undefined,
@@ -697,9 +698,11 @@ function parseFieldType(
         continue
       }
       case "PrimaryKey":
+      case "NaturalKey":
         flags.primaryKey = true
         flags.required = true
         flags.unique = true
+        if (typeName === "NaturalKey") flags.naturalKey = true
         current = current.typeArguments?.[0] ?? current
         continue
       case "Default": {
@@ -865,6 +868,7 @@ function parseFieldType(
       ...scalarBase.kernel,
       required: flags.required,
       ...(flags.primaryKey && { primaryKey: true }),
+      ...(flags.naturalKey && { naturalKey: true }),
     },
     db: {
       ...scalarBase.db,

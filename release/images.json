@@ -1,13 +1,13 @@
 {
   "engine": {
     "image": "supatype/schema-engine",
-    "tag": "v0.11.2",
-    "commit": "50ca56852398d6ed0346c44782f68273af7cd049"
+    "tag": "v0.12.0",
+    "commit": "08896b3451548e0928818639b421a68bf4b84feb"
   },
   "server": {
     "image": "supatype/server",
-    "tag": "v2.6.1",
-    "commit": "decc8f9cdc48cba7755e5e32250e21705786d5c5"
+    "tag": "v2.7.0",
+    "commit": "287445ef52f3d5a5eb5e311345b5e19365894878"
   },
   "postgres": {
     "image": "supatype/postgres",

@@ -182,7 +182,7 @@ export function registerAdmin(program: Command): void {
         const role = opts.role
         assertStudioRole(role)
 
-        info(`Creating admin user: ${email} (role: ${role})...`)
+        info(creatingUserNotice(email, role))
 
         const compose =
           opts.connection === undefined ? resolveDockerComposeContext(cwd, config) : null
@@ -539,6 +539,16 @@ export function clearAdminSeedPassword(cwd: string): void {
   }
 }
 
+/** What `create-user` says before it creates the user: only an admin is called an admin. */
+export function creatingUserNotice(email: string, role: string): string {
+  return `Creating ${role === "admin" ? "admin" : "Studio"} user: ${email} (role: ${role})...`
+}
+
+/** What `create-user` says once the user exists: only an admin is called an admin. */
+export function createdUserNotice(role: string): string {
+  return role === "admin" ? "Admin user created successfully." : `Studio user created with the ${role} role.`
+}
+
 export async function hashPasswordForAuth(password: string): Promise<string> {
   return bcrypt.hash(password, BCRYPT_ROUNDS)
 }
@@ -567,7 +577,7 @@ async function createAdminUser(
   const userId = await insertAuthUser(query, normalized, aud, await hashPasswordForAuth(password))
   await recordStudioMembership(query, userId, role)
   if (!opts.quiet) {
-    info("Admin user created successfully.")
+    info(createdUserNotice(role))
     plain(`  ID:    ${userId}`)
     plain(`  Email: ${normalized}`)
     plain(`  Role:  ${role}`)

@@ -27,6 +27,7 @@ import { registerBuild } from "./commands/build.js"
 import { registerSite } from "./commands/site.js"
 import { registerStatus } from "./commands/status.js"
 import { registerLogs } from "./commands/logs.js"
+import { registerMcp } from "./commands/mcp.js"
 import { registerAdmin } from "./commands/admin.js"
 import { registerFunctions } from "./commands/functions.js"
 import { registerSso } from "./commands/sso.js"
@@ -87,6 +88,7 @@ export async function run(): Promise<void> {
   registerStatus(program)
   registerSite(program)
   registerLogs(program)
+  registerMcp(program)
   registerAdmin(program)
   registerFunctions(program)
   registerSso(program)

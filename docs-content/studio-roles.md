@@ -71,6 +71,8 @@ Editors and viewers work in Studio mode. Your app's row rules are skipped, so th
 
 There is no switch for this on content screens. To see data as an app user would, use [Send as](#send-as).
 
+The project MCP, which lets an agent work with a running project's records, acts with the signed-in person's Studio role: a viewer's agent can only read, and only an admin's or developer's agent may ask for full access. See [MCP servers](/docs/mcp.html#project-roles).
+
 <h2 id="masking">Field masking</h2>
 
 A column with a [field rule](/docs/schema.html#field-rules) shows a padlock in Studio:

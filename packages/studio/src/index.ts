@@ -58,6 +58,16 @@ export { LocaleContext, useLocale, useLocaleState } from "./hooks/useLocale.js"
 export { Sidebar, getPageTitle } from "./components/Sidebar.js"
 export { Icon } from "./components/icons.js"
 export { TopBar } from "./components/TopBar.js"
+export { ConsentSummary, OAuthConsentCard } from "./components/OAuthConsentCard.js"
+export type { ConsentSummaryData, OAuthConsentCardProps, RedirectDisplay } from "./components/OAuthConsentCard.js"
+export type { ConsentAction } from "./lib/oauth-consent.js"
+// The consent screen's parts, for a host (Cloud) that runs its own consent flow. These names are the
+// public surface: ConsentPage is the frame, ConsentNotice and ConsentRefused its states, and
+// LinkAccountForm the link sign-in with its `link` function supplied by the host.
+export { ConsentNotice, ConsentPage, ConsentRefused, OAuthConsentMissing } from "./components/ConsentPage.js"
+export type { ConsentRefusedProps } from "./components/ConsentPage.js"
+export { LinkAccountForm } from "./components/LinkAccountPrompt.js"
+export type { LinkAccountCopy, LinkAccountFormProps } from "./components/LinkAccountPrompt.js"
 export type { SidebarToggle } from "./components/TopBar.js"
 export { StudioConfigError } from "./components/StudioConfigError.js"
 export type { StudioConfigErrorKind, StudioConfigErrorProps } from "./components/StudioConfigError.js"

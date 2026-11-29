@@ -98,6 +98,8 @@ const WIZARD_COMMAND_PREFIXES = ["add "]
 /** Long-running or stdio-inherit commands where chrome would fight subprocess output. */
 const STREAMING_COMMAND_PATHS = new Set([
   "logs",
+  // stdout is the MCP protocol; chrome would write to it.
+  "mcp",
   "pg psql",
   "functions serve",
   // A self-host link tails it until Ctrl+C, which the chrome's raw-mode stdin read as a key press.

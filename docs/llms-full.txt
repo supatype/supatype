@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.9.2 (released 2026-11-12). Engine v0.11.2, server v2.6.1, Postgres 17.2.16, Deno 2.9.8.
+Docs version: Supatype 0.11.0 (released 2026-11-29). Engine v0.12.0, server v2.7.0, Postgres 17.2.16, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -464,6 +464,8 @@ export type Post = Model<{
 The table name is the type name in snake case: `Post` becomes `post`, `BlogPost` becomes `blog_post`. Set `tableName` in the second argument to choose another.
 
 An `id: UUID` field becomes the primary key, and the database fills it in. A model with no `id` field and no `PrimaryKey<>` gets one anyway: an `id UUID` primary key filled by `gen_random_uuid()`. Wrap another field in `PrimaryKey<>` to key the model by it instead.
+
+A key you type yourself, such as `slug: PrimaryKey<string>`, is fixed forever. It can never be changed, by Studio, the API or anything else, because drafts, relations and URLs all point at it. To let editors rename a record, keep the hidden `id` and add a unique lookup field: `id: UUID` and `slug: Unique<Slug<"title">>`. A push that would create a new model with a typed key is refused, with a message naming the model, unless the key is wrapped in `NaturalKey<>`. Use `NaturalKey<>` only for a value that truly never changes, such as an ISO country code. A model already in the database is left as it is. On an empty database, such as a fresh environment or CI, an existing model with `PrimaryKey<string>` counts as new: change it to `NaturalKey<string>`, which changes nothing in the database.
 
 The second argument also takes these options:
 
@@ -3938,6 +3940,8 @@ Editors and viewers work in Studio mode. Your app's row rules are skipped, so th
 
 There is no switch for this on content screens. To see data as an app user would, use [Send as](https://www.supatype.com/docs/studio-roles.html#send-as).
 
+The project MCP, which lets an agent work with a running project's records, acts with the signed-in person's Studio role: a viewer's agent can only read, and only an admin's or developer's agent may ask for full access. See [MCP servers](https://www.supatype.com/docs/mcp.html#project-roles).
+
 ### Field masking
 
 A column with a [field rule](https://www.supatype.com/docs/schema.html#field-rules) shows a padlock in Studio:
@@ -3998,6 +4002,206 @@ $ supatype admin list-users
 - A developer cannot change an admin's account: no disabling, deleting, password or email changes, MFA changes, signing out or sending links. The server refuses with "Only a Studio admin can change another admin's account."
 - Nobody can change their own Studio role or remove their own access.
 - The last admin cannot be removed. Make someone else an admin first.
+
+## MCP servers
+
+Source: https://www.supatype.com/docs/mcp.html
+
+MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has two MCP servers: one for working on your project's code and schema, and one for the content in a running project.
+
+Pre-1.0: APIs and config may change between releases.
+
+### Which one to use
+
+|  | Developer MCP | Project MCP |
+| --- | --- | --- |
+| For | Changing the project: schema, types, pushes, logs, docs | Working with the records in a running project |
+| Runs | On your machine, started by the agent with `supatype mcp` | As a service next to your project, at `/mcp` on its API URL |
+| Talks over | Standard input and output | Streamable HTTP |
+| Sign-in | None. It uses your machine and your linked project | Your Studio login, approved in the browser |
+| Acts as | You, through the CLI | You, with your Studio role |
+
+Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. You can add both.
+
+### Developer MCP
+
+`supatype mcp` starts an MCP server over standard input and output, for the project in the current directory. It prints nothing else, because the output carries the protocol. It finds the project's config and target the way every other command does, so it works against the local stack, a linked self-hosted server or a linked Supatype Cloud project. See [`supatype mcp`](https://www.supatype.com/docs/cli.html#mcp) in the CLI reference.
+
+#### Add it to your agent
+
+Claude Code. Run this in the project directory:
+
+```sh
+$ claude mcp add supatype -- supatype mcp
+```
+
+Cursor. Add this to `.cursor/mcp.json` in the project:
+
+`.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "supatype": {
+      "command": "supatype",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Claude Desktop reads the same `mcpServers` shape from `claude_desktop_config.json`. The server needs to start in your project directory, and this page does not cover how Claude Desktop sets that. Use Claude Code or Cursor for the developer MCP.
+
+The `supatype` command must be on your `PATH`.
+
+#### Tools
+
+Every tool returns structured data. A failure comes back as a tool error with the real message, and the server keeps running.
+
+| Tool | What it does | Arguments |
+| --- | --- | --- |
+| `get_schema` | The project's models, fields and access rules, as compiled from the schema files, with its buckets, channels and warnings |  |
+| `diff` | What `supatype diff` shows: the operations a push would apply and the engine's warnings, and whether any operation is destructive. Changes nothing | `env` |
+| `push` | Applies the schema, as `supatype push` does, but never asks a question. See [Push rules](https://www.supatype.com/docs/mcp.html#dev-push) | `env`, `confirmDestructive` |
+| `generate_types` | Writes the generated types, client and hook types, as `supatype generate` does, and lists the files it wrote. It writes local files only |  |
+| `status` | What `supatype status` reports: the linked target, or the local stack's services | `env` |
+| `logs` | Recent logs from the local Docker stack. It never follows | `service`, `since` (such as `5m` or `1h`), `tail` (1 to 1000, default 100) |
+| `search_docs` | Searches the documentation bundled with the CLI and returns the five best sections, each with an excerpt | `query` |
+
+`env` names the environment when the project is linked, as `--env` does on the commands.
+
+#### Push rules
+
+A person is not at the other end to answer a prompt, so `push` decides from its arguments what `supatype push` would have asked.
+
+- A diff with no destructive operation is applied.
+- A diff with a destructive operation, an operation that drops data, is refused. The refusal returns the diff and names `confirmDestructive`.
+- A push to a linked environment named `production` is refused, destructive or not. This covers a linked Supatype Cloud or self-hosted environment with that name. The local stack and a direct database connection are not treated as production.
+- Both refusals lift when the call carries `confirmDestructive: true`.
+
+The refusal text tells the agent to show you the operations first and to pass the flag only if you agree. Nothing is applied when a push is refused.
+
+Some refusals need a person at a terminal. The agent gets a message that says so, and the plan with it:
+
+- The schema declares models for tables Supatype does not manage. The message names them and says to run `supatype push` in a terminal, which offers to adopt them.
+- Objects that decide who may read or write were changed outside Supatype. The message says to run `supatype push` in a terminal to review them, or `supatype push --overwrite-drift` to put Supatype's definitions back.
+- The engine is busy with another push. Try again shortly.
+- A direct database connection is missing something Supatype needs. The refusal lists the gaps.
+
+> **PRODUCTION:** `confirmDestructive: true` allows a destructive push and a push to production. Set up your agent so it asks you before it passes the flag.
+
+### Project MCP
+
+A running project serves an MCP endpoint at `/mcp` on its API URL. An agent signs in as you and works with the project's records using your Studio role. A self-hosted stack generated by the CLI runs it automatically, so the address is the project's public API URL plus `/mcp`. For a project at `https://api.example.com`, that is `https://api.example.com/mcp`.
+
+#### Add it to your agent
+
+Claude Code:
+
+```sh
+$ claude mcp add --transport http myproject https://api.example.com/mcp
+```
+
+Cursor, in `.cursor/mcp.json`:
+
+`.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "myproject": {
+      "url": "https://api.example.com/mcp"
+    }
+  }
+}
+```
+
+`myproject` is a name you choose. Use one name per project if an agent works with several.
+
+#### Sign-in and approval
+
+The first time the agent connects, it opens your browser at the project's approval page, `/studio/oauth/consent` on the API URL. Sign in with your Studio login and choose Approve. The agent then holds a token for that project's MCP endpoint and nothing else.
+
+That token works only through the MCP. Sent straight to the project's API, its auth routes or Studio, it is refused, so a leaked token cannot skip the MCP's tools, limits and audit. The MCP proves each call it makes to the API server with a key only the two of them hold: `SUPATYPE_MCP_GATEWAY_KEY`, which a self-hosted stack generates into `.env` (see [Configuration](https://www.supatype.com/docs/self-hosting/configuration.html)). Agent sign-in checks are reused for up to 10 seconds; removing someone's Studio role still stops their data calls at once.
+
+Only Studio members can use it. If you have no Studio role in the project, the agent's calls are refused. Give someone a role as described in [Studio roles](https://www.supatype.com/docs/studio-roles.html#grant).
+
+#### What each role can do
+
+The agent acts with your Studio role, so it can do what you can do in Studio's content screens, and no more. The tools it is shown depend on the role.
+
+| Can | Admin | Developer | Editor | Viewer |
+| --- | --- | --- | --- | --- |
+| List models, read records, list versions | Yes | Yes | Yes | Yes |
+| Create, update and delete records | Yes | Yes | Yes | No |
+| Save drafts, publish, unpublish and make preview links | Yes | Yes | Yes | No |
+| Ask to act elevated | Yes | Yes | No | No |
+
+A viewer sees only the read tools. The other roles see every tool.
+
+#### Tools
+
+Each tool takes the model as an argument, by the name `list_models` returns.
+
+| Tool | What it does |
+| --- | --- |
+| `list_models` | Lists the models in the project |
+| `describe_model` | One model's table, key column and fields, and whether it keeps drafts |
+| `list_records` | Records of a model, with filters, order, columns and paging. See [Filters](https://www.supatype.com/docs/mcp.html#project-filters) |
+| `get_record` | One record by its key |
+| `create_record` | Creates a record. On a model with drafts it is created as an unpublished draft |
+| `update_record` | Changes fields of a record by its key. On a model with drafts it saves a draft |
+| `delete_record` | Deletes a record by its key and returns it. This cannot be undone |
+| `save_draft` | Saves a new draft of a record on a model with drafts. The live record does not change |
+| `publish` | Publishes a record's draft: the latest, or the `version` you name, in all locales or the `locales` you name |
+| `unpublish` | Takes a record off, in all locales or the `locales` you name |
+| `preview_link` | Makes a link that lets someone without an account read one record's draft. Its code is shown once. `ttl` sets how many seconds it lasts |
+| `list_versions` | A record's version history, newest first, with each version's status and locales |
+
+`create_record` and `update_record` take `values`, a JSON object of field names and values, with at least one field. A write goes through the project's API, so its field rules, hooks and validation apply, as they do in Studio.
+
+#### Drafts and publishing
+
+On a model with drafts, `create_record` and `update_record` never change the live record. They store a draft, and the answer says so. The record goes live only when the agent calls `publish`. `list_versions` shows the versions to choose from.
+
+`save_draft`, `publish`, `unpublish`, `preview_link` and `list_versions` apply to models that keep drafts. On any other model they return an error that says to use `create_record`, `update_record` and `delete_record`. Reads take `draft: true` to show unpublished edits on a model with drafts. See [Drafts and publishing](https://www.supatype.com/docs/studio-roles.html#drafts) and [Schema](https://www.supatype.com/docs/schema.html) for how a model gets drafts.
+
+#### Filters
+
+`list_records` takes `filter`, an object of field names to `operator.value`, such as `{"status": "eq.published", "views": "gte.100"}`. Filters combine with AND. The operators are:
+
+| Operator | Matches |
+| --- | --- |
+| `eq`, `neq` | Equal, not equal |
+| `gt`, `gte`, `lt`, `lte` | Greater than, at least, less than, at most |
+| `like`, `ilike` | A pattern, case sensitive or not |
+| `is` | Null, true or false, such as `is.null` |
+| `in` | One of a list, such as `in.(a,b)` |
+| `cs`, `cd` | Contains, is contained by |
+
+A field the model does not have, or any other operator, is refused with a message that says why. Other arguments are `order` (a field name with an optional `.asc` or `.desc`), `columns`, `limit` and `offset`.
+
+#### Elevated mode and auditing
+
+Each call runs in an acting mode, chosen the way Studio chooses it:
+
+| Call | Mode |
+| --- | --- |
+| A read, with no `elevated` argument | Full access for an admin or developer. Studio mode for an editor or viewer |
+| A write, with no `elevated` argument | Studio mode, for every role |
+| `elevated: true` | Full access. Only admins and developers may ask. Other roles get an error |
+| `elevated: false` | Studio mode |
+
+Full access acts as the service role: your app's row rules and field masks do not apply. In Studio mode your app's row rules are skipped, and field rules and masks still apply. The same words are explained in [Full access and Studio mode](https://www.supatype.com/docs/studio-roles.html#modes).
+
+A role that is not allowed to read or write, or to act elevated, is refused with an error. It is never quietly given less, so an empty result is a real empty result.
+
+Every call is recorded with the person who signed in, the agent (its OAuth client), the tool, the mode it ran in and the result. A refused call is recorded too.
+
+#### Limits
+
+- `list_records` returns 1 to 100 records per call, 20 if you do not say. Page with `offset`.
+- Each project has a cap on tool calls in flight at once. It is 8 unless the service is set otherwise with `SUPATYPE_MCP_MAX_CONCURRENT_CALLS`. A call over the cap is refused at once with "too many tool calls in flight for this project, retry shortly".
 
 ## Deploy your frontend
 
@@ -5370,6 +5574,7 @@ Commands that use Docker first check that it answers. A Docker that says it cann
 | `keys` | Generate ANON_KEY and SERVICE_ROLE_KEY JWTs from your JWT_SECRET and fill the blank ones in .env (printed instead when there is no .env, or with --print) | `--print [target]`, `--env <name>` and `--allow-local` (with `--print frontend`), `--force`, `--secret <secret>`, `--exp-years <years>` (default 10), `--write` |
 | `status` | Show linked target status or local stack services | `--env <name>` |
 | `logs` | Tail logs from the local stack | `--service <name>`, `--since <duration>` (default 5m), `-f, --follow` |
+| `mcp` | Start an MCP server over stdio so a coding agent can read this project's schema, diff, status and logs, push the schema, generate types and search the docs. Run it from the project directory. It prints nothing itself. See [MCP servers](https://www.supatype.com/docs/mcp.html) |  |
 | `app add [dir]` | Configure app routing: `--static` for a built site, or proxy to a dev server | `--static`, `--port <port>` (default 3000), `--upstream <url>` |
 | `app remove` | Set app.mode=none in supatype.config.ts |  |
 | `admin create-user` | Create an admin user for the admin panel | `--email`, `--password` (asked for if left out), `--role` (default `admin`) |
@@ -5548,9 +5753,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.9.2` | The latest release, 2026-11-12. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.11.2` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.6.1` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| CLI and npm packages | `0.11.0` | The latest release, 2026-11-29. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.12.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.7.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `17.2.16` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
@@ -5657,6 +5862,13 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://www.supatype.com/changelog.html
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### Next release
+
+Not released yet
+
+- **MCP servers.** `supatype mcp` starts a developer MCP server over stdio, so a coding agent can read the schema, diff, push, generate types, read status and logs, and search the docs. A destructive push, or a push to a linked `production` environment, is refused unless the call passes `confirmDestructive: true`.
+- **Project MCP.** A self-hosted stack serves an MCP endpoint at `/mcp` on its API URL. An agent signs in with a Studio login and approves in the browser, then works with records, drafts and publishing using that person's Studio role. See [MCP servers](https://www.supatype.com/docs/mcp.html).
 
 ### 0.7.0
 

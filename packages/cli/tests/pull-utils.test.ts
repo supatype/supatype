@@ -350,3 +350,83 @@ describe("databaseStateToSchemaScaffold() and auth.users foreign keys", () => {
     }
   })
 })
+
+/**
+ * A pulled table's key is the table's real primary key constraint, not whichever column is named
+ * `id`. A table keyed on `code` pulled with no `PrimaryKey<>`, so a push would have given it a
+ * second, hidden key the database does not have. A key that is not the uuid `id` is wrapped:
+ * in `NaturalKey<>` when the database does not fill it (push refuses a typed key on a model not
+ * yet in the database, so a pulled schema pushed to a fresh one needs the marker), and in
+ * `PrimaryKey<>` when a default, sequence or identity fills it.
+ */
+describe("databaseStateToSchemaScaffold() primary keys", () => {
+  const text = (name: string) => ({ name, dataType: "text", udtName: "text", nullable: false })
+  const uuid = (name: string) => ({ name, dataType: "uuid", udtName: "uuid", nullable: false })
+  const pk = (table: string, columns: string[]) => ({ table, name: `${table}_pkey`, constraintType: "primaryKey", columns })
+  // The engine reports a key as the index backing it.
+  const pkIndex = (table: string, columns: string[]) => ({ table, name: `${table}_pkey`, columns, unique: true, method: "btree", isPrimary: true })
+  const draft = (columns: Array<ReturnType<typeof text> & { default?: string }>, keyColumns: string[], opts = {}): string =>
+    databaseStateToSchemaScaffold({ tables: [{ name: "countries", columns }], indexes: [pkIndex("countries", keyColumns)] }, opts)
+
+  it("reads the key from a primary key constraint when one is sent", () => {
+    const out = databaseStateToSchemaScaffold({ tables: [{ name: "countries", columns: [text("code")] }], constraints: [pk("countries", ["code"])] })
+    expect(out).toMatch(/^ {2}code: NaturalKey<string>$/m)
+  })
+
+  it("wraps a typed text key in NaturalKey", () => {
+    const out = draft([text("code"), text("name")], ["code"])
+    expect(out).toMatch(/^ {2}code: NaturalKey<string>$/m)
+    expect(out).toMatch(/^ {2}name: string$/m)
+  })
+
+  it("wraps every column of a composite key", () => {
+    const out = draft([uuid("org_id"), uuid("user_id"), text("role")], ["org_id", "user_id"])
+    expect(out).toMatch(/^ {2}org_id: NaturalKey<UUID>/m)
+    expect(out).toMatch(/^ {2}user_id: NaturalKey<UUID>/m)
+    expect(out).not.toMatch(/role: (PrimaryKey|NaturalKey)/)
+  })
+
+  it("wraps a uuid id that is only part of a composite key", () => {
+    expect(draft([uuid("id"), text("lang")], ["id", "lang"])).toMatch(/^ {2}id: NaturalKey<UUID>$/m)
+  })
+
+  it("leaves a uuid id that is the key as plain UUID", () => {
+    const out = draft([uuid("id"), text("name")], ["id"])
+    expect(out).toMatch(/^ {2}id: UUID$/m)
+    expect(out).not.toContain("PrimaryKey<")
+  })
+
+  it("wraps an integer id the database does not fill in NaturalKey", () => {
+    const out = draft([{ name: "id", dataType: "integer", udtName: "int4", nullable: false }], ["id"])
+    expect(out).toMatch(/^ {2}id: NaturalKey<Int>$/m)
+  })
+
+  it("wraps a key the database fills by default in PrimaryKey", () => {
+    const out = draft([{ ...uuid("ref"), default: "gen_random_uuid()" }], ["ref"])
+    expect(out).toMatch(/^ {2}ref: PrimaryKey<UUID>/m)
+    expect(out).not.toContain("NaturalKey<")
+  })
+
+  it("wraps an identity key in PrimaryKey", () => {
+    const identity = { name: "n", dataType: "integer", udtName: "int4", nullable: false, isIdentity: true, identityGeneration: "ALWAYS" }
+    const out = draft([identity], ["n"], { identityColumns: true })
+    expect(out).toMatch(/^ {2}n: PrimaryKey</m)
+  })
+
+  it("wraps a declared AutoIncrement whole", () => {
+    const serial = { name: "n", dataType: "integer", udtName: "int4", nullable: false, default: "nextval('s'::regclass)" }
+    const out = draft([serial], ["n"], { identityColumns: true })
+    expect(out).toMatch(/^ {2}n: PrimaryKey<AutoIncrement<number>>$/m)
+  })
+
+  it("imports NaturalKey and PrimaryKey", () => {
+    const imports = draft([text("code")], ["code"]).split("\n").find((l) => l.startsWith("import type"))
+    expect(imports).toContain(" NaturalKey")
+    expect(imports).toContain(" PrimaryKey")
+  })
+
+  it("falls back to a uuid id when the engine reports no key constraint", () => {
+    const out = databaseStateToSchemaScaffold({ tables: [{ name: "orders", columns: [uuid("id")] }] })
+    expect(out).toMatch(/^ {2}id: UUID$/m)
+  })
+})

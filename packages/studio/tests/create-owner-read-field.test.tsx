@@ -132,6 +132,7 @@ describe("an editor creating a record whose required column only the owner may r
     expect(input("email")).toBeNull()
     const email = container.querySelector("label[for=field-email]")?.parentElement
     expect(email?.querySelector("[aria-label='Hidden by a field access rule']")).not.toBeNull()
+    await type("name", "Renamed")
     await save()
     expect(patches).toHaveLength(1)
     expect(Object.keys(patches[0] ?? {})).not.toContain("email")
@@ -157,6 +158,7 @@ describe("a Studio editor creating a record with a field masked from them", () =
     expect(input("email")).toBeNull()
     const email = container.querySelector("label[for=field-email]")?.parentElement
     expect(email?.querySelector("[aria-label='Hidden by a field access rule']")).not.toBeNull()
+    await type("name", "Renamed")
     await save()
     expect(patches).toHaveLength(1)
     expect(Object.keys(patches[0] ?? {})).not.toContain("email")

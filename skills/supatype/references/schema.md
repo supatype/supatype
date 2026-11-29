@@ -186,6 +186,12 @@ in `access` is an error.
 
 Import from `@supatype/types`. Use `Optional<T>` for nullable fields.
 
+## Keys
+
+Give every model the hidden key: `id: UUID` (or leave `id` out, and the database makes one). For a human lookup value add `slug: Unique<Slug<"title">>`, which editors can rename.
+
+`PrimaryKey<T>` on a field you type yourself (`code: PrimaryKey<string>`) is fixed forever: it can never be changed by Studio, the API or anything else, and an update that tries is refused with `Cannot change code on "table": it is the record's key`. A push that would create a new model with a typed key is refused unless the key is `NaturalKey<T>`, which is only for a value that truly never changes, such as an ISO country code. "New" means new to the database being pushed to, so a model you already have is refused on an empty database (a fresh environment, CI). Change its `PrimaryKey<T>` to `NaturalKey<T>`: nothing in the database changes. `supatype pull` writes a key the database does not fill as `NaturalKey<>`.
+
 ## Blocks
 
 `Blocks<T>` is a JSONB array of sections an editor arranges in Studio, from the closed set of

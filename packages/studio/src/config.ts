@@ -120,10 +120,21 @@ export interface ModelConfig {
    * that predates it; `modelKeyColumns` reads that as `[primaryKey]`.
    */
   primaryKeyColumns?: string[]
+  /**
+   * True when the caller types the key (the database does not fill it). Absent from an engine
+   * that predates it, which reads as a key Studio does not enter: read only, and never sent.
+   */
+  primaryKeyTyped?: boolean
   /** The order a list starts in until the user sorts it, as the engine decided it. */
   defaultSort?: ListOrder
   /** Field configurations for edit view. */
   fields: FieldConfig[]
+  /**
+   * The columns the database's Studio guard keeps: owner fields, a database-filled key,
+   * created_at and stamped timestamps. A caller acting in Studio mode sees them read only and
+   * never sends them. Absent when the model has none.
+   */
+  studioKeeps?: string[]
   /** List view column order (field names). */
   listColumns: string[]
   /** Fields included in text search. */
@@ -175,6 +186,8 @@ export interface GlobalConfig {
   tableName: string
   apiPath: string
   fields: FieldConfig[]
+  /** True when the caller types the global's key; absent otherwise. See {@link ModelConfig}. */
+  primaryKeyTyped?: boolean
 }
 
 export interface NavGroup {

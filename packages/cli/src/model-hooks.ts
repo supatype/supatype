@@ -17,6 +17,7 @@ import { astModels, objectAt } from "./ast-read.js"
 import { readJsonObjectFile } from "./json-file.js"
 import { serviceSwitch } from "./route-manifest.js"
 import { hookTableColumns } from "./hook-columns.js"
+import { manifestModels } from "./model-summary.js"
 import { writeIfChanged } from "./write-if-changed.js"
 import { applyManifestMaps, isJsonObject, keptName, type ManifestHookEntry, type ManifestMaps } from "@supatype/shared"
 
@@ -200,7 +201,8 @@ function writeModule(cwd: string, file: string, module: string): string | null {
 /**
  * The manifest's maps for `ast`: what a local push writes and a linked push sends. `tables` holds
  * each hooked table's after-hook columns and key, beside `hooks` rather than inside it, because a
- * released server reads every key of a `hooks` table entry as an event.
+ * released server reads every key of a `hooks` table entry as an event. `models` summarises every
+ * model for the project MCP service (model-summary.ts).
  */
 export function manifestMaps(ast: unknown): ManifestMaps {
   return {
@@ -208,6 +210,7 @@ export function manifestMaps(ast: unknown): ManifestMaps {
     validators: manifestValidators(ast),
     cache: manifestCache(ast),
     tables: hookTableColumns(ast),
+    models: manifestModels(ast),
   }
 }
 

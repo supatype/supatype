@@ -8,7 +8,7 @@ import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { LocaleContext, type LocaleState } from "../src/hooks/useLocale.js"
 import type { ActingMode } from "../src/lib/acting-mode.js"
 import { isJsonObject } from "../src/lib/json.js"
-import { testClient, testConfig, testField, testModel } from "./support.js"
+import { testClient, testConfig, testField, testModel, typeIntoField } from "./support.js"
 
 /**
  * kitchen-sink's `attendee.phone` is readable and writable by its owner only. An editor acting as
@@ -123,6 +123,7 @@ describe("editing a record whose fields are restricted per record", () => {
 
   it("saves without the columns the caller cannot write on this record", async () => {
     await open("self")
+    await typeIntoField(container, "name", "Renamed")
     await save()
     expect(patches).toHaveLength(1)
     expect(Object.keys(patches[0] ?? {})).toEqual(["name"])

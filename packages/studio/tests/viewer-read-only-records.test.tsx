@@ -9,7 +9,7 @@ import { ListView } from "../src/views/ListView.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { LocaleContext, type LocaleState } from "../src/hooks/useLocale.js"
-import { testClient, testConfig, testField, testModel } from "./support.js"
+import { testClient, testConfig, testField, testModel, typeIntoField } from "./support.js"
 
 /**
  * A viewer reads content. Globals and the Data browser already gave them read-only inputs and no
@@ -102,6 +102,7 @@ describe("an editor opening the same record", () => {
 
   it("is shown the refusal's own words under Details when a save is refused", async () => {
     await render("editor", editor(AUTHOR))
+    await typeIntoField(container, "name", "Renamed")
     const save = [...container.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === "Save")
     await act(async () => save?.click())
     await settle()

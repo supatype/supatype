@@ -19,9 +19,17 @@ export interface StudioSignIn {
   initialError: string | null
 }
 
+/** What the page says above its forms, when it is not signing somebody in to Studio itself. */
+export interface StudioLoginIntro {
+  title: string
+  description: string
+}
+
 export interface StudioLoginProps {
   apiBaseUrl: string
   signIn: StudioSignIn
+  /** Replaces the Studio heading, for a sign-in that is on the way to somewhere else. */
+  intro?: StudioLoginIntro
 }
 
 type Attempt = (run: () => Promise<{ error: string | null }>) => Promise<void>
@@ -157,7 +165,15 @@ function ProviderButtons({ state, signIn }: AttemptProps): React.ReactElement {
   )
 }
 
-function LoginHeading(): React.ReactElement {
+function LoginHeading({ intro }: { intro: StudioLoginIntro | undefined }): React.ReactElement {
+  if (intro !== undefined) {
+    return (
+      <div className="space-y-1 text-center">
+        <h1 className="text-lg font-semibold text-foreground">{intro.title}</h1>
+        <p className="text-sm text-muted-foreground">{intro.description}</p>
+      </div>
+    )
+  }
   return (
     <div className="space-y-1 text-center">
       <h1 className="text-lg font-semibold text-foreground">Sign in to Studio</h1>
@@ -199,14 +215,14 @@ function SignInMethods({ state, signIn }: AttemptProps): React.ReactElement {
   )
 }
 
-export function StudioLogin({ apiBaseUrl, signIn }: StudioLoginProps): React.ReactElement {
+export function StudioLogin({ apiBaseUrl, signIn, intro }: StudioLoginProps): React.ReactElement {
   const { error, busy, attempt } = useAttempt(signIn.initialError)
   const captcha = useCaptchaAnswer(signIn.methods.captcha)
   const state: AttemptState = { busy, attempt, captcha }
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12">
       <div className="w-full max-w-sm space-y-6">
-        <LoginHeading />
+        <LoginHeading intro={intro} />
         <SignInMethods state={state} signIn={signIn} />
         {error !== null && (
           <p className="text-sm text-destructive-text" role="alert">

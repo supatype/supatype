@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from "react"
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { Header } from "../components/Header.js"
 import { EditFormLayout } from "../components/EditFormLayout.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
@@ -11,9 +11,9 @@ import { previewUrlFor } from "../lib/preview-url.js"
 import { appOrigin } from "../lib/membership-url.js"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { useAdminConfig } from "../hooks/useAdminConfig.js"
-import { readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
+import { keyIsEntered, readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
-import { applyFieldAccess, lockedColumns, possiblyWithheldColumns, withPossiblyWithheld } from "../lib/field-access-layout.js"
+import { applyFieldAccess, applyStudioKeeps, lockedColumns, possiblyWithheldColumns, studioKeptColumns, withPossiblyWithheld } from "../lib/field-access-layout.js"
 import { useMaskableColumns } from "../hooks/useMaskableColumns.js"
 import { isOperationOffered, useStudioFieldAccess } from "../hooks/useStudioFieldAccess.js"
 import { useRecordAccess } from "../hooks/useRecordAccess.js"
@@ -47,6 +47,8 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const config = useAdminConfig()
   const { currentLocale, defaultLocale } = useLocale()
   const [values, setValues] = useState<Record<string, unknown>>(draft?.values ?? {})
+  // The record as last loaded or saved: a save sends what differs from it.
+  const [baseline, setBaseline] = useState<Record<string, unknown> | null>(null)
   const [loading, setLoading] = useState(!!recordId)
   // The id names no record (no row has it, or it is not an id at all): a not-found page, not a form.
   const [notFound, setNotFound] = useState(false)
@@ -132,6 +134,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
           setError(loaded.error)
         } else if (loaded.values !== null) {
           setValues(loaded.values)
+          setBaseline(loaded.values)
           setDirty(false)
         }
       } catch (err) {
@@ -142,10 +145,13 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     })()
   }, [client, model, recordId, formNonce])
 
-  const locked = isCreate
+  // The columns the database's Studio guard keeps are never sent from Studio, on create or update.
+  const studioKept = useMemo(() => studioKeptColumns(model, capability.mode), [model, capability.mode])
+  const accessLocked = isCreate
     ? []
     : [...lockedColumns(fieldAccess, model.tableName, recordAccess.fields), ...possiblyWithheldColumns(maskable, values)]
-  const { saving, persist } = useRecordPersist(model, recordId, values, refusal, locked)
+  const locked = [...accessLocked, ...studioKept]
+  const { saving, persist } = useRecordPersist(model, recordId, values, refusal, locked, baseline)
 
   const handleChange = useCallback((fieldName: string, value: unknown) => {
     setDirty(true)
@@ -169,8 +175,12 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   }
 
   const persistAndMark = async (): Promise<string | null> => {
+    const sent = values
     const id = await persist()
-    if (id !== null) setDirty(false)
+    if (id !== null) {
+      setDirty(false)
+      setBaseline(sent)
+    }
     return id
   }
 
@@ -219,19 +229,24 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     }
   }
 
-  const splitCtx = {
-    primaryKey: model.primaryKey,
-    isCreate,
-    timestamps: model.timestamps,
-  }
-  const { mainFields, metaFields } = splitEditFields(model.fields, splitCtx)
-
+  const keyEntered = keyIsEntered(model)
   // Per-column access, applied to the field lists rather than inside the widgets: a column this
   // record withholds shows the padlock, one the caller cannot write on it becomes a disabled input,
   // and one no caller can supply is left out of a create form instead of rendered as an input
   // nobody can satisfy.
-  const accessibleMainFields = readOnlyUnless(canWrite, withPossiblyWithheld(applyFieldAccess(mainFields, fieldAccess, model.tableName, isCreate, recordAccess.fields), maskable, values))
-  const accessibleMetaFields = readOnlyUnless(canWrite, withPossiblyWithheld(applyFieldAccess(metaFields, fieldAccess, model.tableName, isCreate, recordAccess.fields), maskable, values))
+  const { accessibleMainFields, accessibleMetaFields } = useMemo(() => {
+    const accessible = (fields: FieldConfig[]): FieldConfig[] => {
+      const accessed = applyFieldAccess(fields, fieldAccess, model.tableName, isCreate, recordAccess.fields)
+      return readOnlyUnless(canWrite, withPossiblyWithheld(applyStudioKeeps(accessed, studioKept), maskable, values))
+    }
+    const { mainFields, metaFields } = splitEditFields(model.fields, {
+      primaryKey: model.primaryKey,
+      isCreate,
+      keyEntered,
+      timestamps: model.timestamps,
+    })
+    return { accessibleMainFields: accessible(mainFields), accessibleMetaFields: accessible(metaFields) }
+  }, [model, isCreate, keyEntered, canWrite, fieldAccess, recordAccess.fields, studioKept, maskable, values])
 
   const livePreviewConfig = config.livePreview?.[model.name]
   // Where this record renders, or "" when the project named no address for it. Computed once and
@@ -308,6 +323,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         savedAt={savedNoticeAt}
         {...(canWrite && { onSave: () => { void handleSave() } })}
         isCreate={isCreate}
+        keyEntered={keyEntered}
         {...(Object.keys(fieldErrors).length > 0 && { fieldErrors })}
         {...(!isCreate && canWrite && {
           onDuplicate: () => { void handleDuplicate() },

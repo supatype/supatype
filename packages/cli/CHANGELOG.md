@@ -3,6 +3,52 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.11.0 (2026-11-29)
+
+Ships with schema engine v0.12.0 and server v2.7.0.
+
+### Breaking Changes
+
+* **schema, push:** a primary key the database does not fill (a typed key, such as
+  `code: PrimaryKey<string>`) can no longer change, for any writer: the engine refuses the update
+  with `Cannot change code on "countries": it is the record's key`. A push that would create a new
+  model with a typed key is refused (`typed_primary_key`) unless the key is declared
+  `NaturalKey<T>`. The recommended pattern is the default `id` plus `slug: Unique<Slug<...>>`.
+  **To upgrade:** a model you already have is refused only on a database that does not have its
+  table yet (a fresh environment, CI, a new `supatype dev`). Change its `PrimaryKey<T>` to
+  `NaturalKey<T>`; nothing in the database changes.
+* **self-host:** PostgREST runs with `PGRST_JWT_AUD=authenticated` on compose stacks and in native
+  dev, so a token issued only for the MCP is refused on the data API. Sessions and the API keys
+  work as before.
+
+### Features
+
+* **mcp:** `supatype mcp` starts the developer MCP, a local server over standard input and output
+  that lets a coding agent search the bundled docs, read the schema and models, preview a diff and
+  push. A push goes through the same path as `supatype push`, and a plan with a data-losing change
+  needs explicit confirmation.
+* **mcp, self-host:** compose runs the project MCP service at `/mcp` on the project's API URL, so an
+  agent can read and edit content with the signed-in user's Studio role. Every self-host compose
+  command generates `SUPATYPE_MCP_GATEWAY_KEY` in `.env` when it is missing, and `supatype init`
+  writes one.
+* **studio:** sign-out ends this device's session only. The account menu has a new Sign out
+  everywhere item that ends every session, MCP sign-ins included.
+* **studio:** the OAuth consent screen is one shared component, also used by Supatype Cloud.
+* **pull:** a table's key is read from its real primary key, not from a column named `id`. A key
+  the database does not fill is written as `NaturalKey<>`, one it fills as `PrimaryKey<>`.
+* **studio:** a record with a typed key can be created in Studio: the key is entered on create and
+  read-only after. Fields the database keeps for Studio editors (owner fields, `created_at`) are
+  read-only for them in the record editor.
+* **push:** the CLI asks the server's hook check before a schema is applied, so a staging or Free
+  quota refusal stops the push before anything changes.
+
+### Bug Fixes
+
+* **admin:** `supatype admin create-user` calls only an admin an admin. Any other role prints
+  "Studio user created with the <role> role."
+* **studio:** the record editor sends only the fields that changed, and a protected-column refusal
+  shows on the field it names.
+
 ## 0.9.3
 
 ### Features

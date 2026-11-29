@@ -8,7 +8,10 @@ export interface UseStudioAuthReturn {
   user: User | null
   session: Session | null
   loading: boolean
+  /** Ends this device's session only (`scope: local`). */
   signOut(): Promise<{ error: SupatypeError | null }>
+  /** Ends every session the user has, including other devices and MCP clients (`scope: global`). */
+  signOutEverywhere(): Promise<{ error: SupatypeError | null }>
 }
 
 /**
@@ -51,6 +54,7 @@ export function useStudioAuth(): UseStudioAuthReturn {
     user,
     session,
     loading,
-    signOut: () => (client !== null ? client.auth.signOut() : Promise.resolve({ error: null })),
+    signOut: () => (client !== null ? client.auth.signOut({ scope: "local" }) : Promise.resolve({ error: null })),
+    signOutEverywhere: () => (client !== null ? client.auth.signOut({ scope: "global" }) : Promise.resolve({ error: null })),
   }
 }

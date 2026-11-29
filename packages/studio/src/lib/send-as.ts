@@ -12,7 +12,8 @@ import { actingModeHeaders } from "./acting-mode.js"
  * - `service`: the service role, full access, for a role that may have it (admins and developers).
  *   The key never reaches the browser: the request carries the user's own token and asks the
  *   Studio proxy to act as the service role, which it does only for a role that holds it.
- * - `token`: a token pasted in, such as another user's, sent as it is.
+ * - `token`: a token pasted in, such as another user's, acting as themselves so the app's row rules
+ *   apply as they would for that user, never the Studio role default the server would pick.
  */
 export type SendAs = "me" | "anon" | "service" | "token"
 
@@ -39,7 +40,7 @@ export function sendAsHeaders(choice: SendAs, signedIn: string, pasted: string):
   switch (choice) {
     case "me": return { ...bearer(signedIn), ...actingModeHeaders("self") }
     case "service": return { ...bearer(signedIn), ...actingModeHeaders("elevated") }
-    case "token": return bearer(pasted.trim())
+    case "token": return { ...bearer(pasted.trim()), ...actingModeHeaders("self") }
     case "anon": return { ...bearer(signedIn), ...actingModeHeaders("anon") }
   }
 }

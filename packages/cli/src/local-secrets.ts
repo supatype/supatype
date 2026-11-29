@@ -52,8 +52,13 @@ export function generateControlPlaneSecret(): string {
  * because their environment changed.
  */
 export function ensureControlPlaneSecret(cwd: string): void {
-  if (hasEnvValue(cwd, CONTROL_PLANE_SECRET_ENV)) return
-  upsertEnvFile(cwd, { [CONTROL_PLANE_SECRET_ENV]: generateControlPlaneSecret() })
+  ensureGeneratedSecret(cwd, CONTROL_PLANE_SECRET_ENV)
+}
+
+/** Write a new random secret under `name` into `.env` when the project has none, and never change it after. */
+function ensureGeneratedSecret(cwd: string, name: string): void {
+  if (hasEnvValue(cwd, name)) return
+  upsertEnvFile(cwd, { [name]: generateControlPlaneSecret() })
 }
 
 /**
@@ -69,8 +74,23 @@ export const FORWARDING_SECRET_ENV = "SUPATYPE_FORWARDING_SECRET"
  * time. A project that predates it gets one on its next `dev` or `self-host` command.
  */
 export function ensureForwardingSecret(cwd: string): void {
-  if (hasEnvValue(cwd, FORWARDING_SECRET_ENV)) return
-  upsertEnvFile(cwd, { [FORWARDING_SECRET_ENV]: generateControlPlaneSecret() })
+  ensureGeneratedSecret(cwd, FORWARDING_SECRET_ENV)
+}
+
+/**
+ * The key the project MCP proves its calls to the server with (Decision-MCP-Token-Passthrough-2026-11-28).
+ * The server admits an MCP token only on the MCP's own routes and only on a call proved with it, so a
+ * token taken from an MCP client is no use outside the MCP. Held by the server and the `mcp` service
+ * and by nothing else.
+ */
+export const MCP_GATEWAY_KEY_ENV = "SUPATYPE_MCP_GATEWAY_KEY"
+
+/**
+ * Generate the MCP gateway key into `.env` when the project has none, once. A project that predates
+ * it gets one on its next `dev` or `self-host` command, and compose recreates the server and the MCP.
+ */
+export function ensureMcpGatewayKey(cwd: string): void {
+  ensureGeneratedSecret(cwd, MCP_GATEWAY_KEY_ENV)
 }
 
 /** The `.env` keys holding the login the stack's object store accepts, and the storage service uses. */
