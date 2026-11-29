@@ -947,6 +947,62 @@ export type Exists<TSource> = Access<"Exists", {
   readonly source: TSource
 }>
 
+/**
+ * The caller belongs to the group this row names, optionally at a minimum role.
+ *
+ * Declare the membership table once, with `membership` on its model, then use `MemberOf` anywhere
+ * a rule goes. `TColumn` is the column on *this* model that holds the group (here `org_id`),
+ * `TMinRole` is the lowest role that passes, and `TTable` names the members table and is only
+ * needed when a schema declares `membership` on more than one model.
+ *
+ * ```typescript
+ * type OrgMembers = Model<{ id: UUID; user_id: UUID; org_id: UUID; role: string }, {
+ *   membership: {
+ *     user: "user_id"                        // column holding auth.uid()
+ *     group: "org_id"                        // the group the user belongs to
+ *     role: "role"                           // optional
+ *     roles: ["member", "writer", "admin"]   // optional, lowest rank first
+ *   }
+ * }>
+ *
+ * access: {
+ *   read:   MemberOf<"org_id">,
+ *   update: MemberOf<"org_id", "writer">,
+ *   delete: MemberOf<"org_id", "admin">,
+ * }
+ * ```
+ *
+ * Roles are ranked: a check for `"writer"` passes for `writer` and `admin`. A role value in the
+ * table that is not in `roles` ranks below every role, so it passes nothing. For an exact set use
+ * `In<"role", Values<[...]>>` inside a `Rows<>` source instead. It composes with every other rule:
+ * `Any<[Role<"admin">, MemberOf<"org_id">]>`.
+ *
+ * Unlike a hand-written `Rows<>` subquery, the members table can guard itself with this rule
+ * without recursing: the lookup is a `SECURITY DEFINER` function, run once per query.
+ *
+ * Push generates two functions per members table, so a hand-written SQL function can make the same
+ * check instead of copying a subquery. `auth.is_member_of_<table>(group_id, min_role)` answers yes
+ * or no, and `auth.groups_of_<table>(min_role)` returns the caller's groups:
+ *
+ * ```sql
+ * IF NOT auth.is_member_of_org_members(p_org_id, 'writer') THEN
+ *   RAISE EXCEPTION 'not allowed';
+ * END IF;
+ * ```
+ *
+ * Needs a signed-in caller: on its own it never grants anything to `anon`.
+ */
+export type MemberOf<
+  TColumn extends string,
+  TMinRole extends string = never,
+  TTable extends string = never,
+> = Access<"MemberOf", {
+  readonly kind: "MemberOf"
+  readonly column: TColumn
+  readonly minRole: TMinRole
+  readonly table: TTable
+}>
+
 // ─── Realtime channels ───────────────────────────────────────────────────────
 //
 // A channel is declared the way a bucket is: an exported type alias that only `@supatype/cli`
@@ -1111,6 +1167,7 @@ type ComposedAccessRule =
   | NotNull<unknown>
   | In<string, unknown>
   | Exists<unknown>
+  | MemberOf<string, string, string>
 
 /**
  * Any rule that may stand as an access predicate for a model.
@@ -1338,6 +1395,26 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
   label?: string
   /** What Studio calls many records of this model. Inflected from {@link label} when omitted. */
   labelPlural?: string
+  /**
+   * Declares this model as a membership table: its rows say "this user belongs to that group".
+   *
+   * Once declared, `MemberOf<"org_id">` works in any model's access rules, and push generates
+   * `auth.groups_of_<table>(min_role)` and `auth.is_member_of_<table>(group_id, min_role)` for
+   * hand-written SQL. Needs an engine that understands it; the CLI refuses a pin that does not.
+   *
+   * `role` and `roles` come together. `roles` is ranked, lowest first, so a check for a middle
+   * role passes for every role above it too.
+   */
+  membership?: {
+    /** The `uuid` column holding `auth.uid()`. */
+    user: string
+    /** The column holding the group the user belongs to. */
+    group: string
+    /** The column holding the member's role. Requires `roles`. */
+    role?: string
+    /** The roles in rank order, lowest first. Requires `role`. */
+    roles?: readonly string[]
+  }
   searchable?: readonly string[]
   /** Composite or single-column indexes, emitted to Postgres via the schema engine. */
   indexes?: readonly ModelIndex[]

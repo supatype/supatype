@@ -23,6 +23,7 @@
  * (release/images.json), which release-images.test.ts holds at or above every floor here, so there
  * is nothing to check.
  */
+import { isJsonObject } from "@supatype/shared"
 import type { ExtractedSchemaAstV2, ModelAstV2 } from "./schema-ast-v2.js"
 
 /** First engine release that creates the `_supatype` constraint helpers (schema-engine v0.2.0). */
@@ -80,6 +81,17 @@ export const ENGINE_MIN_FOR_GENERATED_COLUMNS = "0.7.0"
  * channels nothing enforces.
  */
 export const ENGINE_MIN_FOR_CHANNELS = "0.11.0"
+
+/**
+ * First engine release that reads `membership` and the `memberOf` rule and emits the
+ * `auth.groups_of_<table>` and `auth.is_member_of_<table>` functions (schema-engine v0.13.0).
+ *
+ * Silent, like `versions`: an older engine ignores `membership` and cannot read a `memberOf` rule
+ * at all. The push either fails with a parse error that names no part of the project, or, for a
+ * model that only declares `membership`, succeeds and generates none of the helpers the rules and
+ * hand-written functions call.
+ */
+export const ENGINE_MIN_FOR_MEMBER_OF = "0.13.0"
 
 /**
  * The oldest engine this CLI runs at all (decision D3, local test round 3, N9). A bucket that names
@@ -230,6 +242,23 @@ export function modelsRequiringVersions(ast: ExtractedSchemaAstV2): string[] {
     .map((model) => model.name)
 }
 
+/** Whether a parsed node holds a `memberOf` rule anywhere beneath it. */
+function containsMemberOfRule(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(containsMemberOfRule)
+  if (!isJsonObject(node)) return false
+  return node["type"] === "memberOf" || Object.values(node).some(containsMemberOfRule)
+}
+
+/** Models that declare `membership` or use `MemberOf<>` in a rule, which an older engine cannot read. */
+export function modelsRequiringMemberOf(ast: ExtractedSchemaAstV2): string[] {
+  return ast.models
+    .filter(
+      (model) =>
+        model.options["membership"] !== undefined || containsMemberOfRule(model.annotations.platform),
+    )
+    .map((model) => model.name)
+}
+
 /**
  * What in the schema needs the channels floor: each declared channel by name, and `realtime.channels`
  * when the config states a mode, since an older engine drops that key too.
@@ -308,6 +337,16 @@ const ENGINE_REQUIREMENTS: EngineRequirement[] = [
       `admits a join, a broadcast or a presence update. An older engine drops \`channels\` and \`realtime\` ` +
       `and applies the rest, so the push reports success while the channels you declared as private ` +
       `are open: it enforces nothing. That silence is the reason this refuses.`,
+  },
+  {
+    since: ENGINE_MIN_FOR_MEMBER_OF,
+    declaredBy: modelsRequiringMemberOf,
+    feature: "`membership` or `MemberOf<>`",
+    consequence:
+      `Only engine ${ENGINE_MIN_FOR_MEMBER_OF}+ reads them and creates the auth.groups_of_<table> and ` +
+      `auth.is_member_of_<table> functions the rules call. An older engine ignores \`membership\` and ` +
+      `cannot parse a \`memberOf\` rule, so the push fails on a schema it does not recognise, or ` +
+      `succeeds with none of the helpers your rules and functions depend on.`,
   },
 ]
 

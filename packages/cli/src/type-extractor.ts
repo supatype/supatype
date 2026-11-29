@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { dirname, isAbsolute, relative, resolve } from "node:path"
 import ts from "typescript"
 import { isJsonObject, isOneOf, parseJsonObject } from "@supatype/shared"
-import type { AuthUserOnDelete } from "@supatype/types"
+import type { AuthUserOnDelete, ModelMeta } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
 import {
@@ -37,6 +37,7 @@ import {
   assertChannelsDoNotOverlap,
   channelWarnings,
   collectChannels,
+  IDENTIFIER,
   parseEventRule,
   parseParamOperand,
   parsePayloadRule,
@@ -2114,16 +2115,114 @@ function resolveModelOptions(
   )
 }
 
+/** A model's `membership` declaration, as the engine reads it from the model options. */
+type ParsedMembership = NonNullable<ModelMeta<Record<string, unknown>>["membership"]>
+
 interface MetaLiteral {
   tableName?: string
   label?: string
   labelPlural?: string
+  membership?: ParsedMembership
   singleton?: boolean
   timestamps?: boolean
   softDelete?: boolean
   autoLocalize?: boolean
   versions?: ParsedVersions
   searchable?: string[]
+}
+
+/** A name rendered into SQL as an identifier, so anything else must be refused before it gets there. */
+function isSqlIdentifier(text: string): boolean {
+  return IDENTIFIER.test(text)
+}
+
+/** A type argument left out, or given as `never`, which is the type's own spelling of "not given". */
+function isOmitted(node: ts.TypeNode | undefined): node is undefined {
+  return node === undefined || node.kind === ts.SyntaxKind.NeverKeyword
+}
+
+/** A role name is compared as text and rendered into SQL, so it may not hold a quote character. */
+function assertRoleNameHasNoQuote(role: string, where: string): string {
+  if (/['"]/.test(role)) {
+    throw new Error(
+      `The role name "${role}" in ${where} contains a quote character. Role names used by ` +
+        "Supatype access rules may not contain ' or \"; rename the role.",
+    )
+  }
+  return role
+}
+
+/** A non-empty role name written as a string literal, from `membership.roles` or `MemberOf<>`'s minimum role. */
+function parseRoleName(node: ts.TypeNode, where: string, what: string): string {
+  const role = literalStringType(node)
+  if (role === null || role === "") {
+    throw new Error(`${where} needs the ${what} as a non-empty string literal.`)
+  }
+  return assertRoleNameHasNoQuote(role, where)
+}
+
+/** One `membership` column name, which is rendered as a SQL identifier, so it must be one. */
+function membershipColumn(node: ts.TypeNode, key: string, model: string): string {
+  const value = literalStringType(node)
+  if (value === null || !isSqlIdentifier(value)) {
+    throw new Error(`Model "${model}": \`membership.${key}\` must be a column name as a string literal.`)
+  }
+  return value
+}
+
+/** `roles: ["member", "writer", "admin"]`, lowest rank first: non-empty, no repeats. */
+function membershipRoles(node: ts.TypeNode, model: string): string[] {
+  if (!ts.isTupleTypeNode(node)) {
+    throw new Error(
+      `Model "${model}": \`membership.roles\` must be a tuple of role names, lowest rank first, ` +
+        `as in \`roles: ["member", "admin"]\`.`,
+    )
+  }
+  const roles = node.elements.map((element) =>
+    parseRoleName(element, `Model "${model}": \`membership.roles\``, "role name"),
+  )
+  if (roles.length === 0) {
+    throw new Error(`Model "${model}": \`membership.roles\` needs at least one role.`)
+  }
+  if (new Set(roles).size !== roles.length) {
+    throw new Error(`Model "${model}": \`membership.roles\` lists a role more than once.`)
+  }
+  return roles
+}
+
+/** The type written for one key of a `membership` block, or undefined when the key is absent. */
+function membershipEntry(node: ts.TypeLiteralNode, key: string): ts.TypeNode | undefined {
+  for (const member of node.members) {
+    if (ts.isPropertySignature(member) && member.type && getPropertyName(member.name) === key) return member.type
+  }
+  return undefined
+}
+
+/**
+ * Read a model's `membership` block. `user` and `group` are required; `role` and `roles` come
+ * together, because a role column with no ranking cannot be compared and a ranking with no column
+ * has nothing to rank.
+ */
+function parseMembership(node: ts.TypeNode, model: string): ParsedMembership {
+  if (!ts.isTypeLiteralNode(node)) {
+    throw new Error(
+      `Model "${model}": \`membership\` must be an object, as in ` +
+        `\`membership: { user: "user_id", group: "org_id" }\`.`,
+    )
+  }
+  const user = membershipEntry(node, "user")
+  const group = membershipEntry(node, "group")
+  if (user === undefined) throw new Error(`Model "${model}": \`membership\` needs a \`user\` column.`)
+  if (group === undefined) throw new Error(`Model "${model}": \`membership\` needs a \`group\` column.`)
+  const members = { user: membershipColumn(user, "user", model), group: membershipColumn(group, "group", model) }
+
+  const role = membershipEntry(node, "role")
+  const roles = membershipEntry(node, "roles")
+  if (role === undefined && roles === undefined) return members
+  if (role === undefined || roles === undefined) {
+    throw new Error(`Model "${model}": \`membership.role\` and \`membership.roles\` go together, give both or neither.`)
+  }
+  return { ...members, role: membershipColumn(role, "role", model), roles: membershipRoles(roles, model) }
 }
 
 function parseMetaLiteral(
@@ -2158,6 +2257,8 @@ function parseMetaLiteral(
     } else if (key === "versions") {
       const versions = parseVersions(member.type, sourceFile, resolveCtx, modelName)
       if (versions !== undefined) result.versions = versions
+    } else if (key === "membership") {
+      result.membership = parseMembership(member.type, modelName)
     } else if (key === "tableName" || key === "label" || key === "labelPlural") {
       const text = literalStringType(member.type)
       if (text !== null) result[key] = text
@@ -2221,6 +2322,7 @@ function parseModelMeta(
   if (literal.versions !== undefined) options.versions = literal.versions
   if (literal.label !== undefined) options.label = literal.label
   if (literal.labelPlural !== undefined) options.labelPlural = literal.labelPlural
+  if (literal.membership !== undefined) options.membership = literal.membership
 
   const access = parseModelAccess(metaArg, sourceFile, modelName, fields, resolveCtx)
   if (literal.versions !== undefined) assertVersionsWithoutFieldRules(access, modelName)
@@ -2395,6 +2497,7 @@ const CONSTRAINT_FORBIDDEN_OPERANDS: Record<string, string> = {
   fromNow: "a constraint cannot read the clock",
   rows: "a CHECK constraint cannot query another table",
   exists: "a CHECK constraint cannot query another table",
+  memberOf: "a CHECK constraint cannot query the members table",
 }
 
 /**
@@ -3057,14 +3160,7 @@ function ruleStringArg(arg: ts.TypeNode, rule: string, sourceFile: ts.SourceFile
 
 /** A role name from `Role<>` or `BucketRole<>`, refused when it holds a quote character. */
 function roleNameArg(arg: ts.TypeNode, rule: string, sourceFile: ts.SourceFile): string {
-  const role = ruleStringArg(arg, rule, sourceFile)
-  if (/['"]/.test(role)) {
-    throw new Error(
-      `The role name "${role}" in \`${rule}<>\` contains a quote character. Postgres role names ` +
-        "used by Supatype access rules may not contain ' or \"; rename the role.",
-    )
-  }
-  return role
+  return assertRoleNameHasNoQuote(ruleStringArg(arg, rule, sourceFile), `\`${rule}<>\``)
 }
 
 /**
@@ -3094,6 +3190,7 @@ const ACCESS_RULE_FORMS = {
   NotNull: "NotNull<operand>",
   Exists: "Exists<source>",
   In: 'In<"column", source>',
+  MemberOf: 'MemberOf<"column", "minRole"?, "table"?>',
   BucketPublic: "BucketPublic",
   BucketPrivate: "BucketPrivate",
   BucketLoggedIn: "BucketLoggedIn",
@@ -3304,7 +3401,7 @@ function parseAccessRule(
           '`Matches<>` needs a string literal pattern, as in `Matches<"sku", "^[A-Z]{3}$">`.',
         )
       }
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(column)) {
+      if (!isSqlIdentifier(column)) {
         throw new Error(`\`Matches<"${column}", ...>\` does not name a valid column.`)
       }
       // Validated here so an unparseable pattern is a CLI error naming the field, rather than a
@@ -3361,10 +3458,32 @@ function parseAccessRule(
         source: parseMembershipSource(args[1]!, sourceFile, resolveCtx),
       }
     }
+    case "MemberOf":
+      return parseMemberOfRule(typeNode.typeArguments ?? [])
     default: {
       const unhandled: never = ref
       throw new Error(unknownAccessRuleMessage(unhandled))
     }
+  }
+}
+
+/** `MemberOf<"org_id", "writer", "org_members">`: the group column, then a minimum role and the members table. */
+function parseMemberOfRule(args: readonly ts.TypeNode[]): Record<string, unknown> {
+  if (args.length > 3) {
+    throw new Error(
+      "`MemberOf<>` takes at most three arguments: the column, a minimum role and the members table, " +
+        'as in `MemberOf<"org_id", "writer">`.',
+    )
+  }
+  const [columnArg, roleArg, tableArg] = args
+  const column = stringLiteralArg(columnArg, "MemberOf", "column")
+  const minRole = isOmitted(roleArg) ? undefined : parseRoleName(roleArg, "`MemberOf<>`", "minimum role")
+  const table = isOmitted(tableArg) ? undefined : stringLiteralArg(tableArg, "MemberOf", "members table")
+  return {
+    type: "memberOf",
+    column,
+    ...(minRole !== undefined && { minRole }),
+    ...(table !== undefined && { table }),
   }
 }
 
@@ -3664,7 +3783,7 @@ function stringLiteralArg(
   }
   const value = node.literal.text.trim()
   // Rendered as a SQL identifier, so refuse anything that is not one.
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) {
+  if (!isSqlIdentifier(value)) {
     throw new Error(`"${value}" is not a valid ${what}.`)
   }
   return value
@@ -3704,7 +3823,7 @@ function parseAccessOperand(
       }
       // Rendered into SQL as an identifier, so refuse anything that is not one
       // rather than letting it through to the policy.
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+      if (!isSqlIdentifier(name)) {
         throw new Error(
           `"${name}" is not a valid column name. Use \`Literal<"${name}">\` for a ` +
             `constant, or quote a real column.`,
@@ -3726,7 +3845,7 @@ function parseAccessOperand(
       case "Length":
       case "ItemCount": {
         const column = stringLiteralArg(operandArgs[0], ref, "column")
-        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(column)) {
+        if (!isSqlIdentifier(column)) {
           throw new Error(`\`${ref}<"${column}">\` does not name a valid column.`)
         }
         return { kind: ref === "Length" ? "length" : "itemCount", column }

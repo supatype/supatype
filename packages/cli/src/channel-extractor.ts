@@ -23,7 +23,7 @@ type Operation = (typeof OPERATIONS)[number]
 
 const isOperation = (name: string): name is Operation => OPERATIONS.some((op) => op === name)
 
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
+export const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
 const LITERAL_SEGMENT = /^[A-Za-z0-9_.-]+$/
 const PARAM_SEGMENT = /^\{([^{}]*)\}$/
 
@@ -288,6 +288,10 @@ function checkRule(scope: RuleScope, rule: unknown, at: RulePosition): void {
     case "matches":
       if (!at.inFilter) refuseUnknownColumn(scope, rule["column"])
       return
+    case "memberOf":
+      throw new Error(
+        `MemberOf<> in the ${scope.operation} rule of ${scope.channel} needs a row to read its group from, and a channel has none.`,
+      )
     case "owner":
       if (!at.inFilter) {
         throw new Error(`Owner<> in the ${scope.operation} rule of ${scope.channel} needs a row, and a channel has none.`)
