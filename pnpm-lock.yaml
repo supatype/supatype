@@ -671,16 +671,19 @@ importers:
       '@supatype/common':
         specifier: workspace:*
         version: link:../common
+      '@supatype/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
       '@types/node':
         specifier: ^22
         version: 22.19.13
       '@types/react':
-        specifier: ^18
-        version: 18.3.28
+        specifier: ^19
+        version: 19.1.17
       '@types/react-test-renderer':
-        specifier: ^18
-        version: 18.3.1
+        specifier: ^19
+        version: 19.3.1
       react:
         specifier: ^18
         version: 18.3.1
@@ -4055,6 +4058,9 @@ packages:
 
   '@types/react-test-renderer@18.3.1':
     resolution: {integrity: sha512-vAhnk0tG2eGa37lkU9+s5SoroCsRI08xnsWFiAXOuPH2jqzMbcXvKExXViPi1P5fIklDeCvXqyrdmipFaSkZrA==}
+
+  '@types/react-test-renderer@19.3.1':
+    resolution: {integrity: sha512-9AwMfeBOcXsN5kC4oAauNTOKEwqLHtc69tkJC2CihQ5fCELDwzfQvookvtyaxm6i+vc5LLD0V5OLB8arzY8Smw==}
 
   '@types/react@18.3.28':
     resolution: {integrity: sha512-z9VXpC7MWrhfWipitjNdgCauoMLRdIILQsAEV+ZesIzBq/oUlxk0m3ApZuMFCXdnS4U7KrI+l3WRUEGQ8K1QKw==}
@@ -11715,6 +11721,10 @@ snapshots:
   '@types/react-test-renderer@18.3.1':
     dependencies:
       '@types/react': 18.3.28
+
+  '@types/react-test-renderer@19.3.1':
+    dependencies:
+      '@types/react': 19.1.17
 
   '@types/react@18.3.28':
     dependencies:

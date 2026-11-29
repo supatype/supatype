@@ -21,15 +21,16 @@
   },
   "dependencies": {
     "@supatype/client": "workspace:*",
-    "@supatype/common": "workspace:*"
+    "@supatype/common": "workspace:*",
+    "@supatype/ui": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18"
   },
   "devDependencies": {
     "@types/node": "^22",
-    "@types/react": "^18",
-    "@types/react-test-renderer": "^18",
+    "@types/react": "^19",
+    "@types/react-test-renderer": "^19",
     "react": "^18",
     "react-test-renderer": "^18",
     "typescript": "^5",
