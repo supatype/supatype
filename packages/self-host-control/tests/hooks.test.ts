@@ -446,6 +446,37 @@ describe("hooks deploy route", () => {
     assert.deepEqual(tree(tmp), before)
   })
 
+  // The app MCP's exposure, for the server that serves it to the app's end users.
+  const MCP_APP = {
+    enabled: true,
+    name: "Notes",
+    dynamic_registration: true,
+    disabled_operations: {},
+    models: [
+      {
+        model: "Note", schema: "public", table: "note", description: "A note", tool_prefix: "note", operations: ["read"], key: ["id"],
+        fields: [{ name: "id", type: "uuid", readable: true, writable: false, required: false, enum: null, description: null }],
+        confirm_delete: true, versions: false,
+      },
+    ],
+  }
+
+  test("writes the app MCP's entry, and an empty one removes it", async () => {
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, mcp_app: MCP_APP })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["mcp_app"], MCP_APP)
+    const off = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, mcp_app: {} })
+    assert.equal(off.status, 200, JSON.stringify(off.json))
+    assert.equal("mcp_app" in manifest(projectDir), false)
+  })
+
+  test("refuses an app MCP entry that is not the contract's", async () => {
+    const before = tree(tmp)
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [], map: {}, mcp_app: { enabled: true } })
+    assert.equal(res.status, 400)
+    assert.deepEqual(tree(tmp), before)
+  })
+
   test("refuses a cache map whose settings are not the manifest's", async () => {
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [], map: {}, cache: { note: { maxTtl: "60" } } })
     assert.equal(res.status, 400)

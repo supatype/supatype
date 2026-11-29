@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isModelMap, isTableMap, unflattenHookSource } from "../src/index.js"
+import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isTableMap, unflattenHookSource } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -92,5 +92,43 @@ describe("the per-hook deploy contract", () => {
     expect(isHookDeployAnswer({ handlers: [], tables: [], refused: [{ name: "b", reason: "link" }], kept: ["b"], locked: ["c"], restarted: true })).toBe(true)
     expect(isHookDeployAnswer({ handlers: [], tables: [], refused: [{ name: "b" }] })).toBe(false)
     expect(isHookDeployAnswer({ tables: [] })).toBe(false)
+  })
+})
+
+describe("the mcp_app map", () => {
+  const field = { name: "id", type: "uuid", readable: true, writable: false, required: false, enum: null, description: null }
+  const model = {
+    model: "Task", schema: "public", table: "task", description: "A task", tool_prefix: "task",
+    operations: ["read", "create"], key: ["id"], fields: [field], confirm_delete: true, versions: false,
+  }
+  const app = { enabled: true, dynamic_registration: true, disabled_operations: {}, models: [model] }
+
+  it("reads the whole entry, with the optional name, instructions and consent_url", () => {
+    expect(isMcpAppMap(app)).toBe(true)
+    expect(isMcpAppMap({ ...app, name: "Acme", instructions: "Do things", consent_url: "https://a.example/c" })).toBe(true)
+  })
+
+  it("reads an empty map, which is how a push says off", () => {
+    expect(isMcpAppMap({})).toBe(true)
+  })
+
+  it("refuses an operation that does not exist, a field of the wrong type and a partial entry", () => {
+    expect(isMcpAppMap({ ...app, models: [{ ...model, operations: ["archive"] }] })).toBe(false)
+    expect(isMcpAppMap({ ...app, models: [{ ...model, fields: [{ ...field, enum: "open" }] }] })).toBe(false)
+    expect(isMcpAppMap({ enabled: true })).toBe(false)
+  })
+
+  it("takes disabled_operations as model to operations, or all", () => {
+    expect(isMcpAppMap({ ...app, disabled_operations: { Task: ["delete"], "*": "all" } })).toBe(true)
+    expect(isMcpAppMap({ ...app, disabled_operations: { Task: 3 } })).toBe(false)
+  })
+
+  it("is carried by the hook deploy body, and applied and removed like the other maps", () => {
+    expect(isHookDeployBody({ handlers: [], mcp_app: app })).toBe(true)
+    const manifest: Record<string, unknown> = {}
+    expect(applyManifestMaps(manifest, { mcp_app: app })).toBe(true)
+    expect(manifest["mcp_app"]).toEqual(app)
+    expect(applyManifestMaps(manifest, { mcp_app: {} })).toBe(true)
+    expect("mcp_app" in manifest).toBe(false)
   })
 })
