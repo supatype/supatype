@@ -42,6 +42,8 @@ import {
 } from "../diff-output.js"
 import { printRoleAccess } from "../diff-access.js"
 import { printChannelChanges } from "../diff-channels.js"
+import { manifestMcpApp } from "../mcp-app-manifest.js"
+import { printAppMcpPush, printExposureChanges, readPushedMcpApp } from "../mcp-app-report.js"
 import { printPushWarnings } from "../engine-push-output.js"
 import { askToOverwrite, pushConsentingToDrift } from "../drift-consent.js"
 import { consentDepsFromDiff, pushConsentingToDestructive, settleRenames } from "../destructive-consent.js"
@@ -369,6 +371,7 @@ async function pushViaTarget(
   // What each API role is left with, before anything is asked or applied (issue 16).
   printRoleAccess(diff)
   printChannelChanges(diff)
+  printExposureChanges(readPushedMcpApp(cwd), manifestMcpApp(ast, config))
   if (run.dryRun) {
     await printPlanSql(diff, { cwd, config, target, ast, schema: pgSchema, connection: run.connection })
     return
@@ -453,6 +456,7 @@ export async function finishTargetPush(
   // Without the local public values: the push just sent this target its own, and the self-host stack
   // in this folder serves the manifest those would be written into.
   await generateTypesLocal(cwd, ast, config, false, { syncPublicEnv: false })
+  printAppMcpPush(manifestMcpApp(ast, config), target.link?.environments?.[target.environment]?.apiUrl)
   reportTargetPush(target, pushResult, stepFailed)
 }
 
@@ -608,6 +612,7 @@ async function finishLocalPush(cwd: string, config: SupatypeProjectConfig, targe
     await waitForRestReady(stackUrl, devApiKeys(cwd).anonKey)
   }
   await reportCacheSeeding(cwd, ast)
+  printAppMcpPush(manifestMcpApp(ast, config), stackUrl)
   reportLocalPush(target, studioUrl, storageFailed)
 }
 

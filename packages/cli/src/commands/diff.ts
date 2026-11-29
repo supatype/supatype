@@ -7,6 +7,8 @@ import { resolveRuntimeProvider, schemaPathFromProject, type SupatypeProjectConf
 import { printDiffOperations, printDiffWarnings } from "../diff-output.js"
 import { printRoleAccess } from "../diff-access.js"
 import { printChannelChanges } from "../diff-channels.js"
+import { manifestMcpApp } from "../mcp-app-manifest.js"
+import { printExposureChanges, readPushedMcpApp } from "../mcp-app-report.js"
 import type { DiffResult } from "../engine-client.js"
 import { resolveTarget, targetSchemaDiff, schemaPgSchema, type DeployTarget } from "../resolve-target.js"
 import { loadProjectLink } from "../link.js"
@@ -52,6 +54,7 @@ export function registerDiff(program: Command): void {
     .action(async (opts: DiffOptions) => {
       const { diff, target, cwd, config, ast } = await diffProject(process.cwd(), opts, withSpinner)
       printDiff(diff)
+      printExposureChanges(readPushedMcpApp(cwd), manifestMcpApp(ast, config))
       if (opts.sql === true) {
         await printPlanSql(diff, { cwd, config, target, ast, schema: schemaPgSchema(cwd), connection: opts.connection })
       }

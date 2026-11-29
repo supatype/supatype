@@ -11,6 +11,10 @@ import { DEFAULT_LOG_TAIL, recentLogs } from "../commands/logs.js"
 import { collectStatus, type ProjectStatus } from "../commands/status.js"
 import type { DiffResult } from "../engine-client.js"
 import type { ExtractedSchemaAstV2, FieldAstV2, ModelAstV2 } from "../schema-ast-v2.js"
+import { manifestMcpApp } from "../mcp-app-manifest.js"
+import { appMcpPushReport, isAppMcpOn } from "../mcp-app-report.js"
+import { appMcpTools, type AppMcpTool } from "../mcp-app-tools.js"
+import type { SupatypeProjectConfig } from "../project-config.js"
 import { planFacts, type PlanFacts } from "../push-project.js"
 import { DOC_RESULTS, searchDocs, type DocHit } from "./docs-search.js"
 
@@ -121,4 +125,58 @@ export async function getLogs(
 /** `search_docs`: the best sections of the bundled docs for a query. */
 export function getDocs(query: string): { results: DocHit[] } {
   return { results: searchDocs(query, DOC_RESULTS) }
+}
+
+/** One model of the app MCP's preview: what its tools are named from and what they cover. */
+export interface AppMcpPreviewModel {
+  model: string
+  toolPrefix: string
+  operations: string[]
+  fields: string[]
+}
+
+export interface AppMcpPreview {
+  /** Whether `supatype.config.ts` turns the app MCP on. The tools are listed either way. */
+  enabled: boolean
+  name?: string
+  instructions?: string
+  models: AppMcpPreviewModel[]
+  toolCount: number
+  tools: AppMcpTool[]
+  warnings: string[]
+}
+
+/** The config as if `mcp.app.enabled` were true, so the tools a project would serve can be listed before it is. */
+function withAppMcpOn(config: SupatypeProjectConfig): SupatypeProjectConfig {
+  return { ...config, mcp: { ...config.mcp, app: { ...config.mcp?.app, enabled: true } } }
+}
+
+/**
+ * `preview_app_mcp`: the tool list the app MCP would serve for the schema in `cwd`, built as a push
+ * builds it, so a coding agent can check what the app's users' agents will see before pushing. A
+ * schema whose `mcp` block push would refuse is refused here, with the same message.
+ */
+export function previewAppMcp(cwd: string): AppMcpPreview {
+  const config = loadConfig(cwd)
+  const app = manifestMcpApp(pushAst(cwd, config), withAppMcpOn(config))
+  if (!isAppMcpOn(app)) throw new Error("The app MCP preview could not be built.")
+  const enabled = config.mcp?.app?.enabled === true
+  const tools = appMcpTools(app)
+  return {
+    enabled,
+    ...(app.name !== undefined && { name: app.name }),
+    ...(app.instructions !== undefined && { instructions: app.instructions }),
+    models: app.models.map((model) => ({
+      model: model.model,
+      toolPrefix: model.tool_prefix,
+      operations: model.operations,
+      fields: model.fields.map((field) => field.name),
+    })),
+    toolCount: tools.length,
+    tools,
+    warnings: [
+      ...(enabled ? [] : ["mcp.app.enabled is not true in supatype.config.ts, so a push will not serve these tools until you turn it on."]),
+      ...appMcpPushReport(app, undefined).warnings,
+    ],
+  }
 }

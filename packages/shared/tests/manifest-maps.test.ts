@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isTableMap, unflattenHookSource } from "../src/index.js"
+import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isTableMap, unflattenHookSource, type ManifestMcpApp, type ManifestMcpModel } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -97,11 +97,11 @@ describe("the per-hook deploy contract", () => {
 
 describe("the mcp_app map", () => {
   const field = { name: "id", type: "uuid", readable: true, writable: false, required: false, enum: null, description: null }
-  const model = {
+  const model: ManifestMcpModel = {
     model: "Task", schema: "public", table: "task", description: "A task", tool_prefix: "task",
     operations: ["read", "create"], key: ["id"], fields: [field], confirm_delete: true, versions: false,
   }
-  const app = { enabled: true, dynamic_registration: true, disabled_operations: {}, models: [model] }
+  const app: ManifestMcpApp = { enabled: true, dynamic_registration: true, disabled_operations: {}, models: [model] }
 
   it("reads the whole entry, with the optional name, instructions and consent_url", () => {
     expect(isMcpAppMap(app)).toBe(true)
