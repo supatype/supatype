@@ -23,7 +23,7 @@ type Operation = (typeof OPERATIONS)[number]
 
 const isOperation = (name: string): name is Operation => OPERATIONS.some((op) => op === name)
 
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
+export const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
 const LITERAL_SEGMENT = /^[A-Za-z0-9_.-]+$/
 const PARAM_SEGMENT = /^\{([^{}]*)\}$/
 
