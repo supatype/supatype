@@ -55,8 +55,8 @@ function serve(lookup: Answer, consent: Answer = () => json({ redirect_url: CALL
   })
 }
 
-function gate(token: string | null): React.ReactElement {
-  return <OAuthConsentGate endpoint={{ apiBaseUrl: API, anonKey: "anon-key" }} authClient={testClient({ url: API, token })} authorizationId="auth-1" />
+function gate(token: string | null, retry?: boolean): React.ReactElement {
+  return <OAuthConsentGate endpoint={{ apiBaseUrl: API, anonKey: "anon-key" }} authClient={testClient({ url: API, token, ...(retry !== undefined && { retry }) })} authorizationId="auth-1" />
 }
 
 function text(view: { container: HTMLElement }): string {
@@ -164,7 +164,7 @@ describe("refusals", () => {
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("network down")
     })
-    const view = await mount(gate("tok"))
+    const view = await mount(gate("tok", false))
     await settle()
     expect(text(view)).toContain("Could not reach the auth server")
   })

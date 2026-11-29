@@ -1,5 +1,10 @@
-import { isJsonObject, isShape, isString, optional, type Guard } from "./json.js"
-import { studioGatewayHeaders } from "./studio-gateway-headers.js"
+import { isShape, isString } from "./json.js"
+
+/**
+ * Where an MCP client's sign-in lands in Studio, and how a person who leaves Studio to sign in is
+ * brought back to it. The calls to the auth server are `auth.oauth` in `@supatype/client`, and the
+ * screen is `McpConsent` in `@supatype/react`.
+ */
 
 /** Where Studio serves the page an MCP client's sign-in is sent to, under Studio's own base. */
 export const OAUTH_CONSENT_PATH = "/oauth/consent"
@@ -8,22 +13,10 @@ export const OAUTH_CONSENT_PATH = "/oauth/consent"
 const PENDING_KEY = "supatype.oauth.pending"
 const PENDING_TTL_MS = 15 * 60 * 1000
 
-/** What a call to the auth server needs: where it is, and who is asking. */
-export interface ConsentConnection {
+/** Where the project's auth server is, before anyone has signed in. */
+export interface ConsentEndpoint {
   apiBaseUrl: string
   anonKey: string
-  accessToken: string
-}
-
-/** Where the auth server is, before anyone has signed in. */
-export type ConsentEndpoint = Omit<ConsentConnection, "accessToken">
-
-/** The request a consent page answers: how to reach the auth server, which request, and for which project. */
-export interface ConsentTarget {
-  connection: ConsentConnection
-  authorizationId: string
-  /** The project's name, for "wants to access <project>". */
-  projectName: string
 }
 
 /** Studio's base path without a trailing slash, or empty when Studio is served from the root. */
@@ -31,48 +24,7 @@ function basePrefix(basename: string | undefined): string {
   return (basename ?? "").replace(/\/$/, "")
 }
 
-export interface ConsentRequest {
-  authorizationId: string
-  redirectUri: string
-  scope: string
-  client: { name: string; uri: string; logoUri: string }
-  user: { id: string; email: string }
-}
-
-/** The server's answer to a lookup: send the browser on, or ask the person. */
-export type AuthorizationLookup =
-  | { kind: "redirect"; url: string }
-  | { kind: "request"; request: ConsentRequest }
-
 export type ConsentAction = "approve" | "deny"
-
-/** Why a call did not produce an answer, in the words the page shows. */
-export class ConsentError extends Error {
-  /** True when signing in again could change the outcome. */
-  readonly signInAgain: boolean
-  constructor(message: string, signInAgain = false) {
-    super(message)
-    this.signInAgain = signInAgain
-  }
-}
-
-const isRedirectBody: Guard<{ redirect_url: string }> = isShape({ redirect_url: isString })
-
-const isDetailsBody = isShape({
-  authorization_id: isString,
-  redirect_uri: optional(isString),
-  scope: optional(isString),
-  client: optional(isJsonObject),
-  user: optional(isJsonObject),
-})
-
-function textOf(value: unknown): string {
-  return typeof value === "string" ? value : ""
-}
-
-function field(source: Record<string, unknown> | undefined, key: string): string {
-  return source === undefined ? "" : textOf(source[key])
-}
 
 /** The id the page's URL carries, or null when it carries none. */
 export function authorizationIdFrom(search: string): string | null {
@@ -85,87 +37,6 @@ export function isConsentPath(pathname: string, basename: string | undefined): b
   const prefix = basePrefix(basename)
   const path = pathname.replace(/\/$/, "")
   return path === `${prefix}${OAUTH_CONSENT_PATH}`
-}
-
-function endpoint(connection: ConsentConnection, authorizationId: string, suffix = ""): string {
-  const base = connection.apiBaseUrl.replace(/\/$/, "")
-  return `${base}/auth/v1/oauth/authorizations/${encodeURIComponent(authorizationId)}${suffix}`
-}
-
-function headers(connection: ConsentConnection): Record<string, string> {
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${connection.accessToken}`,
-    apikey: connection.anonKey,
-    ...studioGatewayHeaders(),
-  }
-}
-
-/** The refusal a status code means, in words for the person at the keyboard. */
-function refusalFor(status: number): ConsentError {
-  if (status === 404) {
-    return new ConsentError(
-      "This request has expired, never existed, or was started by a different account. Start the connection again from your MCP client, signed in as the account that started it.",
-    )
-  }
-  if (status === 400) {
-    return new ConsentError("This request has already been answered. Start the connection again from your MCP client if you still need it.")
-  }
-  if (status === 401 || status === 403) {
-    return new ConsentError("Your sign-in is not valid for this request. Sign in again to continue.", true)
-  }
-  return new ConsentError(`The auth server could not handle this request (HTTP ${status}). Try again.`)
-}
-
-async function send(url: string, init: RequestInit): Promise<unknown> {
-  let res: Response
-  try {
-    res = await fetch(url, init)
-  } catch {
-    throw new ConsentError("Could not reach the auth server. Check your connection and try again.")
-  }
-  if (!res.ok) throw refusalFor(res.status)
-  try {
-    return await res.json()
-  } catch {
-    throw new ConsentError("The auth server sent an answer this page could not read. Try again.")
-  }
-}
-
-function lookupFrom(body: unknown): AuthorizationLookup {
-  if (isRedirectBody(body)) return { kind: "redirect", url: body.redirect_url }
-  if (!isDetailsBody(body)) throw new ConsentError("The auth server sent an answer this page could not read. Try again.")
-  return {
-    kind: "request",
-    request: {
-      authorizationId: body.authorization_id,
-      redirectUri: textOf(body.redirect_uri),
-      scope: textOf(body.scope),
-      client: { name: field(body.client, "name"), uri: field(body.client, "uri"), logoUri: field(body.client, "logo_uri") },
-      user: { id: field(body.user, "id"), email: field(body.user, "email") },
-    },
-  }
-}
-
-/** Ask the auth server about an authorization: already approved, or what is being asked. */
-export async function lookupAuthorization(connection: ConsentConnection, authorizationId: string): Promise<AuthorizationLookup> {
-  const body = await send(endpoint(connection, authorizationId), { headers: headers(connection) })
-  return lookupFrom(body)
-}
-
-/** Answer an authorization; resolves with the address the browser goes to next. */
-export async function answerAuthorization(
-  connection: ConsentConnection,
-  authorizationId: string,
-  action: ConsentAction,
-): Promise<string> {
-  const body = await send(endpoint(connection, authorizationId, "/consent"), {
-    method: "POST",
-    headers: headers(connection),
-    body: JSON.stringify({ action }),
-  })
-  if (!isRedirectBody(body)) throw new ConsentError("The auth server did not say where to go next. Try again.")
-  return body.redirect_url
 }
 
 /** The scopes in a space-separated scope string. */

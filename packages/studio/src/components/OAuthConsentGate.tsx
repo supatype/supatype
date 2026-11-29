@@ -1,7 +1,7 @@
 "use client"
 
 import type { SupatypeClient } from "@supatype/client"
-import React, { useCallback, useEffect, useMemo } from "react"
+import React, { useCallback, useEffect } from "react"
 import { StudioAuthClientContext } from "../hooks/useAdminClient.js"
 import { useStudioAuth } from "../hooks/useStudioAuth.js"
 import { browserNavigation } from "../lib/browser-navigation.js"
@@ -36,19 +36,19 @@ function SignedOut({ endpoint, authClient, authorizationId }: OAuthConsentGatePr
 
 function Inner(props: OAuthConsentGateProps): React.ReactElement {
   const { session, loading, signOut } = useStudioAuth()
-  const { endpoint, authorizationId } = props
-  const { apiBaseUrl, anonKey } = endpoint
+  const { endpoint, authClient, authorizationId } = props
   const token = session?.accessToken ?? null
-  const connection = useMemo(() => (token === null ? null : { apiBaseUrl, anonKey, accessToken: token }), [apiBaseUrl, anonKey, token])
   // Signed in here, so nothing is left waiting on a sign-in that leaves the page.
   useEffect(() => {
     if (token !== null) forgetPending()
   }, [token])
   if (loading) return <CheckingAccess message="Checking sign-in..." />
-  if (connection === null) return <SignedOut {...props} />
+  if (token === null) return <SignedOut {...props} />
   return (
     <OAuthConsent
-      request={{ connection, authorizationId, projectName: redirectHost(apiBaseUrl) }}
+      oauth={authClient.auth.oauth}
+      authorizationId={authorizationId}
+      projectName={redirectHost(endpoint.apiBaseUrl)}
       onSignOut={async () => {
         const { error } = await signOut()
         if (error !== null) throw error
