@@ -13,9 +13,12 @@ import {
   validateModelHooks,
   writeHooksModule,
 } from "../src/model-hooks.js"
+import type { SupatypeProjectConfig } from "../src/project-config.js"
 import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
 import { isJsonObject, isRecordOf } from "@supatype/shared"
 import { expectShape, parseJsonAs } from "./support/json.js"
+
+const CONFIG: SupatypeProjectConfig = { project: { name: "t" }, database: { provider: "docker" }, server: { mode: "dev" }, app: { mode: "none" } }
 
 const dirs: string[] = []
 
@@ -185,7 +188,7 @@ export type Post = Model<{ id: UUID }, {
       "utf8",
     )
 
-    expect(syncManifestHooks(dir, ast)).toBe(true)
+    expect(syncManifestHooks(dir, ast, CONFIG)).toBe(true)
     const manifest = parseJsonAs(readFileSync(join(dir, ".supatype", "manifest.json"), "utf8"), isJsonObject)
     expect(manifest["schema"]).toBe("tenant_7")
     expect(manifest["functions_enabled"]).toBe(true)
@@ -207,7 +210,7 @@ export type Post = Model<{ id: UUID; secretNote: string }, {
     mkdirSync(join(dir, ".supatype"), { recursive: true })
     writeFileSync(join(dir, ".supatype", "manifest.json"), JSON.stringify({ functions_enabled: true }), "utf8")
 
-    expect(syncManifestHooks(dir, ast)).toBe(true)
+    expect(syncManifestHooks(dir, ast, CONFIG)).toBe(true)
     const manifest = parseJsonAs(readFileSync(join(dir, ".supatype", "manifest.json"), "utf8"), isJsonObject)
     expect(Object.keys(expectShape(manifest["hooks"], isRecordOf(isJsonObject))["posts"] ?? {})).toEqual(["afterChange"])
     expect(manifest["tables"]).toEqual({
@@ -223,7 +226,7 @@ export type Post = Model<{ id: UUID; secretNote: string }, {
     // A manifest carrying only hooks says nothing of functions, so the server keeps its start value,
     // off without a configured worker: the defect fixed one commit earlier, by another door.
     const { dir, ast } = project(schema)
-    expect(syncManifestHooks(dir, ast)).toBe(false)
+    expect(syncManifestHooks(dir, ast, CONFIG)).toBe(false)
     expect(existsSync(join(dir, ".supatype", "manifest.json"))).toBe(false)
   })
 
@@ -240,7 +243,7 @@ export type Post = Model<{ id: UUID }, { tableName: "posts" }>
       "utf8",
     )
 
-    expect(syncManifestHooks(dir, ast)).toBe(true)
+    expect(syncManifestHooks(dir, ast, CONFIG)).toBe(true)
     const manifest = parseJsonAs(readFileSync(join(dir, ".supatype", "manifest.json"), "utf8"), isJsonObject)
     expect(manifest["hooks"]).toBeUndefined()
   })
@@ -267,7 +270,7 @@ export type Post = Model<{
       "utf8",
     )
 
-    expect(syncManifestHooks(dir, ast)).toBe(true)
+    expect(syncManifestHooks(dir, ast, CONFIG)).toBe(true)
     const manifest = parseJsonAs(readFileSync(join(dir, ".supatype", "manifest.json"), "utf8"), isJsonObject)
     const validators = expectShape(manifest["validators"], isRecordOf(isJsonObject))
     expect(validators["posts"]?.["items"]).toMatchObject({
@@ -292,7 +295,7 @@ export type Post = Model<{ id: UUID }, { tableName: "posts" }>
       "utf8",
     )
 
-    expect(syncManifestHooks(dir, ast)).toBe(true)
+    expect(syncManifestHooks(dir, ast, CONFIG)).toBe(true)
     const manifest = parseJsonAs(readFileSync(join(dir, ".supatype", "manifest.json"), "utf8"), isJsonObject)
     expect(manifest["validators"]).toBeUndefined()
   })

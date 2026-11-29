@@ -18,6 +18,8 @@ import { readJsonObjectFile } from "./json-file.js"
 import { serviceSwitch } from "./route-manifest.js"
 import { hookTableColumns } from "./hook-columns.js"
 import { manifestModels } from "./model-summary.js"
+import { manifestMcpApp } from "./mcp-app-manifest.js"
+import type { SupatypeProjectConfig } from "./project-config.js"
 import { writeIfChanged } from "./write-if-changed.js"
 import { applyManifestMaps, isJsonObject, keptName, type ManifestHookEntry, type ManifestMaps } from "@supatype/shared"
 
@@ -202,15 +204,17 @@ function writeModule(cwd: string, file: string, module: string): string | null {
  * The manifest's maps for `ast`: what a local push writes and a linked push sends. `tables` holds
  * each hooked table's after-hook columns and key, beside `hooks` rather than inside it, because a
  * released server reads every key of a `hooks` table entry as an event. `models` summarises every
- * model for the project MCP service (model-summary.ts).
+ * model for the project MCP service (model-summary.ts). `mcp_app` is what the app MCP exposes, from
+ * the config's `mcp.app` and the models' `mcp` blocks, and is empty (so the key is removed) when off.
  */
-export function manifestMaps(ast: unknown): ManifestMaps {
+export function manifestMaps(ast: unknown, config: SupatypeProjectConfig): ManifestMaps {
   return {
     hooks: manifestHooks(ast),
     validators: manifestValidators(ast),
     cache: manifestCache(ast),
     tables: hookTableColumns(ast),
     models: manifestModels(ast),
+    mcp_app: manifestMcpApp(ast, config),
   }
 }
 
@@ -323,7 +327,7 @@ export const DEFAULT_HOOK_TIMEOUT_MS = 2000
  *
  * Returns true when the file was rewritten.
  */
-export function syncManifestHooks(cwd: string, ast: unknown): boolean {
+export function syncManifestHooks(cwd: string, ast: unknown, config: SupatypeProjectConfig): boolean {
   const manifestPath = join(cwd, ".supatype", "manifest.json")
   if (!existsSync(manifestPath)) return false
 
@@ -331,7 +335,7 @@ export function syncManifestHooks(cwd: string, ast: unknown): boolean {
   const parsed = readJsonObjectFile(manifestPath)
   if (parsed === undefined) return false
 
-  if (!applyManifestMaps(parsed, manifestMaps(ast))) return false
+  if (!applyManifestMaps(parsed, manifestMaps(ast, config))) return false
 
   writeFileSync(manifestPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8")
   return true

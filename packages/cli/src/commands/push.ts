@@ -708,9 +708,9 @@ export async function prepareHooksDeploy(
   const adapter = readGeneratedAdapter(hooksDir)
   const named = upload?.handlers ?? []
   const handlers = adapter === null || named.length === 0 ? named : [...named, adapter]
-  const { hooks, validators, cache, tables, models } = manifestMaps(ast)
+  const { hooks, validators, cache, tables, models, mcp_app } = manifestMaps(ast, config)
   const keep = failed.length > 0 ? { keep: failed.map((hook) => hook.name) } : {}
-  return { kind: "ready", body: { handlers, map: hooks, validators, cache, tables, models, ...keep }, count: named.length, failed }
+  return { kind: "ready", body: { handlers, map: hooks, validators, cache, tables, models, mcp_app, ...keep }, count: named.length, failed }
 }
 
 /**
