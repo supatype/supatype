@@ -98,6 +98,17 @@ export type AnyClient = SupatypeClient<AnyDatabase>
 export type { QueryCacheOptions, CacheStatus } from "./query-cache.js"
 export { AuthClient, SSO_PROVIDER, ssoDomain } from "./auth.js"
 export type { SignOutScope } from "./auth.js"
+export type {
+  CreatedMcpKey,
+  McpKey,
+  McpKeysApi,
+  McpScope,
+  OAuthApi,
+  OAuthAuthorization,
+  OAuthAuthorizationLookup,
+  OAuthClientInfo,
+  OAuthGrant,
+} from "./auth-oauth.js"
 export { onIdentityChange, type IdentitySource } from "./identity.js"
 export { QueryBuilder, MutationBuilder, type HeadersProvider, type RequestTransport, type UnauthorizedHandler } from "./query.js"
 export { QueryCache, defaultQueryCache } from "./query-cache.js"
