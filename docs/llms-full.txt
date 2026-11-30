@@ -1920,6 +1920,84 @@ export function SignIn() {
 
 The web forms are plain, unstyled markup: pass `className` and `labels` to fit your app. `OAuthButton` has a default style and an icon for GitHub, Google and Apple, which a `className` replaces. It sends the browser to the provider; the client finishes the sign-in on your callback page by itself, and `initialize()` tells you how it went.
 
+#### MCP approval screen
+
+When an agent connects to your [app MCP](https://www.supatype.com/docs/mcp.html#app), a person approves it on a page of yours. `McpConsent` is that screen for React (`@supatype/react`), Vue, Svelte and Solid. All four say the same thing: who is asking, the address the browser returns to with its host in bold, an **Unverified** badge for an app that registered itself, the access in words (*Read your data*, *Read and change your data*), then Approve and Deny. They sign the person in first through the sign-in you give them, and send the browser where the auth server says once it is answered.
+
+The Vue, Svelte and Solid screens are unstyled: semantic markup under stable class names (`supatype-mcp-consent`, with `__title`, `__client`, `__badge`, `__scopes`, `__host`, `__address`, `__actions`, `__approve`, `__deny`, `__error`) and no inline styles, so they work under a strict Content Security Policy. Style them with your own CSS. Each takes `request` (`auth.oauth` from the client, the `authorizationId` the auth server put in the page's address, and the `serverName` to show), `auth` (`state` is `"loading"`, `"signed-out"` or `"signed-in"`, and an optional `onSignOut`) and `options.navigate` for where the browser goes, which is `window.location.assign` by default.
+
+#### McpConsent in Vue
+
+`ConsentPage.vue`:
+
+```vue
+<script setup lang="ts">
+import { McpConsent, useAuth, useSupatype } from "@supatype/vue"
+import { computed } from "vue"
+import MyLogin from "./MyLogin.vue"
+
+const client = useSupatype()
+const { session, loading } = useAuth()
+const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? ""
+const auth = computed(() => ({ state: loading.value ? "loading" : session.value ? "signed-in" : "signed-out" } as const))
+</script>
+
+<template>
+  <McpConsent :request="{ oauth: client.auth.oauth, authorizationId, serverName: 'Acme Tasks' }" :auth="auth">
+    <template #sign-in><MyLogin /></template>
+  </McpConsent>
+</template>
+```
+
+The sign-in goes in the `sign-in` slot.
+
+#### McpConsent in Svelte
+
+`ConsentPage.svelte`:
+
+```svelte
+<script lang="ts">
+  import { McpConsent, createAuth, getSupatypeClient } from "@supatype/svelte"
+  import MyLogin from "./MyLogin.svelte"
+
+  const client = getSupatypeClient()
+  const { session, loading } = createAuth()
+  const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? ""
+  const state = $derived($loading ? "loading" : $session ? "signed-in" : "signed-out")
+</script>
+
+<McpConsent request={{ oauth: client.auth.oauth, authorizationId, serverName: "Acme Tasks" }} auth={{ state }}>
+  {#snippet signIn()}<MyLogin />{/snippet}
+</McpConsent>
+```
+
+The sign-in goes in the `signIn` snippet. The component is shipped as a `.svelte` file, so your app's Svelte plugin compiles it with the rest of your code.
+
+#### McpConsent in Solid
+
+`ConsentPage.tsx`:
+
+```tsx
+import { McpConsent, createAuth, useSupatype } from "@supatype/solid"
+import { MyLogin } from "./MyLogin"
+
+export function ConsentPage() {
+  const client = useSupatype()
+  const { session, loading } = createAuth()
+  const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? ""
+  const state = () => (loading() ? "loading" : session() ? "signed-in" : "signed-out")
+  return (
+    <McpConsent
+      request={{ oauth: client.auth.oauth, authorizationId, serverName: "Acme Tasks" }}
+      auth={{ get state() { return state() } }}
+      signIn={() => <MyLogin />}
+    />
+  )
+}
+```
+
+The sign-in is the `signIn` function. The Solid screen draws in the browser, so under server rendering mount it on the client only.
+
 #### React Native
 
 `App.tsx`:
