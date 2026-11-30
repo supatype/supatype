@@ -11,7 +11,8 @@ export type { MutationStore, MutationOperation, MutationOptions } from "./create
 export { createAuth } from "./createAuth.js"
 export type { AuthStore } from "./createAuth.js"
 
-export { default as McpConsent } from "./McpConsent.svelte"
+// The component is a `.svelte` file, so it is not exported here: a plain Node import of this index
+// must work without a Svelte plugin. Import it from `@supatype/svelte/mcp-consent`.
 export type { McpConsentAuth, McpConsentOptions, McpConsentProps, McpConsentRequest } from "./mcp-consent-types.js"
 
 export { createSubscription } from "./createSubscription.js"

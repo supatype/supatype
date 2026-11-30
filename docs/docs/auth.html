@@ -313,7 +313,8 @@ window.location.assign(data.url)
     <h3 id="mcp-consent-svelte">McpConsent in Svelte</h3>
     <div class="cb"><div class="cb-bar"><span>ConsentPage.svelte</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>&lt;<span class="t">script</span> lang=<span class="s">"ts"</span>&gt;
-  <span class="k">import</span> { McpConsent, createAuth, getSupatypeClient } <span class="k">from</span> <span class="s">"@supatype/svelte"</span>
+  <span class="k">import</span> { createAuth, getSupatypeClient } <span class="k">from</span> <span class="s">"@supatype/svelte"</span>
+  <span class="k">import</span> McpConsent <span class="k">from</span> <span class="s">"@supatype/svelte/mcp-consent"</span>
   <span class="k">import</span> MyLogin <span class="k">from</span> <span class="s">"./MyLogin.svelte"</span>
 
   <span class="k">const</span> client = getSupatypeClient()
@@ -325,7 +326,7 @@ window.location.assign(data.url)
 &lt;<span class="t">McpConsent</span> request={{ oauth: client.auth.oauth, authorizationId, serverName: <span class="s">"Acme Tasks"</span> }} auth={{ state }}&gt;
   {#snippet signIn()}&lt;<span class="t">MyLogin</span> /&gt;{/snippet}
 &lt;/<span class="t">McpConsent</span>&gt;</pre></div>
-    <p>The sign-in goes in the <code>signIn</code> snippet. The component is shipped as a <code>.svelte</code> file, so your app's Svelte plugin compiles it with the rest of your code.</p>
+    <p>The sign-in goes in the <code>signIn</code> snippet. The component is shipped as a <code>.svelte</code> file on its own path, <code>@supatype/svelte/mcp-consent</code>, so your app's Svelte plugin compiles it with the rest of your code and the rest of the package still imports in plain Node.</p>
     <h3 id="mcp-consent-solid">McpConsent in Solid</h3>
     <div class="cb"><div class="cb-bar"><span>ConsentPage.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">import</span> { McpConsent, createAuth, useSupatype } <span class="k">from</span> <span class="s">"@supatype/solid"</span>

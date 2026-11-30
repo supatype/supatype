@@ -12,6 +12,11 @@
       "svelte": "./dist/index.js",
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./mcp-consent": {
+      "types": "./dist/McpConsent.svelte.d.ts",
+      "svelte": "./dist/McpConsent.svelte",
+      "default": "./dist/McpConsent.svelte"
     }
   },
   "scripts": {
