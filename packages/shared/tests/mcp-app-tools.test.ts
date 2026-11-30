@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "@supatype/shared"
-import { APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools } from "../src/mcp-app-tools.js"
+import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "../src/manifest-maps.js"
+import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools } from "../src/mcp-app-tools.js"
 
 // The tool list the app MCP serves (plan 3.3): one set per exposed model, typed from the manifest's
 // fields, plus `whoami`. `push` counts them and the developer MCP previews them from this.
@@ -91,11 +91,78 @@ describe("annotations", () => {
   })
 })
 
+describe("paging and the output cap", () => {
+  it("offers a cursor next to offset, and says to prefer it for large models, how long it lasts and who it is bound to", () => {
+    const { cursor, offset } = tool("task_list").inputSchema.properties
+    expect(cursor?.type).toBe("string")
+    expect(cursor?.description).toContain("nextCursor")
+    expect(cursor?.description).toContain("15 minutes")
+    expect(cursor?.description).toContain("signed-in user and client")
+    expect(cursor?.description).toContain("not with offset")
+    expect(offset?.description).toContain("cursor")
+  })
+
+  it("says what order does when none is given", () => {
+    expect(tool("task_list").inputSchema.properties["order"]?.description).toContain("key ascending")
+  })
+
+  it("states the output cap in bytes on list, get and the description of list", () => {
+    expect(APP_MCP_MAX_OUTPUT_BYTES).toBe(131072)
+    for (const name of ["task_list", "task_get"]) expect(tool(name).description).toContain("131072 bytes")
+    expect(tool("task_list").description).toContain("truncated")
+    expect(tool("task_list").description).toContain("nextCursor")
+  })
+
+  it("does not state the cap on tools that do not read", () => {
+    expect(tool("task_create").description).not.toContain("131072")
+  })
+})
+
+describe("filter hints", () => {
+  it("gives each filter property the field's description, then the operator hint", () => {
+    const filter = tool("task_list").inputSchema.properties["filter"]?.properties ?? {}
+    expect(filter["status"]?.description).toBe("open or done. Written <operator>.<value>, such as eq.open.")
+  })
+
+  it("gives a field with no description the operator hint alone", () => {
+    const filter = tool("task_list").inputSchema.properties["filter"]?.properties ?? {}
+    expect(filter["title"]?.description).toBe("Written <operator>.<value>, such as eq.open.")
+  })
+})
+
+describe("output schemas", () => {
+  const outputOf = (name: string) => tool(name).outputSchema
+
+  it("describes get as { record: <row> }, the row holding one property per readable field with its description", () => {
+    const schema = outputOf("task_get")
+    expect(schema).toMatchObject({ type: "object", required: ["record"], additionalProperties: false })
+    const row = schema?.properties["record"]
+    expect(row?.type).toBe("object")
+    expect(Object.keys(row?.properties ?? {})).toEqual(["id", "title", "status", "points", "tags", "meta", "done"])
+    expect(row?.properties?.["status"]).toEqual({ type: "string", enum: ["open", "done"], description: "open or done" })
+    expect(row?.properties?.["points"]).toEqual({ type: "integer" })
+  })
+
+  it("describes list as records, an optional count, nextCursor string or null, and the optional truncated, order and note", () => {
+    const schema = outputOf("task_list")
+    expect(Object.keys(schema?.properties ?? {})).toEqual(["records", "count", "nextCursor", "order", "truncated", "note"])
+    expect(schema?.required).toEqual(["records", "nextCursor"])
+    expect(schema?.properties["records"]).toMatchObject({ type: "array", items: { type: "object" } })
+    expect(Object.keys(schema?.properties["records"]?.items?.properties ?? {})).toContain("status")
+    expect(schema?.properties["nextCursor"]?.type).toEqual(["string", "null"])
+    expect(schema?.properties["truncated"]?.type).toBe("boolean")
+  })
+
+  it("gives the other tools no output schema", () => {
+    for (const name of ["whoami", "task_create", "task_update", "task_delete", "task_publish"]) expect(outputOf(name)).toBeUndefined()
+  })
+})
+
 describe("input schemas", () => {
   it("types list from the model: a filter per readable column, order, limit 1 to 100, offset", () => {
     const schema = tool("task_list").inputSchema
     expect(schema.required).toBeUndefined()
-    expect(Object.keys(schema.properties)).toEqual(["filter", "order", "limit", "offset"])
+    expect(Object.keys(schema.properties)).toEqual(["filter", "order", "limit", "offset", "cursor"])
     expect(schema.properties["limit"]).toMatchObject({ type: "integer", minimum: 1, maximum: 100 })
     expect(schema.properties["offset"]).toMatchObject({ type: "integer", minimum: 0 })
     expect(schema.properties["filter"]).toMatchObject({ type: "object", additionalProperties: false })
@@ -144,7 +211,7 @@ describe("input schemas", () => {
   })
 
   it("describes each tool for the agent from the developer's own words", () => {
-    expect(tool("task_list").description).toBe("List Task records. A to-do item that belongs to the signed-in user")
+    expect(tool("task_list").description).toMatch(/^List Task records. A to-do item that belongs to the signed-in user /)
     expect(tool("task_create").description).toBe("Create a Task. A to-do item that belongs to the signed-in user")
     expect(tool("whoami").description).toContain("signed-in user")
   })

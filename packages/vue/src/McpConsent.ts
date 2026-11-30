@@ -2,6 +2,7 @@ import { Fragment, defineComponent, h, onMounted, ref, shallowRef, watch, type P
 import type { OAuthApi } from "@supatype/client"
 import {
   CONSENT_TEXT,
+  clientIdentity,
   consentHeadline,
   createConsentController,
   describeScopes,
@@ -119,9 +120,19 @@ export const McpConsent = defineComponent({
       const { authorization } = phaseNow
       const { client, redirectUri } = authorization
       const headline = consentHeadline(authorization, props.request.serverName)
+      const identity = clientIdentity(client)
       return h("div", { class: ROOT, "data-state": "ask" }, [
         h("h1", { class: `${ROOT}__title` }, [h("span", { class: `${ROOT}__client` }, headline.client), headline.rest]),
-        ...(client.verified
+        ...(identity.host === null
+          ? []
+          : [
+              h("p", { class: `${ROOT}__identified` }, [
+                CONSENT_TEXT.identifiedIntro,
+                h("strong", { class: `${ROOT}__identified-host` }, identity.host),
+                CONSENT_TEXT.identifiedNote,
+              ]),
+            ]),
+        ...(!identity.unverified
           ? []
           : [h("p", { class: `${ROOT}__unverified` }, [h("span", { class: `${ROOT}__badge` }, CONSENT_TEXT.unverifiedBadge), CONSENT_TEXT.unverifiedNote])]),
         ...(client.uri === "" ? [] : [h("p", { class: `${ROOT}__client-uri` }, client.uri)]),

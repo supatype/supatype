@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest"
 import { SupatypeError } from "../src/errors.js"
 import {
   consentHeadline,
+  clientIdentity,
   consentRefusal,
   createConsentController,
   describeScopes,
@@ -91,6 +92,37 @@ describe("answering", () => {
     await settle()
     expect(controller.phase()).toMatchObject({ kind: "refused" })
     expect(navigate).not.toHaveBeenCalled()
+  })
+})
+
+describe("who the client is", () => {
+  const client = (over: Partial<ReturnType<typeof authorization>["client"]>) => authorization({ client: { ...authorization().client, ...over } }).client
+
+  it("identifies a metadata document client by the host of its client_id and does not call it unverified", () => {
+    const meta = client({ id: "https://app.example.com/oauth/client.json", name: "", verified: false, registrationType: "metadata_document" })
+    expect(clientIdentity(meta)).toEqual({ host: "app.example.com", unverified: false })
+  })
+
+  it("keeps the unverified warning for a client that registered itself dynamically", () => {
+    expect(clientIdentity(client({ verified: false, registrationType: "dynamic" }))).toEqual({ host: null, unverified: true })
+  })
+
+  it("does not warn about an administrator registered client", () => {
+    expect(clientIdentity(client({ verified: true, registrationType: "manual" }))).toEqual({ host: null, unverified: false })
+  })
+
+  it("falls back to the verified flag when the server sends no registration type", () => {
+    expect(clientIdentity(client({ verified: false }))).toEqual({ host: null, unverified: true })
+    expect(clientIdentity(client({ verified: true }))).toEqual({ host: null, unverified: false })
+  })
+
+  it("gives the text back when a metadata document client_id is not a URL", () => {
+    expect(clientIdentity(client({ id: "not a url", registrationType: "metadata_document" })).host).toBe("not a url")
+  })
+
+  it("names a nameless metadata document client by its host", () => {
+    const meta = authorization({ client: client({ id: "https://app.example.com/c.json", name: "", registrationType: "metadata_document" }) })
+    expect(consentHeadline(meta, "Acme").client).toBe("app.example.com")
   })
 })
 

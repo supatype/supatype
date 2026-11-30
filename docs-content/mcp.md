@@ -203,7 +203,8 @@ Every call is recorded with the person who signed in, the agent (its OAuth clien
 
 <h3 id="project-limits">Limits</h3>
 
-- `list_records` returns 1 to 100 records per call, 20 if you do not say. Page with `offset`.
+- `list_records` returns 1 to 100 records per call, 20 if you do not say. Page with `cursor`, which is recommended over `offset` for large models.
+- An answer is capped at 131072 bytes. See [Reading](#app-reads).
 - Each project has a cap on tool calls in flight at once. It is 8 unless the service is set otherwise with `SUPATYPE_MCP_MAX_CONCURRENT_CALLS`. A call over the cap is refused at once with "too many tool calls in flight for this project, retry shortly".
 
 <h2 id="app">App MCP</h2>
@@ -301,13 +302,15 @@ The page can be on another origin from the API. Push warns when the URL answers 
 
 Agents register themselves with the auth server, so a person could be asked to approve a client that calls itself something familiar. The approval page shows the address the agent will return to and marks a self-registered client as unverified. To allow only clients you registered yourself, set `dynamicRegistration: false`. It applies to the app MCP only and does not affect Studio's.
 
+A client can also be identified by an address instead of registering. When its `client_id` is an `https` URL with a path, the auth server fetches the client's metadata from that URL, following the OAuth Client ID Metadata Document draft, and checks that the redirect address is one the document lists. The approval page then shows the client by the host of that URL, in bold, with no Unverified badge, because the person can read where it comes from. Only a client that registered itself gets the badge. This works when `dynamicRegistration` is `false`, so you can refuse unknown self-registered clients and still let a client that publishes a metadata document connect. The auth server fetches only public `https` addresses, with a 5 second timeout, a 5 KiB limit and no redirects.
+
 <h3 id="app-scopes">Scopes</h3>
 
 An approval grants one or both of two scopes. `mcp:read` lets the agent call the read tools. `mcp:write` also lets it create, update, delete and publish. A token with neither scope is treated as `mcp:read`. A read-only token sees only the read tools. A write attempted with it is refused with `403` and `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write"`, so a client can ask the person for more.
 
 <h3 id="app-keys">API keys</h3>
 
-A script or an agent with no browser cannot do a sign-in. A signed-in person can make a key for it from your app. A key starts with `stmcp_`, is shown once, and carries the scopes the person chose. It is sent as the bearer token on `/mcp/v1` and works nowhere else. The agent acts as that person under the same rules as a browser sign-in, and the person can revoke the key at any time. See [MCP connections and keys](/docs/auth.html#mcp-keys).
+A script or an agent with no browser cannot do a sign-in. A signed-in person can make a key for it from your app. A key starts with `stmcp_`, is shown once, and carries the scopes the person chose. It is sent as the bearer token on `/mcp/v1` and works nowhere else. The agent acts as that person under the same rules as a browser sign-in, and the person can revoke the key at any time. `<ConnectedApps />` from `@supatype/react` lets your users make, copy and revoke their keys, and revoke the agents they approved, from a settings page in your app. See [MCP connections and keys](/docs/auth.html#mcp-keys).
 
 <h3 id="app-tools">Tools</h3>
 
@@ -315,7 +318,7 @@ Each exposed model gets its own tools, named from its `toolPrefix`, and each tak
 
 | Tool | What it does |
 | --- | --- |
-| `<prefix>_list` | Records the person may read, with `filter` (the operators of [Filters](#project-filters)), `order`, `limit` (1 to 100) and `offset` |
+| `<prefix>_list` | Records the person may read, with `filter` (the operators of [Filters](#project-filters)), `order`, `limit` (1 to 100), and `cursor` or `offset` to page. See [Reading](#app-reads) |
 | `<prefix>_get` | One record by its key |
 | `<prefix>_create` | Creates a record from the exposed fields that can be written. Fields the server sets, such as the owner and the timestamps, are not asked for |
 | `<prefix>_update` | Changes fields of one record, by its key |
@@ -324,6 +327,18 @@ Each exposed model gets its own tools, named from its `toolPrefix`, and each tak
 | `whoami` | The signed-in person's id and email, so the agent knows whose data it holds |
 
 Every call goes through the project's API as the person who approved it, so your access rules, field masks, hooks and validators apply exactly as they do for your own app. A person sees through the MCP what they see in the app. There is no way to act with more access. The API also refuses what the schema did not expose: a model or operation left out, a column outside `fields.only`, an upsert, a function call, and an embedded or `select=*` read. Hooks and validators can tell the call came from an agent: it carries `X-Supatype-Via: mcp` and the agent's client id in `X-Supatype-Mcp-Client`.
+
+<h3 id="app-reads">Reading</h3>
+
+The read tools tell the agent what to expect. `<prefix>_get` and `<prefix>_list` declare an output schema with one property for each field the agent may read, and the `describe` text you wrote for a field is on it. Each property of a `filter` carries the same text, then a reminder of how to write a condition. A `filter` or `order` that names a field that is not exposed is refused with the list of fields that are, each with its hint, so the agent can correct itself.
+
+Page a large model with `cursor`, not `offset`. A list answer holds a `nextCursor`: pass it as `cursor` to get the next page, and it is `null` when there are no more records. A cursor lasts 15 minutes and works only for the person and the agent it was issued to, so a long walk survives the sign-in renewing itself but a cursor cannot be handed to anyone else. It must be sent with the same `filter` and `order` it was issued for, and not with `offset`. With no `order`, records come back by key, ascending, and the answer says so. `offset` still works, and an answer to a call that used it has no `nextCursor`.
+
+An answer is capped at 131072 bytes of JSON. When a list would be longer, whole records are dropped from the end, `truncated` is `true`, and a note tells the agent to lower `limit`, narrow the filter or page with `nextCursor`. Any other tool whose answer is over the cap returns an error that names it.
+
+<h3 id="app-switch">Turning operations off in Studio</h3>
+
+Studio's MCP settings page can switch the app MCP's operations off at run time, for a whole model or for one operation of it, without a push. It can only narrow: it cannot turn on an operation your schema did not expose. The switch is stored apart from the pushed schema, so a later `supatype push` does not reset it, and turning an operation back on in Studio restores it only if the schema still exposes it.
 
 <h3 id="app-delete">Deleting</h3>
 

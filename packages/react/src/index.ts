@@ -29,5 +29,8 @@ export type { UseChannelResult } from "./useChannel.js"
 export { useRealtimeConnection } from "./useRealtimeConnection.js"
 export type { UseRealtimeConnectionResult } from "./useRealtimeConnection.js"
 
+export { ConnectedApps } from "./ConnectedApps.js"
+export type { ConnectedAppsApi, ConnectedAppsProps } from "./ConnectedApps.js"
+
 export { McpConsent, useMcpConsentAuth, describeScopes, redirectHost } from "./McpConsent.js"
 export type { McpConsentProps, McpConsentRequest, McpConsentAuth, McpConsentOptions } from "./McpConsent.js"
