@@ -2,6 +2,6 @@
 // `bash scripts/pin.sh set <engine|server|postgres> <tag>`, which rewrites both.
 export const PINNED_IMAGES = {
   engine: { image: "supatype/schema-engine", tag: "v0.12.0", commit: "08896b3451548e0928818639b421a68bf4b84feb" },
-  server: { image: "supatype/server", tag: "v2.7.0", commit: "287445ef52f3d5a5eb5e311345b5e19365894878" },
+  server: { image: "supatype/server", tag: "v2.8.0", commit: "ff50ffb59de22a4ecb7f5666ed9f217cfe225df1" },
   postgres: { image: "supatype/postgres", tag: "17.2.16", commit: "ff4a061e5bc49eebbf8b881812d028b4774d474b" },
 } as const
