@@ -62,6 +62,15 @@ if [ ${#TARGETS[@]} -eq 0 ]; then
   exit 1
 fi
 
+# Checked before anything compiles, so a missing tool fails in a second rather than after the
+# first five targets.
+if [[ " ${TARGETS[*]} " == *" bun-darwin-"* ]] && ! command -v rcodesign >/dev/null 2>&1; then
+  echo "error: rcodesign is required to sign the darwin binaries and is not on PATH." >&2
+  echo "       Install apple-codesign from github.com/indygreg/apple-platform-rs/releases," >&2
+  echo "       or build one target with ONLY=linux-amd64." >&2
+  exit 1
+fi
+
 # A leftover archive from a previous run, or from a different version, would otherwise be
 # checksummed and published alongside this version's, since the workflow uploads the whole
 # directory.
@@ -98,6 +107,16 @@ for entry in "${TARGETS[@]}"; do
   # package.json is the exception: without it a compiled program resolves no package from the
   # project's node_modules, so a seed's `import ... from "@supatype/cli/seed"` failed (issue 61).
   bun build "$ENTRY" --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --compile-autoload-package-json --target="$target" --outfile "$work/stage/$exe" >/dev/null
+
+  # A Mac kills a binary whose signature does not cover it (exit 137), and the macOS smoke
+  # runners do not enforce signatures. Bun's own darwin signatures have been cut off or stale,
+  # so every darwin binary is re-signed ad-hoc here and then checked page by page.
+  case "$name" in
+    darwin-*)
+      rcodesign sign --binary-identifier supatype "$work/stage/$exe" >/dev/null
+      node "$CLI_DIR/scripts/verify-macho-signature.mjs" "$work/stage/$exe"
+      ;;
+  esac
 
   case "$archive" in
     *.zip) ( cd "$work/stage" && zip -q "$OUT_DIR/$archive" "$exe" ) ;;
