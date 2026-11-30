@@ -45,6 +45,7 @@ import { addressPoolExhaustionHint } from "./docker-address-pool.js"
 import { composeAuthProviderEnv } from "./auth-providers.js"
 import { composeAuthGroupsEnv } from "./auth-groups-env.js"
 import { composeSamlEnv, ensureSamlPrivateKey } from "./saml-config.js"
+import { mcpOauthServerEnv } from "./mcp-oauth-env.js"
 import {
   BUNDLED_DB_USER,
   CONTROL_PLANE_SECRET_ENV,
@@ -667,11 +668,6 @@ function serviceSwitchesForCompose(config: SupatypeProjectConfig): string {
 
 /** The port the MCP service listens on inside its container, and where Kong sends MCP traffic. */
 export const MCP_LISTEN_PORT = 8090
-
-/** The MCP endpoint's public URL, as a compose reference built on the project's public address. */
-function mcpResourceUrl(publicApiUrl: string): string {
-  return `${publicApiUrl}/mcp`
-}
 
 /** What {@link mcpServiceBlock} needs from the surrounding generator. */
 interface McpServiceInputs {
@@ -1443,11 +1439,12 @@ ${keyspaceServerEnv(config, keyspacePasswordFile)}${appEnv}
       SUPATYPE_OAUTH_SERVER_AUTHORIZATION_PATH: ${publicApiUrl}/studio/oauth/consent
       # The OAuth server is what an MCP client signs in through. Clients register themselves (RFC
       # 7591), so dynamic registration is on, and tokens are issued only for the project's own MCP
-      # endpoint, which is what the mcp service checks the audience against.
+      # endpoints (Studio's /mcp and the app's /mcp/v1), which is what the mcp service checks the
+      # audience against. Each resource has its own approval page, and the app's can refuse
+      # self-registered clients (mcp.app.dynamicRegistration: false).
       SUPATYPE_OAUTH_SERVER_ENABLED: "true"
       SUPATYPE_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: "true"
-      SUPATYPE_OAUTH_SERVER_ALLOWED_RESOURCES: ${mcpResourceUrl(publicApiUrl)}
-      # Those tokens name only the MCP, so the server admits one only on the MCP's own routes and
+${mcpOauthServerEnv(config, publicApiUrl)}      # Those tokens name only the MCP, so the server admits one only on the MCP's own routes and
       # only on a call the mcp service proved with this key. Everywhere else it is refused.
       ${MCP_GATEWAY_KEY_REQUIRED}
       # The client address the per-client limits (verify, OTP, sign-up, recover, token refresh)

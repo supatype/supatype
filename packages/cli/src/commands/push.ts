@@ -43,6 +43,7 @@ import {
 import { printRoleAccess } from "../diff-access.js"
 import { printChannelChanges } from "../diff-channels.js"
 import { manifestMcpApp } from "../mcp-app-manifest.js"
+import { warnOnMissingConsentPage } from "../mcp-consent-probe.js"
 import { printAppMcpPush, printExposureChanges, readPushedMcpApp } from "../mcp-app-report.js"
 import { printPushWarnings } from "../engine-push-output.js"
 import { askToOverwrite, pushConsentingToDrift } from "../drift-consent.js"
@@ -457,6 +458,7 @@ export async function finishTargetPush(
   // in this folder serves the manifest those would be written into.
   await generateTypesLocal(cwd, ast, config, false, { syncPublicEnv: false })
   printAppMcpPush(manifestMcpApp(ast, config), target.link?.environments?.[target.environment]?.apiUrl)
+  await warnOnMissingConsentPage(config)
   reportTargetPush(target, pushResult, stepFailed)
 }
 
@@ -613,6 +615,7 @@ async function finishLocalPush(cwd: string, config: SupatypeProjectConfig, targe
   }
   await reportCacheSeeding(cwd, ast)
   printAppMcpPush(manifestMcpApp(ast, config), stackUrl)
+  await warnOnMissingConsentPage(config)
   reportLocalPush(target, studioUrl, storageFailed)
 }
 

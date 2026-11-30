@@ -13,6 +13,11 @@ export interface RuntimeRoute {
    * what the app's paths mean is the app's business, and it gets them as it always did.
    */
   servesApp?: boolean
+  /**
+   * Send the client's own Host header upstream instead of the service's. The MCP service builds each
+   * resource origin from the Host it was called on, so a rewritten Host would name `mcp:8090`.
+   */
+  preserveHost?: boolean
 }
 
 export interface RuntimeRouteOptions {
@@ -154,16 +159,24 @@ function runtimeRouteSpecUnified(opts: RuntimeRouteOptions): RuntimeRoute[] {
       stripPath: false,
     },
     ...studioServerRoutes((name) => `supatype-server-${name}`),
-    // The project MCP service, its own container. `~/mcp$` is the endpoint alone (a prefix would also
-    // take /mcpanything), and the protected-resource documents are regexes or longer prefixes than
-    // "/", so they win over the app route below. The paths are kept as sent: the service answers them
-    // where they are.
+    // The project MCP service, its own container. `~/mcp/v1$` (the app MCP) is listed before `~/mcp$`
+    // (the Studio MCP). Each is the endpoint alone (a prefix would also take /mcpanything), and the
+    // protected-resource documents are regexes or longer prefixes than "/", so they win over the app
+    // route below. The paths are kept as sent: the service answers them where they are. The Host is
+    // kept too, since the service builds each resource origin from it.
     {
       name: "mcp",
       serviceName: "supatype-mcp",
       serviceUrl: MCP_SERVICE_URL,
-      paths: ["~/mcp$", "/.well-known/oauth-protected-resource/mcp", "~/\\.well-known/oauth-protected-resource$"],
+      paths: [
+        "~/mcp/v1$",
+        "~/mcp$",
+        "/.well-known/oauth-protected-resource/mcp/v1",
+        "/.well-known/oauth-protected-resource/mcp",
+        "~/\\.well-known/oauth-protected-resource$",
+      ],
       stripPath: false,
+      preserveHost: true,
     },
     {
       name: "studio-exact",

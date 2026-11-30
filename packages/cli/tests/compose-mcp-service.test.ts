@@ -78,7 +78,7 @@ describe("compose mcp service", () => {
   it("has the server run the OAuth server for the MCP resource, with self-registering clients", () => {
     expect(server).toContain('SUPATYPE_OAUTH_SERVER_ENABLED: "true"')
     expect(server).toContain('SUPATYPE_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: "true"')
-    expect(server).toMatch(/SUPATYPE_OAUTH_SERVER_ALLOWED_RESOURCES: \$\{API_EXTERNAL_URL:-.+\}\/mcp$/m)
+    expect(server).toMatch(/SUPATYPE_OAUTH_SERVER_ALLOWED_RESOURCES: \$\{API_EXTERNAL_URL:-.+\}\/mcp,\$\{API_EXTERNAL_URL:-.+\}\/mcp\/v1$/m)
     expect(server).toContain("SUPATYPE_OAUTH_SERVER_AUTHORIZATION_PATH:")
   })
 })

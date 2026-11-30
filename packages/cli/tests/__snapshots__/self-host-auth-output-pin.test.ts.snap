@@ -108,10 +108,13 @@ exports[`self-host auth output is pinned > compose server environment 1`] = `
       SUPATYPE_OAUTH_SERVER_AUTHORIZATION_PATH: \${API_EXTERNAL_URL:-http://localhost:\${SUPATYPE_KONG_PORT:-18473}}/studio/oauth/consent
       # The OAuth server is what an MCP client signs in through. Clients register themselves (RFC
       # 7591), so dynamic registration is on, and tokens are issued only for the project's own MCP
-      # endpoint, which is what the mcp service checks the audience against.
+      # endpoints (Studio's /mcp and the app's /mcp/v1), which is what the mcp service checks the
+      # audience against. Each resource has its own approval page, and the app's can refuse
+      # self-registered clients (mcp.app.dynamicRegistration: false).
       SUPATYPE_OAUTH_SERVER_ENABLED: "true"
       SUPATYPE_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: "true"
-      SUPATYPE_OAUTH_SERVER_ALLOWED_RESOURCES: \${API_EXTERNAL_URL:-http://localhost:\${SUPATYPE_KONG_PORT:-18473}}/mcp
+      SUPATYPE_OAUTH_SERVER_ALLOWED_RESOURCES: \${API_EXTERNAL_URL:-http://localhost:\${SUPATYPE_KONG_PORT:-18473}}/mcp,\${API_EXTERNAL_URL:-http://localhost:\${SUPATYPE_KONG_PORT:-18473}}/mcp/v1
+      SUPATYPE_OAUTH_SERVER_AUTHORIZATION_PAGES: "\${API_EXTERNAL_URL:-http://localhost:\${SUPATYPE_KONG_PORT:-18473}}/mcp=\${API_EXTERNAL_URL:-http://localhost:\${SUPATYPE_KONG_PORT:-18473}}/studio/oauth/consent,\${API_EXTERNAL_URL:-http://localhost:\${SUPATYPE_KONG_PORT:-18473}}/mcp/v1=\${API_EXTERNAL_URL:-http://localhost:\${SUPATYPE_KONG_PORT:-18473}}/auth/v1/oauth/consent"
       # Those tokens name only the MCP, so the server admits one only on the MCP's own routes and
       # only on a call the mcp service proved with this key. Everywhere else it is refused.
       SUPATYPE_MCP_GATEWAY_KEY: \${SUPATYPE_MCP_GATEWAY_KEY:?SUPATYPE_MCP_GATEWAY_KEY is missing from .env}
