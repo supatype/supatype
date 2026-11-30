@@ -5,10 +5,11 @@ import { Badge, Button, Select, Tabs, type TabItem } from "./ui.js"
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard.js"
 import { ConnectionStringPanel } from "./database/ConnectionStringPanel.js"
 import { IconCheck, IconCopy } from "./icons.js"
-import { useConnection, type ProjectConnection } from "../hooks/useConnection.js"
-import { injectedRuntimeConfig } from "../lib/runtime-config.js"
+import { useConnection } from "../hooks/useConnection.js"
+import { resolveConnection, type ResolvedConnection } from "../lib/resolve-connection.js"
+import { mcpAddresses, mcpSnippets } from "../lib/mcp-addresses.js"
 
-type Tab = "sdk" | "direct" | "mcp"
+type Tab = "sdk" | "direct" | "mcp" | "app-mcp"
 type Framework = "nextjs" | "react" | "vue" | "svelte" | "solid" | "vanilla"
 type NextVariant = "app-router" | "app-router-ssr" | "pages-router" | "pages-router-ssr"
 
@@ -21,36 +22,6 @@ const NEXT_VARIANTS: Array<{ id: NextVariant; label: string }> = [
 
 function isSSR(v: NextVariant): boolean {
   return v === "app-router-ssr" || v === "pages-router-ssr"
-}
-
-/**
- * What the snippets print for the API URL and anon key. A value the page does not have is a
- * placeholder, and `resolved` is false so the env file says so rather than passing it off as real.
- */
-interface ResolvedConnection {
-  url: string
-  anonKey: string
-  resolved: boolean
-}
-
-const URL_PLACEHOLDER = "YOUR_SUPATYPE_URL"
-const KEY_PLACEHOLDER = "YOUR_SUPATYPE_ANON_KEY"
-
-/**
- * The host's connection first, then what a self-host Studio was injected with, then placeholders.
- * The injected service role key is read only to be refused: a key equal to it is never printed.
- */
-function resolveConnection(given: ProjectConnection | undefined): ResolvedConnection {
-  const injected = injectedRuntimeConfig()
-  const pick = (value: string | undefined): string | undefined =>
-    value !== undefined && value !== "" && value !== injected.serviceRoleKey ? value : undefined
-  const url = pick(given?.apiUrl) ?? pick(injected.url)
-  const anonKey = pick(given?.anonKey) ?? pick(injected.anonKey)
-  return {
-    url: url ?? URL_PLACEHOLDER,
-    anonKey: anonKey ?? KEY_PLACEHOLDER,
-    resolved: url !== undefined && anonKey !== undefined,
-  }
 }
 
 /** A value as a single-quoted JS string. */
@@ -155,12 +126,21 @@ const TABS: Array<{ id: Tab; label: string; subtitle: string; icon: React.ReactE
   },
   {
     id: "mcp",
-    label: "MCP",
-    subtitle: "Connect your agent",
-    badge: "soon",
+    label: "Studio MCP",
+    subtitle: "For your team",
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />
+      </svg>
+    ),
+  },
+  {
+    id: "app-mcp",
+    label: "Your users",
+    subtitle: "App MCP",
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
       </svg>
     ),
   },
@@ -628,35 +608,53 @@ function DirectContent() {
 
 
 /**
- * The MCP tab, which today describes something that does not exist yet.
- *
- * It previously printed a working-looking config block telling people to run `npx @supatype/mcp`
- * with a service role key in the env. No such package has ever been published, so the command
- * fails, and the shape was wrong besides: the design is a remote endpoint the agent reaches over
- * OAuth as the signed-in user, not a local process holding a key that bypasses RLS.
- *
- * The tab stays because MCP is on the roadmap and the panel is where people will look for it. It
- * carries no snippet, because a copyable snippet is a promise that it works.
- *
- * It also stays clickable, where an unavailable nav item in SecondaryPanel is disabled with its
- * note in a `title`. The difference is how much there is to say: three sentences about OAuth and
- * RLS scoping do not fit in a tooltip, and this is one of three tabs rather than one of a dozen
- * nav rows, so the cost of opening it and finding an explanation is a click.
+ * The two MCP servers a project runs, each with the snippets that add it to an agent. They are
+ * separate: the Studio MCP at `/mcp` is for the project's team and acts with their Studio role, the
+ * app MCP at `/mcp/v1` is for the app's own users and acts as the signed-in user under the app's
+ * access rules. A token for one is refused by the other.
  */
-function McpContent() {
+function McpSnippets({ name, url }: { name: string; url: string }) {
+  return (
+    <>
+      {mcpSnippets(name, url).map((snippet) => (
+        <div key={snippet.agent} className="space-y-1.5">
+          <p className="text-xs font-medium text-foreground">{snippet.agent}</p>
+          <CodeBlock code={snippet.code} filename={snippet.filename} />
+        </div>
+      ))}
+    </>
+  )
+}
+
+function StudioMcpContent({ connection }: { connection: ResolvedConnection }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Connect your AI agent directly to your project via MCP, with tools generated from your schema:
-        a model becomes CRUD, a function becomes a callable action. The agent connects over OAuth and
-        acts as the signed-in user, so it can reach exactly what that user&apos;s RLS policies allow and
-        nothing else.
+        Connect your own coding agent to this project. It signs in as you, in your browser, and works
+        with the project&apos;s records using your Studio role. Only Studio members can use it.
       </p>
+      <McpSnippets name="myproject" url={mcpAddresses(connection.url).studio} />
       <div className="rounded-lg border border-border bg-secondary/20 px-3 py-2.5 text-xs text-muted-foreground">
-        <span className="text-foreground font-medium">Not available yet.</span> There is nothing to
-        configure here until it ships. In the meantime the <span className="text-primary font-medium">SDK</span>{" "}
-        tab is the type-safe way into your data, and <span className="text-primary font-medium">Direct</span>{" "}
-        gives you a connection string for anything that speaks Postgres.
+        <span className="text-foreground font-medium">myproject</span> is a name you choose. For the people
+        who use your app, see the <span className="text-primary font-medium">Your users</span> tab.
+      </div>
+    </div>
+  )
+}
+
+function AppMcpContent({ connection }: { connection: ResolvedConnection }) {
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Let the people who use your app connect their own agent to their own data. They approve it on
+        your approval page, and it acts as them under your access rules. You can paste these into your
+        app&apos;s help pages.
+      </p>
+      <McpSnippets name="myapp" url={mcpAddresses(connection.url).app} />
+      <div className="rounded-lg border border-border bg-secondary/20 px-3 py-2.5 text-xs text-muted-foreground">
+        It answers only once <span className="font-mono text-foreground">mcp.app.enabled</span> is true and
+        a model has an <span className="font-mono text-foreground">mcp</span> block. Manage it under{" "}
+        <span className="text-foreground font-medium">API, App MCP</span>.
       </div>
     </div>
   )
@@ -713,7 +711,8 @@ export function ConnectModal({ open, onClose }: ConnectModalProps): React.ReactE
       {/* Content */}
       {tab === "sdk"    && <SdkContent connection={connection} framework={framework} setFramework={setFramework} variant={variant} setVariant={setVariant} />}
       {tab === "direct" && <DirectContent />}
-      {tab === "mcp"    && <McpContent />}
+      {tab === "mcp"    && <StudioMcpContent connection={connection} />}
+      {tab === "app-mcp" && <AppMcpContent connection={connection} />}
     </SlidePanel>
   )
 }
