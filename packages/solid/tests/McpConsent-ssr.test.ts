@@ -21,16 +21,24 @@ const render = (auth) => renderToString(() => createComponent(McpConsent, { requ
 console.log(JSON.stringify({ out: render({ state: "signed-out" }), loading: render({ state: "loading" }), signedIn: render({ state: "signed-in" }) }))
 `
 
+interface Rendered {
+  out: string
+  loading: string
+  signedIn: string
+}
+
+function isRendered(value: unknown): value is Rendered {
+  if (typeof value !== "object" || value === null) return false
+  return ["out", "loading", "signedIn"].every((key) => key in value && typeof Object.getOwnPropertyDescriptor(value, key)?.value === "string")
+}
+
 describe("McpConsent server render", () => {
-  interface Rendered {
-    out: string
-    loading: string
-    signedIn: string
-  }
   let html: Rendered
 
   beforeAll(() => {
-    html = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], { cwd: packageDir, encoding: "utf8" })) as Rendered
+    const parsed: unknown = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], { cwd: packageDir, encoding: "utf8" }))
+    if (!isRendered(parsed)) throw new Error("the child process did not print the three renders")
+    html = parsed
   })
 
   it("shows the app's own sign-in while signed out", () => {

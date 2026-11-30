@@ -68,7 +68,11 @@ function fieldEntry(column: string, meta: Meta, facts: { restricted: boolean; ow
 /** The exposed fields of a model as the manifest lists them, in schema order. */
 function exposedFields(model: Meta, mcp: Meta): ManifestMcpField[] {
   const declared = objectAt(model, "fields") ?? {}
-  const metas = Object.fromEntries(Object.entries(declared).flatMap(([name, meta]) => (objectAt(meta) === undefined ? [] : [[name, meta as Meta]])))
+  const metas: Record<string, Meta> = {}
+  for (const [name, meta] of Object.entries(declared)) {
+    const fieldMeta = objectAt(meta)
+    if (fieldMeta !== undefined) metas[name] = fieldMeta
+  }
   const columns = columnFieldsOf({ fields: metas, options: objectAt(model, "options") })
   const access = objectAt(model, "annotations", "platform", "access")
   const rules = objectAt(access, "fields")

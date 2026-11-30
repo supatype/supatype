@@ -2,7 +2,7 @@
 import { createClient, type Session } from "@supatype/client"
 import React, { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest"
 import { authorizationIdFrom, ConsentApp } from "../src/ConsentApp.js"
 
 /**
@@ -76,8 +76,11 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })
 }
 
+type FetchCall = [url: string, init?: RequestInit | undefined]
+type FetchMock = Mock<(url: string, init?: RequestInit) => Promise<Response>>
+
 /** A fetch that answers the project's settings, and records every call. */
-function projectFetch(settings: unknown): ReturnType<typeof vi.fn> {
+function projectFetch(settings: unknown): FetchMock {
   return vi.fn(async (url: string) => {
     if (url === `${API}/auth/v1/settings`) return json(settings)
     if (url.startsWith(`${API}/auth/v1/authorize`)) return json({ url: "https://github.com/login/oauth/authorize?x=1" })
@@ -85,8 +88,8 @@ function projectFetch(settings: unknown): ReturnType<typeof vi.fn> {
   })
 }
 
-function callsTo(fetch: ReturnType<typeof vi.fn>, prefix: string): [string, RequestInit][] {
-  return (fetch.mock.calls as unknown as [string, RequestInit][]).filter(([url]) => url.startsWith(prefix))
+function callsTo(fetch: FetchMock, prefix: string): FetchCall[] {
+  return fetch.mock.calls.filter(([url]) => url.startsWith(prefix))
 }
 
 function labelled(view: HTMLElement, selector: string, text: string): HTMLElement | undefined {
@@ -103,13 +106,13 @@ describe("ConsentApp", () => {
   })
 
   it("asks the auth server about the request on the same origin and shows who is asking, for what, of which app and as whom", async () => {
-    const fetch = vi.fn(async () => json(DETAILS))
+    const fetch: FetchMock = vi.fn(async () => json(DETAILS))
     vi.stubGlobal("fetch", fetch)
     const view = await mount(<ConsentApp client={clientFor(SESSION)} page={PAGE} appName="Acme Tasks" />)
     expect(fetch).toHaveBeenCalledTimes(1)
-    const [url, init] = (fetch.mock.calls as unknown as [string, RequestInit][])[0] ?? ["", {}]
+    const [url, init] = fetch.mock.calls[0] ?? ["", {}]
     expect(url).toBe(`${API}/auth/v1/oauth/authorizations/auth-1`)
-    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok")
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer tok")
     const text = view.textContent ?? ""
     expect(text).toContain("Claude wants to access Acme Tasks as ada@example.com")
     expect(text).toContain("Read your data")

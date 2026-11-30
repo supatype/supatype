@@ -104,7 +104,7 @@ export type Note = Model<{ id: UUID; body: string }, { access: { read: LoggedIn 
 
   it("leaves name, instructions and consent_url out when the config sets none, and honours dynamicRegistration", () => {
     const app = manifestMcpApp(schemaAst(TASK), config({ app: { enabled: true, dynamicRegistration: false } }))
-    expect(app).toEqual({ enabled: true, dynamic_registration: false, disabled_operations: {}, models: expect.any(Array) })
+    expect(app).toEqual({ enabled: true, dynamic_registration: false, disabled_operations: {}, models: modelsOf(app) })
   })
 
   it("describes the model: table, schema, prefix, operations, key, delete confirmation and versions", () => {

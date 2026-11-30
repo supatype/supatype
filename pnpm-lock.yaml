@@ -1250,8 +1250,8 @@ importers:
         specifier: ^22
         version: 22.19.13
       '@types/react':
-        specifier: ^18
-        version: 18.3.28
+        specifier: ^19
+        version: 19.1.17
       typescript:
         specifier: ^5
         version: 5.9.3

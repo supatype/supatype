@@ -124,6 +124,7 @@ describe("the words", () => {
     [200, "unreadable_response", "could not read"],
   ])("explains status %s code %s", (status, code, words) => {
     const { error } = refused(status, code)
-    expect(consentRefusal(error as SupatypeError)).toContain(words)
+    if (!(error instanceof SupatypeError)) throw new Error("refused() must carry a SupatypeError")
+    expect(consentRefusal(error)).toContain(words)
   })
 })

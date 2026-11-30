@@ -64,11 +64,17 @@ function shown(view: ReactTestRenderer): string {
   return textOf(view.root)
 }
 
+function isCallback(value: unknown): value is () => void {
+  return typeof value === "function"
+}
+
 function press(view: ReactTestRenderer, label: string): Promise<void> {
   const button = view.root.findAllByType("button").find((b) => textOf(b) === label)
   if (button === undefined) throw new Error(`no ${label} button in: ${shown(view)}`)
+  const onClick: unknown = button.props.onClick
+  if (!isCallback(onClick)) throw new Error(`the ${label} button has no click handler`)
   return act(async () => {
-    button.props.onClick()
+    onClick()
   })
 }
 

@@ -13,7 +13,7 @@
     "@supatype/react-native-auth": "workspace:*",
     "@supatype/types": "workspace:*",
     "@types/node": "^22",
-    "@types/react": "^18",
+    "@types/react": "^19",
     "typescript": "^5"
   }
 }

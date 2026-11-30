@@ -29,7 +29,9 @@ function base(mcp?: SupatypeProjectConfig["mcp"]): SupatypeProjectConfig {
 function envValue(block: string, key: string): string | undefined {
   const line = new RegExp(`^ {6}${key}: (.*)$`, "m").exec(block)?.[1]
   if (line === undefined) return undefined
-  return line.startsWith('"') ? (JSON.parse(line) as string) : line
+  if (!line.startsWith('"')) return line
+  const unquoted: unknown = JSON.parse(line)
+  return typeof unquoted === "string" ? unquoted : line
 }
 
 describe("compose oauth server env for the MCP resources", () => {
