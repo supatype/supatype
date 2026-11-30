@@ -345,7 +345,7 @@ window.location.assign(data.url)
     /&gt;
   )
 }</pre></div>
-    <p>The sign-in is the <code>signIn</code> function. The Solid screen draws in the browser, so under server rendering mount it on the client only.</p>
+    <p>The sign-in is the <code>signIn</code> function. The Solid screen is real Solid JSX: the package ships a DOM build for the browser, a server build for Node, and the JSX source under the <code>solid</code> condition, so it renders under SolidStart server rendering as well.</p>
     <h3>React Native</h3>
     <div class="cb"><div class="cb-bar"><span>App.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">import</span> * <span class="k">as</span> SecureStore <span class="k">from</span> <span class="s">"expo-secure-store"</span>

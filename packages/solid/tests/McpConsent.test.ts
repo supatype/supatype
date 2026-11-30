@@ -6,7 +6,6 @@
  */
 
 import { createComponent, createSignal } from "solid-js"
-import h from "solid-js/h"
 import { render } from "solid-js/web"
 import { describeConsentBinding, type ConsentMountProps } from "../../client/tests/helpers/consent-binding.js"
 import { McpConsent } from "../src/McpConsent.js"
@@ -23,7 +22,7 @@ describeConsentBinding("Solid", (props: ConsentMountProps) => {
           return { state: state(), onSignOut: props.onSignOut }
         },
         options: { navigate: props.navigate },
-        signIn: () => h("p", {}, "sign in here"),
+        signIn: () => "sign in here",
       }),
     container,
   )
