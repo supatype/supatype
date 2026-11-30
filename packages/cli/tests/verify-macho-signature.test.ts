@@ -97,7 +97,7 @@ describe("verify-macho-signature", () => {
 
   it("refuses a binary changed after it was signed", () => {
     const buf = buildExecutable()
-    buf[PAGE_SIZE + 10] ^= 0xff
+    buf.writeUInt8(buf.readUInt8(PAGE_SIZE + 10) ^ 0xff, PAGE_SIZE + 10)
     const { status, output } = verify(buf)
     expect(output).toContain(`does not match page 1 of ${CODE_PAGES}`)
     expect(status).toBe(1)
