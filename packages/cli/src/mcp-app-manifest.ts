@@ -135,6 +135,7 @@ export function manifestMcpApp(ast: unknown, config: SupatypeProjectConfig): Mcp
     dynamic_registration: settings.dynamicRegistration,
     disabled_operations: {},
     models,
+    ...(settings.limits !== undefined && { limits: settings.limits }),
   }
   return app
 }
