@@ -7,9 +7,8 @@
  * through the engine's AST, which drops platform keys it does not know.
  */
 import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel, McpAppMap } from "@supatype/shared"
-import { astModels, objectAt } from "./ast-read.js"
+import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { columnNameOf, resolveTableName } from "./augmentation-generator.js"
-import { primaryKeyColumn } from "./client-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { mcpAppSettings } from "./mcp-app-config.js"
 import { toolPrefixOf, type McpOperationName } from "./model-mcp.js"

@@ -31,3 +31,9 @@ export function objectAt(value: unknown, ...path: string[]): Record<string, unkn
 export function isNonEmptyObject(value: unknown): value is Record<string, unknown> {
   return isJsonObject(value) && Object.keys(value).length > 0
 }
+
+/** The field marked as the key, else `id`, which is what the engine keys a model by when none is. */
+export function primaryKeyColumn(fields: Record<string, unknown> | undefined): string {
+  const keyed = Object.entries(fields ?? {}).find(([, meta]) => objectAt(meta)?.["primaryKey"] === true)
+  return keyed?.[0] ?? "id"
+}

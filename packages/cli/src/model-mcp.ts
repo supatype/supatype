@@ -7,9 +7,8 @@
  * work, or which hands an anonymous write to every agent, never reaches a manifest.
  */
 import { columnFieldsOf } from "./engine-columns.js"
-import { astModels, objectAt } from "./ast-read.js"
+import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { resolveTableName } from "./augmentation-generator.js"
-import { primaryKeyColumn } from "./client-generator.js"
 import type { ModelMcpAst } from "./schema-ast-v2.js"
 
 /** The operations a model can expose, in the order a tool list shows them. */

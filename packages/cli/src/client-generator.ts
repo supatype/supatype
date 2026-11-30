@@ -24,7 +24,7 @@
  * client that knows nothing about its schema.
  */
 import { exactArrayKindOfField, generateClientAugmentation, resolveTableName } from "./augmentation-generator.js"
-import { astModels, objectAt } from "./ast-read.js"
+import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { keepsDrafts } from "./model-versioning.js"
 
 /**
@@ -123,10 +123,4 @@ function draftModelsDocument(ast: unknown): { version: number; tables: Record<st
     tables[resolveTableName(model)] = { primaryKey: primaryKeyColumn(objectAt(model, "fields")) }
   }
   return { version: FORMAT_VERSION, tables }
-}
-
-/** The field marked as the key, else `id`, which is what the engine keys a model by when none is. */
-export function primaryKeyColumn(fields: Record<string, unknown> | undefined): string {
-  const keyed = Object.entries(fields ?? {}).find(([, meta]) => objectAt(meta)?.["primaryKey"] === true)
-  return keyed?.[0] ?? "id"
 }
