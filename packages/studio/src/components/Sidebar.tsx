@@ -349,6 +349,7 @@ export function getPageTitle(path: string, config: AdminConfig, hostSections: re
     "/api/rest/cache":       "REST API Cache",
     "/api/graphql":          "GraphQL",
     "/api/graphql/settings": "GraphQL Settings",
+    "/api/mcp":              "App MCP Settings",
     "/settings":             "Settings",
   }
   return titles[path] ?? entryLabel(path, hostSections) ?? "Studio"
@@ -417,6 +418,7 @@ export function getPageBreadcrumbs(path: string, config: AdminConfig, hostSectio
     "/api/rest/cache":       ["API", "REST", "Cache"],
     "/api/graphql":          ["API", "GraphQL"],
     "/api/graphql/settings": ["API", "GraphQL", "Settings"],
+    "/api/mcp":              ["API", "App MCP"],
     "/settings":             ["Settings"],
   }
   const label = entryLabel(path, hostSections)

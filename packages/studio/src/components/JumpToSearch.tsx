@@ -46,6 +46,7 @@ function buildRouteItems(models: ModelConfig[], globals: { name: string; label: 
     { label: "Plugins",                href: "/plugins",                           category: "Plugins",       kind: "route" },
     { label: "REST API Docs",          href: "/api/rest",                          category: "API",           kind: "route" },
     { label: "GraphQL API Docs",       href: "/api/graphql",                       category: "API",           kind: "route" },
+    { label: "App MCP Settings",       href: "/api/mcp",                           category: "API",           kind: "route" },
     { label: "Settings",               href: "/settings",                          category: "Settings",      kind: "route" },
   ]
 

@@ -57,6 +57,7 @@ import { RestApiSettings } from "./views/RestApiSettings.js"
 import { RestCacheBrowser, physicalTableName } from "./views/RestCacheBrowser.js"
 import { GraphQLExplorer } from "./views/GraphQLExplorer.js"
 import { GraphQLSettings } from "./views/GraphQLSettings.js"
+import { McpSettings } from "./views/McpSettings.js"
 import { ModelSchema } from "./views/ModelSchema.js"
 import { ModelRules } from "./views/ModelRules.js"
 import { ModelApiDocs } from "./views/ModelApiDocs.js"
@@ -610,6 +611,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="api/rest/cache" element={gated(RESPONSE_CACHE, <RestCacheBrowser title="REST API Cache" />)} />
               <Route path="api/graphql" element={<GraphQLExplorer />} />
               <Route path="api/graphql/settings" element={gated(API_SETTINGS, <GraphQLSettings />)} />
+              <Route path="api/mcp" element={gated(API_SETTINGS, <McpSettings />)} />
 
               {/* Legacy / redirect paths */}
               <Route path="schema"             element={<Navigate to="/database/overview"   replace />} />
