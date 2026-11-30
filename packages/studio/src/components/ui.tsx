@@ -579,15 +579,16 @@ export function Avatar({ initials, size = "md" }: { initials: string; size?: key
 
 /* ─── Dialog ─── */
 
+/** The dimmed layer under a {@link Dialog} or a {@link Modal}, centring what it holds. */
+const OVERLAY = "fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+
 /**
  * A modal question over the page: a title, what it means, and the buttons that answer it.
  *
  * The overlay and the card are the ones the database views each wrote out by hand. `role` is
- * `alertdialog` when the question guards something that cannot be taken back.
+ * `alertdialog` when the question guards something that cannot be taken back. Exported from the
+ * package, so a host app asks its questions in the same overlay and card.
  */
-/** The dimmed layer under a {@link Dialog} or a {@link Modal}, centring what it holds. */
-const OVERLAY = "fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
-
 export function Dialog({
   title,
   children,
