@@ -11,13 +11,13 @@ Staging and preview get the Free plan's Postgres resources and are **paused afte
 
 ### Production
 
-Your live environment. Serves real user traffic, at `https://<project ref>.supatype.com`.
+Your live environment. Serves real user traffic, at `https://<project ref>.supatype.io`.
 
 ### Staging
 
 A separate stack for testing before production.
 
-- Own database and API host (`https://<project ref>-staging.supatype.com`)
+- Own database and API host (`https://<project ref>-staging.supatype.io`)
 - Pauses after 24 hours without requests
 
 ### Preview
@@ -26,7 +26,7 @@ A short-lived stack for pull requests or feature branches.
 
 - Expires 7 days after it is created, and is then deleted; a project has one preview environment at
   a time
-- Fresh database; its own URL (`https://<project ref>-preview.supatype.com`)
+- Fresh database; its own URL (`https://<project ref>-preview.supatype.io`)
 
 ## Creating environments
 
