@@ -93,6 +93,22 @@ export function describeConsentBinding(name: string, mount: MountConsent): void 
       expect(unverified.text()).toContain("registered itself")
     })
 
+    it("identifies a metadata document client by the host of its client_id, with no Unverified badge", async () => {
+      const cimd = { id: "https://app.example.com/oauth/client.json", name: "Example Agent", uri: "", logoUri: "", verified: false, registrationType: "metadata_document" } as const
+      const { mounted, text } = await show(found({ client: cimd }))
+      expect(query(mounted, part("identified-host")).textContent).toBe("app.example.com")
+      expect(text()).toContain("Identified by app.example.com")
+      expect(mounted.container.querySelector(part("badge"))).toBeNull()
+      expect(text()).not.toContain("registered itself")
+    })
+
+    it("keeps the Unverified badge for a dynamic client and shows no identifying host", async () => {
+      const dynamic = { id: "c1", name: "Claude", uri: "", logoUri: "", verified: false, registrationType: "dynamic" } as const
+      const { mounted } = await show(found({ client: dynamic }))
+      expect(query(mounted, part("badge")).textContent).toBe("Unverified")
+      expect(mounted.container.querySelector(part("identified-host"))).toBeNull()
+    })
+
     it("words the scopes, and shows one it does not know as it was written", async () => {
       const both = await show(found())
       expect(both.text()).toContain("Read and change your data")

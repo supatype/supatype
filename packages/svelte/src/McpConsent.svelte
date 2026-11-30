@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     CONSENT_TEXT,
+    clientIdentity,
     consentHeadline,
     createConsentController,
     describeScopes,
@@ -57,9 +58,13 @@
 {:else if phase.kind === "ask"}
   {@const authorization = phase.authorization}
   {@const headline = consentHeadline(authorization, request.serverName)}
+  {@const identity = clientIdentity(authorization.client)}
   <div class="supatype-mcp-consent" data-state="ask">
     <h1 class="supatype-mcp-consent__title"><span class="supatype-mcp-consent__client">{headline.client}</span>{headline.rest}</h1>
-    {#if !authorization.client.verified}
+    {#if identity.host !== null}
+      <p class="supatype-mcp-consent__identified">{CONSENT_TEXT.identifiedIntro}<strong class="supatype-mcp-consent__identified-host">{identity.host}</strong>{CONSENT_TEXT.identifiedNote}</p>
+    {/if}
+    {#if identity.unverified}
       <p class="supatype-mcp-consent__unverified"><span class="supatype-mcp-consent__badge">{CONSENT_TEXT.unverifiedBadge}</span>{CONSENT_TEXT.unverifiedNote}</p>
     {/if}
     {#if authorization.client.uri !== ""}

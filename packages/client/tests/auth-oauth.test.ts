@@ -77,6 +77,29 @@ describe("oauth.getAuthorization", () => {
     expect(data?.kind === "request" && data.authorization.client.verified).toBe(false)
   })
 
+  it.each([
+    ["metadata_document", "metadata_document"],
+    ["dynamic", "dynamic"],
+    ["manual", "manual"],
+    ["something_new", undefined],
+  ])("reads registration_type %s as %s", async (sent, read) => {
+    const { client } = signedIn()
+    vi.stubGlobal("fetch", fetchReturning({ ...DETAILS, client: { ...DETAILS.client, registration_type: sent } }))
+
+    const { data } = await client.oauth.getAuthorization("a")
+
+    expect(data?.kind === "request" && data.authorization.client.registrationType).toBe(read)
+  })
+
+  it("leaves registrationType absent when an older server sends no registration_type", async () => {
+    const { client } = signedIn()
+    vi.stubGlobal("fetch", fetchReturning(DETAILS))
+
+    const { data } = await client.oauth.getAuthorization("a")
+
+    expect(data?.kind === "request" && "registrationType" in data.authorization.client).toBe(false)
+  })
+
   it("passes an already approved request on as a redirect", async () => {
     const { client } = signedIn()
     vi.stubGlobal("fetch", fetchReturning({ redirect_url: CALLBACK }))

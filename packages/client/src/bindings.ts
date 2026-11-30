@@ -28,10 +28,18 @@ export { livePreviewMessage, previewMessageOf, originOf } from "./live-preview.j
 export type { LivePreviewMessage } from "./live-preview.js"
 export {
   CONSENT_TEXT,
+  clientIdentity,
   consentHeadline,
   consentRefusal,
   createConsentController,
   describeScopes,
   redirectHost,
 } from "./mcp-consent.js"
-export type { ConsentAnswer, ConsentController, ConsentControllerOptions, ConsentPhase } from "./mcp-consent.js"
+export {
+  CONNECTED_APPS_TEXT,
+  KEY_ACCESS_CHOICES,
+  connectedAppsFailure,
+  grantTitle,
+  shortDate,
+} from "./connected-apps.js"
+export type { ClientIdentity, ConsentAnswer, ConsentController, ConsentControllerOptions, ConsentPhase } from "./mcp-consent.js"

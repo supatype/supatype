@@ -1,4 +1,4 @@
-import { UNREADABLE_RESPONSE, type OAuthApi, type OAuthAuthorization } from "./auth-oauth.js"
+import { UNREADABLE_RESPONSE, type OAuthApi, type OAuthAuthorization, type OAuthClientInfo } from "./auth-oauth.js"
 import type { SupatypeError } from "./errors.js"
 import { reportThrown } from "./thrown-error.js"
 
@@ -30,6 +30,25 @@ export function redirectHost(redirectUri: string): string {
   }
 }
 
+/** How a client is known to the person at the screen. */
+export interface ClientIdentity {
+  /** The host of a metadata document client's `client_id` URL, to show prominently. Null for any other client. */
+  host: string | null
+  /** Whether to warn that the client registered itself. */
+  unverified: boolean
+}
+
+/**
+ * A metadata document client is identified by the host of the URL it publishes, and is not unverified.
+ * Only a dynamically registered client keeps the warning. A server that sends no registration type
+ * gets what the screen always did: unverified exactly when the client is not verified.
+ */
+export function clientIdentity(client: OAuthClientInfo): ClientIdentity {
+  const { registrationType } = client
+  if (registrationType === "metadata_document") return { host: redirectHost(client.id), unverified: false }
+  return { host: null, unverified: registrationType === undefined ? !client.verified : registrationType === "dynamic" }
+}
+
 /** Every sentence the screen says that is not about one request. */
 export const CONSENT_TEXT = {
   checkingSignIn: "Checking sign-in...",
@@ -38,6 +57,8 @@ export const CONSENT_TEXT = {
   refusedTitle: "This request cannot be completed",
   unverifiedBadge: "Unverified",
   unverifiedNote: " This app registered itself. Only approve it if you recognise it.",
+  identifiedIntro: "Identified by ",
+  identifiedNote: " This app is known by the web address it publishes. Only approve it if you recognise that address.",
   scopesIntro: "It will be able to",
   scopesLabel: "Requested access",
   redirectIntro: "After you answer, your browser goes to ",
@@ -53,7 +74,8 @@ export const CONSENT_TEXT = {
 /** The title: who asks, for what, as whom. `client` is shown apart so a host can emphasise it. */
 export function consentHeadline(authorization: OAuthAuthorization, serverName: string): { client: string; rest: string } {
   const { client, user } = authorization
-  return { client: client.name === "" ? "An application" : client.name, rest: ` wants to access ${serverName} as ${user.email}` }
+  const { host } = clientIdentity(client)
+  return { client: client.name === "" ? (host ?? "An application") : client.name, rest: ` wants to access ${serverName} as ${user.email}` }
 }
 
 /** Why a call failed, in words for the person at the screen. */
