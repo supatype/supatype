@@ -13,7 +13,7 @@ import type { DiffResult } from "../engine-client.js"
 import type { ExtractedSchemaAstV2, FieldAstV2, ModelAstV2 } from "../schema-ast-v2.js"
 import { manifestMcpApp } from "../mcp-app-manifest.js"
 import { appMcpPushReport, isAppMcpOn } from "../mcp-app-report.js"
-import { appMcpTools, type AppMcpTool } from "../mcp-app-tools.js"
+import { APP_MCP_MAX_OUTPUT_BYTES, appMcpTools, type AppMcpTool } from "../mcp-app-tools.js"
 import type { SupatypeProjectConfig } from "../project-config.js"
 import { planFacts, type PlanFacts } from "../push-project.js"
 import { DOC_RESULTS, searchDocs, type DocHit } from "./docs-search.js"
@@ -142,6 +142,8 @@ export interface AppMcpPreview {
   instructions?: string
   models: AppMcpPreviewModel[]
   toolCount: number
+  /** The most bytes of JSON any app MCP tool answers with; `_list` drops records from the end to fit. */
+  maxOutputBytes: number
   tools: AppMcpTool[]
   warnings: string[]
 }
@@ -173,6 +175,7 @@ export function previewAppMcp(cwd: string): AppMcpPreview {
       fields: model.fields.map((field) => field.name),
     })),
     toolCount: tools.length,
+    maxOutputBytes: APP_MCP_MAX_OUTPUT_BYTES,
     tools,
     warnings: [
       ...(enabled ? [] : ["mcp.app.enabled is not true in supatype.config.ts, so a push will not serve these tools until you turn it on."]),
