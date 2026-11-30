@@ -3,6 +3,21 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.12.1 (2026-11-30)
+
+Ships with schema engine v0.12.0 and server v2.8.0.
+
+### Bug Fixes
+
+* **cli:** the macOS binaries run again. On Apple Silicon, 0.11.0 and 0.12.0 were killed at launch
+  (exit code 137, no message), whether installed by `install.sh` or Homebrew: the signature Bun wrote
+  into them was cut off halfway. The Intel binary carried a signature that no longer matched it.
+  Every macOS binary is now signed during the release and checked before it is published. If you are
+  on 0.11.0 or 0.12.0 on a Mac, reinstall or run `brew upgrade supatype`, since the broken binary
+  cannot run `supatype self-update`.
+* **plugin:** the Claude Code and Cursor plugin installs again. Its manifest gave the skills
+  directory as `skills`, which Claude Code refuses. It is now `./skills`.
+
 ## 0.12.0 (2026-11-30)
 
 Ships with schema engine v0.12.0 and server v2.8.0.

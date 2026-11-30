@@ -117,6 +117,23 @@ jobs:
         # fresh checkout building it by itself fails with TS2307 before it starts.
         run: pnpm --filter "@supatype/cli..." build
 
+      # build-release-artifacts.sh re-signs every darwin binary with it, because Bun's own
+      # signature is cut off on Apple Silicon in older versions and stale on Intel in all of them.
+      # Pinned by hash: it rewrites the executables we publish.
+      - name: Install rcodesign
+        env:
+          RCODESIGN_VERSION: 0.29.0
+          RCODESIGN_SHA256: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
+        run: |
+          set -euo pipefail
+          name="apple-codesign-${RCODESIGN_VERSION}-x86_64-unknown-linux-musl"
+          curl -fsSL -o /tmp/rcodesign.tar.gz \
+            "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F${RCODESIGN_VERSION}/${name}.tar.gz"
+          echo "${RCODESIGN_SHA256}  /tmp/rcodesign.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/rcodesign.tar.gz -C /tmp
+          sudo install -m 0755 "/tmp/${name}/rcodesign" /usr/local/bin/rcodesign
+          rcodesign --version
+
       - name: Compile and package every target
         run: bash packages/cli/scripts/build-release-artifacts.sh "$CLI_VERSION" "$PWD/artifacts"
 

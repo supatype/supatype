@@ -2,7 +2,7 @@
   "name": "supatype",
   "version": "0.1.0",
   "description": "Work with Supatype: schema, CLI, client integration, and self-host",
-  "skills": "skills",
+  "skills": "./skills",
   "author": {
     "name": "Supatype",
     "email": "hello@supatype.dev"

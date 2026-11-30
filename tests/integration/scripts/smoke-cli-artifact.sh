@@ -55,6 +55,13 @@ if [ ! -f "$exe" ]; then
 fi
 chmod +x "$exe"
 
+# GitHub's macOS runners run a binary whose signature is broken, while a user's Mac kills it with
+# exit 137 and no message. So on macOS, running it proves nothing about the signature: ask
+# codesign, which applies the rules a user's machine does.
+if [ "$(uname -s)" = "Darwin" ]; then
+  codesign --verify --strict --verbose=2 "$exe"
+fi
+
 got="$("$exe" --version)"
 if [ "$got" != "$EXPECTED" ]; then
   echo "error: $(basename "$ARCHIVE") reports '$got', expected '$EXPECTED'." >&2
