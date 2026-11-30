@@ -1,0 +1,129 @@
+/**
+ * The consent state machine every binding's `McpConsent` is drawn from: look the request up, ask,
+ * answer, and say why a call failed.
+ */
+
+import { describe, expect, it, vi } from "vitest"
+import { SupatypeError } from "../src/errors.js"
+import {
+  consentHeadline,
+  consentRefusal,
+  createConsentController,
+  describeScopes,
+  redirectHost,
+  type ConsentPhase,
+} from "../src/mcp-consent.js"
+import { CALLBACK, api, authorization, found, refused } from "./helpers/consent-fixtures.js"
+
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
+function started(oauth: ReturnType<typeof api>) {
+  const navigate = vi.fn()
+  const controller = createConsentController({ oauth, authorizationId: "auth-1", navigate })
+  const seen: ConsentPhase["kind"][] = []
+  controller.subscribe(() => seen.push(controller.phase().kind))
+  return { controller, navigate, seen }
+}
+
+describe("the request", () => {
+  it("looks the request up, then asks", async () => {
+    const { controller, seen } = started(api(found()))
+    controller.load()
+    await settle()
+    expect(seen).toEqual(["loading", "ask"])
+    expect(controller.phase()).toMatchObject({ kind: "ask" })
+  })
+
+  it("goes straight on when the request was already approved", async () => {
+    const { controller, navigate } = started(api({ data: { kind: "redirect", url: CALLBACK }, error: null }))
+    controller.load()
+    await settle()
+    expect(navigate).toHaveBeenCalledWith(CALLBACK)
+    expect(controller.phase().kind).toBe("leaving")
+  })
+
+  it("holds a lookup that threw as a refusal and reports it once", async () => {
+    const oauth = api(found())
+    oauth.getAuthorization = vi.fn(() => Promise.reject(new Error("boom")))
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const { controller } = started(oauth)
+    controller.load()
+    await settle()
+    expect(controller.phase()).toEqual({ kind: "refused", message: "Something went wrong. Try again." })
+    expect(log).toHaveBeenCalledOnce()
+    log.mockRestore()
+  })
+
+  it("ignores a lookup that lands after dispose", async () => {
+    const { controller, seen } = started(api(found()))
+    controller.load()
+    controller.dispose()
+    await settle()
+    expect(seen).toEqual(["loading"])
+  })
+})
+
+describe("answering", () => {
+  it("approve asks the auth server and sends the browser where it says", async () => {
+    const oauth = api(found())
+    const { controller, navigate } = started(oauth)
+    controller.answer("approve")
+    await settle()
+    expect(oauth.approve).toHaveBeenCalledWith("auth-1")
+    expect(oauth.deny).not.toHaveBeenCalled()
+    expect(navigate).toHaveBeenCalledWith(CALLBACK)
+  })
+
+  it("deny asks the auth server and sends the browser where it says", async () => {
+    const oauth = api(found())
+    const { controller, navigate } = started(oauth)
+    controller.answer("deny")
+    await settle()
+    expect(oauth.deny).toHaveBeenCalledWith("auth-1")
+    expect(oauth.approve).not.toHaveBeenCalled()
+    expect(navigate).toHaveBeenCalledWith(CALLBACK)
+  })
+
+  it("shows why an answer was refused and does not navigate", async () => {
+    const oauth = api(found(), { data: null, error: new SupatypeError({ message: "bad", status: 400 }) })
+    const { controller, navigate } = started(oauth)
+    controller.answer("approve")
+    await settle()
+    expect(controller.phase()).toMatchObject({ kind: "refused" })
+    expect(navigate).not.toHaveBeenCalled()
+  })
+})
+
+describe("the words", () => {
+  it("words the scopes, with changing implying reading", () => {
+    expect(describeScopes(["mcp:read"])).toEqual(["Read your data"])
+    expect(describeScopes(["mcp:write"])).toEqual(["Read and change your data"])
+    expect(describeScopes(["mcp:read", "mcp:write"])).toEqual(["Read and change your data"])
+    expect(describeScopes(["mcp:read", "openid"])).toEqual(["Read your data", "openid"])
+    expect(describeScopes([])).toEqual([])
+  })
+
+  it("reads the host from a redirect address, or gives the text back when it is not one", () => {
+    expect(redirectHost("https://claude.ai/api/mcp/auth_callback")).toBe("claude.ai")
+    expect(redirectHost("not a url")).toBe("not a url")
+  })
+
+  it("names the client, the server and the user", () => {
+    expect(consentHeadline(authorization(), "Acme Tasks")).toEqual({ client: "Claude", rest: " wants to access Acme Tasks as ada@example.com" })
+    const nameless = authorization({ client: { id: "c", name: "", uri: "", logoUri: "", verified: false } })
+    expect(consentHeadline(nameless, "Acme").client).toBe("An application")
+  })
+
+  it.each([
+    [404, undefined, "expired, never existed, or was started by a different account"],
+    [400, undefined, "already been answered"],
+    [401, undefined, "Sign in again"],
+    [403, undefined, "Sign in again"],
+    [500, undefined, "HTTP 500"],
+    [undefined, undefined, "Could not reach the auth server"],
+    [200, "unreadable_response", "could not read"],
+  ])("explains status %s code %s", (status, code, words) => {
+    const { error } = refused(status, code)
+    expect(consentRefusal(error as SupatypeError)).toContain(words)
+  })
+})
