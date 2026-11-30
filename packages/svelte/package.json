@@ -4,16 +4,18 @@
   "license": "MIT",
   "description": "Svelte stores for Supatype, createQuery, createMutation, createAuth, createSubscription",
   "type": "module",
+  "svelte": "./dist/index.js",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "svelte": "./dist/index.js",
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     }
   },
   "scripts": {
-    "build": "tsc --project tsconfig.json",
+    "build": "tsc --project tsconfig.json && node scripts/copy-components.mjs",
     "typecheck": "tsc --project tests/tsconfig.json --noEmit",
     "test": "vitest run --maxWorkers=50%",
     "clean": "rm -rf dist *.tsbuildinfo"
@@ -24,7 +26,9 @@
   },
   "devDependencies": {
     "@supatype/client": "workspace:*",
+    "@sveltejs/vite-plugin-svelte": "^5.0.0",
     "@types/node": "^22",
+    "jsdom": "^30.1.1",
     "svelte": "^5.0.0",
     "typescript": "^5",
     "vitest": "^4.0.18"

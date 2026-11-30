@@ -11,6 +11,9 @@ export type { MutationStore, MutationOperation, MutationOptions } from "./create
 export { createAuth } from "./createAuth.js"
 export type { AuthStore } from "./createAuth.js"
 
+export { default as McpConsent } from "./McpConsent.svelte"
+export type { McpConsentAuth, McpConsentOptions, McpConsentProps, McpConsentRequest } from "./mcp-consent-types.js"
+
 export { createSubscription } from "./createSubscription.js"
 export type { SubscriptionOptions, SubscriptionStore } from "./createSubscription.js"
 
