@@ -11,6 +11,9 @@ export type { MutationResult, MutationOperation, MutationOptions } from "./creat
 export { createAuth } from "./createAuth.js"
 export type { AuthResult } from "./createAuth.js"
 
+export { McpConsent } from "./McpConsent.js"
+export type { McpConsentAuth, McpConsentOptions, McpConsentProps, McpConsentRequest } from "./McpConsent.js"
+
 export { createSubscription } from "./createSubscription.js"
 export type { SubscriptionOptions, SubscriptionResult } from "./createSubscription.js"
 
