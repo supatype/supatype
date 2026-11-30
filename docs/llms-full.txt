@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.11.0 (released 2026-11-29). Engine v0.12.0, server v2.7.0, Postgres 17.2.16, Deno 2.9.8.
+Docs version: Supatype 0.12.0 (released 2026-11-30). Engine v0.12.0, server v2.8.0, Postgres 17.2.16, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -481,6 +481,7 @@ The second argument also takes these options:
 | `autoLocalize: true` | Makes copy fields localized by default. Wrap one in `NotLocalized<>` to opt out |
 | `hooks`, `validate` | Runs an edge function before or after an API write, or to check one field. They do not run for direct SQL or seeds |
 | `cache` | Says how reads of the model may be cached |
+| `mcp` | Opts the model in to the [app MCP](https://www.supatype.com/docs/mcp.html#app), so the people who use your app can reach it through their agent: a `description`, the `expose`d operations, an optional `toolPrefix` and `fields`. A model with no `mcp` block has no MCP tools |
 
 An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need them. `using` picks the method: `"btree"` (the default), `"gin"`, `"gist"`, `"hnsw"` or `"brin"`. An `"hnsw"` index is for `Vector` fields only. Its `distance` is `"cosine"` (the default), `"l2"` or `"innerProduct"`. A `distance` on any other index is refused.
 
@@ -1920,6 +1921,85 @@ export function SignIn() {
 
 The web forms are plain, unstyled markup: pass `className` and `labels` to fit your app. `OAuthButton` has a default style and an icon for GitHub, Google and Apple, which a `className` replaces. It sends the browser to the provider; the client finishes the sign-in on your callback page by itself, and `initialize()` tells you how it went.
 
+#### MCP approval screen
+
+When an agent connects to your [app MCP](https://www.supatype.com/docs/mcp.html#app), a person approves it on a page of yours. `McpConsent` is that screen for React (`@supatype/react`), Vue, Svelte and Solid. All four say the same thing: who is asking, the address the browser returns to with its host in bold, an **Unverified** badge for an app that registered itself, the access in words (*Read your data*, *Read and change your data*), then Approve and Deny. They sign the person in first through the sign-in you give them, and send the browser where the auth server says once it is answered.
+
+The Vue, Svelte and Solid screens are unstyled: semantic markup under stable class names (`supatype-mcp-consent`, with `__title`, `__client`, `__badge`, `__scopes`, `__host`, `__address`, `__actions`, `__approve`, `__deny`, `__error`) and no inline styles, so they work under a strict Content Security Policy. Style them with your own CSS. Each takes `request` (`auth.oauth` from the client, the `authorizationId` the auth server put in the page's address, and the `serverName` to show), `auth` (`state` is `"loading"`, `"signed-out"` or `"signed-in"`, and an optional `onSignOut`) and `options.navigate` for where the browser goes, which is `window.location.assign` by default.
+
+#### McpConsent in Vue
+
+`ConsentPage.vue`:
+
+```vue
+<script setup lang="ts">
+import { McpConsent, useAuth, useSupatype } from "@supatype/vue"
+import { computed } from "vue"
+import MyLogin from "./MyLogin.vue"
+
+const client = useSupatype()
+const { session, loading } = useAuth()
+const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? ""
+const auth = computed(() => ({ state: loading.value ? "loading" : session.value ? "signed-in" : "signed-out" } as const))
+</script>
+
+<template>
+  <McpConsent :request="{ oauth: client.auth.oauth, authorizationId, serverName: 'Acme Tasks' }" :auth="auth">
+    <template #sign-in><MyLogin /></template>
+  </McpConsent>
+</template>
+```
+
+The sign-in goes in the `sign-in` slot.
+
+#### McpConsent in Svelte
+
+`ConsentPage.svelte`:
+
+```svelte
+<script lang="ts">
+  import { createAuth, getSupatypeClient } from "@supatype/svelte"
+  import McpConsent from "@supatype/svelte/mcp-consent"
+  import MyLogin from "./MyLogin.svelte"
+
+  const client = getSupatypeClient()
+  const { session, loading } = createAuth()
+  const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? ""
+  const state = $derived($loading ? "loading" : $session ? "signed-in" : "signed-out")
+</script>
+
+<McpConsent request={{ oauth: client.auth.oauth, authorizationId, serverName: "Acme Tasks" }} auth={{ state }}>
+  {#snippet signIn()}<MyLogin />{/snippet}
+</McpConsent>
+```
+
+The sign-in goes in the `signIn` snippet. The component is shipped as a `.svelte` file on its own path, `@supatype/svelte/mcp-consent`, so your app's Svelte plugin compiles it with the rest of your code and the rest of the package still imports in plain Node.
+
+#### McpConsent in Solid
+
+`ConsentPage.tsx`:
+
+```tsx
+import { McpConsent, createAuth, useSupatype } from "@supatype/solid"
+import { MyLogin } from "./MyLogin"
+
+export function ConsentPage() {
+  const client = useSupatype()
+  const { session, loading } = createAuth()
+  const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? ""
+  const state = () => (loading() ? "loading" : session() ? "signed-in" : "signed-out")
+  return (
+    <McpConsent
+      request={{ oauth: client.auth.oauth, authorizationId, serverName: "Acme Tasks" }}
+      auth={{ get state() { return state() } }}
+      signIn={() => <MyLogin />}
+    />
+  )
+}
+```
+
+The sign-in is the `signIn` function. The Solid screen is real Solid JSX: the package ships a DOM build for the browser, a server build for Node, and the JSX source under the `solid` condition, so it renders under SolidStart server rendering as well.
+
 #### React Native
 
 `App.tsx`:
@@ -1951,6 +2031,34 @@ export default function App() {
 ```
 
 `AuthGate` renders its children only when there is a session, and `fallback` otherwise. The native `OAuthButton` uses PKCE and opens the provider in `expo-web-browser`. Wrap the tree in `AuthThemeProvider` to change colours and spacing.
+
+### MCP connections and keys
+
+The auth server is also the sign-in for your app's [app MCP](https://www.supatype.com/docs/mcp.html#app): an agent that connects to `/mcp/v1` is sent to the auth server to authorize, and the person who approves it is one of your users. Nothing here needs a Studio role.
+
+#### The approval page
+
+The auth server serves a default approval page at `/auth/v1/oauth/consent` on the project's API URL. It signs the person in with the sign-in methods the project has switched on, shows which agent is asking and the address it will return to, and shows whether the agent may only read or also write (the `mcp:read` and `mcp:write` scopes). Approve or Deny sends the person back to the agent. The page is the same on a self-hosted stack and on Supatype Cloud.
+
+To approve on your own domain, set `mcp.app.consentUrl` in `supatype.config.ts` and the auth server sends app MCP approvals there instead. Studio's own MCP approvals keep going to Studio's page. See [Sign-in and approval](https://www.supatype.com/docs/mcp.html#app-signin) for the setting.
+
+A page of your own does three things: it reads the approval request the auth server hands it, signs the person in if they are not, and posts their choice. `<McpConsent />` in `@supatype/react` does all three, and the same calls are available as `auth.oauth` in `@supatype/client`: `getAuthorization(id)`, `approve(id)` and `deny(id)`, for an app that is not React.
+
+#### Connected agents
+
+A signed-in user can list the agents they have approved and cut one off. `auth.oauth.listGrants()` returns them and `auth.oauth.revokeGrant(clientId)` removes one. A revoked agent holds a token for at most 10 more minutes, and its refresh token stops working at once.
+
+#### Per-user keys
+
+A user who wants to connect a script, or an agent that has no browser, can make a key instead. The user's own session calls these routes on the auth server:
+
+| Route | Does |
+| --- | --- |
+| `POST /auth/v1/user/mcp-keys` | Makes a key from `{ "name": "...", "scopes": ["mcp:read"] }`. The answer holds the key, which starts with `stmcp_`. It is shown once and only a hash of it is stored |
+| `GET /auth/v1/user/mcp-keys` | Lists the user's keys, with each one's name, scopes, creation time and last use. Never the key itself |
+| `DELETE /auth/v1/user/mcp-keys/{id}` | Revokes a key. A revoked key makes no new connections, and one already connected stops within 5 minutes |
+
+A key is sent as the bearer token to `/mcp/v1` and is valid nowhere else: the REST, storage and auth APIs refuse it. The agent acts as the user who made it, under your access rules, and its calls are logged with the key's id as the client. Deleting the user deletes their keys.
 
 ### Configuration
 
@@ -4007,21 +4115,21 @@ $ supatype admin list-users
 
 Source: https://www.supatype.com/docs/mcp.html
 
-MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has two MCP servers: one for working on your project's code and schema, and one for the content in a running project.
+MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has three MCP servers: one for working on your project's code and schema, one for the content in a running project, and one your app's own users connect their agents to.
 
 Pre-1.0: APIs and config may change between releases.
 
 ### Which one to use
 
-|  | Developer MCP | Project MCP |
-| --- | --- | --- |
-| For | Changing the project: schema, types, pushes, logs, docs | Working with the records in a running project |
-| Runs | On your machine, started by the agent with `supatype mcp` | As a service next to your project, at `/mcp` on its API URL |
-| Talks over | Standard input and output | Streamable HTTP |
-| Sign-in | None. It uses your machine and your linked project | Your Studio login, approved in the browser |
-| Acts as | You, through the CLI | You, with your Studio role |
+|  | Developer MCP | Project MCP | App MCP |
+| --- | --- | --- | --- |
+| For | Changing the project: schema, types, pushes, logs, docs | Working with the records in a running project | Your app's users managing their own data through their agent |
+| Runs | On your machine, started by the agent with `supatype mcp` | As a service next to your project, at `/mcp` on its API URL | As the same service, at `/mcp/v1` on its API URL. Off until you turn it on |
+| Talks over | Standard input and output | Streamable HTTP | Streamable HTTP |
+| Sign-in | None. It uses your machine and your linked project | Your Studio login, approved in the browser | The app's own sign-in, approved on a page for your app, or an API key |
+| Acts as | You, through the CLI | You, with your Studio role | The signed-in user, under your access rules |
 
-Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. You can add both.
+Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. Turn on the [app MCP](https://www.supatype.com/docs/mcp.html#app) when the people who use your app should be able to do the same with their own data. You can add the first two together.
 
 ### Developer MCP
 
@@ -4056,7 +4164,7 @@ The `supatype` command must be on your `PATH`.
 
 #### Tools
 
-Every tool returns structured data. A failure comes back as a tool error with the real message, and the server keeps running.
+There are eight tools. Every tool returns structured data. A failure comes back as a tool error with the real message, and the server keeps running.
 
 | Tool | What it does | Arguments |
 | --- | --- | --- |
@@ -4067,6 +4175,7 @@ Every tool returns structured data. A failure comes back as a tool error with th
 | `status` | What `supatype status` reports: the linked target, or the local stack's services | `env` |
 | `logs` | Recent logs from the local Docker stack. It never follows | `service`, `since` (such as `5m` or `1h`), `tail` (1 to 1000, default 100) |
 | `search_docs` | Searches the documentation bundled with the CLI and returns the five best sections, each with an excerpt | `query` |
+| `preview_app_mcp` | The tools the [app MCP](https://www.supatype.com/docs/mcp.html#app) would serve to your app's users, built from the local schema as a push builds it, with each input schema and any warning. Changes nothing |  |
 
 `env` names the environment when the project is linked, as `--env` does on the commands.
 
@@ -4202,6 +4311,143 @@ Every call is recorded with the person who signed in, the agent (its OAuth clien
 
 - `list_records` returns 1 to 100 records per call, 20 if you do not say. Page with `offset`.
 - Each project has a cap on tool calls in flight at once. It is 8 unless the service is set otherwise with `SUPATYPE_MCP_MAX_CONCURRENT_CALLS`. A call over the cap is refused at once with "too many tool calls in flight for this project, retry shortly".
+
+### App MCP
+
+The app MCP is an MCP server for your app's own users. The people who sign up to your app can connect Claude, Cursor or ChatGPT to it and manage their own data in conversation, instead of opening your app. It answers at `/mcp/v1` on the project's API URL, beside `/rest/v1` and `/graphql/v1`, and it works on self-hosted stacks and on Supatype Cloud.
+
+It is not the project MCP. The project MCP is for your Studio members and works with every model. The app MCP is for your users, and it serves only the models and operations you choose in the schema. It is off until you turn it on.
+
+#### Turn it on
+
+Two things switch it on: `mcp.app` in the config, and an `mcp` block on each model you want agents to reach.
+
+`supatype.config.ts`:
+
+```ts
+// docs:no-check (a fragment: the rest of your config stays as it is)
+mcp: {
+  app: {
+    enabled: true,
+    name: "Acme Tasks",
+    instructions: "Manage the signed-in user's tasks and projects in Acme.",
+  },
+}
+```
+
+`name` is what clients and the approval page call the server. `instructions` is sent to the agent when it connects. `consentUrl` and `dynamicRegistration` are described below.
+
+`schema/index.ts`:
+
+```ts
+import type { Model, UUID, Optional, Owner, SupatypeAuthUserId } from "@supatype/types"
+
+export type Task = Model<{
+  id: UUID
+  owner_id: SupatypeAuthUserId
+  title: string
+  status: "open" | "done" | "archived"
+  internal_score: Optional<number>
+}, {
+  access: {
+    read: Owner<"owner_id">
+    create: Owner<"owner_id">
+    update: Owner<"owner_id">
+    delete: Owner<"owner_id">
+  }
+  mcp: {
+    description: "A to-do item that belongs to the signed-in user"
+    expose: ["read", "create", "update"]
+    toolPrefix: "task"
+    fields: {
+      only: ["id", "title", "status"]
+      describe: { status: "open, done or archived. Use done when the user says they finished it" }
+    }
+  }
+}>
+```
+
+| Option | Does |
+| --- | --- |
+| `description` | One or two sentences for the agent. Required, so no tool goes out undescribed |
+| `expose` | The operations that get tools: `"read"`, `"create"`, `"update"`, `"delete"`, `"publish"`. An operation left out has no tool, and the server refuses it even if called directly |
+| `toolPrefix` | The start of each tool name. Default: the table name |
+| `fields` | `only` lists the fields agents may see or write, and everything else stays out. `describe` adds a hint for a field to its tool input |
+| `confirmDelete: false` | Lets a delete go through without the confirmation described [below](https://www.supatype.com/docs/mcp.html#app-delete) |
+
+`supatype push` refuses an `mcp` block that cannot work. It refuses an operation the model has no access rule for, `create` or `update` on a model anyone can write, `publish` on a model without versions, and a model with no access rules at all. With `mcp.app.enabled` true and no model carrying `mcp`, push warns, and the server answers with no tools. Push prints one line for the result, such as `App MCP: on at https://api.example.com/mcp/v1, 3 models, 11 tools`, and warns when the tool count passes 40, because agents pick the right tool less often from a long list. `supatype diff` shows exposure changes in a section of their own, with a warning for a newly exposed write or delete.
+
+A coding agent connected to the [developer MCP](https://www.supatype.com/docs/mcp.html#developer) can call `preview_app_mcp` to see the tools your schema would serve before you push.
+
+#### Where it is
+
+The address is the API URL plus `/mcp/v1`. For a project at `https://api.example.com` that is `https://api.example.com/mcp/v1`, and its discovery document is at `/.well-known/oauth-protected-resource/mcp/v1`. A person adds it to their agent the way they add any remote MCP server:
+
+```sh
+$ claude mcp add --transport http acme https://api.example.com/mcp/v1
+```
+
+The Studio MCP stays at `/mcp`. The two are separate: a token for one is refused by the other.
+
+On Supatype Cloud the app MCP also answers on each verified custom domain of the project, at `https://your-domain.example/mcp/v1`. Sign-in still runs on the project's Supatype address, and the person only sees your approval page. The project MCP for Studio members stays on the Supatype address and does not answer on a custom domain.
+
+#### Sign-in and approval
+
+The first time an agent connects, it sends the person to an approval page. They sign in with the app's own sign-in methods, see which agent is asking and what it will be able to do, and choose Approve or Deny. Sign-in is always required. There is no anonymous access, even to a model anyone can read.
+
+The default approval page is served by the project at `/auth/v1/oauth/consent`, and shows the `mcp.app.name`. To approve on your own domain, in your own design, set `consentUrl` to a page in your app:
+
+`supatype.config.ts`:
+
+```ts
+// docs:no-check (a fragment: the rest of your config stays as it is)
+mcp: {
+  app: {
+    enabled: true,
+    consentUrl: "https://app.acme.com/oauth/consent",
+  },
+}
+```
+
+The page can be on another origin from the API. Push warns when the URL answers 404, and a network error there never fails the push. The page reads the approval request from the project's auth API, with `<McpConsent />` from `@supatype/react` or the `auth.oauth` methods of `@supatype/client`.
+
+Agents register themselves with the auth server, so a person could be asked to approve a client that calls itself something familiar. The approval page shows the address the agent will return to and marks a self-registered client as unverified. To allow only clients you registered yourself, set `dynamicRegistration: false`. It applies to the app MCP only and does not affect Studio's.
+
+#### Scopes
+
+An approval grants one or both of two scopes. `mcp:read` lets the agent call the read tools. `mcp:write` also lets it create, update, delete and publish. A token with neither scope is treated as `mcp:read`. A read-only token sees only the read tools. A write attempted with it is refused with `403` and `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write"`, so a client can ask the person for more.
+
+#### API keys
+
+A script or an agent with no browser cannot do a sign-in. A signed-in person can make a key for it from your app. A key starts with `stmcp_`, is shown once, and carries the scopes the person chose. It is sent as the bearer token on `/mcp/v1` and works nowhere else. The agent acts as that person under the same rules as a browser sign-in, and the person can revoke the key at any time. See [MCP connections and keys](https://www.supatype.com/docs/auth.html#mcp-keys).
+
+#### Tools
+
+Each exposed model gets its own tools, named from its `toolPrefix`, and each takes the fields of that model, typed from the schema. Only the operations in `expose` get one.
+
+| Tool | What it does |
+| --- | --- |
+| `<prefix>_list` | Records the person may read, with `filter` (the operators of [Filters](https://www.supatype.com/docs/mcp.html#project-filters)), `order`, `limit` (1 to 100) and `offset` |
+| `<prefix>_get` | One record by its key |
+| `<prefix>_create` | Creates a record from the exposed fields that can be written. Fields the server sets, such as the owner and the timestamps, are not asked for |
+| `<prefix>_update` | Changes fields of one record, by its key |
+| `<prefix>_delete` | Deletes one record by its key. See [Deleting](https://www.supatype.com/docs/mcp.html#app-delete) |
+| `<prefix>_publish` | Publishes a record's draft, on a model with versions |
+| `whoami` | The signed-in person's id and email, so the agent knows whose data it holds |
+
+Every call goes through the project's API as the person who approved it, so your access rules, field masks, hooks and validators apply exactly as they do for your own app. A person sees through the MCP what they see in the app. There is no way to act with more access. The API also refuses what the schema did not expose: a model or operation left out, a column outside `fields.only`, an upsert, a function call, and an embedded or `select=*` read. Hooks and validators can tell the call came from an agent: it carries `X-Supatype-Via: mcp` and the agent's client id in `X-Supatype-Mcp-Client`.
+
+#### Deleting
+
+A delete tool takes `confirm: true` as well as the key, and its description tells the agent to pass it only when the person has agreed. A call without it is refused. Set `confirmDelete: false` on the model to remove the extra argument. Writes and deletes are off unless you list them in `expose`. Do not expose writes on a model that shows other people's content to the caller, because an agent that reads text written by someone else may be told by that text to act.
+
+#### Limits
+
+- `<prefix>_list` returns 1 to 100 records per call. Page with `offset`.
+- Each person is limited to 2 calls in flight and 60 calls a minute. Each project is limited to 64 calls in flight. A call over a limit is refused at once, and the agent can retry. The counts are kept by each MCP service replica.
+- On Supatype Cloud a tool call counts as an API request for billing, and the billing page can tell app MCP calls from the Studio MCP's.
+
+Every call is logged with the person, the agent, the tool and the result, and a refused call is logged too. Agent sign-ins last 10 minutes and renew themselves, and signing out or revoking a connection stops data calls at once.
 
 ## Deploy your frontend
 
@@ -5753,9 +5999,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.11.0` | The latest release, 2026-11-29. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.12.0` | The latest release, 2026-11-30. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.12.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.7.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Server | `v2.8.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `17.2.16` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 

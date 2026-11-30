@@ -7,6 +7,8 @@ const isLibBuild = process.env.BUILD_MODE === "lib"
 export default defineConfig({
   plugins: [react()],
   root: ".",
+  // @supatype/react and @supatype/ui are built against their own React; one copy must serve all.
+  resolve: { dedupe: ["react", "react-dom", "react/jsx-runtime"] },
   base: process.env.VITE_BASE_PATH ?? "/",
   build: isLibBuild
     ? {

@@ -41,7 +41,8 @@ import {
 import { decodeJwtPayload } from "./jwt.js"
 import { rethrowSetupFault } from "./setup-fault.js"
 import { settle, type Deferred } from "./runtime-env.js"
-import { AuthRedirectError, SupatypeError } from "./errors.js"
+import { AuthRedirectError, SupatypeError, transportFailure } from "./errors.js"
+import { createMcpKeysApi, createOAuthApi, type McpKeysApi, type OAuthApi, type UserCall } from "./auth-oauth.js"
 
 export type AuthListener = (event: AuthChangeEvent, session: Session | null) => void
 
@@ -242,6 +243,35 @@ export class AuthClient {
       void this.ensureValidSession()
     }
   }
+
+  /** One request to the auth server as the signed-in user, for the OAuth and MCP key routes. */
+  private readonly userCall: UserCall = async (path, init) => {
+    await this.ready
+    await this.ensureValidSessionInternal()
+    const session = this.currentSession
+    if (session === null) return { body: null, error: new SupatypeError({ message: "Not authenticated", status: 401 }) }
+    try {
+      const res = await this.send(`${this.url}${path}`, {
+        method: init?.method ?? "GET",
+        headers: {
+          ...this.baseHeaders,
+          ...(init?.body !== undefined && { "Content-Type": "application/json" }),
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        ...(init?.body !== undefined && { body: JSON.stringify(init.body) }),
+      })
+      if (!res.ok) return { body: null, error: await this._parseError(res) }
+      return { body: await res.json().catch(() => null), error: null }
+    } catch (err) {
+      return { body: null, error: transportFailure(err) }
+    }
+  }
+
+  /** Answer an OAuth authorization request, and list or cut off the apps the user has approved. */
+  readonly oauth: OAuthApi = createOAuthApi(this.userCall)
+
+  /** The user's own MCP API keys. */
+  readonly mcpKeys: McpKeysApi = createMcpKeysApi(this.userCall)
 
   /** The auth address, read now. */
   private get url(): string {

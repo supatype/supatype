@@ -3,6 +3,49 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.12.0 (2026-11-30)
+
+Ships with schema engine v0.12.0 and server v2.8.0.
+
+### Breaking Changes
+
+* **react, react-auth:** `@supatype/react` and `@supatype/react-auth` are typed against React 19's
+  type definitions (`@types/react` 19), to match `@supatype/ui`. Nothing changes at run time and
+  React 18 still works; a React 18 app with `@types/react` 18 may see new type-check errors until it
+  moves its types to 19.
+
+### Features
+
+* **mcp:** the app MCP. An app built on Supatype can now serve its own end users an MCP server at
+  `/mcp/v1` on its API URL, the same way it serves REST and GraphQL. It is off until you turn it on
+  with `mcp.app` in `supatype.config.ts` (`enabled`, `name`, `instructions`, `consentUrl`,
+  `dynamicRegistration`) and add an `mcp` block to each model you want exposed (`description`,
+  `expose`, `toolPrefix`, `fields.only`, `fields.describe`, `confirmDelete`). Each exposed model gets
+  typed tools (`<prefix>_list`, `_get`, `_create`, `_update`, `_delete`, `_publish`) plus `whoami`.
+  End users sign in through OAuth with the app's own sign-in methods, or with a per-user MCP API key,
+  and every call runs under the app's own access rules, field masks, hooks and validators.
+* **push, diff:** push validates each `mcp` block and refuses unsafe exposure (writes on a `Public`
+  rule, an operation with no access rule, `publish` without versions, unknown fields), prints
+  `App MCP: on at <url>/mcp/v1, N models, M tools`, warns above 40 tools and when `consentUrl`
+  answers 404. `supatype diff` lists exposure changes, with a newly exposed write or delete as a
+  warning.
+* **mcp:** the developer MCP gains `preview_app_mcp`, which lists the tools the app MCP would serve
+  from the local schema.
+* **self-host:** compose routes `/mcp/v1` and its metadata to the MCP service with the client's Host
+  preserved, and tells the auth server about both MCP resources, each one's approval page and the
+  dynamic-registration switch. The Studio MCP stays at `/mcp`.
+* **client:** `auth.oauth` (`getAuthorization`, `approve`, `deny`, `listGrants`, `revokeGrant`) and
+  `auth.mcpKeys` (`list`, `create`, `revoke`), plus a framework-free consent controller.
+* **react, vue, svelte, solid:** `McpConsent`, the approval screen for the app MCP: React styled from
+  `@supatype/ui`, Vue, Svelte (`@supatype/svelte/mcp-consent`) and Solid unstyled with a sign-in
+  slot. Studio's consent view now uses it. `LoginForm` and `MagicLinkForm` accept a captcha token.
+* **mcp-consent-page:** the default approval page the server serves at `/auth/v1/oauth/consent`,
+  with the project's enabled sign-in methods, its app name and its captcha.
+
+### Bug Fixes
+
+* **cli:** the library entry no longer loads the client generator.
+
 ## 0.11.0 (2026-11-29)
 
 Ships with schema engine v0.12.0 and server v2.7.0.

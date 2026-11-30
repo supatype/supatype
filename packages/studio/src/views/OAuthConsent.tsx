@@ -1,37 +1,19 @@
 "use client"
 
-import React, { useCallback, useEffect, useState } from "react"
-import { ConsentNotice, ConsentPage, ConsentRefused } from "../components/ConsentPage.js"
-import { OAuthConsentCard, type ConsentSummaryData } from "../components/OAuthConsentCard.js"
+import type { OAuthApi } from "@supatype/client"
+import { McpConsent } from "@supatype/react"
+import React from "react"
 import { browserNavigation } from "../lib/browser-navigation.js"
-import {
-  ConsentError,
-  answerAuthorization,
-  forgetPending,
-  lookupAuthorization,
-  type ConsentAction,
-  type ConsentConnection,
-  type ConsentRequest,
-  type ConsentTarget,
-} from "../lib/oauth-consent.js"
+import { forgetPending } from "../lib/oauth-consent.js"
 
 export interface OAuthConsentProps {
-  request: ConsentTarget
+  /** The auth server's consent API, as the signed-in member. */
+  oauth: OAuthApi
+  authorizationId: string
+  /** The project's name, for "wants to access <project>". */
+  projectName: string
   /** Offered when the refusal is about who is signed in; a rejection is shown as a refusal. */
   onSignOut(): Promise<void>
-}
-
-type Phase =
-  | { kind: "loading" }
-  | { kind: "ask"; request: ConsentRequest }
-  | { kind: "leaving" }
-  | { kind: "refused"; error: ConsentError }
-
-const FAILED = new ConsentError("Something went wrong. Try again.")
-const SIGN_OUT_FAILED = new ConsentError("Could not sign you out. Try again.")
-
-function asConsentError(err: unknown): ConsentError {
-  return err instanceof ConsentError ? err : FAILED
 }
 
 /** Leave Studio for the client's own address, once the pending sign-in marker has no more use. */
@@ -40,73 +22,13 @@ function leaveTo(url: string): void {
   browserNavigation.assign(url)
 }
 
-/** Look the authorization up; an approved one goes straight on, anything else is asked about. */
-function useLookup(connection: ConsentConnection, authorizationId: string): [Phase, React.Dispatch<React.SetStateAction<Phase>>, () => void] {
-  const [phase, setPhase] = useState<Phase>({ kind: "loading" })
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let cancelled = false
-    setPhase({ kind: "loading" })
-    lookupAuthorization(connection, authorizationId).then(
-      (found) => {
-        if (cancelled) return
-        if (found.kind === "redirect") {
-          setPhase({ kind: "leaving" })
-          leaveTo(found.url)
-        } else {
-          setPhase({ kind: "ask", request: found.request })
-        }
-      },
-      (err: unknown) => {
-        if (!cancelled) setPhase({ kind: "refused", error: asConsentError(err) })
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [connection.apiBaseUrl, connection.anonKey, connection.accessToken, authorizationId, attempt])
-  return [phase, setPhase, () => setAttempt((n) => n + 1)]
-}
-
-interface AskProps {
-  request: ConsentRequest
-  projectName: string
-  onAnswer(action: ConsentAction): void
-}
-
-function Ask({ request, projectName, onAnswer }: AskProps): React.ReactElement {
-  const clientName = request.client.name === "" ? "An application" : request.client.name
-  const summary: ConsentSummaryData = {
-    heading: `${clientName} wants to access ${projectName} as ${request.user.email}`,
-    clientUri: request.client.uri,
-    scope: request.scope,
-    redirectUri: request.redirectUri,
-    redirectDisplay: "address",
-  }
+/** The page an MCP client's sign-in lands on: `McpConsent`, for a person who is already signed in. */
+export function OAuthConsent({ oauth, authorizationId, projectName, onSignOut }: OAuthConsentProps): React.ReactElement {
   return (
-    <ConsentPage>
-      <OAuthConsentCard summary={summary} onAnswer={onAnswer} />
-    </ConsentPage>
+    <McpConsent
+      request={{ oauth, authorizationId, serverName: projectName }}
+      auth={{ state: "signed-in", signIn: null, onSignOut }}
+      options={{ navigate: leaveTo }}
+    />
   )
-}
-
-/** The page an MCP client's sign-in lands on: who is asking, what for, and Approve or Deny. */
-export function OAuthConsent({ request, onSignOut }: OAuthConsentProps): React.ReactElement {
-  const { connection, authorizationId, projectName } = request
-  const [phase, setPhase, retry] = useLookup(connection, authorizationId)
-  const signOut = useCallback(() => {
-    onSignOut().catch(() => setPhase({ kind: "refused", error: SIGN_OUT_FAILED }))
-  }, [onSignOut, setPhase])
-  const answer = useCallback(
-    (action: ConsentAction) => {
-      setPhase({ kind: "leaving" })
-      answerAuthorization(connection, authorizationId, action).then(leaveTo, (err: unknown) =>
-        setPhase({ kind: "refused", error: asConsentError(err) }),
-      )
-    },
-    [connection, authorizationId, setPhase],
-  )
-  if (phase.kind === "ask") return <Ask request={phase.request} projectName={projectName} onAnswer={answer} />
-  if (phase.kind === "refused") return <ConsentRefused message={phase.error.message} onRetry={retry} onSignOut={signOut} />
-  return <ConsentNotice text={phase.kind === "leaving" ? "Sending you back to the app..." : "Checking this request..."} />
 }

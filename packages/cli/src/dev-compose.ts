@@ -7,6 +7,8 @@ import { projectOutputPaths, writeAstDerivedOutputs, writeSeedBuilder } from "./
 import { errorMessage } from "./error-message.js"
 import { printRoleAccess } from "./diff-access.js"
 import { printChannelChanges } from "./diff-channels.js"
+import { manifestMcpApp } from "./mcp-app-manifest.js"
+import { printExposureChanges, readPushedMcpApp } from "./mcp-app-report.js"
 import { postApplyFailed } from "./post-apply.js"
 import { FRONTEND_URL_KEYS, frontendEnv, writeFrontendEnv } from "./frontend-env.js"
 import { withPublishing } from "./model-versioning.js"
@@ -931,7 +933,7 @@ export async function runComposeSchemaPush(
   // Identity and generated columns, and realtime channels, only to an engine that reads them (the
   // override's binary is asked by `engineRequest`).
   if (!hasEngineOverride(config)) await requireDockerFeatures(cwd, config, schemaFeatureNeeds(ast))
-  if (opts.access === "plan") await printPlannedAccess(cwd, config)
+  if (opts.access === "plan") await printPlannedAccess(cwd, config, ast)
   try {
     if (hasEngineOverride(config)) await applyViaHostEngine(cwd, config, ast, opts)
     else await applyViaComposeEngine(cwd, config, { paths, composeProject }, opts)
@@ -949,12 +951,13 @@ export async function runComposeSchemaPush(
  * Each API role's access as the push about to apply leaves it, from a diff of the AST just written.
  * Only a preview: a diff that fails says so and the push goes on, to report what is wrong itself.
  */
-async function printPlannedAccess(cwd: string, config: SupatypeProjectConfig): Promise<void> {
+async function printPlannedAccess(cwd: string, config: SupatypeProjectConfig, ast: unknown): Promise<void> {
   try {
     const diff = await dockerDiff(cwd, config)
     if (diff === undefined) return
     printRoleAccess(diff)
     printChannelChanges(diff)
+    printExposureChanges(readPushedMcpApp(cwd), manifestMcpApp(ast, config))
   } catch (err) {
     console.log(`[supatype] Could not read each role's access before the push: ${errorMessage(err)}`)
   }

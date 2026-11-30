@@ -4,7 +4,7 @@
  * maps for a local stack and sends the body to a linked one; the self-host control plane reads the
  * body and writes the same maps. Each kept its own copy of these until both drew them from here.
  */
-import { isArrayOf, isBoolean, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, optional, type FromShape } from "./json.js"
+import { isArrayOf, isBoolean, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape } from "./json.js"
 
 /** One hook or validator entry, in the shape the server's `proxy.RouteManifest` reads. */
 export interface ManifestHookEntry {
@@ -77,6 +77,53 @@ export interface ManifestModelEntry {
  */
 export type ModelMap = Record<string, ManifestModelEntry>
 
+/** One exposed field of a model in the app MCP's manifest entry, as the MCP builds an input schema from it. */
+export interface ManifestMcpField {
+  name: string
+  /** The Postgres type name. */
+  type: string
+  /** False only when the field has a field-level read rule: the value can come back null. */
+  readable: boolean
+  /** False for owner columns, generated keys, server timestamps and computed fields. */
+  writable: boolean
+  /** True when an insert must supply it. */
+  required: boolean
+  /** The allowed values of an enum field, else null. */
+  enum: string[] | null
+  /** The developer's description of the field, else null. */
+  description: string | null
+}
+
+/** One model the app MCP exposes. */
+export interface ManifestMcpModel {
+  model: string
+  schema: string
+  table: string
+  description: string
+  tool_prefix: string
+  operations: Array<"read" | "create" | "update" | "delete" | "publish">
+  key: string[]
+  fields: ManifestMcpField[]
+  confirm_delete: boolean
+  versions: boolean
+}
+
+/** What `supatype.config.ts`'s `mcp.app` and the models' `mcp` blocks become: the manifest's `mcp_app` key. */
+export interface ManifestMcpApp {
+  enabled: boolean
+  name?: string
+  instructions?: string
+  /** Absent means the default consent page. */
+  consent_url?: string
+  dynamic_registration: boolean
+  /** The narrow-only runtime switch, written by Studio. Always empty from a push. */
+  disabled_operations: Record<string, string[] | "all">
+  models: ManifestMcpModel[]
+}
+
+/** The `mcp_app` map: the whole entry, or empty, which removes the key (absent means off). */
+export type McpAppMap = ManifestMcpApp | Record<string, never>
+
 /** The manifest's maps, keyed as the manifest keys them. */
 export interface ManifestMaps {
   hooks: HookMap
@@ -84,6 +131,7 @@ export interface ManifestMaps {
   cache: CacheMap
   tables: TableMap
   models: ModelMap
+  mcp_app: McpAppMap
 }
 
 const isHookEntry = isShape({
@@ -125,6 +173,46 @@ export const isModelMap = isRecordOf(
   }),
 )
 
+const isMcpOperation = isOneOf(["read", "create", "update", "delete", "publish"])
+
+const isMcpField = isShape({
+  name: isString,
+  type: isString,
+  readable: isBoolean,
+  writable: isBoolean,
+  required: isBoolean,
+  enum: nullable(isArrayOf(isString)),
+  description: nullable(isString),
+})
+
+const isMcpModel = isShape({
+  model: isString,
+  schema: isString,
+  table: isString,
+  description: isString,
+  tool_prefix: isString,
+  operations: isArrayOf(isMcpOperation),
+  key: isArrayOf(isString),
+  fields: isArrayOf(isMcpField),
+  confirm_delete: isBoolean,
+  versions: isBoolean,
+})
+
+const isMcpApp = isShape({
+  enabled: isBoolean,
+  name: optional(isString),
+  instructions: optional(isString),
+  consent_url: optional(isString),
+  dynamic_registration: isBoolean,
+  disabled_operations: isRecordOf((value): value is string[] | "all" => value === "all" || isArrayOf(isString)(value)),
+  models: isArrayOf(isMcpModel),
+})
+
+/** The `mcp_app` map: empty (off), or the whole entry with each model and field of its type. */
+export function isMcpAppMap(value: unknown): value is McpAppMap {
+  return isJsonObject(value) && (Object.keys(value).length === 0 || isMcpApp(value))
+}
+
 const HOOK_DEPLOY_BODY = {
   handlers: optional(isArrayOf(isShape({ name: isUnknown, source: isString, files: optional(isRecordOf(isString)) }))),
   map: optional(isUnknown),
@@ -132,6 +220,7 @@ const HOOK_DEPLOY_BODY = {
   cache: optional(isUnknown),
   tables: optional(isUnknown),
   models: optional(isUnknown),
+  mcp_app: optional(isUnknown),
   keep: optional(isArrayOf(isString)),
 } as const
 
@@ -139,7 +228,7 @@ const HOOK_DEPLOY_BODY = {
  * `POST /projects/:ref/hooks/deploy`: `handlers`, each a name and its flattened source, the adapter
  * among them as {@link ADAPTER_NAME}, and for a hook of more than one file sent to a target that
  * takes them, `files`: every file of its directory by `/` path, as written; `map`, the hook map;
- * `validators`, `cache`, `tables` and `models`, the manifest's other maps; and `keep`, the hooks the sender
+ * `validators`, `cache`, `tables`, `models` and `mcp_app`, the manifest's other maps; and `keep`, the hooks the sender
  * could not deploy (they failed its checks), whose code on the target stays exactly as it is. The
  * maps are checked with {@link isHookMap}, {@link isCacheMap}, {@link isTableMap} and {@link isModelMap} by the reader,
  * which says which is wrong.

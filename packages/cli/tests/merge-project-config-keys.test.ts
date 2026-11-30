@@ -36,6 +36,7 @@ const LOCAL: Required<SupatypeProjectConfig> = {
   studio: { auth: { providers: ["keycloak"] } },
   realtime: { channels: "declared" },
   services: { storage: false },
+  mcp: { app: { enabled: true, name: "Local" } },
 }
 
 /** Every key of the config, read off `LOCAL`, which has to set each one. */

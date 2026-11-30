@@ -14,7 +14,7 @@ import { cliPackageVersion } from "../cli-package-version.js"
 import { errorMessage } from "../error-message.js"
 import { pushProject, type PushDeps } from "../push-project.js"
 import { DOC_RESULTS } from "./docs-search.js"
-import { MAX_LOG_TAIL, getDiff, getDocs, getLogs, getSchema, getStatus, runGenerateTypes } from "./tools.js"
+import { MAX_LOG_TAIL, getDiff, getDocs, getLogs, getSchema, getStatus, previewAppMcp, runGenerateTypes } from "./tools.js"
 
 /** What a tool call answers: its data as JSON text and as structured content, or an error. */
 interface ToolReply {
@@ -88,6 +88,18 @@ function registerReadTools({ server, cwd }: ToolContext): void {
   )
 }
 
+function registerPreviewAppMcp({ server, cwd }: ToolContext): void {
+  server.registerTool(
+    "preview_app_mcp",
+    {
+      description:
+        "The tools the project's app MCP would serve to its own signed-in users, built from the local schema as a push builds it: each model's `mcp` block becomes <prefix>_list, _get, _create, _update, _delete and _publish tools, plus whoami. Shows the input schemas and any warning (too many tools, mcp.app not enabled, no model exposed). Changes nothing.",
+      annotations: READ_ONLY,
+    },
+    () => reply(() => previewAppMcp(cwd)),
+  )
+}
+
 function registerGenerateTypes({ server, cwd }: ToolContext): void {
   server.registerTool(
     "generate_types",
@@ -146,7 +158,7 @@ function registerSearchDocs({ server }: ToolContext): void {
 /** The server with its tools registered, not yet connected to a transport. */
 export function createMcpServer(cwd: string, deps: { push?: PushDeps } = {}): McpServer {
   const context: ToolContext = { server: new McpServer({ name: "supatype", version: cliPackageVersion() }), cwd, deps }
-  for (const register of [registerReadTools, registerGenerateTypes, registerPush, registerLogs, registerSearchDocs]) register(context)
+  for (const register of [registerReadTools, registerPreviewAppMcp, registerGenerateTypes, registerPush, registerLogs, registerSearchDocs]) register(context)
   return context.server
 }
 

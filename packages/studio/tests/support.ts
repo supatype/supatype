@@ -29,6 +29,8 @@ export interface TestClientOptions {
   /** The signed-in user's access token; omitted or null for nobody signed in. */
   token?: string | null
   serviceRoleKey?: string
+  /** False to send each request once: a test of a dropped connection should not wait out the retries. */
+  retry?: boolean
 }
 
 /**
@@ -36,10 +38,11 @@ export interface TestClientOptions {
  *
  * Built without persistence or URL detection, so constructing it reads no storage and sends nothing.
  */
-export function testClient({ url, token = null, serviceRoleKey }: TestClientOptions): SupatypeClient {
+export function testClient({ url, token = null, serviceRoleKey, retry }: TestClientOptions): SupatypeClient {
   return createClient({
     url,
     anonKey: "anon-key",
+    ...(retry !== undefined && { retry }),
     ...(serviceRoleKey !== undefined && { serviceRoleKey }),
     ...(token !== null && { initialSession: sessionFor(token) }),
     auth: { persistSession: false, detectSessionInUrl: false },

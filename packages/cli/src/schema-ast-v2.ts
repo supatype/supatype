@@ -193,6 +193,19 @@ export interface ModelCacheAst {
   rows?: boolean
 }
 
+/**
+ * The `mcp` declaration as it reaches the AST: what the app MCP exposes of the model. See
+ * `ModelMeta.mcp` in `@supatype/types`. Like `cache`, it travels to the server on the route
+ * manifest (`mcp_app`), not through the engine, which drops platform keys it does not know.
+ */
+export interface ModelMcpAst {
+  description: string
+  expose: Array<"read" | "create" | "update" | "delete" | "publish">
+  toolPrefix?: string
+  fields?: { only?: string[]; describe?: Record<string, string> }
+  confirmDelete?: false
+}
+
 /** Internal parse result: not serialized. */
 export interface ParsedField {
   kind: FieldKind
@@ -226,6 +239,7 @@ export interface ModelAstV2 {
       /** Columns Studio's list view searches. See {@link emitModel}. */
       searchFields?: string[]
       cache?: ModelCacheAst
+      mcp?: ModelMcpAst
     }
   }
 }
@@ -522,6 +536,7 @@ export function emitModel(
   validators: Record<string, unknown> = {},
   searchFields: string[] = [],
   cache?: ModelCacheAst | undefined,
+  mcp?: ModelMcpAst | undefined,
 ): ModelAstV2 {
   return {
     name,
@@ -552,6 +567,8 @@ export function emitModel(
         // the schema's own description of itself, and a reader looking for the declaration should
         // find it next to the other API-layer concerns.
         ...(cache !== undefined && { cache }),
+        // The app MCP's exposure sits beside it and travels the same way: the manifest's `mcp_app`.
+        ...(mcp !== undefined && { mcp }),
       },
     },
   }

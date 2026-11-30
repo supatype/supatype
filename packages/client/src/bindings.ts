@@ -26,3 +26,12 @@ export type { RowsReadOptions, RowsView } from "./latest-rows.js"
 export type { MutationOperation, MutationOutcome, MutationRequest, MutationSelect } from "./mutation-request.js"
 export { livePreviewMessage, previewMessageOf, originOf } from "./live-preview.js"
 export type { LivePreviewMessage } from "./live-preview.js"
+export {
+  CONSENT_TEXT,
+  consentHeadline,
+  consentRefusal,
+  createConsentController,
+  describeScopes,
+  redirectHost,
+} from "./mcp-consent.js"
+export type { ConsentAnswer, ConsentController, ConsentControllerOptions, ConsentPhase } from "./mcp-consent.js"

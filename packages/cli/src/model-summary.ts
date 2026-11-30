@@ -8,9 +8,8 @@
  * both keep working.
  */
 import { isJsonObject, type ManifestModelEntry, type ManifestModelField, type ModelMap } from "@supatype/shared"
-import { astModels, objectAt } from "./ast-read.js"
+import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { columnNameOf, resolveTableName } from "./augmentation-generator.js"
-import { primaryKeyColumn } from "./client-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
 

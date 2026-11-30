@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it } from "vitest"
 import { isModelMap } from "@supatype/shared"
 import { manifestMaps } from "../src/model-hooks.js"
 import { manifestModels } from "../src/model-summary.js"
+import type { SupatypeProjectConfig } from "../src/project-config.js"
 import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+
+const CONFIG: SupatypeProjectConfig = { project: { name: "t" }, database: { provider: "docker" }, server: { mode: "dev" }, app: { mode: "none" } }
 
 const dirs: string[] = []
 
@@ -83,7 +86,7 @@ describe("manifestModels", () => {
   })
 
   it("rides in the manifest's maps beside tables, never inside them", () => {
-    const maps = manifestMaps(astFor(SCHEMA))
+    const maps = manifestMaps(astFor(SCHEMA), CONFIG)
     expect(Object.keys(maps.models).sort()).toEqual(["PlacesOfInterest", "Team"])
     expect(maps.tables).toEqual({})
   })

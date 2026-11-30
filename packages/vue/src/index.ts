@@ -11,6 +11,9 @@ export type { UseMutationReturn, MutationOperation, MutationOptions } from "./us
 export { useAuth } from "./useAuth.js"
 export type { UseAuthReturn } from "./useAuth.js"
 
+export { McpConsent } from "./McpConsent.js"
+export type { McpConsentAuth, McpConsentOptions, McpConsentRequest } from "./McpConsent.js"
+
 export { useSubscription } from "./useSubscription.js"
 export type { UseSubscriptionOptions, UseSubscriptionReturn, SubscriptionEvent } from "./useSubscription.js"
 

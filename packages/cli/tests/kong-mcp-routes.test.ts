@@ -43,3 +43,33 @@ describe("kong routes for the MCP service", () => {
     expect(yml.indexOf(MCP_URL)).toBeLessThan(yml.indexOf("name: app-root"))
   })
 })
+
+describe("kong routes for the app MCP at /mcp/v1", () => {
+  const yml = buildKongDeclarative({ unifiedGateway: true })
+  const block = serviceBlock(yml, MCP_URL)
+
+  it("sends the app endpoint and its protected-resource document to the mcp container", () => {
+    expect(block).toContain("          - ~/mcp/v1$\n")
+    expect(block).toContain("          - /.well-known/oauth-protected-resource/mcp/v1\n")
+  })
+
+  it("lists the app endpoint before the Studio one, and keeps both anchored", () => {
+    expect(block.indexOf("~/mcp/v1$")).toBeGreaterThan(-1)
+    expect(block.indexOf("~/mcp/v1$")).toBeLessThan(block.indexOf("~/mcp$"))
+  })
+
+  it("keeps the client Host, since the service builds the resource origin from it", () => {
+    expect(block).toContain("preserve_host: true")
+  })
+
+  it("keeps the Host rewrite for every other route", () => {
+    expect(yml.match(/preserve_host: true/g)).toHaveLength(1)
+  })
+
+  it("sends the default consent page to the auth server like any other /auth/v1 path", () => {
+    const auth = yml.slice(yml.indexOf("  - name: supatype-server-auth\n"), yml.indexOf("  - name: supatype-server-admin\n"))
+    expect(auth).toContain("          - /auth/v1/\n")
+    expect(auth).toContain("strip_path: false")
+    expect(block).not.toContain("/auth/v1")
+  })
+})

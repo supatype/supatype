@@ -28,12 +28,18 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-/** A project folder with a config and a one-model schema, removed after the test. */
-export function fixtureProject(): string {
+/** The files a fixture project may replace: its config and its schema. */
+export interface FixtureFiles {
+  config?: string
+  schema?: string
+}
+
+/** A project folder with a config and a one-model schema (or the given files), removed after the test. */
+export function fixtureProject(files: FixtureFiles = {}): string {
   const dir = mkdtempSync(join(tmpdir(), "supatype-mcp-"))
   dirs.push(dir)
   mkdirSync(join(dir, "schema"))
-  writeFileSync(join(dir, "supatype.config.ts"), CONFIG, "utf8")
-  writeFileSync(join(dir, "schema", "index.ts"), SCHEMA, "utf8")
+  writeFileSync(join(dir, "supatype.config.ts"), files.config ?? CONFIG, "utf8")
+  writeFileSync(join(dir, "schema", "index.ts"), files.schema ?? SCHEMA, "utf8")
   return dir
 }

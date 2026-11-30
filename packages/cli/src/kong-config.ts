@@ -190,12 +190,13 @@ consumers:
       ? `        protocols:\n${route.protocols.map((p) => `          - ${p}`).join("\n")}\n`
       : ""
     const stripPath = route.stripPath ?? false
+    const preserveHost = route.preserveHost === true ? "        preserve_host: true\n" : ""
     return `  - name: ${route.serviceName}
     url: ${route.serviceUrl}
     routes:
       - name: ${route.name}
         strip_path: ${stripPath}
-        paths:
+${preserveHost}        paths:
 ${route.paths.map((path) => `          - ${path}`).join("\n")}
 ${protocols}${routePlugins(route, secured)}`
   }).join("\n")

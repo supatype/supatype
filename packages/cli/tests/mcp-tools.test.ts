@@ -26,7 +26,7 @@ vi.mock("../src/compose-services.js", async (importOriginal) => ({
   composeServiceNames: async () => ["db", "server"],
 }))
 
-const { getDiff, getDocs, getLogs, getSchema, getStatus, runGenerateTypes } = await import("../src/mcp/tools.js")
+const { getDiff, getDocs, getLogs, getSchema, getStatus, previewAppMcp, runGenerateTypes } = await import("../src/mcp/tools.js")
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -120,5 +120,54 @@ describe("search_docs", () => {
   it("returns the matching sections of the bundled docs", () => {
     const { results } = getDocs("realtime presence broadcast")
     expect(results.length).toBeGreaterThan(0)
+  })
+})
+
+describe("preview_app_mcp", () => {
+  const SCHEMA = `import type { LoggedIn, Model, Owner, SupatypeAuthUserId, UUID } from "@supatype/types"
+
+export type Task = Model<{ id: UUID; owner_id: SupatypeAuthUserId; title: string }, {
+  access: { read: Owner<"owner_id">; create: Owner<"owner_id"> }
+  mcp: { description: "A to-do item"; expose: ["read", "create"]; toolPrefix: "task" }
+}>
+
+export type Note = Model<{ id: UUID; body: string }, { access: { read: LoggedIn } }>
+`
+  const config = (mcp: string): string => `export default {
+  project: { name: "mcp-fixture" },
+  database: { provider: "docker" },
+  server: { mode: "dev" },
+  app: { mode: "none" },
+  ${mcp}
+}
+`
+
+  it("lists the tools the app MCP would serve from the local schema, and the models behind them", () => {
+    const preview = previewAppMcp(fixtureProject({ schema: SCHEMA, config: config("mcp: { app: { enabled: true, name: 'Acme' } },") }))
+    expect(preview.enabled).toBe(true)
+    expect(preview.name).toBe("Acme")
+    expect(preview.tools.map((tool) => tool.name)).toEqual(["whoami", "task_list", "task_get", "task_create"])
+    expect(preview.toolCount).toBe(4)
+    expect(preview.models).toEqual([{ model: "Task", toolPrefix: "task", operations: ["read", "create"], fields: ["id", "owner_id", "title"] }])
+    expect(preview.warnings).toEqual([])
+    expect(preview.tools.find((tool) => tool.name === "task_create")?.inputSchema.required).toEqual(["title"])
+  })
+
+  it("previews what would be served even when the config has not turned it on, and says so", () => {
+    const preview = previewAppMcp(fixtureProject({ schema: SCHEMA }))
+    expect(preview.enabled).toBe(false)
+    expect(preview.tools.map((tool) => tool.name)).toContain("task_list")
+    expect(preview.warnings).toEqual(["mcp.app.enabled is not true in supatype.config.ts, so a push will not serve these tools until you turn it on."])
+  })
+
+  it("is just whoami for a project with no mcp block, and says the server would answer with no tools", () => {
+    const preview = previewAppMcp(fixtureProject({ config: config("mcp: { app: { enabled: true } },") }))
+    expect(preview.tools.map((tool) => tool.name)).toEqual(["whoami"])
+    expect(preview.warnings).toEqual(["mcp.app.enabled is true but no model has an `mcp` block, so the app MCP answers with no tools."])
+  })
+
+  it("refuses a schema whose mcp block push would refuse, naming the model", () => {
+    const bad = SCHEMA.replace('expose: ["read", "create"]', 'expose: ["read", "delete"]')
+    expect(() => previewAppMcp(fixtureProject({ schema: bad }))).toThrow('Model "Task": exposes delete over MCP but has no delete rule')
   })
 })

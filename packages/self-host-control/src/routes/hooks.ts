@@ -7,7 +7,7 @@
  * it sends Cloud (`HookDeployBody`, @supatype/shared): `handlers`, each a name and its flattened
  * source, the generated adapter among them as `_supatype-hooks`; `map`, the hook map; and the
  * manifest's other maps, `validators` (the functions a field's validator names travel with the
- * handlers), `cache`, `tables` (each hooked table's after-hook columns and key) and `models` (a summary of each model).
+ * handlers), `cache`, `tables` (each hooked table's after-hook columns and key), `models` (a summary of each model) and `mcp_app` (what the app MCP exposes).
  *
  * The stack's worker serves hooks from the project's hooks directory (SUPATYPE_HOOKS_ROOT), and the
  * server reads which hook or validator runs around a write, and what may be cached, from the
@@ -30,6 +30,7 @@ import {
   isCacheMap,
   isHookDeployBody,
   isHookMap,
+  isMcpAppMap,
   isModelMap,
   isTableMap,
   parseJsonObject,
@@ -37,6 +38,7 @@ import {
   type CacheMap,
   type HookDeployBody,
   type HookMap,
+  type McpAppMap,
   type ModelMap,
   type TableMap,
 } from "@supatype/shared"
@@ -69,12 +71,13 @@ function checkedHookMap(map: unknown, key: "map" | "validators"): HookMap {
 }
 
 /** The body's maps, each checked; a map not sent is undefined and left as the manifest has it. */
-function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" | "tables" | "models">): {
+function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" | "tables" | "models" | "mcp_app">): {
   hooks: HookMap
   validators: HookMap | undefined
   cache: CacheMap | undefined
   tables: TableMap | undefined
   models: ModelMap | undefined
+  mcp_app: McpAppMap | undefined
 } {
   const hooks = checkedHookMap(body.map ?? {}, "map")
   const validators = body.validators === undefined ? undefined : checkedHookMap(body.validators, "validators")
@@ -85,7 +88,10 @@ function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" |
   if (body.models !== undefined && !isModelMap(body.models)) {
     throw badRequest("models must be model name to its label, versions flag and fields (name, type, required)")
   }
-  return { hooks, validators, cache: body.cache, tables: body.tables, models: body.models }
+  if (body.mcp_app !== undefined && !isMcpAppMap(body.mcp_app)) {
+    throw badRequest("mcp_app must be empty (off) or the app MCP's entry: enabled, dynamic_registration, disabled_operations and models")
+  }
+  return { hooks, validators, cache: body.cache, tables: body.tables, models: body.models, mcp_app: body.mcp_app }
 }
 
 /** The functions the maps call that were not uploaded, so a map never names a missing handler. */

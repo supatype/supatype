@@ -1485,6 +1485,40 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    * A model with no `cache` block is not cacheable by anyone, which is the default.
    */
   cache?: ModelCacheOptions
+  /**
+   * What the app MCP exposes of this model to the app's own signed-in users.
+   *
+   * ```typescript
+   * mcp: { description: "A to-do item", expose: ["read", "create"], toolPrefix: "task" }
+   * ```
+   *
+   * A model with no `mcp` block has no MCP tools: exposure is opt in, per model and per operation.
+   * The server only runs when `mcp.app.enabled` is true in `supatype.config.ts`. Every call goes
+   * through the REST API as the signed-in user, so the model's `access` rules decide what a call can
+   * do; this block decides only which tools exist.
+   */
+  mcp?: ModelMcpOptions<TFields>
+}
+
+/** An operation the app MCP can hold a tool for. `publish` is only valid on a model with `versions`. */
+export type McpOperation = "read" | "create" | "update" | "delete" | "publish"
+
+/** See {@link ModelMeta.mcp}. */
+export type ModelMcpOptions<TFields extends Record<string, unknown>> = {
+  /** One or two sentences for the agent. Required, so no tool goes out undescribed. */
+  readonly description: string
+  /** The operations with tools. Each still needs the matching access rule to do anything. */
+  readonly expose: readonly McpOperation[]
+  /** Tool names start with this, as `<toolPrefix>_list`. Default: the table name. */
+  readonly toolPrefix?: string
+  readonly fields?: {
+    /** Only these fields are shown or written. Left out: every field the API returns. */
+    readonly only?: readonly (keyof TFields & string)[]
+    /** Shown to the agent in each tool's input schema. */
+    readonly describe?: { readonly [K in keyof TFields & string]?: string }
+  }
+  /** `delete` asks the agent for `confirm: true` unless this is `false`. */
+  readonly confirmDelete?: false
 }
 
 /**

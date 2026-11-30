@@ -1,13 +1,14 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { afterEach, describe, expect, it } from "vitest"
-import { isArrayOf, isJsonObject, isShape, isString, optional } from "@supatype/shared"
+import { isArrayOf, isBoolean, isJsonObject, isNumber, isShape, isString, optional } from "@supatype/shared"
 import { createMcpServer, keepStdoutForProtocol } from "../src/mcp/server.js"
 import { expectShape } from "./support/json.js"
 import { fixtureProject } from "./support/mcp-fixture.js"
 
 const isContent = isArrayOf(isShape({ type: isString, text: optional(isString) }))
 const isDocResults = isShape({ results: isArrayOf(isShape({ title: isString, excerpt: isString })) })
+const isPreview = isShape({ enabled: isBoolean, toolCount: isNumber, tools: isArrayOf(isShape({ name: isString, inputSchema: isJsonObject })) })
 const isSchema = isShape({ models: isArrayOf(isShape({ name: isString, access: isJsonObject })) })
 
 /** A client linked to the server over memory, for the project in `cwd`. */
@@ -36,11 +37,12 @@ describe("supatype mcp over the protocol", () => {
   it("lists the tools, with push marked destructive", async () => {
     open = await connect(fixtureProject())
     const { tools } = await open.listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(["diff", "generate_types", "get_schema", "logs", "push", "search_docs", "status"])
+    expect(tools.map((t) => t.name).sort()).toEqual(["diff", "generate_types", "get_schema", "logs", "preview_app_mcp", "push", "search_docs", "status"])
     const readOnly = tools.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name)
     expect(readOnly).not.toContain("generate_types")
     expect(readOnly).not.toContain("push")
     expect(readOnly).toContain("get_schema")
+    expect(readOnly).toContain("preview_app_mcp")
   })
 
   it("answers search_docs with titled excerpts", async () => {
@@ -61,6 +63,19 @@ describe("supatype mcp over the protocol", () => {
     expect(schema.models.map((m) => m.name)).toEqual(["Post"])
     expect(schema.models[0]?.access["update"]).toEqual({ type: "owner", field: "authorId" })
     expect(JSON.parse(textOf(result))).toEqual(schema)
+  })
+
+  it("answers preview_app_mcp with the tools the app MCP would serve for the schema", async () => {
+    const schema = `import type { LoggedIn, Model, UUID } from "@supatype/types"
+export type Note = Model<{ id: UUID; body: string }, { access: { read: LoggedIn }; mcp: { description: "A note"; expose: ["read"] } }>
+`
+    open = await connect(fixtureProject({ schema }))
+    const result = await open.callTool({ name: "preview_app_mcp", arguments: {} })
+    expect(result["isError"]).toBeFalsy()
+    const preview = expectShape(result["structuredContent"], isPreview)
+    expect(preview.tools.map((tool) => tool.name)).toEqual(["whoami", "note_list", "note_get"])
+    expect(preview.toolCount).toBe(3)
+    expect(preview.enabled).toBe(false)
   })
 
   it("returns a failing tool's real message as an error result and keeps serving", async () => {

@@ -6,11 +6,15 @@ ARG VITE_BASE_PATH=/studio/
 ENV VITE_BASE_PATH=$VITE_BASE_PATH
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
 COPY packages/studio/ packages/studio/
+# Studio's workspace dependencies, transitively: @supatype/react (OAuth consent) pulls in common
+# and ui, and all of them pull in client and types (the auth provider names).
 COPY packages/client/ packages/client/
-# Studio imports values from @supatype/types (the auth provider names), so it is built first too.
 COPY packages/types/ packages/types/
-RUN corepack enable pnpm && pnpm install --frozen-lockfile --filter @supatype/types --filter @supatype/client --filter @supatype/studio
-RUN pnpm --filter @supatype/types build && pnpm --filter @supatype/client build && pnpm --filter @supatype/studio build
+COPY packages/common/ packages/common/
+COPY packages/ui/ packages/ui/
+COPY packages/react/ packages/react/
+RUN corepack enable pnpm && pnpm install --frozen-lockfile --filter "@supatype/studio..."
+RUN pnpm --filter "@supatype/studio..." build
 
 FROM nginx:alpine
 RUN echo "worker_processes 1;" > /etc/nginx/nginx.conf.d_worker \

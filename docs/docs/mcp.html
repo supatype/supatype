@@ -7,14 +7,14 @@
   <link rel="icon" type="image/svg+xml" href="/supatype-icon.svg" />
   <link rel="apple-touch-icon" href="/supatype-icon.svg" />
   <title>MCP servers | Supatype</title>
-  <meta name="description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp) or the project MCP: how to add each, what the tools do, who can use them and the limits." />
+  <meta name="description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp) or the project MCP, and let your app's own users connect theirs with the app MCP: how to add each, what the tools do, who can use them and the limits." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://www.supatype.com/docs/mcp.html" />
   <link rel="alternate" type="text/plain" href="https://www.supatype.com/llms.txt" title="llms.txt" />
   <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="https://www.supatype.com/changelog.xml" />
   <meta property="og:site_name" content="Supatype" />
   <meta property="og:title" content="MCP servers | Supatype" />
-  <meta property="og:description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp) or the project MCP: how to add each, what the tools do, who can use them and the limits." />
+  <meta property="og:description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp) or the project MCP, and let your app's own users connect theirs with the app MCP: how to add each, what the tools do, who can use them and the limits." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.supatype.com/docs/mcp.html" />
   <meta property="og:image" content="https://www.supatype.com/og/mcp.png" />
@@ -117,21 +117,21 @@
   <main class="doc" id="main">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/docs/">Docs</a> / MCP servers</nav>
     <h1>MCP servers</h1>
-    <p class="intro">MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has two MCP servers: one for working on your project's code and schema, and one for the content in a running project.</p>
+    <p class="intro">MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has three MCP servers: one for working on your project's code and schema, one for the content in a running project, and one your app's own users connect their agents to.</p>
     <p class="pre-release">Pre-1.0: APIs and config may change between releases.</p>
 
     <h2 id="which">Which one to use</h2>
     <div class="tbl"><table>
-      <thead><tr><th scope="col"></th><th scope="col">Developer MCP</th><th scope="col">Project MCP</th></tr></thead>
+      <thead><tr><th scope="col"></th><th scope="col">Developer MCP</th><th scope="col">Project MCP</th><th scope="col">App MCP</th></tr></thead>
       <tbody>
-        <tr><td>For</td><td>Changing the project: schema, types, pushes, logs, docs</td><td>Working with the records in a running project</td></tr>
-        <tr><td>Runs</td><td>On your machine, started by the agent with <code>supatype mcp</code></td><td>As a service next to your project, at <code>/mcp</code> on its API URL</td></tr>
-        <tr><td>Talks over</td><td>Standard input and output</td><td>Streamable HTTP</td></tr>
-        <tr><td>Sign-in</td><td>None. It uses your machine and your linked project</td><td>Your Studio login, approved in the browser</td></tr>
-        <tr><td>Acts as</td><td>You, through the CLI</td><td>You, with your Studio role</td></tr>
+        <tr><td>For</td><td>Changing the project: schema, types, pushes, logs, docs</td><td>Working with the records in a running project</td><td>Your app's users managing their own data through their agent</td></tr>
+        <tr><td>Runs</td><td>On your machine, started by the agent with <code>supatype mcp</code></td><td>As a service next to your project, at <code>/mcp</code> on its API URL</td><td>As the same service, at <code>/mcp/v1</code> on its API URL. Off until you turn it on</td></tr>
+        <tr><td>Talks over</td><td>Standard input and output</td><td>Streamable HTTP</td><td>Streamable HTTP</td></tr>
+        <tr><td>Sign-in</td><td>None. It uses your machine and your linked project</td><td>Your Studio login, approved in the browser</td><td>The app's own sign-in, approved on a page for your app, or an API key</td></tr>
+        <tr><td>Acts as</td><td>You, through the CLI</td><td>You, with your Studio role</td><td>The signed-in user, under your access rules</td></tr>
       </tbody>
     </table></div>
-    <p>Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. You can add both.</p>
+    <p>Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. Turn on the <a href="#app">app MCP</a> when the people who use your app should be able to do the same with their own data. You can add the first two together.</p>
 
     <h2 id="developer">Developer MCP</h2>
     <p><code>supatype mcp</code> starts an MCP server over standard input and output, for the project in the current directory. It prints nothing else, because the output carries the protocol. It finds the project's config and target the way every other command does, so it works against the local stack, a linked self-hosted server or a linked Supatype Cloud project. See <a href="/docs/cli.html#mcp"><code>supatype mcp</code></a> in the CLI reference.</p>
@@ -154,7 +154,7 @@
     <p>The <code>supatype</code> command must be on your <code>PATH</code>.</p>
 
     <h3 id="dev-tools">Tools</h3>
-    <p>Every tool returns structured data. A failure comes back as a tool error with the real message, and the server keeps running.</p>
+    <p>There are eight tools. Every tool returns structured data. A failure comes back as a tool error with the real message, and the server keeps running.</p>
     <div class="tbl"><table>
       <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Arguments</th></tr></thead>
       <tbody>
@@ -165,6 +165,7 @@
         <tr><td><code>status</code></td><td>What <code>supatype status</code> reports: the linked target, or the local stack's services</td><td><code>env</code></td></tr>
         <tr><td><code>logs</code></td><td>Recent logs from the local Docker stack. It never follows</td><td><code>service</code>, <code>since</code> (such as <code>5m</code> or <code>1h</code>), <code>tail</code> (1 to 1000, default 100)</td></tr>
         <tr><td><code>search_docs</code></td><td>Searches the documentation bundled with the CLI and returns the five best sections, each with an excerpt</td><td><code>query</code></td></tr>
+        <tr><td><code>preview_app_mcp</code></td><td>The tools the <a href="#app">app MCP</a> would serve to your app's users, built from the local schema as a push builds it, with each input schema and any warning. Changes nothing</td><td></td></tr>
       </tbody>
     </table></div>
     <p><code>env</code> names the environment when the project is linked, as <code>--env</code> does on the commands.</p>
@@ -287,6 +288,115 @@
       <li>Each project has a cap on tool calls in flight at once. It is 8 unless the service is set otherwise with <code>SUPATYPE_MCP_MAX_CONCURRENT_CALLS</code>. A call over the cap is refused at once with "too many tool calls in flight for this project, retry shortly".</li>
     </ul>
 
+    <h2 id="app">App MCP</h2>
+    <p>The app MCP is an MCP server for your app's own users. The people who sign up to your app can connect Claude, Cursor or ChatGPT to it and manage their own data in conversation, instead of opening your app. It answers at <code>/mcp/v1</code> on the project's API URL, beside <code>/rest/v1</code> and <code>/graphql/v1</code>, and it works on self-hosted stacks and on Supatype Cloud.</p>
+    <p>It is not the project MCP. The project MCP is for your Studio members and works with every model. The app MCP is for your users, and it serves only the models and operations you choose in the schema. It is off until you turn it on.</p>
+
+    <h3 id="app-enable">Turn it on</h3>
+    <p>Two things switch it on: <code>mcp.app</code> in the config, and an <code>mcp</code> block on each model you want agents to reach.</p>
+    <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="c">// docs:no-check (a fragment: the rest of your config stays as it is)</span>
+mcp: {
+  app: {
+    enabled: <span class="k">true</span>,
+    name: <span class="s">"Acme Tasks"</span>,
+    instructions: <span class="s">"Manage the signed-in user's tasks and projects in Acme."</span>,
+  },
+}</pre></div>
+    <p><code>name</code> is what clients and the approval page call the server. <code>instructions</code> is sent to the agent when it connects. <code>consentUrl</code> and <code>dynamicRegistration</code> are described below.</p>
+    <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import type</span> { <span class="t">Model</span>, <span class="t">UUID</span>, <span class="t">Optional</span>, <span class="t">Owner</span>, <span class="t">SupatypeAuthUserId</span> } <span class="k">from</span> <span class="s">"@supatype/types"</span>
+
+<span class="k">export type</span> <span class="t">Task</span> = <span class="t">Model</span>&lt;{
+  id: <span class="t">UUID</span>
+  owner_id: <span class="t">SupatypeAuthUserId</span>
+  title: <span class="t">string</span>
+  status: <span class="s">"open"</span> | <span class="s">"done"</span> | <span class="s">"archived"</span>
+  internal_score: <span class="t">Optional</span>&lt;<span class="t">number</span>&gt;
+}, {
+  access: {
+    read: <span class="t">Owner</span>&lt;<span class="s">"owner_id"</span>&gt;
+    create: <span class="t">Owner</span>&lt;<span class="s">"owner_id"</span>&gt;
+    update: <span class="t">Owner</span>&lt;<span class="s">"owner_id"</span>&gt;
+    delete: <span class="t">Owner</span>&lt;<span class="s">"owner_id"</span>&gt;
+  }
+  mcp: {
+    description: <span class="s">"A to-do item that belongs to the signed-in user"</span>
+    expose: [<span class="s">"read"</span>, <span class="s">"create"</span>, <span class="s">"update"</span>]
+    toolPrefix: <span class="s">"task"</span>
+    fields: {
+      only: [<span class="s">"id"</span>, <span class="s">"title"</span>, <span class="s">"status"</span>]
+      describe: { status: <span class="s">"open, done or archived. Use done when the user says they finished it"</span> }
+    }
+  }
+}&gt;</pre></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Option</th><th scope="col">Does</th></tr></thead>
+      <tbody>
+        <tr><td><code>description</code></td><td>One or two sentences for the agent. Required, so no tool goes out undescribed</td></tr>
+        <tr><td><code>expose</code></td><td>The operations that get tools: <code>"read"</code>, <code>"create"</code>, <code>"update"</code>, <code>"delete"</code>, <code>"publish"</code>. An operation left out has no tool, and the server refuses it even if called directly</td></tr>
+        <tr><td><code>toolPrefix</code></td><td>The start of each tool name. Default: the table name</td></tr>
+        <tr><td><code>fields</code></td><td><code>only</code> lists the fields agents may see or write, and everything else stays out. <code>describe</code> adds a hint for a field to its tool input</td></tr>
+        <tr><td><code>confirmDelete: false</code></td><td>Lets a delete go through without the confirmation described <a href="#app-delete">below</a></td></tr>
+      </tbody>
+    </table></div>
+    <p><code>supatype push</code> refuses an <code>mcp</code> block that cannot work. It refuses an operation the model has no access rule for, <code>create</code> or <code>update</code> on a model anyone can write, <code>publish</code> on a model without versions, and a model with no access rules at all. With <code>mcp.app.enabled</code> true and no model carrying <code>mcp</code>, push warns, and the server answers with no tools. Push prints one line for the result, such as <code>App MCP: on at https://api.example.com/mcp/v1, 3 models, 11 tools</code>, and warns when the tool count passes 40, because agents pick the right tool less often from a long list. <code>supatype diff</code> shows exposure changes in a section of their own, with a warning for a newly exposed write or delete.</p>
+    <p>A coding agent connected to the <a href="#developer">developer MCP</a> can call <code>preview_app_mcp</code> to see the tools your schema would serve before you push.</p>
+
+    <h3 id="app-address">Where it is</h3>
+    <p>The address is the API URL plus <code>/mcp/v1</code>. For a project at <code>https://api.example.com</code> that is <code>https://api.example.com/mcp/v1</code>, and its discovery document is at <code>/.well-known/oauth-protected-resource/mcp/v1</code>. A person adds it to their agent the way they add any remote MCP server:</p>
+    <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="pr">$</span> claude mcp add --transport http acme https://api.example.com/mcp/v1</pre></div>
+    <p>The Studio MCP stays at <code>/mcp</code>. The two are separate: a token for one is refused by the other.</p>
+    <p>On Supatype Cloud the app MCP also answers on each verified custom domain of the project, at <code>https://your-domain.example/mcp/v1</code>. Sign-in still runs on the project's Supatype address, and the person only sees your approval page. The project MCP for Studio members stays on the Supatype address and does not answer on a custom domain.</p>
+
+    <h3 id="app-signin">Sign-in and approval</h3>
+    <p>The first time an agent connects, it sends the person to an approval page. They sign in with the app's own sign-in methods, see which agent is asking and what it will be able to do, and choose Approve or Deny. Sign-in is always required. There is no anonymous access, even to a model anyone can read.</p>
+    <p>The default approval page is served by the project at <code>/auth/v1/oauth/consent</code>, and shows the <code>mcp.app.name</code>. To approve on your own domain, in your own design, set <code>consentUrl</code> to a page in your app:</p>
+    <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="c">// docs:no-check (a fragment: the rest of your config stays as it is)</span>
+mcp: {
+  app: {
+    enabled: <span class="k">true</span>,
+    consentUrl: <span class="s">"https://app.acme.com/oauth/consent"</span>,
+  },
+}</pre></div>
+    <p>The page can be on another origin from the API. Push warns when the URL answers 404, and a network error there never fails the push. The page reads the approval request from the project's auth API, with <code>&lt;McpConsent /&gt;</code> from <code>@supatype/react</code> or the <code>auth.oauth</code> methods of <code>@supatype/client</code>.</p>
+    <p>Agents register themselves with the auth server, so a person could be asked to approve a client that calls itself something familiar. The approval page shows the address the agent will return to and marks a self-registered client as unverified. To allow only clients you registered yourself, set <code>dynamicRegistration: false</code>. It applies to the app MCP only and does not affect Studio's.</p>
+
+    <h3 id="app-scopes">Scopes</h3>
+    <p>An approval grants one or both of two scopes. <code>mcp:read</code> lets the agent call the read tools. <code>mcp:write</code> also lets it create, update, delete and publish. A token with neither scope is treated as <code>mcp:read</code>. A read-only token sees only the read tools. A write attempted with it is refused with <code>403</code> and <code>WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write"</code>, so a client can ask the person for more.</p>
+
+    <h3 id="app-keys">API keys</h3>
+    <p>A script or an agent with no browser cannot do a sign-in. A signed-in person can make a key for it from your app. A key starts with <code>stmcp_</code>, is shown once, and carries the scopes the person chose. It is sent as the bearer token on <code>/mcp/v1</code> and works nowhere else. The agent acts as that person under the same rules as a browser sign-in, and the person can revoke the key at any time. See <a href="/docs/auth.html#mcp-keys">MCP connections and keys</a>.</p>
+
+    <h3 id="app-tools">Tools</h3>
+    <p>Each exposed model gets its own tools, named from its <code>toolPrefix</code>, and each takes the fields of that model, typed from the schema. Only the operations in <code>expose</code> get one.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>&lt;prefix&gt;_list</code></td><td>Records the person may read, with <code>filter</code> (the operators of <a href="#project-filters">Filters</a>), <code>order</code>, <code>limit</code> (1 to 100) and <code>offset</code></td></tr>
+        <tr><td><code>&lt;prefix&gt;_get</code></td><td>One record by its key</td></tr>
+        <tr><td><code>&lt;prefix&gt;_create</code></td><td>Creates a record from the exposed fields that can be written. Fields the server sets, such as the owner and the timestamps, are not asked for</td></tr>
+        <tr><td><code>&lt;prefix&gt;_update</code></td><td>Changes fields of one record, by its key</td></tr>
+        <tr><td><code>&lt;prefix&gt;_delete</code></td><td>Deletes one record by its key. See <a href="#app-delete">Deleting</a></td></tr>
+        <tr><td><code>&lt;prefix&gt;_publish</code></td><td>Publishes a record's draft, on a model with versions</td></tr>
+        <tr><td><code>whoami</code></td><td>The signed-in person's id and email, so the agent knows whose data it holds</td></tr>
+      </tbody>
+    </table></div>
+    <p>Every call goes through the project's API as the person who approved it, so your access rules, field masks, hooks and validators apply exactly as they do for your own app. A person sees through the MCP what they see in the app. There is no way to act with more access. The API also refuses what the schema did not expose: a model or operation left out, a column outside <code>fields.only</code>, an upsert, a function call, and an embedded or <code>select=*</code> read. Hooks and validators can tell the call came from an agent: it carries <code>X-Supatype-Via: mcp</code> and the agent's client id in <code>X-Supatype-Mcp-Client</code>.</p>
+
+    <h3 id="app-delete">Deleting</h3>
+    <p>A delete tool takes <code>confirm: true</code> as well as the key, and its description tells the agent to pass it only when the person has agreed. A call without it is refused. Set <code>confirmDelete: false</code> on the model to remove the extra argument. Writes and deletes are off unless you list them in <code>expose</code>. Do not expose writes on a model that shows other people's content to the caller, because an agent that reads text written by someone else may be told by that text to act.</p>
+
+    <h3 id="app-limits">Limits</h3>
+    <ul>
+      <li><code>&lt;prefix&gt;_list</code> returns 1 to 100 records per call. Page with <code>offset</code>.</li>
+      <li>Each person is limited to 2 calls in flight and 60 calls a minute. Each project is limited to 64 calls in flight. A call over a limit is refused at once, and the agent can retry. The counts are kept by each MCP service replica.</li>
+      <li>On Supatype Cloud a tool call counts as an API request for billing, and the billing page can tell app MCP calls from the Studio MCP's.</li>
+    </ul>
+    <p>Every call is logged with the person, the agent, the tool and the result, and a refused call is logged too. Agent sign-ins last 10 minutes and renew themselves, and signing out or revoking a connection stops data calls at once.</p>
+
     <nav class="pn" aria-label="More pages">
       <a href="/docs/studio-roles.html"><small>PREVIOUS</small><span>Studio roles</span></a>
       <a href="/docs/deploying-your-frontend.html" class="next"><small>NEXT</small><span>Deploy your frontend</span></a>
@@ -298,6 +408,7 @@
     <a href="#which">Which one to use</a>
     <a href="#developer">Developer MCP</a>
     <a href="#project">Project MCP</a>
+    <a href="#app">App MCP</a>
   </nav>
 </div>
 

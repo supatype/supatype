@@ -226,6 +226,79 @@ export function SignIn() {
 
 The web forms are plain, unstyled markup: pass `className` and `labels` to fit your app. `OAuthButton` has a default style and an icon for GitHub, Google and Apple, which a `className` replaces. It sends the browser to the provider; the client finishes the sign-in on your callback page by itself, and `initialize()` tells you how it went.
 
+<h3 id="mcp-consent-screens">MCP approval screen</h3>
+
+When an agent connects to your [app MCP](/docs/mcp.html#app), a person approves it on a page of yours. `McpConsent` is that screen for React (`@supatype/react`), Vue, Svelte and Solid. All four say the same thing: who is asking, the address the browser returns to with its host in bold, an **Unverified** badge for an app that registered itself, the access in words (*Read your data*, *Read and change your data*), then Approve and Deny. They sign the person in first through the sign-in you give them, and send the browser where the auth server says once it is answered.
+
+The Vue, Svelte and Solid screens are unstyled: semantic markup under stable class names (`supatype-mcp-consent`, with `__title`, `__client`, `__badge`, `__scopes`, `__host`, `__address`, `__actions`, `__approve`, `__deny`, `__error`) and no inline styles, so they work under a strict Content Security Policy. Style them with your own CSS. Each takes `request` (`auth.oauth` from the client, the `authorizationId` the auth server put in the page's address, and the `serverName` to show), `auth` (`state` is `"loading"`, `"signed-out"` or `"signed-in"`, and an optional `onSignOut`) and `options.navigate` for where the browser goes, which is `window.location.assign` by default.
+
+<h3 id="mcp-consent-vue">McpConsent in Vue</h3>
+
+```vue title="ConsentPage.vue"
+<script setup lang="ts">
+import { McpConsent, useAuth, useSupatype } from "@supatype/vue"
+import { computed } from "vue"
+import MyLogin from "./MyLogin.vue"
+
+const client = useSupatype()
+const { session, loading } = useAuth()
+const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? ""
+const auth = computed(() => ({ state: loading.value ? "loading" : session.value ? "signed-in" : "signed-out" } as const))
+</script>
+
+<template>
+  <McpConsent :request="{ oauth: client.auth.oauth, authorizationId, serverName: 'Acme Tasks' }" :auth="auth">
+    <template #sign-in><MyLogin /></template>
+  </McpConsent>
+</template>
+```
+
+The sign-in goes in the `sign-in` slot.
+
+<h3 id="mcp-consent-svelte">McpConsent in Svelte</h3>
+
+```svelte title="ConsentPage.svelte"
+<script lang="ts">
+  import { createAuth, getSupatypeClient } from "@supatype/svelte"
+  import McpConsent from "@supatype/svelte/mcp-consent"
+  import MyLogin from "./MyLogin.svelte"
+
+  const client = getSupatypeClient()
+  const { session, loading } = createAuth()
+  const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? ""
+  const state = $derived($loading ? "loading" : $session ? "signed-in" : "signed-out")
+</script>
+
+<McpConsent request={{ oauth: client.auth.oauth, authorizationId, serverName: "Acme Tasks" }} auth={{ state }}>
+  {#snippet signIn()}<MyLogin />{/snippet}
+</McpConsent>
+```
+
+The sign-in goes in the `signIn` snippet. The component is shipped as a `.svelte` file on its own path, `@supatype/svelte/mcp-consent`, so your app's Svelte plugin compiles it with the rest of your code and the rest of the package still imports in plain Node.
+
+<h3 id="mcp-consent-solid">McpConsent in Solid</h3>
+
+```tsx title="ConsentPage.tsx"
+import { McpConsent, createAuth, useSupatype } from "@supatype/solid"
+import { MyLogin } from "./MyLogin"
+
+export function ConsentPage() {
+  const client = useSupatype()
+  const { session, loading } = createAuth()
+  const authorizationId = new URLSearchParams(location.search).get("authorization_id") ?? ""
+  const state = () => (loading() ? "loading" : session() ? "signed-in" : "signed-out")
+  return (
+    <McpConsent
+      request={{ oauth: client.auth.oauth, authorizationId, serverName: "Acme Tasks" }}
+      auth={{ get state() { return state() } }}
+      signIn={() => <MyLogin />}
+    />
+  )
+}
+```
+
+The sign-in is the `signIn` function. The Solid screen is real Solid JSX: the package ships a DOM build for the browser, a server build for Node, and the JSX source under the `solid` condition, so it renders under SolidStart server rendering as well.
+
 ### React Native
 
 ```tsx title="App.tsx"
@@ -255,6 +328,34 @@ export default function App() {
 ```
 
 `AuthGate` renders its children only when there is a session, and `fallback` otherwise. The native `OAuthButton` uses PKCE and opens the provider in `expo-web-browser`. Wrap the tree in `AuthThemeProvider` to change colours and spacing.
+
+<h2 id="mcp-keys">MCP connections and keys</h2>
+
+The auth server is also the sign-in for your app's [app MCP](/docs/mcp.html#app): an agent that connects to `/mcp/v1` is sent to the auth server to authorize, and the person who approves it is one of your users. Nothing here needs a Studio role.
+
+<h3 id="mcp-consent">The approval page</h3>
+
+The auth server serves a default approval page at `/auth/v1/oauth/consent` on the project's API URL. It signs the person in with the sign-in methods the project has switched on, shows which agent is asking and the address it will return to, and shows whether the agent may only read or also write (the `mcp:read` and `mcp:write` scopes). Approve or Deny sends the person back to the agent. The page is the same on a self-hosted stack and on Supatype Cloud.
+
+To approve on your own domain, set `mcp.app.consentUrl` in `supatype.config.ts` and the auth server sends app MCP approvals there instead. Studio's own MCP approvals keep going to Studio's page. See [Sign-in and approval](/docs/mcp.html#app-signin) for the setting.
+
+A page of your own does three things: it reads the approval request the auth server hands it, signs the person in if they are not, and posts their choice. `<McpConsent />` in `@supatype/react` does all three, and the same calls are available as `auth.oauth` in `@supatype/client`: `getAuthorization(id)`, `approve(id)` and `deny(id)`, for an app that is not React.
+
+<h3 id="mcp-grants">Connected agents</h3>
+
+A signed-in user can list the agents they have approved and cut one off. `auth.oauth.listGrants()` returns them and `auth.oauth.revokeGrant(clientId)` removes one. A revoked agent holds a token for at most 10 more minutes, and its refresh token stops working at once.
+
+<h3 id="mcp-user-keys">Per-user keys</h3>
+
+A user who wants to connect a script, or an agent that has no browser, can make a key instead. The user's own session calls these routes on the auth server:
+
+| Route | Does |
+| --- | --- |
+| `POST /auth/v1/user/mcp-keys` | Makes a key from `{ "name": "...", "scopes": ["mcp:read"] }`. The answer holds the key, which starts with `stmcp_`. It is shown once and only a hash of it is stored |
+| `GET /auth/v1/user/mcp-keys` | Lists the user's keys, with each one's name, scopes, creation time and last use. Never the key itself |
+| `DELETE /auth/v1/user/mcp-keys/{id}` | Revokes a key. A revoked key makes no new connections, and one already connected stops within 5 minutes |
+
+A key is sent as the bearer token to `/mcp/v1` and is valid nowhere else: the REST, storage and auth APIs refuse it. The agent acts as the user who made it, under your access rules, and its calls are logged with the key's id as the client. Deleting the user deletes their keys.
 
 <h2 id="config">Configuration</h2>
 

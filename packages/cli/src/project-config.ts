@@ -17,6 +17,7 @@ import type { AuthGroupSettings } from "@supatype/types"
 import { objectAt } from "./ast-read.js"
 import { validateBuildPublicEnv } from "./build-public-env.js"
 import { validatePlatformSettings, type ServicesConfig, type StorageS3Config } from "./platform-settings.js"
+import { validateMcpApp, type McpConfig } from "./mcp-app-config.js"
 import { warn } from "./ui/messages.js"
 
 // ---------------------------------------------------------------------------
@@ -597,6 +598,12 @@ export interface SupatypeProjectConfig {
    * the same switch on the project's tenant config.
    */
   services?: ServicesConfig
+  /**
+   * The app MCP: `mcp: { app: { enabled: true, name: "Acme Tasks" } }` serves an MCP server at
+   * `/mcp/v1` that the app's own signed-in users connect their agents to. Off unless `enabled` is
+   * true. The models it exposes are chosen in the schema, each with an `mcp` block.
+   */
+  mcp?: McpConfig
 }
 
 // ---------------------------------------------------------------------------
@@ -696,6 +703,7 @@ const MERGE_RULES: { [K in ConfigKey]: MergeFn } = {
   studio: nested("auth"),
   realtime: shallow,
   services: shallow,
+  mcp: nested("app"),
 }
 
 /**
@@ -770,6 +778,7 @@ export function validateProjectConfig(raw: unknown, filename: string): SupatypeP
   validateBuildPublicEnv(cfg, filename)
   validateRealtime(cfg, filename)
   validatePlatformSettings(cfg, filename)
+  validateMcpApp(cfg, filename)
   warnUnknownServerKeys(cfg)
 
   if (!isProjectConfig(cfg)) throw new Error(`${filename}: not a project config`)

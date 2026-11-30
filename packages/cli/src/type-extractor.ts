@@ -6,6 +6,7 @@ import { isJsonObject, isOneOf, parseJsonObject } from "@supatype/shared"
 import type { AuthUserOnDelete } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
+import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedModelMcp } from "./model-mcp.js"
 import {
   applyImportRename,
   createResolveContext,
@@ -31,6 +32,7 @@ import {
   type FieldAstV2,
   type KernelFieldFacts,
   type IdentityAst,
+  type ModelMcpAst,
   type ParsedField,
 } from "./schema-ast-v2.js"
 import {
@@ -165,6 +167,7 @@ export function extractSchemaAstFromTypes(
         validators,
         searchFields,
         cache,
+        mcp,
       } =
         parseModelMeta(
         metaArg,
@@ -188,6 +191,7 @@ export function extractSchemaAstFromTypes(
           validators,
           searchFields,
           cache,
+          mcp,
         ),
       )
     }
@@ -197,6 +201,7 @@ export function extractSchemaAstFromTypes(
 
   const channels = extractChannels(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
+  assertToolPrefixesAreUnique({ models })
 
   const storageBuckets =
     bucketsById.size > 0 ? [...bucketsById.values()].sort((a, b) => a.id.localeCompare(b.id)) : undefined
@@ -2198,6 +2203,7 @@ function parseModelMeta(
   validators: Record<string, ParsedModelHook>
   searchFields: string[]
   cache: ParsedModelCache | undefined
+  mcp: ModelMcpAst | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
   const singleton = literal.singleton === true
@@ -2228,6 +2234,12 @@ function parseModelMeta(
   const cache = parseModelCache(metaArg, sourceFile)
   if (cache !== undefined) assertCacheIsServable(cache, access, fields, modelName)
 
+  const parsedMcp = parseModelMcp(metaArg)
+  const mcp =
+    parsedMcp === undefined
+      ? undefined
+      : assertMcpIsServable(parsedMcp, { name: modelName, access, fields, options, hasVersions: literal.versions !== undefined })
+
   return {
     tableName,
     access,
@@ -2240,6 +2252,7 @@ function parseModelMeta(
     // Always present, possibly undefined: a conditional spread here infers the key away entirely
     // and the caller cannot destructure it. emitModel is what decides whether it reaches the AST.
     cache,
+    mcp,
   }
 }
 
@@ -3896,6 +3909,89 @@ function resolveIndexedAccessRule(
     }
   }
   return undefined
+}
+
+// ─── mcp declaration (app MCP, plan 3.2) ─────────────────────────────────────
+
+/** The members of a tuple type that are all string literals, else null. */
+function stringTuple(node: ts.TypeNode): string[] | null {
+  const tuple = ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword ? node.type : node
+  if (!ts.isTupleTypeNode(tuple)) return null
+  const names = tuple.elements.map((el) => literalStringType(ts.isNamedTupleMember(el) ? el.type : el))
+  return names.every((name): name is string => name !== null) ? names : null
+}
+
+/** `fields: { only, describe }` of an `mcp` block, as written, and the settings in it that could not be read. */
+function parseMcpFields(node: ts.TypeNode): ParsedModelMcp {
+  const fields: NonNullable<ParsedModelMcp["fields"]> = {}
+  const unreadable: string[] = []
+  if (!ts.isTypeLiteralNode(node)) return { unreadable: ["fields"] }
+  for (const member of node.members) {
+    if (!ts.isPropertySignature(member) || !member.type) continue
+    const key = getPropertyName(member.name)
+    const only = key === "only" ? stringTuple(member.type) : null
+    if (only !== null) fields.only = only
+    else if (key === "describe" && ts.isTypeLiteralNode(member.type)) fields.describe = describedFields(member.type)
+    else if (key === "only" || key === "describe") unreadable.push(`fields.${key}`)
+  }
+  return { fields, ...(unreadable.length > 0 && { unreadable }) }
+}
+
+/** The string-literal entries of a `describe: { field: "text" }` object. */
+function describedFields(node: ts.TypeLiteralNode): Record<string, string> {
+  const described: Record<string, string> = {}
+  for (const member of node.members) {
+    const name = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    const text = ts.isPropertySignature(member) ? literalStringType(member.type) : null
+    if (name !== null && text !== null) described[name] = text
+  }
+  return described
+}
+
+/** One member of an `mcp` block as written, or the name of the setting when it could not be read. */
+function readMcpMember(key: string, type: ts.TypeNode): ParsedModelMcp {
+  const text = literalStringType(type)
+  const unreadable = (): ParsedModelMcp => ({ unreadable: [key] })
+  switch (key) {
+    case "description":
+      return text === null ? unreadable() : { description: text }
+    case "toolPrefix":
+      return text === null ? unreadable() : { toolPrefix: text }
+    case "expose": {
+      const expose = stringTuple(type)
+      return expose === null ? unreadable() : { expose }
+    }
+    case "fields":
+      return parseMcpFields(type)
+    case "confirmDelete":
+      return isBooleanLiteralType(type, false) ? { confirmDelete: false } : unreadable()
+    default:
+      return {}
+  }
+}
+
+/** Two parts of one `mcp` block, the later setting winning and the unreadable ones of both kept. */
+function mergeMcpParts(into: ParsedModelMcp, part: ParsedModelMcp): ParsedModelMcp {
+  const unreadable = [...(into.unreadable ?? []), ...(part.unreadable ?? [])]
+  return { ...into, ...part, ...(unreadable.length > 0 && { unreadable }) }
+}
+
+/**
+ * Parse `mcp: { ... }` off a model's meta argument, as written. A setting that is there but cannot
+ * be read is recorded rather than dropped, so `assertMcpIsServable` can refuse it naming the model:
+ * a dropped `fields.only` would expose every field. Absent when the model has no block.
+ */
+function parseModelMcp(metaArg: ts.TypeNode | undefined): ParsedModelMcp | undefined {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return undefined
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "mcp")
+  if (!prop || !ts.isPropertySignature(prop) || !prop.type || !ts.isTypeLiteralNode(prop.type)) return undefined
+  let parsed: ParsedModelMcp = {}
+  for (const member of prop.type.members) {
+    const key = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    if (key === null || !ts.isPropertySignature(member) || !member.type) continue
+    parsed = mergeMcpParts(parsed, readMcpMember(key, member.type))
+  }
+  return parsed
 }
 
 // ─── cache declaration (P8, plan §13) ────────────────────────────────────────

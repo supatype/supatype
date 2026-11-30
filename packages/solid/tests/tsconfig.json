@@ -5,5 +5,5 @@
     "composite": false,
     "rootDir": "../.."
   },
-  "include": ["../../../ts-reset.d.ts", "./**/*.ts", "../src/**/*.ts", "../../client/tests/helpers/*.ts"]
+  "include": ["../../../ts-reset.d.ts", "./**/*.ts", "../src/**/*.ts", "../src/**/*.tsx", "../../client/tests/helpers/*.ts"]
 }

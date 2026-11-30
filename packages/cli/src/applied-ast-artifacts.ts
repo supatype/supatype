@@ -46,7 +46,7 @@ export function writeAppliedAstArtifacts(
   if (contextModule !== undefined) lines.push(`Function context type written to ${contextModule}`)
   // The server watches the manifest, so a hook or validator added to the schema takes effect
   // without a restart.
-  if (syncManifestHooks(cwd, ast)) lines.push(HOOK_MAPS_WRITTEN)
+  if (syncManifestHooks(cwd, ast, config)) lines.push(HOOK_MAPS_WRITTEN)
   if (syncPublicEnv && syncManifestPublicEnv(cwd, config)) lines.push(PUBLIC_ENV_WRITTEN)
   return { lines, rowCache: rowCacheEnv ? syncRowCacheEnv(cwd, ast) : null, hooksModuleWritten: hooksModule !== null }
 }
