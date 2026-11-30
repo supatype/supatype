@@ -3,7 +3,7 @@ title: Custom Domains
 description: Set up a custom domain for your Supatype Cloud project with automatic SSL.
 ---
 
-By default, your Supatype Cloud project is accessible at `https://<project ref>.supatype.com`. You can configure a custom domain to serve your API from your own domain.
+By default, your Supatype Cloud project is accessible at `https://<project ref>.supatype.io`. You can configure a custom domain to serve your API from your own domain.
 
 Custom domains are available on paid plans; the number each plan includes is in the [plan limits](/docs/cloud/overview.html#plans). The Free plan has none. The allowance belongs to the organisation: every project's domains count towards it, and adding one past it is refused with `403 domain_limit_reached`.
 
@@ -36,11 +36,11 @@ A domain belongs to one project only: adding one that is already registered answ
 
 ### Step 2: Configure DNS
 
-Add a CNAME record pointing to the target you were given, which is your project's slug under `supatype.com`:
+Add a CNAME record pointing to the target you were given, which is your project's slug under `supatype.io`:
 
 | Type | Name | Value |
 |------|------|-------|
-| CNAME | `api` | `<project slug>.supatype.com` |
+| CNAME | `api` | `<project slug>.supatype.io` |
 
 Use a subdomain. Verification looks up a CNAME record on the exact name you added, so an apex domain served through CNAME flattening or an ALIAS record does not verify.
 
@@ -97,7 +97,7 @@ To remove a custom domain:
    `npx supatype domains remove <domain-id>`
 2. Remove the CNAME record from your DNS
 
-Your project will continue to be accessible at the default `<project ref>.supatype.com` URL.
+Your project will continue to be accessible at the default `<project ref>.supatype.io` URL.
 
 ## Cloudflare
 

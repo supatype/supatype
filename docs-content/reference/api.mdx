@@ -11,7 +11,7 @@ as the caller, so your access rules (RLS policies) and column grants apply to bo
 A Cloud project's REST API:
 
 ```
-https://<project-ref>.supatype.com/rest/v1
+https://<project-ref>.supatype.io/rest/v1
 ```
 
 For local development with `supatype dev` (Docker, the default), the gateway port is the project's
@@ -37,7 +37,7 @@ preflight requests are exempt. A local or self-hosted stack does not require the
 with no token runs as `anon`. A user's JWT goes in the `Authorization` header:
 
 ```bash
-curl "https://<project-ref>.supatype.com/rest/v1/posts" \
+curl "https://<project-ref>.supatype.io/rest/v1/posts" \
   -H "apikey: <anon-key>" \
   -H "Authorization: Bearer <user-jwt>"
 ```
@@ -109,14 +109,14 @@ GET /rest/v1/posts?limit=10&offset=20
 Or use the `Range` header:
 
 ```bash
-curl "https://<project-ref>.supatype.com/rest/v1/posts" \
+curl "https://<project-ref>.supatype.io/rest/v1/posts" \
   -H "Range: 0-9"
 ```
 
 ### Insert
 
 ```bash
-curl -X POST "https://<project-ref>.supatype.com/rest/v1/posts" \
+curl -X POST "https://<project-ref>.supatype.io/rest/v1/posts" \
   -H "apikey: <anon-key>" \
   -H "Authorization: Bearer <jwt>" \
   -H "Content-Type: application/json" \
@@ -127,7 +127,7 @@ curl -X POST "https://<project-ref>.supatype.com/rest/v1/posts" \
 ### Update
 
 ```bash
-curl -X PATCH "https://<project-ref>.supatype.com/rest/v1/posts?id=eq.123" \
+curl -X PATCH "https://<project-ref>.supatype.io/rest/v1/posts?id=eq.123" \
   -H "apikey: <anon-key>" \
   -H "Authorization: Bearer <jwt>" \
   -H "Content-Type: application/json" \
@@ -138,7 +138,7 @@ curl -X PATCH "https://<project-ref>.supatype.com/rest/v1/posts?id=eq.123" \
 ### Delete
 
 ```bash
-curl -X DELETE "https://<project-ref>.supatype.com/rest/v1/posts?id=eq.123" \
+curl -X DELETE "https://<project-ref>.supatype.io/rest/v1/posts?id=eq.123" \
   -H "apikey: <anon-key>" \
   -H "Authorization: Bearer <jwt>"
 ```
@@ -148,7 +148,7 @@ curl -X DELETE "https://<project-ref>.supatype.com/rest/v1/posts?id=eq.123" \
 Call PostgreSQL functions:
 
 ```bash
-curl -X POST "https://<project-ref>.supatype.com/rest/v1/rpc/search_posts" \
+curl -X POST "https://<project-ref>.supatype.io/rest/v1/rpc/search_posts" \
   -H "apikey: <anon-key>" \
   -H "Content-Type: application/json" \
   -d '{"query": "supatype"}'
@@ -247,7 +247,7 @@ Errors return:
 Request a row count with the `Prefer` header:
 
 ```bash
-curl "https://<project-ref>.supatype.com/rest/v1/posts" \
+curl "https://<project-ref>.supatype.io/rest/v1/posts" \
   -H "Prefer: count=exact"
 ```
 
