@@ -2,12 +2,15 @@
  * The tools the app MCP serves for an `mcp_app` manifest entry (app MCP plan 3.3): one set per
  * exposed model, each input schema typed from the model's exposed fields, and `whoami`.
  *
+ * Browser-safe (types only, no Node imports), so Studio's model MCP docs tab imports it too, from
+ * `@supatype/shared/mcp-app-tools`.
+ *
  * `push` counts these to say how many tools the server will hold, and the developer MCP's
  * `preview_app_mcp` returns them from the local schema, so a coding agent can check what the app's
  * users' agents will see before anything is pushed. The server builds its own list from the same
  * manifest entry; this one is the CLI's statement of it.
  */
-import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "@supatype/shared"
+import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "./manifest-maps.js"
 
 /** `push` warns when the project's tool count passes this (plan decision A4). */
 export const APP_MCP_TOOL_WARNING_THRESHOLD = 40

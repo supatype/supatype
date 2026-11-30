@@ -9,10 +9,9 @@
  * engine's own diff knows nothing of `mcp`, which it drops with the other platform keys.
  */
 import { join } from "node:path"
-import { isMcpAppMap, type ManifestMcpApp, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
+import { APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools, isMcpAppMap, type ManifestMcpApp, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
 import { existsSync } from "node:fs"
 import { readJsonObjectFile } from "./json-file.js"
-import { APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools } from "./mcp-app-tools.js"
 import { info, plain, warn } from "./ui/messages.js"
 
 /** The line push prints and the warnings under it. */

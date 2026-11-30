@@ -28,6 +28,8 @@ export {
   utf8ByteLength,
   versionsTableName,
 } from "./identifier-names.js"
+export { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools } from "./mcp-app-tools.js"
+export type { AppMcpTool, ToolAnnotations, ToolInputSchema, ToolProperty } from "./mcp-app-tools.js"
 export { pathInside, resolveInside, toPosixPath } from "./path-inside.js"
 export {
   isArrayOf,

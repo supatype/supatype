@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "@supatype/shared"
+import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "../src/manifest-maps.js"
 import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools } from "../src/mcp-app-tools.js"
 
 // The tool list the app MCP serves (plan 3.3): one set per exposed model, typed from the manifest's

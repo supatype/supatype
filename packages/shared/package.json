@@ -14,6 +14,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./mcp-app-tools": {
+      "types": "./dist/mcp-app-tools.d.ts",
+      "default": "./dist/mcp-app-tools.js"
     }
   },
   "scripts": {
