@@ -49,11 +49,16 @@ describe("the built page", () => {
     expect(assets(".css")).toHaveLength(1)
   })
 
-  it("loads the project's address and key from the same origin, before its own script", () => {
-    const env = html.indexOf('src="/supatype-env.js"')
-    const own = html.indexOf('type="module"')
-    expect(env).toBeGreaterThan(-1)
-    expect(own).toBeGreaterThan(env)
+  it("loads no script but its own: nothing serves /supatype-env.js for it, and it needs none", () => {
+    expect(html).not.toContain("supatype-env")
+    const sources = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]*)"/g)].map((m) => m[1])
+    expect(sources).toHaveLength(1)
+    expect(sources[0]).toMatch(/^\/auth\/v1\/oauth\/consent\/assets\/index-[\w-]+\.js$/)
+  })
+
+  it("asks for the app's name under its own address", () => {
+    const js = readFileSync(join(dist, "assets", assets(".js")[0] ?? ""), "utf8")
+    expect(js).toContain("/config")
   })
 
   it("holds nothing a strict policy refuses: no eval, no data: URL in the styles, no import from elsewhere", () => {

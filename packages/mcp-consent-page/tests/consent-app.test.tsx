@@ -69,36 +69,125 @@ describe("the address", () => {
   })
 })
 
+const PAGE = { origin: API, pathname: "/auth/v1/oauth/consent", search: "?authorization_id=auth-1" }
+const CONSENT_URL = `${API}/auth/v1/oauth/consent?authorization_id=auth-1`
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })
+}
+
+/** A fetch that answers the project's settings, and records every call. */
+function projectFetch(settings: unknown): ReturnType<typeof vi.fn> {
+  return vi.fn(async (url: string) => {
+    if (url === `${API}/auth/v1/settings`) return json(settings)
+    if (url.startsWith(`${API}/auth/v1/authorize`)) return json({ url: "https://github.com/login/oauth/authorize?x=1" })
+    return json({}, 200)
+  })
+}
+
+function callsTo(fetch: ReturnType<typeof vi.fn>, prefix: string): [string, RequestInit][] {
+  return (fetch.mock.calls as unknown as [string, RequestInit][]).filter(([url]) => url.startsWith(prefix))
+}
+
+function labelled(view: HTMLElement, selector: string, text: string): HTMLElement | undefined {
+  return [...view.querySelectorAll<HTMLElement>(selector)].find((el) => (el.textContent ?? "").includes(text))
+}
+
 describe("ConsentApp", () => {
   it("says there is nothing to approve when the address names no request", async () => {
     const fetch = vi.fn()
     vi.stubGlobal("fetch", fetch)
-    const view = await mount(<ConsentApp client={clientFor(null)} search="" host="app.example" />)
+    const view = await mount(<ConsentApp client={clientFor(null)} page={{ ...PAGE, search: "" }} appName="Acme Tasks" />)
     expect(view.textContent).toContain("No request to approve")
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it("offers the app's sign-in to a visitor who is signed out, and asks the auth server nothing", async () => {
-    const fetch = vi.fn()
+  it("asks the auth server about the request on the same origin and shows who is asking, for what, of which app and as whom", async () => {
+    const fetch = vi.fn(async () => json(DETAILS))
     vi.stubGlobal("fetch", fetch)
-    const view = await mount(<ConsentApp client={clientFor(null)} search="?authorization_id=auth-1" host="app.example" />)
-    expect(view.textContent).toContain("Sign in to approve this connection")
-    expect(view.querySelector('input[type="password"]')).not.toBeNull()
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it("asks about the request on the same origin and shows who is asking, for what and as whom", async () => {
-    const fetch = vi.fn(async () => new Response(JSON.stringify(DETAILS), { status: 200, headers: { "Content-Type": "application/json" } }))
-    vi.stubGlobal("fetch", fetch)
-    const view = await mount(<ConsentApp client={clientFor(SESSION)} search="?authorization_id=auth-1" host="app.example" />)
+    const view = await mount(<ConsentApp client={clientFor(SESSION)} page={PAGE} appName="Acme Tasks" />)
     expect(fetch).toHaveBeenCalledTimes(1)
     const [url, init] = (fetch.mock.calls as unknown as [string, RequestInit][])[0] ?? ["", {}]
     expect(url).toBe(`${API}/auth/v1/oauth/authorizations/auth-1`)
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok")
     const text = view.textContent ?? ""
-    expect(text).toContain("Claude wants to access app.example as ada@example.com")
+    expect(text).toContain("Claude wants to access Acme Tasks as ada@example.com")
     expect(text).toContain("Read your data")
     expect(text).toContain("Unverified")
     expect(text).toContain("claude.ai")
+  })
+})
+
+describe("ConsentApp signed out", () => {
+  it("offers every method the project has on: password, a magic link and each provider", async () => {
+    const fetch = projectFetch({ external: { email: true, github: true, google: true, phone: true, discord: false } })
+    vi.stubGlobal("fetch", fetch)
+    const view = await mount(<ConsentApp client={clientFor(null)} page={PAGE} appName="Acme Tasks" />)
+    expect(view.textContent).toContain("Sign in to approve this connection")
+    expect(view.querySelector('input[type="password"]')).not.toBeNull()
+    expect(labelled(view, "button", "Send magic link")).toBeDefined()
+    expect(labelled(view, "button", "Sign in with GitHub")).toBeDefined()
+    expect(labelled(view, "button", "Sign in with Google")).toBeDefined()
+    expect(labelled(view, "button", "Discord")).toBeUndefined()
+    expect(callsTo(fetch, `${API}/auth/v1/oauth`)).toHaveLength(0)
+  })
+
+  it("offers only the providers when email sign-in is off", async () => {
+    vi.stubGlobal("fetch", projectFetch({ external: { email: false, github: true } }))
+    const view = await mount(<ConsentApp client={clientFor(null)} page={PAGE} appName="Acme Tasks" />)
+    expect(view.querySelector('input[type="password"]')).toBeNull()
+    expect(labelled(view, "button", "Send magic link")).toBeUndefined()
+    expect(labelled(view, "button", "Sign in with GitHub")).toBeDefined()
+  })
+
+  it("says so when the project has no way to sign in on", async () => {
+    vi.stubGlobal("fetch", projectFetch({ external: { email: false } }))
+    const view = await mount(<ConsentApp client={clientFor(null)} page={PAGE} appName="Acme Tasks" />)
+    expect(view.textContent).toContain("No sign-in method is turned on")
+  })
+
+  it("falls back to the password form when the settings cannot be read", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({}, 500)))
+    const view = await mount(<ConsentApp client={clientFor(null)} page={PAGE} appName="Acme Tasks" />)
+    expect(view.querySelector('input[type="password"]')).not.toBeNull()
+  })
+
+  it("sends a provider sign-in back to this page, carrying the authorization id", async () => {
+    // The browser is sent to the provider by assigning `location.href`, which jsdom cannot follow.
+    const location = { href: CONSENT_URL, origin: API, hash: "", search: PAGE.search, pathname: PAGE.pathname }
+    vi.stubGlobal("location", location)
+    vi.stubGlobal("fetch", projectFetch({ external: { email: true, github: true } }))
+    const view = await mount(<ConsentApp client={clientFor(null)} page={PAGE} appName="Acme Tasks" />)
+    await act(async () => labelled(view, "button", "Sign in with GitHub")?.click())
+    await vi.waitFor(() => expect(location.href).not.toBe(CONSENT_URL))
+    const query = new URL(location.href).searchParams
+    expect(new URL(location.href).pathname).toBe("/auth/v1/authorize")
+    expect(query.get("provider")).toBe("github")
+    expect(query.get("redirect_to")).toBe(CONSENT_URL)
+  })
+
+  it("sends a magic link back to this page, carrying the authorization id", async () => {
+    const fetch = projectFetch({ external: { email: true } })
+    vi.stubGlobal("fetch", fetch)
+    const view = await mount(<ConsentApp client={clientFor(null)} page={PAGE} appName="Acme Tasks" />)
+    const email = view.querySelector<HTMLInputElement>("#st-magic-email")
+    expect(email).not.toBeNull()
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(email, "ada@example.com")
+      email?.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await act(async () => email?.form?.requestSubmit())
+    await vi.waitFor(() => expect(callsTo(fetch, `${API}/auth/v1/otp`)).toHaveLength(1))
+    const [call] = callsTo(fetch, `${API}/auth/v1/otp`)
+    expect(new URL(call?.[0] ?? "").searchParams.get("redirect_to")).toBe(CONSENT_URL)
+  })
+
+  it("styles every control with a class, because the page's policy refuses a style attribute", async () => {
+    vi.stubGlobal("fetch", projectFetch({ external: { email: true, github: true } }))
+    const view = await mount(<ConsentApp client={clientFor(null)} page={PAGE} appName="Acme Tasks" />)
+    for (const button of view.querySelectorAll("button")) {
+      expect(button.getAttribute("style"), button.textContent ?? "").toBeNull()
+      expect(button.className).not.toBe("")
+    }
   })
 })
