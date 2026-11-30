@@ -449,7 +449,7 @@ $$;
 <span class="k">SELECT</span> cron.unschedule(<span class="s">'close-lots'</span>);</pre></div>
     <ul>
       <li><strong>Where it runs.</strong> In your project's database, the one named by <code>POSTGRES_DB</code>, as the role that called <code>cron.schedule</code>. With the admin URL that role is <code>supatype_admin</code>, a superuser, so the job is not held to row rules and field masking, and the function should do its own checks.</li>
-      <li><strong>Who can schedule.</strong> The admin role can. Studio's SQL runner connects as <code>supatype_sql_editor</code>, which has no access to the <code>cron</code> schema: <code>cron.schedule</code> there fails with <code>permission denied for schema cron</code>. Use <code>psql</code> with the admin URL.</li>
+      <li><strong>Who can schedule.</strong> The admin role can, and so can Studio's SQL runner on <code>supatype/postgres</code> 17.2.17 or later. The runner connects as <code>supatype_sql_editor</code>, so its jobs run as that role, with the runner's rights. It can remove its own jobs but not the admin's. On an older image the runner fails with <code>permission denied for schema cron</code>: use <code>psql</code> with the admin URL.</li>
       <li><strong>List and remove.</strong> <code>cron.job</code> lists the jobs, <code>cron.job_run_details</code> says whether each run succeeded, and <code>cron.unschedule('name')</code> removes one.</li>
     </ul>
     <div class="callout warn">
