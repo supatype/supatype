@@ -47,13 +47,25 @@ function pushWarnings(app: ManifestMcpApp, toolCount: number): string[] {
   ]
 }
 
+/** What the project asks for in `mcp.app.limits`, as `custom limits: 2 per user in flight, 120 per user a minute`. Empty when it sets none. */
+function limitsText(app: ManifestMcpApp): string {
+  const limits = app.limits
+  if (limits === undefined) return ""
+  const parts = [
+    ...(limits.per_user_in_flight !== undefined ? [`${limits.per_user_in_flight} per user in flight`] : []),
+    ...(limits.per_user_per_minute !== undefined ? [`${limits.per_user_per_minute} per user a minute`] : []),
+    ...(limits.per_project_in_flight !== undefined ? [`${limits.per_project_in_flight} per project in flight`] : []),
+  ]
+  return parts.length === 0 ? "" : `, custom limits: ${parts.join(", ")}`
+}
+
 /** The push line for an `mcp_app` map, `baseUrl` being the project's API address when it is known. */
 export function appMcpPushReport(app: McpAppMap, baseUrl: string | undefined): AppMcpPushReport {
   if (!isAppMcpOn(app)) return { line: "App MCP: off", warnings: [] }
   const tools = appMcpTools(app).length
   const where = baseUrl === undefined ? "" : ` at ${baseUrl.replace(/\/+$/, "")}/mcp/v1`
   return {
-    line: `App MCP: on${where}, ${plural(app.models.length, "model")}, ${plural(tools, "tool")}`,
+    line: `App MCP: on${where}, ${plural(app.models.length, "model")}, ${plural(tools, "tool")}${limitsText(app)}`,
     warnings: pushWarnings(app, tools),
   }
 }
