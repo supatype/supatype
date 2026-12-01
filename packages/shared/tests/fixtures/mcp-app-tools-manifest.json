@@ -1,0 +1,59 @@
+{
+  "enabled": true,
+  "dynamic_registration": true,
+  "disabled_operations": {},
+  "models": [
+    {
+      "model": "Task",
+      "schema": "public",
+      "table": "task",
+      "description": "A to-do item that belongs to the signed-in user",
+      "tool_prefix": "task",
+      "operations": ["read", "create", "update", "delete"],
+      "key": ["id"],
+      "fields": [
+        { "name": "id", "type": "uuid", "readable": true, "writable": false, "required": false, "enum": null, "description": null },
+        { "name": "external_id", "type": "text", "readable": true, "writable": true, "required": true, "enum": null, "description": "The id in the system the task came from" },
+        { "name": "title", "type": "text", "readable": true, "writable": true, "required": true, "enum": null, "description": null },
+        { "name": "status", "type": "text", "readable": true, "writable": true, "required": false, "enum": ["open", "done"], "description": "open or done" }
+      ],
+      "confirm_delete": true,
+      "versions": false,
+      "upsert_key": "external_id"
+    }
+  ],
+  "tools": [
+    {
+      "name": "summarise_week",
+      "description": "Summarise the signed-in user's tasks finished in the last seven days",
+      "backing": { "kind": "function", "function": "summarise-week" },
+      "input": {
+        "type": "object",
+        "properties": { "since": { "type": "string", "description": "ISO date to start from. Default: seven days ago" } },
+        "required": [],
+        "additionalProperties": false
+      },
+      "access": { "kind": "logged_in" },
+      "read_only": true,
+      "destructive": false,
+      "confirm": false,
+      "max_output_bytes": 131072
+    },
+    {
+      "name": "entity_impact",
+      "description": "Which projects and tasks depend on an entity",
+      "backing": { "kind": "sql", "function": "supatype_mcp.entity_impact", "args": [{ "name": "entity_id", "type": "uuid" }] },
+      "input": {
+        "type": "object",
+        "properties": { "entity_id": { "type": "string", "format": "uuid" } },
+        "required": ["entity_id"],
+        "additionalProperties": false
+      },
+      "access": { "kind": "logged_in" },
+      "read_only": true,
+      "destructive": false,
+      "confirm": false,
+      "max_output_bytes": 131072
+    }
+  ]
+}

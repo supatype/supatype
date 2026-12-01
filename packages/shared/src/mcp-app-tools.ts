@@ -10,7 +10,7 @@
  * users' agents will see before anything is pushed. The server builds its own list from the same
  * manifest entry; this one is the CLI's statement of it.
  */
-import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "./manifest-maps.js"
+import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
 
 /** `push` warns when the project's tool count passes this (plan decision A4). */
 export const APP_MCP_TOOL_WARNING_THRESHOLD = 40
@@ -27,12 +27,15 @@ const CURSOR_LIFETIME = "15 minutes"
 /** One property of a tool's input or output schema: the JSON Schema the app MCP states for a field. */
 export interface ToolProperty {
   type?: string | string[]
+  format?: string
   /** The allowed values; an output schema adds `null`, since a row's value can be null. */
-  enum?: Array<string | null>
+  enum?: Array<string | number | boolean | null>
   description?: string
   items?: ToolProperty
   minimum?: number
   maximum?: number
+  minItems?: number
+  maxItems?: number
   properties?: Record<string, ToolProperty>
   required?: string[]
   additionalProperties?: false
@@ -49,7 +52,7 @@ export interface ToolInputSchema {
 /** MCP tool annotations the app MCP sets, as the server states them. */
 export interface ToolAnnotations {
   readOnlyHint?: true
-  idempotentHint?: true
+  idempotentHint?: boolean
   destructiveHint?: boolean
   openWorldHint: false
 }
@@ -69,6 +72,9 @@ const FILTER_OPERATORS = ["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike"
 
 /** The most records one `_list` call returns. */
 const MAX_LIST_LIMIT = 100
+
+/** The most records one `_bulk` call takes. */
+export const BULK_MAX_RECORDS = 50
 
 const INTEGER_TYPES = new Set(["smallint", "integer", "bigint", "int2", "int4", "int8", "serial", "bigserial"])
 const NUMBER_TYPES = new Set(["numeric", "decimal", "real", "float4", "float8", "double precision", "money"])
@@ -221,8 +227,11 @@ function updateTool(model: ManifestMcpModel): AppMcpTool {
   }
 }
 
+/** The `confirm` argument of a tool that asks first: delete's wording, shared with custom tools. */
+const CONFIRM_PROPERTY: ToolProperty = { type: "boolean", description: "must be true: deleting cannot be undone" }
+
 function deleteTool(model: ManifestMcpModel): AppMcpTool {
-  const confirm: ToolProperty = { type: "boolean", description: "must be true: deleting cannot be undone" }
+  const confirm = CONFIRM_PROPERTY
   return {
     name: `${prefixOf(model)}_delete`,
     description: `Delete one ${model.model} record by its key. This cannot be undone. ${model.description}`,
@@ -230,6 +239,75 @@ function deleteTool(model: ManifestMcpModel): AppMcpTool {
     inputSchema: model.confirm_delete
       ? schemaOf({ ...keyProperties(model), confirm }, [...model.key, "confirm"])
       : schemaOf(keyProperties(model), model.key),
+  }
+}
+
+/** The model's upsert key as a field: the declared one, else the key as a string, so the call can still name it. */
+function upsertKeyProperty(model: ManifestMcpModel, key: string): ToolProperty {
+  const field = model.fields.find((candidate) => candidate.name === key)
+  return field === undefined ? { type: "string" } : propertyOfField(field)
+}
+
+/** One record of a bulk call: the writable fields, plus the upsert key where it is not one, which is required. */
+function bulkRecordSchema(model: ManifestMcpModel, key: string): ToolProperty {
+  const properties = propertiesOf(model.fields.filter((field) => field.writable))
+  return {
+    type: "object",
+    properties: { ...properties, [key]: properties[key] ?? upsertKeyProperty(model, key) },
+    required: [key],
+    additionalProperties: false,
+  }
+}
+
+/** `<prefix>_bulk`: create or update 1 to 50 records by the model's upsert key, in one transaction. */
+function bulkTool(model: ManifestMcpModel, key: string): AppMcpTool {
+  const result: ToolProperty = {
+    type: "object",
+    properties: {
+      key: upsertKeyProperty(model, key),
+      outcome: { type: "string", enum: ["created", "updated"] },
+      record: rowSchema(model),
+    },
+    required: ["key", "outcome", "record"],
+    additionalProperties: false,
+  }
+  return {
+    name: `${prefixOf(model)}_bulk`,
+    description:
+      `Create or update 1 to ${BULK_MAX_RECORDS} ${model.model} records in one transaction, matched by ${key}. ` +
+      `All succeed or none do. ${model.description}`,
+    annotations: { idempotentHint: true, destructiveHint: false, openWorldHint: false },
+    inputSchema: schemaOf(
+      {
+        records: {
+          type: "array",
+          minItems: 1,
+          maxItems: BULK_MAX_RECORDS,
+          items: bulkRecordSchema(model, key),
+          description: `the records to create or update, each with its ${key}`,
+        },
+      },
+      ["records"],
+    ),
+    outputSchema: outputOf({ results: { type: "array", items: result } }, ["results"]),
+  }
+}
+
+/** One custom tool, as `tools/list` describes it: the manifest's input as written, with `confirm` added when it asks first. */
+export function customTool(tool: ManifestMcpTool): AppMcpTool {
+  const input = tool.input
+  return {
+    name: tool.name,
+    description: tool.description,
+    annotations: tool.read_only
+      ? READ_HINTS
+      : { destructiveHint: tool.destructive, idempotentHint: false, openWorldHint: false },
+    inputSchema: {
+      type: "object",
+      properties: { ...input.properties, ...(tool.confirm && { confirm: CONFIRM_PROPERTY }) },
+      required: [...input.required],
+      additionalProperties: false,
+    },
   }
 }
 
@@ -257,12 +335,13 @@ function toolsOfModel(model: ManifestMcpModel): AppMcpTool[] {
     ...(has("read") ? [listTool(model), getTool(model)] : []),
     ...(has("create") ? [createTool(model)] : []),
     ...(has("update") ? [updateTool(model)] : []),
+    ...(model.upsert_key !== undefined && has("create") && has("update") ? [bulkTool(model, model.upsert_key)] : []),
     ...(has("delete") ? [deleteTool(model)] : []),
     ...(has("publish") && model.versions ? [publishTool(model)] : []),
   ]
 }
 
-/** Every tool the app MCP would serve for `app`: `whoami` first, then each model's, in schema order. */
-export function appMcpTools(app: Pick<ManifestMcpApp, "models">): AppMcpTool[] {
-  return [WHOAMI, ...app.models.flatMap(toolsOfModel)]
+/** Every tool the app MCP would serve for `app`: `whoami` first, then each model's, then the custom tools, in schema order. */
+export function appMcpTools(app: Pick<ManifestMcpApp, "models" | "tools">): AppMcpTool[] {
+  return [WHOAMI, ...app.models.flatMap(toolsOfModel), ...(app.tools ?? []).map(customTool)]
 }
