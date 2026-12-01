@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useRef, useState } from "react"
 import type { CreatedMcpKey, McpKey, McpKeysApi, OAuthApi, OAuthGrant, SupatypeError } from "@supatype/client"
 import {
   CONNECTED_APPS_TEXT as TEXT,
@@ -50,25 +50,29 @@ function useList<T>(load: () => Called<T[]>, words: ListWords) {
   const [state, setState] = useState<ListState<T>>({ kind: "loading" })
   const [revokeError, setRevokeError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // `load` and `words` are fresh objects each render; the list reloads only on a retry, so the load reads them from here.
+  const latest = useRef({ load, words })
+  useEffect(() => {
+    latest.current = { load, words }
+  })
 
   useEffect(() => {
     let live = true
+    const { load: current, words: wording } = latest.current
     setState({ kind: "loading" })
-    load().then(
+    current().then(
       ({ data, error }) => {
         if (!live) return
-        setState(error === null ? { kind: "ready", items: data } : { kind: "failed", message: connectedAppsFailure(error, words.loadFailed) })
+        setState(error === null ? { kind: "ready", items: data } : { kind: "failed", message: connectedAppsFailure(error, wording.loadFailed) })
       },
       (thrown: unknown) => {
         reportThrown("ConnectedApps", thrown)
-        if (live) setState({ kind: "failed", message: words.loadFailed })
+        if (live) setState({ kind: "failed", message: wording.loadFailed })
       },
     )
     return () => {
       live = false
     }
-    // `load` is a fresh closure each render; the list reloads only on a retry.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt])
 
   const remove = useCallback(

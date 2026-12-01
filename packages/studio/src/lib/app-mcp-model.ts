@@ -31,14 +31,18 @@ export const isMcpModelEntry = isShape({
 /** A model entry as the server sends it. */
 export type McpModelEntry = typeof isMcpModelEntry extends (value: unknown) => value is infer T ? T : never
 
-/** The entry with every default the server leaves out filled in: the table as tool prefix, delete confirmed. */
+/**
+ * The entry with every default the server leaves out filled in, as the server reads them: the table as
+ * tool prefix, delete confirmed, and no key. A model with no key has tools, but its single-record ones
+ * refuse every call ("has no key, so a single record cannot be addressed").
+ */
 export function completeModel(entry: McpModelEntry): ManifestMcpModel {
   return {
     ...entry,
     schema: entry.schema ?? "public",
     description: entry.description ?? "",
-    tool_prefix: entry.tool_prefix ?? entry.table,
-    key: entry.key ?? ["id"],
+    tool_prefix: entry.tool_prefix !== undefined && entry.tool_prefix !== "" ? entry.tool_prefix : entry.table,
+    key: entry.key ?? [],
     confirm_delete: entry.confirm_delete ?? true,
   }
 }

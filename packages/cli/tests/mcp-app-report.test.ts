@@ -62,7 +62,8 @@ describe("the push line", () => {
   })
 
   it("warns above 40 tools, and not at 40", () => {
-    const five = (name: string): ManifestMcpModel => model(name, ["read", "create", "update", "delete", "publish"])
+    // publish is served only for a versioned model, as the server does.
+    const five = (name: string): ManifestMcpModel => ({ ...model(name, ["read", "create", "update", "delete", "publish"]), versions: true })
     // whoami plus 6 tools each: 6 models is 37, 7 is 43.
     const models = ["A", "B", "C", "D", "E", "F", "G"].map(five)
     expect(appMcpPushReport(app(...models.slice(0, 6)), "https://a.io").warnings).toEqual([])

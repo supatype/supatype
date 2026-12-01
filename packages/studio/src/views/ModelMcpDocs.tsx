@@ -48,9 +48,9 @@ function SchemaTable({ title, schema }: { title: string; schema: ToolInputSchema
   )
 }
 
-/** The hints a tool sets, as badges. */
+/** The hints a tool sets to true, as badges. */
 function Annotations({ tool }: { tool: AppMcpTool }): React.ReactElement {
-  const hints = Object.keys(tool.annotations)
+  const hints = Object.entries(tool.annotations).flatMap(([hint, value]) => (value === true ? [hint] : []))
   return <>{hints.map((hint) => <Badge key={hint} variant="blue">{hint}</Badge>)}</>
 }
 
@@ -79,11 +79,22 @@ function ToolCard({ tool, off }: { tool: AppMcpTool; off: boolean }): React.Reac
   )
 }
 
+/** Said above a keyless model's tools: the server lists them, but cannot act on one record. */
+function NoKeyNotice(): React.ReactElement {
+  return (
+    <Card className="px-4 py-3 text-sm text-muted-foreground">
+      This model has no key, so a single record cannot be addressed: the get, update, delete and publish tools refuse every call, and list
+      cannot be paged with a cursor. Give the model a primary key to use them.
+    </Card>
+  )
+}
+
 function ToolList({ entry, disabled }: { entry: McpModelEntry; disabled: DisabledOperations }): React.ReactElement {
   const model = completeModel(entry)
   const tools = appMcpTools({ models: [model] }).filter((tool) => tool.name !== "whoami")
   return (
     <>
+      {model.key.length === 0 ? <NoKeyNotice /> : null}
       {tools.map((tool) => (
         <ToolCard key={tool.name} tool={tool} off={isOperationOff(disabled, model.model, operationOf(tool, model.tool_prefix))} />
       ))}

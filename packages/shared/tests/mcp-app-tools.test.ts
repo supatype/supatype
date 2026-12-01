@@ -76,81 +76,134 @@ describe("which tools exist", () => {
 
   it("warns above 40 tools", () => {
     expect(APP_MCP_TOOL_WARNING_THRESHOLD).toBe(40)
+})
+
+  it("serves no publish tool for a model that is not versioned, whatever it exposes", () => {
+    expect(appMcpTools(app({ ...TASK, versions: false })).map((t) => t.name)).not.toContain("task_publish")
+  })
+
+  it("starts tool names with the table when the model has no prefix", () => {
+    expect(appMcpTools(app({ ...TASK, tool_prefix: "", operations: ["read"] })).map((t) => t.name)).toEqual(["whoami", "task_list", "task_get"])
+    expect(appMcpTools(app({ ...TASK, tool_prefix: "", table: "todos", operations: ["read"] })).map((t) => t.name)).toEqual(["whoami", "todos_list", "todos_get"])
   })
 })
+
+// Everything below is the app MCP server's own text and shapes (supatype-auth internal/mcp/appmcp:
+// schemas.go, output.go, tools.go, server.go). The server is authoritative, so each expectation is
+// copied from it and a change on either side has to change both.
 
 describe("annotations", () => {
-  it("marks reads read-only, updates idempotent and deletes destructive", () => {
-    expect(tool("task_list").annotations).toEqual({ readOnlyHint: true })
-    expect(tool("task_get").annotations).toEqual({ readOnlyHint: true })
-    expect(tool("task_create").annotations).toEqual({})
-    expect(tool("task_update").annotations).toEqual({ idempotentHint: true })
-    expect(tool("task_delete").annotations).toEqual({ destructiveHint: true })
-    expect(tool("task_publish").annotations).toEqual({})
-    expect(tool("whoami").annotations).toEqual({ readOnlyHint: true })
+  it("states what the server sets: read-only reads, idempotent updates, destructive deletes, and a closed world", () => {
+    expect(tool("task_list").annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
+    expect(tool("task_get").annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
+    expect(tool("task_create").annotations).toEqual({ destructiveHint: false, openWorldHint: false })
+    expect(tool("task_update").annotations).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
+    expect(tool("task_delete").annotations).toEqual({ destructiveHint: true, openWorldHint: false })
+    expect(tool("task_publish").annotations).toEqual({ destructiveHint: false, openWorldHint: false })
+    expect(tool("whoami").annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
   })
 })
 
-describe("paging and the output cap", () => {
-  it("offers a cursor next to offset, and says to prefer it for large models, how long it lasts and who it is bound to", () => {
-    const { cursor, offset } = tool("task_list").inputSchema.properties
-    expect(cursor?.type).toBe("string")
-    expect(cursor?.description).toContain("nextCursor")
-    expect(cursor?.description).toContain("15 minutes")
-    expect(cursor?.description).toContain("signed-in user and client")
-    expect(cursor?.description).toContain("not with offset")
-    expect(offset?.description).toContain("cursor")
+describe("descriptions", () => {
+  const D = "A to-do item that belongs to the signed-in user"
+
+  it("words each tool as the server does", () => {
+    expect(tool("task_list").description).toBe(`List Task records you can see, filtered, ordered and paged (limit 1 to 100). ${D}`)
+    expect(tool("task_get").description).toBe(`Get one Task record by its key. ${D}`)
+    expect(tool("task_create").description).toBe(`Create a Task record. ${D}`)
+    expect(tool("task_update").description).toBe(`Change fields of one Task record by its key. Give the key and at least one field. ${D}`)
+    expect(tool("task_delete").description).toBe(`Delete one Task record by its key. This cannot be undone. ${D}`)
+    expect(tool("task_publish").description).toBe(`Publish a Task record, making its latest draft live. ${D}`)
+    expect(tool("whoami").description).toBe(
+      "Who is signed in: the user's id and email, and what this connection may do. Call it to know whose data you are working with.",
+    )
   })
 
-  it("says what order does when none is given", () => {
-    expect(tool("task_list").inputSchema.properties["order"]?.description).toContain("key ascending")
-  })
-
-  it("states the output cap in bytes on list, get and the description of list", () => {
+  it("does not add a size note the server does not say", () => {
+    for (const name of ["task_list", "task_get"]) expect(tool(name).description).not.toContain("131072")
     expect(APP_MCP_MAX_OUTPUT_BYTES).toBe(131072)
-    for (const name of ["task_list", "task_get"]) expect(tool(name).description).toContain("131072 bytes")
-    expect(tool("task_list").description).toContain("truncated")
-    expect(tool("task_list").description).toContain("nextCursor")
-  })
-
-  it("does not state the cap on tools that do not read", () => {
-    expect(tool("task_create").description).not.toContain("131072")
   })
 })
 
-describe("filter hints", () => {
-  it("gives each filter property the field's description, then the operator hint", () => {
-    const filter = tool("task_list").inputSchema.properties["filter"]?.properties ?? {}
-    expect(filter["status"]?.description).toBe("open or done. Written <operator>.<value>, such as eq.open.")
+describe("list input", () => {
+  const props = () => tool("task_list").inputSchema.properties
+  const HINT = "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+
+  it("words filter, order, limit, offset and cursor as the server does", () => {
+    expect(tool("task_list").inputSchema.required).toBeUndefined()
+    expect(Object.keys(props())).toEqual(["filter", "order", "limit", "offset", "cursor"])
+    expect(props()["order"]).toEqual({ type: "string", description: "a field name with an optional .asc or .desc" })
+    expect(props()["limit"]).toEqual({ type: "integer", minimum: 1, maximum: 100, description: "records to return, 1 to 100. Default 20" })
+    expect(props()["offset"]).toEqual({ type: "integer", minimum: 0, description: "records to skip, for paging" })
+    expect(props()["cursor"]).toEqual({
+      type: "string",
+      description: "nextCursor from the previous answer, to get the records after it. Not with offset. Valid for 15 minutes, with the same filter and order",
+    })
+    expect(props()["filter"]).toMatchObject({
+      type: "object",
+      additionalProperties: false,
+      description: "field to filter on, as <operator>.<value>. Filters are combined with AND",
+    })
   })
 
-  it("gives a field with no description the operator hint alone", () => {
-    const filter = tool("task_list").inputSchema.properties["filter"]?.properties ?? {}
-    expect(filter["title"]?.description).toBe("Written <operator>.<value>, such as eq.open.")
+  it("filters on every exposed field, a field with a read rule included", () => {
+    expect(Object.keys(props()["filter"]?.properties ?? {})).toEqual(["id", "title", "status", "points", "tags", "meta", "done", "score"])
+  })
+
+  it("gives a field with no description the operator hint alone, naming the operators", () => {
+    const filter = props()["filter"]?.properties ?? {}
+    expect(filter["title"]).toEqual({ type: "string", description: HINT })
+  })
+
+  it("puts the field's description first, with a full stop added only when it has none", () => {
+    const described = { ...TASK, fields: [field("status", { description: "open or done" }), field("note", { description: "Free text." })] }
+    const filter = tool("task_list", [described]).inputSchema.properties["filter"]?.properties ?? {}
+    expect(filter["status"]?.description).toBe(`open or done. ${HINT}`)
+    expect(filter["note"]?.description).toBe(`Free text. ${HINT}`)
   })
 })
 
 describe("output schemas", () => {
   const outputOf = (name: string) => tool(name).outputSchema
 
-  it("describes get as { record: <row> }, the row holding one property per readable field with its description", () => {
+  it("describes get as { record: <row> } with no additionalProperties on the envelope", () => {
     const schema = outputOf("task_get")
-    expect(schema).toMatchObject({ type: "object", required: ["record"], additionalProperties: false })
-    const row = schema?.properties["record"]
-    expect(row?.type).toBe("object")
-    expect(Object.keys(row?.properties ?? {})).toEqual(["id", "title", "status", "points", "tags", "meta", "done"])
-    expect(row?.properties?.["status"]).toEqual({ type: "string", enum: ["open", "done"], description: "open or done" })
-    expect(row?.properties?.["points"]).toEqual({ type: "integer" })
+    expect(Object.keys(schema ?? {}).sort()).toEqual(["properties", "required", "type"])
+    expect(schema?.required).toEqual(["record"])
+    expect(Object.keys(schema?.properties ?? {})).toEqual(["record"])
+    expect(schema?.properties["record"]?.type).toBe("object")
   })
 
-  it("describes list as records, an optional count, nextCursor string or null, and the optional truncated, order and note", () => {
+  it("lists every exposed field in a row, each typed as the type or null, closed to others", () => {
+    const row = outputOf("task_get")?.properties["record"]
+    expect(row?.additionalProperties).toBe(false)
+    expect(Object.keys(row?.properties ?? {})).toEqual(["id", "title", "status", "points", "tags", "meta", "done", "score"])
+    expect(row?.properties?.["points"]).toEqual({ type: ["integer", "null"] })
+    expect(row?.properties?.["done"]).toEqual({ type: ["boolean", "null"] })
+    expect(row?.properties?.["score"]).toEqual({ type: ["number", "null"] })
+    expect(row?.properties?.["tags"]).toEqual({ type: ["array", "null"] })
+    expect(row?.properties?.["meta"]).toEqual({})
+  })
+
+  it("appends null to an enum and keeps the developer's description", () => {
+    const row = outputOf("task_get")?.properties["record"]
+    expect(row?.properties?.["status"]).toEqual({ type: ["string", "null"], enum: ["open", "done", null], description: "open or done" })
+  })
+
+  it("describes list as the server does", () => {
     const schema = outputOf("task_list")
+    expect(schema?.additionalProperties).toBeUndefined()
+    expect(schema?.required).toEqual(["records"])
     expect(Object.keys(schema?.properties ?? {})).toEqual(["records", "count", "nextCursor", "order", "truncated", "note"])
-    expect(schema?.required).toEqual(["records", "nextCursor"])
-    expect(schema?.properties["records"]).toMatchObject({ type: "array", items: { type: "object" } })
-    expect(Object.keys(schema?.properties["records"]?.items?.properties ?? {})).toContain("status")
-    expect(schema?.properties["nextCursor"]?.type).toEqual(["string", "null"])
-    expect(schema?.properties["truncated"]?.type).toBe("boolean")
+    expect(schema?.properties["records"]).toMatchObject({ type: "array", items: { type: "object", additionalProperties: false } })
+    expect(schema?.properties["count"]).toEqual({ type: "integer", description: "records matching the filter, ignoring limit and offset" })
+    expect(schema?.properties["nextCursor"]).toEqual({
+      type: ["string", "null"],
+      description: "pass as cursor for the next page, null when there is no more or the list cannot be continued with a cursor. Absent when the call used offset",
+    })
+    expect(schema?.properties["order"]).toEqual({ type: "string", description: "the order used, given when the call named none" })
+    expect(schema?.properties["truncated"]).toEqual({ type: "boolean", description: "true when records were left off to fit the size cap" })
+    expect(schema?.properties["note"]).toEqual({ type: "string", description: "present when the answer was cut or cannot be continued with a cursor" })
   })
 
   it("gives the other tools no output schema", () => {
@@ -159,60 +212,87 @@ describe("output schemas", () => {
 })
 
 describe("input schemas", () => {
-  it("types list from the model: a filter per readable column, order, limit 1 to 100, offset", () => {
-    const schema = tool("task_list").inputSchema
-    expect(schema.required).toBeUndefined()
-    expect(Object.keys(schema.properties)).toEqual(["filter", "order", "limit", "offset", "cursor"])
-    expect(schema.properties["limit"]).toMatchObject({ type: "integer", minimum: 1, maximum: 100 })
-    expect(schema.properties["offset"]).toMatchObject({ type: "integer", minimum: 0 })
-    expect(schema.properties["filter"]).toMatchObject({ type: "object", additionalProperties: false })
-    expect(Object.keys(schema.properties["filter"]?.properties ?? {})).toEqual(["id", "title", "status", "points", "tags", "meta", "done"])
+  it("asks get for the key only, described as the key", () => {
+    expect(tool("task_get").inputSchema).toEqual({
+      type: "object",
+      properties: { id: { type: "string", description: "the record's key" } },
+      required: ["id"],
+      additionalProperties: false,
+    })
   })
 
-  it("asks get for the key only", () => {
-    expect(tool("task_get").inputSchema).toMatchObject({ properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false })
-  })
-
-  it("types create from the writable fields, required where the model requires them", () => {
+  it("types create from the writable fields, required where the model requires them, with no array items", () => {
     const schema = tool("task_create").inputSchema
     expect(Object.keys(schema.properties)).toEqual(["title", "status", "points", "tags", "meta", "done", "score"])
     expect(schema.required).toEqual(["title", "status"])
     expect(schema.properties["status"]).toEqual({ type: "string", enum: ["open", "done"], description: "open or done" })
     expect(schema.properties["points"]).toEqual({ type: "integer" })
-    expect(schema.properties["tags"]).toEqual({ type: "array", items: { type: "string" } })
+    expect(schema.properties["tags"]).toEqual({ type: "array" })
     expect(schema.properties["done"]).toEqual({ type: "boolean" })
     expect(schema.properties["meta"]).toEqual({})
   })
 
-  it("asks update for the key and any writable field, none of them required", () => {
+  it("reads a Postgres type name as the server does: case and spaces ignored, _name and name[] arrays, double precision a number", () => {
+    const typed = (type: string) => tool("task_create", [{ ...TASK, fields: [field("v", { type })] }]).inputSchema.properties["v"]
+    expect(typed(" INT4 ")).toEqual({ type: "integer" })
+    expect(typed("_text")).toEqual({ type: "array" })
+    expect(typed("double precision")).toEqual({ type: "number" })
+    expect(typed("money")).toEqual({ type: "number" })
+    expect(typed("timestamptz")).toEqual({ type: "string" })
+    expect(typed("JSON")).toEqual({})
+  })
+
+  it("asks update for the key and the writable fields that are not the key, only the key required", () => {
     const schema = tool("task_update").inputSchema
     expect(Object.keys(schema.properties)).toEqual(["id", "title", "status", "points", "tags", "meta", "done", "score"])
     expect(schema.required).toEqual(["id"])
-    expect(tool("task_update").description).toContain("at least one field")
+  })
+
+  it("leaves a writable key column out of the update's fields, keeping it as the key", () => {
+    const chosen = { ...TASK, fields: [field("id", { type: "uuid", writable: true }), field("title")] }
+    const schema = tool("task_update", [chosen]).inputSchema
+    expect(Object.keys(schema.properties)).toEqual(["id", "title"])
+    expect(schema.properties["id"]).toEqual({ type: "string", description: "the record's key" })
+  })
+
+  it("keeps a key field's own description and enum", () => {
+    const keyed = { ...TASK, fields: [field("code", { enum: ["a", "b"], description: "the code" })], key: ["code"] }
+    expect(tool("task_get", [keyed]).inputSchema.properties["code"]).toEqual({ type: "string", enum: ["a", "b"], description: "the code" })
   })
 
   it("asks delete to confirm unless the model lifts it", () => {
-    expect(tool("task_delete").inputSchema).toMatchObject({ properties: { id: {}, confirm: { type: "boolean" } }, required: ["id", "confirm"] })
+    expect(tool("task_delete").inputSchema.properties["confirm"]).toEqual({ type: "boolean", description: "must be true: deleting cannot be undone" })
+    expect(tool("task_delete").inputSchema.required).toEqual(["id", "confirm"])
     const lifted = tool("task_delete", [{ ...TASK, confirm_delete: false }])
     expect(Object.keys(lifted.inputSchema.properties)).toEqual(["id"])
     expect(lifted.inputSchema.required).toEqual(["id"])
   })
 
   it("asks publish for the key and optional locales", () => {
-    expect(tool("task_publish").inputSchema).toMatchObject({
-      properties: { id: {}, locales: { type: "array", items: { type: "string" } } },
+    expect(tool("task_publish").inputSchema).toEqual({
+      type: "object",
+      properties: {
+        id: { type: "string", description: "the record's key" },
+        locales: { type: "array", items: { type: "string" }, description: "the locales to publish. Default all" },
+      },
       required: ["id"],
+      additionalProperties: false,
     })
   })
 
-  it("leaves out a key the fields do not hold rather than guessing its type", () => {
+  it("types a key the fields do not hold as a string", () => {
     const keyless = { ...TASK, fields: [field("title")], operations: ["read"] as ManifestMcpModel["operations"] }
-    expect(tool("task_get", [keyless]).inputSchema.properties["id"]).toEqual({ type: "string" })
+    expect(tool("task_get", [keyless]).inputSchema.properties["id"]).toEqual({ type: "string", description: "the record's key" })
   })
+})
 
-  it("describes each tool for the agent from the developer's own words", () => {
-    expect(tool("task_list").description).toMatch(/^List Task records. A to-do item that belongs to the signed-in user /)
-    expect(tool("task_create").description).toBe("Create a Task. A to-do item that belongs to the signed-in user")
-    expect(tool("whoami").description).toContain("signed-in user")
+describe("a model with no key", () => {
+  const NOKEY: ManifestMcpModel = { ...TASK, key: [] }
+
+  it("still serves its tools as the server does, with no key property and nothing required; the server refuses the single-record calls", () => {
+    expect(tool("task_get", [NOKEY]).inputSchema).toEqual({ type: "object", properties: {}, additionalProperties: false })
+    expect(tool("task_delete", [{ ...NOKEY, confirm_delete: false }]).inputSchema.required).toBeUndefined()
+    expect(tool("task_update", [NOKEY]).inputSchema.required).toBeUndefined()
+    expect(tool("task_list", [NOKEY]).inputSchema.properties["cursor"]).toBeDefined()
   })
 })

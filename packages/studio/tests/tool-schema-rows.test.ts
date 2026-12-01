@@ -10,6 +10,7 @@ const schema: ToolInputSchema = {
     filter: { type: "object", properties: { title: { type: "string", description: "The title." } } },
     records: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } },
     nextCursor: { type: ["string", "null"] },
+    state: { type: ["string", "null"], enum: ["open", null] },
   },
   required: ["status"],
   additionalProperties: false,
@@ -22,6 +23,7 @@ describe("a tool schema as table rows", () => {
   it("states a type with its enum values, and a type that can be null", () => {
     expect(row("status")?.type).toBe("string: open, done")
     expect(row("nextCursor")?.type).toBe("string or null")
+    expect(row("state")?.type).toBe("string or null: open, null")
   })
 
   it("marks only what the schema requires", () => {

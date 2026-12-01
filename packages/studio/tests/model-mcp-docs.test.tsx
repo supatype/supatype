@@ -18,7 +18,7 @@ const FIELDS = [
   { name: "status", type: "text", readable: true, writable: true, required: true, enum: ["open", "done"], description: "open, done or archived" },
 ]
 
-const TASK = { model: "Task", table: "task", tool_prefix: "task", description: "A to-do item", operations: ["read", "create", "delete"], fields: FIELDS, versions: false }
+const TASK = { model: "Task", table: "task", tool_prefix: "task", key: ["id"], description: "A to-do item", operations: ["read", "create", "delete"], fields: FIELDS, versions: false }
 
 function config(over: Record<string, unknown> = {}): unknown {
   return { enabled: true, consent_url: null, models: [TASK], disabled_operations: {}, ...over }
@@ -64,9 +64,10 @@ describe("the model's app MCP tab", () => {
 
   it("shows a tool's description and hints", async () => {
     await render(config())
-    expect(text()).toContain("List Task records. A to-do item")
+    expect(text()).toContain("List Task records you can see, filtered, ordered and paged (limit 1 to 100). A to-do item")
     expect(text()).toContain("readOnlyHint")
     expect(text()).toContain("destructiveHint")
+    expect(text()).not.toContain("openWorldHint")
   })
 
   it("shows the field description and the enum in the input schema", async () => {
@@ -104,6 +105,19 @@ describe("the model's app MCP tab", () => {
   it("marks every tool when the whole app is switched off", async () => {
     await render(config({ disabled_operations: { "*": "all" } }))
     expect((text().match(/Switched off/g) ?? []).length).toBe(4)
+  })
+
+  it("says single-record tools cannot be used when the model has no key, and lists them as the server does", async () => {
+    const { key: _key, ...keyless } = TASK
+    await render(config({ models: [{ ...keyless, operations: ["read", "update", "delete"] }] }))
+    expect(text()).toContain("has no key")
+    expect(text()).toContain("cannot be addressed")
+    for (const name of ["task_list", "task_get", "task_update", "task_delete"]) expect(text()).toContain(name)
+  })
+
+  it("does not say it for a model with a key", async () => {
+    await render(config())
+    expect(text()).not.toContain("has no key")
   })
 
   it("says so when the model has no mcp block", async () => {

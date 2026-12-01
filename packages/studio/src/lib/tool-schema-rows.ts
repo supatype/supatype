@@ -13,7 +13,7 @@ const MAX_DEPTH = 3
 
 function typeOf(property: ToolProperty): string {
   const base = Array.isArray(property.type) ? property.type.join(" or ") : (property.type ?? "any")
-  return property.enum === undefined ? base : `${base}: ${property.enum.join(", ")}`
+  return property.enum === undefined ? base : `${base}: ${property.enum.map((value) => value ?? "null").join(", ")}`
 }
 
 function bounds(property: ToolProperty): string {

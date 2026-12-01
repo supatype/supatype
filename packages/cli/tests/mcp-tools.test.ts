@@ -152,7 +152,7 @@ export type Note = Model<{ id: UUID; body: string }, { access: { read: LoggedIn 
     const list = preview.tools.find((tool) => tool.name === "task_list")
     expect(Object.keys(list?.inputSchema.properties ?? {})).toContain("cursor")
     expect(Object.keys(list?.outputSchema?.properties ?? {})).toContain("nextCursor")
-    expect(list?.outputSchema?.properties["records"]?.items?.properties?.["title"]).toEqual({ type: "string" })
+    expect(list?.outputSchema?.properties["records"]?.items?.properties?.["title"]).toEqual({ type: ["string", "null"] })
     expect(preview.models).toEqual([{ model: "Task", toolPrefix: "task", operations: ["read", "create"], fields: ["id", "owner_id", "title"] }])
     expect(preview.warnings).toEqual([])
     expect(preview.tools.find((tool) => tool.name === "task_create")?.inputSchema.required).toEqual(["title"])
