@@ -28,6 +28,9 @@ Ships with schema engine v0.12.0, server v2.9.0 and Postgres 17.2.18.
 
 ### Bug Fixes
 
+* **push:** a push to the project's own self-host compose stack ends with the app MCP line, such as
+  `App MCP: on at http://localhost:18477/mcp/v1, 1 model, 6 tools`, and the missing consent page
+  warning, as every other push does. Before, it printed neither.
 * **self-host:** stacks run `supatype/postgres` 17.2.18. Studio's SQL runner can schedule, list and
   remove its own `pg_cron` jobs, where before it failed with `permission denied for schema cron`.
   `net.http_post` calls from a stack whose database is not named `postgres` are sent, where before

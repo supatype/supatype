@@ -54,9 +54,17 @@ export function projectStackUrl(
 ): string | undefined {
   if (!isProjectDatabase(cwd, config, databaseUrl)) return undefined
   if (resolveRuntimeProvider(config) !== "docker") return serverBaseUrl(config, cwd)?.replace(/\/$/, "")
-  // With none in `.env`, the port the compose file falls back to (0.9.1 release test FF1): a
-  // self-host `.env` from the VM guide names none, and its stack got no buckets and no Studio link.
-  // Only this project's stack on it counts, so another project's default gateway is never used.
+  return composeStackUrl(cwd, config)
+}
+
+/**
+ * The gateway of the project's own compose stack, when that stack publishes the project's Kong port.
+ *
+ * With none in `.env`, the port the compose file falls back to (0.9.1 release test FF1): a
+ * self-host `.env` from the VM guide names none, and its stack got no buckets and no Studio link.
+ * Only this project's stack on it counts, so another project's default gateway is never used.
+ */
+export function composeStackUrl(cwd: string, config: SupatypeProjectConfig): string | undefined {
   const kongPort = composeKongHostPort(cwd)
   if (!portHeldByComposeProject(kongPort, localStackComposeProject(cwd, config.project.name))) return undefined
   return `http://localhost:${kongPort}`

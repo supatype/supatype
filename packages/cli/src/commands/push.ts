@@ -21,7 +21,7 @@ import {
   resolveRuntimeProvider,
   schemaPathFromProject,
 } from "../project-config.js"
-import { isProjectDatabase, projectStackUrl, stackStudioUrl } from "../local-stack.js"
+import { composeStackUrl, isProjectDatabase, projectStackUrl, stackStudioUrl } from "../local-stack.js"
 import { byoPreflight } from "../byo-preflight.js"
 import { devApiKeys, shellServiceRoleKey } from "../dev-api-keys.js"
 import { ensureEngine, engineRequest, type DiffResult } from "../engine-client.js"
@@ -282,8 +282,20 @@ async function pushDocker(cwd: string, config: SupatypeProjectConfig, run: PushR
     dockerAdoptionSteps(cwd, config),
     { yes: run.yes, retry: "supatype push" },
   )
+  await reportDockerAppMcp(cwd, config)
   // Ends as a push to any other target does when a step after the schema failed (issue 301).
   reportLocalPush({ mode: "local", environment: "local" }, undefined, stepFailed === true)
+}
+
+/**
+ * The app MCP line a push to the project's compose stack ends with, as every other push does, read
+ * from the manifest that push just wrote. Nothing when it wrote none.
+ */
+export async function reportDockerAppMcp(cwd: string, config: SupatypeProjectConfig): Promise<void> {
+  const app = readPushedMcpApp(cwd)
+  if (app === undefined) return
+  printAppMcpPush(app, composeStackUrl(cwd, config))
+  await warnOnMissingConsentPage(config)
 }
 
 /** How this push was asked to treat what needs a person's say. */
