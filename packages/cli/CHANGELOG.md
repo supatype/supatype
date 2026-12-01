@@ -3,6 +3,36 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.13.0 (2026-12-01)
+
+Ships with schema engine v0.12.0, server v2.9.0 and Postgres 17.2.18.
+
+### Features
+
+* **mcp:** app MCP phase 2, with server v2.9.0. `_list` results carry hints on each field and page
+  with a signed `cursor` that expires after 15 minutes, every tool declares its output schema, and
+  a result is capped at 131072 bytes. A client can identify itself with a metadata document URL
+  instead of registering. Per-project call limits come from `mcp.app.limits` in
+  `supatype.config.ts`, which push validates and reports.
+* **studio:** API > MCP shows the app MCP endpoint, the approval page and every exposed model. A
+  switch per model and operation turns tools off at run time without a push, and connected OAuth
+  clients can be revoked. Each model gains an "App MCP" tab listing its tools with their input and
+  output schemas. The Connect modal's MCP tab is the Studio MCP, and a new "Your users" tab hands
+  out the app MCP for Claude Code, Cursor and Claude Desktop.
+* **react:** `<ConnectedApps />` lets an end user list and revoke their connected agents and MCP
+  API keys, and create a key, which is shown once.
+* **client, react, vue, svelte, solid:** the consent screen shows a client identified by a
+  metadata document by its host. The Unverified badge stays for self-registered clients only.
+* **mcp:** the app MCP tool list is derived in one place, `@supatype/shared/mcp-app-tools`, so
+  `preview_app_mcp` and Studio list exactly the tools the server serves.
+
+### Bug Fixes
+
+* **self-host:** stacks run `supatype/postgres` 17.2.18. Studio's SQL runner can schedule, list and
+  remove its own `pg_cron` jobs, where before it failed with `permission denied for schema cron`.
+  `net.http_post` calls from a stack whose database is not named `postgres` are sent, where before
+  they stayed queued forever.
+
 ## 0.12.1 (2026-11-30)
 
 Ships with schema engine v0.12.0 and server v2.8.0.

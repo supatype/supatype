@@ -6,8 +6,8 @@
   },
   "server": {
     "image": "supatype/server",
-    "tag": "v2.8.0",
-    "commit": "ff50ffb59de22a4ecb7f5666ed9f217cfe225df1"
+    "tag": "v2.9.0",
+    "commit": "15568941990259d8083620294325edb4ebd320ff"
   },
   "postgres": {
     "image": "supatype/postgres",
