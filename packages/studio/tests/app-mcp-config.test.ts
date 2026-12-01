@@ -71,12 +71,16 @@ describe("what the page sends", () => {
 })
 
 describe("the config the server answers", () => {
-  const ok = { enabled: true, models: [{ model: "Task", operations: ["read"] }], disabled_operations: { Task: ["read"], "*": "all" } }
+  const task = { model: "Task", table: "task", operations: ["read"], fields: [], versions: false }
+  const ok = { enabled: true, consent_url: null, models: [task], disabled_operations: { Task: ["read"], "*": "all" } }
 
-  it("accepts the contract's shape, with or without a consent url", () => {
+  it("accepts the contract's shape, with a consent url or none", () => {
     expect(isMcpConfig(ok)).toBe(true)
     expect(isMcpConfig({ ...ok, consent_url: "https://app.acme.com/oauth/consent" })).toBe(true)
-    expect(isMcpConfig({ ...ok, consent_url: null })).toBe(true)
+  })
+
+  it("refuses a model that is only a name and its operations", () => {
+    expect(isMcpConfig({ ...ok, models: [{ model: "Task", operations: ["read"] }] })).toBe(false)
   })
 
   it("refuses a disabled value that is neither a list nor all", () => {

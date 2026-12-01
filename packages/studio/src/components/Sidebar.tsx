@@ -297,6 +297,7 @@ export function getPageTitle(path: string, config: AdminConfig, hostSections: re
       if (path.endsWith("/versions")) return "Version History"
       if (path.endsWith("/api")) return `${model.label}, REST API`
       if (path.endsWith("/graphql")) return `${model.label}, GraphQL`
+      if (path.endsWith("/mcp")) return `${model.label}, App MCP`
       if (path.endsWith("/cache")) return `${model.label}, Cache`
       if (path.match(/\/models\/[^/]+\/[^/]+$/)) return `Edit ${model.label}`
       return model.labelPlural
@@ -366,6 +367,7 @@ export function getPageBreadcrumbs(path: string, config: AdminConfig, hostSectio
       if (path.endsWith("/versions")) return ["Models", model.labelPlural, "Version History"]
       if (path.endsWith("/api")) return ["Models", model.labelPlural, "REST API"]
       if (path.endsWith("/graphql")) return ["Models", model.labelPlural, "GraphQL"]
+      if (path.endsWith("/mcp")) return ["Models", model.labelPlural, "App MCP"]
       if (path.endsWith("/cache")) return ["Models", model.labelPlural, "Cache"]
       if (path.match(/\/models\/[^/]+\/[^/]+$/)) return ["Models", model.labelPlural, `Edit ${model.label}`]
       return ["Models", model.labelPlural]

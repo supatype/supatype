@@ -1,5 +1,6 @@
-import { isArrayOf, isBoolean, isRecordOf, isShape, isString, nullable, optional } from "./json.js"
+import { isArrayOf, isBoolean, isRecordOf, isShape, isString, nullable } from "./json.js"
 import type { Guard } from "./json.js"
+import { isMcpModelEntry, type McpModelEntry } from "./app-mcp-model.js"
 
 /**
  * `GET/PATCH /admin/v1/config/mcp`: the narrow-only runtime switch for the app MCP.
@@ -24,9 +25,9 @@ export interface McpModelDeclaration {
 
 export interface McpConfig {
   enabled: boolean
-  models: McpModelDeclaration[]
+  models: McpModelEntry[]
   disabled_operations: DisabledOperations
-  consent_url?: string | null | undefined
+  consent_url: string | null
 }
 
 const isAll: Guard<"all"> = (value): value is "all" => value === "all"
@@ -37,9 +38,9 @@ const isDisabledOperations: Guard<DisabledOperations> = isRecordOf(isDisabledVal
 
 export const isMcpConfig: Guard<McpConfig> = isShape({
   enabled: isBoolean,
-  models: isArrayOf(isShape({ model: isString, operations: isArrayOf(isString) })),
+  models: isArrayOf(isMcpModelEntry),
   disabled_operations: isDisabledOperations,
-  consent_url: optional(nullable(isString)),
+  consent_url: nullable(isString),
 })
 
 /** True when `op` of `model` is switched off, by itself, by its model or by the whole app. */

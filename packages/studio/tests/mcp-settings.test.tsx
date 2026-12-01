@@ -16,11 +16,14 @@ import { testClient } from "./support.js"
 const CLIENT = testClient({ url: "http://localhost:8000/studio/proxy", token: "token" })
 const API = "https://api.acme.com"
 
+const ID = { name: "id", type: "uuid", readable: true, writable: false, required: false, enum: null, description: null }
+
 const CONFIG = {
   enabled: true,
+  consent_url: null,
   models: [
-    { model: "Task", operations: ["read", "create", "update", "delete"] },
-    { model: "Note", operations: ["read"] },
+    { model: "Task", table: "task", fields: [ID], versions: false, operations: ["read", "create", "update", "delete"] },
+    { model: "Note", table: "note", fields: [ID], versions: false, operations: ["read"] },
   ],
   disabled_operations: {},
 }

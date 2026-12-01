@@ -185,6 +185,7 @@ function getTertiaryGroups(path: string): NavGroup[] | null {
               !p.startsWith(base + "/data") &&
               !p.startsWith(base + "/api") &&
               !p.startsWith(base + "/graphql") &&
+              !p.startsWith(base + "/mcp") &&
               !p.startsWith(base + "/cache")),
         },
         {
@@ -211,6 +212,11 @@ function getTertiaryGroups(path: string): NavGroup[] | null {
           label: "GraphQL",
           href: `${base}/graphql`,
           activeWhen: (p) => p === `${base}/graphql`,
+        },
+        {
+          label: "App MCP",
+          href: `${base}/mcp`,
+          activeWhen: (p) => p === `${base}/mcp`,
         },
         {
           label: "Cache",
