@@ -13,6 +13,9 @@ COPY packages/types/ packages/types/
 COPY packages/common/ packages/common/
 COPY packages/ui/ packages/ui/
 COPY packages/react/ packages/react/
+# @supatype/shared: the model MCP docs tab imports its app tool statement. It is resolved from
+# its built dist (package.json exports), which the filtered build below produces first.
+COPY packages/shared/ packages/shared/
 RUN corepack enable pnpm && pnpm install --frozen-lockfile --filter "@supatype/studio..."
 RUN pnpm --filter "@supatype/studio..." build
 
