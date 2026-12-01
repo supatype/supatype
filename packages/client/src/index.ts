@@ -109,6 +109,7 @@ export type {
   OAuthAuthorizationLookup,
   OAuthClientInfo,
   OAuthGrant,
+  OAuthRegistrationType,
 } from "./auth-oauth.js"
 export { onIdentityChange, type IdentitySource } from "./identity.js"
 export { QueryBuilder, MutationBuilder, type HeadersProvider, type RequestTransport, type UnauthorizedHandler } from "./query.js"

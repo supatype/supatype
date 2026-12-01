@@ -2,29 +2,42 @@
  * The tools the app MCP serves for an `mcp_app` manifest entry (app MCP plan 3.3): one set per
  * exposed model, each input schema typed from the model's exposed fields, and `whoami`.
  *
+ * Browser-safe (types only, no Node imports), so Studio's model MCP docs tab imports it too, from
+ * `@supatype/shared/mcp-app-tools`.
+ *
  * `push` counts these to say how many tools the server will hold, and the developer MCP's
  * `preview_app_mcp` returns them from the local schema, so a coding agent can check what the app's
  * users' agents will see before anything is pushed. The server builds its own list from the same
  * manifest entry; this one is the CLI's statement of it.
  */
-import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "@supatype/shared"
+import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "./manifest-maps.js"
 
 /** `push` warns when the project's tool count passes this (plan decision A4). */
 export const APP_MCP_TOOL_WARNING_THRESHOLD = 40
 
-/** One property of a tool's input schema: the JSON Schema the app MCP states for a field. */
+/**
+ * The largest answer, in bytes of JSON, any app MCP tool returns (contract 8.2). A phase 2 server
+ * constant; `_list` drops whole records from the end to fit, any other tool answers with an error.
+ */
+export const APP_MCP_MAX_OUTPUT_BYTES = 131072
+
+/** How long a `_list` cursor lasts, in the words the tool descriptions use (contract 8.3: 900 seconds). */
+const CURSOR_LIFETIME = "15 minutes"
+
+/** One property of a tool's input or output schema: the JSON Schema the app MCP states for a field. */
 export interface ToolProperty {
-  type?: string
+  type?: string | string[]
   enum?: string[]
   description?: string
   items?: ToolProperty
   minimum?: number
   maximum?: number
   properties?: Record<string, ToolProperty>
+  required?: string[]
   additionalProperties?: false
 }
 
-/** A tool's input schema: an object of named properties. */
+/** A tool's input or output schema: an object of named properties. */
 export interface ToolInputSchema {
   type: "object"
   properties: Record<string, ToolProperty>
@@ -45,6 +58,8 @@ export interface AppMcpTool {
   description: string
   annotations: ToolAnnotations
   inputSchema: ToolInputSchema
+  /** Declared for `_get` and `_list`, which answer with structured content as well as text. */
+  outputSchema?: ToolInputSchema
 }
 
 const INTEGER_TYPES = new Set(["int2", "int4", "int8", "smallint", "integer", "bigint", "serial", "bigserial"])
@@ -87,34 +102,63 @@ function keyProperties(model: ManifestMcpModel): Record<string, ToolProperty> {
   )
 }
 
+const FILTER_HINT = "Written <operator>.<value>, such as eq.open."
+
+/** A filter property: the field's own description, then how to write a condition. */
+function filterProperty(field: ManifestMcpField): ToolProperty {
+  const own = field.description === null ? "" : `${field.description}. `
+  return { type: "string", description: `${own}${FILTER_HINT}` }
+}
+
+/** One row as a read returns it: a property per readable field, built as a write input is. */
+function rowSchema(model: ManifestMcpModel): ToolProperty {
+  return { type: "object", properties: propertiesOf(model.fields.filter((field) => field.readable)) }
+}
+
+const CAP_NOTE = `An answer is capped at ${APP_MCP_MAX_OUTPUT_BYTES} bytes.`
+
 function listTool(model: ManifestMcpModel): AppMcpTool {
   const readable = model.fields.filter((field) => field.readable)
   const filter: ToolProperty = {
     type: "object",
     description: "A column to its condition, written <operator>.<value>, such as eq.open. Operators: eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd.",
-    properties: Object.fromEntries(readable.map((field) => [field.name, { type: "string" }])),
+    properties: Object.fromEntries(readable.map((field) => [field.name, filterProperty(field)])),
     additionalProperties: false,
   }
   const properties: Record<string, ToolProperty> = {
     filter,
-    order: { type: "string", description: "A field name with an optional .asc or .desc" },
+    order: { type: "string", description: "A field name with an optional .asc or .desc. With none, the key ascending is used." },
     limit: { type: "integer", minimum: 1, maximum: 100 },
-    offset: { type: "integer", minimum: 0 },
+    offset: { type: "integer", minimum: 0, description: "Skip this many records. For a large model, page with cursor instead." },
+    cursor: {
+      type: "string",
+      description: `The nextCursor of a previous answer, to get the page after it. Prefer it to offset for large models, and send it with the same filter and order, not with offset. It lasts ${CURSOR_LIFETIME} and works only for the signed-in user and client it was issued to.`,
+    },
+  }
+  const output: Record<string, ToolProperty> = {
+    records: { type: "array", items: rowSchema(model) },
+    count: { type: "integer" },
+    nextCursor: { type: ["string", "null"], description: "Pass as cursor for the next page. Null when there are no more records. Absent when offset was used." },
+    order: { type: "string", description: "The order used, such as id.asc, when none was asked for." },
+    truncated: { type: "boolean", description: "True when records were dropped from the end to fit the output cap." },
+    note: { type: "string" },
   }
   return {
     name: `${model.tool_prefix}_list`,
-    description: `List ${model.model} records. ${model.description}`,
+    description: `List ${model.model} records. ${model.description} ${CAP_NOTE} If it is cut, truncated is true: lower limit, narrow the filter, or page with nextCursor.`,
     annotations: { readOnlyHint: true },
     inputSchema: schemaOf(properties),
+    outputSchema: schemaOf(output, ["records", "nextCursor"]),
   }
 }
 
 function getTool(model: ManifestMcpModel): AppMcpTool {
   return {
     name: `${model.tool_prefix}_get`,
-    description: `Get one ${model.model} by its key. ${model.description}`,
+    description: `Get one ${model.model} by its key. ${model.description} ${CAP_NOTE}`,
     annotations: { readOnlyHint: true },
     inputSchema: schemaOf(keyProperties(model), model.key),
+    outputSchema: schemaOf({ record: rowSchema(model) }, ["record"]),
   }
 }
 

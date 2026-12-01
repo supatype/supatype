@@ -1049,6 +1049,9 @@ importers:
       '@supatype/react':
         specifier: workspace:*
         version: link:../react
+      '@supatype/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@supatype/ui':
         specifier: workspace:*
         version: link:../ui

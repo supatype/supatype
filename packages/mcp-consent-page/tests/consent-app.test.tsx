@@ -121,6 +121,17 @@ describe("ConsentApp", () => {
   })
 })
 
+describe("ConsentApp with a metadata document client", () => {
+  it("shows the host of the client_id as its identity and no Unverified badge", async () => {
+    const client = { id: "https://agent.example.org/client.json", name: "Example Agent", verified: false, registration_type: "metadata_document" }
+    vi.stubGlobal("fetch", vi.fn(async () => json({ ...DETAILS, client })))
+    const view = await mount(<ConsentApp client={clientFor(SESSION)} page={PAGE} appName="Acme Tasks" />)
+    const text = view.textContent ?? ""
+    expect(text).toContain("Identified by agent.example.org")
+    expect(text).not.toContain("Unverified")
+  })
+})
+
 describe("ConsentApp signed out", () => {
   it("offers every method the project has on: password, a magic link and each provider", async () => {
     const fetch = projectFetch({ external: { email: true, github: true, google: true, phone: true, discord: false } })

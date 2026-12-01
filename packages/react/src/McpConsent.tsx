@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore 
 import type { OAuthApi, OAuthAuthorization } from "@supatype/client"
 import {
   CONSENT_TEXT,
+  clientIdentity,
   consentHeadline,
   createConsentController,
   describeScopes,
@@ -103,10 +104,17 @@ function Ask(props: { authorization: OAuthAuthorization; serverName: string; onA
   const { authorization, serverName, onAnswer } = props
   const { client, redirectUri } = authorization
   const headline = consentHeadline(authorization, serverName)
+  const identity = clientIdentity(client)
   return (
     <>
       <h1 className={HEADING}>{headline.client + headline.rest}</h1>
-      {!client.verified && (
+      {identity.host !== null && (
+        <p className={MUTED}>
+          {CONSENT_TEXT.identifiedIntro}<strong className="text-base text-neutral-900 dark:text-neutral-100">{identity.host}</strong>
+          {CONSENT_TEXT.identifiedNote}
+        </p>
+      )}
+      {identity.unverified && (
         <p className={MUTED}>
           <Badge variant="warning">{CONSENT_TEXT.unverifiedBadge}</Badge>
           {CONSENT_TEXT.unverifiedNote}

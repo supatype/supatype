@@ -228,9 +228,9 @@ The web forms are plain, unstyled markup: pass `className` and `labels` to fit y
 
 <h3 id="mcp-consent-screens">MCP approval screen</h3>
 
-When an agent connects to your [app MCP](/docs/mcp.html#app), a person approves it on a page of yours. `McpConsent` is that screen for React (`@supatype/react`), Vue, Svelte and Solid. All four say the same thing: who is asking, the address the browser returns to with its host in bold, an **Unverified** badge for an app that registered itself, the access in words (*Read your data*, *Read and change your data*), then Approve and Deny. They sign the person in first through the sign-in you give them, and send the browser where the auth server says once it is answered.
+When an agent connects to your [app MCP](/docs/mcp.html#app), a person approves it on a page of yours. `McpConsent` is that screen for React (`@supatype/react`), Vue, Svelte and Solid. All four say the same thing: who is asking, the address the browser returns to with its host in bold, an **Unverified** badge for an app that registered itself (an app that is identified by an address it publishes is shown by that address's host instead, with no badge), the access in words (*Read your data*, *Read and change your data*), then Approve and Deny. They sign the person in first through the sign-in you give them, and send the browser where the auth server says once it is answered.
 
-The Vue, Svelte and Solid screens are unstyled: semantic markup under stable class names (`supatype-mcp-consent`, with `__title`, `__client`, `__badge`, `__scopes`, `__host`, `__address`, `__actions`, `__approve`, `__deny`, `__error`) and no inline styles, so they work under a strict Content Security Policy. Style them with your own CSS. Each takes `request` (`auth.oauth` from the client, the `authorizationId` the auth server put in the page's address, and the `serverName` to show), `auth` (`state` is `"loading"`, `"signed-out"` or `"signed-in"`, and an optional `onSignOut`) and `options.navigate` for where the browser goes, which is `window.location.assign` by default.
+The Vue, Svelte and Solid screens are unstyled: semantic markup under stable class names (`supatype-mcp-consent`, with `__title`, `__client`, `__badge`, `__identified`, `__identified-host`, `__scopes`, `__host`, `__address`, `__actions`, `__approve`, `__deny`, `__error`) and no inline styles, so they work under a strict Content Security Policy. Style them with your own CSS. Each takes `request` (`auth.oauth` from the client, the `authorizationId` the auth server put in the page's address, and the `serverName` to show), `auth` (`state` is `"loading"`, `"signed-out"` or `"signed-in"`, and an optional `onSignOut`) and `options.navigate` for where the browser goes, which is `window.location.assign` by default.
 
 <h3 id="mcp-consent-vue">McpConsent in Vue</h3>
 
@@ -344,6 +344,21 @@ A page of your own does three things: it reads the approval request the auth ser
 <h3 id="mcp-grants">Connected agents</h3>
 
 A signed-in user can list the agents they have approved and cut one off. `auth.oauth.listGrants()` returns them and `auth.oauth.revokeGrant(clientId)` removes one. A revoked agent holds a token for at most 10 more minutes, and its refresh token stops working at once.
+
+<h3 id="mcp-connected-apps">Connected apps in your app</h3>
+
+In a React app, `<ConnectedApps />` from `@supatype/react` is the screen for both lists. It shows the agents the signed-in user has approved, with the access each has and when it was approved, and a Revoke button for each. Under it, the user's API keys, with their access, when each was made and last used, and Revoke. A user can make a new key there by naming it and choosing whether it can only read or also change data. The key is shown once, with a Copy button and a warning that it will not be shown again. Each list has its own loading, empty and error state, so one failing does not hide the other. Put it on a settings page inside a `<SupatypeProvider>`:
+
+```tsx title="Settings.tsx"
+// docs:no-check (a fragment: SupatypeProvider is already around your app)
+import { ConnectedApps } from "@supatype/react"
+
+export function Settings() {
+  return <ConnectedApps />
+}
+```
+
+Outside a provider, pass the client's auth object: `<ConnectedApps api={client.auth} />`. Only the React package has it for now. In another framework, build the same page on `auth.oauth.listGrants()`, `auth.oauth.revokeGrant()` and `auth.mcpKeys`.
 
 <h3 id="mcp-user-keys">Per-user keys</h3>
 

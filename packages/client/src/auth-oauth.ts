@@ -24,6 +24,12 @@ export type UserCallResult = { body: unknown; error: null } | { body: null; erro
 /** One request to the auth server as the signed-in user. `path` is under the auth address. */
 export type UserCall = (path: string, init?: { method?: string; body?: unknown }) => Promise<UserCallResult>
 
+/**
+ * How a client came to be known to the auth server: it is identified by an HTTPS URL it publishes
+ * (`metadata_document`), it registered itself (`dynamic`), or an administrator registered it (`manual`).
+ */
+export type OAuthRegistrationType = "metadata_document" | "dynamic" | "manual"
+
 /** The app asking to connect, as the auth server's consent route describes it. */
 export interface OAuthClientInfo {
   id: string
@@ -32,6 +38,8 @@ export interface OAuthClientInfo {
   logoUri: string
   /** False for a client that registered itself; true for one an administrator registered. */
   verified: boolean
+  /** How the client is known. Absent when the auth server is older than the field. */
+  registrationType?: OAuthRegistrationType
 }
 
 /** A request waiting for the user's answer. */
@@ -90,6 +98,7 @@ const isClientBody = isShape({
   uri: optional(isString),
   logo_uri: optional(isString),
   verified: optional(isBoolean),
+  registration_type: optional(isString),
 })
 
 const isDetailsBody = isShape({
@@ -136,15 +145,31 @@ function text(source: Record<string, unknown> | undefined, key: string): string 
   return typeof value === "string" ? value : ""
 }
 
-/** The client a body names, with every field present. */
+const REGISTRATION_TYPES: readonly OAuthRegistrationType[] = ["metadata_document", "dynamic", "manual"]
+
+/** The registration type a server sent, or undefined for an older server or a value this client does not know. */
+function registrationTypeOf(value: string | undefined): OAuthRegistrationType | undefined {
+  return REGISTRATION_TYPES.find((type) => type === value)
+}
+
+/** The client a body names, with every field present except `registrationType`, which older servers omit. */
 function clientOf(body: {
   id: string
   name?: string | undefined
   uri?: string | undefined
   logo_uri?: string | undefined
   verified?: boolean | undefined
+  registration_type?: string | undefined
 }): OAuthClientInfo {
-  return { id: body.id, name: body.name ?? "", uri: body.uri ?? "", logoUri: body.logo_uri ?? "", verified: body.verified === true }
+  const registrationType = registrationTypeOf(body.registration_type)
+  return {
+    id: body.id,
+    name: body.name ?? "",
+    uri: body.uri ?? "",
+    logoUri: body.logo_uri ?? "",
+    verified: body.verified === true,
+    ...(registrationType !== undefined && { registrationType }),
+  }
 }
 
 const NO_CLIENT: OAuthClientInfo = { id: "", name: "", uri: "", logoUri: "", verified: false }

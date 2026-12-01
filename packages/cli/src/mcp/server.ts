@@ -93,7 +93,7 @@ function registerPreviewAppMcp({ server, cwd }: ToolContext): void {
     "preview_app_mcp",
     {
       description:
-        "The tools the project's app MCP would serve to its own signed-in users, built from the local schema as a push builds it: each model's `mcp` block becomes <prefix>_list, _get, _create, _update, _delete and _publish tools, plus whoami. Shows the input schemas and any warning (too many tools, mcp.app not enabled, no model exposed). Changes nothing.",
+        "The tools the project's app MCP would serve to its own signed-in users, built from the local schema as a push builds it: each model's `mcp` block becomes <prefix>_list, _get, _create, _update, _delete and _publish tools, plus whoami. Shows the input schemas (list takes a cursor as well as an offset), the output schemas with each field's description, the output cap in bytes (131072: list drops records from the end and sets truncated, any other tool errors) and any warning (too many tools, mcp.app not enabled, no model exposed). Changes nothing.",
       annotations: READ_ONLY,
     },
     () => reply(() => previewAppMcp(cwd)),
