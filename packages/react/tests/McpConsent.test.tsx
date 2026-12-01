@@ -118,6 +118,22 @@ describe("the request", () => {
     expect(shown(view)).toContain("registered itself")
   })
 
+  it("identifies a metadata document client by the host of its client_id, prominently, with no Unverified badge", async () => {
+    const client = { id: "https://app.example.com/oauth/client.json", name: "Example Agent", uri: "", logoUri: "", verified: false, registrationType: "metadata_document" } as const
+    const { view } = await show(api(found({ client })))
+    expect(shown(view)).toContain("Identified by app.example.com")
+    expect(shown(view)).not.toContain("Unverified")
+    expect(shown(view)).not.toContain("registered itself")
+    expect(view.root.findAllByType("strong").map(textOf)).toContain("app.example.com")
+  })
+
+  it("keeps the Unverified badge for a dynamic client and shows no identifying host", async () => {
+    const client = { id: "c1", name: "Claude", uri: "", logoUri: "", verified: false, registrationType: "dynamic" } as const
+    const { view } = await show(api(found({ client })))
+    expect(shown(view)).toContain("Unverified")
+    expect(shown(view)).not.toContain("Identified by")
+  })
+
   it("says read when only reading is asked, and shows a scope it does not know as it is", async () => {
     const { view } = await show(api(found({ scopes: ["mcp:read", "openid"] })))
     const text = shown(view)

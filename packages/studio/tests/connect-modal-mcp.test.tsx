@@ -4,18 +4,19 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ConnectModal } from "../src/components/ConnectModal.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { ConnectionCtx } from "../src/hooks/useConnection.js"
 import { testClient } from "./support.js"
 
 /**
- * The Connect panel's MCP tab, which describes something that has not shipped.
- *
- * `McpContent` in ConnectModal.tsx carries the history; the short version is that this tab used to
- * hand out a copyable config block for a package that was never published. So the assertions here
- * are about absence: a snippet in this tab is the bug, which makes "there is no snippet" the thing
- * worth holding still.
+ * The Connect panel's two MCP tabs. A project runs two MCP servers that must not be confused: the
+ * Studio MCP at `/mcp` is for the project's team, and the app MCP at `/mcp/v1` is for the app's own
+ * users. A token for one is refused by the other, so a snippet carrying the wrong address is a
+ * snippet that fails when pasted. The tab used to say the Studio MCP did not exist and hand out
+ * nothing; it ships now, so it hands out what works.
  */
 
 const CLIENT = testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })
+const API = "https://api.acme.com"
 
 let container: HTMLDivElement
 let root: Root
@@ -40,7 +41,9 @@ function openPanel(): void {
   act(() => {
     root.render(
       <AdminClientContext.Provider value={CLIENT}>
-        <ConnectModal open onClose={() => undefined} />
+        <ConnectionCtx.Provider value={{ apiUrl: API, anonKey: "anon" }}>
+          <ConnectModal open onClose={() => undefined} />
+        </ConnectionCtx.Provider>
       </AdminClientContext.Provider>,
     )
   })
@@ -54,44 +57,65 @@ function tab(label: string): HTMLButtonElement {
   return found as HTMLButtonElement
 }
 
-describe("the Connect panel's MCP tab", () => {
-  it("marks itself as not shipped, from the unselected state", () => {
-    // The badge has to be readable before the click. A tab that looks like the other two, and
-    // only admits it is empty once opened, has already wasted the reader's time.
+const panelText = (): string => document.body.textContent ?? ""
+
+describe("the Studio MCP tab", () => {
+  it("is labelled as the Studio MCP and no longer says it is not shipped", () => {
     openPanel()
-    expect(tab("MCP").textContent).toContain("Soon")
+    expect(tab("Studio MCP").textContent).not.toContain("Soon")
+    act(() => tab("Studio MCP").click())
+    expect(panelText()).not.toContain("Not available yet")
   })
 
-  it("hands out no command, config or package name to copy", () => {
+  it("hands out the Claude Code and Cursor snippets for /mcp, and nothing for /mcp/v1", () => {
     openPanel()
-    act(() => tab("MCP").click())
+    act(() => tab("Studio MCP").click())
 
-    const panel = document.body.textContent ?? ""
-    expect(panel).toContain("Not available yet")
-    expect(panel).not.toContain("@supatype/mcp")
-    expect(panel).not.toContain("npx")
-    expect(panel).not.toContain("mcpServers")
-    expect(panel).not.toContain("SUPATYPE_SERVICE_KEY")
+    expect(panelText()).toContain(`claude mcp add --transport http myproject ${API}/mcp`)
+    expect(panelText()).toContain('"url": "https://api.acme.com/mcp"')
+    expect(panelText()).not.toContain("/mcp/v1")
+    expect(panelText()).not.toContain("@supatype/mcp")
+    expect(panelText()).not.toContain("SUPATYPE_SERVICE_KEY")
   })
 
-  it("fades the Recommended badge out when you are on another tab, and leaves Soon legible", () => {
-    // The two badges share a slot and differ only in this: Recommended is reassurance for the tab
-    // you are already on, Soon is a warning you need before you click. Asserted together because
-    // they are one table entry apart, and a refactor that collapses them would pass either alone.
+  it("points the project's own users to the other tab", () => {
     openPanel()
-    act(() => tab("MCP").click())
+    act(() => tab("Studio MCP").click())
+    expect(panelText()).toContain("Your users")
+  })
+})
 
+describe("the Your users tab", () => {
+  it("hands out Claude Code, Cursor and Claude Desktop snippets for /mcp/v1", () => {
+    openPanel()
+    act(() => tab("Your users").click())
+
+    const text = panelText()
+    expect(text).toContain(`claude mcp add --transport http myapp ${API}/mcp/v1`)
+    expect(text).toContain('"url": "https://api.acme.com/mcp/v1"')
+    expect(text).toContain("mcp-remote")
+    expect(text).toContain("Claude Desktop")
+  })
+
+  it("never carries the Studio MCP's address", () => {
+    openPanel()
+    act(() => tab("Your users").click())
+    expect(panelText()).not.toMatch(/https:\/\/api\.acme\.com\/mcp(?!\/v1)/)
+  })
+
+  it("says what turns it on, and where to manage it", () => {
+    openPanel()
+    act(() => tab("Your users").click())
+    expect(panelText()).toContain("mcp.app.enabled")
+    expect(panelText()).toContain("App MCP")
+  })
+})
+
+describe("the tab tiles", () => {
+  it("fades the Recommended badge out when you are on another tab", () => {
+    openPanel()
+    act(() => tab("Studio MCP").click())
     expect(tab("SDK").querySelector(".opacity-0")).not.toBeNull()
-    expect(tab("MCP").querySelector(".opacity-0")).toBeNull()
-  })
-
-  it("renders no code block in that tab, where the SDK tab does", () => {
-    // The Direct tab's strings come from the server and are covered in
-    // database-connection-strings.test.tsx, so the SDK tab is the one holding a block here.
-    openPanel()
-    expect(document.body.querySelector("pre")).not.toBeNull()
-
-    act(() => tab("MCP").click())
-    expect(document.body.querySelector("pre")).toBeNull()
+    expect(tab("Studio MCP").querySelector(".opacity-0")).toBeNull()
   })
 })

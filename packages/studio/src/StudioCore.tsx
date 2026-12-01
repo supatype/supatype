@@ -57,10 +57,12 @@ import { RestApiSettings } from "./views/RestApiSettings.js"
 import { RestCacheBrowser, physicalTableName } from "./views/RestCacheBrowser.js"
 import { GraphQLExplorer } from "./views/GraphQLExplorer.js"
 import { GraphQLSettings } from "./views/GraphQLSettings.js"
+import { McpSettings } from "./views/McpSettings.js"
 import { ModelSchema } from "./views/ModelSchema.js"
 import { ModelRules } from "./views/ModelRules.js"
 import { ModelApiDocs } from "./views/ModelApiDocs.js"
 import { ModelGraphQLDocs } from "./views/ModelGraphQLDocs.js"
+import { ModelMcpDocs } from "./views/ModelMcpDocs.js"
 import { Settings } from "./views/Settings.js"
 import { ComingSoon } from "./views/ComingSoon.js"
 import { RealtimeInspector } from "./views/RealtimeInspector.js"
@@ -346,6 +348,14 @@ function CollectionGraphQLRoute(): React.ReactElement {
   return <ModelGraphQLDocs model={model} />
 }
 
+function CollectionMcpRoute(): React.ReactElement {
+  const config = useAdminConfig()
+  const { model: modelName } = useParams()
+  const model = config.models.find((m) => m.name === modelName)
+  if (!model) return <PageError>Model &quot;{modelName}&quot; not found</PageError>
+  return <ModelMcpDocs model={model} />
+}
+
 function CollectionCacheRoute(): React.ReactElement {
   const config = useAdminConfig()
   const { model: modelName } = useParams()
@@ -482,6 +492,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="models/:model/data"    element={<CollectionDataRoute />} />
               <Route path="models/:model/api"     element={<CollectionApiRoute />} />
               <Route path="models/:model/graphql" element={<CollectionGraphQLRoute />} />
+              <Route path="models/:model/mcp" element={<CollectionMcpRoute />} />
               <Route path="models/:model/cache" element={gated(RESPONSE_CACHE, <CollectionCacheRoute />)} />
               <Route path="models/:model/create"  element={<CollectionCreateRoute />} />
               <Route path="models/:model/:recordId/versions" element={<CollectionVersionsRoute />} />
@@ -610,6 +621,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="api/rest/cache" element={gated(RESPONSE_CACHE, <RestCacheBrowser title="REST API Cache" />)} />
               <Route path="api/graphql" element={<GraphQLExplorer />} />
               <Route path="api/graphql/settings" element={gated(API_SETTINGS, <GraphQLSettings />)} />
+              <Route path="api/mcp" element={gated(API_SETTINGS, <McpSettings />)} />
 
               {/* Legacy / redirect paths */}
               <Route path="schema"             element={<Navigate to="/database/overview"   replace />} />

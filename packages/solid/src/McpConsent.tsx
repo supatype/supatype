@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, onCleanup, type JSX } from "sol
 import type { OAuthApi } from "@supatype/client"
 import {
   CONSENT_TEXT,
+  clientIdentity,
   consentHeadline,
   createConsentController,
   describeScopes,
@@ -94,18 +95,26 @@ function Refused(props: { message: string; onSignOut: (() => void) | undefined; 
 function Asking(props: { authorization: Authorization; serverName: string; onAnswer: (answer: "approve" | "deny") => void }): JSX.Element {
   const { client, redirectUri, scopes } = props.authorization
   const headline = consentHeadline(props.authorization, props.serverName)
+  const identity = clientIdentity(client)
   return (
     <div class={ROOT} data-state="ask">
       <h1 class={`${ROOT}__title`}>
         <span class={`${ROOT}__client`}>{headline.client}</span>
         {headline.rest}
       </h1>
-      {client.verified ? null : (
+      {identity.host === null ? null : (
+        <p class={`${ROOT}__identified`}>
+          {CONSENT_TEXT.identifiedIntro}
+          <strong class={`${ROOT}__identified-host`}>{identity.host}</strong>
+          {CONSENT_TEXT.identifiedNote}
+        </p>
+      )}
+      {identity.unverified ? (
         <p class={`${ROOT}__unverified`}>
           <span class={`${ROOT}__badge`}>{CONSENT_TEXT.unverifiedBadge}</span>
           {CONSENT_TEXT.unverifiedNote}
         </p>
-      )}
+      ) : null}
       {client.uri === "" ? null : <p class={`${ROOT}__client-uri`}>{client.uri}</p>}
       <div class={`${ROOT}__scopes`}>
         <p class={`${ROOT}__scopes-intro`}>{CONSENT_TEXT.scopesIntro}</p>

@@ -284,7 +284,8 @@
 
     <h3 id="project-limits">Limits</h3>
     <ul>
-      <li><code>list_records</code> returns 1 to 100 records per call, 20 if you do not say. Page with <code>offset</code>.</li>
+      <li><code>list_records</code> returns 1 to 100 records per call, 20 if you do not say. Page with <code>cursor</code>, which is recommended over <code>offset</code> for large models.</li>
+      <li>An answer is capped at 131072 bytes. See <a href="#app-reads">Reading</a>.</li>
       <li>Each project has a cap on tool calls in flight at once. It is 8 unless the service is set otherwise with <code>SUPATYPE_MCP_MAX_CONCURRENT_CALLS</code>. A call over the cap is refused at once with "too many tool calls in flight for this project, retry shortly".</li>
     </ul>
 
@@ -363,19 +364,20 @@ mcp: {
 }</pre></div>
     <p>The page can be on another origin from the API. Push warns when the URL answers 404, and a network error there never fails the push. The page reads the approval request from the project's auth API, with <code>&lt;McpConsent /&gt;</code> from <code>@supatype/react</code> or the <code>auth.oauth</code> methods of <code>@supatype/client</code>.</p>
     <p>Agents register themselves with the auth server, so a person could be asked to approve a client that calls itself something familiar. The approval page shows the address the agent will return to and marks a self-registered client as unverified. To allow only clients you registered yourself, set <code>dynamicRegistration: false</code>. It applies to the app MCP only and does not affect Studio's.</p>
+    <p>A client can also be identified by an address instead of registering. When its <code>client_id</code> is an <code>https</code> URL with a path, the auth server fetches the client's metadata from that URL, following the OAuth Client ID Metadata Document draft, and checks that the redirect address is one the document lists. The approval page then shows the client by the host of that URL, in bold, with no Unverified badge, because the person can read where it comes from. Only a client that registered itself gets the badge. This works when <code>dynamicRegistration</code> is <code>false</code>, so you can refuse unknown self-registered clients and still let a client that publishes a metadata document connect. The auth server fetches only public <code>https</code> addresses, with a 5 second timeout, a 5 KiB limit and no redirects.</p>
 
     <h3 id="app-scopes">Scopes</h3>
     <p>An approval grants one or both of two scopes. <code>mcp:read</code> lets the agent call the read tools. <code>mcp:write</code> also lets it create, update, delete and publish. A token with neither scope is treated as <code>mcp:read</code>. A read-only token sees only the read tools. A write attempted with it is refused with <code>403</code> and <code>WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write"</code>, so a client can ask the person for more.</p>
 
     <h3 id="app-keys">API keys</h3>
-    <p>A script or an agent with no browser cannot do a sign-in. A signed-in person can make a key for it from your app. A key starts with <code>stmcp_</code>, is shown once, and carries the scopes the person chose. It is sent as the bearer token on <code>/mcp/v1</code> and works nowhere else. The agent acts as that person under the same rules as a browser sign-in, and the person can revoke the key at any time. See <a href="/docs/auth.html#mcp-keys">MCP connections and keys</a>.</p>
+    <p>A script or an agent with no browser cannot do a sign-in. A signed-in person can make a key for it from your app. A key starts with <code>stmcp_</code>, is shown once, and carries the scopes the person chose. It is sent as the bearer token on <code>/mcp/v1</code> and works nowhere else. The agent acts as that person under the same rules as a browser sign-in, and the person can revoke the key at any time. <code>&lt;ConnectedApps /&gt;</code> from <code>@supatype/react</code> lets your users make, copy and revoke their keys, and revoke the agents they approved, from a settings page in your app. See <a href="/docs/auth.html#mcp-keys">MCP connections and keys</a>.</p>
 
     <h3 id="app-tools">Tools</h3>
     <p>Each exposed model gets its own tools, named from its <code>toolPrefix</code>, and each takes the fields of that model, typed from the schema. Only the operations in <code>expose</code> get one.</p>
     <div class="tbl"><table>
       <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>&lt;prefix&gt;_list</code></td><td>Records the person may read, with <code>filter</code> (the operators of <a href="#project-filters">Filters</a>), <code>order</code>, <code>limit</code> (1 to 100) and <code>offset</code></td></tr>
+        <tr><td><code>&lt;prefix&gt;_list</code></td><td>Records the person may read, with <code>filter</code> (the operators of <a href="#project-filters">Filters</a>), <code>order</code>, <code>limit</code> (1 to 100), and <code>cursor</code> or <code>offset</code> to page. See <a href="#app-reads">Reading</a></td></tr>
         <tr><td><code>&lt;prefix&gt;_get</code></td><td>One record by its key</td></tr>
         <tr><td><code>&lt;prefix&gt;_create</code></td><td>Creates a record from the exposed fields that can be written. Fields the server sets, such as the owner and the timestamps, are not asked for</td></tr>
         <tr><td><code>&lt;prefix&gt;_update</code></td><td>Changes fields of one record, by its key</td></tr>
@@ -386,13 +388,31 @@ mcp: {
     </table></div>
     <p>Every call goes through the project's API as the person who approved it, so your access rules, field masks, hooks and validators apply exactly as they do for your own app. A person sees through the MCP what they see in the app. There is no way to act with more access. The API also refuses what the schema did not expose: a model or operation left out, a column outside <code>fields.only</code>, an upsert, a function call, and an embedded or <code>select=*</code> read. Hooks and validators can tell the call came from an agent: it carries <code>X-Supatype-Via: mcp</code> and the agent's client id in <code>X-Supatype-Mcp-Client</code>.</p>
 
+    <h3 id="app-reads">Reading</h3>
+    <p>The read tools tell the agent what to expect. <code>&lt;prefix&gt;_get</code> and <code>&lt;prefix&gt;_list</code> declare an output schema with one property for each field the agent may read, and the <code>describe</code> text you wrote for a field is on it. Each property of a <code>filter</code> carries the same text, then a reminder of how to write a condition. A <code>filter</code> or <code>order</code> that names a field that is not exposed is refused with the list of fields that are, each with its hint, so the agent can correct itself.</p>
+    <p>Page a large model with <code>cursor</code>, not <code>offset</code>. A list answer holds a <code>nextCursor</code>: pass it as <code>cursor</code> to get the next page, and it is <code>null</code> when there are no more records. A cursor lasts 15 minutes and works only for the person and the agent it was issued to, so a long walk survives the sign-in renewing itself but a cursor cannot be handed to anyone else. It must be sent with the same <code>filter</code> and <code>order</code> it was issued for, and not with <code>offset</code>. With no <code>order</code>, records come back by key, ascending, and the answer says so. <code>offset</code> still works, and an answer to a call that used it has no <code>nextCursor</code>.</p>
+    <p>An answer is capped at 131072 bytes of JSON. When a list would be longer, whole records are dropped from the end, <code>truncated</code> is <code>true</code>, and a note tells the agent to lower <code>limit</code>, narrow the filter or page with <code>nextCursor</code>. Any other tool whose answer is over the cap returns an error that names it.</p>
+
+    <h3 id="app-switch">Turning operations off in Studio</h3>
+    <p>Studio's MCP settings page can switch the app MCP's operations off at run time, for a whole model or for one operation of it, without a push. It can only narrow: it cannot turn on an operation your schema did not expose. The switch is stored apart from the pushed schema, so a later <code>supatype push</code> does not reset it, and turning an operation back on in Studio restores it only if the schema still exposes it.</p>
+
     <h3 id="app-delete">Deleting</h3>
     <p>A delete tool takes <code>confirm: true</code> as well as the key, and its description tells the agent to pass it only when the person has agreed. A call without it is refused. Set <code>confirmDelete: false</code> on the model to remove the extra argument. Writes and deletes are off unless you list them in <code>expose</code>. Do not expose writes on a model that shows other people's content to the caller, because an agent that reads text written by someone else may be told by that text to act.</p>
 
     <h3 id="app-limits">Limits</h3>
     <ul>
       <li><code>&lt;prefix&gt;_list</code> returns 1 to 100 records per call. Page with <code>offset</code>.</li>
-      <li>Each person is limited to 2 calls in flight and 60 calls a minute. Each project is limited to 64 calls in flight. A call over a limit is refused at once, and the agent can retry. The counts are kept by each MCP service replica.</li>
+      <li>By default each person is limited to 2 calls in flight and 60 calls a minute, and each project to 64 calls in flight. A call over a limit is refused at once, and the agent can retry. The counts are kept by each MCP service replica.</li>
+      <li>To change them for your project, set <code>limits</code> under <code>mcp.app</code>. <code>perUserInFlight</code> is the calls one person may have running at once, <code>perUserPerMinute</code> is the calls one person may make in a minute, and <code>perProjectInFlight</code> is the calls all your users may have running at once. Each key is optional and must be a whole number of at least 1, and a key you leave out keeps the default. <code>supatype push</code> refuses anything else and says which key to fix. When you set any, push says so, as in <code>custom limits: 4 per user in flight</code>.
+        <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="c">// docs:no-check (a fragment: the rest of your config stays as it is)</span>
+mcp: {
+  app: {
+    enabled: <span class="k">true</span>,
+    limits: { perUserInFlight: 4, perUserPerMinute: 120, perProjectInFlight: 32 },
+  },
+}</pre></div></li>
+      <li>The platform sets a ceiling for each limit, and a value above it is lowered to the ceiling when the server applies it. The default ceilings are 4 calls in flight and 300 calls a minute per person, and 64 calls in flight per project, so the project limit can only be lowered. On a self-hosted stack the ceilings are <code>SUPATYPE_MCP_APP_MAX_CALLS_PER_USER_CEILING</code>, <code>SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE_CEILING</code> and <code>SUPATYPE_MCP_APP_MAX_CALLS_PER_PROJECT_CEILING</code>, and the defaults come from <code>SUPATYPE_MCP_APP_MAX_CALLS_PER_USER</code>, <code>SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE</code> and <code>SUPATYPE_MCP_APP_MAX_CALLS_PER_PROJECT</code>.</li>
       <li>On Supatype Cloud a tool call counts as an API request for billing, and the billing page can tell app MCP calls from the Studio MCP's.</li>
     </ul>
     <p>Every call is logged with the person, the agent, the tool and the result, and a refused call is logged too. Agent sign-ins last 10 minutes and renew themselves, and signing out or revoking a connection stops data calls at once.</p>

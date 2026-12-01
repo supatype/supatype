@@ -81,3 +81,35 @@ describe("mcp in a local config", () => {
     expect(merged.mcp?.app).toEqual({ enabled: true, name: "Acme (dev)" })
   })
 })
+
+describe("mcp.app.limits", () => {
+  const limits = (value: unknown): SupatypeProjectConfig => config({ app: { enabled: true, limits: value } })
+
+  it("accepts whole numbers of at least 1, each optional", () => {
+    expect(limits({ perUserInFlight: 1, perUserPerMinute: 120, perProjectInFlight: 32 }).mcp?.app?.limits).toEqual({
+      perUserInFlight: 1,
+      perUserPerMinute: 120,
+      perProjectInFlight: 32,
+    })
+    expect(limits({ perUserPerMinute: 5 }).mcp?.app?.limits).toEqual({ perUserPerMinute: 5 })
+  })
+
+  it.each([0, -3, 1.5, "4", null, Number.NaN, Number.POSITIVE_INFINITY])("refuses %p and says why and what to do", (bad) => {
+    expect(() => limits({ perUserInFlight: bad })).toThrow(/mcp\.app\.limits\.perUserInFlight must be a whole number of at least 1.*Leave mcp\.app\.limits\.perUserInFlight out/s)
+  })
+
+  it("names the key that is wrong", () => {
+    expect(() => limits({ perUserInFlight: 2, perProjectInFlight: 0 })).toThrow("mcp.app.limits.perProjectInFlight must be")
+  })
+
+  it("refuses an unknown limit and a non-object", () => {
+    expect(() => limits({ perTeam: 3 })).toThrow("mcp.app.limits.perTeam is not a limit (perUserInFlight, perUserPerMinute, perProjectInFlight)")
+    expect(() => limits(5)).toThrow("mcp.app.limits must be an object")
+  })
+
+  it("reaches the settings as manifest keys, and is absent when empty or unset", () => {
+    expect(mcpAppSettings(limits({ perUserInFlight: 3 }))?.limits).toEqual({ per_user_in_flight: 3 })
+    expect(mcpAppSettings(limits({}))).toEqual({ enabled: true, dynamicRegistration: true })
+    expect(mcpAppSettings(config({ app: { enabled: true } }))).not.toHaveProperty("limits")
+  })
+})

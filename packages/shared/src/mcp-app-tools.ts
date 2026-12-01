@@ -1,0 +1,268 @@
+/**
+ * The tools the app MCP serves for an `mcp_app` manifest entry (app MCP plan 3.3): one set per
+ * exposed model, each input schema typed from the model's exposed fields, and `whoami`.
+ *
+ * Browser-safe (types only, no Node imports), so Studio's model MCP docs tab imports it too, from
+ * `@supatype/shared/mcp-app-tools`.
+ *
+ * `push` counts these to say how many tools the server will hold, and the developer MCP's
+ * `preview_app_mcp` returns them from the local schema, so a coding agent can check what the app's
+ * users' agents will see before anything is pushed. The server builds its own list from the same
+ * manifest entry; this one is the CLI's statement of it.
+ */
+import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "./manifest-maps.js"
+
+/** `push` warns when the project's tool count passes this (plan decision A4). */
+export const APP_MCP_TOOL_WARNING_THRESHOLD = 40
+
+/**
+ * The largest answer, in bytes of JSON, any app MCP tool returns (contract 8.2). A phase 2 server
+ * constant; `_list` drops whole records from the end to fit, any other tool answers with an error.
+ */
+export const APP_MCP_MAX_OUTPUT_BYTES = 131072
+
+/** How long a `_list` cursor lasts, in the words the tool descriptions use (contract 8.3: 900 seconds). */
+const CURSOR_LIFETIME = "15 minutes"
+
+/** One property of a tool's input or output schema: the JSON Schema the app MCP states for a field. */
+export interface ToolProperty {
+  type?: string | string[]
+  /** The allowed values; an output schema adds `null`, since a row's value can be null. */
+  enum?: Array<string | null>
+  description?: string
+  items?: ToolProperty
+  minimum?: number
+  maximum?: number
+  properties?: Record<string, ToolProperty>
+  required?: string[]
+  additionalProperties?: false
+}
+
+/** A tool's input or output schema: an object of named properties. An output's envelope states no `additionalProperties`. */
+export interface ToolInputSchema {
+  type: "object"
+  properties: Record<string, ToolProperty>
+  required?: string[]
+  additionalProperties?: false
+}
+
+/** MCP tool annotations the app MCP sets, as the server states them. */
+export interface ToolAnnotations {
+  readOnlyHint?: true
+  idempotentHint?: true
+  destructiveHint?: boolean
+  openWorldHint: false
+}
+
+/** One tool of the app MCP, as `tools/list` would describe it. */
+export interface AppMcpTool {
+  name: string
+  description: string
+  annotations: ToolAnnotations
+  inputSchema: ToolInputSchema
+  /** Declared for `_get` and `_list`, which answer with structured content as well as text. */
+  outputSchema?: ToolInputSchema
+}
+
+/** The operators a list filter may use, as the server allows them. */
+const FILTER_OPERATORS = ["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in", "cs", "cd"]
+
+/** The most records one `_list` call returns. */
+const MAX_LIST_LIMIT = 100
+
+const INTEGER_TYPES = new Set(["smallint", "integer", "bigint", "int2", "int4", "int8", "serial", "bigserial"])
+const NUMBER_TYPES = new Set(["numeric", "decimal", "real", "float4", "float8", "double precision", "money"])
+const BOOLEAN_TYPES = new Set(["boolean", "bool"])
+const ANY_JSON_TYPES = new Set(["json", "jsonb"])
+
+/** The JSON Schema type of a Postgres type name; `undefined` for a value that has no plain JSON form. */
+function jsonTypeOf(pgType: string): string | undefined {
+  const name = pgType.trim().toLowerCase()
+  if (name.endsWith("[]") || name.startsWith("_")) return "array"
+  if (INTEGER_TYPES.has(name)) return "integer"
+  if (NUMBER_TYPES.has(name)) return "number"
+  if (BOOLEAN_TYPES.has(name)) return "boolean"
+  if (ANY_JSON_TYPES.has(name)) return undefined
+  return "string"
+}
+
+/** One field's value: its type, its allowed values and the developer's description. */
+function propertyOfField(field: ManifestMcpField): ToolProperty {
+  const type = jsonTypeOf(field.type)
+  return {
+    ...(type !== undefined && { type }),
+    ...(field.enum !== null && field.enum.length > 0 && { enum: field.enum }),
+    ...(field.description !== null && field.description !== "" && { description: field.description }),
+  }
+}
+
+function schemaOf(properties: Record<string, ToolProperty>, required: string[] = []): ToolInputSchema {
+  return { type: "object", properties, ...(required.length > 0 && { required }), additionalProperties: false }
+}
+
+const propertiesOf = (fields: readonly ManifestMcpField[]): Record<string, ToolProperty> =>
+  Object.fromEntries(fields.map((field) => [field.name, propertyOfField(field)]))
+
+const KEY_DESCRIPTION = "the record's key"
+
+/** What a tool name starts with: the model's prefix, else its table name. */
+const prefixOf = (model: ManifestMcpModel): string => (model.tool_prefix !== "" ? model.tool_prefix : model.table)
+
+/** The key properties, each typed from its field and described as the key unless the field says more. */
+function keyProperties(model: ManifestMcpModel): Record<string, ToolProperty> {
+  return Object.fromEntries(
+    model.key.map((name) => {
+      const field = model.fields.find((candidate) => candidate.name === name)
+      if (field === undefined) return [name, { type: "string", description: KEY_DESCRIPTION }]
+      const property = propertyOfField(field)
+      return [name, { ...property, description: property.description ?? KEY_DESCRIPTION }]
+    }),
+  )
+}
+
+/** A filter property: the field's own description, then how to write a condition. */
+function filterProperty(field: ManifestMcpField): ToolProperty {
+  const hint = `<operator>.<value> with the operator one of ${FILTER_OPERATORS.join(", ")}, for example eq.value or in.(a,b)`
+  const own = field.description ?? ""
+  if (own === "") return { type: "string", description: hint }
+  return { type: "string", description: own.endsWith(".") ? `${own} ${hint}` : `${own}. ${hint}` }
+}
+
+/** One record as a read returns it: every exposed field, each allowed to be null, and no others. */
+function rowSchema(model: ManifestMcpModel): ToolProperty {
+  const properties = Object.fromEntries(
+    model.fields.map((field): [string, ToolProperty] => {
+      const property = propertyOfField(field)
+      return [
+        field.name,
+        {
+          ...property,
+          ...(typeof property.type === "string" && { type: [property.type, "null"] }),
+          ...(property.enum !== undefined && { enum: [...property.enum, null] }),
+        },
+      ]
+    }),
+  )
+  return { type: "object", properties, additionalProperties: false }
+}
+
+/** An output envelope: named properties and the required ones, with no `additionalProperties`. */
+const outputOf = (properties: Record<string, ToolProperty>, required: string[]): ToolInputSchema => ({ type: "object", required, properties })
+
+const READ_HINTS: ToolAnnotations = { readOnlyHint: true, openWorldHint: false }
+
+function listTool(model: ManifestMcpModel): AppMcpTool {
+  const properties: Record<string, ToolProperty> = {
+    filter: {
+      type: "object",
+      properties: Object.fromEntries(model.fields.map((field) => [field.name, filterProperty(field)])),
+      additionalProperties: false,
+      description: "field to filter on, as <operator>.<value>. Filters are combined with AND",
+    },
+    order: { type: "string", description: "a field name with an optional .asc or .desc" },
+    limit: { type: "integer", minimum: 1, maximum: MAX_LIST_LIMIT, description: "records to return, 1 to 100. Default 20" },
+    offset: { type: "integer", minimum: 0, description: "records to skip, for paging" },
+    cursor: {
+      type: "string",
+      description: `nextCursor from the previous answer, to get the records after it. Not with offset. Valid for ${CURSOR_LIFETIME}, with the same filter and order`,
+    },
+  }
+  const output: Record<string, ToolProperty> = {
+    records: { type: "array", items: rowSchema(model) },
+    count: { type: "integer", description: "records matching the filter, ignoring limit and offset" },
+    nextCursor: {
+      type: ["string", "null"],
+      description: "pass as cursor for the next page, null when there is no more or the list cannot be continued with a cursor. Absent when the call used offset",
+    },
+    order: { type: "string", description: "the order used, given when the call named none" },
+    truncated: { type: "boolean", description: "true when records were left off to fit the size cap" },
+    note: { type: "string", description: "present when the answer was cut or cannot be continued with a cursor" },
+  }
+  return {
+    name: `${prefixOf(model)}_list`,
+    description: `List ${model.model} records you can see, filtered, ordered and paged (limit 1 to 100). ${model.description}`,
+    annotations: READ_HINTS,
+    inputSchema: schemaOf(properties),
+    outputSchema: outputOf(output, ["records"]),
+  }
+}
+
+function getTool(model: ManifestMcpModel): AppMcpTool {
+  return {
+    name: `${prefixOf(model)}_get`,
+    description: `Get one ${model.model} record by its key. ${model.description}`,
+    annotations: READ_HINTS,
+    inputSchema: schemaOf(keyProperties(model), model.key),
+    outputSchema: outputOf({ record: rowSchema(model) }, ["record"]),
+  }
+}
+
+function createTool(model: ManifestMcpModel): AppMcpTool {
+  const writable = model.fields.filter((field) => field.writable)
+  return {
+    name: `${prefixOf(model)}_create`,
+    description: `Create a ${model.model} record. ${model.description}`,
+    annotations: { destructiveHint: false, openWorldHint: false },
+    inputSchema: schemaOf(propertiesOf(writable), writable.filter((field) => field.required).map((field) => field.name)),
+  }
+}
+
+/** The fields an update may set: the writable ones, minus the key columns that address the record. */
+function updatableFields(model: ManifestMcpModel): ManifestMcpField[] {
+  return model.fields.filter((field) => field.writable && !model.key.includes(field.name))
+}
+
+function updateTool(model: ManifestMcpModel): AppMcpTool {
+  return {
+    name: `${prefixOf(model)}_update`,
+    description: `Change fields of one ${model.model} record by its key. Give the key and at least one field. ${model.description}`,
+    annotations: { idempotentHint: true, destructiveHint: false, openWorldHint: false },
+    inputSchema: schemaOf({ ...keyProperties(model), ...propertiesOf(updatableFields(model)) }, model.key),
+  }
+}
+
+function deleteTool(model: ManifestMcpModel): AppMcpTool {
+  const confirm: ToolProperty = { type: "boolean", description: "must be true: deleting cannot be undone" }
+  return {
+    name: `${prefixOf(model)}_delete`,
+    description: `Delete one ${model.model} record by its key. This cannot be undone. ${model.description}`,
+    annotations: { destructiveHint: true, openWorldHint: false },
+    inputSchema: model.confirm_delete
+      ? schemaOf({ ...keyProperties(model), confirm }, [...model.key, "confirm"])
+      : schemaOf(keyProperties(model), model.key),
+  }
+}
+
+function publishTool(model: ManifestMcpModel): AppMcpTool {
+  const locales: ToolProperty = { type: "array", items: { type: "string" }, description: "the locales to publish. Default all" }
+  return {
+    name: `${prefixOf(model)}_publish`,
+    description: `Publish a ${model.model} record, making its latest draft live. ${model.description}`,
+    annotations: { destructiveHint: false, openWorldHint: false },
+    inputSchema: schemaOf({ ...keyProperties(model), locales }, model.key),
+  }
+}
+
+const WHOAMI: AppMcpTool = {
+  name: "whoami",
+  description: "Who is signed in: the user's id and email, and what this connection may do. Call it to know whose data you are working with.",
+  annotations: READ_HINTS,
+  inputSchema: schemaOf({}),
+}
+
+/** The tools of a model, read before write, for the operations it exposes. `publish` needs a versioned model. */
+function toolsOfModel(model: ManifestMcpModel): AppMcpTool[] {
+  const has = (operation: ManifestMcpModel["operations"][number]): boolean => model.operations.includes(operation)
+  return [
+    ...(has("read") ? [listTool(model), getTool(model)] : []),
+    ...(has("create") ? [createTool(model)] : []),
+    ...(has("update") ? [updateTool(model)] : []),
+    ...(has("delete") ? [deleteTool(model)] : []),
+    ...(has("publish") && model.versions ? [publishTool(model)] : []),
+  ]
+}
+
+/** Every tool the app MCP would serve for `app`: `whoami` first, then each model's, in schema order. */
+export function appMcpTools(app: Pick<ManifestMcpApp, "models">): AppMcpTool[] {
+  return [WHOAMI, ...app.models.flatMap(toolsOfModel)]
+}

@@ -62,7 +62,8 @@ describe("the push line", () => {
   })
 
   it("warns above 40 tools, and not at 40", () => {
-    const five = (name: string): ManifestMcpModel => model(name, ["read", "create", "update", "delete", "publish"])
+    // publish is served only for a versioned model, as the server does.
+    const five = (name: string): ManifestMcpModel => ({ ...model(name, ["read", "create", "update", "delete", "publish"]), versions: true })
     // whoami plus 6 tools each: 6 models is 37, 7 is 43.
     const models = ["A", "B", "C", "D", "E", "F", "G"].map(five)
     expect(appMcpPushReport(app(...models.slice(0, 6)), "https://a.io").warnings).toEqual([])
@@ -154,5 +155,21 @@ describe("readPushedMcpApp", () => {
     expect(readPushedMcpApp(project())).toBeUndefined()
     expect(readPushedMcpApp(project("not json"))).toBeUndefined()
     expect(readPushedMcpApp(project(JSON.stringify({ mcp_app: { enabled: true } })))).toBeUndefined()
+  })
+})
+
+describe("the push line with custom limits", () => {
+  it("mentions only the limits that are set", () => {
+    const withLimits: ManifestMcpApp = { ...app(model("Task", ["read"])), limits: { per_user_in_flight: 1, per_project_in_flight: 20 } }
+    expect(appMcpPushReport(withLimits, "https://acme.supatype.io").line).toBe(
+      "App MCP: on at https://acme.supatype.io/mcp/v1, 1 model, 3 tools, custom limits: 1 per user in flight, 20 per project in flight",
+    )
+    const perMinute: ManifestMcpApp = { ...app(model("Task", ["read"])), limits: { per_user_per_minute: 90 } }
+    expect(appMcpPushReport(perMinute, undefined).line).toContain("custom limits: 90 per user a minute")
+  })
+
+  it("says nothing of limits when none are set, or the object is empty", () => {
+    expect(appMcpPushReport(app(model("Task", ["read"])), undefined).line).not.toContain("limits")
+    expect(appMcpPushReport({ ...app(model("Task", ["read"])), limits: {} }, undefined).line).not.toContain("limits")
   })
 })

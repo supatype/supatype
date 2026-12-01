@@ -119,6 +119,15 @@ export interface ManifestMcpApp {
   /** The narrow-only runtime switch, written by Studio. Always empty from a push. */
   disabled_operations: Record<string, string[] | "all">
   models: ManifestMcpModel[]
+  /** The caps the project asks for on its app MCP. An absent key means the deployment default. */
+  limits?: ManifestMcpLimits
+}
+
+/** `mcp_app.limits`: whole numbers of at least 1, each optional. The platform holds each to its own ceiling. */
+export interface ManifestMcpLimits {
+  per_user_in_flight?: number
+  per_user_per_minute?: number
+  per_project_in_flight?: number
 }
 
 /** The `mcp_app` map: the whole entry, or empty, which removes the key (absent means off). */
@@ -198,6 +207,12 @@ const isMcpModel = isShape({
   versions: isBoolean,
 })
 
+const isMcpLimits = isShape({
+  per_user_in_flight: optional(isNumber),
+  per_user_per_minute: optional(isNumber),
+  per_project_in_flight: optional(isNumber),
+})
+
 const isMcpApp = isShape({
   enabled: isBoolean,
   name: optional(isString),
@@ -206,6 +221,7 @@ const isMcpApp = isShape({
   dynamic_registration: isBoolean,
   disabled_operations: isRecordOf((value): value is string[] | "all" => value === "all" || isArrayOf(isString)(value)),
   models: isArrayOf(isMcpModel),
+  limits: optional(isMcpLimits),
 })
 
 /** The `mcp_app` map: empty (off), or the whole entry with each model and field of its type. */

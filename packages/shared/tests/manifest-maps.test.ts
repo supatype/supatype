@@ -108,6 +108,11 @@ describe("the mcp_app map", () => {
     expect(isMcpAppMap({ ...app, name: "Acme", instructions: "Do things", consent_url: "https://a.example/c" })).toBe(true)
   })
 
+  it("reads limits, and refuses one that is not a number", () => {
+    expect(isMcpAppMap({ ...app, limits: { per_user_in_flight: 2, per_user_per_minute: 30, per_project_in_flight: 9 } })).toBe(true)
+    expect(isMcpAppMap({ ...app, limits: { per_user_in_flight: "2" } })).toBe(false)
+  })
+
   it("reads an empty map, which is how a push says off", () => {
     expect(isMcpAppMap({})).toBe(true)
   })

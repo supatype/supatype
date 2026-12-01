@@ -3,9 +3,10 @@
  * signed-in users connect their agents to (`/mcp/v1`). Off unless `enabled` is true. Which models it
  * exposes is the schema's say, in each model's `mcp` block (`ModelMeta.mcp`).
  */
-import { isJsonObject } from "@supatype/shared"
+import { isJsonObject, type ManifestMcpLimits } from "@supatype/shared"
 import { validateHttpUrl } from "./auth-providers.js"
 import { objectAt } from "./ast-read.js"
+import { manifestLimitsOf, validateMcpAppLimits, type McpAppLimitsConfig } from "./mcp-app-limits.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
 
 /** `mcp.app` in the project config. */
@@ -20,6 +21,8 @@ export interface McpAppConfig {
   consentUrl?: string
   /** `false` refuses dynamic client registration, so only clients registered by hand can connect. Default true. */
   dynamicRegistration?: boolean
+  /** Caps this project asks for, each held to the platform's ceiling. Absent keys use the platform default. */
+  limits?: McpAppLimitsConfig
 }
 
 /** `mcp` in the project config. */
@@ -34,10 +37,11 @@ export interface McpAppSettings {
   instructions?: string
   consentUrl?: string
   dynamicRegistration: boolean
+  limits?: ManifestMcpLimits
 }
 
 const SECTIONS = ["app"] as const
-const SETTINGS = ["enabled", "name", "instructions", "consentUrl", "dynamicRegistration"] as const
+const SETTINGS = ["enabled", "name", "instructions", "consentUrl", "dynamicRegistration", "limits"] as const
 
 function requireText(value: unknown, path: string, filename: string): void {
   if (typeof value !== "string" || value.trim() === "") throw new Error(`${filename}: ${path} must be a non-empty string`)
@@ -57,6 +61,7 @@ function validateApp(app: Record<string, unknown>, filename: string): void {
   if (app["name"] !== undefined) requireText(app["name"], "mcp.app.name", filename)
   if (app["instructions"] !== undefined) requireText(app["instructions"], "mcp.app.instructions", filename)
   if (app["dynamicRegistration"] !== undefined) requireBoolean(app["dynamicRegistration"], "mcp.app.dynamicRegistration", filename)
+  validateMcpAppLimits(app["limits"], filename)
   const consentUrl = app["consentUrl"]
   if (consentUrl === undefined) return
   requireText(consentUrl, "mcp.app.consentUrl", filename)
@@ -82,11 +87,13 @@ export function validateMcpApp(cfg: Readonly<Record<string, unknown>>, filename:
 export function mcpAppSettings(cfg: SupatypeProjectConfig): McpAppSettings | undefined {
   const app = cfg.mcp?.app
   if (app?.enabled !== true) return undefined
+  const limits = manifestLimitsOf(app.limits)
   return {
     enabled: true,
     ...(app.name !== undefined && { name: app.name }),
     ...(app.instructions !== undefined && { instructions: app.instructions }),
     ...(app.consentUrl !== undefined && { consentUrl: app.consentUrl }),
     dynamicRegistration: app.dynamicRegistration !== false,
+    ...(limits !== undefined && { limits }),
   }
 }

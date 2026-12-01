@@ -109,6 +109,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
         items: [
           { label: "REST", href: "/api/rest" },
           { label: "GraphQL", href: "/api/graphql" },
+          { label: "App MCP", href: "/api/mcp" },
         ],
       },
     ],
@@ -315,6 +316,7 @@ function buildSettingsSection(): SectionDef {
         items: [
           { label: "REST", href: "/api/rest" },
           { label: "GraphQL", href: "/api/graphql" },
+          { label: "App MCP", href: "/api/mcp" },
         ],
       },
     ],

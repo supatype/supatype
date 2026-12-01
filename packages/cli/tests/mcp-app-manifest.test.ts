@@ -183,3 +183,16 @@ describe("manifestMaps", () => {
     expect(manifestMaps(ast, config()).mcp_app).toEqual({})
   })
 })
+
+describe("mcp_app.limits", () => {
+  it("writes the configured limits under their manifest names, only the ones set", () => {
+    const app = manifestMcpApp(schemaAst(TASK), config({ app: { enabled: true, limits: { perUserInFlight: 1, perProjectInFlight: 20 } } }))
+    expect(app).toMatchObject({ limits: { per_user_in_flight: 1, per_project_in_flight: 20 } })
+    if (!("limits" in app)) throw new Error("the manifest carries no limits key")
+    expect(app.limits).not.toHaveProperty("per_user_per_minute")
+  })
+
+  it("leaves the key out when the config sets none", () => {
+    expect(manifestMcpApp(schemaAst(TASK), config(ON))).not.toHaveProperty("limits")
+  })
+})
