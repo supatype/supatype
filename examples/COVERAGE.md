@@ -10,7 +10,7 @@ never called still counts here: proving an example *runs* is what the live-stack
 |---|---:|---:|---|
 | `@supatype/types` | 146 | 59 | 87 not imported |
 | `@supatype/client` | 48 | 5 | 43 not imported |
-| `@supatype/react` | 20 | 9 | 11 not imported |
+| `@supatype/react` | 22 | 9 | 13 not imported |
 | `@supatype/ssr` | 1 | 0 | 1 not imported |
 | `@supatype/react-auth` | 10 | 8 | 2 not imported |
 | `@supatype/react-native` | 2 | 2 | covered by examples/expo-auth, which imports a subset |
@@ -30,7 +30,7 @@ either deserves an example or deserves saying why not.
 
 **`@supatype/client`**: `ChannelActionRefusal`, `ChannelActionRefusalCode`, `ChannelName`, `ChannelStatusCallback`, `ChannelSubscription`, `CreatedMcpKey`, `DeclaredTopic`, `DeclaredTopics`, `McpKey`, `McpKeysApi`, `McpScope`, `OAuthApi`, `OAuthAuthorization`, `OAuthAuthorizationLookup`, `OAuthClientInfo`, `OAuthGrant`, `RealtimeConnectionListener`, `RealtimeConnectionState`, `RemovedObject`, `SelectRow`, `Session`, `SignInWithSSOCredentials`, `SignOutScope`, `StorageFolder`, `StorageObject`, `StorageReference`, `SupatypeBuckets`, `SupatypeChannels`, `SupatypeFunctions`, `SupatypeModels`, `TableRelationship`, `TableSubscription`, `TableUpdate`, `createGraphqlRunner`, `fieldKindsAreRegistered`, `forgetRegisteredDraftModels`, `forgetRegisteredFieldKinds`, `onIdentityChange`, `publicEnv`, `readGraphqlSchema`, `registerDraftModels`, `registerFieldKinds`, `ssoDomain`
 
-**`@supatype/react`**: `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `StudioOrigins`, `SupatypeContext`, `describeScopes`, `redirectHost`, `useChannel`, `useMcpConsentAuth`, `useRealtimeConnection`
+**`@supatype/react`**: `ConnectedApps`, `ConnectedAppsApi`, `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `StudioOrigins`, `SupatypeContext`, `describeScopes`, `redirectHost`, `useChannel`, `useMcpConsentAuth`, `useRealtimeConnection`
 
 **`@supatype/ssr`**: `CookieToSet`
 
