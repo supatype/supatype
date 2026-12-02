@@ -51,6 +51,7 @@ import {
   parsePayloadRule,
   refuseChannelOnlyNodes,
 } from "./channel-extractor.js"
+import { fieldWriteWiderThanReadWarnings } from "./field-rule-warnings.js"
 import { jsonTypeArgText } from "./json-type-text.js"
 import { callerOwnedIds } from "./owner-default.js"
 import { compileBounds, measureFormFor, type DeclaredBounds } from "./field-bounds.js"
@@ -234,7 +235,7 @@ export function extractSchemaAstFromTypes(
     channels,
     mcpTools: mcpTools.tools,
     mcpSqlTools: mcpTools.sql,
-    warnings: [...warnings, ...channelWarnings(channels)],
+    warnings: [...warnings, ...fieldWriteWiderThanReadWarnings(models), ...channelWarnings(channels)],
     ...(localeConfig !== undefined && {
       locales: localeConfig.locales,
       defaultLocale: localeConfig.defaultLocale,
