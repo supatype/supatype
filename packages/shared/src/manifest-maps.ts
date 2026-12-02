@@ -286,7 +286,8 @@ const isMcpToolBacking = (value: unknown): value is ManifestMcpToolBacking => {
 const isMcpToolInput = (value: unknown): value is ManifestMcpTool["input"] =>
   isJsonObject(value) && value["type"] === "object" && isJsonObject(value["properties"]) && isArrayOf(isString)(value["required"])
 
-const isMcpTool = isShape({
+/** True for one custom tool as the manifest and `GET /admin/v1/config/mcp` carry it. */
+export const isMcpTool: Guard<ManifestMcpTool> = isShape({
   name: isString,
   description: isString,
   backing: isMcpToolBacking,

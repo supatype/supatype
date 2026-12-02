@@ -176,6 +176,80 @@ describe("the narrow-only switch", () => {
 
 })
 
+const FUNCTION_TOOL = {
+  name: "search_orders",
+  description: "Find orders by customer email",
+  backing: { kind: "function", function: "search-orders" },
+  input: { type: "object", properties: { email: { type: "string", description: "the customer's email" } }, required: ["email"], additionalProperties: false },
+  access: { kind: "logged_in" },
+  read_only: true,
+  destructive: false,
+  confirm: false,
+  max_output_bytes: 65536,
+}
+
+const SQL_TOOL = {
+  ...FUNCTION_TOOL,
+  name: "order_totals",
+  description: "Totals per month",
+  backing: { kind: "sql", function: "mcp_order_totals", args: [{ name: "year", type: "integer" }] },
+  input: { type: "object", properties: { year: { type: "integer" } }, required: ["year"], additionalProperties: false },
+}
+
+const WRITING_TOOL = { ...FUNCTION_TOOL, name: "refund_order", description: "Refund", read_only: false, destructive: true, confirm: true }
+
+const withTools = (over: Record<string, unknown> = {}): (() => Response) => () =>
+  Response.json({ ...CONFIG, tools: [FUNCTION_TOOL, SQL_TOOL, WRITING_TOOL], ...over })
+
+describe("the custom tools", () => {
+  it("lists each with its backing and whether it writes", async () => {
+    await render({ config: withTools() })
+    const rows = [...container.querySelectorAll("tbody tr")].map((r) => r.textContent ?? "")
+    const of = (name: string): string => rows.find((r) => r.startsWith(name)) ?? ""
+    expect(of("search_orders")).toContain("Function")
+    expect(of("search_orders")).toContain("search-orders")
+    expect(of("search_orders")).toContain("Read only")
+    expect(of("order_totals")).toContain("SQL")
+    expect(of("refund_order")).toContain("Writes")
+  })
+
+  it("shows nothing for custom tools when an older server sends none", async () => {
+    await render()
+    expect(container.textContent).not.toContain("Custom tools")
+    expect(container.textContent).not.toContain("Custom tool reference")
+  })
+
+  it("switches a tool off by its own name, as the server keys it", async () => {
+    await render({ config: withTools() })
+    await click(switchFor("search_orders tool"))
+    expect(patchBody()).toEqual({ disabled_operations: { search_orders: "all" } })
+    expect(switchFor("search_orders tool")?.getAttribute("aria-checked")).toBe("false")
+  })
+
+  it("shows a tool on again when the server holds it off, and clears it", async () => {
+    await render({ config: withTools({ disabled_operations: { order_totals: "all" } }) })
+    expect(switchFor("order_totals tool")?.getAttribute("aria-checked")).toBe("false")
+    await click(switchFor("order_totals tool"))
+    expect(patchBody()).toEqual({ disabled_operations: {} })
+  })
+
+  it("greys the tool switches out when everything is off", async () => {
+    await render({ config: withTools({ disabled_operations: { "*": "all" } }) })
+    expect(switchFor("search_orders tool")?.disabled).toBe(true)
+  })
+
+  it("documents a tool's input schema, hints and confirmation", async () => {
+    await render({ config: withTools() })
+    const text = container.textContent ?? ""
+    expect(text).toContain("Custom tool reference")
+    expect(text).toContain("the customer's email")
+    expect(text).toContain("readOnlyHint")
+    expect(text).toContain("destructiveHint")
+    const refund = [...container.querySelectorAll('[data-ui="card"]')].find((c) => c.textContent?.includes("Refund"))
+    expect(refund?.textContent).toContain("confirm")
+  })
+})
+
 describe("the connected clients", () => {
   it("lists the auth server's clients and says it cannot tell which MCP each is for", async () => {
     await render()

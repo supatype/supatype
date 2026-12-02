@@ -67,6 +67,7 @@ export {
   isHookMap,
   isMcpAppMap,
   isModelMap,
+  isMcpTool,
   isTableMap,
   unflattenHookSource,
   type CacheMap,
