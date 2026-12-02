@@ -393,7 +393,34 @@ window.location.assign(data.url)
 <span class="k">export function</span> <span class="t">Settings</span>() {
   <span class="k">return</span> &lt;<span class="t">ConnectedApps</span> /&gt;
 }</pre></div>
-    <p>Outside a provider, pass the client's auth object: <code>&lt;ConnectedApps api={client.auth} /&gt;</code>. Only the React package has it for now. In another framework, build the same page on <code>auth.oauth.listGrants()</code>, <code>auth.oauth.revokeGrant()</code> and <code>auth.mcpKeys</code>.</p>
+    <p>Outside a provider, pass the client's auth object: <code>&lt;ConnectedApps api={client.auth} /&gt;</code>. Vue, Svelte and Solid have the same screen, with the same text and the same choices. Each takes the client's auth object as <code>api</code>.</p>
+    <div class="cb"><div class="cb-bar"><span>Settings.vue</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>&lt;<span class="t">script</span> setup lang=<span class="s">"ts"</span>&gt;
+<span class="k">import</span> { ConnectedApps, useSupatype } <span class="k">from</span> <span class="s">"@supatype/vue"</span>
+
+<span class="k">const</span> client = useSupatype()
+&lt;/<span class="t">script</span>&gt;
+
+&lt;<span class="t">template</span>&gt;
+  &lt;<span class="t">ConnectedApps</span> :api=<span class="s">"client.auth"</span> /&gt;
+&lt;/<span class="t">template</span>&gt;</pre></div>
+    <div class="cb"><div class="cb-bar"><span>Settings.svelte</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>&lt;<span class="t">script</span> lang=<span class="s">"ts"</span>&gt;
+  <span class="k">import</span> { getSupatypeClient } <span class="k">from</span> <span class="s">"@supatype/svelte"</span>
+  <span class="k">import</span> ConnectedApps <span class="k">from</span> <span class="s">"@supatype/svelte/connected-apps"</span>
+
+  <span class="k">const</span> client = getSupatypeClient()
+&lt;/<span class="t">script</span>&gt;
+
+&lt;<span class="t">ConnectedApps</span> api={client.auth} /&gt;</pre></div>
+    <div class="cb"><div class="cb-bar"><span>Settings.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { ConnectedApps, useSupatype } <span class="k">from</span> <span class="s">"@supatype/solid"</span>
+
+<span class="k">export function</span> <span class="t">Settings</span>() {
+  <span class="k">const</span> client = useSupatype()
+  <span class="k">return</span> &lt;<span class="t">ConnectedApps</span> api={client.auth} /&gt;
+}</pre></div>
+    <p>The Vue, Svelte and Solid screens are unstyled: semantic markup under stable class names (<code>supatype-connected-apps</code>, with an element name after <code>__</code>) and no inline styles, so they work under a strict Content Security Policy. Style them with your own CSS. The Svelte screen is a <code>.svelte</code> file on its own path, <code>@supatype/svelte/connected-apps</code>, for the same reason as <code>McpConsent</code>. In another framework, build the same page on <code>auth.oauth.listGrants()</code>, <code>auth.oauth.revokeGrant()</code> and <code>auth.mcpKeys</code>.</p>
 
     <h3 id="mcp-user-keys">Per-user keys</h3>
     <p>A user who wants to connect a script, or an agent that has no browser, can make a key instead. The user's own session calls these routes on the auth server:</p>
