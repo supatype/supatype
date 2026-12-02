@@ -30,8 +30,8 @@ describe("ConnectedApps server render", () => {
     const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], { cwd: packageDir, encoding: "utf8" })
     const parsed: unknown = JSON.parse(out)
     if (typeof parsed !== "object" || parsed === null) throw new Error("the child process printed no object")
-    const html = Object.getOwnPropertyDescriptor(parsed, "html")?.value
-    const asked = Object.getOwnPropertyDescriptor(parsed, "asked")?.value
+    const html: unknown = Reflect.get(parsed, "html")
+    const asked: unknown = Reflect.get(parsed, "asked")
     if (typeof html !== "string" || typeof asked !== "number") throw new Error(`unexpected output: ${out}`)
     rendered = { html, asked }
   }, 60_000)
