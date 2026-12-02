@@ -11,6 +11,9 @@ export type { MutationResult, MutationOperation, MutationOptions } from "./creat
 export { createAuth } from "./createAuth.js"
 export type { AuthResult } from "./createAuth.js"
 
+export { ConnectedApps } from "./ConnectedApps.js"
+export type { ConnectedAppsApi, ConnectedAppsProps } from "./ConnectedApps.js"
+
 export { McpConsent } from "./McpConsent.js"
 export type { McpConsentAuth, McpConsentOptions, McpConsentProps, McpConsentRequest } from "./McpConsent.js"
 
