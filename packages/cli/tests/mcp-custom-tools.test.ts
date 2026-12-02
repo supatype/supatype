@@ -251,7 +251,7 @@ function configFor(_dir: string): SupatypeProjectConfig {
     database: { provider: "docker" },
     versions: { postgres: "17.2", deno: DENO_RELEASE_PIN },
     mcp: { app: { enabled: true } },
-  })
+  }, "supatype.config.ts")
 }
 
 describe("the manifest", () => {
