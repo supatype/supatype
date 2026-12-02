@@ -174,7 +174,7 @@ describe("reconcileMcpDataPassword", () => {
   // when the guard finds the role, and nothing is generated when it is absent.
   it("is a no-op, not an error, on an image without the role", async () => {
     await reconcileMcpDataPassword(paths(), cwd, "supatype-kitchen-sink")
-    const { input } = psqlCall()
+    const input = psqlCall().input ?? ""
     const statements = input.split("\n").filter((line) => /^\s*(ALTER|CREATE|DROP|GRANT)\b/i.test(line))
 
     expect(statements).toEqual([])
