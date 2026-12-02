@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "@supatype/shared"
+import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "@supatype/shared"
 import { appMcpPushReport, formatExposureChanges, readPushedMcpApp } from "../src/mcp-app-report.js"
 
 const field = (name: string): ManifestMcpField => ({
@@ -171,5 +171,59 @@ describe("the push line with custom limits", () => {
   it("says nothing of limits when none are set, or the object is empty", () => {
     expect(appMcpPushReport(app(model("Task", ["read"])), undefined).line).not.toContain("limits")
     expect(appMcpPushReport({ ...app(model("Task", ["read"])), limits: {} }, undefined).line).not.toContain("limits")
+  })
+})
+
+describe("custom tools in the report", () => {
+  const tool = (name: string, extra: Partial<ManifestMcpTool> = {}): ManifestMcpTool => ({
+    name,
+    description: `The ${name} tool`,
+    backing: { kind: "function", function: name },
+    input: { type: "object", properties: {}, required: [], additionalProperties: false },
+    access: { kind: "logged_in" },
+    read_only: true,
+    destructive: false,
+    confirm: false,
+    max_output_bytes: 131072,
+    ...extra,
+  })
+  const withTools = (tools: ManifestMcpTool[], ...models: ManifestMcpModel[]): ManifestMcpApp => ({ ...app(...models), tools })
+
+  it("counts custom tools and a bulk tool in the push line", () => {
+    const task = model("Task", ["read", "create", "update"])
+    const plain = appMcpPushReport(app(task), undefined).line
+    expect(plain).toBe("App MCP: on, 1 model, 5 tools")
+    expect(appMcpPushReport(withTools([tool("a"), tool("b")], task), undefined).line).toBe("App MCP: on, 1 model, 7 tools")
+    expect(appMcpPushReport(app({ ...task, upsert_key: "id" }), undefined).line).toBe("App MCP: on, 1 model, 6 tools")
+  })
+
+  it("warns above 40 tools when custom tools push it over", () => {
+    const tools = Array.from({ length: 40 }, (_, i) => tool(`t${i}`))
+    expect(appMcpPushReport(withTools(tools, model("Task", ["read"])), undefined).warnings.join(" ")).toContain("43 tools")
+  })
+
+  it("lists added and removed tools, and warns for a new writing or destructive one only", () => {
+    const writing = tool("close_sprint", { read_only: false, destructive: true, confirm: true })
+    const lines = formatExposureChanges(withTools([tool("old_tool")]), withTools([tool("new_read"), writing]))
+    expect(lines).toContain("  + tool new_read: read-only")
+    expect(lines).toContain("  + tool close_sprint: writing, destructive")
+    expect(lines).toContain("  - tool old_tool: no longer exposed")
+    const warnings = lines.filter((line) => line.startsWith("Warning:"))
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain("close_sprint newly writes over the app MCP and is destructive")
+  })
+
+  it("warns when a read-only tool starts to write, and not when it stays as it was", () => {
+    const before = withTools([tool("sync")])
+    const lines = formatExposureChanges(before, withTools([tool("sync", { read_only: false })]))
+    expect(lines).toContain("  ~ tool sync: read-only to writing")
+    expect(lines.some((line) => line.includes("sync newly writes"))).toBe(true)
+    expect(formatExposureChanges(before, withTools([tool("sync")]))).toEqual([])
+  })
+
+  it("lists a model gaining or losing its bulk tool", () => {
+    const task = model("Task", ["read", "create", "update"])
+    expect(formatExposureChanges(app(task), app({ ...task, upsert_key: "id" }))).toContain("  ~ Task: +bulk")
+    expect(formatExposureChanges(app({ ...task, upsert_key: "id" }), app(task))).toContain("  ~ Task: -bulk")
   })
 })
