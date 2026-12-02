@@ -12,6 +12,11 @@
  */
 import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
 
+// The guard and manifest types Studio needs, from this browser-safe entry: the package root also
+// carries Node-only modules (path-inside.js imports node:path), which a Studio build cannot bundle.
+export { isMcpTool } from "./manifest-maps.js"
+export type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
+
 /** `push` warns when the project's tool count passes this (plan decision A4). */
 export const APP_MCP_TOOL_WARNING_THRESHOLD = 40
 

@@ -1,4 +1,4 @@
-import { isMcpTool, type ManifestMcpTool } from "@supatype/shared"
+import { isMcpTool, type ManifestMcpTool } from "@supatype/shared/mcp-app-tools"
 import { isArrayOf, isBoolean, isRecordOf, isShape, isString, nullable, optional } from "./json.js"
 import type { Guard } from "./json.js"
 import { isMcpModelEntry, type McpModelEntry } from "./app-mcp-model.js"
