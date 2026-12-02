@@ -266,8 +266,8 @@ describe("input schemas", () => {
   })
 
   it("asks delete to confirm unless the model lifts it", () => {
-    expect(tool("task_delete").inputSchema.properties["confirm"]).toEqual({ type: "boolean", description: "must be true: deleting cannot be undone" })
-    expect(tool("task_delete").inputSchema.required).toEqual(["id", "confirm"])
+    expect(tool("task_delete").inputSchema.properties["confirm"]).toEqual({ type: "boolean", description: "true to confirm: deleting cannot be undone. Leave it out and a client that can ask the person will ask them" })
+    expect(tool("task_delete").inputSchema.required).toEqual(["id"])
     const lifted = tool("task_delete", [{ ...TASK, confirm_delete: false }])
     expect(Object.keys(lifted.inputSchema.properties)).toEqual(["id"])
     expect(lifted.inputSchema.required).toEqual(["id"])
@@ -378,7 +378,7 @@ describe("custom tools", () => {
 
   it("adds an optional confirm to a tool that confirms, worded as delete words it, and not otherwise", () => {
     const confirming = customTool(FUNCTION_TOOL).inputSchema
-    expect(confirming.properties["confirm"]).toEqual({ type: "boolean", description: "must be true: deleting cannot be undone" })
+    expect(confirming.properties["confirm"]).toEqual({ type: "boolean", description: "true to confirm: deleting cannot be undone. Leave it out and a client that can ask the person will ask them" })
     expect(confirming.required).toEqual(["sprint"])
     expect(customTool({ ...FUNCTION_TOOL, confirm: false }).inputSchema.properties["confirm"]).toBeUndefined()
   })

@@ -227,8 +227,11 @@ function updateTool(model: ManifestMcpModel): AppMcpTool {
   }
 }
 
-/** The `confirm` argument of a tool that asks first: delete's wording, shared with custom tools. */
-const CONFIRM_PROPERTY: ToolProperty = { type: "boolean", description: "must be true: deleting cannot be undone" }
+/** The optional `confirm` of a tool that asks first, worded as the server words it: a client that can ask the person is asked instead. */
+const CONFIRM_PROPERTY: ToolProperty = {
+  type: "boolean",
+  description: "true to confirm: deleting cannot be undone. Leave it out and a client that can ask the person will ask them",
+}
 
 function deleteTool(model: ManifestMcpModel): AppMcpTool {
   const confirm = CONFIRM_PROPERTY
@@ -237,7 +240,7 @@ function deleteTool(model: ManifestMcpModel): AppMcpTool {
     description: `Delete one ${model.model} record by its key. This cannot be undone. ${model.description}`,
     annotations: { destructiveHint: true, openWorldHint: false },
     inputSchema: model.confirm_delete
-      ? schemaOf({ ...keyProperties(model), confirm }, [...model.key, "confirm"])
+      ? schemaOf({ ...keyProperties(model), confirm }, model.key)
       : schemaOf(keyProperties(model), model.key),
   }
 }

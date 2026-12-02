@@ -409,12 +409,11 @@
         },
         "confirm": {
           "type": "boolean",
-          "description": "must be true: deleting cannot be undone"
+          "description": "true to confirm: deleting cannot be undone. Leave it out and a client that can ask the person will ask them"
         }
       },
       "required": [
-        "id",
-        "confirm"
+        "id"
       ],
       "additionalProperties": false
     }
