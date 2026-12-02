@@ -80,7 +80,7 @@ import {
 } from "./self-host-compose.js"
 import { composeServiceIsRunning } from "./compose-kong.js"
 import { requireStackDatabase } from "./local-stack-guard.js"
-import type { ComposeStack } from "./compose-db-psql.js"
+import { composeDbPsql, type ComposeStack } from "./compose-db-psql.js"
 import type { ProcessManager } from "./process-manager.js"
 import type { DockerBrandOptions } from "./docker-runtime.js"
 import { hasEngineOverride, pinnedVersion } from "./binary-cache.js"
@@ -136,7 +136,12 @@ import {
 } from "./engine-ownership-gate.js"
 import { devPushConsentingToDrift } from "./drift-consent.js"
 import { capabilitiesCache, rememberCapabilitiesSync, type CapabilitiesCache } from "@supatype/shared"
-import { waitForDatabaseAfterUp } from "./dev-db-ready.js"
+import {
+  ProjectDatabaseMissingError,
+  projectDatabaseState,
+  waitForDatabaseAfterUp,
+  waitForFirstDatabaseStart,
+} from "./dev-db-ready.js"
 import {
   DERIVED_DSN_SOURCE,
   hostComposeDbUrl,
@@ -340,7 +345,12 @@ async function startComposeDatabase(
     onFailure?.()
     exitComposeFailed(up, "Could not start Postgres (compose db service).", brand)
   }
-  await waitComposeHealthy(paths, cwd, timeoutMs, project)
+  await waitForFirstDatabaseStart({
+    waitHealthy: () => waitComposeHealthy(paths, cwd, timeoutMs, project),
+    dumpLogs: (reason) => dumpComposeDbLogs(paths, cwd, project, reason),
+    ...(onFailure !== undefined && { onFailure }),
+    ...(brand !== undefined && { brand }),
+  })
 }
 
 /**
@@ -530,10 +540,27 @@ async function waitComposeHealthy(paths: SelfHostComposePaths, cwd: string, maxM
       ],
       { cwd: composeDir, timeoutMs: DOCKER_EXEC_TIMEOUT_MS },
     )
-    if (ready.status === 0) return
+    if (ready.status === 0) {
+      await requireProjectDatabase(paths, cwd, composeProject)
+      return
+    }
     await sleep(2000)
   }
   throw new Error("Compose db service did not become healthy in time")
+}
+
+/**
+ * Throw {@link ProjectDatabaseMissingError} when the server answers but the project's database is
+ * not in it. `pg_isready` cannot tell: it reports a server that refuses the database as accepting
+ * connections, even with `-d`. Any other failure to connect is left to the steps that follow.
+ */
+async function requireProjectDatabase(paths: SelfHostComposePaths, cwd: string, composeProject: string): Promise<void> {
+  const { args, env } = composeDbPsql(cwd, { project: composeProject, composePath: paths.composePath }, [
+    "-tAc", "SELECT 1",
+  ])
+  const answer = await askDocker(args, { cwd, timeoutMs: DOCKER_EXEC_TIMEOUT_MS, env })
+  const { database } = devDatabaseIdentity(cwd)
+  if (projectDatabaseState(answer, database) === "missing") throw new ProjectDatabaseMissingError(database)
 }
 
 /**
