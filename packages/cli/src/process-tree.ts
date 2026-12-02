@@ -96,6 +96,30 @@ function signalTreeNow(pid: number, signal: NodeJS.Signals): void {
 }
 
 /**
+ * Ends `child` and everything it started, at once, and resolves when the child has exited. For a call
+ * given up on (a timeout, a cancel): killing the top process alone left what it started, such as
+ * `docker compose` and its children, running with their working directory and handles held, which on
+ * Windows blocks the removal of the folder they ran in. The child must have been spawned with
+ * {@link treeSpawnOptions}. Waits for the exit at most `exitWaitMs`, so a process that cannot be killed
+ * does not hold the caller. Never rejects.
+ */
+export async function killChildTree(child: ChildProcess, exitWaitMs = 5_000): Promise<void> {
+  const pid = child.pid
+  if (pid === undefined || child.exitCode !== null || child.signalCode !== null) return
+  const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()))
+  const gaveUp = new Promise<void>((resolve) => setTimeout(resolve, exitWaitMs).unref())
+  const reached = await signalTree(pid, "SIGKILL")
+  if (!reached) child.kill("SIGKILL")
+  await Promise.race([exited, gaveUp])
+}
+
+/** {@link killChildTree} for a caller that cannot wait on a promise: finished before it returns. */
+export function killTreeSync(pid: number): void {
+  if (!Number.isInteger(pid) || pid <= 0) return
+  signalTreeNow(pid, "SIGKILL")
+}
+
+/**
  * Whether a process of the group `pid` led is still running. On Linux and macOS what a process
  * started can outlive it; on Windows `taskkill /T` has already ended the whole tree.
  */
