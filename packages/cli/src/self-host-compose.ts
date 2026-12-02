@@ -52,8 +52,10 @@ import {
   FORWARDING_SECRET_ENV,
   ensureForwardingSecret,
   MCP_GATEWAY_KEY_ENV,
+  ensureMcpDataPassword,
   ensureMcpGatewayKey,
   ENV_FILE_OVER_SHELL,
+  MCP_DATA_PASSWORD_ENV,
   SQL_EDITOR_PASSWORD_ENV,
   ensureControlPlaneSecret,
   ensureKeyspacePassword,
@@ -576,9 +578,26 @@ function sqlEditorDatabaseUrl(config: SupatypeProjectConfig): string {
   return roleDatabaseUrl(config, "supatype_sql_editor", SQL_EDITOR_PASSWORD_ENV)
 }
 
+/**
+ * The app MCP data pool's DSN, which connects as `supatype_mcp_data`, not as `authenticator`: that
+ * login can become `authenticated` and nothing else, where `authenticator` is also a member of
+ * `service_role`, which project SQL run through the pool could switch to.
+ */
+function mcpDataDatabaseUrl(config: SupatypeProjectConfig): string {
+  // Optional (`:-`), not required: a `.env` that predates the login must not stop compose from
+  // rendering. The CLI writes one on every command; an empty value leaves the data pool off (the
+  // server reads a URL with no password as no login) and the path answers 503 tx_path_unavailable.
+  return roleDatabaseUrl(config, "supatype_mcp_data", MCP_DATA_PASSWORD_ENV, "-")
+}
+
 /** A DSN for `role`, with its password left as the required `.env` variable `passwordVar`. */
-function roleDatabaseUrl(config: SupatypeProjectConfig, role: string, passwordVar: string): string {
-  const password = `\${${passwordVar}:?${passwordVar} is missing from .env}`
+function roleDatabaseUrl(
+  config: SupatypeProjectConfig,
+  role: string,
+  passwordVar: string,
+  operator: "?" | "-" = "?",
+): string {
+  const password = operator === "-" ? `\${${passwordVar}:-}` : `\${${passwordVar}:?${passwordVar} is missing from .env}`
   const externalUrl = externalDatabaseUrl(config)
   if (externalUrl === undefined) {
     return `postgresql://${role}:${password}@db:5432/\${POSTGRES_DB:-supatype}`
@@ -864,6 +883,7 @@ ${mounts.functionsDir}
   const authSearchPathSeparator = externalDatabaseUrl(config)?.includes("?") ? "&" : "?"
   const postgrestUrl = postgrestDatabaseUrl(config)
   const sqlEditorUrl = sqlEditorDatabaseUrl(config)
+  const mcpDataUrl = mcpDataDatabaseUrl(config)
   const devLocal = options?.devLocal === true
   const ownBucket = keepsFilesInOwnBucket(config, devLocal)
   // An external database is not on any network of this stack.
@@ -1206,6 +1226,8 @@ ${functionsDb ? networksClause(["default", FUNCTIONS_DB_NETWORK]) : ""}    envir
       AUTHENTICATOR_PASSWORD: \${AUTHENTICATOR_PASSWORD:?AUTHENTICATOR_PASSWORD is missing from .env}
       # Read by the image's bootstrap to password \`supatype_sql_editor\`, Studio's SQL editor login.
       SUPATYPE_SQL_EDITOR_PASSWORD: \${SUPATYPE_SQL_EDITOR_PASSWORD:?SUPATYPE_SQL_EDITOR_PASSWORD is missing from .env}
+      # Read by the image's bootstrap to password supatype_mcp_data, the app MCP's data login.
+      SUPATYPE_MCP_DATA_PASSWORD: \${SUPATYPE_MCP_DATA_PASSWORD:-}
 ${keyspaceDbEnv}${dbPorts}${keyspaceExpose}    volumes:
       - ${DB_VOLUME_KEY}:/var/lib/postgresql/data
 ${keyspaceMount}    healthcheck:
@@ -1423,6 +1445,14 @@ ${publicEnvForCompose(config)}${serviceSwitchesForCompose(config)}      SUPATYPE
       # The SQL editor's own login, not a superuser. The owner URL above stays: the server falls
       # back to it and uses it for role membership.
       SUPATYPE_SQL_EDITOR_DATABASE_URL: "${sqlEditorUrl}"
+      # The app MCP's transaction path logs in as supatype_mcp_data, a login that can become
+      # authenticated and nothing else. Not authenticator, which PostgREST uses: it is also a member of
+      # service_role, and the path runs project SQL that could switch to it. The same host and database
+      # as PostgREST's, and the search path is the value PostgREST is given above, from the same
+      # variable, so a statement sees what a REST request sees. Without them the path answers 503
+      # tx_path_unavailable. Its pool is 4 connections.
+      SUPATYPE_DATA_DATABASE_URL: "${mcpDataUrl}"
+      SUPATYPE_DATA_EXTRA_SEARCH_PATH: "${postgrestSchemas.PGRST_DB_EXTRA_SEARCH_PATH}"
 ${serverDbConnectEnv(config, devLocal)}
       SUPATYPE_DENO_FUNCTIONS_DIR: ${functionsDir}
       SUPATYPE_FUNCTIONS_WORKER_URL: http://functions-worker:8001
@@ -1830,6 +1860,7 @@ export function writeSelfHostCompose(
   ensureControlPlaneSecret(cwd)
   ensureForwardingSecret(cwd)
   ensureMcpGatewayKey(cwd)
+  ensureMcpDataPassword(cwd)
   // The keyspace password the same way, where the keyspace requires one (N-RB2) and the project
   // keeps it in .env. An existing project gets one on its next dev or up, and compose recreates db
   // and server with it.

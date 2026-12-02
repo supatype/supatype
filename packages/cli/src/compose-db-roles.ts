@@ -6,9 +6,11 @@ import { dirname } from "node:path"
 import { askDocker, DOCKER_EXEC_TIMEOUT_MS, type DockerAnswer } from "./docker-exec.js"
 import { spawnFailureText } from "./error-message.js"
 import {
+  MCP_DATA_PASSWORD_ENV,
   SQL_EDITOR_PASSWORD_ENV,
   devAuthenticatorPassword,
   devDatabaseIdentity,
+  devMcpDataPassword,
   devSqlEditorPassword,
 } from "./local-secrets.js"
 import type { SelfHostComposePaths } from "./self-host-compose.js"
@@ -37,6 +39,18 @@ const RECONCILE_SQL_EDITOR_SQL = [
   // Only the password. The image grants the editor its owner WITH INHERIT TRUE, SET FALSE so
   // submitted SQL cannot SET ROLE into the owner, and hands what the editor creates to the owner
   // through public.supatype_sql_editor_reassign_owned(). Nothing here widens that grant.
+  "",
+].join("\n")
+
+// Same shape as the editor's, and for the same reason: a volume made by an image that predates the
+// role has none, and the statement is then skipped. Only the password: the image grants it
+// `authenticated` and nothing else, and nothing here widens that.
+const RECONCILE_MCP_DATA_SQL = [
+  QUIET_SECRET_SQL,
+  `\\getenv pw ${MCP_DATA_PASSWORD_ENV}`,
+  "SELECT format('ALTER ROLE supatype_mcp_data WITH LOGIN PASSWORD %L', :'pw')",
+  "WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = 'supatype_mcp_data')",
+  "\\gexec",
   "",
 ].join("\n")
 
@@ -126,6 +140,26 @@ export async function reconcileSqlEditorPassword(
   if (result.status !== 0) {
     degraded(
       "Could not set the SQL editor password, so Studio's SQL editor cannot connect",
+      failureDetail(result),
+    )
+  }
+}
+
+/**
+ * Set `supatype_mcp_data`'s password to the one `.env` holds, every time the stack starts, for the
+ * same drift as {@link reconcileSqlEditorPassword}. Skipped when the role does not exist yet.
+ */
+export async function reconcileMcpDataPassword(
+  paths: ComposeTarget,
+  cwd: string,
+  composeProject: string,
+): Promise<void> {
+  const result = await runOwnerPsql(paths, cwd, composeProject, RECONCILE_MCP_DATA_SQL, {
+    [MCP_DATA_PASSWORD_ENV]: devMcpDataPassword(cwd),
+  })
+  if (result.status !== 0) {
+    degraded(
+      "Could not set the app MCP data login's password, so the app MCP's transaction path cannot connect",
       failureDetail(result),
     )
   }

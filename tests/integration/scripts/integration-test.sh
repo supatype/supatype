@@ -331,10 +331,14 @@ for wait_i in $(seq 1 180); do
         export SUPATYPE_URL="$BASE_URL"
       fi
     fi
-    anon="$(grep '^ANON_KEY=' "$ENV_FILE" | cut -d= -f2-)"
-    if [[ -n "$anon" ]]; then
-      export SUPATYPE_ANON_KEY="$anon"
+    # `|| true`: dev rewrites .env in place (truncate, then write), so the line the check above saw can be
+    # absent for an instant, and under pipefail a miss here would end the whole script.
+    anon="$(grep '^ANON_KEY=' "$ENV_FILE" | cut -d= -f2- || true)"
+    if [[ -z "$anon" ]]; then
+      sleep 1
+      continue
     fi
+    export SUPATYPE_ANON_KEY="$anon"
     service="$(grep '^SERVICE_ROLE_KEY=' "$ENV_FILE" | cut -d= -f2- || true)"
     if [[ -n "$service" ]]; then
       export SUPATYPE_SERVICE_ROLE_KEY="$service"

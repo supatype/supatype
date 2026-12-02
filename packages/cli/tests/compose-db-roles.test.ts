@@ -31,7 +31,7 @@ vi.mock("node:child_process", async (importOriginal) => {
   return { ...real, execFile: fakeExecFile(answer, () => new real.ChildProcess()) }
 })
 
-const { grantAuthSchemaAccess, reconcileAuthenticatorPassword, reconcileSqlEditorPassword } =
+const { grantAuthSchemaAccess, reconcileAuthenticatorPassword, reconcileMcpDataPassword, reconcileSqlEditorPassword } =
   await import("../src/compose-db-roles.js")
 
 const PROJECT_ENV = [
@@ -40,6 +40,7 @@ const PROJECT_ENV = [
   "POSTGRES_DB=kitchen-sink",
   "AUTHENTICATOR_PASSWORD=ks-authenticator",
   "SUPATYPE_SQL_EDITOR_PASSWORD=ks-sql-editor",
+  "SUPATYPE_MCP_DATA_PASSWORD=ks-mcp-data",
   "",
 ].join("\n")
 
@@ -86,6 +87,7 @@ describe.each([
   ["grantAuthSchemaAccess", grantAuthSchemaAccess],
   ["reconcileAuthenticatorPassword", reconcileAuthenticatorPassword],
   ["reconcileSqlEditorPassword", reconcileSqlEditorPassword],
+  ["reconcileMcpDataPassword", reconcileMcpDataPassword],
 ] as const)("%s", (_name, run) => {
   it("logs in as the bundled superuser, to the project's database, with its password", async () => {
     await run(paths(), cwd, "supatype-kitchen-sink")
@@ -145,10 +147,47 @@ describe("reconcileAuthenticatorPassword", () => {
 describe.each([
   ["reconcileAuthenticatorPassword", reconcileAuthenticatorPassword],
   ["reconcileSqlEditorPassword", reconcileSqlEditorPassword],
+  ["reconcileMcpDataPassword", reconcileMcpDataPassword],
 ] as const)("%s, in the db log", (_name, run) => {
   it("turns statement logging off before the statement that holds the password", async () => {
     await run(paths(), cwd, "supatype-kitchen-sink")
     expectQuietBeforePassword(psqlCall().input)
+  })
+})
+
+describe("reconcileMcpDataPassword", () => {
+  it("hands the password to psql through the environment, and alters the role only when it exists", async () => {
+    await reconcileMcpDataPassword(paths(), cwd, "supatype-kitchen-sink")
+    const { args, input, env } = psqlCall()
+
+    expect(args).toContain("SUPATYPE_MCP_DATA_PASSWORD")
+    expect(env["SUPATYPE_MCP_DATA_PASSWORD"]).toBe("ks-mcp-data")
+    expect(args.join(" ")).not.toContain("ks-mcp-data")
+    expect(input).toContain("\\getenv pw SUPATYPE_MCP_DATA_PASSWORD")
+    expect(input).toContain("ALTER ROLE supatype_mcp_data WITH LOGIN PASSWORD %L")
+    expect(input).toContain("WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = 'supatype_mcp_data')")
+  })
+
+  // dev runs against the released image too, which has no such role yet. An unguarded ALTER ROLE would
+  // fail there (`role does not exist`), and under SUPATYPE_STRICT that stops the whole start. So the
+  // script may not contain a statement of its own: the ALTER exists only as the text format() builds
+  // when the guard finds the role, and nothing is generated when it is absent.
+  it("is a no-op, not an error, on an image without the role", async () => {
+    await reconcileMcpDataPassword(paths(), cwd, "supatype-kitchen-sink")
+    const input = psqlCall().input ?? ""
+    const statements = input.split("\n").filter((line) => /^\s*(ALTER|CREATE|DROP|GRANT)\b/i.test(line))
+
+    expect(statements).toEqual([])
+    expect(input).toMatch(/^SELECT format\('ALTER ROLE supatype_mcp_data/m)
+    expect(input.indexOf("WHERE EXISTS")).toBeGreaterThan(input.indexOf("SELECT format("))
+    expect(input.indexOf("\\gexec")).toBeGreaterThan(input.indexOf("WHERE EXISTS"))
+  })
+
+  // The image grants the login `authenticated` and nothing else; the start sets the password only,
+  // so it can never widen what the data pool can become.
+  it("grants the login nothing", async () => {
+    await reconcileMcpDataPassword(paths(), cwd, "supatype-kitchen-sink")
+    expect(psqlCall().input).not.toMatch(/\bGRANT\b/i)
   })
 })
 

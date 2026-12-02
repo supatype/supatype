@@ -9,7 +9,7 @@
 
 import { readEnvFile } from "./env-file.js"
 import { usesExternalDatabase, type SupatypeProjectConfig } from "./project-config.js"
-import { SQL_EDITOR_PASSWORD_ENV } from "./local-secrets.js"
+import { MCP_DATA_PASSWORD_ENV, SQL_EDITOR_PASSWORD_ENV } from "./local-secrets.js"
 import { fatalError } from "./ui/fatal.js"
 import { warn } from "./ui/messages.js"
 
@@ -35,6 +35,7 @@ export function composePasswordProblems(env: Record<string, string>, external: b
     ...(external ? [] : ["POSTGRES_PASSWORD"]),
     "AUTHENTICATOR_PASSWORD",
     SQL_EDITOR_PASSWORD_ENV,
+    MCP_DATA_PASSWORD_ENV,
   ]
   return vars.flatMap((name) => {
     const char = firstUnsafeChar(env[name] ?? "")

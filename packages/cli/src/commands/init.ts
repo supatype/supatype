@@ -1615,7 +1615,12 @@ AUTHENTICATOR_PASSWORD=${randomBytes(24).toString("base64url")}
 
 # Studio's SQL editor connects as \`supatype_sql_editor\`, a role that is not a superuser, so a
 # query typed there runs without superuser rights. Kept apart from both passwords above.
-SUPATYPE_SQL_EDITOR_PASSWORD=${randomBytes(24).toString("base64url")}`)
+SUPATYPE_SQL_EDITOR_PASSWORD=${randomBytes(24).toString("base64url")}
+
+# The app MCP's data login, \`supatype_mcp_data\`. It can become \`authenticated\` and nothing else, so
+# project SQL run through the app MCP cannot reach \`service_role\`. Its own credential, kept apart
+# from the passwords above.
+SUPATYPE_MCP_DATA_PASSWORD=${randomBytes(24).toString("base64url")}`)
 
   // A usable JWT_SECRET exported in the shell goes into the new .env, so tokens the developer
   // already signed with it keep working. From then on .env's wins over the shell's.
@@ -2002,6 +2007,7 @@ const INIT_SECRETS: ReadonlyArray<readonly [name: string, description: string]> 
   ["POSTGRES_PASSWORD", "direct SQL access as the superuser"],
   ["AUTHENTICATOR_PASSWORD", "PostgREST's own login; rotating the one above does not affect it"],
   ["SUPATYPE_SQL_EDITOR_PASSWORD", "Studio's SQL editor login, a role that is not a superuser"],
+  ["SUPATYPE_MCP_DATA_PASSWORD", "the app MCP's data login, which can become authenticated and nothing else"],
   ["JWT_SECRET", "signs ANON_KEY and SERVICE_ROLE_KEY; changing it invalidates every token"],
   [KEYSPACE_PASSWORD_ENV, "the cache's login, which reads and writes every cached value"],
 ]

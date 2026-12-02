@@ -40,7 +40,7 @@ const { dockerPgStart, runAuthMigrationsViaDocker } = await import("../src/docke
 const { engineRequest } = await import("../src/engine-client.js")
 const { spawnComposeEngine } = await import("../src/compose-engine-run.js")
 const { splitPassword } = await import("../src/host-database.js")
-const { AUTHENTICATOR_PASSWORD_ENV, nativeRolesSql } = await import("../src/native-roles-sql.js")
+const { AUTHENTICATOR_PASSWORD_ENV, MCP_DATA_NATIVE_PASSWORD_ENV, nativeRolesSql } = await import("../src/native-roles-sql.js")
 
 /** The one spawn made, with the secret nowhere on its command line. */
 function onlyCall(): { args: readonly string[]; env: NodeJS.ProcessEnv } {
@@ -159,6 +159,17 @@ describe("native dev's role script", () => {
 
     expect(sql).toContain(`\\getenv authenticator_password ${AUTHENTICATOR_PASSWORD_ENV}`)
     expect(sql).not.toMatch(/PASSWORD '/)
+  })
+
+  // The data pool's login can become authenticated and nothing else; granting it service_role or
+  // anon would undo why it exists.
+  it("creates the app MCP data login with authenticated only, its password from the environment", () => {
+    const sql = nativeRolesSql(false)
+
+    expect(sql).toContain(`\\getenv mcp_data_password ${MCP_DATA_NATIVE_PASSWORD_ENV}`)
+    expect(sql).toContain("CREATE ROLE supatype_mcp_data LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS")
+    expect(sql).toContain("GRANT authenticated TO supatype_mcp_data;")
+    expect(sql).not.toMatch(/GRANT[^;]*(service_role|anon)[^;]*TO supatype_mcp_data/)
   })
 })
 

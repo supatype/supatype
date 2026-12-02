@@ -276,6 +276,31 @@ describe("runtime contract", () => {
     expect(server).toMatch(/SUPATYPE_SQL_DATABASE_URL: "postgresql:\/\/\$\{POSTGRES_USER/)
   })
 
+  // The app MCP's transaction path runs project SQL, so it must not log in as `authenticator`, which
+  // is also a member of service_role. It uses its own login on the same host and database as
+  // PostgREST, and searches the schemas PostgREST does (one value, so they cannot drift).
+  it("gives the server its own data login, on PostgREST's host and database, and PostgREST's search path", () => {
+    const compose = renderSelfHostCompose(baseConfig)
+    const server = serviceBlock(compose, "server")
+    const postgrest = serviceBlock(compose, "postgrest")
+    const uri = /PGRST_DB_URI: (.+)/.exec(postgrest)?.[1]?.trim()
+    const path = /PGRST_DB_EXTRA_SEARCH_PATH: (.+)/.exec(postgrest)?.[1]?.trim()
+    expect(uri).toContain("authenticator:")
+    expect(path).toBeDefined()
+    const dataUrl = /SUPATYPE_DATA_DATABASE_URL: "(.+)"/.exec(server)?.[1]
+    expect(dataUrl).toContain("postgresql://supatype_mcp_data:")
+    expect(dataUrl).not.toContain("authenticator")
+    expect(dataUrl).toContain("SUPATYPE_MCP_DATA_PASSWORD")
+    // Same host, port and database: everything after the credentials.
+    const hostAndDatabase = (url: string | undefined): string | undefined => url?.slice(url.lastIndexOf("@"))
+    expect(hostAndDatabase(dataUrl)).toBe(hostAndDatabase(uri))
+    // The image's bootstrap sets the login's password from the same variable.
+    expect(serviceBlock(compose, "db")).toContain(
+      "SUPATYPE_MCP_DATA_PASSWORD: ${SUPATYPE_MCP_DATA_PASSWORD:-}",
+    )
+    expect(server).toContain(`SUPATYPE_DATA_EXTRA_SEARCH_PATH: "${path}"`)
+  })
+
   // The whole point of requiring them: a service must never fall back to a secret published in
   // this repository. That default used to reach PostgREST, storage and auth.
   it("never defaults a secret to a published constant", () => {
@@ -1097,8 +1122,26 @@ describe("control plane secret", () => {
     })
   })
 
+  // A project whose .env predates the data login must keep working with no manual step: every compose
+  // command writes the password, and the file still renders if one does not.
+  it("generates the data login's password into an .env that lacks it, once", () => {
+    withProject("JWT_SECRET=kept\n", (dir) => {
+      writeSelfHostCompose(dir, baseConfig)
+      const first = /^SUPATYPE_MCP_DATA_PASSWORD=(.+)$/m.exec(readEnv(dir))?.[1]
+      expect(first).toMatch(/^[A-Za-z0-9_-]{43}$/)
+      writeSelfHostCompose(dir, baseConfig)
+      expect(readEnv(dir).match(/SUPATYPE_MCP_DATA_PASSWORD=/g)).toHaveLength(1)
+    })
+  })
+
+  it("does not require the data login's password to render, so an old .env still interpolates", () => {
+    const compose = renderSelfHostCompose(baseConfig)
+    expect(compose).not.toMatch(/SUPATYPE_MCP_DATA_PASSWORD:\?/)
+    expect(compose).toContain("SUPATYPE_MCP_DATA_PASSWORD:-}")
+  })
+
   it("keeps a secret the project already has", () => {
-    const env = `JWT_SECRET=kept\n${SECRET_VAR}=operator-chosen-value\n${OBJECT_STORE_ACCESS_KEY_ENV}=key\n${OBJECT_STORE_SECRET_KEY_ENV}=secret\nSUPATYPE_KEYSPACE_PASSWORD=kept-too\nSUPATYPE_FORWARDING_SECRET=kept-as-well\nSUPATYPE_MCP_GATEWAY_KEY=kept-also\n`
+    const env = `JWT_SECRET=kept\n${SECRET_VAR}=operator-chosen-value\n${OBJECT_STORE_ACCESS_KEY_ENV}=key\n${OBJECT_STORE_SECRET_KEY_ENV}=secret\nSUPATYPE_KEYSPACE_PASSWORD=kept-too\nSUPATYPE_FORWARDING_SECRET=kept-as-well\nSUPATYPE_MCP_GATEWAY_KEY=kept-also\nSUPATYPE_MCP_DATA_PASSWORD=kept-data\n`
     withProject(env, (dir) => {
       writeSelfHostCompose(dir, baseConfig)
       expect(readEnv(dir)).toBe(env)

@@ -11,7 +11,10 @@ import {
   devDatabaseUrl,
   devJwtSecret,
   devPostgresPassword,
+  devMcpDataPassword,
+  ensureMcpDataPassword,
   devSqlEditorPassword,
+  FALLBACK_MCP_DATA_PASSWORD,
   secretFingerprint,
   seedMissingLocalSecrets,
 } from "../src/local-secrets.js"
@@ -61,6 +64,27 @@ describe("resolving local secrets", () => {
       "editor-mine",
     )
     expect(devSqlEditorPassword(project())).toBe(FALLBACK_SQL_EDITOR_PASSWORD)
+  })
+})
+
+describe("the app MCP data login's password", () => {
+  it("resolves from .env, falling back when absent", () => {
+    expect(devMcpDataPassword(project("SUPATYPE_MCP_DATA_PASSWORD=mcp-mine\n"))).toBe("mcp-mine")
+    expect(devMcpDataPassword(project())).toBe(FALLBACK_MCP_DATA_PASSWORD)
+  })
+
+  // Generated, never a published constant: ensureMcpDataPassword writes it once (every compose command
+  // and dev run it), so seedMissingLocalSecrets has nothing to add.
+  it("is generated once into .env when missing, and never replaced", () => {
+    const dir = project("JWT_SECRET=abc\n")
+    ensureMcpDataPassword(dir)
+    const read = (): string => readFileSync(join(dir, ".env"), "utf8")
+    const first = /^SUPATYPE_MCP_DATA_PASSWORD=(.+)$/m.exec(read())?.[1]
+    expect(first).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    ensureMcpDataPassword(dir)
+    expect(read().match(/SUPATYPE_MCP_DATA_PASSWORD=/g)).toHaveLength(1)
+    expect(read()).toContain(`SUPATYPE_MCP_DATA_PASSWORD=${first}`)
+    expect(seedMissingLocalSecrets(dir, bundledConfig())).not.toHaveProperty("SUPATYPE_MCP_DATA_PASSWORD")
   })
 })
 
