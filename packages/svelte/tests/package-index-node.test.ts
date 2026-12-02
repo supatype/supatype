@@ -1,7 +1,7 @@
 /**
  * A script, a test or a server that imports `@supatype/svelte` in plain Node (no Svelte plugin) must
  * be able to, to call `createAuth` and the rest. So the built index may not pull in a `.svelte` file:
- * the component lives on its own subpath, `@supatype/svelte/mcp-consent`.
+ * each component lives on its own subpath, such as `@supatype/svelte/mcp-consent`.
  */
 
 import { execFileSync } from "node:child_process"

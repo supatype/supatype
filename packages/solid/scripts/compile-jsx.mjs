@@ -6,15 +6,17 @@
 //   dist/server/index.js  the server build, for Node (SolidStart, renderToString)
 //   dist/solid/index.js   the JSX source, for the `solid` condition
 //
-// Only the entry and McpConsent differ per build; every other module is plain JavaScript shared from dist.
+// Only the entry and the components (the .tsx files) differ per build; every other module is plain JavaScript shared from dist.
 import { transformAsync } from "@babel/core"
 import presetSolid from "babel-preset-solid"
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
 const dist = "dist"
-const jsx = `${dist}/McpConsent.jsx`
+// Every component written in Solid JSX. Add a new one here.
+const components = ["ConnectedApps", "McpConsent"]
 
-async function compile(generate) {
+async function compile(component, generate) {
+  const jsx = `${dist}/${component}.jsx`
   const result = await transformAsync(readFileSync(jsx, "utf8"), {
     filename: jsx,
     babelrc: false,
@@ -26,18 +28,21 @@ async function compile(generate) {
   return result.code
 }
 
-/** The entry, rewritten to sit in `dir`: shared modules from `../`, McpConsent from `./McpConsent<ext>`. */
+/** The entry, rewritten to sit in `dir`: shared modules from `../`, each component from `./<name><ext>`. */
 function entryFor(entry, ext) {
-  return entry
-    .replace(/(from\s+")\.\/McpConsent\.js(")/g, `$1./McpConsent${ext}$2`)
-    .replace(/(from\s+")\.\/((?!McpConsent)[^"]+)(")/g, "$1../$2$3")
+  const names = components.join("|")
+  const component = new RegExp(String.raw`(from\s+")\./(${names})\.js(")`, "g")
+  const shared = new RegExp(String.raw`(from\s+")\./((?!(?:${names})\.jsx?")[^"]+)(")`, "g")
+  return entry.replace(component, `$1./$2${ext}$3`).replace(shared, "$1../$2$3")
 }
 
 const entry = readFileSync(`${dist}/index.js`, "utf8")
 for (const dir of ["server", "solid"]) mkdirSync(`${dist}/${dir}`, { recursive: true })
 
-writeFileSync(`${dist}/McpConsent.js`, await compile("dom"))
-writeFileSync(`${dist}/server/McpConsent.js`, await compile("ssr"))
+for (const component of components) {
+  writeFileSync(`${dist}/${component}.js`, await compile(component, "dom"))
+  writeFileSync(`${dist}/server/${component}.js`, await compile(component, "ssr"))
+  copyFileSync(`${dist}/${component}.jsx`, `${dist}/solid/${component}.jsx`)
+}
 writeFileSync(`${dist}/server/index.js`, entryFor(entry, ".js"))
-copyFileSync(jsx, `${dist}/solid/McpConsent.jsx`)
 writeFileSync(`${dist}/solid/index.js`, entryFor(entry, ".jsx"))

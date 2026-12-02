@@ -11,6 +11,9 @@ export type { UseMutationReturn, MutationOperation, MutationOptions } from "./us
 export { useAuth } from "./useAuth.js"
 export type { UseAuthReturn } from "./useAuth.js"
 
+export { ConnectedApps } from "./ConnectedApps.js"
+export type { ConnectedAppsApi } from "./ConnectedApps.js"
+
 export { McpConsent } from "./McpConsent.js"
 export type { McpConsentAuth, McpConsentOptions, McpConsentRequest } from "./McpConsent.js"
 

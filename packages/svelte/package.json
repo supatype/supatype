@@ -13,6 +13,11 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
+    "./connected-apps": {
+      "types": "./dist/ConnectedApps.svelte.d.ts",
+      "svelte": "./dist/ConnectedApps.svelte",
+      "default": "./dist/ConnectedApps.svelte"
+    },
     "./mcp-consent": {
       "types": "./dist/McpConsent.svelte.d.ts",
       "svelte": "./dist/McpConsent.svelte",

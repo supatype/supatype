@@ -15,9 +15,9 @@ never called still counts here: proving an example *runs* is what the live-stack
 | `@supatype/react-auth` | 10 | 8 | 2 not imported |
 | `@supatype/react-native` | 2 | 2 | covered by examples/expo-auth, which imports a subset |
 | `@supatype/react-native-auth` | 10 | 7 | covered by examples/expo-auth, which imports a subset |
-| `@supatype/vue` | 13 | 6 | 7 not imported |
-| `@supatype/svelte` | 17 | 5 | 12 not imported |
-| `@supatype/solid` | 13 | 6 | 7 not imported |
+| `@supatype/vue` | 15 | 6 | 9 not imported |
+| `@supatype/svelte` | 18 | 5 | 13 not imported |
+| `@supatype/solid` | 15 | 6 | 9 not imported |
 | `@supatype/plugin-sdk` | 18 | 0 | no example: schema-side plugin registration needs a spike first |
 
 ## Names no example imports
@@ -38,11 +38,11 @@ either deserves an example or deserves saying why not.
 
 **`@supatype/react-native-auth`**: `AuthThemeTokens`, `defaultAuthTheme`, `useAuthTheme`
 
-**`@supatype/vue`**: `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `useChannel`, `useRealtimeConnection`, `useSupatype`
+**`@supatype/vue`**: `ConnectedApps`, `ConnectedAppsApi`, `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `useChannel`, `useRealtimeConnection`, `useSupatype`
 
-**`@supatype/svelte`**: `AuthStore`, `ChannelStore`, `FunctionStore`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `MutationStore`, `QueryStore`, `RealtimeConnectionStore`, `SubscriptionStore`, `createChannel`, `createRealtimeConnection`
+**`@supatype/svelte`**: `AuthStore`, `ChannelStore`, `ConnectedAppsApi`, `FunctionStore`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `MutationStore`, `QueryStore`, `RealtimeConnectionStore`, `SubscriptionStore`, `createChannel`, `createRealtimeConnection`
 
-**`@supatype/solid`**: `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `createChannel`, `createRealtimeConnection`, `useSupatype`
+**`@supatype/solid`**: `ConnectedApps`, `ConnectedAppsApi`, `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `createChannel`, `createRealtimeConnection`, `useSupatype`
 
 **`@supatype/plugin-sdk`**: `checkPluginApiVersion`, `clearPluginRegistry`, `defineComposite`, `defineProvider`, `defineWidget`, `detectConflicts`, `expandPluginComposites`, `generatePluginDocs`, `getFieldTypePlugin`, `getPluginFieldPgTypeMap`, `getPluginFieldTypeMap`, `getProviderPlugin`, `getRegisteredPlugins`, `isPluginDefinition`, `isSupatypePlugin`, `registerPlugin`, `sortByLoadOrder`, `validateProviders`
 

@@ -11,6 +11,11 @@ export type { MutationStore, MutationOperation, MutationOptions } from "./create
 export { createAuth } from "./createAuth.js"
 export type { AuthStore } from "./createAuth.js"
 
+// The components are `.svelte` files, so they are not exported here: a plain Node import of this index
+// must work without a Svelte plugin. Import them from `@supatype/svelte/connected-apps` and
+// `@supatype/svelte/mcp-consent`.
+export type { ConnectedAppsApi, ConnectedAppsProps } from "./connected-apps-types.js"
+
 // The component is a `.svelte` file, so it is not exported here: a plain Node import of this index
 // must work without a Svelte plugin. Import it from `@supatype/svelte/mcp-consent`.
 export type { McpConsentAuth, McpConsentOptions, McpConsentProps, McpConsentRequest } from "./mcp-consent-types.js"
