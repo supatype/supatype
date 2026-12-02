@@ -53,4 +53,16 @@ describe("db service init", () => {
     ])
     expect(db).toMatch(/^ {6}timeout: 5s$/m)
   })
+
+  // The entrypoint starts a temporary server with `pg_ctl -w` for first-time setup, after initdb
+  // and before it creates POSTGRES_DB. pg_ctl gives up after PGCTLTIMEOUT, 60 seconds unless set.
+  // On a slow CI runner it gave up, the container exited, compose restarted it onto the data
+  // directory initdb had left, and the image skipped first-time setup: a running server with no
+  // project database. Every pg_ctl start reads the setting, so both modes carry it.
+  for (const mode of ["dev", "standalone"] as const) {
+    it(`gives the first start's temporary server longer than pg_ctl's default in ${mode} mode`, () => {
+      const db = dbService(renderSelfHostCompose(config(mode, { provider: "docker" })))
+      expect(db).toMatch(/^ {6}PGCTLTIMEOUT: "600"$/m)
+    })
+  }
 })

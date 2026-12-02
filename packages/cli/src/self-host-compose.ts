@@ -1228,6 +1228,12 @@ ${functionsDb ? networksClause(["default", FUNCTIONS_DB_NETWORK]) : ""}    envir
       SUPATYPE_SQL_EDITOR_PASSWORD: \${SUPATYPE_SQL_EDITOR_PASSWORD:?SUPATYPE_SQL_EDITOR_PASSWORD is missing from .env}
       # Read by the image's bootstrap to password supatype_mcp_data, the app MCP's data login.
       SUPATYPE_MCP_DATA_PASSWORD: \${SUPATYPE_MCP_DATA_PASSWORD:-}
+      # How long pg_ctl waits for a server it starts, 60 seconds unless set. The first start runs
+      # first-time setup on a temporary server started by pg_ctl, after initdb and before
+      # POSTGRES_DB is created. On a slow machine pg_ctl gave up, the container exited and was
+      # restarted onto the data directory initdb had left, and the image then skipped first-time
+      # setup: Postgres ran with no project database.
+      PGCTLTIMEOUT: "600"
 ${keyspaceDbEnv}${dbPorts}${keyspaceExpose}    volumes:
       - ${DB_VOLUME_KEY}:/var/lib/postgresql/data
 ${keyspaceMount}    healthcheck:
