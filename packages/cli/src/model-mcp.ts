@@ -23,6 +23,7 @@ export interface ParsedModelMcp {
   toolPrefix?: string
   fields?: { only?: string[]; describe?: Record<string, string> }
   confirmDelete?: false
+  upsertKey?: string
   /** Settings that were written but could not be read, as `fields.only` or `confirmDelete`. */
   unreadable?: string[]
 }
@@ -122,6 +123,26 @@ function assertOperationIsServable(model: McpModelFacts, operation: McpOperation
   }
 }
 
+/** True when the field is unique or the model's primary key, as the extractor wrote it. */
+function isUniqueField(field: Record<string, unknown> | undefined): boolean {
+  return field?.["unique"] === true || objectAt(field, "annotations", "db")?.["unique"] === true || field?.["primaryKey"] === true
+}
+
+/** The checks on `upsertKey`, in the order a person fixes them. */
+function assertUpsertKeyIsServable(model: McpModelFacts, parsed: ParsedModelMcp, expose: readonly McpOperationName[]): void {
+  const key = parsed.upsertKey
+  if (key === undefined) return
+  const field = model.fields[key]
+  const known = new Set([...Object.keys(model.fields), ...Object.keys(columnFieldsOf({ fields: model.fields, options: model.options }))])
+  if (!known.has(key)) throw new Error(`Model "${model.name}": upsertKey "${key}" is not a field`)
+  if (!isUniqueField(field)) throw new Error(`Model "${model.name}": upsertKey "${key}" must be Unique<> or the primary key`)
+  if (!expose.includes("create") || !expose.includes("update")) {
+    throw new Error(`Model "${model.name}": upsertKey needs create and update in expose`)
+  }
+  const only = parsed.fields?.only
+  if (only !== undefined && !only.includes(key)) throw new Error(`Model "${model.name}": upsertKey "${key}" must be an exposed field`)
+}
+
 function hasAnyAccess(access: Record<string, unknown>): boolean {
   return (["read", "create", "update", "delete"] as const).some((rule) => access[rule] !== undefined)
 }
@@ -137,6 +158,7 @@ export function assertMcpIsServable(parsed: ParsedModelMcp, model: McpModelFacts
   }
   assertFieldNamesExist(model, parsed)
   assertKeyIsExposed(model, parsed, expose)
+  assertUpsertKeyIsServable(model, parsed, expose)
   if (!hasAnyAccess(model.access)) {
     throw new Error(
       `Model "${model.name}": has an \`mcp\` block but no \`access\` rules, so it is not reachable through the API and the MCP could not serve it.`,
@@ -149,6 +171,7 @@ export function assertMcpIsServable(parsed: ParsedModelMcp, model: McpModelFacts
     ...(parsed.toolPrefix !== undefined && { toolPrefix: parsed.toolPrefix }),
     ...(parsed.fields !== undefined && { fields: parsed.fields }),
     ...(parsed.confirmDelete === false && { confirmDelete: false as const }),
+    ...(parsed.upsertKey !== undefined && { upsertKey: parsed.upsertKey }),
   }
 }
 

@@ -4,6 +4,7 @@
  */
 
 import type { AuthUserOnDelete, FieldValidation } from "@supatype/types"
+import type { ManifestMcpTool } from "@supatype/shared"
 import type { RenameJournalEntry } from "./rename-journal.js"
 
 // Re-exported so consumers of these AST types need no second import for the one field that is
@@ -204,6 +205,8 @@ export interface ModelMcpAst {
   toolPrefix?: string
   fields?: { only?: string[]; describe?: Record<string, string> }
   confirmDelete?: false
+  /** The unique field `<prefix>_bulk` upserts by. */
+  upsertKey?: string
 }
 
 /** Internal parse result: not serialized. */
@@ -284,6 +287,13 @@ export interface ExtractedChannelAst {
  */
 export type RealtimeChannelMode = "open" | "declared"
 
+/** One SQL tool as the engine reads it: its function's name, arguments in order, and the SELECT. */
+export interface EngineMcpToolAst {
+  name: string
+  args: Array<{ name: string; type: string }>
+  sql: string
+}
+
 export interface ExtractedSchemaAstV2 {
   astVersion: typeof AST_VERSION
   models: ModelAstV2[]
@@ -295,6 +305,16 @@ export interface ExtractedSchemaAstV2 {
   storageBuckets?: ExtractedStorageBucketAst[]
   /** Declared realtime channels, in declaration order. Absent when the schema declares none. */
   channels?: ExtractedChannelAst[]
+  /**
+   * Every custom app MCP tool (`McpTool<>`), as the route manifest carries it. Read by the manifest,
+   * the handler types and the reports; the engine ignores the key.
+   */
+  mcpTools?: ManifestMcpTool[]
+  /**
+   * The SQL tools, as the engine reads them: it creates `supatype_mcp.<name>` from each. Absent when
+   * the schema declares none, which an engine without the `mcp_sql_tools` capability never sees.
+   */
+  mcp_tools?: EngineMcpToolAst[]
   /**
    * Realtime settings from `supatype.config.ts`, attached by `withRealtime`. Absent when the config
    * states none, which the engine reads as `open`.
@@ -579,6 +599,8 @@ export function emitSchema(
   extras?: {
     storageBuckets?: ExtractedSchemaAstV2["storageBuckets"]
     channels?: ExtractedChannelAst[]
+    mcpTools?: ManifestMcpTool[]
+    mcpSqlTools?: EngineMcpToolAst[]
     warnings?: string[]
     locales?: string[]
     defaultLocale?: string
@@ -590,6 +612,8 @@ export function emitSchema(
     ...(extras?.storageBuckets !== undefined &&
       extras.storageBuckets.length > 0 && { storageBuckets: extras.storageBuckets }),
     ...(extras?.channels !== undefined && extras.channels.length > 0 && { channels: extras.channels }),
+    ...(extras?.mcpTools !== undefined && extras.mcpTools.length > 0 && { mcpTools: extras.mcpTools }),
+    ...(extras?.mcpSqlTools !== undefined && extras.mcpSqlTools.length > 0 && { mcp_tools: extras.mcpSqlTools }),
     ...(extras?.warnings !== undefined && extras.warnings.length > 0 && { warnings: extras.warnings }),
     ...(extras?.locales !== undefined && extras.locales.length > 0 && { locales: extras.locales }),
     ...(extras?.defaultLocale !== undefined && { defaultLocale: extras.defaultLocale }),
