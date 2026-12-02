@@ -69,6 +69,8 @@ export default [
       "**/artifacts/**",
       // Written by `supatype generate`; the generator in packages/cli is what gets linted.
       "**/supatype/generated/**",
+      // A project the app MCP agent test pushes to a stack: its files import what push generates.
+      "tests/e2e/app-mcp-agent/**",
     ],
   },
   {
