@@ -147,10 +147,11 @@ async function serviceUnderParent(name: string, args: string[]): Promise<{ state
   return { state, script: { child } }
 }
 
-/** The pid written to `file`, once it has been. */
+/** The number written to `file` (a pid or a port), once it has been, whole. */
 async function pidWritten(file: string): Promise<number> {
-  await vi.waitFor(() => expect(existsSync(file)).toBe(true), { timeout: 10_000 })
-  return Number(readFileSync(file, "utf8").trim())
+  const written = (): number => (existsSync(file) ? Number(readFileSync(file, "utf8").trim()) : 0)
+  await vi.waitFor(() => expect(written()).toBeGreaterThan(0), { timeout: 10_000 })
+  return written()
 }
 
 describe("a service's pid file", () => {
@@ -170,11 +171,24 @@ describe("a service's pid file", () => {
 describe("native dev's start", () => {
   it("stops a service a killed dev left on its port, instead of refusing the port", async () => {
     const { state, root } = project()
-    const port = await freePort()
+    // The listener takes the port itself and says which: a port picked here and handed over is one
+    // Windows may give a client socket (an ephemeral connect) before the listener binds it, and the
+    // listener then dies with EADDRINUSE, which a wait for the port to answer cannot tell from slow.
+    const portFile = join(root, "listener.port")
     const listener = join(root, "bin", "listener.mjs")
-    writeFileSync(listener, `import { createServer } from "node:net"\ncreateServer().listen(${port}, "127.0.0.1")\n`)
+    writeFileSync(
+      listener,
+      [
+        `import { createServer } from "node:net"`,
+        `import { writeFileSync } from "node:fs"`,
+        `const server = createServer()`,
+        `server.listen(0, "127.0.0.1", () => writeFileSync(${JSON.stringify(portFile)}, String(server.address().port)))`,
+        "",
+      ].join("\n"),
+    )
     const pid = orphan(listener)
     writePidFile(state, "server", [pid, listener])
+    const port = await pidWritten(portFile)
     await vi.waitFor(async () => expect(await isPortInUse(port)).toBe(true), { timeout: 10_000 })
     vi.spyOn(console, "log").mockImplementation(() => undefined)
 
