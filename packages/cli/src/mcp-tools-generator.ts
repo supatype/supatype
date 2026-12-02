@@ -8,6 +8,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, readFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
+import { FUNCTION_CONTEXT_INTERFACE } from "./functions-deno-types.js"
 import type { ManifestMcpTool, ManifestMcpToolSchema } from "@supatype/shared"
 import { mcpToolsOf } from "./mcp-tools.js"
 
@@ -71,9 +72,13 @@ export function mcpToolsModuleSource(ast: unknown): string {
 //     return { since: input.since ?? null, user: caller.id }
 //   })
 //
-// The handler runs as the signed-in user: call the API with the bearer token of the request.
+// The handler runs as the signed-in user: call the API with the bearer token of the request. The
+// caller is whoever the auth server says that bearer belongs to.
 
-${inputs === "" ? "" : `${inputs}\n`}export interface McpToolCaller { id: string; email: string | null; clientId: string; scopes: string[] }
+${inputs === "" ? "" : `${inputs}\n`}export interface McpToolCaller { id: string; email: string | null; clientId: string; scopes: string[]; tool: string }
+
+${FUNCTION_CONTEXT_INTERFACE}
+
 export type McpToolHandler<I> = (input: I, caller: McpToolCaller, req: Request) => Promise<unknown> | unknown
 
 function json(body: unknown, status: number): Response {
@@ -84,44 +89,65 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function fromBase64Url(text: string): Uint8Array {
+function fromBase64Url(text: string): string {
   const padded = text.replaceAll("-", "+").replaceAll("_", "/").padEnd(Math.ceil(text.length / 4) * 4, "=")
-  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0))
+  return new TextDecoder().decode(Uint8Array.from(atob(padded), (char) => char.charCodeAt(0)))
+}
+
+/** The claims of a JWT, read without checking it: only called on a bearer the auth server already accepted. */
+function claimsOf(bearer: string): Record<string, unknown> {
+  try {
+    const claims: unknown = JSON.parse(fromBase64Url(bearer.split(".")[1] ?? ""))
+    return isRecord(claims) ? claims : {}
+  } catch {
+    return {}
+  }
+}
+
+/** The scopes a token grants: an array claim, or the space-separated \`scope\` string. */
+function scopesOf(claims: Record<string, unknown>): string[] {
+  const listed = claims["scopes"]
+  if (Array.isArray(listed)) return listed.filter((scope): scope is string => typeof scope === "string")
+  return typeof claims["scope"] === "string" ? claims["scope"].split(" ").filter((scope) => scope !== "") : []
+}
+
+/** The stack's address as this worker reaches it: the function context's, else SUPATYPE_INTERNAL_URL or SUPATYPE_URL. */
+function stackUrl(fn: FunctionContext | undefined): string {
+  const base = fn?.url ?? Deno.env.get("SUPATYPE_INTERNAL_URL") ?? Deno.env.get("SUPATYPE_URL") ?? ""
+  return base.endsWith("/") ? base.slice(0, -1) : base
 }
 
 /**
- * The caller from the \`X-Supatype-Mcp-Caller\` header: a short-lived JWT the gateway signs with the
- * project's JWT secret. The gateway strips any copy a client sends. Where the worker has the secret
- * (SUPATYPE_JWT_SECRET) the signature is checked here too.
+ * Who is calling: the user the auth server says the request's own bearer belongs to. The bearer is the
+ * short-lived token the server minted for this call. It is sent to \`/auth/v1/user\`, and only once the
+ * auth server accepts it is its \`client_id\` claim believed. Null when there is no bearer or it is refused.
  */
-async function callerOf(req: Request): Promise<McpToolCaller | null> {
-  const token = req.headers.get("x-supatype-mcp-caller") ?? ""
-  const [head, body, signature] = token.split(".")
-  if (head === undefined || body === undefined || signature === undefined) return null
-  const secret = Deno.env.get("SUPATYPE_JWT_SECRET") ?? ""
-  if (secret !== "") {
-    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"])
-    const valid = await crypto.subtle.verify("HMAC", key, fromBase64Url(signature), new TextEncoder().encode(\`\${head}.\${body}\`))
-    if (!valid) return null
-  }
-  const claims: unknown = JSON.parse(new TextDecoder().decode(fromBase64Url(body)))
-  if (!isRecord(claims) || typeof claims["sub"] !== "string") return null
-  const exp = claims["exp"]
-  if (typeof exp === "number" && exp * 1000 < Date.now()) return null
+async function callerOf(req: Request, fn: FunctionContext | undefined): Promise<McpToolCaller | null> {
+  const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "")
+  if (bearer === "") return null
+  const res = await fetch(\`\${stackUrl(fn)}/auth/v1/user\`, {
+    headers: { Authorization: \`Bearer \${bearer}\`, ...(fn?.anonKey !== undefined && { apikey: fn.anonKey }) },
+  })
+  if (!res.ok) return null
+  const user: unknown = await res.json()
+  if (!isRecord(user) || typeof user["id"] !== "string") return null
+  const claims = claimsOf(bearer)
   return {
-    id: claims["sub"],
-    email: typeof claims["email"] === "string" ? claims["email"] : null,
+    id: user["id"],
+    email: typeof user["email"] === "string" ? user["email"] : null,
     clientId: typeof claims["client_id"] === "string" ? claims["client_id"] : "",
-    scopes: Array.isArray(claims["scopes"]) ? claims["scopes"].filter((scope): scope is string => typeof scope === "string") : [],
+    scopes: scopesOf(claims),
+    tool: req.headers.get("x-supatype-mcp-tool") ?? "",
   }
 }
 
 /**
- * Wrap a typed handler as the request handler the worker expects: parse the body, read the caller,
- * answer 200 with the JSON result, or 4xx/5xx with { "error": "..." }.
+ * Wrap a typed handler as the request handler the worker expects: parse the body, identify the caller
+ * through the auth server (401 if it refuses), answer 200 with the JSON result, or 4xx/5xx with
+ * { "error": "..." }. The tool's name arrives in \`X-Supatype-Mcp-Tool\`.
  */
-export function mcpTool<I>(handler: McpToolHandler<I>): (req: Request) => Promise<Response> {
-  return async (req: Request): Promise<Response> => {
+export function mcpTool<I>(handler: McpToolHandler<I>): (req: Request, fn?: FunctionContext) => Promise<Response> {
+  return async (req: Request, fn?: FunctionContext): Promise<Response> => {
     if (req.method !== "POST") return json({ error: "A tool is invoked with POST" }, 405)
     let input: unknown
     try {
@@ -129,7 +155,7 @@ export function mcpTool<I>(handler: McpToolHandler<I>): (req: Request) => Promis
     } catch {
       return json({ error: "The tool input was not JSON" }, 400)
     }
-    const caller = await callerOf(req).catch(() => null)
+    const caller = await callerOf(req, fn).catch(() => null)
     if (caller === null) return json({ error: "The caller could not be verified" }, 401)
     try {
       const result = await handler(input as I, caller, req)

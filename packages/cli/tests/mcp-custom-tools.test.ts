@@ -277,10 +277,13 @@ describe("functions/_supatype/mcp-tools.ts", () => {
     const source = mcpToolsModuleSource(ast())
     expect(source).toContain("export interface SummariseWeekInput { since?: string; tags: string[] }")
     expect(source).not.toContain("EntityImpactInput")
-    expect(source).toContain("export interface McpToolCaller { id: string; email: string | null; clientId: string; scopes: string[] }")
+    expect(source).toContain("export interface McpToolCaller { id: string; email: string | null; clientId: string; scopes: string[]; tool: string }")
     expect(source).toContain("export type McpToolHandler<I>")
     expect(source).toContain("export function mcpTool<I>(")
-    expect(source).toContain("X-Supatype-Mcp-Caller")
+    expect(source).toContain("/auth/v1/user")
+    expect(source).toContain("X-Supatype-Mcp-Tool")
+    expect(source).not.toContain("X-Supatype-Mcp-Caller")
+    expect(source).not.toContain("JWT_SECRET")
   })
 
   it("writes the module beside the functions, only when it changed, and removes it when no function tool is left", () => {

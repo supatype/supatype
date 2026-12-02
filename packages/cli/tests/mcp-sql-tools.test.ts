@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { assertSupported, schemaFeatureNeeds, type Capabilities } from "../src/engine-ownership-gate.js"
+import { assertSupported, probeCapabilities, schemaFeatureNeeds, serverAnswerCapabilities, type Capabilities } from "../src/engine-ownership-gate.js"
 import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
 
 // SQL tools (spec sections 4.3 and 16): the CLI side. The CLI reads the SQL, checks what it can
@@ -248,5 +248,30 @@ describe("4.3 a view that runs as its owner", () => {
       log.mockRestore()
     }
     expect(lines.join("\n")).toContain(warning)
+  })
+})
+
+describe("5.1 how the capability is read", () => {
+  const needs = (): ReturnType<typeof schemaFeatureNeeds> => schemaFeatureNeeds(project(tool({ sql: SQL }))())
+  const probeAnswering = (features: string[]) => (args: readonly string[]) =>
+    args[0] === "capabilities"
+      ? { status: 0, stdout: JSON.stringify({ version: "0.13.0", features }) }
+      : { status: 1, stdout: "" }
+
+  it("takes mcp_sql_tools from `supatype-engine capabilities`", () => {
+    expect(() => assertSupported(probeCapabilities(probeAnswering(["overwrite_drift", "mcp_sql_tools"])), needs())).not.toThrow()
+    expect(message(() => assertSupported(probeCapabilities(probeAnswering(["overwrite_drift"])), needs()))).toBe(
+      "SQL tools need schema engine 0.13.0 or later. Run supatype update",
+    )
+  })
+
+  it("takes it from a server's GET /capabilities answer, and tells a server's owner to update the server", () => {
+    expect(() => assertSupported(serverAnswerCapabilities({ features: ["mcp_sql_tools"] }), needs())).not.toThrow()
+    expect(message(() => assertSupported(serverAnswerCapabilities({ features: [] }), needs()))).toContain("Update the server")
+  })
+
+  it("treats an engine from before `capabilities` as lacking it", () => {
+    const legacy = (args: readonly string[]) => (args[0] === "--version" ? { status: 0, stdout: "supatype-engine 0.12.0" } : { status: 2, stdout: "" })
+    expect(message(() => assertSupported(probeCapabilities(legacy), needs()))).toContain("SQL tools need schema engine 0.13.0")
   })
 })
