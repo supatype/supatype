@@ -1,4 +1,5 @@
-import { isArrayOf, isBoolean, isRecordOf, isShape, isString, nullable } from "./json.js"
+import { isMcpTool, type ManifestMcpTool } from "@supatype/shared/mcp-app-tools"
+import { isArrayOf, isBoolean, isRecordOf, isShape, isString, nullable, optional } from "./json.js"
 import type { Guard } from "./json.js"
 import { isMcpModelEntry, type McpModelEntry } from "./app-mcp-model.js"
 
@@ -26,6 +27,8 @@ export interface McpModelDeclaration {
 export interface McpConfig {
   enabled: boolean
   models: McpModelEntry[]
+  /** Custom tools; absent from a server that predates them. */
+  tools?: ManifestMcpTool[]
   disabled_operations: DisabledOperations
   consent_url: string | null
 }
@@ -39,6 +42,7 @@ const isDisabledOperations: Guard<DisabledOperations> = isRecordOf(isDisabledVal
 export const isMcpConfig: Guard<McpConfig> = isShape({
   enabled: isBoolean,
   models: isArrayOf(isMcpModelEntry),
+  tools: optional(isArrayOf(isMcpTool)),
   disabled_operations: isDisabledOperations,
   consent_url: nullable(isString),
 })
@@ -53,6 +57,11 @@ export function isOperationOff(disabled: DisabledOperations, model: string, op: 
 /** True when every operation `declaration` holds is off. */
 export function isModelOff(disabled: DisabledOperations, declaration: McpModelDeclaration): boolean {
   return declaration.operations.every((op) => isOperationOff(disabled, declaration.model, op))
+}
+
+/** True when the custom tool `name` is switched off by its own entry or by the whole app. */
+export function isToolOff(disabled: DisabledOperations, name: string): boolean {
+  return disabled[EVERY_MODEL] === "all" || disabled[name] === "all"
 }
 
 export function isEverythingOff(disabled: DisabledOperations): boolean {
@@ -72,6 +81,11 @@ export function withEverythingOff(off: boolean): DisabledOperations {
 /** One model off whole, or its entry dropped. */
 export function withModelOff(disabled: DisabledOperations, model: string, off: boolean): DisabledOperations {
   return off ? { ...disabled, [model]: "all" } : without(disabled, model)
+}
+
+/** A custom tool off whole, or its entry dropped. */
+export function withToolOff(disabled: DisabledOperations, name: string, off: boolean): DisabledOperations {
+  return withModelOff(disabled, name, off)
 }
 
 /** The operations of `declaration` that are off after one of them, `op`, is set. */

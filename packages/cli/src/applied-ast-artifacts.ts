@@ -10,7 +10,8 @@ import { refreshFunctionsContext } from "./functions-context-refresh.js"
 import { syncRowCacheEnv } from "./model-cache.js"
 import { PUBLIC_ENV_WRITTEN, syncManifestPublicEnv } from "./build-public-env.js"
 import { HOOK_MAPS_WRITTEN, syncManifestHooks, writeHooksModule } from "./model-hooks.js"
-import { hooksPathFromProject, type SupatypeProjectConfig } from "./project-config.js"
+import { writeMcpToolsModule } from "./mcp-tools-generator.js"
+import { hooksPathFromProject, preferredFunctionsPathFromProject, type SupatypeProjectConfig } from "./project-config.js"
 
 export interface AppliedAstArtifacts {
   /** What was written, a line each, for the caller to print its own way. */
@@ -39,6 +40,8 @@ export function writeAppliedAstArtifacts(
   // for client types, and the module is written next to the functions that import it.
   const hooksModule = writeHooksModule(cwd, hooksPathFromProject(config, cwd), ast)
   if (hooksModule !== null) lines.push(`Hook handler types written to ${hooksModule}`)
+  const toolsModule = writeMcpToolsModule(cwd, preferredFunctionsPathFromProject(config, cwd), ast)
+  if (toolsModule !== null) lines.push(`MCP tool handler types written to ${toolsModule}`)
   // `init` and `functions new` wrote the context module and nothing else did, so a project that
   // already had functions when the two-argument contract landed never received one.
   // The path it wrote, as the project names it (`edge/_shared/context.ts` for functions.path "edge").

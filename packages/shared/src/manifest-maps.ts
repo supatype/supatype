@@ -4,7 +4,7 @@
  * maps for a local stack and sends the body to a linked one; the self-host control plane reads the
  * body and writes the same maps. Each kept its own copy of these until both drew them from here.
  */
-import { isArrayOf, isBoolean, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape } from "./json.js"
+import { isArrayOf, isBoolean, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape, type Guard } from "./json.js"
 
 /** One hook or validator entry, in the shape the server's `proxy.RouteManifest` reads. */
 export interface ManifestHookEntry {
@@ -106,6 +106,55 @@ export interface ManifestMcpModel {
   fields: ManifestMcpField[]
   confirm_delete: boolean
   versions: boolean
+  /** The field `<tool_prefix>_bulk` upserts by. Absent unless the model sets `mcp.upsertKey`. */
+  upsert_key?: string
+}
+
+/**
+ * Who may call a custom tool. A tool has no record, so only rules that need none: `public`,
+ * `logged_in`, `role` and the `any`, `all` and `not` of those.
+ */
+export type ManifestMcpToolAccess =
+  | { kind: "public" }
+  | { kind: "logged_in" }
+  | { kind: "role"; roles: string[] }
+  | { kind: "any"; rules: ManifestMcpToolAccess[] }
+  | { kind: "all"; rules: ManifestMcpToolAccess[] }
+  | { kind: "not"; rule: ManifestMcpToolAccess }
+
+/**
+ * What runs a custom tool: a project function in `functions/`, or the Postgres function push made
+ * from the tool's SQL (named with its argument order and types). The SQL is never in the manifest.
+ */
+export type ManifestMcpToolBacking =
+  | { kind: "function"; function: string }
+  | { kind: "sql"; function: string; args: Array<{ name: string; type: string }> }
+
+/** A JSON Schema node of a custom tool's input, in the subset push writes. */
+export interface ManifestMcpToolSchema {
+  type?: string
+  format?: string
+  enum?: Array<string | number | boolean | null>
+  description?: string
+  items?: ManifestMcpToolSchema
+  properties?: Record<string, ManifestMcpToolSchema>
+  required?: string[]
+  additionalProperties?: false
+}
+
+/** One custom tool the app MCP serves beside the generated ones. */
+export interface ManifestMcpTool {
+  name: string
+  description: string
+  backing: ManifestMcpToolBacking
+  /** An object schema, `additionalProperties: false`. */
+  input: ManifestMcpToolSchema & { type: "object"; properties: Record<string, ManifestMcpToolSchema>; required: string[] }
+  access: ManifestMcpToolAccess
+  read_only: boolean
+  destructive: boolean
+  /** True when the tool asks the person first: it is destructive and did not set `confirm: false`. */
+  confirm: boolean
+  max_output_bytes: number
 }
 
 /** What `supatype.config.ts`'s `mcp.app` and the models' `mcp` blocks become: the manifest's `mcp_app` key. */
@@ -119,6 +168,8 @@ export interface ManifestMcpApp {
   /** The narrow-only runtime switch, written by Studio. Always empty from a push. */
   disabled_operations: Record<string, string[] | "all">
   models: ManifestMcpModel[]
+  /** Custom tools, in schema order. Absent or empty when the schema declares none. */
+  tools?: ManifestMcpTool[]
   /** The caps the project asks for on its app MCP. An absent key means the deployment default. */
   limits?: ManifestMcpLimits
 }
@@ -205,6 +256,47 @@ const isMcpModel = isShape({
   fields: isArrayOf(isMcpField),
   confirm_delete: isBoolean,
   versions: isBoolean,
+  upsert_key: optional(isString),
+})
+
+const isMcpToolAccess: Guard<ManifestMcpToolAccess> = (value): value is ManifestMcpToolAccess => {
+  if (!isJsonObject(value)) return false
+  switch (value["kind"]) {
+    case "public":
+    case "logged_in":
+      return true
+    case "role":
+      return isArrayOf(isString)(value["roles"])
+    case "any":
+    case "all":
+      return isArrayOf(isMcpToolAccess)(value["rules"])
+    case "not":
+      return isMcpToolAccess(value["rule"])
+    default:
+      return false
+  }
+}
+
+const isMcpToolBacking = (value: unknown): value is ManifestMcpToolBacking => {
+  if (!isJsonObject(value) || !isString(value["function"])) return false
+  if (value["kind"] === "function") return true
+  return value["kind"] === "sql" && isArrayOf(isShape({ name: isString, type: isString }))(value["args"])
+}
+
+const isMcpToolInput = (value: unknown): value is ManifestMcpTool["input"] =>
+  isJsonObject(value) && value["type"] === "object" && isJsonObject(value["properties"]) && isArrayOf(isString)(value["required"])
+
+/** True for one custom tool as the manifest and `GET /admin/v1/config/mcp` carry it. */
+export const isMcpTool: Guard<ManifestMcpTool> = isShape({
+  name: isString,
+  description: isString,
+  backing: isMcpToolBacking,
+  input: isMcpToolInput,
+  access: isMcpToolAccess,
+  read_only: isBoolean,
+  destructive: isBoolean,
+  confirm: isBoolean,
+  max_output_bytes: isNumber,
 })
 
 const isMcpLimits = isShape({
@@ -221,6 +313,7 @@ const isMcpApp = isShape({
   dynamic_registration: isBoolean,
   disabled_operations: isRecordOf((value): value is string[] | "all" => value === "all" || isArrayOf(isString)(value)),
   models: isArrayOf(isMcpModel),
+  tools: optional(isArrayOf(isMcpTool)),
   limits: optional(isMcpLimits),
 })
 

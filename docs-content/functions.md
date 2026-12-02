@@ -226,6 +226,24 @@ Under `supatype dev` without Docker (native dev), functions run inside the serve
 The Compose file mounts `functions/` at the project root. Keep the default path on a self-hosted stack.
 :::
 
+<h2 id="mcp-tool">Tools for agents</h2>
+
+A function can be a tool for your app's [MCP server](/docs/mcp.html#app-custom-tools). Declare the tool in your schema with `function` set to the function's directory. The CLI then writes `functions/_supatype/mcp-tools.ts` on every push and `supatype dev`, with an input type for each tool and the `mcpTool()` helper. Do not edit that file. It is removed when no tool is backed by a function.
+
+```ts title="functions/summarise-week/index.ts"
+// docs:no-check (imports the file the CLI generates into your project)
+import { mcpTool, type SummariseWeekInput } from "../_supatype/mcp-tools.ts"
+
+export default mcpTool<SummariseWeekInput>(async (input, caller) => {
+  const since = input.since ?? new Date(Date.now() - 7 * 86_400_000).toISOString()
+  return { user: caller.id, canWrite: caller.scopes.includes("mcp:write"), since }
+})
+```
+
+`mcpTool()` returns the handler the worker expects. It reads the JSON body as the input, finds out who is calling, calls your handler, and answers `200` with what it returns as JSON. A thrown error becomes `500` with `{ "error": "..." }`, and a body that is not JSON is `400`.
+
+It finds the caller the way [Who is calling](#auth) says to: it asks the auth server. It sends the request's bearer, the short-lived token the server made for this call, to `/auth/v1/user`. If the auth server refuses it, the answer is `401` and your handler does not run. Only after the auth server accepts the token does the helper read the client and the scopes from it. A function tool only answers calls that come through the app MCP: the token the server makes for a call names the tool, and a call made straight to the function with a person's session token, or with a token made for another tool, is refused with `403` and your handler does not run. The handler's second argument is the result: `id`, `email`, `clientId`, `scopes` and `tool`, the name of the tool being called, which arrives in the `X-Supatype-Mcp-Tool` header. Nothing is signed for the function to check, because the functions worker never holds the project's signing secret. To read or write data as the person, forward the request's `Authorization` header to the API, as in [Who is calling](#auth), and the person's access rules apply to what the tool reads and writes.
+
 <h2 id="hooks">Model hooks</h2>
 
 A model hook is a handler the API server calls around a write to one model: to check it, change it, refuse it, or react once it has happened. Hooks run on the same Deno worker as functions, but they are not public endpoints. They live in their own `hooks/` directory at the project root, the worker serves them under a `hooks/` route, and the gateway refuses that route from outside.

@@ -30,6 +30,7 @@ import {
   usesExternalDatabase,
   type SupatypeProjectConfig,
 } from "./project-config.js"
+import { assertMcpToolFunctions } from "./mcp-tools.js"
 import { rowCacheChangeNote } from "./model-cache.js"
 import { writeAppliedAstArtifacts } from "./applied-ast-artifacts.js"
 import { anonKeyEnvUpdates } from "./commands/keys.js"
@@ -976,6 +977,7 @@ function readSchemaToPush(
   config: SupatypeProjectConfig,
 ): { ast: ExtractedSchemaAstV2; astJson: string } {
   const ast = withPublishing(loadSchemaAst(schemaPath, cwd), config)
+  assertMcpToolFunctions(ast, config, cwd)
   // The check `supatype push` makes: a pinned engine too old to read part of the schema drops it silently.
   assertEngineSupportsSchema(ast, pinnedVersion("engine", config))
   return { ast, astJson: JSON.stringify(ast) }

@@ -29,6 +29,8 @@ import { capabilitiesCache, isJsonObject, rememberCapabilitiesSync, type Capabil
 import { astModels, objectAt } from "./ast-read.js"
 import { engineBinPath } from "./engine-client.js"
 import { assertReportedEngineVersion, compareVersions, ENGINE_MIN_FOR_CLI } from "./engine-floor.js"
+import { MCP_SQL_TOOLS_ENGINE_REFUSAL, MCP_SQL_TOOLS_SERVER_REFUSAL, mcpSqlToolsNeed } from "./mcp-sql-tools.js"
+import type { EngineMcpToolAst } from "./schema-ast-v2.js"
 
 /** Every feature this CLI may need, as the engine's `capabilities` names them. */
 export const OWNERSHIP_FEATURES = [
@@ -57,6 +59,9 @@ export const OWNERSHIP_FEATURES = [
   // A server's own: `POST /schema/migrate`, the SQL of a push written and applied to nothing. A linked
   // target without it answers `push --dry-run` and `diff --sql` with a 404, so it is asked first.
   "migrate_sql",
+  // A schema's `mcp_tools`: SQL tools the engine turns into `supatype_mcp` functions. An engine
+  // without it ignores the key, so the tool would be in the manifest with no function behind it.
+  "mcp_sql_tools",
 ] as const
 
 export type OwnershipFeature = (typeof OWNERSHIP_FEATURES)[number]
@@ -148,9 +153,16 @@ export function privateChannelsNeed(ast: unknown): FeatureNeed[] {
   return [{ feature: "private_channels", flag: `realtime channels (${declared.join(", ")})` }]
 }
 
+/** The `mcp_tools` of an AST, as far as the gate needs them: their names. */
+function sqlToolsOf(ast: Record<string, unknown>): EngineMcpToolAst[] | undefined {
+  const tools = ast["mcp_tools"]
+  if (!Array.isArray(tools)) return undefined
+  return tools.flatMap((tool) => (isJsonObject(tool) ? [{ name: String(tool["name"]), args: [], sql: "" }] : []))
+}
+
 /** Everything in a schema that an engine without the matching capability would drop in silence. */
 export function schemaFeatureNeeds(ast: unknown): FeatureNeed[] {
-  return [...identityColumnsNeed(ast), ...privateChannelsNeed(ast)]
+  return [...identityColumnsNeed(ast), ...privateChannelsNeed(ast), ...mcpSqlToolsNeed(isJsonObject(ast) ? sqlToolsOf(ast) : undefined)]
 }
 
 /** First engine release with the ownership ledger's flags (schema-engine v0.7.0). */
@@ -182,6 +194,7 @@ export class OwnershipUnsupportedError extends Error {
 /** Why `need` cannot be sent to what answered `caps`, or undefined when it can. */
 export function capabilityRefusal(need: FeatureNeed, caps: Capabilities): string | undefined {
   if (caps.features.has(need.feature)) return undefined
+  if (need.feature === "mcp_sql_tools") return caps.source === "server" ? MCP_SQL_TOOLS_SERVER_REFUSAL : MCP_SQL_TOOLS_ENGINE_REFUSAL
   // A schema, not a flag: what it asks for can also be done by hand.
   const byHand =
     need.feature === "identity_columns"

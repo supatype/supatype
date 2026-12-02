@@ -11,6 +11,7 @@ import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { columnNameOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { mcpAppSettings } from "./mcp-app-config.js"
+import { mcpToolsOf } from "./mcp-tools.js"
 import { toolPrefixOf, type McpOperationName } from "./model-mcp.js"
 import { resolveVersionsOptions } from "./model-versioning.js"
 import { callerOwnedIds } from "./owner-default.js"
@@ -111,6 +112,7 @@ function modelEntry(model: Meta, mcp: Meta, schema: string): ManifestMcpModel {
     fields: exposedFields(model, mcp),
     confirm_delete: mcp["confirmDelete"] !== false,
     versions: resolveVersionsOptions(objectAt(model, "options")?.["versions"]) !== undefined,
+    ...(typeof mcp["upsertKey"] === "string" && { upsert_key: mcp["upsertKey"] }),
   }
 }
 
@@ -127,6 +129,7 @@ export function manifestMcpApp(ast: unknown, config: SupatypeProjectConfig): Mcp
     const mcp = objectAt(model, "annotations", "platform", "mcp")
     return mcp === undefined ? [] : [modelEntry(model, mcp, schema)]
   })
+  const tools = mcpToolsOf(ast)
   const app: ManifestMcpApp = {
     enabled: true,
     ...(settings.name !== undefined && { name: settings.name }),
@@ -135,6 +138,7 @@ export function manifestMcpApp(ast: unknown, config: SupatypeProjectConfig): Mcp
     dynamic_registration: settings.dynamicRegistration,
     disabled_operations: {},
     models,
+    ...(tools.length > 0 && { tools }),
     ...(settings.limits !== undefined && { limits: settings.limits }),
   }
   return app

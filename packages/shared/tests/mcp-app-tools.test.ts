@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel } from "../src/manifest-maps.js"
-import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools } from "../src/mcp-app-tools.js"
+import { isMcpAppMap, type ManifestMcpApp, type ManifestMcpField, type ManifestMcpModel, type ManifestMcpTool } from "../src/manifest-maps.js"
+import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, BULK_MAX_RECORDS, appMcpTools, customTool } from "../src/mcp-app-tools.js"
+
+const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures")
 
 // The tool list the app MCP serves (plan 3.3): one set per exposed model, typed from the manifest's
 // fields, plus `whoami`. `push` counts them and the developer MCP previews them from this.
@@ -261,8 +266,8 @@ describe("input schemas", () => {
   })
 
   it("asks delete to confirm unless the model lifts it", () => {
-    expect(tool("task_delete").inputSchema.properties["confirm"]).toEqual({ type: "boolean", description: "must be true: deleting cannot be undone" })
-    expect(tool("task_delete").inputSchema.required).toEqual(["id", "confirm"])
+    expect(tool("task_delete").inputSchema.properties["confirm"]).toEqual({ type: "boolean", description: "true to confirm: deleting cannot be undone. Leave it out and a client that can ask the person will ask them" })
+    expect(tool("task_delete").inputSchema.required).toEqual(["id"])
     const lifted = tool("task_delete", [{ ...TASK, confirm_delete: false }])
     expect(Object.keys(lifted.inputSchema.properties)).toEqual(["id"])
     expect(lifted.inputSchema.required).toEqual(["id"])
@@ -294,5 +299,174 @@ describe("a model with no key", () => {
     expect(tool("task_delete", [{ ...NOKEY, confirm_delete: false }]).inputSchema.required).toBeUndefined()
     expect(tool("task_update", [NOKEY]).inputSchema.required).toBeUndefined()
     expect(tool("task_list", [NOKEY]).inputSchema.properties["cursor"]).toBeDefined()
+  })
+})
+
+// Phase 3: custom tools and bulk upsert (spec sections 3 and 5).
+
+describe("custom tools", () => {
+  const FUNCTION_TOOL: ManifestMcpTool = {
+    name: "close_sprint",
+    description: "Close the sprint and archive its tasks",
+    backing: { kind: "function", function: "close-sprint" },
+    input: {
+      type: "object",
+      properties: { sprint: { type: "string", description: "the sprint's name" } },
+      required: ["sprint"],
+      additionalProperties: false,
+    },
+    access: { kind: "role", roles: ["admin"] },
+    read_only: false,
+    destructive: true,
+    confirm: true,
+    max_output_bytes: 4096,
+  }
+
+  const READ_TOOL: ManifestMcpTool = {
+    ...FUNCTION_TOOL,
+    name: "summarise_week",
+    description: "Summarise the week",
+    read_only: true,
+    destructive: false,
+    confirm: false,
+    input: { type: "object", properties: {}, required: [], additionalProperties: false },
+  }
+
+  const withTools = (...tools: ManifestMcpTool[]): ManifestMcpApp => ({ ...app(TASK), tools })
+
+  it("lists custom tools after the model tools, schema order kept", () => {
+    const names = appMcpTools(withTools(FUNCTION_TOOL, READ_TOOL)).map((t) => t.name)
+    expect(names).toEqual([
+      "whoami",
+      "task_list",
+      "task_get",
+      "task_create",
+      "task_update",
+      "task_delete",
+      "task_publish",
+      "close_sprint",
+      "summarise_week",
+    ])
+  })
+
+  it("lists them when no model is exposed", () => {
+    expect(appMcpTools({ models: [], tools: [READ_TOOL] }).map((t) => t.name)).toEqual(["whoami", "summarise_week"])
+  })
+
+  it("uses the declared name, description and input schema as written", () => {
+    const custom = customTool(FUNCTION_TOOL)
+    expect(custom.name).toBe("close_sprint")
+    expect(custom.description).toBe("Close the sprint and archive its tasks")
+    expect(custom.inputSchema.properties["sprint"]).toEqual({ type: "string", description: "the sprint's name" })
+    expect(custom.inputSchema.required).toEqual(["sprint"])
+    expect(custom.inputSchema.additionalProperties).toBe(false)
+    expect(custom.outputSchema).toBeUndefined()
+  })
+
+  it("annotates a read-only tool like the generated reads", () => {
+    expect(customTool(READ_TOOL).annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
+  })
+
+  it("annotates a writing tool as destructive or not, and never idempotent", () => {
+    expect(customTool(FUNCTION_TOOL).annotations).toEqual({ destructiveHint: true, idempotentHint: false, openWorldHint: false })
+    expect(customTool({ ...FUNCTION_TOOL, destructive: false, confirm: false }).annotations).toEqual({
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    })
+  })
+
+  it("adds an optional confirm to a tool that confirms, worded as delete words it, and not otherwise", () => {
+    const confirming = customTool(FUNCTION_TOOL).inputSchema
+    expect(confirming.properties["confirm"]).toEqual({ type: "boolean", description: "true to confirm: deleting cannot be undone. Leave it out and a client that can ask the person will ask them" })
+    expect(confirming.required).toEqual(["sprint"])
+    expect(customTool({ ...FUNCTION_TOOL, confirm: false }).inputSchema.properties["confirm"]).toBeUndefined()
+  })
+
+  it("does not change the tool it was given", () => {
+    const before = JSON.stringify(FUNCTION_TOOL)
+    customTool(FUNCTION_TOOL)
+    expect(JSON.stringify(FUNCTION_TOOL)).toBe(before)
+  })
+
+  it("counts custom tools with the model tools", () => {
+    expect(appMcpTools(withTools(FUNCTION_TOOL, READ_TOOL))).toHaveLength(appMcpTools(app(TASK)).length + 2)
+  })
+})
+
+describe("bulk upsert", () => {
+  const BULK_TASK: ManifestMcpModel = { ...TASK, upsert_key: "title", operations: ["read", "create", "update"], versions: false }
+  const { upsert_key: _removed, ...WITHOUT_KEY } = BULK_TASK
+
+  it("exports the record cap", () => {
+    expect(BULK_MAX_RECORDS).toBe(50)
+  })
+
+  it("adds <prefix>_bulk after update for a model with an upsert key and both writes", () => {
+    expect(appMcpTools(app(BULK_TASK)).map((t) => t.name)).toEqual([
+      "whoami",
+      "task_list",
+      "task_get",
+      "task_create",
+      "task_update",
+      "task_bulk",
+    ])
+  })
+
+  it("leaves it out for a versioned model, whose records are written as drafts", () => {
+    expect(appMcpTools(app({ ...BULK_TASK, versions: true })).map((t) => t.name)).not.toContain("task_bulk")
+  })
+
+  it("leaves it out without an upsert key, or without create or update", () => {
+    expect(appMcpTools(app(WITHOUT_KEY)).map((t) => t.name)).not.toContain("task_bulk")
+    expect(appMcpTools(app({ ...BULK_TASK, operations: ["read", "create"] })).map((t) => t.name)).not.toContain("task_bulk")
+    expect(appMcpTools(app({ ...BULK_TASK, operations: ["read", "update"] })).map((t) => t.name)).not.toContain("task_bulk")
+  })
+
+  it("takes 1 to 50 records of the writable fields, the upsert key required", () => {
+    const records = tool("task_bulk", [BULK_TASK]).inputSchema.properties["records"]
+    expect(records?.type).toBe("array")
+    expect(records?.minItems).toBe(1)
+    expect(records?.maxItems).toBe(BULK_MAX_RECORDS)
+    expect(Object.keys(records?.items?.properties ?? {})).toEqual(["title", "status", "points", "tags", "meta", "done", "score"])
+    expect(records?.items?.required).toEqual(["title"])
+    expect(records?.items?.additionalProperties).toBe(false)
+    expect(tool("task_bulk", [BULK_TASK]).inputSchema.required).toEqual(["records"])
+  })
+
+  it("still takes the upsert key when it is not a writable field", () => {
+    const keyed = tool("task_bulk", [{ ...BULK_TASK, upsert_key: "id" }]).inputSchema.properties["records"]?.items
+    expect(keyed?.required).toEqual(["id"])
+    expect(Object.keys(keyed?.properties ?? {})).toContain("id")
+  })
+
+  it("is idempotent and not destructive, and answers with a result per record", () => {
+    const bulk = tool("task_bulk", [BULK_TASK])
+    expect(bulk.annotations).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
+    const results = bulk.outputSchema?.properties["results"]
+    expect(bulk.outputSchema?.required).toEqual(["results"])
+    expect(results?.type).toBe("array")
+    expect(Object.keys(results?.items?.properties ?? {})).toEqual(["key", "outcome", "record"])
+    expect(results?.items?.properties?.["outcome"]?.enum).toEqual(["created", "updated"])
+  })
+
+  it("names the key and the cap in its description", () => {
+    const description = tool("task_bulk", [BULK_TASK]).description
+    expect(description).toContain("1 to 50 Task records")
+    expect(description).toContain("title")
+    expect(description).toContain(BULK_TASK.description)
+  })
+})
+
+const isWholeApp = (value: unknown): value is ManifestMcpApp => isMcpAppMap(value) && Object.keys(value).length > 0
+
+describe("golden tool list", () => {
+  const read = (name: string): unknown => JSON.parse(readFileSync(join(fixtures, name), "utf8"))
+
+  it("matches the committed golden file the server compares against", () => {
+    const manifest = read("mcp-app-tools-manifest.json")
+    expect(isMcpAppMap(manifest)).toBe(true)
+    if (!isWholeApp(manifest)) throw new Error("the fixture is not a whole app manifest")
+    expect(appMcpTools(manifest)).toEqual(read("mcp-app-tools-golden.json"))
   })
 })

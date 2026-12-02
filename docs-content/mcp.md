@@ -336,13 +336,131 @@ Page a large model with `cursor`, not `offset`. A list answer holds a `nextCurso
 
 An answer is capped at 131072 bytes of JSON. When a list would be longer, whole records are dropped from the end, `truncated` is `true`, and a note tells the agent to lower `limit`, narrow the filter or page with `nextCursor`. Any other tool whose answer is over the cap returns an error that names it.
 
+<h3 id="app-custom-tools">Custom tools</h3>
+
+The generated tools cover one model at a time. When an agent needs something else, such as a summary across models or a call to another service, declare a tool of your own. A custom tool is an exported `McpTool` type in your schema, next to your models. `supatype push` reads it and the app MCP serves it beside the generated tools.
+
+Every tool has a `name` (letters, digits and underscores, at most 64 characters), a `description` for the agent, an `input` shape and an `access` rule. `describe` adds a hint for each argument. `readOnly` says whether the tool only reads. A tool that writes needs the `mcp:write` scope, and a read-only tool works with either scope. `maxOutputBytes` cuts the answer at that size, up to 131072, which is also the default. The access rule is `LoggedIn`, `Role<>`, `Public` or a combination. A rule that needs a record, such as `Owner<>`, is refused because a tool has no record.
+
+Back it with one of two things.
+
+<h3 id="app-tools-function">A function</h3>
+
+Set `function` to a directory in `functions/`. The tool runs that function as the signed-in person. A function can write, so a tool that writes goes here.
+
+```ts title="schema/index.ts"
+import type { LoggedIn, McpTool } from "@supatype/types"
+
+export type SummariseWeek = McpTool<{
+  name: "summarise_week"
+  description: "Summarise the tasks the signed-in user finished in the last seven days"
+  function: "summarise-week"
+  input: { since?: string }
+  describe: { since: "ISO date to start from. Default: seven days ago" }
+  access: LoggedIn
+  readOnly: true
+}>
+```
+
+On every push and `supatype dev`, the CLI writes `functions/_supatype/mcp-tools.ts`. It holds a type for each function tool's input and the `mcpTool()` helper. The handler gets the input, the caller and the request:
+
+```ts title="functions/summarise-week/index.ts"
+// docs:no-check (imports the file the CLI generates into your project)
+import { mcpTool, type SummariseWeekInput } from "../_supatype/mcp-tools.ts"
+
+export default mcpTool<SummariseWeekInput>(async (input, caller) => {
+  const since = input.since ?? new Date(Date.now() - 7 * 86_400_000).toISOString()
+  return { user: caller.id, since }
+})
+```
+
+The caller is found by asking the auth server. `mcpTool()` sends the request's own bearer, the short-lived token the server made for this call, to `/auth/v1/user`. A bearer the auth server refuses gets `401`. Only after it accepts the token does the helper read `clientId` and `scopes` from it. So `caller` holds `id`, `email`, `clientId`, `scopes` and the `tool` name. Forward that bearer to the API and your access rules apply to the person. See [the `mcpTool()` helper](/docs/functions.html#mcp-tool).
+
+<h3 id="app-tools-sql">SQL</h3>
+
+For a read that is one query, write the query. Give `sql`, or `sqlFile` with the path of a `.sql` file in your project so your editor can check it. Give one of the two, not both. Each row of the result becomes one JSON object in the answer.
+
+```ts title="schema/index.ts"
+import type { LoggedIn, McpTool } from "@supatype/types"
+
+export type EntityImpact = McpTool<{
+  name: "entity_impact"
+  description: "Which projects and tasks depend on an entity"
+  input: { entity_id: string }
+  inputTypes: { entity_id: "uuid" }
+  access: LoggedIn
+  readOnly: true
+  sql: `
+    select t.id, t.title, p.name as project
+      from public.task t join public.project p on p.id = t.project_id
+     where t.entity_id = entity_impact.entity_id
+  `
+}>
+```
+
+Name an argument in the query as `<tool name>.<argument>`, as `entity_impact.entity_id` above. Without the tool name an argument would be read as a column. `inputTypes` sets the Postgres type of an argument where the TypeScript type is not enough, such as `uuid` or `integer`. The default is `text`, `numeric`, `boolean` or `jsonb`. A `${` inside the backticks is read by TypeScript as a placeholder, so move that query to a `sqlFile`.
+
+A SQL tool is always read-only. Push turns the query into a function of its own, in a schema the REST API does not serve, and the tool runs it as the signed-in user in a read-only transaction with a 5 second time limit. Your row rules and field masks apply to the tables it reads, as they do to the person in your app. A query that could write is refused when you push, so a tool that writes goes in a function, where the model's hooks and validators run on what it writes.
+
+<h3 id="app-tools-checks">What push checks</h3>
+
+A push refuses a tool that cannot work, and names it:
+
+- a name that is not letters, digits and underscores, is over 64 characters, or is already the name of a model's tool or another custom tool
+- none, or more than one, of `function`, `sql` and `sqlFile`
+- a function directory with no `index.ts`, or a `sqlFile` that is missing or outside the project
+- SQL that is not one `SELECT` (or `WITH ... SELECT`), that calls a function that can change data or reaches outside the database, or that does not run against your schema
+- a SQL tool with `readOnly: false`, or a read-only tool marked `destructive`
+- an `inputTypes` key that is not an input, an input that is not a string, number, boolean, list or object of those, or a `maxOutputBytes` outside 1 to 131072
+- an access rule that needs a record
+
+A tool that deletes or overwrites data can set `destructive: true`, and the agent then asks the person first, as for a delete (see [Deleting](#app-delete)). Set `confirm: false` beside it to run without asking. Push lists the tools it added or removed, and warns about a new tool that writes.
+
+A custom tool works on Supatype Cloud with nothing for you to set up. You need no access to the database, because the engine that applies your schema creates the SQL function in the same push. Studio's MCP settings page lists every custom tool with whether it reads or writes, and a switch for each. See [Turning operations off in Studio](#app-switch).
+
+<h3 id="app-bulk">Bulk upsert</h3>
+
+To let an agent load or sync many records at once, name a unique field on the model as `upsertKey`. The model then gets `<prefix>_bulk`. It needs `create` and `update` in `expose`, and the key must be a field agents may see, and be `Unique` or the primary key. A push says which of these is wrong.
+
+```ts title="schema/index.ts"
+import type { Model, Owner, SupatypeAuthUserId, Unique, UUID } from "@supatype/types"
+
+export type Contact = Model<{
+  id: UUID
+  owner_id: SupatypeAuthUserId
+  email: Unique<string>
+  name: string
+}, {
+  access: {
+    read: Owner<"owner_id">
+    create: Owner<"owner_id">
+    update: Owner<"owner_id">
+  }
+  mcp: {
+    description: "A person the signed-in user knows"
+    expose: ["read", "create", "update"]
+    upsertKey: "email"
+    fields: { only: ["id", "email", "name"] }
+  }
+}>
+```
+
+The tool takes `records`, a list of 1 to 50 records, each with its upsert key. A record whose key is not found is created, and one whose key is found is updated. The answer lists each record in order with its key, `created` or `updated`, and the saved record.
+
+- It is all or nothing. If one record is refused, by an access rule, a validator or a hook, nothing is written, and the answer names that record's key.
+- Each record runs the model's own hooks and validators, the insert ones for a new record and the update ones for an existing one, and your access rules apply to each.
+- A key listed twice, or a field that is not exposed or cannot be written, is refused before anything runs.
+- The whole call must finish in 13 seconds, or it is rolled back.
+
+In Studio, the bulk tool is switched off with the model's `create` operation.
+
 <h3 id="app-switch">Turning operations off in Studio</h3>
 
 Studio's MCP settings page can switch the app MCP's operations off at run time, for a whole model or for one operation of it, without a push. It can only narrow: it cannot turn on an operation your schema did not expose. The switch is stored apart from the pushed schema, so a later `supatype push` does not reset it, and turning an operation back on in Studio restores it only if the schema still exposes it.
 
 <h3 id="app-delete">Deleting</h3>
 
-A delete tool takes `confirm: true` as well as the key, and its description tells the agent to pass it only when the person has agreed. A call without it is refused. Set `confirmDelete: false` on the model to remove the extra argument. Writes and deletes are off unless you list them in `expose`. Do not expose writes on a model that shows other people's content to the caller, because an agent that reads text written by someone else may be told by that text to act.
+A delete tool asks the person before it deletes. With a client that speaks MCP 2026-07-28 and can ask the person questions (it declares elicitation), the server answers the first call with an input request, and the client shows the person the question: *Delete Task 42?*. The call runs only if the person accepts. The answer is tied to that person, that agent and those arguments for 5 minutes, so it cannot be replayed on another call. If the person declines, nothing is deleted and the agent is told that they said no. For any other client, the tool takes `confirm: true` as well as the key, its description tells the agent to pass it only when the person has agreed, and a call without it is refused. An agent that passes `confirm: true` up front skips the question on every client, so the tool still works for a script. A custom tool marked `destructive` is confirmed the same way. Set `confirmDelete: false` on the model to remove the question and the extra argument. Writes and deletes are off unless you list them in `expose`. Do not expose writes on a model that shows other people's content to the caller, because an agent that reads text written by someone else may be told by that text to act.
 
 <h3 id="app-limits">Limits</h3>
 

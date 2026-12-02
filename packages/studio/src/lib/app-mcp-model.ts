@@ -26,6 +26,7 @@ export const isMcpModelEntry = isShape({
   fields: isArrayOf(isField),
   confirm_delete: optional(isBoolean),
   versions: isBoolean,
+  upsert_key: optional(isString),
 })
 
 /** A model entry as the server sends it. */

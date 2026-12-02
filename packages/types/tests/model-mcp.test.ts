@@ -35,3 +35,14 @@ describe("ModelMeta.mcp", () => {
     expectTypeOf<{ description: "t"; expose: ["delete"]; confirmDelete: true }>().not.toExtend<Mcp>()
   })
 })
+
+describe("ModelMcpOptions.upsertKey", () => {
+  it("names one of the model's own fields", () => {
+    expectTypeOf<{ description: "t"; expose: ["create", "update"]; upsertKey: "title" }>().toExtend<Mcp>()
+    expectTypeOf<{ description: "t"; expose: ["create", "update"]; upsertKey: "nope" }>().not.toExtend<Mcp>()
+  })
+
+  it("is optional", () => {
+    expectTypeOf<Mcp["upsertKey"]>().toEqualTypeOf<"id" | "title" | "status" | undefined>()
+  })
+})

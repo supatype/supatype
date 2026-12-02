@@ -8,6 +8,13 @@ import { isIdentityDependent } from "./cache-identity-scope.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
 import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedModelMcp } from "./model-mcp.js"
 import {
+  buildMcpTools,
+  generatedToolNames,
+  type ParsedInputField,
+  type ParsedInputType,
+  type ParsedMcpTool,
+} from "./mcp-tools.js"
+import {
   applyImportRename,
   createResolveContext,
   needsChecker,
@@ -202,6 +209,10 @@ export function extractSchemaAstFromTypes(
   const channels = extractChannels(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
   assertToolPrefixesAreUnique({ models })
+  const mcpTools = buildMcpTools(
+    sourceFiles.flatMap((sourceFile) => collectMcpTools(sourceFile, resolveCtx)),
+    { projectRoot: resolve(cwd), taken: generatedToolNames({ models }) },
+  )
 
   const storageBuckets =
     bucketsById.size > 0 ? [...bucketsById.values()].sort((a, b) => a.id.localeCompare(b.id)) : undefined
@@ -221,6 +232,8 @@ export function extractSchemaAstFromTypes(
   return emitSchema(models, {
     ...(storageBuckets !== undefined && storageBuckets.length > 0 && { storageBuckets }),
     channels,
+    mcpTools: mcpTools.tools,
+    mcpSqlTools: mcpTools.sql,
     warnings: [...warnings, ...channelWarnings(channels)],
     ...(localeConfig !== undefined && {
       locales: localeConfig.locales,
@@ -3965,6 +3978,8 @@ function readMcpMember(key: string, type: ts.TypeNode): ParsedModelMcp {
       return parseMcpFields(type)
     case "confirmDelete":
       return isBooleanLiteralType(type, false) ? { confirmDelete: false } : unreadable()
+    case "upsertKey":
+      return text === null ? unreadable() : { upsertKey: text }
     default:
       return {}
   }
@@ -3992,6 +4007,162 @@ function parseModelMcp(metaArg: ts.TypeNode | undefined): ParsedModelMcp | undef
     parsed = mergeMcpParts(parsed, readMcpMember(key, member.type))
   }
   return parsed
+}
+
+// ─── custom MCP tools (app MCP phase 3, spec 4.1) ────────────────────────────
+
+/** The text of a string-like literal type, and whether it was a template holding a placeholder. */
+function toolText(node: ts.TypeNode | undefined): { text: string; placeholder: boolean } | null {
+  if (node === undefined) return null
+  if (ts.isLiteralTypeNode(node) && (ts.isStringLiteral(node.literal) || ts.isNoSubstitutionTemplateLiteral(node.literal))) {
+    return { text: node.literal.text, placeholder: false }
+  }
+  if (ts.isTemplateLiteralTypeNode(node)) return { text: node.getText(), placeholder: true }
+  return null
+}
+
+/** Union members other than `undefined`, and whether `undefined` was one of them. */
+function withoutUndefined(node: ts.UnionTypeNode): { members: ts.TypeNode[]; hadUndefined: boolean } {
+  const members = node.types.filter((member) => member.kind !== ts.SyntaxKind.UndefinedKeyword)
+  return { members, hadUndefined: members.length !== node.types.length }
+}
+
+/** A union of literals as one input type: string literals or number literals as an enum, `true | false` as a boolean. */
+function parseLiteralUnion(members: readonly ts.TypeNode[]): ParsedInputType {
+  const literals = members.map((member) => (ts.isLiteralTypeNode(member) ? member.literal : undefined))
+  const strings = literals.map((literal) => (literal !== undefined && ts.isStringLiteral(literal) ? literal.text : null))
+  if (strings.every((value): value is string => value !== null)) return { kind: "enum", values: strings }
+  const numbers = literals.map((literal) => (literal !== undefined && ts.isNumericLiteral(literal) ? Number(literal.text) : null))
+  if (numbers.every((value): value is number => value !== null)) return { kind: "enum", values: numbers }
+  const bools = literals.map((literal) => literal?.kind)
+  if (bools.every((kind) => kind === ts.SyntaxKind.TrueKeyword || kind === ts.SyntaxKind.FalseKeyword)) return { kind: "boolean" }
+  return { kind: "unsupported" }
+}
+
+/** One input property's type as written: only what a JSON value can be reads, anything else is `unsupported`. */
+function parseToolInputType(node: ts.TypeNode): ParsedInputType {
+  if (ts.isParenthesizedTypeNode(node)) return parseToolInputType(node.type)
+  if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword) return parseToolInputType(node.type)
+  if (node.kind === ts.SyntaxKind.StringKeyword) return { kind: "string" }
+  if (node.kind === ts.SyntaxKind.NumberKeyword) return { kind: "number" }
+  if (node.kind === ts.SyntaxKind.BooleanKeyword) return { kind: "boolean" }
+  if (ts.isLiteralTypeNode(node)) return parseLiteralUnion([node])
+  if (ts.isUnionTypeNode(node)) {
+    const { members } = withoutUndefined(node)
+    const only = members.length === 1 ? members[0] : undefined
+    return only !== undefined ? parseToolInputType(only) : parseLiteralUnion(members)
+  }
+  if (ts.isArrayTypeNode(node)) return { kind: "list", item: parseToolInputType(node.elementType) }
+  const [elementArg, ...extraArgs] = ts.isTypeReferenceNode(node) ? (node.typeArguments ?? []) : []
+  if (ts.isTypeReferenceNode(node) && /^(Readonly)?Array$/.test(node.typeName.getText()) && elementArg !== undefined && extraArgs.length === 0) {
+    return { kind: "list", item: parseToolInputType(elementArg) }
+  }
+  if (ts.isTypeLiteralNode(node)) return { kind: "object", fields: parseToolInputFields(node) }
+  return { kind: "unsupported" }
+}
+
+/** The properties of an input object type, each with whether it is optional (`?` or `| undefined`). */
+function parseToolInputFields(node: ts.TypeLiteralNode): ParsedInputField[] {
+  return node.members.flatMap((member) => {
+    const name = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    if (name === null || !ts.isPropertySignature(member) || member.type === undefined) return []
+    const undefinedMember = ts.isUnionTypeNode(member.type) && withoutUndefined(member.type).hadUndefined
+    return [{ name, optional: member.questionToken !== undefined || undefinedMember, type: parseToolInputType(member.type) }]
+  })
+}
+
+/** A `{ key: "text" }` type literal as a record of its string-literal entries. */
+function parseStringRecord(node: ts.TypeNode): Record<string, string> | undefined {
+  if (!ts.isTypeLiteralNode(node)) return undefined
+  const record: Record<string, string> = {}
+  for (const member of node.members) {
+    const name = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    const text = ts.isPropertySignature(member) ? literalStringType(member.type) : null
+    if (name === null || text === null) return undefined
+    record[name] = text
+  }
+  return record
+}
+
+/** One member of a `McpTool<{ ... }>` as written, merged into `tool`; a setting that cannot be read is recorded. */
+function readMcpToolMember(
+  tool: ParsedMcpTool,
+  key: string,
+  type: ts.TypeNode,
+  sourceFile: ts.SourceFile,
+  resolveCtx: ResolveContext,
+): void {
+  const text = literalStringType(type)
+  const unreadable = (): void => {
+    tool.unreadable.push(key)
+  }
+  switch (key) {
+    case "name":
+      return text === null ? unreadable() : void (tool.name = text)
+    case "description":
+      return text === null ? unreadable() : void (tool.description = text)
+    case "function":
+      return text === null ? unreadable() : void (tool.function = text)
+    case "sqlFile":
+      return text === null ? unreadable() : void (tool.sqlFile = text)
+    case "sql": {
+      const sql = toolText(type)
+      if (sql === null) return unreadable()
+      tool.sql = sql.text
+      if (sql.placeholder) tool.sqlPlaceholder = true
+      return
+    }
+    case "readOnly":
+      if (isBooleanLiteralType(type, true)) tool.readOnly = true
+      else if (isBooleanLiteralType(type, false)) tool.readOnly = false
+      return
+    case "destructive":
+      if (isBooleanLiteralType(type, true)) tool.destructive = true
+      else if (isBooleanLiteralType(type, false)) tool.destructive = false
+      return
+    case "confirm":
+      return isBooleanLiteralType(type, false) ? void (tool.confirm = false) : unreadable()
+    case "maxOutputBytes": {
+      const bytes = parseNumericTypeArg(type, sourceFile)
+      return bytes === undefined ? unreadable() : void (tool.maxOutputBytes = bytes)
+    }
+    case "input":
+      return ts.isTypeLiteralNode(type) ? void (tool.input = parseToolInputFields(type)) : unreadable()
+    case "describe": {
+      const described = parseStringRecord(type)
+      return described === undefined ? unreadable() : void (tool.describe = described)
+    }
+    case "inputTypes": {
+      const types = parseStringRecord(type)
+      return types === undefined ? unreadable() : void (tool.inputTypes = types)
+    }
+    case "access":
+      return void (tool.access = parseAccessRule(type, sourceFile, resolveCtx))
+    default:
+      return
+  }
+}
+
+/** Every exported `McpTool<{ ... }>` type alias of one file, in declaration order. */
+function collectMcpTools(sourceFile: ts.SourceFile, resolveCtx: ResolveContext): ParsedMcpTool[] {
+  const tools: ParsedMcpTool[] = []
+  for (const stmt of sourceFile.statements) {
+    if (!ts.isTypeAliasDeclaration(stmt) || !hasExportModifier(stmt)) continue
+    if (!ts.isTypeReferenceNode(stmt.type) || stmt.type.typeName.getText(sourceFile) !== "McpTool") continue
+    const tool: ParsedMcpTool = { alias: stmt.name.text, unreadable: [] }
+    const literal = stmt.type.typeArguments?.[0]
+    if (literal === undefined || !ts.isTypeLiteralNode(literal)) {
+      throw new Error(`McpTool "${stmt.name.text}": declare it as a literal, as in McpTool<{ name: "...", ... }>, so what the agent sees is exactly what you declared`)
+    }
+    for (const member of literal.members) {
+      const key = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+      if (key !== null && ts.isPropertySignature(member) && member.type !== undefined) {
+        readMcpToolMember(tool, key, member.type, sourceFile, resolveCtx)
+      }
+    }
+    tools.push(tool)
+  }
+  return tools
 }
 
 // ─── cache declaration (P8, plan §13) ────────────────────────────────────────

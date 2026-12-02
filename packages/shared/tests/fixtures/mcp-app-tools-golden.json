@@ -1,0 +1,461 @@
+[
+  {
+    "name": "whoami",
+    "description": "Who is signed in: the user's id and email, and what this connection may do. Call it to know whose data you are working with.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "task_list",
+    "description": "List Task records you can see, filtered, ordered and paged (limit 1 to 100). A to-do item that belongs to the signed-in user",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "external_id": {
+              "type": "string",
+              "description": "The id in the system the task came from. <operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "title": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "status": {
+              "type": "string",
+              "description": "open or done. <operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            }
+          },
+          "additionalProperties": false,
+          "description": "field to filter on, as <operator>.<value>. Filters are combined with AND"
+        },
+        "order": {
+          "type": "string",
+          "description": "a field name with an optional .asc or .desc"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "records to return, 1 to 100. Default 20"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "records to skip, for paging"
+        },
+        "cursor": {
+          "type": "string",
+          "description": "nextCursor from the previous answer, to get the records after it. Not with offset. Valid for 15 minutes, with the same filter and order"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "records"
+      ],
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "external_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The id in the system the task came from"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "open",
+                  "done",
+                  null
+                ],
+                "description": "open or done"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "count": {
+          "type": "integer",
+          "description": "records matching the filter, ignoring limit and offset"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "pass as cursor for the next page, null when there is no more or the list cannot be continued with a cursor. Absent when the call used offset"
+        },
+        "order": {
+          "type": "string",
+          "description": "the order used, given when the call named none"
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "true when records were left off to fit the size cap"
+        },
+        "note": {
+          "type": "string",
+          "description": "present when the answer was cut or cannot be continued with a cursor"
+        }
+      }
+    }
+  },
+  {
+    "name": "task_get",
+    "description": "Get one Task record by its key. A to-do item that belongs to the signed-in user",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "record"
+      ],
+      "properties": {
+        "record": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "external_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The id in the system the task came from"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "open",
+                "done",
+                null
+              ],
+              "description": "open or done"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  {
+    "name": "task_create",
+    "description": "Create a Task record. A to-do item that belongs to the signed-in user",
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "external_id": {
+          "type": "string",
+          "description": "The id in the system the task came from"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "done"
+          ],
+          "description": "open or done"
+        }
+      },
+      "required": [
+        "external_id",
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "task_update",
+    "description": "Change fields of one Task record by its key. Give the key and at least one field. A to-do item that belongs to the signed-in user",
+    "annotations": {
+      "idempotentHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        },
+        "external_id": {
+          "type": "string",
+          "description": "The id in the system the task came from"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "done"
+          ],
+          "description": "open or done"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "task_bulk",
+    "description": "Create or update 1 to 50 Task records in one transaction, matched by external_id. All succeed or none do. A to-do item that belongs to the signed-in user",
+    "annotations": {
+      "idempotentHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "external_id": {
+                "type": "string",
+                "description": "The id in the system the task came from"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "done"
+                ],
+                "description": "open or done"
+              }
+            },
+            "required": [
+              "external_id"
+            ],
+            "additionalProperties": false
+          },
+          "description": "the records to create or update, each with its external_id"
+        }
+      },
+      "required": [
+        "records"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "results"
+      ],
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "The id in the system the task came from"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "created",
+                  "updated"
+                ]
+              },
+              "record": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "external_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The id in the system the task came from"
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "open",
+                      "done",
+                      null
+                    ],
+                    "description": "open or done"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "key",
+              "outcome",
+              "record"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "task_delete",
+    "description": "Delete one Task record by its key. This cannot be undone. A to-do item that belongs to the signed-in user",
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "true to confirm: deleting cannot be undone. Leave it out and a client that can ask the person will ask them"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "summarise_week",
+    "description": "Summarise the signed-in user's tasks finished in the last seven days",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "since": {
+          "type": "string",
+          "description": "ISO date to start from. Default: seven days ago"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "entity_impact",
+    "description": "Which projects and tasks depend on an entity",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entity_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "entity_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

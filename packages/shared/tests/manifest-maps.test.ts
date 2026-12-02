@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isTableMap, unflattenHookSource, type ManifestMcpApp, type ManifestMcpModel } from "../src/index.js"
+import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isTableMap, unflattenHookSource, type ManifestMcpApp, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -111,6 +111,52 @@ describe("the mcp_app map", () => {
   it("reads limits, and refuses one that is not a number", () => {
     expect(isMcpAppMap({ ...app, limits: { per_user_in_flight: 2, per_user_per_minute: 30, per_project_in_flight: 9 } })).toBe(true)
     expect(isMcpAppMap({ ...app, limits: { per_user_in_flight: "2" } })).toBe(false)
+  })
+
+  it("reads a model's upsert_key, and refuses one that is not a string", () => {
+    expect(isMcpAppMap({ ...app, models: [{ ...model, upsert_key: "external_id" }] })).toBe(true)
+    expect(isMcpAppMap({ ...app, models: [{ ...model, upsert_key: 3 }] })).toBe(false)
+  })
+
+  describe("tools", () => {
+    const tool: ManifestMcpTool = {
+      name: "entity_impact",
+      description: "Which projects and tasks depend on an entity",
+      backing: { kind: "sql", function: "supatype_mcp.entity_impact", args: [{ name: "entity_id", type: "uuid" }] },
+      input: { type: "object", properties: { entity_id: { type: "string", format: "uuid" } }, required: ["entity_id"], additionalProperties: false },
+      access: { kind: "any", rules: [{ kind: "role", roles: ["admin"] }, { kind: "not", rule: { kind: "public" } }, { kind: "logged_in" }] },
+      read_only: true,
+      destructive: false,
+      confirm: false,
+      max_output_bytes: 131072,
+    }
+
+    it("reads function and sql tools, and an app with none", () => {
+      expect(isMcpAppMap({ ...app, tools: [tool, { ...tool, backing: { kind: "function", function: "summarise-week" } }] })).toBe(true)
+      expect(isMcpAppMap({ ...app, tools: [] })).toBe(true)
+      expect(isMcpAppMap(app)).toBe(true)
+    })
+
+    it("refuses a tool that is not whole", () => {
+      const { max_output_bytes: _cap, ...partial } = tool
+      expect(isMcpAppMap({ ...app, tools: [partial] })).toBe(false)
+      expect(isMcpAppMap({ ...app, tools: "entity_impact" })).toBe(false)
+    })
+
+    it("refuses a backing of another kind, or a sql backing without its arguments", () => {
+      expect(isMcpAppMap({ ...app, tools: [{ ...tool, backing: { kind: "rpc", function: "x" } }] })).toBe(false)
+      expect(isMcpAppMap({ ...app, tools: [{ ...tool, backing: { kind: "sql", function: "supatype_mcp.x" } }] })).toBe(false)
+    })
+
+    it("refuses an access rule that is not one, at any depth", () => {
+      expect(isMcpAppMap({ ...app, tools: [{ ...tool, access: { kind: "owner" } }] })).toBe(false)
+      expect(isMcpAppMap({ ...app, tools: [{ ...tool, access: { kind: "any", rules: [{ kind: "owner" }] } }] })).toBe(false)
+      expect(isMcpAppMap({ ...app, tools: [{ ...tool, access: { kind: "role", roles: "admin" } }] })).toBe(false)
+    })
+
+    it("refuses an input that is not an object schema", () => {
+      expect(isMcpAppMap({ ...app, tools: [{ ...tool, input: { type: "string" } }] })).toBe(false)
+    })
   })
 
   it("reads an empty map, which is how a push says off", () => {

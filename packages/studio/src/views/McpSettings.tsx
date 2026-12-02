@@ -2,12 +2,14 @@ import React from "react"
 import { useStudioClient } from "../StudioCore.js"
 import { useConnection } from "../hooks/useConnection.js"
 import { useMcpConfig } from "../hooks/useMcpConfig.js"
+import type { DisabledOperations } from "../lib/app-mcp-config.js"
 import { Button, LoadingSettingsCard } from "../components/ui.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { mcpAddresses } from "../lib/mcp-addresses.js"
 import { URL_PLACEHOLDER, resolveConnection } from "../lib/resolve-connection.js"
 import { McpEndpointsCard } from "./mcp/McpEndpointsCard.js"
-import { McpModelsCard } from "./mcp/McpModelsCard.js"
+import { McpModelsCard, McpToolsCard } from "./mcp/McpModelsCard.js"
+import { McpToolDocs } from "./mcp/McpToolDocs.js"
 import { McpClientsCard } from "./mcp/McpClientsCard.js"
 
 /** The API URL the app's users reach: the host's own, else the one Studio talks to. */
@@ -25,6 +27,8 @@ export function McpSettings(): React.ReactElement {
   const state = useMcpConfig()
   const addresses = mcpAddresses(usePublicApiUrl())
   const { config } = state
+  const tools = config?.tools ?? []
+  const binding = { disabled: config?.disabled_operations ?? {}, busy: state.saving, onChange: (next: DisabledOperations) => { void state.save(next) } }
   return (
     <div className="max-w-3xl space-y-6">
       <div>
@@ -44,10 +48,9 @@ export function McpSettings(): React.ReactElement {
       {config !== null ? (
         <>
           <McpEndpointsCard view={{ enabled: config.enabled, addresses, consentUrl: config.consent_url ?? null }} />
-          <McpModelsCard
-            models={config.models}
-            binding={{ disabled: config.disabled_operations, busy: state.saving, onChange: (next) => { void state.save(next) } }}
-          />
+          <McpModelsCard models={config.models} binding={binding} />
+          <McpToolsCard tools={tools} binding={binding} />
+          <McpToolDocs tools={tools} disabled={config.disabled_operations} />
           <McpClientsCard />
         </>
       ) : null}

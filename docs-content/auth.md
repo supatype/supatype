@@ -358,7 +358,41 @@ export function Settings() {
 }
 ```
 
-Outside a provider, pass the client's auth object: `<ConnectedApps api={client.auth} />`. Only the React package has it for now. In another framework, build the same page on `auth.oauth.listGrants()`, `auth.oauth.revokeGrant()` and `auth.mcpKeys`.
+Outside a provider, pass the client's auth object: `<ConnectedApps api={client.auth} />`. Vue, Svelte and Solid have the same screen, with the same text and the same choices. Each takes the client's auth object as `api`.
+
+```vue title="Settings.vue"
+<script setup lang="ts">
+import { ConnectedApps, useSupatype } from "@supatype/vue"
+
+const client = useSupatype()
+</script>
+
+<template>
+  <ConnectedApps :api="client.auth" />
+</template>
+```
+
+```svelte title="Settings.svelte"
+<script lang="ts">
+  import { getSupatypeClient } from "@supatype/svelte"
+  import ConnectedApps from "@supatype/svelte/connected-apps"
+
+  const client = getSupatypeClient()
+</script>
+
+<ConnectedApps api={client.auth} />
+```
+
+```tsx title="Settings.tsx"
+import { ConnectedApps, useSupatype } from "@supatype/solid"
+
+export function Settings() {
+  const client = useSupatype()
+  return <ConnectedApps api={client.auth} />
+}
+```
+
+The Vue, Svelte and Solid screens are unstyled: semantic markup under stable class names (`supatype-connected-apps`, with an element name after `__`) and no inline styles, so they work under a strict Content Security Policy. Style them with your own CSS. The Svelte screen is a `.svelte` file on its own path, `@supatype/svelte/connected-apps`, for the same reason as `McpConsent`. In another framework, build the same page on `auth.oauth.listGrants()`, `auth.oauth.revokeGrant()` and `auth.mcpKeys`.
 
 <h3 id="mcp-user-keys">Per-user keys</h3>
 

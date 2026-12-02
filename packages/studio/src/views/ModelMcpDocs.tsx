@@ -1,82 +1,18 @@
 import React from "react"
-import { APP_MCP_MAX_OUTPUT_BYTES, appMcpTools, type AppMcpTool, type ToolInputSchema } from "@supatype/shared/mcp-app-tools"
+import { appMcpTools, type AppMcpTool } from "@supatype/shared/mcp-app-tools"
 import type { ModelConfig } from "../config.js"
 import { useMcpConfig } from "../hooks/useMcpConfig.js"
-import { Badge, Button, Card, LoadingSettingsCard, Table, Td, Th } from "../components/ui.js"
+import { Button, Card, LoadingSettingsCard } from "../components/ui.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { completeModel, type McpModelEntry } from "../lib/app-mcp-model.js"
 import { isOperationOff, type DisabledOperations } from "../lib/app-mcp-config.js"
-import { schemaRows } from "../lib/tool-schema-rows.js"
+import { ToolCard } from "./mcp/McpToolDocs.js"
 
-/** The operation a tool performs: `task_list` and `task_get` read, `task_delete` deletes. */
-function operationOf(tool: AppMcpTool, prefix: string): string {
+/** The operations a tool needs: `task_list` and `task_get` read, `task_delete` deletes, `task_bulk` creates and updates. */
+function operationsOf(tool: AppMcpTool, prefix: string): string[] {
   const verb = tool.name.slice(prefix.length + 1)
-  return verb === "list" || verb === "get" ? "read" : verb
-}
-
-/** A tool's schema as a table of its properties; nothing when it has none. */
-function SchemaTable({ title, schema }: { title: string; schema: ToolInputSchema }): React.ReactElement {
-  const rows = schemaRows(schema)
-  return (
-    <div>
-      <h3 className="px-4 pt-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
-      {rows.length === 0 ? (
-        <p className="px-4 py-3 text-xs text-muted-foreground">Takes nothing.</p>
-      ) : (
-        <Table>
-          <thead>
-            <tr className="border-b border-border">
-              <Th>Property</Th>
-              <Th>Type</Th>
-              <Th>Required</Th>
-              <Th>Description</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.path} className="border-b border-border last:border-0">
-                <Td><code className="font-mono text-xs">{row.path}</code></Td>
-                <Td className="font-mono text-xs">{row.type}</Td>
-                <Td>{row.required ? "yes" : ""}</Td>
-                <Td className="text-xs text-muted-foreground">{row.description}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      )}
-    </div>
-  )
-}
-
-/** The hints a tool sets to true, as badges. */
-function Annotations({ tool }: { tool: AppMcpTool }): React.ReactElement {
-  const hints = Object.entries(tool.annotations).flatMap(([hint, value]) => (value === true ? [hint] : []))
-  return <>{hints.map((hint) => <Badge key={hint} variant="blue">{hint}</Badge>)}</>
-}
-
-/** One tool: its name, what it says about itself, and the schemas an agent is told. */
-function ToolCard({ tool, off }: { tool: AppMcpTool; off: boolean }): React.ReactElement {
-  return (
-    <Card className="overflow-x-auto">
-      <div className="px-4 py-3 border-b border-border space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="text-sm font-mono font-semibold">{tool.name}</code>
-          <Annotations tool={tool} />
-          {off ? <Badge variant="red">Switched off</Badge> : null}
-        </div>
-        <p className="text-sm text-muted-foreground">{tool.description}</p>
-      </div>
-      <SchemaTable title="Input" schema={tool.inputSchema} />
-      {tool.outputSchema !== undefined ? (
-        <>
-          <SchemaTable title="Output" schema={tool.outputSchema} />
-          <p className="px-4 pb-3 text-xs text-muted-foreground">
-            An answer is capped at {APP_MCP_MAX_OUTPUT_BYTES} bytes. A list that is cut says so and gives a cursor for the next page.
-          </p>
-        </>
-      ) : null}
-    </Card>
-  )
+  if (verb === "list" || verb === "get") return ["read"]
+  return verb === "bulk" ? ["create", "update"] : [verb]
 }
 
 /** Said above a keyless model's tools: the server lists them, but cannot act on one record. */
@@ -96,7 +32,7 @@ function ToolList({ entry, disabled }: { entry: McpModelEntry; disabled: Disable
     <>
       {model.key.length === 0 ? <NoKeyNotice /> : null}
       {tools.map((tool) => (
-        <ToolCard key={tool.name} tool={tool} off={isOperationOff(disabled, model.model, operationOf(tool, model.tool_prefix))} />
+        <ToolCard key={tool.name} tool={tool} off={operationsOf(tool, model.tool_prefix).some((op) => isOperationOff(disabled, model.model, op))} />
       ))}
     </>
   )

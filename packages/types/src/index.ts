@@ -1519,6 +1519,97 @@ export type ModelMcpOptions<TFields extends Record<string, unknown>> = {
   }
   /** `delete` asks the agent for `confirm: true` unless this is `false`. */
   readonly confirmDelete?: false
+  /**
+   * A unique field the agent can upsert by. Gives the model `<toolPrefix>_bulk`, which creates or
+   * updates 1 to 50 records in one transaction. Needs `create` and `update` in `expose`.
+   */
+  readonly upsertKey?: keyof TFields & string
+}
+
+/** The JSON-like types a custom tool's input may use. */
+export type McpToolInputValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly McpToolInputValue[]
+  | { readonly [key: string]: McpToolInputValue }
+
+/** Any custom tool's input shape. */
+export type McpToolInput = Record<string, McpToolInputValue | undefined>
+
+/**
+ * The rules a custom tool can be judged by: a tool has no record, so a rule that needs one
+ * (`Owner<>`, `OwnerFrom<>`, a comparison on a column) is not allowed.
+ */
+export type McpToolAccessRule =
+  | Public
+  | LoggedIn
+  | Role<string>
+  | Any<readonly unknown[]>
+  | All<readonly unknown[]>
+  | Not<unknown>
+
+interface McpToolCommon<TInput extends McpToolInput> {
+  /** The tool's name as agents see it: letters, digits and underscores, at most 64 characters. */
+  readonly name: string
+  /** One or two sentences for the agent. Required, so no tool goes out undescribed. */
+  readonly description: string
+  /** The tool's arguments. Optional properties are optional arguments. */
+  readonly input: TInput
+  /** Shown to the agent beside each argument in the input schema. */
+  readonly describe?: { readonly [K in keyof TInput & string]?: string }
+  /** Who may call it. */
+  readonly access: McpToolAccessRule
+  /** Cut the answer at this many bytes. Default and maximum: 131072. */
+  readonly maxOutputBytes?: number
+}
+
+/** A tool that runs a function in `functions/` as the signed-in user. */
+export interface McpFunctionTool<TInput extends McpToolInput> extends McpToolCommon<TInput> {
+  /** A directory in `functions/` with an `index.ts`. */
+  readonly function: string
+  /** True for a tool that only reads. A writing tool needs the `mcp:write` scope. */
+  readonly readOnly: boolean
+  /** A tool that deletes or overwrites data asks the person first, as `_delete` does. Default false. */
+  readonly destructive?: boolean
+  /** With `destructive: true`, set to false to run without asking. */
+  readonly confirm?: false
+}
+
+/** The Postgres types a SQL tool's input may take. Default: `text`, `numeric`, `boolean`, `jsonb`. */
+export type McpSqlInputType =
+  | "text"
+  | "uuid"
+  | "integer"
+  | "bigint"
+  | "numeric"
+  | "boolean"
+  | "date"
+  | "timestamptz"
+  | "jsonb"
+
+/**
+ * A tool that runs read-only SQL as the signed-in user. Push turns the SQL into a function Supatype
+ * owns, `supatype_mcp.<name>`, in every environment, so nobody creates it by hand. Give exactly one
+ * of `sql` and `sqlFile`.
+ */
+export interface McpSqlTool<TInput extends McpToolInput> extends McpToolCommon<TInput> {
+  /**
+   * One `SELECT` (or `WITH ... SELECT`). Refer to an input as `<tool name>.<input key>`, as in
+   * `entity_impact.entity_id`. Each result row becomes one JSON object in the answer.
+   */
+  readonly sql?: string
+  /** A `.sql` file holding the same, relative to the project root, so an editor can check it. */
+  readonly sqlFile?: string
+  /** Optional: the Postgres type of an input, where the TypeScript type is not enough (`uuid`, `integer`). */
+  readonly inputTypes?: { readonly [K in keyof TInput & string]?: McpSqlInputType }
+  readonly readOnly: true
+}
+
+/** A tool the app MCP serves beside the generated ones. Declared as an exported type in the schema. */
+export type McpTool<T extends McpFunctionTool<McpToolInput> | McpSqlTool<McpToolInput>> = T & {
+  readonly __mcpTool: true
 }
 
 /**

@@ -124,4 +124,29 @@ describe("the model's app MCP tab", () => {
     await render(config(), "other")
     expect(text()).toContain("has no mcp block")
   })
+
+  it("shows the bulk tool for a model with an upsert key, with its records limit, and not without one", async () => {
+    await render(config({ models: [{ ...TASK, operations: ["read", "create", "update"], upsert_key: "id" }] }))
+    expect(text()).toContain("task_bulk")
+    expect(text()).toContain("records[]")
+    expect(text()).toContain("idempotentHint")
+    await act(async () => root!.unmount())
+    root = null
+    container.remove()
+    await render(config({ models: [{ ...TASK, operations: ["read", "create", "update"] }] }))
+    expect(text()).not.toContain("task_bulk")
+  })
+
+  it("switches the bulk tool off with the create operation, and with update", async () => {
+    await render(config({ models: [{ ...TASK, operations: ["read", "create", "update"], upsert_key: "id" }], disabled_operations: { Task: ["create"] } }))
+    const card = [...container.querySelectorAll('[data-ui="card"]')].find((c) => c.textContent?.includes("task_bulk"))
+    expect(card?.textContent).toContain("Switched off")
+  })
+
+  it("switches the bulk tool off when update alone is off, and leaves create on", async () => {
+    await render(config({ models: [{ ...TASK, operations: ["read", "create", "update"], upsert_key: "id" }], disabled_operations: { Task: ["update"] } }))
+    const card = (name: string) => [...container.querySelectorAll('[data-ui="card"]')].find((c) => c.textContent?.includes(name))
+    expect(card("task_bulk")?.textContent).toContain("Switched off")
+    expect(card("task_create")?.textContent).not.toContain("Switched off")
+  })
 })

@@ -9,7 +9,7 @@
  * engine's own diff knows nothing of `mcp`, which it drops with the other platform keys.
  */
 import { join } from "node:path"
-import { APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools, isMcpAppMap, type ManifestMcpApp, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
+import { APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools, isMcpAppMap, type ManifestMcpApp, type ManifestMcpModel, type ManifestMcpTool, type McpAppMap } from "@supatype/shared"
 import { existsSync } from "node:fs"
 import { readJsonObjectFile } from "./json-file.js"
 import { info, plain, warn } from "./ui/messages.js"
@@ -97,7 +97,8 @@ const fieldNames = (model: ManifestMcpModel): string[] => model.fields.map((fiel
 function operationChange(before: ManifestMcpModel, after: ManifestMcpModel): string[] {
   const added = after.operations.filter((operation) => !before.operations.includes(operation)).map((operation) => `+${operation}`)
   const removed = before.operations.filter((operation) => !after.operations.includes(operation)).map((operation) => `-${operation}`)
-  return [...added, ...removed]
+  const bulk = before.upsert_key === undefined ? (after.upsert_key === undefined ? [] : ["+bulk"]) : after.upsert_key === undefined ? ["-bulk"] : []
+  return [...added, ...removed, ...bulk]
 }
 
 function fieldChange(before: ManifestMcpModel, after: ManifestMcpModel): string[] {
@@ -132,6 +133,27 @@ function exposureWarnings(before: ManifestMcpModel | undefined, after: ManifestM
     )
 }
 
+const toolsOf = (map: McpAppMap | undefined): ManifestMcpTool[] => (isAppMcpOn(map) ? (map.tools ?? []) : [])
+
+/** What a custom tool does, in the words the exposure section uses. */
+const toolKind = (tool: ManifestMcpTool): string => (tool.read_only ? "read-only" : tool.destructive ? "writing, destructive" : "writing")
+
+/** The lines for one custom tool that was added, removed, or changed in what it may do. */
+function toolLines(before: ManifestMcpTool | undefined, after: ManifestMcpTool | undefined): string[] {
+  if (after !== undefined && before === undefined) return [`  + tool ${after.name}: ${toolKind(after)}`]
+  if (before !== undefined && after === undefined) return [`  - tool ${before.name}: no longer exposed`]
+  if (before === undefined || after === undefined || toolKind(before) === toolKind(after)) return []
+  return [`  ~ tool ${after.name}: ${toolKind(before)} to ${toolKind(after)}`]
+}
+
+/** A warning for a custom tool that newly writes: new, or changed from read-only. */
+function toolWarnings(before: ManifestMcpTool | undefined, after: ManifestMcpTool): string[] {
+  if (after.read_only || before?.read_only === false) return []
+  return [
+    `Warning: tool ${after.name} newly writes over the app MCP${after.destructive ? " and is destructive" : ""}, so agents of every signed-in user the access rule allows can call it.`,
+  ]
+}
+
 /** The switch itself, when it went on or off. */
 function switchLines(before: McpAppMap | undefined, after: McpAppMap): string[] {
   if (isAppMcpOn(before) === isAppMcpOn(after)) return []
@@ -146,12 +168,19 @@ export function formatExposureChanges(before: McpAppMap | undefined, after: McpA
   const was = modelsOf(before)
   const now = modelsOf(after)
   const names = [...new Set([...was, ...now].map((model) => model.model))]
+  const toolsWas = toolsOf(before)
+  const toolsNow = toolsOf(after)
+  const toolNames = [...new Set([...toolsWas, ...toolsNow].map((tool) => tool.name))]
   const lines = [
     ...switchLines(before, after),
     ...names.flatMap((name) => modelLines(was.find((m) => m.model === name), now.find((m) => m.model === name))),
+    ...toolNames.flatMap((name) => toolLines(toolsWas.find((t) => t.name === name), toolsNow.find((t) => t.name === name))),
   ]
   if (lines.length === 0) return []
-  const warnings = now.flatMap((model) => exposureWarnings(was.find((m) => m.model === model.model), model))
+  const warnings = [
+    ...now.flatMap((model) => exposureWarnings(was.find((m) => m.model === model.model), model)),
+    ...toolsNow.flatMap((tool) => toolWarnings(toolsWas.find((t) => t.name === tool.name), tool)),
+  ]
   return ["App MCP exposure:", ...lines, ...(warnings.length > 0 ? ["", ...warnings] : [])]
 }
 
