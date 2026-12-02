@@ -168,6 +168,21 @@ describe("reconcileMcpDataPassword", () => {
     expect(input).toContain("WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = 'supatype_mcp_data')")
   })
 
+  // dev runs against the released image too, which has no such role yet. An unguarded ALTER ROLE would
+  // fail there (`role does not exist`), and under SUPATYPE_STRICT that stops the whole start. So the
+  // script may not contain a statement of its own: the ALTER exists only as the text format() builds
+  // when the guard finds the role, and nothing is generated when it is absent.
+  it("is a no-op, not an error, on an image without the role", async () => {
+    await reconcileMcpDataPassword(paths(), cwd, "supatype-kitchen-sink")
+    const { input } = psqlCall()
+    const statements = input.split("\n").filter((line) => /^\s*(ALTER|CREATE|DROP|GRANT)\b/i.test(line))
+
+    expect(statements).toEqual([])
+    expect(input).toMatch(/^SELECT format\('ALTER ROLE supatype_mcp_data/m)
+    expect(input.indexOf("WHERE EXISTS")).toBeGreaterThan(input.indexOf("SELECT format("))
+    expect(input.indexOf("\\gexec")).toBeGreaterThan(input.indexOf("WHERE EXISTS"))
+  })
+
   // The image grants the login `authenticated` and nothing else; the start sets the password only,
   // so it can never widen what the data pool can become.
   it("grants the login nothing", async () => {
