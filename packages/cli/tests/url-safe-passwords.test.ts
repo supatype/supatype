@@ -54,6 +54,7 @@ describe("composePasswordProblems", () => {
     POSTGRES_PASSWORD: "abc",
     AUTHENTICATOR_PASSWORD: "def",
     SUPATYPE_SQL_EDITOR_PASSWORD: "ghi",
+    SUPATYPE_MCP_DATA_PASSWORD: "jkl",
     ...extra,
   })
 
@@ -71,6 +72,12 @@ describe("composePasswordProblems", () => {
     expect(problems[0]).toContain("POSTGRES_PASSWORD")
     expect(problems[0]).toContain('"@"')
     expect(problems[1]).toContain("SUPATYPE_SQL_EDITOR_PASSWORD")
+  })
+
+  it("names the app MCP data login's password too", () => {
+    const problems = composePasswordProblems(env({ SUPATYPE_MCP_DATA_PASSWORD: "p@q" }), false)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain("SUPATYPE_MCP_DATA_PASSWORD")
   })
 
   it.each([":", "/", "?", "#", "%", "[", " "])("refuses %j", (char) => {

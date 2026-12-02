@@ -66,6 +66,7 @@ import { devServiceRoleKeyPath } from "../service-role-key-file.js"
 import { requireUsableJwtSecret } from "../jwt-secret-length.js"
 import {
   ensureNativeAuthenticatorPassword,
+  ensureNativeMcpDataPassword,
   devJwtSecret,
   ensureNativeSuperuserPassword,
   givenJwtSecret,
@@ -138,7 +139,7 @@ import { nativeAuthProviderEnv, warnMissingAuthProviderSecrets } from "../auth-p
 import { nativeAuthGroupsEnv } from "../auth-groups-env.js"
 import { warnSmtpWithoutHost } from "../config-mailer-env.js"
 import { nativeSamlEnv } from "../saml-config.js"
-import { AUTHENTICATOR_PASSWORD_ENV } from "../native-roles-sql.js"
+import { AUTHENTICATOR_PASSWORD_ENV, MCP_DATA_NATIVE_PASSWORD_ENV } from "../native-roles-sql.js"
 import {
   nativeAuthMailerEnv,
   nativeDevApiKeys,
@@ -471,12 +472,16 @@ export function registerDev(program: Command): void {
       let dbURL: string
       /** What PostgREST connects as, deliberately not `dbURL`, which is a superuser. */
       let postgrestDbURL: string
+      /** What the app MCP's data pool connects as: `supatype_mcp_data`, not PostgREST's login. */
+      let mcpDataDbURL: string
       // Checked by the cluster (native-pg-auth.ts): .env's, or generated and written there.
       const pgPassword = ensureNativeSuperuserPassword(cwd)
       // Distinct from pgPassword even locally, so the split the other paths enforce is the
       // one developers see. Read from .env when present so it matches a stack the user has
       // already provisioned, generated otherwise.
       const authenticatorPassword = ensureNativeAuthenticatorPassword(cwd)
+      // The app MCP's data login: it can become `authenticated` and nothing else (not `service_role`).
+      const mcpDataPassword = ensureNativeMcpDataPassword(cwd)
       // pgBinDir is set on the native path and used to add DLL search path for
       // PostgREST on Windows (PostgREST links against libpq + SSL from MinGW).
       let pgBinDir: string | null = null
@@ -534,6 +539,7 @@ export function registerDev(program: Command): void {
         // for Docker perhaps, names this database (N1).
         await reconcileNativeDevDatabaseUrl(cwd, dbURL)
         postgrestDbURL = `postgres://authenticator:${encodeURIComponent(authenticatorPassword)}@127.0.0.1:${pgPort}/${projectName}?sslmode=disable`
+        mcpDataDbURL = `postgres://supatype_mcp_data:${encodeURIComponent(mcpDataPassword)}@127.0.0.1:${pgPort}/${projectName}?sslmode=disable`
 
         const psqlBin    = join(pgBinDir, process.platform === "win32" ? "psql.exe"    : "psql")
         const pgConnArgs = ["-h", "127.0.0.1", "-p", String(pgPort), "-U", "postgres"]
@@ -563,7 +569,11 @@ export function registerDev(program: Command): void {
           stdio: "pipe",
           encoding: "utf8",
           input: nativeDevRolesSql(pgBinDir),
-          env: { ...pgEnv, [AUTHENTICATOR_PASSWORD_ENV]: authenticatorPassword },
+          env: {
+            ...pgEnv,
+            [AUTHENTICATOR_PASSWORD_ENV]: authenticatorPassword,
+            [MCP_DATA_NATIVE_PASSWORD_ENV]: mcpDataPassword,
+          },
         })
         // Unchecked, a failure here surfaced much later as PostgREST refusing to connect or
         // answering 503, with nothing pointing back at the roles or schemas it needed.
@@ -710,8 +720,8 @@ export function registerDev(program: Command): void {
         SUPATYPE_DB_DATABASE_URL: authDbURL,
         DATABASE_URL: authDbURL,
         SUPATYPE_SQL_DATABASE_URL: dbURL,
-        // The app MCP transaction path logs in as `authenticator`, as PostgREST does (4 connections).
-        SUPATYPE_DATA_DATABASE_URL: postgrestDbURL,
+        // The app MCP transaction path logs in as `supatype_mcp_data` (4 connections), not as PostgREST's login.
+        SUPATYPE_DATA_DATABASE_URL: mcpDataDbURL,
         SUPATYPE_DATA_EXTRA_SEARCH_PATH: postgrestSchemaVars.PGRST_DB_EXTRA_SEARCH_PATH,
         PGSSLMODE: "disable",
         SUPATYPE_DB_NAMESPACE: "auth",

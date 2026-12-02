@@ -11,6 +11,9 @@ import { QUIET_SECRET_SQL } from "./secret-sql.js"
 /** The environment variable the script reads the authenticator password from. */
 export const AUTHENTICATOR_PASSWORD_ENV = "SUPATYPE_AUTHENTICATOR_PASSWORD"
 
+/** The environment variable the script reads the app MCP data login's password from. */
+export const MCP_DATA_NATIVE_PASSWORD_ENV = "SUPATYPE_MCP_DATA_PASSWORD"
+
 /**
  * Take `anon` and `authenticated` out of the default privileges on tables in `public`, for every
  * role that has some (CL-N2). A table made by hand was otherwise readable by anyone with the anon
@@ -145,6 +148,14 @@ SELECT format('CREATE ROLE authenticator LOGIN NOINHERIT PASSWORD %L', :'authent
 SELECT format('ALTER ROLE authenticator PASSWORD %L', :'authenticator_password') \\gexec
 GRANT anon, authenticated, service_role TO postgres;
 GRANT anon, authenticated, service_role TO authenticator;
+-- The app MCP's data pool logs in as this, not as authenticator: it can become authenticated and
+-- nothing else, where authenticator can also become service_role, which the project SQL the pool
+-- runs must not reach.
+\\getenv mcp_data_password ${MCP_DATA_NATIVE_PASSWORD_ENV}
+SELECT format('CREATE ROLE supatype_mcp_data LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS CONNECTION LIMIT 4 PASSWORD %L', :'mcp_data_password')
+  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'supatype_mcp_data') \\gexec
+SELECT format('ALTER ROLE supatype_mcp_data PASSWORD %L', :'mcp_data_password') \\gexec
+GRANT authenticated TO supatype_mcp_data;
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 GRANT USAGE ON SCHEMA graphql_public TO anon, authenticated, service_role;
 -- Where the engine installs PostGIS, pgvector and unaccent: a request resolves a column's type and

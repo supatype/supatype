@@ -149,6 +149,7 @@ import {
   grantAuthSchemaAccess,
   privatizeTableDefaults,
   reconcileAuthenticatorPassword,
+  reconcileMcpDataPassword,
   reconcileSqlEditorPassword,
 } from "./compose-db-roles.js"
 import { spawnComposeEngine, spawnComposeEngineSync } from "./compose-engine-run.js"
@@ -1804,6 +1805,7 @@ export async function runDevCompose(cwd: string, config: SupatypeProjectConfig, 
   if (!usesExternalDatabase(config)) {
     await reconcileAuthenticatorPassword(paths, cwd, project)
     await reconcileSqlEditorPassword(paths, cwd, project)
+    await reconcileMcpDataPassword(paths, cwd, project)
     await privatizeTableDefaults(paths, cwd, project)
   }
 

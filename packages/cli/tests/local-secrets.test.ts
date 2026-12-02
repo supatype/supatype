@@ -11,7 +11,9 @@ import {
   devDatabaseUrl,
   devJwtSecret,
   devPostgresPassword,
+  devMcpDataPassword,
   devSqlEditorPassword,
+  FALLBACK_MCP_DATA_PASSWORD,
   secretFingerprint,
   seedMissingLocalSecrets,
 } from "../src/local-secrets.js"
@@ -61,6 +63,20 @@ describe("resolving local secrets", () => {
       "editor-mine",
     )
     expect(devSqlEditorPassword(project())).toBe(FALLBACK_SQL_EDITOR_PASSWORD)
+  })
+})
+
+describe("the app MCP data login's password", () => {
+  it("resolves from .env, falling back when absent", () => {
+    expect(devMcpDataPassword(project("SUPATYPE_MCP_DATA_PASSWORD=mcp-mine\n"))).toBe("mcp-mine")
+    expect(devMcpDataPassword(project())).toBe(FALLBACK_MCP_DATA_PASSWORD)
+  })
+
+  it("is seeded when .env has none, and never replaced when it has one", () => {
+    expect(seedMissingLocalSecrets(project(), bundledConfig())["SUPATYPE_MCP_DATA_PASSWORD"]).toBe(FALLBACK_MCP_DATA_PASSWORD)
+    expect(seedMissingLocalSecrets(project("SUPATYPE_MCP_DATA_PASSWORD=kept\n"), bundledConfig())).not.toHaveProperty(
+      "SUPATYPE_MCP_DATA_PASSWORD",
+    )
   })
 })
 

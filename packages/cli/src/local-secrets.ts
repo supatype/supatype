@@ -158,6 +158,12 @@ export const FALLBACK_SQL_EDITOR_PASSWORD = "sql-editor-local"
 /** The `.env` key holding the SQL editor role's password. */
 export const SQL_EDITOR_PASSWORD_ENV = "SUPATYPE_SQL_EDITOR_PASSWORD"
 
+/** Fallback password for `supatype_mcp_data`, the login the app MCP's data pool connects as. */
+export const FALLBACK_MCP_DATA_PASSWORD = "mcp-data-local"
+
+/** The `.env` key holding the app MCP data login's password. */
+export const MCP_DATA_PASSWORD_ENV = "SUPATYPE_MCP_DATA_PASSWORD"
+
 /**
  * The superuser the bundled Postgres image runs as. Its first start checks the cluster as this
  * role, so it is not a choice the project gets to make, and not a value read from `.env`.
@@ -372,6 +378,24 @@ export function devSqlEditorPassword(cwd: string): string {
 }
 
 /**
+ * The password for `supatype_mcp_data`, the login the app MCP's data pool connects as. It can become
+ * `authenticated` and nothing else, which is why the pool does not use `authenticator`, a member of
+ * `service_role`. Its own credential, kept apart from every other password.
+ */
+export function devMcpDataPassword(cwd: string): string {
+  return readEnvValue(cwd, MCP_DATA_PASSWORD_ENV, FALLBACK_MCP_DATA_PASSWORD)
+}
+
+/**
+ * The native `supatype_mcp_data` password, generated the same way as the authenticator's. It is set
+ * on the role at every start (native-roles-sql.ts).
+ */
+export function ensureNativeMcpDataPassword(cwd: string): string {
+  ensureGeneratedPassword(cwd, MCP_DATA_PASSWORD_ENV)
+  return devMcpDataPassword(cwd)
+}
+
+/**
  * The secrets that are missing from `.env` and must be written so the stack can start.
  *
  * The compose template requires these with `${VAR:?}` rather than defaulting them, because a
@@ -404,6 +428,9 @@ export function seedMissingLocalSecrets(
   }
   if (!hasEnvValue(cwd, SQL_EDITOR_PASSWORD_ENV)) {
     out[SQL_EDITOR_PASSWORD_ENV] = FALLBACK_SQL_EDITOR_PASSWORD
+  }
+  if (!hasEnvValue(cwd, MCP_DATA_PASSWORD_ENV)) {
+    out[MCP_DATA_PASSWORD_ENV] = FALLBACK_MCP_DATA_PASSWORD
   }
   return out
 }
