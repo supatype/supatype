@@ -454,12 +454,15 @@ describe("bulk upsert", () => {
   })
 })
 
+const isWholeApp = (value: unknown): value is ManifestMcpApp => isMcpAppMap(value) && Object.keys(value).length > 0
+
 describe("golden tool list", () => {
   const read = (name: string): unknown => JSON.parse(readFileSync(join(fixtures, name), "utf8"))
 
   it("matches the committed golden file the server compares against", () => {
     const manifest = read("mcp-app-tools-manifest.json")
     expect(isMcpAppMap(manifest)).toBe(true)
-    expect(appMcpTools(manifest as ManifestMcpApp)).toEqual(read("mcp-app-tools-golden.json"))
+    if (!isWholeApp(manifest)) throw new Error("the fixture is not a whole app manifest")
+    expect(appMcpTools(manifest)).toEqual(read("mcp-app-tools-golden.json"))
   })
 })
