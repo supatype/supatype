@@ -93,6 +93,16 @@ export function ensureMcpGatewayKey(cwd: string): void {
   ensureGeneratedSecret(cwd, MCP_GATEWAY_KEY_ENV)
 }
 
+/**
+ * Generate the app MCP data login's password into `.env` when the project has none, once. A project
+ * that predates the login gets one on its next `dev` or `self-host` command, so no `.env` ever needs a
+ * manual step. Stable on purpose: a value that changed on every run would recreate the server and the db.
+ * `dev` sets it on the role when the stack starts (reconcileMcpDataPassword); the image sets it at first boot.
+ */
+export function ensureMcpDataPassword(cwd: string): void {
+  ensureGeneratedSecret(cwd, MCP_DATA_PASSWORD_ENV)
+}
+
 /** The `.env` keys holding the login the stack's object store accepts, and the storage service uses. */
 export const OBJECT_STORE_ACCESS_KEY_ENV = "SUPATYPE_OBJECT_STORE_ACCESS_KEY"
 export const OBJECT_STORE_SECRET_KEY_ENV = "SUPATYPE_OBJECT_STORE_SECRET_KEY"
@@ -428,9 +438,6 @@ export function seedMissingLocalSecrets(
   }
   if (!hasEnvValue(cwd, SQL_EDITOR_PASSWORD_ENV)) {
     out[SQL_EDITOR_PASSWORD_ENV] = FALLBACK_SQL_EDITOR_PASSWORD
-  }
-  if (!hasEnvValue(cwd, MCP_DATA_PASSWORD_ENV)) {
-    out[MCP_DATA_PASSWORD_ENV] = FALLBACK_MCP_DATA_PASSWORD
   }
   return out
 }

@@ -52,6 +52,7 @@ import {
   FORWARDING_SECRET_ENV,
   ensureForwardingSecret,
   MCP_GATEWAY_KEY_ENV,
+  ensureMcpDataPassword,
   ensureMcpGatewayKey,
   ENV_FILE_OVER_SHELL,
   MCP_DATA_PASSWORD_ENV,
@@ -583,12 +584,20 @@ function sqlEditorDatabaseUrl(config: SupatypeProjectConfig): string {
  * `service_role`, which project SQL run through the pool could switch to.
  */
 function mcpDataDatabaseUrl(config: SupatypeProjectConfig): string {
-  return roleDatabaseUrl(config, "supatype_mcp_data", MCP_DATA_PASSWORD_ENV)
+  // Optional (`:-`), not required: a `.env` that predates the login must not stop compose from
+  // rendering. The CLI writes one on every command; an empty value leaves the data pool off (the
+  // server reads a URL with no password as no login) and the path answers 503 tx_path_unavailable.
+  return roleDatabaseUrl(config, "supatype_mcp_data", MCP_DATA_PASSWORD_ENV, "-")
 }
 
 /** A DSN for `role`, with its password left as the required `.env` variable `passwordVar`. */
-function roleDatabaseUrl(config: SupatypeProjectConfig, role: string, passwordVar: string): string {
-  const password = `\${${passwordVar}:?${passwordVar} is missing from .env}`
+function roleDatabaseUrl(
+  config: SupatypeProjectConfig,
+  role: string,
+  passwordVar: string,
+  operator: "?" | "-" = "?",
+): string {
+  const password = operator === "-" ? `\${${passwordVar}:-}` : `\${${passwordVar}:?${passwordVar} is missing from .env}`
   const externalUrl = externalDatabaseUrl(config)
   if (externalUrl === undefined) {
     return `postgresql://${role}:${password}@db:5432/\${POSTGRES_DB:-supatype}`
@@ -1218,7 +1227,7 @@ ${functionsDb ? networksClause(["default", FUNCTIONS_DB_NETWORK]) : ""}    envir
       # Read by the image's bootstrap to password \`supatype_sql_editor\`, Studio's SQL editor login.
       SUPATYPE_SQL_EDITOR_PASSWORD: \${SUPATYPE_SQL_EDITOR_PASSWORD:?SUPATYPE_SQL_EDITOR_PASSWORD is missing from .env}
       # Read by the image's bootstrap to password supatype_mcp_data, the app MCP's data login.
-      SUPATYPE_MCP_DATA_PASSWORD: \${SUPATYPE_MCP_DATA_PASSWORD:?SUPATYPE_MCP_DATA_PASSWORD is missing from .env}
+      SUPATYPE_MCP_DATA_PASSWORD: \${SUPATYPE_MCP_DATA_PASSWORD:-}
 ${keyspaceDbEnv}${dbPorts}${keyspaceExpose}    volumes:
       - ${DB_VOLUME_KEY}:/var/lib/postgresql/data
 ${keyspaceMount}    healthcheck:
@@ -1851,6 +1860,7 @@ export function writeSelfHostCompose(
   ensureControlPlaneSecret(cwd)
   ensureForwardingSecret(cwd)
   ensureMcpGatewayKey(cwd)
+  ensureMcpDataPassword(cwd)
   // The keyspace password the same way, where the keyspace requires one (N-RB2) and the project
   // keeps it in .env. An existing project gets one on its next dev or up, and compose recreates db
   // and server with it.

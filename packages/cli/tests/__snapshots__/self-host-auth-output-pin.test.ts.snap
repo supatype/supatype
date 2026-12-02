@@ -94,7 +94,7 @@ exports[`self-host auth output is pinned > compose server environment 1`] = `
       # as PostgREST's, and the search path is the value PostgREST is given above, from the same
       # variable, so a statement sees what a REST request sees. Without them the path answers 503
       # tx_path_unavailable. Its pool is 4 connections.
-      SUPATYPE_DATA_DATABASE_URL: "postgresql://supatype_mcp_data:\${SUPATYPE_MCP_DATA_PASSWORD:?SUPATYPE_MCP_DATA_PASSWORD is missing from .env}@db:5432/\${POSTGRES_DB:-supatype}"
+      SUPATYPE_DATA_DATABASE_URL: "postgresql://supatype_mcp_data:\${SUPATYPE_MCP_DATA_PASSWORD:-}@db:5432/\${POSTGRES_DB:-supatype}"
       SUPATYPE_DATA_EXTRA_SEARCH_PATH: "public,extensions"
       SUPATYPE_DB_PUBLIC_URL: "postgresql://\${POSTGRES_USER:-supatype_admin}@\${SUPATYPE_DB_PUBLIC_HOST:-127.0.0.1}:\${SUPATYPE_DB_PORT:-5432}/\${POSTGRES_DB:-supatype}"
       SUPATYPE_DB_POOLER_URL: \${SUPATYPE_DB_POOLER_URL:-}
