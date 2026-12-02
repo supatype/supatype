@@ -3,6 +3,36 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.14.0 (2026-12-02)
+
+Ships with schema engine v0.13.0, server v2.10.0 and Postgres 17.2.19.
+
+### Features
+
+* **mcp:** app MCP phase 3. A schema can declare its own tools with `McpTool<>`:
+  * Function tools run a function in `functions/`, built with the generated `mcpTool()` helper. A
+    function tool answers only calls that come through the app MCP.
+  * SQL tools are read-only SQL written in the schema (`sql`, or `sqlFile`). Push turns each one into
+    a function Supatype owns, `supatype_mcp.<name>`, in every environment, Cloud included. It runs as
+    the signed-in user under row rules and masks, with a 5 second limit. Push refuses SQL that writes,
+    calls a function that can change data, reaches outside the database, or calls a `SECURITY
+    DEFINER` function.
+* **mcp:** `mcp.upsertKey` on a model gives it `<prefix>_bulk`. It creates or updates 1 to 50
+  records in one transaction, and each row runs its own insert or update hooks and validators. A
+  failure in any row writes nothing.
+* **mcp:** on MCP 2026-07-28 with form elicitation, a delete (or a custom tool marked `destructive`)
+  asks the person before it runs. Other clients keep the `confirm: true` argument, which is now
+  optional.
+* **studio:** API > MCP lists custom tools with a switch each, and documents their inputs. A model's
+  App MCP tab shows `_bulk`.
+* **vue, svelte, solid:** `<ConnectedApps />`, as React has. In Svelte it is
+  `@supatype/svelte/connected-apps`.
+* **self-host, dev:** the server gets a database login of its own for these calls,
+  `supatype_mcp_data`, which can only act as the signed-in user. Its password,
+  `SUPATYPE_MCP_DATA_PASSWORD`, is generated into `.env` when missing.
+* **push:** warns when a field's write rule is wider than its read rule, because a field can only be
+  written by callers who can also read it.
+
 ## 0.13.0 (2026-12-01)
 
 Ships with schema engine v0.12.0, server v2.9.0 and Postgres 17.2.18.
