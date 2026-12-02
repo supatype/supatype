@@ -1,0 +1,34 @@
+---
+title: Compute sizes
+description: "How much memory a paid Supatype Cloud project is given, what each size costs, and what changing it does."
+---
+
+import ComputeSizes from "../../../components/ComputeSizes.astro"
+import { computeBillingSummary, computeFloorCeilingSummary, computeResizeDowntime } from "../../../lib/plans"
+
+Every paid project has a size: memory, and a share of CPU, set aside for that project alone.
+
+## Floor and ceiling
+
+{computeFloorCeilingSummary()}
+
+<ComputeSizes />
+
+## What it costs
+
+{computeBillingSummary()}
+
+Each paid plan's credit covers one project of its default size: Pro one Micro, Growth one Small and Team one
+Medium. Every other project pays the price of its size. A paused project is not billed for its size.
+
+## Changing a size
+
+You can change a project's size at any time from the Compute card on its settings page in the dashboard. The
+difference in price is prorated onto your next invoice.
+
+A resize restarts the database. How long that takes depends on how many copies of it your plan runs:
+
+- One copy: {computeResizeDowntime(1)}
+- Two copies: {computeResizeDowntime(2)}
+
+Pick a quiet moment for a resize on a project with one copy.
