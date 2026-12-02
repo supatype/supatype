@@ -1,6 +1,7 @@
 import type { Command } from "commander"
 import { loadConfig, loadSchemaAst } from "../config.js"
-import { hooksPathFromProject, schemaPathFromProject } from "../project-config.js"
+import { hooksPathFromProject, preferredFunctionsPathFromProject, schemaPathFromProject } from "../project-config.js"
+import { writeMcpToolsModule } from "../mcp-tools-generator.js"
 import { writeHooksModule } from "../model-hooks.js"
 import { ENGINE_FALLBACK, generatedFilesEngine } from "../generated-files-engine.js"
 import { projectOutputPaths, writeGeneratedTypes } from "../type-generation.js"
@@ -49,5 +50,10 @@ export async function regenerateTypes(cwd: string): Promise<string[]> {
   const written = await writeGeneratedTypes({ cwd, ast, ...projectOutputPaths(config.output), engine: choice.engine })
   if (choice.fellBack !== undefined) console.warn(`[supatype] ${ENGINE_FALLBACK}: ${choice.fellBack}`)
   const hooksPath = writeHooksModule(cwd, hooksPathFromProject(config, cwd), ast)
-  return hooksPath === null ? written : [...written, `Hook handler types written to ${hooksPath}`]
+  const toolsPath = writeMcpToolsModule(cwd, preferredFunctionsPathFromProject(config, cwd), ast)
+  return [
+    ...written,
+    ...(hooksPath === null ? [] : [`Hook handler types written to ${hooksPath}`]),
+    ...(toolsPath === null ? [] : [`MCP tool handler types written to ${toolsPath}`]),
+  ]
 }

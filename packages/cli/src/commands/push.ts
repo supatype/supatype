@@ -16,8 +16,11 @@ import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
 import { checkServiceRoleRoutes, serviceRoleProblemLines } from "../service-role-check.js"
 import { fatalError, type FatalOptions } from "../ui/fatal.js"
+import { assertMcpToolFunctions } from "../mcp-tools.js"
+import { writeMcpToolsModule } from "../mcp-tools-generator.js"
 import {
   hooksPathFromProject,
+  preferredFunctionsPathFromProject,
   resolveRuntimeProvider,
   schemaPathFromProject,
 } from "../project-config.js"
@@ -175,7 +178,9 @@ export function pushConfig(cwd: string, opts: { connection?: string; direct?: bo
 
 /** The schema a push sends: the project's, with its publishing config and its rename journal. */
 export function pushAst(cwd: string, config: SupatypeProjectConfig): ExtractedSchemaAstV2 {
-  return withPublishing(loadSchemaAst(schemaPathFromProject(config, cwd), cwd), config)
+  const ast = withPublishing(loadSchemaAst(schemaPathFromProject(config, cwd), cwd), config)
+  assertMcpToolFunctions(ast, config, cwd)
+  return ast
 }
 
 /** Where `push` sends the schema: a linked project, a docker stack, or a database directly. */
@@ -707,6 +712,8 @@ export async function prepareHooksDeploy(
   const hooksDir = hooksPathFromProject(config, cwd)
   const hooksPath = writeHooksModule(cwd, hooksDir, ast)
   if (hooksPath !== null) info(`Hook handler types written to ${hooksPath}`)
+  const toolsPath = writeMcpToolsModule(cwd, preferredFunctionsPathFromProject(config, cwd), ast)
+  if (toolsPath !== null) info(`MCP tool handler types written to ${toolsPath}`)
 
   let support: { files: HookFiles; keep: boolean }
   try {
