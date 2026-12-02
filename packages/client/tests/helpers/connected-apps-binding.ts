@@ -83,7 +83,7 @@ export function describeConnectedAppsBinding(name: string, mount: MountConnected
   }
 
   function rowOf(mounted: ConnectedAppsMounted, words: string): HTMLElement {
-    const row = [...mounted.container.querySelectorAll<HTMLElement>("tr")].find((r) => (r.textContent ?? "").includes(words))
+    const row = Array.from(mounted.container.querySelectorAll<HTMLElement>("tr")).find((r) => (r.textContent ?? "").includes(words))
     if (row === undefined) throw new Error(`no row with ${words} in: ${mounted.container.innerHTML}`)
     return row
   }
