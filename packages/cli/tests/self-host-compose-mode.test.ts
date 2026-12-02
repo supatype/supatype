@@ -9,6 +9,15 @@ import type { SupatypeProjectConfig } from "../src/project-config.js"
 // file is about what restart runs once it goes ahead.
 vi.mock("../src/stack-running.js", () => ({ restartRefusal: () => null, functionsNetworkNote: () => null, dbContainerNetworks: () => null }))
 
+// The post-start watch asks Docker (`compose ps`) every half second for five seconds. That goes
+// through an asynchronous spawn the fake below does not cover, so it ran the real `docker compose`
+// with the temp project as its working directory: a child process holding that directory when the
+// test removed it (EBUSY on Windows), and five seconds per test. Nothing here is about the watch.
+vi.mock("../src/stack-exit-watch.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/stack-exit-watch.js")>()),
+  watchForFailure: async () => undefined,
+}))
+
 /**
  * SH2: every `supatype self-host compose` command rendered the file as standalone, so restarting one
  * service of a stack `supatype dev` started recreated that service as production (and `up -d` did
@@ -98,8 +107,7 @@ beforeEach(() => {
 afterEach(() => {
   process.chdir(originalCwd)
   vi.restoreAllMocks()
-  // Windows can hold a just-closed file in the folder for a moment (EBUSY on the runner).
-  rmSync(projectDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  rmSync(projectDir, { recursive: true, force: true })
 })
 
 describe("self-host compose commands keep the stack's mode (SH2)", () => {
