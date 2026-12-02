@@ -88,6 +88,12 @@ exports[`self-host auth output is pinned > compose server environment 1`] = `
       # The SQL editor's own login, not a superuser. The owner URL above stays: the server falls
       # back to it and uses it for role membership.
       SUPATYPE_SQL_EDITOR_DATABASE_URL: "postgresql://supatype_sql_editor:\${SUPATYPE_SQL_EDITOR_PASSWORD:?SUPATYPE_SQL_EDITOR_PASSWORD is missing from .env}@db:5432/\${POSTGRES_DB:-supatype}"
+      # The app MCP's transaction path logs in as authenticator, the login PostgREST uses, so a
+      # statement runs with the rights and search path a REST request gets. Both values are the ones
+      # PostgREST is given above, from the same variables, so the two cannot drift. Without them the
+      # path answers 503 tx_path_unavailable. Its pool is 4 connections.
+      SUPATYPE_DATA_DATABASE_URL: "postgresql://authenticator:\${AUTHENTICATOR_PASSWORD:?AUTHENTICATOR_PASSWORD is missing from .env}@db:5432/\${POSTGRES_DB:-supatype}"
+      SUPATYPE_DATA_EXTRA_SEARCH_PATH: "public,extensions"
       SUPATYPE_DB_PUBLIC_URL: "postgresql://\${POSTGRES_USER:-supatype_admin}@\${SUPATYPE_DB_PUBLIC_HOST:-127.0.0.1}:\${SUPATYPE_DB_PORT:-5432}/\${POSTGRES_DB:-supatype}"
       SUPATYPE_DB_POOLER_URL: \${SUPATYPE_DB_POOLER_URL:-}
       SUPATYPE_ALLOW_SECRET_READBACK: \${SUPATYPE_ALLOW_SECRET_READBACK:-false}

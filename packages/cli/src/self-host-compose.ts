@@ -1423,6 +1423,12 @@ ${publicEnvForCompose(config)}${serviceSwitchesForCompose(config)}      SUPATYPE
       # The SQL editor's own login, not a superuser. The owner URL above stays: the server falls
       # back to it and uses it for role membership.
       SUPATYPE_SQL_EDITOR_DATABASE_URL: "${sqlEditorUrl}"
+      # The app MCP's transaction path logs in as authenticator, the login PostgREST uses, so a
+      # statement runs with the rights and search path a REST request gets. Both values are the ones
+      # PostgREST is given above, from the same variables, so the two cannot drift. Without them the
+      # path answers 503 tx_path_unavailable. Its pool is 4 connections.
+      SUPATYPE_DATA_DATABASE_URL: "${postgrestUrl}"
+      SUPATYPE_DATA_EXTRA_SEARCH_PATH: "${postgrestSchemas.PGRST_DB_EXTRA_SEARCH_PATH}"
 ${serverDbConnectEnv(config, devLocal)}
       SUPATYPE_DENO_FUNCTIONS_DIR: ${functionsDir}
       SUPATYPE_FUNCTIONS_WORKER_URL: http://functions-worker:8001

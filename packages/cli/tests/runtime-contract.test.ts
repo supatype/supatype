@@ -276,6 +276,20 @@ describe("runtime contract", () => {
     expect(server).toMatch(/SUPATYPE_SQL_DATABASE_URL: "postgresql:\/\/\$\{POSTGRES_USER/)
   })
 
+  // The app MCP's transaction path connects as `authenticator`, PostgREST's own login, and searches
+  // the schemas PostgREST does. Both come from the values PostgREST is given, so they cannot drift.
+  it("gives the server PostgREST's login and extra search path for the data pool", () => {
+    const compose = renderSelfHostCompose(baseConfig)
+    const server = serviceBlock(compose, "server")
+    const postgrest = serviceBlock(compose, "postgrest")
+    const uri = /PGRST_DB_URI: (.+)/.exec(postgrest)?.[1]?.trim()
+    const path = /PGRST_DB_EXTRA_SEARCH_PATH: (.+)/.exec(postgrest)?.[1]?.trim()
+    expect(uri).toContain("authenticator:")
+    expect(path).toBeDefined()
+    expect(server).toContain(`SUPATYPE_DATA_DATABASE_URL: "${uri}"`)
+    expect(server).toContain(`SUPATYPE_DATA_EXTRA_SEARCH_PATH: "${path}"`)
+  })
+
   // The whole point of requiring them: a service must never fall back to a secret published in
   // this repository. That default used to reach PostgREST, storage and auth.
   it("never defaults a secret to a published constant", () => {

@@ -663,6 +663,9 @@ export function registerDev(program: Command): void {
       // functions.serviceRole as the worker starts with it; the config watch below keeps it current.
       const serviceRole = { routesPath: devServiceRoleRoutesPath(cwd), initial: serviceRoleRoutes(config) }
       writeServiceRoleRoutesFile(serviceRole.routesPath, serviceRole.initial)
+      // One call for both consumers: PostgREST below and the server's data pool read the same login
+      // and the same extra search path, so the app MCP's statements see what a REST request sees.
+      const postgrestSchemaVars = nativePostgrestSchemaEnv(cwd, config, pgBinDir)
       const serverEnv: Record<string, string> = {
         ...nativeServerCoreEnv({
           mode: config.server.mode ?? "dev",
@@ -707,6 +710,9 @@ export function registerDev(program: Command): void {
         SUPATYPE_DB_DATABASE_URL: authDbURL,
         DATABASE_URL: authDbURL,
         SUPATYPE_SQL_DATABASE_URL: dbURL,
+        // The app MCP transaction path logs in as `authenticator`, as PostgREST does (4 connections).
+        SUPATYPE_DATA_DATABASE_URL: postgrestDbURL,
+        SUPATYPE_DATA_EXTRA_SEARCH_PATH: postgrestSchemaVars.PGRST_DB_EXTRA_SEARCH_PATH,
         PGSSLMODE: "disable",
         SUPATYPE_DB_NAMESPACE: "auth",
         SUPATYPE_DB_DRIVER: "postgres",
@@ -773,7 +779,7 @@ export function registerDev(program: Command): void {
           // `api` here too: the case an "is the database external" rule would have got wrong. The
           // same tier picks the extra search path, which is what pg_graphql reflects: `api` under
           // tier 2, `public` otherwise. Parity with self-host, which writes both from one call.
-          ...nativePostgrestSchemaEnv(cwd, config, pgBinDir),
+          ...postgrestSchemaVars,
           PGRST_DB_ANON_ROLE: "anon",
           PGRST_SERVER_PORT: postgrestPort,
           PGRST_SERVER_HOST: "127.0.0.1",
