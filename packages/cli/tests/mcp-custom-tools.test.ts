@@ -234,6 +234,11 @@ export type Task = Model<{
     ["no update exposed", model(`expose: ["create"]; upsertKey: "external_id"`), `Model "Task": upsertKey needs create and update in expose`],
     ["no create exposed", model(`expose: ["update"]; upsertKey: "external_id"`), `Model "Task": upsertKey needs create and update in expose`],
     [
+      "a model with versions",
+      model(`expose: ["create", "update"]; upsertKey: "external_id"`).replace("mcp: {", "versions: true\n  mcp: {"),
+      `Model "Task": upsertKey cannot be used on a model with versions: its records are written as drafts`,
+    ],
+    [
       "a field left out of fields.only",
       model(`expose: ["create", "update"]; upsertKey: "external_id"; fields: { only: ["id", "title"] }`),
       `Model "Task": upsertKey "external_id" must be an exposed field`,

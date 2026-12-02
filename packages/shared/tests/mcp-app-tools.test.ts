@@ -413,6 +413,10 @@ describe("bulk upsert", () => {
     ])
   })
 
+  it("leaves it out for a versioned model, whose records are written as drafts", () => {
+    expect(appMcpTools(app({ ...BULK_TASK, versions: true })).map((t) => t.name)).not.toContain("task_bulk")
+  })
+
   it("leaves it out without an upsert key, or without create or update", () => {
     expect(appMcpTools(app(WITHOUT_KEY)).map((t) => t.name)).not.toContain("task_bulk")
     expect(appMcpTools(app({ ...BULK_TASK, operations: ["read", "create"] })).map((t) => t.name)).not.toContain("task_bulk")

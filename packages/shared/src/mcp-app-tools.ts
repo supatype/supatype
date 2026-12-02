@@ -338,7 +338,7 @@ function toolsOfModel(model: ManifestMcpModel): AppMcpTool[] {
     ...(has("read") ? [listTool(model), getTool(model)] : []),
     ...(has("create") ? [createTool(model)] : []),
     ...(has("update") ? [updateTool(model)] : []),
-    ...(model.upsert_key !== undefined && has("create") && has("update") ? [bulkTool(model, model.upsert_key)] : []),
+    ...(model.upsert_key !== undefined && !model.versions && has("create") && has("update") ? [bulkTool(model, model.upsert_key)] : []),
     ...(has("delete") ? [deleteTool(model)] : []),
     ...(has("publish") && model.versions ? [publishTool(model)] : []),
   ]

@@ -139,6 +139,9 @@ function assertUpsertKeyIsServable(model: McpModelFacts, parsed: ParsedModelMcp,
   if (!expose.includes("create") || !expose.includes("update")) {
     throw new Error(`Model "${model.name}": upsertKey needs create and update in expose`)
   }
+  if (model.hasVersions) {
+    throw new Error(`Model "${model.name}": upsertKey cannot be used on a model with versions: its records are written as drafts`)
+  }
   const only = parsed.fields?.only
   if (only !== undefined && !only.includes(key)) throw new Error(`Model "${model.name}": upsertKey "${key}" must be an exposed field`)
 }
