@@ -39,7 +39,16 @@ export {
   CONNECTED_APPS_TEXT,
   KEY_ACCESS_CHOICES,
   connectedAppsFailure,
+  createConnectedAppsController,
   grantTitle,
   shortDate,
+} from "./connected-apps.js"
+export type {
+  ConnectedAppsApi,
+  ConnectedAppsController,
+  ConnectedAppsList,
+  ConnectedAppsView,
+  CopyState,
+  ListState,
 } from "./connected-apps.js"
 export type { ClientIdentity, ConsentAnswer, ConsentController, ConsentControllerOptions, ConsentPhase } from "./mcp-consent.js"
