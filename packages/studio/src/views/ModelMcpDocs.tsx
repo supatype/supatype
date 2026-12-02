@@ -8,11 +8,11 @@ import { completeModel, type McpModelEntry } from "../lib/app-mcp-model.js"
 import { isOperationOff, type DisabledOperations } from "../lib/app-mcp-config.js"
 import { ToolCard } from "./mcp/McpToolDocs.js"
 
-/** The operation a tool performs: `task_list` and `task_get` read, `task_delete` deletes, `task_bulk` creates. */
-function operationOf(tool: AppMcpTool, prefix: string): string {
+/** The operations a tool needs: `task_list` and `task_get` read, `task_delete` deletes, `task_bulk` creates and updates. */
+function operationsOf(tool: AppMcpTool, prefix: string): string[] {
   const verb = tool.name.slice(prefix.length + 1)
-  if (verb === "list" || verb === "get") return "read"
-  return verb === "bulk" ? "create" : verb
+  if (verb === "list" || verb === "get") return ["read"]
+  return verb === "bulk" ? ["create", "update"] : [verb]
 }
 
 /** Said above a keyless model's tools: the server lists them, but cannot act on one record. */
@@ -32,7 +32,7 @@ function ToolList({ entry, disabled }: { entry: McpModelEntry; disabled: Disable
     <>
       {model.key.length === 0 ? <NoKeyNotice /> : null}
       {tools.map((tool) => (
-        <ToolCard key={tool.name} tool={tool} off={isOperationOff(disabled, model.model, operationOf(tool, model.tool_prefix))} />
+        <ToolCard key={tool.name} tool={tool} off={operationsOf(tool, model.tool_prefix).some((op) => isOperationOff(disabled, model.model, op))} />
       ))}
     </>
   )

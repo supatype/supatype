@@ -137,9 +137,16 @@ describe("the model's app MCP tab", () => {
     expect(text()).not.toContain("task_bulk")
   })
 
-  it("switches the bulk tool off with the create operation", async () => {
+  it("switches the bulk tool off with the create operation, and with update", async () => {
     await render(config({ models: [{ ...TASK, operations: ["read", "create", "update"], upsert_key: "id" }], disabled_operations: { Task: ["create"] } }))
     const card = [...container.querySelectorAll('[data-ui="card"]')].find((c) => c.textContent?.includes("task_bulk"))
     expect(card?.textContent).toContain("Switched off")
+  })
+
+  it("switches the bulk tool off when update alone is off, and leaves create on", async () => {
+    await render(config({ models: [{ ...TASK, operations: ["read", "create", "update"], upsert_key: "id" }], disabled_operations: { Task: ["update"] } }))
+    const card = (name: string) => [...container.querySelectorAll('[data-ui="card"]')].find((c) => c.textContent?.includes(name))
+    expect(card("task_bulk")?.textContent).toContain("Switched off")
+    expect(card("task_create")?.textContent).not.toContain("Switched off")
   })
 })
