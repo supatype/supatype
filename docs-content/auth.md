@@ -343,7 +343,7 @@ A page of your own does three things: it reads the approval request the auth ser
 
 <h3 id="mcp-grants">Connected agents</h3>
 
-A signed-in user can list the agents they have approved and cut one off. `auth.oauth.listGrants()` returns them and `auth.oauth.revokeGrant(clientId)` removes one. A revoked agent holds a token for at most 10 more minutes, and its refresh token stops working at once.
+A signed-in user can list the agents they have approved and cut one off. `auth.oauth.listGrants()` returns them and `auth.oauth.revokeGrant(clientId)` removes one. A revoked agent holds a token for at most 10 more minutes, and its refresh token stops working at once. Its data calls stop at once too, because each one checks that the sign-in is still live.
 
 <h3 id="mcp-connected-apps">Connected apps in your app</h3>
 
@@ -402,7 +402,7 @@ A user who wants to connect a script, or an agent that has no browser, can make 
 | --- | --- |
 | `POST /auth/v1/user/mcp-keys` | Makes a key from `{ "name": "...", "scopes": ["mcp:read"] }`. The answer holds the key, which starts with `stmcp_`. It is shown once and only a hash of it is stored |
 | `GET /auth/v1/user/mcp-keys` | Lists the user's keys, with each one's name, scopes, creation time and last use. Never the key itself |
-| `DELETE /auth/v1/user/mcp-keys/{id}` | Revokes a key. A revoked key makes no new connections, and one already connected stops within 5 minutes |
+| `DELETE /auth/v1/user/mcp-keys/{id}` | Revokes a key. A revoked key can still be used for up to 30 seconds, because the MCP reuses a key's sign-in for that long, and then it stops. To cut a person off sooner, also sign them out of their other sessions |
 
 A key is sent as the bearer token to `/mcp/v1` and is valid nowhere else: the REST, storage and auth APIs refuse it. The agent acts as the user who made it, under your access rules, and its calls are logged with the key's id as the client. Deleting the user deletes their keys.
 
