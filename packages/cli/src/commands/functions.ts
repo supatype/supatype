@@ -7,7 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs"
-import { resolve, join, relative, isAbsolute } from "node:path"
+import { resolve, join, relative, isAbsolute, dirname, basename } from "node:path"
 import { execSync } from "node:child_process"
 import { runUntilStopped } from "../run-until-stopped.js"
 import { fetchWithin } from "../fetch-within.js"
@@ -47,7 +47,7 @@ import {
   sharedFunctionsReadmeSource,
 } from "../functions-deno-types.js"
 import { functionTemplateSource } from "../functions-template.js"
-import { readWorkerFiles } from "../worker-module-files.js"
+import { readSharedImports, readWorkerFiles } from "../worker-module-files.js"
 import { error, info, plain } from "../ui/messages.js"
 import { withSpinner } from "../ui/progress.js"
 import { nextSteps } from "../ui/next-steps.js"
@@ -597,10 +597,19 @@ const isFunctionLogs = isArrayOf(isShape({ timestamp: isString, level: isString,
  * directory function's entry is its index.ts, and every file under it the worker loads
  * ({@link readWorkerFiles}) goes in `files`, by a path with `/` on every OS.
  */
-function readFunctionFiles(fn: DiscoveredFunctionRoute): { source: string; files?: Record<string, string> } {
-  if (statSync(fn.path).isFile()) return { source: readFileSync(fn.path, "utf8") }
+export function readFunctionFiles(fn: DiscoveredFunctionRoute): Pick<FunctionDeployEntry, "source" | "files" | "shared"> {
+  const functionsRoot = dirname(fn.path)
+  if (statSync(fn.path).isFile()) {
+    const source = readFileSync(fn.path, "utf8")
+    return { source, ...sharedField(readSharedImports(functionsRoot, functionsRoot, { [basename(fn.path)]: source }, undefined)) }
+  }
   const files = readWorkerFiles(fn.path)
-  return { source: files["index.ts"] ?? "", files }
+  return { source: files["index.ts"] ?? "", files, ...sharedField(readSharedImports(functionsRoot, fn.path, files, fn.path)) }
+}
+
+/** `shared` for the deploy body, left out when the function imports nothing from beside its directory. */
+function sharedField(shared: Record<string, string>): { shared?: Record<string, string> } {
+  return Object.keys(shared).length > 0 ? { shared } : {}
 }
 
 // ─── List ────────────────────────────────────────────────────────────────────

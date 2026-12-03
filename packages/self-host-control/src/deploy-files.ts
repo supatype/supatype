@@ -188,6 +188,8 @@ export interface DeployedFunction {
   name: string
   source: string
   files?: Record<string, string> | undefined
+  /** Modules beside the function directory it imports, by path under the functions root (`_shared/x.ts`). */
+  shared?: Record<string, string> | undefined
 }
 
 /**
@@ -210,6 +212,7 @@ export interface FunctionWrite {
 export function functionFiles(root: WriteRoot, fn: DeployedFunction): FunctionWrite {
   if (!isFunctionName(fn.name)) throw badRequest(`Invalid function name ${JSON.stringify(fn.name)}: ${FUNCTION_NAME_RULE}`)
   const map = fn.files ?? legacyFileMap(fn.source)
+  const shared = sharedFiles(root, fn.shared ?? {})
   const single = join(root.path, `${fn.name}.ts`)
   const dir = join(root.path, fn.name)
   const hasSingle = entryAt(single, root.label) !== undefined
@@ -217,12 +220,33 @@ export function functionFiles(root: WriteRoot, fn: DeployedFunction): FunctionWr
   if (map === null && (hasSingle || !hasDir)) {
     // The directory form goes, but only what the worker loads from it: notes and data stay.
     const clear = hasDir ? { name: fn.name, kept: new Set<string>(), pruneEmpty: true } : undefined
-    return { files: [fileUnder(root, `${fn.name}.ts`, fn.source)], remove: [], clear }
+    return { files: [fileUnder(root, `${fn.name}.ts`, fn.source), ...shared], remove: [], clear }
   }
   const withEntry = map === null ? { [ENTRY]: fn.source } : isString(map[ENTRY]) ? map : { ...map, [ENTRY]: fn.source }
   // A redeploy of fewer files leaves no source the worker would still load.
   const clear = map === null ? undefined : { name: fn.name, kept: keptPaths(withEntry), pruneEmpty: false }
-  return { files: filesInDir(root, fn.name, withEntry), remove: hasSingle ? [single] : [], clear }
+  return { files: [...filesInDir(root, fn.name, withEntry), ...shared], remove: hasSingle ? [single] : [], clear }
+}
+
+/**
+ * The modules a function imports from beside its directory, written under the functions root as
+ * they were sent. Only a source file in a `_`-prefixed folder of the root is taken: a folder the
+ * worker never serves as a route, so a deploy cannot plant a function, overwrite another's
+ * directory or a dotfile (such as the env files) through it.
+ */
+function sharedFiles(root: WriteRoot, shared: Readonly<Record<string, string>>): DeployFile[] {
+  return Object.entries(shared).map(([path, source]) => {
+    const segments = safeSegments(root.label, path)
+    if (segments.length < 2 || !segments[0]!.startsWith("_") || !workerLoadsFile(path)) {
+      throw badRequest(`${root.label}: the shared file ${JSON.stringify(path)} must be a source file inside a folder whose name starts with an underscore`)
+    }
+    return fileUnder(root, segments.join("/"), source)
+  })
+}
+
+/** `files` once for each path, so two functions sharing a module do not write it twice at once. */
+export function distinctFiles(files: readonly DeployFile[]): DeployFile[] {
+  return [...new Map(files.map((file) => [file.path, file])).values()]
 }
 
 /** The paths of `files` with `/` between their parts, as {@link sourcesNotKept} names them. */

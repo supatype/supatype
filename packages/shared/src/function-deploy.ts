@@ -5,6 +5,7 @@ const FUNCTION_DEPLOY_ENTRY = {
   source: isString,
   entrypoint: optional(isString),
   files: optional(isRecordOf(isString)),
+  shared: optional(isRecordOf(isString)),
 } as const
 
 const FUNCTION_DEPLOY_BODY = {
@@ -16,7 +17,10 @@ const FUNCTION_DEPLOY_BODY = {
  * One function in a deploy: its name; `source`, its entry module; `entrypoint`, that module's path
  * as `<name>/index.ts`; and for a function of more than one file, `files`, every file by a `/` path
  * under the function's directory. The reader still checks the name against the function-name rule
- * and every path in `files` against its directory.
+ * and every path in `files` against its directory. `shared` is what the function imports from the
+ * functions root beside its directory (`_supatype/mcp-tools.ts`, `_shared/context.ts`), by `/` path
+ * under that root: a server writes each there, so `../_supatype/mcp-tools.ts` resolves as it does
+ * on disk. Only `_`-prefixed top-level folders, which are never routes, may be named.
  */
 export const isFunctionDeployEntry = isShape(FUNCTION_DEPLOY_ENTRY)
 export type FunctionDeployEntry = FromShape<typeof FUNCTION_DEPLOY_ENTRY>

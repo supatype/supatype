@@ -15,7 +15,7 @@ import { join, posix, relative } from "node:path"
 import { ADAPTER_IMPORT, ADAPTER_NAME, FLATTENED_ADAPTER_IMPORT, flattenHookSource, type HookMap } from "@supatype/shared"
 import { declaredHooks, declaredValidators, manifestHooks } from "./model-hooks.js"
 import type { HookFiles } from "./resolve-target.js"
-import { readWorkerFiles } from "./worker-module-files.js"
+import { readWorkerFiles, relativeSpecifiers } from "./worker-module-files.js"
 
 /** One handler as the deploy body carries it: its entry, flattened, and for a server every file of it. */
 export interface HookHandlerUpload {
@@ -46,13 +46,6 @@ interface HookDir {
   dir: string
   /** `<hooks dir>/<name>`, relative to the project. */
   where: string
-}
-
-/** Relative specifiers in `source`: `from "./…"` and `import("./…")`, every form resolved against the file's own path. */
-function relativeSpecifiers(source: string): string[] {
-  const found = new Set<string>()
-  for (const match of source.matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']*)["']/g)) found.add(match[1]!)
-  return [...found].sort()
 }
 
 /**
