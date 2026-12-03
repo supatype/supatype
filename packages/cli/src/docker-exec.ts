@@ -129,34 +129,30 @@ function callPlace(call: DockerCall): { cwd?: string; env?: NodeJS.ProcessEnv } 
 export const runDocker: DockerRunner = (args, call) =>
   new Promise((resolve) => {
     const program = dockerProgram(call.shell, call.env)
-    const options = {
-      encoding: "utf8" as const,
-      windowsHide: true,
-      shell: program.shell,
-      maxBuffer: 64 * 1024 * 1024,
-      ...treeSpawnOptions(),
-      ...callPlace(call),
-    }
+    const options = { encoding: "utf8" as const, windowsHide: true, shell: program.shell, maxBuffer: 64 * 1024 * 1024, ...callPlace(call) }
     let abandoned = false
+    // Set once the call is abandoned: the call resolves only after the tree is gone.
+    let abandoning: Promise<void> | undefined
     // Stdin is closed after any input: `compose run` hands it to the engine, which may read it.
     const child = execFileClosingStdin(program.file, args, options, call.input, (err, stdout, stderr) => {
       if (timer !== undefined) clearTimeout(timer)
       const code = err !== null && "code" in err ? err.code : undefined
-      resolve({
+      const answer: DockerAnswer = {
         status: err === null ? 0 : typeof code === "number" ? code : null,
         stdout,
         stderr,
         timedOut: abandoned,
         missing: code === "ENOENT",
         ...(err !== null && typeof code !== "number" && { error: err.message }),
-      })
+      }
+      void (abandoning ?? Promise.resolve()).then(() => resolve(answer))
     })
     const timer =
       call.timeoutMs === NO_DOCKER_LIMIT
         ? undefined
         : setTimeout(() => {
             abandoned = true
-            void abandon(child)
+            abandoning = abandon(child)
           }, call.timeoutMs)
     timer?.unref()
   })

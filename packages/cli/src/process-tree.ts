@@ -95,22 +95,71 @@ function signalTreeNow(pid: number, signal: NodeJS.Signals): void {
   spawnSync("taskkill", taskkillArgs(pid), { stdio: "ignore", windowsHide: true })
 }
 
+/** One row of the process table: who started it, and whether it has ended but not been collected yet. */
+interface ProcessRow {
+  ppid: number
+  zombie: boolean
+}
+
+/** The process table, or an empty one where `ps` cannot be run. Linux and macOS only. */
+async function processTable(): Promise<Map<number, ProcessRow>> {
+  const table = new Map<number, ProcessRow>()
+  const ps = await runCaptured("ps", ["-A", "-o", "pid=,ppid=,stat="])
+  for (const line of ps.stdout.split("\n")) {
+    const [pid, ppid, stat] = line.trim().split(/\s+/)
+    if (pid !== undefined && ppid !== undefined && /^\d+$/.test(pid) && /^\d+$/.test(ppid)) {
+      table.set(Number(pid), { ppid: Number(ppid), zombie: stat?.startsWith("Z") === true })
+    }
+  }
+  return table
+}
+
+/** `root` and every process below it, by parent links. */
+function treeOf(root: number, table: ReadonlyMap<number, ProcessRow>): number[] {
+  const found = [root]
+  for (const pid of found) {
+    for (const [other, row] of table) if (row.ppid === pid && !found.includes(other)) found.push(other)
+  }
+  return found
+}
+
 /**
- * Ends `child` and everything it started, at once, and resolves when the child has exited. For a call
+ * Ends `child` and everything it started, at once, and resolves when all of it has gone. For a call
  * given up on (a timeout, a cancel): killing the top process alone left what it started, such as
  * `docker compose` and its children, running with their working directory and handles held, which on
- * Windows blocks the removal of the folder they ran in. The child must have been spawned with
- * {@link treeSpawnOptions}. Waits for the exit at most `exitWaitMs`, so a process that cannot be killed
- * does not hold the caller. Never rejects.
+ * Windows blocks the removal of the folder they ran in.
+ *
+ * On Windows `taskkill /T` follows the parent links. Elsewhere the tree is read from the process
+ * table before anything is killed (the child need not lead a process group: `execFile` cannot start
+ * it as one), then every process in it is killed. The wait is bounded by `exitWaitMs`, so a process
+ * that cannot be killed does not hold the caller, and a killed process is gone once it has ended,
+ * whether or not its parent has collected it yet. Never rejects.
  */
 export async function killChildTree(child: ChildProcess, exitWaitMs = 5_000): Promise<void> {
   const pid = child.pid
   if (pid === undefined || child.exitCode !== null || child.signalCode !== null) return
+  const deadline = Date.now() + exitWaitMs
   const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()))
   const gaveUp = new Promise<void>((resolve) => setTimeout(resolve, exitWaitMs).unref())
-  const reached = await signalTree(pid, "SIGKILL")
-  if (!reached) child.kill("SIGKILL")
+  if (process.platform === "win32") {
+    if (!(await signalTree(pid, "SIGKILL"))) child.kill("SIGKILL")
+    await Promise.race([exited, gaveUp])
+    return
+  }
+  const tree = treeOf(pid, await processTable())
+  for (const member of tree) {
+    try {
+      process.kill(member, "SIGKILL")
+    } catch {
+      // It has already ended.
+    }
+  }
   await Promise.race([exited, gaveUp])
+  while (Date.now() < deadline) {
+    const table = await processTable()
+    if (tree.every((member) => table.get(member)?.zombie !== false)) return
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
 }
 
 /** {@link killChildTree} for a caller that cannot wait on a promise: finished before it returns. */

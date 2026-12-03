@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -47,13 +48,24 @@ function standIn(): { dir: string; script: string; pidFile: string; env: NodeJS.
   return { dir, script, pidFile: join(dir, "grandchild.pid"), env }
 }
 
+/** Whether the process still runs: one that has been killed but not yet reaped (a zombie) is gone. */
 function alive(pid: number): boolean {
   try {
     process.kill(pid, 0)
-    return true
   } catch {
     return false
   }
+  return !isZombie(pid)
+}
+
+function isZombie(pid: number): boolean {
+  try {
+    if (process.platform === "linux") return /^d+ (.*) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8"))
+    if (process.platform === "darwin") return execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).trim().startsWith("Z")
+  } catch {
+    return true
+  }
+  return false
 }
 
 async function grandchildPid(pidFile: string): Promise<number> {
