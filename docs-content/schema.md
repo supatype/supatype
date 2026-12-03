@@ -243,6 +243,8 @@ export type Profile = Model<{
 
 A caller who may not read the column still gets the row, with the value masked as `null`. A write the rule refuses fails with error `42501`.
 
+A field's write rule applies together with its read rule: only callers who can also read a column can write it. If the write rule is wider than the read rule, `supatype push` and `supatype diff` warn and say so. For example, with `read: Role<"admin">` and `write: Owner<"owner_id">`, only admins who own the row can write the column. A hook that sets it on another caller's write is refused.
+
 Name a relation by its column, such as `author_id`.
 
 :::caution[Not with versions]

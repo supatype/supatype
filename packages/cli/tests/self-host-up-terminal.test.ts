@@ -40,6 +40,15 @@ vi.mock("../src/dev-compose.js", async (importOriginal) => ({
   provisionStartedStack: async () => undefined,
 }))
 
+// `up -d` and `restart` end by asking Docker (`compose ps`) whether the stack stayed up. That goes
+// through an asynchronous spawn the fakes here do not cover, so it ran the real `docker compose`
+// with the temp project as its working directory: a process holding that directory when the test
+// removed it (EBUSY on Windows), and seconds added to the run. Nothing here is about the watch.
+vi.mock("../src/stack-exit-watch.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/stack-exit-watch.js")>()),
+  watchForFailure: async () => undefined,
+}))
+
 import { registerSelfHost } from "../src/commands/self-host.js"
 
 let project: { dir: string; remove: () => void }

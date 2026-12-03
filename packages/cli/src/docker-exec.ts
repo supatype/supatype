@@ -17,6 +17,7 @@
 import { spawn, spawnSync, type ChildProcess, type SpawnOptions } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
+import { killChildTree, killTreeSync, treeSpawnOptions } from "./process-tree.js"
 import { execFileClosingStdin } from "./run-captured.js"
 
 /** What one `docker` call answered. */
@@ -124,33 +125,45 @@ function callPlace(call: DockerCall): { cwd?: string; env?: NodeJS.ProcessEnv } 
   return { ...(call.cwd !== undefined && { cwd: call.cwd }), ...(call.env !== undefined && { env: call.env }) }
 }
 
-const runDocker: DockerRunner = (args, call) =>
+/** Runs `docker <args>`, ending the whole process tree of a call that runs past its limit. */
+export const runDocker: DockerRunner = (args, call) =>
   new Promise((resolve) => {
     const program = dockerProgram(call.shell, call.env)
     const options = { encoding: "utf8" as const, windowsHide: true, shell: program.shell, maxBuffer: 64 * 1024 * 1024, ...callPlace(call) }
+    let abandoned = false
+    // Set once the call is abandoned: the call resolves only after the tree is gone.
+    let abandoning: Promise<void> | undefined
     // Stdin is closed after any input: `compose run` hands it to the engine, which may read it.
     const child = execFileClosingStdin(program.file, args, options, call.input, (err, stdout, stderr) => {
       if (timer !== undefined) clearTimeout(timer)
       const code = err !== null && "code" in err ? err.code : undefined
-      resolve({
+      const answer: DockerAnswer = {
         status: err === null ? 0 : typeof code === "number" ? code : null,
         stdout,
         stderr,
-        timedOut: false,
+        timedOut: abandoned,
         missing: code === "ENOENT",
         ...(err !== null && typeof code !== "number" && { error: err.message }),
-      })
+      }
+      void (abandoning ?? Promise.resolve()).then(() => resolve(answer))
     })
-    const timer = call.timeoutMs === NO_DOCKER_LIMIT ? undefined : setTimeout(() => abandon(child), call.timeoutMs)
+    const timer =
+      call.timeoutMs === NO_DOCKER_LIMIT
+        ? undefined
+        : setTimeout(() => {
+            abandoned = true
+            abandoning = abandon(child)
+          }, call.timeoutMs)
     timer?.unref()
   })
 
 /**
- * Past its limit a call is abandoned, and nothing of it may keep the CLI from exiting: under a
- * shell, killing the shell can leave docker holding the pipes open.
+ * Past its limit a call is abandoned: its whole process tree is killed and waited for, so nothing
+ * of it (`docker compose` and what it started) outlives the call holding its working directory,
+ * and nothing keeps the CLI from exiting: under a shell, docker can hold the pipes open.
  */
-function abandon(child: ChildProcess): void {
-  child.kill()
+async function abandon(child: ChildProcess): Promise<void> {
+  await killChildTree(child)
   child.stdout?.destroy()
   child.stderr?.destroy()
   child.unref()
@@ -187,12 +200,18 @@ export function askDockerSync(args: readonly string[], call: DockerCall & { time
     windowsHide: true,
     maxBuffer: 64 * 1024 * 1024,
     stdio: call.stdio ?? "pipe",
+    ...treeSpawnOptions(),
     ...callPlace(call),
     ...(program.shell && { shell: true }),
     ...(call.input !== undefined && { input: call.input }),
     ...(call.timeoutMs !== NO_DOCKER_LIMIT && { timeout: call.timeoutMs, killSignal: "SIGKILL" as const }),
   })
   const code = errnoCode(result.error)
+  // spawnSync ended the top process only; what it started is ended too through its process group.
+  // Not on Windows: `taskkill /T` finds a tree from its live parent, and this one has just been
+  // killed, so the call could only hit an unrelated process that was given the pid since. Those
+  // callers are short questions; the long calls that start trees (`compose`) are asynchronous.
+  if (code === "ETIMEDOUT" && result.pid !== undefined && process.platform !== "win32") killTreeSync(result.pid)
   return {
     status: result.status,
     stdout: result.stdout ?? "",

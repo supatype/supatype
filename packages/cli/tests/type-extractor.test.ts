@@ -1996,3 +1996,35 @@ describe("fields stored as jsonb by fallback", () => {
     expect(extractWarnings(`  title: string\n  count: number\n  meta: JSON\n  kind: "a" | "b"\n`)).toEqual([])
   })
 })
+
+describe("field write rule wider than its read rule", () => {
+  function warningsFor(rules: string): readonly string[] {
+    const dir = mkdtempSync(join(tmpdir(), "supatype-types-"))
+    dirs.push(dir)
+    const schemaPath = join(dir, "schema.ts")
+    writeFileSync(
+      schemaPath,
+      `import type { Model, UUID, Owner, Role, Public, LoggedIn } from "@supatype/types"\n` +
+        `export type Task = Model<{ id: UUID\n  owner_id: UUID\n  internal_score: number }, { access: { read: Public; fields: { internal_score: ${rules} } } }>\n`,
+    )
+    return extractSchemaAstFromTypes(schemaPath, dir)?.warnings ?? []
+  }
+
+  it("warns when only the read rule narrows the write rule", () => {
+    const warnings = warningsFor(`{ read: Role<"admin">; write: Owner<"owner_id"> }`)
+    expect(warnings).toEqual([
+      'Model "Task": field internal_score can only be written by callers who can also read it, ' +
+        'so its write rule (Owner<"owner_id">) applies only together with its read rule (Role<"admin">). ' +
+        "A hook that sets it on another caller's write is refused.",
+    ])
+  })
+
+  it("says nothing when the rules are equal", () => {
+    expect(warningsFor(`{ read: Owner<"owner_id">; write: Owner<"owner_id"> }`)).toEqual([])
+  })
+
+  it("says nothing when read is Public or LoggedIn", () => {
+    expect(warningsFor(`{ read: Public; write: Owner<"owner_id"> }`)).toEqual([])
+    expect(warningsFor(`{ read: LoggedIn; write: Role<"admin"> }`)).toEqual([])
+  })
+})

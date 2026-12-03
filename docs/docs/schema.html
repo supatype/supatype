@@ -316,6 +316,7 @@
   }
 }&gt;</pre></div>
     <p>A caller who may not read the column still gets the row, with the value masked as <code>null</code>. A write the rule refuses fails with error <code>42501</code>.</p>
+    <p>A field's write rule applies together with its read rule: only callers who can also read a column can write it. If the write rule is wider than the read rule, <code>supatype push</code> and <code>supatype diff</code> warn and say so. For example, with <code>read: Role&lt;"admin"&gt;</code> and <code>write: Owner&lt;"owner_id"&gt;</code>, only admins who own the row can write the column. A hook that sets it on another caller's write is refused.</p>
     <p>Name a relation by its column, such as <code>author_id</code>.</p>
     <div class="callout warn">
       <span class="callout-label">NOT WITH VERSIONS</span>
