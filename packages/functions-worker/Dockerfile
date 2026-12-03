@@ -23,4 +23,6 @@ RUN deno check main.ts
 ENV PORT=8001
 EXPOSE 8001
 
-CMD ["deno", "run", "--allow-net", "--allow-env", "--allow-read", "main.ts"]
+# FUNCTIONS_HEAP_MB becomes --v8-flags=--max-old-space-size (entrypoint.sh); unset means no cap.
+COPY --chmod=0755 entrypoint.sh /app/entrypoint.sh
+CMD ["/app/entrypoint.sh"]

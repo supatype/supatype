@@ -24,6 +24,11 @@ External Deno runtime for edge functions. **supatype-server** proxies `/function
 | `SUPATYPE_ANON_KEY`, `SUPATYPE_SERVICE_ROLE_KEY` | no | Injected per invocation when set |
 | `SITE_URL` | no | Public site URL for browser-facing links (not the same as `SUPATYPE_URL`) |
 | `SUPATYPE_DB_URL` | no | Handed to every function as `ctx.dbUrl`. Off by default; Compose sets it from the project's `SUPATYPE_FUNCTIONS_DB_URL`. See [Direct database access](#direct-database-access-ctxdburl) |
+| `SUPATYPE_FUNCTION_TIMEOUT_MS` | no | Whole-call deadline in ms. Past it the handler's `req.signal` aborts and the answer is `504` `{ "error": "function_timeout", "code": "function_timeout", "message" }`; a streamed response that has started is ended instead. Unset: no limit |
+| `SUPATYPE_FUNCTION_FIRST_BYTE_MS` | no | The handler must return its `Response` within this many ms, else `504` `function_timeout`. Does not cut a response that has started. Unset: no limit |
+| `FUNCTIONS_HEAP_MB` | no | Read by `entrypoint.sh`, not by the worker: becomes `deno run --v8-flags=--max-old-space-size=<n>`. Unset: no flag. Not a positive whole number: the container exits 64 at start |
+
+`GET /_health` (also `/functions/v1/_health`) answers `200` from the worker's own event loop and is reserved, so no function can claim it. A handler that blocks the loop (`while (true) {}`) leaves it unanswered, and a Kubernetes liveness probe on it restarts the worker. Timers cannot interrupt such a handler, which is why the probe is the answer to it.
 
 Per-function env files: `{root}/.env.{name}.local`; shared: `{root}/.env.local`.
 
