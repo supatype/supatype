@@ -3,6 +3,17 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.14.1 (2026-12-03)
+
+Ships with schema engine v0.13.0, server v2.10.0 and Postgres 17.2.19.
+
+### Bug Fixes
+
+* **functions:** `supatype functions deploy` sends the shared modules a function imports, such as
+  `../_supatype/mcp-tools.ts` and files under `_shared/`. Before, only the function's own folder was
+  uploaded, so an app MCP function tool failed on Supatype Cloud and self-hosted deploy targets with
+  "Module not found". Local stacks read functions from disk and were not affected.
+
 ## 0.14.0 (2026-12-02)
 
 Ships with schema engine v0.13.0, server v2.10.0 and Postgres 17.2.19.
@@ -32,6 +43,14 @@ Ships with schema engine v0.13.0, server v2.10.0 and Postgres 17.2.19.
   `SUPATYPE_MCP_DATA_PASSWORD`, is generated into `.env` when missing.
 * **push:** warns when a field's write rule is wider than its read rule, because a field can only be
   written by callers who can also read it.
+
+### Bug Fixes
+
+* **cli:** a docker call that runs past its limit now ends every process it started before it
+  returns, on Windows too. Before, only the top process was stopped, and what it started could keep
+  running and hold the project folder.
+* **dev, self-host:** Postgres gets time to finish its first start, and `dev` says clearly when the
+  project database is missing, instead of failing later.
 
 ## 0.13.0 (2026-12-01)
 
