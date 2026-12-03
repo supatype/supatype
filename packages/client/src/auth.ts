@@ -26,6 +26,7 @@ import {
   cleanBrowserUrl,
   redirectParam,
   redirectParams,
+  type RedirectParams,
 } from "./auth-redirect.js"
 import {
   isJsonObject,
@@ -45,6 +46,14 @@ import { AuthRedirectError, SupatypeError, transportFailure } from "./errors.js"
 import { createMcpKeysApi, createOAuthApi, type McpKeysApi, type OAuthApi, type UserCall } from "./auth-oauth.js"
 
 export type AuthListener = (event: AuthChangeEvent, session: Session | null) => void
+
+/** The OAuth provider's tokens as session fields, leaving off any the auth server did not send. */
+function providerTokens(token: unknown, refreshToken: unknown): Pick<Session, "providerToken" | "providerRefreshToken"> {
+  return {
+    ...(typeof token === "string" && token !== "" && { providerToken: token }),
+    ...(typeof refreshToken === "string" && refreshToken !== "" && { providerRefreshToken: refreshToken }),
+  }
+}
 
 interface AuthClientOptions {
   initialSession?: Session | undefined
@@ -656,6 +665,9 @@ export class AuthClient {
   async setSession(params: {
     accessToken: string
     refreshToken: string
+    /** The OAuth provider's tokens, when the redirect that carried this session had them. */
+    providerToken?: string | undefined
+    providerRefreshToken?: string | undefined
   }): Promise<{
     data: { session: Session | null; user: User | null }
     error: SupatypeError | null
@@ -678,6 +690,7 @@ export class AuthClient {
       refreshToken: params.refreshToken,
       tokenType: "bearer",
       expiresIn: 3600,
+      ...providerTokens(params.providerToken, params.providerRefreshToken),
       user,
     }
     const exp = this.decodeJwtExp(params.accessToken)
@@ -746,28 +759,28 @@ export class AuthClient {
     // The auth server marks the link it sent with `type`; a recovery link signs the user in so they
     // can choose a new password, and the app needs to know that is why they arrived.
     const recovery = (hashParams.get("type") ?? query.get("type")) === "recovery"
-    return this.announceRecovery(await this.sessionFromRedirect(query, hashParams), recovery)
+    return this.announceRecovery(await this.sessionFromRedirect(params), recovery)
   }
 
   /** The session a redirect carries: a PKCE code to exchange, or implicit-grant tokens. */
-  private async sessionFromRedirect(
-    query: URLSearchParams,
-    hashParams: URLSearchParams,
-  ): Promise<{
+  private async sessionFromRedirect(params: RedirectParams): Promise<{
     data: { session: Session | null; user: User | null }
     error: SupatypeError | null
   }> {
-    const code = query.get("code") ?? hashParams.get("code")
+    const code = params.query.get("code") ?? params.fragment.get("code")
     if (code !== null && code !== "") {
       return this.exchangeCodeForSession(code)
     }
 
-    const accessToken =
-      hashParams.get("access_token") ?? query.get("access_token")
-    const refreshToken =
-      hashParams.get("refresh_token") ?? query.get("refresh_token")
-    if (accessToken !== null && accessToken !== "" && refreshToken !== null && refreshToken !== "") {
-      return this.setSession({ accessToken, refreshToken })
+    const accessToken = redirectParam(params, "access_token")
+    const refreshToken = redirectParam(params, "refresh_token")
+    if (accessToken !== null && refreshToken !== null) {
+      return this.setSession({
+        accessToken,
+        refreshToken,
+        providerToken: redirectParam(params, "provider_token") ?? undefined,
+        providerRefreshToken: redirectParam(params, "provider_refresh_token") ?? undefined,
+      })
     }
 
     return {
@@ -1481,6 +1494,10 @@ export class AuthClient {
       refreshToken: eitherKey(raw, "refreshToken", "refresh_token", isString) ?? "",
       tokenType: eitherKey(raw, "tokenType", "token_type", isString) ?? "bearer",
       expiresIn: eitherKey(raw, "expiresIn", "expires_in", isNumber) ?? 3600,
+      ...providerTokens(
+        eitherKey(raw, "providerToken", "provider_token", isString),
+        eitherKey(raw, "providerRefreshToken", "provider_refresh_token", isString),
+      ),
       user: this._parseUser(snakeCaseUser(user, accessToken)),
       ...(expiresAt !== undefined && { expiresAt }),
     }
@@ -1512,6 +1529,7 @@ export class AuthClient {
     }
 
     const json = JSON.stringify(session)
+    // The provider's tokens stay out of the cookie: it rides on every request and is capped near 4KB.
     const cookiePayload = JSON.stringify({
       access_token: session.accessToken,
       refresh_token: session.refreshToken,
@@ -1644,6 +1662,7 @@ export class AuthClient {
       expiresIn: Number(json["expires_in"] ?? 3600),
       ...(json["expires_at"] !== undefined && { expiresAt: Number(json["expires_at"]) }),
       refreshToken: String(json["refresh_token"] ?? ""),
+      ...providerTokens(json["provider_token"], json["provider_refresh_token"]),
       user,
     }
     this._setSession(session)
