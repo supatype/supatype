@@ -69,6 +69,28 @@ describe("functions routes", () => {
     assert.ok(!existsSync(join(projectDir, "functions", "fine")))
   })
 
+  test("deploy writes the shared modules a function imports beside its directory, and refuses any other path", async () => {
+    const root = join(projectDir, "functions")
+    const post = (shared: Record<string, string>) =>
+      request(baseUrl, "POST", `/projects/${PROJECT}/functions/deploy`, {
+        functions: [{ name: "uses-shared", source: "x", files: { "index.ts": "x" }, shared }],
+      })
+    try {
+      const ok = await post({ "_supatype/mcp-tools.ts": "export const t = 1", "_shared/x.ts": "export const x = 1" })
+      assert.equal(ok.status, 200)
+      assert.equal(readFileSync(join(root, "_supatype", "mcp-tools.ts"), "utf8"), "export const t = 1")
+      assert.equal(readFileSync(join(root, "_shared", "x.ts"), "utf8"), "export const x = 1")
+      const before = tree(tmp)
+      for (const path of ["../escape.ts", "other-fn/index.ts", "_shared", ".env.local", "_shared/../other.ts"]) {
+        const refused = await post({ [path]: "x" })
+        assert.equal(refused.status, 400, path)
+      }
+      assert.deepEqual(tree(tmp), before)
+    } finally {
+      for (const dir of ["_supatype", "_shared", "uses-shared"]) rmSync(join(root, dir), { recursive: true, force: true })
+    }
+  })
+
   test("delete refuses a name outside the rule and removes nothing", async () => {
     const before = tree(tmp)
     for (const name of ["..%2Fproj", "%2E%2E%5C", ".hidden", "UPPER"]) {
