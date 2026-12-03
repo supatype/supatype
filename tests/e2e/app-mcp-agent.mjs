@@ -4,7 +4,11 @@
 // the runtime switch, limits, MCP API keys) and phase 3 (function tools, SQL tools, bulk upsert,
 // confirmation by input request, the output cap), then a real Claude Code run.
 //
-//   node tests/e2e/app-mcp-agent.mjs <project dir> [--no-claude]
+//   node tests/e2e/app-mcp-agent.mjs <project dir>
+//
+// The last step runs a real Claude Code (`claude -p`, signed in, one model call). It runs only with
+// E2E_APP_MCP_CLAUDE=1; CI leaves that unset. E2E_DB_CONTAINER names the stack's db container when it
+// is not supatype-<project>-db-1. The script exits non-zero when any check fails.
 //
 // The project dir is a Supatype project whose stack is up (self-host Compose) and whose schema is
 // pushed: take a fresh `supatype init`, copy tests/e2e/app-mcp-agent/ over it (schema, hooks,
@@ -18,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 
 const args = process.argv.slice(2)
 const projDir = resolve(args.find((a) => !a.startsWith("--")) ?? ".")
-const withClaude = !args.includes("--no-claude")
+const withClaude = process.env.E2E_APP_MCP_CLAUDE === "1"
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..")
 
 function sdkDir() {
