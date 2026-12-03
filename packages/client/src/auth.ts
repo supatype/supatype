@@ -906,6 +906,7 @@ export class AuthClient {
       this._setSession(null)
       return { data: { session: null }, error: new SupatypeError({ message: "No refresh token" }) }
     }
+    const carried = this.carriedProviderTokens()
     try {
       const res = await this.send(`${this.url}/token?grant_type=refresh_token`, {
         method: "POST",
@@ -917,7 +918,7 @@ export class AuthClient {
         this._setSession(null)
         return { data: { session: null }, error }
       }
-      return await this._parseAuthResponse(res)
+      return await this._parseAuthResponse(res, carried)
     } catch (err) {
       // Not a refused refresh: nothing was sent, and the session may be perfectly good.
       rethrowSetupFault(err)
@@ -1183,6 +1184,7 @@ export class AuthClient {
             error: new SupatypeError({ message: "Not authenticated" }),
           }
         }
+        const carried = this.carriedProviderTokens()
         const res = await this.send(
           `${this.url}/factors/${params.factorId}/verify`,
           {
@@ -1197,7 +1199,7 @@ export class AuthClient {
             }),
           },
         )
-        const result = await this._parseAuthResponse(res)
+        const result = await this._parseAuthResponse(res, carried)
         if (result.data.session !== null) {
           this._emitEvent("MFA_CHALLENGE_VERIFIED", result.data.session)
         }
@@ -1640,7 +1642,15 @@ export class AuthClient {
     return this._parseUser(await readJson(res, isJsonObject))
   }
 
-  private async _parseAuthResponse(res: Response): Promise<{
+  /**
+   * Reads a token answer into the stored session. `carried` holds the provider's tokens from the
+   * session this answer replaces: a refresh or an MFA step-up keeps the same sign-in, and the auth
+   * server only hands the provider's tokens over on the first answer.
+   */
+  private async _parseAuthResponse(
+    res: Response,
+    carried: Pick<Session, "providerToken" | "providerRefreshToken"> = {},
+  ): Promise<{
     data: { session: Session | null; user: User | null }
     error: SupatypeError | null
   }> {
@@ -1662,11 +1672,18 @@ export class AuthClient {
       expiresIn: Number(json["expires_in"] ?? 3600),
       ...(json["expires_at"] !== undefined && { expiresAt: Number(json["expires_at"]) }),
       refreshToken: String(json["refresh_token"] ?? ""),
+      ...carried,
       ...providerTokens(json["provider_token"], json["provider_refresh_token"]),
       user,
     }
     this._setSession(session)
     return { data: { session, user }, error: null }
+  }
+
+  /** The provider's tokens on the current session, to carry onto the session that replaces it. */
+  private carriedProviderTokens(): Pick<Session, "providerToken" | "providerRefreshToken"> {
+    const session = this.currentSession
+    return session === null ? {} : providerTokens(session.providerToken, session.providerRefreshToken)
   }
 
   private _parseUser(raw: Record<string, unknown>): User {

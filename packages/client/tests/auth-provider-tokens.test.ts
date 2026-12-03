@@ -49,6 +49,16 @@ async function pkceClient(): Promise<AuthClient> {
   return client
 }
 
+async function signedInWithSpotify(): Promise<AuthClient> {
+  const client = await pkceClient()
+  vi.stubGlobal(
+    "fetch",
+    fetchReturning({ ...TOKEN_RESPONSE, provider_token: "spotify-access", provider_refresh_token: "spotify-refresh" }, 200),
+  )
+  await client.getSessionFromUrl("https://app.example/callback?code=returned-code")
+  return client
+}
+
 describe("the provider's tokens after an OAuth sign-in", () => {
   beforeEach(() => vi.restoreAllMocks())
 
@@ -85,6 +95,40 @@ describe("the provider's tokens after an OAuth sign-in", () => {
     vi.stubGlobal("fetch", fetchReturning(TOKEN_RESPONSE, 200))
 
     const { data } = await client.getSessionFromUrl("https://app.example/callback?code=returned-code")
+
+    expect(data.session).not.toBeNull()
+    expect(data.session).not.toHaveProperty("providerToken")
+    expect(data.session).not.toHaveProperty("providerRefreshToken")
+  })
+
+  it("stay on the session through a token refresh, which never resends them", async () => {
+    const client = await signedInWithSpotify()
+    vi.stubGlobal("fetch", fetchReturning({ ...TOKEN_RESPONSE, refresh_token: "refresh-token-next" }, 200))
+
+    const { data, error } = await client.refreshSession()
+
+    expect(error).toBeNull()
+    expect(data.session?.refreshToken).toBe("refresh-token-next")
+    expect(data.session?.providerToken).toBe("spotify-access")
+    expect(data.session?.providerRefreshToken).toBe("spotify-refresh")
+  })
+
+  it("stay on the session through an MFA step-up", async () => {
+    const client = await signedInWithSpotify()
+    vi.stubGlobal("fetch", fetchReturning(TOKEN_RESPONSE, 200))
+
+    const { data, error } = await client.mfa.verify({ factorId: "f-1", challengeId: "c-1", code: "123456" })
+
+    expect(error).toBeNull()
+    expect(data.session?.providerToken).toBe("spotify-access")
+    expect(data.session?.providerRefreshToken).toBe("spotify-refresh")
+  })
+
+  it("do not carry over to a different sign-in", async () => {
+    const client = await signedInWithSpotify()
+    vi.stubGlobal("fetch", fetchReturning(TOKEN_RESPONSE, 200))
+
+    const { data } = await client.signInWithPassword({ email: "test@example.com", password: "pass" })
 
     expect(data.session).not.toBeNull()
     expect(data.session).not.toHaveProperty("providerToken")

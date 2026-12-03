@@ -47,8 +47,9 @@ export interface Session {
   refreshToken: string
   /**
    * The OAuth provider's access token (Spotify's, GitHub's, ...) from the sign-in that made this
-   * session. The auth server hands it over once and never stores it, so save it if the app needs it
-   * later: a refreshed session does not carry it.
+   * session. The auth server hands it over once and never stores it. The client keeps it on this
+   * session through refreshes, but a sign-in on another device starts without it, so save it if the
+   * app needs it there.
    */
   providerToken?: string | undefined
   /** The provider's refresh token, when the provider issued one. Handed over once, as `providerToken`. */
