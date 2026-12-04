@@ -1,5 +1,6 @@
 /**
- * Brings a running compose stack's functions worker up to date with the hooks module a push wrote.
+ * Brings a running compose stack's functions worker up to date with the handler types a push wrote:
+ * the hooks module and the MCP tools module (`functions/_supatype/mcp-tools.ts`).
  *
  * The worker imports every handler once, when it starts. A stack brought up before the first push
  * started it before `hooks/_supatype/hooks.ts` existed, so each hook failed to load and the writes
@@ -11,16 +12,16 @@ import { enterLocalStack } from "./dev-session-lock.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
 import { selfHostComposePaths } from "./self-host-compose.js"
 
-/** Restarts the stack's worker when the push `written` changed the hooks module; no-op otherwise. */
+/** Restarts the stack's worker when the push `written` changed either module; no-op otherwise. */
 export async function reloadHooksWorker(
   cwd: string,
   config: SupatypeProjectConfig,
-  written: { hooksModuleWritten: boolean },
+  written: { workerModulesWritten: boolean },
   stack: { baseUrl: string; anonKey: string | undefined },
   restart: (target: ComposeWorkerTarget) => Promise<void> = (target) =>
-    restartComposeFunctionsWorker(target, undefined, "The hook handler types were written"),
+    restartComposeFunctionsWorker(target, undefined, "The handler types were written"),
 ): Promise<void> {
-  if (!written.hooksModuleWritten) return
+  if (!written.workerModulesWritten) return
   const project = enterLocalStack(cwd, config.project.name)
   await restart({ composePath: selfHostComposePaths(cwd).composePath, cwd, project, ...stack })
 }

@@ -951,13 +951,13 @@ async function generateTypesLocal(
   config: SupatypeProjectConfig,
   ownDatabase: boolean,
   { syncPublicEnv = true }: { syncPublicEnv?: boolean } = {},
-): Promise<{ hooksModuleWritten: boolean }> {
+): Promise<{ workerModulesWritten: boolean }> {
   // Independent of `output`: a project with hooks needs its handler types whether or not it asked
   // for client types, and the module is written next to the functions that import it.
   // The row cache is configured at postmaster start, so this is the one cache setting a push
   // cannot make take effect on its own. Only for the project's own database: `.env` configures that
   // container, and a push to any other database has no container to recreate (A2-N4).
-  const { lines, rowCache, hooksModuleWritten } = writeAppliedAstArtifacts(cwd, config, ast, { rowCacheEnv: ownDatabase, syncPublicEnv })
+  const { lines, rowCache, workerModulesWritten } = writeAppliedAstArtifacts(cwd, config, ast, { rowCacheEnv: ownDatabase, syncPublicEnv })
   for (const line of lines) info(line)
   if (rowCache !== null) {
     info(
@@ -973,7 +973,7 @@ async function generateTypesLocal(
     writeGeneratedTypes({ cwd, ast, ...projectOutputPaths(config.output) }),
   )
   for (const message of written) info(message)
-  return { hooksModuleWritten }
+  return { workerModulesWritten }
 }
 
 /** Create the schema's buckets on the project's own stack at `baseUrl`. */

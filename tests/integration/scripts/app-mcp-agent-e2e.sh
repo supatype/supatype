@@ -80,11 +80,7 @@ psql_db <sql/sneaky.sql
 echo "==> Pushing the schema"
 node "$CLI_BIN" push --yes
 
-# The worker reads the project's functions and hooks as it starts, and push has just generated the
-# handler types they import (functions/_supatype/mcp-tools.ts). Without this restart the first call
-# to either fails with "Module not found".
-echo "==> Restarting the functions worker onto the pushed project"
-docker compose -p "$E2E_COMPOSE_PROJECT" restart functions-worker >/dev/null
+# No worker restart here: push restarts it when it writes the handler types the worker loads.
 
 gateway_ready() { http_ok "$BASE_URL/auth/v1/health"; }
 if ! wait_until "$MAX_WAIT" "$BASE_URL" gateway_ready; then
