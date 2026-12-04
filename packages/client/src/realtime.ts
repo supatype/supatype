@@ -89,6 +89,13 @@ export interface ChannelSubscription<TRow> {
    * still joined, so its status does not change; this is where the app learns its send went nowhere.
    */
   onRefused(callback: (refusal: ChannelActionRefusal) => void): ChannelSubscription<TRow>
+  /**
+   * Listen for the server saying it skipped changes on this channel: it could not read them from
+   * the database and moved on, so rows this app holds may be stale. The channel is still joined and
+   * its status does not change. Read the data again in the callback. A server that does not
+   * announce `changes_skipped` never calls it.
+   */
+  onChangesSkipped(callback: () => void): ChannelSubscription<TRow>
   /** Subscribe to the channel, opening the WebSocket if needed. */
   subscribe(callback?: ChannelStatusCallback | undefined): ChannelSubscription<TRow>
   /** Unsubscribe and clean up. */
@@ -214,7 +221,10 @@ interface ServerSystemMessage {
   message: string
   /** The channel a refusal is about; an error without one is about the socket. */
   channel?: string
-  /** Why, as a fixed code (packages/realtime `refusal-codes.ts`). A server that predates codes sends none. */
+  /**
+   * Why, as a fixed code (packages/realtime `refusal-codes.ts`). A server that predates codes sends
+   * none. With status `ok` it is a notice about a channel still held (`CHANGES_SKIPPED`).
+   */
   code?: string
   /** The `ref` of the join this answers. A server that predates refs sends none. */
   ref?: string
@@ -268,6 +278,9 @@ function isServerMessage(value: unknown): value is ServerMessage {
 
 /** How the server's acknowledgement of a join begins; the channel name follows. */
 const SUBSCRIBED_TO = "subscribed to "
+
+/** The code of the notice a server sends a channel whose changes it skipped (packages/realtime `types.ts`). */
+const CHANGES_SKIPPED = "changes_skipped"
 
 /** The longest wait between reconnect attempts. Without it ten doublings from one second reach 512 s. */
 const MAX_RECONNECT_DELAY_MS = 30_000
@@ -472,6 +485,7 @@ export class RealtimeClient {
       presenceListeners: [],
       broadcastListeners: new Map(),
       refusalListeners: [],
+      skipListeners: [],
       statusCallback: null,
       private: opts.private === true,
     }
@@ -507,6 +521,11 @@ export class RealtimeClient {
 
       onRefused(callback) {
         handle.refusalListeners.push(callback)
+        return sub
+      },
+
+      onChangesSkipped(callback) {
+        handle.skipListeners.push(callback)
         return sub
       },
 
@@ -774,6 +793,9 @@ export class RealtimeClient {
       const state = this.answeredJoin(msg.message.slice(SUBSCRIBED_TO.length), msg.ref)
       if (state !== undefined) acknowledgeJoin(state)
     }
+    if (msg.status === "ok" && msg.code === CHANGES_SKIPPED && msg.channel !== undefined) {
+      notifySkipped(this.channels.get(msg.channel))
+    }
     if (msg.status === "error") this.handleRefusal(msg)
   }
 
@@ -988,6 +1010,8 @@ interface ChannelHandle {
   presenceListeners: Array<(event: { joins: PresenceEntry[]; leaves: PresenceEntry[] }) => void>
   broadcastListeners: Map<string, Array<(payload: Record<string, unknown>) => void>>
   refusalListeners: Array<(refusal: ChannelActionRefusal) => void>
+  /** Told when the server skipped changes on the channel; see `onChangesSkipped`. */
+  skipListeners: Array<() => void>
   statusCallback: ChannelStatusCallback | null
   /** Whether this handle asked for `private: true`. */
   private: boolean
@@ -1176,6 +1200,14 @@ function refuseAction(state: ChannelState | undefined, refusal: ChannelActionRef
   if (state === undefined) return
   for (const handle of state.handles) {
     for (const listener of handle.refusalListeners) listener(refusal)
+  }
+}
+
+/** Tell the `onChangesSkipped` listeners of every handle on the channel that the server skipped changes. */
+function notifySkipped(state: ChannelState | undefined): void {
+  if (state === undefined) return
+  for (const handle of state.handles) {
+    for (const listener of handle.skipListeners) listener()
   }
 }
 

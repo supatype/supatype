@@ -719,8 +719,10 @@ describe("the capability announcement", () => {
     const anon = await open(anonKey())
     const bare = await open()
 
-    expect(anon.frames[0] ?? (await anon.next(isSystem("ok")))).toMatchObject({ type: "system", features: ["private_channels"] })
-    expect(bare.frames[0] ?? (await bare.next(isSystem("ok")))).toMatchObject({ type: "system", features: ["private_channels"] })
+    for (const peer of [anon, bare]) {
+      const first = peer.frames[0] ?? (await peer.next(isSystem("ok")))
+      expect(first.type === "system" ? first.features : undefined).toContain("private_channels")
+    }
   })
 })
 

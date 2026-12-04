@@ -262,6 +262,14 @@ class WatchedRows<TRow> {
     if (rejoined) void this.seed()
   }
 
+  /**
+   * The server skipped changes it could not deliver, so the rows held may be stale: read the table
+   * again. Not while the join is down, since the join coming back reads it anyway.
+   */
+  reread(): void {
+    if (this.joined) void this.seed()
+  }
+
   stop(): void {
     this.stopped = true
   }
@@ -297,8 +305,8 @@ class WatchedRows<TRow> {
  * Subscribe to changes on a `public` table, and return the unsubscribe.
  *
  * The handlers are told the rows and the connection status; the binding decides where they live.
- * The rows are the table's own: read when the subscription joins and again after each re-join, and
- * kept current by upserting each change by key. `options.filter` narrows both the read and the
+ * The rows are the table's own: read when the subscription joins, again after each re-join and
+ * again when the server says it skipped changes, and kept current by upserting each change by key. `options.filter` narrows both the read and the
  * changes. The status is watched on the channel `subscribeToTable` already joined, which is what
  * its channel's `subscribe(cb)` is for.
  */
@@ -310,6 +318,7 @@ export function watchTable<TRow>(
 ): () => void {
   const watched = new WatchedRows<TRow>(client, table, options, handlers)
   const subscription = subscribeToTable<TRow>(client.realtime, table, (payload) => watched.change(payload), options)
+  subscription.channel.onChangesSkipped(() => watched.reread())
   subscription.channel.subscribe((status, err) => watched.status(subscriptionViewOf(status, err)))
   return () => {
     watched.stop()

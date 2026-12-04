@@ -1,13 +1,14 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import jwt from "jsonwebtoken"
 import { parseClientMessage } from "../src/client-message.js"
 import { verifyToken } from "../src/auth.js"
 import { parseSchemaFilterMode } from "../src/env.js"
-import { parseWal2json } from "../src/replication.js"
+import { SlotRowDecoder } from "../src/replication.js"
+import { insertRow } from "./fixtures/slot-rows.js"
 
 /**
  * What arrives from outside the process is checked before a handler reads it: a client's frame, a
- * token's claims, an environment setting, wal2json's output.
+ * token's claims, an environment setting, the rows wal2json writes.
  */
 
 describe("parseClientMessage", () => {
@@ -56,16 +57,38 @@ describe("parseSchemaFilterMode", () => {
   })
 })
 
-describe("parseWal2json", () => {
-  it("keeps the row changes of a transaction and drops an entry that names no table", () => {
-    const changes = parseWal2json(
-      JSON.stringify({
-        change: [
-          { kind: "message", transactional: true, prefix: "p", content: "c" },
-          { kind: "insert", schema: "public", table: "posts", columnnames: ["id"], columntypes: ["integer"], columnvalues: [1] },
-        ],
-      }),
-    )
-    expect(changes.map((c) => `${c.schema}.${c.table}`)).toEqual(["public.posts"])
+describe("SlotRowDecoder", () => {
+  const posts = insertRow({ id: ["integer", 1] }, { table: "posts" })
+  const noColumnName = JSON.stringify({ action: "I", schema: "public", table: "posts", columns: [{ type: "integer", value: 1 }] })
+
+  it("keeps the row changes and drops a message row that names no table", () => {
+    const decoder = new SlotRowDecoder()
+    const message = JSON.stringify({ action: "M", transactional: true, prefix: "p", content: "c" })
+    expect(decoder.read(message)).toBeNull()
+    const change = decoder.read(posts)
+    expect(`${change?.schema}.${change?.table}`).toBe("public.posts")
+  })
+
+  it.each([
+    ["text that is not JSON", "{"],
+    ["JSON that is not an object", "[1, 2]"],
+    ["JSON that is not a row", JSON.stringify({ hello: "world" })],
+    ["a row whose action is not a string", JSON.stringify({ action: 1 })],
+    ["a row change with no schema", JSON.stringify({ action: "I", table: "posts", columns: [] })],
+    ["a row change with no table", JSON.stringify({ action: "I", schema: "public", columns: [] })],
+    ["a column entry that is not an object", JSON.stringify({ action: "I", schema: "public", table: "posts", columns: ["id"] })],
+    ["a column that names no column", noColumnName],
+    ["columns that are not a list", JSON.stringify({ action: "I", schema: "public", table: "posts", columns: { id: 1 } })],
+    ["an identity entry that is not an object", JSON.stringify({ action: "D", schema: "public", table: "posts", identity: [null] })],
+    ["a message row", JSON.stringify({ action: "M", transactional: true, prefix: "p", content: "c" })],
+  ])("drops %s without throwing, and reads the next row", (_label, data) => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    try {
+      const decoder = new SlotRowDecoder()
+      expect(decoder.read(data)).toBeNull()
+      expect(decoder.read(posts)?.table).toBe("posts")
+    } finally {
+      logged.mockRestore()
+    }
   })
 })

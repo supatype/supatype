@@ -1,18 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import pg from "pg"
 import { RlsFilter } from "../src/rls.js"
-import { parseWal2json, SLOT_READ_QUERY } from "../src/replication.js"
+import { SLOT_READ_QUERY } from "../src/replication.js"
 import type { JwtClaims } from "../src/auth.js"
 import type { WalChange } from "../src/types.js"
 import { ownedTable, PREAMBLE, readPredicate, unreadableColumn } from "./fixtures/owned-table.js"
+import { changesOf } from "./fixtures/slot-rows.js"
 
 /**
  * A DELETE of a row with NULL columns, decoded by wal2json from a real slot (TEST-1-N2).
  *
- * Under `REPLICA IDENTITY FULL`, wal2json's old keys leave every NULL column out rather than
- * sending it as null: a row `(id, owner, title, NULL, NULL)` arrives with three keys. Realtime used
- * to read any absent column as "the WAL carries only the key" and withheld the event, so the DELETE
- * of most rows was never delivered.
+ * Under `REPLICA IDENTITY FULL`, wal2json format 1 left every NULL column out of the old keys rather
+ * than sending it as null: a row `(id, owner, title, NULL, NULL)` arrived with three keys. Realtime
+ * used to read any absent column as "the WAL carries only the key" and withheld the event, so the
+ * DELETE of most rows was never delivered.
+ *
+ * Format 2, which the slot is read in now, sends a NULL column as null, so the old row arrives
+ * whole. The first assertion of each case says so, because the rest of the case would pass either
+ * way and a change of format is exactly what it would not notice.
  *
  * Needs `DATABASE_URL` for a database with `wal2json`, `wal_level=logical` and `supatype_mask`.
  * Skips otherwise.
@@ -51,7 +56,7 @@ describe.skipIf(!databaseUrl)("DELETE of a row with NULL columns (TEST-1-N2)", (
   async function deleteThroughSlot(table: string, id: string): Promise<WalChange> {
     await admin.query(`DELETE FROM public.${table} WHERE id = $1`, [id])
     const rows = await admin.query<{ data: string }>(SLOT_READ_QUERY, [SLOT])
-    const changes = rows.rows.flatMap((row) => parseWal2json(row.data))
+    const changes = changesOf(...rows.rows.map((row) => row.data))
     const change = changes.find((c) => c.table === table && c.event === "DELETE")
     if (!change) throw new Error(`no DELETE on ${table} in ${JSON.stringify(changes)}`)
     return change
@@ -73,9 +78,11 @@ describe.skipIf(!databaseUrl)("DELETE of a row with NULL columns (TEST-1-N2)", (
     await admin?.end()
   })
 
-  it("delivers the owner's DELETE whole and masked, though wal2json left the NULL columns out", async () => {
+  it("delivers the owner's DELETE whole and masked, NULL columns included", async () => {
     const change = await deleteThroughSlot("rt_null_full", "rt_null_full-alice")
-    expect(Object.keys(change.oldRecord ?? {}).sort(), "the shape this guards").toEqual(["id", "owner", "title"])
+    expect(change.oldRecord, "the old row as the slot hands it over").toEqual({
+      id: "rt_null_full-alice", owner: "alice", title: "a", body: null, secret: null,
+    })
     expect((await filter.visibleChange(alice, change))?.oldRecord).toEqual(alicesRow("rt_null_full"))
   })
 
@@ -85,11 +92,11 @@ describe.skipIf(!databaseUrl)("DELETE of a row with NULL columns (TEST-1-N2)", (
   })
 
   // service_role sees every row and column, so nothing is withheld; the old row still arrives in the
-  // same shape every other subscriber gets, NULL columns present, rather than as wal2json left it.
+  // same shape every other subscriber gets, NULL columns present.
   it("delivers service_role the same whole old row, NULL columns included", async () => {
     await admin.query(`INSERT INTO public.rt_null_full (id, owner, title) VALUES ('rt_null_full-carol', 'carol', 'c')`)
     const change = await deleteThroughSlot("rt_null_full", "rt_null_full-carol")
-    expect(Object.keys(change.oldRecord ?? {}).sort()).toEqual(["id", "owner", "title"])
+    expect(Object.keys(change.oldRecord ?? {}).sort()).toEqual(["body", "id", "owner", "secret", "title"])
     const service: JwtClaims = { role: "service_role" }
     expect((await filter.visibleChange(service, change))?.oldRecord).toEqual({
       id: "rt_null_full-carol", owner: "carol", title: "c", body: null, secret: null,

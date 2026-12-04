@@ -4,6 +4,9 @@
 
 ### Features
 
+* **useSubscription:** an `onChangesSkipped` option, called when the realtime service says it
+  skipped changes it could not deliver. The hook holds no rows, so this is where a component reads
+  its data again. React Native apps get it through the same hook.
 * **useChannel:** the channel name is a `ChannelName`: a topic the schema declares autocompletes (`lot:${string}`), and any other string is still accepted, since an `open` server admits it.
 * **useChannel:** `useChannel(name, setup, deps)` joins one channel and hands it to `setup` to add any
   number of row, presence and broadcast listeners, which `useSubscription` (one row listener) cannot.

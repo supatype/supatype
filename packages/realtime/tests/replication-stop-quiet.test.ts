@@ -12,7 +12,8 @@ vi.mock("pg", () => {
     on(): void {}
     async connect(): Promise<void> {}
     async query(text: string): Promise<{ rows: unknown[] }> {
-      if (text.includes("pg_replication_slots")) return { rows: [{}] }
+      // What connecting runs: the session's statement timeout, then the check that the slot exists.
+      if (text.startsWith("SET ") || text.includes("pg_replication_slots")) return { rows: [{}] }
       // The poll's first query: held until the connection ends, as pg rejects it then.
       return new Promise((_resolve, reject) => void ended.release.push(reject))
     }
