@@ -314,6 +314,8 @@ export const AuthErrorCodes = {
 export const FunctionErrorCodes = {
   /** The call passed the project's time limit, or the function did not start answering in time (HTTP 504) */
   FUNCTION_TIMEOUT: "function_timeout",
+  /** The worker stopped the function for passing its memory or CPU limit (HTTP 546; the body's `reason` is `memory` or `cpu`) */
+  WORKER_LIMIT: "worker_limit",
 } as const
 
 export const StorageErrorCodes = {

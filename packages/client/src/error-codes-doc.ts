@@ -257,6 +257,15 @@ export const ERROR_CODES_DOCUMENTATION: readonly ErrorCodeEntry[] = [
     httpStatus: 504,
     category: "functions",
   },
+  {
+    code: FunctionErrorCodes.WORKER_LIMIT,
+    description:
+      "The edge function used more memory or CPU time than the project allows, and the worker stopped it. The response body's `reason` says which: `memory` or `cpu`.",
+    suggestion:
+      "Allocate less per call (stream large bodies instead of holding them), do less CPU work per call, or move heavy work to a background job. See the function limits in the docs.",
+    httpStatus: 546,
+    category: "functions",
+  },
 
   // ── Realtime errors ──────────────────────────────────────────────────────
   {
