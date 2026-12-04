@@ -9,9 +9,10 @@
  * rather than a re-import also picks up a changed shared module and a newly added function.
  */
 import { watch as fsWatch, existsSync, statSync } from "node:fs"
-import { join, basename } from "node:path"
+import { join, basename, dirname } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { debounce } from "./debounce.js"
+import { hooksPathFromProject, preferredFunctionsPathFromProject, type SupatypeProjectConfig } from "./project-config.js"
 import { runDockerCompose } from "./self-host-compose.js"
 
 export type WatchFn = (
@@ -20,8 +21,16 @@ export type WatchFn = (
   listener: (event: string, filename: string | null) => void,
 ) => { close: () => void }
 
-/** The worker's two roots, as the compose file mounts them from the project directory. */
-const WORKER_SOURCE_DIRS = ["functions", "hooks"] as const
+/** The worker's two roots when nothing moves them: functions/ and hooks/ in the project directory. */
+const DEFAULT_SOURCE_DIRS = ["functions", "hooks"] as const
+
+/**
+ * The worker's two roots as the compose file mounts them: `functions.path`, and the hooks folder
+ * under `supatype.root`. Watching fixed names missed a project that moved either one.
+ */
+export function workerSourceDirs(config: SupatypeProjectConfig, cwd: string): string[] {
+  return [preferredFunctionsPathFromProject(config, cwd), hooksPathFromProject(config, cwd)]
+}
 
 /** Source the worker imports. `.env*` files are read on every call, so they need no restart. */
 const SOURCE_FILE = /\.(ts|tsx|js|mjs|json)$/
@@ -46,9 +55,9 @@ function worthRestarting(root: string, filename: string | null): boolean {
 }
 
 /**
- * Watch the project's functions/ and hooks/ and call `restart` once per burst of saves.
+ * Watch the worker's source folders (`dirs`, absolute) and call `restart` once per burst of saves.
  *
- * The project root is watched too, for either directory appearing. Only the ones that existed when
+ * Each folder's parent is watched too, for the folder appearing. Only the ones that existed when
  * dev started used to be watched, so in a project with no functions/ yet, `supatype functions new`
  * made a directory nothing watched: the new function was not served, and editing it changed nothing.
  */
@@ -56,6 +65,7 @@ export function watchFunctionSources(
   cwd: string,
   restart: () => void | Promise<void>,
   watch: WatchFn = fsWatch,
+  dirs: readonly string[] = DEFAULT_SOURCE_DIRS.map((dir) => join(cwd, dir)),
 ): { close: () => void } {
   const scheduled = debounce(() => {
     Promise.resolve(restart()).catch((err: unknown) => {
@@ -63,30 +73,29 @@ export function watchFunctionSources(
     })
   })
   const watchers = new Map<string, { close: () => void }>()
-  const watchSourceDir = (dir: string): boolean => {
-    const path = join(cwd, dir)
-    if (watchers.has(dir) || !existsSync(path)) return false
+  const watchSourceDir = (path: string): boolean => {
+    if (watchers.has(path) || !existsSync(path)) return false
     const onChange = (_event: string, filename: string | null) => {
       if (worthRestarting(path, filename)) scheduled.trigger()
     }
-    watchers.set(dir, watch(path, { recursive: true }, onChange))
+    watchers.set(path, watch(path, { recursive: true }, onChange))
     return true
   }
-  for (const dir of WORKER_SOURCE_DIRS) watchSourceDir(dir)
-  const root = watch(cwd, { recursive: false }, (_event, filename) => {
-    if (isWorkerSourceDir(filename) && watchSourceDir(filename)) scheduled.trigger()
-  })
+  for (const dir of dirs) watchSourceDir(dir)
+  const parents = [...new Set(dirs.map((dir) => dirname(dir)))].filter((parent) => existsSync(parent))
+  const roots = parents.map((parent) =>
+    watch(parent, { recursive: false }, (_event, filename) => {
+      const dir = dirs.find((candidate) => dirname(candidate) === parent && basename(candidate) === filename)
+      if (dir !== undefined && watchSourceDir(dir)) scheduled.trigger()
+    }),
+  )
   return {
     close: () => {
       scheduled.cancel()
-      root.close()
+      for (const root of roots) root.close()
       for (const watcher of watchers.values()) watcher.close()
     },
   }
-}
-
-function isWorkerSourceDir(name: string | null): name is (typeof WORKER_SOURCE_DIRS)[number] {
-  return WORKER_SOURCE_DIRS.some((dir) => dir === name)
 }
 
 /** Where a dev session's compose stack is, so its worker can be restarted and then asked if it is back. */

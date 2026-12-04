@@ -46,7 +46,7 @@ import { recordStackFolder, refuseOtherFoldersStack } from "./stack-folder.js"
 import { endDevSession, showDevStep, startDevSession, withSavePushOutput } from "./dev-session.js"
 import { ensureDevApiConfig } from "./ensure-dev-api-config.js"
 import { cacheSeedingNotes } from "./api-config-cache.js"
-import { restartComposeFunctionsWorker, watchFunctionSources } from "./dev-functions-watch.js"
+import { restartComposeFunctionsWorker, watchFunctionSources, workerSourceDirs } from "./dev-functions-watch.js"
 import { watchDevSchema } from "./dev-schema-watch.js"
 import { offerToSaveShellDbPort } from "./db-port-offer.js"
 import { databaseUrlSyncMessage } from "./db-port.js"
@@ -2038,7 +2038,12 @@ export async function runDevCompose(cwd: string, config: SupatypeProjectConfig, 
     })
     // The worker imports its handlers once; without this an edited function kept its old code.
     const worker = { composePath: paths.composePath, cwd, project, baseUrl: loopbackBase(kongPort), anonKey }
-    shutdownState.functionsWatcher = watchFunctionSources(cwd, () => restartComposeFunctionsWorker(worker))
+    shutdownState.functionsWatcher = watchFunctionSources(
+      cwd,
+      () => restartComposeFunctionsWorker(worker),
+      undefined,
+      workerSourceDirs(config, cwd),
+    )
   }
 
   // Until Ctrl+C or a signal: the shutdown hook takes the stack down and exits.
