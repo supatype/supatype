@@ -18,7 +18,7 @@ COPY deno.json *.ts ./
 # Without it the only thing standing between a broken COPY and a shipped image is a live-stack job
 # that runs on dispatch and schedule only, and the failure surfaces as a container that exits at
 # start with the gateway answering 502. That is how the broken image reached the registry.
-RUN deno check main.ts
+RUN deno check main.ts isolate-host.ts
 
 ENV PORT=8001
 EXPOSE 8001

@@ -270,6 +270,16 @@ jobs:
         working-directory: packages/functions-worker
         run: deno task test
 
+      # The same suite with each function in its own isolate, as Cloud runs it: every test that
+      # starts the worker with the process environment gets the three limits.
+      - name: Test the functions worker with per-function isolates
+        working-directory: packages/functions-worker
+        env:
+          SUPATYPE_FUNCTION_MEMORY_MB: "256"
+          SUPATYPE_FUNCTION_CPU_SOFT_MS: "1500"
+          SUPATYPE_FUNCTION_CPU_HARD_MS: "2000"
+        run: deno task test
+
       # Native dev and functions serve run the copy of the worker the CLI carries; the CLI's build
       # regenerates it, and this refuses a commit that changed the worker without it.
       - name: The CLI's copy of the worker is current

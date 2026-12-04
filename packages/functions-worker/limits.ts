@@ -20,15 +20,18 @@ export interface Limits {
 
 export type LimitKind = "timeout" | "first_byte"
 
-/** A positive whole number of milliseconds from `raw`, or undefined when it is unset or not one. */
-function milliseconds(name: string, raw: string | undefined, warn: (message: string) => void): number | undefined {
+/** A positive whole number of `unit` from `raw`, or undefined when it is unset or not one. */
+export function positiveWhole(name: string, raw: string | undefined, unit: string, warn: (message: string) => void): number | undefined {
   const text = (raw ?? "").trim()
   if (text === "") return undefined
   const value = Number(text)
   if (Number.isSafeInteger(value) && value > 0) return value
-  warn(`${name} is ignored: "${text}" is not a positive whole number of milliseconds`)
+  warn(`${name} is ignored: "${text}" is not a positive whole number of ${unit}`)
   return undefined
 }
+
+const milliseconds = (name: string, raw: string | undefined, warn: (message: string) => void): number | undefined =>
+  positiveWhole(name, raw, "milliseconds", warn)
 
 /** The limits the environment sets, read once at start. */
 export function readLimits(env: (name: string) => string | undefined, warn: (message: string) => void): Limits {
