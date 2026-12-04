@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.14.1 (released 2026-12-03). Engine v0.13.0, server v2.10.0, Postgres 17.2.19, Deno 2.9.8.
+Docs version: Supatype 0.15.0 (released 2026-12-04). Engine v0.13.0, server v2.10.0, Postgres 17.2.19, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -3167,6 +3167,24 @@ A channel's status cannot tell a drop from a first connect, since both read `SUB
 
 If the socket drops, the client retries after 1, 2, 4, 8 and 16 seconds, then every 30 seconds, for up to 10 attempts. Channels report `SUBSCRIBING` while it retries and `TIMED_OUT` once it gives up. Changes made while the socket was down are not replayed, so refetch after a reconnect if you need the gaps filled.
 
+#### Skipped changes
+
+The service gives up on changes it cannot read from the database. A read of the replication slot that fails 3 times at the same position, for example a transaction too large for the reading role's `temp_file_limit`, is not retried again: the service moves past everything waiting in the slot, logs the range, and carries on with later changes. The skipped changes are never delivered.
+
+Every channel that receives row changes is then sent a `changes_skipped` notice. The channel stays `SUBSCRIBED`. The service cannot say which tables the skipped changes touched, so every such channel is told. Read your data again when it arrives:
+
+`typescript`:
+
+```ts
+supatype.realtime
+  .channel("comments")
+  .on("postgres_changes", { event: "*", table: "comment" }, (change) => apply(change))
+  .onChangesSkipped(() => refetch())
+  .subscribe()
+```
+
+In React, `useSubscription` takes the same callback as its `onChangesSkipped` option. The Vue, Solid and Svelte `useSubscription` and `createSubscription` read their table again without app code. This needs 0.15.0 of both the service and the client: an older service sends no notice, and an older client ignores it.
+
 ### Config and requirements
 
 Realtime needs Postgres with `wal_level = logical`, the `wal2json` plugin, and a database role allowed to create replication slots. The Postgres that `supatype dev` and the self-host stack run has all three. For a database you bring yourself, `supatype db check` tests for them.
@@ -6246,7 +6264,7 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.14.1` | The latest release, 2026-12-03. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.15.0` | The latest release, 2026-12-04. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.13.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.10.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `17.2.19` | The database image, with its extensions (`supatype/postgres`) |
