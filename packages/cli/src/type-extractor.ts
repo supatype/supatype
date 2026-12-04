@@ -6,7 +6,8 @@ import { isJsonObject, isOneOf, parseJsonObject } from "@supatype/shared"
 import type { AuthUserOnDelete } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
-import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedModelMcp } from "./model-mcp.js"
+import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelMcp } from "./model-mcp.js"
+import { assertMcpChildrenAreServable } from "./model-mcp-children.js"
 import {
   buildMcpTools,
   generatedToolNames,
@@ -210,6 +211,7 @@ export function extractSchemaAstFromTypes(
   const channels = extractChannels(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
   assertToolPrefixesAreUnique({ models })
+  assertMcpChildrenAreServable({ models })
   const mcpTools = buildMcpTools(
     sourceFiles.flatMap((sourceFile) => collectMcpTools(sourceFile, resolveCtx)),
     { projectRoot: resolve(cwd), taken: generatedToolNames({ models }) },
@@ -3962,6 +3964,49 @@ function describedFields(node: ts.TypeLiteralNode): Record<string, string> {
   return described
 }
 
+/** The value of a number literal type, `-1` included, else null. */
+function numberLiteralType(node: ts.TypeNode | undefined): number | null {
+  if (node === undefined || !ts.isLiteralTypeNode(node)) return null
+  const literal = node.literal
+  if (ts.isNumericLiteral(literal)) return Number(literal.text)
+  const negated = ts.isPrefixUnaryExpression(literal) && literal.operator === ts.SyntaxKind.MinusToken
+  return negated && ts.isNumericLiteral(literal.operand) ? -Number(literal.operand.text) : null
+}
+
+/** One `children.<field>` entry as written: its `ops`, `max` and `via`, and the settings in it that could not be read. */
+function parseMcpChild(field: string, node: ts.TypeNode): { child?: ParsedMcpChild; unreadable: string[] } {
+  if (!ts.isTypeLiteralNode(node)) return { unreadable: [`children.${field}`] }
+  const child: ParsedMcpChild = {}
+  const unreadable: string[] = []
+  for (const member of node.members) {
+    if (!ts.isPropertySignature(member) || !member.type) continue
+    const key = getPropertyName(member.name)
+    const ops = key === "ops" ? stringTuple(member.type) : null
+    const max = key === "max" ? numberLiteralType(member.type) : null
+    const via = key === "via" ? literalStringType(member.type) : null
+    if (ops !== null) child.ops = ops
+    else if (max !== null) child.max = max
+    else if (via !== null) child.via = via
+    else if (key === "ops" || key === "max" || key === "via") unreadable.push(`children.${field}.${key}`)
+  }
+  return { child, unreadable }
+}
+
+/** `children: { field: { ops, max, via } }` of an `mcp` block, as written. */
+function parseMcpChildren(node: ts.TypeNode): ParsedModelMcp {
+  if (!ts.isTypeLiteralNode(node)) return { unreadable: ["children"] }
+  const children: Record<string, ParsedMcpChild> = {}
+  const unreadable: string[] = []
+  for (const member of node.members) {
+    const field = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    if (field === null || !ts.isPropertySignature(member) || !member.type) continue
+    const parsed = parseMcpChild(field, member.type)
+    if (parsed.child !== undefined) children[field] = parsed.child
+    unreadable.push(...parsed.unreadable)
+  }
+  return { children, ...(unreadable.length > 0 && { unreadable }) }
+}
+
 /** One member of an `mcp` block as written, or the name of the setting when it could not be read. */
 function readMcpMember(key: string, type: ts.TypeNode): ParsedModelMcp {
   const text = literalStringType(type)
@@ -3981,6 +4026,8 @@ function readMcpMember(key: string, type: ts.TypeNode): ParsedModelMcp {
       return isBooleanLiteralType(type, false) ? { confirmDelete: false } : unreadable()
     case "upsertKey":
       return text === null ? unreadable() : { upsertKey: text }
+    case "children":
+      return parseMcpChildren(type)
     default:
       return {}
   }

@@ -9,11 +9,19 @@
 import { columnFieldsOf } from "./engine-columns.js"
 import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { resolveTableName } from "./augmentation-generator.js"
-import type { ModelMcpAst } from "./schema-ast-v2.js"
+import { assertChildrenAreCarried, CHILD_OPERATIONS } from "./model-mcp-children.js"
+import type { McpChildOperationName, ModelMcpAst } from "./schema-ast-v2.js"
 
 /** The operations a model can expose, in the order a tool list shows them. */
 export const MCP_OPERATIONS = ["read", "create", "update", "delete", "publish"] as const
 export type McpOperationName = (typeof MCP_OPERATIONS)[number]
+
+/** One `mcp.children` entry as written: any part may be missing, and `ops` keeps the names as written. */
+export interface ParsedMcpChild {
+  ops?: string[]
+  max?: number
+  via?: string
+}
 
 /** What the extractor read of an `mcp` block, before it is checked: any part may be missing or unreadable. */
 export interface ParsedModelMcp {
@@ -24,6 +32,8 @@ export interface ParsedModelMcp {
   fields?: { only?: string[]; describe?: Record<string, string> }
   confirmDelete?: false
   upsertKey?: string
+  /** The relations written through this model's tools, keyed by the `HasMany` field. */
+  children?: Record<string, ParsedMcpChild>
   /** Settings that were written but could not be read, as `fields.only` or `confirmDelete`. */
   unreadable?: string[]
 }
@@ -162,6 +172,7 @@ export function assertMcpIsServable(parsed: ParsedModelMcp, model: McpModelFacts
   assertFieldNamesExist(model, parsed)
   assertKeyIsExposed(model, parsed, expose)
   assertUpsertKeyIsServable(model, parsed, expose)
+  assertChildrenAreCarried(model.name, parsed.children, expose)
   if (!hasAnyAccess(model.access)) {
     throw new Error(
       `Model "${model.name}": has an \`mcp\` block but no \`access\` rules, so it is not reachable through the API and the MCP could not serve it.`,
@@ -175,7 +186,22 @@ export function assertMcpIsServable(parsed: ParsedModelMcp, model: McpModelFacts
     ...(parsed.fields !== undefined && { fields: parsed.fields }),
     ...(parsed.confirmDelete === false && { confirmDelete: false as const }),
     ...(parsed.upsertKey !== undefined && { upsertKey: parsed.upsertKey }),
+    ...(parsed.children !== undefined && { children: childrenAst(parsed.children) }),
   }
+}
+
+/** The children as the AST carries them: the ops checked, `max` and `via` only when written. */
+function childrenAst(children: Record<string, ParsedMcpChild>): NonNullable<ModelMcpAst["children"]> {
+  return Object.fromEntries(
+    Object.entries(children).map(([relation, child]) => [
+      relation,
+      {
+        ops: (child.ops ?? []).filter((op): op is McpChildOperationName => (CHILD_OPERATIONS as readonly string[]).includes(op)),
+        ...(child.max !== undefined && { max: child.max }),
+        ...(child.via !== undefined && { via: child.via }),
+      },
+    ]),
+  )
 }
 
 /** The prefix a model's tools start with: its `toolPrefix`, else its table name. */

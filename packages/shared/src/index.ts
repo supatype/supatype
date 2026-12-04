@@ -76,6 +76,7 @@ export {
   type ManifestCacheEntry,
   type ManifestHookEntry,
   type ManifestMcpApp,
+  type ManifestMcpChild,
   type ManifestMcpField,
   type ManifestMcpLimits,
   type ManifestMcpModel,

@@ -1,5 +1,5 @@
 import type { ManifestMcpModel } from "@supatype/shared"
-import { isArrayOf, isBoolean, isOneOf, isShape, isString, nullable, optional } from "./json.js"
+import { isArrayOf, isBoolean, isNumber, isOneOf, isShape, isString, nullable, optional } from "./json.js"
 
 /**
  * One model of `GET /admin/v1/config/mcp`: the manifest's own entry for it. A key the schema left
@@ -15,6 +15,16 @@ const isField = isShape({
   description: nullable(isString),
 })
 
+const isChild = isShape({
+  field: isString,
+  table: isString,
+  schema: isString,
+  foreign_key: isArrayOf(isString),
+  references: isArrayOf(isString),
+  ops: isArrayOf(isOneOf(["create", "update", "delete"])),
+  max: isNumber,
+})
+
 export const isMcpModelEntry = isShape({
   model: isString,
   schema: optional(isString),
@@ -26,7 +36,9 @@ export const isMcpModelEntry = isShape({
   fields: isArrayOf(isField),
   confirm_delete: optional(isBoolean),
   versions: isBoolean,
+  drafts: optional(isBoolean),
   upsert_key: optional(isString),
+  children: optional(isArrayOf(isChild)),
 })
 
 /** A model entry as the server sends it. */
