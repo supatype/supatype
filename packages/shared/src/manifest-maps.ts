@@ -94,6 +94,13 @@ export interface ManifestMcpField {
   description: string | null
 }
 
+/** What a parent's tools may do to the children of one relation, in the order they are listed. */
+export const CHILD_OPERATIONS = ["create", "update", "delete"] as const
+export type ChildOperation = (typeof CHILD_OPERATIONS)[number]
+
+/** Most children of one relation in one call: the default and the ceiling. */
+export const MAX_CHILDREN = 50
+
 /** One relation an agent can write through the parent's tools (`mcp.children`). */
 export interface ManifestMcpChild {
   /** The parent's `HasMany` field the relation is declared on. */
@@ -105,7 +112,7 @@ export interface ManifestMcpChild {
   foreign_key: string[]
   /** The parent's key columns `foreign_key` points at. */
   references: string[]
-  ops: Array<"create" | "update" | "delete">
+  ops: ChildOperation[]
   /** Most children of this relation in one call. */
   max: number
 }
@@ -255,7 +262,7 @@ export const isModelMap = isRecordOf(
 
 const isMcpOperation = isOneOf(["read", "create", "update", "delete", "publish"])
 
-const isMcpField = isShape({
+export const isMcpField = isShape({
   name: isString,
   type: isString,
   readable: isBoolean,
@@ -265,13 +272,13 @@ const isMcpField = isShape({
   description: nullable(isString),
 })
 
-const isMcpChild = isShape({
+export const isMcpChild = isShape({
   field: isString,
   table: isString,
   schema: isString,
   foreign_key: isArrayOf(isString),
   references: isArrayOf(isString),
-  ops: isArrayOf(isOneOf(["create", "update", "delete"])),
+  ops: isArrayOf(isOneOf(CHILD_OPERATIONS)),
   max: isNumber,
 })
 

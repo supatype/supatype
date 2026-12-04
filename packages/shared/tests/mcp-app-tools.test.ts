@@ -3,7 +3,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { isMcpAppMap, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpField, type ManifestMcpModel, type ManifestMcpTool } from "../src/manifest-maps.js"
-import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, BULK_MAX_RECORDS, appMcpTools, childRelations, customTool, modelMcpTools } from "../src/mcp-app-tools.js"
+import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, BULK_MAX_RECORDS, appMcpTools, childRelations, confirmsChildDeletes, customTool, modelMcpTools } from "../src/mcp-app-tools.js"
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures")
 
@@ -489,6 +489,15 @@ describe("children on create and update", () => {
     confirm_delete: true,
     versions: false,
   }
+  const FIELDS_RELATION: ManifestMcpChild = {
+    field: "fields",
+    table: "interface_field",
+    schema: "public",
+    foreign_key: ["interface_id"],
+    references: ["id"],
+    ops: ["create", "update", "delete"],
+    max: 20,
+  }
   const INTERFACE: ManifestMcpModel = {
     model: "Interface",
     schema: "public",
@@ -500,15 +509,13 @@ describe("children on create and update", () => {
     fields: [field("id", { type: "uuid", writable: false }), field("name", { required: true })],
     confirm_delete: true,
     versions: false,
-    children: [
-      { field: "fields", table: "interface_field", schema: "public", foreign_key: ["interface_id"], references: ["id"], ops: ["create", "update", "delete"], max: 20 },
-    ],
+    children: [FIELDS_RELATION],
   }
   const tools = (...models: ManifestMcpModel[]) => (name: string) => tool(name, models)
   const withChild = (patch: Partial<ManifestMcpChild>, parent: Partial<ManifestMcpModel> = {}): ManifestMcpModel => ({
     ...INTERFACE,
     ...parent,
-    children: [{ ...(INTERFACE.children?.[0] as ManifestMcpChild), ...patch }],
+    children: [{ ...FIELDS_RELATION, ...patch }],
   })
   const argumentsOf = (name: string, ...models: ManifestMcpModel[]) => tools(...models)(name).inputSchema.properties
 
@@ -609,10 +616,18 @@ describe("childRelations and modelMcpTools", () => {
   }
 
   it("describes each relation the tools take, with the ops the child exposes and whether a delete asks first", () => {
-    expect(childRelations(PARENT, [PARENT, CHILD])).toEqual([
-      { field: "steps", childModel: "Step", ops: ["create", "update"], max: 7, foreignKey: ["task_id"], confirmsDeletes: false },
-    ])
-    expect(childRelations(PARENT, [PARENT, { ...CHILD, operations: ["read", "delete"] }])[0]?.confirmsDeletes).toBe(true)
+    const [relation, ...rest] = childRelations(PARENT, [PARENT, CHILD])
+    expect(rest).toEqual([])
+    expect({ field: relation?.child.field, childModel: relation?.model.model, ops: relation?.ops, max: relation?.max, foreignKey: relation?.child.foreign_key }).toEqual({
+      field: "steps",
+      childModel: "Step",
+      ops: ["create", "update"],
+      max: 7,
+      foreignKey: ["task_id"],
+    })
+    expect(relation !== undefined && confirmsChildDeletes(relation)).toBe(false)
+    const [asking] = childRelations(PARENT, [PARENT, { ...CHILD, operations: ["read", "delete"] }])
+    expect(asking !== undefined && confirmsChildDeletes(asking)).toBe(true)
   })
 
   it("describes none for a relation the tools leave out", () => {

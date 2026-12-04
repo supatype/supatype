@@ -6,14 +6,14 @@
  * manifest write removes the key. Like `cache`, the declaration travels on the manifest and not
  * through the engine's AST, which drops platform keys it does not know.
  */
-import type { ManifestMcpApp, ManifestMcpChild, ManifestMcpField, ManifestMcpModel, McpAppMap } from "@supatype/shared"
+import { MAX_CHILDREN, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpField, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
 import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { columnNameOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { mcpAppSettings } from "./mcp-app-config.js"
 import { mcpToolsOf } from "./mcp-tools.js"
 import { toolPrefixOf, type McpOperationName } from "./model-mcp.js"
-import { backReferences, foreignKeyColumns, MAX_CHILDREN, referencedColumns } from "./model-mcp-children.js"
+import { backReferences, foreignKeyColumns, readChild, referencedColumns } from "./model-mcp-children.js"
 import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
 import { callerOwnedIds } from "./owner-default.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
@@ -96,37 +96,32 @@ function exposedFields(model: Meta, mcp: Meta): ManifestMcpField[] {
   })
 }
 
-function operationsOf(mcp: Meta): McpOperationName[] {
+/** The operations a model's `mcp.expose` lists, as written. */
+export function operationsOf(mcp: Meta): McpOperationName[] {
   const expose = mcp["expose"]
   return Array.isArray(expose) ? expose.filter((name): name is McpOperationName => typeof name === "string") as McpOperationName[] : []
 }
 
-/** One `mcp.children` relation as the manifest lists it. Push has already checked the child and its key exist. */
-function childEntry(models: readonly Meta[], parent: Meta, relation: string, declared: Meta, schema: string): ManifestMcpChild[] {
-  const parentName = String(parent["name"])
+/** One `mcp.children` relation as the manifest lists it, or none when its child is missing. Push has already checked the child and its key exist. */
+function childEntry(models: readonly Meta[], parent: Meta, relation: string, declared: unknown, schema: string): ManifestMcpChild | undefined {
   const child = models.find((model) => model["name"] === objectAt(parent, "fields", relation)?.["target"])
-  if (child === undefined) return []
-  const via = typeof declared["via"] === "string" ? declared["via"] : undefined
-  const back = via ?? backReferences(child, parentName)[0]
-  if (back === undefined) return []
-  const ops = Array.isArray(declared["ops"]) ? declared["ops"].filter((op): op is ManifestMcpChild["ops"][number] => typeof op === "string") : []
-  return [
-    {
-      field: relation,
-      table: resolveTableName(child),
-      schema,
-      foreign_key: foreignKeyColumns(child, back),
-      references: referencedColumns(parent),
-      ops,
-      max: typeof declared["max"] === "number" ? declared["max"] : MAX_CHILDREN,
-    },
-  ]
+  if (child === undefined) return undefined
+  const { ops, max, via } = readChild(declared)
+  const back = via ?? backReferences(child, String(parent["name"]))[0]
+  if (back === undefined) return undefined
+  return {
+    field: relation,
+    table: resolveTableName(child),
+    schema,
+    foreign_key: foreignKeyColumns(child, back),
+    references: referencedColumns(parent),
+    ops,
+    max: max ?? MAX_CHILDREN,
+  }
 }
 
 function childEntries(models: readonly Meta[], parent: Meta, mcp: Meta, schema: string): ManifestMcpChild[] {
-  return Object.entries(objectAt(mcp, "children") ?? {}).flatMap(([relation, declared]) =>
-    childEntry(models, parent, relation, objectAt(declared) ?? {}, schema),
-  )
+  return Object.entries(objectAt(mcp, "children") ?? {}).flatMap(([relation, declared]) => childEntry(models, parent, relation, declared, schema) ?? [])
 }
 
 function modelEntry(models: readonly Meta[], model: Meta, mcp: Meta, schema: string): ManifestMcpModel {

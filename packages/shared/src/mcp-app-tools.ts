@@ -10,12 +10,13 @@
  * users' agents will see before anything is pushed. The server builds its own list from the same
  * manifest entry; this one is the CLI's statement of it.
  */
-import type { ManifestMcpApp, ManifestMcpChild, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
+import { CHILD_OPERATIONS, MAX_CHILDREN } from "./manifest-maps.js"
+import type { ChildOperation, ManifestMcpApp, ManifestMcpChild, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
 
 // The guard and manifest types Studio needs, from this browser-safe entry: the package root also
 // carries Node-only modules (path-inside.js imports node:path), which a Studio build cannot bundle.
-export { isMcpTool } from "./manifest-maps.js"
-export type { ManifestMcpApp, ManifestMcpChild, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
+export { CHILD_OPERATIONS, MAX_CHILDREN, isMcpChild, isMcpField, isMcpTool } from "./manifest-maps.js"
+export type { ChildOperation, ManifestMcpApp, ManifestMcpChild, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
 
 /** `push` warns when the project's tool count passes this (plan decision A4). */
 export const APP_MCP_TOOL_WARNING_THRESHOLD = 40
@@ -208,27 +209,21 @@ function getTool(model: ManifestMcpModel): AppMcpTool {
   }
 }
 
-/** The most children of one relation a call may carry, whatever the manifest says. */
-const NESTED_CEILING = 50
-
-export type ChildOp = ManifestMcpChild["ops"][number]
-
-const CHILD_OP_ORDER: readonly ChildOp[] = ["create", "update", "delete"]
-
 /** A declared relation whose child model the manifest also exposes: one a create or update tool takes children for. */
-interface NestedRelation {
+export interface NestedRelation {
   child: ManifestMcpChild
   model: ManifestMcpModel
   /** The declared ops the child model exposes too, in create, update, delete order. */
-  ops: ChildOp[]
+  ops: ChildOperation[]
+  /** Most children in one call: the declared one, capped at {@link MAX_CHILDREN}. */
   max: number
 }
 
 const schemaName = (name: string): string => (name === "" ? "public" : name)
 
 /** The declared ops the child model exposes. An update or delete needs the child's key to name the record. */
-function effectiveOps(child: ManifestMcpChild, model: ManifestMcpModel): ChildOp[] {
-  return CHILD_OP_ORDER.filter(
+function effectiveOps(child: ManifestMcpChild, model: ManifestMcpModel): ChildOperation[] {
+  return CHILD_OPERATIONS.filter(
     (op) => child.ops.includes(op) && model.operations.includes(op) && (op === "create" || model.key.length > 0),
   )
 }
@@ -245,7 +240,7 @@ function resolveChild(parent: ManifestMcpModel, child: ManifestMcpChild, all: re
   )
   if (model === undefined) return undefined
   const ops = effectiveOps(child, model)
-  const max = child.max <= 0 || child.max > NESTED_CEILING ? NESTED_CEILING : child.max
+  const max = child.max <= 0 || child.max > MAX_CHILDREN ? MAX_CHILDREN : child.max
   return ops.length > 0 ? { child, model, ops, max } : undefined
 }
 
@@ -255,8 +250,14 @@ function nestedRelations(model: ManifestMcpModel, all: readonly ManifestMcpModel
   return (model.children ?? []).flatMap((child) => resolveChild(model, child, all) ?? [])
 }
 
-/** A create takes only creates; an update takes whichever ops the relation lists. */
-const takenBy = (relation: NestedRelation, tool: "create" | "update"): boolean => tool === "update" || relation.ops.includes("create")
+/** The parent tools that carry children. */
+type NestedTool = "create" | "update"
+
+/** A create takes only relations that create; an update takes whichever ops the relation lists. */
+const TAKEN_BY: Record<NestedTool, (relation: NestedRelation) => boolean> = {
+  create: (relation) => relation.ops.includes("create"),
+  update: () => true,
+}
 
 /** The writable fields of the child, minus the foreign key the server fills from the parent. */
 const childWritable = (relation: NestedRelation, fields: readonly ManifestMcpField[]): ManifestMcpField[] =>
@@ -314,39 +315,24 @@ function updateArgument(relation: NestedRelation): ToolProperty {
   }
 }
 
-/** One relation a model's create and update tools take children for, as Studio documents it. */
-export interface ChildRelationDoc {
-  field: string
-  childModel: string
-  ops: ChildOp[]
-  max: number
-  foreignKey: string[]
-  /** True when a delete of these children asks the person first, because the child model confirms deletes. */
-  confirmsDeletes: boolean
+/** The relations the tools of `model` take children for: the declared ones the server keeps, with the ops it offers. */
+export function childRelations(model: ManifestMcpModel, all: readonly ManifestMcpModel[]): NestedRelation[] {
+  return nestedRelations(model, all)
 }
 
-/** The relations the tools of `model` take children for: the declared ones the server keeps, with the ops it offers. */
-export function childRelations(model: ManifestMcpModel, all: readonly ManifestMcpModel[]): ChildRelationDoc[] {
-  return nestedRelations(model, all).map((relation) => ({
-    field: relation.child.field,
-    childModel: relation.model.model,
-    ops: relation.ops,
-    max: relation.max,
-    foreignKey: relation.child.foreign_key,
-    confirmsDeletes: relation.ops.includes("delete") && relation.model.confirm_delete,
-  }))
-}
+/** True when a delete of these children asks the person first, because the child model confirms deletes. */
+export const confirmsChildDeletes = (relation: NestedRelation): boolean => relation.ops.includes("delete") && relation.model.confirm_delete
+
+const NESTED_ARGUMENT: Record<NestedTool, (relation: NestedRelation) => ToolProperty> = { create: createArgument, update: updateArgument }
 
 /** The children arguments of a create or update tool, one per relation it takes. */
-function nestedArguments(relations: readonly NestedRelation[], tool: "create" | "update"): Record<string, ToolProperty> {
-  return Object.fromEntries(
-    relations.filter((relation) => takenBy(relation, tool)).map((relation) => [relation.child.field, tool === "create" ? createArgument(relation) : updateArgument(relation)]),
-  )
+function nestedArguments(relations: readonly NestedRelation[], tool: NestedTool): Record<string, ToolProperty> {
+  return Object.fromEntries(relations.filter(TAKEN_BY[tool]).map((relation) => [relation.child.field, NESTED_ARGUMENT[tool](relation)]))
 }
 
 /** True when an update can delete records of a child model that asks first, so it takes `confirm`. */
 const nestedConfirms = (relations: readonly NestedRelation[]): boolean =>
-  relations.some((relation) => relation.ops.includes("delete") && relation.model.confirm_delete)
+  relations.some(confirmsChildDeletes)
 
 function createTool(model: ManifestMcpModel, relations: readonly NestedRelation[]): AppMcpTool {
   const writable = model.fields.filter((field) => field.writable)
@@ -484,10 +470,14 @@ const WHOAMI: AppMcpTool = {
 
 /**
  * The tools of a model, read before write, for the operations it exposes. `publish` needs a versioned model.
- * `all` is every model of the manifest, which a relation's child is found in.
+ * `all` is every model of the manifest, which a relation's child is found in. A caller that already
+ * holds the model's {@link childRelations} passes them as `relations` so they are not worked out twice.
  */
-export function modelMcpTools(model: ManifestMcpModel, all: readonly ManifestMcpModel[]): AppMcpTool[] {
-  const relations = nestedRelations(model, all)
+export function modelMcpTools(
+  model: ManifestMcpModel,
+  all: readonly ManifestMcpModel[],
+  relations: readonly NestedRelation[] = nestedRelations(model, all),
+): AppMcpTool[] {
   const has = (operation: ManifestMcpModel["operations"][number]): boolean => model.operations.includes(operation)
   return [
     ...(has("read") ? [listTool(model), getTool(model)] : []),

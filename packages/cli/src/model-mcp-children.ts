@@ -7,35 +7,63 @@
  */
 import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { columnNameOf } from "./augmentation-generator.js"
+import { operationsOf } from "./mcp-app-manifest.js"
 import { keepsDrafts } from "./model-versioning.js"
+import { CHILD_OPERATIONS, MAX_CHILDREN, type ChildOperation } from "@supatype/shared"
 import type { McpOperationName, ParsedMcpChild } from "./model-mcp.js"
-import type { McpChildOperationName } from "./schema-ast-v2.js"
-
-/** What a parent's tools may do to children, in the order they are listed. */
-export const CHILD_OPERATIONS = ["create", "update", "delete"] as const
-
-/** Most children of one relation in one call: the default and the ceiling. */
-export const MAX_CHILDREN = 50
+import type { ModelMcpChildAst } from "./schema-ast-v2.js"
 
 type Meta = Record<string, unknown>
 
-function isChildOperation(name: string): name is McpChildOperationName {
+function isChildOperation(name: string): name is ChildOperation {
   return (CHILD_OPERATIONS as readonly string[]).includes(name)
 }
 
-function assertOpsAreReadable(model: string, relation: string, ops: readonly string[] | undefined): McpChildOperationName[] {
+/**
+ * The names a setting lists, every one of them in `allowed`. Refuses an empty list and the first name
+ * that is not allowed. `where` opens the message, `kind` names what the entries are, and `consequence`
+ * says what an empty list would mean.
+ */
+export function assertNamesFrom<T extends string>(
+  where: string,
+  listed: readonly string[],
+  allowed: readonly T[],
+  wording: { kind: string; consequence?: string },
+): T[] {
+  const isAllowed = (name: string): name is T => (allowed as readonly string[]).includes(name)
+  if (listed.length === 0) {
+    throw new Error(`${where} lists no operation${wording.consequence ?? ""}. List at least one of ${allowed.join(", ")}.`)
+  }
+  const unknown = listed.find((name) => !isAllowed(name))
+  if (unknown !== undefined) {
+    const article = /^[aeiou]/.test(wording.kind) ? "an" : "a"
+    throw new Error(`${where} names "${unknown}", which is not ${article} ${wording.kind} (${allowed.join(", ")}).`)
+  }
+  return listed.filter(isAllowed)
+}
+
+/**
+ * One `mcp.children` entry as declared, read from a raw AST object or a parsed one: the ops it names
+ * that are child operations, and `max` and `via` only when written. The one place these are read.
+ */
+export function readChild(declared: unknown): ModelMcpChildAst {
+  const entry = objectAt(declared) ?? {}
+  const ops = entry["ops"]
+  const max = entry["max"]
+  const via = entry["via"]
+  return {
+    ops: Array.isArray(ops) ? ops.filter((op): op is ChildOperation => typeof op === "string" && isChildOperation(op)) : [],
+    ...(typeof max === "number" && { max }),
+    ...(typeof via === "string" && { via }),
+  }
+}
+
+function assertOpsAreReadable(model: string, relation: string, ops: readonly string[] | undefined): ChildOperation[] {
   const setting = `\`mcp.children.${relation}`
   if (ops === undefined) {
     throw new Error(`Model "${model}": ${setting}\` needs \`ops\`, a tuple of what the parent's tools may do to these children, such as ["create", "update"].`)
   }
-  if (ops.length === 0) {
-    throw new Error(`Model "${model}": ${setting}.ops\` lists no operation. List at least one of ${CHILD_OPERATIONS.join(", ")}.`)
-  }
-  const unknown = ops.find((name) => !isChildOperation(name))
-  if (unknown !== undefined) {
-    throw new Error(`Model "${model}": ${setting}.ops\` names "${unknown}", which is not a child operation (${CHILD_OPERATIONS.join(", ")}).`)
-  }
-  return ops.filter(isChildOperation)
+  return assertNamesFrom(`Model "${model}": ${setting}.ops\``, ops, CHILD_OPERATIONS, { kind: "child operation" })
 }
 
 function assertMaxIsInRange(model: string, relation: string, max: number | undefined): void {
@@ -129,14 +157,14 @@ function pickBackReference(parent: string, relation: string, child: Meta, via: s
   return candidates[0] ?? ""
 }
 
-function assertChildExposes(parent: string, relation: string, child: Meta, ops: readonly McpChildOperationName[]): void {
+function assertChildExposes(parent: string, relation: string, child: Meta, ops: readonly ChildOperation[]): void {
   const where = `Model "${parent}": \`mcp.children.${relation}\``
   const childName = modelNameOf(child)
   const mcp = mcpOf(child)
   if (mcp === undefined) {
     throw new Error(`${where} writes "${childName}", which has no \`mcp\` block. Give it one that exposes ${ops.join(", ")}.`)
   }
-  const exposed = Array.isArray(mcp["expose"]) ? mcp["expose"] : []
+  const exposed: readonly string[] = operationsOf(mcp)
   const missing = ops.filter((op) => !exposed.includes(op))
   if (missing.length > 0) {
     throw new Error(`${where} lists ${missing.join(", ")}, but "${childName}" does not expose them in \`mcp.expose\`. Expose them there or drop them from \`ops\`.`)
@@ -167,9 +195,8 @@ function assertRelationIsServable(models: readonly Meta[], parent: Meta, relatio
   const target = assertIsHasMany(parent, relation)
   const child = models.find((model) => modelNameOf(model) === target)
   if (child === undefined) throw new Error(`Model "${name}": \`mcp.children.${relation}\` points at "${target}", which is not a model of the schema.`)
-  const via = typeof declared["via"] === "string" ? declared["via"] : undefined
+  const { ops, via } = readChild(declared)
   pickBackReference(name, relation, child, via)
-  const ops = Array.isArray(declared["ops"]) ? declared["ops"].filter((op): op is McpChildOperationName => typeof op === "string" && isChildOperation(op)) : []
   assertChildExposes(name, relation, child, ops)
   assertChildKeepsNoDrafts(name, relation, child)
 }

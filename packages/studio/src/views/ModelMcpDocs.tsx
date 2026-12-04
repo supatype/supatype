@@ -1,5 +1,5 @@
-import React from "react"
-import { childRelations, modelMcpTools, type AppMcpTool, type ChildRelationDoc } from "@supatype/shared/mcp-app-tools"
+import React, { useMemo } from "react"
+import { childRelations, confirmsChildDeletes, modelMcpTools, type AppMcpTool, type NestedRelation } from "@supatype/shared/mcp-app-tools"
 import type { ModelConfig } from "../config.js"
 import { useMcpConfig } from "../hooks/useMcpConfig.js"
 import { Badge, Button, Card, LoadingSettingsCard, Table, Td, Th } from "../components/ui.js"
@@ -26,7 +26,7 @@ function NoKeyNotice(): React.ReactElement {
 }
 
 /** The relations a model's create and update tools write children through: what each one is, may do, and how far it reaches. */
-function ChildrenCard({ relations }: { relations: ChildRelationDoc[] }): React.ReactElement | null {
+function ChildrenCard({ relations }: { relations: NestedRelation[] }): React.ReactElement | null {
   if (relations.length === 0) return null
   return (
     <Card className="overflow-x-auto">
@@ -45,9 +45,9 @@ function ChildrenCard({ relations }: { relations: ChildRelationDoc[] }): React.R
         </thead>
         <tbody>
           {relations.map((relation) => (
-            <tr key={relation.field} className="border-b border-border last:border-0">
-              <Td><code className="font-mono text-xs">{relation.field}</code></Td>
-              <Td>{relation.childModel}</Td>
+            <tr key={relation.child.field} className="border-b border-border last:border-0">
+              <Td><code className="font-mono text-xs">{relation.child.field}</code></Td>
+              <Td>{relation.model.model}</Td>
               <Td className="space-x-1">{relation.ops.map((op) => <Badge key={op} variant="blue">{op}</Badge>)}</Td>
               <Td>{relation.max}</Td>
             </tr>
@@ -55,9 +55,9 @@ function ChildrenCard({ relations }: { relations: ChildRelationDoc[] }): React.R
         </tbody>
       </Table>
       {relations.map((relation) => (
-        <p key={relation.field} className="px-4 pb-2 text-xs text-muted-foreground">
-          {relation.field}: the link to the parent ({relation.foreignKey.join(", ")}) is filled in for you, so it is never sent.
-          {relation.confirmsDeletes ? " Deleting these children asks first, because the child model confirms deletes." : ""}
+        <p key={relation.child.field} className="px-4 pb-2 text-xs text-muted-foreground">
+          {relation.child.field}: the link to the parent ({relation.child.foreign_key.join(", ")}) is filled in for you, so it is never sent.
+          {confirmsChildDeletes(relation) ? " Deleting these children asks first, because the child model confirms deletes." : ""}
         </p>
       ))}
     </Card>
@@ -65,13 +65,14 @@ function ChildrenCard({ relations }: { relations: ChildRelationDoc[] }): React.R
 }
 
 function ToolList({ entry, models, disabled }: { entry: McpModelEntry; models: McpModelEntry[]; disabled: DisabledOperations }): React.ReactElement {
-  const model = completeModel(entry)
-  const all = models.map(completeModel)
-  const tools = modelMcpTools(model, all)
+  const model = useMemo(() => completeModel(entry), [entry])
+  const all = useMemo(() => models.map(completeModel), [models])
+  const relations = useMemo(() => childRelations(model, all), [model, all])
+  const tools = useMemo(() => modelMcpTools(model, all, relations), [model, all, relations])
   return (
     <>
       {model.key.length === 0 ? <NoKeyNotice /> : null}
-      <ChildrenCard relations={childRelations(model, all)} />
+      <ChildrenCard relations={relations} />
       {tools.map((tool) => (
         <ToolCard key={tool.name} tool={tool} off={operationsOf(tool, model.tool_prefix).some((op) => isOperationOff(disabled, model.model, op))} />
       ))}
