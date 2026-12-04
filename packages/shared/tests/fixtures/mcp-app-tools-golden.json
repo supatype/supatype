@@ -419,6 +419,1034 @@
     }
   },
   {
+    "name": "interface_list",
+    "description": "List Interface records you can see, filtered, ordered and paged (limit 1 to 100). A data interface the user designs",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "name": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            }
+          },
+          "additionalProperties": false,
+          "description": "field to filter on, as <operator>.<value>. Filters are combined with AND"
+        },
+        "order": {
+          "type": "string",
+          "description": "a field name with an optional .asc or .desc"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "records to return, 1 to 100. Default 20"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "records to skip, for paging"
+        },
+        "cursor": {
+          "type": "string",
+          "description": "nextCursor from the previous answer, to get the records after it. Not with offset. Valid for 15 minutes, with the same filter and order"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "records"
+      ],
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "count": {
+          "type": "integer",
+          "description": "records matching the filter, ignoring limit and offset"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "pass as cursor for the next page, null when there is no more or the list cannot be continued with a cursor. Absent when the call used offset"
+        },
+        "order": {
+          "type": "string",
+          "description": "the order used, given when the call named none"
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "true when records were left off to fit the size cap"
+        },
+        "note": {
+          "type": "string",
+          "description": "present when the answer was cut or cannot be continued with a cursor"
+        }
+      }
+    }
+  },
+  {
+    "name": "interface_get",
+    "description": "Get one Interface record by its key. A data interface the user designs",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "record"
+      ],
+      "properties": {
+        "record": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  {
+    "name": "interface_create",
+    "description": "Create a Interface record. A data interface the user designs",
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "money",
+                  "date"
+                ],
+                "description": "the kind of value"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 20,
+          "description": "InterfaceField records to create together with this record, at most 20. All or nothing with the record. The link to the parent (interface_id) is filled in for you, so do not send it."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "interface_update",
+    "description": "Change fields of one Interface record by its key. Give the key and at least one field. A data interface the user designs",
+    "annotations": {
+      "idempotentHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        },
+        "name": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "object",
+          "properties": {
+            "create": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "number",
+                      "money",
+                      "date"
+                    ],
+                    "description": "the kind of value"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 20,
+              "description": "records to create under this one"
+            },
+            "update": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "the record's key"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "number",
+                      "money",
+                      "date"
+                    ],
+                    "description": "the kind of value"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 20,
+              "description": "records to change: each with its key and the fields to change"
+            },
+            "delete": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "the record's key"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 20,
+              "description": "records to delete: each with its key only"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Changes to the InterfaceField records of this record, in one transaction with the rest of this call and at most 20 in all. A record you do not list is left as it is: nothing is deleted by leaving it out. A key must belong to this record. The link to the parent (interface_id) is filled in for you, so do not send it."
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "true to confirm: deleting cannot be undone. Leave it out and a client that can ask the person will ask them"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "interface_field_list",
+    "description": "List InterfaceField records you can see, filtered, ordered and paged (limit 1 to 100). One field of an interface",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "interface_id": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "name": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "type": {
+              "type": "string",
+              "description": "the kind of value. <operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            }
+          },
+          "additionalProperties": false,
+          "description": "field to filter on, as <operator>.<value>. Filters are combined with AND"
+        },
+        "order": {
+          "type": "string",
+          "description": "a field name with an optional .asc or .desc"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "records to return, 1 to 100. Default 20"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "records to skip, for paging"
+        },
+        "cursor": {
+          "type": "string",
+          "description": "nextCursor from the previous answer, to get the records after it. Not with offset. Valid for 15 minutes, with the same filter and order"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "records"
+      ],
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "interface_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "text",
+                  "number",
+                  "money",
+                  "date",
+                  null
+                ],
+                "description": "the kind of value"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "count": {
+          "type": "integer",
+          "description": "records matching the filter, ignoring limit and offset"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "pass as cursor for the next page, null when there is no more or the list cannot be continued with a cursor. Absent when the call used offset"
+        },
+        "order": {
+          "type": "string",
+          "description": "the order used, given when the call named none"
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "true when records were left off to fit the size cap"
+        },
+        "note": {
+          "type": "string",
+          "description": "present when the answer was cut or cannot be continued with a cursor"
+        }
+      }
+    }
+  },
+  {
+    "name": "interface_field_get",
+    "description": "Get one InterfaceField record by its key. One field of an interface",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "record"
+      ],
+      "properties": {
+        "record": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "interface_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "text",
+                "number",
+                "money",
+                "date",
+                null
+              ],
+              "description": "the kind of value"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  {
+    "name": "interface_field_create",
+    "description": "Create a InterfaceField record. One field of an interface",
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "interface_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "number",
+            "money",
+            "date"
+          ],
+          "description": "the kind of value"
+        }
+      },
+      "required": [
+        "interface_id",
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "interface_field_update",
+    "description": "Change fields of one InterfaceField record by its key. Give the key and at least one field. One field of an interface",
+    "annotations": {
+      "idempotentHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        },
+        "interface_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "number",
+            "money",
+            "date"
+          ],
+          "description": "the kind of value"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "interface_field_delete",
+    "description": "Delete one InterfaceField record by its key. This cannot be undone. One field of an interface",
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "true to confirm: deleting cannot be undone. Leave it out and a client that can ask the person will ask them"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "folder_list",
+    "description": "List Folder records you can see, filtered, ordered and paged (limit 1 to 100). A folder of notes",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "title": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            }
+          },
+          "additionalProperties": false,
+          "description": "field to filter on, as <operator>.<value>. Filters are combined with AND"
+        },
+        "order": {
+          "type": "string",
+          "description": "a field name with an optional .asc or .desc"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "records to return, 1 to 100. Default 20"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "records to skip, for paging"
+        },
+        "cursor": {
+          "type": "string",
+          "description": "nextCursor from the previous answer, to get the records after it. Not with offset. Valid for 15 minutes, with the same filter and order"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "records"
+      ],
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "count": {
+          "type": "integer",
+          "description": "records matching the filter, ignoring limit and offset"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "pass as cursor for the next page, null when there is no more or the list cannot be continued with a cursor. Absent when the call used offset"
+        },
+        "order": {
+          "type": "string",
+          "description": "the order used, given when the call named none"
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "true when records were left off to fit the size cap"
+        },
+        "note": {
+          "type": "string",
+          "description": "present when the answer was cut or cannot be continued with a cursor"
+        }
+      }
+    }
+  },
+  {
+    "name": "folder_get",
+    "description": "Get one Folder record by its key. A folder of notes",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "record"
+      ],
+      "properties": {
+        "record": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  {
+    "name": "folder_update",
+    "description": "Change fields of one Folder record by its key. Give the key and at least one field. A folder of notes",
+    "annotations": {
+      "idempotentHint": true,
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        },
+        "title": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "object",
+          "properties": {
+            "update": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "the record's key"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 50,
+              "description": "records to change: each with its key and the fields to change"
+            },
+            "delete": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "the record's key"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 50,
+              "description": "records to delete: each with its key only"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Changes to the Note records of this record, in one transaction with the rest of this call and at most 50 in all. A record you do not list is left as it is: nothing is deleted by leaving it out. A key must belong to this record. The link to the parent (folder_id) is filled in for you, so do not send it."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "note_list",
+    "description": "List Note records you can see, filtered, ordered and paged (limit 1 to 100). A note in a folder",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "folder_id": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            },
+            "body": {
+              "type": "string",
+              "description": "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+            }
+          },
+          "additionalProperties": false,
+          "description": "field to filter on, as <operator>.<value>. Filters are combined with AND"
+        },
+        "order": {
+          "type": "string",
+          "description": "a field name with an optional .asc or .desc"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "records to return, 1 to 100. Default 20"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "records to skip, for paging"
+        },
+        "cursor": {
+          "type": "string",
+          "description": "nextCursor from the previous answer, to get the records after it. Not with offset. Valid for 15 minutes, with the same filter and order"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "records"
+      ],
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "folder_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "body": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "count": {
+          "type": "integer",
+          "description": "records matching the filter, ignoring limit and offset"
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "pass as cursor for the next page, null when there is no more or the list cannot be continued with a cursor. Absent when the call used offset"
+        },
+        "order": {
+          "type": "string",
+          "description": "the order used, given when the call named none"
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "true when records were left off to fit the size cap"
+        },
+        "note": {
+          "type": "string",
+          "description": "present when the answer was cut or cannot be continued with a cursor"
+        }
+      }
+    }
+  },
+  {
+    "name": "note_get",
+    "description": "Get one Note record by its key. A note in a folder",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [
+        "record"
+      ],
+      "properties": {
+        "record": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "folder_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "body": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  {
+    "name": "note_update",
+    "description": "Change fields of one Note record by its key. Give the key and at least one field. A note in a folder",
+    "annotations": {
+      "idempotentHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        },
+        "folder_id": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "note_delete",
+    "description": "Delete one Note record by its key. This cannot be undone. A note in a folder",
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the record's key"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "summarise_week",
     "description": "Summarise the signed-in user's tasks finished in the last seven days",
     "annotations": {

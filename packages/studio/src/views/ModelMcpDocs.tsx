@@ -1,8 +1,8 @@
 import React from "react"
-import { appMcpTools, type AppMcpTool } from "@supatype/shared/mcp-app-tools"
+import { childRelations, modelMcpTools, type AppMcpTool, type ChildRelationDoc } from "@supatype/shared/mcp-app-tools"
 import type { ModelConfig } from "../config.js"
 import { useMcpConfig } from "../hooks/useMcpConfig.js"
-import { Button, Card, LoadingSettingsCard } from "../components/ui.js"
+import { Badge, Button, Card, LoadingSettingsCard, Table, Td, Th } from "../components/ui.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { completeModel, type McpModelEntry } from "../lib/app-mcp-model.js"
 import { isOperationOff, type DisabledOperations } from "../lib/app-mcp-config.js"
@@ -25,12 +25,53 @@ function NoKeyNotice(): React.ReactElement {
   )
 }
 
-function ToolList({ entry, disabled }: { entry: McpModelEntry; disabled: DisabledOperations }): React.ReactElement {
+/** The relations a model's create and update tools write children through: what each one is, may do, and how far it reaches. */
+function ChildrenCard({ relations }: { relations: ChildRelationDoc[] }): React.ReactElement | null {
+  if (relations.length === 0) return null
+  return (
+    <Card className="overflow-x-auto">
+      <h2 className="px-4 pt-3 text-sm font-semibold">Children</h2>
+      <p className="px-4 pt-1 text-xs text-muted-foreground">
+        The create and update tools can write these records together with this one, in one transaction.
+      </p>
+      <Table>
+        <thead>
+          <tr className="border-b border-border">
+            <Th>Relation</Th>
+            <Th>Child model</Th>
+            <Th>Operations</Th>
+            <Th>Most per call</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {relations.map((relation) => (
+            <tr key={relation.field} className="border-b border-border last:border-0">
+              <Td><code className="font-mono text-xs">{relation.field}</code></Td>
+              <Td>{relation.childModel}</Td>
+              <Td className="space-x-1">{relation.ops.map((op) => <Badge key={op} variant="blue">{op}</Badge>)}</Td>
+              <Td>{relation.max}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      {relations.map((relation) => (
+        <p key={relation.field} className="px-4 pb-2 text-xs text-muted-foreground">
+          {relation.field}: the link to the parent ({relation.foreignKey.join(", ")}) is filled in for you, so it is never sent.
+          {relation.confirmsDeletes ? " Deleting these children asks first, because the child model confirms deletes." : ""}
+        </p>
+      ))}
+    </Card>
+  )
+}
+
+function ToolList({ entry, models, disabled }: { entry: McpModelEntry; models: McpModelEntry[]; disabled: DisabledOperations }): React.ReactElement {
   const model = completeModel(entry)
-  const tools = appMcpTools({ models: [model] }).filter((tool) => tool.name !== "whoami")
+  const all = models.map(completeModel)
+  const tools = modelMcpTools(model, all)
   return (
     <>
       {model.key.length === 0 ? <NoKeyNotice /> : null}
+      <ChildrenCard relations={childRelations(model, all)} />
       {tools.map((tool) => (
         <ToolCard key={tool.name} tool={tool} off={operationsOf(tool, model.tool_prefix).some((op) => isOperationOff(disabled, model.model, op))} />
       ))}
@@ -65,7 +106,7 @@ export function ModelMcpDocs({ model }: { model: ModelConfig }): React.ReactElem
           This model has no <code className="font-mono">mcp</code> block, so the app MCP serves no tools for it.
         </Card>
       ) : null}
-      {state.config !== null && entry !== undefined ? <ToolList entry={entry} disabled={state.config.disabled_operations} /> : null}
+      {state.config !== null && entry !== undefined ? <ToolList entry={entry} models={state.config.models} disabled={state.config.disabled_operations} /> : null}
     </div>
   )
 }

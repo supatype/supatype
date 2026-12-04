@@ -150,3 +150,53 @@ describe("the model's app MCP tab", () => {
     expect(card("task_create")?.textContent).not.toContain("Switched off")
   })
 })
+
+describe("the children of a model", () => {
+  const STEP_FIELDS = [
+    { name: "id", type: "uuid", readable: true, writable: false, required: false, enum: null, description: null },
+    { name: "task_id", type: "uuid", readable: true, writable: true, required: true, enum: null, description: null },
+    { name: "title", type: "text", readable: true, writable: true, required: true, enum: null, description: null },
+  ]
+  const STEP = { model: "Step", table: "step", tool_prefix: "step", key: ["id"], description: "One step", operations: ["read", "create", "update", "delete"], fields: STEP_FIELDS, versions: false }
+  const PARENT = {
+    ...TASK,
+    operations: ["read", "create", "update"],
+    children: [{ field: "steps", table: "step", schema: "public", foreign_key: ["task_id"], references: ["id"], ops: ["create", "update", "delete"], max: 12 }],
+  }
+  const rowOf = (): string => [...container.querySelectorAll("tr")].find((r) => r.textContent?.includes("steps"))?.textContent ?? ""
+
+  it("lists each relation with its child model, ops and most records", async () => {
+    await render(config({ models: [PARENT, STEP] }))
+    expect(text()).toContain("Children")
+    const row = rowOf()
+    expect(row).toContain("Step")
+    for (const op of ["create", "update", "delete"]) expect(row).toContain(op)
+    expect(row).toContain("12")
+  })
+
+  it("says the link to the parent is filled in, and that deletes ask first when the child confirms them", async () => {
+    await render(config({ models: [PARENT, STEP] }))
+    expect(text()).toContain("The link to the parent (task_id) is filled in for you")
+    expect(text()).toContain("asks first")
+  })
+
+  it("does not say deletes ask first when the child does not confirm them", async () => {
+    await render(config({ models: [PARENT, { ...STEP, confirm_delete: false }] }))
+    expect(text()).not.toContain("asks first")
+  })
+
+  it("gives the create and update tools their children arguments", async () => {
+    await render(config({ models: [PARENT, STEP] }))
+    expect(text()).toContain("steps.create[].title")
+  })
+
+  it("shows nothing for a model with no children, or whose child is not exposed", async () => {
+    await render(config())
+    expect(text()).not.toContain("Children")
+    await act(async () => root!.unmount())
+    root = null
+    container.remove()
+    await render(config({ models: [PARENT] }))
+    expect(text()).not.toContain("Children")
+  })
+})
