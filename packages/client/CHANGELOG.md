@@ -23,6 +23,10 @@
   client, so it can read the table: its rows are seeded by a read after each join and re-join and kept by
   upsert on a key (the `key` option, default `id`), so the Vue, Solid and Svelte `useSubscription` /
   `createSubscription` hold rows that existed before subscribing and recover from a drop.
+* **realtime:** `onChangesSkipped(callback)` on a channel. A realtime service that could not read
+  some changes from the database moves past them and says so with a `changes_skipped` notice; the
+  callback is where the app reads its data again. The channel stays `SUBSCRIBED`. A service that
+  does not announce `changes_skipped` never calls it.
 * **realtime:** `channel(name, { private: true })` asserts that a channel is guarded by a schema
   `Channel` declaration. The join carries `private: true`. The server enforces declarations whether
   or not it is set; the option makes a name no declaration matches a refused join (a typo fails at

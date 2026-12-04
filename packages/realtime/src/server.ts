@@ -35,6 +35,7 @@ import { TOKEN_EXPIRED_CLOSE, TokenExpiry } from "./token-expiry.js"
 import { AdminServer } from "./admin/server.js"
 import { Tap, type ChangeRecord } from "./admin/tap.js"
 import type { BroadcastInput } from "./admin/broadcast.js"
+import { CHANGES_SKIPPED } from "./types.js"
 import type {
   ClientMessage,
   ServerMessage,
@@ -80,7 +81,7 @@ function withRef(ref: string | undefined): { ref?: string } {
 }
 
 /** What this server announces on a socket's first frame. */
-const SERVER_FEATURES = ["private_channels"]
+const SERVER_FEATURES = ["private_channels", CHANGES_SKIPPED]
 
 /** What the database said about a join: why it is refused, and the WAL position it starts at. */
 interface JoinCheck {
@@ -257,6 +258,7 @@ export class RealtimeServer {
     // Returned, not fired and forgotten: the listener waits for a page of deliveries before it reads
     // the next, so a transaction of 100,000 rows is not 100,000 deliveries in flight at once.
     this.replication.onChange((change) => this.dispatchChange(change))
+    this.replication.onChangesSkipped(() => this.announceSkippedChanges())
     // A push can add, change or remove a field rule, and those are read from security
     // labels and cached, as are table shapes (keys, columns, predicates). Re-read them rather
     // than wait out the TTL, so a newly restricted column stops being broadcast at the push
@@ -850,6 +852,28 @@ export class RealtimeServer {
   }
 
   // ─── WAL change processing ──────────────────────────────────────────────
+
+  /**
+   * Tell every channel that receives row changes that some were skipped.
+   *
+   * The slot carries the whole database and what was skipped was never decoded, so which tables it
+   * touched is not known: every such channel is told, once each. It is a notice with status `ok`,
+   * not a refusal. The channel is still joined, and a client that predates the code ignores it.
+   */
+  private announceSkippedChanges(): void {
+    for (const [, client] of this.channels.entries()) {
+      for (const subscription of client.subscriptions.values()) {
+        if (subscription.withoutRows) continue
+        this.send(client.ws, {
+          type: "system",
+          status: "ok",
+          code: CHANGES_SKIPPED,
+          message: "changes were skipped and were not delivered; read the data again",
+          channel: subscription.channel,
+        })
+      }
+    }
+  }
 
   /**
    * Deliver one WAL change to every subscriber allowed to see it.

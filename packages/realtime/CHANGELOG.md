@@ -28,6 +28,12 @@
 * The first frame of a socket carries `features: ["private_channels"]` so a client can tell this server
   from one that ignores the flag. A shared (multi-tenant) instance does not enforce channel rules and
   refuses a join opened as private.
+* **Subscribers are told when changes were skipped.** When the slot is moved past a read that kept
+  failing, every channel that receives row changes is sent one `system` frame with status `ok`, the
+  code `changes_skipped` and its `channel`, so a client can read its data again. It is not a
+  refusal and the channel stays joined; a client that predates the code ignores the frame. The first
+  frame of a socket lists `changes_skipped` in `features`. What was skipped was never decoded, so
+  every such channel is told, whichever tables the skipped changes touched.
 
 ### Bug Fixes
 
@@ -42,8 +48,8 @@
 * **A read that keeps failing is given up on.** A failed read is retried after 1 second, then 2, and
   after 3 failures at the same slot position the slot is moved past everything waiting in it. The
   range is logged, and `ReplicationListener.onChangesSkipped` reports it. Subscribers do not receive
-  the skipped changes and are not yet told, so a role with a small `temp_file_limit` still loses a
-  transaction too large for it, where before it lost the database.
+  the skipped changes, so a role with a small `temp_file_limit` still loses a transaction too large
+  for it, where before it lost the database. They are told: see `changes_skipped` under Features.
 * **postgres_changes:** a NULL column of a deleted or replaced row arrives as `null` in `old`, where
   it was left out.
 * **postgres_changes:** `commitTimestamp` is ISO 8601, like the row's own `timestamptz` columns. It

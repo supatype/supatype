@@ -157,15 +157,23 @@ export interface BroadcastEventMessage {
   payload: Record<string, unknown>
 }
 
+/**
+ * The code of the notice sent to a channel when changes on it were skipped: the slot was moved past
+ * a read that kept failing, so rows the client holds may be stale and it should read them again.
+ * Also the name of the feature a server that sends it announces.
+ */
+export const CHANGES_SKIPPED = "changes_skipped"
+
 export interface SystemMessage {
   type: "system"
   status: "ok" | "error"
   message: string
   /**
    * On a refusal or a withdrawal: why, as a fixed code a client acts on (`refusal-codes.ts`). The
-   * sentence in `message` is for people and may change; this does not.
+   * sentence in `message` is for people and may change; this does not. With status `ok` it is a
+   * notice (`CHANGES_SKIPPED`): something the client should know about a channel it still holds.
    */
-  code?: RefusalCode | undefined
+  code?: RefusalCode | typeof CHANGES_SKIPPED | undefined
   /** The `ref` of the request this replies to, when that request carried one. */
   ref?: string | undefined
   /**
