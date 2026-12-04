@@ -3,6 +3,53 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.15.0 (2026-12-04)
+
+Ships with schema engine v0.13.0, server v2.10.0 and Postgres 17.2.19.
+
+### Features
+
+* **functions:** the functions worker can limit each call. `SUPATYPE_FUNCTION_TIMEOUT_MS` is a
+  deadline for the whole call and `SUPATYPE_FUNCTION_FIRST_BYTE_MS` for returning the response;
+  a call past either answers 504 `function_timeout`. `FUNCTIONS_HEAP_MB` caps the worker's heap.
+  `GET /_health` is answered by the worker itself and is reserved, for a liveness probe. Every
+  limit is off unless its variable is set, so a self-hosted stack is unchanged.
+* **functions:** with `SUPATYPE_FUNCTION_MEMORY_MB`, `SUPATYPE_FUNCTION_CPU_SOFT_MS` or
+  `SUPATYPE_FUNCTION_CPU_HARD_MS` set, each function runs in an isolate of its own, so one
+  function that runs out of memory or spins no longer takes the others down. A call stopped by a
+  limit answers 546 `worker_limit` with the reason, `memory` or `cpu`.
+* **client:** `FunctionErrorCodes.FUNCTION_TIMEOUT` and `FunctionErrorCodes.WORKER_LIMIT`.
+* **realtime:** subscribers are told when changes were skipped. The service sends each channel
+  that receives row changes a `changes_skipped` notice, and the client hands it to
+  `onChangesSkipped(callback)` on the channel, where an app reads its data again. The channel
+  stays `SUBSCRIBED`. The Vue, Solid and Svelte `useSubscription` and `createSubscription` read
+  their table again without app code, and React's `useSubscription` takes an `onChangesSkipped`
+  option.
+
+### Bug Fixes
+
+* **realtime:** a large transaction no longer takes the database down. One `UPDATE` of 103,000
+  rows on a table with `REPLICA IDENTITY FULL` could not be read inside the reading role's
+  `temp_file_limit`, the read was retried at the same position, and Postgres was killed for
+  memory. The replication slot is now read one row per change, 500 rows at a time. A read that
+  fails 3 times at the same position is given up on: the slot moves past what was waiting, the
+  range is logged, and subscribers get the notice above.
+* **realtime:** a NULL column of a deleted or replaced row arrives as `null` in `old`, where it
+  was left out.
+* **client:** an OAuth sign-in keeps the provider's tokens. The session has `providerToken` and
+  `providerRefreshToken`, and they stay on it through a token refresh and an MFA step-up. Before,
+  the client dropped both, so an app could not call the provider's API.
+* **push:** a push to a running self-host Compose stack restarts the functions worker when it
+  writes `hooks/_supatype/hooks.ts` or `functions/_supatype/mcp-tools.ts`. Before, a new hook
+  answered 503 and a new app MCP function tool answered "Module not found" until the worker was
+  restarted by hand.
+* **dev:** the file watch follows the folder `functions.path` names, where it only watched a
+  folder called `functions/`.
+* **self-host:** on Linux the server runs as the user who ran the CLI, so it can write the
+  project's `.supatype` folder. Before, for any user other than 1000 the app MCP switches answered
+  500 with "permission denied". Run as root, the server keeps the image's user and the CLI gives
+  it the folder.
+
 ## 0.14.1 (2026-12-03)
 
 Ships with schema engine v0.13.0, server v2.10.0 and Postgres 17.2.19.
