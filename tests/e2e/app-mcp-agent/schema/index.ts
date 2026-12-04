@@ -1,4 +1,4 @@
-import type { LoggedIn, McpTool, Model, Optional, Owner, Role, SupatypeAuthUserId, Unique, UUID } from "@supatype/types"
+import type { All, HasMany, LoggedIn, Literal, McpTool, Model, Neq, Optional, Owner, OwnerFrom, RelatedTo, Role, SupatypeAuthUserId, Unique, UUID } from "@supatype/types"
 
 /**
  * The model the app MCP agent test works on. Owner rules on every operation, a before hook that
@@ -137,5 +137,55 @@ export type Note = Model<{
     description: "A note that keeps drafts"
     expose: ["read", "create", "update"]
     toolPrefix: "note"
+  }
+}>
+
+/**
+ * A parent that agents write children through (`mcp.children`). The caller's own rows only. Its
+ * child, InterfaceField, confirms deletes, which is what makes `interface_update` ask.
+ */
+export type Interface = Model<{
+  id: UUID
+  owner_id: SupatypeAuthUserId
+  name: string
+  fields: HasMany<InterfaceField>
+}, {
+  access: {
+    read: Owner<"owner_id">
+    create: Owner<"owner_id">
+    update: Owner<"owner_id">
+    delete: Owner<"owner_id">
+  }
+  mcp: {
+    description: "A data interface the user designs"
+    expose: ["read", "create", "update"]
+    toolPrefix: "interface"
+    children: {
+      fields: { ops: ["create", "update", "delete"], max: 5 }
+    }
+  }
+}>
+
+/**
+ * One field of an interface. Its own rules judge every child write: it follows the parent's owner,
+ * and a field of type date is refused on create by this model's rule alone, whatever the parent
+ * allows. Deleting asks first (confirmDelete is on by default).
+ */
+export type InterfaceField = Model<{
+  id: UUID
+  interface: RelatedTo<Interface, { required: true, onDelete: "cascade" }>
+  name: string
+  type: "text" | "number" | "money" | "date"
+}, {
+  access: {
+    read: OwnerFrom<"interface">
+    create: All<[OwnerFrom<"interface">, Neq<"type", Literal<"date">>]>
+    update: OwnerFrom<"interface">
+    delete: OwnerFrom<"interface">
+  }
+  mcp: {
+    description: "One field of an interface"
+    expose: ["read", "create", "update", "delete"]
+    toolPrefix: "interface_field"
   }
 }>
