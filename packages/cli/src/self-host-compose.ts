@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chownSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { createInterface } from "node:readline"
 import { FUNCTIONS_WORKER_DRAIN_MS, FUNCTIONS_WORKER_STOP_GRACE_SECONDS, SERVICE_ROLE_ROUTES_FILE } from "@supatype/shared"
@@ -779,6 +779,64 @@ export interface SelfHostComposeOptions {
    * Unset, the db and the server are given SUPATYPE_KEYSPACE_PASSWORD from .env.
    */
   keyspacePasswordFile?: string
+  /**
+   * The `uid:gid` the server runs as, from {@link hostServerUser}. Unset, it runs as its image's own
+   * user (1000).
+   */
+  serverUser?: string
+}
+
+/** The image's own user, which the server runs as when no host user is given. */
+const SERVER_IMAGE_UID = 1000
+
+/** Who the CLI is running as, and on what, for {@link hostServerUser}. */
+export interface HostIdentity {
+  platform: NodeJS.Platform
+  uid: number | undefined
+  gid: number | undefined
+}
+
+function currentHostIdentity(): HostIdentity {
+  return { platform: process.platform, uid: process.getuid?.(), gid: process.getgid?.() }
+}
+
+/**
+ * The user the server should run as so it can write the project's .supatype folder: the app MCP
+ * switches (mcp-switch.json) and the cache settings (api-config.json) are its runtime state. Its
+ * image runs as 1000, and on a Linux host the folder belongs to whoever ran the CLI, so on any other
+ * user every write answered "permission denied". Running it as that user makes the files belong to
+ * the same person on both sides.
+ *
+ * Nothing on Windows and macOS, where Docker Desktop maps ownership across the bind mount itself.
+ * Nothing for root, so the server never runs as root: {@link giveServerStateToImageUser} hands the
+ * folder to the image's user instead.
+ */
+export function hostServerUser(host: HostIdentity = currentHostIdentity()): string | undefined {
+  if (host.platform !== "linux" || host.uid === undefined || host.gid === undefined) return undefined
+  if (host.uid === 0) return undefined
+  return `${host.uid}:${host.gid}`
+}
+
+/**
+ * For a CLI run as root on Linux, where the server keeps its image's user: the .supatype folder and
+ * the state files the server rewrites are given to that user, so it can write them. Root's own
+ * access is unchanged.
+ */
+function giveServerStateToImageUser(cwd: string, host: HostIdentity = currentHostIdentity()): void {
+  if (host.platform !== "linux" || host.uid !== 0) return
+  const dir = join(cwd, ".supatype")
+  for (const path of [dir, join(dir, "api-config.json"), join(dir, "mcp-switch.json")]) {
+    if (existsSync(path)) chownSync(path, SERVER_IMAGE_UID, SERVER_IMAGE_UID)
+  }
+}
+
+/** The server's `user:` line, when it runs as a host user. */
+function serverUserLine(serverUser: string | undefined): string {
+  if (serverUser === undefined) return ""
+  if (!/^\d+:\d+$/.test(serverUser)) throw new Error(`serverUser must be uid:gid, got "${serverUser}"`)
+  return `    # The host user, so the server can write its state in .supatype on a Linux host (hostServerUser).
+    user: "${serverUser}"
+`
 }
 
 /**
@@ -1408,7 +1466,7 @@ ${mounts.projectWritable}
 ${realtimeControlPlaneEnv}${dbDependency}
   server:
     image: ${serverImage}
-${LOGGING}
+${serverUserLine(options?.serverUser)}${LOGGING}
     # host.docker.internal is a Docker Desktop name. On Linux it does not resolve unless it is
     # mapped, so a project proxying the site or Studio to something on the host worked on macOS
     # and Windows and failed on Linux with nothing reaching the app. host-gateway is Docker's own
@@ -1851,11 +1909,13 @@ export function writeSelfHostCompose(
   assertBundledDbUser(cwd, config)
   const keyspacePasswordFile = composeKeyspacePasswordFile(cwd, config, options)
   const tier = resolveFieldMaskingTier(cwd, config, options)
+  const serverUser = options?.serverUser ?? hostServerUser()
   const resolved: SelfHostComposeOptions = {
     ...options,
     ...(tier !== undefined && { fieldMaskingTier: tier }),
     ...(keyspacePasswordFile !== undefined && { keyspacePasswordFile }),
     drafts: resolveDrafts(cwd, config, options),
+    ...(serverUser !== undefined && { serverUser }),
     functionsDatabase:
       options?.functionsDatabase ?? namesComposeDatabase(readEnvValue(cwd, "SUPATYPE_FUNCTIONS_DB_URL", "")),
   }
@@ -1878,6 +1938,7 @@ export function writeSelfHostCompose(
   // empty one is not scaffolded into (refreshFunctionsContext), so a project with no functions
   // still gets no function types.
   ensureComposeManifest(cwd, config)
+  giveServerStateToImageUser(cwd)
   const rendered = renderSelfHostCompose(config, cwd, resolved)
   // The server binds the functions directory writable, and a bind whose host path is missing is
   // refused when the stack starts. Created only after the render, which refuses a path outside the

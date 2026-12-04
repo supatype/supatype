@@ -18,8 +18,11 @@ export interface AppliedAstArtifacts {
   lines: string[]
   /** The row cache `.env` now asks for, when that changed; the caller says what it takes. */
   rowCache: "on" | "off" | null
-  /** Whether the hook handler types file was created or changed, which a running worker has not loaded. */
-  hooksModuleWritten: boolean
+  /**
+   * Whether the hook or MCP tool handler types file was created or changed. The functions worker
+   * loads both once, when it starts, so a running one has not seen the change.
+   */
+  workerModulesWritten: boolean
 }
 
 /**
@@ -51,5 +54,5 @@ export function writeAppliedAstArtifacts(
   // without a restart.
   if (syncManifestHooks(cwd, ast, config)) lines.push(HOOK_MAPS_WRITTEN)
   if (syncPublicEnv && syncManifestPublicEnv(cwd, config)) lines.push(PUBLIC_ENV_WRITTEN)
-  return { lines, rowCache: rowCacheEnv ? syncRowCacheEnv(cwd, ast) : null, hooksModuleWritten: hooksModule !== null }
+  return { lines, rowCache: rowCacheEnv ? syncRowCacheEnv(cwd, ast) : null, workerModulesWritten: hooksModule !== null || toolsModule !== null }
 }

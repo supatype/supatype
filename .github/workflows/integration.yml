@@ -1103,6 +1103,79 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # The app MCP, phase 3, driven by real MCP agents: OAuth sign in through the MCP SDK, the tool
+  # list and its hints, cursor paging, the runtime switch, limits, MCP API keys, a function tool,
+  # SQL tools, row rules and masks, bulk upsert, confirmation by input request (2026-07-28) and by
+  # `confirm`, the output cap and Role<admin>. The server, engine and Postgres are the
+  # release/images.json pins, which carry phase 3. The one step CI skips is the real Claude Code
+  # run (`claude -p`), which needs a signed-in CLI; it is on only with E2E_APP_MCP_CLAUDE=1.
+  app-mcp-agent-e2e:
+    name: app MCP agent (live stack)
+    needs: images
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      # See validation-e2e: built from source, so the embedded key is empty and the host engine
+      # download refuses without this.
+      SUPATYPE_RELEASE_PUBLIC_KEY: ${{ secrets.MINISIGN_PUBLIC_KEY }}
+      # A fallback taken here is a path this job did not test. Fail instead of limping.
+      SUPATYPE_STRICT: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pulls Docker Hub images through mirror.gcr.io, which no rate limit applies to. Needs no
+      # secrets, so it runs for forks too; restarts the daemon, so it comes before any container.
+      - name: Use the Docker Hub mirror
+        run: bash scripts/ci-docker-mirror.sh
+
+      # Continues anonymously when Docker Hub is unavailable; fails on rejected credentials.
+      - name: Log in to Docker Hub
+        if: env.DOCKERHUB_USERNAME != ''
+        run: bash scripts/ci-dockerhub-login.sh
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build TypeScript packages
+        run: pnpm build
+
+      - name: Use the pinned engine
+        uses: ./.github/actions/pinned-engine
+        with:
+          github-token: ${{ secrets.PRIVATE_REPO_TOKEN || github.token }}
+
+      # The functions worker serves the function tool and the model hooks, and the gateway strips
+      # the caller headers a function must not trust: both are this checkout's.
+      - name: Use this checkout's images
+        uses: ./.github/actions/load-images
+        with:
+          control-plane: ${{ needs.images.outputs.control-plane }}
+
+      - name: Run the app MCP agent e2e
+        run: bash tests/integration/scripts/app-mcp-agent-e2e.sh
+
+      - name: Upload stack logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-mcp-agent-e2e-logs
+          path: |
+            tests/e2e/app-mcp-agent/.supatype/
+            tests/e2e/app-mcp-agent/*.log
+          if-no-files-found: ignore
+          retention-days: 3
+
   blog-e2e:
     name: server-rendered app (live stack)
     # Both conditions hold now: the published worker serves `greet`, and the rendered compose maps

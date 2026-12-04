@@ -181,7 +181,13 @@ async function loadPush(over: Partial<SupatypeProjectConfig>) {
     })
   /** A save in a `dev` session, as dev pushes it: asked about drift and data loss, off a terminal. */
   const devSave = () =>
-    devPushConsentingToDrift((overwrite) => pushConsentingToDestructive((force) => once(force, overwrite), DEV_DESTRUCTIVE_POLICY), false)
+    devPushConsentingToDrift(
+      (overwrite) =>
+        pushConsentingToDestructive(async (force) => {
+          await once(force, overwrite)
+        }, DEV_DESTRUCTIVE_POLICY),
+      false,
+    )
   const noop = async () => undefined
   return {
     /** `supatype dev` starting: its first push, then whether dev carries on (false) or applied (true). */

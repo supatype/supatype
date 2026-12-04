@@ -33,6 +33,7 @@ import {
 import { assertMcpToolFunctions } from "./mcp-tools.js"
 import { rowCacheChangeNote } from "./model-cache.js"
 import { writeAppliedAstArtifacts } from "./applied-ast-artifacts.js"
+import { reloadHooksWorker } from "./hooks-worker-reload.js"
 import { anonKeyEnvUpdates } from "./commands/keys.js"
 import { devApiKeys } from "./dev-api-keys.js"
 import { warnUrlUnsafeComposePasswords } from "./url-safe-passwords.js"
@@ -45,7 +46,7 @@ import { recordStackFolder, refuseOtherFoldersStack } from "./stack-folder.js"
 import { endDevSession, showDevStep, startDevSession, withSavePushOutput } from "./dev-session.js"
 import { ensureDevApiConfig } from "./ensure-dev-api-config.js"
 import { cacheSeedingNotes } from "./api-config-cache.js"
-import { restartComposeFunctionsWorker, watchFunctionSources } from "./dev-functions-watch.js"
+import { restartComposeFunctionsWorker, watchFunctionSources, workerSourceDirs } from "./dev-functions-watch.js"
 import { watchDevSchema } from "./dev-schema-watch.js"
 import { offerToSaveShellDbPort } from "./db-port-offer.js"
 import { databaseUrlSyncMessage } from "./db-port.js"
@@ -751,14 +752,15 @@ let _composePushQueued = false
  * Regenerate everything derived from the schema once a push has applied it: the AST-derived files,
  * then the types and admin config from the engine. Never called for a push that was refused or
  * failed. The engine is the one `supatype generate` uses, the host program, with the project's
- * image only when that cannot be fetched (generated-files-engine.ts).
+ * image only when that cannot be fetched (generated-files-engine.ts). True when the handler types
+ * the functions worker loads were written.
  */
 async function refreshSchemaArtifacts(
   cwd: string,
   config: SupatypeProjectConfig,
   ast: unknown,
-): Promise<void> {
-  await writeAstDerivedArtifacts(cwd, config, ast)
+): Promise<boolean> {
+  const workerModulesWritten = await writeAstDerivedArtifacts(cwd, config, ast)
   // The client and augmentation need no engine, so no engine problem keeps them from being written.
   writeDevAstOutputs(cwd, ast, config, "")
   let choice: EngineChoice
@@ -766,15 +768,19 @@ async function refreshSchemaArtifacts(
     choice = await generatedFilesEngine(cwd, config)
   } catch (err) {
     degraded("No engine could write the admin config and types, so they were not refreshed", errorMessage(err))
-    return
+    return workerModulesWritten
   }
   await writeEngineArtifacts(cwd, config, ast, join(cwd, ".supatype", "admin-config.json"), choice.engine)
   // Said after writing, so SUPATYPE_STRICT fails the run with the files written and the true reason.
   if (choice.fellBack !== undefined) degraded(ENGINE_FALLBACK, choice.fellBack)
+  return workerModulesWritten
 }
 
-/** The files read straight off the applied AST, written whatever happens with the generator afterwards. */
-async function writeAstDerivedArtifacts(cwd: string, config: SupatypeProjectConfig, ast: unknown): Promise<void> {
+/**
+ * The files read straight off the applied AST, written whatever happens with the generator
+ * afterwards. True when the handler types the functions worker loads were among them.
+ */
+async function writeAstDerivedArtifacts(cwd: string, config: SupatypeProjectConfig, ast: unknown): Promise<boolean> {
   // Before the generator: these are read straight off the AST, so an applied push whose engine
   // cannot generate still leaves the server the right maps. The server watches this file, so a
   // hook or validator added to the schema takes effect without restarting the stack.
@@ -785,7 +791,7 @@ async function writeAstDerivedArtifacts(cwd: string, config: SupatypeProjectConf
   // validator silently not firing means a write the schema says is checked is accepted with a 201.
   // The row cache is written before the stack comes up, so a first run with a row cache declared
   // starts with it on rather than needing a second `supatype dev`.
-  const { lines, rowCache } = writeAppliedAstArtifacts(cwd, config, ast, { rowCacheEnv: true })
+  const { lines, rowCache, workerModulesWritten } = writeAppliedAstArtifacts(cwd, config, ast, { rowCacheEnv: true })
   for (const line of lines) console.log(`[supatype] ${line}`)
   if (rowCache !== null) {
     console.log(`[supatype] ${rowCacheChangeNote(rowCache)}`)
@@ -799,6 +805,7 @@ async function writeAstDerivedArtifacts(cwd: string, config: SupatypeProjectConf
   // and the only way to find out why was to open Studio and tick a box the schema had already
   // justified.
   for (const note of await cacheSeedingNotes(cwd, ast)) console.log(`[supatype] ${note}`)
+  return workerModulesWritten
 }
 
 /**
@@ -938,6 +945,8 @@ export interface ComposePushOptions {
  * upload to a field whose bucket was never created answered "Bucket not found". A refusal followed
  * by a forced push also wrote every file twice. Now a refused or failed push rewrites nothing, and
  * Studio and the code keep describing the schema that is live.
+ *
+ * True when the push wrote handler types the running functions worker has not loaded.
  */
 export async function runComposeSchemaPush(
   cwd: string,
@@ -946,7 +955,7 @@ export async function runComposeSchemaPush(
   schemaPath: string,
   composeProject: string,
   opts: ComposePushOptions = {},
-): Promise<void> {
+): Promise<boolean> {
   const { ast, astJson } = readSchemaToPush(schemaPath, cwd, config)
   _lastReadAst = astJson
   // Before the skip below: the schema-engine container reads the AST through its bind mount.
@@ -957,7 +966,7 @@ export async function runComposeSchemaPush(
   // save that pushes nothing otherwise ends on "pushing schema..." and looks like a hang.
   if (astJson === _lastPushedAst && _lastFailedAst === null) {
     console.log("[supatype] Schema unchanged since the last push, nothing to apply.")
-    return
+    return false
   }
   // Identity and generated columns, and realtime channels, only to an engine that reads them (the
   // override's binary is asked by `engineRequest`).
@@ -973,7 +982,7 @@ export async function runComposeSchemaPush(
   _lastPushedAst = astJson
   _lastFailedAst = null
   if (astRelatesToAuthUsers(ast)) await grantAuthSchemaAccess(paths, cwd, composeProject)
-  await refreshSchemaArtifacts(cwd, config, ast)
+  return refreshSchemaArtifacts(cwd, config, ast)
 }
 
 /**
@@ -1156,14 +1165,17 @@ async function runDevSchemaPush(
   const audit = opts.audit ?? (hasEngineOverride(config) ? [] : await composeAuditArgs(cwd, config))
   const once = (overwriteDrift: boolean) =>
     pushConsentingToDestructive(
-      (force) =>
-        runComposeSchemaPush(cwd, config, paths, schemaPath, composeProject, {
+      // Whether the worker's handler types changed is not needed here: dev's own file watch
+      // restarts the worker when they are written.
+      async (force) => {
+        await runComposeSchemaPush(cwd, config, paths, schemaPath, composeProject, {
           ...opts,
           audit,
           overwriteDrift,
           force,
           snapshotOptional: true,
-        }),
+        })
+      },
       DEV_DESTRUCTIVE_POLICY,
       consentDepsFromDiff(cwd, () => dockerDiff(cwd, config)),
     )
@@ -1552,14 +1564,14 @@ export async function pushSchemaDocker(
   if (!usesExternalDatabase(config)) await privatizeTableDefaults(paths, cwd, project)
   const schemaPath = schemaPathFromProject(config, cwd)
   const ast = withPublishing(loadSchemaAst(schemaPath, cwd), config)
-  await runComposeSchemaPush(cwd, config, paths, schemaPath, project, opts)
+  const workerModulesWritten = await runComposeSchemaPush(cwd, config, paths, schemaPath, project, opts)
   // `up -d` below recreates PostgREST when the tier changed its environment.
   await followRecordedTier(cwd, config, { recreate: false })
   if (running === undefined) {
     console.log("[supatype] Schema pushed. The local stack isn't running, so nothing else was started.")
     return false
   }
-  return bringUpAfterApply(() => bringPushedStackUp(cwd, config, stack, ast, devApiKeys(cwd)))
+  return bringUpAfterApply(() => bringPushedStackUp(cwd, config, { ...stack, workerModulesWritten }, ast, devApiKeys(cwd)))
 }
 
 /**
@@ -1637,14 +1649,15 @@ export async function provisionStartedStack(
 }
 
 /**
- * After a compose push: the rest of the stack up, then what the schema asks of it once it answers
+ * After a compose push: the rest of the stack up, the functions worker restarted onto handler types
+ * the push wrote, then what the schema asks of it once it answers
  * (buckets, the first admin), then REST, which is the last to catch up with the new schema. Answers
  * with the buckets the stack did not take, or null.
  */
 async function bringPushedStackUp(
   cwd: string,
   config: SupatypeProjectConfig,
-  stack: { paths: SelfHostComposePaths; project: string; gatewayPort: number; brand: DockerBrandOptions },
+  stack: { paths: SelfHostComposePaths; project: string; gatewayPort: number; brand: DockerBrandOptions; workerModulesWritten: boolean },
   ast: ExtractedSchemaAstV2,
   keys: { anonKey: string; serviceRoleKey: string },
 ): Promise<string | null> {
@@ -1652,6 +1665,8 @@ async function bringPushedStackUp(
   const upGateway = runDockerCompose(paths.composePath, [...COMPOSE_UP_DETACHED], cwd, project, { quiet: true, brand })
   // Thrown, not exited: the schema is applied by now (bringUpAfterApply).
   if (upGateway !== 0) throw new Error(`docker compose up exited with status ${upGateway}`)
+  // `up -d` leaves a running worker alone, and it loaded its handlers when it started (FF-11).
+  await reloadHooksWorker(cwd, config, stack, { baseUrl: loopbackBase(gatewayPort), anonKey: keys.anonKey })
   const left = await provisionStartedStack(cwd, config, { composePath: paths.composePath, project, gatewayPort }, ast, keys.serviceRoleKey)
 
   // Last, so the admin user and the buckets are not held up by it. `supatype dev` never comes
@@ -2023,7 +2038,12 @@ export async function runDevCompose(cwd: string, config: SupatypeProjectConfig, 
     })
     // The worker imports its handlers once; without this an edited function kept its old code.
     const worker = { composePath: paths.composePath, cwd, project, baseUrl: loopbackBase(kongPort), anonKey }
-    shutdownState.functionsWatcher = watchFunctionSources(cwd, () => restartComposeFunctionsWorker(worker))
+    shutdownState.functionsWatcher = watchFunctionSources(
+      cwd,
+      () => restartComposeFunctionsWorker(worker),
+      undefined,
+      workerSourceDirs(config, cwd),
+    )
   }
 
   // Until Ctrl+C or a signal: the shutdown hook takes the stack down and exits.
