@@ -115,3 +115,27 @@ export type SneakyWrite = McpTool<{
   readOnly: true
   sql: `select public.sneaky_write() as n`
 }>
+
+/**
+ * A model that keeps drafts. The live row changes only by publishing, so the app MCP must write it
+ * through the create_record and create_draft functions, not a plain INSERT or UPDATE.
+ */
+export type Note = Model<{
+  id: UUID
+  owner_id: SupatypeAuthUserId
+  title: string
+  body: Optional<string>
+}, {
+  access: {
+    read: Owner<"owner_id">
+    create: Owner<"owner_id">
+    update: Owner<"owner_id">
+    delete: Owner<"owner_id">
+  }
+  versions: { drafts: true, keep: 5 }
+  mcp: {
+    description: "A note that keeps drafts"
+    expose: ["read", "create", "update"]
+    toolPrefix: "note"
+  }
+}>

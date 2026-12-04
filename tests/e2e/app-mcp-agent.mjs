@@ -213,7 +213,7 @@ check("instructions reach the agent", (client.getInstructions() ?? "").includes(
 const { tools } = await client.listTools()
 const names = tools.map((t) => t.name).sort()
 const EXPECTED = [
-  "add_task", "admin_count", "sneaky_write", "task_bulk", "task_create", "task_delete", "task_dump", "task_get",
+  "add_task", "admin_count", "note_create", "note_get", "note_list", "note_update", "sneaky_write", "task_bulk", "task_create", "task_delete", "task_dump", "task_get",
   "task_list", "task_scores", "task_update", "tasks_by_status", "whoami",
 ]
 check("tools are the model's, the bulk tool, the custom tools and whoami", JSON.stringify(names) === JSON.stringify(EXPECTED), names)
@@ -257,6 +257,18 @@ const direct = await http("/functions/v1/add-task", { method: "POST", token: ali
 check("a direct call to the function with a plain session token is refused 403", direct.status === 403, `${direct.status} ${JSON.stringify(direct.json).slice(0, 200)}`)
 check("the refused direct call wrote nothing", count(`external_id = 'direct-${RUN}'`) === 0)
 
+// ---------------------------------------------------------------- 3b. a model that keeps drafts (N-T20)
+// The live row of a drafts model changes only by publishing: a plain INSERT with RETURNING is refused
+// when the read rule hides unpublished rows, and a plain UPDATE is refused by refuse_live_edit. The
+// tools must go through create_record and create_draft.
+const noteCreate = await call(client, "note_create", { title: `note-${RUN}`, body: "first" })
+check("note_create on a drafts model succeeds", !noteCreate.isError, noteCreate.structuredContent ?? said(noteCreate))
+const noteRows = () => sql(`select id, title, body from public.note where title = 'note-${RUN}'`)
+check("note_create wrote the record", noteRows().length === 1, noteRows())
+const noteId = noteRows()[0]?.[0]
+const noteUpdate = await call(client, "note_update", { id: noteId, title: `note-${RUN}`, body: "second" })
+check("note_update on a drafts model succeeds", !noteUpdate.isError, noteUpdate.structuredContent ?? said(noteUpdate))
+check("note_update saved a draft and left the live row alone", sql(`select count(*) from public.note_versions where record_id = '${noteId}' and status = 'draft' and data->>'body' = 'second'`)[0]?.[0] === "1" && noteRows()[0]?.[2] === "first", sql(`select * from public.note_versions where record_id = '${noteId}'`))
 // ---------------------------------------------------------------- 4. SQL tools
 const bobEmail = `bob-${RUN}@example.com`
 const bob = await userSession(bobEmail)
@@ -402,7 +414,7 @@ if (ro.secret) {
   const keyClient = new Client({ name: "key-agent", version: "1.0.0" })
   await keyClient.connect(new StreamableHTTPClientTransport(MCP, { requestInit: { headers: { authorization: `Bearer ${ro.secret}` } } }))
   const keyTools = await toolNames(keyClient)
-  check("a read-only key sees only read tools", JSON.stringify(keyTools) === JSON.stringify(["admin_count", "sneaky_write", "task_dump", "task_get", "task_list", "task_scores", "tasks_by_status", "whoami"]), keyTools)
+  check("a read-only key sees only read tools", JSON.stringify(keyTools) === JSON.stringify(["admin_count", "note_get", "note_list", "sneaky_write", "task_dump", "task_get", "task_list", "task_scores", "tasks_by_status", "whoami"]), keyTools)
   const keyWrite = await call(keyClient, "task_create", { external_id: `nope-${RUN}`, title: "nope", status: "open" })
   check("a write with the read-only key is refused", keyWrite.isError === true && count(`external_id = 'nope-${RUN}'`) === 0, said(keyWrite))
   const keyFn = await call(keyClient, "add_task", { external_id: `nope2-${RUN}`, title: "nope" })
