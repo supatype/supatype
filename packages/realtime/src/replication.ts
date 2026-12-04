@@ -2,7 +2,7 @@ import pg from "pg"
 import type { WalChange, ChangeEvent } from "./types.js"
 import { isSchemaPushLockHeld } from "./schema-push-lock.js"
 import { isTransientConnectionError, withDatabaseRetry } from "./db-retry.js"
-import { exactColumnsOf, valueForColumn } from "./exact-columns.js"
+import { exactColumnsOf, valueForColumn, type ExactColumns } from "./exact-columns.js"
 import { isoTimestamptz } from "./column-values.js"
 import { isArrayOf, isShape, isString, isUnknown, optional, type FromShape } from "./json.js"
 import {
@@ -21,13 +21,74 @@ const { Client } = pg
  * numeric's scale before any code here can see the value. With it every numeric arrives as a
  * string and `valueForColumn` hands the ordinary ones back as numbers.
  *
- * `lsn` is where the row's transaction ends: wal2json format 1 writes one row per transaction, at
- * the end of its commit record. It is what a change is placed against a join's position with
- * (`committedBefore`).
+ * `format-version` 2 writes one row per change, with a begin row before a transaction's changes
+ * and a commit row after them. Format 1 wrote a whole transaction as one JSON document, built in
+ * the backend's memory: on 3 Dec 2026 one 103,000 row update became a document too large to hand
+ * over, the read failed the same way every 8 seconds, and the backend grew until Postgres was
+ * killed for memory 35 times.
+ *
+ * `include-lsn` puts `nextlsn` on the begin row, which is where the transaction's commit ends. It
+ * is what a change is placed against a join's position with (`committedBefore`), and having it on
+ * the begin row is what lets each change be handed on as it is read, with no need to hold a
+ * transaction until its commit row arrives.
+ *
+ * `actions` leaves out truncates, which name no row. A `pg_logical_emit_message` row still arrives
+ * (the option does not cover it) and is read as no change.
  */
 export const SLOT_READ_QUERY =
-  "SELECT lsn, data FROM pg_logical_slot_get_changes($1, NULL, NULL, " +
+  "SELECT data FROM pg_logical_slot_get_changes($1, NULL, NULL, " +
+  "'format-version', '2', 'actions', 'insert,update,delete', 'include-lsn', 'on', " +
   "'include-timestamp', 'on', 'include-pk', 'on', 'numeric-data-types-as-string', '1')"
+
+/**
+ * The slot is read through a cursor, this many rows at a time.
+ *
+ * Postgres hands a transaction over whole however it is asked: the `upto_nchanges` argument is
+ * only checked at a commit, so a limit of 5 on a 50,000 row transaction returns all 50,000 (measured
+ * on supatype/postgres 17.2.18). A plain query would then hold every row in this process at once.
+ * The cursor leaves them in the database's temporary file and brings a page at a time.
+ */
+export const SLOT_PAGE_ROWS = 500
+const SLOT_CURSOR = "supatype_realtime_read"
+const DECLARE_SLOT_CURSOR = `DECLARE ${SLOT_CURSOR} NO SCROLL CURSOR FOR ${SLOT_READ_QUERY}`
+const FETCH_SLOT_PAGE = `FETCH ${SLOT_PAGE_ROWS} FROM ${SLOT_CURSOR}`
+
+/**
+ * Timeouts a role may carry that the slot's own session cannot work under.
+ *
+ * One read decodes a whole transaction before its first row comes back, and skipping an unreadable
+ * one decodes it again. Neither is a runaway statement, and a role default sized for API queries (30
+ * seconds on Supatype Cloud) would cancel both on exactly the transactions this has to survive.
+ *
+ * The cursor's transaction sits idle while a page is delivered. A session ended for that loses the
+ * pages it had not fetched, and the slot has already moved past them.
+ */
+const SLOT_SESSION_SETTINGS = "SET statement_timeout = 0; SET idle_in_transaction_session_timeout = 0"
+
+/** Where the slot has confirmed up to, as text, to tell one failed read's position from another's. */
+const SLOT_POSITION_QUERY =
+  "SELECT confirmed_flush_lsn::text AS position FROM pg_replication_slots WHERE slot_name = $1"
+
+/** Move the slot to the end of the flushed WAL, discarding everything it had not yet handed over. */
+const SLOT_SKIP_QUERY =
+  "SELECT end_lsn::text AS position FROM pg_replication_slot_advance($1, pg_current_wal_flush_lsn())"
+
+/**
+ * How many reads may fail at one slot position before what is there is skipped.
+ *
+ * A read that fails without moving the slot fails the same way on the next attempt: nothing about
+ * the WAL it has to decode has changed. Retried forever, that held the slot, and every change
+ * behind it, until an operator advanced it by hand.
+ */
+export const MAX_FAILED_READS = 3
+const FIRST_READ_RETRY_MS = 1_000
+const MAX_READ_RETRY_MS = 30_000
+
+/** What was dropped when a slot position could not be read: both ends as Postgres wrote them. */
+export interface SkippedChanges {
+  from: string | null
+  to: string | null
+}
 
 /**
  * Whether the slot is behind the WAL, asked before every read of it: 0.9.1 release test RB8.
@@ -73,7 +134,11 @@ export class ReplicationListener {
   private reconnecting = false
   private unsupported: UnsupportedReason | null = null
   private pollInFlight = false
-  private onChangeCallback: ((change: WalChange) => void) | null = null
+  private onChangeCallback: ChangeHandler | null = null
+  private onSkipCallback: ((skipped: SkippedChanges) => void) | null = null
+  private failedReads = 0
+  private failedAt: string | null = null
+  private nextReadAt = 0
   private onSchemaChangeCallback: (() => void) | null = null
   private sawSchemaPush = false
 
@@ -81,9 +146,17 @@ export class ReplicationListener {
     this.config = config
   }
 
-  /** Register the change handler. */
-  onChange(callback: (change: WalChange) => void): void {
+  /**
+   * Register the change handler. A handler that returns a promise is waited for a page of rows at a
+   * time, so a large transaction is delivered at the pace it can be, not queued whole in memory.
+   */
+  onChange(callback: ChangeHandler): void {
     this.onChangeCallback = callback
+  }
+
+  /** Fired when changes were dropped because their slot position could not be read. */
+  onChangesSkipped(callback: (skipped: SkippedChanges) => void): void {
+    this.onSkipCallback = callback
   }
 
   /** Fired once after a schema push releases the decode lock. */
@@ -159,6 +232,8 @@ export class ReplicationListener {
       //
       // Reinstate only alongside a decoder that consumes a publication, and expect to have to answer
       // the superuser question then. `publicationName` stays in the config for that eventuality.
+
+      await client.query(SLOT_SESSION_SETTINGS)
       await this.ensureSlot()
     } catch (err) {
       // Leave no half-open client behind for the next attempt to trip over.
@@ -278,18 +353,10 @@ export class ReplicationListener {
         this.onSchemaChangeCallback?.()
       }
 
+      if (Date.now() < this.nextReadAt) return
       if (!(await this.slotIsBehind(this.client))) return
 
-      const result = await this.client.query<{ lsn: string; data: string }>(SLOT_READ_QUERY, [this.config.slotName])
-
-      for (const row of result.rows) {
-        const changes = parseWal2json(row.data, row.lsn)
-        const onChange = this.onChangeCallback
-        if (!onChange) return
-        for (const change of changes) {
-          onChange(change)
-        }
-      }
+      await this.readOrRecover(this.client, this.onChangeCallback)
     } catch (err) {
       // Stopped while this poll waited on its query: the stop ended the connection, which is the
       // error, so it is expected. Native dev's Ctrl+C printed it with a stack (local test round 4).
@@ -303,35 +370,153 @@ export class ReplicationListener {
       this.pollInFlight = false
     }
   }
+
+  /** Read the slot; a read the database refuses is counted against its position, not thrown. */
+  private async readOrRecover(client: pg.Client, onChange: ChangeHandler): Promise<void> {
+    try {
+      await this.readSlot(client, onChange)
+      this.clearFailedReads()
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined)
+      if (this.stopped || isTransientConnectionError(err)) throw err
+      await this.afterFailedRead(client, err)
+    }
+  }
+
+  /**
+   * Everything the slot holds, a page of rows at a time, each page delivered before the next is
+   * fetched. The first fetch is the one that decodes, and the one that fails when a transaction
+   * cannot be handed over; the slot has not moved when it does.
+   */
+  private async readSlot(client: pg.Client, onChange: ChangeHandler): Promise<void> {
+    const decoder = new SlotRowDecoder()
+    await client.query("BEGIN")
+    await client.query(DECLARE_SLOT_CURSOR, [this.config.slotName])
+    for (;;) {
+      const page = await client.query<{ data: string }>(FETCH_SLOT_PAGE)
+      await deliverPage(page.rows, decoder, onChange)
+      if (page.rows.length < SLOT_PAGE_ROWS) break
+    }
+    await client.query("COMMIT")
+  }
+
+  /**
+   * Count a failed read against the slot's position, wait longer before the next, and after
+   * {@link MAX_FAILED_READS} at one position give up on what is there.
+   */
+  private async afterFailedRead(client: pg.Client, err: unknown): Promise<void> {
+    const position = await this.slotPosition(client, SLOT_POSITION_QUERY)
+    if (position !== this.failedAt) this.failedReads = 0
+    this.failedAt = position
+    this.failedReads++
+    console.error(
+      `[realtime] replication read failed at ${position ?? "an unknown position"} ` +
+        `(attempt ${this.failedReads} of ${MAX_FAILED_READS}):`,
+      err,
+    )
+    if (this.failedReads < MAX_FAILED_READS) {
+      this.nextReadAt = Date.now() + readRetryDelayMs(this.failedReads)
+      return
+    }
+    await this.skipUnreadable(client, position)
+  }
+
+  /**
+   * Move the slot past changes that cannot be read, and say so.
+   *
+   * Everything pending goes, not only the transaction at fault: nothing here can tell where that
+   * one ends without the read that fails. The alternative was the slot held where it was, every
+   * later change undelivered behind it and the WAL kept for it growing, until someone advanced it
+   * by hand, which drops the same changes hours later.
+   */
+  private async skipUnreadable(client: pg.Client, from: string | null): Promise<void> {
+    const to = await this.slotPosition(client, SLOT_SKIP_QUERY)
+    this.clearFailedReads()
+    console.error(
+      `[realtime] changes between ${from ?? "an unknown position"} and ${to ?? "an unknown position"} could not be ` +
+        "read and were skipped. Subscribers did not receive them.",
+    )
+    this.onSkipCallback?.({ from, to })
+  }
+
+  /** Forget the failures counted against a position: it was read, or it was skipped. */
+  private clearFailedReads(): void {
+    this.failedReads = 0
+    this.failedAt = null
+    this.nextReadAt = 0
+  }
+
+  /** The one `position` a slot query returns, or null when it returned none. */
+  private async slotPosition(client: pg.Client, query: string): Promise<string | null> {
+    const result = await client.query<{ position: string | null }>(query, [this.config.slotName])
+    return result.rows[0]?.position ?? null
+  }
 }
 
 /**
- * Parse a wal2json output row into WalChange objects.
+ * How long to leave a slot position alone after its nth failed read, doubling from a second.
  *
- * wal2json emits JSON with a `change` array, each entry having kind, schema, table, columnnames,
- * columnvalues, columntypes, oldkeys, etc.
+ * Not `withDatabaseRetry`: that sleeps inside its own loop and retries only a lost connection. This
+ * is a time the poll checks, so the schema push lock and a stop are still seen while it waits.
+ */
+function readRetryDelayMs(failedReads: number): number {
+  return Math.min(FIRST_READ_RETRY_MS * 2 ** (failedReads - 1), MAX_READ_RETRY_MS)
+}
+
+/**
+ * What a change is handed to. A promise it returns is waited for before the next page is fetched;
+ * anything else it returns is ignored, so a handler that only collects changes is one too.
+ */
+export type ChangeHandler = (change: WalChange) => unknown
+
+/** Hand one page's changes on, and wait for those that are still being delivered. */
+async function deliverPage(rows: readonly { data: string }[], decoder: SlotRowDecoder, onChange: ChangeHandler): Promise<void> {
+  const delivering: unknown[] = []
+  for (const row of rows) {
+    const change = decoder.read(row.data)
+    if (change !== null) delivering.push(onChange(change))
+  }
+  // One subscriber's failed delivery is that delivery's to report; it does not end the read.
+  for (const outcome of await Promise.allSettled(delivering)) {
+    if (outcome.status === "rejected") console.error("[realtime] change delivery failed:", outcome.reason)
+  }
+}
+
+/**
+ * Turns the slot's rows into changes, in the order they are read.
+ *
+ * One per read of the slot. It remembers which transaction the rows belong to, because the begin
+ * row is the only one that says where that transaction's commit ends, and its changes may arrive
+ * pages later.
  *
  * Exported because the interesting behaviour is in here rather than in the polling around it:
  * which columns survive as exact strings, and which are handed back as numbers.
- *
- * `commitLsn` is the slot row's `lsn`, where the transaction's commit ends; every change in the
- * row carries it, read as a number once for the row.
  */
-export function parseWal2json(data: string, commitLsn?: string | undefined): WalChange[] {
+export class SlotRowDecoder {
+  private commitLsn: bigint | null = null
+
+  /** The change a row carries, or null for one that carries none: a begin, a commit, a message. */
+  read(data: string): WalChange | null {
+    const row = slotRowOf(data)
+    if (row === null) return null
+    if (row.action === "B") this.commitLsn = row.nextlsn === undefined ? null : lsnValue(row.nextlsn)
+    if (row.action === "C") this.commitLsn = null
+    const event = ROW_EVENTS[row.action]
+    if (event === undefined || !isRowChange(row)) return null
+    return changeFromRow(row, event, this.commitLsn)
+  }
+}
+
+/** One slot row as JSON, or null (and a log line) for text that is not a wal2json row. */
+function slotRowOf(data: string): SlotRow | null {
   try {
     const parsed = JSON.parse(data)
-    if (!isWal2JsonOutput(parsed)) throw new Error("not wal2json output")
-    if (!parsed.change) return []
-    const commit = {
-      // wal2json writes the commit time in Postgres's text form; subscribers get ISO 8601, as for columns.
-      timestamp: parsed.timestamp === undefined ? new Date().toISOString() : isoTimestamptz(parsed.timestamp),
-      lsn: commitLsn === undefined ? null : lsnValue(commitLsn),
-    }
-    return parsed.change.filter(isWal2JsonChange).map((entry) => changeFromEntry(entry, commit))
+    if (isSlotRow(parsed)) return parsed
   } catch {
-    console.error("[realtime] failed to parse wal2json data:", data)
-    return []
+    // Reported below, with the text that was not JSON.
   }
+  console.error("[realtime] failed to parse wal2json data:", data)
+  return null
 }
 
 /** A WAL position as a number, from Postgres's `X/Y` hex text, or null when it is not one. */
@@ -354,98 +539,80 @@ export function committedBefore(change: WalChange, position: bigint | undefined)
   return change.commitLsn !== undefined && position !== undefined && change.commitLsn <= position
 }
 
-/** The transaction a slot row reports: when it committed, and where its commit ends, if readable. */
-interface SlotCommit {
-  timestamp: string
-  lsn: bigint | null
-}
-
-/** One wal2json entry as a change, with its values and their exactness resolved from the types. */
-function changeFromEntry(entry: Wal2JsonChange, commit: SlotCommit): WalChange {
-  const event = mapKind(entry.kind)
+/** One row change as a change, with its values and their exactness resolved from the types. */
+function changeFromRow(row: RowChange, event: ChangeEvent, commitLsn: bigint | null): WalChange {
   return {
-    schema: entry.schema,
-    table: entry.table,
+    schema: row.schema,
+    table: row.table,
     event,
-    newRecord:
-      event !== "DELETE"
-        ? buildRecord(entry.columnnames, entry.columnvalues, entry.columntypes)
-        : null,
-    oldRecord:
-      event !== "INSERT"
-        ? buildRecord(entry.oldkeys?.keynames, entry.oldkeys?.keyvalues, entry.oldkeys?.keytypes)
-        : null,
+    newRecord: event !== "DELETE" ? recordOf(row.columns) : null,
+    oldRecord: event !== "INSERT" ? recordOf(row.identity) : null,
     // Declared by the database rather than inferred from the value, so a bigint that happens to be
     // small is still described as one and reaches the subscriber as a bigint.
-    exactColumns: {
-      ...exactColumnsOf(entry.oldkeys?.keynames, entry.oldkeys?.keytypes),
-      ...exactColumnsOf(entry.columnnames, entry.columntypes),
-    },
-    columnTypes: {
-      ...columnTypesOf(entry.oldkeys?.keynames, entry.oldkeys?.keytypes),
-      ...columnTypesOf(entry.columnnames, entry.columntypes),
-    },
-    commitTimestamp: commit.timestamp,
-    ...(commit.lsn !== null && { commitLsn: commit.lsn }),
+    exactColumns: { ...exactColumnsIn(row.identity), ...exactColumnsIn(row.columns) },
+    columnTypes: { ...columnTypesOf(row.identity), ...columnTypesOf(row.columns) },
+    // wal2json writes the commit time in Postgres's text form; subscribers get ISO 8601, as for columns.
+    commitTimestamp: row.timestamp === undefined ? new Date().toISOString() : isoTimestamptz(row.timestamp),
+    ...(commitLsn !== null && { commitLsn }),
   }
 }
 
-/** Column name to declared type, for whichever names and types wal2json sent. */
-function columnTypesOf(names?: string[], types?: string[]): Record<string, string> {
+/** Which of these columns carry exact strings, from the types the row declares for them. */
+function exactColumnsIn(columns: SlotColumn[] | undefined): ExactColumns {
+  if (!columns) return {}
+  return exactColumnsOf(
+    columns.map((column) => column.name),
+    columns.map((column) => column.type),
+  )
+}
+
+/** Column name to declared type, for whichever columns the row sent. */
+function columnTypesOf(columns: SlotColumn[] | undefined): Record<string, string> {
   const declared: Record<string, string> = {}
-  if (!names || !types) return declared
-  names.forEach((name, i) => {
-    const type = types[i]
-    if (type !== undefined) declared[name] = type
-  })
+  for (const column of columns ?? []) declared[column.name] = column.type
   return declared
+}
+
+/** The row these columns describe, or null when the row sent none. */
+function recordOf(columns: SlotColumn[] | undefined): Record<string, unknown> | null {
+  if (!columns) return null
+  const record: Record<string, unknown> = {}
+  for (const column of columns) record[column.name] = valueForColumn(column.value, column.type)
+  return record
 }
 
 // ─── wal2json types ──────────────────────────────────────────────────────────
 
-/** One transaction: its entries are checked one by one, so one odd entry does not lose the rest. */
-const isWal2JsonOutput = isShape({ timestamp: optional(isString), change: optional(isArrayOf(isUnknown)) })
+/** Any row of format 2: `action` says which kind, and only a begin row carries `nextlsn`. */
+const SLOT_ROW = { action: isString, nextlsn: optional(isString) } as const
 
-const WAL2JSON_CHANGE = {
-  kind: isString,
+type SlotRow = FromShape<typeof SLOT_ROW>
+
+const isSlotRow = isShape(SLOT_ROW)
+
+/** A column as format 2 writes it: its declared type beside every value, where format 1 kept three parallel arrays. */
+const SLOT_COLUMN = { name: isString, type: isString, value: optional(isUnknown) } as const
+
+type SlotColumn = FromShape<typeof SLOT_COLUMN>
+
+const isSlotColumns = isArrayOf(isShape(SLOT_COLUMN))
+
+/**
+ * An insert, update or delete. `columns` is the row as it now is, `identity` the old row as far as
+ * the table's replica identity records it. A begin, a commit or a `pg_logical_emit_message` row
+ * names no table and is not one.
+ */
+const ROW_CHANGE = {
   schema: isString,
   table: isString,
-  columnnames: optional(isArrayOf(isString)),
-  columnvalues: optional(isArrayOf(isUnknown)),
-  /** Declared types, which wal2json has always sent and this service used to discard. */
-  columntypes: optional(isArrayOf(isString)),
-  oldkeys: optional(
-    isShape({
-      keynames: optional(isArrayOf(isString)),
-      keyvalues: optional(isArrayOf(isUnknown)),
-      keytypes: optional(isArrayOf(isString)),
-    }),
-  ),
+  timestamp: optional(isString),
+  columns: optional(isSlotColumns),
+  identity: optional(isSlotColumns),
 } as const
 
-/** A row change; a `message` entry (`pg_logical_emit_message`) names no table and is not one. */
-type Wal2JsonChange = FromShape<typeof WAL2JSON_CHANGE>
+type RowChange = FromShape<typeof ROW_CHANGE>
 
-const isWal2JsonChange = isShape(WAL2JSON_CHANGE)
+const isRowChange = isShape(ROW_CHANGE)
 
-function mapKind(kind: string): ChangeEvent {
-  switch (kind) {
-    case "insert": return "INSERT"
-    case "update": return "UPDATE"
-    case "delete": return "DELETE"
-    default: return "INSERT"
-  }
-}
-
-function buildRecord(
-  names?: string[],
-  values?: unknown[],
-  types?: string[],
-): Record<string, unknown> | null {
-  if (!names || !values) return null
-  const record: Record<string, unknown> = {}
-  for (let i = 0; i < names.length; i++) {
-    record[names[i]!] = valueForColumn(values[i], types?.[i])
-  }
-  return record
-}
+/** The actions that are row changes. Any other (`B`, `C`, `M`, `T`) is none. */
+const ROW_EVENTS: Readonly<Record<string, ChangeEvent | undefined>> = { I: "INSERT", U: "UPDATE", D: "DELETE" }

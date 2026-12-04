@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { compareKindOf, matchesFilter, temporalMicros, unreadableCondition } from "../src/filter-match.js"
-import { parseWal2json } from "../src/replication.js"
 import type { WalChange } from "../src/types.js"
+import { onlyChange, updateRow } from "./fixtures/slot-rows.js"
 
 /**
  * Subscriber column filters compared by the column's type (F65, T1-N3).
@@ -126,24 +126,12 @@ describe("conditions the grammar does not know", () => {
   })
 })
 
-describe("column types from wal2json", () => {
+describe("column types from the slot", () => {
   it("are carried on the change, from both the new row and the old keys", () => {
-    const [parsed] = parseWal2json(
-      JSON.stringify({
-        change: [
-          {
-            kind: "update",
-            schema: "public",
-            table: "employee",
-            columnnames: ["id", "salary"],
-            columntypes: ["uuid", "integer"],
-            columnvalues: ["u", "95000"],
-            oldkeys: { keynames: ["id"], keytypes: ["uuid"], keyvalues: ["u"] },
-          },
-        ],
-      }),
+    const parsed = onlyChange(
+      updateRow({ id: ["uuid", "u"], salary: ["integer", "95000"] }, { id: ["uuid", "u"] }, { table: "employee" }),
     )
-    expect(parsed?.columnTypes).toEqual({ id: "uuid", salary: "integer" })
-    expect(matchesFilter(parsed!, { salary: "gt.100000" })).toBe(false)
+    expect(parsed.columnTypes).toEqual({ id: "uuid", salary: "integer" })
+    expect(matchesFilter(parsed, { salary: "gt.100000" })).toBe(false)
   })
 })

@@ -5,50 +5,49 @@
  * 10.00 reached one as 10, because the WAL payload was read with a plain `JSON.parse`. REST kept
  * both, so the same row had two different values depending on how it was read.
  *
- * The payloads below are wal2json's real output, taken from a running `supatype/postgres:17`
- * rather than written from memory: the `default` one is what the service used to receive, and the
+ * The rows below have the shape wal2json really writes, taken from a running `supatype/postgres:17`
+ * rather than from memory: the `default` one is what the service used to receive, and the
  * `as strings` one is what it receives now that the slot is read with `numeric-data-types-as-string`.
  * Keeping both is the point. The first is what makes the fix necessary and is asserted to be
  * unreadable, so nobody restores the old option list believing the parse alone is enough.
  */
 import { describe, expect, it } from "vitest"
-import { parseWal2json, SLOT_READ_QUERY } from "../src/replication.js"
+import { SLOT_READ_QUERY } from "../src/replication.js"
 import { exactColumnsOf, exactKindOf, isOrdinaryNumeric, valueForColumn } from "../src/exact-columns.js"
+import { deleteRow, insertRow, onlyChange, type Columns } from "./fixtures/slot-rows.js"
+
+const SUBSCRIPTION_NUMBERS: Columns = {
+  id: ["uuid", "a-uuid"],
+  externalId: ["bigint", 9007199254740993],
+  unitAmount: ["numeric(12,2)", 10.0],
+  quantity: ["integer", 42],
+  ratio: ["double precision", 1.5],
+}
+
+const SUBSCRIPTION_STRINGS: Columns = {
+  id: ["uuid", "a-uuid"],
+  externalId: ["bigint", "9007199254740993"],
+  unitAmount: ["numeric(12,2)", "10.00"],
+  quantity: ["integer", "42"],
+  ratio: ["double precision", "1.5"],
+}
 
 /** Exactly what wal2json emits without the option: every numeric is a JSON number. */
-const NUMBERS = JSON.stringify({
-  change: [
-    {
-      kind: "insert",
-      schema: "public",
-      table: "subscription",
-      columnnames: ["id", "externalId", "unitAmount", "quantity", "ratio"],
-      columntypes: ["uuid", "bigint", "numeric(12,2)", "integer", "double precision"],
-      columnvalues: ["a-uuid", 9007199254740993, 10.0, 42, 1.5],
-    },
-  ],
-})
+const NUMBERS = insertRow(SUBSCRIPTION_NUMBERS, { table: "subscription" })
 
 /** What it emits with `numeric-data-types-as-string`, which is how the slot is read now. */
-const STRINGS = JSON.stringify({
-  change: [
-    {
-      kind: "insert",
-      schema: "public",
-      table: "subscription",
-      columnnames: ["id", "externalId", "unitAmount", "quantity", "ratio"],
-      columntypes: ["uuid", "bigint", "numeric(12,2)", "integer", "double precision"],
-      columnvalues: ["a-uuid", "9007199254740993", "10.00", "42", "1.5"],
-    },
-  ],
-})
+const STRINGS = insertRow(SUBSCRIPTION_STRINGS, { table: "subscription" })
 
 describe("how the slot is read", () => {
   it("asks wal2json for numerics as strings", () => {
-    // The assertions below feed the parser strings directly, so they would pass against a service
+    // The assertions below feed the decoder strings directly, so they would pass against a service
     // that never asked for them. This is the line that makes them true in production: without it
     // the values arrive as JSON numbers and the loss happens inside `JSON.parse`.
     expect(SLOT_READ_QUERY).toContain("'numeric-data-types-as-string', '1'")
+  })
+
+  it("reads one row per change, as format 2 writes it", () => {
+    expect(SLOT_READ_QUERY).toContain("'format-version', '2'")
   })
 
   it("still asks for the timestamp and the primary key", () => {
@@ -59,60 +58,47 @@ describe("how the slot is read", () => {
 
 describe("a change read from the slot", () => {
   it("keeps a bigint past 2^53 exactly", () => {
-    const [change] = parseWal2json(STRINGS)
-    expect(change?.newRecord?.["externalId"]).toBe("9007199254740993")
+    const change = onlyChange(STRINGS)
+    expect(change.newRecord?.["externalId"]).toBe("9007199254740993")
   })
 
   it("keeps a numeric's scale, which a double cannot carry", () => {
     // 10.00 and 10 are the same number and different values: one is money to two places.
-    const [change] = parseWal2json(STRINGS)
-    expect(change?.newRecord?.["unitAmount"]).toBe("10.00")
+    const change = onlyChange(STRINGS)
+    expect(change.newRecord?.["unitAmount"]).toBe("10.00")
   })
 
   it("hands an integer back as a number, so ordinary columns are unchanged", () => {
-    const [change] = parseWal2json(STRINGS)
-    expect(change?.newRecord?.["quantity"]).toBe(42)
-    expect(change?.newRecord?.["ratio"]).toBe(1.5)
+    const change = onlyChange(STRINGS)
+    expect(change.newRecord?.["quantity"]).toBe(42)
+    expect(change.newRecord?.["ratio"]).toBe(1.5)
   })
 
   it("leaves a column that is not a number alone", () => {
-    const [change] = parseWal2json(STRINGS)
-    expect(change?.newRecord?.["id"]).toBe("a-uuid")
+    const change = onlyChange(STRINGS)
+    expect(change.newRecord?.["id"]).toBe("a-uuid")
   })
 
   it("names the exact columns, and only those", () => {
-    const [change] = parseWal2json(STRINGS)
-    expect(change?.exactColumns).toEqual({ externalId: "bigint", unitAmount: "numeric" })
+    const change = onlyChange(STRINGS)
+    expect(change.exactColumns).toEqual({ externalId: "bigint", unitAmount: "numeric" })
   })
 
   it("cannot recover what a plain parse already destroyed", () => {
     // The control. Without the option the digits are gone before any of this code runs, so this
     // asserts the damage rather than pretending the parse could undo it.
-    const [change] = parseWal2json(NUMBERS)
-    expect(change?.newRecord?.["externalId"]).toBe(9007199254740992)
-    expect(change?.newRecord?.["unitAmount"]).toBe(10)
+    const change = onlyChange(NUMBERS)
+    expect(change.newRecord?.["externalId"]).toBe(9007199254740992)
+    expect(change.newRecord?.["unitAmount"]).toBe(10)
   })
 })
 
 describe("a delete, which carries only its key", () => {
   it("keeps an exact key exact and describes it", () => {
-    const deleted = JSON.stringify({
-      change: [
-        {
-          kind: "delete",
-          schema: "public",
-          table: "ledger",
-          oldkeys: {
-            keynames: ["entryId"],
-            keytypes: ["bigint"],
-            keyvalues: ["9007199254740993"],
-          },
-        },
-      ],
-    })
-    const [change] = parseWal2json(deleted)
-    expect(change?.oldRecord?.["entryId"]).toBe("9007199254740993")
-    expect(change?.exactColumns).toEqual({ entryId: "bigint" })
+    const deleted = deleteRow({ entryId: ["bigint", "9007199254740993"] }, { table: "ledger" })
+    const change = onlyChange(deleted)
+    expect(change.oldRecord?.["entryId"]).toBe("9007199254740993")
+    expect(change.exactColumns).toEqual({ entryId: "bigint" })
   })
 })
 
@@ -175,26 +161,18 @@ describe("exactColumnsOf", () => {
 })
 
 describe("array columns of exact values", () => {
-  const ARRAYS = JSON.stringify({
-    change: [
-      {
-        kind: "insert",
-        schema: "public",
-        table: "ledger",
-        columnnames: ["id", "ids", "rates", "prices", "tags", "counts", "grid"],
-        columntypes: ["uuid", "bigint[]", "numeric[]", "numeric(19,4)[]", "text[]", "integer[]", "bigint[]"],
-        columnvalues: [
-          "a-uuid",
-          "{9007199254740993,1,NULL,-9007199254740995}",
-          "{1.10,2.500}",
-          "{10.0000}",
-          "{a,b}",
-          "{1,2}",
-          "{{1,9007199254740993},{3,4}}",
-        ],
-      },
-    ],
-  })
+  const ARRAYS = insertRow(
+    {
+      id: ["uuid", "a-uuid"],
+      ids: ["bigint[]", "{9007199254740993,1,NULL,-9007199254740995}"],
+      rates: ["numeric[]", "{1.10,2.500}"],
+      prices: ["numeric(19,4)[]", "{10.0000}"],
+      tags: ["text[]", "{a,b}"],
+      counts: ["integer[]", "{1,2}"],
+      grid: ["bigint[]", "{{1,9007199254740993},{3,4}}"],
+    },
+    { table: "ledger" },
+  )
 
   it("names an array of exact values by its element kind", () => {
     expect(exactKindOf("bigint[]")).toBe("bigint[]")
@@ -207,26 +185,26 @@ describe("array columns of exact values", () => {
   })
 
   it("delivers the elements as an array of exact strings, nulls kept", () => {
-    const [change] = parseWal2json(ARRAYS)
-    expect(change?.newRecord?.["ids"]).toEqual(["9007199254740993", "1", null, "-9007199254740995"])
-    expect(change?.newRecord?.["rates"]).toEqual(["1.10", "2.500"])
-    expect(change?.newRecord?.["prices"]).toEqual(["10.0000"])
+    const change = onlyChange(ARRAYS)
+    expect(change.newRecord?.["ids"]).toEqual(["9007199254740993", "1", null, "-9007199254740995"])
+    expect(change.newRecord?.["rates"]).toEqual(["1.10", "2.500"])
+    expect(change.newRecord?.["prices"]).toEqual(["10.0000"])
   })
 
   it("keeps a multi-dimensional array's shape", () => {
-    const [change] = parseWal2json(ARRAYS)
-    expect(change?.newRecord?.["grid"]).toEqual([["1", "9007199254740993"], ["3", "4"]])
+    const change = onlyChange(ARRAYS)
+    expect(change.newRecord?.["grid"]).toEqual([["1", "9007199254740993"], ["3", "4"]])
   })
 
   it("registers the array kinds and still parses other arrays into arrays", () => {
-    const [change] = parseWal2json(ARRAYS)
-    expect(change?.exactColumns).toEqual({
+    const change = onlyChange(ARRAYS)
+    expect(change.exactColumns).toEqual({
       ids: "bigint[]",
       rates: "numeric[]",
       prices: "numeric[]",
       grid: "bigint[]",
     })
-    expect(change?.newRecord?.["tags"]).toEqual(["a", "b"])
+    expect(change.newRecord?.["tags"]).toEqual(["a", "b"])
   })
 
   it("passes an array that already arrived as an array through", () => {

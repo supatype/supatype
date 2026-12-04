@@ -254,9 +254,9 @@ export class RealtimeServer {
     }
 
     // Start logical replication
-    this.replication.onChange((change) => {
-      void this.dispatchChange(change)
-    })
+    // Returned, not fired and forgotten: the listener waits for a page of deliveries before it reads
+    // the next, so a transaction of 100,000 rows is not 100,000 deliveries in flight at once.
+    this.replication.onChange((change) => this.dispatchChange(change))
     // A push can add, change or remove a field rule, and those are read from security
     // labels and cached, as are table shapes (keys, columns, predicates). Re-read them rather
     // than wait out the TTL, so a newly restricted column stops being broadcast at the push

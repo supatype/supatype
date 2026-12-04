@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { RealtimeServer } from "../src/server.js"
-import { ReplicationListener, committedBefore, lsnValue, parseWal2json, SLOT_READ_QUERY } from "../src/replication.js"
+import { ReplicationListener, committedBefore, lsnValue, SLOT_READ_QUERY } from "../src/replication.js"
 import { RlsFilter, type DeliveryVerdict } from "../src/rls.js"
 import type { JwtClaims } from "../src/auth.js"
 import type { WalChange } from "../src/types.js"
 import { connect, isSystem, settle, subscribe, ANY_PORT, testEnv, userToken, type Peer } from "./fixtures/socket.js"
 import { undeclaredChannels } from "./fixtures/fake-channel-db.js"
+import { beginRow, changesOf, commitRow, deleteRow, insertRow, onlyChange } from "./fixtures/slot-rows.js"
 
 /**
  * A join hears only changes committed after it.
@@ -16,9 +17,9 @@ import { undeclaredChannels } from "./fixtures/fake-channel-db.js"
  * reached the new subscriber.
  *
  * The WAL insert position is read when a join is taken, and a change whose commit ends at or before
- * it is not the join's. wal2json format 1 reports one row per transaction, at the end of its commit
- * record: a transaction that committed before the read ends at or before it, one that commits after
- * ends past it, which `join-position.integration.test.ts` asserts against a real slot.
+ * it is not the join's. wal2json writes where a transaction's commit record ends on its begin row
+ * (`include-lsn`): a transaction that committed before the read ends at or before it, one that
+ * commits after ends past it, which `join-position.integration.test.ts` asserts against a real slot.
  */
 
 const JOIN_AT = "0/1A43810"
@@ -97,20 +98,41 @@ describe("LSN positions", () => {
   it("never withholds a change it cannot place", () => {
     expect(committedBefore(deleted("a"), lsn(JOIN_AT))).toBe(false)
     expect(committedBefore(deleted("a", "0/10"), undefined)).toBe(false)
-    const unreadable = JSON.stringify({ change: [{ kind: "delete", schema: "public", table: "note" }] })
-    expect(parseWal2json(unreadable, "not an lsn")[0]?.commitLsn).toBeUndefined()
+    const gone = deleteRow({ id: ["text", "1"] }, { table: "note" })
+    expect(onlyChange(beginRow("not an lsn"), gone).commitLsn).toBeUndefined()
   })
 
-  it("carries the slot row's position onto every change in the transaction", () => {
-    expect(SLOT_READ_QUERY).toMatch(/SELECT lsn, data FROM/)
-    const data = JSON.stringify({
-      timestamp: "2026-11-10 10:45:10.892331+00",
-      change: [
-        { kind: "insert", schema: "public", table: "note", columnnames: ["id"], columntypes: ["text"], columnvalues: ["1"] },
-        { kind: "insert", schema: "public", table: "note", columnnames: ["id"], columntypes: ["text"], columnvalues: ["2"] },
-      ],
-    })
-    expect(parseWal2json(data, JOIN_AT).map((c) => c.commitLsn)).toEqual([lsn(JOIN_AT), lsn(JOIN_AT)])
+  it("asks the slot for each transaction's commit position", () => {
+    expect(SLOT_READ_QUERY).toContain("'include-lsn', 'on'")
+    expect(SLOT_READ_QUERY).toMatch(/SELECT data FROM/)
+  })
+
+  it("carries the begin row's position onto every change in the transaction", () => {
+    const timestamp = "2026-11-10 10:45:10.892331+00"
+    const changes = changesOf(
+      beginRow(JOIN_AT),
+      insertRow({ id: ["text", "1"] }, { table: "note", timestamp }),
+      insertRow({ id: ["text", "2"] }, { table: "note", timestamp }),
+      commitRow(JOIN_AT),
+    )
+    expect(changes.map((c) => c.commitLsn)).toEqual([lsn(JOIN_AT), lsn(JOIN_AT)])
+  })
+
+  it("gives each transaction its own position, and none to a change outside one", () => {
+    const [first, second, outside] = changesOf(
+      beginRow("0/1A43800"),
+      deleteRow({ id: ["text", "1"] }, { table: "note" }),
+      commitRow("0/1A43800"),
+      beginRow("0/1A43900"),
+      deleteRow({ id: ["text", "2"] }, { table: "note" }),
+      commitRow("0/1A43900"),
+      deleteRow({ id: ["text", "3"] }, { table: "note" }),
+    )
+    expect([first?.commitLsn, second?.commitLsn, outside?.commitLsn]).toEqual([
+      lsn("0/1A43800"),
+      lsn("0/1A43900"),
+      undefined,
+    ])
   })
 })
 

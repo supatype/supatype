@@ -540,11 +540,13 @@ function asDelivery(verdict: Verdict): DeliveryVerdict {
 /**
  * The change with its old row made whole when the table's replica identity says the WAL carried it.
  *
- * Under `REPLICA IDENTITY FULL` the WAL carries every column of the old row, but wal2json leaves a
- * NULL column out of the old keys instead of sending it as null. So under FULL an absent column is
- * NULL, and the old row is rebuilt with every catalog column. Reading absence as "the WAL carries
- * only the key" withheld the DELETE of every row with a NULL column (TEST-1-N2). Under any other
- * identity the record is left as it is, and {@link RlsFilter} judges what it lacks.
+ * Under `REPLICA IDENTITY FULL` the WAL carries every column of the old row, but wal2json format 1
+ * left a NULL column out of the old keys instead of sending it as null. So under FULL an absent
+ * column is NULL, and the old row is rebuilt with every catalog column. Reading absence as "the WAL
+ * carries only the key" withheld the DELETE of every row with a NULL column (TEST-1-N2). The slot is
+ * read in format 2 now, which sends the null, and this still holds for a change fed in some other
+ * way (`dispatchChange` is public). Under any other identity the record is left as it is, and
+ * {@link RlsFilter} judges what it lacks.
  */
 function withWholeOldRow(change: WalChange, shape: TableShape): WalChange {
   const old = change.oldRecord

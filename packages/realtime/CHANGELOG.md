@@ -31,6 +31,21 @@
 
 ### Bug Fixes
 
+* **A large transaction no longer takes the database down.** The replication slot was read in
+  wal2json format 1, which builds a whole transaction as one JSON document in the Postgres backend.
+  One `UPDATE` of 103,000 rows on a table with `REPLICA IDENTITY FULL` could not be read inside the
+  reading role's `temp_file_limit`, the read was retried every few seconds at the same position, and
+  the backend grew until Postgres was killed for memory. The slot is now read in format 2, one row
+  per change, through a cursor, 500 rows at a time, and each page is delivered before the next is
+  fetched. The slot connection lifts `statement_timeout` and `idle_in_transaction_session_timeout`
+  for itself, so a long read is not cancelled part way.
+* **A read that keeps failing is given up on.** A failed read is retried after 1 second, then 2, and
+  after 3 failures at the same slot position the slot is moved past everything waiting in it. The
+  range is logged, and `ReplicationListener.onChangesSkipped` reports it. Subscribers do not receive
+  the skipped changes and are not yet told, so a role with a small `temp_file_limit` still loses a
+  transaction too large for it, where before it lost the database.
+* **postgres_changes:** a NULL column of a deleted or replaced row arrives as `null` in `old`, where
+  it was left out.
 * **postgres_changes:** `commitTimestamp` is ISO 8601, like the row's own `timestamptz` columns. It
   arrived in Postgres's text form (`2026-11-15 20:11:03.607447+00`), which Safari and Firefox read
   as Invalid Date.

@@ -9,30 +9,18 @@
  * had two shapes depending on how it was read.
  */
 import { describe, expect, it } from "vitest"
-import { parseWal2json } from "../src/replication.js"
 import { exactColumnsOf, valueForColumn } from "../src/exact-columns.js"
 import { matchesFilter } from "../src/filter-match.js"
-import type { WalChange } from "../src/types.js"
+import { deleteRow, insertRow, onlyChange, type Columns } from "./fixtures/slot-rows.js"
 
-function insert(columns: Record<string, [string, unknown]>): string {
-  return JSON.stringify({
-    change: [
-      {
-        kind: "insert",
-        schema: "public",
-        table: "auction",
-        columnnames: Object.keys(columns),
-        columntypes: Object.values(columns).map(([type]) => type),
-        columnvalues: Object.values(columns).map(([, value]) => value),
-      },
-    ],
-  })
+function insert(columns: Columns): string {
+  return insertRow(columns, { table: "auction" })
 }
 
 describe("jsonb and json", () => {
   it("arrive as the value, not as the JSON text", () => {
-    const [change] = parseWal2json(insert({ meta: ["jsonb", '{"a": 1, "b": [true, null]}'], raw: ["json", "[1, 2]"] }))
-    expect(change?.newRecord).toEqual({ meta: { a: 1, b: [true, null] }, raw: [1, 2] })
+    const change = onlyChange(insert({ meta: ["jsonb", '{"a": 1, "b": [true, null]}'], raw: ["json", "[1, 2]"] }))
+    expect(change.newRecord).toEqual({ meta: { a: 1, b: [true, null] }, raw: [1, 2] })
   })
 
   it("keeps a json string literal as a string, and a json null as null", () => {
@@ -147,22 +135,13 @@ describe("array literals", () => {
 
 describe("a change read from the slot", () => {
   it("converts both sides of an update key and a delete's key", () => {
-    const deleted = JSON.stringify({
-      change: [
-        {
-          kind: "delete",
-          schema: "public",
-          table: "auction",
-          oldkeys: { keynames: ["endsAt"], keytypes: ["timestamp with time zone"], keyvalues: ["2024-01-01 12:00:00+00"] },
-        },
-      ],
-    })
-    expect(parseWal2json(deleted)[0]?.oldRecord).toEqual({ endsAt: "2024-01-01T12:00:00+00:00" })
+    const deleted = deleteRow({ endsAt: ["timestamp with time zone", "2024-01-01 12:00:00+00"] }, { table: "auction" })
+    expect(onlyChange(deleted).oldRecord).toEqual({ endsAt: "2024-01-01T12:00:00+00:00" })
   })
 
   it("still hands numerics back as before", () => {
-    const [change] = parseWal2json(insert({ n: ["integer", "42"], big: ["bigint", "9007199254740993"] }))
-    expect(change?.newRecord).toEqual({ n: 42, big: "9007199254740993" })
+    const change = onlyChange(insert({ n: ["integer", "42"], big: ["bigint", "9007199254740993"] }))
+    expect(change.newRecord).toEqual({ n: 42, big: "9007199254740993" })
   })
 })
 
@@ -207,17 +186,6 @@ describe("arrays of every other type", () => {
   })
 })
 
-/** The one change a wal2json row parses to; the test fails here, not later, if it parses to none. */
-function onlyChange(wal: string): WalChange {
-  const [change] = parseWal2json(wal)
-  if (change === undefined) throw new Error("wal2json row parsed to no change")
-  return change
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
 describe("a filter on an array column", () => {
   it("still matches the literal the filter is written as", () => {
     const change = onlyChange(insert({ tags: ["text[]", "{a,b}"] }))
@@ -242,9 +210,9 @@ describe("array columns of exact values", () => {
 // Invalid Date, as they did the columns before.
 describe("the commit timestamp", () => {
   it("is ISO 8601, like the row's timestamptz columns", () => {
-    const row: unknown = JSON.parse(insert({ id: ["integer", 1] }))
-    if (!isRecord(row)) throw new Error("wal2json row is not an object")
-    const [change] = parseWal2json(JSON.stringify({ ...row, timestamp: "2026-11-15 20:11:03.607447+00" }))
-    expect(change?.commitTimestamp).toBe("2026-11-15T20:11:03.607447+00:00")
+    const change = onlyChange(
+      insertRow({ id: ["integer", 1] }, { table: "auction", timestamp: "2026-11-15 20:11:03.607447+00" }),
+    )
+    expect(change.commitTimestamp).toBe("2026-11-15T20:11:03.607447+00:00")
   })
 })
