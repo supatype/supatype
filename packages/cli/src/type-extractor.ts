@@ -3973,6 +3973,26 @@ function numberLiteralType(node: ts.TypeNode | undefined): number | null {
   return negated && ts.isNumericLiteral(literal.operand) ? -Number(literal.operand.text) : null
 }
 
+/** One member of a `children.<field>` entry: its setting, null when it could not be read, undefined when it is not a setting. */
+function readChildMember(key: string | null, type: ts.TypeNode): ParsedMcpChild | null | undefined {
+  switch (key) {
+    case "ops": {
+      const ops = stringTuple(type)
+      return ops === null ? null : { ops }
+    }
+    case "max": {
+      const max = numberLiteralType(type)
+      return max === null ? null : { max }
+    }
+    case "via": {
+      const via = literalStringType(type)
+      return via === null ? null : { via }
+    }
+    default:
+      return undefined
+  }
+}
+
 /** One `children.<field>` entry as written: its `ops`, `max` and `via`, and the settings in it that could not be read. */
 function parseMcpChild(field: string, node: ts.TypeNode): { child?: ParsedMcpChild; unreadable: string[] } {
   if (!ts.isTypeLiteralNode(node)) return { unreadable: [`children.${field}`] }
@@ -3981,13 +4001,9 @@ function parseMcpChild(field: string, node: ts.TypeNode): { child?: ParsedMcpChi
   for (const member of node.members) {
     if (!ts.isPropertySignature(member) || !member.type) continue
     const key = getPropertyName(member.name)
-    const ops = key === "ops" ? stringTuple(member.type) : null
-    const max = key === "max" ? numberLiteralType(member.type) : null
-    const via = key === "via" ? literalStringType(member.type) : null
-    if (ops !== null) child.ops = ops
-    else if (max !== null) child.max = max
-    else if (via !== null) child.via = via
-    else if (key === "ops" || key === "max" || key === "via") unreadable.push(`children.${field}.${key}`)
+    const read = readChildMember(key, member.type)
+    if (read === null) unreadable.push(`children.${field}.${key}`)
+    else if (read !== undefined) Object.assign(child, read)
   }
   return { child, unreadable }
 }

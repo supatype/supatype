@@ -9,8 +9,8 @@
 import { columnFieldsOf } from "./engine-columns.js"
 import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { resolveTableName } from "./augmentation-generator.js"
-import { assertChildrenAreCarried, CHILD_OPERATIONS } from "./model-mcp-children.js"
-import type { McpChildOperationName, ModelMcpAst } from "./schema-ast-v2.js"
+import { assertChildrenAreCarried, assertNamesFrom, readChild } from "./model-mcp-children.js"
+import type { ModelMcpAst } from "./schema-ast-v2.js"
 
 /** The operations a model can expose, in the order a tool list shows them. */
 export const MCP_OPERATIONS = ["read", "create", "update", "delete", "publish"] as const
@@ -79,16 +79,7 @@ function assertExposeIsReadable(model: string, parsed: ParsedModelMcp): McpOpera
   if (listed === undefined) {
     throw new Error(`Model "${model}": \`mcp\` needs \`expose\`, a tuple of the operations to give tools, such as ["read", "create"].`)
   }
-  if (listed.length === 0) {
-    throw new Error(
-      `Model "${model}": \`mcp.expose\` lists no operation, so it would have no tools. List at least one of ${MCP_OPERATIONS.join(", ")}.`,
-    )
-  }
-  const unknown = listed.find((name) => !isOperation(name))
-  if (unknown !== undefined) {
-    throw new Error(`Model "${model}": \`mcp.expose\` names "${unknown}", which is not an operation (${MCP_OPERATIONS.join(", ")}).`)
-  }
-  return listed.filter(isOperation)
+  return assertNamesFrom(`Model "${model}": \`mcp.expose\``, listed, MCP_OPERATIONS, { kind: "operation", consequence: ", so it would have no tools" })
 }
 
 function assertFieldNamesExist(model: McpModelFacts, parsed: ParsedModelMcp): void {
@@ -193,14 +184,7 @@ export function assertMcpIsServable(parsed: ParsedModelMcp, model: McpModelFacts
 /** The children as the AST carries them: the ops checked, `max` and `via` only when written. */
 function childrenAst(children: Record<string, ParsedMcpChild>): NonNullable<ModelMcpAst["children"]> {
   return Object.fromEntries(
-    Object.entries(children).map(([relation, child]) => [
-      relation,
-      {
-        ops: (child.ops ?? []).filter((op): op is McpChildOperationName => (CHILD_OPERATIONS as readonly string[]).includes(op)),
-        ...(child.max !== undefined && { max: child.max }),
-        ...(child.via !== undefined && { via: child.via }),
-      },
-    ]),
+    Object.entries(children).map(([relation, child]) => [relation, readChild(child)]),
   )
 }
 
