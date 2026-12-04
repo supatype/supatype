@@ -24,6 +24,16 @@ External Deno runtime for edge functions. **supatype-server** proxies `/function
 | `SUPATYPE_ANON_KEY`, `SUPATYPE_SERVICE_ROLE_KEY` | no | Injected per invocation when set |
 | `SITE_URL` | no | Public site URL for browser-facing links (not the same as `SUPATYPE_URL`) |
 | `SUPATYPE_DB_URL` | no | Handed to every function as `ctx.dbUrl`. Off by default; Compose sets it from the project's `SUPATYPE_FUNCTIONS_DB_URL`. See [Direct database access](#direct-database-access-ctxdburl) |
+| `SUPATYPE_FUNCTION_TIMEOUT_MS` | no | Whole-call deadline in ms. Past it the handler's `req.signal` aborts and the answer is `504` `{ "error": "function_timeout", "code": "function_timeout", "message" }`; a streamed response that has started is ended instead. Unset: no limit |
+| `SUPATYPE_FUNCTION_FIRST_BYTE_MS` | no | The handler must return its `Response` within this many ms, else `504` `function_timeout`. Does not cut a response that has started. Unset: no limit |
+| `SUPATYPE_FUNCTION_MEMORY_MB` | no | Memory per function in MB (V8 heap, plus ArrayBuffers). A function past it is stopped and its call answers `546` `{ "error": "WORKER_LIMIT", "code": "worker_limit", "reason": "memory" }`; other functions keep answering. Setting this or either CPU variable runs every function in its own isolate (a `node:worker_threads` Worker, spawned on the first call and kept warm). Unset: no limit |
+| `SUPATYPE_FUNCTION_CPU_SOFT_MS` | no | CPU ms, accumulated over an isolate's life, after which it is retired: calls in flight finish, the next call gets a fresh isolate. Unset: none |
+| `SUPATYPE_FUNCTION_CPU_HARD_MS` | no | CPU ms at which an isolate is stopped; its call answers `546` with `"reason": "cpu"`, and a body it was streaming errors. A soft value above this is lowered to it. Unset: none |
+| `FUNCTIONS_HEAP_MB` | no | Read by `entrypoint.sh`, not by the worker: becomes `deno run --v8-flags=--max-old-space-size=<n>`. Unset: no flag. Not a positive whole number: the container exits 64 at start |
+
+With none of the three isolate variables set, functions run in the worker's own process, as before (self-host, native dev). With any set, each function runs in an isolate: about 85 ms on a function's first call and after each recycle, about 1 ms on every call, about 11 MB of memory and one thread per warm function. Logging, the `_logs` tail, `ctx`, the stack `fetch` patch and streaming bodies work inside an isolate as they do in-process; module state and globals are per function, and an isolate has the worker's permissions. Memory outside the heap is read from reports every 50 ms, so ArrayBuffers allocated and freed within one tick are not seen. A stopped isolate can hold about 275 MB of the container until the memory is reused, so size the container for the functions that can hit the limit together. The Deno 2.9.8 behaviour the memory limit works around is pinned by `tests/isolate-deno-oom.test.ts`.
+
+`GET /_health` (also `/functions/v1/_health`) answers `200` from the worker's own event loop and is reserved, so no function can claim it. A handler that blocks the loop (`while (true) {}`) leaves it unanswered, and a Kubernetes liveness probe on it restarts the worker. Timers cannot interrupt such a handler, which is why the probe is the answer to it.
 
 Per-function env files: `{root}/.env.{name}.local`; shared: `{root}/.env.local`.
 

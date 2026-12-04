@@ -118,6 +118,8 @@ The web default is the implicit flow, which returns tokens in the URL fragment. 
 
 `exchangeCodeForSession(code)` does the PKCE exchange on its own. `options.scopes` asks the provider for extra scopes.
 
+To call the provider's own API (Spotify, GitHub), read `session.providerToken` and `session.providerRefreshToken` from the session the sign-in made. This works for every OAuth provider. The auth server hands them over once and never stores them. The client keeps them on the session through its own token refreshes, but a sign-in on another device starts without them. If your app needs them there, or on the server, save them somewhere it can reach, such as a table only the user can read. A provider that issues no refresh token leaves `providerRefreshToken` unset. The provider's access token expires on the provider's schedule, not the session's.
+
 <h2 id="sessions">Sessions and tokens</h2>
 
 A session is a short-lived access token and a refresh token.

@@ -1,0 +1,106 @@
+/**
+ * Runs inside one function's isolate (a `node:worker_threads` Worker). Installs what the main thread
+ * installed for in-process functions, because every global is per isolate: the structured console
+ * (its lines forwarded to the main thread, which writes and tails them), the stack `fetch` patch,
+ * and the invocation store. Then loads the function and answers calls.
+ *
+ * The private port arrives in workerData and is removed from it before the function is imported,
+ * and the usage readers are bound before the import too: function code shares this isolate, and with
+ * the port or a patched process.threadCpuUsage it could report made-up usage.
+ */
+import { parentPort, workerData } from "node:worker_threads"
+import { MessagePort } from "node:worker_threads"
+import process from "node:process"
+import { requireHandler } from "./handler-module.ts"
+import type { Handler } from "./handler-module.ts"
+import { runInvocation } from "./invocation.ts"
+import { forwardLines, installStructuredLogging } from "./logging.ts"
+import { ALIVE_BEAT, headerPairs, POLL_MS, streamTransfer } from "./isolate-protocol.ts"
+import type { CallMessage, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
+import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch, stackOrigin } from "./stack-fetch.ts"
+
+/** Removes `names` from the data the isolate started with, so function code cannot read them. */
+function forget(data: unknown, names: string[]): void {
+  if (typeof data === "object" && data !== null) for (const name of names) Reflect.deleteProperty(data, name)
+}
+
+/** What the main thread started this isolate with; a boundary, so it is checked. */
+function hostInit(data: unknown): HostInit {
+  if (typeof data === "object" && data !== null && "entrypoint" in data && typeof data.entrypoint === "string" && "port" in data && data.port instanceof MessagePort && "forwardingSecret" in data && typeof data.forwardingSecret === "string") {
+    return { entrypoint: data.entrypoint, port: data.port, forwardingSecret: data.forwardingSecret }
+  }
+  throw new Error("isolate started without its entrypoint and port")
+}
+
+interface HostInit {
+  entrypoint: string
+  port: MessagePort
+  forwardingSecret: string
+}
+
+const init: HostInit = hostInit(workerData)
+const { entrypoint, port, forwardingSecret } = init
+forget(workerData, ["port", "forwardingSecret"])
+const beat = parentPort!.postMessage.bind(parentPort!)
+const threadCpu: (() => { user: number; system: number }) | undefined = process.threadCpuUsage?.bind(process)
+const memoryUsage = process.memoryUsage.bind(process)
+
+function send(msg: HostMessage, transfer: ReadableStream<Uint8Array>[] = []): void {
+  port.postMessage(msg, streamTransfer(transfer))
+}
+
+function usage(): Usage {
+  const cpu = threadCpu?.() ?? { user: 0, system: 0 }
+  const mem = memoryUsage()
+  return { cpuMs: (cpu.user + cpu.system) / 1000, heapUsed: mem.heapUsed, external: mem.external }
+}
+
+/** The call as the main thread made it: a Request from its parts, aborted when the main thread says so. */
+function requestOf(msg: CallMessage, signal: AbortSignal): Request {
+  const init: RequestInit & { duplex?: "half" } = { method: msg.method, headers: msg.headers, signal }
+  if (msg.body !== null) Object.assign(init, { body: msg.body, duplex: "half" })
+  return new Request(msg.url, init)
+}
+
+async function answerCall(handler: Handler, msg: CallMessage, aborts: Map<number, AbortController>): Promise<void> {
+  const controller = new AbortController()
+  aborts.set(msg.id, controller)
+  try {
+    const req = requestOf(msg, controller.signal)
+    const inbound = { hookDepth: req.headers.get(HOOK_DEPTH_HEADER), clientAddress: endUserAddress(req.headers) }
+    const res = await runInvocation(msg.ctx, inbound, async () => handler(req, msg.ctx))
+    const body = res.body
+    send(
+      { type: "answer", id: msg.id, status: res.status, statusText: res.statusText, headers: headerPairs(res.headers), body },
+      body ? [body] : [],
+    )
+  } catch (err) {
+    send({ type: "failed", id: msg.id, message: err instanceof Error ? err.message : String(err) })
+  } finally {
+    aborts.delete(msg.id)
+  }
+}
+
+function listen(handler: Handler): void {
+  const aborts = new Map<number, AbortController>()
+  port.on("message", (msg: MainMessage) => {
+    if (msg.type === "ping") send({ type: "usage", ...usage() })
+    else if (msg.type === "abort") aborts.get(msg.id)?.abort(new Error("function_timeout"))
+    else void answerCall(handler, msg, aborts)
+  })
+}
+
+async function start(): Promise<void> {
+  installStructuredLogging()
+  forwardLines((line) => send({ type: "log", line }))
+  installStackFetch({ origin: stackOrigin, forwardingSecret })
+  try {
+    listen(requireHandler(await import(entrypoint)))
+  } catch (err) {
+    return send({ type: "load-failed", message: err instanceof Error ? err.message : String(err) })
+  }
+  setInterval(() => beat(ALIVE_BEAT), POLL_MS)
+  send({ type: "usage", ...usage() })
+}
+
+await start()

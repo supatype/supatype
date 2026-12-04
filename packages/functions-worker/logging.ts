@@ -116,8 +116,20 @@ function baseLine(level: LogLine["level"]): Omit<LogLine, "message"> {
   }
 }
 
+let forward: ((line: LogLine) => void) | undefined
+
+/**
+ * Send every line to `sink` instead of writing it here. An isolate has no stdout of its own to
+ * speak for and no tail: its lines go to the main thread, which writes and tails them with the
+ * worker's own.
+ */
+export function forwardLines(sink: (line: LogLine) => void): void {
+  forward = sink
+}
+
 /** Write one line as JSON on stdout, and give it to anybody tailing. */
 export function emit(line: LogLine): void {
+  if (forward !== undefined) return forward(line)
   record(line)
   const write = line.level === "error" ? realConsole.error : realConsole.log
   write(JSON.stringify(line))

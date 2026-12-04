@@ -70,6 +70,11 @@ declare namespace Deno {
   function writeTextFile(path: string, data: string): Promise<void>
   function remove(path: string, options?: { recursive?: boolean }): Promise<void>
 
+  type Signal = "SIGTERM" | "SIGKILL"
+
+  /** The worker's own stderr, which the test harness passes a child's on to. */
+  const stderr: { write(data: Uint8Array): Promise<number> }
+
   interface CommandOptions {
     args?: string[]
     env?: Record<string, string>
@@ -82,7 +87,7 @@ declare namespace Deno {
     readonly stdout: ReadableStream<Uint8Array>
     readonly stderr: ReadableStream<Uint8Array>
     readonly status: Promise<{ success: boolean; code: number }>
-    kill(signal?: "SIGTERM" | "SIGKILL"): void
+    kill(signal?: Signal): void
   }
 
   class Command {

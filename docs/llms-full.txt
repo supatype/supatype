@@ -1811,6 +1811,8 @@ The web default is the implicit flow, which returns tokens in the URL fragment. 
 
 `exchangeCodeForSession(code)` does the PKCE exchange on its own. `options.scopes` asks the provider for extra scopes.
 
+To call the provider's own API (Spotify, GitHub), read `session.providerToken` and `session.providerRefreshToken` from the session the sign-in made. This works for every OAuth provider. The auth server hands them over once and never stores them. The client keeps them on the session through its own token refreshes, but a sign-in on another device starts without them. If your app needs them there, or on the server, save them somewhere it can reach, such as a table only the user can read. A provider that issues no refresh token leaves `providerRefreshToken` unset. The provider's access token expires on the provider's schedule, not the session's.
+
 ### Sessions and tokens
 
 A session is a short-lived access token and a refresh token.
@@ -3550,8 +3552,21 @@ To keep a model's whole lifecycle in one directory, point several events at the 
 ### Limits
 
 - The gateway waits up to two minutes for a function to start responding.
-- The self-host worker sets no memory or CPU cap per function. Set container limits in Compose if you need them.
+- The worker sets no time, memory or CPU limit unless its environment names one, so a self-hosted project is unlimited by default. The variables below are what a deployment sets to limit it. The time variables apply to each call. Setting any of the three isolate variables runs every function in its own isolate, so those limits apply to one function; without them all of a project's functions share the worker's process.
 - Function names and bodies are not typed on the client.
+
+| Variable | What it does |
+| --- | --- |
+| `SUPATYPE_FUNCTION_TIMEOUT_MS` | The longest a whole call may take, in milliseconds. When it passes, the handler's `req.signal` aborts and the caller gets `504` with `{ "code": "function_timeout" }`. If the function has already started a streamed response, the stream ends instead, because its status has gone out. Unset: no limit. |
+| `SUPATYPE_FUNCTION_FIRST_BYTE_MS` | The longest the handler may take to return its `Response`, in milliseconds, otherwise `504` `function_timeout`. It does not cut a response that has started. Unset: no limit. |
+| `SUPATYPE_FUNCTION_MEMORY_MB` | Memory each function may use, in megabytes, for its JavaScript heap and its ArrayBuffers. A function that passes it is stopped and the caller gets `546` with `{ "error": "WORKER_LIMIT", "code": "worker_limit", "reason": "memory" }`. Other functions keep answering. Setting this, or either CPU variable, runs each function in its own isolate. Unset: no limit. |
+| `SUPATYPE_FUNCTION_CPU_SOFT_MS` | CPU time, in milliseconds, after which a function's isolate is retired: calls in flight finish, and the next call starts a fresh isolate (a cold start of about 100 ms). The time adds up over the isolate's life, not per call. Unset: no soft limit. |
+| `SUPATYPE_FUNCTION_CPU_HARD_MS` | CPU time, in milliseconds, at which a function's isolate is stopped. The call in flight gets `546` with `"reason": "cpu"`, and a streamed response it was sending ends with an error. It works on code that never yields, such as `while (true) {}`. On a busy machine the worker can count more than the function used. Unset: no hard limit. |
+| `FUNCTIONS_HEAP_MB` | Caps the worker's V8 heap in megabytes (`--max-old-space-size`), read by the image's entrypoint. A function that goes over crashes the worker, and every function in the project with it, until the container restarts. Unset: no cap. A value that is not a positive whole number stops the container at start. |
+
+A function that never yields, such as `while (true) {}`, holds the worker's one thread, so no timer can run and the timeout cannot fire. The worker answers `GET /_health` with `200` from the same thread, so a blocked worker stops answering it. Point a liveness probe there (Kubernetes `livenessProbe` with an HTTP GET) and a stuck worker is restarted instead of hanging the project. `_health` is reserved: no function can use that name. In `@supatype/client` a timeout arrives as an error with `status` `504` and `code` `"function_timeout"` (`FunctionErrorCodes.FUNCTION_TIMEOUT`), and a limit stop as `status` `546` with `code` `"worker_limit"` (`FunctionErrorCodes.WORKER_LIMIT`).
+
+With the isolate variables set, each function loads on its first call and stays warm. Module-level state, globals and open connections belong to one function and are lost when its isolate is stopped or retired. Isolates share the worker's permissions and its container: leave room in the container memory limit for every function that could reach its limit at once (one that is stopped can hold about 275 MB until the memory is reused).
 
 ## Seeding
 

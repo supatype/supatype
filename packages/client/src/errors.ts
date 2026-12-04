@@ -307,6 +307,17 @@ export const AuthErrorCodes = {
   OVER_REQUEST_RATE_LIMIT: "over_request_rate_limit",
 } as const
 
+/**
+ * The `code` of an error the edge functions worker sends itself. A handler may send codes of its
+ * own; these are the worker's.
+ */
+export const FunctionErrorCodes = {
+  /** The call passed the project's time limit, or the function did not start answering in time (HTTP 504) */
+  FUNCTION_TIMEOUT: "function_timeout",
+  /** The worker stopped the function for passing its memory or CPU limit (HTTP 546; the body's `reason` is `memory` or `cpu`) */
+  WORKER_LIMIT: "worker_limit",
+} as const
+
 export const StorageErrorCodes = {
   OBJECT_NOT_FOUND: "STORAGE_OBJECT_NOT_FOUND",
   BUCKET_NOT_FOUND: "STORAGE_BUCKET_NOT_FOUND",
@@ -375,6 +386,7 @@ export const ErrorCodes = {
   Auth: AuthErrorCodes,
   Postgrest: PostgrestErrorCodes,
   Storage: StorageErrorCodes,
+  Functions: FunctionErrorCodes,
   Realtime: RealtimeErrorCodes,
   Network: NetworkErrorCodes,
 } as const

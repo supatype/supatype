@@ -12,10 +12,17 @@ import {
   runInvocation,
   type FunctionContext,
 } from "./invocation.ts"
-import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch } from "./stack-fetch.ts"
+import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch, stackOrigin } from "./stack-fetch.ts"
+import { readLimits, runWithLimits, type LimitKind } from "./limits.ts"
+import { requireHandler, type Handler } from "./handler-module.ts"
+import { isolatedHandler } from "./isolated-handler.ts"
+import { IsolatePool } from "./isolate-pool.ts"
+import { readIsolateLimits } from "./isolate-limits.ts"
+import { errorText, jsonError } from "./responses.ts"
 import { discoverRoutes, type DiscoveredRoute } from "./discover.ts"
 import {
   closeTails,
+  emit,
   installStructuredLogging,
   log,
   tailResponse,
@@ -36,7 +43,39 @@ installStackFetch({ origin: stackOrigin, forwardingSecret })
  * collide with a function somebody has already deployed. Discovery warns if one is shadowed rather
  * than silently winning.
  */
-const RESERVED_ROUTES = new Set(["_logs", "_functions"])
+const RESERVED_ROUTES = new Set(["_logs", "_functions", "_health"])
+
+/**
+ * The answer to `GET /_health` (also under `/functions/v1`): 200 from this event loop. A handler that
+ * blocks the loop with synchronous code leaves it unanswered, which is what makes it a liveness
+ * probe: Kubernetes restarts a worker that stops answering, the only way to stop code no timer can
+ * interrupt.
+ */
+function healthResponse(): Response {
+  return new Response(JSON.stringify({ status: "ok" }), { headers: { "Content-Type": "application/json" } })
+}
+
+/** The limits `SUPATYPE_FUNCTION_TIMEOUT_MS` and `SUPATYPE_FUNCTION_FIRST_BYTE_MS` set; none when unset. */
+const limits = readLimits((name) => Deno.env.get(name), (message) => log("warn", message))
+
+/**
+ * What each function's isolate is held to, or undefined when none of `SUPATYPE_FUNCTION_MEMORY_MB`,
+ * `SUPATYPE_FUNCTION_CPU_SOFT_MS` and `SUPATYPE_FUNCTION_CPU_HARD_MS` is set: functions then run in
+ * this process, as they always have (a self-hosted stack, and native dev, which needs a change to a
+ * function file to restart it).
+ */
+const isolateLimits = readIsolateLimits((name) => Deno.env.get(name), (message) => log("warn", message))
+
+/** The import URL of each function that runs in an isolate, by route name; the pool reads it on the first call. */
+const isolateEntrypoints: Record<string, string> = {}
+const isolates = isolateLimits === undefined
+  ? undefined
+  : new IsolatePool(isolateEntrypoints, {
+    limits: isolateLimits,
+    forwardingSecret,
+    onLog: emit,
+    onEvent: (level, message, fn) => log(level, message, { function: fn }),
+  })
 
 /**
  * The public functions this worker serves, by name: what the server's function list asks for, and
@@ -58,8 +97,6 @@ function functionListResponse(handlers: Record<string, Handler>): Response {
   const data = publicFunctionNames(handlers).map((name) => ({ name, invocations24h: 0, avgDurationMs: 0 }))
   return new Response(JSON.stringify({ data }), { headers: { "Content-Type": "application/json" } })
 }
-
-type Handler = (req: Request, ctx: FunctionContext) => Response | Promise<Response>
 
 /**
  * Root for public functions, or "" when this worker serves none.
@@ -275,21 +312,10 @@ function entrypointImportUrl(entrypoint: string): string {
 }
 
 /**
- * A function's exported handler. A boundary: what can be checked is that it is a function; what it
- * takes and returns is the function author's contract with the worker, which only calling it tests.
+ * The handlers of `routes`, by route name. `prefix` is what the route is called inside the worker
+ * (`hooks/` for a hook), which is the key its isolate is found by.
  */
-function isHandler(value: unknown): value is Handler {
-  return typeof value === "function"
-}
-
-/** The module's `default` export, else its `handler` export. */
-function exportedHandler(mod: unknown): unknown {
-  if (typeof mod !== "object" || mod === null) return undefined
-  const fallback = "handler" in mod ? mod.handler : undefined
-  return ("default" in mod ? mod.default : undefined) ?? fallback
-}
-
-async function loadHandlers(routes: DiscoveredRoute[]): Promise<Record<string, Handler>> {
+async function loadHandlers(routes: DiscoveredRoute[], prefix = ""): Promise<Record<string, Handler>> {
   const handlers: Record<string, Handler> = {}
 
   for (const route of routes) {
@@ -301,7 +327,11 @@ async function loadHandlers(routes: DiscoveredRoute[]): Promise<Record<string, H
       })
       continue
     }
-    handlers[route.name] = await loadHandler(route)
+    if (isolates === undefined) handlers[route.name] = await loadHandler(route)
+    else {
+      isolateEntrypoints[prefix + route.name] = entrypointImportUrl(route.entrypoint)
+      handlers[route.name] = isolatedHandler(isolates, prefix + route.name, route.name)
+    }
   }
 
   return handlers
@@ -317,9 +347,7 @@ async function loadHandler(route: DiscoveredRoute): Promise<Handler> {
   try {
     // A module loaded by URL is typed `any`; read its exports as unknown until checked.
     const mod: unknown = await import(entrypointImportUrl(route.entrypoint))
-    const handler = exportedHandler(mod)
-    if (!isHandler(handler)) throw new Error('it has neither a default export nor a named "handler" export')
-    return handler
+    return requireHandler(mod)
   } catch (err) {
     const message = `Function "${route.name}" failed to load: ${errorText(err)}`
     log("error", message, { function: route.name })
@@ -327,31 +355,15 @@ async function loadHandler(route: DiscoveredRoute): Promise<Handler> {
   }
 }
 
-/**
- * Terminal escape codes. Deno colours a missing module's location in its message, piped or not,
- * and a handler's own error can carry them too.
- */
-const TERMINAL_ESCAPES = /\u001b\[[0-9;?]*[A-Za-z]/g
-
-/**
- * What a thrown value says: an Error's message, anything else as a string, without escape codes,
- * since it goes out as JSON and a client has no terminal to colour.
- */
-function errorText(err: unknown): string {
-  return (err instanceof Error ? err.message : String(err)).replace(TERMINAL_ESCAPES, "")
-}
-
-/** A JSON error answer, `{ error: code, message, ...extra }`, as every route of the worker gives one. */
-function jsonError(code: string, message: string, status: number, extra: Record<string, unknown> = {}): Response {
-  return new Response(JSON.stringify({ error: code, message, ...extra }), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  })
-}
-
 /** The one route a pinned worker serves (a per-function or per-hook pod), or undefined. */
 function singleFunction(): string | undefined {
   return Deno.env.get("SUPATYPE_FUNCTION_NAME")?.trim()
+}
+
+/** Says in the log that a limit cut a call, with the variable that set it. */
+function logCut(kind: LimitKind, requestId: string, fnName: string): void {
+  const variable = kind === "first_byte" ? "SUPATYPE_FUNCTION_FIRST_BYTE_MS" : "SUPATYPE_FUNCTION_TIMEOUT_MS"
+  log("error", `function_timeout: ${fnName} passed ${variable}`, { request_id: requestId, function: fnName, status: 504 })
 }
 
 const port = parseInt(Deno.env.get("PORT") ?? "8001", 10)
@@ -372,7 +384,7 @@ if (!root && !hooksDir) {
 }
 if (hooksDir) {
   const hookRoutes = await discoverRoutes(hooksDir, singleFunction())
-  const hookHandlers = await loadHandlers(hookRoutes)
+  const hookHandlers = await loadHandlers(hookRoutes, HOOKS_ROUTE_PREFIX)
   for (const [name, handler] of Object.entries(hookHandlers)) {
     handlers[HOOKS_ROUTE_PREFIX + name] = handler
   }
@@ -469,17 +481,6 @@ function dbUrlForFunctions(): string | undefined {
   return raw === undefined || raw.trim() === "" ? undefined : raw
 }
 
-/** The stack's own origin, or null when this worker was not told how to reach it. */
-function stackOrigin(): string | null {
-  const raw = Deno.env.get("SUPATYPE_INTERNAL_URL") ?? Deno.env.get("SUPATYPE_URL")
-  if (raw === undefined || raw.trim() === "") return null
-  try {
-    return new URL(raw).origin
-  } catch {
-    return null
-  }
-}
-
 /**
  * The project's public address, handed to every function as `ctx.publicUrl` (see FunctionContext).
  *
@@ -529,6 +530,7 @@ const server = Deno.serve({
   if (RESERVED_ROUTES.has(fnName)) {
     if (fnName === "_logs") return tailResponse()
     if (fnName === "_functions") return functionListResponse(handlers)
+    if (fnName === "_health") return healthResponse()
   }
 
   // A hook the map names with no code here (a new hook whose deploy failed) cannot be reached: 503,
@@ -567,7 +569,12 @@ const server = Deno.serve({
 
   try {
     const inbound = { hookDepth: req.headers.get(HOOK_DEPTH_HEADER), clientAddress: endUserAddress(req.headers) }
-    const response = await runInvocation(context, inbound, async () => handlers[fnName]!(req, context))
+    const response = await runWithLimits(
+      req,
+      limits,
+      (limited) => runInvocation(context, inbound, async () => handlers[fnName]!(limited, context)),
+      (kind) => logCut(kind, context.executionId, fnName),
+    )
     log("info", `${req.method} /functions/v1/${fnName} → ${response.status}`, {
       request_id: context.executionId,
       function: fnName,
@@ -590,5 +597,6 @@ const server = Deno.serve({
 // requests in flight (stop.ts). A log tail never ends on its own, so it is closed first.
 exitOnStop(() => {
   closeTails()
+  isolates?.close()
   return server.shutdown()
 })

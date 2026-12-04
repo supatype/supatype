@@ -18,9 +18,11 @@ COPY deno.json *.ts ./
 # Without it the only thing standing between a broken COPY and a shipped image is a live-stack job
 # that runs on dispatch and schedule only, and the failure surfaces as a container that exits at
 # start with the gateway answering 502. That is how the broken image reached the registry.
-RUN deno check main.ts
+RUN deno check main.ts isolate-host.ts
 
 ENV PORT=8001
 EXPOSE 8001
 
-CMD ["deno", "run", "--allow-net", "--allow-env", "--allow-read", "main.ts"]
+# FUNCTIONS_HEAP_MB becomes --v8-flags=--max-old-space-size (entrypoint.sh); unset means no cap.
+COPY --chmod=0755 entrypoint.sh /app/entrypoint.sh
+CMD ["/app/entrypoint.sh"]

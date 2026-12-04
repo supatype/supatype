@@ -22,6 +22,17 @@ export function endUserAddress(headers: Headers): string | null {
   return null
 }
 
+/** The stack's own origin, or null when this worker was not told how to reach it. */
+export function stackOrigin(): string | null {
+  const raw = Deno.env.get("SUPATYPE_INTERNAL_URL") ?? Deno.env.get("SUPATYPE_URL")
+  if (raw === undefined || raw.trim() === "") return null
+  try {
+    return new URL(raw).origin
+  } catch {
+    return null
+  }
+}
+
 export interface StackFetchOptions {
   /** The stack's own origin, or null when this worker was not told how to reach it. Read per call. */
   origin(): string | null
