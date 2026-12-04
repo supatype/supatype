@@ -20,6 +20,75 @@
       "confirm_delete": true,
       "versions": false,
       "upsert_key": "external_id"
+    },
+    {
+      "model": "Interface",
+      "schema": "public",
+      "table": "interface",
+      "description": "A data interface the user designs",
+      "tool_prefix": "interface",
+      "operations": ["read", "create", "update"],
+      "key": ["id"],
+      "fields": [
+        { "name": "id", "type": "uuid", "readable": true, "writable": false, "required": false, "enum": null, "description": null },
+        { "name": "name", "type": "text", "readable": true, "writable": true, "required": true, "enum": null, "description": null }
+      ],
+      "confirm_delete": true,
+      "versions": false,
+      "children": [
+        { "field": "fields", "table": "interface_field", "schema": "public", "foreign_key": ["interface_id"], "references": ["id"], "ops": ["create", "update", "delete"], "max": 20 }
+      ]
+    },
+    {
+      "model": "InterfaceField",
+      "schema": "public",
+      "table": "interface_field",
+      "description": "One field of an interface",
+      "tool_prefix": "interface_field",
+      "operations": ["read", "create", "update", "delete"],
+      "key": ["id"],
+      "fields": [
+        { "name": "id", "type": "uuid", "readable": true, "writable": false, "required": false, "enum": null, "description": null },
+        { "name": "interface_id", "type": "uuid", "readable": true, "writable": true, "required": true, "enum": null, "description": null },
+        { "name": "name", "type": "text", "readable": true, "writable": true, "required": true, "enum": null, "description": null },
+        { "name": "type", "type": "text", "readable": true, "writable": true, "required": false, "enum": ["text", "number", "money", "date"], "description": "the kind of value" }
+      ],
+      "confirm_delete": true,
+      "versions": false
+    },
+    {
+      "model": "Folder",
+      "schema": "public",
+      "table": "folder",
+      "description": "A folder of notes",
+      "tool_prefix": "folder",
+      "operations": ["read", "update"],
+      "key": ["id"],
+      "fields": [
+        { "name": "id", "type": "uuid", "readable": true, "writable": false, "required": false, "enum": null, "description": null },
+        { "name": "title", "type": "text", "readable": true, "writable": true, "required": false, "enum": null, "description": null }
+      ],
+      "confirm_delete": true,
+      "versions": false,
+      "children": [
+        { "field": "notes", "table": "note", "schema": "public", "foreign_key": ["folder_id"], "references": ["id"], "ops": ["update", "delete"], "max": 50 }
+      ]
+    },
+    {
+      "model": "Note",
+      "schema": "public",
+      "table": "note",
+      "description": "A note in a folder",
+      "tool_prefix": "note",
+      "operations": ["read", "update", "delete"],
+      "key": ["id"],
+      "fields": [
+        { "name": "id", "type": "uuid", "readable": true, "writable": false, "required": false, "enum": null, "description": null },
+        { "name": "folder_id", "type": "uuid", "readable": true, "writable": true, "required": false, "enum": null, "description": null },
+        { "name": "body", "type": "text", "readable": true, "writable": true, "required": false, "enum": null, "description": null }
+      ],
+      "confirm_delete": false,
+      "versions": false
     }
   ],
   "tools": [
