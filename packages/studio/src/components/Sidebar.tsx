@@ -147,8 +147,10 @@ function SidebarItem({ icon, label, href, active, expanded, onNavigate, marker =
         onClick={() => onNavigate(href)}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "font-normal",
-          expanded ? "gap-2.5 px-2 py-1.5" : "justify-center p-2",
+          // The same padding across, open or closed, so the icon stays put while the rail widens. At
+          // px-3 the closed rail's icon sits centred in its 52px.
+          "font-normal px-3",
+          expanded ? "gap-2.5 py-1.5" : "py-2",
           marker && "border-l-2",
           marker && (active ? "border-l-primary" : "border-l-transparent"),
         )}
