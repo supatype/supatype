@@ -46,7 +46,7 @@ describe("the functions worker", () => {
 
   it("passes the call's configuration to the handler instead", () => {
     expect(MAIN).toContain("const context: FunctionContext = {")
-    expect(MAIN).toContain("handlers[fnName]!(req, context)")
+    expect(MAIN).toContain("handlers[fnName]!(limited, context)")
   })
 
   it("keeps each invocation's identity in async context, not in a module variable", () => {

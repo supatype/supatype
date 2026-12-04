@@ -13,6 +13,7 @@ import {
   type FunctionContext,
 } from "./invocation.ts"
 import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch } from "./stack-fetch.ts"
+import { readLimits, runWithLimits, type LimitKind } from "./limits.ts"
 import { discoverRoutes, type DiscoveredRoute } from "./discover.ts"
 import {
   closeTails,
@@ -36,7 +37,20 @@ installStackFetch({ origin: stackOrigin, forwardingSecret })
  * collide with a function somebody has already deployed. Discovery warns if one is shadowed rather
  * than silently winning.
  */
-const RESERVED_ROUTES = new Set(["_logs", "_functions"])
+const RESERVED_ROUTES = new Set(["_logs", "_functions", "_health"])
+
+/**
+ * The answer to `GET /_health` (also under `/functions/v1`): 200 from this event loop. A handler that
+ * blocks the loop with synchronous code leaves it unanswered, which is what makes it a liveness
+ * probe: Kubernetes restarts a worker that stops answering, the only way to stop code no timer can
+ * interrupt.
+ */
+function healthResponse(): Response {
+  return new Response(JSON.stringify({ status: "ok" }), { headers: { "Content-Type": "application/json" } })
+}
+
+/** The limits `SUPATYPE_FUNCTION_TIMEOUT_MS` and `SUPATYPE_FUNCTION_FIRST_BYTE_MS` set; none when unset. */
+const limits = readLimits((name) => Deno.env.get(name), (message) => log("warn", message))
 
 /**
  * The public functions this worker serves, by name: what the server's function list asks for, and
@@ -354,6 +368,12 @@ function singleFunction(): string | undefined {
   return Deno.env.get("SUPATYPE_FUNCTION_NAME")?.trim()
 }
 
+/** Says in the log that a limit cut a call, with the variable that set it. */
+function logCut(kind: LimitKind, requestId: string, fnName: string): void {
+  const variable = kind === "first_byte" ? "SUPATYPE_FUNCTION_FIRST_BYTE_MS" : "SUPATYPE_FUNCTION_TIMEOUT_MS"
+  log("error", `function_timeout: ${fnName} passed ${variable}`, { request_id: requestId, function: fnName, status: 504 })
+}
+
 const port = parseInt(Deno.env.get("PORT") ?? "8001", 10)
 // Order matters: withhold and scrub, then import. See withholdServiceRoleKey and env-allowlist.ts.
 const serviceRoleKey = await withholdServiceRoleKey()
@@ -529,6 +549,7 @@ const server = Deno.serve({
   if (RESERVED_ROUTES.has(fnName)) {
     if (fnName === "_logs") return tailResponse()
     if (fnName === "_functions") return functionListResponse(handlers)
+    if (fnName === "_health") return healthResponse()
   }
 
   // A hook the map names with no code here (a new hook whose deploy failed) cannot be reached: 503,
@@ -567,7 +588,12 @@ const server = Deno.serve({
 
   try {
     const inbound = { hookDepth: req.headers.get(HOOK_DEPTH_HEADER), clientAddress: endUserAddress(req.headers) }
-    const response = await runInvocation(context, inbound, async () => handlers[fnName]!(req, context))
+    const response = await runWithLimits(
+      req,
+      limits,
+      (limited) => runInvocation(context, inbound, async () => handlers[fnName]!(limited, context)),
+      (kind) => logCut(kind, context.executionId, fnName),
+    )
     log("info", `${req.method} /functions/v1/${fnName} → ${response.status}`, {
       request_id: context.executionId,
       function: fnName,

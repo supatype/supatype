@@ -365,9 +365,16 @@ $ npx supatype hooks list</pre></div>
 <h2 id="limits">Limits</h2>
 <ul>
 <li>The gateway waits up to two minutes for a function to start responding.</li>
-<li>The self-host worker sets no memory or CPU cap per function. Set container limits in Compose if you need them.</li>
+<li>The worker sets no time, memory or CPU limit unless its environment names one, so a self-hosted project is unlimited by default. The variables below are what a deployment sets to limit it. All of a project's functions run in one worker process, so they apply to the worker, not to one function.</li>
 <li>Function names and bodies are not typed on the client.</li>
 </ul>
+<div class="tbl"><table><thead><tr><th scope="col">Variable</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>SUPATYPE_FUNCTION_TIMEOUT_MS</code></td><td>The longest a whole call may take, in milliseconds. When it passes, the handler's <code>req.signal</code> aborts and the caller gets <code>504</code> with <code>{ "code": "function_timeout" }</code>. If the function has already started a streamed response, the stream ends instead, because its status has gone out. Unset: no limit.</td></tr>
+<tr><td><code>SUPATYPE_FUNCTION_FIRST_BYTE_MS</code></td><td>The longest the handler may take to return its <code>Response</code>, in milliseconds, otherwise <code>504</code> <code>function_timeout</code>. It does not cut a response that has started. Unset: no limit.</td></tr>
+<tr><td><code>FUNCTIONS_HEAP_MB</code></td><td>Caps the worker's V8 heap in megabytes (<code>--max-old-space-size</code>), read by the image's entrypoint. A function that goes over crashes the worker, and every function in the project with it, until the container restarts. Unset: no cap. A value that is not a positive whole number stops the container at start.</td></tr>
+</tbody></table></div>
+<p>A function that never yields, such as <code>while (true) {}</code>, holds the worker's one thread, so no timer can run and the timeout cannot fire. The worker answers <code>GET /_health</code> with <code>200</code> from the same thread, so a blocked worker stops answering it. Point a liveness probe there (Kubernetes <code>livenessProbe</code> with an HTTP GET) and a stuck worker is restarted instead of hanging the project. <code>_health</code> is reserved: no function can use that name. In <code>@supatype/client</code> a timeout arrives as an error with <code>status</code> <code>504</code> and <code>code</code> <code>"function_timeout"</code> (<code>FunctionErrorCodes.FUNCTION_TIMEOUT</code>).</p>
 
     <nav class="pn" aria-label="More pages">
       <a href="/docs/realtime.html"><small>PREVIOUS</small><span>Realtime</span></a>

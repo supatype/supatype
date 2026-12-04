@@ -348,5 +348,13 @@ Direct SQL, seeds and migrations skip hooks. A rule every writer must follow bel
 <h2 id="limits">Limits</h2>
 
 - The gateway waits up to two minutes for a function to start responding.
-- The self-host worker sets no memory or CPU cap per function. Set container limits in Compose if you need them.
+- The worker sets no time, memory or CPU limit unless its environment names one, so a self-hosted project is unlimited by default. The variables below are what a deployment sets to limit it. All of a project's functions run in one worker process, so they apply to the worker, not to one function.
 - Function names and bodies are not typed on the client.
+
+| Variable | What it does |
+| --- | --- |
+| `SUPATYPE_FUNCTION_TIMEOUT_MS` | The longest a whole call may take, in milliseconds. When it passes, the handler's `req.signal` aborts and the caller gets `504` with `{ "code": "function_timeout" }`. If the function has already started a streamed response, the stream ends instead, because its status has gone out. Unset: no limit. |
+| `SUPATYPE_FUNCTION_FIRST_BYTE_MS` | The longest the handler may take to return its `Response`, in milliseconds, otherwise `504` `function_timeout`. It does not cut a response that has started. Unset: no limit. |
+| `FUNCTIONS_HEAP_MB` | Caps the worker's V8 heap in megabytes (`--max-old-space-size`), read by the image's entrypoint. A function that goes over crashes the worker, and every function in the project with it, until the container restarts. Unset: no cap. A value that is not a positive whole number stops the container at start. |
+
+A function that never yields, such as `while (true) {}`, holds the worker's one thread, so no timer can run and the timeout cannot fire. The worker answers `GET /_health` with `200` from the same thread, so a blocked worker stops answering it. Point a liveness probe there (Kubernetes `livenessProbe` with an HTTP GET) and a stuck worker is restarted instead of hanging the project. `_health` is reserved: no function can use that name. In `@supatype/client` a timeout arrives as an error with `status` `504` and `code` `"function_timeout"` (`FunctionErrorCodes.FUNCTION_TIMEOUT`).

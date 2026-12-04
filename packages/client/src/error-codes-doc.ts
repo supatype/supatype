@@ -8,7 +8,7 @@
  * on the documentation page.
  */
 
-import { AuthErrorCodes } from "./errors.js"
+import { AuthErrorCodes, FunctionErrorCodes } from "./errors.js"
 
 export interface ErrorCodeEntry {
   /** Machine-readable error code, as the error carries it (e.g. "invalid_credentials"). */
@@ -20,7 +20,7 @@ export interface ErrorCodeEntry {
   /** HTTP status code typically associated with this error. */
   httpStatus?: number | undefined
   /** Category grouping. */
-  category: "auth" | "postgrest" | "storage" | "realtime" | "network" | "setup"
+  category: "auth" | "postgrest" | "storage" | "functions" | "realtime" | "network" | "setup"
 }
 
 export const ERROR_CODES_DOCUMENTATION: readonly ErrorCodeEntry[] = [
@@ -245,6 +245,17 @@ export const ERROR_CODES_DOCUMENTATION: readonly ErrorCodeEntry[] = [
     suggestion: "Generate a new pre-signed URL with createSignedUrl().",
     httpStatus: 403,
     category: "storage",
+  },
+
+  // ── Functions errors ─────────────────────────────────────────────────────
+  {
+    code: FunctionErrorCodes.FUNCTION_TIMEOUT,
+    description:
+      "The edge function ran past the project's time limit, or did not return a response soon enough, and the worker stopped waiting.",
+    suggestion:
+      "Do less work per call, or move slow work to a background job. Start streaming the response sooner. See the function limits in the docs.",
+    httpStatus: 504,
+    category: "functions",
   },
 
   // ── Realtime errors ──────────────────────────────────────────────────────

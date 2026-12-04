@@ -8,7 +8,7 @@ const MAIN = new URL("../main.ts", import.meta.url).href
 export interface Worker {
   readonly origin: string
   readonly lines: string[]
-  stop(): Promise<void>
+  stop(signal?: Deno.Signal): Promise<void>
 }
 
 /**
@@ -48,6 +48,20 @@ function watchStdout(stream: ReadableStream<Uint8Array>, lines: string[]): Promi
   })
 }
 
+/** Collect stderr into `lines` too (a limit cut is logged at error level), and pass it on to ours. */
+async function collectStderr(stream: ReadableStream<Uint8Array>, lines: string[]): Promise<void> {
+  const decoder = new TextDecoder()
+  let buffered = ""
+  const reader = stream.getReader()
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    await Deno.stderr.write(chunk.value)
+    buffered += decoder.decode(chunk.value, { stream: true })
+    const parts = buffered.split("\n")
+    buffered = parts.pop() ?? ""
+    lines.push(...parts)
+  }
+}
+
 /** Starts the worker on a free port with `env` (the whole environment) over `functions`. */
 export async function startWorker(functions: Record<string, string>, env: Record<string, string>): Promise<Worker> {
   const root = await functionsRoot(functions)
@@ -56,16 +70,18 @@ export async function startWorker(functions: Record<string, string>, env: Record
     env: { ...env, PORT: "0", SUPATYPE_FUNCTIONS_ROOT: root },
     clearEnv: true,
     stdout: "piped",
-    stderr: "inherit",
+    stderr: "piped",
   }).spawn()
   const lines: string[] = []
-  const stop = async (): Promise<void> => {
+  const drainingStderr = collectStderr(child.stderr, lines)
+  const stop = async (signal: Deno.Signal = "SIGTERM"): Promise<void> => {
     try {
-      child.kill("SIGTERM")
+      child.kill(signal)
     } catch {
       // Already exited, which is how a worker that never listened ends.
     }
     await child.status
+    await drainingStderr
     await Deno.remove(root, { recursive: true })
   }
   try {
