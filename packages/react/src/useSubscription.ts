@@ -17,6 +17,12 @@ export interface UseSubscriptionOptions<TRow> {
   schema?: string | undefined
   /** Called on every change event matching the subscription. */
   callback: (payload: RealtimePayload<TRow>) => void
+  /**
+   * Called when the server says it skipped changes on this subscription: it could not read them
+   * from the database and moved on, so what the component shows may be stale. The hook holds no
+   * rows, so read the data again here, for example by refetching the query. The status is unchanged.
+   */
+  onChangesSkipped?: (() => void) | undefined
 }
 
 export interface UseSubscriptionResult {
@@ -48,9 +54,11 @@ export function useSubscription<TRow = Record<string, unknown>>(
   const client = useSupatype()
   const [result, setResult] = useState<UseSubscriptionResult>({ status: "SUBSCRIBING", error: null })
 
-  // Stable ref so the effect doesn't re-run when the callback reference changes
+  // Stable refs so the effect doesn't re-run when a callback reference changes
   const callbackRef = useRef(opts.callback)
   callbackRef.current = opts.callback
+  const skippedRef = useRef(opts.onChangesSkipped)
+  skippedRef.current = opts.onChangesSkipped
 
   useEffect(() => {
     const channel = client.realtime
@@ -65,6 +73,7 @@ export function useSubscription<TRow = Record<string, unknown>>(
         },
         (payload) => callbackRef.current(payload),
       )
+      .onChangesSkipped(() => skippedRef.current?.())
       // The reason travels with the status it explains (N-FF5), so the two never disagree. The same
       // answer keeps the same object, so React bails out of a render as it did for a bare status.
       .subscribe((status, err) => {
