@@ -116,6 +116,27 @@ describe("watchTable seeds its rows", () => {
   })
 })
 
+describe("watchTable when the server skipped changes", () => {
+  it("reads the table again, so a change the server could not deliver shows up", async () => {
+    const { seen } = watch([[{ id: 1, v: "a" }], [{ id: 1, v: "changed, never delivered" }]])
+    await harness.settle()
+    harness.ackJoins()
+    await tick()
+    expect(seen[seen.length - 1]).toEqual([{ id: 1, v: "a" }])
+
+    simulateServerMessage(harness.socket(), {
+      type: "system",
+      status: "ok",
+      code: "changes_skipped",
+      message: "changes were skipped",
+      channel: subscribedChannels(harness.socket())[0],
+    })
+    await tick()
+
+    expect(seen[seen.length - 1]).toEqual([{ id: 1, v: "changed, never delivered" }])
+  })
+})
+
 describe("watchTable after a drop", () => {
   it("reads the table again once the join is back, so a change made while down shows up", async () => {
     const { seen } = watch([[{ id: 1, v: "a" }], [{ id: 1, v: "changed while down" }]])

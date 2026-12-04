@@ -27,6 +27,8 @@
   some changes from the database moves past them and says so with a `changes_skipped` notice; the
   callback is where the app reads its data again. The channel stays `SUBSCRIBED`. A service that
   does not announce `changes_skipped` never calls it.
+* **bindings:** `watchTable` reads its table again on that notice, so the Vue, Solid and Svelte
+  `useSubscription` / `createSubscription` recover the rows without app code.
 * **realtime:** `channel(name, { private: true })` asserts that a channel is guarded by a schema
   `Channel` declaration. The join carries `private: true`. The server enforces declarations whether
   or not it is set; the option makes a name no declaration matches a refused join (a typo fails at
