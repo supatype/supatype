@@ -207,6 +207,18 @@ export interface ModelMcpAst {
   confirmDelete?: false
   /** The unique field `<prefix>_bulk` upserts by. */
   upsertKey?: string
+  /** The `HasMany` relations written through this model's tools, keyed by the relation field. */
+  children?: Record<string, ModelMcpChildAst>
+}
+
+/** What a parent's MCP tools may do to the children of one relation. */
+export type McpChildOperationName = "create" | "update" | "delete"
+
+/** One entry of `mcp.children`, as declared. */
+export interface ModelMcpChildAst {
+  ops: McpChildOperationName[]
+  max?: number
+  via?: string
 }
 
 /** Internal parse result: not serialized. */

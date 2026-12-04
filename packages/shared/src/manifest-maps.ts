@@ -94,6 +94,22 @@ export interface ManifestMcpField {
   description: string | null
 }
 
+/** One relation an agent can write through the parent's tools (`mcp.children`). */
+export interface ManifestMcpChild {
+  /** The parent's `HasMany` field the relation is declared on. */
+  field: string
+  /** The child's table and schema. */
+  table: string
+  schema: string
+  /** The child's columns that hold the parent's key. */
+  foreign_key: string[]
+  /** The parent's key columns `foreign_key` points at. */
+  references: string[]
+  ops: Array<"create" | "update" | "delete">
+  /** Most children of this relation in one call. */
+  max: number
+}
+
 /** One model the app MCP exposes. */
 export interface ManifestMcpModel {
   model: string
@@ -106,8 +122,12 @@ export interface ManifestMcpModel {
   fields: ManifestMcpField[]
   confirm_delete: boolean
   versions: boolean
+  /** True when the model keeps drafts: its live row changes only by publishing. Absent in older manifests. */
+  drafts?: boolean
   /** The field `<tool_prefix>_bulk` upserts by. Absent unless the model sets `mcp.upsertKey`. */
   upsert_key?: string
+  /** The relations written through this model's tools. Absent unless the model sets `mcp.children`. */
+  children?: ManifestMcpChild[]
 }
 
 /**
@@ -245,6 +265,16 @@ const isMcpField = isShape({
   description: nullable(isString),
 })
 
+const isMcpChild = isShape({
+  field: isString,
+  table: isString,
+  schema: isString,
+  foreign_key: isArrayOf(isString),
+  references: isArrayOf(isString),
+  ops: isArrayOf(isOneOf(["create", "update", "delete"])),
+  max: isNumber,
+})
+
 const isMcpModel = isShape({
   model: isString,
   schema: isString,
@@ -256,7 +286,9 @@ const isMcpModel = isShape({
   fields: isArrayOf(isMcpField),
   confirm_delete: isBoolean,
   versions: isBoolean,
+  drafts: optional(isBoolean),
   upsert_key: optional(isString),
+  children: optional(isArrayOf(isMcpChild)),
 })
 
 const isMcpToolAccess: Guard<ManifestMcpToolAccess> = (value): value is ManifestMcpToolAccess => {

@@ -4686,6 +4686,34 @@ The tool takes `records`, a list of 1 to 50 records, each with its upsert key. A
 
 In Studio, the bulk tool is switched off with the model's `create` operation.
 
+#### Children
+
+To let an agent write a record and its child records in one call, name the relation in `children`. It is keyed by a `HasMany` field of the model, and lists what the model's tools may do to those children: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
+
+`schema/index.ts`:
+
+```ts
+mcp: {
+  description: "A data interface the user designs"
+  expose: ["read", "create", "update"]
+  children: {
+    fields: { ops: ["create", "update", "delete"], max: 50 }
+  }
+}
+```
+
+A push refuses a declaration that cannot work, and says which model and relation to fix:
+
+- the key is not a `HasMany` field of the model;
+- the child has no `RelatedTo` back to the model, or has more than one and no `via`;
+- the child has no `mcp` block, or does not expose every operation you list;
+- `update` or `delete` is listed and the model does not expose `update`, or the model exposes neither `create` nor `update`;
+- the child declares `children` itself (one level only);
+- `max` is not a whole number from 1 to 50;
+- the model or the child keeps drafts. Use `versions: { drafts: false }` or leave it out.
+
+Push sends the declaration to the server now. The agent tools that write children arrive in a later release.
+
 #### Turning operations off in Studio
 
 Studio's MCP settings page can switch the app MCP's operations off at run time, for a whole model or for one operation of it, without a push. It can only narrow: it cannot turn on an operation your schema did not expose. The switch is stored apart from the pushed schema, so a later `supatype push` does not reset it, and turning an operation back on in Studio restores it only if the schema still exposes it.

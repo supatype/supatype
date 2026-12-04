@@ -487,6 +487,28 @@ mcp: {
     </ul>
     <p>In Studio, the bulk tool is switched off with the model's <code>create</code> operation.</p>
 
+    <h3 id="app-children">Children</h3>
+    <p>To let an agent write a record and its child records in one call, name the relation in <code>children</code>. It is keyed by a <code>HasMany</code> field of the model, and lists what the model's tools may do to those children: <code>create</code>, <code>update</code> or <code>delete</code>. <code>max</code> caps the children of that relation in one call (default and ceiling 50). The child's foreign key is found from its one <code>RelatedTo</code> back to this model, so you never write it. If the child has two, name the right one with <code>via</code>.</p>
+    <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>mcp: {
+  description: <span class="s">"A data interface the user designs"</span>
+  expose: [<span class="s">"read"</span>, <span class="s">"create"</span>, <span class="s">"update"</span>]
+  children: {
+    fields: { ops: [<span class="s">"create"</span>, <span class="s">"update"</span>, <span class="s">"delete"</span>], max: 50 }
+  }
+}</pre></div>
+    <p>A push refuses a declaration that cannot work, and says which model and relation to fix:</p>
+    <ul>
+      <li>the key is not a <code>HasMany</code> field of the model;</li>
+      <li>the child has no <code>RelatedTo</code> back to the model, or has more than one and no <code>via</code>;</li>
+      <li>the child has no <code>mcp</code> block, or does not expose every operation you list;</li>
+      <li><code>update</code> or <code>delete</code> is listed and the model does not expose <code>update</code>, or the model exposes neither <code>create</code> nor <code>update</code>;</li>
+      <li>the child declares <code>children</code> itself (one level only);</li>
+      <li><code>max</code> is not a whole number from 1 to 50;</li>
+      <li>the model or the child keeps drafts. Use <code>versions: { drafts: false }</code> or leave it out.</li>
+    </ul>
+    <p>Push sends the declaration to the server now. The agent tools that write children arrive in a later release.</p>
+
     <h3 id="app-switch">Turning operations off in Studio</h3>
     <p>Studio's MCP settings page can switch the app MCP's operations off at run time, for a whole model or for one operation of it, without a push. It can only narrow: it cannot turn on an operation your schema did not expose. The switch is stored apart from the pushed schema, so a later <code>supatype push</code> does not reset it, and turning an operation back on in Studio restores it only if the schema still exposes it.</p>
 

@@ -6,14 +6,15 @@
  * manifest write removes the key. Like `cache`, the declaration travels on the manifest and not
  * through the engine's AST, which drops platform keys it does not know.
  */
-import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel, McpAppMap } from "@supatype/shared"
+import type { ManifestMcpApp, ManifestMcpChild, ManifestMcpField, ManifestMcpModel, McpAppMap } from "@supatype/shared"
 import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { columnNameOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { mcpAppSettings } from "./mcp-app-config.js"
 import { mcpToolsOf } from "./mcp-tools.js"
 import { toolPrefixOf, type McpOperationName } from "./model-mcp.js"
-import { resolveVersionsOptions } from "./model-versioning.js"
+import { backReferences, foreignKeyColumns, MAX_CHILDREN, referencedColumns } from "./model-mcp-children.js"
+import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
 import { callerOwnedIds } from "./owner-default.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
 import { defaultPgTypeForKind } from "./schema-ast-v2.js"
@@ -100,7 +101,36 @@ function operationsOf(mcp: Meta): McpOperationName[] {
   return Array.isArray(expose) ? expose.filter((name): name is McpOperationName => typeof name === "string") as McpOperationName[] : []
 }
 
-function modelEntry(model: Meta, mcp: Meta, schema: string): ManifestMcpModel {
+/** One `mcp.children` relation as the manifest lists it. Push has already checked the child and its key exist. */
+function childEntry(models: readonly Meta[], parent: Meta, relation: string, declared: Meta, schema: string): ManifestMcpChild[] {
+  const parentName = String(parent["name"])
+  const child = models.find((model) => model["name"] === objectAt(parent, "fields", relation)?.["target"])
+  if (child === undefined) return []
+  const via = typeof declared["via"] === "string" ? declared["via"] : undefined
+  const back = via ?? backReferences(child, parentName)[0]
+  if (back === undefined) return []
+  const ops = Array.isArray(declared["ops"]) ? declared["ops"].filter((op): op is ManifestMcpChild["ops"][number] => typeof op === "string") : []
+  return [
+    {
+      field: relation,
+      table: resolveTableName(child),
+      schema,
+      foreign_key: foreignKeyColumns(child, back),
+      references: referencedColumns(parent),
+      ops,
+      max: typeof declared["max"] === "number" ? declared["max"] : MAX_CHILDREN,
+    },
+  ]
+}
+
+function childEntries(models: readonly Meta[], parent: Meta, mcp: Meta, schema: string): ManifestMcpChild[] {
+  return Object.entries(objectAt(mcp, "children") ?? {}).flatMap(([relation, declared]) =>
+    childEntry(models, parent, relation, objectAt(declared) ?? {}, schema),
+  )
+}
+
+function modelEntry(models: readonly Meta[], model: Meta, mcp: Meta, schema: string): ManifestMcpModel {
+  const children = childEntries(models, model, mcp, schema)
   return {
     model: String(model["name"]),
     schema,
@@ -112,7 +142,9 @@ function modelEntry(model: Meta, mcp: Meta, schema: string): ManifestMcpModel {
     fields: exposedFields(model, mcp),
     confirm_delete: mcp["confirmDelete"] !== false,
     versions: resolveVersionsOptions(objectAt(model, "options")?.["versions"]) !== undefined,
+    drafts: keepsDrafts(model),
     ...(typeof mcp["upsertKey"] === "string" && { upsert_key: mcp["upsertKey"] }),
+    ...(children.length > 0 && { children }),
   }
 }
 
@@ -125,9 +157,10 @@ export function manifestMcpApp(ast: unknown, config: SupatypeProjectConfig): Mcp
   const settings = mcpAppSettings(config)
   if (settings === undefined) return {}
   const schema = config.schema?.pg_schema ?? "public"
-  const models = astModels(ast).flatMap((model) => {
+  const all = astModels(ast)
+  const models = all.flatMap((model) => {
     const mcp = objectAt(model, "annotations", "platform", "mcp")
-    return mcp === undefined ? [] : [modelEntry(model, mcp, schema)]
+    return mcp === undefined ? [] : [modelEntry(all, model, mcp, schema)]
   })
   const tools = mcpToolsOf(ast)
   const app: ManifestMcpApp = {
