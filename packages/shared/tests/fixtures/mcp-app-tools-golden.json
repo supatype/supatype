@@ -1,11 +1,13 @@
 [
   {
     "name": "whoami",
-    "description": "Who is signed in: the user's id and email, and what this connection may do. Call it to know whose data you are working with.",
+    "title": "Who am I",
     "annotations": {
+      "title": "Who am I",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "Who is signed in: the user's id and email, and what this connection may do. Call it to know whose data you are working with.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -14,11 +16,13 @@
   },
   {
     "name": "task_list",
-    "description": "List Task records you can see, filtered, ordered and paged (limit 1 to 100). A to-do item that belongs to the signed-in user",
+    "title": "List Task records",
     "annotations": {
+      "title": "List Task records",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "List Task records you can see, filtered, ordered and paged (limit 1 to 100). A to-do item that belongs to the signed-in user",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -141,11 +145,13 @@
   },
   {
     "name": "task_get",
-    "description": "Get one Task record by its key. A to-do item that belongs to the signed-in user",
+    "title": "Get a Task record",
     "annotations": {
+      "title": "Get a Task record",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "Get one Task record by its key. A to-do item that belongs to the signed-in user",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -207,11 +213,13 @@
   },
   {
     "name": "task_create",
-    "description": "Create a Task record. A to-do item that belongs to the signed-in user",
+    "title": "Create a Task record",
     "annotations": {
+      "title": "Create a Task record",
       "destructiveHint": false,
       "openWorldHint": false
     },
+    "description": "Create a Task record. A to-do item that belongs to the signed-in user",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -240,12 +248,14 @@
   },
   {
     "name": "task_update",
-    "description": "Change fields of one Task record by its key. Give the key and at least one field. A to-do item that belongs to the signed-in user",
+    "title": "Update a Task record",
     "annotations": {
+      "title": "Update a Task record",
       "idempotentHint": true,
       "destructiveHint": false,
       "openWorldHint": false
     },
+    "description": "Change fields of one Task record by its key. Give the key and at least one field. A to-do item that belongs to the signed-in user",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -277,12 +287,14 @@
   },
   {
     "name": "task_bulk",
-    "description": "Create or update 1 to 50 Task records in one transaction, matched by external_id. All succeed or none do. A to-do item that belongs to the signed-in user",
+    "title": "Create or update Task records in bulk",
     "annotations": {
+      "title": "Create or update Task records in bulk",
       "idempotentHint": true,
       "destructiveHint": false,
       "openWorldHint": false
     },
+    "description": "Create or update 1 to 50 Task records in one transaction, matched by external_id. All succeed or none do. A to-do item that belongs to the signed-in user",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -395,11 +407,13 @@
   },
   {
     "name": "task_delete",
-    "description": "Delete one Task record by its key. This cannot be undone. A to-do item that belongs to the signed-in user",
+    "title": "Delete a Task record",
     "annotations": {
+      "title": "Delete a Task record",
       "destructiveHint": true,
       "openWorldHint": false
     },
+    "description": "Delete one Task record by its key. This cannot be undone. A to-do item that belongs to the signed-in user",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1448,11 +1462,13 @@
   },
   {
     "name": "summarise_week",
-    "description": "Summarise the signed-in user's tasks finished in the last seven days",
+    "title": "Summarise week",
     "annotations": {
+      "title": "Summarise week",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "Summarise the signed-in user's tasks finished in the last seven days",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1467,11 +1483,13 @@
   },
   {
     "name": "entity_impact",
-    "description": "Which projects and tasks depend on an entity",
+    "title": "Entity impact",
     "annotations": {
+      "title": "Entity impact",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "Which projects and tasks depend on an entity",
     "inputSchema": {
       "type": "object",
       "properties": {

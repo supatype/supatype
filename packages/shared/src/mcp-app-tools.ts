@@ -57,6 +57,8 @@ export interface ToolInputSchema {
 
 /** MCP tool annotations the app MCP sets, as the server states them. */
 export interface ToolAnnotations {
+  /** The tool's title again: clients differ on whether they read this or the top-level `title`. */
+  title: string
   readOnlyHint?: true
   idempotentHint?: boolean
   destructiveHint?: boolean
@@ -66,6 +68,8 @@ export interface ToolAnnotations {
 /** One tool of the app MCP, as `tools/list` would describe it. */
 export interface AppMcpTool {
   name: string
+  /** What a person sees for the tool: the connectors directory requires one. */
+  title: string
   description: string
   annotations: ToolAnnotations
   inputSchema: ToolInputSchema
@@ -161,7 +165,18 @@ function rowSchema(model: ManifestMcpModel): ToolProperty {
 /** An output envelope: named properties and the required ones, with no `additionalProperties`. */
 const outputOf = (properties: Record<string, ToolProperty>, required: string[]): ToolInputSchema => ({ type: "object", required, properties })
 
-const READ_HINTS: ToolAnnotations = { readOnlyHint: true, openWorldHint: false }
+type ToolHints = Omit<ToolAnnotations, "title">
+
+const READ_HINTS: ToolHints = { readOnlyHint: true, openWorldHint: false }
+
+/** A title stated once and set in both places a client may read it: the tool's own `title` and `annotations.title`. */
+const titled = (title: string, hints: ToolHints): Pick<AppMcpTool, "title" | "annotations"> => ({ title, annotations: { title, ...hints } })
+
+/** A title for a custom tool, from its name: `summarise_week` is "Summarise week". */
+export function titleOfToolName(name: string): string {
+  const spaced = name.replace(/[_-]+/g, " ").trim()
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
 
 function listTool(model: ManifestMcpModel): AppMcpTool {
   const properties: Record<string, ToolProperty> = {
@@ -192,8 +207,8 @@ function listTool(model: ManifestMcpModel): AppMcpTool {
   }
   return {
     name: `${prefixOf(model)}_list`,
+    ...titled(`List ${model.model} records`, READ_HINTS),
     description: `List ${model.model} records you can see, filtered, ordered and paged (limit 1 to 100). ${model.description}`,
-    annotations: READ_HINTS,
     inputSchema: schemaOf(properties),
     outputSchema: outputOf(output, ["records"]),
   }
@@ -202,8 +217,8 @@ function listTool(model: ManifestMcpModel): AppMcpTool {
 function getTool(model: ManifestMcpModel): AppMcpTool {
   return {
     name: `${prefixOf(model)}_get`,
+    ...titled(`Get a ${model.model} record`, READ_HINTS),
     description: `Get one ${model.model} record by its key. ${model.description}`,
-    annotations: READ_HINTS,
     inputSchema: schemaOf(keyProperties(model), model.key),
     outputSchema: outputOf({ record: rowSchema(model) }, ["record"]),
   }
@@ -338,8 +353,8 @@ function createTool(model: ManifestMcpModel, relations: readonly NestedRelation[
   const writable = model.fields.filter((field) => field.writable)
   return {
     name: `${prefixOf(model)}_create`,
+    ...titled(`Create a ${model.model} record`, { destructiveHint: false, openWorldHint: false }),
     description: `Create a ${model.model} record. ${model.description}`,
-    annotations: { destructiveHint: false, openWorldHint: false },
     inputSchema: schemaOf({ ...propertiesOf(writable), ...nestedArguments(relations, "create") }, writable.filter((field) => field.required).map((field) => field.name)),
   }
 }
@@ -355,8 +370,8 @@ function updateTool(model: ManifestMcpModel, relations: readonly NestedRelation[
   const confirm = nestedConfirms(relations) ? { confirm: CONFIRM_PROPERTY } : {}
   return {
     name: `${prefixOf(model)}_update`,
+    ...titled(`Update a ${model.model} record`, { idempotentHint: !creates, destructiveHint: deletes, openWorldHint: false }),
     description: `Change fields of one ${model.model} record by its key. Give the key and at least one field. ${model.description}`,
-    annotations: { idempotentHint: !creates, destructiveHint: deletes, openWorldHint: false },
     inputSchema: schemaOf(
       { ...keyProperties(model), ...propertiesOf(updatableFields(model)), ...nestedArguments(relations, "update"), ...confirm },
       model.key,
@@ -374,8 +389,8 @@ function deleteTool(model: ManifestMcpModel): AppMcpTool {
   const confirm = CONFIRM_PROPERTY
   return {
     name: `${prefixOf(model)}_delete`,
+    ...titled(`Delete a ${model.model} record`, { destructiveHint: true, openWorldHint: false }),
     description: `Delete one ${model.model} record by its key. This cannot be undone. ${model.description}`,
-    annotations: { destructiveHint: true, openWorldHint: false },
     inputSchema: model.confirm_delete
       ? schemaOf({ ...keyProperties(model), confirm }, model.key)
       : schemaOf(keyProperties(model), model.key),
@@ -413,10 +428,10 @@ function bulkTool(model: ManifestMcpModel, key: string): AppMcpTool {
   }
   return {
     name: `${prefixOf(model)}_bulk`,
+    ...titled(`Create or update ${model.model} records in bulk`, { idempotentHint: true, destructiveHint: false, openWorldHint: false }),
     description:
       `Create or update 1 to ${BULK_MAX_RECORDS} ${model.model} records in one transaction, matched by ${key}. ` +
       `All succeed or none do. ${model.description}`,
-    annotations: { idempotentHint: true, destructiveHint: false, openWorldHint: false },
     inputSchema: schemaOf(
       {
         records: {
@@ -438,10 +453,11 @@ export function customTool(tool: ManifestMcpTool): AppMcpTool {
   const input = tool.input
   return {
     name: tool.name,
+    ...titled(
+      titleOfToolName(tool.name),
+      tool.read_only ? READ_HINTS : { destructiveHint: tool.destructive, idempotentHint: false, openWorldHint: false },
+    ),
     description: tool.description,
-    annotations: tool.read_only
-      ? READ_HINTS
-      : { destructiveHint: tool.destructive, idempotentHint: false, openWorldHint: false },
     inputSchema: {
       type: "object",
       properties: { ...input.properties, ...(tool.confirm && { confirm: CONFIRM_PROPERTY }) },
@@ -455,16 +471,16 @@ function publishTool(model: ManifestMcpModel): AppMcpTool {
   const locales: ToolProperty = { type: "array", items: { type: "string" }, description: "the locales to publish. Default all" }
   return {
     name: `${prefixOf(model)}_publish`,
+    ...titled(`Publish a ${model.model} record`, { destructiveHint: false, openWorldHint: false }),
     description: `Publish a ${model.model} record, making its latest draft live. ${model.description}`,
-    annotations: { destructiveHint: false, openWorldHint: false },
     inputSchema: schemaOf({ ...keyProperties(model), locales }, model.key),
   }
 }
 
 const WHOAMI: AppMcpTool = {
   name: "whoami",
+  ...titled("Who am I", READ_HINTS),
   description: "Who is signed in: the user's id and email, and what this connection may do. Call it to know whose data you are working with.",
-  annotations: READ_HINTS,
   inputSchema: schemaOf({}),
 }
 

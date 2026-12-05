@@ -3,12 +3,15 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { isMcpAppMap, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpField, type ManifestMcpModel, type ManifestMcpTool } from "../src/manifest-maps.js"
-import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, BULK_MAX_RECORDS, appMcpTools, childRelations, confirmsChildDeletes, customTool, modelMcpTools } from "../src/mcp-app-tools.js"
+import type { ToolAnnotations } from "../src/mcp-app-tools.js"
+import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, BULK_MAX_RECORDS, appMcpTools, childRelations, confirmsChildDeletes, customTool, modelMcpTools, titleOfToolName } from "../src/mcp-app-tools.js"
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures")
 
 // The tool list the app MCP serves (plan 3.3): one set per exposed model, typed from the manifest's
 // fields, plus `whoami`. `push` counts them and the developer MCP previews them from this.
+
+const isWholeApp = (value: unknown): value is ManifestMcpApp => isMcpAppMap(value) && Object.keys(value).length > 0
 
 const field = (name: string, extra: Partial<ManifestMcpField> = {}): ManifestMcpField => ({
   name,
@@ -49,6 +52,13 @@ const app = (...models: ManifestMcpModel[]): ManifestMcpApp => ({
   disabled_operations: {},
   models,
 })
+
+/** The annotations a tool sets, less the title, which the titles tests cover. */
+const hintsOf = (name: string): Omit<ToolAnnotations, "title"> => {
+  const { title, ...hints } = tool(name).annotations
+  expect(title).toBe(tool(name).title)
+  return hints
+}
 
 const tool = (name: string, models: ManifestMcpModel[] = [TASK]) => {
   const found = appMcpTools(app(...models)).find((candidate) => candidate.name === name)
@@ -99,13 +109,53 @@ describe("which tools exist", () => {
 
 describe("annotations", () => {
   it("states what the server sets: read-only reads, idempotent updates, destructive deletes, and a closed world", () => {
-    expect(tool("task_list").annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
-    expect(tool("task_get").annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
-    expect(tool("task_create").annotations).toEqual({ destructiveHint: false, openWorldHint: false })
-    expect(tool("task_update").annotations).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
-    expect(tool("task_delete").annotations).toEqual({ destructiveHint: true, openWorldHint: false })
-    expect(tool("task_publish").annotations).toEqual({ destructiveHint: false, openWorldHint: false })
-    expect(tool("whoami").annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
+    expect(hintsOf("task_list")).toEqual({ readOnlyHint: true, openWorldHint: false })
+    expect(hintsOf("task_get")).toEqual({ readOnlyHint: true, openWorldHint: false })
+    expect(hintsOf("task_create")).toEqual({ destructiveHint: false, openWorldHint: false })
+    expect(hintsOf("task_update")).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
+    expect(hintsOf("task_delete")).toEqual({ destructiveHint: true, openWorldHint: false })
+    expect(hintsOf("task_publish")).toEqual({ destructiveHint: false, openWorldHint: false })
+    expect(hintsOf("whoami")).toEqual({ readOnlyHint: true, openWorldHint: false })
+  })
+})
+
+describe("titles", () => {
+  it("gives each tool the title the connectors directory needs, at the top level and in the annotations", () => {
+    const titles = Object.fromEntries(appMcpTools(app(TASK)).map((t) => [t.name, t.title]))
+    expect(titles).toEqual({
+      whoami: "Who am I",
+      task_list: "List Task records",
+      task_get: "Get a Task record",
+      task_create: "Create a Task record",
+      task_update: "Update a Task record",
+      task_delete: "Delete a Task record",
+      task_publish: "Publish a Task record",
+    })
+  })
+
+  it("never leaves a tool, generated or custom, without a title or with two different ones", () => {
+    const manifest: unknown = JSON.parse(readFileSync(join(fixtures, "mcp-app-tools-manifest.json"), "utf8"))
+    if (!isWholeApp(manifest)) throw new Error("the fixture is not a whole app manifest")
+    const tools = appMcpTools(manifest)
+    expect(tools.length).toBeGreaterThan(1)
+    for (const t of tools) {
+      expect(t.title, t.name).not.toBe("")
+      expect(t.annotations.title, t.name).toBe(t.title)
+    }
+  })
+})
+
+describe("titleOfToolName", () => {
+  it("spaces underscores and hyphens and capitalises only the first letter", () => {
+    expect(titleOfToolName("summarise_week")).toBe("Summarise week")
+    expect(titleOfToolName("close-sprint")).toBe("Close sprint")
+    expect(titleOfToolName("entity_impact_v2")).toBe("Entity impact v2")
+    expect(titleOfToolName("whoami")).toBe("Whoami")
+    expect(titleOfToolName("getHTTPStatus")).toBe("GetHTTPStatus")
+  })
+
+  it("collapses runs of separators", () => {
+    expect(titleOfToolName("a__b--c")).toBe("A b c")
   })
 })
 
@@ -364,12 +414,13 @@ describe("custom tools", () => {
   })
 
   it("annotates a read-only tool like the generated reads", () => {
-    expect(customTool(READ_TOOL).annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
+    expect(customTool(READ_TOOL).annotations).toEqual({ title: "Summarise week", readOnlyHint: true, openWorldHint: false })
   })
 
   it("annotates a writing tool as destructive or not, and never idempotent", () => {
-    expect(customTool(FUNCTION_TOOL).annotations).toEqual({ destructiveHint: true, idempotentHint: false, openWorldHint: false })
+    expect(customTool(FUNCTION_TOOL).annotations).toEqual({ title: "Close sprint", destructiveHint: true, idempotentHint: false, openWorldHint: false })
     expect(customTool({ ...FUNCTION_TOOL, destructive: false, confirm: false }).annotations).toEqual({
+      title: "Close sprint",
       destructiveHint: false,
       idempotentHint: false,
       openWorldHint: false,
@@ -442,7 +493,8 @@ describe("bulk upsert", () => {
 
   it("is idempotent and not destructive, and answers with a result per record", () => {
     const bulk = tool("task_bulk", [BULK_TASK])
-    expect(bulk.annotations).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
+    expect(bulk.title).toBe("Create or update Task records in bulk")
+    expect(bulk.annotations).toEqual({ title: "Create or update Task records in bulk", idempotentHint: true, destructiveHint: false, openWorldHint: false })
     const results = bulk.outputSchema?.properties["results"]
     expect(bulk.outputSchema?.required).toEqual(["results"])
     expect(results?.type).toBe("array")
@@ -457,8 +509,6 @@ describe("bulk upsert", () => {
     expect(description).toContain(BULK_TASK.description)
   })
 })
-
-const isWholeApp = (value: unknown): value is ManifestMcpApp => isMcpAppMap(value) && Object.keys(value).length > 0
 
 describe("golden tool list", () => {
   const read = (name: string): unknown => JSON.parse(readFileSync(join(fixtures, name), "utf8"))

@@ -45,6 +45,17 @@ describe("supatype mcp over the protocol", () => {
     expect(readOnly).toContain("preview_app_mcp")
   })
 
+  it("gives every tool a title, the same at the top level and in the annotations", async () => {
+    open = await connect(fixtureProject())
+    const { tools } = await open.listTools()
+    expect(tools.length).toBeGreaterThan(0)
+    for (const t of tools) {
+      expect(t.title, t.name).toBeTruthy()
+      expect(t.annotations?.title, t.name).toBe(t.title)
+    }
+    expect(tools.find((t) => t.name === "push")?.title).toBe("Push the schema")
+  })
+
   it("answers search_docs with titled excerpts", async () => {
     open = await connect(fixtureProject())
     const result = await open.callTool({ name: "search_docs", arguments: { query: "row level security" } })
