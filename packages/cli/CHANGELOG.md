@@ -3,6 +3,35 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.16.0 (2026-12-05)
+
+Ships with schema engine v0.13.0, server v2.12.0 and Postgres 17.2.19.
+
+### Features
+
+* **app-mcp:** nested writes. A model's `mcp` block takes `children`, keyed by its `HasMany`
+  fields, with the `ops` an agent may run on that relation's records (`create`, `update`,
+  `delete`), a `max` per call (default and ceiling 50) and `via` for a child with two
+  `RelatedTo` fields back to the parent. The model's `_create` tool then takes a list of new
+  children, and its `_update` tool takes `create`, `update` and `delete` lists. The parent and
+  its children are written in one transaction as the signed-in user, so a record refused by its
+  access rules, hooks or validators rolls back the whole call. Deleting children of a model that
+  asks before deleting asks once for the call. A push refuses a declaration that cannot work and
+  names the model and relation to fix. Studio's model MCP view shows each model's children.
+* **functions:** the server gives each project's function calls a deadline and answers a failed
+  call with a JSON error.
+
+### Bug Fixes
+
+* **app-mcp:** on a model that keeps drafts, `_update` always failed with `refuse_live_edit` and
+  `_create` wrote a live row, skipping the draft. Both now write a draft, which goes live when
+  someone publishes it.
+* **push:** the question before a risky push names the changes with their risk level, such as
+  `drop_column posts.title (DANGER). Proceed?`. It names up to two and counts the rest. Before,
+  it said only "1 risky change(s) above", and the plan it pointed at could have scrolled away.
+* **hooks:** `ctx.previous()` answers on the path the server routes it to.
+* **studio:** the side rail's icons stay still when the rail opens.
+
 ## 0.15.0 (2026-12-04)
 
 Ships with schema engine v0.13.0, server v2.10.0 and Postgres 17.2.19.
