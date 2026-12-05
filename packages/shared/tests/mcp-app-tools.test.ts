@@ -55,8 +55,9 @@ const app = (...models: ManifestMcpModel[]): ManifestMcpApp => ({
 
 /** The annotations a tool sets, less the title, which the titles tests cover. */
 const hintsOf = (name: string, models?: ManifestMcpModel[]): Omit<ToolAnnotations, "title"> => {
-  const { title, ...hints } = tool(name, models).annotations
-  expect(title).toBe(tool(name, models).title)
+  const found = tool(name, models)
+  const { title, ...hints } = found.annotations
+  expect(title).toBe(found.title)
   return hints
 }
 
@@ -165,6 +166,10 @@ describe("titleOfToolName", () => {
 
   it("collapses runs of separators", () => {
     expect(titleOfToolName("a__b--c")).toBe("A b c")
+  })
+
+  it("falls back to the name when nothing but separators is left, so no tool is without a title", () => {
+    expect(titleOfToolName("__")).toBe("__")
   })
 })
 

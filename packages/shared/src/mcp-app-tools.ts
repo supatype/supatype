@@ -172,13 +172,16 @@ const READ_HINTS: ToolHints = { readOnlyHint: true, openWorldHint: false }
 /** A title stated once and set in both places a client may read it: the tool's own `title` and `annotations.title`. */
 const titled = (title: string, hints: ToolHints): Pick<AppMcpTool, "title" | "annotations"> => ({ title, annotations: { title, ...hints } })
 
-/** The model as one record in a sentence: "a Task record", or "an Invoice record" before a vowel. */
-const aRecord = (model: ManifestMcpModel): string => `${/^[aeiou]/i.test(model.model) ? "an" : "a"} ${model.model} record`
+/** A word with its article: "a task", or "an invoice" before a vowel. */
+export const withArticle = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`
 
-/** A title for a custom tool, from its name: `summarise_week` is "Summarise week". */
+/** The model as one record in a sentence: "a Task record", "an Invoice record". */
+const aRecord = (model: ManifestMcpModel): string => `${withArticle(model.model)} record`
+
+/** A title for a custom tool, from its name: `summarise_week` is "Summarise week". A name of separators alone is its own title. */
 export function titleOfToolName(name: string): string {
   const spaced = name.replace(/[_-]+/g, " ").trim()
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+  return spaced === "" ? name : spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
 function listTool(model: ManifestMcpModel): AppMcpTool {
