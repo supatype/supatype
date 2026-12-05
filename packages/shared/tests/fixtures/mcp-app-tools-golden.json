@@ -434,11 +434,13 @@
   },
   {
     "name": "interface_list",
-    "description": "List Interface records you can see, filtered, ordered and paged (limit 1 to 100). A data interface the user designs",
+    "title": "List Interface records",
     "annotations": {
+      "title": "List Interface records",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "List Interface records you can see, filtered, ordered and paged (limit 1 to 100). A data interface the user designs",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -534,11 +536,13 @@
   },
   {
     "name": "interface_get",
-    "description": "Get one Interface record by its key. A data interface the user designs",
+    "title": "Get an Interface record",
     "annotations": {
+      "title": "Get an Interface record",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "Get one Interface record by its key. A data interface the user designs",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -581,11 +585,13 @@
   },
   {
     "name": "interface_create",
-    "description": "Create a Interface record. A data interface the user designs",
+    "title": "Create an Interface record",
     "annotations": {
+      "title": "Create an Interface record",
       "destructiveHint": false,
       "openWorldHint": false
     },
+    "description": "Create an Interface record. A data interface the user designs",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -628,12 +634,14 @@
   },
   {
     "name": "interface_update",
-    "description": "Change fields of one Interface record by its key. Give the key and at least one field. A data interface the user designs",
+    "title": "Update an Interface record",
     "annotations": {
+      "title": "Update an Interface record",
       "idempotentHint": false,
       "destructiveHint": true,
       "openWorldHint": false
     },
+    "description": "Change fields of one Interface record by its key. Give the key and at least one field. A data interface the user designs",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -740,11 +748,13 @@
   },
   {
     "name": "interface_field_list",
-    "description": "List InterfaceField records you can see, filtered, ordered and paged (limit 1 to 100). One field of an interface",
+    "title": "List InterfaceField records",
     "annotations": {
+      "title": "List InterfaceField records",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "List InterfaceField records you can see, filtered, ordered and paged (limit 1 to 100). One field of an interface",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -868,11 +878,13 @@
   },
   {
     "name": "interface_field_get",
-    "description": "Get one InterfaceField record by its key. One field of an interface",
+    "title": "Get an InterfaceField record",
     "annotations": {
+      "title": "Get an InterfaceField record",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "Get one InterfaceField record by its key. One field of an interface",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -935,11 +947,13 @@
   },
   {
     "name": "interface_field_create",
-    "description": "Create a InterfaceField record. One field of an interface",
+    "title": "Create an InterfaceField record",
     "annotations": {
+      "title": "Create an InterfaceField record",
       "destructiveHint": false,
       "openWorldHint": false
     },
+    "description": "Create an InterfaceField record. One field of an interface",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -969,12 +983,14 @@
   },
   {
     "name": "interface_field_update",
-    "description": "Change fields of one InterfaceField record by its key. Give the key and at least one field. One field of an interface",
+    "title": "Update an InterfaceField record",
     "annotations": {
+      "title": "Update an InterfaceField record",
       "idempotentHint": true,
       "destructiveHint": false,
       "openWorldHint": false
     },
+    "description": "Change fields of one InterfaceField record by its key. Give the key and at least one field. One field of an interface",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1007,11 +1023,13 @@
   },
   {
     "name": "interface_field_delete",
-    "description": "Delete one InterfaceField record by its key. This cannot be undone. One field of an interface",
+    "title": "Delete an InterfaceField record",
     "annotations": {
+      "title": "Delete an InterfaceField record",
       "destructiveHint": true,
       "openWorldHint": false
     },
+    "description": "Delete one InterfaceField record by its key. This cannot be undone. One field of an interface",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1032,11 +1050,13 @@
   },
   {
     "name": "folder_list",
-    "description": "List Folder records you can see, filtered, ordered and paged (limit 1 to 100). A folder of notes",
+    "title": "List Folder records",
     "annotations": {
+      "title": "List Folder records",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "List Folder records you can see, filtered, ordered and paged (limit 1 to 100). A folder of notes",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1132,11 +1152,13 @@
   },
   {
     "name": "folder_get",
-    "description": "Get one Folder record by its key. A folder of notes",
+    "title": "Get a Folder record",
     "annotations": {
+      "title": "Get a Folder record",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "Get one Folder record by its key. A folder of notes",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1179,12 +1201,14 @@
   },
   {
     "name": "folder_update",
-    "description": "Change fields of one Folder record by its key. Give the key and at least one field. A folder of notes",
+    "title": "Update a Folder record",
     "annotations": {
+      "title": "Update a Folder record",
       "idempotentHint": true,
       "destructiveHint": true,
       "openWorldHint": false
     },
+    "description": "Change fields of one Folder record by its key. Give the key and at least one field. A folder of notes",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1250,11 +1274,13 @@
   },
   {
     "name": "note_list",
-    "description": "List Note records you can see, filtered, ordered and paged (limit 1 to 100). A note in a folder",
+    "title": "List Note records",
     "annotations": {
+      "title": "List Note records",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "List Note records you can see, filtered, ordered and paged (limit 1 to 100). A note in a folder",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1360,11 +1386,13 @@
   },
   {
     "name": "note_get",
-    "description": "Get one Note record by its key. A note in a folder",
+    "title": "Get a Note record",
     "annotations": {
+      "title": "Get a Note record",
       "readOnlyHint": true,
       "openWorldHint": false
     },
+    "description": "Get one Note record by its key. A note in a folder",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1413,12 +1441,14 @@
   },
   {
     "name": "note_update",
-    "description": "Change fields of one Note record by its key. Give the key and at least one field. A note in a folder",
+    "title": "Update a Note record",
     "annotations": {
+      "title": "Update a Note record",
       "idempotentHint": true,
       "destructiveHint": false,
       "openWorldHint": false
     },
+    "description": "Change fields of one Note record by its key. Give the key and at least one field. A note in a folder",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1441,11 +1471,13 @@
   },
   {
     "name": "note_delete",
-    "description": "Delete one Note record by its key. This cannot be undone. A note in a folder",
+    "title": "Delete a Note record",
     "annotations": {
+      "title": "Delete a Note record",
       "destructiveHint": true,
       "openWorldHint": false
     },
+    "description": "Delete one Note record by its key. This cannot be undone. A note in a folder",
     "inputSchema": {
       "type": "object",
       "properties": {

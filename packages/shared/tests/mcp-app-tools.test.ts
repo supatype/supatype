@@ -54,9 +54,9 @@ const app = (...models: ManifestMcpModel[]): ManifestMcpApp => ({
 })
 
 /** The annotations a tool sets, less the title, which the titles tests cover. */
-const hintsOf = (name: string): Omit<ToolAnnotations, "title"> => {
-  const { title, ...hints } = tool(name).annotations
-  expect(title).toBe(tool(name).title)
+const hintsOf = (name: string, models?: ManifestMcpModel[]): Omit<ToolAnnotations, "title"> => {
+  const { title, ...hints } = tool(name, models).annotations
+  expect(title).toBe(tool(name, models).title)
   return hints
 }
 
@@ -619,9 +619,9 @@ describe("children on create and update", () => {
   })
 
   it("marks update destructive when it can delete children and not idempotent when it can create them", () => {
-    expect(tool("interface_update", [INTERFACE, FIELD]).annotations).toEqual({ idempotentHint: false, destructiveHint: true, openWorldHint: false })
-    expect(tool("interface_update", [withChild({ ops: ["update"] }), FIELD]).annotations).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
-    expect(tool("interface_create", [INTERFACE, FIELD]).annotations).toEqual({ destructiveHint: false, openWorldHint: false })
+    expect(hintsOf("interface_update", [INTERFACE, FIELD])).toEqual({ idempotentHint: false, destructiveHint: true, openWorldHint: false })
+    expect(hintsOf("interface_update", [withChild({ ops: ["update"] }), FIELD])).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
+    expect(hintsOf("interface_create", [INTERFACE, FIELD])).toEqual({ destructiveHint: false, openWorldHint: false })
   })
 
   it("offers only the ops the child model exposes too", () => {
@@ -662,7 +662,7 @@ describe("children on create and update", () => {
 
   it("changes nothing for a model with no children", () => {
     expect(argumentsOf("task_create", TASK)).toEqual(argumentsOf("task_create", { ...TASK, children: [] }))
-    expect(tool("task_update").annotations).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
+    expect(hintsOf("task_update")).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
   })
 })
 
