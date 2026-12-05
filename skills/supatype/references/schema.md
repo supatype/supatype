@@ -36,8 +36,39 @@ export type Profile = Model<{
 | `Owner<"field">` | Row owner via `"id"`, a `UUID` or `SupatypeAuthUserId` field, or a relation's key (`"author_id"`) |
 | `OwnerFrom<"relation">` | Owner via related model |
 | `Role<"admin">` | Users with named role |
+| `MemberOf<"org_id", "writer">` | Caller belongs to the group in `org_id`, at `writer` rank or above (see below) |
 
 Define `access` per operation: `read`, `create`, `update`, `delete`.
+
+`MemberOf<column, minRole?, membershipTable?>` uses a members table declared once with `membership` in its model meta:
+
+```typescript
+export type OrgMembers = Model<{ id: UUID; user_id: SupatypeAuthUserId; org_id: UUID; role: string }, {
+  membership: {
+    user: "user_id"                        // column holding auth.uid()
+    group: "org_id"                        // the group the user belongs to
+    role: "role"                           // optional, comes with roles
+    roles: ["member", "writer", "admin"]   // optional, lowest rank first
+  }
+  access: { read: MemberOf<"org_id"> }     // the members table can guard itself
+}>
+
+export type Doc = Model<{ id: UUID; org_id: UUID }, {
+  access: { read: MemberOf<"org_id">, update: MemberOf<"org_id", "writer">, delete: MemberOf<"org_id", "admin"> }
+}>
+```
+
+Roles are ranked (a `writer` check passes for `admin`); a role not in `roles` passes nothing; without `role`, any row is membership. The third argument is only needed when several models declare `membership`. It composes (`Any<[Role<"admin">, MemberOf<"org_id">]>`), needs a signed-in caller, is refused in `constraints` and channel rules, and needs schema-engine 0.13.0 or newer. Push generates `auth.is_member_of_<table>(group_id, min_role)` and `auth.groups_of_<table>(min_role)` for hand-written SQL:
+
+```sql
+IF NOT auth.is_member_of_org_members(p_org_id, 'writer') THEN
+  RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+END IF;
+```
+
+```typescript
+await supatype.rpc("archive_doc", { p_doc_id: docId, p_org_id: orgId })
+```
 
 An anonymous sign-in (`signInAnonymously`, on with `SUPATYPE_EXTERNAL_ANONYMOUS_USERS_ENABLED=true`) is a real user, so it passes `LoggedIn`. To admit only registered users, also test the `is_anonymous` claim the auth server puts in every access token:
 

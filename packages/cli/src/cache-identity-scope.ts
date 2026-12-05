@@ -77,6 +77,7 @@ export function isIdentityDependent(rule: unknown): boolean {
     // Membership is per caller by construction.
     case "in":
     case "exists":
+    case "memberOf":
       return true
 
     case "compare":

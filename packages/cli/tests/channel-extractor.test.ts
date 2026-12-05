@@ -20,7 +20,7 @@ afterEach(() => {
 
 const HEADER = [
   `import type { Model, UUID, Int, Channel, Param, Event, Payload, LoggedIn, Public, In, Exists, Rows,`,
-  `  Eq, All, Any, Not, Role, AuthUid, Claim } from "@supatype/types"`,
+  `  Eq, All, Any, Not, Role, AuthUid, Claim, MemberOf } from "@supatype/types"`,
   `export type Lot = Model<{ id: UUID }, { access: { read: LoggedIn } }>`,
   `type MyLots = Rows<"lot_watchers", "lot_id", Eq<"user_id", AuthUid>>`,
 ].join("\n")
@@ -363,5 +363,16 @@ export type BidChannel = Channel<"bid:{id}", {
     expect(warnings).toHaveLength(2)
     expect(warnings.some((w) => w.includes("Bid.kind") && w.includes("jsonb"))).toBe(true)
     expect(warnings.some((w) => w.includes("BidChannel") && w.includes("does not check who is sending"))).toBe(true)
+  })
+})
+
+describe("MemberOf in a channel", () => {
+  it("is refused, because a channel has no row for its group column to name", () => {
+    const message = refusal(`export type LotChannel = Channel<"lot:{id}", {
+  params: { id: UUID }
+  access: { join: Any<[Role<"auctioneer">, MemberOf<"id">]> }
+}>`)
+    expect(message).toContain("MemberOf<>")
+    expect(message).toContain("LotChannel")
   })
 })
