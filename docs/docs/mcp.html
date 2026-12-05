@@ -490,13 +490,34 @@ mcp: {
     <h3 id="app-children">Children</h3>
     <p>To let an agent write a record and its child records in one call, name the relation in <code>children</code>. It is keyed by a <code>HasMany</code> field of the model, and lists what the model's tools may do to those children: <code>create</code>, <code>update</code> or <code>delete</code>. <code>max</code> caps the children of that relation in one call (default and ceiling 50). The child's foreign key is found from its one <code>RelatedTo</code> back to this model, so you never write it. If the child has two, name the right one with <code>via</code>.</p>
     <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
-<pre>mcp: {
-  description: <span class="s">"A data interface the user designs"</span>
-  expose: [<span class="s">"read"</span>, <span class="s">"create"</span>, <span class="s">"update"</span>]
-  children: {
-    fields: { ops: [<span class="s">"create"</span>, <span class="s">"update"</span>, <span class="s">"delete"</span>], max: 50 }
+<pre><span class="k">import type</span> { <span class="t">HasMany</span>, <span class="t">Model</span>, <span class="t">Owner</span>, <span class="t">RelatedTo</span>, <span class="t">SupatypeAuthUserId</span>, <span class="t">UUID</span> } <span class="k">from</span> <span class="s">"@supatype/types"</span>
+
+<span class="k">export type</span> <span class="t">Interface</span> = <span class="t">Model</span>&lt;{
+  id: <span class="t">UUID</span>
+  owner_id: <span class="t">SupatypeAuthUserId</span>
+  name: <span class="t">string</span>
+  fields: <span class="t">HasMany</span>&lt;<span class="t">InterfaceField</span>&gt;
+}, {
+  access: { read: <span class="t">Owner</span>&lt;<span class="s">"owner_id"</span>&gt;; create: <span class="t">Owner</span>&lt;<span class="s">"owner_id"</span>&gt;; update: <span class="t">Owner</span>&lt;<span class="s">"owner_id"</span>&gt; }
+  mcp: {
+    description: <span class="s">"A data interface the user designs"</span>
+    expose: [<span class="s">"read"</span>, <span class="s">"create"</span>, <span class="s">"update"</span>]
+    children: {
+      fields: { ops: [<span class="s">"create"</span>, <span class="s">"update"</span>, <span class="s">"delete"</span>], max: 50 }
+    }
   }
-}</pre></div>
+}&gt;
+
+<span class="k">export type</span> <span class="t">InterfaceField</span> = <span class="t">Model</span>&lt;{
+  id: <span class="t">UUID</span>
+  interface: <span class="t">RelatedTo</span>&lt;<span class="t">Interface</span>, { required: <span class="k">true</span>; onDelete: <span class="s">"cascade"</span> }&gt;
+  label: <span class="t">string</span>
+}, {
+  mcp: {
+    description: <span class="s">"One field of a data interface"</span>
+    expose: [<span class="s">"read"</span>, <span class="s">"create"</span>, <span class="s">"update"</span>, <span class="s">"delete"</span>]
+  }
+}&gt;</pre></div>
     <p>A push refuses a declaration that cannot work, and says which model and relation to fix:</p>
     <ul>
       <li>the key is not a <code>HasMany</code> field of the model;</li>
@@ -507,7 +528,7 @@ mcp: {
       <li><code>max</code> is not a whole number from 1 to 50;</li>
       <li>the model or the child keeps drafts. Use <code>versions: { drafts: false }</code> or leave it out.</li>
     </ul>
-    <p>Push sends the declaration to the server now. The agent tools that write children arrive in a later release.</p>
+    <p>The model's tools then take the relation as an argument named after the field. <code>interface_create</code> takes a list of new children, <code>fields: [{ "label": "Email" }]</code>. <code>interface_update</code> takes an object with any of three lists: <code>create</code> for new children, <code>update</code> for children to change, named by their key, and <code>delete</code> for children to remove, named by their key alone. The parent and all of its children are written in one transaction as the signed-in user, so if any record is refused by its access rules, hooks or validators, nothing is written. A child named by <code>update</code> or <code>delete</code> must belong to that parent. When the call deletes children of a model that asks before deleting, the person is asked once for the whole call. The answer lists what became of each relation's children: <code>created</code>, <code>updated</code> and <code>deleted</code>.</p>
 
     <h3 id="app-switch">Turning operations off in Studio</h3>
     <p>Studio's MCP settings page can switch the app MCP's operations off at run time, for a whole model or for one operation of it, without a push. It can only narrow: it cannot turn on an operation your schema did not expose. The switch is stored apart from the pushed schema, so a later <code>supatype push</code> does not reset it, and turning an operation back on in Studio restores it only if the schema still exposes it.</p>

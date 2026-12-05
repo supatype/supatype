@@ -459,13 +459,34 @@ In Studio, the bulk tool is switched off with the model's `create` operation.
 To let an agent write a record and its child records in one call, name the relation in `children`. It is keyed by a `HasMany` field of the model, and lists what the model's tools may do to those children: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
 
 ```ts title="schema/index.ts"
-mcp: {
-  description: "A data interface the user designs"
-  expose: ["read", "create", "update"]
-  children: {
-    fields: { ops: ["create", "update", "delete"], max: 50 }
+import type { HasMany, Model, Owner, RelatedTo, SupatypeAuthUserId, UUID } from "@supatype/types"
+
+export type Interface = Model<{
+  id: UUID
+  owner_id: SupatypeAuthUserId
+  name: string
+  fields: HasMany<InterfaceField>
+}, {
+  access: { read: Owner<"owner_id">; create: Owner<"owner_id">; update: Owner<"owner_id"> }
+  mcp: {
+    description: "A data interface the user designs"
+    expose: ["read", "create", "update"]
+    children: {
+      fields: { ops: ["create", "update", "delete"], max: 50 }
+    }
   }
-}
+}>
+
+export type InterfaceField = Model<{
+  id: UUID
+  interface: RelatedTo<Interface, { required: true; onDelete: "cascade" }>
+  label: string
+}, {
+  mcp: {
+    description: "One field of a data interface"
+    expose: ["read", "create", "update", "delete"]
+  }
+}>
 ```
 
 A push refuses a declaration that cannot work, and says which model and relation to fix:
@@ -478,7 +499,7 @@ A push refuses a declaration that cannot work, and says which model and relation
 - `max` is not a whole number from 1 to 50;
 - the model or the child keeps drafts. Use `versions: { drafts: false }` or leave it out.
 
-Push sends the declaration to the server now. The agent tools that write children arrive in a later release.
+The model's tools then take the relation as an argument named after the field. `interface_create` takes a list of new children, `fields: [{ "label": "Email" }]`. `interface_update` takes an object with any of three lists: `create` for new children, `update` for children to change, named by their key, and `delete` for children to remove, named by their key alone. The parent and all of its children are written in one transaction as the signed-in user, so if any record is refused by its access rules, hooks or validators, nothing is written. A child named by `update` or `delete` must belong to that parent. When the call deletes children of a model that asks before deleting, the person is asked once for the whole call. The answer lists what became of each relation's children: `created`, `updated` and `deleted`.
 
 <h3 id="app-switch">Turning operations off in Studio</h3>
 
