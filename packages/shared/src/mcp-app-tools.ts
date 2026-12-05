@@ -172,6 +172,9 @@ const READ_HINTS: ToolHints = { readOnlyHint: true, openWorldHint: false }
 /** A title stated once and set in both places a client may read it: the tool's own `title` and `annotations.title`. */
 const titled = (title: string, hints: ToolHints): Pick<AppMcpTool, "title" | "annotations"> => ({ title, annotations: { title, ...hints } })
 
+/** The model as one record in a sentence: "a Task record", or "an Invoice record" before a vowel. */
+const aRecord = (model: ManifestMcpModel): string => `${/^[aeiou]/i.test(model.model) ? "an" : "a"} ${model.model} record`
+
 /** A title for a custom tool, from its name: `summarise_week` is "Summarise week". */
 export function titleOfToolName(name: string): string {
   const spaced = name.replace(/[_-]+/g, " ").trim()
@@ -217,7 +220,7 @@ function listTool(model: ManifestMcpModel): AppMcpTool {
 function getTool(model: ManifestMcpModel): AppMcpTool {
   return {
     name: `${prefixOf(model)}_get`,
-    ...titled(`Get a ${model.model} record`, READ_HINTS),
+    ...titled(`Get ${aRecord(model)}`, READ_HINTS),
     description: `Get one ${model.model} record by its key. ${model.description}`,
     inputSchema: schemaOf(keyProperties(model), model.key),
     outputSchema: outputOf({ record: rowSchema(model) }, ["record"]),
@@ -353,8 +356,8 @@ function createTool(model: ManifestMcpModel, relations: readonly NestedRelation[
   const writable = model.fields.filter((field) => field.writable)
   return {
     name: `${prefixOf(model)}_create`,
-    ...titled(`Create a ${model.model} record`, { destructiveHint: false, openWorldHint: false }),
-    description: `Create a ${model.model} record. ${model.description}`,
+    ...titled(`Create ${aRecord(model)}`, { destructiveHint: false, openWorldHint: false }),
+    description: `Create ${aRecord(model)}. ${model.description}`,
     inputSchema: schemaOf({ ...propertiesOf(writable), ...nestedArguments(relations, "create") }, writable.filter((field) => field.required).map((field) => field.name)),
   }
 }
@@ -370,7 +373,7 @@ function updateTool(model: ManifestMcpModel, relations: readonly NestedRelation[
   const confirm = nestedConfirms(relations) ? { confirm: CONFIRM_PROPERTY } : {}
   return {
     name: `${prefixOf(model)}_update`,
-    ...titled(`Update a ${model.model} record`, { idempotentHint: !creates, destructiveHint: deletes, openWorldHint: false }),
+    ...titled(`Update ${aRecord(model)}`, { idempotentHint: !creates, destructiveHint: deletes, openWorldHint: false }),
     description: `Change fields of one ${model.model} record by its key. Give the key and at least one field. ${model.description}`,
     inputSchema: schemaOf(
       { ...keyProperties(model), ...propertiesOf(updatableFields(model)), ...nestedArguments(relations, "update"), ...confirm },
@@ -389,7 +392,7 @@ function deleteTool(model: ManifestMcpModel): AppMcpTool {
   const confirm = CONFIRM_PROPERTY
   return {
     name: `${prefixOf(model)}_delete`,
-    ...titled(`Delete a ${model.model} record`, { destructiveHint: true, openWorldHint: false }),
+    ...titled(`Delete ${aRecord(model)}`, { destructiveHint: true, openWorldHint: false }),
     description: `Delete one ${model.model} record by its key. This cannot be undone. ${model.description}`,
     inputSchema: model.confirm_delete
       ? schemaOf({ ...keyProperties(model), confirm }, model.key)
@@ -471,8 +474,8 @@ function publishTool(model: ManifestMcpModel): AppMcpTool {
   const locales: ToolProperty = { type: "array", items: { type: "string" }, description: "the locales to publish. Default all" }
   return {
     name: `${prefixOf(model)}_publish`,
-    ...titled(`Publish a ${model.model} record`, { destructiveHint: false, openWorldHint: false }),
-    description: `Publish a ${model.model} record, making its latest draft live. ${model.description}`,
+    ...titled(`Publish ${aRecord(model)}`, { destructiveHint: false, openWorldHint: false }),
+    description: `Publish ${aRecord(model)}, making its latest draft live. ${model.description}`,
     inputSchema: schemaOf({ ...keyProperties(model), locales }, model.key),
   }
 }

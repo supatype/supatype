@@ -133,6 +133,15 @@ describe("titles", () => {
     })
   })
 
+  it("says an before a model whose name starts with a vowel, in titles and in descriptions", () => {
+    const tools = appMcpTools(app({ ...TASK, model: "Invoice" }))
+    const titles = tools.map((t) => t.title)
+    for (const verb of ["Get", "Create", "Update", "Delete", "Publish"]) expect(titles).toContain(`${verb} an Invoice record`)
+    expect(tools.some((t) => t.description.startsWith("Create an Invoice record."))).toBe(true)
+    expect(tools.some((t) => t.description.startsWith("Publish an Invoice record,"))).toBe(true)
+    expect(JSON.stringify(tools)).not.toContain(" a Invoice")
+  })
+
   it("never leaves a tool, generated or custom, without a title or with two different ones", () => {
     const manifest: unknown = JSON.parse(readFileSync(join(fixtures, "mcp-app-tools-manifest.json"), "utf8"))
     if (!isWholeApp(manifest)) throw new Error("the fixture is not a whole app manifest")
