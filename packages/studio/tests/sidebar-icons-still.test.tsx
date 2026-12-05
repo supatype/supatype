@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it } from "vitest"
 import { Sidebar } from "../src/components/Sidebar.js"
+import { testConfig } from "./support.js"
 
 // A user saw the rail's icons shift sideways as it opened: closed, each item centred its icon, and
 // open, it put the icon at its own left padding. The icon has to sit at the same place either way,
@@ -12,7 +13,7 @@ import { Sidebar } from "../src/components/Sidebar.js"
 function iconPlacement(drawer: boolean): string[] {
   const html = renderToStaticMarkup(
     <MemoryRouter initialEntries={["/"]}>
-      <Sidebar drawer={drawer} />
+      <Sidebar config={testConfig()} drawer={drawer} />
     </MemoryRouter>,
   )
   const buttons = [...html.matchAll(/<button[^>]*data-ui="list-button"[^>]*class="([^"]*)"/g)]
