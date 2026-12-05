@@ -4,7 +4,7 @@
  */
 
 import type { AuthUserOnDelete, FieldValidation } from "@supatype/types"
-import type { ManifestMcpTool } from "@supatype/shared"
+import type { ChildOperation, ManifestMcpTool } from "@supatype/shared"
 import type { RenameJournalEntry } from "./rename-journal.js"
 
 // Re-exported so consumers of these AST types need no second import for the one field that is
@@ -207,6 +207,15 @@ export interface ModelMcpAst {
   confirmDelete?: false
   /** The unique field `<prefix>_bulk` upserts by. */
   upsertKey?: string
+  /** The `HasMany` relations written through this model's tools, keyed by the relation field. */
+  children?: Record<string, ModelMcpChildAst>
+}
+
+/** One entry of `mcp.children`, as declared. */
+export interface ModelMcpChildAst {
+  ops: ChildOperation[]
+  max?: number
+  via?: string
 }
 
 /** Internal parse result: not serialized. */

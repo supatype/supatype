@@ -28,8 +28,8 @@ export {
   utf8ByteLength,
   versionsTableName,
 } from "./identifier-names.js"
-export { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools } from "./mcp-app-tools.js"
-export type { AppMcpTool, ToolAnnotations, ToolInputSchema, ToolProperty } from "./mcp-app-tools.js"
+export { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, appMcpTools, childRelations, confirmsChildDeletes, modelMcpTools } from "./mcp-app-tools.js"
+export type { AppMcpTool, NestedRelation, ToolAnnotations, ToolInputSchema, ToolProperty } from "./mcp-app-tools.js"
 export { pathInside, resolveInside, toPosixPath } from "./path-inside.js"
 export {
   isArrayOf,
@@ -60,6 +60,10 @@ export {
   isHookDeployAnswer,
   type HookDeployAnswer,
   FLATTENED_ADAPTER_IMPORT,
+  CHILD_OPERATIONS,
+  MAX_CHILDREN,
+  isMcpChild,
+  isMcpField,
   applyManifestMaps,
   flattenHookSource,
   isCacheMap,
@@ -71,11 +75,13 @@ export {
   isTableMap,
   unflattenHookSource,
   type CacheMap,
+  type ChildOperation,
   type HookDeployBody,
   type HookMap,
   type ManifestCacheEntry,
   type ManifestHookEntry,
   type ManifestMcpApp,
+  type ManifestMcpChild,
   type ManifestMcpField,
   type ManifestMcpLimits,
   type ManifestMcpModel,

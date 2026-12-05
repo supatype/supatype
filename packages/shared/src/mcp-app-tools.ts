@@ -10,12 +10,13 @@
  * users' agents will see before anything is pushed. The server builds its own list from the same
  * manifest entry; this one is the CLI's statement of it.
  */
-import type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
+import { CHILD_OPERATIONS, MAX_CHILDREN } from "./manifest-maps.js"
+import type { ChildOperation, ManifestMcpApp, ManifestMcpChild, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
 
 // The guard and manifest types Studio needs, from this browser-safe entry: the package root also
 // carries Node-only modules (path-inside.js imports node:path), which a Studio build cannot bundle.
-export { isMcpTool } from "./manifest-maps.js"
-export type { ManifestMcpApp, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
+export { CHILD_OPERATIONS, MAX_CHILDREN, isMcpChild, isMcpField, isMcpTool } from "./manifest-maps.js"
+export type { ChildOperation, ManifestMcpApp, ManifestMcpChild, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
 
 /** `push` warns when the project's tool count passes this (plan decision A4). */
 export const APP_MCP_TOOL_WARNING_THRESHOLD = 40
@@ -208,13 +209,138 @@ function getTool(model: ManifestMcpModel): AppMcpTool {
   }
 }
 
-function createTool(model: ManifestMcpModel): AppMcpTool {
+/** A declared relation whose child model the manifest also exposes: one a create or update tool takes children for. */
+export interface NestedRelation {
+  child: ManifestMcpChild
+  model: ManifestMcpModel
+  /** The declared ops the child model exposes too, in create, update, delete order. */
+  ops: ChildOperation[]
+  /** Most children in one call: the declared one, capped at {@link MAX_CHILDREN}. */
+  max: number
+}
+
+const schemaName = (name: string): string => (name === "" ? "public" : name)
+
+/** The declared ops the child model exposes. An update or delete needs the child's key to name the record. */
+function effectiveOps(child: ManifestMcpChild, model: ManifestMcpModel): ChildOperation[] {
+  return CHILD_OPERATIONS.filter(
+    (op) => child.ops.includes(op) && model.operations.includes(op) && (op === "create" || model.key.length > 0),
+  )
+}
+
+/**
+ * The relation, or `undefined` when the tools leave it out: its name is empty, `confirm`, or a field of
+ * the parent; its child is not in the manifest or keeps drafts; or no declared op is left.
+ */
+function resolveChild(parent: ManifestMcpModel, child: ManifestMcpChild, all: readonly ManifestMcpModel[]): NestedRelation | undefined {
+  const clash = child.field === "" || child.field === "confirm" || parent.fields.some((field) => field.name === child.field)
+  if (clash) return undefined
+  const model = all.find(
+    (candidate) => candidate.table === child.table && schemaName(candidate.schema) === schemaName(child.schema) && candidate.drafts !== true,
+  )
+  if (model === undefined) return undefined
+  const ops = effectiveOps(child, model)
+  const max = child.max <= 0 || child.max > MAX_CHILDREN ? MAX_CHILDREN : child.max
+  return ops.length > 0 ? { child, model, ops, max } : undefined
+}
+
+/** The relations a model's create and update tools take children for. A model that keeps drafts takes none. */
+function nestedRelations(model: ManifestMcpModel, all: readonly ManifestMcpModel[]): NestedRelation[] {
+  if (model.drafts === true) return []
+  return (model.children ?? []).flatMap((child) => resolveChild(model, child, all) ?? [])
+}
+
+/** The parent tools that carry children. */
+type NestedTool = "create" | "update"
+
+/** A create takes only relations that create; an update takes whichever ops the relation lists. */
+const TAKEN_BY: Record<NestedTool, (relation: NestedRelation) => boolean> = {
+  create: (relation) => relation.ops.includes("create"),
+  update: () => true,
+}
+
+/** The writable fields of the child, minus the foreign key the server fills from the parent. */
+const childWritable = (relation: NestedRelation, fields: readonly ManifestMcpField[]): ManifestMcpField[] =>
+  fields.filter((field) => field.writable && !relation.child.foreign_key.includes(field.name))
+
+function childItem(properties: Record<string, ToolProperty>, required: string[]): ToolProperty {
+  return { type: "object", properties, ...(required.length > 0 && { required }), additionalProperties: false }
+}
+
+const childList = (relation: NestedRelation, items: ToolProperty, description: string): ToolProperty => ({
+  type: "array",
+  items,
+  maxItems: relation.max,
+  description,
+})
+
+const parentLink = (relation: NestedRelation): string =>
+  `The link to the parent (${relation.child.foreign_key.join(", ")}) is filled in for you, so do not send it.`
+
+function childCreateItem(relation: NestedRelation): ToolProperty {
+  const fields = childWritable(relation, relation.model.fields)
+  return childItem(propertiesOf(fields), fields.filter((field) => field.required).map((field) => field.name))
+}
+
+function childUpdateItem(relation: NestedRelation): ToolProperty {
+  const fields = childWritable(relation, relation.model.fields).filter((field) => !relation.model.key.includes(field.name))
+  return childItem({ ...keyProperties(relation.model), ...propertiesOf(fields) }, relation.model.key)
+}
+
+const childDeleteItem = (relation: NestedRelation): ToolProperty => childItem(keyProperties(relation.model), relation.model.key)
+
+/** The argument a create takes for a relation: the children to create with the record. */
+function createArgument(relation: NestedRelation): ToolProperty {
+  return childList(
+    relation,
+    childCreateItem(relation),
+    `${relation.model.model} records to create together with this record, at most ${relation.max}. All or nothing with the record. ${parentLink(relation)}`,
+  )
+}
+
+/** The argument an update takes for a relation: explicit create, update and delete lists. */
+function updateArgument(relation: NestedRelation): ToolProperty {
+  const properties: Record<string, ToolProperty> = {
+    ...(relation.ops.includes("create") && { create: childList(relation, childCreateItem(relation), "records to create under this one") }),
+    ...(relation.ops.includes("update") && {
+      update: childList(relation, childUpdateItem(relation), "records to change: each with its key and the fields to change"),
+    }),
+    ...(relation.ops.includes("delete") && { delete: childList(relation, childDeleteItem(relation), "records to delete: each with its key only") }),
+  }
+  return {
+    ...schemaOf(properties),
+    description:
+      `Changes to the ${relation.model.model} records of this record, in one transaction with the rest of this call and at most ${relation.max} in all. ` +
+      `A record you do not list is left as it is: nothing is deleted by leaving it out. A key must belong to this record. ${parentLink(relation)}`,
+  }
+}
+
+/** The relations the tools of `model` take children for: the declared ones the server keeps, with the ops it offers. */
+export function childRelations(model: ManifestMcpModel, all: readonly ManifestMcpModel[]): NestedRelation[] {
+  return nestedRelations(model, all)
+}
+
+/** True when a delete of these children asks the person first, because the child model confirms deletes. */
+export const confirmsChildDeletes = (relation: NestedRelation): boolean => relation.ops.includes("delete") && relation.model.confirm_delete
+
+const NESTED_ARGUMENT: Record<NestedTool, (relation: NestedRelation) => ToolProperty> = { create: createArgument, update: updateArgument }
+
+/** The children arguments of a create or update tool, one per relation it takes. */
+function nestedArguments(relations: readonly NestedRelation[], tool: NestedTool): Record<string, ToolProperty> {
+  return Object.fromEntries(relations.filter(TAKEN_BY[tool]).map((relation) => [relation.child.field, NESTED_ARGUMENT[tool](relation)]))
+}
+
+/** True when an update can delete records of a child model that asks first, so it takes `confirm`. */
+const nestedConfirms = (relations: readonly NestedRelation[]): boolean =>
+  relations.some(confirmsChildDeletes)
+
+function createTool(model: ManifestMcpModel, relations: readonly NestedRelation[]): AppMcpTool {
   const writable = model.fields.filter((field) => field.writable)
   return {
     name: `${prefixOf(model)}_create`,
     description: `Create a ${model.model} record. ${model.description}`,
     annotations: { destructiveHint: false, openWorldHint: false },
-    inputSchema: schemaOf(propertiesOf(writable), writable.filter((field) => field.required).map((field) => field.name)),
+    inputSchema: schemaOf({ ...propertiesOf(writable), ...nestedArguments(relations, "create") }, writable.filter((field) => field.required).map((field) => field.name)),
   }
 }
 
@@ -223,12 +349,18 @@ function updatableFields(model: ManifestMcpModel): ManifestMcpField[] {
   return model.fields.filter((field) => field.writable && !model.key.includes(field.name))
 }
 
-function updateTool(model: ManifestMcpModel): AppMcpTool {
+function updateTool(model: ManifestMcpModel, relations: readonly NestedRelation[]): AppMcpTool {
+  const deletes = relations.some((relation) => relation.ops.includes("delete"))
+  const creates = relations.some((relation) => relation.ops.includes("create"))
+  const confirm = nestedConfirms(relations) ? { confirm: CONFIRM_PROPERTY } : {}
   return {
     name: `${prefixOf(model)}_update`,
     description: `Change fields of one ${model.model} record by its key. Give the key and at least one field. ${model.description}`,
-    annotations: { idempotentHint: true, destructiveHint: false, openWorldHint: false },
-    inputSchema: schemaOf({ ...keyProperties(model), ...propertiesOf(updatableFields(model)) }, model.key),
+    annotations: { idempotentHint: !creates, destructiveHint: deletes, openWorldHint: false },
+    inputSchema: schemaOf(
+      { ...keyProperties(model), ...propertiesOf(updatableFields(model)), ...nestedArguments(relations, "update"), ...confirm },
+      model.key,
+    ),
   }
 }
 
@@ -336,13 +468,21 @@ const WHOAMI: AppMcpTool = {
   inputSchema: schemaOf({}),
 }
 
-/** The tools of a model, read before write, for the operations it exposes. `publish` needs a versioned model. */
-function toolsOfModel(model: ManifestMcpModel): AppMcpTool[] {
+/**
+ * The tools of a model, read before write, for the operations it exposes. `publish` needs a versioned model.
+ * `all` is every model of the manifest, which a relation's child is found in. A caller that already
+ * holds the model's {@link childRelations} passes them as `relations` so they are not worked out twice.
+ */
+export function modelMcpTools(
+  model: ManifestMcpModel,
+  all: readonly ManifestMcpModel[],
+  relations: readonly NestedRelation[] = nestedRelations(model, all),
+): AppMcpTool[] {
   const has = (operation: ManifestMcpModel["operations"][number]): boolean => model.operations.includes(operation)
   return [
     ...(has("read") ? [listTool(model), getTool(model)] : []),
-    ...(has("create") ? [createTool(model)] : []),
-    ...(has("update") ? [updateTool(model)] : []),
+    ...(has("create") ? [createTool(model, relations)] : []),
+    ...(has("update") ? [updateTool(model, relations)] : []),
     ...(model.upsert_key !== undefined && !model.versions && has("create") && has("update") ? [bulkTool(model, model.upsert_key)] : []),
     ...(has("delete") ? [deleteTool(model)] : []),
     ...(has("publish") && model.versions ? [publishTool(model)] : []),
@@ -351,5 +491,5 @@ function toolsOfModel(model: ManifestMcpModel): AppMcpTool[] {
 
 /** Every tool the app MCP would serve for `app`: `whoami` first, then each model's, then the custom tools, in schema order. */
 export function appMcpTools(app: Pick<ManifestMcpApp, "models" | "tools">): AppMcpTool[] {
-  return [WHOAMI, ...app.models.flatMap(toolsOfModel), ...(app.tools ?? []).map(customTool)]
+  return [WHOAMI, ...app.models.flatMap((model) => modelMcpTools(model, app.models)), ...(app.tools ?? []).map(customTool)]
 }

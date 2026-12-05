@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.15.0 (released 2026-12-04). Engine v0.13.0, server v2.10.0, Postgres 17.2.19, Deno 2.9.8.
+Docs version: Supatype 0.15.0 (released 2026-12-04). Engine v0.13.0, server v2.12.0, Postgres 17.2.19, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -4686,6 +4686,55 @@ The tool takes `records`, a list of 1 to 50 records, each with its upsert key. A
 
 In Studio, the bulk tool is switched off with the model's `create` operation.
 
+#### Children
+
+To let an agent write a record and its child records in one call, name the relation in `children`. It is keyed by a `HasMany` field of the model, and lists what the model's tools may do to those children: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
+
+`schema/index.ts`:
+
+```ts
+import type { HasMany, Model, Owner, RelatedTo, SupatypeAuthUserId, UUID } from "@supatype/types"
+
+export type Interface = Model<{
+  id: UUID
+  owner_id: SupatypeAuthUserId
+  name: string
+  fields: HasMany<InterfaceField>
+}, {
+  access: { read: Owner<"owner_id">; create: Owner<"owner_id">; update: Owner<"owner_id"> }
+  mcp: {
+    description: "A data interface the user designs"
+    expose: ["read", "create", "update"]
+    children: {
+      fields: { ops: ["create", "update", "delete"], max: 50 }
+    }
+  }
+}>
+
+export type InterfaceField = Model<{
+  id: UUID
+  interface: RelatedTo<Interface, { required: true; onDelete: "cascade" }>
+  label: string
+}, {
+  mcp: {
+    description: "One field of a data interface"
+    expose: ["read", "create", "update", "delete"]
+  }
+}>
+```
+
+A push refuses a declaration that cannot work, and says which model and relation to fix:
+
+- the key is not a `HasMany` field of the model;
+- the child has no `RelatedTo` back to the model, or has more than one and no `via`;
+- the child has no `mcp` block, or does not expose every operation you list;
+- `update` or `delete` is listed and the model does not expose `update`, or the model exposes neither `create` nor `update`;
+- the child declares `children` itself (one level only);
+- `max` is not a whole number from 1 to 50;
+- the model or the child keeps drafts. Use `versions: { drafts: false }` or leave it out.
+
+The model's tools then take the relation as an argument named after the field. `interface_create` takes a list of new children, `fields: [{ "label": "Email" }]`. `interface_update` takes an object with any of three lists: `create` for new children, `update` for children to change, named by their key, and `delete` for children to remove, named by their key alone. The parent and all of its children are written in one transaction as the signed-in user, so if any record is refused by its access rules, hooks or validators, nothing is written. A child named by `update` or `delete` must belong to that parent. When the call deletes children of a model that asks before deleting, the person is asked once for the whole call. The answer lists what became of each relation's children: `created`, `updated` and `deleted`.
+
 #### Turning operations off in Studio
 
 Studio's MCP settings page can switch the app MCP's operations off at run time, for a whole model or for one operation of it, without a push. It can only narrow: it cannot turn on an operation your schema did not expose. The switch is stored apart from the pushed schema, so a later `supatype push` does not reset it, and turning an operation back on in Studio restores it only if the schema still exposes it.
@@ -6266,7 +6315,7 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 | --- | --- | --- |
 | CLI and npm packages | `0.15.0` | The latest release, 2026-12-04. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.13.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.10.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Server | `v2.12.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `17.2.19` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 

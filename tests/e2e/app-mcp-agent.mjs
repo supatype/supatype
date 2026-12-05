@@ -213,7 +213,7 @@ check("instructions reach the agent", (client.getInstructions() ?? "").includes(
 const { tools } = await client.listTools()
 const names = tools.map((t) => t.name).sort()
 const EXPECTED = [
-  "add_task", "admin_count", "sneaky_write", "task_bulk", "task_create", "task_delete", "task_dump", "task_get",
+  "add_task", "admin_count", "interface_create", "interface_field_create", "interface_field_delete", "interface_field_get", "interface_field_list", "interface_field_update", "interface_get", "interface_list", "interface_update", "note_create", "note_get", "note_list", "note_update", "sneaky_write", "task_bulk", "task_create", "task_delete", "task_dump", "task_get",
   "task_list", "task_scores", "task_update", "tasks_by_status", "whoami",
 ]
 check("tools are the model's, the bulk tool, the custom tools and whoami", JSON.stringify(names) === JSON.stringify(EXPECTED), names)
@@ -257,6 +257,18 @@ const direct = await http("/functions/v1/add-task", { method: "POST", token: ali
 check("a direct call to the function with a plain session token is refused 403", direct.status === 403, `${direct.status} ${JSON.stringify(direct.json).slice(0, 200)}`)
 check("the refused direct call wrote nothing", count(`external_id = 'direct-${RUN}'`) === 0)
 
+// ---------------------------------------------------------------- 3b. a model that keeps drafts (N-T20)
+// The live row of a drafts model changes only by publishing: a plain INSERT with RETURNING is refused
+// when the read rule hides unpublished rows, and a plain UPDATE is refused by refuse_live_edit. The
+// tools must go through create_record and create_draft.
+const noteCreate = await call(client, "note_create", { title: `note-${RUN}`, body: "first" })
+check("note_create on a drafts model succeeds", !noteCreate.isError, noteCreate.structuredContent ?? said(noteCreate))
+const noteRows = () => sql(`select id, title, body from public.note where title = 'note-${RUN}'`)
+check("note_create wrote the record", noteRows().length === 1, noteRows())
+const noteId = noteRows()[0]?.[0]
+const noteUpdate = await call(client, "note_update", { id: noteId, title: `note-${RUN}`, body: "second" })
+check("note_update on a drafts model succeeds", !noteUpdate.isError, noteUpdate.structuredContent ?? said(noteUpdate))
+check("note_update saved a draft and left the live row alone", sql(`select count(*) from public.note_versions where record_id = '${noteId}' and status = 'draft' and data->>'body' = 'second'`)[0]?.[0] === "1" && noteRows()[0]?.[2] === "first", sql(`select * from public.note_versions where record_id = '${noteId}'`))
 // ---------------------------------------------------------------- 4. SQL tools
 const bobEmail = `bob-${RUN}@example.com`
 const bob = await userSession(bobEmail)
@@ -384,6 +396,103 @@ const idNoElicit = await delTarget("noelicit")
 const noElicit = await rawCall(accessToken, "task_delete", { id: idNoElicit }, { elicitation: false })
 check("a 2026-07-28 client that cannot ask is told to pass confirm", noElicit.result?.isError === true && count(`id = '${idNoElicit}'`) === 1, JSON.stringify(noElicit.body).slice(0, 300))
 
+// ---------------------------------------------------------------- 8b. nested writes (N-T2, N-T5, N-T10)
+nested: {
+// A parent and its children written in one call through mcp.children. The child's own rules judge each
+// child, the foreign key is the parent's, and a refused row rolls the whole call back.
+const ifaceRows = (where = "true") => sql(`select id, name from public.interface where ${where} order by name`)
+const fieldRows = (ifaceId) => sql(`select id, name, type, interface_id from public.interface_field where interface_id = '${ifaceId}' order by name`)
+const ifaceId = (name) => sql(`select id from public.interface where name = '${name}'`)[0]?.[0]
+const textOfErr = (r) => JSON.stringify(r.content ?? r.thrown ?? r.error ?? "")
+
+const nameA = `iface-a-${RUN}`
+const nameB = `iface-b-${RUN}`
+const createA = await call(client, "interface_create", {
+  name: nameA,
+  fields: [{ name: "alpha", type: "text" }, { name: "beta", type: "number" }, { name: "gamma", type: "money" }],
+})
+check("N-T2 interface_create with 3 children succeeds", !createA.isError, createA.structuredContent ?? said(createA))
+const idA = ifaceId(nameA)
+if (idA === undefined) {
+  check("N-T2 the rest of the nested cases need the first create to have written a parent", false, "no interface row")
+  break nested
+}
+const fieldsA = idA ? fieldRows(idA) : []
+check("N-T2 the parent and all 3 children were written, each pointing at the new parent", idA !== undefined && fieldsA.length === 3 && fieldsA.every((f) => f[3] === idA), fieldsA)
+const createdIds = JSON.stringify(createA.structuredContent ?? {})
+check("N-T2 the answer lists the 3 created children", fieldsA.every((f) => createdIds.includes(f[0])), createdIds.slice(0, 300))
+
+const createB = await call(client, "interface_create", { name: nameB, fields: [{ name: "bravo", type: "text" }] })
+const idB = ifaceId(nameB)
+const fieldB = idB ? fieldRows(idB) : []
+check("a second interface with one child is written (the other parent for the isolation cases)", !createB.isError && fieldB.length === 1, createB.structuredContent ?? said(createB))
+
+// A child refused by its own rule (type date) rolls the whole create back: no parent left behind.
+const nameBad = `iface-bad-${RUN}`
+const createBad = await call(client, "interface_create", {
+  name: nameBad,
+  fields: [{ name: "ok1", type: "text" }, { name: "ok2", type: "number" }, { name: "forbidden", type: "date" }],
+})
+check("a child refused by its own rule refuses the whole create and names the child", createBad.isError === true && /fields\.create\[2\]/.test(textOfErr(createBad)), said(createBad))
+check("the refused create left no parent and no children", ifaceRows(`name = '${nameBad}'`).length === 0 && sql(`select count(*) from public.interface_field where name in ('ok1','ok2','forbidden')`)[0][0] === "0")
+
+const tooManyKids = await call(client, "interface_create", {
+  name: `iface-many-${RUN}`,
+  fields: Array.from({ length: 6 }, (_, i) => ({ name: `k${i}`, type: "text" })),
+})
+check("more children than max (5) is refused and writes nothing", tooManyKids.isError === true && ifaceRows(`name = 'iface-many-${RUN}'`).length === 0, said(tooManyKids))
+
+const [fA1, fA2, fA3] = fieldsA.map((f) => f[0])
+const fieldB1 = fieldB[0]?.[0]
+
+// N-T5: a child key of another parent, even one the caller owns, is not found under this parent.
+const hijackUpdate = await call(client, "interface_update", { id: idA, name: "renamed-by-hijack", fields: { update: [{ id: fieldB1, name: "hijacked" }] } })
+check("N-T5 updating a child key of another parent is refused not_found with its path", hijackUpdate.isError === true && /not_found|not found/i.test(textOfErr(hijackUpdate)) && /fields\.update\[0\]/.test(textOfErr(hijackUpdate)), said(hijackUpdate))
+const hijackDelete = await call(client, "interface_update", { id: idA, fields: { delete: [{ id: fieldB1 }] }, confirm: true })
+check("N-T5 deleting a child key of another parent is refused not_found with its path", hijackDelete.isError === true && /not_found|not found/i.test(textOfErr(hijackDelete)) && /fields\.delete\[0\]/.test(textOfErr(hijackDelete)), said(hijackDelete))
+check("N-T5 both parents and all their children are unchanged", ifaceRows(`id = '${idA}'`)[0]?.[1] === nameA && fieldRows(idB)[0]?.[1] === "bravo" && fieldRows(idB).length === 1 && fieldRows(idA).length === 3)
+
+// A child refused by its own rule on update rolls the parent change and the other children back.
+const ruleUpdate = await call(client, "interface_update", {
+  id: idA, name: "renamed-by-rule-test",
+  fields: { update: [{ id: fA1, name: "alpha-2" }], create: [{ name: "fine", type: "text" }, { name: "nope", type: "date" }] },
+})
+check("a child refused by its own rule refuses the whole update and names the child", ruleUpdate.isError === true && /fields\.create\[1\]/.test(textOfErr(ruleUpdate)), said(ruleUpdate))
+check("the refused update changed nothing: parent name, child names and child count", ifaceRows(`id = '${idA}'`)[0]?.[1] === nameA && fieldRows(idA).length === 3 && fieldRows(idA).every((f, i) => f[1] === fieldsA[i][1]), { parent: ifaceRows(`id = '${idA}'`), kids: fieldRows(idA) })
+
+// Bob may not write children through alice's interface: the parent's update rule decides.
+const bobKid = await call(bobClient, "interface_update", { id: idA, fields: { create: [{ name: "bob-field", type: "text" }] } })
+check("a user who may not update the parent cannot add children to it", bobKid.isError === true && fieldRows(idA).length === 3, said(bobKid))
+
+// One call with create, update and delete lists, and the parent's own field.
+const nameA2 = `iface-a2-${RUN}`
+const mixedUpdate = await call(client, "interface_update", {
+  id: idA, name: nameA2, confirm: true,
+  fields: { create: [{ name: "delta", type: "text" }], update: [{ id: fA1, name: "alpha-2" }], delete: [{ id: fA3 }] },
+})
+check("N-T2 update with create, update and delete lists in one call succeeds", !mixedUpdate.isError, mixedUpdate.structuredContent ?? said(mixedUpdate))
+const afterMixed = fieldRows(idA)
+check("the parent was renamed, one child added, one renamed, one deleted, one left alone", ifaceRows(`id = '${idA}'`)[0]?.[1] === nameA2 && afterMixed.map((f) => f[1]).join() === "alpha-2,beta,delta" && afterMixed.every((f) => f[3] === idA), afterMixed)
+const answered = JSON.stringify(mixedUpdate.structuredContent ?? {})
+check("the answer names the created, updated and deleted children", answered.includes("created") && answered.includes("updated") && answered.includes("deleted") && answered.includes(fA3), answered.slice(0, 300))
+
+// N-T10: child deletes ask first. The SDK client here has no elicitation, so it must pass confirm.
+const [kidA2] = afterMixed.map((f) => f[0])
+const noConfirm = await call(client, "interface_update", { id: idA, fields: { delete: [{ id: fA2 }] } })
+check("N-T10 a child delete without confirm is refused asking for confirm", noConfirm.isError === true && /confirm/.test(said(noConfirm)) && fieldRows(idA).length === 3, said(noConfirm))
+const askKid = await rawCall(accessToken, "interface_update", { id: idA, fields: { delete: [{ id: fA2 }] } })
+const askedKid = askKid.result?.inputRequests?.confirm?.params
+check("N-T10 a client with elicitation is asked once, naming the delete", askKid.result?.resultType === "input_required" && askedKid?.mode === "form" && /Delete/.test(askedKid?.message ?? ""), askedKid?.message ?? JSON.stringify(askKid.body).slice(0, 300))
+check("N-T10 nothing was deleted before the answer", fieldRows(idA).length === 3)
+const declineKid = await rawCall(accessToken, "interface_update", { id: idA, fields: { delete: [{ id: fA2 }] } }, { extra: { inputResponses: { confirm: { action: "decline" } }, requestState: askKid.result?.requestState } })
+check("N-T10 a decline writes nothing and is not an error", declineKid.result?.isError !== true && fieldRows(idA).length === 3, JSON.stringify(declineKid.body).slice(0, 300))
+const acceptKid = await rawCall(accessToken, "interface_update", { id: idA, fields: { delete: [{ id: fA2 }] } }, { extra: { inputResponses: { confirm: { action: "accept", content: { confirm: true } } }, requestState: askKid.result?.requestState } })
+check("N-T10 an accept runs the whole call once", acceptKid.result?.isError !== true && fieldRows(idA).length === 2 && !fieldRows(idA).some((f) => f[0] === fA2), JSON.stringify(acceptKid.body).slice(0, 300))
+const withConfirm = await call(client, "interface_update", { id: idA, fields: { delete: [{ id: kidA2 }] }, confirm: true })
+check("N-T10 a child delete with confirm: true runs", !withConfirm.isError && fieldRows(idA).length === 1 && !fieldRows(idA).some((f) => f[0] === kidA2), said(withConfirm))
+check("the other parent's children were never touched by any of this", fieldRows(idB).length === 1 && fieldRows(idB)[0][1] === "bravo")
+}
+
 // ---------------------------------------------------------------- 9. isolation, limits, MCP keys (phase 2)
 const bobList = await call(bobClient, "task_list", { limit: 100 })
 check("bob's agent sees none of alice's tasks", !bobList.isError && rowsOf(bobList).every((r) => String(r.external_id).startsWith("bob-")), `${rowsOf(bobList).length} rows`)
@@ -402,7 +511,7 @@ if (ro.secret) {
   const keyClient = new Client({ name: "key-agent", version: "1.0.0" })
   await keyClient.connect(new StreamableHTTPClientTransport(MCP, { requestInit: { headers: { authorization: `Bearer ${ro.secret}` } } }))
   const keyTools = await toolNames(keyClient)
-  check("a read-only key sees only read tools", JSON.stringify(keyTools) === JSON.stringify(["admin_count", "sneaky_write", "task_dump", "task_get", "task_list", "task_scores", "tasks_by_status", "whoami"]), keyTools)
+  check("a read-only key sees only read tools", JSON.stringify(keyTools) === JSON.stringify(["admin_count", "interface_field_get", "interface_field_list", "interface_get", "interface_list", "note_get", "note_list", "sneaky_write", "task_dump", "task_get", "task_list", "task_scores", "tasks_by_status", "whoami"]), keyTools)
   const keyWrite = await call(keyClient, "task_create", { external_id: `nope-${RUN}`, title: "nope", status: "open" })
   check("a write with the read-only key is refused", keyWrite.isError === true && count(`external_id = 'nope-${RUN}'`) === 0, said(keyWrite))
   const keyFn = await call(keyClient, "add_task", { external_id: `nope2-${RUN}`, title: "nope" })

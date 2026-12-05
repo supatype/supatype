@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
-import { isMcpAppMap, type ManifestMcpApp, type ManifestMcpField, type ManifestMcpModel, type ManifestMcpTool } from "../src/manifest-maps.js"
-import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, BULK_MAX_RECORDS, appMcpTools, customTool } from "../src/mcp-app-tools.js"
+import { isMcpAppMap, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpField, type ManifestMcpModel, type ManifestMcpTool } from "../src/manifest-maps.js"
+import { APP_MCP_MAX_OUTPUT_BYTES, APP_MCP_TOOL_WARNING_THRESHOLD, BULK_MAX_RECORDS, appMcpTools, childRelations, confirmsChildDeletes, customTool, modelMcpTools } from "../src/mcp-app-tools.js"
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures")
 
@@ -468,5 +468,177 @@ describe("golden tool list", () => {
     expect(isMcpAppMap(manifest)).toBe(true)
     if (!isWholeApp(manifest)) throw new Error("the fixture is not a whole app manifest")
     expect(appMcpTools(manifest)).toEqual(read("mcp-app-tools-golden.json"))
+  })
+})
+
+describe("children on create and update", () => {
+  const FIELD: ManifestMcpModel = {
+    model: "InterfaceField",
+    schema: "public",
+    table: "interface_field",
+    description: "One field of an interface",
+    tool_prefix: "interface_field",
+    operations: ["read", "create", "update", "delete"],
+    key: ["id"],
+    fields: [
+      field("id", { type: "uuid", writable: false }),
+      field("interface_id", { type: "uuid", required: true }),
+      field("name", { required: true }),
+      field("type", { enum: ["text", "number"] }),
+    ],
+    confirm_delete: true,
+    versions: false,
+  }
+  const FIELDS_RELATION: ManifestMcpChild = {
+    field: "fields",
+    table: "interface_field",
+    schema: "public",
+    foreign_key: ["interface_id"],
+    references: ["id"],
+    ops: ["create", "update", "delete"],
+    max: 20,
+  }
+  const INTERFACE: ManifestMcpModel = {
+    model: "Interface",
+    schema: "public",
+    table: "interface",
+    description: "A data interface",
+    tool_prefix: "interface",
+    operations: ["read", "create", "update"],
+    key: ["id"],
+    fields: [field("id", { type: "uuid", writable: false }), field("name", { required: true })],
+    confirm_delete: true,
+    versions: false,
+    children: [FIELDS_RELATION],
+  }
+  const tools = (...models: ManifestMcpModel[]) => (name: string) => tool(name, models)
+  const withChild = (patch: Partial<ManifestMcpChild>, parent: Partial<ManifestMcpModel> = {}): ManifestMcpModel => ({
+    ...INTERFACE,
+    ...parent,
+    children: [{ ...FIELDS_RELATION, ...patch }],
+  })
+  const argumentsOf = (name: string, ...models: ManifestMcpModel[]) => tools(...models)(name).inputSchema.properties
+
+  it("gives create a list of children without the foreign key, at most max, described", () => {
+    const list = argumentsOf("interface_create", INTERFACE, FIELD)["fields"]
+    expect(list?.type).toBe("array")
+    expect(list?.maxItems).toBe(20)
+    expect(list?.description).toBe(
+      "InterfaceField records to create together with this record, at most 20. All or nothing with the record. The link to the parent (interface_id) is filled in for you, so do not send it.",
+    )
+    expect(Object.keys(list?.items?.properties ?? {})).toEqual(["name", "type"])
+    expect(list?.items?.required).toEqual(["name"])
+    expect(list?.items?.additionalProperties).toBe(false)
+    expect(tool("interface_create", [INTERFACE, FIELD]).inputSchema.required).toEqual(["name"])
+  })
+
+  it("gives update explicit create, update and delete lists", () => {
+    const changes = argumentsOf("interface_update", INTERFACE, FIELD)["fields"]
+    expect(changes?.type).toBe("object")
+    expect(changes?.description).toBe(
+      "Changes to the InterfaceField records of this record, in one transaction with the rest of this call and at most 20 in all. " +
+        "A record you do not list is left as it is: nothing is deleted by leaving it out. A key must belong to this record. " +
+        "The link to the parent (interface_id) is filled in for you, so do not send it.",
+    )
+    expect(Object.keys(changes?.properties ?? {})).toEqual(["create", "update", "delete"])
+    expect(changes?.properties?.["create"]?.description).toBe("records to create under this one")
+    expect(changes?.properties?.["update"]?.description).toBe("records to change: each with its key and the fields to change")
+    expect(changes?.properties?.["delete"]?.description).toBe("records to delete: each with its key only")
+    expect(changes?.properties?.["update"]?.maxItems).toBe(20)
+    expect(Object.keys(changes?.properties?.["update"]?.items?.properties ?? {})).toEqual(["id", "name", "type"])
+    expect(changes?.properties?.["update"]?.items?.required).toEqual(["id"])
+    expect(Object.keys(changes?.properties?.["delete"]?.items?.properties ?? {})).toEqual(["id"])
+    expect(changes?.properties?.["delete"]?.items?.required).toEqual(["id"])
+    expect(changes?.additionalProperties).toBe(false)
+  })
+
+  it("adds confirm to update only when a listed delete lands on a model that asks first", () => {
+    expect(argumentsOf("interface_update", INTERFACE, FIELD)["confirm"]?.type).toBe("boolean")
+    expect(argumentsOf("interface_update", INTERFACE, { ...FIELD, confirm_delete: false })["confirm"]).toBeUndefined()
+    expect(argumentsOf("interface_update", withChild({ ops: ["create", "update"] }), FIELD)["confirm"]).toBeUndefined()
+    expect(argumentsOf("interface_create", INTERFACE, FIELD)["confirm"]).toBeUndefined()
+  })
+
+  it("marks update destructive when it can delete children and not idempotent when it can create them", () => {
+    expect(tool("interface_update", [INTERFACE, FIELD]).annotations).toEqual({ idempotentHint: false, destructiveHint: true, openWorldHint: false })
+    expect(tool("interface_update", [withChild({ ops: ["update"] }), FIELD]).annotations).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
+    expect(tool("interface_create", [INTERFACE, FIELD]).annotations).toEqual({ destructiveHint: false, openWorldHint: false })
+  })
+
+  it("offers only the ops the child model exposes too", () => {
+    const readOnlyChild = { ...FIELD, operations: ["read", "create"] as ManifestMcpModel["operations"] }
+    const changes = argumentsOf("interface_update", INTERFACE, readOnlyChild)["fields"]
+    expect(Object.keys(changes?.properties ?? {})).toEqual(["create"])
+    expect(argumentsOf("interface_update", INTERFACE, readOnlyChild)["confirm"]).toBeUndefined()
+    expect(argumentsOf("interface_create", INTERFACE, { ...FIELD, operations: ["read", "update"] })["fields"]).toBeUndefined()
+  })
+
+  it("leaves create without the argument when the relation lists no create", () => {
+    expect(argumentsOf("interface_create", withChild({ ops: ["update", "delete"] }), FIELD)["fields"]).toBeUndefined()
+    expect(argumentsOf("interface_update", withChild({ ops: ["update", "delete"] }), FIELD)["fields"]).toBeDefined()
+  })
+
+  it("caps max at 50 and defaults a missing one to 50", () => {
+    expect(argumentsOf("interface_create", withChild({ max: 0 }), FIELD)["fields"]?.maxItems).toBe(50)
+    expect(argumentsOf("interface_create", withChild({ max: 900 }), FIELD)["fields"]?.maxItems).toBe(50)
+  })
+
+  it.each([
+    ["the child model is not in the manifest", [INTERFACE]],
+    ["the child keeps drafts", [INTERFACE, { ...FIELD, drafts: true }]],
+    ["the parent keeps drafts", [{ ...INTERFACE, drafts: true }, FIELD]],
+    ["the relation shares a name with a parent field", [withChild({ field: "name" }), FIELD]],
+    ["the relation is named confirm", [withChild({ field: "confirm" }), FIELD]],
+    ["no listed op is exposed by the child", [withChild({ ops: ["delete"] }), { ...FIELD, operations: ["read"] }]],
+  ] as Array<[string, ManifestMcpModel[]]>)("leaves the relation out when %s", (_why, models) => {
+    const properties = argumentsOf("interface_update", ...models)
+    expect(Object.keys(properties)).toEqual(["id", "name"])
+    expect(Object.keys(argumentsOf("interface_create", ...models))).toEqual(["name"])
+  })
+
+  it("matches the child by table and schema, an empty schema being public", () => {
+    expect(argumentsOf("interface_create", INTERFACE, { ...FIELD, schema: "" })["fields"]).toBeDefined()
+    expect(argumentsOf("interface_create", INTERFACE, { ...FIELD, schema: "other" })["fields"]).toBeUndefined()
+  })
+
+  it("changes nothing for a model with no children", () => {
+    expect(argumentsOf("task_create", TASK)).toEqual(argumentsOf("task_create", { ...TASK, children: [] }))
+    expect(tool("task_update").annotations).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })
+  })
+})
+
+describe("childRelations and modelMcpTools", () => {
+  const CHILD: ManifestMcpModel = { ...TASK, model: "Step", table: "step", tool_prefix: "step", operations: ["read", "create", "update"], fields: [field("id", { type: "uuid", writable: false }), field("task_id", { type: "uuid" }), field("title")] }
+  const PARENT: ManifestMcpModel = {
+    ...TASK,
+    operations: ["read", "create", "update"],
+    children: [{ field: "steps", table: "step", schema: "public", foreign_key: ["task_id"], references: ["id"], ops: ["create", "update", "delete"], max: 7 }],
+  }
+
+  it("describes each relation the tools take, with the ops the child exposes and whether a delete asks first", () => {
+    const [relation, ...rest] = childRelations(PARENT, [PARENT, CHILD])
+    expect(rest).toEqual([])
+    expect({ field: relation?.child.field, childModel: relation?.model.model, ops: relation?.ops, max: relation?.max, foreignKey: relation?.child.foreign_key }).toEqual({
+      field: "steps",
+      childModel: "Step",
+      ops: ["create", "update"],
+      max: 7,
+      foreignKey: ["task_id"],
+    })
+    expect(relation !== undefined && confirmsChildDeletes(relation)).toBe(false)
+    const [asking] = childRelations(PARENT, [PARENT, { ...CHILD, operations: ["read", "delete"] }])
+    expect(asking !== undefined && confirmsChildDeletes(asking)).toBe(true)
+  })
+
+  it("describes none for a relation the tools leave out", () => {
+    expect(childRelations(PARENT, [PARENT])).toEqual([])
+    expect(childRelations({ ...PARENT, drafts: true }, [PARENT, CHILD])).toEqual([])
+  })
+
+  it("builds one model's tools against the whole manifest, so the children resolve", () => {
+    const names = modelMcpTools(PARENT, [PARENT, CHILD]).map((t) => t.name)
+    expect(names).toEqual(["task_list", "task_get", "task_create", "task_update"])
+    expect(Object.keys(modelMcpTools(PARENT, [PARENT, CHILD]).find((t) => t.name === "task_create")?.inputSchema.properties ?? {})).toContain("steps")
+    expect(Object.keys(modelMcpTools(PARENT, [PARENT]).find((t) => t.name === "task_create")?.inputSchema.properties ?? {})).not.toContain("steps")
   })
 })

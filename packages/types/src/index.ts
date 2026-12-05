@@ -586,6 +586,14 @@ type RelationFieldKeys<TFields extends Record<string, unknown>> = Extract<{
       : never
     : never
 }[keyof TFields], string>
+/** The keys of `TFields` declared `HasMany`: the relations a parent's MCP tools can write children through. */
+type HasManyKeys<TFields extends Record<string, unknown>> = Extract<{
+  [K in keyof TFields]-?: K extends string
+    ? NonNullable<UnwrapModelFieldType<TFields[K]>> extends { readonly __relationKind: "hasMany" }
+      ? K
+      : never
+    : never
+}[keyof TFields], string>
 type RelationOwnerKeys<TFields extends Record<string, unknown>> = Extract<{
   [K in keyof TFields]-?: K extends string
     ? NonNullable<UnwrapModelFieldType<TFields[K]>> extends { readonly __relationKind: "relatedTo" }
@@ -1503,6 +1511,9 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
 /** An operation the app MCP can hold a tool for. `publish` is only valid on a model with `versions`. */
 export type McpOperation = "read" | "create" | "update" | "delete" | "publish"
 
+/** What a parent's MCP tools may do to the children of one relation. */
+export type McpChildOperation = "create" | "update" | "delete"
+
 /** See {@link ModelMeta.mcp}. */
 export type ModelMcpOptions<TFields extends Record<string, unknown>> = {
   /** One or two sentences for the agent. Required, so no tool goes out undescribed. */
@@ -1524,6 +1535,26 @@ export type ModelMcpOptions<TFields extends Record<string, unknown>> = {
    * updates 1 to 50 records in one transaction. Needs `create` and `update` in `expose`.
    */
   readonly upsertKey?: keyof TFields & string
+  /**
+   * Relations an agent can write through this model's tools, keyed by a `HasMany` field of this
+   * model. `<toolPrefix>_create` then takes a list of children to create with the parent, and
+   * `<toolPrefix>_update` takes `create`, `update` and `delete` lists, all in one transaction. The
+   * child's foreign key is found from its one `RelatedTo` back to this model, never restated.
+   *
+   * ```typescript
+   * children: { fields: { ops: ["create", "update", "delete"], max: 50 } }
+   * ```
+   */
+  readonly children?: {
+    readonly [K in HasManyKeys<TFields>]?: {
+      /** What the parent's tools may do to these children. `update` and `delete` need `update` on the parent. */
+      readonly ops: readonly McpChildOperation[]
+      /** Most children of this relation in one call. Default and ceiling: 50. */
+      readonly max?: number
+      /** The child's `RelatedTo` field that points back, when it has more than one. */
+      readonly via?: string
+    }
+  }
 }
 
 /** The JSON-like types a custom tool's input may use. */

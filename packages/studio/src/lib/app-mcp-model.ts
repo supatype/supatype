@@ -1,20 +1,10 @@
-import type { ManifestMcpModel } from "@supatype/shared"
-import { isArrayOf, isBoolean, isOneOf, isShape, isString, nullable, optional } from "./json.js"
+import { isMcpChild, isMcpField, type ManifestMcpModel } from "@supatype/shared/mcp-app-tools"
+import { isArrayOf, isBoolean, isOneOf, isShape, isString, optional } from "./json.js"
 
 /**
  * One model of `GET /admin/v1/config/mcp`: the manifest's own entry for it. A key the schema left
  * at its default may be absent, so {@link completeModel} fills those before a tool is derived.
  */
-const isField = isShape({
-  name: isString,
-  type: isString,
-  readable: isBoolean,
-  writable: isBoolean,
-  required: isBoolean,
-  enum: nullable(isArrayOf(isString)),
-  description: nullable(isString),
-})
-
 export const isMcpModelEntry = isShape({
   model: isString,
   schema: optional(isString),
@@ -23,10 +13,12 @@ export const isMcpModelEntry = isShape({
   tool_prefix: optional(isString),
   operations: isArrayOf(isOneOf(["read", "create", "update", "delete", "publish"])),
   key: optional(isArrayOf(isString)),
-  fields: isArrayOf(isField),
+  fields: isArrayOf(isMcpField),
   confirm_delete: optional(isBoolean),
   versions: isBoolean,
+  drafts: optional(isBoolean),
   upsert_key: optional(isString),
+  children: optional(isArrayOf(isMcpChild)),
 })
 
 /** A model entry as the server sends it. */

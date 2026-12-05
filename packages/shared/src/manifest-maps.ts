@@ -94,6 +94,29 @@ export interface ManifestMcpField {
   description: string | null
 }
 
+/** What a parent's tools may do to the children of one relation, in the order they are listed. */
+export const CHILD_OPERATIONS = ["create", "update", "delete"] as const
+export type ChildOperation = (typeof CHILD_OPERATIONS)[number]
+
+/** Most children of one relation in one call: the default and the ceiling. */
+export const MAX_CHILDREN = 50
+
+/** One relation an agent can write through the parent's tools (`mcp.children`). */
+export interface ManifestMcpChild {
+  /** The parent's `HasMany` field the relation is declared on. */
+  field: string
+  /** The child's table and schema. */
+  table: string
+  schema: string
+  /** The child's columns that hold the parent's key. */
+  foreign_key: string[]
+  /** The parent's key columns `foreign_key` points at. */
+  references: string[]
+  ops: ChildOperation[]
+  /** Most children of this relation in one call. */
+  max: number
+}
+
 /** One model the app MCP exposes. */
 export interface ManifestMcpModel {
   model: string
@@ -106,8 +129,12 @@ export interface ManifestMcpModel {
   fields: ManifestMcpField[]
   confirm_delete: boolean
   versions: boolean
+  /** True when the model keeps drafts: its live row changes only by publishing. Absent in older manifests. */
+  drafts?: boolean
   /** The field `<tool_prefix>_bulk` upserts by. Absent unless the model sets `mcp.upsertKey`. */
   upsert_key?: string
+  /** The relations written through this model's tools. Absent unless the model sets `mcp.children`. */
+  children?: ManifestMcpChild[]
 }
 
 /**
@@ -235,7 +262,7 @@ export const isModelMap = isRecordOf(
 
 const isMcpOperation = isOneOf(["read", "create", "update", "delete", "publish"])
 
-const isMcpField = isShape({
+export const isMcpField = isShape({
   name: isString,
   type: isString,
   readable: isBoolean,
@@ -243,6 +270,16 @@ const isMcpField = isShape({
   required: isBoolean,
   enum: nullable(isArrayOf(isString)),
   description: nullable(isString),
+})
+
+export const isMcpChild = isShape({
+  field: isString,
+  table: isString,
+  schema: isString,
+  foreign_key: isArrayOf(isString),
+  references: isArrayOf(isString),
+  ops: isArrayOf(isOneOf(CHILD_OPERATIONS)),
+  max: isNumber,
 })
 
 const isMcpModel = isShape({
@@ -256,7 +293,9 @@ const isMcpModel = isShape({
   fields: isArrayOf(isMcpField),
   confirm_delete: isBoolean,
   versions: isBoolean,
+  drafts: optional(isBoolean),
   upsert_key: optional(isString),
+  children: optional(isArrayOf(isMcpChild)),
 })
 
 const isMcpToolAccess: Guard<ManifestMcpToolAccess> = (value): value is ManifestMcpToolAccess => {
