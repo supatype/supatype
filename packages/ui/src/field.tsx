@@ -22,11 +22,27 @@ export interface Field extends FieldText {
   control: { id: string; "aria-describedby": string | undefined; "aria-invalid": AriaInvalid | undefined }
 }
 
+/** The border, fill and text colours of a boxed control, in light and dark. */
+export const FIELD_COLORS = [
+  "border-neutral-300 bg-white text-neutral-900 placeholder:text-neutral-500",
+  "dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder:text-neutral-500",
+]
+
+/**
+ * A control that cannot be edited has to look it, or it reads as a field left blank. An invalid one
+ * is red whenever aria-invalid says so, with or without an `error` prop.
+ */
+export const FIELD_STATES = [
+  "disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500",
+  "dark:disabled:bg-neutral-800 dark:disabled:text-neutral-400",
+  "aria-[invalid=true]:border-red-500",
+]
+
 /** The border, fill, text and focus ring every boxed control (Input, Select, Textarea) wears. */
 export const FIELD_FRAME = [
   "rounded-lg border text-sm transition-colors",
-  "border-neutral-300 bg-white text-neutral-900 placeholder:text-neutral-500",
-  "dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder:text-neutral-500",
+  ...FIELD_COLORS,
+  ...FIELD_STATES,
   "focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500",
 ]
 

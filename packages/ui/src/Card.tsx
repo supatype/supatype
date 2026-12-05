@@ -2,7 +2,8 @@ import React from "react"
 import { clsx } from "clsx"
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  padding?: "sm" | "md" | "lg"
+  /** "none" for content that lays out its own padding. Default "md". */
+  padding?: "none" | "sm" | "md" | "lg"
 }
 
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(
