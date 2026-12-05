@@ -1,8 +1,9 @@
 # `@supatype/ui`
 
-React components for Supatype apps: `Button`, the form controls `Input`, `Select`, `Textarea` and
-`Checkbox`, `Card`, `Badge`, `Table`, `Skeleton`, a `ThemeProvider`, and a Lexical rich text editor
-that reads and writes the `RichText` JSON a Supatype schema stores.
+React components for Supatype apps: `Button` and the other basic parts a form is drawn from, the
+form controls `Input`, `Select`, `Textarea` and `Checkbox`, `Card`, `Badge`, `Table`, `Skeleton`, a
+`ThemeProvider`, and a Lexical rich text editor that reads and writes the `RichText` JSON a Supatype
+schema stores.
 
 ## Install
 
@@ -94,13 +95,27 @@ From `@supatype/ui`:
 
 | Export | What it is |
 |---|---|
-| `Button`, `ButtonProps` | button with `variant` (`primary`, `secondary`, `ghost`, `danger`) and `size` (`sm`, `md`, `lg`) |
+| `Button`, `ButtonProps` | button with `variant` (`primary`, `secondary`, `ghost`, `danger`) and `size` (`xs`, `icon`, `sm`, `md`, `lg`) |
+| `buttonClass` | the class string of a button's face, for an element that is not a `<button>` but should look like one |
+| `IconButton`, `IconButtonProps` | button whose whole face is a glyph; `label` is its accessible name and tooltip |
+| `ButtonLink`, `ButtonLinkProps` | `<a href>` that wears a `Button`'s `variant` and `size` |
+| `TextLink`, `TextLinkProps` | words that read as a link: an anchor with `href`, a `type="button"` button without; `tone` (`primary`, `muted`) |
+| `ListButton`, `ListButtonProps` | one full-width choice in a vertical list; `selected` sets `aria-current` |
+| `DisclosureButton`, `DisclosureButtonProps` | header of something that opens in place; `open` sets `aria-expanded` |
+| `Switch`, `SwitchProps` | `role="switch"` on/off button with `checked`, `onChange(checked)` and `label` |
+| `FieldFrame` | a bordered box that looks like one input around several parts, and lights while any has focus |
+| `FileInput`, `FileInputProps` | hidden file chooser opened through its `ref`; `onFiles` hears the chosen files |
+| `Popover` | panel dropping below its `relative` parent, over what follows |
+| `DropZone`, `DropZoneProps` | dashed outline for dropping or choosing a file; `active` lights it |
+| `Modal`, `ModalProps` | labelled dialog over the page that closes on Escape or a click outside |
+| `Avatar`, `AvatarProps` | initials in a circle; `size` (`sm`, `md`, `lg`) |
+| `CodeBlock` | monospace block that keeps line breaks and scrolls sideways |
 | `Input`, `InputProps` | text input with optional `label` and `error` |
 | `Select`, `SelectProps` | native `<select>` with optional `label` and `error`; pass `<option>` children |
-| `Textarea`, `TextareaProps` | multi-line text input with optional `label` and `error` |
+| `Textarea`, `TextareaProps` | multi-line text input with optional `label` and `error`; `face="code"` sets it in monospace |
 | `Checkbox`, `CheckboxProps` | native checkbox with its `label` beside it and optional `error` |
-| `Card`, `CardProps` | bordered container with `padding` (`sm`, `md`, `lg`) |
-| `Badge`, `BadgeProps` | pill label with `variant` (`default`, `success`, `warning`, `danger`, `purple`) |
+| `Card`, `CardProps` | bordered container with `padding` (`none`, `sm`, `md`, `lg`) |
+| `Badge`, `BadgeProps` | pill label with `variant` (`default`, `success`, `warning`, `danger`, `purple`, `info`, `outline`) |
 | `Table`, `THead`, `TBody`, `Tr`, `Th`, `Td` | styled native table parts; props `TableProps`, `TableSectionProps`, `TrProps`, `ThProps`, `TdProps` |
 | `Skeleton` | pulsing loading placeholder |
 | `ThemeProvider`, `useTheme` | light, dark or system theme, saved in `localStorage` |
@@ -140,6 +155,23 @@ import { Checkbox, Input, Select, Textarea } from "@supatype/ui"
 
 `Select` is the browser's own `<select>`, so it keeps native keyboard handling, mobile pickers and
 form submission. `Checkbox` puts its label to the right of the box; clicking either toggles it.
+
+## Links and parts without a router
+
+`ButtonLink` and `TextLink` render a plain `<a href>`, and nothing in the package imports a router.
+In an app with a router, give the router's link the button's face with `buttonClass`:
+
+```tsx
+import { Link } from "react-router-dom"
+import { buttonClass, TextLink } from "@supatype/ui"
+
+<Link to="/posts" className={buttonClass({ variant: "primary" })}>Posts</Link>
+<TextLink href="https://supatype.io/docs">Docs</TextLink>
+```
+
+Every part takes `className` and adds it to its own classes. Classes are joined, not merged, so a
+class that sets the same property as one the part already sets (a second `px-*` or `rounded-*`) is
+not guaranteed to win: set a different property, or use Tailwind's `!` modifier.
 
 ## Table
 

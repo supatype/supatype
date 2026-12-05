@@ -1,0 +1,177 @@
+// Renders each basic part the field inputs are built from, and checks the markup and behaviour
+// an input depends on: roles, ARIA state, the element drawn, and the classes that carry its look.
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { dirname, join, resolve } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { JSDOM } from "jsdom"
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>")
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Event", "KeyboardEvent", "MouseEvent"]) {
+  Object.defineProperty(globalThis, key, { value: key === "window" ? dom.window : dom.window[key], configurable: true })
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const { act, createElement } = await import("react")
+const { renderToString } = await import("react-dom/server")
+const { createRoot } = await import("react-dom/client")
+const pkgDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+const ui = await import(pathToFileURL(join(pkgDir, "dist/index.js")).href)
+
+/** A part from the package entry, failing with its name when it is not exported. */
+function part(name) {
+  assert.ok(ui[name], `${name} is not exported from @supatype/ui`)
+  return ui[name]
+}
+
+/** Server markup of `name` rendered with `props` and `children`. */
+function html(name, props, ...children) {
+  return renderToString(createElement(part(name), props, ...children))
+}
+
+/** Mount `element` in jsdom; returns the host node and an unmount function. */
+async function mount(element) {
+  const host = document.createElement("div")
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => root.render(element))
+  return { host, unmount: () => act(async () => root.unmount()) }
+}
+
+test("IconButton: a button named and titled by its label, holding the glyph", () => {
+  const out = html("IconButton", { label: "Close" }, "x")
+  assert.match(out, /^<button[^>]*type="button"/)
+  assert.match(out, /aria-label="Close"/)
+  assert.match(out, /title="Close"/)
+  assert.match(out, />x<\/button>$/)
+})
+
+test("ButtonLink: an anchor with the given href and a button's face", () => {
+  const out = html("ButtonLink", { href: "/go", variant: "primary", size: "xs", className: "extra" }, "Go")
+  assert.match(out, /^<a[^>]*href="\/go"/)
+  assert.match(out, /class="[^"]*bg-purple-600[^"]*"/)
+  assert.match(out, /class="[^"]*text-\[0\.7rem\][^"]*"/)
+  assert.match(out, /class="[^"]*extra[^"]*"/)
+})
+
+test("TextLink: an anchor with href, a type=button button without", () => {
+  assert.match(html("TextLink", { href: "/docs" }, "Docs"), /^<a[^>]*href="\/docs"/)
+  assert.match(html("TextLink", {}, "Act"), /^<button[^>]*type="button"/)
+  assert.match(html("TextLink", { tone: "muted" }, "Act"), /class="[^"]*text-neutral-500[^"]*"/)
+})
+
+test("ListButton: full-width option button, aria-current only while selected", () => {
+  assert.doesNotMatch(html("ListButton", {}, "A"), /aria-current/)
+  const out = html("ListButton", { selected: true, className: "extra" }, "A")
+  assert.match(out, /^<button[^>]*type="button"/)
+  assert.match(out, /aria-current="true"/)
+  assert.match(out, /class="[^"]*w-full[^"]*extra[^"]*"/)
+})
+
+test("DisclosureButton: carries aria-expanded; with nothing to disclose it is disabled and claims no state", () => {
+  assert.match(html("DisclosureButton", { open: true }, "H"), /aria-expanded="true"/)
+  assert.match(html("DisclosureButton", { open: false }, "H"), /aria-expanded="false"/)
+  const none = html("DisclosureButton", { open: undefined }, "H")
+  assert.match(none, /disabled/)
+  assert.doesNotMatch(none, /aria-expanded/)
+})
+
+test("Switch: a role=switch button named by its label, and a click asks for the opposite value", async () => {
+  const out = html("Switch", { checked: true, onChange: () => {}, label: "Active" })
+  assert.match(out, /role="switch"/)
+  assert.match(out, /aria-checked="true"/)
+  assert.match(out, /aria-label="Active"/)
+  const seen = []
+  const { host, unmount } = await mount(createElement(part("Switch"), { checked: false, onChange: (v) => seen.push(v), label: "Active" }))
+  await act(async () => host.querySelector("button").dispatchEvent(new window.MouseEvent("click", { bubbles: true })))
+  assert.deepEqual(seen, [true])
+  await unmount()
+})
+
+test("Popover: an absolutely placed panel under its anchor", () => {
+  const out = html("Popover", { className: "extra" }, "Options")
+  assert.match(out, /class="[^"]*absolute[^"]*top-full[^"]*extra[^"]*"/)
+  assert.match(out, />Options<\/div>$/)
+})
+
+test("DropZone: a dashed outline that lights while a file is dragged over it", () => {
+  assert.match(html("DropZone", {}, "Drop"), /border-dashed/)
+  assert.doesNotMatch(html("DropZone", {}, "Drop"), /border-purple-500/)
+  assert.match(html("DropZone", { active: true }, "Drop"), /border-purple-500/)
+})
+
+test("Avatar: initials in a circle, hidden from screen readers, sized by `size`", () => {
+  const out = html("Avatar", { initials: "AB", size: "lg" })
+  assert.match(out, /aria-hidden="true"/)
+  assert.match(out, /rounded-full/)
+  assert.match(out, /h-9 w-9/)
+  assert.match(out, />AB<\/span>$/)
+})
+
+test("CodeBlock: a monospace, horizontally scrolling block", () => {
+  const out = html("CodeBlock", { className: "extra" }, "{}")
+  assert.match(out, /class="[^"]*font-mono[^"]*extra[^"]*"/)
+  assert.match(out, /overflow-x-auto/)
+  assert.match(out, />\{\}<\/div>$/)
+})
+
+test("FileInput: a hidden file input that reports the chosen files, and none when dismissed", async () => {
+  const out = html("FileInput", { onFiles: () => {}, accept: "image/*" })
+  assert.match(out, /type="file"/)
+  assert.match(out, /hidden/)
+  assert.match(out, /accept="image\/\*"/)
+  const heard = []
+  const { host, unmount } = await mount(createElement(part("FileInput"), { onFiles: (files) => heard.push(files.length) }))
+  await act(async () => host.querySelector("input").dispatchEvent(new window.Event("change", { bubbles: true })))
+  assert.deepEqual(heard, [])
+  await unmount()
+})
+
+test("FieldFrame: one boxed control made of parts, lit while any part has focus", () => {
+  const out = html("FieldFrame", { className: "extra" }, "parts")
+  assert.match(out, /class="[^"]*border[^"]*focus-within:border-purple-500[^"]*extra[^"]*"/)
+  assert.match(out, />parts<\/div>$/)
+})
+
+test("Modal: a labelled aria-modal dialog that closes on Escape and on a click outside it", async () => {
+  const out = html("Modal", { label: "Pick an image", onClose: () => {} }, "Body")
+  assert.match(out, /role="dialog"/)
+  assert.match(out, /aria-modal="true"/)
+  assert.match(out, /aria-label="Pick an image"/)
+  let closed = 0
+  const { host, unmount } = await mount(createElement(part("Modal"), { label: "Pick", onClose: () => { closed += 1 } }, "Body"))
+  await act(async () => { document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })) })
+  assert.equal(closed, 1)
+  await act(async () => host.firstElementChild.dispatchEvent(new window.MouseEvent("click", { bubbles: true })))
+  assert.equal(closed, 2)
+  await act(async () => host.querySelector("[role=dialog]").dispatchEvent(new window.MouseEvent("click", { bubbles: true })))
+  assert.equal(closed, 2)
+  await unmount()
+})
+
+test("Button gained the xs and icon sizes the field inputs use", () => {
+  assert.match(html("Button", { size: "xs" }, "x"), /text-\[0\.7rem\]/)
+  assert.match(html("Button", { size: "icon" }, "x"), /h-7 w-7/)
+})
+
+test("Textarea: `face` picks monospace for code, and prose is the default", () => {
+  assert.doesNotMatch(html("Textarea", {}), /font-mono/)
+  assert.doesNotMatch(html("Textarea", { face: "prose" }), /font-mono/)
+  assert.match(html("Textarea", { face: "code" }), /font-mono/)
+})
+
+test("Card: padding none draws no padding, for content that lays out its own", () => {
+  assert.doesNotMatch(html("Card", { padding: "none" }, "x"), /\sp-\d/)
+  assert.match(html("Card", {}, "x"), /\sp-6/)
+})
+
+test("Badge gained info and outline variants", () => {
+  assert.match(html("Badge", { variant: "info" }, "x"), /bg-blue-100/)
+  assert.match(html("Badge", { variant: "outline" }, "x"), /bg-transparent/)
+})
+
+test("a disabled Input looks disabled, and aria-invalid alone turns the border red", () => {
+  const out = html("Input", { disabled: true, "aria-invalid": true })
+  assert.match(out, /disabled:cursor-not-allowed/)
+  assert.match(out, /aria-\[invalid=true\]:border-red-500/)
+})
