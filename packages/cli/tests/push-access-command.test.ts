@@ -135,6 +135,22 @@ describe("supatype push shows each role's access before it applies", () => {
     expect(shownWhenAsked).toContain(BLOCK)
   })
 
+  it("and the question names the risky change, since the plan above it may have scrolled away", async () => {
+    planned.value = { operations: [{ type: "drop_column", table: "question", column: "old", risk: "danger" }], access: ACCESS }
+    await push()
+    expect(askMock).toHaveBeenCalledWith("drop_column question.old (DANGER). Proceed?", { default: false })
+  })
+
+  it("and the question names a few risky changes, counting the rest", async () => {
+    const drop = (column: string) => ({ type: "drop_column", table: "question", column, risk: "danger" })
+    planned.value = { operations: [drop("a"), drop("b"), drop("c"), drop("d")], access: ACCESS }
+    await push()
+    expect(askMock).toHaveBeenCalledWith(
+      "4 risky changes: drop_column question.a (DANGER), drop_column question.b (DANGER) and 2 more listed above. Proceed?",
+      { default: false },
+    )
+  })
+
   it("with --yes, before the push is sent", async () => {
     planned.value = { operations: [{ type: "add_column", table: "question", column: "hint", risk: "safe" }], access: ACCESS }
     let shownWhenSent = ""

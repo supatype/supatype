@@ -192,6 +192,21 @@ export function isRisky(change: PlannedChange): boolean {
   return change.risk !== "safe"
 }
 
+/** How many risky changes a push's question names before it counts the rest. */
+const NAMED_IN_QUESTION = 2
+
+/**
+ * The question a push asks before risky changes, naming them. The plan printed above it may have
+ * scrolled out of view, and "1 risky change(s) above" left a person to go and find which one.
+ */
+export function riskyQuestion(risky: readonly PlannedChange[]): string {
+  const named = risky.slice(0, NAMED_IN_QUESTION).map((c) => `${c.label} (${RISK_LEGEND[c.risk]})`)
+  if (risky.length === 1) return `${named[0]}. Proceed?`
+  const rest = risky.length - named.length
+  const list = rest > 0 ? `${named.join(", ")} and ${rest} more listed above` : named.join(" and ")
+  return `${risky.length} risky changes: ${list}. Proceed?`
+}
+
 /** Human-readable label for a single schema operation. */
 export function formatOperation(op: Operation): string {
   if (typeof op.description === "string" && op.description.trim().length > 0) {

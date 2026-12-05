@@ -37,6 +37,7 @@ import { hasEngineOverride, pinnedVersion } from "../binary-cache.js"
 import {
   formatSecurityDrift,
   isRisky,
+  riskyQuestion,
   plannedChanges,
   printDiffOperations,
   printDiffWarnings,
@@ -354,7 +355,7 @@ async function confirmRiskyChanges(changes: readonly PlannedChange[], run: PushR
     process.exitCode = 1
     return false
   }
-  return confirm(`${risky.length} risky change(s) above. Proceed?`, { default: false })
+  return confirm(riskyQuestion(risky), { default: false })
 }
 
 async function pushViaTarget(
