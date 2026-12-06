@@ -145,6 +145,15 @@ describe("useRecordList", () => {
     expect(now().selection.selectedRows).toHaveLength(0)
   })
 
+  it("forgets the selection when the search changes, even for a row still on the page", async () => {
+    const { now, run } = await showList()
+    await run((l) => { l.selection.toggle(l.rows[0] ?? {}) })
+    expect(now().selection.selectedRows.map((r) => r["id"])).toEqual(["1"])
+    await run((l) => { l.setSearch("alpha") })
+    expect(ids(now())).toContain("1")
+    expect(now().selection.selectedRows).toEqual([])
+  })
+
   it("keys a row on every column of a composite key", async () => {
     const probe: { list: RecordList | null } = { list: null }
     function Probe(): null {
