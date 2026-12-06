@@ -1,6 +1,5 @@
 import React from "react"
-import { cn } from "../style.js"
-import { useAutoParts } from "../parts.js"
+import { cn, useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
 import { IconRefresh } from "./icons.js"
 

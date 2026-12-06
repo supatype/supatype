@@ -1,7 +1,6 @@
 import React from "react"
 import { type FieldInputProps, errorId, inputId } from "./contract.js"
-import { useAutoParts } from "../parts.js"
-import { cn } from "../style.js"
+import { cn, useAutoParts } from "../parts.js"
 import { durationMsOf, formatDuration, parseDuration } from "../lib/duration.js"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
 import { FieldError } from "./field-parts.js"

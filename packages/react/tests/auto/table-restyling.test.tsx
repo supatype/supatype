@@ -59,6 +59,17 @@ describe("the class names of a table", () => {
     expect(navigation(container)?.classList.contains("slot-pager")).toBe(true)
   })
 
+  it("lets a class the caller gives beat the default it conflicts with", async () => {
+    const classNames = { search: "w-96", pager: "justify-end" }
+    const { container } = await show(table({ className: "gap-8", classNames }), { models: MODELS, rules: [rowsServer("posts", POSTS)] })
+    const root = container.firstElementChild
+    expect([root?.classList.contains("gap-8"), root?.classList.contains("gap-3")]).toEqual([true, false])
+    const search = container.querySelector("input[type=search]")
+    expect([search?.classList.contains("w-96"), search?.classList.contains("w-64")]).toEqual([true, false])
+    const pager = navigation(container)
+    expect([pager?.classList.contains("justify-end"), pager?.classList.contains("justify-between")]).toEqual([true, false])
+  })
+
   it("puts the empty slot on the message in place of rows", async () => {
     const { container } = await show(table(), { models: MODELS, rules: [rowsServer("posts", [])] })
     expect(withClass(container, "div", "slot-empty")).toHaveLength(1)

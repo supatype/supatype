@@ -1,5 +1,5 @@
 import React from "react"
-import { cn } from "./style.js"
+import { cn } from "./parts.js"
 
 /**
  * The outermost element of an input or a table. `className` always lands here, so an app styles

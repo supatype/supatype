@@ -1,7 +1,6 @@
 import React from "react"
 import { type FieldInputProps, inputId } from "./contract.js"
-import { useAutoParts } from "../parts.js"
-import { cn } from "../style.js"
+import { cn, useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
 
 /** A yes or no, as a switch that acts at once, with the answer written beside it. */

@@ -1,11 +1,10 @@
 "use client"
 
 import React from "react"
-import { cn } from "../style.js"
 import type { ModelFieldDetails } from "@supatype/common/model-details"
 import type { TableClassNames } from "./classnames.js"
 import { modelWords } from "./model-words.js"
-import { useAutoParts } from "../parts.js"
+import { cn, useAutoParts } from "../parts.js"
 import type { BulkActionState, TableAction } from "./use-bulk-action.js"
 import type { RecordList } from "./use-record-list.js"
 

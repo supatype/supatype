@@ -1,7 +1,6 @@
 import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
-import { useAutoParts } from "../parts.js"
-import { cn } from "../style.js"
+import { cn, useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
 import { textOf } from "../lib/text.js"
 

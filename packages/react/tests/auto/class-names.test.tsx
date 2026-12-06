@@ -71,6 +71,16 @@ describe("the class names of an input", () => {
   })
 })
 
+describe("a class the caller gives", () => {
+  it("beats the default it conflicts with on an input's outermost element", async () => {
+    const c = INPUT_CASES.find((x) => x.name === "ColorInput")
+    if (c === undefined) throw new Error("no color case")
+    const { container } = await showInput(elementOfCase(c, { value: c.props.value, className: "gap-6" }), { ...(c.models !== undefined && { models: c.models }), rules: [rows] })
+    const root = container.firstElementChild
+    expect([root?.classList.contains("gap-6"), root?.classList.contains("gap-2")]).toEqual([true, false])
+  })
+})
+
 describe("the error slot", () => {
   it("styles the message a has-many field shows when its rows are refused", async () => {
     const c = INPUT_CASES.find((x) => x.name === "HasManyInput")

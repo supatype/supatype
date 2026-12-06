@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react"
 import { type FieldInputProps, inputId } from "./contract.js"
-import { useAutoParts } from "../parts.js"
-import { cn } from "../style.js"
+import { cn, useAutoParts } from "../parts.js"
 import { isJsonObject } from "../lib/json.js"
 import { stringOf } from "../lib/text.js"
 

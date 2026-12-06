@@ -1,7 +1,6 @@
 import React from "react"
 import { type FieldInputProps, type InputClassNames, errorId, inputId } from "./contract.js"
-import { cn } from "../style.js"
-import { useAutoParts } from "../parts.js"
+import { cn, useAutoParts } from "../parts.js"
 import { IconLanguages } from "./icons.js"
 import { FieldError } from "./field-parts.js"
 import { BlocksInput } from "./BlocksInput.js"

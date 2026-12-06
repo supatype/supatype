@@ -22,8 +22,7 @@ import { $createHeadingNode, HeadingNode, QuoteNode } from "@lexical/rich-text"
 import { ListNode, ListItemNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list"
 import { AutoLinkNode, LinkNode } from "@lexical/link"
 import { $setBlocksType } from "@lexical/selection"
-import { useAutoParts } from "../../parts.js"
-import { cn } from "../../style.js"
+import { cn, useAutoParts } from "../../parts.js"
 import type { RichTextEditorProps } from "./types.js"
 
 /**

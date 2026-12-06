@@ -1,11 +1,10 @@
 "use client"
 
 import React from "react"
-import { cn } from "../style.js"
 import type { ResolvedColumn } from "./columns.js"
 import type { TableClassNames } from "./classnames.js"
 import { cellText } from "../lib/cell-text.js"
-import { useAutoParts } from "../parts.js"
+import { cn, useAutoParts } from "../parts.js"
 import type { RecordList, Row } from "./use-record-list.js"
 
 interface TableSlots {

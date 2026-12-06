@@ -34,6 +34,13 @@ import {
   Tr,
 } from "@supatype/ui"
 
+/**
+ * The class joiner every input and table uses where a built-in class meets one a caller passes. It
+ * resolves a conflict in the caller's favour (`gap-6` replaces `gap-2`), so it comes from here with
+ * the parts, and nothing else imports `@supatype/ui`.
+ */
+export { cn } from "@supatype/ui"
+
 /** The type of a part: any component that takes the props the default part takes. */
 type Part<T extends React.ElementType> = React.ComponentType<React.ComponentProps<T>>
 
@@ -44,10 +51,17 @@ type Part<T extends React.ElementType> = React.ComponentType<React.ComponentProp
 type RefPart<T extends React.ElementType, E extends Element> = React.ForwardRefExoticComponent<React.ComponentPropsWithoutRef<T> & React.RefAttributes<E>>
 
 /**
- * The fixed list of basic parts every input and table draws with: controls, text, pictures, surfaces and table
- * parts. Neither imports a part: each reads this list from the context, so an app that passes its own set changes
- * all of them at once. A
- * part that is handed a `ref` (Input, Button, FieldFrame, FileInput) has to forward it.
+ * The fixed list of basic parts every input and table draws with: controls, text, pictures,
+ * surfaces and table parts. Nothing else imports a part. Each reads this list from the context, so
+ * an app that passes its own set changes all of them at once.
+ *
+ * What a part has to do:
+ * - A part that is handed a `ref` (Button, FieldFrame, FileInput, Input) has to forward it.
+ * - `Text` and `Surface` have to honour `as` (the element they draw) and `role`. A table and its
+ *   pager use `Surface` for the pager and `Text` for messages, and a screen reader hears the role.
+ * - `Select` is handed native `<option>` elements as its children, one for each choice, and has to
+ *   draw them: a filter and a select input put their choices there, and a part that renders its own
+ *   list from some other prop would show none.
  */
 export interface AutoParts {
   Avatar: Part<typeof Avatar>

@@ -1,7 +1,6 @@
 import React, { useRef } from "react"
 import { type FieldInputProps } from "./contract.js"
-import { useAutoParts } from "../parts.js"
-import { cn } from "../style.js"
+import { cn, useAutoParts } from "../parts.js"
 import { parseStorageRef, type StorageRef } from "../lib/storage-ref.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
 import { FieldError } from "./field-parts.js"

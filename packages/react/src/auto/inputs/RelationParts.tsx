@@ -1,6 +1,5 @@
 import React, { useId } from "react"
-import { useAutoParts } from "../parts.js"
-import { cn } from "../style.js"
+import { cn, useAutoParts } from "../parts.js"
 import { FieldError } from "./field-parts.js"
 import { IconCheck, IconChevronDown, IconEye, IconX } from "./icons.js"
 import { truncateId, type RelationDisplay, type RelationOption } from "../lib/relation-data.js"
