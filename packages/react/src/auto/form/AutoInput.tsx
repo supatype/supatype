@@ -26,7 +26,8 @@ interface DrawnFieldProps extends Omit<AutoInputProps, "name"> {
  *
  * Attach here, later: a value the server withheld from this person is drawn as a padlock in place
  * of its input (withheld values), and a localised field is drawn once for the locale being edited
- * (localised fields). Neither is part of this release, so every field is drawn as its input.
+ * (localised fields). A linked record would be drawn as a nested form here too (nested forms). None
+ * of the three is part of this release, so every field is drawn as its input.
  */
 function DrawnField({ form, field, className, classNames }: DrawnFieldProps): React.ReactElement {
   const error = form.errors[field.name]

@@ -76,6 +76,8 @@ function lookupOf(model: ModelDetails, { id, findBy }: RecordFormOptions): Recor
 
 function useLoadedRecord(model: ModelDetails, options: RecordFormOptions): Loaded {
   const filter = lookupOf(model, options)
+  // Draft and published states attach here: a model that keeps drafts is read with `draft: true` and
+  // saved with `publish`. Not part of this release, so the published row is read and written as it is.
   const query = useQuery<AnyDatabase, string, FormValues>(model.tableName, {
     ...(filter !== undefined && { filter }),
     limit: 1,
