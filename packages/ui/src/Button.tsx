@@ -1,5 +1,6 @@
 import React from "react"
 import { cn } from "./cn.js"
+import { DISABLED, FOCUS_RING } from "./states.js"
 import { tk } from "./tokens.js"
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
@@ -13,10 +14,13 @@ export interface ButtonLook {
   size?: ButtonSize | undefined
 }
 
+/** What a ghost button wears, and what ListButton shares: muted text that fills in on hover. */
+export const GHOST_COLOURS = cn(tk.textMutedForeground, tk.hoverBgAccent)
+
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary: cn(tk.bgPrimary, tk.textPrimaryForeground, tk.hoverBgPrimaryHover),
   secondary: cn("border", tk.borderInput, tk.bgBackground, tk.textForeground, tk.hoverBgBackgroundHover),
-  ghost: cn(tk.textMutedForeground, tk.hoverBgAccent),
+  ghost: GHOST_COLOURS,
   danger: cn(tk.bgDestructive, tk.textDestructiveForeground, tk.hoverBgDestructiveHover),
 }
 
@@ -28,8 +32,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   lg: "h-12 px-6 text-base",
 }
 
-const BASE =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+const BASE = cn("inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors", FOCUS_RING.plainOffset, DISABLED)
 
 /** The classes of a button's face, for an element other than a <button> that is to look like one. */
 export function buttonClass({ variant = "primary", size = "md" }: ButtonLook, className?: string | undefined): string {
@@ -39,12 +42,8 @@ export function buttonClass({ variant = "primary", size = "md" }: ButtonLook, cl
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook {}
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ variant, size, className, children, ...props }, ref) => {
-    return (
-      <button ref={ref} className={buttonClass({ variant, size }, className)} {...props}>
-        {children}
-      </button>
-    )
-  },
+  ({ variant, size, className, ...props }, ref) => (
+    <button ref={ref} className={buttonClass({ variant, size }, className)} {...props} />
+  ),
 )
 Button.displayName = "Button"

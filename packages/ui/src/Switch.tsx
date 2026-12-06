@@ -1,5 +1,6 @@
 import React from "react"
 import { cn } from "./cn.js"
+import { DISABLED, FOCUS_RING } from "./states.js"
 import { tk } from "./tokens.js"
 
 export interface SwitchProps
@@ -22,8 +23,9 @@ export function Switch({ checked, onChange, label, className, ...props }: Switch
       onClick={() => { onChange(!checked) }}
       {...props}
       className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
-        tk.focusVisibleRingRing,
+        "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors",
+        FOCUS_RING.offset,
+        DISABLED,
         checked ? tk.bgPrimary : tk.bgInput,
         className,
       )}

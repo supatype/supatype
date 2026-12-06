@@ -1,5 +1,7 @@
 import React from "react"
 import { cn } from "./cn.js"
+import { GHOST_COLOURS } from "./Button.js"
+import { DISABLED, FOCUS_RING, ROW } from "./states.js"
 import { tk } from "./tokens.js"
 
 export interface ListButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -14,11 +16,12 @@ export function ListButton({ selected = false, className, ...props }: ListButton
       type="button"
       aria-current={selected ? "true" : undefined}
       className={cn(
-        "flex w-full min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40",
-        tk.textMutedForeground,
-        tk.hoverBgAccent,
+        ROW,
+        "rounded-lg px-3 py-2 text-sm",
+        FOCUS_RING.base,
+        DISABLED,
+        GHOST_COLOURS,
         tk.hoverTextForeground,
-        tk.focusVisibleRingRing,
         selected && cn("font-medium", tk.bgAccent, tk.textForeground),
         className,
       )}

@@ -38,13 +38,6 @@ function elementColours(classes, compiled, vars) {
   return Object.fromEntries(keys.map((k) => [k, { light: light[k] ?? null, dark: dark[k] ?? fallback[k] ?? null }]))
 }
 
-/** Compiles every distinct class on the fixture page with `compileClass`. */
-export async function compileAll(compileClass, lists = renderedClassLists()) {
-  const compiled = new Map()
-  for (const cls of new Set(lists.flatMap((c) => c.elements.flat()))) compiled.set(cls, await compileClass(cls))
-  return compiled
-}
-
 /** The colour snapshot of the fixture page under one Tailwind version. */
 export function snapshot(compiled, vars = { light: {}, dark: {} }, lists = renderedClassLists()) {
   return Object.fromEntries(lists.map(({ name, elements }) => [name, elements.map((cls) => elementColours(cls, compiled, vars))]))

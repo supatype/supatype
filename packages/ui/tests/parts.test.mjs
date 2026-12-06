@@ -17,6 +17,7 @@ const { renderToString } = await import("react-dom/server")
 const { createRoot } = await import("react-dom/client")
 const pkgDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const ui = await import(pathToFileURL(join(pkgDir, "dist/index.js")).href)
+const { tk } = await import(pathToFileURL(join(pkgDir, "dist/tokens.js")).href)
 
 /** A part from the package entry, failing with its name when it is not exported. */
 function part(name) {
@@ -49,7 +50,7 @@ test("IconButton: a button named and titled by its label, holding the glyph", ()
 test("ButtonLink: an anchor with the given href and a button's face", () => {
   const out = html("ButtonLink", { href: "/go", variant: "primary", size: "xs", className: "extra" }, "Go")
   assert.match(out, /^<a[^>]*href="\/go"/)
-  assert.match(out, /bg-\[color:var\(--st-primary,/)
+  assert.ok(out.includes(tk.bgPrimary), out)
   assert.match(out, /class="[^"]*text-\[0\.7rem\][^"]*"/)
   assert.match(out, /class="[^"]*extra[^"]*"/)
 })
@@ -57,7 +58,7 @@ test("ButtonLink: an anchor with the given href and a button's face", () => {
 test("TextLink: an anchor with href, a type=button button without", () => {
   assert.match(html("TextLink", { href: "/docs" }, "Docs"), /^<a[^>]*href="\/docs"/)
   assert.match(html("TextLink", {}, "Act"), /^<button[^>]*type="button"/)
-  assert.match(html("TextLink", { tone: "muted" }, "Act"), /text-\[color:var\(--st-subtle-foreground,/)
+  assert.ok(html("TextLink", { tone: "muted" }, "Act").includes(tk.textSubtleForeground))
 })
 
 test("ListButton: full-width option button, aria-current only while selected", () => {
@@ -96,8 +97,8 @@ test("Popover: an absolutely placed panel under its anchor", () => {
 
 test("DropZone: a dashed outline that lights while a file is dragged over it", () => {
   assert.match(html("DropZone", {}, "Drop"), /border-dashed/)
-  assert.doesNotMatch(html("DropZone", {}, "Drop"), /border-\[color:var\(--st-ring,/)
-  assert.match(html("DropZone", { active: true }, "Drop"), /border-\[color:var\(--st-ring,/)
+  assert.ok(!html("DropZone", {}, "Drop").includes(tk.borderRing))
+  assert.ok(html("DropZone", { active: true }, "Drop").includes(tk.borderRing))
 })
 
 test("Avatar: initials in a circle, hidden from screen readers, sized by `size`", () => {
@@ -129,7 +130,7 @@ test("FileInput: a hidden file input that reports the chosen files, and none whe
 
 test("FieldFrame: one boxed control made of parts, lit while any part has focus", () => {
   const out = html("FieldFrame", { className: "extra" }, "parts")
-  assert.match(out, /class="[^"]*border[^"]*focus-within:border-\[color:var\(--st-ring,[^"]*extra[^"]*"/)
+  assert.ok(out.includes(tk.focusWithinBorderRing) && out.includes("extra"), out)
   assert.match(out, />parts<\/div>$/)
 })
 
@@ -166,12 +167,31 @@ test("Card: padding none draws no padding, for content that lays out its own", (
 })
 
 test("Badge gained info and outline variants", () => {
-  assert.match(html("Badge", { variant: "info" }, "x"), /bg-\[color:var\(--st-info,/)
+  assert.ok(html("Badge", { variant: "info" }, "x").includes(tk.bgInfo))
   assert.match(html("Badge", { variant: "outline" }, "x"), /bg-transparent/)
 })
 
 test("a disabled Input looks disabled, and aria-invalid alone turns the border red", () => {
   const out = html("Input", { disabled: true, "aria-invalid": true })
   assert.match(out, /disabled:cursor-not-allowed/)
-  assert.match(out, /aria-\[invalid=true\]:border-\[color:var\(--st-destructive-text,/)
+  assert.ok(out.includes(tk.invalidBorderDestructiveText), out)
+})
+
+test("Modal: a new onClose on re-render keeps the Escape listener on the page, and Escape calls the latest one", async () => {
+  const removed = []
+  const original = document.removeEventListener.bind(document)
+  document.removeEventListener = (type, ...rest) => { removed.push(type); return original(type, ...rest) }
+  const calls = []
+  const host = document.createElement("div")
+  document.body.append(host)
+  const root = createRoot(host)
+  const render = (name) => act(async () => root.render(createElement(part("Modal"), { label: "m", onClose: () => calls.push(name) }, "x")))
+  await render("first")
+  await render("second")
+  assert.deepEqual(removed.filter((type) => type === "keydown"), [])
+  await act(async () => { document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })) })
+  assert.deepEqual(calls, ["second"])
+  await act(async () => root.unmount())
+  assert.deepEqual(removed.filter((type) => type === "keydown"), ["keydown"])
+  document.removeEventListener = original
 })

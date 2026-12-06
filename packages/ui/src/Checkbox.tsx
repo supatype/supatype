@@ -1,5 +1,6 @@
 import React from "react"
 import { cn } from "./cn.js"
+import { FOCUS_RING } from "./states.js"
 import { tk } from "./tokens.js"
 import { FieldError, FieldLabel, useField } from "./field.js"
 
@@ -23,8 +24,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
             className={cn(
               "h-4 w-4 shrink-0 rounded disabled:opacity-50",
               tk.accentPrimary,
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-              tk.focusVisibleRingRing,
+              FOCUS_RING.offset,
               error && cn("outline outline-1 outline-offset-1", tk.outlineDestructiveText),
               className,
             )}

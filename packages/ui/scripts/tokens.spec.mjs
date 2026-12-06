@@ -99,10 +99,8 @@ export const VARIANTS = {
   disabled: "disabled",
   placeholder: "placeholder",
   "aria-[invalid=true]": "invalid",
+  "enabled:hover": "enabledHover",
 }
-
-/** The Tailwind utility each name stands for. */
-export const UTILITIES = ["bg", "text", "border", "ring", "outline", "accent"]
 
 /**
  * The classes: `[utility, token, variant?, opacity?]`. Each becomes one constant in `tk`, named from
@@ -113,7 +111,7 @@ export const CLASSES = [
   ["bg", "background"], ["bg", "card"], ["bg", "popover"], ["bg", "secondary"], ["bg", "accent"], ["bg", "skeleton"], ["bg", "avatar"],
   ["bg", "table-head"], ["bg", "overlay"], ["bg", "input"], ["bg", "primary"], ["bg", "primary-foreground"], ["bg", "destructive"],
   ["bg", "success"], ["bg", "warning"], ["bg", "danger"], ["bg", "purple"], ["bg", "info"],
-  ["bg", "accent", "hover"], ["bg", "background-hover", "hover"], ["bg", "primary-hover", "hover"], ["bg", "destructive-hover", "hover"],
+  ["bg", "accent", "hover"], ["bg", "accent", "enabled:hover"], ["bg", "background-hover", "hover"], ["bg", "primary-hover", "hover"], ["bg", "destructive-hover", "hover"],
   ["bg", "muted", "disabled"],
   ["text", "foreground"], ["text", "secondary-foreground"], ["text", "muted-foreground"], ["text", "subtle-foreground"],
   ["text", "primary-foreground"], ["text", "primary-text"], ["text", "destructive-foreground"], ["text", "destructive-text"],
@@ -126,3 +124,13 @@ export const CLASSES = [
   // For the field inputs: a tint of a token, which a plain palette class cannot be (bg-primary/10).
   ["bg", "primary", undefined, 10], ["ring", "ring", undefined, 20],
 ]
+
+/** A default as `{ path, opacity }`: "neutral.900" is `{ path: "neutral.900" }`, ["black", 50] adds `opacity: 50`. */
+export function normaliseDefault(value) {
+  return Array.isArray(value) ? { path: value[0], opacity: value[1] } : { path: value }
+}
+
+/** How a default is written in the README: "neutral.900", or "neutral.800 at 40%". */
+export function describeDefault({ path, opacity }) {
+  return opacity === undefined ? path : `${path} at ${opacity}%`
+}

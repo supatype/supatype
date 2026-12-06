@@ -29,9 +29,8 @@
   "scripts": {
     "build": "tsc --project tsconfig.json && node scripts/copy-css.mjs",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "test": "node --test tests/package.test.mjs tests/input.test.mjs tests/form-controls.test.mjs tests/table.test.mjs tests/rich-text-editor.test.mjs tests/parts.test.mjs tests/no-router.test.mjs tests/merge.test.mjs tests/tokens.test.mjs && node scripts/gen-tokens.mjs --check",
+    "test": "node --test tests/package.test.mjs tests/input.test.mjs tests/form-controls.test.mjs tests/table.test.mjs tests/rich-text-editor.test.mjs tests/parts.test.mjs tests/no-router.test.mjs tests/merge.test.mjs tests/tokens.test.mjs tests/tailwind/compare.test.mjs tests/tailwind/override.test.mjs && node scripts/gen-tokens.mjs --check",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:tailwind": "pnpm --filter @supatype/ui-tailwind-fixture test",
     "tokens": "node scripts/gen-tokens.mjs"
   },
   "peerDependencies": {
@@ -75,12 +74,17 @@
     "@lexical/react": "^0.43.0",
     "@lexical/rich-text": "^0.43.0",
     "@lexical/selection": "^0.43.0",
+    "@tailwindcss/node": "^4.1.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "culori": "^4.0.1",
     "jsdom": "^30.1.1",
     "lexical": "^0.43.0",
+    "postcss": "^8.4.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "tailwind-v3": "npm:tailwindcss@3.4.19",
+    "tailwindcss": "^4.1.0",
     "typescript": "^5"
   }
 }

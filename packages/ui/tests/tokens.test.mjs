@@ -11,7 +11,7 @@ const pkgDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const srcDir = join(pkgDir, "src")
 const HUES = "neutral|gray|grey|slate|zinc|stone|purple|red|green|blue|yellow|orange|amber|lime|emerald|teal|cyan|sky|indigo|violet|fuchsia|pink|rose|white|black"
 const UTILITIES = "bg|text|border|ring|ring-offset|outline|accent|fill|stroke|divide|placeholder|from|via|to|shadow|decoration|caret"
-const PALETTE_CLASS = new RegExp(`(?<![\w-])(?:${UTILITIES})-(?:${HUES})(?:-\d{2,3})?(?:/\d+)?(?![\w-])`, "g")
+const PALETTE_CLASS = new RegExp(String.raw`(?<![\w-])(?:${UTILITIES})-(?:${HUES})(?:-\d{2,3})?(?:/\d+)?(?![\w-])`, "g")
 const THEME_LOOKUP = /theme\(colors\./g
 
 /** The .ts and .tsx files directly under src, other than tokens.ts, with their text. */
@@ -63,4 +63,11 @@ test("the README lists every token with its light and dark default", () => {
 
 test("a default is a theme lookup, so an app's own palette is kept: no hex or rgb literal in a class", () => {
   assert.doesNotMatch(tokensSource.split("export const tk")[1], /#[0-9a-f]{3,8}\b|rgb\(/i)
+})
+
+test("dist/tokens.js holds classes only: a stray string such as \"ring\" would be read as a class by an app's Tailwind", () => {
+  const built = readFileSync(join(pkgDir, "dist/tokens.js"), "utf8")
+  const strings = [...built.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1])
+  assert.deepEqual(strings.filter((s) => !s.includes("var(--st-")), [])
+  assert.doesNotMatch(built, /TOKEN_DEFAULTS/)
 })

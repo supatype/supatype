@@ -1,5 +1,6 @@
 import React from "react"
 import { cn } from "./cn.js"
+import { FOCUS_RING, ROW } from "./states.js"
 import { tk } from "./tokens.js"
 
 export interface DisclosureButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-expanded"> {
@@ -18,9 +19,10 @@ export function DisclosureButton({ open, disabled = false, className, ...props }
       aria-expanded={open}
       disabled={open === undefined || disabled}
       className={cn(
-        "flex w-full min-w-0 items-center gap-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-default disabled:hover:bg-transparent",
-        tk.hoverBgAccent,
-        tk.focusVisibleRingRing,
+        ROW,
+        FOCUS_RING.inset,
+        "disabled:cursor-default",
+        tk.enabledHoverBgAccent,
         className,
       )}
       {...props}

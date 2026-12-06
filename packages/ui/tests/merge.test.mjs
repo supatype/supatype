@@ -8,6 +8,7 @@ import { renderToString } from "react-dom/server"
 
 const pkgDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const ui = await import(pathToFileURL(join(pkgDir, "dist/index.js")).href)
+const { tk } = await import(pathToFileURL(join(pkgDir, "dist/tokens.js")).href)
 
 /** The class tokens of the first element in the markup of `name` rendered with `props`. */
 function classes(name, props, ...children) {
@@ -64,18 +65,21 @@ test("no file under src joins classes with clsx directly: cn is the one way", as
   assert.deepEqual(users, [])
 })
 
+/** The light class of a token constant: the one a caller's plain class replaces. */
+const light = (constant) => constant.split(" ")[0]
+
 test("token colour classes merge: a caller's colour replaces the token's, and a size or width is left alone", () => {
   const td = onElementWith("Td", { className: "text-red-500" }, "text-red-500", "x")
-  assert.ok(!td.some((c) => c.startsWith("text-[color:")), td.join(" "))
+  assert.ok(!td.includes(light(tk.textForeground)), td.join(" "))
   const sized = onElementWith("Td", { className: "text-xs" }, "text-xs", "x")
-  assert.ok(sized.some((c) => c.startsWith("text-[color:var(--st-foreground,")), sized.join(" "))
+  assert.ok(sized.includes(light(tk.textForeground)), sized.join(" "))
   const input = onElementWith("Input", { className: "border-red-500" }, "border-red-500")
-  assert.ok(!input.some((c) => c.startsWith("border-[color:var(--st-input,")), input.join(" "))
+  assert.ok(!input.includes(light(tk.borderInput)), input.join(" "))
   assert.ok(input.includes("border"), input.join(" "))
 })
 
 test("token colour classes merge under a variant: a caller's hover:bg replaces the token's hover fill", () => {
   const list = onElementWith("Button", { variant: "primary", className: "hover:bg-red-700" }, "hover:bg-red-700", "x")
-  assert.ok(!list.some((c) => c.startsWith("hover:bg-[color:")), list.join(" "))
-  assert.ok(list.some((c) => c.startsWith("bg-[color:var(--st-primary,")), list.join(" "))
+  assert.ok(!list.includes(light(tk.hoverBgPrimaryHover)), list.join(" "))
+  assert.ok(list.includes(light(tk.bgPrimary)), list.join(" "))
 })

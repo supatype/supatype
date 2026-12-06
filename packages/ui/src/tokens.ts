@@ -4,48 +4,8 @@
 // reads a CSS variable, --st-<token>, falling back to a Tailwind palette entry looked up in the app's
 // own theme. An app with no setup gets the fallback; an app that sets the variable, on :root and
 // under .dark, gets its own colour. Tailwind finds these classes by their text in the built
-// JavaScript, which is why they are written out in full.
-
-/** Every token, with the palette entry it falls back to in light and in dark mode. */
-export const TOKEN_DEFAULTS = {
-  "background": { light: "white", dark: "neutral.900" },
-  "foreground": { light: "neutral.900", dark: "neutral.100" },
-  "card": { light: "white", dark: "neutral.900" },
-  "popover": { light: "white", dark: "neutral.900" },
-  "border": { light: "neutral.200", dark: "neutral.800" },
-  "input": { light: "neutral.300", dark: "neutral.700" },
-  "ring": { light: "purple.500", dark: "purple.500" },
-  "primary": { light: "purple.600", dark: "purple.600" },
-  "primary-hover": { light: "purple.700", dark: "purple.700" },
-  "primary-foreground": { light: "white", dark: "white" },
-  "primary-text": { light: "purple.600", dark: "purple.400" },
-  "secondary": { light: "neutral.100", dark: "neutral.800" },
-  "secondary-foreground": { light: "neutral.700", dark: "neutral.300" },
-  "muted": { light: "neutral.100", dark: "neutral.800" },
-  "muted-foreground": { light: "neutral.600", dark: "neutral.400" },
-  "subtle-foreground": { light: "neutral.500", dark: "neutral.400" },
-  "placeholder": { light: "neutral.500", dark: "neutral.500" },
-  "accent": { light: "neutral.100", dark: "neutral.800" },
-  "background-hover": { light: "neutral.50", dark: "neutral.800" },
-  "table-head": { light: "neutral.50", dark: "neutral.800 at 40%" },
-  "skeleton": { light: "neutral.200", dark: "neutral.800" },
-  "avatar": { light: "neutral.200", dark: "neutral.700" },
-  "destructive": { light: "red.600", dark: "red.600" },
-  "destructive-hover": { light: "red.700", dark: "red.700" },
-  "destructive-foreground": { light: "white", dark: "white" },
-  "destructive-text": { light: "red.500", dark: "red.500" },
-  "overlay": { light: "black at 50%", dark: "black at 50%" },
-  "success": { light: "green.100", dark: "green.900" },
-  "success-foreground": { light: "green.700", dark: "green.300" },
-  "warning": { light: "yellow.100", dark: "yellow.900" },
-  "warning-foreground": { light: "yellow.700", dark: "yellow.300" },
-  "danger": { light: "red.100", dark: "red.900" },
-  "danger-foreground": { light: "red.700", dark: "red.300" },
-  "purple": { light: "purple.100", dark: "purple.900" },
-  "purple-foreground": { light: "purple.700", dark: "purple.300" },
-  "info": { light: "blue.100", dark: "blue.900" },
-  "info-foreground": { light: "blue.700", dark: "blue.300" },
-} as const
+// JavaScript, which is why they are written out in full. Nothing else is exported from here: any
+// other string in this file would be read by an app's Tailwind as a class name.
 
 /** The classes the parts use, by variant, utility and token. */
 export const tk = {
@@ -68,6 +28,7 @@ export const tk = {
   bgPurple: "bg-[color:var(--st-purple,theme(colors.purple.100))] dark:bg-[color:var(--st-purple,theme(colors.purple.900))]",
   bgInfo: "bg-[color:var(--st-info,theme(colors.blue.100))] dark:bg-[color:var(--st-info,theme(colors.blue.900))]",
   hoverBgAccent: "hover:bg-[color:var(--st-accent,theme(colors.neutral.100))] dark:hover:bg-[color:var(--st-accent,theme(colors.neutral.800))]",
+  enabledHoverBgAccent: "enabled:hover:bg-[color:var(--st-accent,theme(colors.neutral.100))] dark:enabled:hover:bg-[color:var(--st-accent,theme(colors.neutral.800))]",
   hoverBgBackgroundHover: "hover:bg-[color:var(--st-background-hover,theme(colors.neutral.50))] dark:hover:bg-[color:var(--st-background-hover,theme(colors.neutral.800))]",
   hoverBgPrimaryHover: "hover:bg-[color:var(--st-primary-hover,theme(colors.purple.700))]",
   hoverBgDestructiveHover: "hover:bg-[color:var(--st-destructive-hover,theme(colors.red.700))]",

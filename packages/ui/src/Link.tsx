@@ -1,5 +1,6 @@
 import React from "react"
 import { cn } from "./cn.js"
+import { DISABLED, FOCUS_RING } from "./states.js"
 import { tk } from "./tokens.js"
 import { buttonClass, type ButtonLook } from "./Button.js"
 
@@ -15,13 +16,12 @@ export function ButtonLink({ variant, size, className, ...props }: ButtonLinkPro
 
 export type TextLinkTone = "primary" | "muted"
 
-const TEXT_LINK_TONES: Record<TextLinkTone, string> = {
-  primary: cn("hover:underline", tk.textPrimaryText),
-  muted: cn(tk.textSubtleForeground, tk.hoverTextForeground),
+const TEXT_LINK_TONES: Record<TextLinkTone, string[]> = {
+  primary: ["hover:underline", tk.textPrimaryText],
+  muted: [tk.textSubtleForeground, tk.hoverTextForeground],
 }
 
-const TEXT_LINK_BASE =
-  "inline-flex items-center gap-1.5 rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40"
+const TEXT_LINK_BASE = "inline-flex items-center gap-1.5 rounded-sm transition-colors disabled:no-underline"
 
 /** A TextLink that goes somewhere: an `<a>` with every anchor attribute. */
 export type TextLinkAnchorProps = { href: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>
@@ -37,7 +37,7 @@ export type TextLinkProps = { tone?: TextLinkTone } & (TextLinkAnchorProps | Tex
  * hover; "muted" darkens.
  */
 export function TextLink({ tone = "primary", className, ...props }: TextLinkProps): React.ReactElement {
-  const look = cn(TEXT_LINK_BASE, tk.focusVisibleRingRing, TEXT_LINK_TONES[tone], className)
+  const look = cn(TEXT_LINK_BASE, FOCUS_RING.base, DISABLED, TEXT_LINK_TONES[tone], className)
   if (props.href !== undefined) return <a className={look} {...props} />
   return <button type="button" className={look} {...props} />
 }

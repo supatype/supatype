@@ -85,6 +85,7 @@ on `:root` applies in dark mode too, until `.dark` sets it again. Set only what 
 every other token keeps its default. The defaults below are Tailwind palette entries: `neutral.900` is
 `neutral-900`, and `neutral.800 at 40%` is that colour at 40% opacity.
 
+<!-- tokens:start -->
 | Variable | Light default | Dark default | Used for |
 |---|---|---|---|
 | `--st-background` | white | neutral.900 | control fill (Input, Select, Textarea, FieldFrame) and secondary Button fill |
@@ -124,6 +125,7 @@ every other token keeps its default. The defaults below are Tailwind palette ent
 | `--st-purple-foreground` | purple.700 | purple.300 | purple Badge text |
 | `--st-info` | blue.100 | blue.900 | info Badge fill |
 | `--st-info-foreground` | blue.700 | blue.300 | info Badge text |
+<!-- tokens:end -->
 
 ### How a default is found
 
