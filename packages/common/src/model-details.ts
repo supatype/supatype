@@ -142,7 +142,7 @@ function isObject(value: unknown): value is JsonObject {
 }
 
 const isString: Guard = (v) => typeof v === "string"
-const isNumber: Guard = (v) => typeof v === "number" && Number.isFinite(v)
+const isNumber: Guard = (v) => typeof v === "number"
 const isBoolean: Guard = (v) => typeof v === "boolean"
 const isNumberOrString: Guard = (v) => isNumber(v) || isString(v)
 const isStringList: Guard = (v) => Array.isArray(v) && v.every(isString)
