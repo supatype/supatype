@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ModelFieldDetails } from "@supatype/common/model-details"
 import { cellText } from "../../src/auto/lib/cell-text.js"
+import { previewText } from "../../src/auto/lib/preview-text.js"
 import { durationMsOf, formatDuration } from "../../src/auto/lib/duration.js"
 import { decodeEwkbPoint, formatGeoPoint, geoPointOf } from "../../src/auto/lib/geo-point.js"
 import { isUuid, shortUuid } from "../../src/auto/lib/uuid.js"
@@ -146,5 +147,37 @@ describe("cellText", () => {
     expect(cellText(field({ name: "meta", widget: "json" }), { a: 1 }).text).toBe('{"a":1}')
     expect(cellText(field({ name: "body" }), "x".repeat(150)).text).toBe(`${"x".repeat(100)}...`)
     expect(cellText(field({ name: "n", widget: "number" }), 0).text).toBe("0")
+  })
+})
+
+describe("a list cell next to the relation preview", () => {
+  const same = field({ name: "any" })
+
+  it.each([["a string", "hello"], ["a number", 42], ["zero", 0], ["a plain object", { a: 1 }]])(
+    "reads %s the same words as the preview",
+    (_, value) => {
+      expect(cellText(same, value).text).toBe(previewText(same, value))
+    },
+  )
+
+  it("reads a boolean field the same: Yes and No", () => {
+    const flag = field({ name: "ok", widget: "boolean" })
+    expect(cellText(flag, true).text).toBe(previewText(flag, true))
+    expect(cellText(flag, false).text).toBe(previewText(flag, false))
+  })
+
+  it("differs where a cell and a preview have different jobs, so one does not build on the other", () => {
+    const rich = field({ name: "body", widget: "richtext" })
+    const doc = { root: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", text: "Hello" }] }] } }
+    expect(previewText(rich, doc)).toBe("Hello")
+    expect(cellText(rich, doc).text.startsWith(`{"root":`)).toBe(true)
+    expect(previewText(same, ["a", "b"])).toBe("a, b")
+    expect(cellText(same, ["a", "b"]).text).toBe('["a","b"]')
+    expect(previewText(same, { url: "https://x.test/a.png" })).toBe("https://x.test/a.png")
+    expect(cellText(same, { url: "https://x.test/a.png" }).text).toBe('{"url":"https://x.test/a.png"}')
+    expect(previewText(same, null)).toBe("")
+    expect(cellText(same, null).text).toBe("-")
+    expect(previewText(same, true)).toBe("Yes")
+    expect(cellText(same, true).text).toBe("true")
   })
 })
