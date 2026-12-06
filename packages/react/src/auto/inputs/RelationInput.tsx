@@ -1,13 +1,13 @@
 import React, { useState } from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
-import { FieldHint, Root } from "./field-parts.js"
+import { cn, useAutoParts } from "../parts.js"
+import { FieldHint } from "./field-parts.js"
+import { Root } from "../root.js"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
-import type { RelationDisplay } from "./lib/relation-data.js"
+import type { RelationDisplay } from "../lib/relation-data.js"
 import { RelationPreview } from "./RelationPreview.js"
 import { MultiRelation, SingleRelation, type PickerField, type Selection } from "./RelationParts.js"
-import { textOf } from "./lib/text.js"
+import { textOf } from "../lib/text.js"
 import {
   fallbackDisplay,
   useRelationDisplays,
@@ -57,7 +57,7 @@ const idsText = (value: unknown): string => (Array.isArray(value) ? value.join("
  */
 function UserIdBox(props: FieldInputProps & { isMulti: boolean }): React.ReactElement {
   const { config, value, onChange, readOnly, isMulti, className, classNames } = props
-  const { Input } = useInputParts()
+  const { Input } = useAutoParts()
   const { draft, update } = useFieldDraft(value, onChange, idsText)
   const valueOf = (text: string): unknown => {
     const ids = text.split(",").map((id) => id.trim()).filter(Boolean)

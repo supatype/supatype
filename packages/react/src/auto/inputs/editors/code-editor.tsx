@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react"
 import { EditorView, basicSetup } from "codemirror"
 import { Compartment, EditorState, type Extension } from "@codemirror/state"
-import { useInputParts } from "../parts.js"
+import { useAutoParts } from "../../parts.js"
 import { reportMissingEditor } from "./lazy.js"
 import type { Feature } from "./peers.js"
 import type { CodeEditorProps, CodeLanguage } from "./types.js"
@@ -127,7 +127,7 @@ function CodeMirrorEditor(props: CodeEditorProps): React.ReactElement {
 
 /** The editor as a form field: in a field's frame, whose focus ring lights while the editor has focus. */
 export function FramedCodeEditor(props: CodeEditorProps): React.ReactElement {
-  const { FieldFrame } = useInputParts()
+  const { FieldFrame } = useAutoParts()
   return (
     <FieldFrame className="block overflow-hidden p-0">
       <CodeMirrorEditor {...props} />

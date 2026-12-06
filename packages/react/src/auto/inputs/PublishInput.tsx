@@ -1,7 +1,7 @@
 import React from "react"
 import { type FieldInputProps } from "./contract.js"
-import { useInputParts, type InputParts } from "./parts.js"
-import { Root } from "./field-parts.js"
+import { useAutoParts, type AutoParts } from "../parts.js"
+import { Root } from "../root.js"
 
 const STATUSES = ["draft", "published", "scheduled", "archived"] as const
 type PublishStatus = typeof STATUSES[number]
@@ -13,7 +13,7 @@ const STATUS_TRANSITIONS: Record<PublishStatus, PublishStatus[]> = {
   archived: ["draft"],
 }
 
-type BadgeVariant = NonNullable<React.ComponentProps<InputParts["Badge"]>["variant"]>
+type BadgeVariant = NonNullable<React.ComponentProps<AutoParts["Badge"]>["variant"]>
 
 const STATUS_BADGES: Record<PublishStatus, BadgeVariant> = {
   draft: "warning",
@@ -31,7 +31,7 @@ function statusAction(to: PublishStatus): string {
 
 /** A publishing status as a badge, with a button for each status it may move to. */
 export function PublishInput({ value, onChange, readOnly, className, classNames }: FieldInputProps): React.ReactElement {
-  const { Badge, Button } = useInputParts()
+  const { Badge, Button } = useAutoParts()
   const currentStatus = STATUSES.find((status) => status === value) ?? "draft"
 
   return (

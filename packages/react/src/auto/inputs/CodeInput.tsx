@@ -2,9 +2,10 @@ import React from "react"
 import { type FieldInputProps } from "./contract.js"
 import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
 import { editorFieldProps, languageOf } from "./editors/types.js"
-import { FieldHint, Root } from "./field-parts.js"
-import { isJsonObject } from "./lib/json.js"
-import { stringOf } from "./lib/text.js"
+import { FieldHint } from "./field-parts.js"
+import { Root } from "../root.js"
+import { isJsonObject } from "../lib/json.js"
+import { stringOf } from "../lib/text.js"
 
 /**
  * Editor for a `Code<Lang>` field, `{ lang, source }` stored as JSONB.

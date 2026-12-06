@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { StorageListEntry } from "@supatype/client"
-import type { StorageHolder } from "../lib/storage-ref.js"
-import { messageOf } from "../lib/text.js"
+import type { StorageHolder } from "../../lib/storage-ref.js"
+import { messageOf } from "../../lib/text.js"
 
 /**
  * A folder's direct children, searched by the storage server, read a page at a time with more

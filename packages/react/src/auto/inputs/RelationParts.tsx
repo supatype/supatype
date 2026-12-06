@@ -1,9 +1,8 @@
 import React, { useId } from "react"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
-import { FieldError } from "./field-parts.js"
+import { cn, useAutoParts } from "../parts.js"
+import { FieldError } from "../field-error.js"
 import { IconCheck, IconChevronDown, IconEye, IconX } from "./icons.js"
-import { truncateId, type RelationDisplay, type RelationOption } from "./lib/relation-data.js"
+import { truncateId, type RelationDisplay, type RelationOption } from "../lib/relation-data.js"
 import type { PickerState, RelationOptions, RelationTarget } from "./relation-state.js"
 import type { InputClassNames } from "./contract.js"
 
@@ -11,7 +10,7 @@ const ELLIPSIS = "overflow-hidden text-ellipsis whitespace-nowrap leading-tight"
 
 /** A record's label, and the line under it when it has one. */
 export function ChipText({ display, loading = false }: { display: RelationDisplay; loading?: boolean }): React.ReactElement {
-  const { Text } = useInputParts()
+  const { Text } = useAutoParts()
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-px">
       <Text tone={loading ? "muted" : "default"} className={cn(ELLIPSIS, "text-[0.85rem]", loading && "italic")}>
@@ -23,7 +22,7 @@ export function ChipText({ display, loading = false }: { display: RelationDispla
 }
 
 export function RelationChip({ display, loading }: { display: RelationDisplay; loading?: boolean }): React.ReactElement {
-  const { Avatar } = useInputParts()
+  const { Avatar } = useAutoParts()
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <Avatar initials={display.initials} />
@@ -37,7 +36,7 @@ export function RelationChip({ display, loading }: { display: RelationDisplay; l
  * record's name rather than its avatar initials and truncated key as well.
  */
 function RelationOptionRow({ opt, selected, onSelect }: { opt: RelationOption; selected: boolean; onSelect: () => void }): React.ReactElement {
-  const { Avatar, ListButton, Text } = useInputParts()
+  const { Avatar, ListButton, Text } = useAutoParts()
   const labelId = `${useId()}-label`
   return (
     <ListButton role="option" aria-selected={selected} aria-labelledby={labelId} selected={selected} className="px-2 py-1.5 text-[0.8rem]" onClick={onSelect}>
@@ -73,7 +72,7 @@ export interface PickerField {
 
 /** The note shown in place of the options: still loading, refused, or empty. */
 function OptionsNote({ list, term }: { list: RelationOptions; term: string }): React.ReactElement | null {
-  const { Text } = useInputParts()
+  const { Text } = useAutoParts()
   const look = "p-2 text-center text-[0.8rem]"
   if (list.loading) return <Text as="div" tone="muted" className={look}>Searching…</Text>
   if (list.error !== null) return <FieldError as="div" className={look}>{list.error}</FieldError>
@@ -83,7 +82,7 @@ function OptionsNote({ list, term }: { list: RelationOptions; term: string }): R
 
 /** The options, the search above them unless the trigger is the search, and Load more. */
 export function RelationDropdown({ field, picker, list, inlineSearch }: { field: PickerField; picker: PickerState; list: RelationOptions; inlineSearch: boolean }): React.ReactElement {
-  const { Input, ListButton, Popover } = useInputParts()
+  const { Input, ListButton, Popover } = useAutoParts()
   const { label, target, selection } = field
   return (
     <Popover onDismiss={picker.closePicker} returnFocus={picker.triggerRef} focusOnOpen={picker.searchRef}>
@@ -112,7 +111,7 @@ export function RelationDropdown({ field, picker, list, inlineSearch }: { field:
  * Remove; the single picker offers Clear then View, Clear sitting where the value does.
  */
 export function PickedActions({ id, field, single }: { id: string; field: PickerField; single: boolean }): React.ReactElement {
-  const { IconButton } = useInputParts()
+  const { IconButton } = useAutoParts()
   const { selection, readOnly } = field
   const view = <IconButton label="View record" className={cn("h-6 w-6", field.classNames?.button)} onClick={(e) => { e.stopPropagation(); selection.view(id) }}><IconEye size={12} /></IconButton>
   const remove = readOnly ? null : (
@@ -123,7 +122,7 @@ export function PickedActions({ id, field, single }: { id: string; field: Picker
 
 /** A many-relation: the picked records as tags, and Add… to open the picker under them. */
 export function MultiRelation({ field, picker, list }: { field: PickerField; picker: PickerState; list: RelationOptions }): React.ReactElement {
-  const { Button, Surface, Text } = useInputParts()
+  const { Button, Surface, Text } = useAutoParts()
   const { selection, readOnly } = field
   return (
     <>
@@ -151,7 +150,7 @@ export function MultiRelation({ field, picker, list }: { field: PickerField; pic
 
 /** The open single picker's trigger: the search itself, with a button that closes it. */
 function OpenTrigger({ field, picker }: { field: PickerField; picker: PickerState }): React.ReactElement {
-  const { FieldFrame, IconButton, Input } = useInputParts()
+  const { FieldFrame, IconButton, Input } = useAutoParts()
   return (
     <FieldFrame active className="min-h-9 py-1 pl-3 pr-2">
       <div className="min-w-0 flex-1">
@@ -164,7 +163,7 @@ function OpenTrigger({ field, picker }: { field: PickerField; picker: PickerStat
 
 /** The picked record as a link that views it, or the search prompt while nothing is picked. */
 function PickedValue({ target, selection }: { target: RelationTarget; selection: Selection }): React.ReactElement {
-  const { Text, TextLink } = useInputParts()
+  const { Text, TextLink } = useAutoParts()
   const picked = selection.ids[0]
   if (!picked) return <Text tone="muted" className="flex-1 text-[0.85rem]">{target.searchPlaceholder}</Text>
   return (
@@ -192,7 +191,7 @@ function comboboxProps(picker: PickerState, readOnly: boolean): Pick<React.HTMLA
 
 /** The closed single picker: the picked record (or a prompt), its actions, and a click to open. */
 function ClosedTrigger({ field, picker }: { field: PickerField; picker: PickerState }): React.ReactElement {
-  const { FieldFrame, Text } = useInputParts()
+  const { FieldFrame, Text } = useAutoParts()
   const { target, selection, readOnly } = field
   const picked = selection.ids[0]
   return (

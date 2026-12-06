@@ -22,8 +22,7 @@ import { $createHeadingNode, HeadingNode, QuoteNode } from "@lexical/rich-text"
 import { ListNode, ListItemNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list"
 import { AutoLinkNode, LinkNode } from "@lexical/link"
 import { $setBlocksType } from "@lexical/selection"
-import { useInputParts } from "../parts.js"
-import { cn } from "../style.js"
+import { cn, useAutoParts } from "../../parts.js"
 import type { RichTextEditorProps } from "./types.js"
 
 /**
@@ -74,7 +73,7 @@ const TOOL_GROUPS: readonly (readonly Tool[])[] = [
  * so the toolbar works from the keyboard as well as the pointer.
  */
 function ToolButton({ tool, editor, className }: { tool: Tool; editor: LexicalEditor; className: string | undefined }): React.ReactElement {
-  const { IconButton } = useInputParts()
+  const { IconButton } = useAutoParts()
   return (
     <IconButton label={tool.label} className={cn("w-auto min-w-7 px-1.5 text-xs font-semibold", className)} onMouseDown={(e) => { e.preventDefault() }} onClick={() => { tool.run(editor) }}>
       {tool.glyph}
@@ -83,7 +82,7 @@ function ToolButton({ tool, editor, className }: { tool: Tool; editor: LexicalEd
 }
 
 function ToolbarPlugin({ buttonClassName }: { buttonClassName: string | undefined }): React.ReactElement {
-  const { Surface } = useInputParts()
+  const { Surface } = useAutoParts()
   const [editor] = useLexicalComposerContext()
   return (
     <Surface tone="raised" edge="bottom" role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5 px-1.5 py-1">
@@ -134,7 +133,7 @@ const EDITOR_THEME = {
 
 /** The editable text and its placeholder, named for the field as a labelled input would be. */
 function EditableText({ id, label, readOnly, placeholder }: Pick<RichTextEditorProps, "id" | "label" | "readOnly" | "placeholder">): React.ReactElement {
-  const { Text } = useInputParts()
+  const { Text } = useAutoParts()
   return (
     <div className="relative">
       <RichTextPlugin
@@ -158,7 +157,7 @@ function editorConfig(id: string, readOnly: boolean): InitialConfigType {
 }
 
 export function RichTextEditor({ id, label, value, onChange, readOnly, placeholder, className, buttonClassName }: RichTextEditorProps): React.ReactElement {
-  const { Card } = useInputParts()
+  const { Card } = useAutoParts()
   const initialConfig = useMemo(() => editorConfig(id, readOnly), [id, readOnly])
   const handleChange = useCallback((editorState: EditorState) => { onChange(editorState.toJSON()) }, [onChange])
 

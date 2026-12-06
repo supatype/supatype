@@ -1,7 +1,7 @@
 import React, { useEffect } from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { Root } from "./field-parts.js"
+import { useAutoParts } from "../parts.js"
+import { Root } from "../root.js"
 
 const NO_OPTIONS: readonly string[] = []
 
@@ -24,7 +24,7 @@ function useRequiredStart({ config, onChange, readOnly }: FieldInputProps, empty
 /** A choice from the values the schema lists. A required one starts on its first value. */
 export function SelectInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, className, classNames } = props
-  const { Select } = useInputParts()
+  const { Select } = useAutoParts()
   const options = config.options?.values ?? NO_OPTIONS
   const empty = isEmptySelectValue(value)
   const firstOption = options[0]

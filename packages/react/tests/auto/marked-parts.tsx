@@ -1,6 +1,6 @@
 import React from "react"
 import * as Ui from "@supatype/ui"
-import type { InputParts } from "../../src/auto/inputs/parts.js"
+import type { AutoParts } from "../../src/auto/parts.js"
 
 /**
  * The default parts, each marked with a `data-part` attribute naming it. The marked part is the
@@ -33,12 +33,21 @@ const MarkedText = (p: Props<typeof Ui.Text>): React.ReactElement => <Ui.Text {.
 const MarkedTextarea = React.forwardRef<HTMLTextAreaElement, Props<typeof Ui.Textarea>>((p, ref) => <Ui.Textarea {...p} ref={ref} data-part="Textarea" />)
 const MarkedTextLink = (p: Props<typeof Ui.TextLink>): React.ReactElement => <Ui.TextLink {...p} data-part="TextLink" />
 
-export const markedParts: InputParts = {
+const MarkedCheckbox = (p: Props<typeof Ui.Checkbox>): React.ReactElement => <Ui.Checkbox {...p} data-part="Checkbox" />
+const MarkedTable = (p: Props<typeof Ui.Table>): React.ReactElement => <Ui.Table {...p} data-part="Table" />
+const MarkedTBody = (p: Props<typeof Ui.TBody>): React.ReactElement => <Ui.TBody {...p} data-part="TBody" />
+const MarkedTd = (p: Props<typeof Ui.Td>): React.ReactElement => <Ui.Td {...p} data-part="Td" />
+const MarkedTh = (p: Props<typeof Ui.Th>): React.ReactElement => <Ui.Th {...p} data-part="Th" />
+const MarkedTHead = (p: Props<typeof Ui.THead>): React.ReactElement => <Ui.THead {...p} data-part="THead" />
+const MarkedTr = (p: Props<typeof Ui.Tr>): React.ReactElement => <Ui.Tr {...p} data-part="Tr" />
+
+export const markedParts: AutoParts = {
   Avatar: MarkedAvatar,
   Badge: MarkedBadge,
   Button: MarkedButton,
   ButtonLink: MarkedButtonLink,
   Card: MarkedCard,
+  Checkbox: MarkedCheckbox,
   CodeBlock: MarkedCodeBlock,
   DisclosureButton: MarkedDisclosureButton,
   DropZone: MarkedDropZone,
@@ -54,8 +63,14 @@ export const markedParts: InputParts = {
   Select: MarkedSelect,
   Surface: MarkedSurface,
   Switch: MarkedSwitch,
+  Table: MarkedTable,
+  TBody: MarkedTBody,
+  Td: MarkedTd,
   Text: MarkedText,
   Textarea: MarkedTextarea,
   TextLink: MarkedTextLink,
+  Th: MarkedTh,
+  THead: MarkedTHead,
+  Tr: MarkedTr,
 }
 

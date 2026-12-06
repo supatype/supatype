@@ -2,7 +2,7 @@
 // for the auto parts exists: nothing here is exported from the package.
 export type { FieldInputProps, InputClassNames, InputFieldConfig } from "./contract.js"
 export { FieldInput, InputForWidget, type FieldClassNames, type FieldInputWrapperProps } from "./FieldInput.js"
-export { InputPartsProvider, defaultInputParts, useInputParts, type InputParts, type InputPartsProviderProps } from "./parts.js"
+export { AutoPartsProvider, defaultAutoParts, useAutoParts, type AutoParts, type AutoPartsProviderProps } from "../parts.js"
 export { BlocksInput } from "./BlocksInput.js"
 export { BooleanInput } from "./BooleanInput.js"
 export { ButtonInput } from "./ButtonInput.js"

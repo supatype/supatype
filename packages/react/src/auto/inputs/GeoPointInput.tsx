@@ -1,7 +1,6 @@
 import React from "react"
 import { type FieldInputProps, errorId, inputId } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
+import { cn, useAutoParts } from "../parts.js"
 import {
   checkLatLng,
   formatGeoPoint,
@@ -11,9 +10,11 @@ import {
   type CheckedPoint,
   type LatLng,
   type LatLngDraft,
-} from "./lib/geo-point.js"
+} from "../lib/geo-point.js"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
-import { FieldError, FieldHint, Root } from "./field-parts.js"
+import { FieldError } from "../field-error.js"
+import { FieldHint } from "./field-parts.js"
+import { Root } from "../root.js"
 
 /**
  * Editor for a `GeoPoint` field (`geography(Point, 4326)`): a latitude box and a longitude box,
@@ -72,7 +73,7 @@ interface CoordinateProps {
 }
 
 function Coordinate({ box, state, onChange }: CoordinateProps): React.ReactElement {
-  const { Input } = useInputParts()
+  const { Input } = useAutoParts()
   return (
     <div className="min-w-0 flex-1">
       <Input
