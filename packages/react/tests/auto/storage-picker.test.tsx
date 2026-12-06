@@ -73,6 +73,15 @@ describe("searching the folder in the image picker", () => {
   })
 })
 
+describe("the thumbnails in the image picker", () => {
+  it("load lazily and decode off the main thread, so a folder of a hundred does not fetch them all at once", async () => {
+    await openPicker()
+    const thumbs = Array.from(document.body.querySelectorAll("img")).filter((i) => (i.getAttribute("alt") ?? "").startsWith("img-"))
+    expect(thumbs.length).toBeGreaterThan(0)
+    expect(thumbs.every((i) => i.getAttribute("loading") === "lazy" && i.getAttribute("decoding") === "async")).toBe(true)
+  })
+})
+
 describe("a folder with more files than one page", () => {
   it("lists the rest in the image picker on request", async () => {
     const sent = await openPicker()
