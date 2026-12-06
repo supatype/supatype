@@ -14,7 +14,7 @@ interface ListSlots {
   classNames: TableClassNames | undefined
 }
 
-/** The search box. Each keystroke reads again; a read that is overtaken by a newer one is dropped. */
+/** The search box. The list reads once typing has paused; a read overtaken by a newer one is dropped. */
 export function SearchBox({ list, classNames }: ListSlots): React.ReactElement {
   const { Input } = useAutoParts()
   const words = modelWords(list.details)

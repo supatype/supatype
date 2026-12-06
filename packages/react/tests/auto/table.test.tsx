@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { act } from "react-test-renderer"
 import { AutoTable, type AutoTableProps } from "../../src/auto/table/AutoTable.js"
 import {
-  bodyColumn, buttonNamed, flush, hosts, isolateEachTable, navigation, press, rowsServer, show, textOf, tick, typeInto, type Row,
+  advance, bodyColumn, buttonNamed, flush, hosts, isolateEachTable, navigation, press, rowsServer, show, textOf, tick, typeInto, type Row,
 } from "./table-support.js"
 import { USER_TOKEN, refusal, testField, testModel, testModels, type Answer, type Sent } from "./support.js"
 import { createMockWebSocketClass, deliverInsert, subscribedChannels } from "../../../client/tests/helpers/mock-websocket.js"
@@ -110,6 +110,7 @@ describe("searching and filtering", () => {
   it("narrows the rows to those matching the search, and offers no box when asked not to", async () => {
     const { tree } = await showTable()
     await typeInto(hosts(tree, "input")[0]!, "alp")
+    await advance(300)
     expect(bodyColumn(tree, 0)).toEqual(["Alpha"])
     const none = await showTable({ searchable: false })
     expect(hosts(none.tree, "input")).toHaveLength(0)

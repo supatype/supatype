@@ -2,7 +2,7 @@ import React from "react"
 import { describe, expect, it } from "vitest"
 import { act } from "react-test-renderer"
 import { useRecordList, type RecordList, type RecordListOptions } from "../../src/auto/table/use-record-list.js"
-import { USER_TOKEN, refusal, testField, testModel, testModels, type Sent } from "./support.js"
+import { USER_TOKEN, refusal, testField, testModel, testModels, type Answer, type Sent } from "./support.js"
 import { advance, flush, isolateEachTable, rowsServer, show, type Row } from "./table-support.js"
 
 /**
@@ -106,6 +106,7 @@ describe("useRecordList", () => {
     const { now, run, sent } = await showList({ pageSize: 2 })
     await run((l) => { l.setPage(1) })
     await run((l) => { l.setSearch("alpha") })
+    await advance(300)
     expect(ids(now())).toEqual(["1", "2"])
     expect(now().page).toBe(0)
     expect(now().count).toBe(3)
@@ -115,9 +116,51 @@ describe("useRecordList", () => {
   it("reads a search literally, so a percent sign or comma does not widen it", async () => {
     const { run, sent } = await showList()
     await run((l) => { l.setSearch("50%, _x") })
+    await advance(300)
     // The percent and underscore are escaped for LIKE, and each backslash again for the quoted value.
     const literal = String.raw`"%50\\%, \\_x%"`
     expect(last(sent).get("or")).toBe(`(title.ilike.${literal},body.ilike.${literal})`)
+  })
+
+  it("waits for typing to stop before it reads, shows what was typed at once, and reads once", async () => {
+    const { now, run, sent } = await showList()
+    const before = sent.length
+    await run((l) => { l.setSearch("a") })
+    await run((l) => { l.setSearch("al") })
+    expect(now().search).toBe("al")
+    await advance(299)
+    expect(sent.length).toBe(before)
+    await advance(1)
+    expect(sent.length).toBe(before + 1)
+    expect(last(sent).get("or")).toBe('(title.ilike."%al%",body.ilike."%al%")')
+  })
+
+  it("starts again at the first page as soon as the text changes, not when the read is made", async () => {
+    const { now, run } = await showList({ pageSize: 2 })
+    await run((l) => { l.setPage(1) })
+    await run((l) => { l.setSearch("a") })
+    expect(now().page).toBe(0)
+  })
+
+  it("shows the answer to the newest search, though an older one lands last", async () => {
+    let release: (r: Response) => void = () => undefined
+    const older: Answer = ({ url }) => (url.searchParams.get("or")?.includes("alp") === true ? new Promise<Response>((resolve) => { release = resolve }) : null)
+    const probe: { list: RecordList | null } = { list: null }
+    function Probe(): null {
+      probe.list = useRecordList("posts", {})
+      return null
+    }
+    await show(<Probe />, { models: MODELS, rules: [older, rowsServer("posts", POSTS)] })
+    const search = async (text: string): Promise<void> => {
+      await act(async () => { probe.list?.setSearch(text) })
+      await advance(300)
+    }
+    await search("alp")
+    await search("bra")
+    expect(probe.list?.rows.map((r) => r["id"])).toEqual(["2"])
+    release(Response.json([{ id: "1", title: "Alpha" }], { headers: { "Content-Range": "0-0/1" } }))
+    await flush()
+    expect(probe.list?.rows.map((r) => r["id"])).toEqual(["2"])
   })
 
   it("filters on a field, together with the filter it was started with, and clears it again", async () => {
@@ -151,6 +194,7 @@ describe("useRecordList", () => {
     await run((l) => { l.selection.toggle(l.rows[0] ?? {}) })
     expect(now().selection.selectedRows.map((r) => r["id"])).toEqual(["1"])
     await run((l) => { l.setSearch("alpha") })
+    await advance(300)
     expect(ids(now())).toContain("1")
     expect(now().selection.selectedRows).toEqual([])
   })

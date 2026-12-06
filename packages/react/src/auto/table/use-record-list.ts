@@ -3,6 +3,7 @@
 import type { AnyDatabase, SupatypeError } from "@supatype/client"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { useQuery, type UseQueryOptions } from "../../useQuery.js"
+import { useDebouncedValue } from "../hooks/use-debounced-value.js"
 import { useModelDetails } from "../use-model-details.js"
 import { orderFor, shownSort, type ListSort } from "../lib/list-order.js"
 import { searchClause, searchableFields } from "../lib/search-clause.js"
@@ -13,6 +14,9 @@ export type { ListSort } from "../lib/list-order.js"
 export type { Row, RowSelection } from "./use-row-selection.js"
 
 const DEFAULT_PAGE_SIZE = 20
+
+/** How long typing has to stop before the search is read, as the linked record search waits. */
+const SEARCH_DELAY_MS = 300
 
 export interface RecordListOptions {
   /** Equality filters that always apply, keyed by field name. */
@@ -82,7 +86,9 @@ export function useRecordList(model: string, options: RecordListOptions = {}): R
   const [controls, actions] = useListControls()
   const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE
   const sort = shownSort(controls.sort, options.initialSort, details)
-  const read = readOptions({ details, controls, sort, options, pageSize })
+  // The text shows as it is typed; the read waits for the typing to stop.
+  const settled = { ...controls, search: useDebouncedValue(controls.search, SEARCH_DELAY_MS) }
+  const read = readOptions({ details, controls: settled, sort, options, pageSize })
   const query = useQuery<AnyDatabase, string, Row>(details.tableName, read)
   const rows = query.data ?? []
   const selection = useRowSelection(details, rows, JSON.stringify(read))
