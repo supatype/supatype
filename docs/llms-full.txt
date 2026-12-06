@@ -6277,7 +6277,8 @@ All of these need Supatype Cloud, which is in closed beta ([request access](http
 | `whoami` | Show the current Supatype Cloud session, checked against the control plane. Exit 0 when valid, 1 when rejected, 2 when the control plane cannot be reached |  |
 | `link --project <slug>` | Link this project to cloud or self-host (unified .supatype/link.json). A cloud link asks the Cloud you signed in to with `login`, unless `--api-url` or `SUPATYPE_API_URL` names another | `--api-url <url>`, `--token <token>`, `--env <name>` |
 | `projects list` | List your projects. In a linked project it lists that project's organisation; before a link it lists every organisation you belong to (just the one, if you have one) | `--org <slug>` (one organisation only) |
-| `projects create <name>` | Create a new project, in your only organisation, or the one `--org` names (required when you belong to several and nothing is linked) | `--tier <tier>`, `--region <region>`, `--org <slug>` |
+| `projects regions` | List the regions a project can be created in, as Cloud reports them, marking the default |  |
+| `projects create <name>` | Create a new project, in your only organisation, or the one `--org` names (required when you belong to several and nothing is linked). It takes the organisation's tier. Without `--region` it goes in Cloud's default region | `--region <region>` (one `projects regions` lists), `--org <slug>` |
 | `projects pause <slug>` | Pause a project | `--org <slug>` |
 | `projects resume <slug>` | Resume a paused project | `--org <slug>` |
 | `domains list`, `add <domain>`, `remove <domainId>`, `verify <domainId>` | Manage custom domains for a project |  |
