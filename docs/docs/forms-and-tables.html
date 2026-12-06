@@ -118,7 +118,7 @@
   <main class="doc" id="main">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/docs/">Docs</a> / Forms and tables</nav>
 <h1>Forms and tables</h1>
-<p class="intro">A table and a form for any model, drawn from the model itself. <code>@supatype/react/auto</code> reads your model's labels, input types and rules from a file <code>supatype</code> writes, so <code>&lt;AutoTable model="posts" /&gt;</code> and <code>&lt;AutoForm model="posts" /&gt;</code> work with no other code. Everything is built from parts you can restyle or replace.</p>
+<p class="intro">A table and a form for any model, drawn from the model itself. <code>@supatype/react/auto</code> reads your model's labels, input types and rules from a file <code>supatype</code> writes, so <code>&lt;AutoTable model="post" /&gt;</code> and <code>&lt;AutoForm model="post" /&gt;</code> work with no other code. Everything is built from parts you can restyle or replace.</p>
 
 <h2 id="start">Start</h2>
 <p><code>supatype push</code>, <code>supatype dev</code> and <code>supatype generate</code> write <code>supatype/generated/models.ts</code>, the details of every model. Install the React binding, pass the file to the provider once, and draw a table and a form:</p>
@@ -133,12 +133,12 @@ import { supatype } from "./supatype"
 export function App() {
   return (
     &lt;SupatypeProvider client={supatype} models={models}&gt;
-      &lt;AutoTable model="posts" /&gt;
-      &lt;AutoForm model="posts" /&gt;
+      &lt;AutoTable model="post" /&gt;
+      &lt;AutoForm model="post" /&gt;
     &lt;/SupatypeProvider&gt;
   )
 }</pre></div>
-<p>The table lists the rows the signed-in person may read, with paging, sorting and a search box. The form creates a record, and with an <code>id</code> it edits one. <code>model</code> is the table name, as <code>useQuery</code> takes it. Run <code>supatype generate</code> again after changing the schema, so the file matches.</p>
+<p>The table lists the rows the signed-in person may read, with paging, sorting and a search box. The form creates a record, and with an <code>id</code> it edits one. <code>model</code> is the table name, as <code>useQuery</code> takes it: a model called <code>Post</code> is the table <code>post</code>, and <code>models.ts</code> lists each model's table name. Run <code>supatype generate</code> again after changing the schema, so the file matches.</p>
 <p>Everything here is imported from <code>@supatype/react/auto</code>. The main <code>@supatype/react</code> entry does not export any of it, so an app that never imports <code>@supatype/react/auto</code> bundles none of it.</p>
 
 <h2 id="tailwind">Styling and Tailwind</h2>
@@ -161,7 +161,7 @@ export function App() {
 <p><strong>Without Tailwind</strong> the parts still work and have no styling: a plain table, plain inputs and buttons. To style them yourself, either target your own classes through the class name props below, or swap the basic parts for your own components, so no Tailwind class is drawn at all (see <a href="#restyle">Restyling</a>).</p>
 
 <h2 id="table">AutoTable</h2>
-<p><code>&lt;AutoTable model="posts" /&gt;</code> shows the model's list columns, a sortable heading on each sortable column, a search box when the model has text fields to search, a filter for each filterable field with a fixed set of values, and a pager when the rows do not fit on one page. Rows are read as the signed-in person, so an access rule that hides a row hides it here, and a refused read is shown in the server's words.</p>
+<p><code>&lt;AutoTable model="post" /&gt;</code> shows the model's list columns, a sortable heading on each sortable column, a search box when the model has text fields to search, a filter for each filterable field with a fixed set of values, and a pager when the rows do not fit on one page. Rows are read as the signed-in person, so an access rule that hides a row hides it here, and a refused read is shown in the server's words.</p>
 <div class="tbl"><table><thead><tr><th scope="col">Prop</th><th scope="col">What it does</th></tr></thead>
 <tbody>
 <tr><td><code>model</code></td><td>Required. The table name.</td></tr>
@@ -187,7 +187,7 @@ export function App() {
 export function PostsTable() {
   return (
     &lt;AutoTable
-      model="posts"
+      model="post"
       columns={[
         "title",
         { header: "Headline", field: "title" },
@@ -208,7 +208,7 @@ export function PostsTable() {
 import { AutoTable, type TableAction } from "@supatype/react/auto"
 
 export function BulkDelete() {
-  const { mutate: remove } = useMutation("posts", "delete")
+  const { mutate: remove } = useMutation("post", "delete")
   const actions: TableAction[] = [
     {
       label: "Delete",
@@ -221,7 +221,7 @@ export function BulkDelete() {
       },
     },
   ]
-  return &lt;AutoTable model="posts" actions={actions} /&gt;
+  return &lt;AutoTable model="post" actions={actions} /&gt;
 }</pre></div>
 
 <h3 id="live">Live, search and filters</h3>
@@ -230,7 +230,7 @@ export function BulkDelete() {
 <pre>import { AutoTable } from "@supatype/react/auto"
 
 export function LivePosts() {
-  return &lt;AutoTable model="posts" live filter={{ published: true }} searchable={false} emptyState="Nothing published yet." /&gt;
+  return &lt;AutoTable model="post" live filter={{ published: true }} searchable={false} emptyState="Nothing published yet." /&gt;
 }</pre></div>
 
 <h3 id="button">AutoButton</h3>
@@ -241,7 +241,7 @@ export function LivePosts() {
 export function PublishAll() {
   return (
     &lt;&gt;
-      &lt;AutoButton action={{ kind: "mutation", table: "posts", operation: "update", data: { published: true }, options: { filter: { published: false } } }}&gt;
+      &lt;AutoButton action={{ kind: "mutation", table: "post", operation: "update", data: { published: true }, options: { filter: { published: false } } }}&gt;
         Publish drafts
       &lt;/AutoButton&gt;
       &lt;AutoButton action={{ kind: "function", name: "send-digest", body: { days: 7 } }} variant="primary" onDone={() =&gt; undefined}&gt;
@@ -275,7 +275,7 @@ export function PublishAll() {
 <pre>import { useRecordList } from "@supatype/react/auto"
 
 export function PostTitles() {
-  const list = useRecordList("posts", { pageSize: 5, columns: ["title"] })
+  const list = useRecordList("post", { pageSize: 5, columns: ["title"] })
   if (list.error !== null) return &lt;p&gt;{list.error.message}&lt;/p&gt;
   return (
     &lt;ul&gt;
@@ -286,7 +286,7 @@ export function PostTitles() {
 }</pre></div>
 
 <h2 id="form">AutoForm</h2>
-<p><code>&lt;AutoForm model="posts" /&gt;</code> draws an input for each field of the model and a submit button. With no <code>id</code> or <code>findBy</code> it makes a new record, including while an <code>id</code> from a route is still <code>undefined</code>. With one it loads the record and edits it.</p>
+<p><code>&lt;AutoForm model="post" /&gt;</code> draws an input for each field of the model and a submit button. With no <code>id</code> or <code>findBy</code> it makes a new record, including while an <code>id</code> from a route is still <code>undefined</code>. With one it loads the record and edits it.</p>
 <div class="tbl"><table><thead><tr><th scope="col">Prop</th><th scope="col">What it does</th></tr></thead>
 <tbody>
 <tr><td><code>model</code></td><td>Required. The table name.</td></tr>
@@ -309,7 +309,7 @@ export function PostTitles() {
 
 export function PostForm({ id }: { id?: string }) {
   return (
-    &lt;AutoForm model="posts" {...(id !== undefined &amp;&amp; { id })} title={null} onSuccess={(saved) =&gt; { console.log(saved.mode, saved.values) }}&gt;
+    &lt;AutoForm model="post" {...(id !== undefined &amp;&amp; { id })} title={null} onSuccess={(saved) =&gt; { console.log(saved.mode, saved.values) }}&gt;
       &lt;AutoInput name="title" /&gt;
       &lt;div className="grid grid-cols-2 gap-4"&gt;
         &lt;AutoInput name="body" /&gt;
@@ -336,7 +336,7 @@ export function PostForm({ id }: { id?: string }) {
 <pre>import { FieldInput, useRecordForm } from "@supatype/react/auto"
 
 export function CustomForm() {
-  const form = useRecordForm("posts")
+  const form = useRecordForm("post")
   const title = form.model.fields.find((f) =&gt; f.name === "title")
   if (title === undefined) return null
   return (
@@ -374,8 +374,8 @@ const form: AutoFormClassNames = {
 export function StyledScreen() {
   return (
     &lt;&gt;
-      &lt;AutoTable model="posts" className="my-table" classNames={table} /&gt;
-      &lt;AutoForm model="posts" classNames={form} /&gt;
+      &lt;AutoTable model="post" className="my-table" classNames={table} /&gt;
+      &lt;AutoForm model="post" classNames={form} /&gt;
     &lt;/&gt;
   )
 }</pre></div>
@@ -404,8 +404,8 @@ const parts: Partial&lt;AutoParts&gt; = { Badge }
 export function MyScreen() {
   return (
     &lt;AutoPartsProvider parts={parts}&gt;
-      &lt;AutoTable model="posts" /&gt;
-      &lt;AutoForm model="posts" /&gt;
+      &lt;AutoTable model="post" /&gt;
+      &lt;AutoForm model="post" /&gt;
     &lt;/AutoPartsProvider&gt;
   )
 }</pre></div>

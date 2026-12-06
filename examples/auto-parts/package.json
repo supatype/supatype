@@ -1,0 +1,33 @@
+{
+  "name": "@supatype/example-auto-parts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A table and a form for one model from two lines: AutoTable and AutoForm from @supatype/react/auto, styled with Tailwind, served as a static SPA by Supatype itself.",
+  "scripts": {
+    "dev": "supatype dev",
+    "build": "vite build",
+    "push": "supatype push",
+    "generate": "supatype generate",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@supatype/cli": "workspace:*",
+    "@supatype/client": "workspace:*",
+    "@supatype/react": "workspace:*",
+    "@supatype/types": "workspace:*",
+    "@supatype/ui": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5",
+    "vite": "^6.0.0"
+  }
+}

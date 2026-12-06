@@ -11,7 +11,7 @@ head:
       content: "https://www.supatype.com/og/forms-and-tables.png"
 ---
 
-A table and a form for any model, drawn from the model itself. `@supatype/react/auto` reads your model's labels, input types and rules from a file `supatype` writes, so `<AutoTable model="posts" />` and `<AutoForm model="posts" />` work with no other code. Everything is built from parts you can restyle or replace.
+A table and a form for any model, drawn from the model itself. `@supatype/react/auto` reads your model's labels, input types and rules from a file `supatype` writes, so `<AutoTable model="post" />` and `<AutoForm model="post" />` work with no other code. Everything is built from parts you can restyle or replace.
 
 <h2 id="start">Start</h2>
 
@@ -30,14 +30,14 @@ import { supatype } from "./supatype"
 export function App() {
   return (
     <SupatypeProvider client={supatype} models={models}>
-      <AutoTable model="posts" />
-      <AutoForm model="posts" />
+      <AutoTable model="post" />
+      <AutoForm model="post" />
     </SupatypeProvider>
   )
 }
 ```
 
-The table lists the rows the signed-in person may read, with paging, sorting and a search box. The form creates a record, and with an `id` it edits one. `model` is the table name, as `useQuery` takes it. Run `supatype generate` again after changing the schema, so the file matches.
+The table lists the rows the signed-in person may read, with paging, sorting and a search box. The form creates a record, and with an `id` it edits one. `model` is the table name, as `useQuery` takes it: a model called `Post` is the table `post`, and `models.ts` lists each model's table name. Run `supatype generate` again after changing the schema, so the file matches.
 
 Everything here is imported from `@supatype/react/auto`. The main `@supatype/react` entry does not export any of it, so an app that never imports `@supatype/react/auto` bundles none of it.
 
@@ -71,7 +71,7 @@ In a monorepo, point the paths at whichever `node_modules` holds the packages. T
 
 <h2 id="table">AutoTable</h2>
 
-`<AutoTable model="posts" />` shows the model's list columns, a sortable heading on each sortable column, a search box when the model has text fields to search, a filter for each filterable field with a fixed set of values, and a pager when the rows do not fit on one page. Rows are read as the signed-in person, so an access rule that hides a row hides it here, and a refused read is shown in the server's words.
+`<AutoTable model="post" />` shows the model's list columns, a sortable heading on each sortable column, a search box when the model has text fields to search, a filter for each filterable field with a fixed set of values, and a pager when the rows do not fit on one page. Rows are read as the signed-in person, so an access rule that hides a row hides it here, and a refused read is shown in the server's words.
 
 | Prop | What it does |
 | --- | --- |
@@ -99,7 +99,7 @@ import { AutoTable } from "@supatype/react/auto"
 export function PostsTable() {
   return (
     <AutoTable
-      model="posts"
+      model="post"
       columns={[
         "title",
         { header: "Headline", field: "title" },
@@ -124,7 +124,7 @@ import { useMutation } from "@supatype/react"
 import { AutoTable, type TableAction } from "@supatype/react/auto"
 
 export function BulkDelete() {
-  const { mutate: remove } = useMutation("posts", "delete")
+  const { mutate: remove } = useMutation("post", "delete")
   const actions: TableAction[] = [
     {
       label: "Delete",
@@ -137,7 +137,7 @@ export function BulkDelete() {
       },
     },
   ]
-  return <AutoTable model="posts" actions={actions} />
+  return <AutoTable model="post" actions={actions} />
 }
 ```
 
@@ -149,7 +149,7 @@ export function BulkDelete() {
 import { AutoTable } from "@supatype/react/auto"
 
 export function LivePosts() {
-  return <AutoTable model="posts" live filter={{ published: true }} searchable={false} emptyState="Nothing published yet." />
+  return <AutoTable model="post" live filter={{ published: true }} searchable={false} emptyState="Nothing published yet." />
 }
 ```
 
@@ -163,7 +163,7 @@ import { AutoButton } from "@supatype/react/auto"
 export function PublishAll() {
   return (
     <>
-      <AutoButton action={{ kind: "mutation", table: "posts", operation: "update", data: { published: true }, options: { filter: { published: false } } }}>
+      <AutoButton action={{ kind: "mutation", table: "post", operation: "update", data: { published: true }, options: { filter: { published: false } } }}>
         Publish drafts
       </AutoButton>
       <AutoButton action={{ kind: "function", name: "send-digest", body: { days: 7 } }} variant="primary" onDone={() => undefined}>
@@ -200,7 +200,7 @@ The table is drawn from `useRecordList(model, options)`. Use it to draw the rows
 import { useRecordList } from "@supatype/react/auto"
 
 export function PostTitles() {
-  const list = useRecordList("posts", { pageSize: 5, columns: ["title"] })
+  const list = useRecordList("post", { pageSize: 5, columns: ["title"] })
   if (list.error !== null) return <p>{list.error.message}</p>
   return (
     <ul>
@@ -213,7 +213,7 @@ export function PostTitles() {
 
 <h2 id="form">AutoForm</h2>
 
-`<AutoForm model="posts" />` draws an input for each field of the model and a submit button. With no `id` or `findBy` it makes a new record, including while an `id` from a route is still `undefined`. With one it loads the record and edits it.
+`<AutoForm model="post" />` draws an input for each field of the model and a submit button. With no `id` or `findBy` it makes a new record, including while an `id` from a route is still `undefined`. With one it loads the record and edits it.
 
 | Prop | What it does |
 | --- | --- |
@@ -238,7 +238,7 @@ import { AutoForm, AutoInput, AutoSubmit } from "@supatype/react/auto"
 
 export function PostForm({ id }: { id?: string }) {
   return (
-    <AutoForm model="posts" {...(id !== undefined && { id })} title={null} onSuccess={(saved) => { console.log(saved.mode, saved.values) }}>
+    <AutoForm model="post" {...(id !== undefined && { id })} title={null} onSuccess={(saved) => { console.log(saved.mode, saved.values) }}>
       <AutoInput name="title" />
       <div className="grid grid-cols-2 gap-4">
         <AutoInput name="body" />
@@ -268,7 +268,7 @@ The form is drawn from `useRecordForm(model, options)`. The options are `id`, `f
 import { FieldInput, useRecordForm } from "@supatype/react/auto"
 
 export function CustomForm() {
-  const form = useRecordForm("posts")
+  const form = useRecordForm("post")
   const title = form.model.fields.find((f) => f.name === "title")
   if (title === undefined) return null
   return (
@@ -316,8 +316,8 @@ const form: AutoFormClassNames = {
 export function StyledScreen() {
   return (
     <>
-      <AutoTable model="posts" className="my-table" classNames={table} />
-      <AutoForm model="posts" classNames={form} />
+      <AutoTable model="post" className="my-table" classNames={table} />
+      <AutoForm model="post" classNames={form} />
     </>
   )
 }
@@ -349,8 +349,8 @@ const parts: Partial<AutoParts> = { Badge }
 export function MyScreen() {
   return (
     <AutoPartsProvider parts={parts}>
-      <AutoTable model="posts" />
-      <AutoForm model="posts" />
+      <AutoTable model="post" />
+      <AutoForm model="post" />
     </AutoPartsProvider>
   )
 }

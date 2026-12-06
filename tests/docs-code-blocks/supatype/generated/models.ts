@@ -1,13 +1,13 @@
 // The file `supatype generate` writes for the reader's project, as the forms and tables docs import
-// it with `../supatype/generated/models`: one model, `posts`, in the shape the generator writes.
+// it with `../supatype/generated/models`: one model, `post`, in the shape the generator writes.
 export const models = {
   version: 1,
   models: [
     {
       name: "Post",
-      tableName: "posts",
-      label: "post",
-      labelPlural: "posts",
+      tableName: "post",
+      label: "Post",
+      labelPlural: "Posts",
       primaryKey: ["id"],
       listColumns: ["title", "published"],
       searchFields: ["title", "body"],

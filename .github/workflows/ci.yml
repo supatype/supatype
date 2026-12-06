@@ -136,7 +136,7 @@ jobs:
           git diff --exit-code -- examples/COVERAGE.md \
             || { echo "::error::examples/COVERAGE.md is stale. Run 'node scripts/check-example-coverage.mjs --write' and commit it."; exit 1; }
 
-      # The two examples that ship a front end and never proved it compiles.
+      # The examples that ship a front end and never proved it compiles.
       #
       # `blog` is typechecked and was never built, which cannot see a Server Component importing a
       # client-only API or a broken "use client" boundary. `supabucks` has no typecheck script, so
@@ -148,6 +148,7 @@ jobs:
         run: |
           pnpm --filter @supatype/example-supabucks build
           pnpm --filter @supatype/example-blog build
+          pnpm --filter @supatype/example-auto-parts build
 
   # The CLI as npm installs it: packed, installed into apps with React 19, React 18, no React, and a
   # React that throws when loaded, running a program compiled from this checkout and served from a
