@@ -66,7 +66,7 @@ import { publicValueCount, pushPublicEnv } from "../site-public-env.js"
 import type { ExtractedSchemaAstV2 } from "../schema-ast-v2.js"
 import { ensureFirstAdminUser } from "./admin.js"
 import { withAdminRoles } from "../studio-admin-roles.js"
-import { fetchAdminDocument, fetchAdminDocumentOrSay } from "../admin-document.js"
+import { fetchAdminDocument, type EngineAdminDocument } from "../admin-document.js"
 import { cacheKeyspaceNotes, cacheSeedingNotes, cloudCacheNotes } from "../api-config-cache.js"
 import { waitForRestReady } from "../rest-ready.js"
 import type { SupatypeProjectConfig } from "../project-config.js"
@@ -474,8 +474,7 @@ export async function finishTargetPush(
   // the schema just applied, and the next seed is refused when they describe an older one.
   // Without the local public values: the push just sent this target its own, and the self-host stack
   // in this folder serves the manifest those would be written into.
-  const admin = await fetchAdminDocumentOrSay(ast, warn)
-  await generateTypesLocal(cwd, ast, config, false, { syncPublicEnv: false, admin })
+  await generateTypesLocal(cwd, ast, config, false, { syncPublicEnv: false, admin: "fetch" })
   printAppMcpPush(manifestMcpApp(ast, config), target.link?.environments?.[target.environment]?.apiUrl)
   await warnOnMissingConsentPage(config)
   reportTargetPush(target, pushResult, stepFailed)
@@ -954,7 +953,7 @@ async function generateTypesLocal(
   ast: unknown,
   config: SupatypeProjectConfig,
   ownDatabase: boolean,
-  { syncPublicEnv = true, admin }: { syncPublicEnv?: boolean; admin?: unknown } = {},
+  { syncPublicEnv = true, admin }: { syncPublicEnv?: boolean; admin?: EngineAdminDocument | "fetch" } = {},
 ): Promise<{ workerModulesWritten: boolean }> {
   // Independent of `output`: a project with hooks needs its handler types whether or not it asked
   // for client types, and the module is written next to the functions that import it.
@@ -1016,7 +1015,7 @@ export function localServiceRoleKey(config: SupatypeProjectConfig): string | und
  * Studio's admin config, written. Returns the engine's document as it came, before the project's
  * roles and name are merged in, for the model details the app reads.
  */
-async function writeLocalAdminConfig(ast: unknown, config: SupatypeProjectConfig): Promise<unknown> {
+async function writeLocalAdminConfig(ast: unknown, config: SupatypeProjectConfig): Promise<EngineAdminDocument> {
   const cwd = process.cwd()
   const dir = join(cwd, ".supatype")
   mkdirSync(dir, { recursive: true })

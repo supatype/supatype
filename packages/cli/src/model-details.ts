@@ -86,6 +86,16 @@ const VALIDATION_SHAPE = {
   max: optional(isNumberOrString),
 }
 
+/**
+ * Fail to compile when an allow-list here and the matching type in common name different keys, in
+ * either direction: a key common's type has that is never copied, or one copied that it does not know.
+ * Block types are copied apart from the scalar options, so they are added to the options' side.
+ */
+const OPTION_KEYS_AGREE: Equal<keyof typeof OPTION_SHAPE | "blockTypes", keyof ModelFieldOptions> = true
+const VALIDATION_KEYS_AGREE: Equal<keyof typeof VALIDATION_SHAPE, keyof ModelFieldValidation> = true
+void OPTION_KEYS_AGREE
+void VALIDATION_KEYS_AGREE
+
 const isScalarOptions: Guard<ModelFieldOptions> = isShape(OPTION_SHAPE)
 const isValidation: Guard<ModelFieldValidation> = isShape(VALIDATION_SHAPE)
 const isSortDirection = isOneOf(["asc", "desc"] as const)

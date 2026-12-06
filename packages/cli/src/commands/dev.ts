@@ -13,7 +13,7 @@
 import { reportAppliedPush } from "../engine-push-output.js"
 import { errorMessage } from "../error-message.js"
 import type { DiffResult } from "../engine-client.js"
-import { modelDetailsNotUpdated } from "../admin-document.js"
+import { finishAdminDocument, warnModelDetailsNotUpdated, type EngineAdminDocument } from "../admin-document.js"
 import { isDiffResult, isEnginePushResult } from "../engine-answers.js"
 import type { DestructiveConsentDeps } from "../destructive-consent.js"
 import { reportDevPushFailure } from "../push-refusal.js"
@@ -39,7 +39,7 @@ import {
   type ParsedStorageBucket,
 } from "../storage-provision.js"
 import { readJsonFile } from "../json-file.js"
-import { isArrayOf, isJsonObject, parseJsonObject } from "@supatype/shared"
+import { isArrayOf, isJsonObject } from "@supatype/shared"
 import {
   pgSchema,
   localDSN,
@@ -108,7 +108,6 @@ import {
 } from "../postgrest-release.js"
 import { STUDIO_DEV_PORT, startStudioViteDevServer } from "../studio-dev-server.js"
 import { postgrestHookActorEnv } from "../hook-actor.js"
-import { restoreSystemRelationTargets } from "../restore-system-relation-targets.js"
 import { beginDevSession, endDevSession, resolveDevUiMode, showDevStep, startDevSession, withSavePushOutput } from "../dev-session.js"
 import { publishDevReady } from "../dev-ready-panel.js"
 import { probeDockerDaemon, reportDockerUnavailable } from "../docker-runtime.js"
@@ -1185,9 +1184,15 @@ async function writeNativeSchemaArtifacts(
 ): Promise<void> {
   const { cwd, engineBin, astPath } = paths
   if (paths.storagePath || paths.storageApi) await provisionDeclaredBuckets(engineBin, cwd, astPath, paths)
-  const admin = await nativeAdminDocument(paths, ast)
-  if (admin === undefined) console.warn(`[supatype] ${modelDetailsNotUpdated("the engine gave no admin document")}`)
-  if (paths.adminConfigPath && admin !== undefined) await writeNativeAdminConfig(admin, paths.adminConfigPath, config)
+  const { modelDetailsPath, projectOutputPaths } = await import("../type-generation.js")
+  const wantsModels = modelDetailsPath(projectOutputPaths(config?.output)) !== undefined
+  // The engine is spawned only for something that wants its answer.
+  const output = paths.adminConfigPath !== undefined || wantsModels ? await nativeAdminOutput(paths) : undefined
+  const admin = finishAdminDocument(output, ast)
+  if (paths.adminConfigPath !== undefined && output !== undefined) await writeNativeAdminConfig(admin ?? output, paths.adminConfigPath, config)
+  if (admin === undefined && wantsModels) {
+    warnModelDetailsNotUpdated(output === undefined ? "the engine gave no admin document" : "its admin output was not a JSON object")
+  }
   if (config) await writeNativeAppliedAst(cwd, config, ast)
   await writeNativeTypes(cwd, ast, config, admin)
 }
@@ -1254,19 +1259,18 @@ export async function provisionNativeBuckets(
 }
 
 /**
- * The engine's admin document, which it writes to stdout, with the system relation targets put back.
- * Undefined when the engine gives none. Before any project settings are merged in.
+ * What the engine's `admin` command printed, as it came: the JSON it printed, else the text, and
+ * undefined when it failed or printed nothing. Studio's config is written from this as it always was.
  */
-async function nativeAdminDocument(
-  paths: Pick<NativeArtifactPaths, "cwd" | "engineBin" | "astPath">,
-  ast: ExtractedSchemaAstV2,
-): Promise<unknown> {
+async function nativeAdminOutput(paths: Pick<NativeArtifactPaths, "cwd" | "engineBin" | "astPath">): Promise<unknown> {
   const adminResult = await runCaptured(paths.engineBin, ["admin", "-i", paths.astPath], { cwd: paths.cwd })
   if (adminResult.status !== 0 || !adminResult.stdout) return undefined
-  const parsed = parseJsonObject(adminResult.stdout)
-  if (!parsed.ok) return undefined
-  restoreSystemRelationTargets(parsed.value, ast)
-  return parsed.value
+  try {
+    const parsed: unknown = JSON.parse(adminResult.stdout)
+    return parsed
+  } catch {
+    return adminResult.stdout
+  }
 }
 
 /** Studio's admin config: the engine's document with the project's roles merged in. */
@@ -1277,8 +1281,7 @@ async function writeNativeAdminConfig(
 ): Promise<void> {
   const { withAdminRoles } = await import("../studio-admin-roles.js")
   const merged = config ? withAdminRoles(admin, config) : admin
-  writeFileSync(adminConfigPath, `${JSON.stringify(merged, null, 2)}
-`)
+  writeFileSync(adminConfigPath, `${JSON.stringify(merged, null, 2)}\n`)
 }
 
 /**
@@ -1290,7 +1293,7 @@ async function writeNativeTypes(
   cwd: string,
   ast: unknown,
   config: import("../project-config.js").SupatypeProjectConfig | undefined,
-  admin: unknown,
+  admin: EngineAdminDocument | undefined,
 ): Promise<void> {
   const { projectOutputPaths, writeGeneratedTypes } = await import("../type-generation.js")
   try {

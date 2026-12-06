@@ -4,7 +4,6 @@ import { hooksPathFromProject, preferredFunctionsPathFromProject, schemaPathFrom
 import { writeMcpToolsModule } from "../mcp-tools-generator.js"
 import { writeHooksModule } from "../model-hooks.js"
 import { ENGINE_FALLBACK, generatedFilesEngine } from "../generated-files-engine.js"
-import { fetchAdminDocumentOrSay } from "../admin-document.js"
 import { projectOutputPaths, writeGeneratedTypes } from "../type-generation.js"
 import { error, info } from "../ui/messages.js"
 import { errorMessage } from "../error-message.js"
@@ -48,10 +47,9 @@ export async function regenerateTypes(cwd: string): Promise<string[]> {
   // (generated-files-engine.ts). Shared with push, which used to delegate the writing to the engine
   // and produce no files.
   const choice = await generatedFilesEngine(cwd, config)
-  // The model details come from the engine's admin document. When it cannot be had they are not
-  // written, and the command says so: a models.ts left from the last run describes an older schema.
-  const admin = await fetchAdminDocumentOrSay(ast, (message) => console.warn(`[supatype] ${message}`), choice.engine)
-  const written = await writeGeneratedTypes({ cwd, ast, admin, ...projectOutputPaths(config.output), engine: choice.engine })
+  // The model details come from the engine's admin document, asked of the same engine as the types.
+  // When it cannot be had they are not written, and the command says so.
+  const written = await writeGeneratedTypes({ cwd, ast, admin: "fetch", ...projectOutputPaths(config.output), engine: choice.engine })
   if (choice.fellBack !== undefined) console.warn(`[supatype] ${ENGINE_FALLBACK}: ${choice.fellBack}`)
   const hooksPath = writeHooksModule(cwd, hooksPathFromProject(config, cwd), ast)
   const toolsPath = writeMcpToolsModule(cwd, preferredFunctionsPathFromProject(config, cwd), ast)

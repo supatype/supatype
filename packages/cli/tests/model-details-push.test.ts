@@ -36,7 +36,6 @@ vi.mock("../src/ui/messages.js", async (importOriginal) => {
   return {
     ...original,
     ...Object.fromEntries(Object.keys(original).map((name) => [name, () => {}])),
-    warn: (message: string) => void said.warnings.push(message),
   }
 })
 vi.mock("../src/mcp-consent-probe.js", () => ({ warnOnMissingConsentPage: async () => undefined }))
@@ -62,6 +61,7 @@ beforeEach(() => {
   said.warnings = []
   vi.spyOn(process, "cwd").mockReturnValue(cwd)
   vi.spyOn(console, "log").mockImplementation(() => undefined)
+  vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => void said.warnings.push(args.join(" ")))
 })
 afterEach(() => {
   vi.restoreAllMocks()

@@ -11,7 +11,7 @@ import { projectConfig } from "./support/project-config.js"
  * `supatype-<name>_db-data` volume and took 7 to 12 s. Generating needs no database, so it runs
  * the host engine that `push` generates its types with, and never asks compose for one.
  */
-const seen = vi.hoisted(() => ({ requests: [] as GenerateTypesRequest[], adminEngines: [] as unknown[], hostFetchFails: false }))
+const seen = vi.hoisted(() => ({ requests: [] as GenerateTypesRequest[], hostFetchFails: false }))
 const IMAGE_ENGINE = vi.hoisted(() => ({
   target: { cwd: "", project: "p", composePath: "", engineImage: "supatype/schema-engine:v0.8.0" },
   databaseUrl: "",
@@ -33,14 +33,6 @@ vi.mock("../src/dev-compose.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/dev-compose.js")>()),
   projectComposeEngine: async () => IMAGE_ENGINE,
 }))
-// The admin document is asked of the same engine as the types, so the models file and the types agree.
-vi.mock("../src/admin-document.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/admin-document.js")>()),
-  fetchAdminDocumentOrSay: async (_ast: unknown, _say: unknown, engine: unknown) => {
-    seen.adminEngines.push(engine)
-    return { version: 1, models: [] }
-  },
-}))
 vi.mock("../src/type-generation.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/type-generation.js")>()),
   writeGeneratedTypes: async (req: GenerateTypesRequest) => {
@@ -56,7 +48,6 @@ let dir = ""
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "supatype-generate-host-"))
   seen.requests = []
-  seen.adminEngines = []
   seen.hostFetchFails = false
 })
 
@@ -70,8 +61,8 @@ describe("supatype generate on a Docker project", () => {
     await regenerateTypes(dir)
     expect(seen.requests).toHaveLength(1)
     expect(seen.requests[0]?.engine).toBeUndefined()
-    expect(seen.adminEngines).toEqual([undefined])
-    expect(seen.requests[0]?.admin).toEqual({ version: 1, models: [] })
+    // The admin document is asked for inside the same request, so of the same engine as the types.
+    expect(seen.requests[0]?.admin).toBe("fetch")
   })
 
   it("falls back to the project's engine image when the host engine cannot be fetched, saying so once", async () => {
@@ -80,7 +71,7 @@ describe("supatype generate on a Docker project", () => {
     vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => void said.push(args.join(" ")))
     await regenerateTypes(dir)
     expect(seen.requests[0]?.engine).toBe(IMAGE_ENGINE)
-    expect(seen.adminEngines).toEqual([IMAGE_ENGINE])
+    expect(seen.requests[0]?.admin).toBe("fetch")
     expect(said).toHaveLength(1)
     expect(said[0]).toMatch(/engine image.*fetch failed/)
   })

@@ -116,7 +116,7 @@ import {
   reportAppliedPush,
 } from "./engine-push-output.js"
 import { withAdminRoles } from "./studio-admin-roles.js"
-import { fetchAdminDocument, modelDetailsNotUpdated } from "./admin-document.js"
+import { fetchAdminDocumentOrWarn, warnModelDetailsNotUpdated } from "./admin-document.js"
 import { provisionBucketsFromAst, unprovisionedBuckets, warnBucketsLeft } from "./storage-provision.js"
 import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
 import { ensureFirstAdminUserForProject } from "./commands/admin.js"
@@ -861,23 +861,24 @@ async function writeAdminArtifacts(
   adminConfigPath: string,
   engine: ComposeEngine | undefined,
 ): Promise<void> {
-  let engineAdmin: unknown
+  const engineAdmin = await fetchAdminDocumentOrWarn(ast, engine)
+  if (engineAdmin === undefined) {
+    console.warn("[supatype] Admin config was not refreshed, Studio may show stale field widgets")
+    return
+  }
   try {
-    engineAdmin = await fetchAdminDocument(ast, engine)
     writeFileSync(adminConfigPath, `${JSON.stringify(withAdminRoles(engineAdmin, config), null, 2)}\n`)
     console.log("[supatype] Admin config written to .supatype/admin-config.json")
   } catch (err) {
     console.warn(
       `[supatype] Admin config generation failed, Studio may show stale field widgets: ${errorMessage(err)}`,
     )
-    if (engineAdmin === undefined) console.warn(`[supatype] ${modelDetailsNotUpdated(errorMessage(err))}`)
   }
-  if (engineAdmin === undefined) return
   try {
     const message = writeModelDetails({ cwd, ast, admin: engineAdmin, ...projectOutputPaths(config.output) })
     if (message !== undefined) console.log(`[supatype] ${message}`)
   } catch (err) {
-    console.warn(`[supatype] ${modelDetailsNotUpdated(errorMessage(err))}`)
+    warnModelDetailsNotUpdated(errorMessage(err))
   }
 }
 
