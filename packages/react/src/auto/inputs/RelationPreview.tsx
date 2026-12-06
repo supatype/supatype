@@ -3,8 +3,8 @@ import type { ModelDetails } from "@supatype/common/model-details"
 import { useSupatype } from "../../context.js"
 import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
-import { FieldInput } from "./FieldInput.js"
 import { findModel, foreignKeyColumn, useModels } from "./hooks/use-models.js"
+import { previewText } from "./lib/preview-text.js"
 import { readRecord } from "./lib/relation-data.js"
 import { IconX } from "./icons.js"
 import { FieldError } from "./field-parts.js"
@@ -23,12 +23,16 @@ function useRelatedRecord(table: string, key: { column: string; value: string })
   return state
 }
 
-/** Every field of the model with the record's value, read only. A relation is read from its foreign key column. */
+/** Every field of the model with the record's value as plain text. A relation is read from its foreign key column. */
 function RecordFields({ model, record }: { model: ModelDetails; record: Record<string, unknown> }): React.ReactElement {
+  const { Text } = useInputParts()
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-3">
       {model.fields.filter((f) => f.widget !== "blocks").map((f) => (
-        <FieldInput key={f.name} config={f} value={record[foreignKeyColumn(f) ?? f.name]} onChange={() => {}} readOnly />
+        <div key={f.name}>
+          <Text as="div" tone="muted" className="text-[0.72rem]">{f.label}</Text>
+          <Text as="div" className="whitespace-pre-wrap break-words text-sm">{previewText(f, record[foreignKeyColumn(f) ?? f.name]) || "-"}</Text>
+        </div>
       ))}
     </div>
   )

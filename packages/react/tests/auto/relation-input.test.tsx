@@ -234,3 +234,42 @@ describe("the has-many input", () => {
     expect(Array.from(container.querySelectorAll("button")).some((b) => b.textContent === "Add…")).toBe(false)
   })
 })
+
+describe("the preview of a linked record", () => {
+  const SAVED_BODY = { root: { type: "root", version: 1, direction: null, format: "", indent: 0, children: [{ type: "paragraph", version: 1, direction: null, format: "", indent: 0, textFormat: 0, textStyle: "", children: [{ type: "text", version: 1, text: "Saved words", detail: 0, format: 0, mode: "normal", style: "" }] }] } }
+  const FULL = testModel({
+    name: "thing",
+    tableName: "things",
+    primaryKey: ["code"],
+    fields: [
+      testField({ name: "code" }),
+      testField({ name: "name" }),
+      testField({ name: "parent", label: "Parent", widget: "relation", options: { target: "things", cardinality: "belongsTo", foreignKey: "parent_code", displayField: "name" } }),
+      testField({ name: "body", label: "Body", widget: "richtext" }),
+      testField({ name: "live", label: "Live", widget: "boolean" }),
+    ],
+  })
+  const row = { code: "t1", name: "thing 1", parent_code: "t2", body: SAVED_BODY, live: true }
+  const serveRow: Answer = ({ url }) => (url.pathname.endsWith("/rest/v1/things") ? Response.json([row]) : null)
+
+  async function preview(): Promise<{ container: HTMLElement; sent: Sent[] }> {
+    const field = testField({ name: "thing", label: "Thing", widget: "relation", options: { target: "things", displayField: "name" } })
+    const shown = await showInput(<RelationInput {...inputProps(field, "t1")} />, { models: testModels(FULL), rules: [serveRow] })
+    await click(button(shown.container, "View record"))
+    await settle()
+    return shown
+  }
+
+  it("makes no lookup for a record it links to in turn", async () => {
+    const { sent } = await preview()
+    expect(sent.filter((r) => r.url.href.includes("t2"))).toEqual([])
+  })
+
+  it("draws no editor: rich text reads as its words, a link as its key, a flag as Yes", async () => {
+    const { container } = await preview()
+    expect(container.querySelector("[contenteditable]")).toBeNull()
+    expect(container.textContent).toContain("Saved words")
+    expect(container.textContent).toContain("t2")
+    expect(container.textContent).toContain("Yes")
+  })
+})
