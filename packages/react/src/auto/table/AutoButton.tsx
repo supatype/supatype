@@ -6,7 +6,7 @@ import type { MutationOptions, MutationOperation } from "../../useMutation.js"
 import { useMutation } from "../../useMutation.js"
 import { useFunction, type FunctionCallOptions } from "../../useFunction.js"
 import { useAutoParts } from "../parts.js"
-import { ErrorMessage } from "./messages.js"
+import { FieldError } from "../field-error.js"
 
 /** One write to a table: which table, what kind of write, and what to write or which rows to touch. */
 export interface MutationAction {
@@ -79,7 +79,7 @@ function ActionButton({ running, props }: { running: Running; props: AutoButtonP
       >
         {props.children}
       </Button>
-      {running.error !== null && <ErrorMessage className={props.errorClassName}>{running.error.message}</ErrorMessage>}
+      {running.error !== null && <FieldError as="div" className={props.errorClassName}>{running.error.message}</FieldError>}
     </>
   )
 }

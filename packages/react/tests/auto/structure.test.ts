@@ -61,4 +61,9 @@ describe("the inputs' imports", () => {
     const offenders = FILES.filter((file) => /document.addEventListener/.test(readFileSync(file, "utf8"))).map((f) => relative(ROOT, f).replaceAll("\\", "/"))
     expect(offenders).toEqual([])
   })
+
+  it("say why something was refused through one error message, so every refusal reads and is announced alike", () => {
+    const offenders = FILES.filter((file) => /role="alert"/.test(readFileSync(file, "utf8")))
+    expect(offenders.map((f) => relative(ROOT, f).replaceAll("\\", "/"))).toEqual(["field-error.tsx"])
+  })
 })

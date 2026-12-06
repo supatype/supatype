@@ -4,7 +4,8 @@ import React from "react"
 import { resolveColumns, type TableColumn } from "./columns.js"
 import type { TableClassNames } from "./classnames.js"
 import { LiveRefetch } from "./LiveRefetch.js"
-import { ErrorMessage, StatusMessage } from "./messages.js"
+import { FieldError } from "../field-error.js"
+import { StatusMessage } from "./messages.js"
 import { modelWords } from "./model-words.js"
 import { cn, useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
@@ -75,7 +76,7 @@ function Placeholder({ list, emptyState, className }: { list: RecordList; emptyS
 
 function Problems({ messages, className }: { messages: (string | null)[]; className: string | undefined }): React.ReactElement | null {
   const shown = messages.filter((m): m is string => m !== null)
-  return shown.length === 0 ? null : <>{shown.map((m) => <ErrorMessage key={m} className={className}>{m}</ErrorMessage>)}</>
+  return shown.length === 0 ? null : <>{shown.map((m) => <FieldError key={m} as="div" className={className}>{m}</FieldError>)}</>
 }
 
 /**

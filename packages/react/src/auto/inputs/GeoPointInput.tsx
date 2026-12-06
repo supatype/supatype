@@ -12,7 +12,8 @@ import {
   type LatLngDraft,
 } from "../lib/geo-point.js"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
-import { FieldError, FieldHint } from "./field-parts.js"
+import { FieldError } from "../field-error.js"
+import { FieldHint } from "./field-parts.js"
 import { Root } from "../root.js"
 
 /**

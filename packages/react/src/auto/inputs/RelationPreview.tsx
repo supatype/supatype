@@ -6,7 +6,7 @@ import { findModel, foreignKeyColumn, useModels } from "./hooks/use-models.js"
 import { previewText } from "../lib/preview-text.js"
 import { readRecord } from "../lib/relation-data.js"
 import { IconX } from "./icons.js"
-import { FieldError } from "./field-parts.js"
+import { FieldError } from "../field-error.js"
 import type { AnyDatabase } from "@supatype/client"
 
 /** The record, loaded by its key: `null` until it arrives or when there is none, with why when it could not be read. */

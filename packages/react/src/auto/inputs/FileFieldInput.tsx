@@ -3,7 +3,7 @@ import { type FieldInputProps } from "./contract.js"
 import { cn, useAutoParts } from "../parts.js"
 import { parseStorageRef, type StorageRef } from "../lib/storage-ref.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
-import { FieldError } from "./field-parts.js"
+import { FieldError } from "../field-error.js"
 import { Root } from "../root.js"
 
 function formatSize(bytes: number): string {

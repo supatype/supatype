@@ -6,7 +6,7 @@ import { listedOfTotal, useStorageList, type StorageListing } from "./hooks/use-
 import { useDebouncedValue } from "../hooks/use-debounced-value.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
 import { IconFolder, IconX } from "./icons.js"
-import { FieldError } from "./field-parts.js"
+import { FieldError } from "../field-error.js"
 import { resolveStorageObjectPath, type StorageRef } from "../lib/storage-ref.js"
 
 const IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "gif", "webp", "avif", "svg"])
