@@ -12,7 +12,16 @@ import { boundsMessage } from "./bounds.js"
 import { isJsonObject } from "./measure.js"
 import { widgetInputMessage } from "./widget-input.js"
 
+// The bounds are listed here so a test can tie them to the document's type: every one is enforced.
 export { MEASURES } from "./bounds.js"
+// What an input needs to read and write a duration or a point, owned here so every framework shares
+// one copy.
+export { durationMsOf, formatDuration, parseDuration, type ParsedDuration } from "./duration.js"
+export {
+  checkLatLng, decodeEwkbPoint, formatGeoPoint, geoPointOf, inRange, isLatLngDraft, toEwkt,
+  type CheckedPoint, type LatLng, type LatLngDraft,
+} from "./geo-point.js"
+export { isJsonObject, lengthOf } from "./measure.js"
 
 export interface FieldViolation {
   field: string

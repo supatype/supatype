@@ -56,7 +56,7 @@ function pointHeader(view: DataView): { little: boolean; offset: number } | null
 }
 
 /** A hex EWKB or WKB point, either byte order, with or without an SRID; null for anything else. */
-function decodeEwkbPoint(hex: string): LatLng | null {
+export function decodeEwkbPoint(hex: string): LatLng | null {
   const view = hexBytes(hex)
   if (view === null) return null
   const header = pointHeader(view)
@@ -108,4 +108,18 @@ export function checkLatLng(latText: string, lngText: string): CheckedPoint {
   const lng = readCoordinate(lngRaw, "Longitude", 180)
   if (typeof lng === "string") return { ok: false, message: lng }
   return { ok: true, point: { lat, lng } }
+}
+
+/** The point as the EWKT the database takes: longitude first. */
+export function toEwkt(point: LatLng): string {
+  return `SRID=${WGS84};POINT(${point.lng} ${point.lat})`
+}
+
+function degrees(value: number, positive: string, negative: string): string {
+  return `${Number(Math.abs(value).toFixed(6))}° ${value < 0 ? negative : positive}`
+}
+
+/** `51.5072° N, 0.1276° W`: hemispheres named, so the two numbers cannot be read the wrong way round. */
+export function formatGeoPoint(point: LatLng): string {
+  return `${degrees(point.lat, "N", "S")}, ${degrees(point.lng, "E", "W")}`
 }
