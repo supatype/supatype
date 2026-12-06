@@ -12,8 +12,8 @@ export interface EditorNeeds {
 
 /** An editor loaded on first use, and what a component needs to draw it or fall back. */
 export interface LazyEditor<T> {
-  /** `editor` is null while it loads and when it could not be loaded; `failed` tells the two apart. */
-  useEditor: () => { editor: T | null; failed: boolean }
+  /** `editor` is null while it loads and when it could not be loaded. */
+  useEditor: () => { editor: T | null }
 }
 
 /** Said once per input kind for the life of the page, so a form with ten code fields says it once. */
@@ -46,7 +46,7 @@ export function lazyEditor<T>(load: () => Promise<T>, needs: EditorNeeds): LazyE
     return pending
   }
 
-  const useEditor = (): { editor: T | null; failed: boolean } => {
+  const useEditor = (): { editor: T | null } => {
     const [, redraw] = useState(0)
     useEffect(() => {
       if (loaded !== null || failed) return
@@ -54,7 +54,7 @@ export function lazyEditor<T>(load: () => Promise<T>, needs: EditorNeeds): LazyE
       void start().then(() => { if (mounted) redraw((n) => n + 1) })
       return () => { mounted = false }
     }, [])
-    return { editor: loaded, failed }
+    return { editor: loaded }
   }
   return { useEditor }
 }

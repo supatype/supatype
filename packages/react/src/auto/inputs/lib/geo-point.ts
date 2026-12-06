@@ -86,11 +86,6 @@ export function isLatLngDraft(value: unknown): value is LatLngDraft {
   return isJsonObject(value) && typeof value["lat"] === "string" && typeof value["lng"] === "string"
 }
 
-/** Whether a point is inside the range PostGIS would otherwise wrap it into. */
-export function inRange(point: LatLng): boolean {
-  return Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180
-}
-
 /** The point as the EWKT PostGIS takes: longitude first. */
 export function toEwkt(point: LatLng): string {
   return `SRID=${WGS84};POINT(${point.lng} ${point.lat})`

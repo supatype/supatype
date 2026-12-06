@@ -122,9 +122,3 @@ export function durationMsOf(value: unknown): number | null {
   const ms = value["ms"]
   return typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? ms : null
 }
-
-/** A stored duration as text, for a list cell or a read-only display; null when it is not one. */
-export function formatDurationValue(value: unknown): string | null {
-  const ms = durationMsOf(value)
-  return ms === null ? null : formatDuration(ms)
-}

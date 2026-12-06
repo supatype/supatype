@@ -37,21 +37,15 @@ function valueOf(draft: LatLngDraft): unknown {
   return checked.point === null ? null : toEwkt(checked.point)
 }
 
-export interface GeoPointDraft {
+interface GeoPointDraft {
   draft: LatLngDraft
   checked: CheckedPoint
   setLat: (lat: string) => void
   setLng: (lng: string) => void
-  setPoint: (point: LatLng) => void
 }
 
-/**
- * The boxes' state, and the one way to set a whole point at once.
- *
- * `setPoint` is the hook for a map picker: a map that calls it with the clicked place fills both
- * boxes and the form value together, so it needs no storage or validation of its own.
- */
-export function useGeoPointDraft(value: unknown, onChange: (value: unknown) => void): GeoPointDraft {
+/** The boxes' state, and what each box sets. */
+function useGeoPointDraft(value: unknown, onChange: (value: unknown) => void): GeoPointDraft {
   const { draft, update } = useFieldDraft(value, onChange, draftOf)
   const set = (next: LatLngDraft): void => update(next, valueOf(next))
   return {
@@ -59,7 +53,6 @@ export function useGeoPointDraft(value: unknown, onChange: (value: unknown) => v
     checked: checkLatLng(draft.lat, draft.lng),
     setLat: (lat: string) => set({ ...draft, lat }),
     setLng: (lng: string) => set({ ...draft, lng }),
-    setPoint: (point: LatLng) => set({ lat: String(point.lat), lng: String(point.lng) }),
   }
 }
 

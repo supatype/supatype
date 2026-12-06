@@ -52,11 +52,6 @@ export function fromLocalInput(input: string): string | null {
   return `${seconds}${offsetAt(date)}`
 }
 
-/** `date` as a value to save: its local wall time with the offset. */
-export function localTimestamp(date: Date): string {
-  return `${localWallTime(date)}:${pad(date.getSeconds())}${offsetAt(date)}`
-}
-
 /** The editor's time zone, for saying which zone the field is in. */
 export function localZoneName(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone
