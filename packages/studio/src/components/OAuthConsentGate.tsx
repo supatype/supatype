@@ -8,7 +8,7 @@ import { browserNavigation } from "../lib/browser-navigation.js"
 import { consentLocation, forgetPending, pendingAuthorization, rememberPending, type ConsentEndpoint } from "../lib/oauth-consent.js"
 import { signInWithPassword } from "../lib/password-sign-in.js"
 import { OAuthConsent } from "../views/OAuthConsent.js"
-import { redirectHost } from "./OAuthConsentCard.js"
+import { redirectHost } from "@supatype/client/bindings"
 import { CheckingAccess, StudioSignInPage } from "./StudioAccessGate.js"
 
 export interface OAuthConsentGateProps {

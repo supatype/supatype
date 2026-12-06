@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatGrantScope, isConsentChoiceValid, parseGrantScope } from "../src/lib/mcp-grant-scope.js"
+import { formatGrantScope, grantAccessScope, isConsentChoiceValid, parseGrantScope } from "../src/lib/mcp-grant-scope.js"
 
 const A = "11111111-1111-4111-8111-111111111111"
 const B = "22222222-2222-4222-8222-222222222222"
@@ -54,5 +54,12 @@ describe("isConsentChoiceValid", () => {
   it("needs at least one organisation", () => {
     expect(isConsentChoiceValid({ readOnly: true, orgIds: [] })).toBe(false)
     expect(isConsentChoiceValid({ readOnly: false, orgIds: [A] })).toBe(true)
+  })
+})
+
+describe("grantAccessScope", () => {
+  it("is the one scope that says what the grant may do", () => {
+    expect(grantAccessScope({ readOnly: true, orgIds: [A] })).toBe("mcp:read")
+    expect(grantAccessScope({ readOnly: false, orgIds: [A] })).toBe("mcp:write")
   })
 })

@@ -40,7 +40,7 @@ describe("OAuthConsentCard trust and choices", () => {
 
   it("renders the choices between the summary and the actions", async () => {
     const choices = <p>PICK ORGS</p>
-    const view = await mount(<OAuthConsentCard summary={SUMMARY} options={{ choices }} onAnswer={() => {}} />)
+    const view = await mount(<OAuthConsentCard summary={SUMMARY} options={{ choices: { node: choices, valid: true } }} onAnswer={() => {}} />)
     const body = text(view)
     expect(body.indexOf("PICK ORGS")).toBeGreaterThan(body.indexOf("After you answer"))
     expect(body.indexOf("PICK ORGS")).toBeLessThan(body.indexOf("Deny"))
@@ -66,9 +66,9 @@ describe("OAuthConsentCard trust and choices", () => {
     expect(text(view)).not.toContain("Unverified")
   })
 
-  it("disables Approve but not Deny when approval is disabled", async () => {
+  it("disables Approve but not Deny when the choices are not valid", async () => {
     const onAnswer = vi.fn()
-    const view = await mount(<OAuthConsentCard summary={SUMMARY} options={{ approveDisabled: true }} onAnswer={onAnswer} />)
+    const view = await mount(<OAuthConsentCard summary={SUMMARY} options={{ choices: { node: <p>PICK</p>, valid: false } }} onAnswer={onAnswer} />)
     expect(button(view.container, "Approve").disabled).toBe(true)
     await act(() => button(view.container, "Deny").click())
     expect(onAnswer).toHaveBeenCalledWith("deny")

@@ -1,10 +1,10 @@
-import React from "react"
+import React, { useMemo } from "react"
 import type { OAuthClientInfo } from "@supatype/client"
-import { CONNECTED_APPS_TEXT, CONSENT_TEXT, clientIdentity, describeScopes, grantTitle, redirectHost, shortDate } from "@supatype/client/bindings"
+import { CONNECTED_APPS_TEXT, CONSENT_TEXT, clientTrust, describeScopes, grantTitle, redirectHost, shortDate } from "@supatype/client/bindings"
 import { EmptyState } from "./EmptyState.js"
 import type { ConsentOrg } from "./ConsentOrgPicker.js"
 import { Badge, Button, TableCard, Td, Th, tableRowClass } from "./ui.js"
-import { parseGrantScope } from "../lib/mcp-grant-scope.js"
+import { grantAccessScope, parseGrantScope } from "../lib/mcp-grant-scope.js"
 
 /** One approved connection, as the account's grant list shows it. */
 export interface OAuthGrantRow {
@@ -31,21 +31,23 @@ export interface OAuthGrantListProps {
 }
 
 function TrustBadge({ client }: { client: OAuthClientInfo }): React.ReactElement {
-  const { host, unverified } = clientIdentity(client)
-  if (unverified) return <Badge variant="yellow">{CONSENT_TEXT.unverifiedBadge}</Badge>
-  return host === null ? <Badge variant="green">Verified</Badge> : <Badge variant="outline">Identified by address</Badge>
+  const trust = clientTrust(client)
+  if (trust === "unverified") return <Badge variant="yellow">{CONSENT_TEXT.unverifiedBadge}</Badge>
+  if (trust === "identified") return <Badge variant="outline">{CONSENT_TEXT.identifiedBadge}</Badge>
+  return <Badge variant="green">{CONSENT_TEXT.verifiedBadge}</Badge>
 }
 
-function orgNames(scope: string, organisations: readonly ConsentOrg[]): string {
-  const names = new Map(organisations.map((org) => [org.id, org.name]))
-  return parseGrantScope(scope).orgIds.map((id) => names.get(id) ?? id).join(", ")
+/** Organisation names by id, so a grant's `org:<id>` entries read as names; an id with no match stays as the id. */
+type OrgNames = ReadonlyMap<string, string>
+
+interface GrantRowProps {
+  grant: OAuthGrantRow
+  orgNames: OrgNames
+  revoke: RevokeControl
 }
 
-function accessWords(scope: string): string {
-  return describeScopes([parseGrantScope(scope).readOnly ? "mcp:read" : "mcp:write"]).join(", ")
-}
-
-function GrantRow({ grant, organisations, revoke }: { grant: OAuthGrantRow; organisations: readonly ConsentOrg[]; revoke: RevokeControl }): React.ReactElement {
+function GrantRow({ grant, orgNames, revoke }: GrantRowProps): React.ReactElement {
+  const scope = parseGrantScope(grant.scope)
   const title = grantTitle({ client: grant.client, scopes: [], grantedAt: grant.grantedAt })
   const pending = revoke.pending?.includes(grant.id) === true
   return (
@@ -55,8 +57,8 @@ function GrantRow({ grant, organisations, revoke }: { grant: OAuthGrantRow; orga
         <TrustBadge client={grant.client} />
       </Td>
       <Td className="text-muted-foreground">{redirectHost(grant.redirectUri)}</Td>
-      <Td className="text-muted-foreground">{orgNames(grant.scope, organisations)}</Td>
-      <Td className="text-muted-foreground">{accessWords(grant.scope)}</Td>
+      <Td className="text-muted-foreground">{scope.orgIds.map((id) => orgNames.get(id) ?? id).join(", ")}</Td>
+      <Td className="text-muted-foreground">{describeScopes([grantAccessScope(scope)]).join(", ")}</Td>
       <Td className="text-muted-foreground">{shortDate(grant.grantedAt)}</Td>
       <Td>
         <Button type="button" variant="destructive" aria-label={`Revoke ${title}`} disabled={pending} onClick={() => revoke.onRevoke(grant.id)}>
@@ -80,11 +82,12 @@ const HEAD = (
 
 /** The apps a person has approved on their account, each with a Revoke button. It fetches nothing. */
 export function OAuthGrantList({ grants, organisations, revoke }: OAuthGrantListProps): React.ReactElement {
+  const orgNames = useMemo(() => new Map(organisations.map((org) => [org.id, org.name])), [organisations])
   if (grants.length === 0) return <EmptyState title={CONNECTED_APPS_TEXT.appsEmpty} />
   return (
     <TableCard head={HEAD}>
       {grants.map((grant) => (
-        <GrantRow key={grant.id} grant={grant} organisations={organisations} revoke={revoke} />
+        <GrantRow key={grant.id} grant={grant} orgNames={orgNames} revoke={revoke} />
       ))}
     </TableCard>
   )

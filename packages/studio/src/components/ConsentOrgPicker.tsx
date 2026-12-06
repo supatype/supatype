@@ -19,7 +19,8 @@ function toggled(orgIds: readonly string[], id: string, on: boolean): string[] {
 
 /**
  * Which organisations a grant covers, and whether it may change data. Controlled: the host holds the
- * value and disables Approve while {@link isConsentChoiceValid} is false. There is no "all
+ * value and hands the card `{ node, valid: isConsentChoiceValid(value) }`, which disables Approve while
+ * the choice is not valid. There is no "all
  * organisations" choice, so a grant never widens to one the person has not seen.
  */
 export function ConsentOrgPicker({ organisations, value, onChange }: ConsentOrgPickerProps): React.ReactElement {
