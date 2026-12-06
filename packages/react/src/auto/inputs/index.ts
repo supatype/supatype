@@ -1,5 +1,5 @@
-// The 22 field inputs, their wrapper and the parts they draw with. Internal until the public entry
-// for the auto parts exists: nothing here is exported from the package.
+// The 22 field inputs, their wrapper and the parts they draw with. What is public is listed in
+// ../index.ts.
 export type { FieldInputProps, InputClassNames, InputFieldConfig } from "./contract.js"
 export { FieldInput, InputForWidget, type FieldClassNames, type FieldInputWrapperProps } from "./FieldInput.js"
 export { AutoPartsProvider, defaultAutoParts, useAutoParts, type AutoParts, type AutoPartsProviderProps } from "../parts.js"
