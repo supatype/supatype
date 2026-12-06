@@ -1,7 +1,7 @@
 import React from "react"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { describeConstraint } from "../lib/evaluate-constraint.js"
-import { countOf } from "../lib/inflect.js"
+import { countOf } from "@supatype/shared/model-labels"
 import { Badge, Card, Table, Td, Th } from "../components/ui.js"
 
 /**

@@ -959,7 +959,14 @@ importers:
         version: 5.9.3
 
   packages/shared:
+    dependencies:
+      pluralize:
+        specifier: ^8.0.0
+        version: 8.0.0
     devDependencies:
+      '@types/pluralize':
+        specifier: ^0.0.33
+        version: 0.0.33
       typescript:
         specifier: ^5
         version: 5.9.3
@@ -1121,9 +1128,6 @@ importers:
       lexical:
         specifier: ^0.43.0
         version: 0.43.0
-      pluralize:
-        specifier: ^8.0.0
-        version: 8.0.0
       recharts:
         specifier: ^3.8.1
         version: 3.8.1(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react-is@19.2.5)(react@19.2.5)(redux@5.0.1)
@@ -1137,9 +1141,6 @@ importers:
       '@types/node':
         specifier: ^22
         version: 22.19.13
-      '@types/pluralize':
-        specifier: ^0.0.33
-        version: 0.0.33
       '@types/react':
         specifier: ^19
         version: 19.2.14

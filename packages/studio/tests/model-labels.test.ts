@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pluralize, singularize } from "../src/lib/inflect.js"
+import { modelLabels } from "@supatype/shared/model-labels"
 import { normalizeAdminConfig } from "../src/lib/normalize-admin-config.js"
 
 /**
@@ -9,36 +9,6 @@ import { normalizeAdminConfig } from "../src/lib/normalize-admin-config.js"
  * suffix: "Childrens", "Placeses". These pin both directions, because a model named `Places` needs a
  * singular label too, or it is "Create Places".
  */
-
-const CASES: ReadonlyArray<readonly [singular: string, plural: string]> = [
-  ["Child", "Children"],
-  ["Place", "Places"],
-  ["Institution", "Institutions"],
-  ["Child Education Experience", "Child Education Experiences"],
-  ["Some multiple named item", "Some multiple named items"],
-  ["Post", "Posts"],
-  ["Status", "Statuses"],
-  ["Category", "Categories"],
-  ["Address", "Addresses"],
-  ["House", "Houses"],
-  ["Blog Person", "Blog People"],
-  ["Page Cache", "Page Caches"],
-  ["Site Data", "Site Data"],
-  ["Feedback", "Feedback"],
-  ["Customer Feedback", "Customer Feedback"],
-]
-
-describe("inflect", () => {
-  it.each(CASES)("%s and %s inflect in both directions", (singular, plural) => {
-    expect(pluralize(singular)).toBe(plural)
-    expect(singularize(plural)).toBe(singular)
-  })
-
-  it.each(CASES)("%s and %s are left alone when already in the number asked for", (singular, plural) => {
-    expect(pluralize(plural)).toBe(plural)
-    expect(singularize(singular)).toBe(singular)
-  })
-})
 
 function labelsFor(
   name: string,
@@ -105,4 +75,13 @@ describe("normalizeAdminConfig navigation labels", () => {
       ["Site Settings"],
     ])
   })
+})
+
+describe("normalizeAdminConfig model labels match the shared helper", () => {
+  it.each(["Post", "BlogPost", "blog_post", "ChildEducationExperience", "Places", "Children", "Person", "SiteData", "CustomerFeedback"])(
+    "%s is labelled as modelLabels says",
+    (name) => {
+      expect(labelsFor(name)).toEqual(modelLabels(name))
+    },
+  )
 })

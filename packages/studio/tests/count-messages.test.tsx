@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { ModelRules } from "../src/views/ModelRules.js"
 import { validateRecord } from "../src/lib/validate-record.js"
 import { explainRefusal } from "../src/lib/database-refusal.js"
-import { countOf } from "../src/lib/inflect.js"
+import { countOf } from "@supatype/shared/model-labels"
 import { testField, testModel } from "./support.js"
 
 /**

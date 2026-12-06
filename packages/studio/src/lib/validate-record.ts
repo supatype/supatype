@@ -1,5 +1,5 @@
 import type { FieldConfig, FieldValidation } from "../config.js"
-import { countOf } from "./inflect.js"
+import { countOf } from "@supatype/shared/model-labels"
 import { isJsonObject } from "./json.js"
 import { lengthOf } from "./measure-value.js"
 import { widgetInputMessage } from "./widget-input.js"

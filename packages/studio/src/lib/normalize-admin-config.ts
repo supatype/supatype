@@ -13,7 +13,7 @@ import {
   type NavItem,
 } from "../config.js"
 import { isModelConstraint } from "./evaluate-constraint.js"
-import { pluralize, singularize } from "./inflect.js"
+import { humanize, modelLabels } from "@supatype/shared/model-labels"
 import {
   isArrayOf,
   isBoolean,
@@ -25,14 +25,6 @@ import {
   optional,
   type Guard,
 } from "./json.js"
-
-function humanize(name: string): string {
-  return name
-    .replace(/_/g, " ")
-    .replace(/([A-Z])/g, " $1")
-    .trim()
-    .replace(/^\w/, (c) => c.toUpperCase())
-}
 
 /** `value` when it is a non-empty string. Empty counts as absent: it names nothing. */
 function nonEmptyString(value: unknown): string | undefined {
@@ -82,19 +74,6 @@ const isNavGroup: Guard<NavGroup> = isShape({
 })
 
 const isWidgetType = isOneOf(WIDGET_TYPES)
-
-/**
- * What Studio calls one record of a model, and many.
- *
- * The project's own words win where its model meta set them. Otherwise both come from the type
- * name, and a type named in the plural (`Places`, `Children`) is still one record per row, so the
- * singular reads "Create Place" and the plural does not become "Placeses". A plural is inflected
- * from the singular override when only that was set, so `label` alone is enough for most names.
- */
-function modelLabels(mo: Record<string, unknown>, name: string): { label: string; labelPlural: string } {
-  const label = nonEmptyString(mo["label"]) ?? singularize(humanize(name))
-  return { label, labelPlural: nonEmptyString(mo["labelPlural"]) ?? pluralize(label) }
-}
 
 /** The widget the engine named, matched without regard to case. A name Studio has no widget for renders as text. */
 function normalizeStudioWidget(widget: unknown): FieldConfig["widget"] {
@@ -197,7 +176,7 @@ function normalizeModel(mo: Record<string, unknown>): ModelConfig {
   const searchFields = mo["searchFields"]
   return {
     name,
-    ...modelLabels(mo, name),
+    ...modelLabels(name, { label: nonEmptyString(mo["label"]), labelPlural: nonEmptyString(mo["labelPlural"]) }),
     tableName,
     apiPath: `/rest/v1/${tableName}`,
     ...modelOrder(mo),

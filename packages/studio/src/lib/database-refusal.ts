@@ -1,6 +1,6 @@
 import type { FieldConfig } from "../config.js"
 import { SQLSTATE, sqlstateInMessage, unquoteColumn } from "./database-error.js"
-import { countOf } from "./inflect.js"
+import { countOf } from "@supatype/shared/model-labels"
 import { foreignKeyColumn } from "./recordValues.js"
 import { escapeRegExp } from "./utils.js"
 import { widgetFor } from "./widget-input.js"
