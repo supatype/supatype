@@ -72,4 +72,5 @@ export const probeParts: AutoParts = {
   Th: probe("Th"),
   THead: probe("THead"),
   Tr: probe("Tr"),
+  WithheldValue: probe("WithheldValue"),
 }

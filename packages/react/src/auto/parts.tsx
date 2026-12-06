@@ -32,6 +32,7 @@ import {
   Th,
   THead,
   Tr,
+  WithheldValue,
 } from "@supatype/ui"
 
 /**
@@ -94,6 +95,7 @@ export interface AutoParts {
   Th: Part<typeof Th>
   THead: Part<typeof THead>
   Tr: Part<typeof Tr>
+  WithheldValue: Part<typeof WithheldValue>
 }
 
 /** The set the inputs and tables draw with when no provider says otherwise: the `@supatype/ui` parts. */
@@ -128,6 +130,7 @@ export const defaultAutoParts: AutoParts = {
   Th,
   THead,
   Tr,
+  WithheldValue,
 }
 
 const AutoPartsContext = React.createContext<AutoParts>(defaultAutoParts)
