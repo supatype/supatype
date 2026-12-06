@@ -1,0 +1,45 @@
+import { useState } from "react"
+import { useSupatype } from "../../../context.js"
+import { resolveStorageObjectPath, type StorageRef } from "../lib/storage-ref.js"
+
+/** The first file chosen, uploaded; the rest are ignored, as a file or image field holds one. */
+export const firstFileOf = (upload: (file: File) => Promise<void>) => (files: FileList): void => {
+  const file = files[0]
+  if (file) void upload(file)
+}
+
+/** A field's upload in progress, the way to start one, and why the last one failed. */
+export interface FieldUpload {
+  uploading: boolean
+  upload: (file: File) => Promise<void>
+  /** The storage server's own words for a refusal, or the network's; null while the last upload worked. */
+  problem: string | null
+}
+
+/**
+ * Uploads a file a field was given into `bucket`, inside `directory` (the field's name; empty for the
+ * bucket's top) with a timestamp so two files of one name do not collide, and hands `commit` the stored file. It runs as the signed-in
+ * person, so a bucket they may not write to refuses here. A refused or failed upload leaves the
+ * field as it was and says why in `problem`.
+ */
+export function useFieldUpload(target: { directory: string; bucket: string }, commit: (ref: StorageRef) => void): FieldUpload {
+  const client = useSupatype()
+  const [uploading, setUploading] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const upload = async (file: File): Promise<void> => {
+    const { directory, bucket } = target
+    setUploading(true)
+    setProblem(null)
+    try {
+      const path = resolveStorageObjectPath(directory, `${Date.now()}-${file.name}`)
+      const result = await client.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: true })
+      if (result.error) setProblem(result.error.message)
+      else commit({ bucket, path, mimeType: file.type, size: file.size })
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : "The upload failed")
+    } finally {
+      setUploading(false)
+    }
+  }
+  return { uploading, upload, problem }
+}

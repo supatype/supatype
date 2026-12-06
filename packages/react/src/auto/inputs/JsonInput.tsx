@@ -1,0 +1,50 @@
+import React, { useState, useCallback } from "react"
+import { type FieldInputProps, errorId, inputId, invalidProps } from "./contract.js"
+import { cn } from "./style.js"
+import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
+import { FieldError } from "./field-parts.js"
+
+/** Typed JSON read: its value (null for nothing typed), or why it is not JSON. */
+function readJson(text: string): { value: unknown } | { error: string } {
+  if (text.trim() === "") return { value: null }
+  try {
+    const value: unknown = JSON.parse(text)
+    return { value }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Invalid JSON" }
+  }
+}
+
+/** JSON edited as text, read when the editor leaves it; text that is not JSON is refused, not saved. */
+export function JsonInput(props: FieldInputProps): React.ReactElement {
+  const { config, value, onChange, readOnly, className, classNames } = props
+  const [parseError, setParseError] = useState<string | null>(null)
+  const initialText = value !== null && value !== undefined ? JSON.stringify(value, null, 2) : ""
+
+  const handleBlur = useCallback((text: string) => {
+    const read = readJson(text)
+    if ("error" in read) {
+      setParseError(read.error)
+      return
+    }
+    setParseError(null)
+    onChange(read.value)
+  }, [onChange])
+
+  return (
+    <div className={cn("flex flex-col", className)}>
+      <CodeEditorSlot
+        id={inputId(config)}
+        label={config.label}
+        value={initialText}
+        language="json"
+        readOnly={readOnly}
+        onBlur={handleBlur}
+        className={classNames?.control}
+        invalid={parseError !== null || props.error !== undefined}
+        describedBy={parseError !== null ? errorId(config) : invalidProps(props)["aria-describedby"]}
+      />
+      {parseError && <FieldError id={errorId(config)} className={classNames?.error}>{parseError}</FieldError>}
+    </div>
+  )
+}
