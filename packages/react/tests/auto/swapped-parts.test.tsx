@@ -2,8 +2,11 @@
 import React from "react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 import { InputPartsProvider } from "../../src/auto/inputs/parts.js"
-import { INPUT_CASES, editorReady, elementOfCase, rows } from "./all-inputs.js"
-import { isolateEachTest, showInput, until } from "./support.js"
+import { FileFieldInput } from "../../src/auto/inputs/FileFieldInput.js"
+import { RelationInput } from "../../src/auto/inputs/RelationInput.js"
+import { FieldInput } from "../../src/auto/inputs/FieldInput.js"
+import { INPUT_CASES, editorReady, elementOfCase, rows, type InputCase } from "./all-inputs.js"
+import { act, advance, click, isolateEachTest, showInput, until } from "./support.js"
 import { probeParts } from "./probe-parts.js"
 
 /**
@@ -20,23 +23,20 @@ beforeAll(() => {
   Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() })
 })
 
-/** The warning React gives a part that is handed a ref and does not forward it: the probes are bare, and say so once per part. */
-function ignoreRefWarnings(): void {
-  const log = console.error.bind(console)
-  vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
-    if (!String(args[0]).includes("cannot be given refs")) log(...args)
-  })
-}
+const NATIVE_CONTROLS = "button, input, select, textarea, label, img, a"
 
-const NATIVE_CONTROLS = "button, input, select, textarea"
+/** Drawings that put pictures, links, labels and small print on screen, which the cases at rest do not. */
+const ALSO: InputCase[] = [
+  { name: "ImageInput (a stored image)", props: { config: INPUT_CASES.find((c) => c.name === "ImageInput")?.props.config ?? (() => { throw new Error("no image case") })(), value: { bucket: "images", path: "a.png" } }, parts: ["Button"] },
+  { name: "FileFieldInput (a stored file)", props: { config: INPUT_CASES.find((c) => c.name === "FileFieldInput")?.props.config ?? (() => { throw new Error("no file case") })(), value: { bucket: "files", path: "a.pdf", size: 2048 } }, parts: ["Button"] },
+]
 
 describe("an input drawn with another set of parts", () => {
   it("covers all 22 inputs", () => {
     expect(new Set(INPUT_CASES.map((c) => c.name.replace(/ \(.*\)$/, ""))).size).toBe(22)
   })
 
-  it.each(INPUT_CASES)("draws $name only through the swapped parts", async (c) => {
-    ignoreRefWarnings()
+  it.each([...INPUT_CASES, ...ALSO])("draws $name only through the swapped parts", async (c) => {
     const { container } = await showInput(<InputPartsProvider parts={probeParts}>{elementOfCase(c)}</InputPartsProvider>, {
       parts: probeParts,
       ...(c.models !== undefined && { models: c.models }),
@@ -47,5 +47,36 @@ describe("an input drawn with another set of parts", () => {
     for (const part of c.parts) expect(drawn, `${part} was drawn by ${c.name}`).toContain(part)
     expect(Array.from(container.querySelectorAll(NATIVE_CONTROLS), (el) => el.tagName)).toEqual([])
     expect(container.querySelector("[data-part]")).toBeNull()
+  })
+
+  it("draws the wrapper's label, mark and message through the swapped parts too", async () => {
+    const config = { ...(INPUT_CASES[0]?.props.config ?? (() => { throw new Error("no case") })()), required: true, localized: true }
+    const { container } = await showInput(
+      <InputPartsProvider parts={probeParts}><FieldInput config={config} value="x" onChange={() => undefined} readOnly={false} error="Too short" /></InputPartsProvider>,
+      { parts: probeParts },
+    )
+    expect(Array.from(container.querySelectorAll(NATIVE_CONTROLS), (el) => el.tagName)).toEqual([])
+  })
+
+  it("hands the ref of the file input to the swapped part, so Choose file reaches it", async () => {
+    const c = INPUT_CASES.find((x) => x.name === "FileFieldInput")
+    if (c === undefined) throw new Error("no file case")
+    const { container } = await showInput(<FileFieldInput {...c.props} readOnly={false} onChange={() => undefined} />, { parts: probeParts })
+    const fileInput = container.querySelector("[data-swapped=FileInput]")
+    const choose = container.querySelector("[data-swapped=Button]")
+    if (!fileInput || !choose) throw new Error("the file input or its button was not drawn")
+    let clicked = 0
+    fileInput.addEventListener("click", () => { clicked += 1 })
+    await act(() => { if (choose instanceof HTMLElement) choose.click() })
+    expect(clicked).toBe(1)
+  })
+
+  it("hands the ref of the search box to the swapped part, so opening the picker focuses it", async () => {
+    const c = INPUT_CASES.find((x) => x.name === "RelationInput")
+    if (c === undefined) throw new Error("no relation case")
+    const { container } = await showInput(<RelationInput {...c.props} readOnly={false} onChange={() => undefined} />, { parts: probeParts, ...(c.models !== undefined && { models: c.models }), rules: [rows] })
+    await click(container.querySelector("[data-swapped=FieldFrame]") ?? container)
+    await advance(50)
+    expect(document.activeElement?.getAttribute("data-swapped")).toBe("Input")
   })
 })

@@ -1,7 +1,7 @@
 import React, { useRef } from "react"
 import { type FieldInputProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
-import { cn, tk } from "./style.js"
+import { cn } from "./style.js"
 import { parseStorageRef, type StorageRef } from "./lib/storage-ref.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
 import { FieldError } from "./field-parts.js"
@@ -14,11 +14,11 @@ function formatSize(bytes: number): string {
 
 /** The stored file: its name and size, and Remove unless read only. */
 function StoredFile({ file, onRemove, classNames }: { file: StorageRef; onRemove: (() => void) | null; classNames: FieldInputProps["classNames"] }): React.ReactElement {
-  const { Button } = useInputParts()
+  const { Button, Text } = useInputParts()
   return (
     <div className={cn("flex items-center gap-2", classNames?.item)}>
       <span className="text-[0.85rem] font-medium">{file.path.split("/").pop()}</span>
-      {file.size ? <span className={cn("text-xs", tk.textMutedForeground)}>({formatSize(file.size)})</span> : null}
+      {file.size ? <Text tone="muted" className="text-xs">({formatSize(file.size)})</Text> : null}
       {onRemove !== null && (
         <Button type="button" variant="secondary" size="xs" className={classNames?.button} onClick={onRemove}>
           Remove
@@ -43,7 +43,7 @@ export function FileFieldInput({ config, value, onChange, readOnly, className, c
       ) : (
         <DropZone className="p-4">
           {uploading ? (
-            <span>Uploading...</span>
+            <span>Uploading…</span>
           ) : (
             <Button type="button" variant="secondary" size="xs" className={classNames?.button} onClick={() => { fileRef.current?.click() }} disabled={readOnly}>
               Choose file

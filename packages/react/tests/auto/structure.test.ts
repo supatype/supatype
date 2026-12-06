@@ -3,7 +3,7 @@ import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
-/** What the inputs may import: nothing from the Studio app or a router, and `@supatype/ui` only through the two files that name the parts. */
+/** What the inputs may import: nothing from the Studio app or a router, and `@supatype/ui` only through the one file that names the parts. */
 
 const ROOT = fileURLToPath(new URL("../../src/auto", import.meta.url))
 
@@ -46,8 +46,19 @@ describe("the inputs' imports", () => {
     expect(offenders).toEqual([])
   })
 
-  it("take every part from @supatype/ui through parts.tsx and style.ts only", () => {
+  it("take every part from @supatype/ui through parts.tsx only", () => {
     const users = FILES.filter((file) => specifiersOf(file).some((s) => s === "@supatype/ui" || s.startsWith("@supatype/ui/")))
-    expect(users.map((f) => relative(ROOT, f).replaceAll("\\", "/")).sort()).toEqual(["inputs/parts.tsx", "inputs/style.ts"])
+    expect(users.map((f) => relative(ROOT, f).replaceAll("\\", "/")).sort()).toEqual(["inputs/parts.tsx"])
+  })
+
+  it("use no colour token: every colour comes from a part", () => {
+    const withoutComments = (file: string): string => readFileSync(file, "utf8").replace(/\/\/.*$/gm, "")
+    const offenders = FILES.filter((file) => /\btk\b/.test(withoutComments(file))).map((f) => relative(ROOT, f).replaceAll("\\", "/"))
+    expect(offenders).toEqual([])
+  })
+
+  it("add no listeners to the document of their own: dismissing a panel is the Popover part's job", () => {
+    const offenders = FILES.filter((file) => /document.addEventListener/.test(readFileSync(file, "utf8"))).map((f) => relative(ROOT, f).replaceAll("\\", "/"))
+    expect(offenders).toEqual([])
   })
 })

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react"
 import { useSupatype } from "../../context.js"
 import { type FieldInputProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
-import { cn, tk } from "./style.js"
+import { cn } from "./style.js"
 import { BucketPickerModal } from "./BucketPicker.js"
 import { FieldError } from "./field-parts.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
@@ -47,7 +47,7 @@ function useStoragePreview(client: StorageHolder, ref: StorageRef | null): strin
   return blob ?? publicUrl(client, { bucket, path })
 }
 
-const THUMB = cn("h-[60px] w-[60px] rounded-md border object-cover sm:h-20 sm:w-20", tk.borderBorder)
+const THUMB = "h-[60px] w-[60px] rounded-md object-cover sm:h-20 sm:w-20"
 
 /** What the image controls do: open the picker, choose a file to upload, and clear the image. */
 interface ImageActions {
@@ -56,16 +56,33 @@ interface ImageActions {
   remove: () => void
 }
 
-/** This locale's image, with Replace and Remove. */
-function ImagePreview({ url, actions, readOnly, buttonClassName }: { url: string; actions: ImageActions; readOnly: boolean; buttonClassName: string | undefined }): React.ReactElement {
+/** What the field shows: this locale's image, else the default locale's, else the drop zone. */
+interface ImageView {
+  ownUrl: string | null
+  fallbackUrl: string | null
+  hint: string
+  uploading: boolean
+  over: boolean
+  readOnly: boolean
+  buttonClassName: string | undefined
+}
+
+/** The same small secondary button every image control is. */
+function SmallButton({ view, onClick, disabled, children }: { view: ImageView; onClick: () => void; disabled?: boolean; children: React.ReactNode }): React.ReactElement {
   const { Button } = useInputParts()
+  return <Button type="button" variant="secondary" size="xs" className={view.buttonClassName} onClick={onClick} {...(disabled !== undefined && { disabled })}>{children}</Button>
+}
+
+/** This locale's image, with Replace and Remove. */
+function ImagePreview({ url, view, actions }: { url: string; view: ImageView; actions: ImageActions }): React.ReactElement {
+  const { Image } = useInputParts()
   return (
     <div className="flex items-center gap-3">
-      <img src={url} alt="" className={THUMB} />
-      {!readOnly && (
+      <Image src={url} alt="" className={THUMB} />
+      {!view.readOnly && (
         <div className="flex flex-col gap-1.5">
-          <Button type="button" variant="secondary" size="xs" className={buttonClassName} onClick={actions.pick}>Replace</Button>
-          <Button type="button" variant="secondary" size="xs" className={buttonClassName} onClick={actions.remove}>Remove</Button>
+          <SmallButton view={view} onClick={actions.pick}>Replace</SmallButton>
+          <SmallButton view={view} onClick={actions.remove}>Remove</SmallButton>
         </div>
       )}
     </div>
@@ -73,17 +90,17 @@ function ImagePreview({ url, actions, readOnly, buttonClassName }: { url: string
 }
 
 /** The default locale's image, faded, shown while this locale has none of its own. */
-function FallbackPreview({ url, hint, actions, readOnly, buttonClassName }: { url: string; hint: string; actions: ImageActions; readOnly: boolean; buttonClassName: string | undefined }): React.ReactElement {
-  const { Button } = useInputParts()
+function FallbackPreview({ url, view, actions }: { url: string; view: ImageView; actions: ImageActions }): React.ReactElement {
+  const { Image, Text } = useInputParts()
   return (
     <div className="flex items-center gap-3 opacity-85">
-      <img src={url} alt="" className={cn(THUMB, "opacity-55")} />
+      <Image src={url} alt="" className={cn(THUMB, "opacity-55")} />
       <div className="flex flex-col gap-2">
-        <span className={cn("max-w-56 text-[0.8rem]", tk.textMutedForeground)}>{hint}</span>
-        {!readOnly && (
+        <Text tone="muted" className="max-w-56 text-[0.8rem]">{view.hint}</Text>
+        {!view.readOnly && (
           <div className="flex flex-col gap-1.5">
-            <Button type="button" variant="secondary" size="xs" className={buttonClassName} onClick={actions.choose}>Upload for this locale</Button>
-            <Button type="button" variant="secondary" size="xs" className={buttonClassName} onClick={actions.pick}>Select from bucket</Button>
+            <SmallButton view={view} onClick={actions.choose}>Upload for this locale</SmallButton>
+            <SmallButton view={view} onClick={actions.pick}>Select from bucket</SmallButton>
           </div>
         )}
       </div>
@@ -92,14 +109,13 @@ function FallbackPreview({ url, hint, actions, readOnly, buttonClassName }: { ur
 }
 
 /** No image yet: drop one here, upload one, or pick one from the bucket. */
-function UploadPrompt({ uploading, actions, readOnly, buttonClassName }: { uploading: boolean; actions: ImageActions; readOnly: boolean; buttonClassName: string | undefined }): React.ReactElement {
-  const { Button } = useInputParts()
-  if (uploading) return <span>Uploading…</span>
+function UploadPrompt({ view, actions }: { view: ImageView; actions: ImageActions }): React.ReactElement {
+  if (view.uploading) return <span>Uploading…</span>
   return (
     <>
       <span>Drag an image here, or</span>
-      <Button type="button" variant="secondary" size="xs" className={buttonClassName} onClick={actions.choose} disabled={readOnly}>Upload</Button>
-      <Button type="button" variant="secondary" size="xs" className={buttonClassName} onClick={actions.pick} disabled={readOnly}>Select from bucket</Button>
+      <SmallButton view={view} onClick={actions.choose} disabled={view.readOnly}>Upload</SmallButton>
+      <SmallButton view={view} onClick={actions.pick} disabled={view.readOnly}>Select from bucket</SmallButton>
     </>
   )
 }
@@ -138,32 +154,20 @@ function useLocaleImage(props: FieldInputProps, bucket: string): { own: StorageR
   }
 }
 
-/** What the field shows: this locale's image, else the default locale's, else the drop zone. */
-interface ImageView {
-  ownUrl: string | null
-  fallbackUrl: string | null
-  hint: string
-  uploading: boolean
-  over: boolean
-  readOnly: boolean
-  buttonClassName: string | undefined
-}
-
 function ImageBody({ view, actions, fileInput }: { view: ImageView; actions: ImageActions; fileInput: React.ReactNode }): React.ReactElement {
   const { DropZone } = useInputParts()
-  const { readOnly, buttonClassName } = view
-  if (view.ownUrl !== null) return <ImagePreview url={view.ownUrl} actions={actions} readOnly={readOnly} buttonClassName={buttonClassName} />
+  if (view.ownUrl !== null) return <ImagePreview url={view.ownUrl} view={view} actions={actions} />
   if (view.fallbackUrl !== null) {
     return (
       <>
-        <FallbackPreview url={view.fallbackUrl} hint={view.hint} actions={actions} readOnly={readOnly} buttonClassName={buttonClassName} />
+        <FallbackPreview url={view.fallbackUrl} view={view} actions={actions} />
         {fileInput}
       </>
     )
   }
   return (
     <DropZone active={view.over}>
-      <UploadPrompt uploading={view.uploading} actions={actions} readOnly={readOnly} buttonClassName={buttonClassName} />
+      <UploadPrompt view={view} actions={actions} />
       {fileInput}
     </DropZone>
   )
@@ -184,7 +188,7 @@ export function ImageInput(props: FieldInputProps): React.ReactElement {
   const drop = useImageDrop(readOnly, upload)
   const actions: ImageActions = { pick: () => { setPickerOpen(true) }, choose: () => { fileRef.current?.click() }, remove: () => { commit(null) } }
   const hint = localePlaceholder ?? `Showing ${defaultLocale} version, upload to override`
-  const view = { ownUrl: own ? ownUrl : null, fallbackUrl: fallback ? fallbackUrl : null, hint, uploading, over: drop.over, readOnly, buttonClassName: classNames?.button }
+  const view: ImageView = { ownUrl, fallbackUrl, hint, uploading, over: drop.over, readOnly, buttonClassName: classNames?.button }
 
   return (
     <div className={className}>

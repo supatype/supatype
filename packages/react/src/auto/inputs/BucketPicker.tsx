@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react"
 import type { StorageListEntry } from "@supatype/client"
 import { useSupatype } from "../../context.js"
 import { useInputParts } from "./parts.js"
-import { cn, tk } from "./style.js"
+import { cn } from "./style.js"
 import { listedOfTotal, useStorageList, type StorageListing } from "./hooks/use-storage-list.js"
 import { useDebouncedValue } from "./hooks/use-debounced-value.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
@@ -31,19 +31,24 @@ interface PickerPlace {
   setPrefix: (prefix: string) => void
 }
 
-const SECTION_LABEL = cn("mb-1.5 text-[0.7rem] font-semibold uppercase tracking-wider", tk.textMutedForeground)
-const PICKER_NOTE = cn("py-8 text-center text-sm", tk.textMutedForeground)
+const SECTION_LABEL = "mb-1.5 text-[0.7rem] font-semibold uppercase tracking-wider"
+
+/** A line of muted small print: a section heading, a note, a count. */
+function Note({ children, className }: { children: React.ReactNode; className: string }): React.ReactElement {
+  const { Text } = useInputParts()
+  return <Text as="div" tone="muted" className={className}>{children}</Text>
+}
 
 /** The bucket, then each folder down to this one, every one a link back up to it. */
 function PickerCrumbs({ place }: { place: PickerPlace }): React.ReactElement {
-  const { TextLink } = useInputParts()
+  const { Text, TextLink } = useInputParts()
   const parts = place.prefix ? place.prefix.split("/") : []
   return (
     <nav aria-label="Folder path" className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-[0.85rem]">
       <TextLink onClick={() => place.setPrefix("")}>{place.bucket}</TextLink>
       {parts.map((crumb, i) => (
         <React.Fragment key={i}>
-          <span className={tk.textMutedForeground}>/</span>
+          <Text tone="muted">/</Text>
           <TextLink onClick={() => place.setPrefix(parts.slice(0, i + 1).join("/"))}>{crumb}</TextLink>
         </React.Fragment>
       ))}
@@ -58,10 +63,10 @@ function PickerFolders({ folders, place }: { folders: StorageListEntry[]; place:
   const open = (name: string): void => place.setPrefix(place.prefix ? `${place.prefix}/${name}` : name)
   return (
     <>
-      <div className={SECTION_LABEL}>Folders</div>
+      <Note className={SECTION_LABEL}>Folders</Note>
       <div className="mb-4 flex flex-col gap-1">
         {folders.map((f) => (
-          <ListButton key={f.name} className={cn("border", tk.borderBorder, tk.textForeground)} onClick={() => open(f.name)}>
+          <ListButton key={f.name} className="border" onClick={() => open(f.name)}>
             <IconFolder />
             <span>{f.name}</span>
           </ListButton>
@@ -74,17 +79,17 @@ function PickerFolders({ folders, place }: { folders: StorageListEntry[]; place:
 /** The images in this folder as thumbnails, each picking itself. */
 function PickerImages({ images, place, onSelect }: { images: StorageListEntry[]; place: PickerPlace; onSelect: (ref: StorageRef) => void }): React.ReactElement | null {
   const client = useSupatype()
-  const { ListButton } = useInputParts()
+  const { Image, ListButton } = useInputParts()
   if (images.length === 0) return null
   return (
     <>
-      <div className={SECTION_LABEL}>Images</div>
+      <Note className={SECTION_LABEL}>Images</Note>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2">
         {images.map((f) => {
           const path = resolveStorageObjectPath(place.prefix, f.name)
           return (
             <ListButton key={f.name} title={f.name} className="flex-col p-1.5 text-center" onClick={() => onSelect({ bucket: place.bucket, path })}>
-              <img src={client.storage.from(place.bucket).getPublicUrl(path).data.publicUrl} alt={f.name} className={cn("h-[90px] w-[90px] rounded border object-cover", tk.borderBorder)} />
+              <Image src={client.storage.from(place.bucket).getPublicUrl(path).data.publicUrl} alt={f.name} className="h-[90px] w-[90px] rounded object-cover" />
               <span className="line-clamp-2 max-w-[100px] break-all text-[0.7rem]">{f.name}</span>
             </ListButton>
           )
@@ -96,16 +101,16 @@ function PickerImages({ images, place, onSelect }: { images: StorageListEntry[];
 
 /** This folder's contents: its folders, its images, and how many other files it holds. */
 function PickerContents({ items, place, onSelect }: { items: StorageListEntry[]; place: PickerPlace; onSelect: (ref: StorageRef) => void }): React.ReactElement {
-  if (items.length === 0) return <div className={PICKER_NOTE}>No files here yet. Upload one to get started.</div>
+  if (items.length === 0) return <Note className="py-8 text-center text-sm">No files here yet. Upload one to get started.</Note>
   const others = items.filter((f) => !isFolder(f) && !isImageFile(f)).length
   return (
     <>
       <PickerFolders folders={items.filter(isFolder)} place={place} />
       <PickerImages images={items.filter(isImageFile)} place={place} onSelect={onSelect} />
       {others > 0 && (
-        <div className={cn("mt-2 text-center text-xs", tk.textMutedForeground)}>
+        <Note className="mt-2 text-center text-xs">
           {others} non-image file{others !== 1 ? "s" : ""} not shown.
-        </div>
+        </Note>
       )}
     </>
   )
@@ -115,14 +120,14 @@ function PickerContents({ items, place, onSelect }: { items: StorageListEntry[];
 function PickerPaging({ listing }: { listing: StorageListing }): React.ReactElement {
   const { Button } = useInputParts()
   return (
-    <div className={cn(SECTION_LABEL, "mt-3 flex items-center gap-2")}>
+    <Note className={cn(SECTION_LABEL, "mt-3 flex items-center gap-2")}>
       {listedOfTotal(listing)}
       {listing.more ? (
         <Button type="button" variant="secondary" size="xs" onClick={listing.loadMore} disabled={listing.loadingMore}>
           Load more
         </Button>
       ) : null}
-    </div>
+    </Note>
   )
 }
 
@@ -134,11 +139,11 @@ interface PickerOutcome {
 
 /** The picker's top row: where it is, Upload new (waiting while the folder loads), and Close. */
 function PickerHeader({ place, outcome, loading }: { place: PickerPlace; outcome: PickerOutcome; loading: boolean }): React.ReactElement {
-  const { Button, FileInput, IconButton } = useInputParts()
+  const { Button, FileInput, IconButton, Surface } = useInputParts()
   const fileRef = useRef<HTMLInputElement>(null)
   const { uploading, upload, problem } = useFieldUpload({ directory: place.prefix, bucket: place.bucket }, outcome.onSelect)
   return (
-    <div className={cn("shrink-0 border-b px-4 py-3", tk.borderBorder)}>
+    <Surface edge="bottom" className="shrink-0 px-4 py-3">
       <div className="flex items-center gap-3">
         <PickerCrumbs place={place} />
         <div className="flex shrink-0 items-center gap-2">
@@ -150,7 +155,7 @@ function PickerHeader({ place, outcome, loading }: { place: PickerPlace; outcome
         <FileInput ref={fileRef} accept="image/*" aria-label="Upload new image" onFiles={firstFileOf(upload)} />
       </div>
       {problem !== null && <FieldError>{problem}</FieldError>}
-    </div>
+    </Surface>
   )
 }
 
@@ -177,7 +182,7 @@ export function BucketPickerModal({ bucket, onSelect, onClose }: { bucket: strin
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {listing.error !== null && <FieldError>{listing.error}</FieldError>}
-        {listing.loading ? <div className={PICKER_NOTE}>Loading…</div> : <PickerContents items={items} place={place} onSelect={onSelect} />}
+        {listing.loading ? <Note className="py-8 text-center text-sm">Loading…</Note> : <PickerContents items={items} place={place} onSelect={onSelect} />}
         {!listing.loading ? <PickerPaging listing={listing} /> : null}
       </div>
     </Modal>

@@ -1,6 +1,7 @@
 import React from "react"
 import { type FieldInputProps, type InputClassNames, errorId, inputId } from "./contract.js"
-import { cn, tk } from "./style.js"
+import { cn } from "./style.js"
+import { useInputParts } from "./parts.js"
 import { IconLanguages } from "./icons.js"
 import { FieldError } from "./field-parts.js"
 import { BlocksInput } from "./BlocksInput.js"
@@ -47,19 +48,17 @@ export interface FieldInputWrapperProps extends Omit<FieldInputProps, "className
 
 /** The field's name above it, starred when required and marked when translated. */
 function FieldLabel({ config, meta, className }: { config: FieldInputProps["config"]; meta: boolean; className: string | undefined }): React.ReactElement {
+  const { Label, Text } = useInputParts()
   return (
-    <label
-      htmlFor={inputId(config)}
-      className={cn("mb-1 block", meta ? cn("text-[0.7rem] font-medium uppercase tracking-wide", tk.textMutedForeground) : cn("text-[0.8rem] font-semibold", tk.textForeground), className)}
-    >
+    <Label htmlFor={inputId(config)} tone={meta ? "muted" : "default"} className={cn("mb-1 block", meta ? "text-[0.7rem] font-medium uppercase tracking-wide" : "text-[0.8rem] font-semibold", className)}>
       {config.label}
-      {config.required && <span className={tk.textDestructiveText} aria-label="required"> *</span>}
+      {config.required && <Text tone="error" aria-label="required"> *</Text>}
       {config.localized && (
-        <span className={cn("ml-1 inline-flex align-middle", tk.textPrimaryText)} title="This field is translated" aria-label="Translated field">
+        <Text tone="accent" className="ml-1 inline-flex align-middle" title="This field is translated" aria-label="Translated field">
           <IconLanguages />
-        </span>
+        </Text>
       )}
-    </label>
+    </Label>
   )
 }
 

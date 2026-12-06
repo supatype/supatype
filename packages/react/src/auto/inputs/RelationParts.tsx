@@ -1,6 +1,7 @@
 import React, { useId } from "react"
 import { useInputParts } from "./parts.js"
-import { cn, tk } from "./style.js"
+import { cn } from "./style.js"
+import { FieldError } from "./field-parts.js"
 import { IconCheck, IconChevronDown, IconEye, IconX } from "./icons.js"
 import { truncateId, type RelationDisplay, type RelationOption } from "./lib/relation-data.js"
 import type { PickerState, RelationOptions, RelationTarget } from "./relation-state.js"
@@ -10,12 +11,13 @@ const ELLIPSIS = "overflow-hidden text-ellipsis whitespace-nowrap leading-tight"
 
 /** A record's label, and the line under it when it has one. */
 export function ChipText({ display, loading = false }: { display: RelationDisplay; loading?: boolean }): React.ReactElement {
+  const { Text } = useInputParts()
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-px">
-      <span className={cn(ELLIPSIS, "text-[0.85rem]", loading ? cn("italic", tk.textMutedForeground) : tk.textForeground)}>
+      <Text tone={loading ? "muted" : "default"} className={cn(ELLIPSIS, "text-[0.85rem]", loading && "italic")}>
         {loading ? "Loading…" : display.label}
-      </span>
-      {!loading && display.sublabel && <span className={cn(ELLIPSIS, "text-[0.72rem]", tk.textMutedForeground)}>{display.sublabel}</span>}
+      </Text>
+      {!loading && display.sublabel && <Text tone="muted" className={cn(ELLIPSIS, "text-[0.72rem]")}>{display.sublabel}</Text>}
     </span>
   )
 }
@@ -35,17 +37,17 @@ export function RelationChip({ display, loading }: { display: RelationDisplay; l
  * record's name rather than its avatar initials and truncated key as well.
  */
 function RelationOptionRow({ opt, selected, onSelect }: { opt: RelationOption; selected: boolean; onSelect: () => void }): React.ReactElement {
-  const { Avatar, ListButton } = useInputParts()
+  const { Avatar, ListButton, Text } = useInputParts()
   const labelId = `${useId()}-label`
   return (
-    <ListButton role="option" aria-selected={selected} aria-labelledby={labelId} className={cn("px-2 py-1.5 text-[0.8rem]", tk.textForeground, selected && cn("font-normal", tk.bgPrimary10))} onClick={onSelect}>
+    <ListButton role="option" aria-selected={selected} aria-labelledby={labelId} selected={selected} className="px-2 py-1.5 text-[0.8rem]" onClick={onSelect}>
       <Avatar initials={opt.initials} size="sm" />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span id={labelId} className={ELLIPSIS}>{opt.label}</span>
-        {opt.sublabel && <span className={cn(ELLIPSIS, "text-[0.72rem]", tk.textMutedForeground)}>{opt.sublabel}</span>}
+        {opt.sublabel && <Text tone="muted" className={cn(ELLIPSIS, "text-[0.72rem]")}>{opt.sublabel}</Text>}
       </span>
-      <span className={cn("shrink-0 font-mono text-[0.7rem]", tk.textMutedForeground)}>{truncateId(opt.id)}</span>
-      {selected && <span className={cn("shrink-0", tk.textPrimaryText)}><IconCheck /></span>}
+      <Text tone="muted" className="shrink-0 font-mono text-[0.7rem]">{truncateId(opt.id)}</Text>
+      {selected && <Text tone="accent" className="shrink-0"><IconCheck /></Text>}
     </ListButton>
   )
 }
@@ -71,11 +73,12 @@ export interface PickerField {
 
 /** The note shown in place of the options: still loading, refused, or empty. */
 function OptionsNote({ list, term }: { list: RelationOptions; term: string }): React.ReactElement | null {
-  const note = cn("p-2 text-center text-[0.8rem]", tk.textMutedForeground)
-  if (list.loading) return <div className={note}>Searching…</div>
-  if (list.error !== null) return <div role="alert" className={cn("p-2 text-center text-[0.8rem]", tk.textDestructiveText)}>{list.error}</div>
+  const { Text } = useInputParts()
+  const look = "p-2 text-center text-[0.8rem]"
+  if (list.loading) return <Text as="div" tone="muted" className={look}>Searching…</Text>
+  if (list.error !== null) return <FieldError as="div" className={look}>{list.error}</FieldError>
   if (list.options.length > 0) return null
-  return <div className={note}>{term ? `No results for "${term}"` : "No records found"}</div>
+  return <Text as="div" tone="muted" className={look}>{term ? `No results for "${term}"` : "No records found"}</Text>
 }
 
 /** The options, the search above them unless the trigger is the search, and Load more. */
@@ -83,7 +86,7 @@ export function RelationDropdown({ field, picker, list, inlineSearch }: { field:
   const { Input, ListButton, Popover } = useInputParts()
   const { label, target, selection } = field
   return (
-    <Popover>
+    <Popover onDismiss={picker.closePicker} returnFocus={picker.triggerRef} focusOnOpen={picker.searchRef}>
       {!inlineSearch && (
         <div className="mb-1.5">
           <Input ref={picker.searchRef} type="search" className={field.classNames?.control} aria-label={`Search ${label}`} placeholder={target.searchPlaceholder} value={picker.term} onChange={(e) => picker.setTerm(e.target.value)} autoComplete="off" />
@@ -120,22 +123,22 @@ export function PickedActions({ id, field, single }: { id: string; field: Picker
 
 /** A many-relation: the picked records as tags, and Add… to open the picker under them. */
 export function MultiRelation({ field, picker, list }: { field: PickerField; picker: PickerState; list: RelationOptions }): React.ReactElement {
-  const { Button } = useInputParts()
+  const { Button, Surface, Text } = useInputParts()
   const { selection, readOnly } = field
   return (
     <>
       <div className="flex min-h-7 flex-wrap items-center gap-1.5">
         {selection.ids.length > 0 ? selection.ids.map((id) => (
-          <span key={id} className={cn("inline-flex max-w-80 items-center gap-1.5 rounded-lg border py-1 pl-2 pr-1.5 text-[0.8rem]", tk.borderBorder, tk.bgSecondary, tk.textForeground, field.classNames?.item)}>
+          <Surface as="span" tone="raised" edge="all" key={id} className={cn("inline-flex max-w-80 items-center gap-1.5 rounded-lg py-1 pl-2 pr-1.5 text-[0.8rem]", field.classNames?.item)}>
             <RelationChip display={selection.displayFor(id)} loading={selection.resolving.has(id)} />
             <PickedActions id={id} field={field} single={false} />
-          </span>
+          </Surface>
         )) : (
-          <span className={cn("text-[0.8rem]", tk.textMutedForeground)}>None selected</span>
+          <Text tone="muted" className="text-[0.8rem]">None selected</Text>
         )}
       </div>
       {!readOnly && (
-        <div className="relative" ref={picker.pickerRef} onKeyDown={picker.onKeyDown}>
+        <div className="relative">
           <Button type="button" variant="secondary" size="xs" className={field.classNames?.button} ref={(el: HTMLButtonElement | null) => { picker.triggerRef.current = el }} onClick={() => picker.open ? picker.closePicker() : picker.openPicker()}>
             {picker.open ? "Close" : "Add…"}
           </Button>
@@ -150,7 +153,7 @@ export function MultiRelation({ field, picker, list }: { field: PickerField; pic
 function OpenTrigger({ field, picker }: { field: PickerField; picker: PickerState }): React.ReactElement {
   const { FieldFrame, IconButton, Input } = useInputParts()
   return (
-    <FieldFrame className={cn("min-h-9 py-1 pl-3 pr-2 ring-2", tk.borderRing, tk.ringRing20)}>
+    <FieldFrame active className="min-h-9 py-1 pl-3 pr-2">
       <div className="min-w-0 flex-1">
         <Input ref={picker.searchRef} type="search" className={cn("h-auto border-0 bg-transparent p-0 focus:ring-0", field.classNames?.control)} placeholder={field.target.searchPlaceholder} value={picker.term} onChange={(e) => picker.setTerm(e.target.value)} autoComplete="off" aria-label={field.label} />
       </div>
@@ -161,11 +164,11 @@ function OpenTrigger({ field, picker }: { field: PickerField; picker: PickerStat
 
 /** The picked record as a link that views it, or the search prompt while nothing is picked. */
 function PickedValue({ target, selection }: { target: RelationTarget; selection: Selection }): React.ReactElement {
-  const { TextLink } = useInputParts()
+  const { Text, TextLink } = useInputParts()
   const picked = selection.ids[0]
-  if (!picked) return <span className={cn("flex-1 text-[0.85rem]", tk.textMutedForeground)}>{target.searchPlaceholder}</span>
+  if (!picked) return <Text tone="muted" className="flex-1 text-[0.85rem]">{target.searchPlaceholder}</Text>
   return (
-    <TextLink tone="muted" title="View record" className={cn("min-w-0 flex-1", tk.textForeground, tk.hoverTextForeground)} onClick={(e) => { e.stopPropagation(); selection.view(picked) }}>
+    <TextLink tone="muted" title="View record" className="min-w-0 flex-1" onClick={(e) => { e.stopPropagation(); selection.view(picked) }}>
       <RelationChip display={selection.displayFor(picked)} loading={selection.resolving.has(picked)} />
     </TextLink>
   )
@@ -189,7 +192,7 @@ function comboboxProps(picker: PickerState, readOnly: boolean): Pick<React.HTMLA
 
 /** The closed single picker: the picked record (or a prompt), its actions, and a click to open. */
 function ClosedTrigger({ field, picker }: { field: PickerField; picker: PickerState }): React.ReactElement {
-  const { FieldFrame } = useInputParts()
+  const { FieldFrame, Text } = useInputParts()
   const { target, selection, readOnly } = field
   const picked = selection.ids[0]
   return (
@@ -201,7 +204,7 @@ function ClosedTrigger({ field, picker }: { field: PickerField; picker: PickerSt
       <PickedValue target={target} selection={selection} />
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
         {picked && <PickedActions id={picked} field={field} single />}
-        {!readOnly && <span className={tk.textMutedForeground}><IconChevronDown size={12} /></span>}
+        {!readOnly && <Text tone="muted"><IconChevronDown size={12} /></Text>}
       </div>
     </FieldFrame>
   )
@@ -210,7 +213,7 @@ function ClosedTrigger({ field, picker }: { field: PickerField; picker: PickerSt
 /** A single relation: a combobox that shows the picked record and turns into a search when opened. */
 export function SingleRelation({ field, picker, list }: { field: PickerField; picker: PickerState; list: RelationOptions }): React.ReactElement {
   return (
-    <div className="relative w-full" ref={picker.pickerRef} onKeyDown={picker.onKeyDown}>
+    <div className="relative w-full">
       {picker.open && !field.readOnly ? (
         <>
           <OpenTrigger field={field} picker={picker} />

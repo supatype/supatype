@@ -1,5 +1,5 @@
 import React from "react"
-import { cn, tk } from "./style.js"
+import { cn } from "./style.js"
 import { useInputParts } from "./parts.js"
 import { IconRefresh } from "./icons.js"
 
@@ -11,24 +11,23 @@ import { IconRefresh } from "./icons.js"
 
 /** "12 / 80": how much of a field's length limit the value uses, under the field at its right. */
 export function CharCount({ length, max, className }: { length: number; max: number; className?: string | undefined }): React.ReactElement {
-  return (
-    <span className={cn("mt-1 block text-right text-[0.7rem]", tk.textMutedForeground, className)}>
-      {length} / {max}
-    </span>
-  )
+  const { Text } = useInputParts()
+  return <Text tone="muted" className={cn("mt-1 block text-right text-[0.7rem]", className)}>{length} / {max}</Text>
 }
 
 /** A line under a field saying what its value means. */
 export function FieldHint({ children, className }: { children: React.ReactNode; className?: string | undefined }): React.ReactElement {
-  return <p className={cn("mt-1 text-xs", tk.textMutedForeground, className)}>{children}</p>
+  const { Text } = useInputParts()
+  return <Text as="p" tone="muted" className={cn("mt-1 text-xs", className)}>{children}</Text>
 }
 
 /** Why a field's value was refused, under it, announced as it appears. `id` is what the control names. */
-export function FieldError({ id, children, className }: { id?: string | undefined; children: React.ReactNode; className?: string | undefined }): React.ReactElement {
+export function FieldError({ id, as = "p", children, className }: { id?: string | undefined; as?: "p" | "div"; children: React.ReactNode; className?: string | undefined }): React.ReactElement {
+  const { Text } = useInputParts()
   return (
-    <p className={cn("mt-1 text-xs", tk.textDestructiveText, className)} role="alert" {...(id !== undefined && { id })}>
+    <Text as={as} tone="error" className={cn("mt-1 text-xs", className)} role="alert" {...(id !== undefined && { id })}>
       {children}
-    </p>
+    </Text>
   )
 }
 

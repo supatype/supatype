@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, type Dispatch, type KeyboardEvent, type RefObject, type SetStateAction } from "react"
+import { useState, useEffect, useCallback, useRef, type Dispatch, type RefObject, type SetStateAction } from "react"
 import type { AnyDatabase } from "@supatype/client"
 import { useSupatype } from "../../context.js"
 import type { InputFieldConfig } from "./contract.js"
@@ -97,20 +97,26 @@ export function useRelationOptions(target: RelationTarget, search: { open: boole
   const [options, setOptions] = useState<RelationOption[]>([])
   const [at, setAt] = useState<{ page: number; more: boolean; error: string | null }>({ page: 0, more: false, error: null })
   const [loading, setLoading] = useState(false)
+  const newest = useRef(0)
+  const paging = useRef(false)
   const { source } = target
 
   /** Page `page` of the options matching `term`: the first replaces the list, later ones extend it. */
   const fetchOptions = useCallback(async (term: string, page: number) => {
     if (!source.table) return
+    // Answers can arrive out of order; only the newest request's answer is kept.
+    const request = ++newest.current
     // Only a new search blanks the list; loading more keeps what is shown.
     if (page === 0) setLoading(true)
+    else paging.current = true
     try {
       const next = await recordOptions(client, source, term, page)
+      if (request !== newest.current) return
       setOptions((prev) => (page === 0 ? next.items : [...prev, ...next.items]))
       setAt({ page, more: next.more, error: next.error })
       mergeDisplay(Object.fromEntries(next.items.map((o) => [o.id, { label: o.label, initials: o.initials }])))
     } finally {
-      setLoading(false)
+      if (request === newest.current) { setLoading(false); paging.current = false }
     }
   }, [client, source.table, source.displayField, source.idKey, source.orderKey, mergeDisplay])
 
@@ -120,7 +126,7 @@ export function useRelationOptions(target: RelationTarget, search: { open: boole
     return () => clearTimeout(t)
   }, [search.open, search.term, fetchOptions])
 
-  return { options, more: at.more, loading, error: at.error, loadMore: () => { void fetchOptions(search.term, at.page + 1) } }
+  return { options, more: at.more, loading, error: at.error, loadMore: () => { if (!paging.current) void fetchOptions(search.term, at.page + 1) } }
 }
 
 /** The label a picked id shows before, and instead of, a record that could not be read. */
@@ -128,62 +134,24 @@ export function fallbackDisplay(id: string, resolving: boolean): RelationDisplay
   return resolving ? { label: "Loading…", initials: "…" } : { label: truncateId(id), initials: "?" }
 }
 
-/** Whether the picker is open, what is typed in its search, and the elements it moves focus between. */
+/** Whether the picker is open, what is typed in its search, and the elements focus moves between. */
 export interface PickerState {
   open: boolean
   term: string
   setTerm: (term: string) => void
   openPicker: () => void
   closePicker: () => void
-  pickerRef: RefObject<HTMLDivElement | null>
   searchRef: RefObject<HTMLInputElement | null>
   triggerRef: RefObject<HTMLElement | null>
-  /** Escape closes the picker and puts focus back on what opened it. */
-  onKeyDown: (e: KeyboardEvent) => void
 }
 
-/** Focuses the search as the picker opens, and the trigger after Escape closes it. */
-function usePickerFocus(open: boolean, refs: { searchRef: RefObject<HTMLInputElement | null>; triggerRef: RefObject<HTMLElement | null> }, returnFocus: RefObject<boolean>): void {
-  useEffect(() => {
-    if (open) {
-      setTimeout(() => refs.searchRef.current?.focus(), 40)
-    } else if (returnFocus.current) {
-      returnFocus.current = false
-      refs.triggerRef.current?.focus()
-    }
-  }, [open])
-}
-
-/** Closes the picker on a mouse press anywhere outside it. */
-function useClickAway(open: boolean, pickerRef: RefObject<HTMLDivElement | null>, close: () => void): void {
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent): void => {
-      const clicked = e.target
-      if (pickerRef.current && !(clicked instanceof Node && pickerRef.current.contains(clicked))) close()
-    }
-    document.addEventListener("mousedown", onDown)
-    return () => document.removeEventListener("mousedown", onDown)
-  }, [open])
-}
-
+/** Open or closed, with the search text: dismissing and focus belong to the Popover part, which is handed the refs. */
 export function usePicker(readOnly: boolean): PickerState {
   const [open, setOpen] = useState(false)
   const [term, setTerm] = useState("")
-  const pickerRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const triggerRef = useRef<HTMLElement>(null)
-  const returnFocus = useRef(false)
   const closePicker = (): void => { setOpen(false); setTerm("") }
   const openPicker = (): void => { if (!readOnly) { setOpen(true); setTerm("") } }
-  usePickerFocus(open, { searchRef, triggerRef }, returnFocus)
-  useClickAway(open, pickerRef, closePicker)
-  const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key !== "Escape" || !open) return
-    e.preventDefault()
-    e.stopPropagation()
-    returnFocus.current = true
-    closePicker()
-  }
-  return { open, term, setTerm, openPicker, closePicker, pickerRef, searchRef, triggerRef, onKeyDown }
+  return { open, term, setTerm, openPicker, closePicker, searchRef, triggerRef }
 }

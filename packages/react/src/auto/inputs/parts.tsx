@@ -13,12 +13,16 @@ import {
   FieldFrame,
   FileInput,
   IconButton,
+  Image,
   Input,
+  Label,
   ListButton,
   Modal,
   Popover,
   Select,
+  Surface,
   Switch,
+  Text,
   Textarea,
   TextLink,
 } from "@supatype/ui"
@@ -27,28 +31,38 @@ import {
 type Part<T extends React.ElementType> = React.ComponentType<React.ComponentProps<T>>
 
 /**
- * The fixed list of basic parts every input draws with. An input never imports a part: it reads
+ * The type of a part an input hands a `ref` to: it has to forward it, so a plain function
+ * component, which cannot take one, does not fit.
+ */
+type RefPart<T extends React.ElementType, E extends Element> = React.ForwardRefExoticComponent<React.ComponentPropsWithoutRef<T> & React.RefAttributes<E>>
+
+/**
+ * The fixed list of basic parts every input draws with: controls, text, pictures and surfaces. An input never imports a part: it reads
  * this list from the context, so an app that passes its own set changes every input at once. A
  * part that is handed a `ref` (Input, Button, FieldFrame, FileInput) has to forward it.
  */
 export interface InputParts {
   Avatar: Part<typeof Avatar>
   Badge: Part<typeof Badge>
-  Button: Part<typeof Button>
+  Button: RefPart<typeof Button, HTMLButtonElement>
   ButtonLink: Part<typeof ButtonLink>
   Card: Part<typeof Card>
   CodeBlock: Part<typeof CodeBlock>
   DisclosureButton: Part<typeof DisclosureButton>
   DropZone: Part<typeof DropZone>
-  FieldFrame: Part<typeof FieldFrame>
-  FileInput: Part<typeof FileInput>
+  FieldFrame: RefPart<typeof FieldFrame, HTMLDivElement>
+  FileInput: RefPart<typeof FileInput, HTMLInputElement>
   IconButton: Part<typeof IconButton>
-  Input: Part<typeof Input>
+  Image: Part<typeof Image>
+  Input: RefPart<typeof Input, HTMLInputElement>
+  Label: Part<typeof Label>
   ListButton: Part<typeof ListButton>
   Modal: Part<typeof Modal>
   Popover: Part<typeof Popover>
   Select: Part<typeof Select>
+  Surface: Part<typeof Surface>
   Switch: Part<typeof Switch>
+  Text: Part<typeof Text>
   Textarea: Part<typeof Textarea>
   TextLink: Part<typeof TextLink>
 }
@@ -66,12 +80,16 @@ export const defaultInputParts: InputParts = {
   FieldFrame,
   FileInput,
   IconButton,
+  Image,
   Input,
+  Label,
   ListButton,
   Modal,
   Popover,
   Select,
+  Surface,
   Switch,
+  Text,
   Textarea,
   TextLink,
 }

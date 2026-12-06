@@ -2,7 +2,7 @@ import React, { useState } from "react"
 import type { ModelBlockType } from "@supatype/common/model-details"
 import { type FieldInputProps, type InputFieldConfig, type InputClassNames } from "./contract.js"
 import { useInputParts } from "./parts.js"
-import { cn, tk } from "./style.js"
+import { cn } from "./style.js"
 import { FieldInput } from "./FieldInput.js"
 import { Icon, IconArrowDown, IconArrowUp, IconCopy, IconSquare, IconTrash, hasIcon } from "./icons.js"
 import { getLocalizedEditValue, getLocalizedFallbackPlaceholder, setLocalizedFieldValue } from "./lib/localized-field.js"
@@ -176,18 +176,19 @@ function BlockIcon({ name, size }: { name: string | undefined; size: number }): 
 
 /** How many blocks there are against the field's bounds, on its own line rather than floated. */
 function BlockCount({ text, className }: { text: string; className: string | undefined }): React.ReactElement {
-  return <span className={cn("shrink-0 text-[0.7rem]", tk.textMutedForeground, className)}>{text}</span>
+  const { Text } = useInputParts()
+  return <Text tone="muted" className={cn("shrink-0 text-[0.7rem]", className)}>{text}</Text>
 }
 
 /** "+ Add block", which opens a button per block type; picking one adds it and closes the choice. */
 function AddBlock({ blockTypes, onAdd, count, classNames }: { blockTypes: readonly ModelBlockType[]; onAdd: (typeName: string) => void; count: string | null; classNames: InputClassNames | undefined }): React.ReactElement {
-  const { Button } = useInputParts()
+  const { Button, Text } = useInputParts()
   const [showPicker, setShowPicker] = useState(false)
   return (
     <div className="mt-2 flex items-center justify-between gap-2">
       {showPicker ? (
         <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <span className={cn("text-xs", tk.textMutedForeground)}>Add block:</span>
+          <Text tone="muted" className="text-xs">Add block:</Text>
           {blockTypes.map((bt) => (
             <Button key={bt.name} type="button" variant="secondary" size="sm" className={classNames?.button} onClick={() => { onAdd(bt.name); setShowPicker(false) }}>
               <BlockIcon name={bt.icon} size={14} />
@@ -246,10 +247,10 @@ function BlockHeader({ block, disclosure, actions, buttonClassName }: {
   actions: BlockActions | null
   buttonClassName: string | undefined
 }): React.ReactElement {
-  const { DisclosureButton, IconButton } = useInputParts()
+  const { DisclosureButton, IconButton, Surface } = useInputParts()
   const { label, icon } = block
   return (
-    <div data-block-header className={cn("flex w-full items-center justify-between pr-3 text-[0.85rem]", tk.bgSecondary, tk.textForeground)}>
+    <Surface tone="raised" data-block-header className="flex w-full items-center justify-between pr-3 text-[0.85rem]">
       <DisclosureButton open={disclosure.open} className="flex-1 px-3 py-2 font-medium" onClick={disclosure.onToggle}>
         <span data-block-type className="inline-flex items-center gap-2">
           <BlockIcon name={icon} size={16} />
@@ -264,6 +265,6 @@ function BlockHeader({ block, disclosure, actions, buttonClassName }: {
           <IconButton label={`Delete ${label}`} className={buttonClassName} onClick={actions.remove}><IconTrash /></IconButton>
         </div>
       )}
-    </div>
+    </Surface>
   )
 }

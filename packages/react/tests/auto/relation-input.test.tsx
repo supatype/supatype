@@ -120,6 +120,33 @@ describe("the relation picker", () => {
   })
 })
 
+describe("the relation picker, answers that arrive late", () => {
+  it("shows the newest search, even when an older one answers after it", async () => {
+    let releaseOlder: (response: Response) => void = () => undefined
+    const older = new Promise<Response>((resolve) => { releaseOlder = resolve })
+    const slowFirst: Answer = ({ url }) => (url.pathname.endsWith("/rest/v1/things") && url.searchParams.get("name") === "ilike.%a%" ? older : null)
+    const fastSecond: Answer = ({ url }) => (url.pathname.endsWith("/rest/v1/things") && url.searchParams.get("name") === "ilike.%ab%" ? Response.json([{ code: "n", name: "newest" }]) : null)
+    const p = inputProps(THING)
+    const { container } = await showInput(<RelationInput {...p} />, { models: MODELS, rules: [slowFirst, fastSecond, tables] })
+    await click(elementOf(container, "[role=combobox]", HTMLElement))
+    await advance(50)
+    await search(container, "a")
+    await search(container, "ab")
+    expect(optionLabels(container)).toEqual(["newest"])
+    releaseOlder(Response.json([{ code: "o", name: "older" }]))
+    await advance(50)
+    expect(optionLabels(container)).toEqual(["newest"])
+  })
+
+  it("asks for a page once when Load more is pressed twice before it answers", async () => {
+    const { container, sent } = await openPicker()
+    const more = button(container, "Load more")
+    await act(() => { more.click(); more.click() })
+    await settle()
+    expect(tableRequests(sent, "things").filter((r) => r.url.searchParams.get("offset") === "30")).toHaveLength(1)
+  })
+})
+
 describe("a link to a person who signs in", () => {
   const OWNER = testField({ name: "owner", label: "Owner", widget: "relation", options: { target: "supatype:user" } })
 

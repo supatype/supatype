@@ -21,11 +21,15 @@ const MarkedFieldFrame = React.forwardRef<HTMLDivElement, Props<typeof Ui.FieldF
 const MarkedFileInput = React.forwardRef<HTMLInputElement, Props<typeof Ui.FileInput>>((p, ref) => <Ui.FileInput {...p} ref={ref} data-part="FileInput" />)
 const MarkedIconButton = React.forwardRef<HTMLButtonElement, Props<typeof Ui.IconButton>>((p, ref) => <Ui.IconButton {...p} ref={ref} data-part="IconButton" />)
 const MarkedInput = React.forwardRef<HTMLInputElement, Props<typeof Ui.Input>>((p, ref) => <Ui.Input {...p} ref={ref} data-part="Input" />)
+const MarkedImage = React.forwardRef<HTMLImageElement, Props<typeof Ui.Image>>((p, ref) => <Ui.Image {...p} ref={ref} data-part="Image" />)
+const MarkedLabel = (p: Props<typeof Ui.Label>): React.ReactElement => <Ui.Label {...p} data-part="Label" />
 const MarkedListButton = (p: Props<typeof Ui.ListButton>): React.ReactElement => <Ui.ListButton {...p} data-part="ListButton" />
 const MarkedModal = (p: Props<typeof Ui.Modal>): React.ReactElement => <Ui.Modal {...p} data-part="Modal" />
 const MarkedPopover = React.forwardRef<HTMLDivElement, Props<typeof Ui.Popover>>((p, ref) => <Ui.Popover {...p} ref={ref} data-part="Popover" />)
 const MarkedSelect = React.forwardRef<HTMLSelectElement, Props<typeof Ui.Select>>((p, ref) => <Ui.Select {...p} ref={ref} data-part="Select" />)
+const MarkedSurface = (p: Props<typeof Ui.Surface>): React.ReactElement => <Ui.Surface {...p} data-part="Surface" />
 const MarkedSwitch = (p: Props<typeof Ui.Switch>): React.ReactElement => <Ui.Switch {...p} data-part="Switch" />
+const MarkedText = (p: Props<typeof Ui.Text>): React.ReactElement => <Ui.Text {...p} data-part="Text" />
 const MarkedTextarea = React.forwardRef<HTMLTextAreaElement, Props<typeof Ui.Textarea>>((p, ref) => <Ui.Textarea {...p} ref={ref} data-part="Textarea" />)
 const MarkedTextLink = (p: Props<typeof Ui.TextLink>): React.ReactElement => <Ui.TextLink {...p} data-part="TextLink" />
 
@@ -41,12 +45,16 @@ export const markedParts: InputParts = {
   FieldFrame: MarkedFieldFrame,
   FileInput: MarkedFileInput,
   IconButton: MarkedIconButton,
+  Image: MarkedImage,
   Input: MarkedInput,
+  Label: MarkedLabel,
   ListButton: MarkedListButton,
   Modal: MarkedModal,
   Popover: MarkedPopover,
   Select: MarkedSelect,
+  Surface: MarkedSurface,
   Switch: MarkedSwitch,
+  Text: MarkedText,
   Textarea: MarkedTextarea,
   TextLink: MarkedTextLink,
 }

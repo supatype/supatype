@@ -1,4 +1,4 @@
-import React, { useCallback } from "react"
+import React, { useCallback, useMemo } from "react"
 import { LexicalComposer, type InitialConfigType } from "@lexical/react/LexicalComposer"
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
 import { ContentEditable } from "@lexical/react/LexicalContentEditable"
@@ -23,7 +23,7 @@ import { ListNode, ListItemNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_L
 import { AutoLinkNode, LinkNode } from "@lexical/link"
 import { $setBlocksType } from "@lexical/selection"
 import { useInputParts } from "../parts.js"
-import { cn, tk } from "../style.js"
+import { cn } from "../style.js"
 import type { RichTextEditorProps } from "./types.js"
 
 /**
@@ -76,23 +76,24 @@ const TOOL_GROUPS: readonly (readonly Tool[])[] = [
 function ToolButton({ tool, editor, className }: { tool: Tool; editor: LexicalEditor; className: string | undefined }): React.ReactElement {
   const { IconButton } = useInputParts()
   return (
-    <IconButton label={tool.label} className={cn("w-auto min-w-7 px-1.5 text-xs font-semibold", tk.textForeground, className)} onMouseDown={(e) => { e.preventDefault() }} onClick={() => { tool.run(editor) }}>
+    <IconButton label={tool.label} className={cn("w-auto min-w-7 px-1.5 text-xs font-semibold", className)} onMouseDown={(e) => { e.preventDefault() }} onClick={() => { tool.run(editor) }}>
       {tool.glyph}
     </IconButton>
   )
 }
 
 function ToolbarPlugin({ buttonClassName }: { buttonClassName: string | undefined }): React.ReactElement {
+  const { Surface } = useInputParts()
   const [editor] = useLexicalComposerContext()
   return (
-    <div role="toolbar" aria-label="Formatting" className={cn("flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1", tk.borderBorder, tk.bgSecondary)}>
+    <Surface tone="raised" edge="bottom" role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5 px-1.5 py-1">
       {TOOL_GROUPS.map((group, i) => (
         <React.Fragment key={group[0]?.label ?? i}>
-          {i > 0 && <span aria-hidden="true" className={cn("mx-1 h-4 border-l", tk.borderBorder)} />}
+          {i > 0 && <Surface as="span" edge="left" aria-hidden="true" className="mx-1 h-4" />}
           {group.map((tool) => <ToolButton key={tool.label} tool={tool} editor={editor} className={buttonClassName} />)}
         </React.Fragment>
       ))}
-    </div>
+    </Surface>
   )
 }
 
@@ -127,17 +128,18 @@ const EDITOR_THEME = {
   heading: { h1: "mt-2 mb-1 text-[1.6rem] font-bold", h2: "mt-2 mb-1 text-[1.3rem] font-semibold", h3: "mt-2 mb-1 text-[1.1rem] font-semibold" },
   text: { bold: "font-bold", italic: "italic", underline: "underline", strikethrough: "line-through" },
   list: { ul: "my-1 list-disc pl-6", ol: "my-1 list-decimal pl-6", listitem: "my-0.5" },
-  link: cn("cursor-pointer underline", tk.textPrimaryText),
+  link: "cursor-pointer underline",
   paragraph: "my-1",
 }
 
 /** The editable text and its placeholder, named for the field as a labelled input would be. */
 function EditableText({ id, label, readOnly, placeholder }: Pick<RichTextEditorProps, "id" | "label" | "readOnly" | "placeholder">): React.ReactElement {
+  const { Text } = useInputParts()
   return (
     <div className="relative">
       <RichTextPlugin
-        contentEditable={<ContentEditable id={id} ariaLabel={label} className={cn("min-h-40 px-3 py-2.5 text-[0.9rem] leading-relaxed outline-none", tk.textForeground, readOnly && cn("cursor-default", tk.bgSecondary))} />}
-        placeholder={<div className={cn("pointer-events-none absolute left-3 top-2.5 select-none text-[0.9rem]", tk.textMutedForeground)}>{placeholder}</div>}
+        contentEditable={<ContentEditable id={id} ariaLabel={label} className={cn("min-h-40 px-3 py-2.5 text-[0.9rem] leading-relaxed outline-none", readOnly && "cursor-default")} />}
+        placeholder={<Text as="div" tone="muted" className="pointer-events-none absolute left-3 top-2.5 select-none text-[0.9rem]">{placeholder}</Text>}
         ErrorBoundary={LexicalErrorBoundary}
       />
     </div>
@@ -157,11 +159,12 @@ function editorConfig(id: string, readOnly: boolean): InitialConfigType {
 
 export function RichTextEditor({ id, label, value, onChange, readOnly, placeholder, className, buttonClassName }: RichTextEditorProps): React.ReactElement {
   const { Card } = useInputParts()
+  const initialConfig = useMemo(() => editorConfig(id, readOnly), [id, readOnly])
   const handleChange = useCallback((editorState: EditorState) => { onChange(editorState.toJSON()) }, [onChange])
 
   return (
     <Card padding="none" className={cn("overflow-hidden rounded-md", className)}>
-      <LexicalComposer initialConfig={editorConfig(id, readOnly)}>
+      <LexicalComposer initialConfig={initialConfig}>
         {!readOnly && <ToolbarPlugin buttonClassName={buttonClassName} />}
         <InitialStatePlugin value={value} />
         <EditableText id={id} label={label} readOnly={readOnly} placeholder={placeholder} />

@@ -2,11 +2,12 @@ import React, { useEffect, useState } from "react"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { useSupatype } from "../../context.js"
 import { useInputParts } from "./parts.js"
-import { cn, tk } from "./style.js"
+import { cn } from "./style.js"
 import { FieldInput } from "./FieldInput.js"
 import { findModel, foreignKeyColumn, useModels } from "./hooks/use-models.js"
 import { readRecord } from "./lib/relation-data.js"
 import { IconX } from "./icons.js"
+import { FieldError } from "./field-parts.js"
 import type { AnyDatabase } from "@supatype/client"
 
 /** The record, loaded by its key: `null` until it arrives or when there is none, with why when it could not be read. */
@@ -34,28 +35,26 @@ function RecordFields({ model, record }: { model: ModelDetails; record: Record<s
 }
 
 function RelatedRecord({ target, recordId }: { target: string; recordId: string }): React.ReactElement {
-  const { CodeBlock } = useInputParts()
+  const { CodeBlock, Text } = useInputParts()
   const model = findModel(useModels(), target)
   const table = model?.tableName ?? target
   const { record, loading, error } = useRelatedRecord(table, { column: model?.primaryKey[0] ?? "id", value: recordId })
-  const note = cn("py-1 text-[0.8rem]", tk.textMutedForeground)
-
-  if (loading) return <div className={note}>Loading…</div>
-  if (error !== null) return <div role="alert" className={cn("text-[0.8rem]", tk.textDestructiveText)}>{error}</div>
-  if (record === null) return <div className={note}>Record not found</div>
+  if (loading) return <Text as="div" tone="muted" className="py-1 text-[0.8rem]">Loading…</Text>
+  if (error !== null) return <FieldError as="div" className="text-[0.8rem]">{error}</FieldError>
+  if (record === null) return <Text as="div" tone="muted" className="py-1 text-[0.8rem]">Record not found</Text>
   if (model !== undefined) return <RecordFields model={model} record={record} />
-  return <CodeBlock className={cn("whitespace-pre-wrap border-0 bg-transparent p-0 text-[0.72rem] leading-normal", tk.textMutedForeground)}>{JSON.stringify(record, null, 2)}</CodeBlock>
+  return <CodeBlock className="whitespace-pre-wrap border-0 bg-transparent p-0 text-[0.72rem] leading-normal">{JSON.stringify(record, null, 2)}</CodeBlock>
 }
 
 /** A linked record, read and shown over the page in a panel of its own, which closes on Escape. */
 export function RelationPreview({ title, target, recordId, onClose }: { title: string; target: string; recordId: string; onClose: () => void }): React.ReactElement {
-  const { IconButton, Modal } = useInputParts()
+  const { IconButton, Modal, Surface } = useInputParts()
   return (
     <Modal label={title} onClose={onClose}>
-      <div className={cn("flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3", tk.borderBorder)}>
+      <Surface edge="bottom" className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
         <span className="min-w-0 truncate text-sm font-medium">{title}</span>
         <IconButton label="Close" onClick={onClose}><IconX /></IconButton>
-      </div>
+      </Surface>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <RelatedRecord target={target} recordId={recordId} />
       </div>

@@ -89,7 +89,7 @@ export interface Sent {
 }
 
 /** What a stubbed server answers to a request, or null to let the next rule try. */
-export type Answer = (request: Sent, init?: RequestInit) => Response | null
+export type Answer = (request: Sent, init?: RequestInit) => Response | Promise<Response> | null
 
 /** The headers of a `fetch` call as one lookup, whatever shape it was given in. */
 function headerOf(init: RequestInit | undefined, name: string): string | null {
