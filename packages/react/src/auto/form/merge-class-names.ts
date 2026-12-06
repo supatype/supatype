@@ -1,6 +1,6 @@
 import type { FieldClassNames } from "../inputs/FieldInput.js"
 import type { InputClassNames } from "../inputs/contract.js"
-import { cn } from "../inputs/style.js"
+import { cn } from "../parts.js"
 
 /** The two classes for one slot, joined; undefined when neither was given. */
 export function joinClass(a: string | undefined, b: string | undefined): string | undefined {

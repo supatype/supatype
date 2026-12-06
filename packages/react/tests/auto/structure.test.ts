@@ -87,11 +87,6 @@ describe("the record form's imports and elements", () => {
     expect(FORM.length).toBeGreaterThan(8)
   })
 
-  it("name the parts module in one file only", () => {
-    const users = FORM.filter((file) => specifiersOf(file).some((s) => /(^|\/)parts\.js$/.test(s)))
-    expect(users.map((f) => relative(ROOT, f).replaceAll("\\", "/"))).toEqual(["form/form-parts.ts"])
-  })
-
   it("draw no native element but the form: everything else comes from the parts", () => {
     const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")
     const tags = new Set(

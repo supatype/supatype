@@ -48,9 +48,9 @@ describe("AutoForm: a new record", () => {
     expect(second.container.textContent).not.toContain("New Post")
   })
 
-  it("names the record by the model's name when the project set no label", async () => {
-    const { container } = await showForm(<AutoForm model="posts" />, { models: testModels({ ...POSTS, label: null, labelPlural: null }) })
-    expect(container.textContent).toContain("New Post")
+  it("names the record by the model's own label", async () => {
+    const { container } = await showForm(<AutoForm model="posts" />, { models: testModels({ ...POSTS, label: "Article", labelPlural: "Articles" }) })
+    expect(container.textContent).toContain("New Article")
   })
 })
 

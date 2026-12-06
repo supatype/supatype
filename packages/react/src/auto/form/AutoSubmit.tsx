@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { useFormParts } from "./form-parts.js"
+import { useAutoParts } from "../parts.js"
 import { useFormControl, useFormState } from "./form-context.js"
 import { joinClass } from "./merge-class-names.js"
 
@@ -14,7 +14,7 @@ export interface AutoSubmitProps {
 
 /** The button that saves the record. Draw it inside an `AutoForm`. It waits while a save is under way. */
 export function AutoSubmit({ children, className }: AutoSubmitProps): React.ReactElement {
-  const { Button } = useFormParts()
+  const { Button } = useAutoParts()
   const { classNames, submitLabel } = useFormControl("AutoSubmit")
   const { saving } = useFormState("AutoSubmit")
   return (

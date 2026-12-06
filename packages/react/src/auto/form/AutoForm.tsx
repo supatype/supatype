@@ -2,11 +2,11 @@
 
 import React from "react"
 import type { ModelDetails, ModelFieldDetails } from "@supatype/common/model-details"
-import { modelWords } from "../model-words.js"
+import { FieldError } from "../field-error.js"
+import { useAutoParts } from "../parts.js"
 import { AutoInput } from "./AutoInput.js"
 import { AutoSubmit } from "./AutoSubmit.js"
 import { FormControlContext, FormStateContext, type AutoFormClassNames, type FormControl, type FormState } from "./form-context.js"
-import { useFormParts } from "./form-parts.js"
 import { defaultFields, fieldNamed, type FormValues } from "./record-shape.js"
 import type { SaveFailure, SaveSuccess } from "./save-record.js"
 import { useRecordForm, type RecordForm, type RecordStatus } from "./use-record-form.js"
@@ -48,18 +48,19 @@ function chosenFields(model: ModelDetails, include: readonly string[] | undefine
 type NotReady = Exclude<RecordStatus, "ready">
 
 /** How each way the record can be not ready is said. */
-const STATUS_LOOK: Record<NotReady, { tone: "muted" | "error"; role: "status" | "alert"; text: (form: RecordForm) => string }> = {
-  loading: { tone: "muted", role: "status", text: () => "Loading" },
-  failed: { tone: "error", role: "alert", text: (form) => form.loadError?.message ?? "The record could not be read." },
-  missing: { tone: "error", role: "alert", text: (form) => `No ${modelWords(form.model).one} was found.` },
+const STATUS_TEXT: Record<NotReady, (form: RecordForm) => string> = {
+  loading: () => "Loading",
+  failed: (form) => form.loadError?.message ?? "The record could not be read.",
+  missing: (form) => `No ${form.model.label} was found.`,
 }
 
 /** What is drawn in place of the fields while the record loads or when there is none. */
 function RecordStatusText({ form, className }: { form: RecordForm; className: string | undefined }): React.ReactElement | null {
-  const { Text } = useFormParts()
+  const { Text } = useAutoParts()
   if (form.status === "ready") return null
-  const look = STATUS_LOOK[form.status]
-  return <Text as="div" tone={look.tone} role={look.role} className={className}>{look.text(form)}</Text>
+  const text = STATUS_TEXT[form.status](form)
+  if (form.status === "loading") return <Text as="div" tone="muted" role="status" className={className}>{text}</Text>
+  return <FieldError as="div" className={className}>{text}</FieldError>
 }
 
 interface FieldListProps {
@@ -69,7 +70,7 @@ interface FieldListProps {
 
 /** The default layout: each field, then the submit button. */
 function FieldList({ fields, classNames }: FieldListProps): React.ReactElement {
-  const { Surface } = useFormParts()
+  const { Surface } = useAutoParts()
   return (
     <>
       <Surface className={classNames.fields}>
@@ -81,7 +82,7 @@ function FieldList({ fields, classNames }: FieldListProps): React.ReactElement {
 }
 
 function defaultTitle(form: RecordForm): string {
-  return `${form.mode === "create" ? "New" : "Edit"} ${modelWords(form.model).one}`
+  return `${form.mode === "create" ? "New" : "Edit"} ${form.model.label}`
 }
 
 const NO_CLASS_NAMES: AutoFormClassNames = {}
@@ -109,7 +110,7 @@ function useStateValue(form: RecordForm): FormState {
  */
 export function AutoForm(props: AutoFormProps): React.ReactElement {
   const { model, include, exclude, title, submitLabel, children, className, classNames = NO_CLASS_NAMES, onSuccess, onFailure } = props
-  const { Text } = useFormParts()
+  const { Text } = useAutoParts()
   const form = useRecordForm(model, {
     ...(props.id !== undefined && { id: props.id }),
     ...(props.findBy !== undefined && { findBy: props.findBy }),
@@ -125,7 +126,7 @@ export function AutoForm(props: AutoFormProps): React.ReactElement {
       <FormStateContext.Provider value={state}>
         <form className={className} onSubmit={form.handleSubmit} noValidate>
           {heading !== null && <Text as="div" className={classNames.title}>{heading}</Text>}
-          {form.message !== null && <Text as="div" tone="error" role="alert" className={classNames.message}>{form.message}</Text>}
+          {form.message !== null && <FieldError as="div" className={classNames.message}>{form.message}</FieldError>}
           <RecordStatusText form={form} className={classNames.status} />
           {form.status === "ready" && (children ?? <FieldList fields={chosenFields(form.model, include, exclude)} classNames={classNames} />)}
         </form>

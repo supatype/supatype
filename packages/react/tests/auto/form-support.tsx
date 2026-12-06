@@ -1,6 +1,6 @@
 import React from "react"
 import type { ModelDetailsDocument, ModelFieldDetails } from "@supatype/common/model-details"
-import type { InputParts } from "../../src/auto/inputs/parts.js"
+import type { AutoParts } from "../../src/auto/parts.js"
 import { useRecordForm, type RecordForm, type RecordFormOptions } from "../../src/auto/form/use-record-form.js"
 import { SupatypeProvider } from "../../src/context.js"
 import { act, testClient, testField, testModel, testModels, inProviders, mount, settle, stubServer, type Answer, type Mounted, type Sent } from "./support.js"
@@ -122,7 +122,7 @@ export async function probeForm(table: string, options: RecordFormOptions = {}, 
 
 export interface ShowFormOptions extends PostsServerOptions {
   models?: ModelDetailsDocument
-  parts?: Partial<InputParts>
+  parts?: Partial<AutoParts>
 }
 
 /** `ui` mounted as a signed-in person over a server that holds posts; the writes it receives come back. */
