@@ -205,6 +205,7 @@ From `@supatype/ui`:
 | `Modal`, `ModalProps` | labelled dialog over the page that closes on Escape or a click outside |
 | `Avatar`, `AvatarProps` | initials in a circle; `size` (`sm`, `md`, `lg`) |
 | `CodeBlock` | monospace block that keeps line breaks and scrolls sideways |
+| `WithheldValue`, `WithheldValueProps` | a padlock for a value a field rule kept back; `access` is `hidden` (certain) or `unknown` (hidden or empty) |
 | `Input`, `InputProps` | text input with optional `label` and `error` |
 | `Select`, `SelectProps` | native `<select>` with optional `label` and `error`; pass `<option>` children |
 | `Textarea`, `TextareaProps` | multi-line text input with optional `label` and `error`; `face="code"` sets it in monospace |

@@ -72,6 +72,9 @@ export { CodeBlock } from "./CodeBlock.js"
 export { Badge } from "./Badge.js"
 export type { BadgeProps } from "./Badge.js"
 
+export { WithheldValue } from "./WithheldValue.js"
+export type { WithheldAccess, WithheldValueProps } from "./WithheldValue.js"
+
 export { Skeleton } from "./Skeleton.js"
 
 export { ThemeProvider, useTheme } from "./ThemeProvider.js"
