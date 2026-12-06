@@ -45,7 +45,7 @@ export function ConsentOrgPicker({ organisations, value, onChange }: ConsentOrgP
       )}
       <div className="flex items-center gap-2">
         <Switch label="Read only" checked={value.readOnly} onChange={(readOnly) => onChange({ ...value, readOnly })} />
-        <span className="text-sm text-muted-foreground">Read only: it can look but not change anything.</span>
+        <span className="text-sm text-muted-foreground">It can look but not change anything.</span>
       </div>
     </div>
   )
