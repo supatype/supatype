@@ -26,7 +26,7 @@ function HeadCell({ list, column, classNames }: TableSlots & { column: ResolvedC
   return (
     <Th scope="col" aria-sort={sort} className={classNames?.header}>
       {column.sortable ? (
-        <Button type="button" variant="ghost" size="xs" onClick={() => { list.toggleSort(column.key) }}>
+        <Button type="button" variant="ghost" size="xs" className={classNames?.headerButton} onClick={() => { list.toggleSort(column.key) }}>
           {`${column.header}${arrow}`}
         </Button>
       ) : column.header}
@@ -42,11 +42,11 @@ export interface TableHeadProps extends TableSlots {
 export function TableHead({ list, classNames, selectable }: TableHeadProps): React.ReactElement {
   const { THead, Tr, Th, Checkbox } = useAutoParts()
   return (
-    <THead>
+    <THead className={classNames?.head}>
       <Tr>
         {selectable && (
           <Th scope="col" className={classNames?.header}>
-            <Checkbox aria-label="Select all" checked={list.selection.allSelected} onChange={() => { list.selection.toggleAll() }} />
+            <Checkbox aria-label="Select all" className={classNames?.checkbox} checked={list.selection.allSelected} onChange={() => { list.selection.toggleAll() }} />
           </Th>
         )}
         {list.columns.map((column) => <HeadCell key={column.key} list={list} column={column} classNames={classNames} />)}
@@ -90,7 +90,7 @@ function BodyRow({ row, list, classNames, selectable, onClick }: TableRowsProps 
     >
       {selectable && (
         <Td className={classNames?.cell} onClick={stopped}>
-          <Checkbox aria-label="Select row" checked={list.selection.isSelected(row)} onChange={() => { list.selection.toggle(row) }} />
+          <Checkbox aria-label="Select row" className={classNames?.checkbox} checked={list.selection.isSelected(row)} onChange={() => { list.selection.toggle(row) }} />
         </Td>
       )}
       {list.columns.map((column) => <Td key={column.key} className={classNames?.cell}><CellContent column={column} row={row} /></Td>)}
@@ -101,5 +101,5 @@ function BodyRow({ row, list, classNames, selectable, onClick }: TableRowsProps 
 /** The rows of the page. */
 export function TableRows(props: TableRowsProps): React.ReactElement {
   const { TBody } = useAutoParts()
-  return <TBody>{props.list.rows.map((row, index) => <BodyRow key={props.list.rowKeys[index]} row={row} {...props} />)}</TBody>
+  return <TBody className={props.classNames?.body}>{props.list.rows.map((row, index) => <BodyRow key={props.list.rowKeys[index]} row={row} {...props} />)}</TBody>
 }

@@ -29,8 +29,9 @@ const MODELS = testModels(
 )
 
 const SLOTS: Required<TableClassNames> = {
-  toolbar: "slot-toolbar", search: "slot-search", filter: "slot-filter", table: "slot-table", header: "slot-header",
-  row: "slot-row", cell: "slot-cell", empty: "slot-empty", pager: "slot-pager", error: "slot-error", action: "slot-action",
+  toolbar: "slot-toolbar", search: "slot-search", filter: "slot-filter", bulk: "slot-bulk", action: "slot-action", table: "slot-table",
+  head: "slot-head", header: "slot-header", headerButton: "slot-header-button", body: "slot-body", row: "slot-row", cell: "slot-cell",
+  checkbox: "slot-checkbox", empty: "slot-empty", pager: "slot-pager", error: "slot-error",
 }
 
 const withClass = (scope: ParentNode, selector: string, name: string): HTMLElement[] =>
@@ -49,13 +50,15 @@ describe("the class names of a table", () => {
     await click(rowBoxes(container)[0]!)
     expect(container.firstElementChild?.classList.contains("root-class")).toBe(true)
     const expected: Record<string, string> = {
-      "slot-search": "input", "slot-filter": "select", "slot-table": "table", "slot-header": "th", "slot-row": "tr",
-      "slot-cell": "td", "slot-action": "button",
+      "slot-search": "input", "slot-filter": "select", "slot-table": "table", "slot-head": "thead", "slot-header": "th",
+      "slot-header-button": "button", "slot-body": "tbody", "slot-row": "tr", "slot-cell": "td", "slot-action": "button",
+      "slot-checkbox": "input", "slot-bulk": "span",
     }
     for (const [name, tag] of Object.entries(expected)) {
       expect(withClass(container, tag, name).length, `${name} on a ${tag}`).toBeGreaterThan(0)
     }
-    expect(withClass(container, "div", "slot-toolbar").length).toBeGreaterThan(0)
+    // The empty and error slots have no element while rows are showing; their own tests below draw them.
+    for (const name of Object.values(SLOTS).filter((n) => n !== SLOTS.empty && n !== SLOTS.error)) expect(container.querySelector(`.${name}`), `.${name} is drawn`).not.toBeNull()
     expect(navigation(container)?.classList.contains("slot-pager")).toBe(true)
   })
 

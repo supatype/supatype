@@ -71,7 +71,7 @@ export function BulkBar({ list, classNames, actions }: BulkBarProps): React.Reac
   if (count === 0 || actions.length === 0) return null
   return (
     <>
-      <Badge>{`${count} selected`}</Badge>
+      <Badge className={classNames?.bulk}>{`${count} selected`}</Badge>
       {actions.map((action) => (
         <Button
           key={action.label}
