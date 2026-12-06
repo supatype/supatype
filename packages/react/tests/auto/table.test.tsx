@@ -190,7 +190,7 @@ describe("clicking a row", () => {
 describe("an empty table", () => {
   it("says there is nothing, in the model's words, or in the app's", async () => {
     const { container } = await showTable({}, [rowsServer("posts", [])])
-    expect(statusText(container)).toBe("No Post found")
+    expect(statusText(container)).toBe("No Posts found")
     const own = await showTable({ emptyState: "Write your first post" }, [rowsServer("posts", [])])
     expect(own.container.textContent).toContain("Write your first post")
   })

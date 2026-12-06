@@ -5,7 +5,6 @@ import type { TableColumn } from "./columns.js"
 import type { TableClassNames } from "./classnames.js"
 import { FieldError } from "../field-error.js"
 import { StatusMessage } from "./messages.js"
-import { modelWords } from "./model-words.js"
 import { cn, useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
 import { TableHead, TableRows } from "./TableBody.js"
@@ -82,7 +81,7 @@ function TablePager({ list, classNames }: { list: RecordList; classNames: TableC
 function Placeholder({ list, emptyState, className }: { list: RecordList; emptyState: React.ReactNode; className: string | undefined }): React.ReactElement | null {
   if (list.rows.length > 0 || list.error !== null) return null
   if (list.loading) return <StatusMessage className={className}>Loading</StatusMessage>
-  return <StatusMessage className={className}>{emptyState ?? `No ${modelWords(list.details).many} found`}</StatusMessage>
+  return <StatusMessage className={className}>{emptyState ?? `No ${list.details.labelPlural} found`}</StatusMessage>
 }
 
 function Problems({ messages, className }: { messages: (string | null)[]; className: string | undefined }): React.ReactElement | null {
@@ -114,7 +113,7 @@ export function AutoTable(props: AutoTableProps): React.ReactElement {
         {selectable && <BulkBar list={list} classNames={classNames} actions={actions} />}
       </Surface>
       <Problems messages={[list.error?.message ?? null, list.bulk.error]} className={classNames?.error} />
-      <Table aria-label={modelWords(list.details).many} aria-busy={list.loading} className={classNames?.table}>
+      <Table aria-label={list.details.labelPlural} aria-busy={list.loading} className={classNames?.table}>
         <TableHead list={list} classNames={classNames} selectable={selectable} />
         <TableRows list={list} classNames={classNames} selectable={selectable} onClick={props.onClick} />
       </Table>

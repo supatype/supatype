@@ -4,7 +4,6 @@ import React from "react"
 import type { ModelFieldDetails } from "@supatype/common/model-details"
 import type { TableClassNames } from "./classnames.js"
 import { yesNo } from "../lib/yes-no.js"
-import { modelWords } from "./model-words.js"
 import { cn, useAutoParts } from "../parts.js"
 import type { TableAction } from "./use-bulk-action.js"
 import type { RecordList } from "./use-record-list.js"
@@ -17,12 +16,11 @@ interface ListSlots {
 /** The search box. The list reads once typing has paused; a read overtaken by a newer one is dropped. */
 export function SearchBox({ list, classNames }: ListSlots): React.ReactElement {
   const { Input } = useAutoParts()
-  const words = modelWords(list.details)
   return (
     <Input
       type="search"
-      aria-label={`Search ${words.many}`}
-      placeholder={`Search ${words.many}`}
+      aria-label={`Search ${list.details.labelPlural}`}
+      placeholder={`Search ${list.details.labelPlural}`}
       value={list.search}
       onChange={(event) => { list.setSearch(event.target.value) }}
       className={cn("w-64", classNames?.search)}
