@@ -72,7 +72,7 @@ export interface Sent {
 }
 
 /** What a stubbed server answers to a request, or null to let the next rule try. */
-export type Answer = (request: Sent) => Response | null
+export type Answer = (request: Sent) => Response | Promise<Response> | null
 
 function bodyOf(init: RequestInit | undefined): unknown {
   return typeof init?.body === "string" ? JSON.parse(init.body) : null

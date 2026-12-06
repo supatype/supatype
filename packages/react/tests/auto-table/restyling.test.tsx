@@ -84,9 +84,13 @@ function stand(name: string): React.ComponentType<{ children?: React.ReactNode }
   }
 }
 
+function StandPager(): React.ReactElement {
+  return <div data-part="Pager" />
+}
+
 const SWAPPED: Partial<TableParts> = {
   Table: stand("Table"), THead: stand("THead"), TBody: stand("TBody"), Tr: stand("Tr"), Th: stand("Th"), Td: stand("Td"),
-  Button: stand("Button"), Checkbox: stand("Checkbox"), Input: stand("Input"), Select: stand("Select"), Pager: stand("Pager"),
+  Button: stand("Button"), Checkbox: stand("Checkbox"), Input: stand("Input"), Select: stand("Select"), Pager: StandPager,
 }
 
 const NATIVE = ["table", "thead", "tbody", "tr", "th", "td", "button", "input", "select"]
