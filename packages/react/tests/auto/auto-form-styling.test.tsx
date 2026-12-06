@@ -46,20 +46,27 @@ describe("the class names of a form", () => {
     expect(container.querySelector(".slot-status")?.textContent).toBe("No Post was found.")
   })
 
-  it("lets an input and the button of a custom layout take classes of their own over the form's", async () => {
+  it("joins the classes of one input and of the button of a custom layout to the form's, slot by slot", async () => {
     const { container } = await showForm(
       <AutoForm model="posts" classNames={SLOTS}>
-        <AutoInput name="title" className="mine" classNames={{ label: "my-label" }} />
+        <AutoInput name="title" className="mine" classNames={{ label: "my-label", input: { hint: "my-hint" } }} />
         <AutoSubmit className="my-submit">Go</AutoSubmit>
       </AutoForm>,
     )
-    expect(container.querySelector(".mine")).not.toBeNull()
-    expect(container.querySelector(".slot-field")).toBeNull()
-    expect(container.querySelector(".my-label")).not.toBeNull()
-    expect(container.querySelector(".slot-label")).toBeNull()
+    expect(container.querySelector(".mine.slot-field")).not.toBeNull()
+    expect(container.querySelector("label.my-label.slot-label")).not.toBeNull()
     expect(container.querySelector(".slot-control")).not.toBeNull()
-    expect(container.querySelector(".my-submit")).not.toBeNull()
-    expect(container.querySelector(".slot-submit")).toBeNull()
+    expect(container.querySelector(".slot-input-root")).not.toBeNull()
+    expect(container.querySelector("button.my-submit.slot-submit")).not.toBeNull()
+  })
+
+  it("keeps the form's nested input slots when one input names another slot of the same group", async () => {
+    const { container } = await showForm(
+      <AutoForm model="posts" classNames={SLOTS}>
+        <AutoInput name="title" classNames={{ input: { control: "own-control" } }} />
+      </AutoForm>,
+    )
+    expect(container.querySelector(".slot-control.own-control")).not.toBeNull()
   })
 })
 

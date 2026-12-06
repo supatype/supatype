@@ -1,13 +1,14 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react"
 import type { AnyDatabase, SupatypeError } from "@supatype/client"
+import { reportThrown } from "@supatype/client/bindings"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { useModelDetails } from "../use-model-details.js"
 import { useQuery } from "../../useQuery.js"
 import { useMutation } from "../../useMutation.js"
-import { changedFields, formValuesOf, keyFilter, sameValue, type FormMode, type FormValues } from "./record-shape.js"
-import { saveRecord, type SaveFailure, type SaveInput, type SaveResult } from "./save-record.js"
+import { changedFields, columnsToRead, formValuesOf, keyFilter, sameValue, type FormMode, type FormValues } from "./record-shape.js"
+import { notSaved, saveRecord, type SaveFailure, type SaveInput, type SaveResult, type SaveSuccess } from "./save-record.js"
 
-/** Which record the form is for, and what a new one starts with. */
+/** Which record the form is for, what a new one starts with, and who is told how a save went. */
 export interface RecordFormOptions {
   /** The key of the record to change. With neither `id` nor `findBy`, the form makes a new record. */
   id?: string | number | undefined
@@ -15,10 +16,19 @@ export interface RecordFormOptions {
   findBy?: Record<string, unknown> | undefined
   /** Values a new record starts with, and is written with. Not used for a record that exists. */
   defaultValues?: FormValues | undefined
+  /** Called after a save that wrote the record. Not called when an existing record had nothing to save. */
+  onSuccess?: ((saved: SaveSuccess) => void) | undefined
+  /** Called when a save did not happen: a check failed or the server refused. */
+  onFailure?: ((failure: SaveFailure) => void) | undefined
 }
 
 /** Where loading the record stands. A form that makes a new record is always `ready`. */
 export type RecordStatus = "loading" | "ready" | "missing" | "failed"
+
+/** What a form's submit is handed: anything that can have its default action stopped. */
+export interface SubmitEvent {
+  preventDefault(): void
+}
 
 export interface RecordForm {
   model: ModelDetails
@@ -29,6 +39,7 @@ export interface RecordForm {
   /** Names the record being edited, and changes when another is loaded. */
   recordKey: string
   values: FormValues
+  /** Stable: the same function on every draw. */
   setValue(name: string, value: unknown): void
   /** The sentence under each field a check or a refusal named, by field name. */
   errors: Record<string, string>
@@ -38,22 +49,24 @@ export interface RecordForm {
   changed: FormValues
   hasChanges: boolean
   saving: boolean
-  /** Check and write the record. Never throws. */
+  /**
+   * Check and write the record, then call `onSuccess` or `onFailure`. Never throws. Stable. Called
+   * again while a save is under way, it gives back that save, and writes nothing more.
+   */
   save(): Promise<SaveResult>
+  /** For a form's `onSubmit`: stops the page reloading, then saves. Stable. */
+  handleSubmit(event?: SubmitEvent): void
 }
 
 interface Loaded {
   mode: FormMode
   filter: Record<string, unknown> | undefined
+  /** Names the lookup: what is typed belongs to it, and is dropped when it changes. */
+  key: string
   row: FormValues | undefined
   status: RecordStatus
   error: SupatypeError | null
-}
-
-/** The row an update changes after a save: what the server returned, or the changes where it returned none. */
-interface Applied {
-  source: FormValues | undefined
-  values: FormValues
+  refetch(): void
 }
 
 interface Problems {
@@ -62,6 +75,7 @@ interface Problems {
 }
 
 const NO_PROBLEMS: Problems = { message: null, fieldErrors: {} }
+const NO_EDITS: FormValues = {}
 
 /** The filters that name the record, or undefined for a new one. */
 function lookupOf(model: ModelDetails, { id, findBy }: RecordFormOptions): Record<string, unknown> | undefined {
@@ -74,20 +88,35 @@ function lookupOf(model: ModelDetails, { id, findBy }: RecordFormOptions): Recor
   return { [key]: id }
 }
 
+/** The row last read for `key`, so a read that fails or finds nothing after one that worked does not take the record away. */
+function useKeptRow(key: string, fresh: FormValues | undefined): FormValues | undefined {
+  const kept = useRef<{ key: string; row: FormValues } | null>(null)
+  if (fresh !== undefined) kept.current = { key, row: fresh }
+  return fresh ?? (kept.current?.key === key ? kept.current.row : undefined)
+}
+
+function statusOf(row: FormValues | undefined, query: { loading: boolean; error: SupatypeError | null }): RecordStatus {
+  if (row !== undefined) return "ready"
+  if (query.error !== null) return "failed"
+  return query.loading ? "loading" : "missing"
+}
+
 function useLoadedRecord(model: ModelDetails, options: RecordFormOptions): Loaded {
   const filter = lookupOf(model, options)
+  const key = JSON.stringify([model.tableName, filter ?? null])
   // Draft and published states attach here: a model that keeps drafts is read with `draft: true` and
   // saved with `publish`. Not part of this release, so the published row is read and written as it is.
+  const select = useMemo(() => columnsToRead(model), [model])
   const query = useQuery<AnyDatabase, string, FormValues>(model.tableName, {
     ...(filter !== undefined && { filter }),
+    select,
     limit: 1,
     enabled: filter !== undefined,
   })
-  const row = query.data?.[0]
-  if (filter === undefined) return { mode: "create", filter, row: undefined, status: "ready", error: null }
-  if (query.error !== null) return { mode: "edit", filter, row, status: "failed", error: query.error }
-  if (query.loading) return { mode: "edit", filter, row, status: "loading", error: null }
-  return { mode: "edit", filter, row, status: row === undefined ? "missing" : "ready", error: null }
+  // While a read is in flight, `data` is still the answer to the last one, which may be another record.
+  const row = useKeptRow(key, query.loading ? undefined : query.data?.[0])
+  if (filter === undefined) return { mode: "create", filter, key, row: undefined, status: "ready", error: null, refetch: query.refetch }
+  return { mode: "edit", filter, key, row, status: statusOf(row, query), error: row === undefined ? query.error : null, refetch: query.refetch }
 }
 
 /** `value`, or the last value that held the same thing, so an inline object does not look new every render. */
@@ -97,86 +126,130 @@ function useSteady<T>(value: T): T {
   return kept.current
 }
 
-function useBaseValues(model: ModelDetails, loaded: Loaded, defaults: FormValues, applied: Applied | null): FormValues {
+/** The latest value, readable from a function that must not change when it does. */
+function useLatest<T>(value: T): RefObject<T> {
+  const ref = useRef(value)
+  ref.current = value
+  return ref
+}
+
+/** State that belongs to one lookup: it reads as `empty` once the lookup changes, so one record's typing is never another's. */
+function useKeyed<T>(key: string, empty: T): [T, (update: (now: T) => T) => void] {
+  const [kept, setKept] = useState<{ key: string; value: T }>({ key, value: empty })
+  const keyRef = useLatest(key)
+  const set = useCallback((update: (now: T) => T) => {
+    const forKey = keyRef.current
+    setKept((now) => ({ key: forKey, value: update(now.key === forKey ? now.value : empty) }))
+  }, [keyRef, empty])
+  return [kept.key === key ? kept.value : empty, set]
+}
+
+function useBaseValues(model: ModelDetails, loaded: Loaded, defaults: FormValues): FormValues {
   const { mode, row } = loaded
   return useMemo(() => {
     if (mode === "create") return defaults
-    if (row === undefined) return {}
-    const fromRow = formValuesOf(model, row)
-    return applied?.source === row ? { ...fromRow, ...applied.values } : fromRow
-  }, [model, mode, row, defaults, applied])
-}
-
-function useProblems(): { problems: Problems; setProblems: (next: Problems) => void; clearField: (name: string) => void } {
-  const [problems, setProblems] = useState<Problems>(NO_PROBLEMS)
-  const clearField = useCallback((name: string) => {
-    setProblems((now) => {
-      if (!(name in now.fieldErrors)) return now
-      const { [name]: _gone, ...rest } = now.fieldErrors
-      return { ...now, fieldErrors: rest }
-    })
-  }, [])
-  return { problems, setProblems, clearField }
+    return row === undefined ? NO_EDITS : formValuesOf(model, row)
+  }, [model, mode, row, defaults])
 }
 
 /** What a form holds of one record: what is typed over what was read, and what a save would send. */
 interface Typed {
   values: FormValues
+  edits: FormValues
   changed: FormValues
   toWrite: FormValues
   setValue(name: string, value: unknown): void
-  forget(): void
+  /** Forgets what was sent, but not what has been typed since. */
+  forget(sent: FormValues): void
 }
 
-function useTypedValues(model: ModelDetails, loaded: Loaded, defaults: FormValues, applied: Applied | null): Typed {
-  const [edits, setEdits] = useState<FormValues>({})
-  const base = useBaseValues(model, loaded, defaults, applied)
+/** `edits` without each entry that still holds what `sent` has for it. */
+function withoutSent(edits: FormValues, sent: FormValues): FormValues {
+  return Object.fromEntries(Object.entries(edits).filter(([name, value]) => !(name in sent && sameValue(sent[name], value))))
+}
+
+function useTypedValues(model: ModelDetails, loaded: Loaded, defaults: FormValues): Typed {
+  const [edits, update] = useKeyed<FormValues>(loaded.key, NO_EDITS)
+  const base = useBaseValues(model, loaded, defaults)
   const values = useMemo(() => ({ ...base, ...edits }), [base, edits])
-  const changed = useMemo(() => (loaded.mode === "edit" ? changedFields(model, base, values) : edits), [model, loaded.mode, base, values, edits])
+  const changed = useMemo(() => (loaded.mode === "edit" ? changedFields(model, base, edits) : edits), [model, loaded.mode, base, edits])
   const toWrite = useMemo(() => (loaded.mode === "edit" ? changed : { ...defaults, ...edits }), [loaded.mode, changed, defaults, edits])
-  const setValue = useCallback((name: string, value: unknown) => { setEdits((now) => ({ ...now, [name]: value })) }, [])
-  const forget = useCallback(() => { setEdits({}) }, [])
-  return { values, changed, toWrite, setValue, forget }
+  const setValue = useCallback((name: string, value: unknown) => { update((now) => ({ ...now, [name]: value })) }, [update])
+  const forget = useCallback((sent: FormValues) => { update((now) => withoutSent(now, sent)) }, [update])
+  return { values, edits, changed, toWrite, setValue, forget }
+}
+
+/** Run `call` with the value, reporting a callback that throws rather than losing it. */
+function tell<T>(where: string, call: ((value: T) => void) | undefined, value: T): void {
+  try {
+    call?.(value)
+  } catch (thrown) {
+    reportThrown(`useRecordForm ${where}`, thrown)
+  }
+}
+
+/** Everything a save reads, as it stands when the save starts. */
+interface Snapshot extends Pick<SaveInput, "insert" | "update"> {
+  model: ModelDetails
+  loaded: Loaded
+  typed: Typed
+  options: RecordFormOptions
+}
+
+/** What a finished save changes on the form. */
+type Settle = (result: SaveResult, started: Snapshot) => void
+
+function useSettle(setProblems: (update: (now: Problems) => Problems) => void, latest: RefObject<Snapshot>): Settle {
+  return useCallback((result, started) => {
+    if (latest.current.loaded.key !== started.loaded.key) return
+    setProblems(() => (result.ok ? NO_PROBLEMS : result.failure))
+    if (!result.ok || !result.sent) return
+    started.typed.forget(started.typed.edits)
+    // The stored record is read again, through the read already mounted. When that read is refused the
+    // record on screen stays as it was, and the save still counts as done.
+    if (started.loaded.mode === "edit") latest.current.loaded.refetch()
+  }, [setProblems, latest])
+}
+
+async function perform(latest: RefObject<Snapshot>, settle: Settle): Promise<SaveResult> {
+  const started = latest.current
+  const { model, loaded, typed } = started
+  if (loaded.status !== "ready") return notSaved("The record is not ready to save.")
+  const filter = (loaded.row === undefined ? undefined : keyFilter(model, loaded.row)) ?? loaded.filter
+  const result = await saveRecord({ model, mode: loaded.mode, values: typed.values, toWrite: typed.toWrite, filter, insert: started.insert, update: started.update })
+  settle(result, started)
+  if (result.ok && result.sent) tell("onSuccess", started.options.onSuccess, result)
+  if (!result.ok) tell("onFailure", started.options.onFailure, result.failure)
+  return result
 }
 
 interface Saving {
   save(): Promise<SaveResult>
+  handleSubmit(event?: SubmitEvent): void
   saving: boolean
 }
 
-/** The writes of the table, as the signed-in person. */
-function useWriters(table: string): Pick<SaveInput, "insert" | "update"> {
-  const insert = useMutation<AnyDatabase, string, FormValues>(table, "insert")
-  const update = useMutation<AnyDatabase, string, FormValues>(table, "update")
-  return useMemo(() => ({ insert: insert.mutate, update: update.mutate }), [insert.mutate, update.mutate])
-}
-
-interface SaveWiring {
-  model: ModelDetails
-  loaded: Loaded
-  typed: Typed
-  onFailed(failure: SaveFailure | null): void
-  onApplied(applied: Applied): void
-}
-
-/** Saves the record, and reports what became of it to the state that shows it. */
-function useSaving({ model, loaded, typed, onFailed, onApplied }: SaveWiring): Saving {
+function useSaving(latest: RefObject<Snapshot>, settle: Settle): Saving {
   const [saving, setSaving] = useState(false)
-  const writers = useWriters(model.tableName)
-  const { values, toWrite, changed, forget } = typed
-  const save = useCallback(async (): Promise<SaveResult> => {
+  const inflight = useRef<Promise<SaveResult> | null>(null)
+  const run = useCallback(async (): Promise<SaveResult> => {
     setSaving(true)
-    const filter = (loaded.row === undefined ? undefined : keyFilter(model, loaded.row)) ?? loaded.filter
-    const result = await saveRecord({ model, mode: loaded.mode, values, toWrite, filter, ...writers })
-    setSaving(false)
-    onFailed(result.ok ? null : result.failure)
-    if (result.ok && result.sent) {
-      forget()
-      if (loaded.mode === "edit") onApplied({ source: loaded.row, values: result.record === null ? changed : formValuesOf(model, result.record) })
+    try {
+      return await perform(latest, settle)
+    } finally {
+      inflight.current = null
+      setSaving(false)
     }
-    return result
-  }, [model, loaded, values, toWrite, changed, forget, writers, onFailed, onApplied])
-  return { save, saving }
+  }, [latest, settle])
+  const save = useCallback((): Promise<SaveResult> => {
+    inflight.current ??= run()
+    return inflight.current
+  }, [run])
+  const handleSubmit = useCallback((event?: SubmitEvent) => {
+    event?.preventDefault()
+    void save()
+  }, [save])
+  return { save, handleSubmit, saving }
 }
 
 /**
@@ -184,32 +257,31 @@ function useSaving({ model, loaded, typed, onFailed, onApplied }: SaveWiring): S
  *
  * `model` is the table name, as `useQuery` takes it. A record that exists is read with `useQuery`
  * and a save sends only the fields that changed, through `useMutation`; a new record sends what was
- * typed beside its `defaultValues`.
+ * typed beside its `defaultValues`. This hook is enough for a form of your own: `setValue`,
+ * `handleSubmit`, `errors` and `message`.
  */
-export function useRecordForm(model: string, options: RecordFormOptions = {}): RecordForm {
-  const details = useModelDetails(model)
-  const loaded = useLoadedRecord(details, options)
-  const defaults = useSteady(options.defaultValues ?? {})
-  const [applied, setApplied] = useState<Applied | null>(null)
-  const { problems, setProblems, clearField } = useProblems()
-  const typed = useTypedValues(details, loaded, defaults, applied)
-  const onFailed = useCallback((failure: SaveFailure | null) => { setProblems(failure ?? NO_PROBLEMS) }, [setProblems])
-  const { save, saving } = useSaving({ model: details, loaded, typed, onFailed, onApplied: setApplied })
-  const { setValue: typeInto } = typed
-  const setValue = useCallback((name: string, value: unknown) => { typeInto(name, value); clearField(name) }, [typeInto, clearField])
+export function useRecordForm(table: string, options: RecordFormOptions = {}): RecordForm {
+  const model = useModelDetails(table)
+  const loaded = useLoadedRecord(model, options)
+  const typed = useTypedValues(model, loaded, useSteady(options.defaultValues ?? NO_EDITS))
+  const [problems, setProblems] = useKeyed<Problems>(loaded.key, NO_PROBLEMS)
+  const insert = useMutation<AnyDatabase, string, FormValues>(table, "insert").mutate
+  const update = useMutation<AnyDatabase, string, FormValues>(table, "update").mutate
+  const latest = useLatest<Snapshot>({ model, loaded, typed, options, insert, update })
+  const { save, handleSubmit, saving } = useSaving(latest, useSettle(setProblems, latest))
+  const setTyped = typed.setValue
+  const setValue = useCallback((name: string, value: unknown) => {
+    setTyped(name, value)
+    setProblems((now) => (name in now.fieldErrors ? { ...now, fieldErrors: withoutKey(now.fieldErrors, name) } : now))
+  }, [setTyped, setProblems])
+  const recordKey = useMemo(() => (loaded.row === undefined ? "new" : JSON.stringify(keyFilter(model, loaded.row)) ?? loaded.key), [model, loaded.row, loaded.key])
   return {
-    model: details,
-    mode: loaded.mode,
-    status: loaded.status,
-    loadError: loaded.error,
-    recordKey: loaded.row === undefined ? "new" : JSON.stringify(keyFilter(details, loaded.row) ?? loaded.filter),
-    values: typed.values,
-    setValue,
-    errors: problems.fieldErrors,
-    message: problems.message,
-    changed: typed.changed,
-    hasChanges: Object.keys(typed.changed).length > 0,
-    saving,
-    save,
+    model, mode: loaded.mode, status: loaded.status, loadError: loaded.error, recordKey,
+    values: typed.values, setValue, errors: problems.fieldErrors, message: problems.message,
+    changed: typed.changed, hasChanges: Object.keys(typed.changed).length > 0, saving, save, handleSubmit,
   }
+}
+
+function withoutKey(from: Record<string, string>, name: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(from).filter(([key]) => key !== name))
 }

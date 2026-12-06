@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { act, isolateEachTest, refusal, settle } from "./support.js"
+import type { RecordForm } from "../../src/auto/form/use-record-form.js"
 import { A_POST, PLACES, POSTS, POST_FIELDS, postsServer, probeForm, refusedWith } from "./form-support.js"
 import { testModels } from "./support.js"
 
@@ -28,13 +29,6 @@ describe("useRecordForm: a new record", () => {
     expect(server.sent.filter((r) => r.method === "GET")).toEqual([])
     expect(server.writes).toHaveLength(1)
     expect(server.writes[0]).toMatchObject({ method: "POST", body: { title: "Hello", views: 0 } })
-  })
-
-  it("asks for the stored row back and gives it to the app", async () => {
-    postsServer({ rows: [{ id: "new-1" }] })
-    const form = await probeForm("posts")
-    const result = await typeAndSave(form, { title: "Hi" })
-    expect(result.ok && result.record).toEqual({ id: "new-1", title: "Hi" })
   })
 
   it("starts over after a record is made", async () => {
@@ -98,14 +92,6 @@ describe("useRecordForm: a record that exists", () => {
     expect(server.writes).toEqual([])
   })
 
-  it("keeps what was saved when the same record is read again without a new answer", async () => {
-    postsServer({ rows: [A_POST] })
-    const form = await probeForm("posts", { id: "p1" })
-    await typeAndSave(form, { title: "Changed" })
-    expect(form.now().values["title"]).toBe("Changed")
-    expect(form.now().changed).toEqual({})
-  })
-
   it("ignores the default values", async () => {
     const server = postsServer({ rows: [A_POST] })
     const form = await probeForm("posts", { id: "p1", defaultValues: { views: 99 } })
@@ -128,14 +114,6 @@ describe("useRecordForm: a record that exists", () => {
     const form = await probeForm("posts", { id: "p1" })
     await typeAndSave(form, { created_at: "2030-01-01", id: "other", tags: ["t1"], title: "Changed" })
     expect(server.writes[0]?.body).toEqual({ title: "Changed" })
-  })
-
-  it("says when the server accepted the write but changed no row", async () => {
-    postsServer({ rows: [A_POST], onWrite: (w) => (w.prefer?.includes("return=representation") === true ? Response.json([]) : null) })
-    const form = await probeForm("posts", { id: "p1" })
-    const result = await typeAndSave(form, { title: "Changed" })
-    expect(result.ok).toBe(false)
-    expect(!result.ok && result.failure.message).toContain("No record was changed")
   })
 
   it("refuses a composite key given as one id", async () => {
@@ -240,18 +218,6 @@ describe("useRecordForm: a refused save", () => {
 })
 
 describe("useRecordForm: narrow access", () => {
-  const readBackRefused = (w: { prefer: string | null }): Response | null =>
-    w.prefer?.includes("return=representation") === true ? refusal(403, "permission denied") : null
-
-  it("writes a record this person may create but not read, without asking for it back", async () => {
-    const server = postsServer({ onWrite: readBackRefused })
-    const form = await probeForm("places", {}, testModels(PLACES))
-    await act(() => { form.now().setValue("code", "LON") })
-    const result = await (async () => { let r; await act(async () => { r = await form.now().save() }); return r })()
-    expect(result).toMatchObject({ ok: true, record: null })
-    expect(server.writes.map((w) => w.prefer?.includes("return=representation") === true)).toEqual([true, false])
-  })
-
   it("sends every request under the signed-in person's token", async () => {
     const server = postsServer({ rows: [A_POST] })
     const form = await probeForm("posts", { id: "p1" })
@@ -260,13 +226,201 @@ describe("useRecordForm: narrow access", () => {
     expect(server.sent.every((r) => r.authorization?.startsWith("Bearer ") === true && r.authorization !== "Bearer anon-key")).toBe(true)
   })
 
-  it("tries a refused write once more without the read-back, then says the server's words", async () => {
+  it("writes a record this person may create but not read, in one request", async () => {
+    const server = postsServer({ onWrite: (w) => (w.prefer?.includes("return=representation") === true ? refusal(403, "permission denied") : null) })
+    const form = await probeForm("places", {}, testModels(PLACES))
+    await act(() => { form.now().setValue("code", "LON") })
+    let result: Awaited<ReturnType<RecordForm["save"]>> | undefined
+    await act(async () => { result = await form.now().save() })
+    expect(result).toMatchObject({ ok: true, sent: true })
+    expect(server.writes).toHaveLength(1)
+  })
+
+  it("saves twice in a row under write-only access, each with only its own values", async () => {
+    const server = postsServer()
+    const form = await probeForm("posts")
+    await typeAndSave(form, { title: "One" })
+    await typeAndSave(form, { views: 2 })
+    expect(server.writes.map((w) => w.body)).toEqual([{ title: "One" }, { views: 2 }])
+  })
+
+  it("writes once, without asking for the row back, and shows the server's words when it refuses", async () => {
     const server = postsServer({ onWrite: () => refusal(403, "row-level security policy") })
     const form = await probeForm("posts")
     const result = await typeAndSave(form, { title: "Hi" })
     expect(result.ok).toBe(false)
     expect(form.now().message).toBe("row-level security policy")
-    expect(server.writes).toHaveLength(2)
+    expect(server.writes).toHaveLength(1)
+    expect(server.writes[0]?.prefer ?? "").not.toContain("return=representation")
+  })
+})
+
+describe("useRecordForm: while a save is under way", () => {
+  /** A server that holds the first write until `release` is called. */
+  function heldWrite() {
+    let release: (r: Response) => void = () => undefined
+    const pending = new Promise<Response>((resolve) => { release = resolve })
+    return { pending, release: () => { release(new Response(null, { status: 204 })) } }
+  }
+
+  it("keeps what is typed while the save is in flight, as a change still to save", async () => {
+    const held = heldWrite()
+    const server = postsServer({ onWrite: () => held.pending })
+    const form = await probeForm("posts")
+    await act(() => { form.now().setValue("title", "Hi") })
+    let first: Promise<unknown> = Promise.resolve()
+    await act(() => { first = form.now().save() })
+    await act(() => { form.now().setValue("body", "typed meanwhile") })
+    held.release()
+    await act(async () => { await first })
+    await settle()
+    expect(form.now().values).toEqual({ body: "typed meanwhile" })
+    expect(form.now().hasChanges).toBe(true)
+    expect(server.writes).toHaveLength(1)
+  })
+
+  it("writes once when save is called twice before the first answer", async () => {
+    const held = heldWrite()
+    const server = postsServer({ onWrite: () => held.pending })
+    const form = await probeForm("posts")
+    await act(() => { form.now().setValue("title", "Hi") })
+    let calls: Array<Promise<unknown>> = []
+    await act(() => { calls = [form.now().save(), form.now().save()] })
+    held.release()
+    await act(async () => { await Promise.all(calls) })
+    expect(calls[0]).toBe(calls[1])
+    expect(server.writes).toHaveLength(1)
+  })
+
+  it("is not saving once the answer has come, even when the server refused", async () => {
+    postsServer({ onWrite: () => refusedWith(500, { message: "down", code: "53100" }) })
+    const form = await probeForm("posts")
+    await typeAndSave(form, { title: "Hi" })
+    expect(form.now().saving).toBe(false)
+  })
+})
+
+describe("useRecordForm: moving from one record to another", () => {
+  it("drops what was typed on the first record, and saves nothing of it to the second", async () => {
+    let release: (r: Response) => void = () => undefined
+    const pendingRead = new Promise<Response>((resolve) => { release = resolve })
+    const server = postsServer({
+      rows: [A_POST],
+      rules: [({ method, url }) => (method === "GET" && url.search.includes("id=eq.p2") ? pendingRead : null)],
+    })
+    const form = await probeForm("posts", { id: "p1" })
+    await act(() => { form.now().setValue("title", "Typed on one") })
+    await form.change({ id: "p2" })
+    expect(form.now().status).toBe("loading")
+    let early: Awaited<ReturnType<RecordForm["save"]>> | undefined
+    await act(async () => { early = await form.now().save() })
+    expect(early?.ok).toBe(false)
+    release(Response.json([{ ...A_POST, id: "p2" }]))
+    await settle()
+    expect(form.now().status).toBe("ready")
+    expect(form.now().changed).toEqual({})
+    const result = await typeAndSave(form, {})
+    expect(result).toMatchObject({ ok: true, sent: false })
+    expect(server.writes).toEqual([])
+  })
+
+  it("starts a new record clean when the form moves from an existing one to none", async () => {
+    postsServer({ rows: [A_POST] })
+    const form = await probeForm("posts", { id: "p1" })
+    await act(() => { form.now().setValue("title", "Typed") })
+    await form.change({})
+    expect(form.now().mode).toBe("create")
+    expect(form.now().values).toEqual({})
+  })
+})
+
+describe("useRecordForm: after a save of an existing record", () => {
+  it("reads the record again, and a second save compares with what the first stored", async () => {
+    const rows: Record<string, unknown>[] = [{ ...A_POST }]
+    const server = postsServer({ rows, onWrite: (w) => { Object.assign(rows[0] ?? {}, w.body); return null } })
+    const form = await probeForm("posts", { id: "p1" })
+    const reads = (): number => server.sent.filter((r) => r.method === "GET").length
+    const before = reads()
+    await typeAndSave(form, { title: "Second" })
+    expect(reads()).toBe(before + 1)
+    expect(form.now().values["title"]).toBe("Second")
+    await typeAndSave(form, { views: 9 })
+    expect(server.writes.map((w) => w.body)).toEqual([{ title: "Second" }, { views: 9 }])
+    expect(form.now().values).toMatchObject({ title: "Second", views: 9 })
+  })
+
+  it("still counts the save as done when reading the record again is refused", async () => {
+    let refuseReads = false
+    const server = postsServer({ rows: [A_POST], rules: [({ method }) => (refuseReads && method === "GET" ? refusal(403, "permission denied") : null)] })
+    const form = await probeForm("posts", { id: "p1" })
+    refuseReads = true
+    const result = await typeAndSave(form, { title: "Changed" })
+    expect(result).toMatchObject({ ok: true, sent: true })
+    expect(form.now().status).toBe("ready")
+    expect(form.now().message).toBeNull()
+    expect(server.writes).toHaveLength(1)
+  })
+
+  it("reads only the columns the form uses", async () => {
+    const server = postsServer({ rows: [A_POST] })
+    await probeForm("posts", { id: "p1" })
+    const read = server.sent.find((r) => r.method === "GET")
+    expect(read?.url.searchParams.get("select")).toBe("id,title,body,views,author_id,created_at")
+  })
+})
+
+describe("useRecordForm: the hook alone runs a form", () => {
+  it("hands the app the result through handleSubmit, onSuccess and onFailure", async () => {
+    const onSuccess = vi.fn()
+    const onFailure = vi.fn()
+    postsServer()
+    const form = await probeForm("posts", { onSuccess, onFailure })
+    await act(() => { form.now().setValue("title", "Hi") })
+    const preventDefault = vi.fn()
+    await act(() => { form.now().handleSubmit({ preventDefault }) })
+    await settle()
+    expect(preventDefault).toHaveBeenCalled()
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    await act(() => { form.now().setValue("title", "a title that is far too long") })
+    await act(() => { form.now().handleSubmit() })
+    await settle()
+    expect(onFailure).toHaveBeenCalledTimes(1)
+  })
+
+  it("gives the same setValue, save and handleSubmit on every draw, so an input is not redrawn for them", async () => {
+    postsServer()
+    const form = await probeForm("posts")
+    const first = form.now()
+    await act(() => { form.now().setValue("title", "Hi") })
+    const later = form.now()
+    expect([later.setValue, later.save, later.handleSubmit]).toEqual([first.setValue, first.save, first.handleSubmit])
+    expect(later.setValue).toBe(first.setValue)
+    expect(later.save).toBe(first.save)
+    expect(later.handleSubmit).toBe(first.handleSubmit)
+  })
+})
+
+describe("the field a check constraint is about", () => {
+  const field = (name: string) => ({ ...POST_FIELDS[0]!, name, label: name, widget: "text" as const })
+  const model = (names: string[]) => testModels({ ...POSTS, fields: names.map(field) })
+  const refuse = (constraint: string) => refusedWith(409, { message: `new row for relation "posts" violates check constraint "${constraint}"`, code: "23514" })
+
+  it.each([
+    ["a snake_case field", ["id", "start_date", "date"], "posts_start_date_check", "start_date"],
+    ["a field whose name is inside another's", ["id", "post", "title"], "posts_title_check", "title"],
+    ["a field named like the constraint's suffix", ["id", "check", "title"], "posts_title_check", "title"],
+  ])("finds %s", async (_name, names, constraint, expected) => {
+    postsServer({ onWrite: () => refuse(constraint) })
+    const form = await probeForm("posts", {}, model(names))
+    await typeAndSave(form, { [expected]: "x" })
+    expect(form.now().errors).toEqual({ [expected]: "is not an allowed value" })
+  })
+
+  it("names no field when none matches whole", async () => {
+    postsServer({ onWrite: () => refuse("posts_startdate_check") })
+    const form = await probeForm("posts", {}, model(["id", "start", "date"]))
+    await typeAndSave(form, { start: "x" })
+    expect(form.now().errors).toEqual({})
   })
 })
 
@@ -275,5 +429,4 @@ describe("useRecordForm: the model", () => {
     postsServer()
     await expect(probeForm("nothing")).rejects.toThrow("supatype generate")
   })
-
 })

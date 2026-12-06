@@ -2,7 +2,8 @@ import React from "react"
 import type { ModelDetailsDocument, ModelFieldDetails } from "@supatype/common/model-details"
 import type { InputParts } from "../../src/auto/inputs/parts.js"
 import { useRecordForm, type RecordForm, type RecordFormOptions } from "../../src/auto/form/use-record-form.js"
-import { testField, testModel, testModels, inProviders, mount, mountSignedIn, settle, stubServer, type Answer, type Mounted, type Sent } from "./support.js"
+import { SupatypeProvider } from "../../src/context.js"
+import { act, testClient, testField, testModel, testModels, inProviders, mount, settle, stubServer, type Answer, type Mounted, type Sent } from "./support.js"
 
 /** What the suites that draw a record form share: a model, a server that holds posts, and a probe of the hook. */
 
@@ -49,7 +50,7 @@ export interface PostsServer {
 }
 
 /** How a write is answered, or null to let it be answered as the server would when it accepts it. */
-export type WriteRule = (write: Write) => Response | null
+export type WriteRule = (write: Write) => Response | Promise<Response> | null
 
 export interface PostsServerOptions {
   /** What reading the table gives. */
@@ -90,6 +91,8 @@ export function refusedWith(status: number, body: Record<string, string>): Respo
 /** The latest result of the hook, read through `now()`. */
 export interface Probed {
   now(): RecordForm
+  /** Draws the hook again with other options, as a route change does; does not wait for the answers. */
+  change(options: RecordFormOptions): Promise<void>
 }
 
 function Probe({ table, options, into }: { table: string; options: RecordFormOptions; into: { current: RecordForm | null } }): null {
@@ -100,11 +103,19 @@ function Probe({ table, options, into }: { table: string; options: RecordFormOpt
 /** `useRecordForm` mounted under a signed-in provider. */
 export async function probeForm(table: string, options: RecordFormOptions = {}, models = POST_MODELS): Promise<Probed> {
   const into: { current: RecordForm | null } = { current: null }
-  await mountSignedIn(<Probe table={table} options={options} into={into} />, models)
+  const client = testClient()
+  const draw = (next: RecordFormOptions): React.ReactElement => (
+    <SupatypeProvider client={client} models={models}><Probe table={table} options={next} into={into} /></SupatypeProvider>
+  )
+  const view = await mount(draw(options))
+  await settle()
   return {
     now: () => {
       if (into.current === null) throw new Error("the hook did not render")
       return into.current
+    },
+    change: async (next) => {
+      await act(() => { view.root.render(draw(next)) })
     },
   }
 }

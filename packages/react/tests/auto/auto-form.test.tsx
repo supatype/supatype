@@ -6,6 +6,7 @@ import { AutoInput } from "../../src/auto/form/AutoInput.js"
 import { AutoSubmit } from "../../src/auto/form/AutoSubmit.js"
 import type { SaveFailure } from "../../src/auto/form/save-record.js"
 import { elementOf, click, field, findButton, isolateEachTest, partOf, refusal, settle, testModels, type } from "./support.js"
+import { markedParts } from "./marked-parts.js"
 import { A_POST, PLACES, POSTS, refusedWith, showForm } from "./form-support.js"
 
 isolateEachTest()
@@ -56,7 +57,8 @@ describe("AutoForm: a new record", () => {
 describe("AutoForm: a record that exists", () => {
   it("shows the record and sends only what changed", async () => {
     const onSuccess = vi.fn()
-    const { container, writes } = await showForm(<AutoForm model="posts" id="p1" onSuccess={onSuccess} />, { rows: [A_POST] })
+    const rows: Record<string, unknown>[] = [{ ...A_POST }]
+    const { container, writes } = await showForm(<AutoForm model="posts" id="p1" onSuccess={onSuccess} />, { rows, onWrite: (w) => { Object.assign(rows[0] ?? {}, w.body); return null } })
     expect(inputOf(container, "title").value).toBe("Hello")
     expect(container.textContent).toContain("Edit Post")
     await type(inputOf(container, "title"), "Changed")
@@ -228,6 +230,23 @@ describe("AutoForm: a layout of your own", () => {
     await expect(showForm(<AutoInput name="title" />)).rejects.toThrow("inside an <AutoForm>")
     await expect(showForm(<AutoForm model="posts"><AutoInput name="nope" /></AutoForm>)).rejects.toThrow('has no field "nope"')
     quiet.mockRestore()
+  })
+})
+
+describe("AutoForm: what is redrawn when one field is typed in", () => {
+  it("redraws the input typed in and no other", async () => {
+    const renders = new Map<string, number>()
+    const Counting = React.forwardRef<HTMLInputElement, React.ComponentPropsWithoutRef<typeof markedParts.Input>>((props, ref) => {
+      renders.set(props.id ?? "", (renders.get(props.id ?? "") ?? 0) + 1)
+      return <markedParts.Input {...props} ref={ref} />
+    })
+    const { container } = await showForm(<AutoForm model="posts" />, { parts: { Input: Counting } })
+    const views = renders.get("field-views")
+    const title = renders.get("field-title")
+    expect(views).toBeGreaterThan(0)
+    await type(inputOf(container, "title"), "Hello")
+    expect(renders.get("field-title")).toBeGreaterThan(title ?? 0)
+    expect(renders.get("field-views")).toBe(views)
   })
 })
 

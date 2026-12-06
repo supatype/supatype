@@ -1,5 +1,5 @@
-import type { SupatypeError } from "@supatype/client"
-import type { ModelFieldDetails } from "@supatype/common/model-details"
+import { PostgrestErrorCodes, type SupatypeError } from "@supatype/client"
+import type { ModelDetails, ModelFieldDetails } from "@supatype/common/model-details"
 import { foreignKeyColumn } from "../inputs/hooks/use-models.js"
 
 /**
@@ -22,12 +22,14 @@ interface Finding {
   words: string
 }
 
-type Explainer = (error: SupatypeError, fields: readonly ModelFieldDetails[]) => Finding | undefined
+type Explain = (error: SupatypeError, model: ModelDetails) => Finding | undefined
 
-const UNIQUE_VIOLATION = "23505"
-const NOT_NULL_VIOLATION = "23502"
-const CHECK_VIOLATION = "23514"
-const FOREIGN_KEY_VIOLATION = "23503"
+/** One kind of refusal: told apart by its SQLSTATE, or by its wording when the code did not travel. */
+interface Kind {
+  code: string
+  pattern: RegExp
+  explain: Explain
+}
 
 /** A column name as Postgres words it: bare, or double-quoted with `""` for a quote. */
 function unquoteColumn(raw: string): string {
@@ -36,9 +38,9 @@ function unquoteColumn(raw: string): string {
 }
 
 /** The field a column belongs to: the field of that name, or the belongs-to link stored in that column. */
-function fieldOfColumn(fields: readonly ModelFieldDetails[], column: string | undefined): ModelFieldDetails | undefined {
+function fieldOfColumn(model: ModelDetails, column: string | undefined): ModelFieldDetails | undefined {
   if (column === undefined) return undefined
-  return fields.find((f) => f.name === column) ?? fields.find((f) => foreignKeyColumn(f) === column)
+  return model.fields.find((f) => f.name === column) ?? model.fields.find((f) => foreignKeyColumn(f) === column)
 }
 
 /** The columns a detail line's `Key (a, b)=(...)` names. */
@@ -47,57 +49,58 @@ function keyColumns(details: string | undefined): string[] {
   return list === undefined ? [] : list.split(",").map(unquoteColumn)
 }
 
-const notNull: Explainer = (error, fields) => {
+const notNull: Explain = (error, model) => {
   const quoted = /column ("(?:[^"]|"")+")/.exec(error.message)?.[1]
-  const field = fieldOfColumn(fields, quoted === undefined ? undefined : unquoteColumn(quoted))
+  const field = fieldOfColumn(model, quoted === undefined ? undefined : unquoteColumn(quoted))
   return field === undefined ? undefined : { field, words: "is required" }
 }
 
-const unique: Explainer = (error, fields) => {
+const unique: Explain = (error, model) => {
   const columns = keyColumns(error.details)
-  const field = columns.length === 1 ? fieldOfColumn(fields, columns[0]) : undefined
+  const field = columns.length === 1 ? fieldOfColumn(model, columns[0]) : undefined
   return field === undefined ? undefined : { field, words: "is already used by another record" }
 }
 
-/** A check constraint is named for its table and column: `post_rating_check`. The field whose name it holds is the one. */
-const check: Explainer = (error, fields) => {
+/** The part of a check constraint's name that says which column it is about: not the table before it or `check` after it. */
+function constraintSubject(constraint: string, table: string): string {
+  const withoutTable = constraint.startsWith(`${table}_`) ? constraint.slice(table.length + 1) : constraint
+  return withoutTable.replace(/_check$/, "")
+}
+
+/** True when `name` is the whole of `subject`, or whole underscore-bounded words of it. */
+function isWholeRun(subject: string, name: string): boolean {
+  return `_${subject}_`.includes(`_${name}_`)
+}
+
+const check: Explain = (error, model) => {
   const constraint = /check constraint "([^"]+)"/.exec(error.message)?.[1] ?? ""
-  const named = fields
-    .filter((f) => constraint.split("_").includes(f.name))
-    .sort((a, b) => b.name.length - a.name.length)[0]
+  const subject = constraintSubject(constraint, model.tableName)
+  const named = [...model.fields].sort((a, b) => b.name.length - a.name.length).find((f) => isWholeRun(subject, f.name))
   return named === undefined ? undefined : { field: named, words: "is not an allowed value" }
 }
 
-const foreignKey: Explainer = (error, fields) => {
-  const field = fieldOfColumn(fields, keyColumns(error.details)[0])
+const foreignKey: Explain = (error, model) => {
+  const field = fieldOfColumn(model, keyColumns(error.details)[0])
   const target = /is not present in table "([^"]+)"/.exec(error.details ?? "")?.[1]
   return field === undefined || target === undefined ? undefined : { field, words: `points to a ${target} that does not exist` }
 }
 
-const BY_CODE: Record<string, Explainer> = {
-  [NOT_NULL_VIOLATION]: notNull,
-  [UNIQUE_VIOLATION]: unique,
-  [CHECK_VIOLATION]: check,
-  [FOREIGN_KEY_VIOLATION]: foreignKey,
-}
-
-const BY_WORDING: ReadonlyArray<readonly [RegExp, Explainer]> = [
-  [/violates not-null constraint/, notNull],
-  [/violates unique constraint/, unique],
-  [/violates check constraint/, check],
-  [/violates foreign key constraint/, foreignKey],
+const KINDS: readonly Kind[] = [
+  { code: PostgrestErrorCodes.NOT_NULL_VIOLATION, pattern: /violates not-null constraint/, explain: notNull },
+  { code: PostgrestErrorCodes.UNIQUE_VIOLATION, pattern: /violates unique constraint/, explain: unique },
+  { code: PostgrestErrorCodes.CHECK_VIOLATION, pattern: /violates check constraint/, explain: check },
+  { code: PostgrestErrorCodes.FK_VIOLATION, pattern: /violates foreign key constraint/, explain: foreignKey },
 ]
 
-function explainerFor(error: SupatypeError): Explainer | undefined {
-  const coded = error.code === undefined ? undefined : BY_CODE[error.code]
-  return coded ?? BY_WORDING.find(([pattern]) => pattern.test(error.message))?.[1]
+function kindOf(error: SupatypeError): Kind | undefined {
+  return KINDS.find((k) => k.code === error.code) ?? KINDS.find((k) => k.pattern.test(error.message))
 }
 
 /** What a refused save puts on the form, and under which field. */
-export function refusalOf(error: SupatypeError, fields: readonly ModelFieldDetails[]): Refusal {
+export function refusalOf(error: SupatypeError, model: ModelDetails): Refusal {
   // A field validator's refusal arrives already in the project's own words, about the field it names.
-  const named = error.field === undefined ? undefined : fieldOfColumn(fields, error.field)
+  const named = error.field === undefined ? undefined : fieldOfColumn(model, error.field)
   if (named !== undefined) return { message: error.message, fieldErrors: { [named.name]: error.message } }
-  const found = explainerFor(error)?.(error, fields)
+  const found = kindOf(error)?.explain(error, model)
   return { message: error.message, fieldErrors: found === undefined ? {} : { [found.field.name]: found.words } }
 }

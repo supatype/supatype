@@ -92,8 +92,13 @@ describe("the record form's imports and elements", () => {
     expect(users.map((f) => relative(ROOT, f).replaceAll("\\", "/"))).toEqual(["form/form-parts.ts"])
   })
 
-  it("draw no native button, box, label, picture or link: they come from the parts", () => {
-    const offenders = FORM.filter((file) => /<(button|input|select|textarea|label|img|a)[\s>/]/.test(readFileSync(file, "utf8")))
-    expect(offenders.map((f) => relative(ROOT, f).replaceAll("\\", "/"))).toEqual([])
+  it("draw no native element but the form: everything else comes from the parts", () => {
+    const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")
+    const tags = new Set(
+      FORM.filter((file) => file.endsWith(".tsx")).flatMap((file) =>
+        Array.from(withoutComments(readFileSync(file, "utf8")).matchAll(/(?<![\w$])<([a-z][a-zA-Z0-9]*)[\s>/]/g), (m) => m[1] ?? ""),
+      ),
+    )
+    expect([...tags]).toEqual(["form"])
   })
 })
