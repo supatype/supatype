@@ -70,6 +70,41 @@ describe("the class names of a form", () => {
   })
 })
 
+describe("a caller's class against the form's own", () => {
+  it("beats the default the message carries, so the caller's spacing replaces it", async () => {
+    const { container } = await showForm(<AutoForm model="posts" classNames={{ message: "mt-6" }} defaultValues={{ title: "Hi" }} />, {
+      onWrite: () => refusedWith(500, { message: "down", code: "53100" }),
+    })
+    await act(() => { container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })) })
+    await settle()
+    const message = elementOf(container, "[role=alert]", HTMLElement)
+    expect(message.classList.contains("mt-6")).toBe(true)
+    expect(message.classList.contains("mt-1")).toBe(false)
+  })
+
+  it("beats the form's class on the same button, the later one winning a conflict", async () => {
+    const { container } = await showForm(
+      <AutoForm model="posts" classNames={{ submit: "px-9" }}>
+        <AutoSubmit className="px-2">Go</AutoSubmit>
+      </AutoForm>,
+    )
+    const button = elementOf(container, "button[type=submit]", HTMLButtonElement)
+    expect(button.classList.contains("px-2")).toBe(true)
+    expect(button.classList.contains("px-9")).toBe(false)
+  })
+
+  it("beats the form's class on one input's own slot", async () => {
+    const { container } = await showForm(
+      <AutoForm model="posts" classNames={{ field: "gap-9" }}>
+        <AutoInput name="title" className="gap-2" />
+      </AutoForm>,
+    )
+    const field = elementOf(container, "#field-title", HTMLInputElement).closest(".gap-2")
+    expect(field).not.toBeNull()
+    expect(field?.classList.contains("gap-9")).toBe(false)
+  })
+})
+
 describe("a form drawn with another set of parts", () => {
   it("holds no button, box, label or link of its own: only the form element", async () => {
     const { container } = await showForm(<AutoForm model="posts" id="p1" />, { rows: [A_POST], parts: probeParts })

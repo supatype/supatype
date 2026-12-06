@@ -80,6 +80,14 @@ describe("the inputs' imports", () => {
   })
 })
 
+describe("the shared readers", () => {
+  it("are not written again here: the duration, point and object checks are the record checks' own", () => {
+    const own = /function\s+(isJsonObject|parseDuration|formatDuration|durationMsOf|geoPointOf|decodeEwkbPoint|formatGeoPoint|checkLatLng|toEwkt)\b/
+    const offenders = FILES.filter((file) => own.test(readFileSync(file, "utf8"))).map((f) => relative(ROOT, f).replaceAll("\\", "/"))
+    expect(offenders).toEqual([])
+  })
+})
+
 describe("the record form's imports and elements", () => {
   const FORM = FILES.filter((file) => relative(ROOT, file).replaceAll("\\", "/").startsWith("form/"))
 
