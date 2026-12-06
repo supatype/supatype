@@ -20,10 +20,10 @@ export interface UseQueryOptions {
   /** Column to order by, or several, first to last */
   order?: QueryOrder | readonly QueryOrder[] | undefined
   /**
-   * An `or` filter in PostgREST's own words, for a match on any of several columns, such as
-   * `title.ilike.%a%,body.ilike.%a%`. Without the parentheses, which are added.
+   * Rows where any of `columns` contains `text`, ignoring case. The text is read as itself, so a
+   * `%`, a comma or a quote in it matches those characters. Empty text keeps every row.
    */
-  or?: string | undefined
+  search?: { columns: readonly string[]; text: string } | undefined
   /** Ask the server to count the matching rows, which `count` then holds, whatever the page. */
   count?: "exact" | "planned" | "estimated" | undefined
   /** Maximum number of rows to return */
@@ -59,6 +59,8 @@ export interface UseQueryResult<TRow> {
   count: number | null
   loading: boolean
   refetch(): void
+  /** Names the read the rows are for. Changes when the table or the options do, and not otherwise. */
+  readKey: string
 }
 
 /**
@@ -114,7 +116,7 @@ export function useQuery<
   const refetch = useCallback(() => void execute(), [execute])
 
   const { data, error, count } = state
-  return { data, error, count, loading: isLoading(state, key, options?.enabled), refetch }
+  return { data, error, count, loading: isLoading(state, key, options?.enabled), refetch, readKey: key }
 }
 
 /** What the hook shows: the latest request's answer, and whether one is in flight. */
@@ -191,7 +193,7 @@ function readRows(client: AnyClient, table: string, options: UseQueryOptions | u
   for (const [col, val] of Object.entries(options?.filter ?? {})) {
     query = query.eq(col, val)
   }
-  if (options?.or !== undefined) query = query.or(options.or)
+  if (options?.search !== undefined) query = query.containsAny(options.search.columns, options.search.text)
   for (const order of ordersOf(options?.order)) {
     query = query.order(order.column, { ascending: order.ascending ?? true })
   }

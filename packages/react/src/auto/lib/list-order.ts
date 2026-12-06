@@ -1,10 +1,6 @@
 import type { ModelDetails } from "@supatype/common/model-details"
 
-/** The column a list is in order of, and which way. */
-export interface ListSort {
-  field: string
-  direction: "asc" | "desc"
-}
+import type { ListSort } from "./list-types.js"
 
 /** One column of the order a read asks for. */
 export interface OrderColumn {

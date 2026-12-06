@@ -225,7 +225,7 @@ describe("live", () => {
     if (channel === undefined) throw new Error("the table joined no channel")
     const before = reads(sent).length
     await act(() => { deliverInsert(socket, channel, 9) })
-    await settle()
+    await elapse(250)
     expect(reads(sent).length).toBe(before + 1)
   })
 })

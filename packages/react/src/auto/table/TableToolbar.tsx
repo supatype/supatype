@@ -5,7 +5,7 @@ import type { ModelFieldDetails } from "@supatype/common/model-details"
 import type { TableClassNames } from "./classnames.js"
 import { modelWords } from "./model-words.js"
 import { cn, useAutoParts } from "../parts.js"
-import type { BulkActionState, TableAction } from "./use-bulk-action.js"
+import type { TableAction } from "./use-bulk-action.js"
 import type { RecordList } from "./use-record-list.js"
 
 interface ListSlots {
@@ -62,11 +62,10 @@ export function FilterControls({ list, classNames }: ListSlots): React.ReactElem
 
 interface BulkBarProps extends ListSlots {
   actions: readonly TableAction[]
-  bulk: BulkActionState
 }
 
 /** How many rows are ticked, and a button for each action that can run on them. Nothing while none are. */
-export function BulkBar({ list, classNames, actions, bulk }: BulkBarProps): React.ReactElement | null {
+export function BulkBar({ list, classNames, actions }: BulkBarProps): React.ReactElement | null {
   const { Badge, Button } = useAutoParts()
   const count = list.selection.selectedRows.length
   if (count === 0 || actions.length === 0) return null
@@ -79,8 +78,8 @@ export function BulkBar({ list, classNames, actions, bulk }: BulkBarProps): Reac
           type="button"
           variant={action.variant ?? "secondary"}
           size="sm"
-          disabled={bulk.busy !== null}
-          onClick={() => { void bulk.start(action) }}
+          disabled={list.bulk.busy !== null}
+          onClick={() => { void list.bulk.start(action) }}
           className={classNames?.action}
         >
           {action.label}

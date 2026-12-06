@@ -1,9 +1,8 @@
 "use client"
 
 import React from "react"
-import { resolveColumns, type TableColumn } from "./columns.js"
+import type { TableColumn } from "./columns.js"
 import type { TableClassNames } from "./classnames.js"
-import { LiveRefetch } from "./LiveRefetch.js"
 import { FieldError } from "../field-error.js"
 import { StatusMessage } from "./messages.js"
 import { modelWords } from "./model-words.js"
@@ -11,8 +10,9 @@ import { cn, useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
 import { TableHead, TableRows } from "./TableBody.js"
 import { BulkBar, FilterControls, SearchBox } from "./TableToolbar.js"
-import { useBulkAction, type TableAction } from "./use-bulk-action.js"
-import { useRecordList, type ListSort, type RecordList, type Row } from "./use-record-list.js"
+import type { TableAction } from "./use-bulk-action.js"
+import type { ListSort, Row } from "../lib/list-types.js"
+import { useRecordList, type RecordList } from "./use-record-list.js"
 
 export interface AutoTableProps {
   /** The table to list, by the name the model details know it by. */
@@ -87,25 +87,25 @@ function Problems({ messages, className }: { messages: (string | null)[]; classN
  */
 export function AutoTable(props: AutoTableProps): React.ReactElement {
   const { Surface, Table } = useAutoParts()
-  const list = useRecordList(props.model, { filter: props.filter, initialSort: props.initialSort, pageSize: props.pageSize })
-  const columns = resolveColumns(list.details, props.columns, props.excludeColumns)
+  const list = useRecordList(props.model, {
+    filter: props.filter, initialSort: props.initialSort, pageSize: props.pageSize, columns: props.columns,
+    excludeColumns: props.excludeColumns, live: props.live,
+  })
   const actions = props.actions ?? []
   const selectable = props.selectable ?? actions.length > 0
-  const bulk = useBulkAction(list.selection.selectedRows, () => { list.selection.clear(); list.refetch() })
   const classNames = props.classNames
   const showSearch = props.searchable !== false && list.searchFields.length > 0
   return (
     <Root className={props.className} base="flex flex-col gap-3">
-      {props.live === true && <LiveRefetch table={list.details.tableName} refetch={list.refetch} />}
       <Surface className={cn("flex flex-wrap items-center gap-2", classNames?.toolbar)}>
         {showSearch && <SearchBox list={list} classNames={classNames} />}
         <FilterControls list={list} classNames={classNames} />
-        {selectable && <BulkBar list={list} classNames={classNames} actions={actions} bulk={bulk} />}
+        {selectable && <BulkBar list={list} classNames={classNames} actions={actions} />}
       </Surface>
-      <Problems messages={[list.error?.message ?? null, bulk.error]} className={classNames?.error} />
+      <Problems messages={[list.error?.message ?? null, list.bulk.error]} className={classNames?.error} />
       <Table aria-label={modelWords(list.details).many} aria-busy={list.loading} className={classNames?.table}>
-        <TableHead list={list} columns={columns} classNames={classNames} selectable={selectable} />
-        <TableRows list={list} columns={columns} classNames={classNames} selectable={selectable} onClick={props.onClick} />
+        <TableHead list={list} classNames={classNames} selectable={selectable} />
+        <TableRows list={list} classNames={classNames} selectable={selectable} onClick={props.onClick} />
       </Table>
       <Placeholder list={list} emptyState={props.emptyState} className={classNames?.empty} />
       <TablePager list={list} classNames={classNames} />

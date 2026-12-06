@@ -1,6 +1,6 @@
 /**
- * What `useQuery` sends for the three options a list needs beyond a plain read: an `or` filter, a
- * row count, and an order over more than one column. Each is sent as the parameters PostgREST reads.
+ * What `useQuery` sends for the three options a list needs beyond a plain read: a text search over
+ * several columns, a row count, and an order over more than one column. Each is sent as the parameters PostgREST reads.
  */
 
 import React from "react"
@@ -47,9 +47,23 @@ afterEach(() => {
 })
 
 describe("useQuery options for a list", () => {
-  it("sends an or filter", async () => {
-    const { sent } = await queryOnce({ or: "title.ilike.%a%,body.ilike.%a%" })
-    expect(sent.map((r) => r.path)).toEqual(["/rest/v1/posts?select=*&or=(title.ilike.%a%,body.ilike.%a%)"])
+  it("sends a search as one or filter that matches each column, quoted by the client", async () => {
+    const { sent } = await queryOnce({ search: { columns: ["title", "body"], text: "a,b" } })
+    expect(sent.map((r) => r.path)).toEqual(['/rest/v1/posts?select=*&or=(title.ilike."%a,b%",body.ilike."%a,b%")'])
+  })
+
+  it("sends no search filter for empty text", async () => {
+    const { sent } = await queryOnce({ search: { columns: ["title"], text: "" } })
+    expect(sent.map((r) => r.path)).toEqual(["/rest/v1/posts?select=*"])
+  })
+
+  it("names the read an answer belongs to, the same while the options are the same", async () => {
+    const one = await queryOnce({ limit: 5 })
+    const again = await queryOnce({ limit: 5 })
+    const other = await queryOnce({ limit: 6 })
+    expect(typeof one.result?.readKey).toBe("string")
+    expect(again.result?.readKey).toBe(one.result?.readKey)
+    expect(other.result?.readKey).not.toBe(one.result?.readKey)
   })
 
   it("asks for the count and hands it back", async () => {

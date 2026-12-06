@@ -1,10 +1,4 @@
 import type { ModelDetails, ModelFieldWidget } from "@supatype/common/model-details"
-import { containsPattern } from "./search-pattern.js"
-
-/** A value quoted for a PostgREST logic list, so a comma or parenthesis in it does not split the list. */
-function quotedValue(value: string): string {
-  return `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`
-}
 
 /** Widgets whose column holds plain text, the only kind a substring match applies to. */
 const TEXT_WIDGETS: ReadonlySet<ModelFieldWidget> = new Set(["text", "textarea", "slug", "email", "url", "derivedText", "color"])
@@ -19,14 +13,4 @@ export function searchableFields(details: ModelDetails): string[] {
     const field = details.fields.find((f) => f.name === name)
     return field !== undefined && TEXT_WIDGETS.has(field.widget) && !field.localized
   })
-}
-
-/**
- * The conditions of an `or` filter matching rows where any of `fields` contains `text`, reading
- * every character of the search literally. Undefined when there is nothing to match.
- */
-export function searchClause(fields: readonly string[], text: string): string | undefined {
-  if (text === "" || fields.length === 0) return undefined
-  const pattern = quotedValue(containsPattern(text))
-  return fields.map((field) => `${field}.ilike.${pattern}`).join(",")
 }

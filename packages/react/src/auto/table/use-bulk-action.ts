@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react"
-import type { Row } from "./use-row-selection.js"
+import { useCallback, useRef, useState } from "react"
+import type { Row } from "../lib/list-types.js"
 
 /** A bulk action: a button over the ticked rows that does one thing to them. */
 export interface TableAction {
@@ -22,23 +22,26 @@ function messageOf(thrown: unknown): string {
 }
 
 /**
- * Runs bulk actions one at a time. A success unticks the rows and reads the list again; a failure
- * leaves them ticked and keeps the reason, so the person can try again or untick the one at fault.
+ * Runs bulk actions one at a time. A success calls `onDone` (the list unticks the rows and reads
+ * again); a failure leaves them ticked and keeps the reason, so the person can try again or untick
+ * the one at fault. `start` keeps its identity while the ticked rows do, whatever `onDone` is.
  */
 export function useBulkAction(rows: Row[], onDone: () => void): BulkActionState {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const done = useRef(onDone)
+  done.current = onDone
   const start = useCallback(async (action: TableAction) => {
     setBusy(action.label)
     setError(null)
     try {
       await action.run(rows)
-      onDone()
+      done.current()
     } catch (thrown) {
       setError(messageOf(thrown))
     } finally {
       setBusy(null)
     }
-  }, [rows, onDone])
+  }, [rows])
   return { busy, error, start }
 }

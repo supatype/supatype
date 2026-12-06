@@ -5,11 +5,11 @@ import type { ResolvedColumn } from "./columns.js"
 import type { TableClassNames } from "./classnames.js"
 import { cellText } from "../lib/cell-text.js"
 import { cn, useAutoParts } from "../parts.js"
-import type { RecordList, Row } from "./use-record-list.js"
+import type { RecordList } from "./use-record-list.js"
+import type { Row } from "../lib/list-types.js"
 
 interface TableSlots {
   list: RecordList
-  columns: readonly ResolvedColumn[]
   classNames: TableClassNames | undefined
 }
 
@@ -19,7 +19,7 @@ function ariaSort(list: RecordList, column: ResolvedColumn): "ascending" | "desc
   return list.sort.direction === "asc" ? "ascending" : "descending"
 }
 
-function HeadCell({ list, column, classNames }: Omit<TableSlots, "columns"> & { column: ResolvedColumn }): React.ReactElement {
+function HeadCell({ list, column, classNames }: TableSlots & { column: ResolvedColumn }): React.ReactElement {
   const { Th, Button } = useAutoParts()
   const sort = ariaSort(list, column)
   const arrow = sort === undefined ? "" : sort === "ascending" ? " ↑" : " ↓"
@@ -39,7 +39,7 @@ export interface TableHeadProps extends TableSlots {
 }
 
 /** The heading row: a box that ticks the page, then a heading for each column, a button where it can be sorted. */
-export function TableHead({ list, columns, classNames, selectable }: TableHeadProps): React.ReactElement {
+export function TableHead({ list, classNames, selectable }: TableHeadProps): React.ReactElement {
   const { THead, Tr, Th, Checkbox } = useAutoParts()
   return (
     <THead>
@@ -49,7 +49,7 @@ export function TableHead({ list, columns, classNames, selectable }: TableHeadPr
             <Checkbox aria-label="Select all" checked={list.selection.allSelected} onChange={() => { list.selection.toggleAll() }} />
           </Th>
         )}
-        {columns.map((column) => <HeadCell key={column.key} list={list} column={column} classNames={classNames} />)}
+        {list.columns.map((column) => <HeadCell key={column.key} list={list} column={column} classNames={classNames} />)}
       </Tr>
     </THead>
   )
@@ -76,7 +76,7 @@ function stopped(event: { stopPropagation: () => void }): void {
   event.stopPropagation()
 }
 
-function BodyRow({ row, list, columns, classNames, selectable, onClick }: TableRowsProps & { row: Row }): React.ReactElement {
+function BodyRow({ row, list, classNames, selectable, onClick }: TableRowsProps & { row: Row }): React.ReactElement {
   const { Tr, Td, Checkbox } = useAutoParts()
   const open = onClick === undefined ? undefined : (): void => { onClick(row) }
   return (
@@ -93,7 +93,7 @@ function BodyRow({ row, list, columns, classNames, selectable, onClick }: TableR
           <Checkbox aria-label="Select row" checked={list.selection.isSelected(row)} onChange={() => { list.selection.toggle(row) }} />
         </Td>
       )}
-      {columns.map((column) => <Td key={column.key} className={classNames?.cell}><CellContent column={column} row={row} /></Td>)}
+      {list.columns.map((column) => <Td key={column.key} className={classNames?.cell}><CellContent column={column} row={row} /></Td>)}
     </Tr>
   )
 }
@@ -101,10 +101,5 @@ function BodyRow({ row, list, columns, classNames, selectable, onClick }: TableR
 /** The rows of the page. */
 export function TableRows(props: TableRowsProps): React.ReactElement {
   const { TBody } = useAutoParts()
-  return <TBody>{props.list.rows.map((row, index) => <BodyRow key={rowId(props.list, row, index)} row={row} {...props} />)}</TBody>
-}
-
-function rowId(list: RecordList, row: Row, index: number): string {
-  const key = list.details.primaryKey.map((column) => String(row[column] ?? "")).join("/")
-  return key === "" ? String(index) : key
+  return <TBody>{props.list.rows.map((row, index) => <BodyRow key={props.list.rowKeys[index]} row={row} {...props} />)}</TBody>
 }
