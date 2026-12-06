@@ -3,6 +3,7 @@ import { EditorView, basicSetup } from "codemirror"
 import { Compartment, EditorState, type Extension } from "@codemirror/state"
 import { useInputParts } from "../parts.js"
 import { reportMissingEditor } from "./lazy.js"
+import type { Feature } from "./peers.js"
 import type { CodeEditorProps, CodeLanguage } from "./types.js"
 
 /**
@@ -35,21 +36,21 @@ const editorTheme = EditorView.theme({
 })
 
 /** Each language's own package, loaded when a field of that language is drawn. */
-const LANGUAGES: Record<CodeLanguage, { load: () => Promise<Extension>; install: string }> = {
-  json: { load: async () => (await import("@codemirror/lang-json")).json(), install: "@codemirror/lang-json" },
-  sql: { load: async () => (await import("@codemirror/lang-sql")).sql(), install: "@codemirror/lang-sql" },
-  xml: { load: async () => (await import("@codemirror/lang-xml")).xml(), install: "@codemirror/lang-xml" },
-  html: { load: async () => (await import("@codemirror/lang-xml")).xml(), install: "@codemirror/lang-xml" },
+const LANGUAGES: Record<CodeLanguage, { load: () => Promise<Extension>; feature: Feature }> = {
+  json: { load: async () => (await import("@codemirror/lang-json")).json(), feature: "json" },
+  sql: { load: async () => (await import("@codemirror/lang-sql")).sql(), feature: "sql" },
+  xml: { load: async () => (await import("@codemirror/lang-xml")).xml(), feature: "xml" },
+  html: { load: async () => (await import("@codemirror/lang-xml")).xml(), feature: "xml" },
 }
 
 /** The highlighter for `language`, or none when there is no such language or its package is not installed. */
 async function highlighter(language: CodeLanguage | undefined): Promise<Extension> {
   if (language === undefined) return []
-  const { load, install } = LANGUAGES[language]
+  const { load, feature } = LANGUAGES[language]
   try {
     return await load()
   } catch (cause) {
-    reportMissingEditor({ key: install, problem: `The ${language} highlighter could not be loaded, so ${language} is shown as plain text`, install }, cause)
+    reportMissingEditor({ feature, problem: `The ${language} highlighter could not be loaded, so ${language} is shown as plain text` }, cause)
     return []
   }
 }

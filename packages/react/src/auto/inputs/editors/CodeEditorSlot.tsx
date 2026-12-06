@@ -5,7 +5,7 @@ import type { CodeEditorProps } from "./types.js"
 
 const codeEditor = lazyEditor<React.ComponentType<CodeEditorProps>>(
   async () => (await import("./code-editor.js")).FramedCodeEditor,
-  { key: "codemirror", problem: "The code, JSON and XML inputs could not load CodeMirror, so they show a plain text box", install: "codemirror @codemirror/state" },
+  { feature: "codemirror", problem: "The code, JSON and XML inputs could not load CodeMirror, so they show a plain text box" },
 )
 
 /**

@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react"
+import { installHint, type Feature } from "./peers.js"
 
 /** What to tell the app when an editor cannot be loaded. */
 export interface EditorNeeds {
-  /** Names the editor, so it is said once however many inputs use it. */
-  key: string
+  /** The feature that is missing: said once however many inputs use it, and named with every package it needs. */
+  feature: Feature
   /** What stops working, as a sentence without a full stop: "The code, JSON and XML inputs could not load CodeMirror". */
   problem: string
-  /** The packages to install, as one `npm install` argument list. */
-  install: string
 }
 
 /** An editor loaded on first use, and what a component needs to draw it or fall back. */
@@ -21,10 +20,10 @@ const said = new Set<string>()
 
 /** The console line for a missing editor: names what is missing and the command that installs it. */
 export function reportMissingEditor(needs: EditorNeeds, cause: unknown): void {
-  if (said.has(needs.key)) return
-  said.add(needs.key)
+  if (said.has(needs.feature)) return
+  said.add(needs.feature)
   const reason = cause instanceof Error ? ` (${cause.message})` : ""
-  console.warn(`[supatype] ${needs.problem}${reason}. Install it with: npm install ${needs.install}`)
+  console.warn(`[supatype] ${needs.problem}${reason}. Install it with: ${installHint(needs.feature)}`)
 }
 
 /**

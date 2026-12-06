@@ -8,11 +8,7 @@ import { Root } from "./field-parts.js"
 
 const richTextEditor = lazyEditor<React.ComponentType<RichTextEditorProps>>(
   async () => (await import("./editors/rich-text-editor.js")).RichTextEditor,
-  {
-    key: "lexical",
-    problem: "The rich text input could not load Lexical, so it shows a plain text box",
-    install: "lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection",
-  },
+  { feature: "lexical", problem: "The rich text input could not load Lexical, so it shows a plain text box" },
 )
 
 /**
