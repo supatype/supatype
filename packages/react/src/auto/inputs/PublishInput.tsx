@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React from "react"
 import { type FieldInputProps } from "./contract.js"
 import { useInputParts, type InputParts } from "./parts.js"
 import { Root } from "./field-parts.js"
@@ -46,28 +46,8 @@ export function PublishInput({ value, onChange, readOnly, className, classNames 
               {statusAction(status)}
             </Button>
           ))}
-          {currentStatus === "draft" && <ScheduleInput onSchedule={() => { onChange("scheduled") }} classNames={classNames} />}
         </div>
       )}
     </Root>
-  )
-}
-
-function ScheduleInput({ onSchedule, classNames }: { onSchedule: (date: string) => void; classNames: FieldInputProps["classNames"] }): React.ReactElement {
-  const { Button, Input } = useInputParts()
-  const [showPicker, setShowPicker] = useState(false)
-  const [date, setDate] = useState("")
-
-  if (!showPicker) {
-    return <Button type="button" variant="secondary" size="xs" className={classNames?.button} onClick={() => { setShowPicker(true) }}>Schedule...</Button>
-  }
-
-  return (
-    <div className="mt-2 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-      <Input type="datetime-local" aria-label="Publish at" className={classNames?.control} value={date} onChange={(e) => { setDate(e.target.value) }} min={new Date().toISOString().slice(0, 16)} />
-      <Button type="button" size="xs" variant="primary" className={classNames?.button} onClick={() => { if (date) onSchedule(new Date(date).toISOString()) }} disabled={!date}>
-        Confirm
-      </Button>
-    </div>
   )
 }

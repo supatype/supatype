@@ -126,8 +126,16 @@ describe("the publish input", () => {
     expect(partOf(publish)).toBe("Button")
     await click(publish)
     expect(p.onChange).toHaveBeenCalledWith("published")
-    await click(button(container, "Schedule..."))
-    expect(partOf(container.querySelector("input[type=datetime-local]"))).toBe("Input")
+  })
+
+  it("offers one way to schedule a draft, which sets the status and asks for no date it could not save", async () => {
+    const p = inputProps(testField({ name: "status", widget: "publish" }), "draft")
+    const { container } = await showInput(<PublishInput {...p} />)
+    const scheduling = Array.from(container.querySelectorAll("button")).filter((b) => /^Schedule/.test(b.textContent ?? ""))
+    expect(scheduling).toHaveLength(1)
+    await click(button(container, "Schedule"))
+    expect(p.onChange).toHaveBeenCalledWith("scheduled")
+    expect(container.querySelector("input[type=datetime-local]")).toBeNull()
   })
 
   it("offers no move on a read-only field", async () => {
