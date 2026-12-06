@@ -26,6 +26,10 @@
     "./richtext": {
       "import": "./dist/richtext.js",
       "types": "./dist/richtext.d.ts"
+    },
+    "./model-details": {
+      "import": "./dist/model-details.js",
+      "types": "./dist/model-details.d.ts"
     }
   },
   "scripts": {

@@ -1,0 +1,194 @@
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { readModelDetails, type ModelDetailsDocument } from "../src/model-details.js"
+
+/** What `supatype/generated/models.ts` holds, written as the generator writes it. */
+const DOCUMENT = {
+  version: 1,
+  models: [
+    {
+      name: "Post",
+      tableName: "posts",
+      label: "Post",
+      labelPlural: "Posts",
+      primaryKey: ["id"],
+      listColumns: ["title"],
+      searchFields: ["title"],
+      defaultSort: { field: "created_at", direction: "desc" },
+      singleton: false,
+      primaryKeyTyped: false,
+      fields: [
+        { name: "id", label: "Id", widget: "uuid", required: true, readOnly: false, localized: false, showInList: false, filterable: true, sortable: true },
+        {
+          name: "title", label: "Title", widget: "text", required: true, readOnly: false, localized: false,
+          showInList: true, filterable: true, sortable: true, validation: { maxLength: 120 },
+        },
+        {
+          name: "kind", label: "Kind", widget: "select", required: false, readOnly: false, localized: false,
+          showInList: true, filterable: true, sortable: false, options: { values: ["news", "guide"] },
+        },
+      ],
+    },
+    {
+      name: "Tag", tableName: "tags", label: "Tag", labelPlural: "Tags", primaryKey: ["id"], listColumns: [],
+      searchFields: [], defaultSort: null, singleton: false, primaryKeyTyped: true, fields: [],
+    },
+  ],
+} as const
+
+function read(input: unknown): ReturnType<typeof readModelDetails> {
+  return readModelDetails(input)
+}
+
+function lookupOf(input: unknown) {
+  const reading = read(input)
+  if (!reading.ok) throw new Error(reading.message)
+  return reading.lookup
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe("readModelDetails on a good document", () => {
+  it("looks a model up by table and a field by name", () => {
+    const lookup = lookupOf(DOCUMENT)
+    expect(lookup.model("posts")?.label).toBe("Post")
+    expect(lookup.field("posts", "title")?.validation).toEqual({ maxLength: 120 })
+    expect(lookup.field("posts", "kind")?.options).toEqual({ values: ["news", "guide"] })
+    expect(lookup.models.map((m) => m.tableName)).toEqual(["posts", "tags"])
+  })
+
+  it("carries whether the caller types the key", () => {
+    const lookup = lookupOf(DOCUMENT)
+    expect(lookup.model("posts")?.primaryKeyTyped).toBe(false)
+    expect(lookup.model("tags")?.primaryKeyTyped).toBe(true)
+  })
+
+  it("answers undefined for a table or field it does not hold", () => {
+    const lookup = lookupOf(DOCUMENT)
+    expect(lookup.model("nope")).toBeUndefined()
+    expect(lookup.field("posts", "nope")).toBeUndefined()
+    expect(lookup.field("nope", "title")).toBeUndefined()
+  })
+
+  it("is frozen all the way down", () => {
+    const lookup = lookupOf(DOCUMENT)
+    const post = lookup.model("posts")
+    expect(Object.isFrozen(lookup)).toBe(true)
+    expect(Object.isFrozen(lookup.models)).toBe(true)
+    expect(Object.isFrozen(post)).toBe(true)
+    expect(Object.isFrozen(post?.fields)).toBe(true)
+    expect(Object.isFrozen(lookup.field("posts", "title")?.validation)).toBe(true)
+  })
+
+  it("does not freeze or change the document it was given", () => {
+    const given = structuredClone(DOCUMENT)
+    lookupOf(given)
+    expect(Object.isFrozen(given)).toBe(false)
+    expect(given).toEqual(DOCUMENT)
+  })
+
+  it("accepts the generated const as the document type", () => {
+    const typed: ModelDetailsDocument = DOCUMENT
+    expect(typed.version).toBe(1)
+  })
+
+  it("drops keys it does not know, at every level", () => {
+    const withExtras = {
+      ...DOCUMENT,
+      models: DOCUMENT.models.map((m) => ({
+        ...m,
+        adminRoles: ["x"],
+        fields: m.fields.map((f) => ({ ...f, secret: "x" })),
+      })),
+    }
+    const lookup = lookupOf(withExtras)
+    expect(lookup.model("posts")).not.toHaveProperty("adminRoles")
+    expect(lookup.field("posts", "title")).not.toHaveProperty("secret")
+  })
+})
+
+describe("readModelDetails on a document it cannot use", () => {
+  it("says missing for nothing at all, without a console message", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+    for (const input of [undefined, null]) {
+      const reading = read(input)
+      expect(reading.ok).toBe(false)
+      if (!reading.ok) {
+        expect(reading.reason).toBe("missing")
+        expect(reading.message).toContain("SupatypeProvider")
+      }
+    }
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it("says malformed for what is not a document", () => {
+    for (const input of ["x", 3, [], { version: 1 }, { version: 1, models: "x" }]) {
+      const reading = read(input)
+      expect(reading.ok).toBe(false)
+      if (!reading.ok) expect(reading.reason).toBe("malformed")
+    }
+  })
+
+  it("ignores a version it does not know, and says once, naming the fix", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+    const reading = read({ version: 42, models: DOCUMENT.models })
+    expect(reading.ok).toBe(false)
+    if (!reading.ok) {
+      expect(reading.reason).toBe("unsupported-version")
+      expect(reading.message).toMatch(/upgrade/i)
+      expect(reading.message).toContain("supatype generate")
+    }
+    read({ version: 42, models: DOCUMENT.models })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0]?.[0])).toContain("supatype generate")
+  })
+})
+
+describe("readModelDetails on malformed parts", () => {
+  function models(...entries: unknown[]): unknown {
+    return { version: 1, models: entries }
+  }
+  const post = DOCUMENT.models[0]
+
+  it("skips a model that is not an object or lacks a required key", () => {
+    const { tableName: _t, ...noTable } = post
+    const { primaryKey: _p, ...noKey } = post
+    const lookup = lookupOf(models(null, "x", 4, [], noTable, noKey, { ...post, primaryKey: [] }, { ...post, fields: "x" }, post))
+    expect(lookup.models.map((m) => m.tableName)).toEqual(["posts"])
+  })
+
+  it("skips a field that is not an object, or lacks its name, label or a known input type", () => {
+    const fields = [null, 1, "x", { label: "L", widget: "text" }, { name: "a", widget: "text" }, { name: "b", label: "B", widget: "nonsense" }, post.fields[0]]
+    const lookup = lookupOf(models({ ...post, fields }))
+    expect(lookup.model("posts")?.fields.map((f) => f.name)).toEqual(["id"])
+  })
+
+  it("drops a flag, list, sort, option or bound of the wrong type and keeps the field", () => {
+    const field = {
+      name: "f", label: "F", widget: "select", required: "yes", options: { values: ["a", 2], bucket: "b", target: 4 },
+      validation: { maxLength: "9", minLength: 2 },
+    }
+    const lookup = lookupOf(models({ ...post, listColumns: "x", searchFields: [1], defaultSort: { field: 1 }, singleton: 1, primaryKeyTyped: 1, fields: [field] }))
+    expect(lookup.model("posts")).toMatchObject({ listColumns: [], searchFields: [], defaultSort: null, singleton: false, primaryKeyTyped: false })
+    expect(lookup.field("posts", "f")).toMatchObject({ required: false, options: { bucket: "b" }, validation: { minLength: 2 } })
+  })
+
+  it("skips block types that are not objects or lack a name, label or fields list", () => {
+    const blocks = { name: "s", label: "S", widget: "blocks", options: { blockTypes: [null, { name: "n" }, { name: "ok", label: "Ok", fields: [null, post.fields[0]] }] } }
+    const lookup = lookupOf(models({ ...post, fields: [blocks] }))
+    const types = lookup.field("posts", "s")?.options?.blockTypes
+    expect(types?.map((t) => [t.name, t.fields.map((f) => f.name)])).toEqual([["ok", ["id"]]])
+  })
+
+  it("keeps a model whose labels the project left unset, as null, and skips one whose label is not text", () => {
+    const lookup = lookupOf(models({ ...post, label: null, labelPlural: null }, { ...post, tableName: "b", label: 4 }))
+    expect(lookup.model("posts")).toMatchObject({ label: null, labelPlural: null })
+    expect(lookup.model("b")).toBeUndefined()
+  })
+
+  it("keeps the first of two models for one table", () => {
+    const lookup = lookupOf(models(post, { ...post, label: "Second" }))
+    expect(lookup.model("posts")?.label).toBe("Post")
+  })
+})

@@ -61,6 +61,8 @@ describe("supatype generate on a Docker project", () => {
     await regenerateTypes(dir)
     expect(seen.requests).toHaveLength(1)
     expect(seen.requests[0]?.engine).toBeUndefined()
+    // The admin document is asked for inside the same request, so of the same engine as the types.
+    expect(seen.requests[0]?.admin).toBe("fetch")
   })
 
   it("falls back to the project's engine image when the host engine cannot be fetched, saying so once", async () => {
@@ -69,6 +71,7 @@ describe("supatype generate on a Docker project", () => {
     vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => void said.push(args.join(" ")))
     await regenerateTypes(dir)
     expect(seen.requests[0]?.engine).toBe(IMAGE_ENGINE)
+    expect(seen.requests[0]?.admin).toBe("fetch")
     expect(said).toHaveLength(1)
     expect(said[0]).toMatch(/engine image.*fetch failed/)
   })

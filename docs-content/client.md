@@ -56,6 +56,7 @@ The session is saved and restored by default. A restored session keeps the user 
 | File | Holds |
 | --- | --- |
 | `supatype/generated/client.ts` | The `createClient` to import, the table types, the columns that keep exact values and the models that keep drafts. It also re-exports `@supatype/client` |
+| `supatype/generated/models.ts` | Each model's labels, input types, required flags and list hints, as plain data, for ready-made forms and tables. Pass it to the provider: `<SupatypeProvider client={client} models={models}>` |
 | `supatype/generated/index.d.ts` | Row, insert and update types for each table |
 | `types/database.ts` | The `Database` type, for code that wants the raw shapes |
 

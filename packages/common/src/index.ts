@@ -3,3 +3,19 @@ export { config, type AppEnvironment } from "./config.js"
 export { analytics } from "./analytics.js"
 export { contentClient } from "./content.js"
 export { renderRichText, richTextTree, type RichTextContent, type RichTextNode } from "./richtext.js"
+export {
+  MODEL_FIELD_WIDGETS,
+  readModelDetails,
+  type ModelBlockType,
+  type ModelDefaultSort,
+  type ModelDetails,
+  type ModelDetailsDocument,
+  type ModelDetailsLookup,
+  type ModelDetailsReading,
+  type ModelDetailsRefusal,
+  type ModelFieldDetails,
+  type ModelFieldOptions,
+  type ModelFieldValidation,
+  type ModelFieldWidget,
+  type UnrecognisedModelDetailsDocument,
+} from "./model-details.js"

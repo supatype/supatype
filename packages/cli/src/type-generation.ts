@@ -13,16 +13,21 @@
  * project a renamed field left the typed client describing a column that no longer existed.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { generateClientAugmentation } from "./augmentation-generator.js"
 import type { ComposeEngine } from "./engine-client.js"
 import { engineRequestIn } from "./stack-engine.js"
 import { isGenerateAnswer } from "./engine-answers.js"
 import { generateProjectClient } from "./client-generator.js"
+import { generateProjectModels } from "./models-generator.js"
+import { fetchAdminDocumentOrWarn, type EngineAdminDocument } from "./admin-document.js"
 
 /** The client a project imports, beside the generated types. */
 const PROJECT_CLIENT_FILENAME = "client.ts"
+
+/** The model details an app hands to its provider, beside the client. */
+const PROJECT_MODELS_FILENAME = "models.ts"
 
 /**
  * Where generated output goes when a project has not said otherwise.
@@ -49,7 +54,17 @@ export interface GenerateTypesRequest {
    * the engine that pushes, not from whichever host binary is cached.
    */
   engine?: ComposeEngine | undefined
+  /**
+   * The engine's admin document, unmerged, for a caller that has it, or `"fetch"` to have it asked
+   * of `engine`, the engine that makes the types, beside their own calls. The model details are cut
+   * from it, so a caller with neither writes no `models.ts`: an empty file would describe a project
+   * with no models. A fetch that fails is said so once and writes none.
+   */
+  admin?: EngineAdminDocument | "fetch" | undefined
 }
+
+/** What the writers that run after the document is in hand take: the document itself, not a promise of it. */
+export type ResolvedTypesRequest = Omit<GenerateTypesRequest, "admin"> & { admin?: EngineAdminDocument | undefined }
 
 /**
  * Where the generated seed builder lives for this project.
@@ -107,6 +122,8 @@ export function projectClientImportPath(outputPath: string): string {
 /** Writes what was asked for and returns one message per file, for the caller to report. */
 export async function writeGeneratedTypes(req: GenerateTypesRequest): Promise<string[]> {
   const written: string[] = []
+  // Started first so it runs beside the types and the seed builder, and awaited when files are written.
+  const admin = req.admin === "fetch" ? fetchAdminDocumentOrWarn(req.ast, req.engine) : req.admin
 
   if (req.typesPath !== undefined && req.typesPath !== "") {
     const result = await generate(req, { ast: req.ast, lang: "typescript" })
@@ -125,7 +142,7 @@ export async function writeGeneratedTypes(req: GenerateTypesRequest): Promise<st
   const seed = await writeSeedBuilder(req)
   if (seed !== undefined) written.push(seed)
 
-  written.push(...writeAstDerivedOutputs(req))
+  written.push(...writeAstDerivedOutputs({ ...req, admin: await admin }))
 
   return written
 }
@@ -171,13 +188,11 @@ async function generate(
  * Kept separate from the types branch above rather than folding `dev` into it: that branch slices
  * the engine's output from a marker and treats a failure as fatal, and `dev` must do neither.
  */
-export function writeAstDerivedOutputs(req: GenerateTypesRequest): string[] {
+export function writeAstDerivedOutputs(req: ResolvedTypesRequest): string[] {
   const written: string[] = []
 
   if (req.clientPath !== undefined && req.clientPath !== "") {
-    const outPath = resolve(req.cwd, req.clientPath)
-    mkdirSync(dirname(outPath), { recursive: true })
-    writeFileSync(outPath, generateClientAugmentation(req.ast), "utf8")
+    writeGeneratedFile(req.cwd, req.clientPath, generateClientAugmentation(req.ast))
     written.push(`Client augmentation written to ${req.clientPath}`)
   }
 
@@ -191,13 +206,49 @@ export function writeAstDerivedOutputs(req: GenerateTypesRequest): string[] {
   const clientDir = req.clientPath ?? req.typesPath
   if (clientDir !== undefined && clientDir !== "") {
     const relative = join(dirname(clientDir), PROJECT_CLIENT_FILENAME)
-    const outPath = resolve(req.cwd, relative)
-    mkdirSync(dirname(outPath), { recursive: true })
-    writeFileSync(outPath, generateProjectClient(req.ast, projectClientImportPath(clientDir)), "utf8")
+    writeGeneratedFile(req.cwd, relative, generateProjectClient(req.ast, projectClientImportPath(clientDir)))
     written.push(`Client written to ${toPosix(relative)}`)
   }
 
+  const models = writeModelDetails(req)
+  if (models !== undefined) written.push(models)
+
   return written
+}
+
+/**
+ * Where `models.ts` goes: beside the client, or undefined when the project has no output folder.
+ * Native `dev` asks it before spawning the engine for the document.
+ */
+export function modelDetailsPath(req: Pick<GenerateTypesRequest, "clientPath" | "typesPath">): string | undefined {
+  const clientDir = req.clientPath ?? req.typesPath
+  return clientDir === undefined || clientDir === "" ? undefined : join(dirname(clientDir), PROJECT_MODELS_FILENAME)
+}
+
+/**
+ * The model details, beside the client, from the engine's admin document in `req.admin`. Nothing
+ * is written, and undefined comes back, when the caller has no document or the project has no
+ * output folder: an empty file would describe a project with no models, which is worse than a
+ * missing one. Exported for `dev` alone: its document exists only after `writeAstDerivedOutputs`
+ * has run, which must not wait for the engine, so it cannot go through that function.
+ */
+export function writeModelDetails(req: ResolvedTypesRequest): string | undefined {
+  const relative = modelDetailsPath(req)
+  if (req.admin === undefined || relative === undefined) return undefined
+  writeGeneratedFile(req.cwd, relative, generateProjectModels(req.admin))
+  return `Model details written to ${toPosix(relative)}`
+}
+
+/**
+ * One generated file at `relative` under `cwd`, its folder made first. A file that already holds
+ * this text is left alone, so a regenerate that changes nothing does not touch the modification
+ * time an app's dev server watches.
+ */
+function writeGeneratedFile(cwd: string, relative: string, text: string): void {
+  const outPath = resolve(cwd, relative)
+  if (existsSync(outPath) && readFileSync(outPath, "utf8") === text) return
+  mkdirSync(dirname(outPath), { recursive: true })
+  writeFileSync(outPath, text, "utf8")
 }
 
 /** Reported with forward slashes, so the message reads the same on every platform. */

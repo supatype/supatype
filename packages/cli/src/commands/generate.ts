@@ -47,7 +47,9 @@ export async function regenerateTypes(cwd: string): Promise<string[]> {
   // (generated-files-engine.ts). Shared with push, which used to delegate the writing to the engine
   // and produce no files.
   const choice = await generatedFilesEngine(cwd, config)
-  const written = await writeGeneratedTypes({ cwd, ast, ...projectOutputPaths(config.output), engine: choice.engine })
+  // The model details come from the engine's admin document, asked of the same engine as the types.
+  // When it cannot be had they are not written, and the command says so.
+  const written = await writeGeneratedTypes({ cwd, ast, admin: "fetch", ...projectOutputPaths(config.output), engine: choice.engine })
   if (choice.fellBack !== undefined) console.warn(`[supatype] ${ENGINE_FALLBACK}: ${choice.fellBack}`)
   const hooksPath = writeHooksModule(cwd, hooksPathFromProject(config, cwd), ast)
   const toolsPath = writeMcpToolsModule(cwd, preferredFunctionsPathFromProject(config, cwd), ast)
