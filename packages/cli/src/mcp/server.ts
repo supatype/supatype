@@ -52,6 +52,11 @@ const LOCAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHin
 /** Applies a schema to a database, which can drop data: the client is told so and may ask before it calls. */
 const DESTRUCTIVE_WRITE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } as const
 
+/** A tool's title and its hints, with the title set both as the registration's `title` and in `annotations.title`. */
+function titled<Hints extends object>(title: string, hints: Hints): { title: string; annotations: Hints & { title: string } } {
+  return { title, annotations: { ...hints, title } }
+}
+
 const DURATION = /^(\d+[smhd])+$/
 
 const ENV_ARG = z.string().optional().describe("Target environment name when the project is linked")
@@ -63,7 +68,7 @@ function registerReadTools({ server, cwd }: ToolContext): void {
     "get_schema",
     {
       description: "The project's schema: models, fields, and access rules, as compiled from the schema files.",
-      annotations: READ_ONLY,
+      ...titled("Get the schema", READ_ONLY),
     },
     () => reply(() => getSchema(cwd)),
   )
@@ -73,7 +78,7 @@ function registerReadTools({ server, cwd }: ToolContext): void {
       description:
         "What `supatype diff` shows: the operations a push would apply and the engine's warnings, with whether any is destructive. Changes nothing.",
       inputSchema: { env: ENV_ARG },
-      annotations: READ_ONLY,
+      ...titled("Diff the schema", READ_ONLY),
     },
     ({ env }) => reply(() => getDiff(cwd, env)),
   )
@@ -82,7 +87,7 @@ function registerReadTools({ server, cwd }: ToolContext): void {
     {
       description: "What `supatype status` reports: the linked target, or the local stack's services.",
       inputSchema: { env: ENV_ARG },
-      annotations: READ_ONLY,
+      ...titled("Get the project status", READ_ONLY),
     },
     ({ env }) => reply(() => getStatus(cwd, env)),
   )
@@ -94,7 +99,7 @@ function registerPreviewAppMcp({ server, cwd }: ToolContext): void {
     {
       description:
         "The tools the project's app MCP would serve to its own signed-in users, built from the local schema as a push builds it: each model's `mcp` block becomes <prefix>_list, _get, _create, _update, _delete and _publish tools, plus whoami. Shows the input schemas (list takes a cursor as well as an offset), the output schemas with each field's description, the output cap in bytes (131072: list drops records from the end and sets truncated, any other tool errors) and any warning (too many tools, mcp.app not enabled, no model exposed). Changes nothing.",
-      annotations: READ_ONLY,
+      ...titled("Preview the app MCP tools", READ_ONLY),
     },
     () => reply(() => previewAppMcp(cwd)),
   )
@@ -105,7 +110,7 @@ function registerGenerateTypes({ server, cwd }: ToolContext): void {
     "generate_types",
     {
       description: "Regenerates the TypeScript types, client and hook types in the project, as `supatype generate`. Writes local files only.",
-      annotations: LOCAL_WRITE,
+      ...titled("Generate the types", LOCAL_WRITE),
     },
     () => reply(() => runGenerateTypes(cwd)),
   )
@@ -121,7 +126,7 @@ function registerPush({ server, cwd, deps }: ToolContext): void {
         env: ENV_ARG,
         confirmDestructive: z.boolean().optional().describe("The user has seen the operations and agreed to destructive changes and to a push to production"),
       },
-      annotations: DESTRUCTIVE_WRITE,
+      ...titled("Push the schema", DESTRUCTIVE_WRITE),
     },
     ({ env, confirmDestructive }) => reply(() => pushProject(cwd, { env, confirmDestructive }, deps.push)),
   )
@@ -137,7 +142,7 @@ function registerLogs({ server, cwd }: ToolContext): void {
         since: z.string().regex(DURATION).optional().describe("How far back, such as 5m or 1h"),
         tail: z.number().int().min(1).max(MAX_LOG_TAIL).optional().describe("Most recent lines to return, default 100"),
       },
-      annotations: READ_ONLY,
+      ...titled("Get the stack logs", READ_ONLY),
     },
     ({ service, since, tail }) => reply(() => getLogs(cwd, { service, since, tail })),
   )
@@ -149,7 +154,7 @@ function registerSearchDocs({ server }: ToolContext): void {
     {
       description: `Searches the Supatype documentation bundled with this CLI. Returns the ${DOC_RESULTS} best sections with an excerpt each.`,
       inputSchema: { query: z.string().min(1).describe("Words to look for, such as 'row level security owner'") },
-      annotations: READ_ONLY,
+      ...titled("Search the docs", READ_ONLY),
     },
     ({ query }) => reply(() => getDocs(query)),
   )

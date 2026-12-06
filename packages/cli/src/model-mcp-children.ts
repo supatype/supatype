@@ -9,7 +9,7 @@ import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
 import { columnNameOf } from "./augmentation-generator.js"
 import { operationsOf } from "./mcp-app-manifest.js"
 import { keepsDrafts } from "./model-versioning.js"
-import { CHILD_OPERATIONS, MAX_CHILDREN, type ChildOperation } from "@supatype/shared"
+import { CHILD_OPERATIONS, MAX_CHILDREN, withArticle, type ChildOperation } from "@supatype/shared"
 import type { McpOperationName, ParsedMcpChild } from "./model-mcp.js"
 import type { ModelMcpChildAst } from "./schema-ast-v2.js"
 
@@ -36,8 +36,7 @@ export function assertNamesFrom<T extends string>(
   }
   const unknown = listed.find((name) => !isAllowed(name))
   if (unknown !== undefined) {
-    const article = /^[aeiou]/.test(wording.kind) ? "an" : "a"
-    throw new Error(`${where} names "${unknown}", which is not ${article} ${wording.kind} (${allowed.join(", ")}).`)
+    throw new Error(`${where} names "${unknown}", which is not ${withArticle(wording.kind)} (${allowed.join(", ")}).`)
   }
   return listed.filter(isAllowed)
 }
