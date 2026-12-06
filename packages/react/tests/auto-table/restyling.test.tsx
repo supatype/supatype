@@ -4,7 +4,7 @@ import type { ReactTestInstance } from "react-test-renderer"
 import { AutoTable } from "../../src/auto/table/AutoTable.js"
 import type { TableClassNames } from "../../src/auto/table/classnames.js"
 import type { TableParts } from "../../src/auto/table/parts.js"
-import { cleanUp, hosts, refusal, rowsServer, show, tick, testField, testModel, testModels, type Answer, type Row } from "./support.js"
+import { checkboxes, cleanUp, hosts, rootElement, refusal, rowsServer, show, tick, testField, testModel, testModels, type Answer, type Row } from "./support.js"
 
 /** The two ways to restyle a table: class names, and another set of basic parts. */
 
@@ -45,9 +45,9 @@ describe("the class names of a table", () => {
 
   it("puts className on the outermost element and each slot on the element it names", async () => {
     const { tree } = await show(table(), { models: MODELS, rules: [rowsServer("posts", POSTS)] })
-    await tick(hosts(tree, "input").filter((i) => i.props["type"] === "checkbox")[1] as ReactTestInstance, true)
+    await tick(checkboxes(tree)[1]!, true)
     const all = tree.root.findAll(() => true)
-    expect(classOf(tree.root.children[0] as ReactTestInstance).split(" ")).toContain("root-class")
+    expect(classOf(rootElement(tree)).split(" ")).toContain("root-class")
     const expected: Record<string, string> = {
       "slot-search": "input", "slot-filter": "select", "slot-table": "table", "slot-header": "th", "slot-row": "tr",
       "slot-cell": "td", "slot-pager": "nav", "slot-action": "button",
@@ -71,7 +71,7 @@ describe("the class names of a table", () => {
 
   it("lets a class passed win over the part's own", async () => {
     const { tree } = await show(<AutoTable model="posts" className="p-0" />, { models: MODELS, rules: [rowsServer("posts", POSTS)] })
-    const root = classOf(tree.root.children[0] as ReactTestInstance).split(" ")
+    const root = classOf(rootElement(tree)).split(" ")
     expect(root).toContain("p-0")
     expect(root).not.toContain("p-4")
   })

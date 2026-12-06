@@ -199,7 +199,22 @@ export function textOf(node: ReactTestInstance): string {
 function handler(el: ReactTestInstance, name: string): (...args: unknown[]) => unknown {
   const fn: unknown = el.props[name]
   if (typeof fn !== "function") throw new Error(`<${String(el.type)}> has no ${name}`)
-  return (...args) => Reflect.apply(fn, undefined, args)
+  return (...args) => {
+    const result: unknown = Reflect.apply(fn, undefined, args)
+    return result
+  }
+}
+
+/** The root element of a shown tree: the first thing the component under test drew. */
+export function rootElement(tree: ReactTestRenderer): ReactTestInstance {
+  const first = tree.root.children[0]
+  if (first === undefined || typeof first === "string") throw new Error("nothing was drawn")
+  return first
+}
+
+/** The checkbox inputs under a tree, in order. */
+export function checkboxes(tree: ReactTestRenderer): ReactTestInstance[] {
+  return hosts(tree, "input").filter((i) => i.props["type"] === "checkbox")
 }
 
 /** The first host button whose text, or aria-label, reads exactly `name`. */

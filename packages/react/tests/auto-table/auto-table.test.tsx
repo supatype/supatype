@@ -84,7 +84,7 @@ describe("paging", () => {
 describe("sorting", () => {
   it("sorts on a sortable header, flips, then goes back, and marks the order on the header", async () => {
     const { tree } = await showTable()
-    const sortOf = (): (string | undefined)[] => hosts(tree, "th").map((th) => th.props["aria-sort"])
+    const sortOf = (): (string | undefined)[] => hosts(tree, "th").map((th) => (th.props["aria-sort"] === undefined ? undefined : String(th.props["aria-sort"])))
     expect(sortOf()).toEqual(["ascending", undefined, undefined])
     await press(buttonNamed(tree, "Views"))
     expect(bodyColumn(tree, 2)).toEqual(["1", "3", "5", "7", "9"])
