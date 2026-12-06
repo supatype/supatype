@@ -52,7 +52,7 @@ function linked(): DeployTarget {
 }
 
 function own(): DeployTarget {
-  return { mode: "local", environment: "local" }
+  return { mode: "local", environment: "local", projectRef: "acme", apiBaseUrl: "", apiPrefix: "/platform/v1", link: null }
 }
 
 let cwd = ""
