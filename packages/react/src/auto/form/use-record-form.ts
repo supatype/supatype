@@ -6,7 +6,7 @@ import { useModelDetails } from "../use-model-details.js"
 import { useQuery } from "../../useQuery.js"
 import { useMutation } from "../../useMutation.js"
 import { maskedScopes, type Withheld } from "../lib/withheld.js"
-import { changedFields, columnsToRead, formValuesOf, keyFilter, sameValue, withheldFields, type FormMode, type FormValues } from "./record-shape.js"
+import { changedFields, columnsToRead, formValuesOf, keyFilter, sameValue, unsetSwitches, withheldFields, type FormMode, type FormValues } from "./record-shape.js"
 import { notSaved, saveRecord, type SaveFailure, type SaveInput, type SaveResult, type SaveSuccess } from "./save-record.js"
 
 /** Which record the form is for, what a new one starts with, and who is told how a save went. */
@@ -76,7 +76,6 @@ interface Loaded {
   maskedFields: readonly MaskedField[]
   status: RecordStatus
   error: SupatypeError | null
-  refetch(): void
 }
 
 interface Problems {
@@ -138,8 +137,8 @@ function useLoadedRecord(model: ModelDetails, options: RecordFormOptions): Loade
   const first = query.loading ? undefined : query.data?.[0]
   const kept = useKeptRead(key, first, query.maskedFields)
   const row = kept?.row
-  if (filter === undefined) return { mode: "create", filter, key, row: undefined, maskedFields: NO_MASKED, status: "ready", error: null, refetch: query.refetch }
-  return { mode: "edit", filter, key, row, maskedFields: kept?.maskedFields ?? NO_MASKED, status: statusOf(row, query), error: row === undefined ? query.error : null, refetch: query.refetch }
+  if (filter === undefined) return { mode: "create", filter, key, row: undefined, maskedFields: NO_MASKED, status: "ready", error: null }
+  return { mode: "edit", filter, key, row, maskedFields: kept?.maskedFields ?? NO_MASKED, status: statusOf(row, query), error: row === undefined ? query.error : null }
 }
 
 /** `value`, or the last value that held the same thing, so an inline object does not look new every render. */
@@ -231,9 +230,9 @@ function useSettle(setProblems: (update: (now: Problems) => Problems) => void, l
     setProblems(() => (result.ok ? NO_PROBLEMS : result.failure))
     if (!result.ok || !result.sent) return
     started.typed.forget(started.typed.edits)
-    // The stored record is read again, through the read already mounted. When that read is refused the
-    // record on screen stays as it was, and the save still counts as done.
-    if (started.loaded.mode === "edit") latest.current.loaded.refetch()
+    // The stored record is read again by the read already mounted: a write through `useMutation` tells
+    // every read of the table. When that read is refused the record on screen stays as it was, and the
+    // save still counts as done.
   }, [setProblems, latest])
 }
 
@@ -289,7 +288,7 @@ function useSaving(latest: RefObject<Snapshot>, settle: Settle): Saving {
 export function useRecordForm(table: string, options: RecordFormOptions = {}): RecordForm {
   const model = useModelDetails(table)
   const loaded = useLoadedRecord(model, options)
-  const typed = useTypedValues(model, loaded, useSteady(options.defaultValues ?? NO_EDITS))
+  const typed = useTypedValues(model, loaded, useSteady({ ...unsetSwitches(model), ...options.defaultValues }))
   const [problems, setProblems] = useKeyed<Problems>(loaded.key, NO_PROBLEMS)
   const insert = useMutation<AnyDatabase, string, FormValues>(table, "insert").mutate
   const update = useMutation<AnyDatabase, string, FormValues>(table, "update").mutate
