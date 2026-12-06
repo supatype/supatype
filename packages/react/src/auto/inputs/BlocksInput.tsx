@@ -5,7 +5,7 @@ import { cn, useAutoParts } from "../parts.js"
 import { FieldInput } from "./FieldInput.js"
 import { Icon, IconArrowDown, IconArrowUp, IconCopy, IconSquare, IconTrash, hasIcon } from "./icons.js"
 import { getLocalizedEditValue, getLocalizedFallbackPlaceholder, setLocalizedFieldValue } from "../lib/localized-field.js"
-import { isJsonObject } from "../lib/json.js"
+import { isJsonObject } from "@supatype/common/record-checks"
 import { Root } from "../root.js"
 
 interface BlockEntry {

@@ -1,7 +1,5 @@
 import type { ModelFieldDetails, ModelFieldWidget } from "@supatype/common/model-details"
-import { durationMsOf, formatDuration } from "./duration.js"
-import { formatGeoPoint, geoPointOf } from "./geo-point.js"
-import { isJsonObject } from "./json.js"
+import { durationMsOf, formatDuration, formatGeoPoint, geoPointOf, isJsonObject } from "@supatype/common/record-checks"
 import { plainTextOf } from "./rich-text-plain.js"
 import { truncate } from "./truncate.js"
 import { isUuid, shortUuid } from "./uuid.js"

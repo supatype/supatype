@@ -1,4 +1,4 @@
-import { isJsonObject } from "./json.js"
+import { isJsonObject } from "@supatype/common/record-checks"
 import { lexicalText } from "./rich-text-plain.js"
 
 /** True for a saved rich text document, `{ root: ... }`, which is not a `{ [locale]: ... }` map. */

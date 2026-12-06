@@ -4,7 +4,7 @@ import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
 import { editorFieldProps, languageOf } from "./editors/types.js"
 import { FieldHint } from "./field-parts.js"
 import { Root } from "../root.js"
-import { isJsonObject } from "../lib/json.js"
+import { isJsonObject } from "@supatype/common/record-checks"
 import { stringOf } from "../lib/text.js"
 
 /**

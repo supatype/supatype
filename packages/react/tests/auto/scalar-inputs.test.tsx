@@ -103,6 +103,12 @@ describe("a duration input", () => {
     expect(p.onChange).toHaveBeenLastCalledWith("about an hour")
   })
 
+  it("names a unit it does not know in the words the record checks use, with no product named", async () => {
+    const { container } = await showInput(<DurationInput {...inputProps(LENGTH, null)} />)
+    await type(input(container, "#field-length"), "3 fortnights")
+    expect(alertText(container)).toBe('"fortnights" is not a unit that can be used. Use d, h, m, s or ms.')
+  })
+
   it("clears to null", async () => {
     const p = inputProps(LENGTH, { ms: 2_700_000 })
     const { container } = await showInput(<DurationInput {...p} />)

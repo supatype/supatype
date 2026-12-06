@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { ModelFieldDetails } from "@supatype/common/model-details"
 import { cellText } from "../../src/auto/lib/cell-text.js"
 import { previewText } from "../../src/auto/lib/preview-text.js"
-import { durationMsOf, formatDuration } from "../../src/auto/lib/duration.js"
-import { decodeEwkbPoint, formatGeoPoint, geoPointOf } from "../../src/auto/lib/geo-point.js"
+import { decodeEwkbPoint, durationMsOf, formatDuration, formatGeoPoint, geoPointOf } from "@supatype/common/record-checks"
 import { isUuid, shortUuid } from "../../src/auto/lib/uuid.js"
 
 /**

@@ -1,5 +1,5 @@
 import type { InputFieldConfig } from "../inputs/contract.js"
-import { isJsonObject } from "./json.js"
+import { isJsonObject } from "@supatype/common/record-checks"
 import { plainTextOf } from "./rich-text-plain.js"
 import { yesNo } from "./yes-no.js"
 

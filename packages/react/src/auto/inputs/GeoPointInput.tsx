@@ -10,7 +10,7 @@ import {
   type CheckedPoint,
   type LatLng,
   type LatLngDraft,
-} from "../lib/geo-point.js"
+} from "@supatype/common/record-checks"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
 import { FieldError } from "../field-error.js"
 import { FieldHint } from "./field-parts.js"
