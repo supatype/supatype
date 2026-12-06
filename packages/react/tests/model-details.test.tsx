@@ -29,6 +29,7 @@ const models = {
       searchFields: ["title"],
       defaultSort: null,
       singleton: false,
+      primaryKeyTyped: false,
       fields: [
         { name: "title", label: "Title", widget: "text", required: true, readOnly: false, localized: false, showInList: true, filterable: true, sortable: true },
       ],

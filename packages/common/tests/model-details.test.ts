@@ -15,6 +15,7 @@ const DOCUMENT = {
       searchFields: ["title"],
       defaultSort: { field: "created_at", direction: "desc" },
       singleton: false,
+      primaryKeyTyped: false,
       fields: [
         { name: "id", label: "Id", widget: "uuid", required: true, readOnly: false, localized: false, showInList: false, filterable: true, sortable: true },
         {
@@ -29,7 +30,7 @@ const DOCUMENT = {
     },
     {
       name: "Tag", tableName: "tags", label: "Tag", labelPlural: "Tags", primaryKey: ["id"], listColumns: [],
-      searchFields: [], defaultSort: null, singleton: false, fields: [],
+      searchFields: [], defaultSort: null, singleton: false, primaryKeyTyped: true, fields: [],
     },
   ],
 } as const
@@ -55,6 +56,12 @@ describe("readModelDetails on a good document", () => {
     expect(lookup.field("posts", "title")?.validation).toEqual({ maxLength: 120 })
     expect(lookup.field("posts", "kind")?.options).toEqual({ values: ["news", "guide"] })
     expect(lookup.models.map((m) => m.tableName)).toEqual(["posts", "tags"])
+  })
+
+  it("carries whether the caller types the key", () => {
+    const lookup = lookupOf(DOCUMENT)
+    expect(lookup.model("posts")?.primaryKeyTyped).toBe(false)
+    expect(lookup.model("tags")?.primaryKeyTyped).toBe(true)
   })
 
   it("answers undefined for a table or field it does not hold", () => {
@@ -162,8 +169,8 @@ describe("readModelDetails on malformed parts", () => {
       name: "f", label: "F", widget: "select", required: "yes", options: { values: ["a", 2], bucket: "b", target: 4 },
       validation: { maxLength: "9", minLength: 2 },
     }
-    const lookup = lookupOf(models({ ...post, listColumns: "x", searchFields: [1], defaultSort: { field: 1 }, singleton: 1, fields: [field] }))
-    expect(lookup.model("posts")).toMatchObject({ listColumns: [], searchFields: [], defaultSort: null, singleton: false })
+    const lookup = lookupOf(models({ ...post, listColumns: "x", searchFields: [1], defaultSort: { field: 1 }, singleton: 1, primaryKeyTyped: 1, fields: [field] }))
+    expect(lookup.model("posts")).toMatchObject({ listColumns: [], searchFields: [], defaultSort: null, singleton: false, primaryKeyTyped: false })
     expect(lookup.field("posts", "f")).toMatchObject({ required: false, options: { bucket: "b" }, validation: { minLength: 2 } })
   })
 

@@ -94,6 +94,8 @@ export interface ModelDetails {
   readonly searchFields: readonly string[]
   readonly defaultSort: ModelDefaultSort | null
   readonly singleton: boolean
+  /** True when the caller types the key; false when the database fills it, so a form does not ask. */
+  readonly primaryKeyTyped: boolean
   readonly fields: readonly ModelFieldDetails[]
 }
 
@@ -268,6 +270,7 @@ function readModel(raw: unknown): ModelDetails | undefined {
     searchFields: stringsOf(raw["searchFields"]),
     defaultSort: readSort(raw["defaultSort"]),
     singleton: raw["singleton"] === true,
+    primaryKeyTyped: raw["primaryKeyTyped"] === true,
     fields: frozenList(fields.flatMap((f) => readField(f) ?? [])),
   })
 }
