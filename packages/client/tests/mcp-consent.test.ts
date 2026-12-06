@@ -8,13 +8,19 @@ import { SupatypeError } from "../src/errors.js"
 import {
   consentHeadline,
   clientIdentity,
+  clientTrust,
   consentRefusal,
   createConsentController,
   describeScopes,
+  READ_SCOPE,
+  WRITE_SCOPE,
+  CONSENT_TEXT,
   redirectHost,
   type ConsentPhase,
 } from "../src/mcp-consent.js"
 import { CALLBACK, api, authorization, found, refused } from "./helpers/consent-fixtures.js"
+
+const client = (over: Partial<ReturnType<typeof authorization>["client"]>) => authorization({ client: { ...authorization().client, ...over } }).client
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -96,7 +102,6 @@ describe("answering", () => {
 })
 
 describe("who the client is", () => {
-  const client = (over: Partial<ReturnType<typeof authorization>["client"]>) => authorization({ client: { ...authorization().client, ...over } }).client
 
   it("identifies a metadata document client by the host of its client_id and does not call it unverified", () => {
     const meta = client({ id: "https://app.example.com/oauth/client.json", name: "", verified: false, registrationType: "metadata_document" })
@@ -123,6 +128,36 @@ describe("who the client is", () => {
   it("names a nameless metadata document client by its host", () => {
     const meta = authorization({ client: client({ id: "https://app.example.com/c.json", name: "", registrationType: "metadata_document" }) })
     expect(consentHeadline(meta, "Acme").client).toBe("app.example.com")
+  })
+})
+
+describe("clientTrust", () => {
+  it("is verified for an administrator registered client", () => {
+    expect(clientTrust(client({ verified: true, registrationType: "manual" }))).toBe("verified")
+  })
+
+  it("is identified for a metadata document client", () => {
+    expect(clientTrust(client({ id: "https://app.example.com/c.json", registrationType: "metadata_document" }))).toBe("identified")
+  })
+
+  it("is unverified for a dynamically registered client", () => {
+    expect(clientTrust(client({ verified: false, registrationType: "dynamic" }))).toBe("unverified")
+  })
+
+  it("follows the verified flag when the server sends no registration type", () => {
+    expect(clientTrust(client({ verified: true }))).toBe("verified")
+    expect(clientTrust(client({ verified: false }))).toBe("unverified")
+  })
+
+  it("has a label for each state beside the unverified one", () => {
+    expect(CONSENT_TEXT.verifiedBadge).toBe("Verified")
+    expect(CONSENT_TEXT.identifiedBadge).toBe("Identified by address")
+  })
+})
+
+describe("the scope names", () => {
+  it("are the ones the MCP server defines", () => {
+    expect([READ_SCOPE, WRITE_SCOPE]).toEqual(["mcp:read", "mcp:write"])
   })
 })
 

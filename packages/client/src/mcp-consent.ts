@@ -9,8 +9,8 @@ import { reportThrown } from "./thrown-error.js"
  */
 
 /** The scopes the MCP server defines; anything else is shown as the auth server wrote it. */
-const READ_SCOPE = "mcp:read"
-const WRITE_SCOPE = "mcp:write"
+export const READ_SCOPE = "mcp:read"
+export const WRITE_SCOPE = "mcp:write"
 
 /** What the requested scopes let the app do, in words. Reading is implied by changing. */
 export function describeScopes(scopes: readonly string[]): string[] {
@@ -49,6 +49,16 @@ export function clientIdentity(client: OAuthClientInfo): ClientIdentity {
   return { host: null, unverified: registrationType === undefined ? !client.verified : registrationType === "dynamic" }
 }
 
+/** How far a client can be trusted, from what the auth server knows of it. */
+export type ClientTrust = "verified" | "identified" | "unverified"
+
+/** Verified (registered by an administrator), identified by the address it publishes, or unverified. */
+export function clientTrust(client: OAuthClientInfo): ClientTrust {
+  const { host, unverified } = clientIdentity(client)
+  if (unverified) return "unverified"
+  return host === null ? "verified" : "identified"
+}
+
 /** Every sentence the screen says that is not about one request. */
 export const CONSENT_TEXT = {
   checkingSignIn: "Checking sign-in...",
@@ -56,6 +66,8 @@ export const CONSENT_TEXT = {
   leaving: "Sending you back to the app...",
   refusedTitle: "This request cannot be completed",
   unverifiedBadge: "Unverified",
+  verifiedBadge: "Verified",
+  identifiedBadge: "Identified by address",
   unverifiedNote: " This app registered itself. Only approve it if you recognise it.",
   identifiedIntro: "Identified by ",
   identifiedNote: " This app is known by the web address it publishes. Only approve it if you recognise that address.",

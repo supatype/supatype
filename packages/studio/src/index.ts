@@ -60,6 +60,15 @@ export { Icon } from "./components/icons.js"
 export { TopBar } from "./components/TopBar.js"
 export { ConsentSummary, OAuthConsentCard } from "./components/OAuthConsentCard.js"
 export type { ConsentSummaryData, OAuthConsentCardProps, RedirectDisplay } from "./components/OAuthConsentCard.js"
+export { ClientTrust } from "./components/OAuthConsentCard.js"
+export type { ConsentCardChoices, ConsentCardOptions } from "./components/OAuthConsentCard.js"
+// The account-level consent pieces: the organisation picker, the grants list and the scope helpers they share.
+export { ConsentOrgPicker } from "./components/ConsentOrgPicker.js"
+export type { ConsentOrg, ConsentOrgPickerProps } from "./components/ConsentOrgPicker.js"
+export { OAuthGrantList } from "./components/OAuthGrantList.js"
+export type { OAuthGrantListProps, OAuthGrantRow, RevokeControl } from "./components/OAuthGrantList.js"
+export { formatGrantScope, grantAccessScope, isConsentChoiceValid, parseGrantScope } from "./lib/mcp-grant-scope.js"
+export type { GrantScope } from "./lib/mcp-grant-scope.js"
 export type { ConsentAction } from "./lib/oauth-consent.js"
 // The consent screen's parts, for a host (Cloud) that runs its own consent flow. These names are the
 // public surface: ConsentPage is the frame, ConsentNotice and ConsentRefused its states, and
