@@ -20,15 +20,9 @@ export function SlugInput(props: FieldInputProps): React.ReactElement {
       <div className="flex w-full items-center gap-2">
         <div className="min-w-0 flex-1">
           <Input
-            id={inputId(config)}
-            type="text"
-            className={classNames?.control}
-            value={text}
+            id={inputId(config)} type="text" className={classNames?.control} value={text} autoComplete="off"
             onChange={(e) => { slug.type(e.target.value) }}
-            readOnly={readOnly}
-            required={config.required}
-            maxLength={maxLength}
-            autoComplete="off"
+            readOnly={readOnly} required={config.required} maxLength={maxLength}
             {...invalidProps(props)}
           />
         </div>

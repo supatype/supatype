@@ -9,6 +9,18 @@ function isEmptySelectValue(value: unknown): boolean {
   return value === null || value === undefined || value === ""
 }
 
+/**
+ * A required select omits a blank option, but React still starts with value="". Browsers show the
+ * first <option> while form state stays empty until onChange, so a save could omit the column and
+ * the database would refuse the NOT NULL. This hands the form the first value as the input opens.
+ */
+function useRequiredStart({ config, onChange, readOnly }: FieldInputProps, empty: boolean, firstOption: string | undefined): void {
+  useEffect(() => {
+    if (readOnly || !empty || !config.required || firstOption === undefined) return
+    onChange(firstOption)
+  }, [readOnly, empty, config.required, firstOption, onChange])
+}
+
 /** A choice from the values the schema lists. A required one starts on its first value. */
 export function SelectInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, className, classNames } = props
@@ -17,14 +29,7 @@ export function SelectInput(props: FieldInputProps): React.ReactElement {
   const empty = isEmptySelectValue(value)
   const firstOption = options[0]
   const selectValue = empty ? (config.required && firstOption !== undefined ? firstOption : "") : String(value)
-
-  // A required select omits a blank option, but React still starts with value="". Browsers show
-  // the first <option> while form state stays empty until onChange, so a save could omit the
-  // column and the database would refuse the NOT NULL.
-  useEffect(() => {
-    if (readOnly || !empty || !config.required || firstOption === undefined) return
-    onChange(firstOption)
-  }, [readOnly, empty, config.required, firstOption, onChange])
+  useRequiredStart(props, empty, firstOption)
 
   return (
     <Rooted className={className}>

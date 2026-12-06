@@ -78,8 +78,7 @@ function inputFor(widget: FieldInputProps["config"]["widget"]): (props: FieldInp
     case "textarea": return TextareaInput
     case "number": return NumberInput
     case "boolean": return BooleanInput
-    case "date":
-    case "datetime": return DateInput
+    case "date": case "datetime": return DateInput
     case "select": return SelectInput
     case "image": return ImageInput
     case "file": return FileFieldInput
@@ -96,10 +95,7 @@ function inputFor(widget: FieldInputProps["config"]["widget"]): (props: FieldInp
     case "button": return ButtonInput
     case "duration": return DurationInput
     case "geopoint": return GeoPointInput
-    case "text":
-    case "email":
-    case "url":
-    case "uuid": return TextInput
+    case "text": case "email": case "url": case "uuid": return TextInput
   }
 }
 

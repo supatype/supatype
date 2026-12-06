@@ -15,12 +15,9 @@ function readJson(text: string): { value: unknown } | { error: string } {
   }
 }
 
-/** JSON edited as text, read when the editor leaves it; text that is not JSON is refused, not saved. */
-export function JsonInput(props: FieldInputProps): React.ReactElement {
-  const { config, value, onChange, readOnly, className, classNames } = props
+/** Reads the text when the editor leaves it: the form gets the JSON, or the reason it is not JSON is kept. */
+function useJsonBlur(onChange: (value: unknown) => void): { parseError: string | null; handleBlur: (text: string) => void } {
   const [parseError, setParseError] = useState<string | null>(null)
-  const initialText = value !== null && value !== undefined ? JSON.stringify(value, null, 2) : ""
-
   const handleBlur = useCallback((text: string) => {
     const read = readJson(text)
     if ("error" in read) {
@@ -30,6 +27,14 @@ export function JsonInput(props: FieldInputProps): React.ReactElement {
     setParseError(null)
     onChange(read.value)
   }, [onChange])
+  return { parseError, handleBlur }
+}
+
+/** JSON edited as text, read when the editor leaves it; text that is not JSON is refused, not saved. */
+export function JsonInput(props: FieldInputProps): React.ReactElement {
+  const { config, value, onChange, readOnly, className, classNames } = props
+  const { parseError, handleBlur } = useJsonBlur(onChange)
+  const initialText = value !== null && value !== undefined ? JSON.stringify(value, null, 2) : ""
 
   return (
     <div className={cn("flex flex-col", className)}>
