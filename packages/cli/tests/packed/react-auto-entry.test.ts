@@ -65,11 +65,12 @@ const MAIN_ONLY_SOURCE = `import { SupatypeProvider, useQuery } from "@supatype/
 export { SupatypeProvider, useQuery }
 `
 
-const TSCONFIG = {
+/** The project's tsconfig for one module setting: how an app that bundles, and one that runs on Node, resolves the package. */
+const tsconfigFor = (module: string, moduleResolution: string): object => ({
   compilerOptions: {
     target: "ES2022",
-    module: "ESNext",
-    moduleResolution: "Bundler",
+    module,
+    moduleResolution,
     lib: ["ES2022", "DOM"],
     jsx: "react-jsx",
     strict: true,
@@ -78,7 +79,7 @@ const TSCONFIG = {
     noEmit: true,
   },
   include: ["src"],
-}
+})
 
 const isMeta = isShape({ inputs: isJsonObject })
 const isExportsOf = isShape({ exports: isJsonObject })
@@ -109,7 +110,8 @@ function makeConsumer(): Consumer {
   const dir = join(root, "app")
   mkdirSync(join(dir, "src"), { recursive: true })
   writeFileSync(join(dir, "package.json"), consumerPackageJson(tarballs))
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(TSCONFIG, null, 2))
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfigFor("ESNext", "Bundler"), null, 2))
+  writeFileSync(join(dir, "tsconfig.node16.json"), JSON.stringify(tsconfigFor("Node16", "Node16"), null, 2))
   writeFileSync(join(dir, "build.mjs"), BUILD_SCRIPT)
   writeFileSync(join(dir, "src", "app.tsx"), APP_SOURCE)
   writeFileSync(join(dir, "src", "main-only.tsx"), MAIN_ONLY_SOURCE)
@@ -188,6 +190,11 @@ describe("@supatype/react/auto in an empty project", () => {
     expect(result.status, output(result)).toBe(0)
   })
 
+  it("resolves its types under Node16 module resolution", () => {
+    const result = run(process.execPath, [join("node_modules", "typescript", "bin", "tsc"), "--project", "tsconfig.node16.json"], current().dir)
+    expect(result.status, output(result)).toBe(0)
+  })
+
   it("bundles, with the editors it does not install left to the app's server", () => {
     const { inputs } = bundle(current(), "app.tsx", optionalPeers(current()))
     expect(inputs.some((path) => path.includes("@supatype/react/dist/auto/table/AutoTable.js"))).toBe(true)
@@ -211,9 +218,30 @@ describe("@supatype/react/auto in an empty project", () => {
   })
 })
 
+/** Every file an `exports` map points at, whatever the condition. */
+function exportTargets(exports: Record<string, unknown>): string[] {
+  return Object.values(exports).flatMap((entry) => {
+    if (typeof entry === "string") return [entry]
+    return isJsonObject(entry) ? Object.values(entry).filter(isString) : []
+  })
+}
+
 describe("the packed package", () => {
+  const packageDir = (): string => join(current().dir, "node_modules", "@supatype", "react")
+
   it("names the entry in its exports", () => {
-    const text = readFileSync(join(current().dir, "node_modules", "@supatype", "react", "package.json"), "utf8")
+    const text = readFileSync(join(packageDir(), "package.json"), "utf8")
     expect(Object.keys(parseJsonAs(text, isExportsOf).exports)).toEqual([".", "./auto"])
+  })
+
+  it("holds every file its exports point at", () => {
+    const text = readFileSync(join(packageDir(), "package.json"), "utf8")
+    const targets = exportTargets(parseJsonAs(text, isExportsOf).exports)
+    expect(targets.length).toBeGreaterThan(0)
+    expect(targets.filter((target) => !existsSync(join(packageDir(), target)))).toEqual([])
+  })
+
+  it("holds no source or tests, which an app never reads", () => {
+    expect(["src", "tests"].filter((name) => existsSync(join(packageDir(), name)))).toEqual([])
   })
 })

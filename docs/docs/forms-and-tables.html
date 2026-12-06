@@ -123,7 +123,7 @@
 <h2 id="start">Start</h2>
 <p><code>supatype push</code>, <code>supatype dev</code> and <code>supatype generate</code> write <code>supatype/generated/models.ts</code>, the details of every model. Install the React binding, pass the file to the provider once, and draw a table and a form:</p>
 <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
-<pre><span class="pr">$</span> npm install @supatype/react</pre></div>
+<pre><span class="pr">$</span> npm install @supatype/react @supatype/ui</pre></div>
 <div class="cb"><div class="cb-bar"><span>src/main.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>import { SupatypeProvider } from "@supatype/react"
 import { AutoForm, AutoTable } from "@supatype/react/auto"
@@ -143,6 +143,7 @@ export function App() {
 
 <h2 id="tailwind">Styling and Tailwind</h2>
 <p>The parts are styled with Tailwind classes. The classes are written in the JavaScript of two packages, <code>@supatype/ui</code> (the basic parts) and <code>@supatype/react</code> (the layout classes under <code>dist/auto</code>), and are not shipped as compiled CSS. Your Tailwind build has to scan both, or the classes are never generated and the parts render unstyled.</p>
+<p>Install <code>@supatype/ui</code> in your app beside <code>@supatype/react</code>, as in the start above. pnpm links only the packages an app lists, so without it the <code>node_modules/@supatype/ui</code> path below does not exist and Tailwind finds nothing to scan.</p>
 <p><strong>Tailwind 4.</strong> Tailwind 4 does not scan <code>node_modules</code>, so name both folders with <code>@source</code> in the CSS file that imports Tailwind. The paths are relative to that CSS file:</p>
 <div class="cb"><div class="cb-bar"><span>src/index.css</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>@import "tailwindcss";
@@ -158,7 +159,7 @@ export function App() {
   ],
 }</pre></div>
 <p>In a monorepo, point the paths at whichever <code>node_modules</code> holds the packages. The colours come from CSS variables named <code>--st-*</code>, with defaults, so nothing else is needed to get the default look. The list of variables and the dark mode setup are in the <code>@supatype/ui</code> README.</p>
-<p><strong>Without Tailwind</strong> the parts still work and have no styling: a plain table, plain inputs and buttons. To style them yourself, either target your own classes through the class name props below, or swap the basic parts for your own components, so no Tailwind class is drawn at all (see <a href="#restyle">Restyling</a>).</p>
+<p><strong>Without Tailwind</strong> the parts still work and have no styling: a plain table, plain inputs and buttons. To style them yourself, either target your own classes through the class name props below, or swap the basic parts for your own components, which decide the colours and the look of every control (see <a href="#restyle">Restyling</a>).</p>
 
 <h2 id="table">AutoTable</h2>
 <p><code>&lt;AutoTable model="post" /&gt;</code> shows the model's list columns, a sortable heading on each sortable column, a search box when the model has text fields to search, a filter for each filterable field with a fixed set of values, and a pager when the rows do not fit on one page. Rows are read as the signed-in person, so an access rule that hides a row hides it here, and a refused read is shown in the server's words.</p>
@@ -266,8 +267,9 @@ export function PublishAll() {
 <tr><td><code>details</code>, <code>columns</code></td><td>The model's details, and the resolved columns.</td></tr>
 <tr><td><code>rows</code>, <code>rowKeys</code>, <code>count</code></td><td>The rows of this page, the key of each, and the exact count (null until the server has said). The count is read on every page and sort change.</td></tr>
 <tr><td><code>loading</code>, <code>error</code>, <code>refetch()</code></td><td>The read's state, why it failed, and a way to read again.</td></tr>
-<tr><td><code>page</code>, <code>pageSize</code>, <code>hasNext</code>, <code>hasPrevious</code>, <code>setPage</code></td><td>Paging, counting pages from 0.</td></tr>
-<tr><td><code>sort</code>, <code>search</code>, <code>searchFields</code>, <code>filters</code></td><td>The current order, search text, the fields a search reads and the active filters, with the setters from the controls.</td></tr>
+<tr><td><code>page</code>, <code>pageSize</code>, <code>hasNext</code>, <code>hasPrevious</code></td><td>Paging, counting pages from 0.</td></tr>
+<tr><td><code>setPage(page)</code>, <code>toggleSort(field)</code>, <code>setSearch(text)</code>, <code>setFilter(field, value)</code></td><td>The list controls. <code>setFilter</code> filters on one field being equal to a value, and <code>undefined</code> takes the filter off. A change to the order, search or filters returns to the first page.</td></tr>
+<tr><td><code>sort</code>, <code>search</code>, <code>searchFields</code>, <code>filters</code></td><td>The current order, search text, the fields a search reads and the active filters.</td></tr>
 <tr><td><code>selection</code></td><td><code>selectedRows</code>, <code>isSelected</code>, <code>toggle</code>, <code>toggleAll</code>, <code>allSelected</code>, <code>clear</code>.</td></tr>
 <tr><td><code>bulk</code></td><td><code>busy</code>, <code>error</code> and <code>start(action)</code>, which runs a bulk action.</td></tr>
 </tbody></table></div>
@@ -381,7 +383,7 @@ export function StyledScreen() {
 }</pre></div>
 
 <h3 id="swap-parts">Swapping the basic parts</h3>
-<p>Every input, table and form draws with one fixed set of basic parts: <code>Avatar</code>, <code>Badge</code>, <code>Button</code>, <code>ButtonLink</code>, <code>Card</code>, <code>Checkbox</code>, <code>CodeBlock</code>, <code>DisclosureButton</code>, <code>DropZone</code>, <code>FieldFrame</code>, <code>FileInput</code>, <code>IconButton</code>, <code>Image</code>, <code>Input</code>, <code>Label</code>, <code>ListButton</code>, <code>Modal</code>, <code>Popover</code>, <code>Select</code>, <code>Surface</code>, <code>Switch</code>, <code>Table</code>, <code>TBody</code>, <code>Td</code>, <code>Text</code>, <code>Textarea</code>, <code>TextLink</code>, <code>Th</code>, <code>THead</code> and <code>Tr</code>. Pass <code>AutoPartsProvider</code> a set of your own, and every part you leave out stays the default. Pass an object defined once at module level, not a new one on every render. A swapped set draws no Tailwind class of its own.</p>
+<p>Every input, table and form draws with one fixed set of basic parts: <code>Avatar</code>, <code>Badge</code>, <code>Button</code>, <code>ButtonLink</code>, <code>Card</code>, <code>Checkbox</code>, <code>CodeBlock</code>, <code>DisclosureButton</code>, <code>DropZone</code>, <code>FieldFrame</code>, <code>FileInput</code>, <code>IconButton</code>, <code>Image</code>, <code>Input</code>, <code>Label</code>, <code>ListButton</code>, <code>Modal</code>, <code>Popover</code>, <code>Select</code>, <code>Surface</code>, <code>Switch</code>, <code>Table</code>, <code>TBody</code>, <code>Td</code>, <code>Text</code>, <code>Textarea</code>, <code>TextLink</code>, <code>Th</code>, <code>THead</code> and <code>Tr</code>. Pass <code>AutoPartsProvider</code> a set of your own, and every part you leave out stays the default. Pass an object defined once at module level, not a new one on every render. A swapped set decides the colour and look of the controls. The table, form and inputs still pass Tailwind layout classes (spacing, flex and grid) to the parts in force, which your parts may ignore or an app may replace through <a href="#class-names">class names</a>.</p>
 <p>A part takes the props the default part takes. Four rules:</p>
 <ul>
 <li><code>Button</code>, <code>FieldFrame</code>, <code>FileInput</code> and <code>Input</code> are handed a <code>ref</code> and have to forward it.</li>

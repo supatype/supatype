@@ -8,14 +8,19 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./auto": {
-      "import": "./dist/auto/index.js",
-      "types": "./dist/auto/index.d.ts"
+      "types": "./dist/auto/index.d.ts",
+      "import": "./dist/auto/index.js"
     }
   },
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc --project tsconfig.json",
     "dev": "tsc --project tsconfig.json --watch",

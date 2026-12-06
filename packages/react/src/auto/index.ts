@@ -8,13 +8,14 @@ export { AutoButton, type AutoButtonProps, type FunctionAction, type MutationAct
 export { useRecordList, type ListSort, type RecordList, type RecordListOptions, type Row, type RowSelection } from "./table/use-record-list.js"
 export type { TableColumn, ResolvedColumn } from "./table/columns.js"
 export type { TableAction, BulkActionState } from "./table/use-bulk-action.js"
+export type { ListControlActions } from "./table/use-list-controls.js"
 export type { TableClassNames } from "./table/classnames.js"
 
 // Form and its hook
 export { AutoForm, type AutoFormProps } from "./form/AutoForm.js"
 export { AutoInput, type AutoInputProps } from "./form/AutoInput.js"
 export { AutoSubmit, type AutoSubmitProps } from "./form/AutoSubmit.js"
-export { useRecordForm, type RecordForm, type RecordFormOptions, type RecordStatus } from "./form/use-record-form.js"
+export { useRecordForm, type RecordForm, type RecordFormOptions, type RecordStatus, type SubmitEvent } from "./form/use-record-form.js"
 export type { AutoFormClassNames } from "./form/form-context.js"
 export type { SaveFailure, SaveResult, SaveSuccess } from "./form/save-record.js"
 export type { FormMode, FormValues } from "./form/record-shape.js"

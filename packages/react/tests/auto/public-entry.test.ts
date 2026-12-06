@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import * as entry from "../../src/auto/index.js"
 import * as main from "../../src/index.js"
+import type { ListControlActions, RecordList, SubmitEvent } from "../../src/auto/index.js"
 
 /**
  * The public entry, `@supatype/react/auto`: exactly the names the docs promise, and none of the
@@ -38,5 +39,19 @@ describe("@supatype/react/auto", () => {
   it("shares no name with the main entry", () => {
     const shared = Object.keys(main).filter((name) => name in entry)
     expect(shared).toEqual([])
+  })
+})
+
+/**
+ * Types a caller reaches through a hook's result but could not otherwise name: the list's controls
+ * and what a form's submit is handed. Naming them here fails the typecheck if the entry stops
+ * exporting them.
+ */
+describe("the types a hook's result is made of", () => {
+  it("can be named from the entry", () => {
+    const controls = (list: RecordList): ListControlActions => list
+    const event: SubmitEvent = { preventDefault: () => undefined }
+    expect(typeof controls).toBe("function")
+    expect(event.preventDefault()).toBeUndefined()
   })
 })

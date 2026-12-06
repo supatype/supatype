@@ -18,7 +18,7 @@ A table and a form for any model, drawn from the model itself. `@supatype/react/
 `supatype push`, `supatype dev` and `supatype generate` write `supatype/generated/models.ts`, the details of every model. Install the React binding, pass the file to the provider once, and draw a table and a form:
 
 ```sh
-$ npm install @supatype/react
+$ npm install @supatype/react @supatype/ui
 ```
 
 ```tsx title="src/main.tsx"
@@ -45,6 +45,8 @@ Everything here is imported from `@supatype/react/auto`. The main `@supatype/rea
 
 The parts are styled with Tailwind classes. The classes are written in the JavaScript of two packages, `@supatype/ui` (the basic parts) and `@supatype/react` (the layout classes under `dist/auto`), and are not shipped as compiled CSS. Your Tailwind build has to scan both, or the classes are never generated and the parts render unstyled.
 
+Install `@supatype/ui` in your app beside `@supatype/react`, as in the start above. pnpm links only the packages an app lists, so without it the `node_modules/@supatype/ui` path below does not exist and Tailwind finds nothing to scan.
+
 **Tailwind 4.** Tailwind 4 does not scan `node_modules`, so name both folders with `@source` in the CSS file that imports Tailwind. The paths are relative to that CSS file:
 
 ```css title="src/index.css"
@@ -67,7 +69,7 @@ export default {
 
 In a monorepo, point the paths at whichever `node_modules` holds the packages. The colours come from CSS variables named `--st-*`, with defaults, so nothing else is needed to get the default look. The list of variables and the dark mode setup are in the `@supatype/ui` README.
 
-**Without Tailwind** the parts still work and have no styling: a plain table, plain inputs and buttons. To style them yourself, either target your own classes through the class name props below, or swap the basic parts for your own components, so no Tailwind class is drawn at all (see [Restyling](#restyle)).
+**Without Tailwind** the parts still work and have no styling: a plain table, plain inputs and buttons. To style them yourself, either target your own classes through the class name props below, or swap the basic parts for your own components, which decide the colours and the look of every control (see [Restyling](#restyle)).
 
 <h2 id="table">AutoTable</h2>
 
@@ -191,8 +193,9 @@ The table is drawn from `useRecordList(model, options)`. Use it to draw the rows
 | `details`, `columns` | The model's details, and the resolved columns. |
 | `rows`, `rowKeys`, `count` | The rows of this page, the key of each, and the exact count (null until the server has said). The count is read on every page and sort change. |
 | `loading`, `error`, `refetch()` | The read's state, why it failed, and a way to read again. |
-| `page`, `pageSize`, `hasNext`, `hasPrevious`, `setPage` | Paging, counting pages from 0. |
-| `sort`, `search`, `searchFields`, `filters` | The current order, search text, the fields a search reads and the active filters, with the setters from the controls. |
+| `page`, `pageSize`, `hasNext`, `hasPrevious` | Paging, counting pages from 0. |
+| `setPage(page)`, `toggleSort(field)`, `setSearch(text)`, `setFilter(field, value)` | The list controls. `setFilter` filters on one field being equal to a value, and `undefined` takes the filter off. A change to the order, search or filters returns to the first page. |
+| `sort`, `search`, `searchFields`, `filters` | The current order, search text, the fields a search reads and the active filters. |
 | `selection` | `selectedRows`, `isSelected`, `toggle`, `toggleAll`, `allSelected`, `clear`. |
 | `bulk` | `busy`, `error` and `start(action)`, which runs a bulk action. |
 
@@ -325,7 +328,7 @@ export function StyledScreen() {
 
 <h3 id="swap-parts">Swapping the basic parts</h3>
 
-Every input, table and form draws with one fixed set of basic parts: `Avatar`, `Badge`, `Button`, `ButtonLink`, `Card`, `Checkbox`, `CodeBlock`, `DisclosureButton`, `DropZone`, `FieldFrame`, `FileInput`, `IconButton`, `Image`, `Input`, `Label`, `ListButton`, `Modal`, `Popover`, `Select`, `Surface`, `Switch`, `Table`, `TBody`, `Td`, `Text`, `Textarea`, `TextLink`, `Th`, `THead` and `Tr`. Pass `AutoPartsProvider` a set of your own, and every part you leave out stays the default. Pass an object defined once at module level, not a new one on every render. A swapped set draws no Tailwind class of its own.
+Every input, table and form draws with one fixed set of basic parts: `Avatar`, `Badge`, `Button`, `ButtonLink`, `Card`, `Checkbox`, `CodeBlock`, `DisclosureButton`, `DropZone`, `FieldFrame`, `FileInput`, `IconButton`, `Image`, `Input`, `Label`, `ListButton`, `Modal`, `Popover`, `Select`, `Surface`, `Switch`, `Table`, `TBody`, `Td`, `Text`, `Textarea`, `TextLink`, `Th`, `THead` and `Tr`. Pass `AutoPartsProvider` a set of your own, and every part you leave out stays the default. Pass an object defined once at module level, not a new one on every render. A swapped set decides the colour and look of the controls. The table, form and inputs still pass Tailwind layout classes (spacing, flex and grid) to the parts in force, which your parts may ignore or an app may replace through [class names](#class-names).
 
 A part takes the props the default part takes. Four rules:
 
