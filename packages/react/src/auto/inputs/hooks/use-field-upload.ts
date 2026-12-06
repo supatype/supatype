@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { useSupatype } from "../../../context.js"
 import { resolveStorageObjectPath, type StorageRef } from "../lib/storage-ref.js"
 
@@ -26,20 +26,23 @@ export function useFieldUpload(target: { directory: string; bucket: string }, co
   const client = useSupatype()
   const [uploading, setUploading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const upload = async (file: File): Promise<void> => {
-    const { directory, bucket } = target
+  // The latest target and commit, read when an upload runs, so `upload` itself never changes.
+  const latest = useRef({ target, commit })
+  latest.current = { target, commit }
+  const upload = useCallback(async (file: File): Promise<void> => {
+    const { target: { directory, bucket }, commit: done } = latest.current
     setUploading(true)
     setProblem(null)
     try {
       const path = resolveStorageObjectPath(directory, `${Date.now()}-${file.name}`)
       const result = await client.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: true })
       if (result.error) setProblem(result.error.message)
-      else commit({ bucket, path, mimeType: file.type, size: file.size })
+      else done({ bucket, path, mimeType: file.type, size: file.size })
     } catch (err) {
       setProblem(err instanceof Error ? err.message : "The upload failed")
     } finally {
       setUploading(false)
     }
-  }
+  }, [client])
   return { uploading, upload, problem }
 }

@@ -76,10 +76,13 @@ function editorExtensions(props: { readOnly: boolean; label: string }, language:
 }
 
 /** Puts `value` into the editor when the parent changes it (a form reset, a locale switch). */
-function useSyncedDoc(viewRef: React.RefObject<EditorView | null>, value: string): void {
+function useSyncedDoc(viewRef: React.RefObject<EditorView | null>, value: string, emitted: React.MutableRefObject<string | null>): void {
   useEffect(() => {
     const view = viewRef.current
-    if (!view) return
+    // What the editor itself just handed the form is already in it.
+    const own = emitted.current
+    emitted.current = null
+    if (!view || value === own) return
     const current = view.state.doc.toString()
     if (current !== value) view.dispatch({ changes: { from: 0, to: current.length, insert: value } })
   }, [viewRef, value])
@@ -103,7 +106,8 @@ function CodeMirrorEditor(props: CodeEditorProps): React.ReactElement {
   const [compartment] = useState(() => new Compartment())
   const onChangeRef = useRef(onChange)
   const onBlurRef = useRef(onBlur)
-  useEffect(() => { onChangeRef.current = onChange }, [onChange])
+  const emittedRef = useRef<string | null>(null)
+  useEffect(() => { onChangeRef.current = (text) => { emittedRef.current = text; onChange?.(text) } }, [onChange])
   useEffect(() => { onBlurRef.current = onBlur }, [onBlur])
 
   // Mounted once: the editor owns its own state.
@@ -114,7 +118,7 @@ function CodeMirrorEditor(props: CodeEditorProps): React.ReactElement {
     viewRef.current = view
     return () => { view.destroy(); viewRef.current = null }
   }, [])
-  useSyncedDoc(viewRef, value)
+  useSyncedDoc(viewRef, value, emittedRef)
   useLanguage(viewRef, compartment, language)
 
   return <div ref={containerRef} id={id} className={className} style={{ minHeight: "180px" }} />

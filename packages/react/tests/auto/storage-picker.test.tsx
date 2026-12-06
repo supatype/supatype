@@ -2,6 +2,7 @@
 import React from "react"
 import { describe, expect, it } from "vitest"
 import { ImageInput } from "../../src/auto/inputs/ImageInput.js"
+import { useFieldUpload } from "../../src/auto/inputs/hooks/use-field-upload.js"
 import { advance, button, click, elementOf, inputProps, isolateEachTest, settle, showInput, testField, type, type Answer } from "./support.js"
 
 /**
@@ -80,5 +81,21 @@ describe("a folder with more files than one page", () => {
     await click(button(document.body, "Load more"))
     expect(sent.offsets.at(-1)).toBe(200)
     expect(images()).toBe(250)
+  })
+})
+
+describe("the upload a field starts", () => {
+  it("is the same function on every drawing, so what holds it does not redraw for nothing", async () => {
+    const seen: Array<(file: File) => Promise<void>> = []
+    function Probe(): React.ReactElement {
+      const [n, setN] = React.useState(1)
+      const { upload } = useFieldUpload({ directory: "d", bucket: "b" }, () => { void n })
+      seen.push(upload)
+      return <button onClick={() => setN(n + 1)}>again</button>
+    }
+    const { container } = await showInput(<Probe />)
+    await click(button(container, "again"))
+    expect(seen.length).toBeGreaterThan(1)
+    expect(new Set(seen).size).toBe(1)
   })
 })
