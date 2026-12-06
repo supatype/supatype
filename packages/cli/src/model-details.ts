@@ -1,0 +1,211 @@
+/**
+ * The engine's admin document, cut down to what an app needs to draw its models.
+ *
+ * `admin-config.json` is Studio's document. Beside field labels and input types it holds who may
+ * open Studio, the project's name, bucket names, publishing settings, hooks, indexes and
+ * constraints, and none of that belongs in an app's bundle. So the cut is an allow-list: every
+ * object it returns is built by naming the keys it copies. Nothing is deleted from a copy, which
+ * means a key the engine adds later stays out until someone names it here.
+ *
+ * The result is typed by `@supatype/common`, the one place the shape is declared. This file imports
+ * it as types only, so the published CLI carries no copy of it and no runtime dependency on it.
+ *
+ * The input is JSON from another program, so every step checks what it reads and skips what it
+ * cannot use. It does not guess: a model or field with no usable name is left out.
+ */
+import {
+  isArrayOf,
+  isBoolean,
+  isJsonObject,
+  isNumber,
+  isOneOf,
+  isShape,
+  isString,
+  optional,
+  type Guard,
+  type Optional,
+} from "@supatype/shared"
+import type {
+  ModelBlockType,
+  ModelDefaultSort,
+  ModelDetails,
+  ModelDetailsDocument,
+  ModelFieldDetails,
+  ModelFieldOptions,
+  ModelFieldValidation,
+  ModelFieldWidget,
+} from "@supatype/common"
+
+const DOCUMENT_VERSION = 1
+
+/** The input types an app can draw. Written out here because the common package is read as types only. */
+const WIDGETS: readonly ModelFieldWidget[] = [
+  "text", "textarea", "number", "boolean", "date", "datetime", "select", "richtext", "image", "file",
+  "relation", "multirelation", "json", "blocks", "publish", "slug", "derivedText", "email", "url", "uuid",
+  "color", "xml", "code", "currency", "button", "duration", "geopoint",
+]
+
+const isStringList = isArrayOf(isString)
+const isNumberOrString = (value: unknown): value is number | string => isNumber(value) || isString(value)
+
+/** In the order the keys are written, which is the order they come out in. */
+const OPTION_SHAPE = {
+  target: optional(isString),
+  cardinality: optional(isString),
+  foreignKey: optional(isString),
+  junctionTable: optional(isString),
+  localKey: optional(isString),
+  values: optional(isStringList),
+  bucket: optional(isString),
+  currency: optional(isBoolean),
+  step: optional(isString),
+  dimensions: optional(isNumber),
+  from: optional(isString),
+  sources: optional(isStringList),
+  multiline: optional(isBoolean),
+  template: optional(isString),
+  studioTimestampDefault: optional(isString),
+  displayField: optional(isString),
+}
+
+const VALIDATION_SHAPE = {
+  maxLength: optional(isNumber),
+  minLength: optional(isNumber),
+  maxItems: optional(isNumber),
+  minItems: optional(isNumber),
+  min: optional(isNumberOrString),
+  max: optional(isNumberOrString),
+}
+
+const isScalarOptions: Guard<ModelFieldOptions> = isShape(OPTION_SHAPE)
+const isValidation: Guard<ModelFieldValidation> = isShape(VALIDATION_SHAPE)
+const isSortDirection = isOneOf(["asc", "desc"] as const)
+
+/** The entries of `raw` the shape names whose value passes, in the shape's key order. */
+function pick(raw: Record<string, unknown>, shape: Readonly<Record<string, Optional<unknown>>>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, field] of Object.entries(shape)) {
+    const value = raw[key]
+    if (value !== undefined && field.optional(value)) out[key] = value
+  }
+  return out
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined
+}
+
+/** The engine's widget name as the app's input type: matched without regard to case, text if unknown. */
+function widgetOf(raw: string): ModelFieldWidget {
+  const lower = raw.toLowerCase()
+  return WIDGETS.find((widget) => widget.toLowerCase() === lower) ?? "text"
+}
+
+function cutValidation(raw: unknown): ModelFieldValidation | undefined {
+  if (!isJsonObject(raw)) return undefined
+  const picked = pick(raw, VALIDATION_SHAPE)
+  return Object.keys(picked).length > 0 && isValidation(picked) ? picked : undefined
+}
+
+function cutBlockType(raw: unknown): ModelBlockType | undefined {
+  if (!isJsonObject(raw)) return undefined
+  const name = nonEmptyString(raw["name"])
+  const label = raw["label"]
+  const fields = raw["fields"]
+  if (name === undefined || !isString(label) || !Array.isArray(fields)) return undefined
+  const icon = nonEmptyString(raw["icon"])
+  return { name, label, ...(icon !== undefined && { icon }), fields: fields.flatMap((f) => cutField(f) ?? []) }
+}
+
+function cutOptions(raw: unknown): ModelFieldOptions | undefined {
+  if (!isJsonObject(raw)) return undefined
+  const scalars = pick(raw, OPTION_SHAPE)
+  const types = Array.isArray(raw["blockTypes"]) ? raw["blockTypes"].flatMap((b) => cutBlockType(b) ?? []) : []
+  if (!isScalarOptions(scalars)) return undefined
+  const options: ModelFieldOptions = { ...scalars, ...(types.length > 0 && { blockTypes: types }) }
+  return Object.keys(options).length > 0 ? options : undefined
+}
+
+/** One field, or undefined when it is not an object or has no name, label or input type. */
+function cutField(raw: unknown): ModelFieldDetails | undefined {
+  if (!isJsonObject(raw)) return undefined
+  const name = nonEmptyString(raw["name"])
+  const label = raw["label"]
+  const widget = raw["widget"]
+  if (name === undefined || !isString(label) || !isString(widget)) return undefined
+  const options = cutOptions(raw["options"])
+  const validation = cutValidation(raw["validation"])
+  return {
+    name,
+    label,
+    widget: widgetOf(widget),
+    required: raw["required"] === true,
+    readOnly: raw["readOnly"] === true,
+    localized: raw["localized"] === true,
+    showInList: raw["showInList"] === true,
+    filterable: raw["filterable"] === true,
+    sortable: raw["sortable"] === true,
+    ...(options !== undefined && { options }),
+    ...(validation !== undefined && { validation }),
+  }
+}
+
+/** The engine's key: one column name or a list of them, as an older engine sent one. */
+function keyColumns(raw: unknown): readonly string[] {
+  if (isString(raw)) return raw === "" ? [] : [raw]
+  return isStringList(raw) && raw.every((column) => column !== "") ? raw : []
+}
+
+function cutSort(raw: unknown): ModelDefaultSort | null {
+  if (!isJsonObject(raw)) return null
+  const field = nonEmptyString(raw["field"])
+  const direction = raw["direction"]
+  return field !== undefined && isSortDirection(direction) ? { field, direction } : null
+}
+
+function stringsOf(raw: unknown): readonly string[] {
+  return isStringList(raw) ? raw : []
+}
+
+/** A label: the project's own text, or null where it set none. Anything else leaves the model out. */
+function labelOf(raw: unknown): string | null | undefined {
+  return raw === null || isString(raw) ? raw : undefined
+}
+
+function cutModel(raw: unknown): ModelDetails | undefined {
+  if (!isJsonObject(raw)) return undefined
+  const name = nonEmptyString(raw["name"])
+  const tableName = nonEmptyString(raw["tableName"])
+  const label = labelOf(raw["label"])
+  const labelPlural = labelOf(raw["labelPlural"])
+  const primaryKey = keyColumns(raw["primaryKey"])
+  const fields = raw["fields"]
+  if (name === undefined || tableName === undefined || label === undefined || labelPlural === undefined) return undefined
+  if (primaryKey.length === 0 || !Array.isArray(fields)) return undefined
+  return {
+    name,
+    tableName,
+    label,
+    labelPlural,
+    primaryKey,
+    listColumns: stringsOf(raw["listColumns"]),
+    searchFields: stringsOf(raw["searchFields"]),
+    defaultSort: cutSort(raw["defaultSort"]),
+    singleton: raw["singleton"] === true,
+    fields: fields.flatMap((f) => cutField(f) ?? []),
+  }
+}
+
+/**
+ * The model details for an app, from the engine's admin document.
+ *
+ * An input that is not an object, or is not version 1, gives a document with no models rather than
+ * an error: `push` is writing files and a document it cannot read is not a reason to stop it.
+ */
+export function modelDetailsDocument(admin: unknown): ModelDetailsDocument {
+  const models =
+    isJsonObject(admin) && admin["version"] === DOCUMENT_VERSION && Array.isArray(admin["models"])
+      ? admin["models"].flatMap((m) => cutModel(m) ?? [])
+      : []
+  return { version: DOCUMENT_VERSION, models }
+}

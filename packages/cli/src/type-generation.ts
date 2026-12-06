@@ -20,9 +20,13 @@ import type { ComposeEngine } from "./engine-client.js"
 import { engineRequestIn } from "./stack-engine.js"
 import { isGenerateAnswer } from "./engine-answers.js"
 import { generateProjectClient } from "./client-generator.js"
+import { generateProjectModels } from "./models-generator.js"
 
 /** The client a project imports, beside the generated types. */
 const PROJECT_CLIENT_FILENAME = "client.ts"
+
+/** The model details an app hands to its provider, beside the client. */
+const PROJECT_MODELS_FILENAME = "models.ts"
 
 /**
  * Where generated output goes when a project has not said otherwise.
@@ -49,6 +53,11 @@ export interface GenerateTypesRequest {
    * the engine that pushes, not from whichever host binary is cached.
    */
   engine?: ComposeEngine | undefined
+  /**
+   * The engine's admin document, for a caller that has it. The model details are cut from it, so a
+   * caller without it writes no `models.ts`: an empty file would describe a project with no models.
+   */
+  admin?: unknown
 }
 
 /**
@@ -191,13 +200,23 @@ export function writeAstDerivedOutputs(req: GenerateTypesRequest): string[] {
   const clientDir = req.clientPath ?? req.typesPath
   if (clientDir !== undefined && clientDir !== "") {
     const relative = join(dirname(clientDir), PROJECT_CLIENT_FILENAME)
-    const outPath = resolve(req.cwd, relative)
-    mkdirSync(dirname(outPath), { recursive: true })
-    writeFileSync(outPath, generateProjectClient(req.ast, projectClientImportPath(clientDir)), "utf8")
+    writeGeneratedFile(req.cwd, relative, generateProjectClient(req.ast, projectClientImportPath(clientDir)))
     written.push(`Client written to ${toPosix(relative)}`)
+    if (req.admin !== undefined) {
+      const models = join(dirname(clientDir), PROJECT_MODELS_FILENAME)
+      writeGeneratedFile(req.cwd, models, generateProjectModels(req.admin))
+      written.push(`Model details written to ${toPosix(models)}`)
+    }
   }
 
   return written
+}
+
+/** One generated file at `relative` under `cwd`, its folder made first. */
+function writeGeneratedFile(cwd: string, relative: string, text: string): void {
+  const outPath = resolve(cwd, relative)
+  mkdirSync(dirname(outPath), { recursive: true })
+  writeFileSync(outPath, text, "utf8")
 }
 
 /** Reported with forward slashes, so the message reads the same on every platform. */

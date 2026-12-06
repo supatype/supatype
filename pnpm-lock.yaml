@@ -516,6 +516,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@3.25.76)
+      '@supatype/common':
+        specifier: workspace:*
+        version: link:../common
       '@types/bcryptjs':
         specifier: ^2.4.6
         version: 2.4.6
