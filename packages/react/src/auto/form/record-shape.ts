@@ -1,7 +1,6 @@
 import type { ModelDetails, ModelFieldDetails, ModelFieldWidget } from "@supatype/common/model-details"
-import type { MaskedField } from "@supatype/client"
 import { foreignKeyColumn } from "../inputs/hooks/use-models.js"
-import { withheldAccess, type Withheld } from "../lib/withheld.js"
+import { withheldOf, type MaskedScopes, type Withheld } from "../lib/withheld.js"
 
 /** One record as a form holds it: a value for each field name, and the row's other columns beside them. */
 export type FormValues = Record<string, unknown>
@@ -115,10 +114,10 @@ export function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /** The fields of a read record whose value the server withheld, by field name, and how surely. */
-export function withheldFields(model: ModelDetails, base: FormValues, masked: readonly MaskedField[]): Readonly<Record<string, Withheld>> {
+export function withheldFields(model: ModelDetails, base: FormValues, scopes: MaskedScopes): Readonly<Record<string, Withheld>> {
   const withheld: Record<string, Withheld> = {}
   for (const field of model.fields) {
-    const access = shapeOf(field).column ? withheldAccess(masked, toColumn(field), base[field.name]) : undefined
+    const access = shapeOf(field).column ? withheldOf(field, base, scopes) : undefined
     if (access !== undefined) withheld[field.name] = access
   }
   return withheld

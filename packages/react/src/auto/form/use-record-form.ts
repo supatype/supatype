@@ -5,7 +5,7 @@ import type { ModelDetails } from "@supatype/common/model-details"
 import { useModelDetails } from "../use-model-details.js"
 import { useQuery } from "../../useQuery.js"
 import { useMutation } from "../../useMutation.js"
-import type { Withheld } from "../lib/withheld.js"
+import { maskedScopes, type Withheld } from "../lib/withheld.js"
 import { changedFields, columnsToRead, formValuesOf, keyFilter, sameValue, withheldFields, type FormMode, type FormValues } from "./record-shape.js"
 import { notSaved, saveRecord, type SaveFailure, type SaveInput, type SaveResult, type SaveSuccess } from "./save-record.js"
 
@@ -107,10 +107,13 @@ interface ReadRecord {
 }
 
 /** The record last read for `key`, so a read that fails or finds nothing after one that worked does not take the record away. */
-function useKeptRead(key: string, fresh: ReadRecord | undefined): ReadRecord | undefined {
+function useKeptRead(key: string, row: FormValues | undefined, maskedFields: readonly MaskedField[]): ReadRecord | undefined {
   const kept = useRef<{ key: string; read: ReadRecord } | null>(null)
-  if (fresh !== undefined) kept.current = { key, read: fresh }
-  return fresh ?? (kept.current?.key === key ? kept.current.read : undefined)
+  const held = kept.current
+  if (row !== undefined && (held?.read.row !== row || held.read.maskedFields !== maskedFields || held.key !== key)) {
+    kept.current = { key, read: { row, maskedFields } }
+  }
+  return kept.current?.key === key ? kept.current.read : undefined
 }
 
 function statusOf(row: FormValues | undefined, query: { loading: boolean; error: SupatypeError | null }): RecordStatus {
@@ -133,7 +136,7 @@ function useLoadedRecord(model: ModelDetails, options: RecordFormOptions): Loade
   })
   // While a read is in flight, `data` is still the answer to the last one, which may be another record.
   const first = query.loading ? undefined : query.data?.[0]
-  const kept = useKeptRead(key, first === undefined ? undefined : { row: first, maskedFields: query.maskedFields })
+  const kept = useKeptRead(key, first, query.maskedFields)
   const row = kept?.row
   if (filter === undefined) return { mode: "create", filter, key, row: undefined, maskedFields: NO_MASKED, status: "ready", error: null, refetch: query.refetch }
   return { mode: "edit", filter, key, row, maskedFields: kept?.maskedFields ?? NO_MASKED, status: statusOf(row, query), error: row === undefined ? query.error : null, refetch: query.refetch }
@@ -193,7 +196,8 @@ function useTypedValues(model: ModelDetails, loaded: Loaded, defaults: FormValue
   const [edits, update] = useKeyed<FormValues>(loaded.key, NO_EDITS)
   const base = useBaseValues(model, loaded, defaults)
   const values = useMemo(() => ({ ...base, ...edits }), [base, edits])
-  const withheld = useMemo(() => (loaded.mode === "edit" ? withheldFields(model, base, loaded.maskedFields) : NOTHING_WITHHELD), [model, loaded.mode, loaded.maskedFields, base])
+  const scopes = useMemo(() => maskedScopes(loaded.maskedFields), [loaded.maskedFields])
+  const withheld = useMemo(() => (loaded.mode === "edit" ? withheldFields(model, base, scopes) : NOTHING_WITHHELD), [model, loaded.mode, scopes, base])
   const changed = useMemo(() => (loaded.mode === "edit" ? changedFields(model, base, edits, withheld) : edits), [model, loaded.mode, base, edits, withheld])
   const toWrite = useMemo(() => (loaded.mode === "edit" ? changed : { ...defaults, ...edits }), [loaded.mode, changed, defaults, edits])
   const setValue = useCallback((name: string, value: unknown) => { update((now) => ({ ...now, [name]: value })) }, [update])

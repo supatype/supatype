@@ -79,6 +79,13 @@ describe("a save of a record with a withheld value", () => {
     expect(writes).toEqual([])
   })
 
+  it("draws the padlock for a linked record whose key column is the one named", async () => {
+    const read: Answer = ({ url, method }) => (method === "GET" && url.pathname.endsWith("/posts") ? Response.json([{ ...A_POST, author_id: null }]) : null)
+    const { container } = await showForm(<AutoForm model="posts" id="p1" />, { rows: [{ ...A_POST, author_id: null }], rules: [maskedBy("author_id=identity", read)] })
+    expect(padlock(container)?.getAttribute("aria-label")).toBe("Hidden by a field access rule")
+    expect(field(container, "author")).toBe(padlock(container))
+  })
+
   it("hands a custom form the columns the server named", async () => {
     postsServer(withheld("body=identity, views=row"))
     const form = await probeForm("posts", { id: "p1" })

@@ -49,7 +49,7 @@ const DrawnField = React.memo(function DrawnField({ field, value, error, locked,
       config={field}
       value={value}
       onChange={onChange}
-      readOnly={locked || withheld !== undefined}
+      readOnly={locked}
       {...(withheld !== undefined && { withheld })}
       recordSyncKey={recordKey}
       slugFollowSource={mode === "create"}

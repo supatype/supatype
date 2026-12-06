@@ -79,6 +79,26 @@ describe("a table cell for a withheld value", () => {
   })
 })
 
+describe("a linked record whose key column is withheld", () => {
+  const LINKED = testModels(
+    testModel({
+      name: "Person",
+      tableName: "people",
+      listColumns: ["name", "boss"],
+      fields: [
+        testField({ name: "name", showInList: true }),
+        testField({ name: "boss", widget: "relation", showInList: true, options: { target: "people", cardinality: "belongsTo", foreignKey: "boss_id" } }),
+      ],
+    }),
+  )
+
+  it("draws the padlock in the cell, as the form does, when the key column is the one named", async () => {
+    const rows: Row[] = [{ id: "1", name: "Ada", boss_id: null }]
+    const { container } = await show(<AutoTable model="people" searchable={false} />, { models: LINKED, rules: [maskedBy("boss_id=identity", rowsServer("people", rows))] })
+    expect(padlocks(container)).toHaveLength(1)
+  })
+})
+
 describe("the list a custom table reads", () => {
   it("hands back the columns the server named", async () => {
     const seen: { names: readonly string[] } = { names: [] }

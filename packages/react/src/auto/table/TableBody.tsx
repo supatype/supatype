@@ -4,7 +4,7 @@ import React from "react"
 import type { ResolvedColumn } from "./columns.js"
 import type { TableClassNames } from "./classnames.js"
 import { cellText } from "../lib/cell-text.js"
-import { withheldAccess } from "../lib/withheld.js"
+import { maskedScopes, withheldOf, type MaskedScopes } from "../lib/withheld.js"
 import { cn, useAutoParts } from "../parts.js"
 import type { RecordList } from "./use-record-list.js"
 import type { Row } from "../lib/list-types.js"
@@ -58,17 +58,25 @@ export function TableHead({ list, classNames, selectable }: TableHeadProps): Rea
   )
 }
 
+/** What a cell needs: its column and row, which columns were withheld, and the padlock's class. */
+interface CellProps {
+  column: ResolvedColumn
+  row: Row
+  scopes: MaskedScopes
+  withheldClass: string | undefined
+}
+
 /**
  * What one cell draws. The single place a cell decides: an app's own cell, else a padlock for a value
  * the server withheld, else the value as its field reads in a list.
  */
-function CellContent({ column, row, list, classNames }: TableSlots & { column: ResolvedColumn; row: Row }): React.ReactNode {
+function CellContent({ column, row, scopes, withheldClass }: CellProps): React.ReactNode {
   const { Text, WithheldValue } = useAutoParts()
   if (column.render !== null) return column.render(row)
   if (column.field === null) return null
   const value = row[column.field.name]
-  const withheld = withheldAccess(list.maskedFields, column.field.name, value)
-  if (withheld !== undefined) return <WithheldValue access={withheld} {...(classNames?.withheld !== undefined && { className: classNames.withheld })} />
+  const withheld = withheldOf(column.field, row, scopes)
+  if (withheld !== undefined) return <WithheldValue access={withheld} {...(withheldClass !== undefined && { className: withheldClass })} />
   const cell = cellText(column.field, value)
   return <Text tone={cell.tone} {...(cell.title !== undefined && { title: cell.title })}>{cell.text}</Text>
 }
@@ -82,7 +90,7 @@ function stopped(event: { stopPropagation: () => void }): void {
   event.stopPropagation()
 }
 
-function BodyRow({ row, list, classNames, selectable, onClick }: TableRowsProps & { row: Row }): React.ReactElement {
+function BodyRow({ row, list, classNames, selectable, onClick, scopes }: TableRowsProps & { row: Row; scopes: MaskedScopes }): React.ReactElement {
   const { Tr, Td, Checkbox } = useAutoParts()
   const open = onClick === undefined ? undefined : (): void => { onClick(row) }
   return (
@@ -99,7 +107,7 @@ function BodyRow({ row, list, classNames, selectable, onClick }: TableRowsProps 
           <Checkbox aria-label="Select row" className={classNames?.checkbox} checked={list.selection.isSelected(row)} onChange={() => { list.selection.toggle(row) }} />
         </Td>
       )}
-      {list.columns.map((column) => <Td key={column.key} className={classNames?.cell}><CellContent column={column} row={row} list={list} classNames={classNames} /></Td>)}
+      {list.columns.map((column) => <Td key={column.key} className={classNames?.cell}><CellContent column={column} row={row} scopes={scopes} withheldClass={classNames?.withheld} /></Td>)}
     </Tr>
   )
 }
@@ -107,5 +115,6 @@ function BodyRow({ row, list, classNames, selectable, onClick }: TableRowsProps 
 /** The rows of the page. */
 export function TableRows(props: TableRowsProps): React.ReactElement {
   const { TBody } = useAutoParts()
-  return <TBody className={props.classNames?.body}>{props.list.rows.map((row, index) => <BodyRow key={props.list.rowKeys[index]} row={row} {...props} />)}</TBody>
+  const scopes = React.useMemo(() => maskedScopes(props.list.maskedFields), [props.list.maskedFields])
+  return <TBody className={props.classNames?.body}>{props.list.rows.map((row, index) => <BodyRow key={props.list.rowKeys[index]} row={row} scopes={scopes} {...props} />)}</TBody>
 }

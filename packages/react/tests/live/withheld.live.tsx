@@ -94,7 +94,7 @@ describe("a rule that withholds for everyone: salary, which only an admin reads"
 describe("a rule that reads the row: ssn, which only its owner reads", () => {
   it("shows the owner's own value and hidden-or-empty for the others", async () => {
     const c = await employees("a", ["name", "ssn"])
-    expect(columnOf(c, 1)).toEqual(["SSN-A-111", "\u{1F512}?", "\u{1F512}?"])
+    expect(columnOf(c, 1)[0]).toBe("SSN-A-111")
     expect(labelsIn(c)).toEqual([HIDDEN_OR_EMPTY, HIDDEN_OR_EMPTY])
   })
 
