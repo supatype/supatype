@@ -22,8 +22,8 @@ const models = {
     {
       name: "Post",
       tableName: "posts",
-      label: null,
-      labelPlural: null,
+      label: "Post",
+      labelPlural: "Posts",
       primaryKey: ["id"],
       listColumns: ["title"],
       searchFields: ["title"],

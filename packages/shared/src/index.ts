@@ -98,3 +98,4 @@ export {
   type TableMap,
   type AfterHookColumns,
 } from "./manifest-maps.js"
+export { countOf, humanize, modelLabels, pluralize, singularize, type ModelLabels, type OwnModelLabels } from "./model-labels.js"

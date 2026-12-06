@@ -56,6 +56,15 @@ describe("supatype generate and the model details", () => {
     expect(engine.asked.filter((e) => e === "/admin")).toHaveLength(1)
   })
 
+  it("writes the same bytes on a second run, with every model labelled", async () => {
+    await regenerateTypes(dir)
+    const first = readFileSync(join(dir, MODELS), "utf8")
+    await regenerateTypes(dir)
+    expect(readFileSync(join(dir, MODELS), "utf8")).toBe(first)
+    expect(first).not.toContain("\"label\": null")
+    expect(first).toContain("\"label\": \"Site Setting\"")
+  })
+
   it("says plainly that it did not update models.ts when the engine gives no document, and keeps the old file", async () => {
     mkdirSync(join(dir, "supatype/generated"), { recursive: true })
     writeFileSync(join(dir, MODELS), "OLD")

@@ -10,6 +10,9 @@
  * The result is typed by `@supatype/common`, the one place the shape is declared. This file imports
  * it as types only, so the published CLI carries no copy of it and no runtime dependency on it.
  *
+ * A model's two labels are always words. Where the project set none the engine sends null, and the
+ * words come from `@supatype/shared`, the same rule Studio uses, so every app shows what Studio shows.
+ *
  * The input is JSON from another program, so every step checks what it reads and skips what it
  * cannot use. It does not guess: a model or field with no usable name is left out.
  */
@@ -21,6 +24,7 @@ import {
   isOneOf,
   isShape,
   isString,
+  modelLabels,
   optional,
   type Guard,
   type Optional,
@@ -186,26 +190,25 @@ function stringsOf(raw: unknown): readonly string[] {
   return isStringList(raw) ? raw : []
 }
 
-/** A label: the project's own text, or null where it set none. Anything else leaves the model out. */
-function labelOf(raw: unknown): string | null | undefined {
-  return raw === null || isString(raw) ? raw : undefined
+/** A label as the engine sends it: the project's own text, or null where it set none. Anything else is not one. */
+function isEngineLabel(raw: unknown): raw is string | null {
+  return raw === null || isString(raw)
 }
 
 function cutModel(raw: unknown): ModelDetails | undefined {
   if (!isJsonObject(raw)) return undefined
   const name = nonEmptyString(raw["name"])
   const tableName = nonEmptyString(raw["tableName"])
-  const label = labelOf(raw["label"])
-  const labelPlural = labelOf(raw["labelPlural"])
+  const own = raw["label"]
+  const ownPlural = raw["labelPlural"]
   const primaryKey = keyColumns(raw["primaryKey"])
   const fields = raw["fields"]
-  if (name === undefined || tableName === undefined || label === undefined || labelPlural === undefined) return undefined
+  if (name === undefined || tableName === undefined || !isEngineLabel(own) || !isEngineLabel(ownPlural)) return undefined
   if (primaryKey.length === 0 || !Array.isArray(fields)) return undefined
   return {
     name,
     tableName,
-    label,
-    labelPlural,
+    ...modelLabels(name, { label: own, labelPlural: ownPlural }),
     primaryKey,
     listColumns: stringsOf(raw["listColumns"]),
     searchFields: stringsOf(raw["searchFields"]),

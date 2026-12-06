@@ -15,6 +15,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./model-labels": {
+      "types": "./dist/model-labels.d.ts",
+      "default": "./dist/model-labels.js"
+    },
     "./mcp-app-tools": {
       "types": "./dist/mcp-app-tools.d.ts",
       "default": "./dist/mcp-app-tools.js"
@@ -27,7 +31,11 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "devDependencies": {
+    "@types/pluralize": "^0.0.33",
     "typescript": "^5",
     "vitest": "^4.0.18"
+  },
+  "dependencies": {
+    "pluralize": "^8.0.0"
   }
 }
