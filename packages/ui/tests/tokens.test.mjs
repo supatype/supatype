@@ -71,3 +71,9 @@ test("dist/tokens.js holds classes only: a stray string such as \"ring\" would b
   assert.deepEqual(strings.filter((s) => !s.includes("var(--st-")), [])
   assert.doesNotMatch(built, /TOKEN_DEFAULTS/)
 })
+
+test("the package entry exports `tk`, so a package built on the parts can colour its own markup with the same tokens", async () => {
+  const entry = await import(pathToFileURL(join(pkgDir, "dist/index.js")).href)
+  assert.equal(typeof entry.tk, "object")
+  assert.equal(entry.tk.textMutedForeground, (await import(pathToFileURL(join(pkgDir, "dist/tokens.js")).href)).tk.textMutedForeground)
+})
