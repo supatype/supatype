@@ -79,3 +79,21 @@ describe("the inputs' imports", () => {
     expect(offenders.map((f) => relative(ROOT, f).replaceAll("\\", "/"))).toEqual(["field-error.tsx"])
   })
 })
+
+describe("the record form's imports and elements", () => {
+  const FORM = FILES.filter((file) => relative(ROOT, file).replaceAll("\\", "/").startsWith("form/"))
+
+  it("finds the form's sources", () => {
+    expect(FORM.length).toBeGreaterThan(8)
+  })
+
+  it("name the parts module in one file only", () => {
+    const users = FORM.filter((file) => specifiersOf(file).some((s) => /(^|\/)parts\.js$/.test(s)))
+    expect(users.map((f) => relative(ROOT, f).replaceAll("\\", "/"))).toEqual(["form/form-parts.ts"])
+  })
+
+  it("draw no native button, box, label, picture or link: they come from the parts", () => {
+    const offenders = FORM.filter((file) => /<(button|input|select|textarea|label|img|a)[\s>/]/.test(readFileSync(file, "utf8")))
+    expect(offenders.map((f) => relative(ROOT, f).replaceAll("\\", "/"))).toEqual([])
+  })
+})
