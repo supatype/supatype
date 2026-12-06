@@ -1,10 +1,11 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
+import { tk } from "./tokens.js"
 
 export const Skeleton: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className, ...props }) => {
   return (
     <div
-      className={clsx("animate-pulse rounded-md bg-neutral-200 dark:bg-neutral-800", className)}
+      className={cn("animate-pulse rounded-md", tk.bgSkeleton, className)}
       {...props}
     />
   )

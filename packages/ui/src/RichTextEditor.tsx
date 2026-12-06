@@ -26,7 +26,7 @@ import { $createHeadingNode, HeadingNode, QuoteNode } from "@lexical/rich-text"
 import { ListNode, ListItemNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list"
 import { AutoLinkNode, LinkNode } from "@lexical/link"
 import { $setBlocksType } from "@lexical/selection"
-import clsx from "clsx"
+import { cn } from "./cn.js"
 
 const EDITOR_NODES = [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, AutoLinkNode]
 
@@ -183,7 +183,7 @@ export function RichTextEditor({
   )
 
   return (
-    <div className={clsx("su-richtext", className, !editable && "su-richtext-readonly")}>
+    <div className={cn("su-richtext", className, !editable && "su-richtext-readonly")}>
       <LexicalComposer key={documentKey} initialConfig={initialConfig}>
         {editable ? <ToolbarPlugin /> : null}
         <EditablePlugin editable={editable} />

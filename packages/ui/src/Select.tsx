@@ -1,5 +1,5 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 import { FIELD_ERROR, FIELD_FRAME, FieldLayout, useField } from "./field.js"
 
 /** A native `<select>`: pass `<option>` (and `<optgroup>`) elements as children. */
@@ -17,7 +17,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           ref={ref}
           {...props}
           {...field.control}
-          className={clsx("h-10 px-3", FIELD_FRAME, error && FIELD_ERROR, className)}
+          className={cn("h-10 px-3", FIELD_FRAME, error && FIELD_ERROR, className)}
         >
           {children}
         </select>

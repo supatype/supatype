@@ -46,8 +46,13 @@ jobs:
       - name: Build the packages
         run: pnpm turbo run build --filter="./packages/*"
 
+      # The rules read types for every file in the repository through one TypeScript project service,
+      # which holds more than Node's default heap of about 4 GB: the run ended with "JavaScript heap
+      # out of memory" and exit code 134. It passes in 6 GB; 8 GB leaves room on a 16 GB runner.
       - name: Lint (no any)
         run: pnpm lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
 
   check:
     runs-on: ubuntu-latest

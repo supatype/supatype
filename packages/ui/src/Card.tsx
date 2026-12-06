@@ -1,8 +1,10 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
+import { tk } from "./tokens.js"
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  padding?: "sm" | "md" | "lg"
+  /** "none" for content that lays out its own padding. Default "md". */
+  padding?: "none" | "sm" | "md" | "lg"
 }
 
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(
@@ -10,8 +12,10 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
     return (
       <div
         ref={ref}
-        className={clsx(
-          "rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900",
+        className={cn(
+          "rounded-xl border",
+          tk.borderBorder,
+          tk.bgCard,
           {
             "p-4": padding === "sm",
             "p-6": padding === "md",
