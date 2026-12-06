@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import type { FieldInputProps } from "../contract.js"
+import { textOf } from "../lib/text.js"
 
 /**
  * A field whose text is made from other fields (a slug from the title, a summary from several),
@@ -23,7 +24,7 @@ type DerivedProps = Pick<FieldInputProps, "value" | "onChange" | "recordSyncKey"
 const asValue = (text: string): string | null => (text === "" ? null : text)
 
 export function useDerivedField(derived: string, { value, onChange, recordSyncKey, slugFollowSource = false }: DerivedProps): DerivedField {
-  const text = value === null || value === undefined ? "" : String(value)
+  const text = textOf(value)
   /** The editor typed into the field; while true, following the source is paused. */
   const manualRef = useRef(false)
   const onChangeRef = useRef(onChange)

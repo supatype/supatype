@@ -3,6 +3,7 @@ import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
 import { Root } from "./field-parts.js"
+import { textOf } from "./lib/text.js"
 
 /** A money amount: the number box between a display-only `$` and a note saying it is one. */
 function MoneyFrame({ children, className, hintClassName }: { children: React.ReactNode; className: string | undefined; hintClassName: string | undefined }): React.ReactElement {
@@ -24,7 +25,7 @@ export function NumberInput(props: FieldInputProps): React.ReactElement {
     <Input
       id={inputId(config)}
       type="number"
-      value={value === null || value === undefined ? "" : String(value)}
+      value={textOf(value)}
       onChange={(e) => { onChange(e.target.value === "" ? null : Number(e.target.value)) }}
       readOnly={readOnly}
       required={config.required}

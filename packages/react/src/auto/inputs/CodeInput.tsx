@@ -4,6 +4,7 @@ import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
 import { languageOf } from "./editors/types.js"
 import { FieldHint, Root } from "./field-parts.js"
 import { isJsonObject } from "./lib/json.js"
+import { stringOf } from "./lib/text.js"
 
 /**
  * Editor for a `Code<Lang>` field, `{ lang, source }` stored as JSONB.
@@ -15,8 +16,8 @@ import { isJsonObject } from "./lib/json.js"
 export function CodeInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, className, classNames } = props
   const current = isJsonObject(value) ? value : {}
-  const lang = typeof current["lang"] === "string" ? current["lang"] : ""
-  const source = typeof current["source"] === "string" ? current["source"] : ""
+  const lang = stringOf(current["lang"])
+  const source = stringOf(current["source"])
   const language = languageOf(lang)
 
   return (

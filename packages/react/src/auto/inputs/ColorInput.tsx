@@ -3,6 +3,7 @@ import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
 import { Root } from "./field-parts.js"
+import { stringOf } from "./lib/text.js"
 
 /** A hex colour as it is typed: `#` and up to six hex digits, so a half-typed value is still accepted. */
 const HEX_TYPING = /^#[0-9a-fA-F]{0,6}$/
@@ -11,7 +12,7 @@ const HEX_TYPING = /^#[0-9a-fA-F]{0,6}$/
 export function ColorInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, className, classNames } = props
   const { Input } = useInputParts()
-  const text = typeof value === "string" ? value : ""
+  const text = stringOf(value)
   return (
     <Root className={className} base="flex items-center gap-2">
       <Input

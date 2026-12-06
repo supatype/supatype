@@ -2,11 +2,12 @@ import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
 import { Root } from "./field-parts.js"
+import { stringOf } from "./lib/text.js"
 
 /** XML or HTML text, edited with a highlighting editor when one is installed. */
 export function XmlInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, className, classNames } = props
-  const text = typeof value === "string" ? value : ""
+  const text = stringOf(value)
   return (
     <Root className={className}>
       <CodeEditorSlot

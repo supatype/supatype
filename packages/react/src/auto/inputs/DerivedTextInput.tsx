@@ -3,38 +3,9 @@ import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { readScalarFromRecord } from "./lib/read-record-scalar.js"
 import { applyComputedTemplate, fieldNamesInComputedTemplate } from "./lib/preview-template.js"
-import { isJsonObject } from "./lib/json.js"
 import { CharCount, RefillButton, Root } from "./field-parts.js"
 import { useDerivedField } from "./hooks/use-derived-field.js"
-
-function isSerializedEditorRoot(v: unknown): v is { root: object } {
-  return isJsonObject(v) && typeof v["root"] === "object" && v["root"] !== null
-}
-
-function collectLexicalText(n: unknown): string {
-  if (!isJsonObject(n)) return ""
-  let out = typeof n["text"] === "string" ? n["text"] : ""
-  const kids = n["children"]
-  if (Array.isArray(kids)) {
-    for (const c of kids) out += collectLexicalText(c)
-  }
-  return out
-}
-
-function previewFromDraftField(record: Record<string, unknown> | undefined, field: string, locales: Pick<FieldInputProps, "currentLocale" | "defaultLocale">): string {
-  const { currentLocale, defaultLocale } = locales
-  const raw = record?.[field]
-  if (raw === null || raw === undefined) return ""
-  if (typeof raw === "string" || typeof raw === "number" || typeof raw === "bigint") return String(raw)
-  if (raw instanceof Date && !Number.isNaN(raw.getTime())) return raw.toISOString()
-  if (!isJsonObject(raw)) return ""
-  // A saved rich text document is `{ root: ... }`, not `{ [locale]: ... }`: detect it before a locale map.
-  if (isSerializedEditorRoot(raw)) return collectLexicalText(raw.root).trim()
-  if (!currentLocale || !defaultLocale) return ""
-  const picked = raw[currentLocale] ?? raw[defaultLocale]
-  if (typeof picked === "string" || typeof picked === "number") return String(picked)
-  return isSerializedEditorRoot(picked) ? collectLexicalText(picked.root).trim() : ""
-}
+import { textOf } from "./lib/text.js"
 
 function truncatePreview(joined: string, maxLen: number): string {
   const trimmed = joined.replace(/\s+/g, " ").trim()
@@ -67,7 +38,7 @@ function derivedSettings(config: FieldInputProps["config"]): DerivedSettings {
 function derivedText(settings: DerivedSettings, from: Pick<FieldInputProps, "record" | "currentLocale" | "defaultLocale">): string {
   const { record, currentLocale, defaultLocale } = from
   const getFieldText = (field: string): string =>
-    (previewFromDraftField(record, field, from) || readScalarFromRecord(record, field, currentLocale, defaultLocale)).trim()
+    readScalarFromRecord(record, field, currentLocale, defaultLocale).trim()
   if (settings.template) return applyComputedTemplate(settings.template, getFieldText)
   const joined = (settings.sources.length > 0 ? settings.sources : ["title"])
     .map(getFieldText)
@@ -82,7 +53,7 @@ export function DerivedTextInput(props: FieldInputProps): React.ReactElement {
   const { Input, Textarea } = useInputParts()
   const settings = derivedSettings(config)
   const field = useDerivedField(derivedText(settings, props), props)
-  const text = value === null || value === undefined ? "" : String(value)
+  const text = textOf(value)
   const declaredMax = config.validation?.maxLength
   const typed = {
     id: inputId(config),

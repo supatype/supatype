@@ -5,13 +5,14 @@ import { slugifyInput } from "./lib/slugify.js"
 import { readScalarFromRecord } from "./lib/read-record-scalar.js"
 import { CharCount, RefillButton, Root } from "./field-parts.js"
 import { useDerivedField } from "./hooks/use-derived-field.js"
+import { textOf } from "./lib/text.js"
 
 /** A slug, made from another field (the title by default) until the editor types their own. */
 export function SlugInput(props: FieldInputProps): React.ReactElement {
   const { config, value, readOnly, record, currentLocale, defaultLocale, className, classNames } = props
   const { Input } = useInputParts()
   const fromField = config.options?.from ?? "title"
-  const text = value === null || value === undefined ? "" : String(value)
+  const text = textOf(value)
   const maxLength = config.validation?.maxLength
   const slug = useDerivedField(slugifyInput(readScalarFromRecord(record, fromField, currentLocale, defaultLocale)), props)
 

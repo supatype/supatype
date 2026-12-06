@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { StorageListEntry } from "@supatype/client"
 import type { StorageHolder } from "../lib/storage-ref.js"
+import { messageOf } from "../lib/text.js"
 
 /**
  * A folder's direct children, searched by the storage server, read a page at a time with more
@@ -59,7 +60,7 @@ async function listPage(client: StorageHolder, query: StorageListQuery & { bucke
     const { data, count, error } = await client.storage.from(query.bucket).list(query.prefix || undefined, options)
     return error ? { error: error.message } : { page: data ?? [], total: count }
   } catch (err: unknown) {
-    return { error: err instanceof Error ? err.message : String(err) }
+    return { error: messageOf(err, String(err)) }
   }
 }
 

@@ -3,6 +3,7 @@ import { type FieldInputProps, inputId } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
 import { isJsonObject } from "./lib/json.js"
+import { stringOf } from "./lib/text.js"
 
 /** A link-styled button a page draws: its words, where it goes, and how it opens. */
 export type ButtonFieldValue = {
@@ -18,8 +19,8 @@ function parseButtonRow(row: Record<string, unknown>): ButtonFieldValue {
   const target = row["target"] === "_blank" ? "_blank" : "_self"
   const aria = typeof row["ariaLabel"] === "string" ? row["ariaLabel"] : typeof row["aria_label"] === "string" ? row["aria_label"] : undefined
   return {
-    label: typeof row["label"] === "string" ? row["label"] : "",
-    href: typeof row["href"] === "string" ? row["href"] : "",
+    label: stringOf(row["label"]),
+    href: stringOf(row["href"]),
     ...(aria && aria.length > 0 ? { ariaLabel: aria } : {}),
     target,
   }

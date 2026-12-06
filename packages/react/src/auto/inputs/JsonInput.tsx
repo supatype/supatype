@@ -3,6 +3,7 @@ import { type FieldInputProps, errorId, inputId, invalidProps } from "./contract
 import { cn } from "./style.js"
 import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
 import { FieldError, Root } from "./field-parts.js"
+import { messageOf } from "./lib/text.js"
 
 /** Typed JSON read: its value (null for nothing typed), or why it is not JSON. */
 function readJson(text: string): { value: unknown } | { error: string } {
@@ -11,7 +12,7 @@ function readJson(text: string): { value: unknown } | { error: string } {
     const value: unknown = JSON.parse(text)
     return { value }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Invalid JSON" }
+    return { error: messageOf(e, "Invalid JSON") }
   }
 }
 

@@ -30,6 +30,14 @@ export function plainTextOf(doc: unknown): string {
   return root === null ? "" : childrenOf(root).map(paragraphText).join("\n")
 }
 
+/** Every text node of a document, or of one node of it, joined with nothing between them. A value that is no document has none. */
+export function lexicalText(node: unknown): string {
+  if (!isJsonObject(node)) return ""
+  if (typeof node["text"] === "string") return node["text"]
+  if (isJsonObject(node["root"])) return lexicalText(node["root"])
+  return childrenOf(node).map(lexicalText).join("")
+}
+
 function isPlainText(node: unknown): boolean {
   return isJsonObject(node) && node["type"] === "text" && node["format"] === 0
 }

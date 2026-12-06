@@ -1,4 +1,5 @@
 import { isJsonObject } from "./json.js"
+import { lexicalText } from "./rich-text-plain.js"
 
 /** Resolve a localized value for editing, current locale only, no fallback. */
 export function getLocalizedEditValue(
@@ -17,18 +18,6 @@ function isEmptyLocalizedValue(value: unknown): boolean {
   return false
 }
 
-function lexicalPlainText(n: unknown): string {
-  if (!isJsonObject(n)) return ""
-  if (n["type"] === "text" && typeof n["text"] === "string") return n["text"]
-  const children = n["children"]
-  if (Array.isArray(children)) {
-    return children.map(lexicalPlainText).join("")
-  }
-  const root = n["root"]
-  if (root) return lexicalPlainText(root)
-  return ""
-}
-
 function valueToPlaceholderText(value: unknown): string {
   if (value === null || value === undefined) return ""
   if (typeof value === "string") return value
@@ -36,7 +25,7 @@ function valueToPlaceholderText(value: unknown): string {
   if (typeof value === "object") {
     // A storage reference names a file, which has no text to show.
     if (isJsonObject(value) && typeof value["bucket"] === "string" && typeof value["path"] === "string") return ""
-    const text = lexicalPlainText(value)
+    const text = lexicalText(value)
     if (text) return text
     try {
       return JSON.stringify(value)

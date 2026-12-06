@@ -1,4 +1,5 @@
 import { isJsonObject } from "./json.js"
+import { messageOf } from "./text.js"
 
 /** The rows a read gave back, or why there are none: a refusal is words, not an exception. */
 export interface RowsRead {
@@ -19,6 +20,6 @@ export async function readRows(read: Read): Promise<RowsRead> {
     if (error !== null) return { rows: [], error: error.message }
     return { rows: Array.isArray(data) ? data.filter(isJsonObject) : [], error: null }
   } catch (cause) {
-    return { rows: [], error: cause instanceof Error ? cause.message : "The request failed" }
+    return { rows: [], error: messageOf(cause, "The request failed") }
   }
 }

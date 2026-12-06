@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react"
 import { useSupatype } from "../../../context.js"
 import { resolveStorageObjectPath, type StorageRef } from "../lib/storage-ref.js"
+import { messageOf } from "../lib/text.js"
 
 /** The first file chosen, uploaded; the rest are ignored, as a file or image field holds one. */
 export const firstFileOf = (upload: (file: File) => Promise<void>) => (files: FileList): void => {
@@ -39,7 +40,7 @@ export function useFieldUpload(target: { directory: string; bucket: string }, co
       if (result.error) setProblem(result.error.message)
       else done({ bucket, path, mimeType: file.type, size: file.size })
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : "The upload failed")
+      setProblem(messageOf(err, "The upload failed"))
     } finally {
       setUploading(false)
     }

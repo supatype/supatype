@@ -2,6 +2,7 @@ import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { CharCount, Root } from "./field-parts.js"
+import { textOf } from "./lib/text.js"
 
 export interface TextInputProps extends FieldInputProps {
   /** A long text field: the same input, drawn as a box of several lines. */
@@ -16,7 +17,7 @@ function inputType(widget: string): "email" | "url" | "text" {
 export function TextInput(props: TextInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, multiline, localePlaceholder, className, classNames } = props
   const { Input, Textarea } = useInputParts()
-  const text = value === null || value === undefined ? "" : String(value)
+  const text = textOf(value)
   const maxLength = config.validation?.maxLength
   const shared = {
     id: inputId(config),

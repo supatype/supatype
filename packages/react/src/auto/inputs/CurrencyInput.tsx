@@ -4,6 +4,7 @@ import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
 import { FieldHint, Root } from "./field-parts.js"
 import { isJsonObject } from "./lib/json.js"
+import { stringOf } from "./lib/text.js"
 
 /**
  * Editor for a `Currency<Code>` field, `{ amount, code }` stored as JSONB, where `amount` is a
@@ -33,8 +34,8 @@ export function CurrencyInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, className, classNames } = props
   const { Input } = useInputParts()
   const current = isJsonObject(value) ? value : {}
-  const amount = typeof current["amount"] === "string" ? current["amount"] : ""
-  const code = typeof current["code"] === "string" ? current["code"] : ""
+  const amount = stringOf(current["amount"])
+  const code = stringOf(current["code"])
   const preview = formatMinorUnits(amount, code)
 
   return (

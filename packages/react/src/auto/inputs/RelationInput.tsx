@@ -7,6 +7,7 @@ import { useFieldDraft } from "./hooks/use-field-draft.js"
 import type { RelationDisplay } from "./lib/relation-data.js"
 import { RelationPreview } from "./RelationPreview.js"
 import { MultiRelation, SingleRelation, type PickerField, type Selection } from "./RelationParts.js"
+import { textOf } from "./lib/text.js"
 import {
   fallbackDisplay,
   useRelationDisplays,
@@ -48,7 +49,7 @@ function useSelection(props: FieldInputProps, target: RelationTarget, ctx: { pic
 }
 
 /** The ids as text, separated by commas, and the text as ids. */
-const idsText = (value: unknown): string => (Array.isArray(value) ? value.join(", ") : value === null || value === undefined ? "" : String(value))
+const idsText = (value: unknown): string => (Array.isArray(value) ? value.join(", ") : textOf(value))
 
 /**
  * A link to a person who signs in. The app cannot list them, so the person is named by their id,
