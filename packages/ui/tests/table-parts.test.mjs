@@ -67,3 +67,16 @@ test("Pager shows its label and two buttons that call their handlers", async () 
   await act(async () => next.click())
   assert.deepEqual(calls, ["next"])
 })
+
+test("CellValue is exported and says its words with a tone and an optional title", async () => {
+  assert.notEqual(ui.CellValue, undefined, "CellValue is not exported from @supatype/ui")
+  const host = await mount(h(ui.CellValue, { tone: "muted", title: "the whole value" }, "-"))
+  const cell = host.firstElementChild
+  assert.equal(cell.tagName, "SPAN")
+  assert.equal(cell.textContent, "-")
+  assert.equal(cell.getAttribute("title"), "the whole value")
+  const plain = await mount(h(ui.CellValue, null, "x"))
+  const accent = await mount(h(ui.CellValue, { tone: "accent" }, "x"))
+  assert.notEqual(plain.firstElementChild.className, host.firstElementChild.className)
+  assert.notEqual(accent.firstElementChild.className, plain.firstElementChild.className)
+})

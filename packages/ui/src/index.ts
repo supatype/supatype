@@ -35,8 +35,8 @@ export type { CheckboxProps } from "./Checkbox.js"
 export { Table, THead, TBody, Tr, Th, Td } from "./Table.js"
 export type { TableProps, TableSectionProps, TrProps, ThProps, TdProps } from "./Table.js"
 
-export { Toolbar, EmptyState, Alert, Pager } from "./TableSurround.js"
-export type { ToolbarProps, EmptyStateProps, AlertProps, PagerProps, PagerStep } from "./TableSurround.js"
+export { Toolbar, EmptyState, Alert, Pager, CellValue } from "./TableSurround.js"
+export type { ToolbarProps, EmptyStateProps, AlertProps, CellTone, CellValueProps, PagerProps, PagerStep } from "./TableSurround.js"
 
 export { FieldFrame } from "./FieldFrame.js"
 export type { FieldFrameProps } from "./FieldFrame.js"

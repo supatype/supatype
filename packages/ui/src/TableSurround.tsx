@@ -19,6 +19,24 @@ export function EmptyState({ className, ...props }: EmptyStateProps): React.Reac
   return <div role="status" className={cn("py-8 text-center text-sm", tk.textMutedForeground, className)} {...props} />
 }
 
+export type CellTone = "default" | "muted" | "accent"
+
+const CELL_TONES: Record<CellTone, string> = {
+  default: "",
+  muted: tk.textMutedForeground,
+  accent: tk.textPrimaryText,
+}
+
+export interface CellValueProps extends React.HTMLAttributes<HTMLSpanElement> {
+  /** "muted" for a missing value or a date, "accent" for a marker such as a stored file. Default "default". */
+  tone?: CellTone
+}
+
+/** The words in a table cell, in the tone that says what they are. */
+export function CellValue({ tone = "default", className, ...props }: CellValueProps): React.ReactElement {
+  return <span className={cn(CELL_TONES[tone], className)} {...props} />
+}
+
 export type AlertProps = React.HTMLAttributes<HTMLDivElement>
 
 /** Why something was refused, announced as it appears. */
