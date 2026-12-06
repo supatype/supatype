@@ -1,5 +1,5 @@
 import type { StorageClient } from "@supatype/client"
-import { isJsonObject } from "./json.js"
+import { isJsonObject } from "@supatype/common/record-checks"
 
 /** What the inputs need of the client to read and write files: the storage side only. */
 export interface StorageHolder {

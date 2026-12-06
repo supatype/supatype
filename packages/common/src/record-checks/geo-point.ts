@@ -1,20 +1,19 @@
 /**
- * A `GeoPoint` field: a `geography(Point, 4326)` column.
+ * A point field: a `geography(Point, 4326)` column.
  *
- * PostgREST sends the column as hex EWKB, and takes a write as EWKT (`SRID=4326;POINT(lng lat)`) or
- * hex. It refuses GeoJSON text, and it silently wraps an out-of-range coordinate round the globe
- * (latitude 95 is stored as 85), so the range is checked here, before the write, not by the
- * database. Longitude comes first in both encodings, which is the swap this module exists to hide.
+ * The column reads as hex EWKB and is written as EWKT (`SRID=4326;POINT(lng lat)`). The database
+ * silently wraps an out-of-range coordinate round the globe (latitude 95 is stored as 85), so the
+ * range is checked before the write, not by the database. Longitude comes first in both encodings.
  */
 
-import { isJsonObject } from "./json.js"
+import { isJsonObject } from "./measure.js"
 
 export interface LatLng {
   lat: number
   lng: number
 }
 
-/** The two coordinate boxes' text, as the widget hands it to the form when it is not a point yet. */
+/** The two coordinate boxes' text, as the input hands it to the form when it is not a point yet. */
 export interface LatLngDraft {
   lat: string
   lng: string
@@ -28,7 +27,7 @@ const SRID_FLAG = 0x20000000
 const HEX = /^(?:[0-9a-f]{2})+$/i
 const NUMBER = "[-+]?\\d+(?:\\.\\d+)?(?:e[-+]?\\d+)?"
 const EWKT_POINT = new RegExp(`^(?:srid\\s*=\\s*(\\d+)\\s*;\\s*)?point\\s*\\(\\s*(${NUMBER})\\s+(${NUMBER})\\s*\\)$`, "i")
-/** What an editor may type in a coordinate box: a decimal, not hex, not `Infinity`. */
+/** What may be typed in a coordinate box: a decimal, not hex, not `Infinity`. */
 const TYPED_NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i
 
 /** Hex digits in a 2D point: 21 bytes, or 25 with an SRID. */
@@ -86,9 +85,9 @@ export function isLatLngDraft(value: unknown): value is LatLngDraft {
   return isJsonObject(value) && typeof value["lat"] === "string" && typeof value["lng"] === "string"
 }
 
-/** The point as the EWKT PostGIS takes: longitude first. */
-export function toEwkt(point: LatLng): string {
-  return `SRID=${WGS84};POINT(${point.lng} ${point.lat})`
+/** Whether a point is inside the range the database would otherwise wrap it into. */
+export function inRange(point: LatLng): boolean {
+  return Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180
 }
 
 function readCoordinate(text: string, name: string, limit: number): number | string {
@@ -97,7 +96,7 @@ function readCoordinate(text: string, name: string, limit: number): number | str
   return Math.abs(value) <= limit ? value : `${name} must be between -${limit} and ${limit}`
 }
 
-/** The two boxes an editor fills in, as a point, as no point (both blank), or as why not. */
+/** The two boxes a person fills in, as a point, as no point (both blank), or as why not. */
 export function checkLatLng(latText: string, lngText: string): CheckedPoint {
   const latRaw = latText.trim()
   const lngRaw = lngText.trim()
@@ -109,6 +108,11 @@ export function checkLatLng(latText: string, lngText: string): CheckedPoint {
   const lng = readCoordinate(lngRaw, "Longitude", 180)
   if (typeof lng === "string") return { ok: false, message: lng }
   return { ok: true, point: { lat, lng } }
+}
+
+/** The point as the EWKT the database takes: longitude first. */
+export function toEwkt(point: LatLng): string {
+  return `SRID=${WGS84};POINT(${point.lng} ${point.lat})`
 }
 
 function degrees(value: number, positive: string, negative: string): string {

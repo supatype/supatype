@@ -11,12 +11,12 @@
  *   carries a `0ms`. Input may give them as `250ms`, as a decimal (`1.5s`) or after a colon
  *   (`1:02:03.5`), and anything finer than a millisecond rounds to the nearest one.
  * - **A bare number is refused.** `90` could be seconds or minutes, so the editor is asked to add a
- *   unit rather than have Studio guess.
+ *   unit rather than guess.
  * - **Two colon parts are hours and minutes** (`1:30` is 1h 30m), as Airtable's `h:mm` reads them.
  *   Minutes and seconds after a colon are two digits under 60; the hours before it are not capped.
  */
 
-import { isJsonObject } from "./json.js"
+import { isJsonObject } from "./measure.js"
 
 export type ParsedDuration = { ok: true; ms: number | null } | { ok: false; message: string }
 
@@ -86,7 +86,7 @@ function parseUnitForm(text: string): ParsedDuration {
     if (match === null) return unreadable(text)
     const [whole, amount = "", word = ""] = match
     const unit = unitFor(word)
-    if (unit === undefined) return refuse(`"${word}" is not a unit Studio knows. Use d, h, m, s or ms.`)
+    if (unit === undefined) return refuse(`"${word}" is not a unit that can be used. Use d, h, m, s or ms.`)
     if (seen.has(unit.symbol)) return refuse(`"${unit.symbol}" is given more than once.`)
     seen.add(unit.symbol)
     ms += Number(amount) * unit.ms

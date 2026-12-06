@@ -1,4 +1,4 @@
-import { isJsonObject } from "./json.js"
+import { isJsonObject } from "@supatype/common/record-checks"
 import { messageOf } from "./text.js"
 
 /** The rows a read gave back, or why there are none: a refusal is words, not an exception. */

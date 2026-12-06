@@ -1,4 +1,4 @@
-import { isJsonObject } from "./json.js"
+import { isJsonObject } from "@supatype/common/record-checks"
 
 /**
  * What the rich text input does without an editor: a saved document read as plain lines, and lines

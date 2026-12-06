@@ -79,3 +79,29 @@ describe("the inputs' imports", () => {
     expect(offenders.map((f) => relative(ROOT, f).replaceAll("\\", "/"))).toEqual(["field-error.tsx"])
   })
 })
+
+describe("the shared readers", () => {
+  it("are not written again here: the duration, point and object checks are the record checks' own", () => {
+    const own = /function\s+(isJsonObject|parseDuration|formatDuration|durationMsOf|geoPointOf|decodeEwkbPoint|formatGeoPoint|checkLatLng|toEwkt)\b/
+    const offenders = FILES.filter((file) => own.test(readFileSync(file, "utf8"))).map((f) => relative(ROOT, f).replaceAll("\\", "/"))
+    expect(offenders).toEqual([])
+  })
+})
+
+describe("the record form's imports and elements", () => {
+  const FORM = FILES.filter((file) => relative(ROOT, file).replaceAll("\\", "/").startsWith("form/"))
+
+  it("finds the form's sources", () => {
+    expect(FORM.length).toBeGreaterThan(8)
+  })
+
+  it("draw no native element but the form: everything else comes from the parts", () => {
+    const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")
+    const tags = new Set(
+      FORM.filter((file) => file.endsWith(".tsx")).flatMap((file) =>
+        Array.from(withoutComments(readFileSync(file, "utf8")).matchAll(/(?<![\w$])<([a-z][a-zA-Z0-9]*)[\s>/]/g), (m) => m[1] ?? ""),
+      ),
+    )
+    expect([...tags]).toEqual(["form"])
+  })
+})

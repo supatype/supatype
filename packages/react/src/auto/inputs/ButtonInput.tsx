@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react"
 import { type FieldInputProps, inputId } from "./contract.js"
 import { cn, useAutoParts } from "../parts.js"
-import { isJsonObject } from "../lib/json.js"
+import { isJsonObject } from "@supatype/common/record-checks"
 import { stringOf } from "../lib/text.js"
 
 /** A link-styled button a page draws: its words, where it goes, and how it opens. */
