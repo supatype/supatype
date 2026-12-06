@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
-import { InputPartsProvider } from "../../src/auto/inputs/parts.js"
+import { AutoPartsProvider } from "../../src/auto/parts.js"
 import { FileFieldInput } from "../../src/auto/inputs/FileFieldInput.js"
 import { RelationInput } from "../../src/auto/inputs/RelationInput.js"
 import { FieldInput } from "../../src/auto/inputs/FieldInput.js"
@@ -37,7 +37,7 @@ describe("an input drawn with another set of parts", () => {
   })
 
   it.each([...INPUT_CASES, ...ALSO])("draws $name only through the swapped parts", async (c) => {
-    const { container } = await showInput(<InputPartsProvider parts={probeParts}>{elementOfCase(c)}</InputPartsProvider>, {
+    const { container } = await showInput(<AutoPartsProvider parts={probeParts}>{elementOfCase(c)}</AutoPartsProvider>, {
       parts: probeParts,
       ...(c.models !== undefined && { models: c.models }),
       rules: [rows],
@@ -52,7 +52,7 @@ describe("an input drawn with another set of parts", () => {
   it("draws the wrapper's label, mark and message through the swapped parts too", async () => {
     const config = { ...(INPUT_CASES[0]?.props.config ?? (() => { throw new Error("no case") })()), required: true, localized: true }
     const { container } = await showInput(
-      <InputPartsProvider parts={probeParts}><FieldInput config={config} value="x" onChange={() => undefined} readOnly={false} error="Too short" /></InputPartsProvider>,
+      <AutoPartsProvider parts={probeParts}><FieldInput config={config} value="x" onChange={() => undefined} readOnly={false} error="Too short" /></AutoPartsProvider>,
       { parts: probeParts },
     )
     expect(Array.from(container.querySelectorAll(NATIVE_CONTROLS), (el) => el.tagName)).toEqual([])

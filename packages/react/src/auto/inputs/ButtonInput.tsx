@@ -1,9 +1,9 @@
 import React, { useCallback, useMemo, useState } from "react"
 import { type FieldInputProps, inputId } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
-import { isJsonObject } from "./lib/json.js"
-import { stringOf } from "./lib/text.js"
+import { useAutoParts } from "../parts.js"
+import { cn } from "../style.js"
+import { isJsonObject } from "../lib/json.js"
+import { stringOf } from "../lib/text.js"
 
 /** A link-styled button a page draws: its words, where it goes, and how it opens. */
 export type ButtonFieldValue = {
@@ -77,7 +77,7 @@ interface ButtonEdit {
 
 /** What the button looks like with these values. A preview: it does not follow its link. */
 function ButtonPreview({ button }: { button: ButtonFieldValue }): React.ReactElement {
-  const { ButtonLink, Text } = useInputParts()
+  const { ButtonLink, Text } = useAutoParts()
   const newTab = button.target === "_blank"
   return (
     <Text as="p" tone="muted" className="mt-0.5 text-xs">
@@ -99,7 +99,7 @@ function ButtonPreview({ button }: { button: ButtonFieldValue }): React.ReactEle
 
 /** The aria label and where the link opens, behind Advanced. */
 function AdvancedFields({ edit, fieldId }: { edit: ButtonEdit; fieldId: string }): React.ReactElement {
-  const { Input, Select } = useInputParts()
+  const { Input, Select } = useAutoParts()
   const { button, patch, readOnly, controlClassName } = edit
   return (
     <div className="flex flex-col gap-2.5 pt-0.5">
@@ -118,7 +118,7 @@ function ButtonPanel({ edit, fieldId, advanced }: {
   fieldId: string
   advanced: { open: boolean; toggle: () => void }
 }): React.ReactElement {
-  const { Input, Surface, TextLink } = useInputParts()
+  const { Input, Surface, TextLink } = useAutoParts()
   const { button, patch, readOnly, controlClassName } = edit
   return (
     <Surface edge="top" className="flex flex-col gap-2.5 p-3" id={`${fieldId}-panel`}>
@@ -138,7 +138,7 @@ function ButtonPanel({ edit, fieldId, advanced }: {
 
 /** A button field: a summary row that opens a panel of its label, link and options. */
 export function ButtonInput({ config, value, onChange, readOnly, variant = "default", className, classNames }: FieldInputProps): React.ReactElement {
-  const { Card, DisclosureButton, Surface, Text } = useInputParts()
+  const { Card, DisclosureButton, Surface, Text } = useAutoParts()
   const button = useMemo(() => coerceButton(value), [value])
   const [expanded, setExpanded] = useState(() => isButtonEmpty(coerceButton(value)))
   const [advancedOpen, setAdvancedOpen] = useState(() => hasAdvancedValues(button))

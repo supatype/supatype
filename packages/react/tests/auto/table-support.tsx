@@ -1,103 +1,18 @@
 import React, { type ReactElement } from "react"
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer"
-import { vi } from "vitest"
-import { createClient, type AnyClient, type AnyDatabase, type Session } from "@supatype/client"
-import type { ModelDetails, ModelDetailsDocument, ModelFieldDetails } from "@supatype/common/model-details"
+import { afterEach, beforeEach, vi } from "vitest"
+import type { ModelDetailsDocument } from "@supatype/common/model-details"
 import { SupatypeProvider } from "../../src/context.js"
-import { TablePartsProvider, type TableParts } from "../../src/auto/table/parts.js"
+import { AutoPartsProvider, type AutoParts } from "../../src/auto/parts.js"
+import { testClient, testModels, stubServer, type Answer, type Sent } from "./support.js"
 
-/** Builders the table suites share, so a test states only what it is about. */
-
-export const API_URL = "http://localhost:8000"
-
-function sessionFor(token: string): Session {
-  return {
-    accessToken: token,
-    tokenType: "bearer",
-    expiresIn: 3600,
-    expiresAt: Math.floor(Date.now() / 1000) + 3600,
-    refreshToken: "",
-    user: { id: "test-user", appMetadata: {}, userMetadata: {}, createdAt: "", updatedAt: "" },
-  }
-}
-
-/** A token shaped like the ones the auth server issues: without a role in its payload the client sends the anon key instead. */
-function tokenFor(claims: Record<string, string>): string {
-  const part = (value: object): string => btoa(JSON.stringify(value)).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_")
-  return `${part({ alg: "HS256", typ: "JWT" })}.${part(claims)}.signature`
-}
-
-/** The token the signed-in person in these tests carries. */
-export const USER_TOKEN = tokenFor({ role: "authenticated", sub: "test-user" })
-
-/** A real client for `API_URL`, signed in with `token`. Nothing is read or sent on creation. */
-export function testClient(token: string = USER_TOKEN): AnyClient {
-  return createClient<AnyDatabase>({
-    url: API_URL,
-    anonKey: "anon-key",
-    retry: false,
-    initialSession: sessionFor(token),
-    auth: { persistSession: false, detectSessionInUrl: false },
-  })
-}
-
-/** A field with the defaults the generated file writes, plus whatever the test sets. */
-export function testField(over: Partial<ModelFieldDetails> & Pick<ModelFieldDetails, "name">): ModelFieldDetails {
-  return {
-    label: over.name, widget: "text", required: false, readOnly: false, localized: false,
-    showInList: false, filterable: false, sortable: false, ...over,
-  }
-}
-
-/** A model named `Post` on table `posts` with a one-column key, plus whatever the test sets. */
-export function testModel(over: Partial<ModelDetails> = {}): ModelDetails {
-  return {
-    name: "Post", tableName: "posts", label: null, labelPlural: null, primaryKey: ["id"], listColumns: [],
-    searchFields: [], defaultSort: null, singleton: false, primaryKeyTyped: false, fields: [], ...over,
-  }
-}
-
-export function testModels(...models: ModelDetails[]): ModelDetailsDocument {
-  return { version: 1, models }
-}
+/**
+ * What the table suites add to the shared `support.tsx`: a server that filters, orders and pages
+ * a list of rows, and a tree drawn with `react-test-renderer` that a test reads and presses. The
+ * client, the tokens, the model builders, the stubbed server and the refusal are the shared ones.
+ */
 
 export type Row = Record<string, unknown>
-
-/** A request the app sent: where, how, and as whom. */
-export interface Sent {
-  url: URL
-  method: string
-  authorization: string | null
-  body: unknown
-}
-
-/** What a stubbed server answers to a request, or null to let the next rule try. */
-export type Answer = (request: Sent) => Response | Promise<Response> | null
-
-function bodyOf(init: RequestInit | undefined): unknown {
-  return typeof init?.body === "string" ? JSON.parse(init.body) : null
-}
-
-/** Replaces `fetch` with a server that records every request and answers it by the first rule that takes it. */
-export function stubServer(...rules: Answer[]): Sent[] {
-  const sent: Sent[] = []
-  vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
-    const url = new URL(input instanceof Request ? input.url : String(input))
-    const request = { url, method: init?.method ?? "GET", authorization: new Headers(init?.headers).get("Authorization"), body: bodyOf(init) }
-    sent.push(request)
-    for (const rule of rules) {
-      const answer = rule(request)
-      if (answer !== null) return answer
-    }
-    return Response.json([])
-  })
-  return sent
-}
-
-/** A refusal in the words PostgREST uses for a person the rules do not allow. */
-export function refusal(status = 403, message = "permission denied"): Response {
-  return Response.json({ message, code: "42501" }, { status })
-}
 
 const RESERVED = new Set(["select", "order", "limit", "offset", "or"])
 
@@ -153,7 +68,7 @@ export interface ShowOptions {
   token?: string
   rules?: Answer[]
   /** Parts to draw with in place of the defaults. */
-  parts?: Partial<TableParts>
+  parts?: Partial<AutoParts>
 }
 
 export interface Shown {
@@ -163,16 +78,31 @@ export interface Shown {
 
 const trees: ReactTestRenderer[] = []
 
-/** Unmounts every tree a test showed and puts back what it stubbed. */
-export async function cleanUp(): Promise<void> {
-  for (const tree of trees.splice(0)) await act(async () => { tree.unmount() })
-  vi.unstubAllGlobals()
+/**
+ * Runs each of the file's tests on the virtual clock, so a debounce waits for `advance` and not
+ * for real time, and unmounts what it showed and puts back what it stubbed after.
+ */
+export function isolateEachTable(): void {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  })
+  afterEach(async () => {
+    for (const tree of trees.splice(0)) await act(async () => { tree.unmount() })
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+}
+
+/** Moves the virtual clock on by `ms`, inside act, so a debounce ends and the read it starts lands. */
+export async function advance(ms: number): Promise<void> {
+  await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  await flush()
 }
 
 /** `ui` shown to a signed-in person over a stubbed server, and the requests it sends. */
 export async function show(ui: ReactElement, options: ShowOptions = {}): Promise<Shown> {
   const sent = stubServer(...(options.rules ?? []))
-  const drawn = options.parts === undefined ? ui : <TablePartsProvider parts={options.parts}>{ui}</TablePartsProvider>
+  const drawn = options.parts === undefined ? ui : <AutoPartsProvider parts={options.parts}>{ui}</AutoPartsProvider>
   let tree: ReactTestRenderer | null = null
   await act(async () => {
     tree = create(
@@ -210,6 +140,11 @@ export function rootElement(tree: ReactTestRenderer): ReactTestInstance {
   const first = tree.root.children[0]
   if (first === undefined || typeof first === "string") throw new Error("nothing was drawn")
   return first
+}
+
+/** The pager under a table, or undefined when there is none. */
+export function navigation(tree: ReactTestRenderer): ReactTestInstance | undefined {
+  return hosts(tree, "div").find((d) => d.props["role"] === "navigation")
 }
 
 /** The checkbox inputs under a tree, in order. */

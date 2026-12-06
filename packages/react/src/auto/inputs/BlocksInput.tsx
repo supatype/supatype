@@ -1,13 +1,13 @@
 import React, { useState } from "react"
 import type { ModelBlockType } from "@supatype/common/model-details"
 import { type FieldInputProps, type InputFieldConfig, type InputClassNames } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
+import { useAutoParts } from "../parts.js"
+import { cn } from "../style.js"
 import { FieldInput } from "./FieldInput.js"
 import { Icon, IconArrowDown, IconArrowUp, IconCopy, IconSquare, IconTrash, hasIcon } from "./icons.js"
-import { getLocalizedEditValue, getLocalizedFallbackPlaceholder, setLocalizedFieldValue } from "./lib/localized-field.js"
-import { isJsonObject } from "./lib/json.js"
-import { Root } from "./field-parts.js"
+import { getLocalizedEditValue, getLocalizedFallbackPlaceholder, setLocalizedFieldValue } from "../lib/localized-field.js"
+import { isJsonObject } from "../lib/json.js"
+import { Root } from "../root.js"
 
 interface BlockEntry {
   type: string
@@ -147,7 +147,7 @@ function BlockFields({ index, editor, field }: { index: number; editor: BlockEdi
 
 /** One block: its header, and its fields while it is open. */
 function BlockCard({ index, editor, field }: { index: number; editor: BlockEditor; field: BlockField }): React.ReactElement | null {
-  const { Card } = useInputParts()
+  const { Card } = useAutoParts()
   const block = editor.blocks[index]
   if (block === undefined) return null
   const blockType = editor.blockTypes.find((bt) => bt.name === block.type)
@@ -177,13 +177,13 @@ function BlockIcon({ name, size }: { name: string | undefined; size: number }): 
 
 /** How many blocks there are against the field's bounds, on its own line rather than floated. */
 function BlockCount({ text, className }: { text: string; className: string | undefined }): React.ReactElement {
-  const { Text } = useInputParts()
+  const { Text } = useAutoParts()
   return <Text tone="muted" className={cn("shrink-0 text-[0.7rem]", className)}>{text}</Text>
 }
 
 /** "+ Add block", which opens a button per block type; picking one adds it and closes the choice. */
 function AddBlock({ blockTypes, onAdd, count, classNames }: { blockTypes: readonly ModelBlockType[]; onAdd: (typeName: string) => void; count: string | null; classNames: InputClassNames | undefined }): React.ReactElement {
-  const { Button, Text } = useInputParts()
+  const { Button, Text } = useAutoParts()
   const [showPicker, setShowPicker] = useState(false)
   return (
     <div className="mt-2 flex items-center justify-between gap-2">
@@ -248,7 +248,7 @@ function BlockHeader({ block, disclosure, actions, buttonClassName }: {
   actions: BlockActions | null
   buttonClassName: string | undefined
 }): React.ReactElement {
-  const { DisclosureButton, IconButton, Surface } = useInputParts()
+  const { DisclosureButton, IconButton, Surface } = useAutoParts()
   const { label, icon } = block
   return (
     <Surface tone="raised" data-block-header className="flex w-full items-center justify-between pr-3 text-[0.85rem]">

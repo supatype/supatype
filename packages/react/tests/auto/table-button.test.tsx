@@ -1,11 +1,12 @@
 import React from "react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { AutoButton, type AutoButtonProps } from "../../src/auto/table/AutoButton.js"
-import { USER_TOKEN, buttonNamed, cleanUp, flush, hosts, press, refusal, show, textOf, type Answer } from "./support.js"
+import { USER_TOKEN, refusal, type Answer } from "./support.js"
+import { buttonNamed, flush, hosts, isolateEachTable, press, show, textOf } from "./table-support.js"
 
 /** One mutation or one function call behind a button, with its busy and error states. */
 
-afterEach(cleanUp)
+isolateEachTable()
 
 /** A server that holds each answer until the test lets it go. */
 function held(match: (path: string) => boolean): { rule: Answer; release: (response: Response) => void } {

@@ -6,9 +6,9 @@ import { type FieldInputProps } from "./contract.js"
 import { FieldError, FieldHint } from "./field-parts.js"
 import { RelationInput } from "./RelationInput.js"
 import { findModel, foreignKeyColumn, isHasMany, useModels } from "./hooks/use-models.js"
-import { readRows } from "./lib/read-rows.js"
+import { readRows } from "../lib/read-rows.js"
 import type { InputFieldConfig } from "./contract.js"
-import { rowToOption, shownColumns, type RecordSource, type RelationClient, type RelationDisplay } from "./lib/relation-data.js"
+import { rowToOption, shownColumns, type RecordSource, type RelationClient, type RelationDisplay } from "../lib/relation-data.js"
 
 /** Where a has-many field's rows live: the other model, and its column that points back. */
 interface HasManySource {

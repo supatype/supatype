@@ -5,7 +5,8 @@ import type { SupatypeError } from "@supatype/client"
 import type { MutationOptions, MutationOperation } from "../../useMutation.js"
 import { useMutation } from "../../useMutation.js"
 import { useFunction, type FunctionCallOptions } from "../../useFunction.js"
-import { useTableParts } from "./parts.js"
+import { useAutoParts } from "../parts.js"
+import { ErrorMessage } from "./messages.js"
 
 /** One write to a table: which table, what kind of write, and what to write or which rows to touch. */
 export interface MutationAction {
@@ -64,7 +65,7 @@ function useFunctionAction(action: FunctionAction, onDone: AutoButtonProps["onDo
 }
 
 function ActionButton({ running, props }: { running: Running; props: AutoButtonProps }): React.ReactElement {
-  const { Alert, Button } = useTableParts()
+  const { Button } = useAutoParts()
   return (
     <>
       <Button
@@ -78,7 +79,7 @@ function ActionButton({ running, props }: { running: Running; props: AutoButtonP
       >
         {props.children}
       </Button>
-      {running.error !== null && <Alert className={props.errorClassName}>{running.error.message}</Alert>}
+      {running.error !== null && <ErrorMessage className={props.errorClassName}>{running.error.message}</ErrorMessage>}
     </>
   )
 }

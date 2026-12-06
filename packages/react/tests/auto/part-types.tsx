@@ -1,5 +1,5 @@
 import React from "react"
-import type { InputParts } from "../../src/auto/inputs/parts.js"
+import type { AutoParts } from "../../src/auto/parts.js"
 
 /**
  * Compile-time checks, run by `typecheck`: a part an input hands a ref to has to be able to take
@@ -8,7 +8,7 @@ import type { InputParts } from "../../src/auto/inputs/parts.js"
 
 const plain = (): React.ReactElement => <div />
 
-export const refused: Partial<InputParts> = {
+export const refused: Partial<AutoParts> = {
   // @ts-expect-error Input is handed a ref, so a part that cannot take one does not fit
   Input: plain,
   // @ts-expect-error Button is handed a ref
@@ -19,7 +19,7 @@ export const refused: Partial<InputParts> = {
   FileInput: plain,
 }
 
-export const accepted: Partial<InputParts> = {
+export const accepted: Partial<AutoParts> = {
   Badge: plain,
   Card: plain,
   Text: plain,

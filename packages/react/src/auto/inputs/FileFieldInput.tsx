@@ -1,10 +1,11 @@
 import React, { useRef } from "react"
 import { type FieldInputProps } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
-import { parseStorageRef, type StorageRef } from "./lib/storage-ref.js"
+import { useAutoParts } from "../parts.js"
+import { cn } from "../style.js"
+import { parseStorageRef, type StorageRef } from "../lib/storage-ref.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
-import { FieldError, Root } from "./field-parts.js"
+import { FieldError } from "./field-parts.js"
+import { Root } from "../root.js"
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -14,7 +15,7 @@ function formatSize(bytes: number): string {
 
 /** The stored file: its name and size, and Remove unless read only. */
 function StoredFile({ file, onRemove, classNames }: { file: StorageRef; onRemove: (() => void) | null; classNames: FieldInputProps["classNames"] }): React.ReactElement {
-  const { Button, Text } = useInputParts()
+  const { Button, Text } = useAutoParts()
   return (
     <div className={cn("flex items-center gap-2", classNames?.item)}>
       <span className="text-[0.85rem] font-medium">{file.path.split("/").pop()}</span>
@@ -30,7 +31,7 @@ function StoredFile({ file, onRemove, classNames }: { file: StorageRef; onRemove
 
 /** A file kept in a storage bucket, uploaded as the signed-in person. */
 export function FileFieldInput({ config, value, onChange, readOnly, className, classNames }: FieldInputProps): React.ReactElement {
-  const { Button, DropZone, FileInput } = useInputParts()
+  const { Button, DropZone, FileInput } = useAutoParts()
   const fileRef = useRef<HTMLInputElement>(null)
   const bucket = config.options?.bucket ?? "files"
   const storageRef = parseStorageRef(value, bucket)

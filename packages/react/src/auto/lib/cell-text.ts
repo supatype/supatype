@@ -1,6 +1,6 @@
 import type { ModelFieldDetails } from "@supatype/common/model-details"
-import { formatDurationValue } from "./duration-text.js"
-import { formatGeoPoint, geoPointOf } from "./geo-point-text.js"
+import { durationMsOf, formatDuration } from "./duration.js"
+import { formatGeoPoint, geoPointOf } from "./geo-point.js"
 import { isUuid, shortUuid } from "./uuid.js"
 
 /** What a list cell says: the words, how loudly, and the whole value when the words are short for it. */
@@ -29,13 +29,19 @@ export function cellText(field: ModelFieldDetails, value: unknown): CellText {
 
 /** A duration or a point in the words its form uses, or null for any other field or a value of the wrong shape. */
 function readableValue(field: ModelFieldDetails, value: unknown): string | null {
-  if (field.widget === "duration") return formatDurationValue(value)
+  if (field.widget === "duration") return durationTextOf(value)
   // An engine from before the point widget called the column text; the value tells them apart.
   if (field.widget === "geopoint" || field.widget === "text") {
     const point = geoPointOf(value)
     return point === null ? null : formatGeoPoint(point)
   }
   return null
+}
+
+/** A stored duration as text; null when the value is not one. */
+function durationTextOf(value: unknown): string | null {
+  const ms = durationMsOf(value)
+  return ms === null ? null : formatDuration(ms)
 }
 
 function widgetText(widget: ModelFieldDetails["widget"], value: unknown): CellText {

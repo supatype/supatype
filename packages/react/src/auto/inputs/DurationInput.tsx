@@ -1,10 +1,11 @@
 import React from "react"
 import { type FieldInputProps, errorId, inputId } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
-import { durationMsOf, formatDuration, parseDuration } from "./lib/duration.js"
+import { useAutoParts } from "../parts.js"
+import { cn } from "../style.js"
+import { durationMsOf, formatDuration, parseDuration } from "../lib/duration.js"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
-import { FieldError, Root } from "./field-parts.js"
+import { FieldError } from "./field-parts.js"
+import { Root } from "../root.js"
 
 /**
  * Editor for a `Duration` field, stored as `{ ms }`: one text box that reads `1h 30m`, `90m`,
@@ -31,7 +32,7 @@ function valueOf(text: string): unknown {
 }
 
 export function DurationInput({ config, value, onChange, readOnly, className, classNames }: FieldInputProps): React.ReactElement {
-  const { Input } = useInputParts()
+  const { Input } = useAutoParts()
   const { draft, setDraft, update } = useFieldDraft(value, onChange, textOf)
   const parsed = parseDuration(draft)
   const problem = parsed.ok ? null : parsed.message

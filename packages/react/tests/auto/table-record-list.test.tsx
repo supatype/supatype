@@ -1,15 +1,16 @@
 import React from "react"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { act } from "react-test-renderer"
 import { useRecordList, type RecordList, type RecordListOptions } from "../../src/auto/table/use-record-list.js"
-import { USER_TOKEN, cleanUp, flush, refusal, rowsServer, show, testField, testModel, testModels, type Row, type Sent } from "./support.js"
+import { USER_TOKEN, refusal, testField, testModel, testModels, type Sent } from "./support.js"
+import { advance, flush, isolateEachTable, rowsServer, show, type Row } from "./table-support.js"
 
 /**
  * The list behind a table: the rows of one page, the count, and the paging, sort, search, filters
  * and selection that change what is asked for. Every read goes out as the signed-in person.
  */
 
-afterEach(cleanUp)
+isolateEachTable()
 
 const POSTS: Row[] = [
   { id: "1", title: "Alpha", status: "draft", views: 5 },

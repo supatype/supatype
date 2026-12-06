@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { containsPattern, likeLiteral } from "../../src/auto/inputs/lib/search-pattern.js"
-import { messageOf, stringOf, textOf } from "../../src/auto/inputs/lib/text.js"
-import { readScalarFromRecord } from "../../src/auto/inputs/lib/read-record-scalar.js"
-import { documentOfText, isPlainDocument, lexicalText, plainTextOf } from "../../src/auto/inputs/lib/rich-text-plain.js"
+import { containsPattern, likeLiteral } from "../../src/auto/lib/search-pattern.js"
+import { messageOf, stringOf, textOf } from "../../src/auto/lib/text.js"
+import { readScalarFromRecord } from "../../src/auto/lib/read-record-scalar.js"
+import { documentOfText, isPlainDocument, lexicalText, plainTextOf } from "../../src/auto/lib/rich-text-plain.js"
 
 describe("a search text read as a LIKE pattern", () => {
   it.each([

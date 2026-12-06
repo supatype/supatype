@@ -3,7 +3,7 @@ import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
-/** What the inputs may import: nothing from the Studio app or a router, and `@supatype/ui` only through the one file that names the parts. */
+/** What the inputs and tables may import: nothing from the Studio app or a router, and `@supatype/ui` only through the one file that names the parts. */
 
 const ROOT = fileURLToPath(new URL("../../src/auto", import.meta.url))
 
@@ -48,7 +48,7 @@ describe("the inputs' imports", () => {
 
   it("take every part from @supatype/ui through parts.tsx only", () => {
     const users = FILES.filter((file) => specifiersOf(file).some((s) => s === "@supatype/ui" || s.startsWith("@supatype/ui/")))
-    expect(users.map((f) => relative(ROOT, f).replaceAll("\\", "/")).sort()).toEqual(["inputs/parts.tsx"])
+    expect(users.map((f) => relative(ROOT, f).replaceAll("\\", "/")).sort()).toEqual(["parts.tsx"])
   })
 
   it("use no colour token: every colour comes from a part", () => {

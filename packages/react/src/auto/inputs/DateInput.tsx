@@ -1,13 +1,13 @@
 import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { Root } from "./field-parts.js"
-import { fromLocalInput, localZoneName, toLocalInput } from "./lib/local-datetime.js"
+import { useAutoParts } from "../parts.js"
+import { Root } from "../root.js"
+import { fromLocalInput, localZoneName, toLocalInput } from "../lib/local-datetime.js"
 
 /** A date or a date and time. A date-time is shown and typed in the person's own zone, and saved with its offset. */
 export function DateInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, className, classNames } = props
-  const { Input } = useInputParts()
+  const { Input } = useAutoParts()
   const isDatetime = config.widget === "datetime"
 
   const forInput = (raw: unknown): string => (isDatetime ? toLocalInput(raw) : String(raw ?? "").slice(0, 10))

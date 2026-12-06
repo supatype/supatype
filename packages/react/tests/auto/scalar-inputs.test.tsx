@@ -5,7 +5,7 @@ import { DateInput } from "../../src/auto/inputs/DateInput.js"
 import { InputForWidget } from "../../src/auto/inputs/FieldInput.js"
 import { DurationInput } from "../../src/auto/inputs/DurationInput.js"
 import { GeoPointInput } from "../../src/auto/inputs/GeoPointInput.js"
-import { fromLocalInput, toLocalInput } from "../../src/auto/inputs/lib/local-datetime.js"
+import { fromLocalInput, toLocalInput } from "../../src/auto/lib/local-datetime.js"
 import { act, elementOf, inputProps, isolateEachTest, redraw, showInput, testField, type } from "./support.js"
 
 /**

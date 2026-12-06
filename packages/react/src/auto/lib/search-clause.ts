@@ -1,9 +1,5 @@
 import type { ModelDetails, ModelFieldWidget } from "@supatype/common/model-details"
-
-/** `text` as a LIKE pattern matching only itself: `\`, `%` and `_` escaped with `\`, LIKE's default escape. */
-function likeLiteral(text: string): string {
-  return text.replace(/[\\%_]/g, (c) => `\\${c}`)
-}
+import { containsPattern } from "./search-pattern.js"
 
 /** A value quoted for a PostgREST logic list, so a comma or parenthesis in it does not split the list. */
 function quotedValue(value: string): string {
@@ -31,6 +27,6 @@ export function searchableFields(details: ModelDetails): string[] {
  */
 export function searchClause(fields: readonly string[], text: string): string | undefined {
   if (text === "" || fields.length === 0) return undefined
-  const pattern = quotedValue(`%${likeLiteral(text)}%`)
+  const pattern = quotedValue(containsPattern(text))
   return fields.map((field) => `${field}.ilike.${pattern}`).join(",")
 }

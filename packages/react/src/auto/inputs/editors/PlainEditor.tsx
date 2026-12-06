@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react"
-import { useInputParts } from "../parts.js"
+import { useAutoParts } from "../../parts.js"
 import type { CodeEditorProps } from "./types.js"
 
 /**
@@ -8,7 +8,7 @@ import type { CodeEditorProps } from "./types.js"
  * changes from outside, so a JSON field that is refused for not parsing keeps the text typed.
  */
 export function PlainEditor({ id, label, value, readOnly, onChange, onBlur, className, invalid, describedBy }: CodeEditorProps): React.ReactElement {
-  const { Textarea } = useInputParts()
+  const { Textarea } = useAutoParts()
   const [text, setText] = useState(value)
   useEffect(() => { setText(value) }, [value])
   return (

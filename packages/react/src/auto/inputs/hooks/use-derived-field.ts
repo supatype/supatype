@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import type { FieldInputProps } from "../contract.js"
-import { textOf } from "../lib/text.js"
+import { textOf } from "../../lib/text.js"
 
 /**
  * A field whose text is made from other fields (a slug from the title, a summary from several),

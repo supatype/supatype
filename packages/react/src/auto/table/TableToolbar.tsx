@@ -1,11 +1,11 @@
 "use client"
 
 import React from "react"
-import { cn } from "@supatype/ui"
+import { cn } from "../style.js"
 import type { ModelFieldDetails } from "@supatype/common/model-details"
 import type { TableClassNames } from "./classnames.js"
 import { modelWords } from "./model-words.js"
-import { useTableParts } from "./parts.js"
+import { useAutoParts } from "../parts.js"
 import type { BulkActionState, TableAction } from "./use-bulk-action.js"
 import type { RecordList } from "./use-record-list.js"
 
@@ -16,7 +16,7 @@ interface ListSlots {
 
 /** The search box. Each keystroke reads again; a read that is overtaken by a newer one is dropped. */
 export function SearchBox({ list, classNames }: ListSlots): React.ReactElement {
-  const { Input } = useTableParts()
+  const { Input } = useAutoParts()
   const words = modelWords(list.details)
   return (
     <Input
@@ -38,7 +38,7 @@ function filterChoices(field: ModelFieldDetails): { value: string; label: string
 }
 
 function FilterControl({ list, field, classNames }: ListSlots & { field: ModelFieldDetails }): React.ReactElement | null {
-  const { Select } = useTableParts()
+  const { Select } = useAutoParts()
   const choices = filterChoices(field)
   if (choices === null) return null
   const current = list.filters[field.name]
@@ -68,7 +68,7 @@ interface BulkBarProps extends ListSlots {
 
 /** How many rows are ticked, and a button for each action that can run on them. Nothing while none are. */
 export function BulkBar({ list, classNames, actions, bulk }: BulkBarProps): React.ReactElement | null {
-  const { Badge, Button } = useTableParts()
+  const { Badge, Button } = useAutoParts()
   const count = list.selection.selectedRows.length
   if (count === 0 || actions.length === 0) return null
   return (

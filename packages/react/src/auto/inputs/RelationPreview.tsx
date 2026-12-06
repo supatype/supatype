@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { useSupatype } from "../../context.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
+import { useAutoParts } from "../parts.js"
+import { cn } from "../style.js"
 import { findModel, foreignKeyColumn, useModels } from "./hooks/use-models.js"
-import { previewText } from "./lib/preview-text.js"
-import { readRecord } from "./lib/relation-data.js"
+import { previewText } from "../lib/preview-text.js"
+import { readRecord } from "../lib/relation-data.js"
 import { IconX } from "./icons.js"
 import { FieldError } from "./field-parts.js"
 import type { AnyDatabase } from "@supatype/client"
@@ -25,7 +25,7 @@ function useRelatedRecord(table: string, key: { column: string; value: string })
 
 /** Every field of the model with the record's value as plain text. A relation is read from its foreign key column. */
 function RecordFields({ model, record }: { model: ModelDetails; record: Record<string, unknown> }): React.ReactElement {
-  const { Text } = useInputParts()
+  const { Text } = useAutoParts()
   return (
     <div className="flex flex-col gap-3">
       {model.fields.filter((f) => f.widget !== "blocks").map((f) => (
@@ -39,7 +39,7 @@ function RecordFields({ model, record }: { model: ModelDetails; record: Record<s
 }
 
 function RelatedRecord({ target, recordId }: { target: string; recordId: string }): React.ReactElement {
-  const { CodeBlock, Text } = useInputParts()
+  const { CodeBlock, Text } = useAutoParts()
   const model = findModel(useModels(), target)
   const table = model?.tableName ?? target
   const { record, loading, error } = useRelatedRecord(table, { column: model?.primaryKey[0] ?? "id", value: recordId })
@@ -52,7 +52,7 @@ function RelatedRecord({ target, recordId }: { target: string; recordId: string 
 
 /** A linked record, read and shown over the page in a panel of its own, which closes on Escape. */
 export function RelationPreview({ title, target, recordId, onClose }: { title: string; target: string; recordId: string; onClose: () => void }): React.ReactElement {
-  const { IconButton, Modal, Surface } = useInputParts()
+  const { IconButton, Modal, Surface } = useAutoParts()
   return (
     <Modal label={title} onClose={onClose}>
       <Surface edge="bottom" className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">

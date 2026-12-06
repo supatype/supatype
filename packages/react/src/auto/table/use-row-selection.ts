@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import type { ModelDetails } from "@supatype/common/model-details"
-import { rowKey } from "./lib/list-order.js"
+import { rowKey } from "../lib/list-order.js"
 
 export type Row = Record<string, unknown>
 

@@ -1,11 +1,11 @@
 "use client"
 
 import React from "react"
-import { cn } from "@supatype/ui"
+import { cn } from "../style.js"
 import type { ResolvedColumn } from "./columns.js"
 import type { TableClassNames } from "./classnames.js"
-import { cellText } from "./lib/cell-text.js"
-import { useTableParts } from "./parts.js"
+import { cellText } from "../lib/cell-text.js"
+import { useAutoParts } from "../parts.js"
 import type { RecordList, Row } from "./use-record-list.js"
 
 interface TableSlots {
@@ -21,7 +21,7 @@ function ariaSort(list: RecordList, column: ResolvedColumn): "ascending" | "desc
 }
 
 function HeadCell({ list, column, classNames }: Omit<TableSlots, "columns"> & { column: ResolvedColumn }): React.ReactElement {
-  const { Th, Button } = useTableParts()
+  const { Th, Button } = useAutoParts()
   const sort = ariaSort(list, column)
   const arrow = sort === undefined ? "" : sort === "ascending" ? " ↑" : " ↓"
   return (
@@ -41,7 +41,7 @@ export interface TableHeadProps extends TableSlots {
 
 /** The heading row: a box that ticks the page, then a heading for each column, a button where it can be sorted. */
 export function TableHead({ list, columns, classNames, selectable }: TableHeadProps): React.ReactElement {
-  const { THead, Tr, Th, Checkbox } = useTableParts()
+  const { THead, Tr, Th, Checkbox } = useAutoParts()
   return (
     <THead>
       <Tr>
@@ -61,11 +61,11 @@ export function TableHead({ list, columns, classNames, selectable }: TableHeadPr
  * field reads in a list. A value the person may not see is decided here too, when that is built.
  */
 function CellContent({ column, row }: { column: ResolvedColumn; row: Row }): React.ReactNode {
-  const { CellValue } = useTableParts()
+  const { Text } = useAutoParts()
   if (column.render !== null) return column.render(row)
   if (column.field === null) return null
   const cell = cellText(column.field, row[column.field.name])
-  return <CellValue tone={cell.tone} {...(cell.title !== undefined && { title: cell.title })}>{cell.text}</CellValue>
+  return <Text tone={cell.tone} {...(cell.title !== undefined && { title: cell.title })}>{cell.text}</Text>
 }
 
 export interface TableRowsProps extends TableSlots {
@@ -78,7 +78,7 @@ function stopped(event: { stopPropagation: () => void }): void {
 }
 
 function BodyRow({ row, list, columns, classNames, selectable, onClick }: TableRowsProps & { row: Row }): React.ReactElement {
-  const { Tr, Td, Checkbox } = useTableParts()
+  const { Tr, Td, Checkbox } = useAutoParts()
   const open = onClick === undefined ? undefined : (): void => { onClick(row) }
   return (
     <Tr
@@ -101,7 +101,7 @@ function BodyRow({ row, list, columns, classNames, selectable, onClick }: TableR
 
 /** The rows of the page. */
 export function TableRows(props: TableRowsProps): React.ReactElement {
-  const { TBody } = useTableParts()
+  const { TBody } = useAutoParts()
   return <TBody>{props.list.rows.map((row, index) => <BodyRow key={rowId(props.list, row, index)} row={row} {...props} />)}</TBody>
 }
 

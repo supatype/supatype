@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest"
 import type { ModelFieldDetails } from "@supatype/common/model-details"
-import { cellText } from "../../src/auto/table/lib/cell-text.js"
-import { durationMsOf, formatDuration, formatDurationValue } from "../../src/auto/table/lib/duration-text.js"
-import { decodeEwkbPoint, formatGeoPoint, geoPointOf } from "../../src/auto/table/lib/geo-point-text.js"
-import { isUuid, shortUuid } from "../../src/auto/table/lib/uuid.js"
+import { cellText } from "../../src/auto/lib/cell-text.js"
+import { durationMsOf, formatDuration } from "../../src/auto/lib/duration.js"
+import { decodeEwkbPoint, formatGeoPoint, geoPointOf } from "../../src/auto/lib/geo-point.js"
+import { isUuid, shortUuid } from "../../src/auto/lib/uuid.js"
 
 /**
  * How a stored value reads in a list cell. The duration, point and key cases are Studio's own, so
@@ -41,14 +41,12 @@ describe("formatDuration", () => {
 
   it("reads the stored shape", () => {
     expect(durationMsOf({ ms: 2_700_000 })).toBe(2_700_000)
-    expect(formatDurationValue({ ms: 2_700_000 })).toBe("45m")
   })
 
   it.each([[null], [undefined], ["45m"], [{ ms: "45" }], [{ ms: -1 }], [{ ms: Number.NaN }], [{ seconds: 3 }], [[1]], [45]])(
     "has no duration in %j",
     (value) => {
       expect(durationMsOf(value)).toBeNull()
-      expect(formatDurationValue(value)).toBeNull()
     },
   )
 })

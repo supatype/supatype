@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react"
-import { nextSort, type ListSort } from "./lib/list-order.js"
+import { nextSort, type ListSort } from "../lib/list-order.js"
 
 /** What the person has changed about the list: which page, which order, what they searched and filtered. */
 export interface ListControls {

@@ -1,12 +1,14 @@
 "use client"
 
 import React from "react"
-import { cn } from "@supatype/ui"
 import { resolveColumns, type TableColumn } from "./columns.js"
 import type { TableClassNames } from "./classnames.js"
 import { LiveRefetch } from "./LiveRefetch.js"
+import { ErrorMessage, StatusMessage } from "./messages.js"
 import { modelWords } from "./model-words.js"
-import { useTableParts } from "./parts.js"
+import { useAutoParts } from "../parts.js"
+import { Root } from "../root.js"
+import { cn } from "../style.js"
 import { TableHead, TableRows } from "./TableBody.js"
 import { BulkBar, FilterControls, SearchBox } from "./TableToolbar.js"
 import { useBulkAction, type TableAction } from "./use-bulk-action.js"
@@ -50,32 +52,31 @@ function pagerLabel(list: RecordList): string {
   return list.count === null ? `${from} to ${to}` : `${from} to ${to} of ${list.count}`
 }
 
+/** Where the reader is, and the way to the page before and the page after. Nothing when everything fits on one page. */
 function TablePager({ list, classNames }: { list: RecordList; classNames: TableClassNames | undefined }): React.ReactElement | null {
-  const { Pager } = useTableParts()
+  const { Button, Surface, Text } = useAutoParts()
   if (!list.hasNext && !list.hasPrevious) return null
   return (
-    <Pager
-      label={pagerLabel(list)}
-      previous={{ label: "Previous", disabled: !list.hasPrevious || list.loading, onClick: () => { list.setPage(list.page - 1) } }}
-      next={{ label: "Next", disabled: !list.hasNext || list.loading, onClick: () => { list.setPage(list.page + 1) } }}
-      {...(classNames?.pager !== undefined && { className: classNames.pager })}
-    />
+    <Surface role="navigation" aria-label="Pages" className={cn("flex items-center justify-between gap-2 text-sm", classNames?.pager)}>
+      <Text tone="muted">{pagerLabel(list)}</Text>
+      <Surface as="span" className="flex items-center gap-2">
+        <Button type="button" variant="secondary" size="sm" disabled={!list.hasPrevious || list.loading} onClick={() => { list.setPage(list.page - 1) }}>Previous</Button>
+        <Button type="button" variant="secondary" size="sm" disabled={!list.hasNext || list.loading} onClick={() => { list.setPage(list.page + 1) }}>Next</Button>
+      </Surface>
+    </Surface>
   )
 }
 
 /** The words in place of rows: loading, or that there are none. Nothing when there are rows. */
 function Placeholder({ list, emptyState, className }: { list: RecordList; emptyState: React.ReactNode; className: string | undefined }): React.ReactElement | null {
-  const { EmptyState } = useTableParts()
   if (list.rows.length > 0 || list.error !== null) return null
-  const words = modelWords(list.details)
-  if (list.loading) return <EmptyState className={className}>Loading</EmptyState>
-  return <EmptyState className={className}>{emptyState ?? `No ${words.many} found`}</EmptyState>
+  if (list.loading) return <StatusMessage className={className}>Loading</StatusMessage>
+  return <StatusMessage className={className}>{emptyState ?? `No ${modelWords(list.details).many} found`}</StatusMessage>
 }
 
 function Problems({ messages, className }: { messages: (string | null)[]; className: string | undefined }): React.ReactElement | null {
-  const { Alert } = useTableParts()
   const shown = messages.filter((m): m is string => m !== null)
-  return shown.length === 0 ? null : <>{shown.map((m) => <Alert key={m} className={className}>{m}</Alert>)}</>
+  return shown.length === 0 ? null : <>{shown.map((m) => <ErrorMessage key={m} className={className}>{m}</ErrorMessage>)}</>
 }
 
 /**
@@ -85,7 +86,7 @@ function Problems({ messages, className }: { messages: (string | null)[]; classN
  * is refused.
  */
 export function AutoTable(props: AutoTableProps): React.ReactElement {
-  const { Card, Table, Toolbar } = useTableParts()
+  const { Surface, Table } = useAutoParts()
   const list = useRecordList(props.model, { filter: props.filter, initialSort: props.initialSort, pageSize: props.pageSize })
   const columns = resolveColumns(list.details, props.columns, props.excludeColumns)
   const actions = props.actions ?? []
@@ -94,13 +95,13 @@ export function AutoTable(props: AutoTableProps): React.ReactElement {
   const classNames = props.classNames
   const showSearch = props.searchable !== false && list.searchFields.length > 0
   return (
-    <Card padding="sm" className={cn("flex flex-col gap-3", props.className)}>
+    <Root className={props.className} base="flex flex-col gap-3">
       {props.live === true && <LiveRefetch table={list.details.tableName} refetch={list.refetch} />}
-      <Toolbar className={classNames?.toolbar}>
+      <Surface className={cn("flex flex-wrap items-center gap-2", classNames?.toolbar)}>
         {showSearch && <SearchBox list={list} classNames={classNames} />}
         <FilterControls list={list} classNames={classNames} />
         {selectable && <BulkBar list={list} classNames={classNames} actions={actions} bulk={bulk} />}
-      </Toolbar>
+      </Surface>
       <Problems messages={[list.error?.message ?? null, bulk.error]} className={classNames?.error} />
       <Table aria-label={modelWords(list.details).many} aria-busy={list.loading} className={classNames?.table}>
         <TableHead list={list} columns={columns} classNames={classNames} selectable={selectable} />
@@ -108,6 +109,6 @@ export function AutoTable(props: AutoTableProps): React.ReactElement {
       </Table>
       <Placeholder list={list} emptyState={props.emptyState} className={classNames?.empty} />
       <TablePager list={list} classNames={classNames} />
-    </Card>
+    </Root>
   )
 }

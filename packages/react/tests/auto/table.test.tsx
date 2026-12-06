@@ -1,16 +1,16 @@
 import React from "react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { act } from "react-test-renderer"
 import { AutoTable, type AutoTableProps } from "../../src/auto/table/AutoTable.js"
 import {
-  USER_TOKEN, bodyColumn, buttonNamed, cleanUp, flush, hosts, press, refusal, rowsServer, show, testField, testModel,
-  testModels, textOf, tick, typeInto, type Answer, type Row, type Sent,
-} from "./support.js"
+  bodyColumn, buttonNamed, flush, hosts, isolateEachTable, navigation, press, rowsServer, show, textOf, tick, typeInto, type Row,
+} from "./table-support.js"
+import { USER_TOKEN, refusal, testField, testModel, testModels, type Answer, type Sent } from "./support.js"
 import { createMockWebSocketClass, deliverInsert, subscribedChannels } from "../../../client/tests/helpers/mock-websocket.js"
 
 /** The ready-made table: what it draws from the model details, and what the person can do with it. */
 
-afterEach(cleanUp)
+isolateEachTable()
 
 const POSTS: Row[] = [
   { id: "1", title: "Alpha", status: "draft", views: 5 },
@@ -68,7 +68,7 @@ describe("the columns", () => {
 describe("paging", () => {
   it("shows where the reader is and moves a page at a time", async () => {
     const { tree, sent } = await showTable({ pageSize: 2 })
-    expect(textOf(hosts(tree, "nav")[0]!)).toContain("1 to 2 of 5")
+    expect(textOf(navigation(tree)!)).toContain("1 to 2 of 5")
     expect(buttonNamed(tree, "Previous").props["disabled"]).toBe(true)
     await press(buttonNamed(tree, "Next"))
     expect(bodyColumn(tree, 0)).toEqual(["Charlie", "Delta"])

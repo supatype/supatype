@@ -1,14 +1,15 @@
 import React from "react"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import type { ReactTestInstance } from "react-test-renderer"
 import { AutoTable } from "../../src/auto/table/AutoTable.js"
 import type { TableClassNames } from "../../src/auto/table/classnames.js"
-import type { TableParts } from "../../src/auto/table/parts.js"
-import { checkboxes, cleanUp, hosts, rootElement, refusal, rowsServer, show, tick, testField, testModel, testModels, type Answer, type Row } from "./support.js"
+import { probeParts } from "./probe-parts.js"
+import { refusal, testField, testModel, testModels, type Answer } from "./support.js"
+import { checkboxes, hosts, isolateEachTable, navigation, rootElement, rowsServer, show, tick, type Row } from "./table-support.js"
 
 /** The two ways to restyle a table: class names, and another set of basic parts. */
 
-afterEach(cleanUp)
+isolateEachTable()
 
 const POSTS: Row[] = [
   { id: "1", title: "Alpha", status: "draft" },
@@ -50,12 +51,13 @@ describe("the class names of a table", () => {
     expect(classOf(rootElement(tree)).split(" ")).toContain("root-class")
     const expected: Record<string, string> = {
       "slot-search": "input", "slot-filter": "select", "slot-table": "table", "slot-header": "th", "slot-row": "tr",
-      "slot-cell": "td", "slot-pager": "nav", "slot-action": "button",
+      "slot-cell": "td", "slot-action": "button",
     }
     for (const [name, tag] of Object.entries(expected)) {
       expect(withClass(hosts(tree, tag), name).length, `${name} on a ${tag}`).toBeGreaterThan(0)
     }
     expect(withClass(all, "slot-toolbar").length).toBeGreaterThan(0)
+    expect(classOf(navigation(tree)!).split(" ")).toContain("slot-pager")
   })
 
   it("puts the empty slot on the message in place of rows", async () => {
@@ -68,30 +70,7 @@ describe("the class names of a table", () => {
     const { tree } = await show(table(), { models: MODELS, rules: [refuse] })
     expect(withClass(hosts(tree, "div"), "slot-error")).toHaveLength(1)
   })
-
-  it("lets a class passed win over the part's own", async () => {
-    const { tree } = await show(<AutoTable model="posts" className="p-0" />, { models: MODELS, rules: [rowsServer("posts", POSTS)] })
-    const root = classOf(rootElement(tree)).split(" ")
-    expect(root).toContain("p-0")
-    expect(root).not.toContain("p-4")
-  })
 })
-
-/** A part drawn as a `div` marked with its name, so nothing a table draws is a native table, button or form control. */
-function stand(name: string): React.ComponentType<{ children?: React.ReactNode }> {
-  return function Stand({ children }) {
-    return <div data-part={name}>{children}</div>
-  }
-}
-
-function StandPager(): React.ReactElement {
-  return <div data-part="Pager" />
-}
-
-const SWAPPED: Partial<TableParts> = {
-  Table: stand("Table"), THead: stand("THead"), TBody: stand("TBody"), Tr: stand("Tr"), Th: stand("Th"), Td: stand("Td"),
-  Button: stand("Button"), Checkbox: stand("Checkbox"), Input: stand("Input"), Select: stand("Select"), Pager: StandPager,
-}
 
 const NATIVE = ["table", "thead", "tbody", "tr", "th", "td", "button", "input", "select"]
 
@@ -104,15 +83,15 @@ describe("a swapped set of basic parts", () => {
   })
 
   it("draws no native table, row, cell, button, input or select once they are swapped", async () => {
-    const { tree } = await show(drawn(), { models: MODELS, parts: SWAPPED, rules: [rowsServer("posts", POSTS)] })
+    const { tree } = await show(drawn(), { models: MODELS, parts: probeParts, rules: [rowsServer("posts", POSTS)] })
     for (const tag of NATIVE) expect(hosts(tree, tag), tag).toHaveLength(0)
-    for (const part of ["Table", "THead", "TBody", "Tr", "Th", "Td", "Pager", "Input", "Select", "Checkbox"]) {
-      expect(hosts(tree, "div").filter((d) => d.props["data-part"] === part).length, part).toBeGreaterThan(0)
+    for (const part of ["Table", "THead", "TBody", "Tr", "Th", "Td", "Input", "Select", "Checkbox", "Button"]) {
+      expect(hosts(tree, "div").filter((d) => d.props["data-swapped"] === part).length, part).toBeGreaterThan(0)
     }
   })
 
   it("keeps the default for a part left out of the swap", async () => {
-    const { tree } = await show(drawn(), { models: MODELS, parts: { Table: stand("Table") }, rules: [rowsServer("posts", POSTS)] })
+    const { tree } = await show(drawn(), { models: MODELS, parts: { Table: probeParts.Table }, rules: [rowsServer("posts", POSTS)] })
     expect(hosts(tree, "table")).toHaveLength(0)
     expect(hosts(tree, "td").length).toBeGreaterThan(0)
   })

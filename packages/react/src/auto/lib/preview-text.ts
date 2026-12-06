@@ -1,4 +1,4 @@
-import type { InputFieldConfig } from "../contract.js"
+import type { InputFieldConfig } from "../inputs/contract.js"
 import { isJsonObject } from "./json.js"
 import { plainTextOf } from "./rich-text-plain.js"
 

@@ -1,13 +1,13 @@
 import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
-import { Root } from "./field-parts.js"
-import { textOf } from "./lib/text.js"
+import { useAutoParts } from "../parts.js"
+import { cn } from "../style.js"
+import { Root } from "../root.js"
+import { textOf } from "../lib/text.js"
 
 /** A money amount: the number box between a display-only `$` and a note saying it is one. */
 function MoneyFrame({ children, className, hintClassName }: { children: React.ReactNode; className: string | undefined; hintClassName: string | undefined }): React.ReactElement {
-  const { Text } = useInputParts()
+  const { Text } = useAutoParts()
   return (
     <Root className={className} base="flex items-center gap-1.5">
       <Text tone="muted" className="text-base" aria-hidden>$</Text>
@@ -19,7 +19,7 @@ function MoneyFrame({ children, className, hintClassName }: { children: React.Re
 
 export function NumberInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, className, classNames } = props
-  const { Input } = useInputParts()
+  const { Input } = useAutoParts()
   const isCurrency = config.options?.currency === true
   const input = (
     <Input

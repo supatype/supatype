@@ -4,12 +4,12 @@ import type { AnyDatabase, SupatypeError } from "@supatype/client"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { useQuery, type UseQueryOptions } from "../../useQuery.js"
 import { useModelDetails } from "../use-model-details.js"
-import { orderFor, shownSort, type ListSort } from "./lib/list-order.js"
-import { searchClause, searchableFields } from "./lib/search-clause.js"
+import { orderFor, shownSort, type ListSort } from "../lib/list-order.js"
+import { searchClause, searchableFields } from "../lib/search-clause.js"
 import { useListControls, type ListControlActions, type ListControls } from "./use-list-controls.js"
 import { useRowSelection, type Row, type RowSelection } from "./use-row-selection.js"
 
-export type { ListSort } from "./lib/list-order.js"
+export type { ListSort } from "../lib/list-order.js"
 export type { Row, RowSelection } from "./use-row-selection.js"
 
 const DEFAULT_PAGE_SIZE = 20
