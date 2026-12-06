@@ -6,13 +6,26 @@ import { onIdentityChange } from "@supatype/client"
 import { useSupatype } from "./context.js"
 import { isRowsOf, reportThrown, withPage } from "@supatype/client/bindings"
 
+/** One column of an order. */
+export interface QueryOrder {
+  column: string
+  ascending?: boolean | undefined
+}
+
 export interface UseQueryOptions {
   /** PostgREST select expression (default: '*') */
   select?: string | undefined
   /** Simple equality filters keyed by column name */
   filter?: Record<string, unknown> | undefined
-  /** Column to order by */
-  order?: { column: string; ascending?: boolean | undefined } | undefined
+  /** Column to order by, or several, first to last */
+  order?: QueryOrder | readonly QueryOrder[] | undefined
+  /**
+   * An `or` filter in PostgREST's own words, for a match on any of several columns, such as
+   * `title.ilike.%a%,body.ilike.%a%`. Without the parentheses, which are added.
+   */
+  or?: string | undefined
+  /** Ask the server to count the matching rows, which `count` then holds, whatever the page. */
+  count?: "exact" | "planned" | "estimated" | undefined
   /** Maximum number of rows to return */
   limit?: number | undefined
   /** Row offset (for pagination). With no `limit`, a page of 100 rows is read from it. */
@@ -173,13 +186,20 @@ function readRows(client: AnyClient, table: string, options: UseQueryOptions | u
   const source = client.from(table)
   // A draft read is the same request against a different schema, so it branches here rather than
   // duplicating every filter below.
-  let query = (options?.draft === true ? source.draft() : source).select(options?.select ?? "*")
+  const base = options?.draft === true ? source.draft() : source
+  let query = base.select(options?.select ?? "*", options?.count !== undefined ? { count: options.count } : undefined)
   for (const [col, val] of Object.entries(options?.filter ?? {})) {
     query = query.eq(col, val)
   }
-  if (options?.order !== undefined) {
-    query = query.order(options.order.column, { ascending: options.order.ascending ?? true })
+  if (options?.or !== undefined) query = query.or(options.or)
+  for (const order of ordersOf(options?.order)) {
+    query = query.order(order.column, { ascending: order.ascending ?? true })
   }
   query = withPage(query, options)
   return options?.cache !== undefined ? query.cache(options.cache) : query
+}
+
+function ordersOf(order: UseQueryOptions["order"]): readonly QueryOrder[] {
+  if (order === undefined) return []
+  return "column" in order ? [order] : order
 }
