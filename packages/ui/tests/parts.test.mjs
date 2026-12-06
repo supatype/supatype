@@ -195,3 +195,91 @@ test("Modal: a new onClose on re-render keeps the Escape listener on the page, a
   assert.deepEqual(removed.filter((type) => type === "keydown"), ["keydown"])
   document.removeEventListener = original
 })
+
+test("Text: a span coloured by tone, as another element when asked", () => {
+  assert.match(html("Text", {}, "x"), /^<span/)
+  assert.ok(html("Text", {}, "x").includes(tk.textForeground))
+  assert.ok(html("Text", { tone: "muted" }, "x").includes(tk.textMutedForeground))
+  assert.ok(html("Text", { tone: "error" }, "x").includes(tk.textDestructiveText))
+  assert.ok(html("Text", { tone: "accent" }, "x").includes(tk.textPrimaryText))
+  assert.match(html("Text", { as: "p", className: "extra" }, "x"), /^<p[^>]*class="[^"]*extra/)
+})
+
+test("Label: a label with its for attribute and a tone", () => {
+  const out = html("Label", { htmlFor: "f", tone: "muted" }, "Name")
+  assert.match(out, /^<label[^>]*for="f"/)
+  assert.ok(out.includes(tk.textMutedForeground))
+  assert.ok(html("Label", {}, "Name").includes(tk.textForeground))
+})
+
+test("Image: an img with a border token, loaded lazily and decoded off the main thread unless told otherwise", () => {
+  const out = html("Image", { src: "/a.png", alt: "" })
+  assert.match(out, /^<img/)
+  assert.match(out, /loading="lazy"/)
+  assert.match(out, /decoding="async"/)
+  assert.ok(out.includes(tk.borderBorder))
+  assert.match(html("Image", { src: "/a.png", alt: "", loading: "eager" }), /loading="eager"/)
+})
+
+test("Surface: a div whose tone fills it and whose edge draws a border in the border token", () => {
+  assert.doesNotMatch(html("Surface", {}, "x"), /\sborder(-[tblr])?\s|\sborder(-[tblr])?"/)
+  assert.ok(html("Surface", { tone: "raised" }, "x").includes(tk.bgSecondary))
+  assert.ok(html("Surface", { tone: "accent" }, "x").includes(tk.bgPrimary))
+  const bottom = html("Surface", { edge: "bottom" }, "x")
+  assert.match(bottom, /border-b/)
+  assert.ok(bottom.includes(tk.borderBorder))
+  assert.match(html("Surface", { edge: "all", as: "span" }, "x"), /^<span[^>]*class="[^"]*\bborder\b/)
+})
+
+test("FieldFrame: active lights its border and ring", () => {
+  const lit = html("FieldFrame", { active: true }, "x")
+  assert.match(lit, /\sring-2\s/)
+  assert.ok(lit.includes(tk.ringRing20))
+  assert.doesNotMatch(html("FieldFrame", {}, "x"), /\sring-2\s/)
+})
+
+/** A Popover inside an anchor, mounted with `props`; the outside element is where an outside press lands. */
+async function popover(props) {
+  const host = document.createElement("div")
+  document.body.append(host)
+  const root = createRoot(host)
+  const outside = document.createElement("button")
+  document.body.append(outside)
+  const Popover = part("Popover")
+  await act(async () => root.render(createElement("div", { className: "relative" }, createElement("input", { id: "anchor-input" }), createElement(Popover, props, createElement("input", { id: "inside" })))))
+  return { host, outside, unmount: () => act(async () => root.unmount()) }
+}
+
+test("Popover: with onDismiss, a press outside its anchor dismisses it and a press inside does not", async () => {
+  const reasons = []
+  const { host, outside, unmount } = await popover({ onDismiss: (r) => reasons.push(r) })
+  await act(async () => { host.querySelector("#anchor-input").dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true })) })
+  assert.deepEqual(reasons, [])
+  await act(async () => { outside.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true })) })
+  assert.deepEqual(reasons, ["outside"])
+  await unmount()
+})
+
+test("Popover: Escape dismisses it and hands focus to returnFocus once it has gone", async () => {
+  const target = document.createElement("button")
+  document.body.append(target)
+  const reasons = []
+  const { host, unmount } = await popover({ onDismiss: (r) => reasons.push(r), returnFocus: { current: target } })
+  await act(async () => { host.querySelector("#inside").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })) })
+  assert.deepEqual(reasons, ["escape"])
+  await unmount()
+  assert.equal(document.activeElement, target)
+})
+
+test("Popover: focusOnOpen puts focus on that element as it opens, and no listeners are added without onDismiss", async () => {
+  const added = []
+  const original = document.addEventListener.bind(document)
+  document.addEventListener = (type, ...rest) => { added.push(type); return original(type, ...rest) }
+  const input = document.createElement("input")
+  document.body.append(input)
+  const { unmount } = await popover({ focusOnOpen: { current: input } })
+  assert.equal(document.activeElement, input)
+  assert.deepEqual(added.filter((t) => t === "mousedown" || t === "keydown"), [])
+  await unmount()
+  document.addEventListener = original
+})

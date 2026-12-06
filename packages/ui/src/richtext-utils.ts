@@ -2,33 +2,7 @@ import type { SerializedEditorState, SerializedLexicalNode } from "@supatype/typ
 
 /** Lexical-compatible empty document (one empty paragraph). */
 export function emptyRichTextDocument(): SerializedEditorState {
-  return {
-    root: {
-      type: "root",
-      format: "",
-      indent: 0,
-      version: 1,
-      children: [
-        {
-          type: "paragraph",
-          format: "",
-          indent: 0,
-          version: 1,
-          children: [
-            {
-              type: "text",
-              text: "",
-              format: 0,
-              style: "",
-              mode: "normal",
-              detail: 0,
-              version: 1,
-            },
-          ],
-        },
-      ],
-    },
-  }
+  return stringToRichTextDocument("")
 }
 
 /** Plain sentence → minimal Lexical document (single paragraph). Not HTML, literal text only. */

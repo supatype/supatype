@@ -1,0 +1,68 @@
+import React from "react"
+import type { InputParts } from "../../src/auto/inputs/parts.js"
+
+/**
+ * A set of parts that are not the default ones: each draws a `div` carrying its own name in
+ * `data-swapped`, with its children, and nothing else. An input drawn with this set that still
+ * holds a button, a text box, a select, a text area, a label, a picture or a link drew that
+ * element itself instead of through a part.
+ *
+ * It keeps just enough of what a part is given for an input to work through it: an id, a role, a
+ * tab stop and the click and key handlers. A part that takes a ref forwards it, to the `div`.
+ */
+
+interface Slot {
+  children?: React.ReactNode
+  id?: string | undefined
+  role?: string | undefined
+  tabIndex?: number | undefined
+  onClick?: React.MouseEventHandler<HTMLElement> | undefined
+  onKeyDown?: React.KeyboardEventHandler<HTMLElement> | undefined
+}
+
+function probe(name: string): (props: Slot) => React.ReactElement {
+  return ({ children, id, role, tabIndex, onClick, onKeyDown }) => <div {...{ id, role, tabIndex, onClick, onKeyDown }} data-swapped={name}>{children}</div>
+}
+
+/**
+ * A probe that takes a ref. The element is a `div` whatever the part stands for, so the ref is
+ * handed to it through the string form of `createElement`, which does not tie it to a tag.
+ */
+function probeWithRef<E extends Element>(name: string): React.ForwardRefExoticComponent<Slot & React.RefAttributes<E>> {
+  const tag: string = "div"
+  return React.forwardRef<E, Slot>(({ children, id, role, tabIndex, onClick, onKeyDown }, ref) =>
+    React.createElement(tag, { id, role, tabIndex: tabIndex ?? -1, onClick, onKeyDown, ref, "data-swapped": name }, children),
+  )
+}
+
+/** A panel that keeps the one thing the inputs hand a Popover to do for them: take focus as it opens. */
+function probePopover({ children, focusOnOpen }: Slot & { focusOnOpen?: React.RefObject<HTMLElement | null> | undefined }): React.ReactElement {
+  React.useEffect(() => { focusOnOpen?.current?.focus() }, [focusOnOpen])
+  return <div data-swapped="Popover">{children}</div>
+}
+
+export const probeParts: InputParts = {
+  Avatar: probe("Avatar"),
+  Badge: probe("Badge"),
+  Button: probeWithRef<HTMLButtonElement>("Button"),
+  ButtonLink: probe("ButtonLink"),
+  Card: probe("Card"),
+  CodeBlock: probe("CodeBlock"),
+  DisclosureButton: probe("DisclosureButton"),
+  DropZone: probe("DropZone"),
+  FieldFrame: probeWithRef<HTMLDivElement>("FieldFrame"),
+  FileInput: probeWithRef<HTMLInputElement>("FileInput"),
+  IconButton: probe("IconButton"),
+  Image: probe("Image"),
+  Input: probeWithRef<HTMLInputElement>("Input"),
+  Label: probe("Label"),
+  ListButton: probe("ListButton"),
+  Modal: probe("Modal"),
+  Popover: probePopover,
+  Select: probe("Select"),
+  Surface: probe("Surface"),
+  Switch: probe("Switch"),
+  Text: probe("Text"),
+  Textarea: probe("Textarea"),
+  TextLink: probe("TextLink"),
+}

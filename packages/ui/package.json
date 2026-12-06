@@ -29,7 +29,7 @@
   "scripts": {
     "build": "tsc --project tsconfig.json && node scripts/copy-css.mjs",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "test": "node --test tests/package.test.mjs tests/input.test.mjs tests/form-controls.test.mjs tests/table.test.mjs tests/rich-text-editor.test.mjs tests/parts.test.mjs tests/no-router.test.mjs tests/merge.test.mjs tests/tokens.test.mjs tests/tailwind/compare.test.mjs tests/tailwind/override.test.mjs && node scripts/gen-tokens.mjs --check",
+    "test": "node --test tests/package.test.mjs tests/input.test.mjs tests/form-controls.test.mjs tests/table.test.mjs tests/rich-text-editor.test.mjs tests/parts.test.mjs tests/richtext-documents.test.mjs tests/no-router.test.mjs tests/merge.test.mjs tests/tokens.test.mjs tests/tailwind/compare.test.mjs tests/tailwind/override.test.mjs && node scripts/gen-tokens.mjs --check",
     "clean": "rm -rf dist *.tsbuildinfo",
     "tokens": "node scripts/gen-tokens.mjs"
   },
