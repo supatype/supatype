@@ -1,5 +1,5 @@
 import React from "react"
-import type { ModelDetailsReading } from "@supatype/common"
+import type { ModelDetailsReading } from "@supatype/common/model-details"
 
 /**
  * What the provider read from its `models` prop, or null outside a provider. Internal: the public

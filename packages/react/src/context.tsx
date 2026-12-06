@@ -3,7 +3,7 @@
 import React from "react"
 import type { AnyClient, SupatypeClient, AnyDatabase, AugmentedDatabase } from "@supatype/client"
 import { isClientFor } from "@supatype/client/bindings"
-import { readModelDetails, type ModelDetailsDocument, type UnrecognisedModelDetailsDocument } from "@supatype/common"
+import { readModelDetails, type ModelDetailsDocument, type UnrecognisedModelDetailsDocument } from "@supatype/common/model-details"
 import { ModelDetailsContext } from "./auto/model-details-context.js"
 
 /** Typed at `AnyClient`, narrowed on read. See `AnyClient` for why it is neither generic nor `any`. */

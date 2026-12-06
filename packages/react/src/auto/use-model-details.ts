@@ -1,5 +1,5 @@
 import React from "react"
-import { readModelDetails, type ModelDetails } from "@supatype/common"
+import { readModelDetails, type ModelDetails } from "@supatype/common/model-details"
 import { ModelDetailsContext } from "./model-details-context.js"
 
 /**
