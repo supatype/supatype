@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url"
 import ts from "typescript"
 import { afterEach, describe, expect, it } from "vitest"
 import type { ModelDetailsDocument } from "@supatype/common"
+import { finishAdminDocument, type EngineAdminDocument } from "../src/admin-document.js"
 import { modelDetailsDocument } from "../src/model-details.js"
 import { generateProjectModels } from "../src/models-generator.js"
 import { projectOutputPaths, writeAstDerivedOutputs } from "../src/type-generation.js"
@@ -343,6 +344,13 @@ describe("written beside the client", () => {
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
   })
 
+  /** The engine's document as the commands hold it, made the one way they make it. */
+  function engineDocument(): EngineAdminDocument {
+    const document = finishAdminDocument(structuredClone(ENGINE_ADMIN_DOCUMENT), { models: [] })
+    if (document === undefined) throw new Error("the fixture is not a document")
+    return document
+  }
+
   function project(): string {
     const dir = mkdtempSync(join(tmpdir(), "supatype-models-project-"))
     dirs.push(dir)
@@ -351,7 +359,7 @@ describe("written beside the client", () => {
 
   it("writes models.ts next to client.ts when the caller has the admin document", () => {
     const cwd = project()
-    const messages = writeAstDerivedOutputs({ cwd, ast: { models: [] }, admin: ENGINE_ADMIN_DOCUMENT, ...projectOutputPaths(undefined) })
+    const messages = writeAstDerivedOutputs({ cwd, ast: { models: [] }, admin: engineDocument(), ...projectOutputPaths(undefined) })
     const file = join(cwd, "supatype", "generated", "models.ts")
     expect(existsSync(join(cwd, "supatype", "generated", "client.ts"))).toBe(true)
     expect(readFileSync(file, "utf8")).toBe(generateProjectModels(ENGINE_ADMIN_DOCUMENT))
@@ -360,7 +368,7 @@ describe("written beside the client", () => {
 
   it("follows a moved client path, as client.ts does", () => {
     const cwd = project()
-    writeAstDerivedOutputs({ cwd, ast: { models: [] }, admin: ENGINE_ADMIN_DOCUMENT, clientPath: "src/db/client.d.ts" })
+    writeAstDerivedOutputs({ cwd, ast: { models: [] }, admin: engineDocument(), clientPath: "src/db/client.d.ts" })
     expect(existsSync(join(cwd, "src", "db", "models.ts"))).toBe(true)
   })
 
