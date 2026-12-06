@@ -144,3 +144,30 @@ describe("MutationBuilder: delete().select() returns the deleted rows", () => {
     expect(header(fetchCall(fetch).init, "Prefer")).toBe("resolution=merge-duplicates,return=representation")
   })
 })
+
+describe("containsAny: a substring match on any of several columns", () => {
+  beforeEach(() => vi.restoreAllMocks())
+
+  const sentOr = async (columns: string[], text: string): Promise<string[]> => {
+    const fetch = stubFetch()
+    await new QueryBuilder<Post>(BASE, PATH, HEADERS).containsAny(columns, text)
+    return sentFilters(fetch)
+  }
+
+  it("matches each column case-insensitively, in one or filter", async () => {
+    expect(await sentOr(["title", "body"], "alpha")).toEqual(['or=(title.ilike."%alpha%",body.ilike."%alpha%")'])
+  })
+
+  it("reads a percent sign, an underscore and a backslash as themselves", async () => {
+    expect(await sentOr(["title"], String.raw`50%_\x`)).toEqual([String.raw`or=(title.ilike."%50\\%\\_\\\\x%")`])
+  })
+
+  it("keeps a comma, a parenthesis and a double quote in the text from splitting the list", async () => {
+    expect(await sentOr(["title", "body"], 'a,b) "c"')).toEqual(['or=(title.ilike."%a,b) \\"c\\"%",body.ilike."%a,b) \\"c\\"%")'])
+  })
+
+  it("adds no filter when there is no text or no column, so every row stays", async () => {
+    expect(await sentOr(["title"], "")).toEqual([])
+    expect(await sentOr([], "alpha")).toEqual([])
+  })
+})
