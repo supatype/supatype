@@ -28,7 +28,7 @@ import {
 
 const MODEL_KEYS = [
   "name", "tableName", "label", "labelPlural", "primaryKey", "listColumns", "searchFields", "defaultSort",
-  "singleton", "fields",
+  "singleton", "primaryKeyTyped", "fields",
 ]
 const FIELD_KEYS = [
   "name", "label", "widget", "required", "readOnly", "localized", "showInList", "filterable", "sortable",
@@ -79,12 +79,19 @@ describe("modelDetailsDocument", () => {
       searchFields: ["title", "email"],
       defaultSort: { field: "created_at", direction: "desc" },
       singleton: false,
+      primaryKeyTyped: false,
     })
   })
 
   it("keeps a composite key whole and flags a singleton", () => {
     expect(modelNamed(doc, "Membership").primaryKey).toEqual(["org_id", "user_id"])
     expect(modelNamed(doc, "SiteSettings").singleton).toBe(true)
+  })
+
+  it("says whether the caller types the key: the engine sends it only when they do", () => {
+    expect(modelNamed(doc, "SiteSettings").primaryKeyTyped).toBe(true)
+    expect(modelNamed(doc, "Post").primaryKeyTyped).toBe(false)
+    expect(modelNamed(doc, "Membership").primaryKeyTyped).toBe(false)
   })
 
   it("keeps a label the project left unset as null, and does not make one up", () => {
@@ -182,7 +189,7 @@ describe("what is left out", () => {
     const text = generateProjectModels(ENGINE_ADMIN_DOCUMENT)
     for (const key of [
       "adminRoles", "navigation", "projectName", "storageBuckets", "publishing", "globals", "studioKeeps", "hasHooks",
-      "indexes", "constraints", "versions", "softDelete", "timestamps", "localization", "defaultLocale", "primaryKeyTyped",
+      "indexes", "constraints", "versions", "softDelete", "timestamps", "localization", "defaultLocale",
     ]) {
       expect(text.includes(`"${key}"`), key).toBe(false)
     }
@@ -234,9 +241,9 @@ describe("untrusted input", () => {
       options: { values: ["a", 2], target: 5, bucket: "ok", cardinality: {}, blockTypes: "x", step: ["1"] },
       validation: { maxLength: "12", minLength: 2, min: { n: 1 }, max: "10" },
     }
-    const post = { ...POST, listColumns: "x", searchFields: [1, "a"], defaultSort: { field: "x", direction: "sideways" }, singleton: "yes", fields: [wrong] }
+    const post = { ...POST, listColumns: "x", searchFields: [1, "a"], defaultSort: { field: "x", direction: "sideways" }, singleton: "yes", primaryKeyTyped: "yes", fields: [wrong] }
     const out = modelDetailsDocument({ version: 1, models: [post] }).models[0]
-    expect(out).toMatchObject({ listColumns: [], searchFields: [], defaultSort: null, singleton: false })
+    expect(out).toMatchObject({ listColumns: [], searchFields: [], defaultSort: null, singleton: false, primaryKeyTyped: false })
     expect(out?.fields).toEqual([
       {
         name: "f", label: "F", widget: "select", required: false, readOnly: false, localized: false, showInList: false,

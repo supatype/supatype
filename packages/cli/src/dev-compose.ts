@@ -3,7 +3,7 @@
  */
 
 import { setTimeout as sleep } from "node:timers/promises"
-import { projectOutputPaths, writeAstDerivedOutputs, writeSeedBuilder } from "./type-generation.js"
+import { projectOutputPaths, writeAstDerivedOutputs, writeModelDetails, writeSeedBuilder } from "./type-generation.js"
 import { errorMessage } from "./error-message.js"
 import { printRoleAccess } from "./diff-access.js"
 import { printChannelChanges } from "./diff-channels.js"
@@ -94,7 +94,6 @@ import {
 import { ensureEngine, enginePush, engineRequest, type AdoptOutcome, type ComposeEngine, type DiffResult } from "./engine-client.js"
 import {
   isAdoptOutcome,
-  isAnyAnswer,
   isDiffResult,
   isEnginePushResult,
   isGenerateAnswer,
@@ -117,7 +116,7 @@ import {
   reportAppliedPush,
 } from "./engine-push-output.js"
 import { withAdminRoles } from "./studio-admin-roles.js"
-import { restoreSystemRelationTargets } from "./restore-system-relation-targets.js"
+import { fetchAdminDocument, modelDetailsNotUpdated } from "./admin-document.js"
 import { provisionBucketsFromAst, unprovisionedBuckets, warnBucketsLeft } from "./storage-provision.js"
 import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
 import { ensureFirstAdminUserForProject } from "./commands/admin.js"
@@ -847,15 +846,38 @@ async function writeEngineArtifacts(
 
   await writeDevSeedBuilder(cwd, config, ast, engine)
 
+  await writeAdminArtifacts(cwd, config, ast, adminConfigPath, engine)
+}
+
+/**
+ * The admin config for Studio and the model details for the app, both from one engine answer. The
+ * model details take the engine's document as it came, before the project's roles, name and preview
+ * addresses are merged into Studio's copy.
+ */
+async function writeAdminArtifacts(
+  cwd: string,
+  config: SupatypeProjectConfig,
+  ast: unknown,
+  adminConfigPath: string,
+  engine: ComposeEngine | undefined,
+): Promise<void> {
+  let engineAdmin: unknown
   try {
-    const admin = withAdminRoles(await engineRequest("/admin", { ast }, isAnyAnswer, engine), config)
-    restoreSystemRelationTargets(admin, ast)
-    writeFileSync(adminConfigPath, `${JSON.stringify(admin, null, 2)}\n`)
+    engineAdmin = await fetchAdminDocument(ast, engine)
+    writeFileSync(adminConfigPath, `${JSON.stringify(withAdminRoles(engineAdmin, config), null, 2)}\n`)
     console.log("[supatype] Admin config written to .supatype/admin-config.json")
   } catch (err) {
     console.warn(
       `[supatype] Admin config generation failed, Studio may show stale field widgets: ${errorMessage(err)}`,
     )
+    if (engineAdmin === undefined) console.warn(`[supatype] ${modelDetailsNotUpdated(errorMessage(err))}`)
+  }
+  if (engineAdmin === undefined) return
+  try {
+    const message = writeModelDetails({ cwd, ast, admin: engineAdmin, ...projectOutputPaths(config.output) })
+    if (message !== undefined) console.log(`[supatype] ${message}`)
+  } catch (err) {
+    console.warn(`[supatype] ${modelDetailsNotUpdated(errorMessage(err))}`)
   }
 }
 

@@ -202,14 +202,26 @@ export function writeAstDerivedOutputs(req: GenerateTypesRequest): string[] {
     const relative = join(dirname(clientDir), PROJECT_CLIENT_FILENAME)
     writeGeneratedFile(req.cwd, relative, generateProjectClient(req.ast, projectClientImportPath(clientDir)))
     written.push(`Client written to ${toPosix(relative)}`)
-    if (req.admin !== undefined) {
-      const models = join(dirname(clientDir), PROJECT_MODELS_FILENAME)
-      writeGeneratedFile(req.cwd, models, generateProjectModels(req.admin))
-      written.push(`Model details written to ${toPosix(models)}`)
-    }
   }
 
+  const models = writeModelDetails(req)
+  if (models !== undefined) written.push(models)
+
   return written
+}
+
+/**
+ * The model details, beside the client, from the engine's admin document in `req.admin`. Nothing
+ * is written, and undefined comes back, when the caller has no document or the project has no
+ * output folder: an empty file would describe a project with no models, which is worse than a
+ * missing one. Exported for `dev`, whose document exists only after the client is written.
+ */
+export function writeModelDetails(req: GenerateTypesRequest): string | undefined {
+  const clientDir = req.clientPath ?? req.typesPath
+  if (req.admin === undefined || clientDir === undefined || clientDir === "") return undefined
+  const relative = join(dirname(clientDir), PROJECT_MODELS_FILENAME)
+  writeGeneratedFile(req.cwd, relative, generateProjectModels(req.admin))
+  return `Model details written to ${toPosix(relative)}`
 }
 
 /** One generated file at `relative` under `cwd`, its folder made first. */

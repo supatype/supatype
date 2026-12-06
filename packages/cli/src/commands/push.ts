@@ -66,7 +66,7 @@ import { publicValueCount, pushPublicEnv } from "../site-public-env.js"
 import type { ExtractedSchemaAstV2 } from "../schema-ast-v2.js"
 import { ensureFirstAdminUser } from "./admin.js"
 import { withAdminRoles } from "../studio-admin-roles.js"
-import { restoreSystemRelationTargets } from "../restore-system-relation-targets.js"
+import { fetchAdminDocument, fetchAdminDocumentOrSay } from "../admin-document.js"
 import { cacheKeyspaceNotes, cacheSeedingNotes, cloudCacheNotes } from "../api-config-cache.js"
 import { waitForRestReady } from "../rest-ready.js"
 import type { SupatypeProjectConfig } from "../project-config.js"
@@ -474,7 +474,8 @@ export async function finishTargetPush(
   // the schema just applied, and the next seed is refused when they describe an older one.
   // Without the local public values: the push just sent this target its own, and the self-host stack
   // in this folder serves the manifest those would be written into.
-  await generateTypesLocal(cwd, ast, config, false, { syncPublicEnv: false })
+  const admin = await fetchAdminDocumentOrSay(ast, warn)
+  await generateTypesLocal(cwd, ast, config, false, { syncPublicEnv: false, admin })
   printAppMcpPush(manifestMcpApp(ast, config), target.link?.environments?.[target.environment]?.apiUrl)
   await warnOnMissingConsentPage(config)
   reportTargetPush(target, pushResult, stepFailed)
@@ -613,13 +614,15 @@ function applyToTarget(
  * another project's on a machine running two.
  */
 async function finishLocalPush(cwd: string, config: SupatypeProjectConfig, target: DeployTarget, ast: unknown): Promise<void> {
-  await writeLocalAdminConfig(ast, config)
+  const engineAdmin = await writeLocalAdminConfig(ast, config)
   const stackUrl = projectStackUrl(cwd, config, target.databaseUrl)
   const studioUrl = stackStudioUrl(config, stackUrl)
   if (target.databaseUrl) {
     await ensureFirstAdminUser(target.databaseUrl, { cwd, studioUrl })
   }
-  const written = await generateTypesLocal(cwd, ast, config, isProjectDatabase(cwd, config, target.databaseUrl))
+  const written = await generateTypesLocal(cwd, ast, config, isProjectDatabase(cwd, config, target.databaseUrl), {
+    admin: engineAdmin,
+  })
   if (stackUrl !== undefined && resolveRuntimeProvider(config) === "docker") {
     // The stack's worker started before this file existed on a first push, and loads handlers once.
     await reloadHooksWorker(cwd, config, written, { baseUrl: stackUrl, anonKey: devApiKeys(cwd).anonKey })
@@ -951,7 +954,7 @@ async function generateTypesLocal(
   ast: unknown,
   config: SupatypeProjectConfig,
   ownDatabase: boolean,
-  { syncPublicEnv = true }: { syncPublicEnv?: boolean } = {},
+  { syncPublicEnv = true, admin }: { syncPublicEnv?: boolean; admin?: unknown } = {},
 ): Promise<{ workerModulesWritten: boolean }> {
   // Independent of `output`: a project with hooks needs its handler types whether or not it asked
   // for client types, and the module is written next to the functions that import it.
@@ -971,7 +974,7 @@ async function generateTypesLocal(
   // The CLI writes these from the AST, at the default paths when `output` is not set: a client
   // left describing the old schema compiles against columns that no longer exist.
   const written = await withSpinner("Generating types", () =>
-    writeGeneratedTypes({ cwd, ast, ...projectOutputPaths(config.output) }),
+    writeGeneratedTypes({ cwd, ast, admin, ...projectOutputPaths(config.output) }),
   )
   for (const message of written) info(message)
   return { workerModulesWritten }
@@ -1009,14 +1012,17 @@ export function localServiceRoleKey(config: SupatypeProjectConfig): string | und
   return devApiKeys(process.cwd()).serviceRoleKey
 }
 
-async function writeLocalAdminConfig(ast: unknown, config: SupatypeProjectConfig): Promise<void> {
+/**
+ * Studio's admin config, written. Returns the engine's document as it came, before the project's
+ * roles and name are merged in, for the model details the app reads.
+ */
+async function writeLocalAdminConfig(ast: unknown, config: SupatypeProjectConfig): Promise<unknown> {
   const cwd = process.cwd()
   const dir = join(cwd, ".supatype")
   mkdirSync(dir, { recursive: true })
-  await ensureEngine()
-  const admin = withAdminRoles(await engineRequest("/admin", { ast }), config)
-  restoreSystemRelationTargets(admin, ast)
-  writeFileSync(join(dir, "admin-config.json"), `${JSON.stringify(admin, null, 2)}\n`)
+  const engineAdmin = await fetchAdminDocument(ast)
+  writeFileSync(join(dir, "admin-config.json"), `${JSON.stringify(withAdminRoles(engineAdmin, config), null, 2)}\n`)
+  return engineAdmin
 }
 
 /** What a failed check of the push does: the command prints and exits, the MCP tool throws. */

@@ -39,11 +39,20 @@ import type {
 const DOCUMENT_VERSION = 1
 
 /** The input types an app can draw. Written out here because the common package is read as types only. */
-const WIDGETS: readonly ModelFieldWidget[] = [
+const WIDGETS = [
   "text", "textarea", "number", "boolean", "date", "datetime", "select", "richtext", "image", "file",
   "relation", "multirelation", "json", "blocks", "publish", "slug", "derivedText", "email", "url", "uuid",
   "color", "xml", "code", "currency", "button", "duration", "geopoint",
-]
+] as const
+
+type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+
+/**
+ * Fails to compile when the list above and common's `ModelFieldWidget` differ, in either direction:
+ * a name here that common does not know, or one common knows that is missing here.
+ */
+const WIDGET_LISTS_AGREE: Equal<(typeof WIDGETS)[number], ModelFieldWidget> = true
+void WIDGET_LISTS_AGREE
 
 const isStringList = isArrayOf(isString)
 const isNumberOrString = (value: unknown): value is number | string => isNumber(value) || isString(value)
@@ -192,6 +201,7 @@ function cutModel(raw: unknown): ModelDetails | undefined {
     searchFields: stringsOf(raw["searchFields"]),
     defaultSort: cutSort(raw["defaultSort"]),
     singleton: raw["singleton"] === true,
+    primaryKeyTyped: raw["primaryKeyTyped"] === true,
     fields: fields.flatMap((f) => cutField(f) ?? []),
   }
 }
