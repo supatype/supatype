@@ -233,3 +233,23 @@ describe("the blocks input", () => {
     expect(partOf(button(container, "+ Add block"))).toBe("Button")
   })
 })
+
+describe("a money amount in a number input", () => {
+  // The schema engine writes { currency: true, step: "0.01" } as the options of a money field.
+  const MONEY = testField({ name: "price", label: "Price", widget: "number", options: { currency: true, step: "0.01" } })
+
+  it("steps by a cent, shows a display-only currency sign, and says the amount is stored as a decimal", async () => {
+    const { container } = await showInput(<InputForWidget {...inputProps(MONEY, 12.5)} />)
+    const box = elementOf(container, "input[type=number]", HTMLInputElement)
+    expect(box.step).toBe("0.01")
+    expect(box.value).toBe("12.5")
+    expect(container.textContent).toContain("$")
+    expect(container.textContent).toContain("Stored as decimal")
+  })
+
+  it("is a plain number box without the currency option", async () => {
+    const { container } = await showInput(<InputForWidget {...inputProps(testField({ name: "n", widget: "number" }), 3)} />)
+    expect(container.textContent).not.toContain("$")
+    expect(elementOf(container, "input[type=number]", HTMLInputElement).step).toBe("")
+  })
+})
