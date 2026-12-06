@@ -29,6 +29,13 @@ for f in tests/integration/scripts/masking-e2e.sh tests/integration/scripts/posi
   cp "$HARNESS/$f" "$CANDIDATE/$f"
 done
 
+# The React proof of withheld values (spec 08 of the masking suite) runs vitest from the react
+# package, so its checks and their config come across with the spec.
+for f in packages/react/tests/live/stack.ts packages/react/tests/live/withheld.live.tsx packages/react/vitest.live.config.ts; do
+  mkdir -p "$(dirname "$CANDIDATE/$f")"
+  cp "$HARNESS/$f" "$CANDIDATE/$f"
+done
+
 # The suites import the client, the CLI's config helper and the schema types from the workspace.
 node -e '
   const fs = require("fs")
