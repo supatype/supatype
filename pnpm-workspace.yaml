@@ -7,3 +7,5 @@ packages:
   - "tests/integration"
   - "tests/e2e"
   - "tests/docs-code-blocks"
+  # Compiles @supatype/ui with Tailwind v3 and v4; its dependencies are for that comparison only.
+  - "packages/ui/tests/tailwind"
