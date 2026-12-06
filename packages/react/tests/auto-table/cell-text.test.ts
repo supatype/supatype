@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest"
+import type { ModelFieldDetails } from "@supatype/common/model-details"
+import { cellText } from "../../src/auto/table/lib/cell-text.js"
+import { durationMsOf, formatDuration, formatDurationValue } from "../../src/auto/table/lib/duration-text.js"
+import { decodeEwkbPoint, formatGeoPoint, geoPointOf } from "../../src/auto/table/lib/geo-point-text.js"
+import { isUuid, shortUuid } from "../../src/auto/table/lib/uuid.js"
+
+/**
+ * How a stored value reads in a list cell. The duration, point and key cases are Studio's own, so
+ * a list cell here and a list cell there say the same words.
+ */
+
+function field(over: Partial<ModelFieldDetails> & Pick<ModelFieldDetails, "name">): ModelFieldDetails {
+  return {
+    label: over.name, widget: "text", required: false, readOnly: false, localized: false,
+    showInList: true, filterable: false, sortable: false, ...over,
+  }
+}
+
+const MIN = 60_000
+const HOUR = 60 * MIN
+const DAY = 24 * HOUR
+const ID = "0191f2a4-7c3e-7b10-9d2e-5a8c1e43f9a2"
+const LONDON = { lat: 51.5072, lng: -0.1276 }
+const LE_SRID = "0101000020E6100000DA1B7C613255C0BFFE43FAEDEBC04940"
+const LE_PLAIN = "0101000000da1b7c613255c0bffe43faedebc04940"
+const BE_SRID = "0020000001000010e6bfc05532617c1bda4049c0ebedfa43fe"
+const BE_PLAIN = "0000000001bfc05532617c1bda4049c0ebedfa43fe"
+const POLYGON = "0103000020E6100000010000000400000000000000000000000000000000000000000000000000F03F0000000000000000000000000000F03F000000000000F03F00000000000000000000000000000000"
+const POINT_Z = "01010000A0E6100000000000000000F03F00000000000000400000000000000840"
+const POINT_EMPTY = "0101000020E6100000000000000000F87F000000000000F87F"
+
+describe("formatDuration", () => {
+  it.each([
+    [0, "0s"], [45_000, "45s"], [90 * MIN, "1h 30m"], [2 * HOUR, "2h"], [HOUR + 1_000, "1h 1s"],
+    [90_250, "1m 30s 250ms"], [250, "250ms"], [DAY, "1d"], [DAY + 2 * HOUR + 3 * MIN + 4_000 + 5, "1d 2h 3m 4s 5ms"],
+    [30 * HOUR, "1d 6h"],
+  ])("%d ms as %j", (ms, text) => {
+    expect(formatDuration(ms)).toBe(text)
+  })
+
+  it("reads the stored shape", () => {
+    expect(durationMsOf({ ms: 2_700_000 })).toBe(2_700_000)
+    expect(formatDurationValue({ ms: 2_700_000 })).toBe("45m")
+  })
+
+  it.each([[null], [undefined], ["45m"], [{ ms: "45" }], [{ ms: -1 }], [{ ms: Number.NaN }], [{ seconds: 3 }], [[1]], [45]])(
+    "has no duration in %j",
+    (value) => {
+      expect(durationMsOf(value)).toBeNull()
+      expect(formatDurationValue(value)).toBeNull()
+    },
+  )
+})
+
+describe("geo points", () => {
+  it.each([["little endian with SRID", LE_SRID], ["little endian without SRID", LE_PLAIN], ["big endian with SRID", BE_SRID], ["big endian without SRID", BE_PLAIN]])(
+    "reads %s",
+    (_, hex) => {
+      expect(decodeEwkbPoint(hex)).toEqual(LONDON)
+    },
+  )
+
+  it.each([
+    ["a polygon", POLYGON], ["a point with a Z coordinate", POINT_Z], ["an empty point", POINT_EMPTY],
+    ["a truncated point", LE_SRID.slice(0, 40)], ["a point with trailing bytes", `${LE_SRID}00`],
+    ["an odd number of digits", LE_SRID.slice(1)], ["text that is not hex", "SRID=4326;POINT(-0.1276 51.5072)"],
+    ["an empty string", ""], ["a point in another SRID", LE_SRID.replace("E6100000", "110F0000")],
+  ])("refuses %s", (_, hex) => {
+    expect(decodeEwkbPoint(hex)).toBeNull()
+  })
+
+  it("reads hex EWKB and the EWKT a form writes", () => {
+    expect(geoPointOf(LE_SRID)).toEqual(LONDON)
+    expect(geoPointOf("SRID=4326;POINT(-0.1276 51.5072)")).toEqual(LONDON)
+    expect(geoPointOf("srid=4326; point ( 151.2093  -33.8688 )")).toEqual({ lat: -33.8688, lng: 151.2093 })
+  })
+
+  it.each([[null], [undefined], [42], [{ lat: 1, lng: 2 }], ["SRID=3857;POINT(1 2)"], ["POINT(1)"], ["POINT(a b)"], [POLYGON]])(
+    "has no point in %j",
+    (value) => {
+      expect(geoPointOf(value)).toBeNull()
+    },
+  )
+
+  it("names the hemispheres, so latitude and longitude cannot be read the wrong way round", () => {
+    expect(formatGeoPoint(LONDON)).toBe("51.5072° N, 0.1276° W")
+    expect(formatGeoPoint({ lat: -33.8688, lng: 151.2093 })).toBe("33.8688° S, 151.2093° E")
+    expect(formatGeoPoint({ lat: 0, lng: 0 })).toBe("0° N, 0° E")
+    expect(formatGeoPoint({ lat: 12.3456789, lng: 1 })).toBe("12.345679° N, 1° E")
+  })
+})
+
+describe("isUuid and shortUuid", () => {
+  it("knows a UUID in either case and nothing else", () => {
+    expect(isUuid(ID)).toBe(true)
+    expect(isUuid(ID.toUpperCase())).toBe(true)
+    expect(isUuid(`${ID} `)).toBe(false)
+    expect(isUuid("p1")).toBe(false)
+    expect(isUuid(42)).toBe(false)
+  })
+
+  it("keeps the last five characters behind an ellipsis", () => {
+    expect(shortUuid(ID)).toBe("…3f9a2")
+  })
+})
+
+describe("cellText", () => {
+  it("shows a dash, quietly, for no value", () => {
+    expect(cellText(field({ name: "a" }), null)).toEqual({ text: "-", tone: "muted" })
+    expect(cellText(field({ name: "a" }), undefined)).toEqual({ text: "-", tone: "muted" })
+  })
+
+  it("reads a duration and a point as their forms do", () => {
+    expect(cellText(field({ name: "length", widget: "duration" }), { ms: 5_400_000 }).text).toBe("1h 30m")
+    expect(cellText(field({ name: "venue", widget: "geopoint" }), LE_SRID).text).toBe("51.5072° N, 0.1276° W")
+  })
+
+  it("does not make a duration of a value that is not one", () => {
+    expect(cellText(field({ name: "length", widget: "duration" }), "not stored as ms").text).toBe("not stored as ms")
+  })
+
+  it("reads a point in a column an older engine called text, told apart by its value", () => {
+    const old = field({ name: "venue", widget: "text" })
+    expect(cellText(old, LE_SRID).text).toBe("51.5072° N, 0.1276° W")
+    expect(cellText(old, "deadbeef").text).toBe("deadbeef")
+  })
+
+  it("shortens a key and keeps the whole value for a hover", () => {
+    expect(cellText(field({ name: "owner", widget: "relation" }), ID)).toEqual({ text: "…3f9a2", title: ID, tone: "default" })
+  })
+
+  it("says yes and no for a boolean, including false", () => {
+    expect(cellText(field({ name: "ok", widget: "boolean" }), true).text).toBe("Yes")
+    expect(cellText(field({ name: "ok", widget: "boolean" }), false).text).toBe("No")
+  })
+
+  it("marks a stored file or image", () => {
+    expect(cellText(field({ name: "cover", widget: "image" }), { path: "a/b.png" })).toEqual({ text: "[Image]", tone: "accent" })
+  })
+
+  it("writes a date as the reader's locale does, quietly", () => {
+    const stored = "2026-03-04T10:00:00Z"
+    expect(cellText(field({ name: "at", widget: "datetime" }), stored)).toEqual({ text: new Date(stored).toLocaleDateString(), tone: "muted" })
+  })
+
+  it("writes an object as JSON and cuts long text at 100 characters", () => {
+    expect(cellText(field({ name: "meta", widget: "json" }), { a: 1 }).text).toBe('{"a":1}')
+    expect(cellText(field({ name: "body" }), "x".repeat(150)).text).toBe(`${"x".repeat(100)}...`)
+    expect(cellText(field({ name: "n", widget: "number" }), 0).text).toBe("0")
+  })
+})
