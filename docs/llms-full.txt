@@ -1897,6 +1897,7 @@ The table is drawn from `useRecordList(model, options)`. Use it to draw the rows
 | `details`, `columns` | The model's details, and the resolved columns. |
 | `rows`, `rowKeys`, `count` | The rows of this page, the key of each, and the exact count (null until the server has said). The count is read on every page and sort change. |
 | `loading`, `error`, `refetch()` | The read's state, why it failed, and a way to read again. |
+| `maskedFields` | The columns the server said a field rule may withhold from the signed-in person, each as `{ column, scope }`. See [Withheld values](https://www.supatype.com/docs/forms-and-tables.html#withheld). |
 | `page`, `pageSize`, `hasNext`, `hasPrevious` | Paging, counting pages from 0. |
 | `setPage(page)`, `toggleSort(field)`, `setSearch(text)`, `setFilter(field, value)` | The list controls. `setFilter` filters on one field being equal to a value, and `undefined` takes the filter off. A change to the order, search or filters returns to the first page. |
 | `sort`, `search`, `searchFields`, `filters` | The current order, search text, the fields a search reads and the active filters. |
@@ -1973,7 +1974,7 @@ A save the server refuses puts the server's own message above the fields. When t
 
 #### useRecordForm
 
-The form is drawn from `useRecordForm(model, options)`. The options are `id`, `findBy`, `defaultValues`, `onSuccess` and `onFailure`. It returns `model`, `mode` (`create` or `edit`), `status` (`loading`, `ready`, `missing` or `failed`), `loadError`, `recordKey`, `values`, `setValue(name, value)`, `errors`, `message`, `changed`, `hasChanges`, `saving`, `save()` and `handleSubmit(event)`. `save()` never throws and gives back `{ ok: true, mode, sent, values }` or `{ ok: false, failure }`.
+The form is drawn from `useRecordForm(model, options)`. The options are `id`, `findBy`, `defaultValues`, `onSuccess` and `onFailure`. It returns `model`, `mode` (`create` or `edit`), `status` (`loading`, `ready`, `missing` or `failed`), `loadError`, `recordKey`, `values`, `maskedFields`, `withheld` (by field name, `"hidden"` or `"unknown"`), `setValue(name, value)`, `errors`, `message`, `changed`, `hasChanges`, `saving`, `save()` and `handleSubmit(event)`. `save()` never throws and gives back `{ ok: true, mode, sent, values }` or `{ ok: false, failure }`.
 
 `src/CustomForm.tsx`:
 
@@ -2008,11 +2009,11 @@ There are two ways, and they combine. Class names change the look of the parts a
 
 Every table, form and input takes `className` for its outer element and `classNames` for the parts inside. Your classes are joined to the built-in ones and win a conflict (`gap-6` replaces `gap-2`). A slot with no element at the moment, such as `error` when nothing failed, is ignored. A class given to a single `AutoInput` or `AutoSubmit` is added to the form's class for the same slot.
 
-**Table slots** (`TableClassNames`): `toolbar`, `search`, `filter`, `bulk`, `action`, `table`, `head`, `header`, `headerButton`, `body`, `row`, `cell`, `checkbox`, `empty`, `pager`, `error`.
+**Table slots** (`TableClassNames`): `toolbar`, `search`, `filter`, `bulk`, `action`, `table`, `head`, `header`, `headerButton`, `body`, `row`, `cell`, `withheld`, `checkbox`, `empty`, `pager`, `error`.
 
 **Form slots** (`AutoFormClassNames`): `title`, `message`, `status`, `fields`, `field`, `fieldParts`, `actions`, `submit`.
 
-**Field slots** (`FieldClassNames`, used by `fieldParts` and by `AutoInput`): `label`, `error`, `inputRoot` and `input`.
+**Field slots** (`FieldClassNames`, used by `fieldParts` and by `AutoInput`): `label`, `error`, `withheld` (the padlock that stands in for a withheld value), `inputRoot` and `input`.
 
 **Input slots** (`InputClassNames`, the `input` slot above): `control` (each box you type into or pick with), `button`, `hint`, `error` and `item` (each repeated element: a block, a picked record, a stored file).
 
@@ -2040,7 +2041,7 @@ export function StyledScreen() {
 
 #### Swapping the basic parts
 
-Every input, table and form draws with one fixed set of basic parts: `Avatar`, `Badge`, `Button`, `ButtonLink`, `Card`, `Checkbox`, `CodeBlock`, `DisclosureButton`, `DropZone`, `FieldFrame`, `FileInput`, `IconButton`, `Image`, `Input`, `Label`, `ListButton`, `Modal`, `Popover`, `Select`, `Surface`, `Switch`, `Table`, `TBody`, `Td`, `Text`, `Textarea`, `TextLink`, `Th`, `THead` and `Tr`. Pass `AutoPartsProvider` a set of your own, and every part you leave out stays the default. Pass an object defined once at module level, not a new one on every render. A swapped set decides the colour and look of the controls. The table, form and inputs still pass Tailwind layout classes (spacing, flex and grid) to the parts in force, which your parts may ignore or an app may replace through [class names](https://www.supatype.com/docs/forms-and-tables.html#class-names).
+Every input, table and form draws with one fixed set of basic parts: `Avatar`, `Badge`, `Button`, `ButtonLink`, `Card`, `Checkbox`, `CodeBlock`, `DisclosureButton`, `DropZone`, `FieldFrame`, `FileInput`, `IconButton`, `Image`, `Input`, `Label`, `ListButton`, `Modal`, `Popover`, `Select`, `Surface`, `Switch`, `Table`, `TBody`, `Td`, `Text`, `Textarea`, `TextLink`, `Th`, `THead`, `Tr` and `WithheldValue` (the padlock, see [Withheld values](https://www.supatype.com/docs/forms-and-tables.html#withheld)). Pass `AutoPartsProvider` a set of your own, and every part you leave out stays the default. Pass an object defined once at module level, not a new one on every render. A swapped set decides the colour and look of the controls. The table, form and inputs still pass Tailwind layout classes (spacing, flex and grid) to the parts in force, which your parts may ignore or an app may replace through [class names](https://www.supatype.com/docs/forms-and-tables.html#class-names).
 
 A part takes the props the default part takes. Four rules:
 
@@ -2100,7 +2101,16 @@ A bundler looks up these imports when it builds, installed or not. esbuild stops
 
 ### Withheld values
 
-When a field rule withholds a value from the signed-in person, the table shows a padlock in the cell and the form shows a locked padlock input in place of the field, not an empty box. A rule that depends on the row can only say hidden or empty, which is what Studio shows too.
+A field rule can withhold a value from the signed-in person. The server sends the value as `null`, the same as an empty one, and names the columns a rule may withhold, as `maskedFields`. `useQuery`, `useRecordList` and `useRecordForm` pass that list on, and the table and the form read it. Where a value was withheld, they draw a padlock instead of the value or the input.
+
+- A value that came back is never hidden. Only a `null` in a column the server named gets the padlock. A `null` in any other column is an empty value.
+- An empty value in a column masked for everyone draws the padlock as hidden.
+- An empty value in a column masked per row draws it as "hidden or empty", because a rule that reads the record cannot say which it is for one value. The padlock carries a question mark and says so in its label.
+- In a form, the padlock takes the place of the input, so there is no box to type in. A withheld field is never sent on save, even if something set a value for it. `useRecordForm` gives `withheld` by field name, and a custom layout can read it.
+- The class slot is `withheld`, on the table's `classNames` and on a form field's `fieldParts`. The padlock is also one of the swappable parts, `WithheldValue`, which takes `access` (`"hidden"` or `"unknown"`).
+- A column you draw yourself with `render` is left to you. The padlock is drawn for a linked record when its key column is the one the server named.
+
+One limit: the server names the same masked columns to every caller. A person who may see a masked column, looking at a value that is truly empty, also sees the padlock.
 
 ### Left out of this release
 

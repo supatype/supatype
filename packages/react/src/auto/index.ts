@@ -47,4 +47,4 @@ export { TextInput } from "./inputs/TextInput.js"
 export { XmlInput } from "./inputs/XmlInput.js"
 
 // The swappable set of basic parts
-export { AutoPartsProvider, useAutoParts, type AutoParts, type AutoPartsProviderProps } from "./parts.js"
+export { AutoPartsProvider, useAutoParts, type AutoParts, type AutoPartsProviderProps, type WithheldAccess } from "./parts.js"
