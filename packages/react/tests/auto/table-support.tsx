@@ -1,15 +1,12 @@
-import React, { type ReactElement } from "react"
-import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer"
-import { afterEach, beforeEach, vi } from "vitest"
-import type { ModelDetailsDocument } from "@supatype/common/model-details"
-import { SupatypeProvider } from "../../src/context.js"
-import { AutoPartsProvider, type AutoParts } from "../../src/auto/parts.js"
-import { testClient, testModels, stubServer, type Answer, type Sent } from "./support.js"
+import { vi } from "vitest"
+import { act, button, click, settle, showInput, type Answer, type Shown } from "./support.js"
+import type { ReactElement } from "react"
+import type { ShowOptions } from "./support.js"
 
 /**
- * What the table suites add to the shared `support.tsx`: a server that filters, orders and pages
- * a list of rows, and a tree drawn with `react-test-renderer` that a test reads and presses. The
- * client, the tokens, the model builders, the stubbed server and the refusal are the shared ones.
+ * What the table suites add to the shared `support.tsx`: a server that filters, searches, orders
+ * and pages a list of rows, and readers for a table drawn in jsdom. The client, the tokens, the
+ * model builders, the stubbed server, the refusal and the clock are the shared ones.
  */
 
 export type Row = Record<string, unknown>
@@ -43,6 +40,16 @@ function sortRows(rows: Row[], order: string | null): Row[] {
   })
 }
 
+/** The columns a read asks for, or null when it asks for every column. */
+export function selectedColumns(url: URL): string[] | null {
+  const select = url.searchParams.get("select")
+  return select === null || select === "*" ? null : select.split(",")
+}
+
+function only(row: Row, columns: string[] | null): Row {
+  return columns === null ? row : Object.fromEntries(columns.map((c) => [c, row[c]]))
+}
+
 /** A table that filters, searches, orders and pages `data` the way PostgREST would, and says how many matched. */
 export function rowsServer(table: string, data: Row[]): Answer {
   return ({ url, method }) => {
@@ -51,134 +58,100 @@ export function rowsServer(table: string, data: Row[]): Answer {
     const matched = sortRows(data.filter((row) => matchesFilters(row, params) && matchesSearch(row, params.get("or"))), params.get("order"))
     const offset = Number(params.get("offset") ?? 0)
     const limit = Number(params.get("limit") ?? matched.length)
-    const page = matched.slice(offset, offset + limit)
+    const page = matched.slice(offset, offset + limit).map((row) => only(row, selectedColumns(url)))
     const range = page.length === 0 ? "*" : `${offset}-${offset + page.length - 1}`
     return Response.json(page, { headers: { "Content-Range": `${range}/${matched.length}` } })
   }
 }
 
-
-/** Lets the requests in flight answer and the renders they cause land, with no timers. */
-export async function flush(turns = 8): Promise<void> {
-  for (let i = 0; i < turns; i++) await act(async () => { await Promise.resolve() })
-}
-
-export interface ShowOptions {
-  models?: ModelDetailsDocument
-  token?: string
-  rules?: Answer[]
-  /** Parts to draw with in place of the defaults. */
-  parts?: Partial<AutoParts>
-}
-
-export interface Shown {
-  tree: ReactTestRenderer
-  sent: Sent[]
-}
-
-const trees: ReactTestRenderer[] = []
-
-/**
- * Runs each of the file's tests on the virtual clock, so a debounce waits for `advance` and not
- * for real time, and unmounts what it showed and puts back what it stubbed after.
- */
-export function isolateEachTable(): void {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
-  })
-  afterEach(async () => {
-    for (const tree of trees.splice(0)) await act(async () => { tree.unmount() })
-    vi.unstubAllGlobals()
-    vi.useRealTimers()
-  })
-}
-
-/** Moves the virtual clock on by `ms`, inside act, so a debounce ends and the read it starts lands. */
-export async function advance(ms: number): Promise<void> {
-  await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
-  await flush()
-}
-
-/** `ui` shown to a signed-in person over a stubbed server, and the requests it sends. */
+/** `ui` shown to a signed-in person over a stubbed server, with the marked default parts, and the requests it sends. */
 export async function show(ui: ReactElement, options: ShowOptions = {}): Promise<Shown> {
-  const sent = stubServer(...(options.rules ?? []))
-  const drawn = options.parts === undefined ? ui : <AutoPartsProvider parts={options.parts}>{ui}</AutoPartsProvider>
-  let tree: ReactTestRenderer | null = null
-  await act(async () => {
-    tree = create(
-      <SupatypeProvider client={testClient(options.token)} models={options.models ?? testModels()}>{drawn}</SupatypeProvider>,
-    )
-  })
-  if (tree === null) throw new Error("nothing was rendered")
-  trees.push(tree)
-  await flush()
-  return { tree, sent }
+  return showInput(ui, options)
 }
 
-/** Every host element of `type` (a tag name) under `scope`. */
-export function hosts(scope: ReactTestRenderer | ReactTestInstance, type: string): ReactTestInstance[] {
-  const root = "root" in scope ? scope.root : scope
-  return root.findAll((node) => node.type === type)
+/** Every element `selector` finds under `scope`. */
+export function all(scope: ParentNode, selector: string): HTMLElement[] {
+  return Array.from(scope.querySelectorAll<HTMLElement>(selector))
 }
 
-/** The text under an element, as a reader would read it. */
-export function textOf(node: ReactTestInstance): string {
-  return node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("")
-}
-
-function handler(el: ReactTestInstance, name: string): (...args: unknown[]) => unknown {
-  const fn: unknown = el.props[name]
-  if (typeof fn !== "function") throw new Error(`<${String(el.type)}> has no ${name}`)
-  return (...args) => {
-    const result: unknown = Reflect.apply(fn, undefined, args)
-    return result
-  }
-}
-
-/** The root element of a shown tree: the first thing the component under test drew. */
-export function rootElement(tree: ReactTestRenderer): ReactTestInstance {
-  const first = tree.root.children[0]
-  if (first === undefined || typeof first === "string") throw new Error("nothing was drawn")
-  return first
-}
-
-/** The pager under a table, or undefined when there is none. */
-export function navigation(tree: ReactTestRenderer): ReactTestInstance | undefined {
-  return hosts(tree, "div").find((d) => d.props["role"] === "navigation")
-}
-
-/** The checkbox inputs under a tree, in order. */
-export function checkboxes(tree: ReactTestRenderer): ReactTestInstance[] {
-  return hosts(tree, "input").filter((i) => i.props["type"] === "checkbox")
-}
-
-/** The first host button whose text, or aria-label, reads exactly `name`. */
-export function buttonNamed(scope: ReactTestRenderer | ReactTestInstance, name: string): ReactTestInstance {
-  const found = hosts(scope, "button").find((b) => textOf(b).trim() === name || b.props["aria-label"] === name)
-  if (found === undefined) throw new Error(`no "${name}" button`)
+/** The element `selector` finds, or a failure naming it. */
+export function must(scope: ParentNode, selector: string): HTMLElement {
+  const found = scope.querySelector<HTMLElement>(selector)
+  if (found === null) throw new Error(`nothing matches ${selector}`)
   return found
 }
 
-export async function press(el: ReactTestInstance): Promise<void> {
-  await act(async () => { handler(el, "onClick")({ stopPropagation: () => undefined }) })
-  await flush()
+/** The text of every column heading, with the sort arrow left off. */
+export function headers(scope: ParentNode): string[] {
+  return all(scope, "th").map((th) => (th.textContent ?? "").replace(/\s*[↑↓]$/, ""))
 }
 
-/** Types `text` into an input as React hears typing. */
-export async function typeInto(el: ReactTestInstance, text: string): Promise<void> {
-  await act(async () => { handler(el, "onChange")({ target: { value: text } }) })
-  await flush()
+/** The text of one column of the body, row by row. */
+export function bodyColumn(scope: ParentNode, index: number): string[] {
+  return all(scope, "tbody tr").map((tr) => tr.children[index]?.textContent ?? "")
 }
 
-/** Ticks or unticks a checkbox. */
-export async function tick(el: ReactTestInstance, checked: boolean): Promise<void> {
-  await act(async () => { handler(el, "onChange")({ target: { checked } }) })
-  await flush()
+/** The body rows, in order. */
+export function bodyRows(scope: ParentNode): HTMLElement[] {
+  return all(scope, "tbody tr")
 }
 
-/** The values of one column in the table body, row by row. */
-export function bodyColumn(tree: ReactTestRenderer, index: number): string[] {
-  const body = hosts(tree, "tbody")[0]
-  if (body === undefined) return []
-  return hosts(body, "tr").map((tr) => textOf(hosts(tr, "td")[index] ?? tr))
+/** The checkbox inputs under `scope`, in order. */
+export function checkboxes(scope: ParentNode): HTMLInputElement[] {
+  return all(scope, "input[type=checkbox]").filter((el): el is HTMLInputElement => el instanceof HTMLInputElement)
+}
+
+/** The row boxes (not the header one), in order. */
+export function rowBoxes(scope: ParentNode): HTMLInputElement[] {
+  return checkboxes(scope).filter((box) => box.getAttribute("aria-label") === "Select row")
+}
+
+/** The pager under a table, or null when there is none. */
+export function navigation(scope: ParentNode): HTMLElement | null {
+  return scope.querySelector<HTMLElement>("[role=navigation]")
+}
+
+/** The message that says why a read or an action failed, or null. */
+export function alertText(scope: ParentNode): string | null {
+  return scope.querySelector("[role=alert]")?.textContent ?? null
+}
+
+/** The message that stands in place of rows, or null. */
+export function statusText(scope: ParentNode): string | null {
+  return scope.querySelector("[role=status]")?.textContent ?? null
+}
+
+/** The search box. */
+export function searchBox(scope: ParentNode): HTMLInputElement {
+  const found = must(scope, "input[type=search]")
+  if (!(found instanceof HTMLInputElement)) throw new Error("the search box is not an input")
+  return found
+}
+
+/** The select that filters, in order of appearance. */
+export function filterSelects(scope: ParentNode): HTMLSelectElement[] {
+  return all(scope, "select").filter((el): el is HTMLSelectElement => el instanceof HTMLSelectElement)
+}
+
+/** Picks `value` in a select, as the browser reports a choice. */
+export async function pick(select: HTMLSelectElement, value: string): Promise<void> {
+  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set
+  await act(() => { setter?.call(select, value); select.dispatchEvent(new Event("change", { bubbles: true })) })
+  await settle()
+}
+
+/** Presses the button named `name` under `scope`. */
+export async function pressNamed(scope: ParentNode, name: string): Promise<void> {
+  await click(button(scope, name))
+}
+
+/** The text of a button's aria-sort owner: the `aria-sort` of each heading, undefined where it has none. */
+export function sortMarks(scope: ParentNode): (string | undefined)[] {
+  return all(scope, "th").map((th) => th.getAttribute("aria-sort") ?? undefined)
+}
+
+/** Moves the virtual clock on by exactly `ms`, once, then lets the reads it starts land. */
+export async function elapse(ms: number): Promise<void> {
+  await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  await settle()
 }

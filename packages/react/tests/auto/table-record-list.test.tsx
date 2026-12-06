@@ -1,16 +1,16 @@
+// @vitest-environment jsdom
 import React from "react"
 import { describe, expect, it } from "vitest"
-import { act } from "react-test-renderer"
 import { useRecordList, type RecordList, type RecordListOptions } from "../../src/auto/table/use-record-list.js"
-import { USER_TOKEN, refusal, testField, testModel, testModels, type Answer, type Sent } from "./support.js"
-import { advance, flush, isolateEachTable, rowsServer, show, type Row } from "./table-support.js"
+import { USER_TOKEN, act, isolateEachTest, refusal, settle, testField, testModel, testModels, type Answer, type Sent } from "./support.js"
+import { elapse, rowsServer, show, type Row } from "./table-support.js"
 
 /**
  * The list behind a table: the rows of one page, the count, and the paging, sort, search, filters
  * and selection that change what is asked for. Every read goes out as the signed-in person.
  */
 
-isolateEachTable()
+isolateEachTest()
 
 const POSTS: Row[] = [
   { id: "1", title: "Alpha", status: "draft", views: 5 },
@@ -53,8 +53,8 @@ async function showList(options: RecordListOptions = {}) {
     return probe.list
   }
   const run = async (work: (list: RecordList) => void): Promise<void> => {
-    await act(async () => { work(now()) })
-    await flush()
+    await act(() => { work(now()) })
+    await settle()
   }
   return { ...shown, now, run }
 }
@@ -106,7 +106,7 @@ describe("useRecordList", () => {
     const { now, run, sent } = await showList({ pageSize: 2 })
     await run((l) => { l.setPage(1) })
     await run((l) => { l.setSearch("alpha") })
-    await advance(300)
+    await elapse(300)
     expect(ids(now())).toEqual(["1", "2"])
     expect(now().page).toBe(0)
     expect(now().count).toBe(3)
@@ -116,7 +116,7 @@ describe("useRecordList", () => {
   it("reads a search literally, so a percent sign or comma does not widen it", async () => {
     const { run, sent } = await showList()
     await run((l) => { l.setSearch("50%, _x") })
-    await advance(300)
+    await elapse(300)
     // The percent and underscore are escaped for LIKE, and each backslash again for the quoted value.
     const literal = String.raw`"%50\\%, \\_x%"`
     expect(last(sent).get("or")).toBe(`(title.ilike.${literal},body.ilike.${literal})`)
@@ -128,9 +128,9 @@ describe("useRecordList", () => {
     await run((l) => { l.setSearch("a") })
     await run((l) => { l.setSearch("al") })
     expect(now().search).toBe("al")
-    await advance(299)
+    await elapse(299)
     expect(sent.length).toBe(before)
-    await advance(1)
+    await elapse(1)
     expect(sent.length).toBe(before + 1)
     expect(last(sent).get("or")).toBe('(title.ilike."%al%",body.ilike."%al%")')
   })
@@ -152,14 +152,14 @@ describe("useRecordList", () => {
     }
     await show(<Probe />, { models: MODELS, rules: [older, rowsServer("posts", POSTS)] })
     const search = async (text: string): Promise<void> => {
-      await act(async () => { probe.list?.setSearch(text) })
-      await advance(300)
+      await act(() => { probe.list?.setSearch(text) })
+      await elapse(300)
     }
     await search("alp")
     await search("bra")
     expect(probe.list?.rows.map((r) => r["id"])).toEqual(["2"])
     release(Response.json([{ id: "1", title: "Alpha" }], { headers: { "Content-Range": "0-0/1" } }))
-    await flush()
+    await settle()
     expect(probe.list?.rows.map((r) => r["id"])).toEqual(["2"])
   })
 
@@ -194,7 +194,7 @@ describe("useRecordList", () => {
     await run((l) => { l.selection.toggle(l.rows[0] ?? {}) })
     expect(now().selection.selectedRows.map((r) => r["id"])).toEqual(["1"])
     await run((l) => { l.setSearch("alpha") })
-    await advance(300)
+    await elapse(300)
     expect(ids(now())).toContain("1")
     expect(now().selection.selectedRows).toEqual([])
   })
@@ -210,7 +210,7 @@ describe("useRecordList", () => {
     await show(<Probe />, { models, rules: [rowsServer("posts", rows)] })
     const list = probe.list
     if (list === null) throw new Error("the hook did not run")
-    await act(async () => { list.selection.toggle(rows[0] ?? {}) })
+    await act(() => { list.selection.toggle(rows[0] ?? {}) })
     expect(probe.list?.selection.selectedRows).toEqual([{ a: 1, b: 1 }])
   })
 
