@@ -30,6 +30,10 @@
     "./model-details": {
       "import": "./dist/model-details.js",
       "types": "./dist/model-details.d.ts"
+    },
+    "./record-checks": {
+      "import": "./dist/record-checks/index.js",
+      "types": "./dist/record-checks/index.d.ts"
     }
   },
   "scripts": {
