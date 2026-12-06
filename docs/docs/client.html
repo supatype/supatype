@@ -154,6 +154,7 @@
       <thead><tr><th scope="col">File</th><th scope="col">Holds</th></tr></thead>
       <tbody>
         <tr><td><code>supatype/generated/client.ts</code></td><td>The <code>createClient</code> to import, the table types, the columns that keep exact values and the models that keep drafts. It also re-exports <code>@supatype/client</code></td></tr>
+        <tr><td><code>supatype/generated/models.ts</code></td><td>Each model's labels, input types, required flags and list hints, as plain data, for ready-made forms and tables. Pass it to the provider: <code>&lt;SupatypeProvider client={client} models={models}&gt;</code></td></tr>
         <tr><td><code>supatype/generated/index.d.ts</code></td><td>Row, insert and update types for each table</td></tr>
         <tr><td><code>types/database.ts</code></td><td>The <code>Database</code> type, for code that wants the raw shapes</td></tr>
       </tbody>
