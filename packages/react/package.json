@@ -10,6 +10,10 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./auto": {
+      "import": "./dist/auto/index.js",
+      "types": "./dist/auto/index.d.ts"
     }
   },
   "scripts": {
