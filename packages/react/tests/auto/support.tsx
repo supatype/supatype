@@ -286,3 +286,16 @@ export const partOf = (el: Element | null): string | null => el?.getAttribute("d
 export async function editorsLoaded(): Promise<void> {
   await act(async () => { await editorsSettled() })
 }
+
+/** `answer` with the masked-fields header a server sends for a table whose columns carry a read restriction. */
+export function maskedBy(header: string, answer: Answer): Answer {
+  const named = async (reply: Response): Promise<Response> => {
+    const headers = new Headers(reply.headers)
+    headers.set("X-Supatype-Masked-Fields", header)
+    return new Response(await reply.text(), { status: reply.status, headers })
+  }
+  return (request, init) => {
+    const reply = answer(request, init)
+    return reply === null ? null : Promise.resolve(reply).then(named)
+  }
+}

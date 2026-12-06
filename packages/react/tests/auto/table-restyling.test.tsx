@@ -31,7 +31,7 @@ const MODELS = testModels(
 const SLOTS: Required<TableClassNames> = {
   toolbar: "slot-toolbar", search: "slot-search", filter: "slot-filter", bulk: "slot-bulk", action: "slot-action", table: "slot-table",
   head: "slot-head", header: "slot-header", headerButton: "slot-header-button", body: "slot-body", row: "slot-row", cell: "slot-cell",
-  checkbox: "slot-checkbox", empty: "slot-empty", pager: "slot-pager", error: "slot-error",
+  checkbox: "slot-checkbox", withheld: "slot-withheld", empty: "slot-empty", pager: "slot-pager", error: "slot-error",
 }
 
 const withClass = (scope: ParentNode, selector: string, name: string): HTMLElement[] =>
@@ -57,8 +57,8 @@ describe("the class names of a table", () => {
     for (const [name, tag] of Object.entries(expected)) {
       expect(withClass(container, tag, name).length, `${name} on a ${tag}`).toBeGreaterThan(0)
     }
-    // The empty and error slots have no element while rows are showing; their own tests below draw them.
-    for (const name of Object.values(SLOTS).filter((n) => n !== SLOTS.empty && n !== SLOTS.error)) expect(container.querySelector(`.${name}`), `.${name} is drawn`).not.toBeNull()
+    // The empty, error and withheld slots have no element while ordinary rows are showing; their own tests draw them.
+    for (const name of Object.values(SLOTS).filter((n) => n !== SLOTS.empty && n !== SLOTS.error && n !== SLOTS.withheld)) expect(container.querySelector(`.${name}`), `.${name} is drawn`).not.toBeNull()
     expect(navigation(container)?.classList.contains("slot-pager")).toBe(true)
   })
 
