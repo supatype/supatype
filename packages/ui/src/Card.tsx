@@ -1,5 +1,6 @@
 import React from "react"
 import { cn } from "./cn.js"
+import { tk } from "./tokens.js"
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   /** "none" for content that lays out its own padding. Default "md". */
@@ -12,7 +13,9 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       <div
         ref={ref}
         className={cn(
-          "rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900",
+          "rounded-xl border",
+          tk.borderBorder,
+          tk.bgCard,
           {
             "p-4": padding === "sm",
             "p-6": padding === "md",

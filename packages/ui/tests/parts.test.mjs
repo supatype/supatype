@@ -49,7 +49,7 @@ test("IconButton: a button named and titled by its label, holding the glyph", ()
 test("ButtonLink: an anchor with the given href and a button's face", () => {
   const out = html("ButtonLink", { href: "/go", variant: "primary", size: "xs", className: "extra" }, "Go")
   assert.match(out, /^<a[^>]*href="\/go"/)
-  assert.match(out, /class="[^"]*bg-purple-600[^"]*"/)
+  assert.match(out, /bg-\[color:var\(--st-primary,/)
   assert.match(out, /class="[^"]*text-\[0\.7rem\][^"]*"/)
   assert.match(out, /class="[^"]*extra[^"]*"/)
 })
@@ -57,7 +57,7 @@ test("ButtonLink: an anchor with the given href and a button's face", () => {
 test("TextLink: an anchor with href, a type=button button without", () => {
   assert.match(html("TextLink", { href: "/docs" }, "Docs"), /^<a[^>]*href="\/docs"/)
   assert.match(html("TextLink", {}, "Act"), /^<button[^>]*type="button"/)
-  assert.match(html("TextLink", { tone: "muted" }, "Act"), /class="[^"]*text-neutral-500[^"]*"/)
+  assert.match(html("TextLink", { tone: "muted" }, "Act"), /text-\[color:var\(--st-subtle-foreground,/)
 })
 
 test("ListButton: full-width option button, aria-current only while selected", () => {
@@ -96,8 +96,8 @@ test("Popover: an absolutely placed panel under its anchor", () => {
 
 test("DropZone: a dashed outline that lights while a file is dragged over it", () => {
   assert.match(html("DropZone", {}, "Drop"), /border-dashed/)
-  assert.doesNotMatch(html("DropZone", {}, "Drop"), /border-purple-500/)
-  assert.match(html("DropZone", { active: true }, "Drop"), /border-purple-500/)
+  assert.doesNotMatch(html("DropZone", {}, "Drop"), /border-\[color:var\(--st-ring,/)
+  assert.match(html("DropZone", { active: true }, "Drop"), /border-\[color:var\(--st-ring,/)
 })
 
 test("Avatar: initials in a circle, hidden from screen readers, sized by `size`", () => {
@@ -129,7 +129,7 @@ test("FileInput: a hidden file input that reports the chosen files, and none whe
 
 test("FieldFrame: one boxed control made of parts, lit while any part has focus", () => {
   const out = html("FieldFrame", { className: "extra" }, "parts")
-  assert.match(out, /class="[^"]*border[^"]*focus-within:border-purple-500[^"]*extra[^"]*"/)
+  assert.match(out, /class="[^"]*border[^"]*focus-within:border-\[color:var\(--st-ring,[^"]*extra[^"]*"/)
   assert.match(out, />parts<\/div>$/)
 })
 
@@ -166,12 +166,12 @@ test("Card: padding none draws no padding, for content that lays out its own", (
 })
 
 test("Badge gained info and outline variants", () => {
-  assert.match(html("Badge", { variant: "info" }, "x"), /bg-blue-100/)
+  assert.match(html("Badge", { variant: "info" }, "x"), /bg-\[color:var\(--st-info,/)
   assert.match(html("Badge", { variant: "outline" }, "x"), /bg-transparent/)
 })
 
 test("a disabled Input looks disabled, and aria-invalid alone turns the border red", () => {
   const out = html("Input", { disabled: true, "aria-invalid": true })
   assert.match(out, /disabled:cursor-not-allowed/)
-  assert.match(out, /aria-\[invalid=true\]:border-red-500/)
+  assert.match(out, /aria-\[invalid=true\]:border-\[color:var\(--st-destructive-text,/)
 })

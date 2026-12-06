@@ -2,6 +2,7 @@
 // (table, rowgroup, row, columnheader, cell). No data fetching, sorting or paging: compose them.
 import React from "react"
 import { cn } from "./cn.js"
+import { tk } from "./tokens.js"
 
 type TableTag = "table" | "thead" | "tbody" | "tr" | "th" | "td"
 
@@ -24,7 +25,7 @@ export const Table = tablePart<HTMLTableElement, TableProps>("table", "w-full te
 
 export const THead = tablePart<HTMLTableSectionElement, TableSectionProps>(
   "thead",
-  "border-b border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-800/40",
+  cn("border-b", tk.borderBorder, tk.bgTableHead),
   "THead",
 )
 
@@ -32,14 +33,14 @@ export const TBody = tablePart<HTMLTableSectionElement, TableSectionProps>("tbod
 
 export const Tr = tablePart<HTMLTableRowElement, TrProps>(
   "tr",
-  "border-b border-neutral-200 last:border-0 dark:border-neutral-800",
+  cn("border-b last:border-0", tk.borderBorder),
   "Tr",
 )
 
 export const Th = tablePart<HTMLTableCellElement, ThProps>(
   "th",
-  "whitespace-nowrap px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400",
+  cn("whitespace-nowrap px-3 py-2 text-left text-xs font-medium uppercase tracking-wider", tk.textSubtleForeground),
   "Th",
 )
 
-export const Td = tablePart<HTMLTableCellElement, TdProps>("td", "px-3 py-2 text-neutral-900 dark:text-neutral-100", "Td")
+export const Td = tablePart<HTMLTableCellElement, TdProps>("td", cn("px-3 py-2", tk.textForeground), "Td")

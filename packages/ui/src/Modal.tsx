@@ -1,5 +1,6 @@
 import React from "react"
 import { cn } from "./cn.js"
+import { tk } from "./tokens.js"
 import { Card } from "./Card.js"
 import { useEscapeKey } from "./useEscapeKey.js"
 
@@ -17,7 +18,7 @@ export function Modal({ label, onClose, className, children, ...props }: ModalPr
   useEscapeKey(onClose)
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+      className={cn("fixed inset-0 z-50 flex items-center justify-center px-4", tk.bgOverlay)}
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       <Card

@@ -1,5 +1,6 @@
 import React from "react"
 import { cn } from "./cn.js"
+import { tk } from "./tokens.js"
 import { FIELD_COLORS } from "./field.js"
 
 /**
@@ -14,7 +15,9 @@ export const FieldFrame = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
       className={cn(
         "flex w-full min-w-0 items-center gap-2 rounded-lg border px-3 py-1 text-sm transition-colors",
         FIELD_COLORS,
-        "focus-within:border-purple-500 focus-within:ring-1 focus-within:ring-purple-500",
+        "focus-within:ring-1",
+        tk.focusWithinBorderRing,
+        tk.focusWithinRingRing,
         className,
       )}
       {...props}

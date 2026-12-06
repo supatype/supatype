@@ -63,3 +63,19 @@ test("no file under src joins classes with clsx directly: cn is the one way", as
   const users = readdirSync(src).filter((f) => f !== "cn.ts" && /from\s+["']clsx["']/.test(readFileSync(join(src, f), "utf8")))
   assert.deepEqual(users, [])
 })
+
+test("token colour classes merge: a caller's colour replaces the token's, and a size or width is left alone", () => {
+  const td = onElementWith("Td", { className: "text-red-500" }, "text-red-500", "x")
+  assert.ok(!td.some((c) => c.startsWith("text-[color:")), td.join(" "))
+  const sized = onElementWith("Td", { className: "text-xs" }, "text-xs", "x")
+  assert.ok(sized.some((c) => c.startsWith("text-[color:var(--st-foreground,")), sized.join(" "))
+  const input = onElementWith("Input", { className: "border-red-500" }, "border-red-500")
+  assert.ok(!input.some((c) => c.startsWith("border-[color:var(--st-input,")), input.join(" "))
+  assert.ok(input.includes("border"), input.join(" "))
+})
+
+test("token colour classes merge under a variant: a caller's hover:bg replaces the token's hover fill", () => {
+  const list = onElementWith("Button", { variant: "primary", className: "hover:bg-red-700" }, "hover:bg-red-700", "x")
+  assert.ok(!list.some((c) => c.startsWith("hover:bg-[color:")), list.join(" "))
+  assert.ok(list.some((c) => c.startsWith("bg-[color:var(--st-primary,")), list.join(" "))
+})
