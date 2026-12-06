@@ -15,6 +15,14 @@ export interface LazyEditor<T> {
   useEditor: () => { editor: T | null }
 }
 
+/** Every load an input has started, so a test can wait for them instead of for the clock. */
+const started = new Set<Promise<void>>()
+
+/** Settles when every editor load started so far has finished, whether it loaded or failed. */
+export async function editorsSettled(): Promise<void> {
+  await Promise.all(Array.from(started))
+}
+
 /** Said once per input kind for the life of the page, so a form with ten code fields says it once. */
 const said = new Set<string>()
 
@@ -42,6 +50,7 @@ export function lazyEditor<T>(load: () => Promise<T>, needs: EditorNeeds): LazyE
       (editor) => { loaded = editor },
       (cause: unknown) => { failed = true; reportMissingEditor(needs, cause) },
     )
+    started.add(pending)
     return pending
   }
 

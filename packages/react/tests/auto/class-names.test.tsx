@@ -3,9 +3,9 @@ import React from "react"
 import { beforeAll, describe, expect, it } from "vitest"
 import { FieldInput } from "../../src/auto/inputs/FieldInput.js"
 import type { InputClassNames } from "../../src/auto/inputs/contract.js"
-import { INPUT_CASES, editorReady, elementOfCase, rows } from "./all-inputs.js"
+import { INPUT_CASES, elementOfCase, rows } from "./all-inputs.js"
 import { HasManyInput } from "../../src/auto/inputs/HasManyInput.js"
-import { advance, click, elementOf, inputProps, isolateEachTest, refusal, showInput, testField, until } from "./support.js"
+import { advance, click, elementOf, inputProps, isolateEachTest, refusal, showInput, testField, editorsLoaded } from "./support.js"
 
 /**
  * Every input takes a `className` for its outermost element and `classNames` for what is inside,
@@ -55,7 +55,7 @@ describe("the class names of an input", () => {
       ...(c.models !== undefined && { models: c.models }),
       rules: [rows],
     })
-    await until(() => editorReady(container, c))
+    await editorsLoaded()
     if (c.name === "RelationInput") {
       await click(elementOf(container, "[role=combobox]", HTMLElement))
       await advance(50)

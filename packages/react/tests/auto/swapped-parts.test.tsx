@@ -5,8 +5,8 @@ import { InputPartsProvider } from "../../src/auto/inputs/parts.js"
 import { FileFieldInput } from "../../src/auto/inputs/FileFieldInput.js"
 import { RelationInput } from "../../src/auto/inputs/RelationInput.js"
 import { FieldInput } from "../../src/auto/inputs/FieldInput.js"
-import { INPUT_CASES, editorReady, elementOfCase, rows, type InputCase } from "./all-inputs.js"
-import { act, advance, click, isolateEachTest, showInput, until } from "./support.js"
+import { INPUT_CASES, elementOfCase, rows, type InputCase } from "./all-inputs.js"
+import { act, advance, click, isolateEachTest, showInput, editorsLoaded } from "./support.js"
 import { probeParts } from "./probe-parts.js"
 
 /**
@@ -42,7 +42,7 @@ describe("an input drawn with another set of parts", () => {
       ...(c.models !== undefined && { models: c.models }),
       rules: [rows],
     })
-    await until(() => editorReady(container, c))
+    await editorsLoaded()
     const drawn = new Set(Array.from(container.querySelectorAll("[data-swapped]"), (el) => el.getAttribute("data-swapped")))
     for (const part of c.parts) expect(drawn, `${part} was drawn by ${c.name}`).toContain(part)
     expect(Array.from(container.querySelectorAll(NATIVE_CONTROLS), (el) => el.tagName)).toEqual([])

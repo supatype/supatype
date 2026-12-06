@@ -69,10 +69,3 @@ export const rows: Answer = ({ url }) => {
   if (url.pathname.endsWith("/rest/v1/post")) return Response.json([{ id: "p1", title: "Welcome" }])
   return null
 }
-
-/** What an editor's input draws once it has loaded: the element that tells the test to go on. */
-export function editorReady(container: HTMLElement, c: InputCase): boolean {
-  if (c.editor === "codemirror") return container.querySelector(".cm-editor") !== null
-  if (c.editor === "lexical") return container.querySelector("[contenteditable]") !== null
-  return true
-}

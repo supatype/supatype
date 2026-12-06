@@ -6,6 +6,7 @@ import type { ModelDetails, ModelDetailsDocument, ModelFieldDetails } from "@sup
 import { SupatypeProvider } from "../../src/context.js"
 import type { FieldInputProps } from "../../src/auto/inputs/contract.js"
 import { InputPartsProvider, type InputParts } from "../../src/auto/inputs/parts.js"
+import { editorsSettled } from "../../src/auto/inputs/editors/lazy.js"
 import { markedParts } from "./marked-parts.js"
 
 /** Builders the input suites share, so a test states only what it is about. */
@@ -274,10 +275,7 @@ export function inputProps(config: ModelFieldDetails, value: unknown = null, ove
 /** The `data-part` an element carries, or null. */
 export const partOf = (el: Element | null): string | null => el?.getAttribute("data-part") ?? null
 
-/** Gives work that runs outside the virtual clock (a dynamic import) real time to finish, until `done` holds or `ms` pass. */
-export async function until(done: () => boolean, ms = 8000): Promise<void> {
-  const end = Date.now() + ms
-  while (!done() && Date.now() < end) {
-    await act(async () => { await new Promise<void>((resolve) => { setImmediate(resolve) }) })
-  }
+/** Waits for every editor an input started loading (CodeMirror, Lexical), and for the draw that follows. A load that fails settles too. */
+export async function editorsLoaded(): Promise<void> {
+  await act(async () => { await editorsSettled() })
 }

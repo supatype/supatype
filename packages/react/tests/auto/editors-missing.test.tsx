@@ -5,7 +5,7 @@ import { CodeInput } from "../../src/auto/inputs/CodeInput.js"
 import { JsonInput } from "../../src/auto/inputs/JsonInput.js"
 import { RichTextInput } from "../../src/auto/inputs/RichTextInput.js"
 import { XmlInput } from "../../src/auto/inputs/XmlInput.js"
-import { act, elementOf, inputProps, isolateEachTest, partOf, showInput, testField, type, until } from "./support.js"
+import { act, elementOf, inputProps, isolateEachTest, partOf, showInput, testField, type, editorsLoaded } from "./support.js"
 
 /**
  * Without CodeMirror or Lexical installed the four editor inputs still work as plain text boxes,
@@ -33,7 +33,7 @@ describe("the code, JSON and XML inputs without CodeMirror", () => {
         <CodeInput {...inputProps(testField({ name: "c", widget: "code" }), { lang: "sql", source: "select 1" })} />
       </>,
     )
-    await until(() => installLines(warn, "CodeMirror").length > 0)
+    await editorsLoaded()
     const boxes = Array.from(container.querySelectorAll("textarea"))
     expect(boxes.map((b) => b.value)).toEqual([JSON.stringify({ a: 1 }, null, 2), "<a/>", "select 1"])
     expect(boxes.map(partOf)).toEqual(["Textarea", "Textarea", "Textarea"])
@@ -60,7 +60,7 @@ describe("the rich text input without Lexical", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
     const p = inputProps(testField({ name: "abstract", widget: "richtext" }), SAVED)
     const { container } = await showInput(<RichTextInput {...p} />)
-    await until(() => installLines(warn, "Lexical").length > 0)
+    await editorsLoaded()
     const box = elementOf(container, "textarea", HTMLTextAreaElement)
     expect(box.value).toBe("Saved words")
     expect(container.querySelector("[contenteditable]")).toBeNull()

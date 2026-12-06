@@ -5,8 +5,8 @@ import { RelationInput } from "../../src/auto/inputs/RelationInput.js"
 import { HasManyInput } from "../../src/auto/inputs/HasManyInput.js"
 import { FileFieldInput } from "../../src/auto/inputs/FileFieldInput.js"
 import { ImageInput } from "../../src/auto/inputs/ImageInput.js"
-import { INPUT_CASES, editorReady, elementOfCase, rows } from "./all-inputs.js"
-import { USER_TOKEN, advance, button, choose, click, elementOf, inputProps, isolateEachTest, refusal, settle, showInput, testField, testModel, testModels, until, type Answer, type Sent } from "./support.js"
+import { INPUT_CASES, elementOfCase, rows } from "./all-inputs.js"
+import { USER_TOKEN, advance, button, choose, click, elementOf, inputProps, isolateEachTest, refusal, settle, showInput, testField, testModel, testModels, editorsLoaded, type Answer, type Sent } from "./support.js"
 
 /**
  * The inputs that read or write through the API do it as the person signed in, with the access
@@ -43,7 +43,7 @@ describe("each input, signed in with narrow access", () => {
       ...(c.models !== undefined && { models: c.models }),
       rules: [onlyThisPerson, rows, storage],
     })
-    await until(() => editorReady(container, c))
+    await editorsLoaded()
     await advance(50)
     const wrongPerson = sent.filter((r) => r.authorization !== BEARER)
     expect(wrongPerson).toEqual([])
