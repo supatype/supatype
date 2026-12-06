@@ -134,18 +134,34 @@ describe("cellText", () => {
     expect(cellText(field({ name: "ok", widget: "boolean" }), false).text).toBe("No")
   })
 
-  it("marks a stored file or image", () => {
+  it("marks a stored image, and names a stored file by its file name, not as an image", () => {
     expect(cellText(field({ name: "cover", widget: "image" }), { path: "a/b.png" })).toEqual({ text: "[Image]", tone: "accent" })
+    expect(cellText(field({ name: "doc", widget: "file" }), { path: "reports/q3/summary.pdf" })).toEqual({ text: "summary.pdf", tone: "accent", title: "reports/q3/summary.pdf" })
   })
 
-  it("writes a date as the reader's locale does, quietly", () => {
-    const stored = "2026-03-04T10:00:00Z"
-    expect(cellText(field({ name: "at", widget: "datetime" }), stored)).toEqual({ text: new Date(stored).toLocaleDateString(), tone: "muted" })
+  it("writes a date as the reader's locale does, quietly, and a date and time with the time", () => {
+    const stored = "2026-03-04T15:45:00Z"
+    expect(cellText(field({ name: "on", widget: "date" }), stored)).toEqual({ text: new Date(stored).toLocaleDateString(), tone: "muted" })
+    const withTime = cellText(field({ name: "at", widget: "datetime" }), stored)
+    expect(withTime).toEqual({ text: new Date(stored).toLocaleString(), tone: "muted" })
+    expect(withTime.text).not.toBe(new Date(stored).toLocaleDateString())
+  })
+
+  it("leaves a date that is not one as it was stored", () => {
+    expect(cellText(field({ name: "at", widget: "datetime" }), "next tuesday").text).toBe("next tuesday")
+  })
+
+  it("shows the words of rich text, a paragraph after a space", () => {
+    const doc = { root: { type: "root", children: [
+      { type: "paragraph", children: [{ type: "text", text: "Hello" }] },
+      { type: "paragraph", children: [{ type: "text", text: "world" }] },
+    ] } }
+    expect(cellText(field({ name: "body", widget: "richtext" }), doc).text).toBe("Hello world")
   })
 
   it("writes an object as JSON and cuts long text at 100 characters", () => {
     expect(cellText(field({ name: "meta", widget: "json" }), { a: 1 }).text).toBe('{"a":1}')
-    expect(cellText(field({ name: "body" }), "x".repeat(150)).text).toBe(`${"x".repeat(100)}...`)
+    expect(cellText(field({ name: "body" }), "x".repeat(150)).text).toBe(`${"x".repeat(99)}…`)
     expect(cellText(field({ name: "n", widget: "number" }), 0).text).toBe("0")
   })
 })
@@ -170,7 +186,7 @@ describe("a list cell next to the relation preview", () => {
     const rich = field({ name: "body", widget: "richtext" })
     const doc = { root: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", text: "Hello" }] }] } }
     expect(previewText(rich, doc)).toBe("Hello")
-    expect(cellText(rich, doc).text.startsWith(`{"root":`)).toBe(true)
+    expect(cellText(rich, doc).text).toBe("Hello")
     expect(previewText(same, ["a", "b"])).toBe("a, b")
     expect(cellText(same, ["a", "b"]).text).toBe('["a","b"]')
     expect(previewText(same, { url: "https://x.test/a.png" })).toBe("https://x.test/a.png")

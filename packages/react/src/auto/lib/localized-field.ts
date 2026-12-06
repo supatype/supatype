@@ -1,5 +1,6 @@
 import { isJsonObject } from "./json.js"
 import { lexicalText } from "./rich-text-plain.js"
+import { truncate } from "./truncate.js"
 
 /** Resolve a localized value for editing, current locale only, no fallback. */
 export function getLocalizedEditValue(
@@ -38,10 +39,6 @@ function valueToPlaceholderText(value: unknown): string {
 
 const PLACEHOLDER_MAX_LEN = 200
 
-function truncatePlaceholder(text: string): string {
-  if (text.length <= PLACEHOLDER_MAX_LEN) return text
-  return `${text.slice(0, PLACEHOLDER_MAX_LEN)}…`
-}
 
 /**
  * Default-locale text shown as a placeholder when the active locale has no translation.
@@ -60,7 +57,7 @@ export function getLocalizedFallbackPlaceholder(
   if (isEmptyLocalizedValue(fallback)) return undefined
   const text = valueToPlaceholderText(fallback)
   if (!text) return undefined
-  return truncatePlaceholder(text)
+  return truncate(text, PLACEHOLDER_MAX_LEN)
 }
 
 /** Merge a locale-specific value into a localized column or sub-field. */

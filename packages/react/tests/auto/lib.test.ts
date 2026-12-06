@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest"
+import { truncate } from "../../src/auto/lib/truncate.js"
+import { yesNo } from "../../src/auto/lib/yes-no.js"
 import { containsPattern, likeLiteral } from "../../src/auto/lib/search-pattern.js"
 import { messageOf, stringOf, textOf } from "../../src/auto/lib/text.js"
 import { readScalarFromRecord } from "../../src/auto/lib/read-record-scalar.js"
@@ -86,5 +88,28 @@ describe("a value read as text", () => {
   it("messageOf gives an error's own words, and the fallback for anything else", () => {
     expect(messageOf(new Error("refused"), "failed")).toBe("refused")
     expect(messageOf("odd", "failed")).toBe("failed")
+  })
+})
+
+describe("truncate", () => {
+  it("leaves text that fits, and cuts text that does not to the length with one ellipsis", () => {
+    expect(truncate("short", 10)).toBe("short")
+    expect(truncate("exactly ten", 11)).toBe("exactly ten")
+    expect(truncate("abcdefghijkl", 10)).toBe("abcdefghi…")
+    expect(truncate("abcdefghijkl", 10)).toHaveLength(10)
+  })
+
+  it("does not leave a space before the ellipsis", () => {
+    expect(truncate("one two three", 8)).toBe("one two…")
+  })
+
+  it("cuts nothing when there is no limit", () => {
+    expect(truncate("anything at all", 0)).toBe("anything at all")
+  })
+})
+
+describe("yesNo", () => {
+  it("says Yes for true and No for false", () => {
+    expect([yesNo(true), yesNo(false)]).toEqual(["Yes", "No"])
   })
 })

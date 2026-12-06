@@ -6,11 +6,11 @@ import { applyComputedTemplate, fieldNamesInComputedTemplate } from "../lib/prev
 import { DerivedRow } from "./field-parts.js"
 import { useDerivedField } from "./hooks/use-derived-field.js"
 import { textOf } from "../lib/text.js"
+import { truncate } from "../lib/truncate.js"
 
 function truncatePreview(joined: string, maxLen: number): string {
   const trimmed = joined.replace(/\s+/g, " ").trim()
-  if (trimmed.length <= maxLen) return trimmed
-  return trimmed.slice(0, Math.max(0, maxLen - 1)).trimEnd() + "…"
+  return truncate(trimmed, maxLen)
 }
 
 /** What a derived text field is made from, read from its options. */

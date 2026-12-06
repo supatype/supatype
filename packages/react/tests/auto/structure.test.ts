@@ -62,6 +62,18 @@ describe("the inputs' imports", () => {
     expect(offenders).toEqual([])
   })
 
+  it("write Yes and No from one place, so a cell, a preview and a filter say the same words", () => {
+    const offenders = FILES.filter((file) => /"Yes"/.test(readFileSync(file, "utf8"))).map((f) => relative(ROOT, f).replaceAll("\\", "/"))
+    expect(offenders).toEqual(["lib/yes-no.ts"])
+  })
+
+  it("cut long text with one helper, so every cut ends in the same ellipsis", () => {
+    const cuts = /\.slice\([^)]*\)[^`\n]*\}…|\.slice\([^)]*\)[^\n]*\+ "…"/
+    const offenders = FILES.filter((file) => cuts.test(readFileSync(file, "utf8"))).map((f) => relative(ROOT, f).replaceAll("\\", "/"))
+    // relation-data cuts an id to its first characters, which is a different thing from cutting text to a length.
+    expect(offenders).toEqual(["lib/relation-data.ts", "lib/truncate.ts"])
+  })
+
   it("say why something was refused through one error message, so every refusal reads and is announced alike", () => {
     const offenders = FILES.filter((file) => /role="alert"/.test(readFileSync(file, "utf8")))
     expect(offenders.map((f) => relative(ROOT, f).replaceAll("\\", "/"))).toEqual(["field-error.tsx"])

@@ -3,6 +3,7 @@
 import React from "react"
 import type { ModelFieldDetails } from "@supatype/common/model-details"
 import type { TableClassNames } from "./classnames.js"
+import { yesNo } from "../lib/yes-no.js"
 import { modelWords } from "./model-words.js"
 import { cn, useAutoParts } from "../parts.js"
 import type { TableAction } from "./use-bulk-action.js"
@@ -31,7 +32,7 @@ export function SearchBox({ list, classNames }: ListSlots): React.ReactElement {
 
 /** The values a filter on this field offers, or null when the field has no fixed set to pick from. */
 function filterChoices(field: ModelFieldDetails): { value: string; label: string }[] | null {
-  if (field.widget === "boolean") return [{ value: "true", label: "Yes" }, { value: "false", label: "No" }]
+  if (field.widget === "boolean") return [{ value: "true", label: yesNo(true) }, { value: "false", label: yesNo(false) }]
   if (field.widget === "select") return (field.options?.values ?? []).map((value) => ({ value, label: value }))
   return null
 }
