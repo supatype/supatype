@@ -1,3 +1,5 @@
+import { type FieldInputProps, inputId, invalidProps } from "../contract.js"
+
 /** The languages the code editors highlight. A name outside this list is plain text. */
 export type CodeLanguage = "json" | "xml" | "sql" | "html"
 
@@ -16,6 +18,12 @@ export interface CodeEditorProps {
   className?: string | undefined
   invalid?: boolean | undefined
   describedBy?: string | undefined
+}
+
+/** What the code, JSON and XML inputs give their editor alike: its id, name, access, and how a refused value is announced. */
+export function editorFieldProps(props: Pick<FieldInputProps, "config" | "readOnly" | "error" | "classNames">): Pick<CodeEditorProps, "id" | "label" | "readOnly" | "className" | "invalid" | "describedBy"> {
+  const { config, readOnly, classNames } = props
+  return { id: inputId(config), label: config.label, readOnly, className: classNames?.control, invalid: props.error !== undefined, describedBy: invalidProps(props)["aria-describedby"] }
 }
 
 /** The language the code input highlights for a stored `lang`, case ignored. */

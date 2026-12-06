@@ -1,7 +1,8 @@
 import React, { useState, useCallback } from "react"
-import { type FieldInputProps, errorId, inputId, invalidProps } from "./contract.js"
+import { type FieldInputProps, errorId } from "./contract.js"
 import { cn } from "./style.js"
 import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
+import { editorFieldProps } from "./editors/types.js"
 import { FieldError, Root } from "./field-parts.js"
 import { messageOf } from "./lib/text.js"
 
@@ -33,22 +34,20 @@ function useJsonBlur(onChange: (value: unknown) => void): { parseError: string |
 
 /** JSON edited as text, read when the editor leaves it; text that is not JSON is refused, not saved. */
 export function JsonInput(props: FieldInputProps): React.ReactElement {
-  const { config, value, onChange, readOnly, className, classNames } = props
+  const { config, value, onChange, className, classNames } = props
   const { parseError, handleBlur } = useJsonBlur(onChange)
+  const field = editorFieldProps(props)
   const initialText = value !== null && value !== undefined ? JSON.stringify(value, null, 2) : ""
 
   return (
     <Root className={className} base="flex flex-col">
       <CodeEditorSlot
-        id={inputId(config)}
-        label={config.label}
+        {...field}
         value={initialText}
         language="json"
-        readOnly={readOnly}
         onBlur={handleBlur}
-        className={classNames?.control}
         invalid={parseError !== null || props.error !== undefined}
-        describedBy={parseError !== null ? errorId(config) : invalidProps(props)["aria-describedby"]}
+        describedBy={parseError !== null ? errorId(config) : field.describedBy}
       />
       {parseError && <FieldError id={errorId(config)} className={classNames?.error}>{parseError}</FieldError>}
     </Root>

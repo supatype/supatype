@@ -41,6 +41,30 @@ export function RefillButton({ label, onRefill, className }: { label: string; on
   )
 }
 
+/** What a derived field shows beside its box: the text so far, its length limit, and how to refill it. */
+export interface DerivedRowProps {
+  className: string | undefined
+  classNames: { button?: string | undefined; hint?: string | undefined } | undefined
+  readOnly: boolean
+  text: string
+  max: number | undefined
+  refill: { label: string; onRefill: () => void }
+  children: React.ReactNode
+}
+
+/** The row a slug or derived text field is: its box, the refill button beside it, and the length count under it. */
+export function DerivedRow({ className, classNames, readOnly, text, max, refill, children }: DerivedRowProps): React.ReactElement {
+  return (
+    <Root className={className}>
+      <div className="flex w-full items-center gap-2">
+        <div className="min-w-0 flex-1">{children}</div>
+        {!readOnly && <RefillButton label={refill.label} onRefill={refill.onRefill} className={classNames?.button} />}
+      </div>
+      {max !== undefined && max > 0 && <CharCount length={text.length} max={max} className={classNames?.hint} />}
+    </Root>
+  )
+}
+
 /**
  * The outermost element of an input. `className` always lands here, so an app styles an input's
  * box from outside it; `base` is the input's own layout.

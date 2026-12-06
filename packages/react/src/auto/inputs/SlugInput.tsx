@@ -3,7 +3,7 @@ import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { slugifyInput } from "./lib/slugify.js"
 import { readScalarFromRecord } from "./lib/read-record-scalar.js"
-import { CharCount, RefillButton, Root } from "./field-parts.js"
+import { DerivedRow } from "./field-parts.js"
 import { useDerivedField } from "./hooks/use-derived-field.js"
 import { textOf } from "./lib/text.js"
 
@@ -17,19 +17,13 @@ export function SlugInput(props: FieldInputProps): React.ReactElement {
   const slug = useDerivedField(slugifyInput(readScalarFromRecord(record, fromField, currentLocale, defaultLocale)), props)
 
   return (
-    <Root className={className}>
-      <div className="flex w-full items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <Input
-            id={inputId(config)} type="text" className={classNames?.control} value={text} autoComplete="off"
-            onChange={(e) => { slug.type(e.target.value) }}
-            readOnly={readOnly} required={config.required} maxLength={maxLength}
-            {...invalidProps(props)}
-          />
-        </div>
-        {!readOnly ? <RefillButton label={`Regenerate slug from ${fromField}`} onRefill={slug.refill} className={classNames?.button} /> : null}
-      </div>
-      {maxLength ? <CharCount length={text.length} max={maxLength} className={classNames?.hint} /> : null}
-    </Root>
+    <DerivedRow className={className} classNames={classNames} readOnly={readOnly} text={text} max={maxLength} refill={{ label: `Regenerate slug from ${fromField}`, onRefill: slug.refill }}>
+      <Input
+        id={inputId(config)} type="text" className={classNames?.control} value={text} autoComplete="off"
+        onChange={(e) => { slug.type(e.target.value) }}
+        readOnly={readOnly} required={config.required} maxLength={maxLength}
+        {...invalidProps(props)}
+      />
+    </DerivedRow>
   )
 }
