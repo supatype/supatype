@@ -503,9 +503,26 @@ export interface DraftEdit extends DraftCreate {
   readonly publish: boolean
 }
 
+/**
+ * What an upsert takes beyond its rows.
+ *
+ * `onConflict` names the columns of the unique constraint a conflict is resolved on, instead of the
+ * primary key, and is typed against the model's own fields so a misspelt column does not compile.
+ */
+export interface UpsertOptions<TRow> {
+  onConflict?: (keyof TRow & string) | readonly (keyof TRow & string)[] | undefined
+}
+
+/** The conflict columns as a list, whether the caller named one or several. */
+export function conflictColumns(onConflict: string | readonly string[]): readonly string[] {
+  return typeof onConflict === "string" ? [onConflict] : onConflict
+}
+
 /** How a write is made beyond its method and body. */
 export interface MutationOptions {
   upsert?: boolean | undefined
+  /** The columns of the unique constraint an upsert resolves a conflict on, sent as `on_conflict`. */
+  onConflict?: readonly string[] | undefined
   /** Create the records through `create_record` or `create_records`, for an insert on a drafts model. */
   createThrough?: DraftCreate | undefined
   /** Save a draft of each matched record through `save_drafts`, for an update on a drafts model. */
@@ -589,6 +606,7 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
     this.refusal = opts?.refusal
 
     if (opts?.upsert === true) this.prefer("resolution=merge-duplicates")
+    if (opts?.onConflict !== undefined && opts.onConflict.length > 0) this.params.set("on_conflict", opts.onConflict.join(","))
   }
 
   private prefer(preference: string): void {

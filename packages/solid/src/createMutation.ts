@@ -10,7 +10,7 @@ export type { MutationOperation }
  * `filter`: equality filters for an update or delete. `select`: return the written rows, `true` for
  * every column or the columns as `.select()` takes them; without it `data` is null.
  */
-export type MutationOptions = Pick<MutationRequest, "filter" | "select">
+export type MutationOptions = Pick<MutationRequest, "filter" | "select" | "onConflict">
 
 export interface MutationResult<TRow> {
   mutate: (
