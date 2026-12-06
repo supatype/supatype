@@ -1,7 +1,6 @@
 // @supatype/ui: Shared component library
 
 export { cn } from "./cn.js"
-export { tk } from "./tokens.js"
 
 export { Button, buttonClass } from "./Button.js"
 export type { ButtonLook, ButtonProps, ButtonSize, ButtonVariant } from "./Button.js"
@@ -37,6 +36,7 @@ export { Table, THead, TBody, Tr, Th, Td } from "./Table.js"
 export type { TableProps, TableSectionProps, TrProps, ThProps, TdProps } from "./Table.js"
 
 export { FieldFrame } from "./FieldFrame.js"
+export type { FieldFrameProps } from "./FieldFrame.js"
 
 export { FileInput } from "./FileInput.js"
 export type { FileInputProps } from "./FileInput.js"
@@ -45,6 +45,18 @@ export { Card } from "./Card.js"
 export type { CardProps } from "./Card.js"
 
 export { Popover } from "./Popover.js"
+export type { PopoverProps } from "./Popover.js"
+
+export { Text } from "./Text.js"
+export type { TextProps, TextTone } from "./Text.js"
+
+export { Label } from "./Label.js"
+export type { LabelProps } from "./Label.js"
+
+export { Image } from "./Image.js"
+
+export { Surface } from "./Surface.js"
+export type { SurfaceEdge, SurfaceProps, SurfaceTone } from "./Surface.js"
 
 export { DropZone } from "./DropZone.js"
 export type { DropZoneProps } from "./DropZone.js"
