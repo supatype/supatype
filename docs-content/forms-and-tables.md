@@ -145,7 +145,7 @@ export function BulkDelete() {
 
 <h3 id="live">Live, search and filters</h3>
 
-`live` reads the rows again, once changes stop coming, when the server reports a change to the table. The search box reads the model's text search fields and waits until typing pauses. A filter control appears for each field the model marks filterable that has a fixed set of values (select and boolean fields). Filters are equality only.
+`live` reads the rows again, once changes stop coming, when the server reports a change to the table, which is how it shows a change made by someone else. A save made through a form in the same app reaches every table of that model without it. The search box reads the model's text search fields and waits until typing pauses. A filter control appears for each field the model marks filterable that has a fixed set of values (select and boolean fields). Filters are equality only.
 
 ```tsx title="src/LivePosts.tsx"
 import { AutoTable } from "@supatype/react/auto"

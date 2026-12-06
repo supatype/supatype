@@ -1,18 +1,12 @@
 // The two-line proof, run inside a project made by `supatype init`, with @supatype/react installed
 // from the packed build. Renders <AutoTable model="post" /> and <AutoForm model="post" /> and
 // nothing else, against the live stack, in jsdom: the rows are listed, a record is created through
-// the form, and a table drawn afterwards lists it. `tests/integration/scripts/auto-parts-e2e.sh`
+// the form, and both the table already drawn and one drawn afterwards list it. `tests/integration/scripts/auto-parts-e2e.sh`
 // copies this file into the project and runs it there, so its imports resolve from the project.
 //
 // Environment: SUPATYPE_URL (the gateway), ANON_KEY, and the titles of the rows already in `post`
 // (SEEDED_TITLES, comma separated).
-import { createElement as h, act } from "react"
-import { createRoot } from "react-dom/client"
 import { JSDOM } from "jsdom"
-import { createClient } from "@supatype/client"
-import { SupatypeProvider } from "@supatype/react"
-import { AutoForm, AutoTable } from "@supatype/react/auto"
-import { models } from "./models.mjs"
 
 const dom = new JSDOM("<!doctype html><div id=root></div>", { url: "http://localhost/" })
 for (const key of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "Event", "MouseEvent", "MutationObserver", "getComputedStyle"]) {
@@ -20,6 +14,16 @@ for (const key of ["window", "document", "HTMLElement", "HTMLInputElement", "Nod
 }
 Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true })
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+// Everything that touches the page is imported after the globals above exist. React DOM reads
+// whether there is a document once, when it is first imported, and without one it does not hear
+// `input` events, so a field typed into would never reach the form.
+const { createElement: h, act } = await import("react")
+const { createRoot } = await import("react-dom/client")
+const { createClient } = await import("@supatype/client")
+const { SupatypeProvider } = await import("@supatype/react")
+const { AutoForm, AutoTable } = await import("@supatype/react/auto")
+const { models } = await import("./models.mjs")
 
 const client = createClient({ url: required("SUPATYPE_URL"), anonKey: required("ANON_KEY") })
 const seeded = required("SEEDED_TITLES").split(",")
@@ -78,17 +82,21 @@ async function main() {
   console.log(`listed: ${seeded.join(", ")}`)
 
   await typeInto(await waitFor("the title input", () => field("title")), created)
+  if (field("title")?.value !== created) throw new Error("the title box does not hold what was typed")
   await submitForm()
   // A saved new record resets the form and a refused one does not, so a timeout here means the
   // save was refused or never sent, and the message carries the page, refusal included.
   await waitFor("the form to reset after the save", () => (field("title")?.value === "" ? true : null))
   console.log("created through the form")
+  // The table drawn beside the form lists the record without being told to: no live connection is set.
+  await waitFor("the new row on the table already drawn", () => (text().includes(created) ? true : null))
+  console.log("the table already drawn lists it")
 
   await act(async () => { first.unmount() })
   dom.window.document.body.innerHTML = "<div id=root></div>"
   const second = await mount(false)
-  await waitFor("the new row", () => (text().includes(created) ? true : null))
-  console.log("the new row is listed")
+  await waitFor("the new row on a table drawn afterwards", () => (text().includes(created) ? true : null))
+  console.log("a table drawn afterwards lists it")
   await act(async () => { second.unmount() })
 }
 
