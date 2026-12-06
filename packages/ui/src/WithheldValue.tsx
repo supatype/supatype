@@ -23,7 +23,7 @@ const PADLOCK = "\u{1F512}"
 /** A padlock in place of a value a field access rule kept from the reader. Shared by a table cell and a form. */
 export function WithheldValue({ access, className, ...props }: WithheldValueProps): React.ReactElement {
   return (
-    <span className={cn(tk.textMutedForeground, className)} title={WORDS[access]} aria-label={WORDS[access]} {...props}>
+    <span role="img" className={cn(tk.textMutedForeground, className)} title={WORDS[access]} aria-label={WORDS[access]} {...props}>
       {access === "unknown" ? `${PADLOCK}?` : PADLOCK}
     </span>
   )

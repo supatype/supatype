@@ -288,6 +288,7 @@ test("WithheldValue: a padlock for a value a field rule kept back, certain or hi
   const hidden = html("WithheldValue", { access: "hidden" })
   assert.match(hidden, /aria-label="Hidden by a field access rule"/)
   assert.match(hidden, /title="Hidden by a field access rule"/)
+  assert.match(hidden, /role="img"/)
   assert.ok(hidden.includes(tk.textMutedForeground))
   assert.match(hidden, />\u{1F512}<\/span>$/u)
   const unknown = html("WithheldValue", { access: "unknown", className: "extra" })

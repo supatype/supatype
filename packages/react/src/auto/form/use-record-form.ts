@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react"
-import type { AnyDatabase, SupatypeError } from "@supatype/client"
+import type { AnyDatabase, MaskedField, SupatypeError } from "@supatype/client"
 import { reportThrown } from "@supatype/client/bindings"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { useModelDetails } from "../use-model-details.js"
 import { useQuery } from "../../useQuery.js"
 import { useMutation } from "../../useMutation.js"
-import { changedFields, columnsToRead, formValuesOf, keyFilter, sameValue, type FormMode, type FormValues } from "./record-shape.js"
+import type { Withheld } from "../lib/withheld.js"
+import { changedFields, columnsToRead, formValuesOf, keyFilter, sameValue, withheldFields, type FormMode, type FormValues } from "./record-shape.js"
 import { notSaved, saveRecord, type SaveFailure, type SaveInput, type SaveResult, type SaveSuccess } from "./save-record.js"
 
 /** Which record the form is for, what a new one starts with, and who is told how a save went. */
@@ -39,6 +40,13 @@ export interface RecordForm {
   /** Names the record being edited, and changes when another is loaded. */
   recordKey: string
   values: FormValues
+  /** The columns the server said a field rule may withhold from the signed-in person, as the record was read. */
+  maskedFields: readonly MaskedField[]
+  /**
+   * The fields whose value the server withheld, by field name: a null in a column it named. A form
+   * of your own should lock these and show a padlock. A save never sends them, whatever `setValue` was given.
+   */
+  withheld: Readonly<Record<string, Withheld>>
   /** Stable: the same function on every draw. */
   setValue(name: string, value: unknown): void
   /** The sentence under each field a check or a refusal named, by field name. */
@@ -64,6 +72,8 @@ interface Loaded {
   /** Names the lookup: what is typed belongs to it, and is dropped when it changes. */
   key: string
   row: FormValues | undefined
+  /** The columns the read said may be withheld, as of the row. */
+  maskedFields: readonly MaskedField[]
   status: RecordStatus
   error: SupatypeError | null
   refetch(): void
@@ -76,6 +86,8 @@ interface Problems {
 
 const NO_PROBLEMS: Problems = { message: null, fieldErrors: {} }
 const NO_EDITS: FormValues = {}
+const NO_MASKED: readonly MaskedField[] = []
+const NOTHING_WITHHELD: Readonly<Record<string, Withheld>> = {}
 
 /** The filters that name the record, or undefined for a new one. */
 function lookupOf(model: ModelDetails, { id, findBy }: RecordFormOptions): Record<string, unknown> | undefined {
@@ -88,11 +100,17 @@ function lookupOf(model: ModelDetails, { id, findBy }: RecordFormOptions): Recor
   return { [key]: id }
 }
 
-/** The row last read for `key`, so a read that fails or finds nothing after one that worked does not take the record away. */
-function useKeptRow(key: string, fresh: FormValues | undefined): FormValues | undefined {
-  const kept = useRef<{ key: string; row: FormValues } | null>(null)
-  if (fresh !== undefined) kept.current = { key, row: fresh }
-  return fresh ?? (kept.current?.key === key ? kept.current.row : undefined)
+/** A record as it was read: the row, and the columns the read said may be withheld. */
+interface ReadRecord {
+  row: FormValues
+  maskedFields: readonly MaskedField[]
+}
+
+/** The record last read for `key`, so a read that fails or finds nothing after one that worked does not take the record away. */
+function useKeptRead(key: string, fresh: ReadRecord | undefined): ReadRecord | undefined {
+  const kept = useRef<{ key: string; read: ReadRecord } | null>(null)
+  if (fresh !== undefined) kept.current = { key, read: fresh }
+  return fresh ?? (kept.current?.key === key ? kept.current.read : undefined)
 }
 
 function statusOf(row: FormValues | undefined, query: { loading: boolean; error: SupatypeError | null }): RecordStatus {
@@ -114,9 +132,11 @@ function useLoadedRecord(model: ModelDetails, options: RecordFormOptions): Loade
     enabled: filter !== undefined,
   })
   // While a read is in flight, `data` is still the answer to the last one, which may be another record.
-  const row = useKeptRow(key, query.loading ? undefined : query.data?.[0])
-  if (filter === undefined) return { mode: "create", filter, key, row: undefined, status: "ready", error: null, refetch: query.refetch }
-  return { mode: "edit", filter, key, row, status: statusOf(row, query), error: row === undefined ? query.error : null, refetch: query.refetch }
+  const first = query.loading ? undefined : query.data?.[0]
+  const kept = useKeptRead(key, first === undefined ? undefined : { row: first, maskedFields: query.maskedFields })
+  const row = kept?.row
+  if (filter === undefined) return { mode: "create", filter, key, row: undefined, maskedFields: NO_MASKED, status: "ready", error: null, refetch: query.refetch }
+  return { mode: "edit", filter, key, row, maskedFields: kept?.maskedFields ?? NO_MASKED, status: statusOf(row, query), error: row === undefined ? query.error : null, refetch: query.refetch }
 }
 
 /** `value`, or the last value that held the same thing, so an inline object does not look new every render. */
@@ -155,6 +175,7 @@ function useBaseValues(model: ModelDetails, loaded: Loaded, defaults: FormValues
 /** What a form holds of one record: what is typed over what was read, and what a save would send. */
 interface Typed {
   values: FormValues
+  withheld: Readonly<Record<string, Withheld>>
   edits: FormValues
   changed: FormValues
   toWrite: FormValues
@@ -172,11 +193,12 @@ function useTypedValues(model: ModelDetails, loaded: Loaded, defaults: FormValue
   const [edits, update] = useKeyed<FormValues>(loaded.key, NO_EDITS)
   const base = useBaseValues(model, loaded, defaults)
   const values = useMemo(() => ({ ...base, ...edits }), [base, edits])
-  const changed = useMemo(() => (loaded.mode === "edit" ? changedFields(model, base, edits) : edits), [model, loaded.mode, base, edits])
+  const withheld = useMemo(() => (loaded.mode === "edit" ? withheldFields(model, base, loaded.maskedFields) : NOTHING_WITHHELD), [model, loaded.mode, loaded.maskedFields, base])
+  const changed = useMemo(() => (loaded.mode === "edit" ? changedFields(model, base, edits, withheld) : edits), [model, loaded.mode, base, edits, withheld])
   const toWrite = useMemo(() => (loaded.mode === "edit" ? changed : { ...defaults, ...edits }), [loaded.mode, changed, defaults, edits])
   const setValue = useCallback((name: string, value: unknown) => { update((now) => ({ ...now, [name]: value })) }, [update])
   const forget = useCallback((sent: FormValues) => { update((now) => withoutSent(now, sent)) }, [update])
-  return { values, edits, changed, toWrite, setValue, forget }
+  return { values, withheld, edits, changed, toWrite, setValue, forget }
 }
 
 /** Run `call` with the value, reporting a callback that throws rather than losing it. */
@@ -277,7 +299,7 @@ export function useRecordForm(table: string, options: RecordFormOptions = {}): R
   const recordKey = useMemo(() => (loaded.row === undefined ? "new" : JSON.stringify(keyFilter(model, loaded.row)) ?? loaded.key), [model, loaded.row, loaded.key])
   return {
     model, mode: loaded.mode, status: loaded.status, loadError: loaded.error, recordKey,
-    values: typed.values, setValue, errors: problems.fieldErrors, message: problems.message,
+    values: typed.values, maskedFields: loaded.maskedFields, withheld: typed.withheld, setValue, errors: problems.fieldErrors, message: problems.message,
     changed: typed.changed, hasChanges: Object.keys(typed.changed).length > 0, saving, save, handleSubmit,
   }
 }
