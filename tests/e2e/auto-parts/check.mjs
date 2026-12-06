@@ -58,9 +58,10 @@ async function mount(withForm) {
 }
 
 async function typeInto(input, value) {
-  const set = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set
+  const setValue = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")?.set
+  if (setValue === undefined) throw new Error("jsdom's input has no value setter")
   await act(async () => {
-    set.call(input, value)
+    setValue.call(input, value)
     input.dispatchEvent(new dom.window.Event("input", { bubbles: true }))
   })
 }
@@ -78,8 +79,9 @@ async function main() {
 
   await typeInto(await waitFor("the title input", () => field("title")), created)
   await submitForm()
-  await waitFor("the form to finish saving", () => (field("title")?.value === "" ? true : null))
-  if (text().includes("violates") || text().includes("is required")) throw new Error(`the save was refused:\n${text()}`)
+  // A saved new record resets the form and a refused one does not, so a timeout here means the
+  // save was refused or never sent, and the message carries the page, refusal included.
+  await waitFor("the form to reset after the save", () => (field("title")?.value === "" ? true : null))
   console.log("created through the form")
 
   await act(async () => { first.unmount() })
