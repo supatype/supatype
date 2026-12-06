@@ -65,8 +65,8 @@ export function testModel(over: Partial<ModelDetails> = {}): ModelDetails {
   return {
     name: "Post",
     tableName: "posts",
-    label: null,
-    labelPlural: null,
+    label: "Post",
+    labelPlural: "Posts",
     primaryKey: ["id"],
     listColumns: [],
     searchFields: [],
