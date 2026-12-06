@@ -84,10 +84,10 @@ export interface ModelDefaultSort {
 export interface ModelDetails {
   readonly name: string
   readonly tableName: string
-  /** The project's own word for one record, or null when it left that to the app. */
-  readonly label: string | null
-  /** The project's own word for many records, or null as above. */
-  readonly labelPlural: string | null
+  /** What the app calls one record: the project's own word, or the one made from the model's name. */
+  readonly label: string
+  /** What the app calls many records, made the same way. */
+  readonly labelPlural: string
   /** Every key column, in declaration order. */
   readonly primaryKey: readonly string[]
   readonly listColumns: readonly string[]
@@ -248,16 +248,16 @@ function readSort(raw: unknown): ModelDefaultSort | null {
   return direction === "asc" || direction === "desc" ? Object.freeze({ field: raw["field"], direction }) : null
 }
 
-/** A label is text, or null where the project set none. */
-function isLabel(value: unknown): value is string | null {
-  return value === null || typeof value === "string"
+/** A model's label is text with something in it: the generator always writes words. */
+function isWords(value: unknown): value is string {
+  return typeof value === "string" && value !== ""
 }
 
 function readModel(raw: unknown): ModelDetails | undefined {
   if (!isObject(raw)) return undefined
   const { name, tableName, label, labelPlural, fields } = raw
   if (typeof name !== "string" || name === "" || typeof tableName !== "string" || tableName === "") return undefined
-  if (!isLabel(label) || !isLabel(labelPlural) || !Array.isArray(fields)) return undefined
+  if (!isWords(label) || !isWords(labelPlural) || !Array.isArray(fields)) return undefined
   const primaryKey = stringsOf(raw["primaryKey"])
   if (primaryKey.length === 0) return undefined
   return Object.freeze({

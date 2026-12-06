@@ -11,6 +11,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { modelLabels } from "@supatype/shared"
 import ts from "typescript"
 import { afterEach, describe, expect, it } from "vitest"
 import type { ModelDetailsDocument } from "@supatype/common"
@@ -26,6 +27,20 @@ import {
   PRIVATE_VALUES,
   withExtraKeys,
 } from "./fixtures/model-details-admin.js"
+
+/** Type name, then the words an app shows for one record and for many when the project set none. */
+const DERIVED_LABELS: ReadonlyArray<readonly [name: string, label: string, labelPlural: string]> = [
+  ["Post", "Post", "Posts"],
+  ["BlogPost", "Blog Post", "Blog Posts"],
+  ["blog_post", "Blog post", "Blog posts"],
+  ["ChildEducationExperience", "Child Education Experience", "Child Education Experiences"],
+  ["Places", "Place", "Places"],
+  ["Children", "Child", "Children"],
+  ["Person", "Person", "People"],
+  ["Category", "Category", "Categories"],
+  ["SiteData", "Site Data", "Site Data"],
+  ["CustomerFeedback", "Customer Feedback", "Customer Feedback"],
+]
 
 const MODEL_KEYS = [
   "name", "tableName", "label", "labelPlural", "primaryKey", "listColumns", "searchFields", "defaultSort",
@@ -95,8 +110,25 @@ describe("modelDetailsDocument", () => {
     expect(modelNamed(doc, "Membership").primaryKeyTyped).toBe(false)
   })
 
-  it("keeps a label the project left unset as null, and does not make one up", () => {
-    expect(modelNamed(doc, "SiteSettings")).toMatchObject({ label: null, labelPlural: null })
+  it("gives a model the project set no label for the words Studio shows, never null", () => {
+    expect(modelNamed(doc, "SiteSettings")).toMatchObject({ label: "Site Setting", labelPlural: "Site Settings" })
+  })
+
+  it("keeps the words the project set", () => {
+    const raw = { ...POST, name: "BlogPost", label: "Article", labelPlural: "Articles & more" }
+    const [model] = modelDetailsDocument({ version: 1, models: [raw] }).models
+    expect(model).toMatchObject({ label: "Article", labelPlural: "Articles & more" })
+  })
+
+  it("treats an empty label as unset", () => {
+    const [model] = modelDetailsDocument({ version: 1, models: [{ ...POST, name: "BlogPost", label: "", labelPlural: "" }] }).models
+    expect(model).toMatchObject({ label: "Blog Post", labelPlural: "Blog Posts" })
+  })
+
+  it.each(DERIVED_LABELS)("%s is %s and %s, the words Studio derives from the same helper", (name, label, labelPlural) => {
+    const [model] = modelDetailsDocument({ version: 1, models: [{ ...POST, name, label: null, labelPlural: null }] }).models
+    expect(model).toMatchObject({ label, labelPlural })
+    expect({ label, labelPlural }).toEqual(modelLabels(name))
   })
 
   it("carries a field's label, input, flags, list hints, options and validation", () => {

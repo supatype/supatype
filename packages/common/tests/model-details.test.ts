@@ -181,10 +181,20 @@ describe("readModelDetails on malformed parts", () => {
     expect(types?.map((t) => [t.name, t.fields.map((f) => f.name)])).toEqual([["ok", ["id"]]])
   })
 
-  it("keeps a model whose labels the project left unset, as null, and skips one whose label is not text", () => {
-    const lookup = lookupOf(models({ ...post, label: null, labelPlural: null }, { ...post, tableName: "b", label: 4 }))
-    expect(lookup.model("posts")).toMatchObject({ label: null, labelPlural: null })
-    expect(lookup.model("b")).toBeUndefined()
+  it("skips a model whose label or plural label is missing, empty, null or not text", () => {
+    const { label: _label, ...noLabel } = post
+    const lookup = lookupOf(
+      models(
+        { ...post, tableName: "a", label: null },
+        { ...post, tableName: "b", labelPlural: null },
+        { ...post, tableName: "c", label: 4 },
+        { ...post, tableName: "d", labelPlural: undefined },
+        { ...noLabel, tableName: "e" },
+        { ...post, tableName: "g", label: "" },
+        { ...post, tableName: "f" },
+      ),
+    )
+    expect(lookup.models.map((m) => m.tableName)).toEqual(["f"])
   })
 
   it("keeps the first of two models for one table", () => {
