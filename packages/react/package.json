@@ -25,15 +25,76 @@
     "@supatype/ui": "workspace:*"
   },
   "peerDependencies": {
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/lang-xml": "^6.1.0",
+    "@codemirror/state": "^6.6.0",
+    "@lexical/link": "^0.43.0",
+    "@lexical/list": "^0.43.0",
+    "@lexical/react": "^0.43.0",
+    "@lexical/rich-text": "^0.43.0",
+    "@lexical/selection": "^0.43.0",
+    "codemirror": "^6.0.2",
+    "lexical": "^0.43.0",
     "react": ">=18"
   },
   "devDependencies": {
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/lang-xml": "^6.1.0",
+    "@codemirror/state": "^6.6.0",
+    "@lexical/link": "^0.43.0",
+    "@lexical/list": "^0.43.0",
+    "@lexical/react": "^0.43.0",
+    "@lexical/rich-text": "^0.43.0",
+    "@lexical/selection": "^0.43.0",
     "@types/node": "^22",
-    "@types/react": "^19",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19",
     "@types/react-test-renderer": "^19",
+    "codemirror": "^6.0.2",
+    "esbuild": "^0.25.12",
+    "jsdom": "^30.1.1",
+    "lexical": "^0.43.0",
     "react": "^18",
+    "react-dom": "^18",
     "react-test-renderer": "^18",
     "typescript": "^5",
     "vitest": "^4.0.18"
+  },
+  "peerDependenciesMeta": {
+    "@codemirror/lang-json": {
+      "optional": true
+    },
+    "@codemirror/lang-sql": {
+      "optional": true
+    },
+    "@codemirror/lang-xml": {
+      "optional": true
+    },
+    "@codemirror/state": {
+      "optional": true
+    },
+    "@lexical/link": {
+      "optional": true
+    },
+    "@lexical/list": {
+      "optional": true
+    },
+    "@lexical/react": {
+      "optional": true
+    },
+    "@lexical/rich-text": {
+      "optional": true
+    },
+    "@lexical/selection": {
+      "optional": true
+    },
+    "codemirror": {
+      "optional": true
+    },
+    "lexical": {
+      "optional": true
+    }
   }
 }
