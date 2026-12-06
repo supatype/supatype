@@ -1,5 +1,5 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
 
@@ -14,7 +14,7 @@ export interface ButtonLook {
 
 /** The classes of a button's face, for an element other than a <button> that is to look like one. */
 export function buttonClass({ variant = "primary", size = "md" }: ButtonLook, className?: string | undefined): string {
-  return clsx(
+  return cn(
     "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
     {
       "bg-purple-600 text-white hover:bg-purple-700": variant === "primary",

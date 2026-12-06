@@ -1167,6 +1167,9 @@ importers:
       clsx:
         specifier: ^2.1.0
         version: 2.1.1
+      tailwind-merge:
+        specifier: ^2.5.0
+        version: 2.6.1
     devDependencies:
       '@lexical/link':
         specifier: ^0.43.0

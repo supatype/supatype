@@ -1,14 +1,14 @@
 // Table parts that render the native table elements, so each keeps its implicit ARIA role
 // (table, rowgroup, row, columnheader, cell). No data fetching, sorting or paging: compose them.
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 
 type TableTag = "table" | "thead" | "tbody" | "tr" | "th" | "td"
 
 /** One table part: the native `tag` with the base classes, the caller's className and its ref. */
 function tablePart<E extends HTMLElement, P extends React.HTMLAttributes<E>>(tag: TableTag, base: string, displayName: string) {
   const Part = React.forwardRef<E, P>(({ className, ...props }, ref) =>
-    React.createElement(tag, { ...props, ref, className: clsx(base, className) }),
+    React.createElement(tag, { ...props, ref, className: cn(base, className) }),
   )
   Part.displayName = displayName
   return Part

@@ -1,5 +1,5 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 import { FIELD_COLORS } from "./field.js"
 
 /**
@@ -11,7 +11,7 @@ export const FieldFrame = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={clsx(
+      className={cn(
         "flex w-full min-w-0 items-center gap-2 rounded-lg border px-3 py-1 text-sm transition-colors",
         FIELD_COLORS,
         "focus-within:border-purple-500 focus-within:ring-1 focus-within:ring-purple-500",

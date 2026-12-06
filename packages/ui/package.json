@@ -29,7 +29,7 @@
   "scripts": {
     "build": "tsc --project tsconfig.json && node scripts/copy-css.mjs",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "test": "node --test tests/package.test.mjs tests/input.test.mjs tests/form-controls.test.mjs tests/table.test.mjs tests/rich-text-editor.test.mjs tests/parts.test.mjs tests/no-router.test.mjs",
+    "test": "node --test tests/package.test.mjs tests/input.test.mjs tests/form-controls.test.mjs tests/table.test.mjs tests/rich-text-editor.test.mjs tests/parts.test.mjs tests/no-router.test.mjs tests/merge.test.mjs",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "peerDependencies": {
@@ -64,7 +64,8 @@
   },
   "dependencies": {
     "@supatype/types": "workspace:*",
-    "clsx": "^2.1.0"
+    "clsx": "^2.1.0",
+    "tailwind-merge": "^2.5.0"
   },
   "devDependencies": {
     "@lexical/link": "^0.43.0",

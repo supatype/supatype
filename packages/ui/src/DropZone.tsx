@@ -1,5 +1,5 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 
 export interface DropZoneProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Lights the outline while a file is dragged over it. */
@@ -10,7 +10,7 @@ export interface DropZoneProps extends React.HTMLAttributes<HTMLDivElement> {
 export function DropZone({ active = false, className, ...props }: DropZoneProps): React.ReactElement {
   return (
     <div
-      className={clsx(
+      className={cn(
         "flex flex-wrap items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-sm text-neutral-600 transition-colors dark:text-neutral-400",
         active ? "border-purple-500" : "border-neutral-300 dark:border-neutral-700",
         className,

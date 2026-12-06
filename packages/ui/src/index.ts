@@ -1,5 +1,7 @@
 // @supatype/ui: Shared component library
 
+export { cn } from "./cn.js"
+
 export { Button, buttonClass } from "./Button.js"
 export type { ButtonLook, ButtonProps, ButtonSize, ButtonVariant } from "./Button.js"
 

@@ -1,5 +1,5 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 import { FIELD_ERROR, FIELD_FRAME, FieldLayout, useField } from "./field.js"
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -18,7 +18,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           ref={ref}
           {...props}
           {...field.control}
-          className={clsx("min-h-20 px-3 py-2", FIELD_FRAME, face === "code" && "font-mono", error && FIELD_ERROR, className)}
+          className={cn("min-h-20 px-3 py-2", FIELD_FRAME, face === "code" && "font-mono", error && FIELD_ERROR, className)}
         />
       </FieldLayout>
     )

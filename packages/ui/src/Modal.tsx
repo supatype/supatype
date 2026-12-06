@@ -1,5 +1,5 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 import { Card } from "./Card.js"
 import { useEscapeKey } from "./useEscapeKey.js"
 
@@ -25,7 +25,7 @@ export function Modal({ label, onClose, className, children, ...props }: ModalPr
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={clsx("flex max-h-[min(560px,90vh)] w-full max-w-2xl flex-col overflow-hidden shadow-xl", className)}
+        className={cn("flex max-h-[min(560px,90vh)] w-full max-w-2xl flex-col overflow-hidden shadow-xl", className)}
         {...props}
       >
         {children}

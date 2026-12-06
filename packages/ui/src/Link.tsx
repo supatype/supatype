@@ -1,5 +1,5 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 import { buttonClass, type ButtonLook } from "./Button.js"
 
 /** Plain anchors: `href` is an address the browser loads. Apps with a router wrap these themselves. */
@@ -36,7 +36,7 @@ export type TextLinkProps = { tone?: TextLinkTone } & (TextLinkAnchorProps | Tex
  * hover; "muted" darkens.
  */
 export function TextLink({ tone = "primary", className, ...props }: TextLinkProps): React.ReactElement {
-  const look = clsx(TEXT_LINK_BASE, TEXT_LINK_TONES[tone], className)
+  const look = cn(TEXT_LINK_BASE, TEXT_LINK_TONES[tone], className)
   if (props.href !== undefined) return <a className={look} {...props} />
   return <button type="button" className={look} {...props} />
 }

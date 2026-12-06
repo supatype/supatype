@@ -1,5 +1,5 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 
 export interface DisclosureButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-expanded"> {
   /** Whether the thing it heads is open. `undefined` means there is nothing to disclose: it is disabled. */
@@ -16,7 +16,7 @@ export function DisclosureButton({ open, disabled = false, className, ...props }
       type="button"
       aria-expanded={open}
       disabled={open === undefined || disabled}
-      className={clsx(
+      className={cn(
         "flex w-full min-w-0 items-center gap-2 text-left transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500 disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-neutral-800",
         className,
       )}

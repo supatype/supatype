@@ -1,5 +1,5 @@
 import React from "react"
-import { clsx } from "clsx"
+import { cn } from "./cn.js"
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   /** "none" for content that lays out its own padding. Default "md". */
@@ -11,7 +11,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
     return (
       <div
         ref={ref}
-        className={clsx(
+        className={cn(
           "rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900",
           {
             "p-4": padding === "sm",
