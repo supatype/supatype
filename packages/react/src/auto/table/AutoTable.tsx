@@ -52,6 +52,14 @@ function pagerLabel(list: RecordList): string {
   return list.count === null ? `${from} to ${to}` : `${from} to ${to} of ${list.count}`
 }
 
+/** The two ways to turn the page: the label, the page it goes to, and whether there is one to go to. */
+function pagerSteps(list: RecordList): { label: string; to: number; available: boolean }[] {
+  return [
+    { label: "Previous", to: list.page - 1, available: list.hasPrevious },
+    { label: "Next", to: list.page + 1, available: list.hasNext },
+  ]
+}
+
 /** Where the reader is, and the way to the page before and the page after. Nothing when everything fits on one page. */
 function TablePager({ list, classNames }: { list: RecordList; classNames: TableClassNames | undefined }): React.ReactElement | null {
   const { Button, Surface, Text } = useAutoParts()
@@ -60,8 +68,11 @@ function TablePager({ list, classNames }: { list: RecordList; classNames: TableC
     <Surface role="navigation" aria-label="Pages" className={cn("flex items-center justify-between gap-2 text-sm", classNames?.pager)}>
       <Text tone="muted">{pagerLabel(list)}</Text>
       <Surface as="span" className="flex items-center gap-2">
-        <Button type="button" variant="secondary" size="sm" disabled={!list.hasPrevious || list.loading} onClick={() => { list.setPage(list.page - 1) }}>Previous</Button>
-        <Button type="button" variant="secondary" size="sm" disabled={!list.hasNext || list.loading} onClick={() => { list.setPage(list.page + 1) }}>Next</Button>
+        {pagerSteps(list).map((step) => (
+          <Button key={step.label} type="button" variant="secondary" size="sm" disabled={!step.available || list.loading} onClick={() => { list.setPage(step.to) }}>
+            {step.label}
+          </Button>
+        ))}
       </Surface>
     </Surface>
   )

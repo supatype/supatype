@@ -37,6 +37,12 @@ export interface AutoButtonProps {
   errorClassName?: string | undefined
 }
 
+/** The answer of a write or a call: what came back, or why it was refused. */
+interface Outcome {
+  data: unknown
+  error: SupatypeError | null
+}
+
 /** What a running action shows the button: whether it is busy, why it was refused, and how to start it. */
 interface Running {
   loading: boolean
@@ -44,30 +50,31 @@ interface Running {
   start: () => Promise<void>
 }
 
-function useMutationAction(action: MutationAction, onDone: AutoButtonProps["onDone"]): Running {
-  const { mutate, loading, error } = useMutation(action.table, action.operation)
+/** Starts `run` unless one is under way, and hands what it answered to `onDone` when it was not refused. */
+function useRun(loading: boolean, error: SupatypeError | null, run: () => Promise<Outcome>, onDone: AutoButtonProps["onDone"]): Running {
   const start = async (): Promise<void> => {
     if (loading) return
-    const result = await mutate(action.data, action.options)
+    const result = await run()
     if (result.error === null) onDone?.(result.data)
   }
   return { loading, error, start }
+}
+
+function useMutationAction(action: MutationAction, onDone: AutoButtonProps["onDone"]): Running {
+  const { mutate, loading, error } = useMutation(action.table, action.operation)
+  return useRun(loading, error, () => mutate(action.data, action.options), onDone)
 }
 
 function useFunctionAction(action: FunctionAction, onDone: AutoButtonProps["onDone"]): Running {
   const { invoke, loading, error } = useFunction(action.name)
-  const start = async (): Promise<void> => {
-    if (loading) return
-    const result = await invoke(action.body, action.options)
-    if (result.error === null) onDone?.(result.data)
-  }
-  return { loading, error, start }
+  return useRun(loading, error, () => invoke(action.body, action.options), onDone)
 }
 
+/** The button, and beside it the reason when it was refused, in one frame so a set of parts can lay them out together. */
 function ActionButton({ running, props }: { running: Running; props: AutoButtonProps }): React.ReactElement {
-  const { Button } = useAutoParts()
+  const { Button, Surface } = useAutoParts()
   return (
-    <>
+    <Surface className="inline-flex flex-col items-start gap-1">
       <Button
         type="button"
         variant={props.variant ?? "secondary"}
@@ -80,7 +87,7 @@ function ActionButton({ running, props }: { running: Running; props: AutoButtonP
         {props.children}
       </Button>
       {running.error !== null && <FieldError as="div" className={props.errorClassName}>{running.error.message}</FieldError>}
-    </>
+    </Surface>
   )
 }
 
@@ -95,7 +102,7 @@ function FunctionButton(props: AutoButtonProps & { action: FunctionAction }): Re
 /**
  * A button that runs one mutation or one function call as the signed-in person. It is disabled
  * and marked busy while the call is in flight, and says why in the server's words when the call is
- * refused. `className` reaches the button; the message sits beside it.
+ * refused. `className` reaches the button, and the message sits under it in the same frame.
  */
 export function AutoButton(props: AutoButtonProps): React.ReactElement {
   const { action } = props

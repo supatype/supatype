@@ -13,6 +13,8 @@ interface TableSlots {
   classNames: TableClassNames | undefined
 }
 
+const ARROWS = { ascending: " ↑", descending: " ↓" } as const
+
 /** How a heading reads its order, for assistive technology. */
 function ariaSort(list: RecordList, column: ResolvedColumn): "ascending" | "descending" | undefined {
   if (!column.sortable || list.sort?.field !== column.key) return undefined
@@ -22,7 +24,7 @@ function ariaSort(list: RecordList, column: ResolvedColumn): "ascending" | "desc
 function HeadCell({ list, column, classNames }: TableSlots & { column: ResolvedColumn }): React.ReactElement {
   const { Th, Button } = useAutoParts()
   const sort = ariaSort(list, column)
-  const arrow = sort === undefined ? "" : sort === "ascending" ? " ↑" : " ↓"
+  const arrow = sort === undefined ? "" : ARROWS[sort]
   return (
     <Th scope="col" aria-sort={sort} className={classNames?.header}>
       {column.sortable ? (

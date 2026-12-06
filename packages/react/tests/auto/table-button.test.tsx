@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import { AutoButton, type AutoButtonProps } from "../../src/auto/table/AutoButton.js"
 import { USER_TOKEN, button, click, isolateEachTest, refusal, settle, type Answer } from "./support.js"
 import { alertText, show } from "./table-support.js"
+import { probeParts } from "./probe-parts.js"
 
 /** One mutation or one function call behind a button, with its busy and error states. */
 
@@ -61,6 +62,17 @@ describe("AutoButton running a mutation", () => {
     refuse = false
     await click(button(container, "Archive"))
     expect(alertText(container)).toBeNull()
+  })
+})
+
+describe("AutoButton drawn with another set of parts", () => {
+  it("holds the button and the message it shows in one frame, so a set can lay them out together", async () => {
+    const { container } = await show(<AutoButton action={archive}>Archive</AutoButton>, { parts: probeParts, rules: [() => refusal(403, "permission denied")] })
+    await click(container.querySelector<HTMLElement>("[data-swapped=Button]")!)
+    const frames = Array.from(container.querySelectorAll("[data-swapped=Surface]"))
+    expect(frames).toHaveLength(1)
+    expect(frames[0]?.querySelector("[data-swapped=Button]")).not.toBeNull()
+    expect(frames[0]?.querySelector("[role=alert]")?.textContent).toBe("permission denied")
   })
 })
 
