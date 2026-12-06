@@ -23,6 +23,8 @@ export interface UseSubscriptionOptions<TRow> {
    * rows, so read the data again here, for example by refetching the query. The status is unchanged.
    */
   onChangesSkipped?: (() => void) | undefined
+  /** Set to false to hold no subscription (for a screen that listens only when asked to). Default true. */
+  enabled?: boolean | undefined
 }
 
 export interface UseSubscriptionResult {
@@ -60,7 +62,9 @@ export function useSubscription<TRow = Record<string, unknown>>(
   const skippedRef = useRef(opts.onChangesSkipped)
   skippedRef.current = opts.onChangesSkipped
 
+  const enabled = opts.enabled !== false
   useEffect(() => {
+    if (!enabled) return undefined
     const channel = client.realtime
       .channel<TRow>(channelName)
       .on(
@@ -85,7 +89,7 @@ export function useSubscription<TRow = Record<string, unknown>>(
       channel.unsubscribe()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, channelName, opts.event, opts.schema, opts.table, opts.filter])
+  }, [client, channelName, enabled, opts.event, opts.schema, opts.table, opts.filter])
 
   return result
 }

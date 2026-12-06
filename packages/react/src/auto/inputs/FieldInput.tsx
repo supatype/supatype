@@ -1,9 +1,8 @@
 import React from "react"
 import { type FieldInputProps, type InputClassNames, errorId, inputId } from "./contract.js"
-import { cn } from "./style.js"
-import { useInputParts } from "./parts.js"
+import { cn, useAutoParts } from "../parts.js"
 import { IconLanguages } from "./icons.js"
-import { FieldError } from "./field-parts.js"
+import { FieldError } from "../field-error.js"
 import { BlocksInput } from "./BlocksInput.js"
 import { BooleanInput } from "./BooleanInput.js"
 import { ButtonInput } from "./ButtonInput.js"
@@ -48,7 +47,7 @@ export interface FieldInputWrapperProps extends Omit<FieldInputProps, "className
 
 /** The field's name above it, starred when required and marked when translated. */
 function FieldLabel({ config, meta, className }: { config: FieldInputProps["config"]; meta: boolean; className: string | undefined }): React.ReactElement {
-  const { Label, Text } = useInputParts()
+  const { Label, Text } = useAutoParts()
   return (
     <Label htmlFor={inputId(config)} tone={meta ? "muted" : "default"} className={cn("mb-1 block", meta ? "text-[0.7rem] font-medium uppercase tracking-wide" : "text-[0.8rem] font-semibold", className)}>
       {config.label}

@@ -1,14 +1,13 @@
 import React, { useRef, useState } from "react"
 import type { StorageListEntry } from "@supatype/client"
 import { useSupatype } from "../../context.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
+import { cn, useAutoParts } from "../parts.js"
 import { listedOfTotal, useStorageList, type StorageListing } from "./hooks/use-storage-list.js"
-import { useDebouncedValue } from "./hooks/use-debounced-value.js"
+import { useDebouncedValue } from "../hooks/use-debounced-value.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
 import { IconFolder, IconX } from "./icons.js"
-import { FieldError } from "./field-parts.js"
-import { resolveStorageObjectPath, type StorageRef } from "./lib/storage-ref.js"
+import { FieldError } from "../field-error.js"
+import { resolveStorageObjectPath, type StorageRef } from "../lib/storage-ref.js"
 
 const IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "gif", "webp", "avif", "svg"])
 
@@ -35,13 +34,13 @@ const SECTION_LABEL = "mb-1.5 text-[0.7rem] font-semibold uppercase tracking-wid
 
 /** A line of muted small print: a section heading, a note, a count. */
 function Note({ children, className }: { children: React.ReactNode; className: string }): React.ReactElement {
-  const { Text } = useInputParts()
+  const { Text } = useAutoParts()
   return <Text as="div" tone="muted" className={className}>{children}</Text>
 }
 
 /** The bucket, then each folder down to this one, every one a link back up to it. */
 function PickerCrumbs({ place }: { place: PickerPlace }): React.ReactElement {
-  const { Text, TextLink } = useInputParts()
+  const { Text, TextLink } = useAutoParts()
   const parts = place.prefix ? place.prefix.split("/") : []
   return (
     <nav aria-label="Folder path" className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-[0.85rem]">
@@ -58,7 +57,7 @@ function PickerCrumbs({ place }: { place: PickerPlace }): React.ReactElement {
 
 /** The folders in this folder, each opening it. */
 function PickerFolders({ folders, place }: { folders: StorageListEntry[]; place: PickerPlace }): React.ReactElement | null {
-  const { ListButton } = useInputParts()
+  const { ListButton } = useAutoParts()
   if (folders.length === 0) return null
   const open = (name: string): void => place.setPrefix(place.prefix ? `${place.prefix}/${name}` : name)
   return (
@@ -79,7 +78,7 @@ function PickerFolders({ folders, place }: { folders: StorageListEntry[]; place:
 /** The images in this folder as thumbnails, each picking itself. */
 function PickerImages({ images, place, onSelect }: { images: StorageListEntry[]; place: PickerPlace; onSelect: (ref: StorageRef) => void }): React.ReactElement | null {
   const client = useSupatype()
-  const { Image, ListButton } = useInputParts()
+  const { Image, ListButton } = useAutoParts()
   if (images.length === 0) return null
   return (
     <>
@@ -118,7 +117,7 @@ function PickerContents({ items, place, onSelect }: { items: StorageListEntry[];
 
 /** How many of the folder's files are listed, and Load more while the server holds more. */
 function PickerPaging({ listing }: { listing: StorageListing }): React.ReactElement {
-  const { Button } = useInputParts()
+  const { Button } = useAutoParts()
   return (
     <Note className={cn(SECTION_LABEL, "mt-3 flex items-center gap-2")}>
       {listedOfTotal(listing)}
@@ -139,7 +138,7 @@ interface PickerOutcome {
 
 /** The picker's top row: where it is, Upload new (waiting while the folder loads), and Close. */
 function PickerHeader({ place, outcome, loading }: { place: PickerPlace; outcome: PickerOutcome; loading: boolean }): React.ReactElement {
-  const { Button, FileInput, IconButton, Surface } = useInputParts()
+  const { Button, FileInput, IconButton, Surface } = useAutoParts()
   const fileRef = useRef<HTMLInputElement>(null)
   const { uploading, upload, problem } = useFieldUpload({ directory: place.prefix, bucket: place.bucket }, outcome.onSelect)
   return (
@@ -166,7 +165,7 @@ function PickerHeader({ place, outcome, loading }: { place: PickerPlace; outcome
  */
 export function BucketPickerModal({ bucket, onSelect, onClose }: { bucket: string; onSelect: (ref: StorageRef) => void; onClose: () => void }): React.ReactElement {
   const client = useSupatype()
-  const { Input, Modal } = useInputParts()
+  const { Input, Modal } = useAutoParts()
   const [prefix, setPrefix] = useState("")
   const [search, setSearch] = useState("")
   const settledSearch = useDebouncedValue(search.trim(), 300)

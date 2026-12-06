@@ -12,7 +12,7 @@ import {
   type RecordSource,
   type RelationDisplay,
   type RelationOption,
-} from "./lib/relation-data.js"
+} from "../lib/relation-data.js"
 
 /** Where a relation field's records come from, and how the picker searches and labels them. */
 export interface RelationTarget {

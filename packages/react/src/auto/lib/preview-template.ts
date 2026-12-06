@@ -1,3 +1,4 @@
+import { truncate } from "./truncate.js"
 /** Field names referenced in `{name}` / `{truncate(name, n)}` (must match extractor / engine resolver). */
 export function fieldNamesInComputedTemplate(template: string): string[] {
   const fields = new Set<string>()
@@ -15,10 +16,6 @@ export function fieldNamesInComputedTemplate(template: string): string[] {
   return [...fields]
 }
 
-function truncatePreserveNewlines(raw: string, maxLen: number): string {
-  if (maxLen <= 0 || raw.length <= maxLen) return raw
-  return `${raw.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`
-}
 
 /**
  * Replaces `{field}` and `{truncate(field, n)}`; case-sensitive field names match the schema.
@@ -42,7 +39,7 @@ export function applyComputedTemplate(
   let out = template.replace(
     /\{truncate\s*\(\s*([a-zA-Z_]\w*)\s*,\s*(\d+)\s*\)\}/gi,
     (_match, field: string, nStr: string) =>
-      truncatePreserveNewlines(getFieldText(field), Number.parseInt(nStr, 10)),
+      truncate(getFieldText(field), Number.parseInt(nStr, 10)),
   )
   out = out.replace(/\{([a-zA-Z_]\w*)\}/g, (_match, field: string) => getFieldText(field))
   return out

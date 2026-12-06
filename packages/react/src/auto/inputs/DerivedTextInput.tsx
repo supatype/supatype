@@ -1,16 +1,16 @@
 import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { readScalarFromRecord } from "./lib/read-record-scalar.js"
-import { applyComputedTemplate, fieldNamesInComputedTemplate } from "./lib/preview-template.js"
+import { useAutoParts } from "../parts.js"
+import { readScalarFromRecord } from "../lib/read-record-scalar.js"
+import { applyComputedTemplate, fieldNamesInComputedTemplate } from "../lib/preview-template.js"
 import { DerivedRow } from "./field-parts.js"
 import { useDerivedField } from "./hooks/use-derived-field.js"
-import { textOf } from "./lib/text.js"
+import { textOf } from "../lib/text.js"
+import { truncate } from "../lib/truncate.js"
 
 function truncatePreview(joined: string, maxLen: number): string {
   const trimmed = joined.replace(/\s+/g, " ").trim()
-  if (trimmed.length <= maxLen) return trimmed
-  return trimmed.slice(0, Math.max(0, maxLen - 1)).trimEnd() + "…"
+  return truncate(trimmed, maxLen)
 }
 
 /** What a derived text field is made from, read from its options. */
@@ -50,7 +50,7 @@ function derivedText(settings: DerivedSettings, from: Pick<FieldInputProps, "rec
 /** Text made from other fields (a summary, a preview line) until the editor types their own. */
 export function DerivedTextInput(props: FieldInputProps): React.ReactElement {
   const { config, value, readOnly, className, classNames } = props
-  const { Input, Textarea } = useInputParts()
+  const { Input, Textarea } = useAutoParts()
   const settings = derivedSettings(config)
   const field = useDerivedField(derivedText(settings, props), props)
   const text = textOf(value)

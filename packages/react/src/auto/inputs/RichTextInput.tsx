@@ -1,10 +1,10 @@
 import React from "react"
 import { type FieldInputProps, inputId } from "./contract.js"
-import { useInputParts } from "./parts.js"
+import { useAutoParts } from "../parts.js"
 import { lazyEditor } from "./editors/lazy.js"
 import type { RichTextEditorProps } from "./editors/types.js"
-import { documentOfText, isPlainDocument, plainTextOf } from "./lib/rich-text-plain.js"
-import { Root } from "./field-parts.js"
+import { documentOfText, isPlainDocument, plainTextOf } from "../lib/rich-text-plain.js"
+import { Root } from "../root.js"
 
 const richTextEditor = lazyEditor<React.ComponentType<RichTextEditorProps>>(
   async () => (await import("./editors/rich-text-editor.js")).RichTextEditor,
@@ -16,7 +16,7 @@ const richTextEditor = lazyEditor<React.ComponentType<RichTextEditorProps>>(
  * with formatting is shown as its text and left read only, so typing in it cannot flatten it.
  */
 function PlainRichText({ id, label, value, onChange, readOnly, placeholder, className }: RichTextEditorProps): React.ReactElement {
-  const { Textarea } = useInputParts()
+  const { Textarea } = useAutoParts()
   return (
     <Textarea
       id={id}

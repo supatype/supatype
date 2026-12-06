@@ -1,10 +1,11 @@
 import React, { useState, useCallback } from "react"
 import { type FieldInputProps, errorId } from "./contract.js"
-import { cn } from "./style.js"
 import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
 import { editorFieldProps } from "./editors/types.js"
-import { FieldError, Root } from "./field-parts.js"
-import { messageOf } from "./lib/text.js"
+import { FieldError } from "../field-error.js"
+import { Root } from "../root.js"
+import { messageOf } from "../lib/text.js"
+import { cn } from "../parts.js"
 
 /** Typed JSON read: its value (null for nothing typed), or why it is not JSON. */
 function readJson(text: string): { value: unknown } | { error: string } {

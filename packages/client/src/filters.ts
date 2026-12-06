@@ -13,6 +13,11 @@ const ARRAY_ELEMENT_NEEDS_QUOTES = /^$|^null$|[\s,{}"\\]/i
 /** An `in.(...)` value needs quoting when it holds the list's own delimiters. */
 const IN_VALUE_NEEDS_QUOTES = /[,()]/
 
+/** A value quoted for a PostgREST logic list, with a backslash and a double quote escaped. */
+function quotedListValue(value: string): string {
+  return `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`
+}
+
 function quoteArrayElement(text: string): string {
   if (!ARRAY_ELEMENT_NEEDS_QUOTES.test(text)) return text
   return `"${text.replace(/[\\"]/g, (ch) => `\\${ch}`)}"`
@@ -129,5 +134,17 @@ export abstract class FilterBuilder {
   or(filters: string): this {
     this.params.append("or", `(${filters})`)
     return this
+  }
+
+  /**
+   * Rows where any of `columns` contains `text`, ignoring case, with every character of `text`
+   * read as itself: `%`, `_` and a backslash are escaped for LIKE, and the value is quoted so a comma,
+   * parenthesis or double quote in it cannot split or end the `or` list. Adds nothing when there is
+   * no text or no column, so every row stays.
+   */
+  containsAny(columns: readonly string[], text: string): this {
+    if (text === "" || columns.length === 0) return this
+    const pattern = quotedListValue(`%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
+    return this.or(columns.map((column) => `${column}.ilike.${pattern}`).join(","))
   }
 }

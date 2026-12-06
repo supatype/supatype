@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react"
 import { useSupatype } from "../../../context.js"
-import { resolveStorageObjectPath, type StorageRef } from "../lib/storage-ref.js"
-import { messageOf } from "../lib/text.js"
+import { resolveStorageObjectPath, type StorageRef } from "../../lib/storage-ref.js"
+import { messageOf } from "../../lib/text.js"
 
 /** The first file chosen, uploaded; the rest are ignored, as a file or image field holds one. */
 export const firstFileOf = (upload: (file: File) => Promise<void>) => (files: FileList): void => {

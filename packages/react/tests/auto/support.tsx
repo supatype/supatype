@@ -5,7 +5,7 @@ import { createClient, type AnyDatabase, type AnyClient, type Session } from "@s
 import type { ModelDetails, ModelDetailsDocument, ModelFieldDetails } from "@supatype/common/model-details"
 import { SupatypeProvider } from "../../src/context.js"
 import type { FieldInputProps } from "../../src/auto/inputs/contract.js"
-import { InputPartsProvider, type InputParts } from "../../src/auto/inputs/parts.js"
+import { AutoPartsProvider, type AutoParts } from "../../src/auto/parts.js"
 import { editorsSettled } from "../../src/auto/inputs/editors/lazy.js"
 import { markedParts } from "./marked-parts.js"
 
@@ -87,10 +87,17 @@ export interface Sent {
   url: URL
   method: string
   authorization: string | null
+  /** The JSON body that was sent, or null. */
+  body: unknown
 }
 
 /** What a stubbed server answers to a request, or null to let the next rule try. */
 export type Answer = (request: Sent, init?: RequestInit) => Response | Promise<Response> | null
+
+/** The JSON body of a `fetch` call, or null when it sent none. */
+function bodyOf(init: RequestInit | undefined): unknown {
+  return typeof init?.body === "string" ? JSON.parse(init.body) : null
+}
 
 /** The headers of a `fetch` call as one lookup, whatever shape it was given in. */
 function headerOf(init: RequestInit | undefined, name: string): string | null {
@@ -105,7 +112,7 @@ export function stubServer(...rules: Answer[]): Sent[] {
   const sent: Sent[] = []
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input))
-    const request = { url, method: init?.method ?? "GET", authorization: headerOf(init, "Authorization") }
+    const request = { url, method: init?.method ?? "GET", authorization: headerOf(init, "Authorization"), body: bodyOf(init) }
     sent.push(request)
     for (const rule of rules) {
       const answer = rule(request, init)
@@ -229,7 +236,7 @@ export const field = (root: ParentNode, name: string): Element | null => root.qu
 /** What `showInput` mounts around an input, and what it answers. */
 export interface ShowOptions {
   /** The parts the input draws with; the real ones, each marked with `data-part`, when not given. */
-  parts?: Partial<InputParts>
+  parts?: Partial<AutoParts>
   models?: ModelDetailsDocument
   /** Who is signed in; null for nobody. */
   token?: string | null
@@ -253,7 +260,7 @@ export async function showInput(ui: ReactElement, options: ShowOptions = {}): Pr
 export function inProviders(ui: ReactElement, options: ShowOptions = {}): ReactElement {
   return (
     <SupatypeProvider client={testClient(options.token)} models={options.models ?? testModels()}>
-      <InputPartsProvider parts={options.parts ?? markedParts}>{ui}</InputPartsProvider>
+      <AutoPartsProvider parts={options.parts ?? markedParts}>{ui}</AutoPartsProvider>
     </SupatypeProvider>
   )
 }

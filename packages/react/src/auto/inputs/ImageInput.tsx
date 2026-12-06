@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect } from "react"
 import { useSupatype } from "../../context.js"
 import { type FieldInputProps } from "./contract.js"
-import { useInputParts } from "./parts.js"
-import { cn } from "./style.js"
+import { cn, useAutoParts } from "../parts.js"
 import { BucketPickerModal } from "./BucketPicker.js"
-import { FieldError, Root } from "./field-parts.js"
+import { FieldError } from "../field-error.js"
+import { Root } from "../root.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
-import { getLocalizedEditValue, setLocalizedFieldValue } from "./lib/localized-field.js"
-import { parseStorageRef, type StorageHolder, type StorageRef } from "./lib/storage-ref.js"
+import { getLocalizedEditValue, setLocalizedFieldValue } from "../lib/localized-field.js"
+import { parseStorageRef, type StorageHolder, type StorageRef } from "../lib/storage-ref.js"
 
 function publicUrl(client: StorageHolder, ref: StorageRef): string {
   return client.storage.from(ref.bucket).getPublicUrl(ref.path).data.publicUrl
@@ -69,13 +69,13 @@ interface ImageView {
 
 /** The same small secondary button every image control is. */
 function SmallButton({ view, onClick, disabled, children }: { view: ImageView; onClick: () => void; disabled?: boolean; children: React.ReactNode }): React.ReactElement {
-  const { Button } = useInputParts()
+  const { Button } = useAutoParts()
   return <Button type="button" variant="secondary" size="xs" className={view.buttonClassName} onClick={onClick} {...(disabled !== undefined && { disabled })}>{children}</Button>
 }
 
 /** This locale's image, with Replace and Remove. */
 function ImagePreview({ url, view, actions }: { url: string; view: ImageView; actions: ImageActions }): React.ReactElement {
-  const { Image } = useInputParts()
+  const { Image } = useAutoParts()
   return (
     <div className="flex items-center gap-3">
       <Image src={url} alt="" className={THUMB} />
@@ -91,7 +91,7 @@ function ImagePreview({ url, view, actions }: { url: string; view: ImageView; ac
 
 /** The default locale's image, faded, shown while this locale has none of its own. */
 function FallbackPreview({ url, view, actions }: { url: string; view: ImageView; actions: ImageActions }): React.ReactElement {
-  const { Image, Text } = useInputParts()
+  const { Image, Text } = useAutoParts()
   return (
     <div className="flex items-center gap-3 opacity-85">
       <Image src={url} alt="" className={cn(THUMB, "opacity-55")} />
@@ -155,7 +155,7 @@ function useLocaleImage(props: FieldInputProps, bucket: string): { own: StorageR
 }
 
 function ImageBody({ view, actions, fileInput }: { view: ImageView; actions: ImageActions; fileInput: React.ReactNode }): React.ReactElement {
-  const { DropZone } = useInputParts()
+  const { DropZone } = useAutoParts()
   if (view.ownUrl !== null) return <ImagePreview url={view.ownUrl} view={view} actions={actions} />
   if (view.fallbackUrl !== null) {
     return (
@@ -177,7 +177,7 @@ function ImageBody({ view, actions, fileInput }: { view: ImageView; actions: Ima
 export function ImageInput(props: FieldInputProps): React.ReactElement {
   const { config, readOnly, defaultLocale = "en", localePlaceholder, className, classNames } = props
   const client = useSupatype()
-  const { FileInput } = useInputParts()
+  const { FileInput } = useAutoParts()
   const fileRef = useRef<HTMLInputElement>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const bucket = config.options?.bucket ?? "images"

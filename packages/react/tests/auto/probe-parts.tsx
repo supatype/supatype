@@ -1,5 +1,5 @@
 import React from "react"
-import type { InputParts } from "../../src/auto/inputs/parts.js"
+import type { AutoParts } from "../../src/auto/parts.js"
 
 /**
  * A set of parts that are not the default ones: each draws a `div` carrying its own name in
@@ -41,12 +41,13 @@ function probePopover({ children, focusOnOpen }: Slot & { focusOnOpen?: React.Re
   return <div data-swapped="Popover">{children}</div>
 }
 
-export const probeParts: InputParts = {
+export const probeParts: AutoParts = {
   Avatar: probe("Avatar"),
   Badge: probe("Badge"),
   Button: probeWithRef<HTMLButtonElement>("Button"),
   ButtonLink: probe("ButtonLink"),
   Card: probe("Card"),
+  Checkbox: probe("Checkbox"),
   CodeBlock: probe("CodeBlock"),
   DisclosureButton: probe("DisclosureButton"),
   DropZone: probe("DropZone"),
@@ -62,7 +63,13 @@ export const probeParts: InputParts = {
   Select: probe("Select"),
   Surface: probe("Surface"),
   Switch: probe("Switch"),
+  Table: probe("Table"),
+  TBody: probe("TBody"),
+  Td: probe("Td"),
   Text: probe("Text"),
   Textarea: probe("Textarea"),
   TextLink: probe("TextLink"),
+  Th: probe("Th"),
+  THead: probe("THead"),
+  Tr: probe("Tr"),
 }
