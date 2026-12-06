@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
-import type { AnyClient, AnyDatabase, AugmentedDatabase, SupatypeError, QueryCacheOptions } from "@supatype/client"
+import type { AnyClient, AnyDatabase, AugmentedDatabase, MaskedField, SupatypeError, QueryCacheOptions } from "@supatype/client"
 import { onIdentityChange } from "@supatype/client"
 import { useSupatype } from "./context.js"
 import { isRowsOf, reportThrown, withPage } from "@supatype/client/bindings"
@@ -57,6 +57,12 @@ export interface UseQueryResult<TRow> {
   data: TRow[] | null
   error: SupatypeError | null
   count: number | null
+  /**
+   * The columns the server said a field rule may withhold from this caller
+   * (`X-Supatype-Masked-Fields`). A withheld value comes back as `null`, the same as an empty one,
+   * so a `null` in one of these columns may be withheld. Empty when the server named none.
+   */
+  maskedFields: readonly MaskedField[]
   loading: boolean
   refetch(): void
   /** Names the read the rows are for. Changes when the table or the options do, and not otherwise. */
@@ -84,7 +90,7 @@ export function useQuery<
   options?: UseQueryOptions | undefined,
 ): UseQueryResult<TRow> {
   const client = useSupatype<TDatabase>()
-  const [state, setState] = useState<RowsState<TRow>>({ data: null, error: null, count: null, loading: false, answered: null })
+  const [state, setState] = useState<RowsState<TRow>>({ data: null, error: null, count: null, maskedFields: NO_MASKED_FIELDS, loading: false, answered: null })
   const latest = useRef(0)
 
   // Which read this render asks for. A string, so a caller's inline options object, new on every
@@ -115,15 +121,18 @@ export function useQuery<
   // test (RB10): a new function each render made `useEffect(() => refetch(), [refetch])` loop.
   const refetch = useCallback(() => void execute(), [execute])
 
-  const { data, error, count } = state
-  return { data, error, count, loading: isLoading(state, key, options?.enabled), refetch, readKey: key }
+  const { data, error, count, maskedFields } = state
+  return { data, error, count, maskedFields, loading: isLoading(state, key, options?.enabled), refetch, readKey: key }
 }
+
+const NO_MASKED_FIELDS: readonly MaskedField[] = []
 
 /** What the hook shows: the latest request's answer, and whether one is in flight. */
 interface RowsState<TRow> {
   data: TRow[] | null
   error: SupatypeError | null
   count: number | null
+  maskedFields: readonly MaskedField[]
   loading: boolean
   /** The key of the read whose answer `data` holds, or null before any has arrived. */
   answered: string | null
@@ -150,9 +159,15 @@ async function settledRows<TRow>(
 ): Promise<Omit<RowsState<TRow>, "answered">> {
   try {
     const result = await readRows(client, table, options)
-    return { data: isRowsOf<TRow>(result.data) ? result.data : null, error: result.error, count: result.count, loading: false }
+    return {
+      data: isRowsOf<TRow>(result.data) ? result.data : null,
+      error: result.error,
+      count: result.count,
+      maskedFields: result.meta?.maskedFields ?? NO_MASKED_FIELDS,
+      loading: false,
+    }
   } catch (e) {
-    return { data: null, error: reportThrown(`useQuery("${table}")`, e), count: null, loading: false }
+    return { data: null, error: reportThrown(`useQuery("${table}")`, e), count: null, maskedFields: NO_MASKED_FIELDS, loading: false }
   }
 }
 
