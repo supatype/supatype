@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from "react"
+import { editors } from "../../src/auto/editors.js"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 import { AutoPartsProvider } from "../../src/auto/parts.js"
 import { FileFieldInput } from "../../src/auto/inputs/FileFieldInput.js"
@@ -39,6 +40,7 @@ describe("an input drawn with another set of parts", () => {
   it.each([...INPUT_CASES, ...ALSO])("draws $name only through the swapped parts", async (c) => {
     const { container } = await showInput(<AutoPartsProvider parts={probeParts}>{elementOfCase(c)}</AutoPartsProvider>, {
       parts: probeParts,
+      editors,
       ...(c.models !== undefined && { models: c.models }),
       rules: [rows],
     })

@@ -416,7 +416,8 @@ export function MyScreen() {
 <p><code>useAutoParts()</code> returns the set in force, for a component of your own that should draw with the same parts.</p>
 
 <h2 id="editors">The optional editors</h2>
-<p>The code, JSON, XML and rich text inputs use CodeMirror and Lexical. Both are large and are optional peers, loaded by a dynamic import the first time such an input is drawn, so a form with no such field downloads none of it. Install only what you use:</p>
+<p>The code, JSON, XML and rich text inputs can use CodeMirror and Lexical. Both are large, so they are off by default. An app that does nothing gets a plain text box for each of those inputs, and builds without either package installed. A formatted rich text document is read only in the plain box, and the console says once which packages to install and what to import.</p>
+<p>To switch them on, do two things. First, install the packages for the inputs you use:</p>
 <div class="tbl"><table><thead><tr><th scope="col">For</th><th scope="col">Install</th></tr></thead>
 <tbody>
 <tr><td>Code, JSON and XML inputs</td><td><code>codemirror</code> and <code>@codemirror/state</code></td></tr>
@@ -428,8 +429,20 @@ export function MyScreen() {
 <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="pr">$</span> npm install codemirror @codemirror/state @codemirror/lang-json @codemirror/lang-sql @codemirror/lang-xml
 <span class="pr">$</span> npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection</pre></div>
-<p>Lexical is <code>^0.43.0</code> and CodeMirror 6 is <code>^6.0.2</code>. Without an editor installed, the input is a plain text box, a formatted rich text document is read only there, and the console says once which packages to install.</p>
-<p>A bundler looks up these imports when it builds, installed or not. esbuild stops with "Could not resolve" for each missing one. If you skip an editor, install it, or mark it external in your bundler's settings.</p>
+<p>Second, import <code>editors</code> from <code>@supatype/react/auto/editors</code> and pass it to <code>AutoPartsProvider</code>. It is the only import that reaches the editor packages, so an app that never writes it never needs them:</p>
+<div class="cb"><div class="cb-bar"><span>src/main.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>import { AutoForm, AutoPartsProvider } from "@supatype/react/auto"
+import { editors } from "@supatype/react/auto/editors"
+
+export function MyScreen() {
+  return (
+    &lt;AutoPartsProvider editors={editors}&gt;
+      &lt;AutoForm model="post" /&gt;
+    &lt;/AutoPartsProvider&gt;
+  )
+}</pre></div>
+<p><code>parts</code> is optional, so you can pass only <code>editors</code>. A provider inside another one keeps the editors of the one above when it passes none, and keeps its parts too when it passes no <code>parts</code>. Each editor loads by a dynamic import the first time an input that needs it is drawn, so a form with no such field downloads none of it. If you pass <code>editors</code> but a package is not installed, your bundler stops with "Could not resolve" for it, so install what you use.</p>
+<p>Lexical is <code>^0.43.0</code> and CodeMirror 6 is <code>^6.0.2</code>.</p>
 
 <h2 id="withheld">Withheld values</h2>
 <p id="withheld-values">A field rule can withhold a value from the signed-in person. The server sends the value as <code>null</code>, the same as an empty one, and names the columns a rule may withhold, as <code>maskedFields</code>. <code>useQuery</code>, <code>useRecordList</code> and <code>useRecordForm</code> pass that list on, and the table and the form read it. Where a value was withheld, they draw a padlock instead of the value or the input.</p>

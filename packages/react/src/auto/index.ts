@@ -48,3 +48,4 @@ export { XmlInput } from "./inputs/XmlInput.js"
 
 // The swappable set of basic parts
 export { AutoPartsProvider, useAutoParts, type AutoParts, type AutoPartsProviderProps, type WithheldAccess } from "./parts.js"
+export type { AutoEditors } from "./inputs/editors/context.js"

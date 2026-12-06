@@ -9,10 +9,10 @@ export interface EditorNeeds {
   problem: string
 }
 
-/** An editor loaded on first use, and what a component needs to draw it or fall back. */
+/** An editor loaded on first use. `current` is null while it loads and when it could not be loaded. */
 export interface LazyEditor<T> {
-  /** `editor` is null while it loads and when it could not be loaded. */
-  useEditor: () => { editor: T | null }
+  current: () => T | null
+  load: () => Promise<void>
 }
 
 /** Every load an input has started, so a test can wait for them instead of for the clock. */
@@ -26,12 +26,19 @@ export async function editorsSettled(): Promise<void> {
 /** Said once per input kind for the life of the page, so a form with ten code fields says it once. */
 const said = new Set<string>()
 
-/** The console line for a missing editor: names what is missing and the command that installs it. */
-export function reportMissingEditor(needs: EditorNeeds, cause: unknown): void {
+/** How an app switches the editors on, said with every hint that the editors were never passed. */
+const SWITCH_ON = 'Then switch the editors on: import { editors } from "@supatype/react/auto/editors" and pass it as <AutoPartsProvider editors={editors}>.'
+
+/**
+ * The console line for a missing editor: names what is missing and the command that installs it.
+ * When the app never passed the editors (`switchOn`), it also says what to import and where to pass it.
+ */
+export function reportMissingEditor(needs: EditorNeeds, cause: unknown, switchOn = false): void {
   if (said.has(needs.feature)) return
   said.add(needs.feature)
   const reason = cause instanceof Error ? ` (${cause.message})` : ""
-  console.warn(`[supatype] ${needs.problem}${reason}. Install it with: ${installHint(needs.feature)}`)
+  const next = switchOn ? ` ${SWITCH_ON}` : ""
+  console.warn(`[supatype] ${needs.problem}${reason}. Install it with: ${installHint(needs.feature)}.${next}`)
 }
 
 /**
@@ -42,27 +49,34 @@ export function reportMissingEditor(needs: EditorNeeds, cause: unknown): void {
  */
 export function lazyEditor<T>(load: () => Promise<T>, needs: EditorNeeds): LazyEditor<T> {
   let loaded: T | null = null
-  let failed = false
   let pending: Promise<void> | null = null
 
   const start = (): Promise<void> => {
     pending ??= load().then(
       (editor) => { loaded = editor },
-      (cause: unknown) => { failed = true; reportMissingEditor(needs, cause) },
+      (cause: unknown) => { reportMissingEditor(needs, cause) },
     )
     started.add(pending)
     return pending
   }
+  return { current: () => loaded, load: start }
+}
 
-  const useEditor = (): { editor: T | null } => {
-    const [, redraw] = useState(0)
-    useEffect(() => {
-      if (loaded !== null || failed) return
-      let mounted = true
-      void start().then(() => { if (mounted) redraw((n) => n + 1) })
-      return () => { mounted = false }
-    }, [])
-    return { editor: loaded }
-  }
-  return { useEditor }
+/**
+ * The editor `lazy` loads, or null while it loads, when it could not be loaded, and when the app
+ * passed no editors (`lazy` undefined), which is said once in the console.
+ */
+export function useLoadedEditor<T>(lazy: LazyEditor<T> | undefined, needs: EditorNeeds): T | null {
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    if (lazy === undefined) {
+      reportMissingEditor({ ...needs, problem: `${needs.problem}, because no editors were passed` }, undefined, true)
+      return
+    }
+    if (lazy.current() !== null) return
+    let mounted = true
+    void lazy.load().then(() => { if (mounted) redraw((n) => n + 1) })
+    return () => { mounted = false }
+  }, [lazy, needs])
+  return lazy?.current() ?? null
 }

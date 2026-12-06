@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import { isArrayOf, isJsonObject, isShape, isString } from "@supatype/shared"
 import { parseJsonAs } from "../support/json.js"
 import { fileSpec, packWorkspacePackage, run } from "./release-fixture.js"
@@ -57,6 +57,18 @@ export function Screen({ client }: { client: Parameters<typeof SupatypeProvider>
 
 // @ts-expect-error a table needs the name of a model
 export const missingModel = <AutoTable />
+`
+
+/** What an app that switches the editors on writes: one import, passed to the provider. */
+const EDITORS_SOURCE = `import type { ReactNode } from "react"
+import { AutoPartsProvider, type AutoEditors } from "@supatype/react/auto"
+import { editors } from "@supatype/react/auto/editors"
+
+export const switchedOn: AutoEditors = editors
+
+export function Screen({ children }: { children: ReactNode }) {
+  return <AutoPartsProvider editors={editors}>{children}</AutoPartsProvider>
+}
 `
 
 /** What an app that never imports the auto parts writes. */
@@ -115,6 +127,7 @@ function makeConsumer(): Consumer {
   writeFileSync(join(dir, "build.mjs"), BUILD_SCRIPT)
   writeFileSync(join(dir, "src", "app.tsx"), APP_SOURCE)
   writeFileSync(join(dir, "src", "main-only.tsx"), MAIN_ONLY_SOURCE)
+  writeFileSync(join(dir, "src", "editors.tsx"), EDITORS_SOURCE)
   const install = run("npm", ["install", "--no-audit", "--no-fund"], dir)
   return { root, dir, install }
 }
@@ -195,19 +208,29 @@ describe("@supatype/react/auto in an empty project", () => {
     expect(result.status, output(result)).toBe(0)
   })
 
-  it("bundles, with the editors it does not install left to the app's server", () => {
-    const { inputs } = bundle(current(), "app.tsx", optionalPeers(current()))
+  // The project installs none of the optional editors, and marks nothing external: this is what
+  // `vite build` does in a fresh app. It proves the bundler resolves every import of the auto
+  // entry without CodeMirror or Lexical on disk. It does not run the bundle or render anything.
+  it("bundles with none of the editor packages installed and nothing marked external", () => {
+    const installed = optionalPeers(current()).filter((name) => existsSync(join(current().dir, "node_modules", name)))
+    expect(installed).toEqual([])
+    const { inputs, unresolved } = bundle(current(), "app.tsx", [])
+    expect(unresolved).toEqual([])
     expect(inputs.some((path) => path.includes("@supatype/react/dist/auto/table/AutoTable.js"))).toBe(true)
+    expect(inputs.filter((path) => path.includes("/dist/auto/editors.js") || path.includes("code-editor.js") || path.includes("rich-text-editor.js"))).toEqual([])
   })
 
-  // A bundler resolves a dynamic import when it builds, installed or not, so an app that skips an
-  // optional editor has to mark it external. Pins which packages that applies to, as the docs say.
-  it("fails to bundle without the editors only because they are not installed, and says which", () => {
-    const { unresolved } = bundle(current(), "app.tsx", [])
+  // Switching the editors on is the app's choice, and the bundler then needs the packages: pins
+  // that what it cannot resolve is exactly the optional peers, and that it resolves once they are external.
+  it("bundles the editors entry, which needs the editor packages and names only them", () => {
+    const { unresolved } = bundle(current(), "editors.tsx", [])
     const named = unresolved.map((text) => /Could not resolve "([^"]+)"/.exec(text)?.[1] ?? text)
     const peers = optionalPeers(current())
     expect(named.length).toBeGreaterThan(0)
     expect(named.filter((name) => !peers.some((peer) => name === peer || name.startsWith(`${peer}/`)))).toEqual([])
+    const external = bundle(current(), "editors.tsx", peers)
+    expect(external.unresolved).toEqual([])
+    expect(external.inputs.some((path) => path.endsWith("/dist/auto/editors.js"))).toBe(true)
   })
 
   it("holds none of the auto parts in an app that only imports the main entry", () => {
@@ -226,12 +249,15 @@ function exportTargets(exports: Record<string, unknown>): string[] {
   })
 }
 
+/** An import of an editor package, static or dynamic, in a published file. */
+const EDITOR_IMPORT = /(?:from\s*|import\s*\(\s*)["'](?:codemirror|@codemirror|lexical|@lexical)[/"']/
+
 describe("the packed package", () => {
   const packageDir = (): string => join(current().dir, "node_modules", "@supatype", "react")
 
   it("names the entry in its exports", () => {
     const text = readFileSync(join(packageDir(), "package.json"), "utf8")
-    expect(Object.keys(parseJsonAs(text, isExportsOf).exports)).toEqual([".", "./auto"])
+    expect(Object.keys(parseJsonAs(text, isExportsOf).exports)).toEqual([".", "./auto", "./auto/editors"])
   })
 
   it("holds every file its exports point at", () => {
@@ -239,6 +265,19 @@ describe("the packed package", () => {
     const targets = exportTargets(parseJsonAs(text, isExportsOf).exports)
     expect(targets.length).toBeGreaterThan(0)
     expect(targets.filter((target) => !existsSync(join(packageDir(), target)))).toEqual([])
+  })
+
+  it("imports an editor package only from the two editor files, which only the editors entry loads", () => {
+    const named: string[] = []
+    const visit = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name)
+        if (entry.isDirectory()) visit(path)
+        else if (entry.name.endsWith(".js") && EDITOR_IMPORT.test(readFileSync(path, "utf8"))) named.push(relative(join(packageDir(), "dist"), path).replaceAll("\\", "/"))
+      }
+    }
+    visit(join(packageDir(), "dist"))
+    expect(named.sort()).toEqual(["auto/inputs/editors/code-editor.js", "auto/inputs/editors/rich-text-editor.js"])
   })
 
   it("holds no source or tests, which an app never reads", () => {

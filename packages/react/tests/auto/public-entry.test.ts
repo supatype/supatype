@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import * as entry from "../../src/auto/index.js"
 import * as main from "../../src/index.js"
-import type { ListControlActions, RecordForm, RecordList, SubmitEvent, WithheldAccess } from "../../src/auto/index.js"
+import * as editorsEntry from "../../src/auto/editors.js"
+import type { AutoEditors, ListControlActions, RecordForm, RecordList, SubmitEvent, WithheldAccess } from "../../src/auto/index.js"
 
 /**
  * The public entry, `@supatype/react/auto`: exactly the names the docs promise, and none of the
@@ -36,6 +37,12 @@ describe("@supatype/react/auto", () => {
     }
   })
 
+  it("leaves the editors to their own entry, which exports one value, and their type to this one", () => {
+    expect(Object.keys(entry)).not.toContain("editors")
+    expect(Object.keys(editorsEntry)).toEqual(["editors"])
+    expect(Object.keys(editorsEntry.editors).sort()).toEqual(["code", "richText"])
+  })
+
   it("shares no name with the main entry", () => {
     const shared = Object.keys(main).filter((name) => name in entry)
     expect(shared).toEqual([])
@@ -52,6 +59,8 @@ describe("the types a hook's result is made of", () => {
     const controls = (list: RecordList): ListControlActions => list
     const event: SubmitEvent = { preventDefault: () => undefined }
     const howSure = (form: RecordForm, field: string): WithheldAccess | undefined => form.withheld[field]
+    const switchedOn = (editors: AutoEditors): AutoEditors => editors
+    expect(typeof switchedOn).toBe("function")
     expect(typeof controls).toBe("function")
     expect(typeof howSure).toBe("function")
     expect(event.preventDefault()).toBeUndefined()

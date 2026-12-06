@@ -366,7 +366,9 @@ This swaps one part, `Badge`, for a plain element. A part that takes a ref, such
 
 <h2 id="editors">The optional editors</h2>
 
-The code, JSON, XML and rich text inputs use CodeMirror and Lexical. Both are large and are optional peers, loaded by a dynamic import the first time such an input is drawn, so a form with no such field downloads none of it. Install only what you use:
+The code, JSON, XML and rich text inputs can use CodeMirror and Lexical. Both are large, so they are off by default. An app that does nothing gets a plain text box for each of those inputs, and builds without either package installed. A formatted rich text document is read only in the plain box, and the console says once which packages to install and what to import.
+
+To switch them on, do two things. First, install the packages for the inputs you use:
 
 | For | Install |
 | --- | --- |
@@ -381,9 +383,24 @@ $ npm install codemirror @codemirror/state @codemirror/lang-json @codemirror/lan
 $ npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection
 ```
 
-Lexical is `^0.43.0` and CodeMirror 6 is `^6.0.2`. Without an editor installed, the input is a plain text box, a formatted rich text document is read only there, and the console says once which packages to install.
+Second, import `editors` from `@supatype/react/auto/editors` and pass it to `AutoPartsProvider`. It is the only import that reaches the editor packages, so an app that never writes it never needs them:
 
-A bundler looks up these imports when it builds, installed or not. esbuild stops with "Could not resolve" for each missing one. If you skip an editor, install it, or mark it external in your bundler's settings.
+```tsx title="src/main.tsx"
+import { AutoForm, AutoPartsProvider } from "@supatype/react/auto"
+import { editors } from "@supatype/react/auto/editors"
+
+export function MyScreen() {
+  return (
+    <AutoPartsProvider editors={editors}>
+      <AutoForm model="post" />
+    </AutoPartsProvider>
+  )
+}
+```
+
+`parts` is optional, so you can pass only `editors`. A provider inside another one keeps the editors of the one above when it passes none, and keeps its parts too when it passes no `parts`. Each editor loads by a dynamic import the first time an input that needs it is drawn, so a form with no such field downloads none of it. If you pass `editors` but a package is not installed, your bundler stops with "Could not resolve" for it, so install what you use.
+
+Lexical is `^0.43.0` and CodeMirror 6 is `^6.0.2`.
 
 <h2 id="withheld">Withheld values</h2>
 

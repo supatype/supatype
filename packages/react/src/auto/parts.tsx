@@ -34,6 +34,7 @@ import {
   Tr,
   WithheldValue,
 } from "@supatype/ui"
+import { AutoEditorsContext, type AutoEditors, useAutoEditors } from "./inputs/editors/context.js"
 
 /**
  * The class joiner every input and table uses where a built-in class meets one a caller passes. It
@@ -139,15 +140,23 @@ export const defaultAutoParts: AutoParts = {
 const AutoPartsContext = React.createContext<AutoParts>(defaultAutoParts)
 
 export interface AutoPartsProviderProps {
-  /** The parts to use in place of the defaults. Any part left out stays the default. */
-  parts: Partial<AutoParts>
+  /** The parts to use in place of the defaults. Any part left out stays the default. With no `parts` at all, the parts of the provider above stay. */
+  parts?: Partial<AutoParts>
+  /** The optional editors: `editors` from `@supatype/react/auto/editors`. Left out, the provider above's stay; with none, the code, JSON, XML and rich text inputs draw plain text boxes. */
+  editors?: AutoEditors
   children: React.ReactNode
 }
 
-/** Gives every input and table below it another set of basic parts. Pass a module-level object, not a literal in a render. */
-export function AutoPartsProvider({ parts, children }: AutoPartsProviderProps): React.ReactElement {
-  const merged = React.useMemo<AutoParts>(() => ({ ...defaultAutoParts, ...parts }), [parts])
-  return <AutoPartsContext.Provider value={merged}>{children}</AutoPartsContext.Provider>
+/** Gives every input and table below it another set of basic parts and, when given, the optional editors. Pass module-level objects, not literals in a render. */
+export function AutoPartsProvider({ parts, editors, children }: AutoPartsProviderProps): React.ReactElement {
+  const inherited = useAutoEditors()
+  const above = React.useContext(AutoPartsContext)
+  const merged = React.useMemo<AutoParts>(() => (parts === undefined ? above : { ...defaultAutoParts, ...parts }), [parts, above])
+  return (
+    <AutoPartsContext.Provider value={merged}>
+      <AutoEditorsContext.Provider value={editors ?? inherited}>{children}</AutoEditorsContext.Provider>
+    </AutoPartsContext.Provider>
+  )
 }
 
 /** The parts the inputs and tables below this point draw with. */
