@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import type { AnyDatabase, SupatypeError } from "@supatype/client"
+import type { AnyDatabase, MaskedField, SupatypeError } from "@supatype/client"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { useQuery, type UseQueryOptions } from "../../useQuery.js"
 import { useSubscription } from "../../useSubscription.js"
@@ -50,6 +50,11 @@ export interface RecordList extends ListControlActions {
   rows: Row[]
   /** The key of each row, in the order of `rows`; worked out once for a set of rows. */
   rowKeys: readonly string[]
+  /**
+   * The columns the server said a field rule may withhold from the signed-in person. A withheld value
+   * comes back as null, the same as an empty one, so a null in one of these may be withheld.
+   */
+  maskedFields: readonly MaskedField[]
   /** How many rows match in all, or null until the server has said. */
   count: number | null
   loading: boolean
@@ -120,9 +125,9 @@ export function useRecordList(model: string, options: RecordListOptions = {}): R
   const selection = useRowSelection({ details, rows, rowKeys, read: query.readKey })
   const bulk = useBulkAction(selection.selectedRows, () => { selection.clear(); query.refetch() })
   useLiveRefetch(details.tableName, options.live === true, query.refetch)
-  const { refetch, count, loading, error } = query
+  const { refetch, count, loading, error, maskedFields } = query
   return {
-    ...actions, details, columns, rows, rowKeys, count, loading, error, refetch, selection, bulk, sort, pageSize, searchFields,
+    ...actions, details, columns, rows, rowKeys, maskedFields, count, loading, error, refetch, selection, bulk, sort, pageSize, searchFields,
     page: controls.page, search: controls.search, filters: controls.filters,
     hasNext: hasNextPage(controls.page, pageSize, count, rows.length),
     hasPrevious: controls.page > 0,

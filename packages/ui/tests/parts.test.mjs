@@ -283,3 +283,22 @@ test("Popover: focusOnOpen puts focus on that element as it opens, and no listen
   await unmount()
   document.addEventListener = original
 })
+
+test("WithheldValue: a padlock for a value a field rule kept back, certain or hidden-or-empty", () => {
+  const hidden = html("WithheldValue", { access: "hidden" })
+  assert.match(hidden, /aria-label="Hidden by a field access rule"/)
+  assert.match(hidden, /title="Hidden by a field access rule"/)
+  assert.match(hidden, /role="img"/)
+  assert.ok(hidden.includes(tk.textMutedForeground))
+  assert.match(hidden, />\u{1F512}<\/span>$/u)
+  const unknown = html("WithheldValue", { access: "unknown", className: "extra" })
+  assert.match(unknown, /aria-label="Hidden by a field access rule, or empty"/)
+  assert.match(unknown, /class="[^"]*extra[^"]*"/)
+  assert.match(unknown, />\u{1F512}\?<\/span>$/u)
+})
+
+test("WithheldValue: a caller's own title and label win", () => {
+  const out = html("WithheldValue", { access: "hidden", title: "Locked", "aria-label": "Locked field" })
+  assert.match(out, /title="Locked"/)
+  assert.match(out, /aria-label="Locked field"/)
+})

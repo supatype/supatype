@@ -95,8 +95,8 @@ function useControl(form: RecordForm, classNames: AutoFormClassNames, submitLabe
 }
 
 function useStateValue(form: RecordForm): FormState {
-  const { values, errors, saving } = form
-  return React.useMemo(() => ({ values, errors, saving }), [values, errors, saving])
+  const { values, errors, withheld, saving } = form
+  return React.useMemo(() => ({ values, errors, withheld, saving }), [values, errors, withheld, saving])
 }
 
 /**

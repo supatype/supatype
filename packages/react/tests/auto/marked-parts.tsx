@@ -41,6 +41,8 @@ const MarkedTh = (p: Props<typeof Ui.Th>): React.ReactElement => <Ui.Th {...p} d
 const MarkedTHead = (p: Props<typeof Ui.THead>): React.ReactElement => <Ui.THead {...p} data-part="THead" />
 const MarkedTr = (p: Props<typeof Ui.Tr>): React.ReactElement => <Ui.Tr {...p} data-part="Tr" />
 
+const MarkedWithheldValue = (p: Props<typeof Ui.WithheldValue>): React.ReactElement => <Ui.WithheldValue {...p} data-part="WithheldValue" />
+
 export const markedParts: AutoParts = {
   Avatar: MarkedAvatar,
   Badge: MarkedBadge,
@@ -72,5 +74,6 @@ export const markedParts: AutoParts = {
   Th: MarkedTh,
   THead: MarkedTHead,
   Tr: MarkedTr,
+  WithheldValue: MarkedWithheldValue,
 }
 

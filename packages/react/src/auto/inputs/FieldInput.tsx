@@ -26,6 +26,7 @@ import { SlugInput } from "./SlugInput.js"
 import { TextInput } from "./TextInput.js"
 import { XmlInput } from "./XmlInput.js"
 import { isHasMany } from "./hooks/use-models.js"
+import type { Withheld } from "../lib/withheld.js"
 
 /** Class names for the wrapper's own elements, and for the input inside it. */
 export interface FieldClassNames {
@@ -33,6 +34,8 @@ export interface FieldClassNames {
   label?: string | undefined
   /** The message that says why the value was refused. */
   error?: string | undefined
+  /** The padlock that stands in for a withheld value. */
+  withheld?: string | undefined
   /** The input's own outermost element. */
   inputRoot?: string | undefined
   /** The parts inside the input. */
@@ -40,6 +43,8 @@ export interface FieldClassNames {
 }
 
 export interface FieldInputWrapperProps extends Omit<FieldInputProps, "classNames" | "className"> {
+  /** Set when the server withheld the value: a padlock is drawn in place of the input. */
+  withheld?: Withheld | undefined
   /** The wrapper's outermost element. */
   className?: string | undefined
   classNames?: FieldClassNames | undefined
@@ -107,14 +112,17 @@ export function InputForWidget(props: FieldInputProps): React.ReactElement {
  * One field of a record: its label, its input, and why it was refused when it was. The input marks
  * itself `aria-invalid` and names the message in `aria-describedby`.
  */
-export function FieldInput({ className, classNames, ...props }: FieldInputWrapperProps): React.ReactElement {
+export function FieldInput({ className, classNames, withheld, ...props }: FieldInputWrapperProps): React.ReactElement {
+  const { WithheldValue } = useAutoParts()
   const meta = (props.variant ?? "default") === "meta"
   const invalid = props.error !== undefined
   return (
     <div className={className}>
       <FieldLabel config={props.config} meta={meta} className={classNames?.label} />
       <div className={meta ? "mb-3" : "mb-4"}>
-        <InputForWidget {...props} className={classNames?.inputRoot} classNames={classNames?.input} />
+        {withheld === undefined
+          ? <InputForWidget {...props} className={classNames?.inputRoot} classNames={classNames?.input} />
+          : <WithheldValue access={withheld} id={inputId(props.config)} {...(classNames?.withheld !== undefined && { className: classNames.withheld })} />}
       </div>
       {invalid && <FieldError id={errorId(props.config)} className={classNames?.error}>{props.error}</FieldError>}
     </div>

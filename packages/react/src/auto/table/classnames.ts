@@ -28,6 +28,8 @@ export interface TableClassNames {
   row?: string | undefined
   /** Each cell of the body. */
   cell?: string | undefined
+  /** The padlock in a cell whose value the server withheld. */
+  withheld?: string | undefined
   /** Each box that ticks a row, and the one that ticks the page. */
   checkbox?: string | undefined
   /** The message in place of rows. */

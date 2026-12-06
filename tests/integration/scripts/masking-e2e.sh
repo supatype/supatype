@@ -6,6 +6,10 @@
 # users, an admin and service_role. Known open defects are marked expected-fail per test, so the
 # run is green today and an unexpected pass turns it red. See tests/e2e/masking/lib/defects.ts.
 #
+# The last spec (08) draws the ready-made React table and form against the same stack and checks the
+# padlock for a value a rule withholds for everyone, one it withholds per row, and one it withholds
+# nowhere. It runs vitest from packages/react, so the packages have to be built first.
+#
 # Tier 1 is the stack as it ships on supatype/postgres (the supatype_mask extension), on a fresh
 # database, because T1-N1 only shows on the first push of a fresh stack. Tier 2 is a second fresh
 # stack with the extension dropped and the schema pushed again, as verify-scripts/t2 built it.

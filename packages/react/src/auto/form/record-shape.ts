@@ -1,5 +1,6 @@
 import type { ModelDetails, ModelFieldDetails, ModelFieldWidget } from "@supatype/common/model-details"
 import { foreignKeyColumn } from "../inputs/hooks/use-models.js"
+import { withheldOf, type MaskedScopes, type Withheld } from "../lib/withheld.js"
 
 /** One record as a form holds it: a value for each field name, and the row's other columns beside them. */
 export type FormValues = Record<string, unknown>
@@ -112,15 +113,25 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 }
 
+/** The fields of a read record whose value the server withheld, by field name, and how surely. */
+export function withheldFields(model: ModelDetails, base: FormValues, scopes: MaskedScopes): Readonly<Record<string, Withheld>> {
+  const withheld: Record<string, Withheld> = {}
+  for (const field of model.fields) {
+    const access = shapeOf(field).column ? withheldOf(field, base, scopes) : undefined
+    if (access !== undefined) withheld[field.name] = access
+  }
+  return withheld
+}
+
 /**
  * Which of the touched fields differ from `base`, by field name: what a save of an existing record
- * sends. Only the keys typed into are looked at, and a locked field is never in it.
+ * sends. Only the keys typed into are looked at, and a locked or withheld field is never in it.
  */
-export function changedFields(model: ModelDetails, base: FormValues, touched: FormValues): FormValues {
+export function changedFields(model: ModelDetails, base: FormValues, touched: FormValues, withheld: Readonly<Record<string, Withheld>> = {}): FormValues {
   const changed: FormValues = {}
   for (const [name, value] of Object.entries(touched)) {
     const field = fieldsByName(model).get(name)
-    if (field === undefined || isLocked(model, field, "edit")) continue
+    if (field === undefined || isLocked(model, field, "edit") || name in withheld) continue
     if (!sameValue(base[name], value)) changed[name] = value
   }
   return changed

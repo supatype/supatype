@@ -43,6 +43,7 @@ export interface FormControl {
 export interface FormState {
   values: RecordForm["values"]
   errors: RecordForm["errors"]
+  withheld: RecordForm["withheld"]
   saving: boolean
 }
 

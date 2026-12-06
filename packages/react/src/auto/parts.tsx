@@ -32,6 +32,7 @@ import {
   Th,
   THead,
   Tr,
+  WithheldValue,
 } from "@supatype/ui"
 
 /**
@@ -40,6 +41,9 @@ import {
  * the parts, and nothing else imports `@supatype/ui`.
  */
 export { cn } from "@supatype/ui"
+
+/** How a padlock reads: certain, or "hidden, or empty". The one declaration of it. */
+export type WithheldAccess = React.ComponentProps<typeof WithheldValue>["access"]
 
 /** The type of a part: any component that takes the props the default part takes. */
 type Part<T extends React.ElementType> = React.ComponentType<React.ComponentProps<T>>
@@ -94,6 +98,7 @@ export interface AutoParts {
   Th: Part<typeof Th>
   THead: Part<typeof THead>
   Tr: Part<typeof Tr>
+  WithheldValue: Part<typeof WithheldValue>
 }
 
 /** The set the inputs and tables draw with when no provider says otherwise: the `@supatype/ui` parts. */
@@ -128,6 +133,7 @@ export const defaultAutoParts: AutoParts = {
   Th,
   THead,
   Tr,
+  WithheldValue,
 }
 
 const AutoPartsContext = React.createContext<AutoParts>(defaultAutoParts)

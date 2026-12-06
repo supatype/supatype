@@ -27,6 +27,7 @@ export function joinFieldNames(a: FieldClassNames | undefined, b: FieldClassName
   return {
     label: joinClass(a.label, b.label),
     error: joinClass(a.error, b.error),
+    withheld: joinClass(a.withheld, b.withheld),
     inputRoot: joinClass(a.inputRoot, b.inputRoot),
     input: joinInput(a.input, b.input),
   }
