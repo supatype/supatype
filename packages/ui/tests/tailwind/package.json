@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Compiles @supatype/ui's classes with Tailwind v3 and v4 to compare the colours they resolve to. Test fixture only.",
+  "scripts": {
+    "test": "node --test compare.test.mjs override.test.mjs"
+  },
   "devDependencies": {
+    "@supatype/ui": "workspace:*",
     "@tailwindcss/node": "^4.1.0",
     "culori": "^4.0.1",
     "postcss": "^8.4.0",
