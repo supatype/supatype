@@ -4,6 +4,7 @@ import { useInputParts } from "./parts.js"
 import { lazyEditor } from "./editors/lazy.js"
 import type { RichTextEditorProps } from "./editors/types.js"
 import { documentOfText, isPlainDocument, plainTextOf } from "./lib/rich-text-plain.js"
+import { Root } from "./field-parts.js"
 
 const richTextEditor = lazyEditor<React.ComponentType<RichTextEditorProps>>(
   async () => (await import("./editors/rich-text-editor.js")).RichTextEditor,
@@ -49,8 +50,8 @@ export function RichTextInput(props: FieldInputProps): React.ReactElement {
     buttonClassName: classNames?.button,
   }
   return (
-    <div className={className}>
+    <Root className={className}>
       {Editor === null ? <PlainRichText {...editorProps} /> : <Editor {...editorProps} />}
-    </div>
+    </Root>
   )
 }

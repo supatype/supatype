@@ -42,10 +42,9 @@ export function RefillButton({ label, onRefill, className }: { label: string; on
 }
 
 /**
- * The root of an input that is a single part: the part when the app gave no `className`, else a
- * `div` that carries it. A part puts its own `className` on the control, so the root has to be
- * an element of the input's own.
+ * The outermost element of an input. `className` always lands here, so an app styles an input's
+ * box from outside it; `base` is the input's own layout.
  */
-export function Rooted({ className, children }: { className: string | undefined; children: React.ReactElement }): React.ReactElement {
-  return className === undefined ? children : <div className={className}>{children}</div>
+export function Root({ className, base, children }: { className: string | undefined; base?: string; children: React.ReactNode }): React.ReactElement {
+  return <div className={cn(base, className)}>{children}</div>
 }

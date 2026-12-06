@@ -7,6 +7,7 @@ import { FieldInput } from "./FieldInput.js"
 import { Icon, IconArrowDown, IconArrowUp, IconCopy, IconSquare, IconTrash, hasIcon } from "./icons.js"
 import { getLocalizedEditValue, getLocalizedFallbackPlaceholder, setLocalizedFieldValue } from "./lib/localized-field.js"
 import { isJsonObject } from "./lib/json.js"
+import { Root } from "./field-parts.js"
 
 interface BlockEntry {
   type: string
@@ -215,11 +216,11 @@ export function BlocksInput(props: FieldInputProps): React.ReactElement {
   const count = blockCountText(props.config.validation, editor.blocks.length)
   const field = { readOnly: props.readOnly, currentLocale: props.currentLocale, defaultLocale: props.defaultLocale, classNames: props.classNames }
   return (
-    <div className={props.className}>
+    <Root className={props.className}>
       {props.readOnly && count !== null && <BlockCount text={count} className={props.classNames?.hint} />}
       {editor.blocks.map((block, index) => <BlockCard key={`${block.type}-${index}`} index={index} editor={editor} field={field} />)}
       {!props.readOnly && <AddBlock blockTypes={editor.blockTypes} onAdd={editor.add} count={count} classNames={props.classNames} />}
-    </div>
+    </Root>
   )
 }
 

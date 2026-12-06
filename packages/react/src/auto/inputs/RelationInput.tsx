@@ -2,8 +2,9 @@ import React, { useState } from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
-import { FieldHint } from "./field-parts.js"
+import { FieldHint, Root } from "./field-parts.js"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
+import type { RelationDisplay } from "./lib/relation-data.js"
 import { RelationPreview } from "./RelationPreview.js"
 import { MultiRelation, SingleRelation, type PickerField, type Selection } from "./RelationParts.js"
 import {
@@ -62,10 +63,10 @@ function UserIdBox(props: FieldInputProps & { isMulti: boolean }): React.ReactEl
     return isMulti ? ids : ids[0] ?? null
   }
   return (
-    <div className={className}>
+    <Root className={className}>
       <Input id={inputId(config)} className={classNames?.control} value={draft} readOnly={readOnly} required={config.required} placeholder="User id" spellCheck={false} autoComplete="off" onChange={(e) => update(e.target.value, valueOf(e.target.value))} {...invalidProps(props)} />
       <FieldHint className={classNames?.hint}>{isMulti ? "The user ids, separated by commas" : "The id of the user"}</FieldHint>
-    </div>
+    </Root>
   )
 }
 
@@ -74,10 +75,10 @@ function UserIdBox(props: FieldInputProps & { isMulti: boolean }): React.ReactEl
  * person, so a table their rules hide shows the server's refusal and no records. A record picked is
  * read and shown in a panel.
  */
-function RecordPicker(props: FieldInputProps & { target: RelationTarget }): React.ReactElement {
-  const { config, readOnly, target, className, classNames } = props
+function RecordPicker(props: RelationInputProps & { target: RelationTarget }): React.ReactElement {
+  const { config, readOnly, target, className, classNames, seed } = props
   const picker = usePicker(readOnly)
-  const displays = useRelationDisplays()
+  const displays = useRelationDisplays(seed)
   const list = useRelationOptions(target, { open: picker.open, term: picker.term }, displays.mergeDisplay)
   const [viewing, setViewing] = useState<string | null>(null)
   const selection = useSelection(props, target, { picker, displays, view: setViewing })
@@ -86,14 +87,19 @@ function RecordPicker(props: FieldInputProps & { target: RelationTarget }): Reac
   const title = viewing ? `${config.label}: ${displays.displayMap[viewing]?.label ?? viewing}` : config.label
 
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
+    <Root className={className} base="flex flex-col gap-2">
       {target.isMulti ? <MultiRelation field={field} picker={picker} list={list} /> : <SingleRelation field={field} picker={picker} list={list} />}
       {viewing !== null && <RelationPreview title={title} target={target.rawTarget} recordId={viewing} onClose={() => setViewing(null)} />}
-    </div>
+    </Root>
   )
 }
 
-export function RelationInput(props: FieldInputProps): React.ReactElement {
+/** A relation input, with how some records already read when the caller has them to hand. */
+export interface RelationInputProps extends FieldInputProps {
+  seed?: Record<string, RelationDisplay> | undefined
+}
+
+export function RelationInput(props: RelationInputProps): React.ReactElement {
   const target = useRelationTarget(props.config)
   return target.isAuthUser ? <UserIdBox {...props} isMulti={target.isMulti} /> : <RecordPicker {...props} target={target} />
 }

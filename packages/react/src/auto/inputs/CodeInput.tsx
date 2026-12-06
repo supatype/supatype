@@ -2,7 +2,7 @@ import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
 import { languageOf } from "./editors/types.js"
-import { FieldHint } from "./field-parts.js"
+import { FieldHint, Root } from "./field-parts.js"
 import { isJsonObject } from "./lib/json.js"
 
 /**
@@ -20,7 +20,7 @@ export function CodeInput(props: FieldInputProps): React.ReactElement {
   const language = languageOf(lang)
 
   return (
-    <div className={className}>
+    <Root className={className}>
       {/* `lang` is carried through unchanged: it comes from the schema, and dropping it here
           would rewrite the row's shape on every keystroke. */}
       <CodeEditorSlot
@@ -35,6 +35,6 @@ export function CodeInput(props: FieldInputProps): React.ReactElement {
         describedBy={invalidProps(props)["aria-describedby"]}
       />
       {lang !== "" && <FieldHint className={classNames?.hint}>{lang}{language === undefined && ", no highlighter for this language"}</FieldHint>}
-    </div>
+    </Root>
   )
 }

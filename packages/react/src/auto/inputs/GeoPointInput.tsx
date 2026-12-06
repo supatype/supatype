@@ -13,7 +13,7 @@ import {
   type LatLngDraft,
 } from "./lib/geo-point.js"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
-import { FieldError, FieldHint } from "./field-parts.js"
+import { FieldError, FieldHint, Root } from "./field-parts.js"
 
 /**
  * Editor for a `GeoPoint` field (`geography(Point, 4326)`): a latitude box and a longitude box,
@@ -104,13 +104,13 @@ export function GeoPointInput({ config, value, onChange, readOnly, className, cl
   const state = { invalid: !checked.ok, describedBy: checked.ok ? undefined : messageId, readOnly, required: config.required, className: classNames?.control }
 
   return (
-    <div className={cn("flex flex-col", className)}>
+    <Root className={className} base="flex flex-col">
       <div className="flex gap-2">
         <Coordinate box={{ id: inputId(config), label: "Latitude", value: draft.lat }} state={state} onChange={setLat} />
         <Coordinate box={{ id: `${inputId(config)}-lng`, label: "Longitude", value: draft.lng }} state={state} onChange={setLng} />
       </div>
       {!checked.ok && <FieldError id={messageId} className={classNames?.error}>{checked.message}</FieldError>}
       {checked.ok && checked.point !== null && <FieldHint className={classNames?.hint}>{formatGeoPoint(checked.point)}</FieldHint>}
-    </div>
+    </Root>
   )
 }

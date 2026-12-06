@@ -1,7 +1,7 @@
 import React, { useEffect } from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
-import { Rooted } from "./field-parts.js"
+import { Root } from "./field-parts.js"
 
 const NO_OPTIONS: readonly string[] = []
 
@@ -32,7 +32,7 @@ export function SelectInput(props: FieldInputProps): React.ReactElement {
   useRequiredStart(props, empty, firstOption)
 
   return (
-    <Rooted className={className}>
+    <Root className={className}>
       <Select
         id={inputId(config)}
         className={classNames?.control}
@@ -45,6 +45,6 @@ export function SelectInput(props: FieldInputProps): React.ReactElement {
         {!config.required && <option value="">Select…</option>}
         {options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
       </Select>
-    </Rooted>
+    </Root>
   )
 }

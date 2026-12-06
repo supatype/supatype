@@ -1,7 +1,7 @@
 import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
-import { Rooted } from "./field-parts.js"
+import { Root } from "./field-parts.js"
 import { fromLocalInput, localZoneName, toLocalInput } from "./lib/local-datetime.js"
 
 /** A date or a date and time. A date-time is shown and typed in the person's own zone, and saved with its offset. */
@@ -33,5 +33,5 @@ export function DateInput(props: FieldInputProps): React.ReactElement {
       {...invalidProps(props)}
     />
   )
-  return <Rooted className={className}>{input}</Rooted>
+  return <Root className={className}>{input}</Root>
 }

@@ -4,7 +4,7 @@ import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
 import { parseStorageRef, type StorageRef } from "./lib/storage-ref.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
-import { FieldError } from "./field-parts.js"
+import { FieldError, Root } from "./field-parts.js"
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -37,7 +37,7 @@ export function FileFieldInput({ config, value, onChange, readOnly, className, c
   const { uploading, upload, problem } = useFieldUpload({ directory: config.name, bucket }, onChange)
 
   return (
-    <div className={className}>
+    <Root className={className}>
       {storageRef ? (
         <StoredFile file={storageRef} onRemove={readOnly ? null : () => { onChange(null) }} classNames={classNames} />
       ) : (
@@ -53,6 +53,6 @@ export function FileFieldInput({ config, value, onChange, readOnly, className, c
         </DropZone>
       )}
       {problem !== null && <FieldError className={classNames?.error}>{problem}</FieldError>}
-    </div>
+    </Root>
   )
 }

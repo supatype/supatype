@@ -3,7 +3,7 @@ import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { slugifyInput } from "./lib/slugify.js"
 import { readScalarFromRecord } from "./lib/read-record-scalar.js"
-import { CharCount, RefillButton } from "./field-parts.js"
+import { CharCount, RefillButton, Root } from "./field-parts.js"
 import { useDerivedField } from "./hooks/use-derived-field.js"
 
 /** A slug, made from another field (the title by default) until the editor types their own. */
@@ -16,7 +16,7 @@ export function SlugInput(props: FieldInputProps): React.ReactElement {
   const slug = useDerivedField(slugifyInput(readScalarFromRecord(record, fromField, currentLocale, defaultLocale)), props)
 
   return (
-    <div className={className}>
+    <Root className={className}>
       <div className="flex w-full items-center gap-2">
         <div className="min-w-0 flex-1">
           <Input
@@ -29,6 +29,6 @@ export function SlugInput(props: FieldInputProps): React.ReactElement {
         {!readOnly ? <RefillButton label={`Regenerate slug from ${fromField}`} onRefill={slug.refill} className={classNames?.button} /> : null}
       </div>
       {maxLength ? <CharCount length={text.length} max={maxLength} className={classNames?.hint} /> : null}
-    </div>
+    </Root>
   )
 }

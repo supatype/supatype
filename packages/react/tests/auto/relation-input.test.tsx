@@ -17,7 +17,7 @@ const THINGS = Array.from({ length: 45 }, (_, i) => ({ code: `t${i + 1}`, name: 
 const LOOSE = THINGS.map((t) => ({ id: t.code, name: t.name }))
 
 /** `things` is a model keyed on `code`; `loose` is a table no model describes. */
-const MODELS = testModels(testModel({ name: "thing", tableName: "things", primaryKey: ["code"] }))
+const MODELS = testModels(testModel({ name: "thing", tableName: "things", primaryKey: ["code"], fields: [testField({ name: "code" }), testField({ name: "name" })] }))
 
 function page(rows: readonly object[], url: URL): Response {
   const offset = Number(url.searchParams.get("offset") ?? "0")
@@ -104,6 +104,23 @@ describe("the relation picker", () => {
     expect(tableRequests(sent, "loose").at(-1)?.url.searchParams.get("order")).toBe("ctid.asc.nullslast")
   })
 
+  it("reads only the columns it shows: the key and the label, as the model names them", async () => {
+    const { sent } = await openPicker()
+    expect(tableRequests(sent, "things").at(-1)?.url.searchParams.get("select")).toBe("code,name")
+  })
+
+  it("reads every column of a table no model describes, since it cannot know which there are", async () => {
+    const { sent } = await openPicker(LOOSE_FIELD)
+    expect(tableRequests(sent, "loose").at(-1)?.url.searchParams.get("select")).toBe("*")
+  })
+
+  it("reads only the key and label to name a picked record, and the whole row to preview it", async () => {
+    const { container, sent } = await showInput(<RelationInput {...inputProps(THING, "t1")} />, { models: MODELS, rules: [tables] })
+    expect(tableRequests(sent, "things")[0]?.url.searchParams.get("select")).toBe("code,name")
+    await click(button(container, "View record"))
+    expect(tableRequests(sent, "things").at(-1)?.url.searchParams.get("select")).toBe("*")
+  })
+
   it("searches records with the typed text read literally", async () => {
     const { container, sent } = await openPicker()
     await search(container, "50%")
@@ -175,13 +192,13 @@ describe("the has-many input", () => {
     name: "Post",
     tableName: "post",
     fields: [
+      testField({ name: "id" }),
       testField({ name: "title" }),
       testField({ name: "author_id", widget: "relation", options: { target: "author", cardinality: "belongsTo", foreignKey: "author_id" } }),
     ],
   })
   const serve: Answer = ({ url }) => {
     if (!url.pathname.endsWith("/rest/v1/post")) return null
-    if (url.searchParams.get("author_id") === "eq.a1") return Response.json([{ id: "p1" }, { id: "p2" }])
     return Response.json([{ id: "p1", title: "Welcome" }, { id: "p2", title: "Second post" }])
   }
 
@@ -195,6 +212,21 @@ describe("the has-many input", () => {
     expect(container.textContent).toContain("Welcome")
     expect(container.textContent).toContain("Second post")
     expect(container.textContent).not.toContain("None selected")
+  })
+
+  it("reads the keys and titles in one request, so naming the rows costs no second one", async () => {
+    const { sent } = await renderPosts()
+    const reads = tableRequests(sent, "post")
+    expect(reads).toHaveLength(1)
+    expect(reads[0]?.url.searchParams.get("select")).toBe("id,title")
+    expect(reads[0]?.url.searchParams.get("author_id")).toBe("eq.a1")
+  })
+
+  it("reads at most a hundred rows, and says when there are more", async () => {
+    const many: Answer = ({ url }) => (url.pathname.endsWith("/rest/v1/post") ? Response.json(Array.from({ length: 100 }, (_, i) => ({ id: `p${i}`, title: `Post ${i}` }))) : null)
+    const { container, sent } = await showInput(<HasManyInput {...inputProps(POSTS, undefined, { record: { id: "a1" } })} />, { models: testModels(AUTHOR, POST), rules: [many] })
+    expect(tableRequests(sent, "post")[0]?.url.searchParams.get("limit")).toBe("100")
+    expect(container.textContent).toContain("Showing the first 100")
   })
 
   it("offers no picker, since the rows belong to the other side", async () => {

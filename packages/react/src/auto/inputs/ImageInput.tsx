@@ -4,7 +4,7 @@ import { type FieldInputProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
 import { BucketPickerModal } from "./BucketPicker.js"
-import { FieldError } from "./field-parts.js"
+import { FieldError, Root } from "./field-parts.js"
 import { firstFileOf, useFieldUpload } from "./hooks/use-field-upload.js"
 import { getLocalizedEditValue, setLocalizedFieldValue } from "./lib/localized-field.js"
 import { parseStorageRef, type StorageHolder, type StorageRef } from "./lib/storage-ref.js"
@@ -191,12 +191,12 @@ export function ImageInput(props: FieldInputProps): React.ReactElement {
   const view: ImageView = { ownUrl, fallbackUrl, hint, uploading, over: drop.over, readOnly, buttonClassName: classNames?.button }
 
   return (
-    <div className={className}>
+    <Root className={className}>
       <div data-drag-over={drop.over || undefined} {...drop.handlers}>
         <ImageBody view={view} actions={actions} fileInput={<FileInput ref={fileRef} accept="image/*" aria-label={`Upload ${config.label}`} onFiles={firstFileOf(upload)} />} />
       </div>
       {problem !== null && <FieldError className={classNames?.error}>{problem}</FieldError>}
       {pickerOpen && <BucketPickerModal bucket={bucket} onSelect={(ref) => { commit(ref); setPickerOpen(false) }} onClose={() => { setPickerOpen(false) }} />}
-    </div>
+    </Root>
   )
 }

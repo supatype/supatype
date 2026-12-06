@@ -1,7 +1,7 @@
 import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
-import { CharCount } from "./field-parts.js"
+import { CharCount, Root } from "./field-parts.js"
 
 export interface TextInputProps extends FieldInputProps {
   /** A long text field: the same input, drawn as a box of several lines. */
@@ -31,11 +31,11 @@ export function TextInput(props: TextInputProps): React.ReactElement {
   }
 
   return (
-    <div className={className}>
+    <Root className={className}>
       {multiline
         ? <Textarea face="prose" rows={6} className={classNames?.control} {...shared} />
         : <Input type={inputType(config.widget)} className={classNames?.control} {...shared} />}
       {maxLength !== undefined && <CharCount length={text.length} max={maxLength} className={classNames?.hint} />}
-    </div>
+    </Root>
   )
 }

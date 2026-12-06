@@ -2,17 +2,17 @@ import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
-import { Rooted } from "./field-parts.js"
+import { Root } from "./field-parts.js"
 
 /** A money amount: the number box between a display-only `$` and a note saying it is one. */
 function MoneyFrame({ children, className, hintClassName }: { children: React.ReactNode; className: string | undefined; hintClassName: string | undefined }): React.ReactElement {
   const { Text } = useInputParts()
   return (
-    <div className={cn("flex items-center gap-1.5", className)}>
+    <Root className={className} base="flex items-center gap-1.5">
       <Text tone="muted" className="text-base" aria-hidden>$</Text>
       {children}
       <Text tone="muted" className={cn("text-[0.7rem]", hintClassName)}>Stored as decimal; currency symbol is display-only</Text>
-    </div>
+    </Root>
   )
 }
 
@@ -36,5 +36,5 @@ export function NumberInput(props: FieldInputProps): React.ReactElement {
     />
   )
   if (isCurrency) return <MoneyFrame className={className} hintClassName={classNames?.hint}>{input}</MoneyFrame>
-  return <Rooted className={className}>{input}</Rooted>
+  return <Root className={className}>{input}</Root>
 }

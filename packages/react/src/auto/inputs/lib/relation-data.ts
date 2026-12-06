@@ -1,4 +1,5 @@
 import type { AnyDatabase, SupatypeClient } from "@supatype/client"
+import type { ModelDetails } from "@supatype/common/model-details"
 import { containsPattern } from "./search-pattern.js"
 import { readRows } from "./read-rows.js"
 
@@ -45,6 +46,19 @@ export interface RecordSource {
   displayField: string
   idKey: string
   orderKey: string
+  /** The columns the picker reads, or undefined to read every column when the table's are not known. */
+  columns?: string[] | undefined
+}
+
+/** The columns a picker shows of `model`: its key, and the label column and the ones a label falls back to, where the model has them. */
+export function shownColumns(model: ModelDetails, displayField: string, key: string): string[] {
+  const has = (column: string): boolean => model.fields.some((f) => f.name === column)
+  return [key, ...[displayField, "name", "title", "email"].filter((c) => c !== key && has(c))].filter((c, i, all) => all.indexOf(c) === i)
+}
+
+/** The `select` list for a source: its columns, or `*` when they are not known. */
+function selectOf(source: RecordSource): string {
+  return source.columns === undefined ? "*" : source.columns.join(",")
 }
 
 /** Options per page of the picker. */
@@ -67,7 +81,7 @@ export function rowToOption(row: Record<string, unknown>, source: Pick<RecordSou
 /** Rows of `source.table` whose display field holds `term`, a page at a time as the signed-in person. */
 export async function recordOptions(client: RelationClient, source: RecordSource, term: string, page: number): Promise<OptionPage> {
   const from = page * RELATION_PAGE_SIZE
-  let query = client.from(source.table).select("*").order(source.orderKey).range(from, from + RELATION_PAGE_SIZE - 1)
+  let query = client.from(source.table).select(selectOf(source)).order(source.orderKey).range(from, from + RELATION_PAGE_SIZE - 1)
   if (term) query = query.ilike(source.displayField, containsPattern(term))
   const { rows, error } = await readRows(query)
   const items = rows.map((row) => rowToOption(row, source))
@@ -76,7 +90,7 @@ export async function recordOptions(client: RelationClient, source: RecordSource
 
 /** The labels of picked records the picker has not listed yet, read by key. A refusal gives none. */
 export async function resolveDisplays(client: RelationClient, source: RecordSource, ids: string[]): Promise<Record<string, RelationDisplay>> {
-  const { rows } = await readRows(client.from(source.table).select("*").in(source.idKey, ids))
+  const { rows } = await readRows(client.from(source.table).select(selectOf(source)).in(source.idKey, ids))
   const entries: Record<string, RelationDisplay> = {}
   for (const row of rows) {
     const { id, label, initials } = rowToOption(row, source)

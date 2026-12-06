@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { FieldInput } from "../../src/auto/inputs/FieldInput.js"
 import type { InputClassNames } from "../../src/auto/inputs/contract.js"
 import { INPUT_CASES, editorReady, elementOfCase, rows } from "./all-inputs.js"
-import { inputProps, isolateEachTest, showInput, testField, until } from "./support.js"
+import { HasManyInput } from "../../src/auto/inputs/HasManyInput.js"
+import { advance, click, elementOf, inputProps, isolateEachTest, refusal, showInput, testField, until } from "./support.js"
 
 /**
  * Every input takes a `className` for its outermost element and `classNames` for what is inside,
@@ -42,18 +43,23 @@ const AT_REST: Record<string, (keyof InputClassNames)[]> = {
   RichTextInput: ["control", "button"],
   FileFieldInput: ["button"],
   ImageInput: ["button"],
-  RelationInput: [],
-  HasManyInput: [],
+  RelationInput: ["control", "button"],
+  HasManyInput: ["button", "item"],
   BlocksInput: ["button", "item"],
 }
 
 describe("the class names of an input", () => {
   it.each(INPUT_CASES)("$name puts className on its outermost element and each slot on its own", async (c) => {
-    const { container } = await showInput(elementOfCase(c, { className: "root-class", classNames: SLOTS }), {
+    const value = c.name === "RelationInput" ? "t1" : c.props.value
+    const { container } = await showInput(elementOfCase(c, { value, className: "root-class", classNames: SLOTS }), {
       ...(c.models !== undefined && { models: c.models }),
       rules: [rows],
     })
     await until(() => editorReady(container, c))
+    if (c.name === "RelationInput") {
+      await click(elementOf(container, "[role=combobox]", HTMLElement))
+      await advance(50)
+    }
     expect(container.firstElementChild?.classList.contains("root-class")).toBe(true)
     for (const slot of AT_REST[c.name] ?? []) {
       expect(container.querySelector(`.${SLOTS[slot]}`), `${c.name} has no .${SLOTS[slot]}`).not.toBeNull()
@@ -62,6 +68,18 @@ describe("the class names of an input", () => {
 
   it("every input is listed here", () => {
     expect(Object.keys(AT_REST).sort()).toEqual(INPUT_CASES.map((c) => c.name).sort())
+  })
+})
+
+describe("the error slot", () => {
+  it("styles the message a has-many field shows when its rows are refused", async () => {
+    const c = INPUT_CASES.find((x) => x.name === "HasManyInput")
+    if (c === undefined) throw new Error("no has-many case")
+    const { container } = await showInput(<HasManyInput {...c.props} readOnly={false} onChange={() => undefined} classNames={SLOTS} />, {
+      ...(c.models !== undefined && { models: c.models }),
+      rules: [({ url }) => (url.pathname.includes("/rest/v1/") ? refusal(403, "permission denied") : null)],
+    })
+    expect(container.querySelector(".slot-error")?.textContent).toContain("permission denied")
   })
 })
 

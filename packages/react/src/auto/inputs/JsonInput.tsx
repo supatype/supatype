@@ -2,7 +2,7 @@ import React, { useState, useCallback } from "react"
 import { type FieldInputProps, errorId, inputId, invalidProps } from "./contract.js"
 import { cn } from "./style.js"
 import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
-import { FieldError } from "./field-parts.js"
+import { FieldError, Root } from "./field-parts.js"
 
 /** Typed JSON read: its value (null for nothing typed), or why it is not JSON. */
 function readJson(text: string): { value: unknown } | { error: string } {
@@ -37,7 +37,7 @@ export function JsonInput(props: FieldInputProps): React.ReactElement {
   const initialText = value !== null && value !== undefined ? JSON.stringify(value, null, 2) : ""
 
   return (
-    <div className={cn("flex flex-col", className)}>
+    <Root className={className} base="flex flex-col">
       <CodeEditorSlot
         id={inputId(config)}
         label={config.label}
@@ -50,6 +50,6 @@ export function JsonInput(props: FieldInputProps): React.ReactElement {
         describedBy={parseError !== null ? errorId(config) : invalidProps(props)["aria-describedby"]}
       />
       {parseError && <FieldError id={errorId(config)} className={classNames?.error}>{parseError}</FieldError>}
-    </div>
+    </Root>
   )
 }

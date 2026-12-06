@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import { type FieldInputProps } from "./contract.js"
 import { useInputParts, type InputParts } from "./parts.js"
+import { Root } from "./field-parts.js"
 
 const STATUSES = ["draft", "published", "scheduled", "archived"] as const
 type PublishStatus = typeof STATUSES[number]
@@ -34,7 +35,7 @@ export function PublishInput({ value, onChange, readOnly, className, classNames 
   const currentStatus = STATUSES.find((status) => status === value) ?? "draft"
 
   return (
-    <div className={className}>
+    <Root className={className}>
       <div className="mb-3 flex items-center gap-3">
         <Badge variant={STATUS_BADGES[currentStatus]}>{currentStatus}</Badge>
       </div>
@@ -48,7 +49,7 @@ export function PublishInput({ value, onChange, readOnly, className, classNames 
           {currentStatus === "draft" && <ScheduleInput onSchedule={() => { onChange("scheduled") }} classNames={classNames} />}
         </div>
       )}
-    </div>
+    </Root>
   )
 }
 

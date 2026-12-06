@@ -4,7 +4,7 @@ import { useInputParts } from "./parts.js"
 import { readScalarFromRecord } from "./lib/read-record-scalar.js"
 import { applyComputedTemplate, fieldNamesInComputedTemplate } from "./lib/preview-template.js"
 import { isJsonObject } from "./lib/json.js"
-import { CharCount, RefillButton } from "./field-parts.js"
+import { CharCount, RefillButton, Root } from "./field-parts.js"
 import { useDerivedField } from "./hooks/use-derived-field.js"
 
 function isSerializedEditorRoot(v: unknown): v is { root: object } {
@@ -96,7 +96,7 @@ export function DerivedTextInput(props: FieldInputProps): React.ReactElement {
   }
 
   return (
-    <div className={className}>
+    <Root className={className}>
       <div className="flex w-full items-center gap-2">
         <div className="min-w-0 flex-1">
           {settings.multiline ? <Textarea face="prose" rows={5} {...typed} /> : <Input type="text" autoComplete="off" {...typed} />}
@@ -104,6 +104,6 @@ export function DerivedTextInput(props: FieldInputProps): React.ReactElement {
         {!readOnly ? <RefillButton label={`Refill preview from ${settings.sourceLabel}`} onRefill={field.refill} className={classNames?.button} /> : null}
       </div>
       {declaredMax !== undefined ? <CharCount length={text.length} max={declaredMax} className={classNames?.hint} /> : null}
-    </div>
+    </Root>
   )
 }

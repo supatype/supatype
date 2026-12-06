@@ -7,6 +7,7 @@ import {
   inferAuthUserRelation,
   recordOptions,
   resolveDisplays,
+  shownColumns,
   truncateId,
   type RecordSource,
   type RelationDisplay,
@@ -35,7 +36,7 @@ export function useRelationTarget(config: InputFieldConfig): RelationTarget {
     isAuthUser: inferAuthUserRelation(rawTarget, config.name, config.label),
     // Paged in order of the model's key so an offset means the same rows on every request; a table
     // no model describes pages by `ctid`, the row's physical position.
-    source: { table, displayField: config.options?.displayField ?? "name", idKey: key ?? "id", orderKey: key ?? "ctid" },
+    source: { table, displayField: config.options?.displayField ?? "name", idKey: key ?? "id", orderKey: key ?? "ctid", columns: model === undefined ? undefined : shownColumns(model, config.options?.displayField ?? "name", key ?? "id") },
     isMulti: config.widget === "multirelation",
     searchPlaceholder: `Search ${config.label.toLowerCase()}…`,
   }
@@ -49,8 +50,10 @@ export interface RelationDisplays {
   setResolvingIds: Dispatch<SetStateAction<Set<string>>>
 }
 
-export function useRelationDisplays(): RelationDisplays {
-  const [displayMap, setDisplayMap] = useState<Record<string, RelationDisplay>>({})
+const NO_DISPLAYS: Record<string, RelationDisplay> = {}
+
+export function useRelationDisplays(seed: Record<string, RelationDisplay> = NO_DISPLAYS): RelationDisplays {
+  const [displayMap, setDisplayMap] = useState<Record<string, RelationDisplay>>(seed)
   const [resolvingIds, setResolvingIds] = useState<Set<string>>(new Set())
   const mergeDisplay = useCallback((entries: Record<string, RelationDisplay>) => {
     setDisplayMap((prev) => ({ ...prev, ...entries }))

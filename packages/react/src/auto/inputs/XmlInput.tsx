@@ -1,13 +1,14 @@
 import React from "react"
 import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
 import { CodeEditorSlot } from "./editors/CodeEditorSlot.js"
+import { Root } from "./field-parts.js"
 
 /** XML or HTML text, edited with a highlighting editor when one is installed. */
 export function XmlInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, className, classNames } = props
   const text = typeof value === "string" ? value : ""
   return (
-    <div className={className}>
+    <Root className={className}>
       <CodeEditorSlot
         id={inputId(config)}
         label={config.label}
@@ -19,6 +20,6 @@ export function XmlInput(props: FieldInputProps): React.ReactElement {
         invalid={props.error !== undefined}
         describedBy={invalidProps(props)["aria-describedby"]}
       />
-    </div>
+    </Root>
   )
 }

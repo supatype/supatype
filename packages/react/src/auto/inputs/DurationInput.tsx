@@ -4,7 +4,7 @@ import { useInputParts } from "./parts.js"
 import { cn } from "./style.js"
 import { durationMsOf, formatDuration, parseDuration } from "./lib/duration.js"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
-import { FieldError } from "./field-parts.js"
+import { FieldError, Root } from "./field-parts.js"
 
 /**
  * Editor for a `Duration` field, stored as `{ ms }`: one text box that reads `1h 30m`, `90m`,
@@ -38,7 +38,7 @@ export function DurationInput({ config, value, onChange, readOnly, className, cl
   const messageId = `${errorId(config)}-duration`
 
   return (
-    <div className={cn("flex flex-col", className)}>
+    <Root className={className} base="flex flex-col">
       <Input
         id={inputId(config)}
         className={classNames?.control}
@@ -53,6 +53,6 @@ export function DurationInput({ config, value, onChange, readOnly, className, cl
         onBlur={() => { if (parsed.ok && parsed.ms !== null) setDraft(formatDuration(parsed.ms)) }}
       />
       {problem !== null && <FieldError id={messageId} className={classNames?.error}>{problem}</FieldError>}
-    </div>
+    </Root>
   )
 }
