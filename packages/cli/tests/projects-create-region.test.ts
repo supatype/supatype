@@ -41,8 +41,10 @@ vi.mock("../src/target-client.js", async (importOriginal) => ({
 const answerFor = vi.hoisted(() => (path: string, body: unknown): unknown => {
   if (path === "/organisations") return [{ id: "org-acme", name: "Acme", slug: "acme" }]
   if (path === "/regions") return answers.regions
-  const { name, region } = body as { name: string; region?: string }
-  return { name, slug: "my-app", status: "provisioning", region: region ?? "eu-hel" }
+  const sent = typeof body === "object" && body !== null ? body : {}
+  const name = "name" in sent ? sent.name : undefined
+  const region = "region" in sent ? sent.region : "eu-hel"
+  return { name, slug: "my-app", status: "provisioning", region }
 })
 
 let cloud: typeof import("../src/commands/cloud.js")
