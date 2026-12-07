@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import type { AnyClient, AnyDatabase, AugmentedDatabase, MaskedField, SupatypeError, QueryCacheOptions } from "@supatype/client"
 import { onIdentityChange } from "@supatype/client"
 import { useSupatype } from "./context.js"
+import { onTableWritten } from "./table-writes.js"
 import { isRowsOf, reportThrown, withPage } from "@supatype/client/bindings"
 
 /** One column of an order. */
@@ -116,6 +117,7 @@ export function useQuery<
 
   useRunAndRefetch(execute, options?.refetchInterval)
   useRerunOnIdentityChange(client.auth, execute)
+  useRerunOnTableWritten(client, table, execute)
 
   // Changes only when the query does, so an app can list it as an effect dependency. 0.9.1 release
   // test (RB10): a new function each render made `useEffect(() => refetch(), [refetch])` loop.
@@ -193,6 +195,13 @@ function useRerunOnIdentityChange(auth: AnyClient["auth"], execute: () => Promis
   const executeRef = useRef(execute)
   executeRef.current = execute
   useEffect(() => onIdentityChange(auth, () => void executeRef.current()), [auth])
+}
+
+/** Re-run when this client writes to the table, through a ref for the reason above. */
+function useRerunOnTableWritten(client: object, table: string, execute: () => Promise<void>): void {
+  const executeRef = useRef(execute)
+  executeRef.current = execute
+  useEffect(() => onTableWritten(client, table, () => void executeRef.current()), [client, table])
 }
 
 /**

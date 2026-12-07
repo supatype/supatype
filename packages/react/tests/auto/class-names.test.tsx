@@ -3,6 +3,7 @@ import React from "react"
 import { beforeAll, describe, expect, it } from "vitest"
 import { FieldInput } from "../../src/auto/inputs/FieldInput.js"
 import type { InputClassNames } from "../../src/auto/inputs/contract.js"
+import { editors } from "../../src/auto/editors.js"
 import { INPUT_CASES, elementOfCase, rows } from "./all-inputs.js"
 import { HasManyInput } from "../../src/auto/inputs/HasManyInput.js"
 import { advance, click, elementOf, inputProps, isolateEachTest, refusal, showInput, testField, editorsLoaded } from "./support.js"
@@ -53,6 +54,7 @@ describe("the class names of an input", () => {
     const value = c.name === "RelationInput" ? "t1" : c.props.value
     const { container } = await showInput(elementOfCase(c, { value, className: "root-class", classNames: SLOTS }), {
       ...(c.models !== undefined && { models: c.models }),
+      editors,
       rules: [rows],
     })
     await editorsLoaded()

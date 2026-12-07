@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Put the train's own suites into the candidate supatype checkout.
 #
-# The masking matrix and the positioning checks live with the train (this checkout). The CLI and
-# the workspace packages they drive must be the candidate's, so the suites are copied into the
+# The masking matrix, the positioning checks and the auto parts check live with the train (this
+# checkout). The CLI and the workspace packages they drive must be the candidate's, so the suites are copied into the
 # candidate tree and run there, resolving @supatype/* from the candidate's workspace. When the
 # candidate already carries them (once this lands on main) the copy changes nothing.
 #
@@ -25,8 +25,15 @@ copy_tree() {
 
 copy_tree tests/e2e/masking
 copy_tree tests/e2e/positioning
-for f in tests/integration/scripts/masking-e2e.sh tests/integration/scripts/positioning-e2e.sh; do
-  cp "$HARNESS/$f" "$CANDIDATE/$f"
+copy_tree tests/e2e/auto-parts
+# The scripts source these, so a candidate older than the helpers gets them with the scripts.
+mkdir -p "$CANDIDATE/tests/integration/scripts/lib"
+scripts=(
+  masking-e2e.sh positioning-e2e.sh auto-parts-e2e.sh
+  lib/http-wait.sh lib/env-file.sh lib/e2e-project.sh lib/compose-reset.sh lib/engine-override.sh
+)
+for f in "${scripts[@]}"; do
+  cp "$HARNESS/tests/integration/scripts/$f" "$CANDIDATE/tests/integration/scripts/$f"
 done
 
 # The React proof of withheld values (spec 08 of the masking suite) runs vitest from the react
@@ -48,4 +55,4 @@ node -e '
 ' "$CANDIDATE/tests/e2e/package.json"
 
 (cd "$CANDIDATE" && pnpm install --no-frozen-lockfile --filter supatype-e2e >/dev/null)
-echo "overlaid the masking and positioning suites onto $CANDIDATE"
+echo "overlaid the masking, positioning and auto parts suites onto $CANDIDATE"

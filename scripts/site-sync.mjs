@@ -24,7 +24,7 @@ const docs = `${repo}docs/`
 const sidebar = [
   ["GET STARTED", "Docs", [["Local development", "/docs/#local-dev"], ["Self-hosting", "/docs/#self-host"]]],
   ["BUILD", "Docs", [
-    ["Schema", "/docs/schema.html"], ["Client", "/docs/client.html"], ["Frameworks", "/docs/frameworks.html"], ["Auth", "/docs/auth.html"],
+    ["Schema", "/docs/schema.html"], ["Client", "/docs/client.html"], ["Frameworks", "/docs/frameworks.html"], ["Forms and tables", "/docs/forms-and-tables.html"], ["Auth", "/docs/auth.html"],
     ["Single sign-on", "/docs/sso.html"], ["Storage", "/docs/storage.html"], ["Realtime", "/docs/realtime.html"], ["Functions", "/docs/functions.html"],
     ["Seeding", "/docs/seeding.html"], ["Studio", "/docs/studio.html"], ["Studio roles", "/docs/studio-roles.html"], ["MCP servers", "/docs/mcp.html"],
   ]],

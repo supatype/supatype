@@ -1,5 +1,5 @@
-// The record form: a hook, a ready-made form and the pieces of a custom layout. Internal until the
-// public entry for the auto parts exists: nothing here is exported from the package.
+// The record form: a hook, a ready-made form and the pieces of a custom layout. What is public
+// is listed in ../index.ts.
 export { AutoForm, type AutoFormProps } from "./AutoForm.js"
 export { AutoInput, type AutoInputProps } from "./AutoInput.js"
 export { AutoSubmit, type AutoSubmitProps } from "./AutoSubmit.js"

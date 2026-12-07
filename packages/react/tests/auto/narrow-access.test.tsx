@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from "react"
+import { editors } from "../../src/auto/editors.js"
 import { beforeAll, describe, expect, it } from "vitest"
 import { RelationInput } from "../../src/auto/inputs/RelationInput.js"
 import { HasManyInput } from "../../src/auto/inputs/HasManyInput.js"
@@ -41,6 +42,7 @@ describe("each input, signed in with narrow access", () => {
   it.each(INPUT_CASES)("$name sends only the signed-in person's token, and nothing at all unless it must", async (c) => {
     const { container, sent } = await showInput(elementOfCase(c), {
       ...(c.models !== undefined && { models: c.models }),
+      editors,
       rules: [onlyThisPerson, rows, storage],
     })
     await editorsLoaded()

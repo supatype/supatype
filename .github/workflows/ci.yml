@@ -136,7 +136,7 @@ jobs:
           git diff --exit-code -- examples/COVERAGE.md \
             || { echo "::error::examples/COVERAGE.md is stale. Run 'node scripts/check-example-coverage.mjs --write' and commit it."; exit 1; }
 
-      # The two examples that ship a front end and never proved it compiles.
+      # The examples that ship a front end and never proved it compiles.
       #
       # `blog` is typechecked and was never built, which cannot see a Server Component importing a
       # client-only API or a broken "use client" boundary. `supabucks` has no typecheck script, so
@@ -148,6 +148,7 @@ jobs:
         run: |
           pnpm --filter @supatype/example-supabucks build
           pnpm --filter @supatype/example-blog build
+          pnpm --filter @supatype/example-auto-parts build
 
   # The CLI as npm installs it: packed, installed into apps with React 19, React 18, no React, and a
   # React that throws when loaded, running a program compiled from this checkout and served from a
@@ -179,8 +180,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build the CLI and what it depends on
-        run: pnpm turbo run build --filter=@supatype/cli...
+      # The react package too: the packed install check imports its `./auto` entry.
+      - name: Build the CLI, the react package and what they depend on
+        run: pnpm turbo run build --filter=@supatype/cli... --filter=@supatype/react...
 
       # The CLI runs dist, not src. A dist built before the pin changed pins tags the CDN does not
       # have (the e2e rerun3 CLI did), so compare the compiled pins with release/images.json.

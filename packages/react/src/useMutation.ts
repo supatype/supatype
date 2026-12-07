@@ -3,6 +3,8 @@
 import { useState, useCallback } from "react"
 import type { AnyClient, AnyDatabase, AugmentedDatabase, SupatypeError } from "@supatype/client"
 import { useSupatype } from "./context.js"
+import { defaultQueryCache } from "@supatype/client"
+import { tableWritten } from "./table-writes.js"
 import { reportThrown, runMutation, type MutationOperation, type MutationOutcome, type MutationRequest } from "@supatype/client/bindings"
 
 export type { MutationOperation }
@@ -60,6 +62,10 @@ export function useMutation<
       try {
         const result = await runMutation<TRow>(client as AnyClient, table, operation, data, options)
         if (result.error !== null) setError(result.error)
+        else {
+          defaultQueryCache.clear()
+          tableWritten(client, table)
+        }
         return result
       } catch (e) {
         const thrown = reportThrown(`useMutation("${table}", "${operation}")`, e)
