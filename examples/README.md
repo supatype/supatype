@@ -6,6 +6,7 @@ Which one to read depends on what you are trying to find out.
 |---|---|---|
 | **[kitchen-sink](kitchen-sink/)** | One project, two front ends: a marketing site an editor publishes and an app an attendee signs in to | The tour. Nearly every feature, each screen and route saying what it proves |
 | [blog](blog/) | A small Next.js blog | A starter to copy. Server rendering, publishing and rich text, without the rest |
+| [auto-parts](auto-parts/) | Vite app, one model | `AutoTable` and `AutoForm` from `@supatype/react/auto`: a table and a form from two lines |
 | [supabucks](supabucks/) | A loyalty-card SPA served by Supatype itself | `app.mode = "static"`: one command, one origin, no CORS |
 | [expo-auth](expo-auth/) | Expo + React Native | Native auth: Secure Store sessions, PKCE OAuth, deep links |
 | [edge-kit](edge-kit/) | Vite app plus a functions kitchen sink | Edge functions: env injection, auth gates, service-role writes, webhook HMAC |

@@ -5,7 +5,7 @@
 # Each command runs from the candidate supatype checkout ($TRAIN_SUPATYPE_DIR) unless it changes
 # directory itself, with the train's images exported and the train's engine on the host. The list
 # is L3 of Pre-Launch-Review-and-Test-Plan.md: every live-stack job in integration.yml, the
-# ownership commands, the masking matrix and positioning checks, and the engine's integration
+# ownership commands, the masking matrix, the positioning checks and the auto parts check, and the engine's integration
 # tests against the train's Postgres.
 #
 # A suite named here that has no runnable command is a failure, not a skip. The three live examples
@@ -16,6 +16,7 @@ TRAIN_SUITES=(
   ownership
   masking
   positioning
+  auto-parts
   dev-integration
   compose-smoke
   storage-backend
@@ -57,6 +58,7 @@ suite_command() {
     ownership) echo "OWNERSHIP_PG_PORT=55441 OWNERSHIP_ENGINE_BIN=\"\$TRAIN_ENGINE_BIN\" bash $s/ownership-e2e.sh" ;;
     masking) echo "bash $s/masking-e2e.sh" ;;
     positioning) echo "bash $s/positioning-e2e.sh" ;;
+    auto-parts) echo "bash $s/auto-parts-e2e.sh" ;;
     # --skip-docker-build: the script otherwise rebuilds every image it can find a source for, under
     # the train's own tags, and the stacks after it would run those builds instead of the train's.
     dev-integration) echo "SUPATYPE_PROVIDER=docker bash $s/integration-test.sh --skip-build --skip-docker-build" ;;

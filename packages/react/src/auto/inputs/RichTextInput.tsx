@@ -1,18 +1,15 @@
 import React from "react"
 import { type FieldInputProps, inputId } from "./contract.js"
 import { useAutoParts } from "../parts.js"
-import { lazyEditor } from "./editors/lazy.js"
+import { useAutoEditors } from "./editors/context.js"
+import { useLoadedEditor } from "./editors/lazy.js"
+import { RICH_TEXT_NEEDS } from "./editors/needs.js"
 import type { RichTextEditorProps } from "./editors/types.js"
 import { documentOfText, isPlainDocument, plainTextOf } from "../lib/rich-text-plain.js"
 import { Root } from "../root.js"
 
-const richTextEditor = lazyEditor<React.ComponentType<RichTextEditorProps>>(
-  async () => (await import("./editors/rich-text-editor.js")).RichTextEditor,
-  { feature: "lexical", problem: "The rich text input could not load Lexical, so it shows a plain text box" },
-)
-
 /**
- * The box a rich text field shows while its editor loads and when it is not installed. A document
+ * The box a rich text field shows while its editor loads, when it is not installed, and when no editors were passed. A document
  * with formatting is shown as its text and left read only, so typing in it cannot flatten it.
  */
 function PlainRichText({ id, label, value, onChange, readOnly, placeholder, className }: RichTextEditorProps): React.ReactElement {
@@ -31,10 +28,10 @@ function PlainRichText({ id, label, value, onChange, readOnly, placeholder, clas
   )
 }
 
-/** Formatted text, edited with Lexical when it is installed and with a plain text box when it is not. */
+/** Formatted text, edited with Lexical when the app passed the editors and installed Lexical, and with a plain text box when not. */
 export function RichTextInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, localePlaceholder, className, classNames } = props
-  const { editor: Editor } = richTextEditor.useEditor()
+  const Editor = useLoadedEditor(useAutoEditors()?.richText, RICH_TEXT_NEEDS)
   const editorProps: RichTextEditorProps = {
     id: inputId(config),
     label: config.label,

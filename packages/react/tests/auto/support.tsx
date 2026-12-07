@@ -6,6 +6,7 @@ import type { ModelDetails, ModelDetailsDocument, ModelFieldDetails } from "@sup
 import { SupatypeProvider } from "../../src/context.js"
 import type { FieldInputProps } from "../../src/auto/inputs/contract.js"
 import { AutoPartsProvider, type AutoParts } from "../../src/auto/parts.js"
+import type { AutoEditors } from "../../src/auto/inputs/editors/context.js"
 import { editorsSettled } from "../../src/auto/inputs/editors/lazy.js"
 import { markedParts } from "./marked-parts.js"
 
@@ -237,6 +238,8 @@ export const field = (root: ParentNode, name: string): Element | null => root.qu
 export interface ShowOptions {
   /** The parts the input draws with; the real ones, each marked with `data-part`, when not given. */
   parts?: Partial<AutoParts>
+  /** The optional editors passed to the provider; none when not given, which is what an app that does not switch them on gets. */
+  editors?: AutoEditors
   models?: ModelDetailsDocument
   /** Who is signed in; null for nobody. */
   token?: string | null
@@ -260,7 +263,7 @@ export async function showInput(ui: ReactElement, options: ShowOptions = {}): Pr
 export function inProviders(ui: ReactElement, options: ShowOptions = {}): ReactElement {
   return (
     <SupatypeProvider client={testClient(options.token)} models={options.models ?? testModels()}>
-      <AutoPartsProvider parts={options.parts ?? markedParts}>{ui}</AutoPartsProvider>
+      <AutoPartsProvider parts={options.parts ?? markedParts} {...(options.editors !== undefined && { editors: options.editors })}>{ui}</AutoPartsProvider>
     </SupatypeProvider>
   )
 }

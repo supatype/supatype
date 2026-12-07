@@ -92,6 +92,19 @@ export function defaultFields(model: ModelDetails): readonly ModelFieldDetails[]
   return model.fields.filter((f) => isRowField(f) && !(isKeyField(model, f) && !model.primaryKeyTyped))
 }
 
+/**
+ * What a new record starts with for the switches the model requires an answer to. A switch shows
+ * "No" until it is turned on, and a record saved without an answer is refused, so the "No" on
+ * screen is what is saved. A switch the model does not require stays unanswered.
+ */
+export function unsetSwitches(model: ModelDetails): FormValues {
+  const answers: FormValues = {}
+  for (const field of defaultFields(model)) {
+    if (field.widget === "boolean" && field.required && !isLocked(model, field, "create")) answers[field.name] = false
+  }
+  return answers
+}
+
 /** The columns a form reads: each field's column, and the key's, so the row can be named for a write. */
 export function columnsToRead(model: ModelDetails): string {
   const own = model.fields.filter((f) => shapeOf(f).column).map(toColumn)

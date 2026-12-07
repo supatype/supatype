@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { act, isolateEachTest, refusal, settle } from "./support.js"
 import type { RecordForm } from "../../src/auto/form/use-record-form.js"
 import { A_POST, PLACES, POSTS, POST_FIELDS, postsServer, probeForm, refusedWith } from "./form-support.js"
-import { testModels } from "./support.js"
+import { testField, testModel, testModels } from "./support.js"
 
 isolateEachTest()
 
@@ -428,5 +428,38 @@ describe("useRecordForm: the model", () => {
   it("throws, saying what to run, for a table it has no details for", async () => {
     postsServer()
     await expect(probeForm("nothing")).rejects.toThrow("supatype generate")
+  })
+})
+
+describe("useRecordForm: a switch nobody touched", () => {
+  const FLAGS = testModels(testModel({
+    name: "Flag",
+    tableName: "posts",
+    fields: [
+      testField({ name: "title", label: "Title", widget: "text", required: true }),
+      testField({ name: "published", label: "Published", widget: "boolean", required: true }),
+      testField({ name: "pinned", label: "Pinned", widget: "boolean" }),
+    ],
+  }))
+
+  it("is saved as the no the switch shows, when the model requires an answer", async () => {
+    const server = postsServer()
+    const form = await probeForm("posts", {}, FLAGS)
+    await typeAndSave(form, { title: "Hello" })
+    expect(server.writes[0]?.body).toEqual({ title: "Hello", published: false })
+  })
+
+  it("leaves a switch the model does not require alone", async () => {
+    const server = postsServer()
+    const form = await probeForm("posts", {}, FLAGS)
+    await typeAndSave(form, { title: "Hello" })
+    expect(server.writes[0]?.body).not.toHaveProperty("pinned")
+  })
+
+  it("keeps the answer the app or the person gave", async () => {
+    const server = postsServer()
+    const form = await probeForm("posts", { defaultValues: { published: true } }, FLAGS)
+    await typeAndSave(form, { title: "Hello" })
+    expect(server.writes[0]?.body).toEqual({ title: "Hello", published: true })
   })
 })

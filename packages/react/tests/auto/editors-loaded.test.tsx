@@ -2,6 +2,7 @@
 import React from "react"
 import { beforeAll, describe, expect, it } from "vitest"
 import { $getRoot, $isTextNode, type LexicalEditor } from "lexical"
+import { editors } from "../../src/auto/editors.js"
 import { CodeInput } from "../../src/auto/inputs/CodeInput.js"
 import { JsonInput } from "../../src/auto/inputs/JsonInput.js"
 import { RichTextInput } from "../../src/auto/inputs/RichTextInput.js"
@@ -26,7 +27,7 @@ describe("the code editors, once loaded", () => {
     ["xml", <XmlInput key="x" {...inputProps(testField({ name: "data", widget: "xml" }), "<a>text</a>")} />, "<a>text</a>"],
     ["code", <CodeInput key="c" {...inputProps(testField({ name: "data", widget: "code" }), { lang: "sql", source: "select 1" })} />, "select 1"],
   ])("draw a %s field with CodeMirror, showing the value", async (_, ui, text) => {
-    const { container } = await showInput(ui)
+    const { container } = await showInput(ui, { editors })
     await editorsLoaded()
     expect(container.querySelector(".cm-editor")).not.toBeNull()
     expect(container.querySelector(".cm-content")?.textContent).toContain(text)
@@ -34,13 +35,13 @@ describe("the code editors, once loaded", () => {
   })
 
   it("names the editing area for the field", async () => {
-    const { container } = await showInput(<JsonInput {...inputProps(testField({ name: "data", label: "Payload", widget: "json" }), null)} />)
+    const { container } = await showInput(<JsonInput {...inputProps(testField({ name: "data", label: "Payload", widget: "json" }), null)} />, { editors })
     await editorsLoaded()
     expect(container.querySelector(".cm-content")?.getAttribute("aria-label")).toBe("Payload")
   })
 
   it("makes the editing area read only on a read-only field", async () => {
-    const { container } = await showInput(<JsonInput {...inputProps(testField({ name: "data", widget: "json" }), { a: 1 }, { readOnly: true })} />)
+    const { container } = await showInput(<JsonInput {...inputProps(testField({ name: "data", widget: "json" }), { a: 1 }, { readOnly: true })} />, { editors })
     await editorsLoaded()
     expect(container.querySelector(".cm-content")?.getAttribute("contenteditable")).toBe("false")
   })
@@ -61,7 +62,7 @@ describe("the rich text input, once Lexical is loaded", () => {
   }
 
   it("shows the saved text in a named toolbar of buttons", async () => {
-    const { container } = await showInput(<RichTextInput {...inputProps(CONFIG, SAVED)} />)
+    const { container } = await showInput(<RichTextInput {...inputProps(CONFIG, SAVED)} />, { editors })
     await editorsLoaded()
     expect(container.querySelector("[contenteditable]")?.textContent).toBe("Saved words")
     const toolbar = container.querySelector("[role=toolbar]")
@@ -73,7 +74,7 @@ describe("the rich text input, once Lexical is loaded", () => {
 
   it("does not report loading the saved value as an edit", async () => {
     const p = inputProps(CONFIG, SAVED)
-    const { container } = await showInput(<RichTextInput {...p} />)
+    const { container } = await showInput(<RichTextInput {...p} />, { editors })
     await editorsLoaded()
     await settle()
     expect(p.onChange).not.toHaveBeenCalled()
@@ -82,7 +83,7 @@ describe("the rich text input, once Lexical is loaded", () => {
   // Its buttons acted on mouse down only, so Enter or Space on a focused button did nothing.
   it("formats the selection from a click, which is what Enter and Space send", async () => {
     const p = inputProps(CONFIG, SAVED)
-    const { container } = await showInput(<RichTextInput {...p} />)
+    const { container } = await showInput(<RichTextInput {...p} />, { editors })
     await editorsLoaded()
     const editor = editorOf(container)
     await act(() => {
@@ -97,7 +98,7 @@ describe("the rich text input, once Lexical is loaded", () => {
   })
 
   it("has no toolbar and cannot be edited on a read-only field", async () => {
-    const { container } = await showInput(<RichTextInput {...inputProps(CONFIG, SAVED, { readOnly: true })} />)
+    const { container } = await showInput(<RichTextInput {...inputProps(CONFIG, SAVED, { readOnly: true })} />, { editors })
     await editorsLoaded()
     expect(container.querySelector("[role=toolbar]")).toBeNull()
     expect(container.querySelector("[contenteditable]")?.getAttribute("contenteditable")).toBe("false")

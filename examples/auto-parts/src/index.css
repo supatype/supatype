@@ -1,0 +1,5 @@
+@import "tailwindcss";
+/* The parts are styled with Tailwind classes written in these two packages, which Tailwind 4 does
+   not scan by itself. The paths are relative to this file. */
+@source "../node_modules/@supatype/react/dist/auto";
+@source "../node_modules/@supatype/ui/dist";

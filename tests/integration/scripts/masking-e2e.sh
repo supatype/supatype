@@ -44,6 +44,7 @@ TIERS="${MASKING_TIERS:-1 2}"
 
 source "$SCRIPT_DIR/lib/http-wait.sh"
 source "$SCRIPT_DIR/lib/env-file.sh"
+source "$SCRIPT_DIR/lib/engine-override.sh"
 
 DEV_PID=""
 stop_stack() {
@@ -70,13 +71,7 @@ reset_project() {
     "$SUPATYPE_KONG_PORT" "$DB_PORT" >"$PROJECT_DIR/.env"
   if [[ -n "${MASKING_ENGINE_BIN:-}" ]]; then
     cp "$PROJECT_DIR/supatype.config.ts" "$PROJECT_DIR/.supatype.config.ts.orig"
-    MASKING_ENGINE_BIN="$MASKING_ENGINE_BIN" node -e '
-      const fs = require("fs"); const path = process.argv[1]
-      const bin = process.env.MASKING_ENGINE_BIN.replace(/\\/g, "/")
-      const before = fs.readFileSync(path, "utf8")
-      const after = before.replace("defineConfig({", `defineConfig({\n  overrides: { engine: ${JSON.stringify(bin)} },`)
-      if (after === before) { console.error("could not set overrides.engine"); process.exit(1) }
-      fs.writeFileSync(path, after)' "$PROJECT_DIR/supatype.config.ts"
+    set_engine_override "$PROJECT_DIR/supatype.config.ts" "$MASKING_ENGINE_BIN"
   fi
 }
 restore_config() {
