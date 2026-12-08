@@ -224,11 +224,14 @@ export function PostTitles() {
 | `model` | Required. The table name. |
 | `id` | The key of the record to edit. |
 | `findBy` | Columns that name the record, for a model whose key is not one column. |
+| `record`, `maskedFields` | A row you already hold, edited without reading it again. See [A row in hand](#record-in-hand). Not to be given with `id` or `findBy`. |
 | `include`, `exclude` | Draw only these fields in this order, or leave these out. |
 | `defaultValues` | What a new record starts with and is written with. |
+| `returnRecord` | Ask the server for the saved row back. See [Getting the saved row back](#return-record). Off by default. |
+| `validate` | Your own check, run on save. See [Your own checks](#validate). |
 | `title` | Above the fields. Default "New" or "Edit" and the model's word for a record. `null` draws none. |
 | `submitLabel` | The button's words. Default "Create" or "Save". |
-| `onSuccess` | Called after a save that wrote the record, with `{ mode, sent, values }`. Not called when an existing record had nothing to save. |
+| `onSuccess` | Called after every save that went through, with `{ mode, changed, sent, values, record }`. `changed` is true when the record was written and false when an existing record had nothing to save, in which case nothing was sent. `record` is the saved row when `returnRecord` is on, else null. |
 | `onFailure` | Called when a save did not happen, with `{ message, fieldErrors, error }`. |
 | `children` | A layout of your own, made of `AutoInput` and `AutoSubmit`. |
 | `className`, `classNames` | Class names for the outer element and the parts inside. |
@@ -256,9 +259,61 @@ export function PostForm({ id }: { id?: string }) {
 
 <h3 id="save">What a save sends</h3>
 
-- A new record sends what was typed in, with blank optional fields as null. The record is not read back, because a person may be allowed to write a record they may not read. After a save, the form resets to its defaults.
-- An existing record sends only the fields that changed, in one update filtered by the record's key. With nothing changed, nothing is sent and `onSuccess` is not called.
+- A new record sends what was typed in, with blank optional fields as null. The record is not read back unless you set `returnRecord`, because a person may be allowed to write a record they may not read. After a save, the form resets to its defaults, or with `returnRecord` moves on to editing the saved record.
+- An existing record sends only the fields that changed, in one update filtered by the record's key. With nothing changed, nothing is sent and `onSuccess` is called with `changed: false`.
+- `save()` sends the latest values, so `form.setValue("title", "Hi")` followed at once by `form.save()` sends "Hi".
 - Before sending, the form checks the bounds each field declares (lengths, item counts, minimum and maximum) and input an input could not read. Required fields and rules that span fields are left to the server.
+
+<h3 id="return-record">Getting the saved row back</h3>
+
+Set `returnRecord` on `AutoForm` or `useRecordForm` and the write asks the server for the row it stored. `save()` resolves with it, and `onSuccess` receives it as `record`, by column. A new record then becomes the record being edited, using the key that came back, instead of resetting to its defaults. It is off by default because asking for the row back needs the right to read the row as well as to add it: for a person who may add rows but not read them, a save with `returnRecord` on is refused. What was typed while the save was in flight is kept and carries over to the saved record. To make another new record afterwards, mount the form again with a new React `key`, for example `<AutoForm key={n} model="post" returnRecord />` and raise `n`. A `save()` called before the form has drawn the result of the last one gets that save back and writes nothing more. An existing record with nothing changed sends nothing, so its `record` is null; with `returnRecord` on a row you passed as `record`, the form shows the values the server stored. The row that comes back carries no list of withheld columns, so a new record that moves to editing treats a null in a column a field rule may hide as empty.
+
+```tsx title="src/NewPost.tsx"
+<AutoForm model="post" returnRecord onSuccess={(saved) => { console.log(saved.record) }} />
+```
+
+<h3 id="validate">Your own checks</h3>
+
+`validate` takes the values on the form and gives back a message by field name, or nothing when all is well. It may be async. It runs on save after the built-in checks pass and before anything is sent. Its messages show beside the fields, and above them as one line, exactly as a server's refusal does, and the save does not happen. `onFailure` is called with them and `error` null.
+
+```tsx title="src/PostForm.tsx"
+<AutoForm
+  model="post"
+  validate={(values) => (String(values["title"] ?? "").length < 5 ? { title: "Too short" } : undefined)}
+/>
+```
+
+`useRecordForm` also gives back `setError(field, message)` and `setMessage(text)` to put your own words on a field or on the form, for example after a call of your own. Pass null to take them away. They go as the form's own do: a field's sentence when that field is edited, and everything when the next save finishes.
+
+<h3 id="record-in-hand">A row in hand</h3>
+
+Give `record` a row you already hold and the form edits it without asking for it again. The row's key is taken from the model's key columns, so the row has to hold them, and the form throws if it does not. Passing `record` together with `id` or `findBy` throws too. A new object with the same key does not wipe what the person typed, and a row with another key loads in its place. After a save the form shows what it wrote, because nothing reads the row again; pass the fresh row when you have one. A form cannot tell a withheld value from an empty one in a row it did not read, so pass `maskedFields` beside `record`, as `useQuery` gives it, to have padlocks drawn. Without it the padlocks are not drawn.
+
+```tsx title="src/EditRow.tsx"
+<AutoForm model="post" record={row} maskedFields={maskedFields} />
+```
+
+<h3 id="auto-field">A control of your own: useAutoField</h3>
+
+Inside an `AutoForm`, `useAutoField(name)` gives a control of your own one field: `{ value, setValue, error, config, readOnly }`. `config` is the field's details, as the built-in inputs get them. `readOnly` is true for a field a person may not change, including a withheld one. It throws outside an `AutoForm`, and for a name the model has no field of. It works under `AutoForm` only: a form built on `useRecordForm` already holds `values`, `errors` and `setValue` directly.
+
+```tsx title="src/StarRating.tsx"
+import { AutoForm, AutoInput, useAutoField } from "@supatype/react/auto"
+
+function Stars() {
+  const { value, setValue, error, readOnly } = useAutoField("rating")
+  return (
+    <div>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} type="button" disabled={readOnly} onClick={() => { setValue(n) }}>{n <= Number(value ?? 0) ? "*" : "-"}</button>
+      ))}
+      {error !== undefined && <span role="alert">{error}</span>}
+    </div>
+  )
+}
+
+<AutoForm model="review"><AutoInput name="title" /><Stars /></AutoForm>
+```
 
 <h3 id="refusals">How refusals show</h3>
 
@@ -266,7 +321,7 @@ A save the server refuses puts the server's own message above the fields. When t
 
 <h3 id="form-hook">useRecordForm</h3>
 
-The form is drawn from `useRecordForm(model, options)`. The options are `id`, `findBy`, `defaultValues`, `onSuccess` and `onFailure`. It returns `model`, `mode` (`create` or `edit`), `status` (`loading`, `ready`, `missing` or `failed`), `loadError`, `recordKey`, `values`, `maskedFields`, `withheld` (by field name, `"hidden"` or `"unknown"`), `setValue(name, value)`, `errors`, `message`, `changed`, `hasChanges`, `saving`, `save()` and `handleSubmit(event)`. `save()` never throws and gives back `{ ok: true, mode, sent, values }` or `{ ok: false, failure }`.
+The form is drawn from `useRecordForm(model, options)`. The options are `id`, `findBy`, `record`, `maskedFields`, `defaultValues`, `returnRecord`, `validate`, `onSuccess` and `onFailure`. It returns `model`, `mode` (`create` or `edit`), `status` (`loading`, `ready`, `missing` or `failed`), `loadError`, `recordKey`, `values`, `maskedFields`, `withheld` (by field name, `"hidden"` or `"unknown"`), `setValue(name, value)`, `errors`, `message`, `setError(field, message)`, `setMessage(text)`, `changed`, `hasChanges`, `saving`, `save()` and `handleSubmit(event)`. `save()` never throws and gives back `{ ok: true, mode, changed, sent, values, record }` or `{ ok: false, failure }`.
 
 ```tsx title="src/CustomForm.tsx"
 import { FieldInput, useRecordForm } from "@supatype/react/auto"

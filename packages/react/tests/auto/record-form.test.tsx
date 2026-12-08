@@ -2,20 +2,10 @@
 import { describe, expect, it, vi } from "vitest"
 import { act, isolateEachTest, refusal, settle } from "./support.js"
 import type { RecordForm } from "../../src/auto/form/use-record-form.js"
-import { A_POST, PLACES, POSTS, POST_FIELDS, postsServer, probeForm, refusedWith } from "./form-support.js"
+import { A_POST, PLACES, POSTS, POST_FIELDS, postsServer, probeForm, refusedWith, typeAndSave } from "./form-support.js"
 import { testField, testModel, testModels } from "./support.js"
 
 isolateEachTest()
-
-/** Edit one field as the person would, then save, in one act so the hook's state is current. */
-async function typeAndSave(form: Awaited<ReturnType<typeof probeForm>>, edits: Record<string, unknown>) {
-  await act(() => { for (const [name, value] of Object.entries(edits)) form.now().setValue(name, value) })
-  let result: Awaited<ReturnType<ReturnType<typeof form.now>["save"]>> | undefined
-  await act(async () => { result = await form.now().save() })
-  await settle()
-  if (result === undefined) throw new Error("no result")
-  return result
-}
 
 describe("useRecordForm: a new record", () => {
   it("starts from the default values and sends what was typed beside them", async () => {
