@@ -63,6 +63,9 @@ Ships with schema engine v0.13.0, server v2.14.0 and Postgres 17.2.21.
 * **labels:** a name with a run of capitals is no longer spelled out letter by letter: `APIKey`
   reads "API Key", not "A P I Key". A project with such a model or field name sees the new label
   the next time it generates.
+* **self-update:** when a standalone update fails, the Homebrew route it offers is
+  `brew install supatype/tap/supatype`. It said `brew upgrade supatype`, which upgrades nothing
+  where Homebrew never installed supatype.
 * **database:** pg_keyspace's read-only checks no longer take a transaction id.
 
 ## 0.16.0 (2026-12-05)
