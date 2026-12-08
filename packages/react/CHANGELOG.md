@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.17.0 (2026-12-08)
+
+### Breaking Changes
+
+* **packaging:** the package publishes only `dist`, and its export conditions list `types` first.
+  An import of a path under `src/` no longer resolves.
+
+### Features
+
+* **auto:** new entry `@supatype/react/auto`: `AutoTable`, `AutoForm`, `AutoInput`,
+  `AutoSubmit`, `AutoButton`, `useRecordList`, `useRecordForm`, `useAutoField`, `FieldInput`,
+  the 22 inputs, `AutoPartsProvider` and `useAutoParts`. Drawn from the generated
+  `supatype/generated/models.ts`, passed as the new `models` prop of `SupatypeProvider`.
+* **auto:** new entry `@supatype/react/auto/editors`: `editors`, passed to `AutoPartsProvider`
+  to switch on CodeMirror and Lexical. Nothing else imports those packages, so they stay
+  optional.
+* **auto:** a withheld value shows as a padlock in tables and forms.
+* **auto:** restyling by class names and by a swapped set of basic parts.
+* **AutoTable, useRecordList:** linked columns (`"author_id.name"`), `paginate={false}` (with
+  `truncated` when the server's row cap cut the read), `filterable`, and a row type parameter.
+* **AutoForm, useRecordForm:** `returnRecord`, `validate`, `setError`, `setMessage`,
+  `record` with `maskedFields`, and `onSuccess` told `changed` and `record`.
+* **AutoInput, FieldInput:** `label`, `help`, `prefix`, `suffix`, `widget`, `optionLabels`
+  (as `display` on `FieldInput`).
+* **useQuery:** `count`, `search`, an `order` list, `readKey`, and `maskedFields` in the result.
+* **useSubscription:** `enabled`.
+* **useMutation:** a write makes every `useQuery` of the same table read again.
+
 ## 0.9.3
 
 ### Features
