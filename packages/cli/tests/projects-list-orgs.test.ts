@@ -38,7 +38,7 @@ const ACME = { id: "org-acme", name: "Acme", slug: "acme" }
 const BETA = { id: "org-beta", name: "Beta Co", slug: "beta" }
 
 function project(slug: string): unknown {
-  return { name: `${slug} app`, slug, tier: "free", region: "eu-fsn", status: "active" }
+  return { name: `${slug} app`, slug, tier: "free", region: "eu-hel", status: "active" }
 }
 
 let dir: { dir: string; remove: () => void }

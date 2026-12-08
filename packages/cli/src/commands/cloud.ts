@@ -48,6 +48,38 @@ const isCloudDomain: Guard<CloudDomain> = isShape({
   sslExpiresAt: nullable(isString),
 })
 
+/** What Cloud's GET /regions answers: the regions a project can go in, and where one naming none goes. */
+interface CloudRegions {
+  regions: string[]
+  default: string
+}
+
+const isCloudRegions: Guard<CloudRegions> = isShape({ regions: isArrayOf(isString), default: isString })
+
+/** One request per API for the life of the process: callers share it in flight and once answered. */
+const regionRequests = new Map<string, Promise<CloudRegions>>()
+
+/**
+ * The regions Cloud offers, asked for at most once per run however many callers want them. A failed
+ * request is forgotten, so the next caller asks again rather than inheriting the failure.
+ */
+export function cloudRegions(config: CloudConfig): Promise<CloudRegions> {
+  const pending = regionRequests.get(config.apiUrl)
+  if (pending !== undefined) return pending
+  const request = cloudFetch(config, "GET", "/regions", isCloudRegions)
+  regionRequests.set(config.apiUrl, request)
+  request.catch(() => regionRequests.delete(config.apiUrl))
+  return request
+}
+
+/** Ends the command, before anything is created, when Cloud does not offer `region`. */
+async function assertCloudRegion(config: CloudConfig, region: string): Promise<void> {
+  const { regions } = await cloudRegions(config)
+  if (regions.includes(region)) return
+  error(`Unknown region "${region}". Available regions: ${regions.join(", ")}`)
+  process.exit(1)
+}
+
 /** A project as `projects list` shows it. */
 const isListedProject = isShape({ name: isString, slug: isString, tier: isString, region: isString, status: isString })
 
@@ -200,23 +232,32 @@ export function registerCloud(program: Command): void {
     })
 
   projectsCmd
+    .command("regions")
+    .description("List the regions a project can be created in")
+    .action(async () => {
+      const { regions, default: fallback } = await cloudRegions(getCloudConfigOrExit())
+      for (const region of regions) plain(`  ${region}${region === fallback ? "  (default)" : ""}`)
+    })
+
+  projectsCmd
     .command("create <name>")
     .description("Create a new project")
-    .option("--tier <tier>", "Project tier (free, pro, team)", "free")
-    .option("--region <region>", "Region (eu-fsn, eu-nbg, eu-hel)", "eu-fsn")
+    .option("--region <region>", "Region to create it in (Cloud's default when left out; see: supatype projects regions)")
     .option("--org <slug>", "Organisation to create it in (its slug or id)")
-    .action(async (name: string, opts: { tier: string; region: string; org?: string }) => {
-      const config = await scopedToOrg(getCloudConfigOrExit(), opts.org, true)
+    .action(async (name: string, opts: { region?: string; org?: string }) => {
+      const account = getCloudConfigOrExit()
+      if (opts.region !== undefined) await assertCloudRegion(account, opts.region)
+      const config = await scopedToOrg(account, opts.org, true)
 
-      info(`Creating project "${name}" (${opts.tier}, ${opts.region})...`)
+      info(`Creating project "${name}"...`)
 
       const project = await cloudFetch(
         config, "POST", "/projects",
-        isShape({ slug: isString, name: isString, status: isString }),
-        { name, tier: opts.tier, region: opts.region },
+        isShape({ slug: isString, name: isString, status: isString, region: isString }),
+        { name, ...(opts.region !== undefined && { region: opts.region }) },
       )
 
-      info(`Project created: ${project.name} (${project.slug})`)
+      info(`Project created: ${project.name} (${project.slug}) in ${project.region}`)
       info(`Status: ${project.status}`)
       nextSteps("To link this project:", [`supatype link --project ${project.slug}`])
     })
