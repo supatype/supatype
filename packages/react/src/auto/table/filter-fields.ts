@@ -1,11 +1,12 @@
 import type { ModelDetails, ModelFieldDetails } from "@supatype/common/model-details"
+import { optionLabel } from "../lib/option-label.js"
 import { yesNo } from "../lib/yes-no.js"
 import { fieldNamed } from "./columns.js"
 
 /** The values a filter on this field offers, or null when the field has no fixed set to pick from. */
 export function filterChoices(field: ModelFieldDetails): { value: string; label: string }[] | null {
   if (field.widget === "boolean") return [{ value: "true", label: yesNo(true) }, { value: "false", label: yesNo(false) }]
-  if (field.widget === "select") return (field.options?.values ?? []).map((value) => ({ value, label: value }))
+  if (field.widget === "select") return (field.options?.values ?? []).map((value) => ({ value, label: optionLabel(value) }))
   return null
 }
 

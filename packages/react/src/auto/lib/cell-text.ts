@@ -1,5 +1,6 @@
 import type { ModelFieldDetails, ModelFieldWidget } from "@supatype/common/model-details"
 import { durationMsOf, formatDuration, formatGeoPoint, geoPointOf, isJsonObject } from "@supatype/common/record-checks"
+import { optionLabel } from "./option-label.js"
 import { plainTextOf } from "./rich-text-plain.js"
 import { truncate } from "./truncate.js"
 import { isUuid, shortUuid } from "./uuid.js"
@@ -56,6 +57,7 @@ function fileCell(value: unknown): CellText | null {
 /** How each widget reads its stored value in a list. A widget not named here reads as plain text, after the sniffs. */
 const BY_WIDGET: Partial<Record<ModelFieldWidget, (value: unknown) => CellText | null>> = {
   boolean: (value) => ({ text: yesNo(Boolean(value)), tone: "default" }),
+  select: (value) => (typeof value === "string" ? plain(optionLabel(value)) : null),
   image: imageCell,
   file: fileCell,
   publish: (value) => ({ text: String(value), tone: "default" }),

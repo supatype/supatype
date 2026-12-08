@@ -9,8 +9,8 @@ export type OptionLabels = Readonly<Record<string, string>>
  * - otherwise the value with underscores and hyphens read as spaces and the first letter raised
  *   (`in_progress` reads "In progress").
  *
- * The select input uses it in this branch. A list or filter that draws the same values can import it
- * to read the same.
+ * The select input, a list cell and a list filter all read a choice through it, so a value says the
+ * same words wherever it is shown.
  */
 export function optionLabel(value: string, labels?: OptionLabels | undefined): string {
   const own = labels !== undefined && Object.hasOwn(labels, value) ? labels[value] : undefined
