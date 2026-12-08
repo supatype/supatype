@@ -1,5 +1,5 @@
 import React from "react"
-import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
+import { type FieldInputProps, boxProps, inputId } from "./contract.js"
 import { cn, useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
 import { textOf } from "../lib/text.js"
@@ -32,7 +32,7 @@ export function NumberInput(props: FieldInputProps): React.ReactElement {
       max={config.validation?.max}
       step={config.options?.step ?? (isCurrency ? "0.01" : undefined)}
       className={classNames?.control}
-      {...invalidProps(props)}
+      {...boxProps(props)}
     />
   )
   if (isCurrency) return <MoneyFrame className={className} hintClassName={classNames?.hint}>{input}</MoneyFrame>

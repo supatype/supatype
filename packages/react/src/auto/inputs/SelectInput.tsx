@@ -1,7 +1,8 @@
-import React, { useEffect } from "react"
-import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
+import React from "react"
+import { type FieldInputProps, boxProps, inputId } from "./contract.js"
 import { useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
+import { optionLabel } from "../lib/option-label.js"
 
 const NO_OPTIONS: readonly string[] = []
 
@@ -10,26 +11,21 @@ function isEmptySelectValue(value: unknown): boolean {
 }
 
 /**
- * A required select omits a blank option, but React still starts with value="". Browsers show the
- * first <option> while form state stays empty until onChange, so a save could omit the column and
- * the database would refuse the NOT NULL. This hands the form the first value as the input opens.
+ * A choice from the values the schema lists, each shown in friendly words (`in_progress` reads "In
+ * progress", or the words the app gave in `display.optionLabels`) and saved as the value itself.
+ *
+ * With nothing chosen it shows a blank "Select" option, whether the field is required or not, so
+ * what the box shows is what is saved: a required select left alone saves nothing and is refused
+ * as an empty required field is, instead of quietly saving its first value.
  */
-function useRequiredStart({ config, onChange, readOnly }: FieldInputProps, empty: boolean, firstOption: string | undefined): void {
-  useEffect(() => {
-    if (readOnly || !empty || !config.required || firstOption === undefined) return
-    onChange(firstOption)
-  }, [readOnly, empty, config.required, firstOption, onChange])
-}
-
-/** A choice from the values the schema lists. A required one starts on its first value. */
 export function SelectInput(props: FieldInputProps): React.ReactElement {
-  const { config, value, onChange, readOnly, className, classNames } = props
+  const { config, value, onChange, readOnly, className, classNames, display } = props
   const { Select } = useAutoParts()
   const options = config.options?.values ?? NO_OPTIONS
-  const empty = isEmptySelectValue(value)
-  const firstOption = options[0]
-  const selectValue = empty ? (config.required && firstOption !== undefined ? firstOption : "") : String(value)
-  useRequiredStart(props, empty, firstOption)
+  const selectValue = isEmptySelectValue(value) ? "" : String(value)
+  // A saved value the schema no longer lists is still what is saved, so the box shows it.
+  const unlisted = selectValue !== "" && !options.includes(selectValue)
+  const choices = unlisted ? [...options, selectValue] : options
 
   return (
     <Root className={className}>
@@ -40,10 +36,10 @@ export function SelectInput(props: FieldInputProps): React.ReactElement {
         onChange={(e) => { onChange(e.target.value || null) }}
         disabled={readOnly}
         required={config.required}
-        {...invalidProps(props)}
+        {...boxProps(props)}
       >
-        {!config.required && <option value="">Select…</option>}
-        {options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+        <option value="" disabled={config.required}>{config.required ? "Select" : "Select…"}</option>
+        {choices.map((opt) => <option key={opt} value={opt}>{optionLabel(opt, display?.optionLabels)}</option>)}
       </Select>
     </Root>
   )

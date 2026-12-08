@@ -1,5 +1,5 @@
 import React from "react"
-import { type FieldInputProps, errorId, inputId } from "./contract.js"
+import { type FieldInputProps, describedByOf, errorId, inputId } from "./contract.js"
 import { cn, useAutoParts } from "../parts.js"
 import {
   checkLatLng,
@@ -92,10 +92,12 @@ function Coordinate({ box, state, onChange }: CoordinateProps): React.ReactEleme
   )
 }
 
-export function GeoPointInput({ config, value, onChange, readOnly, className, classNames }: FieldInputProps): React.ReactElement {
+export function GeoPointInput(props: FieldInputProps): React.ReactElement {
+  const { config, value, onChange, readOnly, className, classNames } = props
   const { draft, checked, setLat, setLng } = useGeoPointDraft(value, onChange)
   const messageId = `${errorId(config)}-geopoint`
-  const state = { invalid: !checked.ok, describedBy: checked.ok ? undefined : messageId, readOnly, required: config.required, className: classNames?.control }
+  const describedBy = describedByOf(props, checked.ok ? undefined : messageId)
+  const state = { invalid: !checked.ok || props.error !== undefined, describedBy, readOnly, required: config.required, className: classNames?.control }
 
   return (
     <Root className={className} base="flex flex-col">

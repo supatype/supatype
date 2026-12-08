@@ -1,5 +1,5 @@
 import React from "react"
-import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
+import { type FieldInputProps, boxProps, inputId } from "./contract.js"
 import { cn, useAutoParts } from "../parts.js"
 import { FieldHint } from "./field-parts.js"
 import { Root } from "../root.js"
@@ -42,7 +42,7 @@ export function CurrencyInput(props: FieldInputProps): React.ReactElement {
     <Root className={className} base="flex flex-col">
       <div className="flex gap-2">
         <div className="min-w-0 flex-1">
-          <Input id={inputId(config)} className={classNames?.control} value={amount} inputMode="numeric" placeholder="minor units, e.g. 1050" readOnly={readOnly} onChange={(e) => onChange({ ...current, amount: e.target.value })} {...invalidProps(props)} />
+          <Input id={inputId(config)} className={classNames?.control} value={amount} inputMode="numeric" placeholder="minor units, e.g. 1050" readOnly={readOnly} onChange={(e) => onChange({ ...current, amount: e.target.value })} {...boxProps(props)} />
         </div>
         <Input aria-label={`${config.label} currency code`} className={cn("w-24 uppercase", classNames?.control)} value={code} placeholder="GBP" maxLength={3} readOnly={readOnly} onChange={(e) => onChange({ ...current, code: e.target.value.toUpperCase() })} />
       </div>

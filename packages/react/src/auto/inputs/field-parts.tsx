@@ -16,9 +16,9 @@ export function CharCount({ length, max, className }: { length: number; max: num
 }
 
 /** A line under a field saying what its value means. */
-export function FieldHint({ children, className }: { children: React.ReactNode; className?: string | undefined }): React.ReactElement {
+export function FieldHint({ children, className, id }: { children: React.ReactNode; className?: string | undefined; id?: string | undefined }): React.ReactElement {
   const { Text } = useAutoParts()
-  return <Text as="p" tone="muted" className={cn("mt-1 text-xs", className)}>{children}</Text>
+  return <Text as="p" tone="muted" id={id} className={cn("mt-1 text-xs", className)}>{children}</Text>
 }
 
 /** The button beside a derived field that refills it from its sources, named for what it reads. */

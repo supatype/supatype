@@ -15,6 +15,8 @@ export function PlainEditor({ id, label, value, readOnly, onChange, onBlur, clas
     <Textarea
       id={id}
       aria-label={label}
+      label={label}
+      labelHidden
       face="code"
       rows={8}
       spellCheck={false}

@@ -41,6 +41,38 @@ function probePopover({ children, focusOnOpen }: Slot & { focusOnOpen?: React.Re
   return <div data-swapped="Popover">{children}</div>
 }
 
+/** What a swapped box was given: the text of its label, and the words it was asked to draw beside it. */
+export interface BoxCall {
+  part: "Input" | "Textarea" | "Select"
+  label: string | undefined
+  prefix: React.ReactNode
+  suffix: React.ReactNode
+}
+
+interface BoxSlot extends Slot {
+  label?: string | undefined
+  prefix?: React.ReactNode
+  suffix?: React.ReactNode
+}
+
+/** A box part that records the label, prefix and suffix it is given into `calls`. */
+function recordingBox(part: "Textarea" | "Select", calls: BoxCall[]): (props: BoxSlot) => React.ReactElement {
+  return ({ label, prefix, suffix, ...slot }) => {
+    calls.push({ part, label, prefix, suffix })
+    return probe(part)(slot)
+  }
+}
+
+/** The probe set, with Input, Textarea and Select that record what they are given. A part that draws its own label would draw `label` here. */
+export function recordingParts(calls: BoxCall[]): AutoParts {
+  const Base = probeParts.Input
+  const Input = React.forwardRef<HTMLInputElement, BoxSlot>(({ label, prefix, suffix, ...slot }, ref) => {
+    calls.push({ part: "Input", label, prefix, suffix })
+    return <Base {...slot} ref={ref} />
+  })
+  return { ...probeParts, Input, Textarea: recordingBox("Textarea", calls), Select: recordingBox("Select", calls) }
+}
+
 export const probeParts: AutoParts = {
   Avatar: probe("Avatar"),
   Badge: probe("Badge"),
