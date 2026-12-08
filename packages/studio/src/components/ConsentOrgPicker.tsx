@@ -11,6 +11,8 @@ export interface ConsentOrgPickerProps {
   organisations: readonly ConsentOrg[]
   value: GrantScope
   onChange(next: GrantScope): void
+  /** Whether the grant can ever change data. When false the Read only switch is not shown. Defaults to true. */
+  offersWrite?: boolean
 }
 
 function toggled(orgIds: readonly string[], id: string, on: boolean): string[] {
@@ -23,7 +25,7 @@ function toggled(orgIds: readonly string[], id: string, on: boolean): string[] {
  * the choice is not valid. There is no "all
  * organisations" choice, so a grant never widens to one the person has not seen.
  */
-export function ConsentOrgPicker({ organisations, value, onChange }: ConsentOrgPickerProps): React.ReactElement {
+export function ConsentOrgPicker({ organisations, value, onChange, offersWrite = true }: ConsentOrgPickerProps): React.ReactElement {
   const invalid = !isConsentChoiceValid(value)
   return (
     <div className="space-y-3">
@@ -44,10 +46,12 @@ export function ConsentOrgPicker({ organisations, value, onChange }: ConsentOrgP
           Choose at least one organisation.
         </p>
       )}
-      <div className="flex items-center gap-2">
-        <Switch label="Read only" checked={value.readOnly} onChange={(readOnly) => onChange({ ...value, readOnly })} />
-        <span className="text-sm text-muted-foreground">It can look but not change anything.</span>
-      </div>
+      {offersWrite && (
+        <div className="flex items-center gap-2">
+          <Switch label="Read only" checked={value.readOnly} onChange={(readOnly) => onChange({ ...value, readOnly })} />
+          <span className="text-sm text-muted-foreground">It can look but not change anything.</span>
+        </div>
+      )}
     </div>
   )
 }

@@ -84,6 +84,16 @@ describe("ConsentOrgPicker", () => {
     expect(boxes.map((b) => b.checked)).toEqual([false, true])
   })
 
+  it("shows the Read only switch by default and hides it when offersWrite is false", async () => {
+    const value = { orgIds: ["o1"], readOnly: true }
+    const shown = await mount(<ConsentOrgPicker organisations={ORGS} value={value} onChange={() => {}} />)
+    expect(shown.container.querySelector("[role=switch]")?.getAttribute("aria-label")).toBe("Read only")
+    const hidden = await mount(<ConsentOrgPicker organisations={ORGS} value={value} offersWrite={false} onChange={() => {}} />)
+    expect(hidden.container.querySelector("[role=switch]")).toBeNull()
+    expect(text(hidden)).not.toContain("It can look but not change anything.")
+    expect(hidden.container.querySelectorAll("input[type=checkbox]").length).toBe(2)
+  })
+
   it("reports a ticked and an unticked organisation", async () => {
     const onChange = vi.fn()
     const view = await mount(<ConsentOrgPicker organisations={ORGS} value={{ orgIds: ["o2"], readOnly: true }} onChange={onChange} />)
@@ -145,6 +155,25 @@ describe("OAuthGrantList", () => {
     expect(rows[1]?.textContent).toContain("Verified")
     expect(rows[1]?.textContent).toContain("Read your data")
     expect(rows[1]?.textContent).toContain("Globex, gone")
+  })
+
+  it("omits the Redirects to column when no row has a redirect and shows it when one does", async () => {
+    const bare = { ...GRANT, id: "g3" }
+    delete bare.redirectUri
+    const without = await mount(list({ grants: [bare] }))
+    expect(text(without)).not.toContain("Redirects to")
+    expect(without.container.querySelectorAll("tbody tr td").length).toBe(5)
+    const withOne = await mount(list({ grants: [bare, GRANT] }))
+    expect(text(withOne)).toContain("Redirects to")
+    const cells = [...withOne.container.querySelectorAll("tbody tr")].map((row) => row.querySelectorAll("td").length)
+    expect(cells).toEqual([6, 6])
+  })
+
+  it("renders a note under the app name", async () => {
+    const view = await mount(list({ grants: [{ ...GRANT, note: "Used by the CLI" }] }))
+    const cell = view.container.querySelector("tbody tr td")
+    expect(cell?.querySelector("p")?.textContent).toBe("Used by the CLI")
+    expect(cell?.textContent).toContain("Claude")
   })
 
   it("shows an empty state and no table when there are no grants", async () => {

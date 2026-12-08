@@ -11,7 +11,9 @@ export interface OAuthGrantRow {
   id: string
   client: OAuthClientInfo
   /** Where the client sends the browser; its host is what a person can recognise. */
-  redirectUri: string
+  redirectUri?: string
+  /** A short line shown under the app name, such as what the connection is for. */
+  note?: string
   /** The granted scope string, such as `mcp:read org:<id>`. */
   scope: string
   grantedAt: string
@@ -42,21 +44,27 @@ type OrgNames = ReadonlyMap<string, string>
 
 interface GrantRowProps {
   grant: OAuthGrantRow
+  showRedirect: boolean
   orgNames: OrgNames
   revoke: RevokeControl
 }
 
-function GrantRow({ grant, orgNames, revoke }: GrantRowProps): React.ReactElement {
+function GrantRow({ grant, showRedirect, orgNames, revoke }: GrantRowProps): React.ReactElement {
   const scope = parseGrantScope(grant.scope)
   const title = grantTitle({ client: grant.client, scopes: [], grantedAt: grant.grantedAt })
   const pending = revoke.pending?.includes(grant.id) === true
   return (
     <tr className={tableRowClass(false)}>
-      <Td className="space-x-2">
-        <span className="font-medium text-foreground">{title}</span>
-        <TrustBadge client={grant.client} />
+      <Td>
+        <div className="space-x-2">
+          <span className="font-medium text-foreground">{title}</span>
+          <TrustBadge client={grant.client} />
+        </div>
+        {grant.note !== undefined && <p className="text-xs text-muted-foreground">{grant.note}</p>}
       </Td>
-      <Td className="text-muted-foreground">{redirectHost(grant.redirectUri)}</Td>
+      {showRedirect && (
+        <Td className="text-muted-foreground">{grant.redirectUri === undefined ? "" : redirectHost(grant.redirectUri)}</Td>
+      )}
       <Td className="text-muted-foreground">{scope.orgIds.map((id) => orgNames.get(id) ?? id).join(", ")}</Td>
       <Td className="text-muted-foreground">{describeScopes([grantAccessScope(scope)]).join(", ")}</Td>
       <Td className="text-muted-foreground">{shortDate(grant.grantedAt)}</Td>
@@ -69,25 +77,28 @@ function GrantRow({ grant, orgNames, revoke }: GrantRowProps): React.ReactElemen
   )
 }
 
-const HEAD = (
-  <>
-    <Th>{CONNECTED_APPS_TEXT.columnApp}</Th>
-    <Th>Redirects to</Th>
-    <Th>Organisations</Th>
-    <Th>{CONNECTED_APPS_TEXT.columnAccess}</Th>
-    <Th>{CONNECTED_APPS_TEXT.columnGranted}</Th>
-    <Th><span className="sr-only">Actions</span></Th>
-  </>
-)
+function head(showRedirect: boolean): React.ReactElement {
+  return (
+    <>
+      <Th>{CONNECTED_APPS_TEXT.columnApp}</Th>
+      {showRedirect && <Th>Redirects to</Th>}
+      <Th>Organisations</Th>
+      <Th>{CONNECTED_APPS_TEXT.columnAccess}</Th>
+      <Th>{CONNECTED_APPS_TEXT.columnGranted}</Th>
+      <Th><span className="sr-only">Actions</span></Th>
+    </>
+  )
+}
 
 /** The apps a person has approved on their account, each with a Revoke button. It fetches nothing. */
 export function OAuthGrantList({ grants, organisations, revoke }: OAuthGrantListProps): React.ReactElement {
   const orgNames = useMemo(() => new Map(organisations.map((org) => [org.id, org.name])), [organisations])
   if (grants.length === 0) return <EmptyState title={CONNECTED_APPS_TEXT.appsEmpty} />
+  const showRedirect = grants.some((grant) => grant.redirectUri !== undefined)
   return (
-    <TableCard head={HEAD}>
+    <TableCard head={head(showRedirect)}>
       {grants.map((grant) => (
-        <GrantRow key={grant.id} grant={grant} orgNames={orgNames} revoke={revoke} />
+        <GrantRow key={grant.id} grant={grant} showRedirect={showRedirect} orgNames={orgNames} revoke={revoke} />
       ))}
     </TableCard>
   )
