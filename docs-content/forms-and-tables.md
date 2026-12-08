@@ -78,12 +78,14 @@ In a monorepo, point the paths at whichever `node_modules` holds the packages. T
 | Prop | What it does |
 | --- | --- |
 | `model` | Required. The table name. |
-| `columns` | The columns, in order. Each is a field name, `{ header, field }` for a field under another heading, or `{ header, render, fields? }` for a cell you draw. Default: the fields the model marks as list columns. |
+| `columns` | The columns, in order. Each is a field name, `"belongsToField.field"` (such as `"author_id.name"`) for a field of a linked record, `{ header, field }` for a field under another heading, or `{ header, render, fields? }` for a cell you draw. Default: the fields the model marks as list columns. |
 | `excludeColumns` | Field names to leave out of the columns. |
 | `filter` | Equality filters that always apply, keyed by field name. |
 | `initialSort` | `{ field, direction }`, the order the table starts in. Default: the model's own. |
 | `pageSize` | Rows to a page. Default 20. |
+| `paginate` | Default true. Set to `false` to show every row at once: one read with no page limit and no pager. The server still limits one read (`rest.max_rows`, 1,000 by default), so when the table holds more, it says "Showing the first 1,000 of 1,500. The server limits one read to 1,000 rows." Use it for a table you know is small. |
 | `searchable` | Show a search box. Default true, and it shows only when the model has text fields to search. |
+| `filterable` | Filter controls. Default true: one for each filterable field with a fixed set of values. `false` hides them all. A list of field names, such as `["status"]`, keeps a control only for the fields it names. A name that is not a field of the model throws, and so does a field that cannot have a control (one that is not filterable, or has no fixed set of values), with the fields that can named in the message. |
 | `selectable` | Show a box on each row. Default true when `actions` are given, else false. |
 | `actions` | Buttons that act on the ticked rows. Each is `{ label, run, variant? }`. |
 | `onClick` | Called with the row when it is clicked, or when Enter is pressed on it. |
@@ -117,6 +119,47 @@ export function PostsTable() {
 
 A column that names a field the model does not have throws, and the message lists the fields it does have.
 
+<h3 id="linked-columns">A linked record's field as a column</h3>
+
+Name a field of a linked record as `"belongsToField.field"`. The first part is a belongs-to relation field of the model, which is named after its key column, such as `author_id`. The second is a field of the model it points at. The table asks the server for the linked field in the same read, heads the column with the linked field's label, and draws the cell the way that field's kind is drawn in its own table. When two linked columns would carry the same heading, the relation's label goes in front ("Author name", "Editor name"); a heading you write is never changed. The column is not sortable or filterable.
+
+The linked record is read under the key `<key column>__linked`, so the key itself stays on the row under its own name. A `render` function, `onClick` and a bulk action are given the key as usual, and `row["author_id__linked"]` holds the linked fields you asked for (or null when the row links to nothing). A drawn column that names no `fields` reads every column, and the linked fields as well.
+
+**A linked value the person may not read shows as empty.** The server names withheld columns for the table's own columns only, so the padlock is only drawn for the table's own columns. A linked value the person may not read arrives empty and is drawn as the empty mark.
+
+A name with more than one dot, a first part that is not a belongs-to relation, a linked field that is a relation with no column of its own, or a field the linked model does not have throws with the fix in the message. Linked columns to a table that is not one of your models (the users table, for one) are not supported. The `{ header, field }` form takes the dotted name too.
+
+```tsx title="src/PostsByAuthor.tsx"
+import { AutoTable } from "@supatype/react/auto"
+
+export function PostsByAuthor() {
+  return <AutoTable model="post" columns={["title", "author_id.name", { header: "Writer's country", field: "author_id.country" }]} />
+}
+```
+
+<h3 id="typed-rows">Typed rows</h3>
+
+`AutoTable` and `useRecordList` take the type of a row as a type parameter. It reaches the `render` of a drawn column, `onClick`, the `run` of a bulk action and the hook's `rows`. Without it a row is a record of unknown values, as before. The type is your statement of what the server sends: it is not checked at run time.
+
+```tsx title="src/TypedPosts.tsx"
+import { AutoTable } from "@supatype/react/auto"
+
+interface Post {
+  id: string
+  title: string
+}
+
+export function TypedPosts() {
+  return (
+    <AutoTable<Post>
+      model="post"
+      columns={[{ header: "Title", fields: ["title"], render: (row) => row.title.toUpperCase() }]}
+      onClick={(row) => { console.log(row.id) }}
+    />
+  )
+}
+```
+
 <h3 id="actions">Bulk actions and selection</h3>
 
 Give the table `actions` and each row gets a box. A button for each action appears when rows are ticked. `run` is called with the ticked rows. When it finishes, the rows are unticked and the table reads again. When it throws or rejects, the message is shown and the rows stay ticked. Selection covers the rows of the page on screen, not rows on other pages.
@@ -145,7 +188,7 @@ export function BulkDelete() {
 
 <h3 id="live">Live, search and filters</h3>
 
-`live` reads the rows again, once changes stop coming, when the server reports a change to the table, which is how it shows a change made by someone else. A save made through a form in the same app reaches every table of that model without it. The search box reads the model's text search fields and waits until typing pauses. A filter control appears for each field the model marks filterable that has a fixed set of values (select and boolean fields). Filters are equality only.
+`live` reads the rows again, once changes stop coming, when the server reports a change to the table, which is how it shows a change made by someone else. A save made through a form in the same app reaches every table of that model without it. The search box reads the model's text search fields and waits until typing pauses. A filter control appears for each field the model marks filterable that has a fixed set of values (select and boolean fields). Filters are equality only. Pass `filterable={false}` to hide the controls, or `filterable={["status"]}` to keep only the ones you name.
 
 ```tsx title="src/LivePosts.tsx"
 import { AutoTable } from "@supatype/react/auto"
@@ -186,7 +229,7 @@ export function PublishAll() {
 
 <h3 id="list-hook">useRecordList</h3>
 
-The table is drawn from `useRecordList(model, options)`. Use it to draw the rows yourself. The options are `filter`, `initialSort`, `pageSize`, `columns`, `excludeColumns` and `live`, as on the table. It returns:
+The table is drawn from `useRecordList(model, options)`. Use it to draw the rows yourself. The options are `filter`, `initialSort`, `pageSize`, `columns`, `excludeColumns`, `paginate` and `live`, as on the table. With `paginate: false` it reads every row in one read with no limit: `pageSize` is null, `hasNext` and `hasPrevious` are false, and `truncated` is true when the server's limit on one read cut the rows short, that is when `count` is larger than `rows.length`. `useRecordList<Post>(...)` types the rows, as on the table. It returns:
 
 | Value | What it is |
 | --- | --- |
@@ -224,18 +267,21 @@ export function PostTitles() {
 | `model` | Required. The table name. |
 | `id` | The key of the record to edit. |
 | `findBy` | Columns that name the record, for a model whose key is not one column. |
+| `record`, `maskedFields` | A row you already hold, edited without reading it again. See [A row in hand](#record-in-hand). Not to be given with `id` or `findBy`. |
 | `include`, `exclude` | Draw only these fields in this order, or leave these out. |
 | `defaultValues` | What a new record starts with and is written with. |
+| `returnRecord` | Ask the server for the saved row back. See [Getting the saved row back](#return-record). Off by default. |
+| `validate` | Your own check, run on save. See [Your own checks](#validate). |
 | `title` | Above the fields. Default "New" or "Edit" and the model's word for a record. `null` draws none. |
 | `submitLabel` | The button's words. Default "Create" or "Save". |
-| `onSuccess` | Called after a save that wrote the record, with `{ mode, sent, values }`. Not called when an existing record had nothing to save. |
+| `onSuccess` | Called after every save that went through, with `{ mode, changed, sent, values, record }`. `changed` is true when the record was written and false when an existing record had nothing to save, in which case nothing was sent. `record` is the saved row when `returnRecord` is on, else null. |
 | `onFailure` | Called when a save did not happen, with `{ message, fieldErrors, error }`. |
 | `children` | A layout of your own, made of `AutoInput` and `AutoSubmit`. |
 | `className`, `classNames` | Class names for the outer element and the parts inside. |
 
 <h3 id="layout">Custom layout</h3>
 
-Give the form children and it draws them in place of the default layout. `AutoInput` takes `name`, `className` and `classNames`. `AutoSubmit` takes optional children for its words, and `className`. Both have to be inside an `AutoForm`.
+Give the form children and it draws them in place of the default layout. `AutoInput` takes `name`, `className`, `classNames` and the extras below. `AutoSubmit` takes optional children for its words, and `className`. Both have to be inside an `AutoForm`.
 
 ```tsx title="src/PostForm.tsx"
 import { AutoForm, AutoInput, AutoSubmit } from "@supatype/react/auto"
@@ -254,11 +300,89 @@ export function PostForm({ id }: { id?: string }) {
 }
 ```
 
+<h3 id="input-extras">Per-input extras</h3>
+
+Each `AutoInput` can change how its field is shown, without changing what is saved:
+
+| Prop | What it does |
+| --- | --- |
+| `label` | Replaces the label from the model details. |
+| `help` | A line of help under the input. The input names it in `aria-describedby`. |
+| `prefix`, `suffix` | Short text beside the box, such as `"hours"`, named in the box's `aria-describedby`. Only the inputs with one text box or list draw them: text, long text, email, url, uuid, number, date, date and time, select, slug, derived text, colour, currency and duration. `AutoInput` throws an error naming the field when another input is given a prefix or suffix. `FieldInput` ignores them for the other inputs. |
+| `widget` | Draws the field with another input kind, such as a text field as `"textarea"`. Any input kind name is accepted by the types; a kind that cannot hold the field's value as it is throws an error naming both when the input is drawn. One-line text kinds (`text`, `email`, `url`, `uuid`, `slug`, `color` and `select`) can be drawn as `text`, `email`, `url`, `uuid`, `select` or `textarea`. An `xml` field can be drawn as `textarea`. Nothing else is allowed: a long text or `xml` value would lose its line breaks in a one-line box, a colour box reads only hex, and a slug box would overwrite the value from another field. `select` needs a field that lists values. |
+| `optionLabels` | The words shown for each value of a select, see below. |
+
+```tsx title="src/TaskForm.tsx"
+<AutoInput name="estimate" label="Time needed" help="Whole hours" suffix="hours" />
+<AutoInput name="notes" widget="textarea" />
+```
+
+An app that draws `FieldInput` itself passes the same things as one `display` prop: `display={{ label, help, prefix, suffix, optionLabels }}` (the type is `FieldDisplay`). To choose the input kind there, change `widget` in the `config` it is given.
+
+Every input hands the field's label to the `Input`, `Textarea` or `Select` part as `label`, with `labelHidden` set, because the label is already drawn above the input. The default parts then name the box with it and draw no second label. A swapped part that draws its own label should leave it out when `labelHidden` is set, and name its control with the text instead. The same part also receives `prefix` and `suffix` from the inputs that honour them (listed above).
+
+<h3 id="dropdowns">Dropdowns</h3>
+
+- A required select with no saved value starts blank, on a "Select" option, instead of holding its first value. Left alone, the form sends nothing for it, as for an empty required text field. If the column has a default the database saves that default; if it has none, the server refuses the write and the form shows its "is required" line. An optional select is unchanged: a blank "Select…" option. A saved value that is not among the listed ones is still shown, as an extra option, so the box always shows what is saved.
+- Each option shows friendly words. A value with a capital letter shows as saved ("iOS", "USD"); any other has its underscores and hyphens read as spaces and its first letter raised, so `in_progress` reads "In progress". Pass `optionLabels` to choose the words for a value: `optionLabels={{ role: "A role", member: "A member" }}`. A value left out keeps the default. The saved value is always the value itself. `optionLabels` may be written inline as above: that is safe, and only means the field redraws whenever the form does instead of when its own value changes. An object defined once avoids that. A table's cells and filters show the same default words; `optionLabels` itself applies to the input it is passed to.
+
 <h3 id="save">What a save sends</h3>
 
-- A new record sends what was typed in, with blank optional fields as null. The record is not read back, because a person may be allowed to write a record they may not read. After a save, the form resets to its defaults.
-- An existing record sends only the fields that changed, in one update filtered by the record's key. With nothing changed, nothing is sent and `onSuccess` is not called.
+- A new record sends what was typed in, with blank optional fields as null. The record is not read back unless you set `returnRecord`, because a person may be allowed to write a record they may not read. After a save, the form resets to its defaults, or with `returnRecord` moves on to editing the saved record.
+- An existing record sends only the fields that changed, in one update filtered by the record's key. With nothing changed, nothing is sent and `onSuccess` is called with `changed: false`.
+- `save()` sends the latest values, so `form.setValue("title", "Hi")` followed at once by `form.save()` sends "Hi".
 - Before sending, the form checks the bounds each field declares (lengths, item counts, minimum and maximum) and input an input could not read. Required fields and rules that span fields are left to the server.
+
+<h3 id="return-record">Getting the saved row back</h3>
+
+Set `returnRecord` on `AutoForm` or `useRecordForm` and the write asks the server for the row it stored. `save()` resolves with it, and `onSuccess` receives it as `record`, by column. A new record then becomes the record being edited, using the key that came back, instead of resetting to its defaults. It is off by default because asking for the row back needs the right to read the row as well as to add it: for a person who may add rows but not read them, a save with `returnRecord` on is refused. What was typed while the save was in flight is kept and carries over to the saved record. To make another new record afterwards, mount the form again with a new React `key`, for example `<AutoForm key={n} model="post" returnRecord />` and raise `n`. A `save()` called before the form has drawn the result of the last one gets that save back and writes nothing more. An existing record with nothing changed sends nothing, so its `record` is null; with `returnRecord` on a row you passed as `record`, the form shows the values the server stored. The row that comes back carries no list of withheld columns, so a new record that moves to editing treats a null in a column a field rule may hide as empty.
+
+```tsx title="src/NewPost.tsx"
+<AutoForm model="post" returnRecord onSuccess={(saved) => { console.log(saved.record) }} />
+```
+
+<h3 id="validate">Your own checks</h3>
+
+`validate` takes the values on the form and gives back a message by field name, or nothing when all is well. It may be async. It runs on save after the built-in checks pass and before anything is sent. Its messages show beside the fields, and above them as one line, exactly as a server's refusal does, and the save does not happen. `onFailure` is called with them and `error` null.
+
+```tsx title="src/PostForm.tsx"
+<AutoForm
+  model="post"
+  validate={(values) => (String(values["title"] ?? "").length < 5 ? { title: "Too short" } : undefined)}
+/>
+```
+
+`useRecordForm` also gives back `setError(field, message)` and `setMessage(text)` to put your own words on a field or on the form, for example after a call of your own. Pass null to take them away. They go as the form's own do: a field's sentence when that field is edited, and everything when the next save finishes.
+
+<h3 id="record-in-hand">A row in hand</h3>
+
+Give `record` a row you already hold and the form edits it without asking for it again. The row's key is taken from the model's key columns, so the row has to hold them, and the form throws if it does not. Passing `record` together with `id` or `findBy` throws too. A new object with the same key does not wipe what the person typed, and a row with another key loads in its place. After a save the form shows what it wrote, because nothing reads the row again; pass the fresh row when you have one. A form cannot tell a withheld value from an empty one in a row it did not read, so pass `maskedFields` beside `record`, as `useQuery` gives it, to have padlocks drawn. Without it the padlocks are not drawn.
+
+```tsx title="src/EditRow.tsx"
+<AutoForm model="post" record={row} maskedFields={maskedFields} />
+```
+
+<h3 id="auto-field">A control of your own: useAutoField</h3>
+
+Inside an `AutoForm`, `useAutoField(name)` gives a control of your own one field: `{ value, setValue, error, config, readOnly }`. `config` is the field's details, as the built-in inputs get them. `readOnly` is true for a field a person may not change, including a withheld one. It throws outside an `AutoForm`, and for a name the model has no field of. It works under `AutoForm` only: a form built on `useRecordForm` already holds `values`, `errors` and `setValue` directly.
+
+```tsx title="src/StarRating.tsx"
+import { AutoForm, AutoInput, useAutoField } from "@supatype/react/auto"
+
+function Stars() {
+  const { value, setValue, error, readOnly } = useAutoField("rating")
+  return (
+    <div>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} type="button" disabled={readOnly} onClick={() => { setValue(n) }}>{n <= Number(value ?? 0) ? "*" : "-"}</button>
+      ))}
+      {error !== undefined && <span role="alert">{error}</span>}
+    </div>
+  )
+}
+
+<AutoForm model="review"><AutoInput name="title" /><Stars /></AutoForm>
+```
 
 <h3 id="refusals">How refusals show</h3>
 
@@ -266,7 +390,7 @@ A save the server refuses puts the server's own message above the fields. When t
 
 <h3 id="form-hook">useRecordForm</h3>
 
-The form is drawn from `useRecordForm(model, options)`. The options are `id`, `findBy`, `defaultValues`, `onSuccess` and `onFailure`. It returns `model`, `mode` (`create` or `edit`), `status` (`loading`, `ready`, `missing` or `failed`), `loadError`, `recordKey`, `values`, `maskedFields`, `withheld` (by field name, `"hidden"` or `"unknown"`), `setValue(name, value)`, `errors`, `message`, `changed`, `hasChanges`, `saving`, `save()` and `handleSubmit(event)`. `save()` never throws and gives back `{ ok: true, mode, sent, values }` or `{ ok: false, failure }`.
+The form is drawn from `useRecordForm(model, options)`. The options are `id`, `findBy`, `record`, `maskedFields`, `defaultValues`, `returnRecord`, `validate`, `onSuccess` and `onFailure`. It returns `model`, `mode` (`create` or `edit`), `status` (`loading`, `ready`, `missing` or `failed`), `loadError`, `recordKey`, `values`, `maskedFields`, `withheld` (by field name, `"hidden"` or `"unknown"`), `setValue(name, value)`, `errors`, `message`, `setError(field, message)`, `setMessage(text)`, `changed`, `hasChanges`, `saving`, `save()` and `handleSubmit(event)`. `save()` never throws and gives back `{ ok: true, mode, changed, sent, values, record }` or `{ ok: false, failure }`.
 
 ```tsx title="src/CustomForm.tsx"
 import { FieldInput, useRecordForm } from "@supatype/react/auto"
@@ -331,12 +455,15 @@ export function StyledScreen() {
 
 Every input, table and form draws with one fixed set of basic parts: `Avatar`, `Badge`, `Button`, `ButtonLink`, `Card`, `Checkbox`, `CodeBlock`, `DisclosureButton`, `DropZone`, `FieldFrame`, `FileInput`, `IconButton`, `Image`, `Input`, `Label`, `ListButton`, `Modal`, `Popover`, `Select`, `Surface`, `Switch`, `Table`, `TBody`, `Td`, `Text`, `Textarea`, `TextLink`, `Th`, `THead`, `Tr` and `WithheldValue` (the padlock, see [Withheld values](#withheld)). Pass `AutoPartsProvider` a set of your own, and every part you leave out stays the default. Pass an object defined once at module level, not a new one on every render. A swapped set decides the colour and look of the controls. The table, form and inputs still pass Tailwind layout classes (spacing, flex and grid) to the parts in force, which your parts may ignore or an app may replace through [class names](#class-names).
 
-A part takes the props the default part takes. Four rules:
+A part takes the props the default part takes. What a part has to do:
 
 - `Button`, `FieldFrame`, `FileInput` and `Input` are handed a `ref` and have to forward it.
 - `Text` and `Surface` have to honour `as` (the element they draw) and `role`.
 - `Select` is handed native `<option>` elements as children and has to draw them.
 - Keep `aria-*` and `id` props on the element, so labels and error lines stay linked.
+- `Input`, `Textarea` and `Select` are handed `label` (the field's label), `labelHidden` (the label is drawn elsewhere), `prefix` and `suffix`. `Button` is handed an optional `icon` to draw before its text.
+
+**What changed for swapped parts.** `Input`, `Textarea` and `Select` now receive `label`, `labelHidden`, `prefix` and `suffix`, and `Button` receives `icon`. Take these out of the props before spreading the rest onto a DOM element, or they reach the page as unknown attributes.
 
 ```tsx title="src/MyParts.tsx"
 import React from "react"

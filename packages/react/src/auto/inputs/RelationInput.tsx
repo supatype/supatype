@@ -1,5 +1,5 @@
 import React, { useState } from "react"
-import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
+import { type FieldInputProps, boxProps, inputId } from "./contract.js"
 import { cn, useAutoParts } from "../parts.js"
 import { FieldHint } from "./field-parts.js"
 import { Root } from "../root.js"
@@ -65,7 +65,7 @@ function UserIdBox(props: FieldInputProps & { isMulti: boolean }): React.ReactEl
   }
   return (
     <Root className={className}>
-      <Input id={inputId(config)} className={classNames?.control} value={draft} readOnly={readOnly} required={config.required} placeholder="User id" spellCheck={false} autoComplete="off" onChange={(e) => update(e.target.value, valueOf(e.target.value))} {...invalidProps(props)} />
+      <Input id={inputId(config)} className={classNames?.control} value={draft} readOnly={readOnly} required={config.required} placeholder="User id" spellCheck={false} autoComplete="off" onChange={(e) => update(e.target.value, valueOf(e.target.value))} {...boxProps(props)} />
       <FieldHint className={classNames?.hint}>{isMulti ? "The user ids, separated by commas" : "The id of the user"}</FieldHint>
     </Root>
   )

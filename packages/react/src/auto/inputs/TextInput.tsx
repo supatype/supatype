@@ -1,5 +1,5 @@
 import React from "react"
-import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
+import { type FieldInputProps, boxProps, inputId } from "./contract.js"
 import { useAutoParts } from "../parts.js"
 import { CharCount } from "./field-parts.js"
 import { Root } from "../root.js"
@@ -28,7 +28,7 @@ export function TextInput(props: TextInputProps): React.ReactElement {
     maxLength,
     minLength: config.validation?.minLength,
     placeholder: localePlaceholder,
-    ...invalidProps(props),
+    ...boxProps(props),
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { onChange(e.target.value || null) },
   }
 

@@ -18,6 +18,8 @@ function PlainRichText({ id, label, value, onChange, readOnly, placeholder, clas
     <Textarea
       id={id}
       aria-label={label}
+      label={label}
+      labelHidden
       rows={8}
       placeholder={placeholder}
       className={className}

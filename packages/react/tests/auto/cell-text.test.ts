@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ModelFieldDetails } from "@supatype/common/model-details"
 import { cellText } from "../../src/auto/lib/cell-text.js"
+import { filterChoices } from "../../src/auto/table/filter-fields.js"
 import { previewText } from "../../src/auto/lib/preview-text.js"
 import { decodeEwkbPoint, durationMsOf, formatDuration, formatGeoPoint, geoPointOf } from "@supatype/common/record-checks"
 import { isUuid, shortUuid } from "../../src/auto/lib/uuid.js"
@@ -194,5 +195,18 @@ describe("a list cell next to the relation preview", () => {
     expect(cellText(same, null).text).toBe("-")
     expect(previewText(same, true)).toBe("Yes")
     expect(cellText(same, true).text).toBe("true")
+  })
+})
+
+describe("a saved choice in a list", () => {
+  const status = field({ name: "status", widget: "select", options: { values: ["in_progress", "iOS"] } })
+
+  it("reads in a cell as it reads in the dropdown of the form, with the saved value untouched", () => {
+    expect(cellText(status, "in_progress").text).toBe("In progress")
+    expect(cellText(status, "iOS").text).toBe("iOS")
+  })
+
+  it("reads the same in the filter, which still filters by the saved value", () => {
+    expect(filterChoices(status)).toEqual([{ value: "in_progress", label: "In progress" }, { value: "iOS", label: "iOS" }])
   })
 })

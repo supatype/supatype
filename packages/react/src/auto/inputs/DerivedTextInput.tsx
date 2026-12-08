@@ -1,5 +1,5 @@
 import React from "react"
-import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
+import { type FieldInputProps, boxProps, inputId } from "./contract.js"
 import { useAutoParts } from "../parts.js"
 import { readScalarFromRecord } from "../lib/read-record-scalar.js"
 import { applyComputedTemplate, fieldNamesInComputedTemplate } from "../lib/preview-template.js"
@@ -62,7 +62,7 @@ export function DerivedTextInput(props: FieldInputProps): React.ReactElement {
     required: config.required,
     maxLength: declaredMax,
     className: classNames?.control,
-    ...invalidProps(props),
+    ...boxProps(props),
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { field.type(e.target.value) },
   }
 

@@ -67,6 +67,10 @@ type RefPart<T extends React.ElementType, E extends Element> = React.ForwardRefE
  * - `Select` is handed native `<option>` elements as its children, one for each choice, and has to
  *   draw them: a filter and a select input put their choices there, and a part that renders its own
  *   list from some other prop would show none.
+ * - `Input`, `Textarea` and `Select` are handed the field's `label`, with `labelHidden` set because
+ *   the label is already drawn above the input, and the field's `prefix` and `suffix` to draw
+ *   beside the box. A part that draws its own label leaves it out when `labelHidden` is set.
+ * - `Button` may be handed an `icon` to draw before its text.
  */
 export interface AutoParts {
   Avatar: Part<typeof Avatar>

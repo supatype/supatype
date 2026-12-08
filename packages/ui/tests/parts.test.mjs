@@ -155,6 +155,43 @@ test("Button gained the xs and icon sizes the field inputs use", () => {
   assert.match(html("Button", { size: "icon" }, "x"), /h-7 w-7/)
 })
 
+test("Button: an `icon` is drawn before the text, and is not a native attribute", () => {
+  const out = html("Button", { icon: createElement("svg", { "data-glyph": "save" }) }, "Save")
+  assert.match(out, /<button[^>]*><svg data-glyph="save"><\/svg>Save<\/button>/)
+  assert.doesNotMatch(out, /icon=/)
+  assert.match(html("Button", {}, "Save"), /<button[^>]*>Save<\/button>/)
+})
+
+test("Input, Select and Textarea: a prefix and a suffix are drawn beside the box, and only when given", () => {
+  for (const name of ["Input", "Select", "Textarea"]) {
+    const out = html(name, { prefix: "$", suffix: "hours" })
+    assert.match(out, /<span[^>]*>\$<\/span>/, `${name} prefix`)
+    assert.match(out, /<span[^>]*>hours<\/span>/, `${name} suffix`)
+    assert.doesNotMatch(out, /prefix=|suffix=/, `${name} leaks the props to the element`)
+    assert.doesNotMatch(html(name, {}), /<span/, `${name} draws no addon unasked`)
+  }
+})
+
+test("Input, Select and Textarea: the prefix and suffix have ids the control is described by, after the caller's own", () => {
+  for (const name of ["Input", "Select", "Textarea"]) {
+    const out = html(name, { id: "f", prefix: "about", suffix: "hours", "aria-describedby": "f-help" })
+    assert.match(out, /<span id="f-prefix"[^>]*>about<\/span>/, `${name} prefix id`)
+    assert.match(out, /<span id="f-suffix"[^>]*>hours<\/span>/, `${name} suffix id`)
+    assert.match(out, /aria-describedby="f-help f-prefix f-suffix"/, `${name} describedby`)
+    assert.doesNotMatch(html(name, { id: "f" }), /aria-describedby/, `${name} names nothing unasked`)
+  }
+})
+
+test("Input, Select and Textarea: a hidden label names the control and draws no label element", () => {
+  for (const name of ["Input", "Select", "Textarea"]) {
+    const out = html(name, { label: "Title", labelHidden: true })
+    assert.match(out, /aria-label="Title"/, `${name} is named`)
+    assert.doesNotMatch(out, /<label/, `${name} drew a label`)
+    assert.doesNotMatch(out, /labelHidden/i, `${name} leaks the prop`)
+    assert.match(html(name, { label: "Title" }), /<label[^>]*>Title<\/label>/, `${name} still draws a label by default`)
+  }
+})
+
 test("Textarea: `face` picks monospace for code, and prose is the default", () => {
   assert.doesNotMatch(html("Textarea", {}), /font-mono/)
   assert.doesNotMatch(html("Textarea", { face: "prose" }), /font-mono/)

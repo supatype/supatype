@@ -40,25 +40,71 @@ function sortRows(rows: Row[], order: string | null): Row[] {
   })
 }
 
-/** The columns a read asks for, or null when it asks for every column. */
-export function selectedColumns(url: URL): string[] | null {
-  const select = url.searchParams.get("select")
-  return select === null || select === "*" ? null : select.split(",")
+/** One embedded select, `alias:table!fk(a,b)`: the linked table's rows, joined on the key `fk`, with the columns `a` and `b`. */
+export interface Embed {
+  alias: string
+  table: string
+  fk: string
+  columns: string[]
 }
 
-function only(row: Row, columns: string[] | null): Row {
-  return columns === null ? row : Object.fromEntries(columns.map((c) => [c, row[c]]))
+/** The items of a select, split at the commas that are not inside an embed's brackets. */
+function selectItems(select: string): string[] {
+  const items: string[] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < select.length; i++) {
+    const ch = select[i]
+    if (ch === "(") depth++
+    else if (ch === ")") depth--
+    else if (ch === "," && depth === 0) { items.push(select.slice(start, i)); start = i + 1 }
+  }
+  return [...items, select.slice(start)].filter((item) => item !== "")
+}
+
+function embedOf(item: string): Embed | null {
+  const match = /^(\w+):(\w+)!(\w+)\((.*)\)$/.exec(item)
+  if (match === null) return null
+  const [, alias = "", table = "", fk = "", columns = ""] = match
+  return { alias, table, fk, columns: columns.split(",") }
+}
+
+/** What a read asks for: its own columns (null for every column) and the embedded selects. */
+export function readSelect(url: URL): { columns: string[] | null; embeds: Embed[] } {
+  const items = selectItems(url.searchParams.get("select") ?? "*")
+  const embeds = items.flatMap((item) => embedOf(item) ?? [])
+  const columns = items.filter((item) => embedOf(item) === null)
+  return { columns: columns.length === 0 || columns.includes("*") ? null : columns, embeds }
+}
+
+/** The columns a read asks for of its own table, or null when it asks for every column. */
+export function selectedColumns(url: URL): string[] | null {
+  return readSelect(url).columns
+}
+
+/** Tables a read can embed rows of, by table name. A linked row is found by its `id`. */
+export type Related = Record<string, Row[]>
+
+function embedded(row: Row, embed: Embed, related: Related): Row | null {
+  const found = (related[embed.table] ?? []).find((r) => r["id"] === row[embed.fk])
+  return found === undefined ? null : Object.fromEntries(embed.columns.map((c) => [c, found[c]]))
+}
+
+function only(row: Row, url: URL, related: Related): Row {
+  const { columns, embeds } = readSelect(url)
+  const own = columns === null ? row : Object.fromEntries(columns.map((c) => [c, row[c]]))
+  return { ...own, ...Object.fromEntries(embeds.map((e) => [e.alias, embedded(row, e, related)])) }
 }
 
 /** A table that filters, searches, orders and pages `data` the way PostgREST would, and says how many matched. */
-export function rowsServer(table: string, data: Row[]): Answer {
+export function rowsServer(table: string, data: Row[], related: Related = {}): Answer {
   return ({ url, method }) => {
     if (method !== "GET" || !url.pathname.endsWith(`/rest/v1/${table}`)) return null
     const params = url.searchParams
     const matched = sortRows(data.filter((row) => matchesFilters(row, params) && matchesSearch(row, params.get("or"))), params.get("order"))
     const offset = Number(params.get("offset") ?? 0)
     const limit = Number(params.get("limit") ?? matched.length)
-    const page = matched.slice(offset, offset + limit).map((row) => only(row, selectedColumns(url)))
+    const page = matched.slice(offset, offset + limit).map((row) => only(row, url, related))
     const range = page.length === 0 ? "*" : `${offset}-${offset + page.length - 1}`
     return Response.json(page, { headers: { "Content-Range": `${range}/${matched.length}` } })
   }

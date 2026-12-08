@@ -1,5 +1,5 @@
 import React from "react"
-import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
+import { type FieldInputProps, boxProps, inputId } from "./contract.js"
 import { cn, useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
 import { stringOf } from "../lib/text.js"
@@ -21,7 +21,7 @@ export function ColorInput(props: FieldInputProps): React.ReactElement {
         value={text || "#000000"}
         onChange={(e) => { onChange(e.target.value) }}
         disabled={readOnly}
-        {...invalidProps(props)}
+        {...boxProps(props)}
       />
       <Input
         type="text"

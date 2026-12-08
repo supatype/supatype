@@ -8,16 +8,21 @@ import { AutoInput } from "./AutoInput.js"
 import { AutoSubmit } from "./AutoSubmit.js"
 import { FormControlContext, FormStateContext, type AutoFormClassNames, type FormControl, type FormState } from "./form-context.js"
 import { defaultFields, fieldNamed, type FormValues } from "./record-shape.js"
-import type { SaveFailure, SaveSuccess } from "./save-record.js"
-import { useRecordForm, type RecordForm, type RecordStatus } from "./use-record-form.js"
+import type { SaveFailure, SaveSuccess, ValidateRecord } from "./save-record.js"
+import type { RecordSource } from "./use-loaded-record.js"
+import { useRecordForm, type RecordForm, type RecordFormOptions, type RecordStatus } from "./use-record-form.js"
 
 export interface AutoFormProps {
   /** The table the record is in, as `useQuery` takes it. */
   model: string
-  /** The key of the record to change. With neither `id` nor `findBy`, the form makes a new record. */
+  /** The key of the record to change. With none of `id`, `findBy` and `record`, the form makes a new record. */
   id?: string | number | undefined
   /** Columns that name the record to change, for a model whose key is not one column. */
   findBy?: Record<string, unknown> | undefined
+  /** A row you already hold, by column, to edit without reading it again. Not to be given with `id` or `findBy`. */
+  record?: FormValues | undefined
+  /** With `record`: the columns a field rule may withhold, as a read of the record gave them. Without it a withheld value looks empty. */
+  maskedFields?: RecordSource["maskedFields"]
   /** Draw only these fields, in this order. */
   include?: readonly string[] | undefined
   /** Leave these fields out. */
@@ -28,7 +33,11 @@ export interface AutoFormProps {
   title?: React.ReactNode
   /** The submit button's words. Defaults to "Create" for a new record and "Save" for one that exists. */
   submitLabel?: string | undefined
-  /** Called after a save that wrote the record. Not called when an existing record had nothing to save. */
+  /** Ask the server for the saved row back: `onSuccess` gets it as `record`, and a new record becomes the one being edited. Fails for a person who may add a row but not read it. */
+  returnRecord?: boolean | undefined
+  /** The app's own check, run on save after the built-in checks and before anything is sent: a message by field name, or nothing when all is well. May be async. */
+  validate?: ValidateRecord | undefined
+  /** Called after a save, with `changed` false when an existing record had nothing to write and nothing was sent. */
   onSuccess?: ((saved: SaveSuccess) => void) | undefined
   /** Called when a save did not happen: a check failed or the server refused. */
   onFailure?: ((failure: SaveFailure) => void) | undefined
@@ -99,6 +108,21 @@ function useStateValue(form: RecordForm): FormState {
   return React.useMemo(() => ({ values, errors, withheld, saving }), [values, errors, withheld, saving])
 }
 
+/** The props that are the hook's options, left out when not given so the hook's own defaults apply. */
+function optionsOf(props: AutoFormProps): RecordFormOptions {
+  return {
+    ...(props.id !== undefined && { id: props.id }),
+    ...(props.findBy !== undefined && { findBy: props.findBy }),
+    ...(props.record !== undefined && { record: props.record }),
+    ...(props.maskedFields !== undefined && { maskedFields: props.maskedFields }),
+    ...(props.defaultValues !== undefined && { defaultValues: props.defaultValues }),
+    ...(props.returnRecord !== undefined && { returnRecord: props.returnRecord }),
+    ...(props.validate !== undefined && { validate: props.validate }),
+    onSuccess: props.onSuccess,
+    onFailure: props.onFailure,
+  }
+}
+
 /**
  * A form for one record of a model: its fields in order, each drawn by the input its type calls for,
  * checked before it is sent, and saved as the signed-in person. Pass `id` to change a record, none to
@@ -109,15 +133,9 @@ function useStateValue(form: RecordForm): FormState {
  * published states.
  */
 export function AutoForm(props: AutoFormProps): React.ReactElement {
-  const { model, include, exclude, title, submitLabel, children, className, classNames = NO_CLASS_NAMES, onSuccess, onFailure } = props
+  const { model, include, exclude, title, submitLabel, children, className, classNames = NO_CLASS_NAMES } = props
   const { Text } = useAutoParts()
-  const form = useRecordForm(model, {
-    ...(props.id !== undefined && { id: props.id }),
-    ...(props.findBy !== undefined && { findBy: props.findBy }),
-    ...(props.defaultValues !== undefined && { defaultValues: props.defaultValues }),
-    onSuccess,
-    onFailure,
-  })
+  const form = useRecordForm(model, optionsOf(props))
   const control = useControl(form, classNames, submitLabel)
   const state = useStateValue(form)
   const heading = title === undefined ? defaultTitle(form) : title
