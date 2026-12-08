@@ -166,12 +166,14 @@ export function App() {
 <div class="tbl"><table><thead><tr><th scope="col">Prop</th><th scope="col">What it does</th></tr></thead>
 <tbody>
 <tr><td><code>model</code></td><td>Required. The table name.</td></tr>
-<tr><td><code>columns</code></td><td>The columns, in order. Each is a field name, <code>{ header, field }</code> for a field under another heading, or <code>{ header, render, fields? }</code> for a cell you draw. Default: the fields the model marks as list columns.</td></tr>
+<tr><td><code>columns</code></td><td>The columns, in order. Each is a field name, <code>"belongsToField.field"</code> (such as <code>"author_id.name"</code>) for a field of a linked record, <code>{ header, field }</code> for a field under another heading, or <code>{ header, render, fields? }</code> for a cell you draw. Default: the fields the model marks as list columns.</td></tr>
 <tr><td><code>excludeColumns</code></td><td>Field names to leave out of the columns.</td></tr>
 <tr><td><code>filter</code></td><td>Equality filters that always apply, keyed by field name.</td></tr>
 <tr><td><code>initialSort</code></td><td><code>{ field, direction }</code>, the order the table starts in. Default: the model's own.</td></tr>
 <tr><td><code>pageSize</code></td><td>Rows to a page. Default 20.</td></tr>
+<tr><td><code>paginate</code></td><td>Default true. Set to <code>false</code> to show every row at once: one read with no page limit and no pager. The server still limits one read (<code>rest.max_rows</code>, 1,000 by default), so when the table holds more, it says "Showing the first 1,000 of 1,500. The server limits one read to 1,000 rows." Use it for a table you know is small.</td></tr>
 <tr><td><code>searchable</code></td><td>Show a search box. Default true, and it shows only when the model has text fields to search.</td></tr>
+<tr><td><code>filterable</code></td><td>Filter controls. Default true: one for each filterable field with a fixed set of values. <code>false</code> hides them all. A list of field names, such as <code>["status"]</code>, keeps a control only for the fields it names. A name that is not a field of the model throws, and so does a field that cannot have a control (one that is not filterable, or has no fixed set of values), with the fields that can named in the message.</td></tr>
 <tr><td><code>selectable</code></td><td>Show a box on each row. Default true when <code>actions</code> are given, else false.</td></tr>
 <tr><td><code>actions</code></td><td>Buttons that act on the ticked rows. Each is <code>{ label, run, variant? }</code>.</td></tr>
 <tr><td><code>onClick</code></td><td>Called with the row when it is clicked, or when Enter is pressed on it.</td></tr>
@@ -202,6 +204,38 @@ export function PostsTable() {
 }</pre></div>
 <p>A column that names a field the model does not have throws, and the message lists the fields it does have.</p>
 
+<h3 id="linked-columns">A linked record's field as a column</h3>
+<p>Name a field of a linked record as <code>"belongsToField.field"</code>. The first part is a belongs-to relation field of the model, which is named after its key column, such as <code>author_id</code>. The second is a field of the model it points at. The table asks the server for the linked field in the same read, heads the column with the linked field's label, and draws the cell the way that field's kind is drawn in its own table. When two linked columns would carry the same heading, the relation's label goes in front ("Author name", "Editor name"); a heading you write is never changed. The column is not sortable or filterable.</p>
+<p>The linked record is read under the key <code>&lt;key column&gt;__linked</code>, so the key itself stays on the row under its own name. A <code>render</code> function, <code>onClick</code> and a bulk action are given the key as usual, and <code>row["author_id__linked"]</code> holds the linked fields you asked for (or null when the row links to nothing). A drawn column that names no <code>fields</code> reads every column, and the linked fields as well.</p>
+<p><strong>A linked value the person may not read shows as empty.</strong> The server names withheld columns for the table's own columns only, so the padlock is only drawn for the table's own columns. A linked value the person may not read arrives empty and is drawn as the empty mark.</p>
+<p>A name with more than one dot, a first part that is not a belongs-to relation, a linked field that is a relation with no column of its own, or a field the linked model does not have throws with the fix in the message. Linked columns to a table that is not one of your models (the users table, for one) are not supported. The <code>{ header, field }</code> form takes the dotted name too.</p>
+<div class="cb"><div class="cb-bar"><span>src/PostsByAuthor.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>import { AutoTable } from "@supatype/react/auto"
+
+export function PostsByAuthor() {
+  return &lt;AutoTable model="post" columns={["title", "author_id.name", { header: "Writer's country", field: "author_id.country" }]} /&gt;
+}</pre></div>
+
+<h3 id="typed-rows">Typed rows</h3>
+<p><code>AutoTable</code> and <code>useRecordList</code> take the type of a row as a type parameter. It reaches the <code>render</code> of a drawn column, <code>onClick</code>, the <code>run</code> of a bulk action and the hook's <code>rows</code>. Without it a row is a record of unknown values, as before. The type is your statement of what the server sends: it is not checked at run time.</p>
+<div class="cb"><div class="cb-bar"><span>src/TypedPosts.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>import { AutoTable } from "@supatype/react/auto"
+
+interface Post {
+  id: string
+  title: string
+}
+
+export function TypedPosts() {
+  return (
+    &lt;AutoTable&lt;Post&gt;
+      model="post"
+      columns={[{ header: "Title", fields: ["title"], render: (row) =&gt; row.title.toUpperCase() }]}
+      onClick={(row) =&gt; { console.log(row.id) }}
+    /&gt;
+  )
+}</pre></div>
+
 <h3 id="actions">Bulk actions and selection</h3>
 <p>Give the table <code>actions</code> and each row gets a box. A button for each action appears when rows are ticked. <code>run</code> is called with the ticked rows. When it finishes, the rows are unticked and the table reads again. When it throws or rejects, the message is shown and the rows stay ticked. Selection covers the rows of the page on screen, not rows on other pages.</p>
 <div class="cb"><div class="cb-bar"><span>src/BulkDelete.tsx</span><button type="button" class="cb-copy">Copy</button></div>
@@ -226,7 +260,7 @@ export function BulkDelete() {
 }</pre></div>
 
 <h3 id="live">Live, search and filters</h3>
-<p><code>live</code> reads the rows again, once changes stop coming, when the server reports a change to the table, which is how it shows a change made by someone else. A save made through a form in the same app reaches every table of that model without it. The search box reads the model's text search fields and waits until typing pauses. A filter control appears for each field the model marks filterable that has a fixed set of values (select and boolean fields). Filters are equality only.</p>
+<p><code>live</code> reads the rows again, once changes stop coming, when the server reports a change to the table, which is how it shows a change made by someone else. A save made through a form in the same app reaches every table of that model without it. The search box reads the model's text search fields and waits until typing pauses. A filter control appears for each field the model marks filterable that has a fixed set of values (select and boolean fields). Filters are equality only. Pass <code>filterable={false}</code> to hide the controls, or <code>filterable={["status"]}</code> to keep only the ones you name.</p>
 <div class="cb"><div class="cb-bar"><span>src/LivePosts.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>import { AutoTable } from "@supatype/react/auto"
 
@@ -261,7 +295,7 @@ export function PublishAll() {
 </tbody></table></div>
 
 <h3 id="list-hook">useRecordList</h3>
-<p>The table is drawn from <code>useRecordList(model, options)</code>. Use it to draw the rows yourself. The options are <code>filter</code>, <code>initialSort</code>, <code>pageSize</code>, <code>columns</code>, <code>excludeColumns</code> and <code>live</code>, as on the table. It returns:</p>
+<p>The table is drawn from <code>useRecordList(model, options)</code>. Use it to draw the rows yourself. The options are <code>filter</code>, <code>initialSort</code>, <code>pageSize</code>, <code>columns</code>, <code>excludeColumns</code>, <code>paginate</code> and <code>live</code>, as on the table. With <code>paginate: false</code> it reads every row in one read with no limit: <code>pageSize</code> is null, <code>hasNext</code> and <code>hasPrevious</code> are false, and <code>truncated</code> is true when the server's limit on one read cut the rows short, that is when <code>count</code> is larger than <code>rows.length</code>. <code>useRecordList&lt;Post&gt;(...)</code> types the rows, as on the table. It returns:</p>
 <div class="tbl"><table><thead><tr><th scope="col">Value</th><th scope="col">What it is</th></tr></thead>
 <tbody>
 <tr><td><code>details</code>, <code>columns</code></td><td>The model's details, and the resolved columns.</td></tr>

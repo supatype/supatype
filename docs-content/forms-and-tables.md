@@ -78,12 +78,14 @@ In a monorepo, point the paths at whichever `node_modules` holds the packages. T
 | Prop | What it does |
 | --- | --- |
 | `model` | Required. The table name. |
-| `columns` | The columns, in order. Each is a field name, `{ header, field }` for a field under another heading, or `{ header, render, fields? }` for a cell you draw. Default: the fields the model marks as list columns. |
+| `columns` | The columns, in order. Each is a field name, `"belongsToField.field"` (such as `"author_id.name"`) for a field of a linked record, `{ header, field }` for a field under another heading, or `{ header, render, fields? }` for a cell you draw. Default: the fields the model marks as list columns. |
 | `excludeColumns` | Field names to leave out of the columns. |
 | `filter` | Equality filters that always apply, keyed by field name. |
 | `initialSort` | `{ field, direction }`, the order the table starts in. Default: the model's own. |
 | `pageSize` | Rows to a page. Default 20. |
+| `paginate` | Default true. Set to `false` to show every row at once: one read with no page limit and no pager. The server still limits one read (`rest.max_rows`, 1,000 by default), so when the table holds more, it says "Showing the first 1,000 of 1,500. The server limits one read to 1,000 rows." Use it for a table you know is small. |
 | `searchable` | Show a search box. Default true, and it shows only when the model has text fields to search. |
+| `filterable` | Filter controls. Default true: one for each filterable field with a fixed set of values. `false` hides them all. A list of field names, such as `["status"]`, keeps a control only for the fields it names. A name that is not a field of the model throws, and so does a field that cannot have a control (one that is not filterable, or has no fixed set of values), with the fields that can named in the message. |
 | `selectable` | Show a box on each row. Default true when `actions` are given, else false. |
 | `actions` | Buttons that act on the ticked rows. Each is `{ label, run, variant? }`. |
 | `onClick` | Called with the row when it is clicked, or when Enter is pressed on it. |
@@ -117,6 +119,47 @@ export function PostsTable() {
 
 A column that names a field the model does not have throws, and the message lists the fields it does have.
 
+<h3 id="linked-columns">A linked record's field as a column</h3>
+
+Name a field of a linked record as `"belongsToField.field"`. The first part is a belongs-to relation field of the model, which is named after its key column, such as `author_id`. The second is a field of the model it points at. The table asks the server for the linked field in the same read, heads the column with the linked field's label, and draws the cell the way that field's kind is drawn in its own table. When two linked columns would carry the same heading, the relation's label goes in front ("Author name", "Editor name"); a heading you write is never changed. The column is not sortable or filterable.
+
+The linked record is read under the key `<key column>__linked`, so the key itself stays on the row under its own name. A `render` function, `onClick` and a bulk action are given the key as usual, and `row["author_id__linked"]` holds the linked fields you asked for (or null when the row links to nothing). A drawn column that names no `fields` reads every column, and the linked fields as well.
+
+**A linked value the person may not read shows as empty.** The server names withheld columns for the table's own columns only, so the padlock is only drawn for the table's own columns. A linked value the person may not read arrives empty and is drawn as the empty mark.
+
+A name with more than one dot, a first part that is not a belongs-to relation, a linked field that is a relation with no column of its own, or a field the linked model does not have throws with the fix in the message. Linked columns to a table that is not one of your models (the users table, for one) are not supported. The `{ header, field }` form takes the dotted name too.
+
+```tsx title="src/PostsByAuthor.tsx"
+import { AutoTable } from "@supatype/react/auto"
+
+export function PostsByAuthor() {
+  return <AutoTable model="post" columns={["title", "author_id.name", { header: "Writer's country", field: "author_id.country" }]} />
+}
+```
+
+<h3 id="typed-rows">Typed rows</h3>
+
+`AutoTable` and `useRecordList` take the type of a row as a type parameter. It reaches the `render` of a drawn column, `onClick`, the `run` of a bulk action and the hook's `rows`. Without it a row is a record of unknown values, as before. The type is your statement of what the server sends: it is not checked at run time.
+
+```tsx title="src/TypedPosts.tsx"
+import { AutoTable } from "@supatype/react/auto"
+
+interface Post {
+  id: string
+  title: string
+}
+
+export function TypedPosts() {
+  return (
+    <AutoTable<Post>
+      model="post"
+      columns={[{ header: "Title", fields: ["title"], render: (row) => row.title.toUpperCase() }]}
+      onClick={(row) => { console.log(row.id) }}
+    />
+  )
+}
+```
+
 <h3 id="actions">Bulk actions and selection</h3>
 
 Give the table `actions` and each row gets a box. A button for each action appears when rows are ticked. `run` is called with the ticked rows. When it finishes, the rows are unticked and the table reads again. When it throws or rejects, the message is shown and the rows stay ticked. Selection covers the rows of the page on screen, not rows on other pages.
@@ -145,7 +188,7 @@ export function BulkDelete() {
 
 <h3 id="live">Live, search and filters</h3>
 
-`live` reads the rows again, once changes stop coming, when the server reports a change to the table, which is how it shows a change made by someone else. A save made through a form in the same app reaches every table of that model without it. The search box reads the model's text search fields and waits until typing pauses. A filter control appears for each field the model marks filterable that has a fixed set of values (select and boolean fields). Filters are equality only.
+`live` reads the rows again, once changes stop coming, when the server reports a change to the table, which is how it shows a change made by someone else. A save made through a form in the same app reaches every table of that model without it. The search box reads the model's text search fields and waits until typing pauses. A filter control appears for each field the model marks filterable that has a fixed set of values (select and boolean fields). Filters are equality only. Pass `filterable={false}` to hide the controls, or `filterable={["status"]}` to keep only the ones you name.
 
 ```tsx title="src/LivePosts.tsx"
 import { AutoTable } from "@supatype/react/auto"
@@ -186,7 +229,7 @@ export function PublishAll() {
 
 <h3 id="list-hook">useRecordList</h3>
 
-The table is drawn from `useRecordList(model, options)`. Use it to draw the rows yourself. The options are `filter`, `initialSort`, `pageSize`, `columns`, `excludeColumns` and `live`, as on the table. It returns:
+The table is drawn from `useRecordList(model, options)`. Use it to draw the rows yourself. The options are `filter`, `initialSort`, `pageSize`, `columns`, `excludeColumns`, `paginate` and `live`, as on the table. With `paginate: false` it reads every row in one read with no limit: `pageSize` is null, `hasNext` and `hasPrevious` are false, and `truncated` is true when the server's limit on one read cut the rows short, that is when `count` is larger than `rows.length`. `useRecordList<Post>(...)` types the rows, as on the table. It returns:
 
 | Value | What it is |
 | --- | --- |
