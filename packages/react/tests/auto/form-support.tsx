@@ -2,6 +2,7 @@ import React from "react"
 import type { ModelDetailsDocument, ModelFieldDetails } from "@supatype/common/model-details"
 import type { AutoParts } from "../../src/auto/parts.js"
 import { useRecordForm, type RecordForm, type RecordFormOptions } from "../../src/auto/form/use-record-form.js"
+import type { SaveResult } from "../../src/auto/form/save-record.js"
 import { SupatypeProvider } from "../../src/context.js"
 import { act, testClient, testField, testModel, testModels, inProviders, mount, settle, stubServer, type Answer, type Mounted, type Sent } from "./support.js"
 
@@ -118,6 +119,16 @@ export async function probeForm(table: string, options: RecordFormOptions = {}, 
       await act(() => { view.root.render(draw(next)) })
     },
   }
+}
+
+/** Edit fields as the person would, then save, in acts so the hook's state is current; resolves with what the save gave. */
+export async function typeAndSave(form: Probed, edits: Record<string, unknown>): Promise<SaveResult> {
+  await act(() => { for (const [name, value] of Object.entries(edits)) form.now().setValue(name, value) })
+  let result: SaveResult | undefined
+  await act(async () => { result = await form.now().save() })
+  await settle()
+  if (result === undefined) throw new Error("no result")
+  return result
 }
 
 export interface ShowFormOptions extends PostsServerOptions {

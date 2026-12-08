@@ -8,7 +8,8 @@ import { assertAffixes, withWidget } from "../lib/widget-override.js"
 import { useFormControl, useFormState } from "./form-context.js"
 import { joinClass, joinFieldNames } from "./merge-class-names.js"
 import type { Withheld } from "../lib/withheld.js"
-import { fieldNamed, isLocked, usesRecord, type FormMode, type FormValues } from "./record-shape.js"
+import { usesRecord, type FormMode, type FormValues } from "./record-shape.js"
+import { useFormField } from "./use-auto-field.js"
 
 export interface AutoInputProps {
   /** The field's name in the model. */
@@ -96,23 +97,22 @@ function displayOf({ label, help, prefix, suffix, optionLabels }: FieldDisplay):
 
 /** One field of the record by name: its label, its input and the reason it was refused. Draw it inside an `AutoForm`. */
 export function AutoInput({ name, label, help, prefix, suffix, widget, optionLabels, className, classNames }: AutoInputProps): React.ReactElement {
-  const { model, mode, recordKey, setValue, classNames: formNames } = useFormControl("AutoInput")
-  const { values, errors, withheld } = useFormState("AutoInput")
-  const named = fieldNamed(model, name)
+  const { mode, recordKey, classNames: formNames } = useFormControl("AutoInput")
+  const { values, withheld } = useFormState("AutoInput")
+  const { config: named, value, setValue: onChange, error, readOnly } = useFormField(name, "AutoInput")
   const field = React.useMemo(() => {
     const drawn = withWidget(named, widget)
     assertAffixes(drawn, { prefix, suffix })
     return drawn
   }, [named, widget, prefix, suffix])
   const display = React.useMemo(() => displayOf({ label, help, prefix, suffix, optionLabels }), [label, help, prefix, suffix, optionLabels])
-  const onChange = React.useCallback((next: unknown) => { setValue(name, next) }, [setValue, name])
   const slots = React.useMemo(() => joinFieldNames(formNames.fieldParts, classNames), [formNames.fieldParts, classNames])
   return (
     <DrawnField
       field={field}
-      value={values[name]}
-      error={errors[name]}
-      locked={isLocked(model, field, mode)}
+      value={value}
+      error={error}
+      locked={readOnly}
       withheld={withheld[name]}
       record={usesRecord(field) ? values : undefined}
       recordKey={recordKey}

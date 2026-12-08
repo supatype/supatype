@@ -16,8 +16,9 @@ export { AutoForm, type AutoFormProps } from "./form/AutoForm.js"
 export { AutoInput, type AutoInputProps } from "./form/AutoInput.js"
 export { AutoSubmit, type AutoSubmitProps } from "./form/AutoSubmit.js"
 export { useRecordForm, type RecordForm, type RecordFormOptions, type RecordStatus, type SubmitEvent } from "./form/use-record-form.js"
+export { useAutoField, type AutoField } from "./form/use-auto-field.js"
 export type { AutoFormClassNames } from "./form/form-context.js"
-export type { SaveFailure, SaveResult, SaveSuccess } from "./form/save-record.js"
+export type { FieldMessages, SaveFailure, SaveResult, SaveSuccess, ValidateRecord } from "./form/save-record.js"
 export type { FormMode, FormValues } from "./form/record-shape.js"
 
 // The inputs

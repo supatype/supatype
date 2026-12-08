@@ -37,7 +37,7 @@ describe("AutoForm: a new record", () => {
     expect(writes).toHaveLength(1)
     expect(writes[0]).toMatchObject({ method: "POST", body: { title: "Hello", views: 7 } })
     expect(onSuccess).toHaveBeenCalledTimes(1)
-    expect(onSuccess.mock.calls[0]?.[0]).toMatchObject({ mode: "create", sent: true, values: { title: "Hello", views: 7 } })
+    expect(onSuccess.mock.calls[0]?.[0]).toMatchObject({ mode: "create", sent: true, changed: true, record: null, values: { title: "Hello", views: 7 } })
   })
 
   it("takes a title and button words of its own, or none", async () => {
@@ -70,12 +70,13 @@ describe("AutoForm: a record that exists", () => {
     expect(inputOf(container, "title").value).toBe("Changed")
   })
 
-  it("does not say it saved when nothing changed", async () => {
+  it("says it saved with changed false, and sends nothing, when nothing changed", async () => {
     const onSuccess = vi.fn()
     const { container, writes } = await showForm(<AutoForm model="posts" id="p1" onSuccess={onSuccess} />, { rows: [A_POST] })
     await click(elementOf(container, "button[type=submit]", HTMLButtonElement))
     expect(writes).toEqual([])
-    expect(onSuccess).not.toHaveBeenCalled()
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(onSuccess.mock.calls[0]?.[0]).toMatchObject({ mode: "edit", changed: false, sent: false })
   })
 
   it("finds a record by findBy", async () => {
