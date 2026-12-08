@@ -3,6 +3,71 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.17.0 (2026-12-08)
+
+Ships with schema engine v0.13.0, server v2.14.0 and Postgres 17.2.21.
+
+### Breaking Changes
+
+* **projects:** `supatype projects create` no longer takes `--tier`. Cloud ignored it and gives a
+  project its organisation's tier, so a script that passes it must drop it.
+
+### Features
+
+* **react:** ready-made tables and forms, `@supatype/react/auto`. `<AutoTable model="post" />`
+  draws a table with search, filters, sorting, paging, row selection, bulk actions and live
+  updates, and `<AutoForm model="post" />` draws a form that creates or edits a record, checks
+  it before sending and shows the server's refusal beside the field. Both are drawn from the
+  model details in the new generated file `supatype/generated/models.ts`, passed once as
+  `<SupatypeProvider client={client} models={models}>`. Also exported: `AutoInput`,
+  `AutoSubmit`, `AutoButton`, `useRecordList`, `useRecordForm`, `useAutoField`, `FieldInput` and
+  the 22 inputs. Docs: "Forms and tables".
+* **push, dev, generate:** write `supatype/generated/models.ts`, the model details the tables and
+  forms read, with a label and plural label for every model. It is regenerated with the types, so
+  it always matches the schema.
+* **react:** a value a field rule withholds from the signed-in person shows as a padlock in a
+  table cell and in a form, where the field is also locked.
+* **react:** restyle the tables and forms with class names, slot by slot, or swap the basic parts
+  they are drawn with (`AutoPartsProvider`), so they can wear another design system.
+* **react:** the code and rich text editors are off by default. An app that wants them installs
+  CodeMirror or Lexical, imports `editors` from `@supatype/react/auto/editors` and passes it to
+  `AutoPartsProvider`. An app that does not builds without those packages and gets plain text
+  boxes.
+* **react:** `AutoTable` and `useRecordList` take a linked record's field as a column
+  (`columns={["title", "author_id.name"]}`), `paginate={false}` to read every row,
+  `filterable` to hide or choose the filter controls, and a row type (`<AutoTable<Post> />`).
+* **react:** `AutoForm` and `useRecordForm` take `returnRecord` to get the saved row back,
+  `validate`, `setError` and `setMessage` for an app's own checks, and `record={row}` to edit a
+  row already in hand. `useAutoField(name)` gives a control of your own a field's value, setter
+  and error. `onSuccess` is told `changed: false` when a save had nothing to send. A required
+  dropdown with no value starts blank, so left alone it sends nothing and the column default
+  applies.
+* **react:** `AutoInput` takes `label`, `help`, `prefix`, `suffix`, `widget` and `optionLabels`.
+  A dropdown shows friendly words for its values (`in_progress` reads "In progress"), and so do
+  table cells and filters.
+* **react:** `useQuery` takes `count`, `search`, a list of `order` columns and `readKey`, and
+  returns `maskedFields`. `useSubscription` takes `enabled`. A write through `useMutation` makes
+  every `useQuery` of that table read again.
+* **client:** `containsAny(columns, text)` on a query, to match text in any of several columns.
+* **projects:** `supatype projects regions` lists the regions Cloud offers and marks the default.
+  `projects create --region` is checked against that list before anything is created, and
+  without `--region` Cloud picks its default.
+* **mcp:** every tool `supatype mcp` and a project's app MCP serve has a title, which MCP
+  directories require.
+
+### Bug Fixes
+
+* **projects:** `supatype projects create` defaulted to `eu-fsn`, a region Cloud does not run, and
+  the refusal read "Request body does not have the expected fields". The regions now come from
+  Cloud, and a refused value is named in the error.
+* **labels:** a name with a run of capitals is no longer spelled out letter by letter: `APIKey`
+  reads "API Key", not "A P I Key". A project with such a model or field name sees the new label
+  the next time it generates.
+* **self-update:** when a standalone update fails, the Homebrew route it offers is
+  `brew install supatype/tap/supatype`. It said `brew upgrade supatype`, which upgrades nothing
+  where Homebrew never installed supatype.
+* **database:** pg_keyspace's read-only checks no longer take a transaction id.
+
 ## 0.16.0 (2026-12-05)
 
 Ships with schema engine v0.13.0, server v2.12.0 and Postgres 17.2.19.

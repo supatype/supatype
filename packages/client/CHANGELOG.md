@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0 (2026-12-08)
+
+### Features
+
+* **query:** `containsAny(columns, text)` matches text in any of the named columns.
+
 ## 0.9.3
 
 ### Breaking Changes

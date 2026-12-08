@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.0 (2026-12-08)
+
+### Features
+
+* The basic parts the auto tables and forms draw with, and their `--st-*` design tokens, with
+  class names merged so a caller's class wins over the built-in one. `cn` is exported.
+* New parts: `IconButton`, `ButtonLink`, `TextLink`, `ListButton`, `DisclosureButton`, `Switch`,
+  `FieldFrame`, `FileInput`, `Popover`, `DropZone`, `Modal`, `Avatar`, `CodeBlock`, `Text`,
+  `Label`, `Image`, `Surface` and `WithheldValue`. `Popover` takes dismissal props.
+* `Input`, `Select` and `Textarea` take `prefix`, `suffix` and `labelHidden`; `Button` takes
+  `icon`.
+
 ## 0.9.1 (2026-11-09)
 
 ### Features
