@@ -3,6 +3,18 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.17.1 (2026-12-08)
+
+Ships with schema engine v0.13.0, server v2.14.0 and Postgres 17.2.21.
+
+### Features
+
+* **studio:** the account link form offers the project's own sign-in methods. A project login that
+  signs in with an OAuth provider, such as GitHub or Google, or with SAML single sign-on can now be
+  linked, not only one with a password. `LinkAccountForm` takes an optional `signIn` prop, and
+  `SignInMethods`, `providerLabel`, `studioSignInMethods` and `normaliseAuthSettings` are exported
+  for hosts such as Supatype Cloud's consent page.
+
 ## 0.17.0 (2026-12-08)
 
 Ships with schema engine v0.13.0, server v2.14.0 and Postgres 17.2.21.
