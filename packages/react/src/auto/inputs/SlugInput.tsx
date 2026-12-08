@@ -1,5 +1,5 @@
 import React from "react"
-import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
+import { type FieldInputProps, boxProps, inputId } from "./contract.js"
 import { useAutoParts } from "../parts.js"
 import { slugifyInput } from "../lib/slugify.js"
 import { readScalarFromRecord } from "../lib/read-record-scalar.js"
@@ -22,7 +22,7 @@ export function SlugInput(props: FieldInputProps): React.ReactElement {
         id={inputId(config)} type="text" className={classNames?.control} value={text} autoComplete="off"
         onChange={(e) => { slug.type(e.target.value) }}
         readOnly={readOnly} required={config.required} maxLength={maxLength}
-        {...invalidProps(props)}
+        {...boxProps(props)}
       />
     </DerivedRow>
   )

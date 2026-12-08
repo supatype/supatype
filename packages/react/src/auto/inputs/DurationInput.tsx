@@ -1,5 +1,5 @@
 import React from "react"
-import { type FieldInputProps, errorId, inputId } from "./contract.js"
+import { type FieldInputProps, boxProps, describedByOf, errorId, inputId } from "./contract.js"
 import { cn, useAutoParts } from "../parts.js"
 import { durationMsOf, formatDuration, parseDuration } from "@supatype/common/record-checks"
 import { useFieldDraft } from "./hooks/use-field-draft.js"
@@ -30,7 +30,8 @@ function valueOf(text: string): unknown {
   return parsed.ms === null ? null : { ms: parsed.ms }
 }
 
-export function DurationInput({ config, value, onChange, readOnly, className, classNames }: FieldInputProps): React.ReactElement {
+export function DurationInput(props: FieldInputProps): React.ReactElement {
+  const { config, value, onChange, readOnly, className, classNames } = props
   const { Input } = useAutoParts()
   const { draft, setDraft, update } = useFieldDraft(value, onChange, textOf)
   const parsed = parseDuration(draft)
@@ -46,8 +47,9 @@ export function DurationInput({ config, value, onChange, readOnly, className, cl
         placeholder="e.g. 1h 30m, 90m or 1:30:00"
         readOnly={readOnly}
         required={config.required}
-        aria-invalid={problem !== null}
-        {...(problem !== null && { "aria-describedby": messageId })}
+        {...boxProps(props)}
+        aria-invalid={problem !== null || props.error !== undefined}
+        aria-describedby={describedByOf(props, problem !== null ? messageId : undefined)}
         onChange={(e) => update(e.target.value, valueOf(e.target.value))}
         // Once the editor leaves the box, show what was understood: `90m` becomes `1h 30m`.
         onBlur={() => { if (parsed.ok && parsed.ms !== null) setDraft(formatDuration(parsed.ms)) }}

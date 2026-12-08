@@ -1,5 +1,5 @@
 import React from "react"
-import { type FieldInputProps, inputId, invalidProps } from "./contract.js"
+import { type FieldInputProps, boxProps, inputId } from "./contract.js"
 import { useAutoParts } from "../parts.js"
 import { Root } from "../root.js"
 import { fromLocalInput, localZoneName, toLocalInput } from "../lib/local-datetime.js"
@@ -30,7 +30,7 @@ export function DateInput(props: FieldInputProps): React.ReactElement {
       readOnly={readOnly}
       required={config.required}
       className={classNames?.control}
-      {...invalidProps(props)}
+      {...boxProps(props)}
     />
   )
   return <Root className={className}>{input}</Root>

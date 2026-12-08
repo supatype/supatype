@@ -190,8 +190,7 @@ function AddBlock({ blockTypes, onAdd, count, classNames }: { blockTypes: readon
         <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Text tone="muted" className="text-xs">Add block:</Text>
           {blockTypes.map((bt) => (
-            <Button key={bt.name} type="button" variant="secondary" size="sm" className={classNames?.button} onClick={() => { onAdd(bt.name); setShowPicker(false) }}>
-              <BlockIcon name={bt.icon} size={14} />
+            <Button key={bt.name} type="button" variant="secondary" size="sm" className={classNames?.button} icon={<BlockIcon name={bt.icon} size={14} />} onClick={() => { onAdd(bt.name); setShowPicker(false) }}>
               {bt.label}
             </Button>
           ))}

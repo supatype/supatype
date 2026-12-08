@@ -22,7 +22,7 @@ export type { FormMode, FormValues } from "./form/record-shape.js"
 
 // The inputs
 export { FieldInput, type FieldClassNames, type FieldInputWrapperProps } from "./inputs/FieldInput.js"
-export type { FieldInputProps, InputClassNames, InputFieldConfig } from "./inputs/contract.js"
+export type { FieldDisplay, FieldInputProps, InputClassNames, InputFieldConfig } from "./inputs/contract.js"
 export { BlocksInput } from "./inputs/BlocksInput.js"
 export { BooleanInput } from "./inputs/BooleanInput.js"
 export { ButtonInput } from "./inputs/ButtonInput.js"

@@ -1,5 +1,6 @@
 import React from "react"
-import { type FieldInputProps, type InputClassNames, errorId, inputId } from "./contract.js"
+import { type FieldDisplay, type FieldInputProps, type InputClassNames, errorId, helpIdOf, inputId } from "./contract.js"
+import { FieldHint } from "./field-parts.js"
 import { cn, useAutoParts } from "../parts.js"
 import { IconLanguages } from "./icons.js"
 import { FieldError } from "../field-error.js"
@@ -34,6 +35,8 @@ export interface FieldClassNames {
   label?: string | undefined
   /** The message that says why the value was refused. */
   error?: string | undefined
+  /** The line of help under the input. */
+  help?: string | undefined
   /** The padlock that stands in for a withheld value. */
   withheld?: string | undefined
   /** The input's own outermost element. */
@@ -42,7 +45,9 @@ export interface FieldClassNames {
   input?: InputClassNames | undefined
 }
 
-export interface FieldInputWrapperProps extends Omit<FieldInputProps, "classNames" | "className"> {
+export interface FieldInputWrapperProps extends Omit<FieldInputProps, "classNames" | "className" | "display" | "helpId"> {
+  /** How the field is shown: its label, help line, prefix, suffix and choice words. */
+  display?: FieldDisplay | undefined
   /** Set when the server withheld the value: a padlock is drawn in place of the input. */
   withheld?: Withheld | undefined
   /** The wrapper's outermost element. */
@@ -108,12 +113,31 @@ export function InputForWidget(props: FieldInputProps): React.ReactElement {
   return <Input {...props} />
 }
 
+/** The field with the label an app gave it, when it gave one. */
+function labelled(config: FieldInputProps["config"], label: string | undefined): FieldInputProps["config"] {
+  return label === undefined || label === "" ? config : { ...config, label }
+}
+
+/** What the input is given of the display: all of it but the help, which the wrapper draws. */
+function inputDisplay({ label, prefix, suffix, optionLabels }: FieldDisplay): NonNullable<FieldInputProps["display"]> {
+  return {
+    ...(label !== undefined && { label }),
+    ...(prefix !== undefined && { prefix }),
+    ...(suffix !== undefined && { suffix }),
+    ...(optionLabels !== undefined && { optionLabels }),
+  }
+}
+
 /**
- * One field of a record: its label, its input, and why it was refused when it was. The input marks
- * itself `aria-invalid` and names the message in `aria-describedby`.
+ * One field of a record: its label, its input, its help line, and why it was refused when it was.
+ * The input marks itself `aria-invalid` and names the help and the message in `aria-describedby`.
+ * `display` changes how the field is shown: its label, help, prefix, suffix and choice words.
  */
-export function FieldInput({ className, classNames, withheld, ...props }: FieldInputWrapperProps): React.ReactElement {
+export function FieldInput({ className, classNames, withheld, display, ...rest }: FieldInputWrapperProps): React.ReactElement {
   const { WithheldValue } = useAutoParts()
+  const config = labelled(rest.config, display?.label)
+  const help = display?.help === undefined || display.help === "" ? undefined : display.help
+  const props = { ...rest, config, ...(display !== undefined && { display: inputDisplay(display) }), ...(help !== undefined && { helpId: helpIdOf(config) }) }
   const meta = (props.variant ?? "default") === "meta"
   const invalid = props.error !== undefined
   return (
@@ -124,6 +148,7 @@ export function FieldInput({ className, classNames, withheld, ...props }: FieldI
           ? <InputForWidget {...props} className={classNames?.inputRoot} classNames={classNames?.input} />
           : <WithheldValue access={withheld} id={inputId(props.config)} {...(classNames?.withheld !== undefined && { className: classNames.withheld })} />}
       </div>
+      {help !== undefined && <FieldHint id={helpIdOf(props.config)} className={classNames?.help}>{help}</FieldHint>}
       {invalid && <FieldError id={errorId(props.config)} className={classNames?.error}>{props.error}</FieldError>}
     </div>
   )

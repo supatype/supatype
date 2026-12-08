@@ -306,7 +306,7 @@ export function PostTitles() {
 </tbody></table></div>
 
 <h3 id="layout">Custom layout</h3>
-<p>Give the form children and it draws them in place of the default layout. <code>AutoInput</code> takes <code>name</code>, <code>className</code> and <code>classNames</code>. <code>AutoSubmit</code> takes optional children for its words, and <code>className</code>. Both have to be inside an <code>AutoForm</code>.</p>
+<p>Give the form children and it draws them in place of the default layout. <code>AutoInput</code> takes <code>name</code>, <code>className</code>, <code>classNames</code> and the extras below. <code>AutoSubmit</code> takes optional children for its words, and <code>className</code>. Both have to be inside an <code>AutoForm</code>.</p>
 <div class="cb"><div class="cb-bar"><span>src/PostForm.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>import { AutoForm, AutoInput, AutoSubmit } from "@supatype/react/auto"
 
@@ -322,6 +322,27 @@ export function PostForm({ id }: { id?: string }) {
     &lt;/AutoForm&gt;
   )
 }</pre></div>
+
+<h3 id="input-extras">Per-input extras</h3>
+<p>Each <code>AutoInput</code> can change how its field is shown, without changing what is saved:</p>
+<div class="tbl"><table><thead><tr><th scope="col">Prop</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><td><code>label</code></td><td>Replaces the label from the model details.</td></tr>
+<tr><td><code>help</code></td><td>A line of help under the input. The input names it in <code>aria-describedby</code>.</td></tr>
+<tr><td><code>prefix</code>, <code>suffix</code></td><td>Short text beside the box, such as <code>"hours"</code>, named in the box's <code>aria-describedby</code>. Only the inputs with one text box or list draw them: text, long text, email, url, uuid, number, date, date and time, select, slug, derived text, colour, currency and duration. <code>AutoInput</code> throws an error naming the field when another input is given a prefix or suffix. <code>FieldInput</code> ignores them for the other inputs.</td></tr>
+<tr><td><code>widget</code></td><td>Draws the field with another input kind, such as a text field as <code>"textarea"</code>. Any input kind name is accepted by the types; a kind that cannot hold the field's value as it is throws an error naming both when the input is drawn. One-line text kinds (<code>text</code>, <code>email</code>, <code>url</code>, <code>uuid</code>, <code>slug</code>, <code>color</code> and <code>select</code>) can be drawn as <code>text</code>, <code>email</code>, <code>url</code>, <code>uuid</code>, <code>select</code> or <code>textarea</code>. An <code>xml</code> field can be drawn as <code>textarea</code>. Nothing else is allowed: a long text or <code>xml</code> value would lose its line breaks in a one-line box, a colour box reads only hex, and a slug box would overwrite the value from another field. <code>select</code> needs a field that lists values.</td></tr>
+<tr><td><code>optionLabels</code></td><td>The words shown for each value of a select, see below.</td></tr>
+</tbody></table></div>
+<div class="cb"><div class="cb-bar"><span>src/TaskForm.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>&lt;AutoInput name="estimate" label="Time needed" help="Whole hours" suffix="hours" /&gt;
+&lt;AutoInput name="notes" widget="textarea" /&gt;</pre></div>
+<p>An app that draws <code>FieldInput</code> itself passes the same things as one <code>display</code> prop: <code>display={{ label, help, prefix, suffix, optionLabels }}</code> (the type is <code>FieldDisplay</code>). To choose the input kind there, change <code>widget</code> in the <code>config</code> it is given.</p>
+<p>Every input hands the field's label to the <code>Input</code>, <code>Textarea</code> or <code>Select</code> part as <code>label</code>, with <code>labelHidden</code> set, because the label is already drawn above the input. The default parts then name the box with it and draw no second label. A swapped part that draws its own label should leave it out when <code>labelHidden</code> is set, and name its control with the text instead. The same part also receives <code>prefix</code> and <code>suffix</code> from the inputs that honour them (listed above).</p>
+
+<h3 id="dropdowns">Dropdowns</h3>
+<ul>
+<li>A required select with no saved value starts blank, on a "Select" option, instead of holding its first value. Left alone, the form sends nothing for it, as for an empty required text field. If the column has a default the database saves that default; if it has none, the server refuses the write and the form shows its "is required" line. An optional select is unchanged: a blank "Select…" option. A saved value that is not among the listed ones is still shown, as an extra option, so the box always shows what is saved.</li>
+<li>Each option shows friendly words. A value with a capital letter shows as saved ("iOS", "USD"); any other has its underscores and hyphens read as spaces and its first letter raised, so <code>in_progress</code> reads "In progress". Pass <code>optionLabels</code> to choose the words for a value: <code>optionLabels={{ role: "A role", member: "A member" }}</code>. A value left out keeps the default. The saved value is always the value itself. <code>optionLabels</code> may be written inline as above: that is safe, and only means the field redraws whenever the form does instead of when its own value changes. An object defined once avoids that. The table's cells and filters do not use these words yet.</li>
+</ul>
 
 <h3 id="save">What a save sends</h3>
 <ul>
@@ -385,13 +406,15 @@ export function StyledScreen() {
 
 <h3 id="swap-parts">Swapping the basic parts</h3>
 <p>Every input, table and form draws with one fixed set of basic parts: <code>Avatar</code>, <code>Badge</code>, <code>Button</code>, <code>ButtonLink</code>, <code>Card</code>, <code>Checkbox</code>, <code>CodeBlock</code>, <code>DisclosureButton</code>, <code>DropZone</code>, <code>FieldFrame</code>, <code>FileInput</code>, <code>IconButton</code>, <code>Image</code>, <code>Input</code>, <code>Label</code>, <code>ListButton</code>, <code>Modal</code>, <code>Popover</code>, <code>Select</code>, <code>Surface</code>, <code>Switch</code>, <code>Table</code>, <code>TBody</code>, <code>Td</code>, <code>Text</code>, <code>Textarea</code>, <code>TextLink</code>, <code>Th</code>, <code>THead</code>, <code>Tr</code> and <code>WithheldValue</code> (the padlock, see <a href="#withheld">Withheld values</a>). Pass <code>AutoPartsProvider</code> a set of your own, and every part you leave out stays the default. Pass an object defined once at module level, not a new one on every render. A swapped set decides the colour and look of the controls. The table, form and inputs still pass Tailwind layout classes (spacing, flex and grid) to the parts in force, which your parts may ignore or an app may replace through <a href="#class-names">class names</a>.</p>
-<p>A part takes the props the default part takes. Four rules:</p>
+<p>A part takes the props the default part takes. What a part has to do:</p>
 <ul>
 <li><code>Button</code>, <code>FieldFrame</code>, <code>FileInput</code> and <code>Input</code> are handed a <code>ref</code> and have to forward it.</li>
 <li><code>Text</code> and <code>Surface</code> have to honour <code>as</code> (the element they draw) and <code>role</code>.</li>
 <li><code>Select</code> is handed native <code>&lt;option&gt;</code> elements as children and has to draw them.</li>
 <li>Keep <code>aria-*</code> and <code>id</code> props on the element, so labels and error lines stay linked.</li>
+<li><code>Input</code>, <code>Textarea</code> and <code>Select</code> are handed <code>label</code> (the field's label), <code>labelHidden</code> (the label is drawn elsewhere), <code>prefix</code> and <code>suffix</code>. <code>Button</code> is handed an optional <code>icon</code> to draw before its text.</li>
 </ul>
+<p><strong>What changed for swapped parts.</strong> <code>Input</code>, <code>Textarea</code> and <code>Select</code> now receive <code>label</code>, <code>labelHidden</code>, <code>prefix</code> and <code>suffix</code>, and <code>Button</code> receives <code>icon</code>. Take these out of the props before spreading the rest onto a DOM element, or they reach the page as unknown attributes.</p>
 <div class="cb"><div class="cb-bar"><span>src/MyParts.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>import React from "react"
 import { AutoForm, AutoPartsProvider, AutoTable, type AutoParts } from "@supatype/react/auto"

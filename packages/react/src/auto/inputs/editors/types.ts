@@ -21,7 +21,7 @@ export interface CodeEditorProps {
 }
 
 /** What the code, JSON and XML inputs give their editor alike: its id, name, access, and how a refused value is announced. */
-export function editorFieldProps(props: Pick<FieldInputProps, "config" | "readOnly" | "error" | "classNames">): Pick<CodeEditorProps, "id" | "label" | "readOnly" | "className" | "invalid" | "describedBy"> {
+export function editorFieldProps(props: Pick<FieldInputProps, "config" | "readOnly" | "error" | "helpId" | "classNames">): Pick<CodeEditorProps, "id" | "label" | "readOnly" | "className" | "invalid" | "describedBy"> {
   const { config, readOnly, classNames } = props
   return { id: inputId(config), label: config.label, readOnly, className: classNames?.control, invalid: props.error !== undefined, describedBy: invalidProps(props)["aria-describedby"] }
 }

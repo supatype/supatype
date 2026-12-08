@@ -1941,7 +1941,7 @@ export function PostTitles() {
 
 #### Custom layout
 
-Give the form children and it draws them in place of the default layout. `AutoInput` takes `name`, `className` and `classNames`. `AutoSubmit` takes optional children for its words, and `className`. Both have to be inside an `AutoForm`.
+Give the form children and it draws them in place of the default layout. `AutoInput` takes `name`, `className`, `classNames` and the extras below. `AutoSubmit` takes optional children for its words, and `className`. Both have to be inside an `AutoForm`.
 
 `src/PostForm.tsx`:
 
@@ -1961,6 +1961,34 @@ export function PostForm({ id }: { id?: string }) {
   )
 }
 ```
+
+#### Per-input extras
+
+Each `AutoInput` can change how its field is shown, without changing what is saved:
+
+| Prop | What it does |
+| --- | --- |
+| `label` | Replaces the label from the model details. |
+| `help` | A line of help under the input. The input names it in `aria-describedby`. |
+| `prefix`, `suffix` | Short text beside the box, such as `"hours"`, named in the box's `aria-describedby`. Only the inputs with one text box or list draw them: text, long text, email, url, uuid, number, date, date and time, select, slug, derived text, colour, currency and duration. `AutoInput` throws an error naming the field when another input is given a prefix or suffix. `FieldInput` ignores them for the other inputs. |
+| `widget` | Draws the field with another input kind, such as a text field as `"textarea"`. Any input kind name is accepted by the types; a kind that cannot hold the field's value as it is throws an error naming both when the input is drawn. One-line text kinds (`text`, `email`, `url`, `uuid`, `slug`, `color` and `select`) can be drawn as `text`, `email`, `url`, `uuid`, `select` or `textarea`. An `xml` field can be drawn as `textarea`. Nothing else is allowed: a long text or `xml` value would lose its line breaks in a one-line box, a colour box reads only hex, and a slug box would overwrite the value from another field. `select` needs a field that lists values. |
+| `optionLabels` | The words shown for each value of a select, see below. |
+
+`src/TaskForm.tsx`:
+
+```tsx
+<AutoInput name="estimate" label="Time needed" help="Whole hours" suffix="hours" />
+<AutoInput name="notes" widget="textarea" />
+```
+
+An app that draws `FieldInput` itself passes the same things as one `display` prop: `display={{ label, help, prefix, suffix, optionLabels }}` (the type is `FieldDisplay`). To choose the input kind there, change `widget` in the `config` it is given.
+
+Every input hands the field's label to the `Input`, `Textarea` or `Select` part as `label`, with `labelHidden` set, because the label is already drawn above the input. The default parts then name the box with it and draw no second label. A swapped part that draws its own label should leave it out when `labelHidden` is set, and name its control with the text instead. The same part also receives `prefix` and `suffix` from the inputs that honour them (listed above).
+
+#### Dropdowns
+
+- A required select with no saved value starts blank, on a "Select" option, instead of holding its first value. Left alone, the form sends nothing for it, as for an empty required text field. If the column has a default the database saves that default; if it has none, the server refuses the write and the form shows its "is required" line. An optional select is unchanged: a blank "Select…" option. A saved value that is not among the listed ones is still shown, as an extra option, so the box always shows what is saved.
+- Each option shows friendly words. A value with a capital letter shows as saved ("iOS", "USD"); any other has its underscores and hyphens read as spaces and its first letter raised, so `in_progress` reads "In progress". Pass `optionLabels` to choose the words for a value: `optionLabels={{ role: "A role", member: "A member" }}`. A value left out keeps the default. The saved value is always the value itself. `optionLabels` may be written inline as above: that is safe, and only means the field redraws whenever the form does instead of when its own value changes. An object defined once avoids that. The table's cells and filters do not use these words yet.
 
 #### What a save sends
 
@@ -2043,12 +2071,15 @@ export function StyledScreen() {
 
 Every input, table and form draws with one fixed set of basic parts: `Avatar`, `Badge`, `Button`, `ButtonLink`, `Card`, `Checkbox`, `CodeBlock`, `DisclosureButton`, `DropZone`, `FieldFrame`, `FileInput`, `IconButton`, `Image`, `Input`, `Label`, `ListButton`, `Modal`, `Popover`, `Select`, `Surface`, `Switch`, `Table`, `TBody`, `Td`, `Text`, `Textarea`, `TextLink`, `Th`, `THead`, `Tr` and `WithheldValue` (the padlock, see [Withheld values](https://www.supatype.com/docs/forms-and-tables.html#withheld)). Pass `AutoPartsProvider` a set of your own, and every part you leave out stays the default. Pass an object defined once at module level, not a new one on every render. A swapped set decides the colour and look of the controls. The table, form and inputs still pass Tailwind layout classes (spacing, flex and grid) to the parts in force, which your parts may ignore or an app may replace through [class names](https://www.supatype.com/docs/forms-and-tables.html#class-names).
 
-A part takes the props the default part takes. Four rules:
+A part takes the props the default part takes. What a part has to do:
 
 - `Button`, `FieldFrame`, `FileInput` and `Input` are handed a `ref` and have to forward it.
 - `Text` and `Surface` have to honour `as` (the element they draw) and `role`.
 - `Select` is handed native `<option>` elements as children and has to draw them.
 - Keep `aria-*` and `id` props on the element, so labels and error lines stay linked.
+- `Input`, `Textarea` and `Select` are handed `label` (the field's label), `labelHidden` (the label is drawn elsewhere), `prefix` and `suffix`. `Button` is handed an optional `icon` to draw before its text.
+
+**What changed for swapped parts.** `Input`, `Textarea` and `Select` now receive `label`, `labelHidden`, `prefix` and `suffix`, and `Button` receives `icon`. Take these out of the props before spreading the rest onto a DOM element, or they reach the page as unknown attributes.
 
 `src/MyParts.tsx`:
 

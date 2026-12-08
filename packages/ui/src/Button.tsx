@@ -39,11 +39,17 @@ export function buttonClass({ variant = "primary", size = "md" }: ButtonLook, cl
   return cn(BASE, VARIANT_CLASSES[variant], SIZE_CLASSES[size], className)
 }
 
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook {}
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook {
+  /** A glyph drawn before the text. A button given only text children, such as a swapped one, still receives it here. */
+  icon?: React.ReactNode
+}
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ variant, size, className, ...props }, ref) => (
-    <button ref={ref} className={buttonClass({ variant, size }, className)} {...props} />
+  ({ variant, size, className, icon, children, ...props }, ref) => (
+    <button ref={ref} className={buttonClass({ variant, size }, className)} {...props}>
+      {icon}
+      {children}
+    </button>
   ),
 )
 Button.displayName = "Button"

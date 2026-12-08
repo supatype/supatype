@@ -3,11 +3,18 @@ import { pluralize, singularize } from "./inflect.js"
 /** Re-exported so a browser bundle can take every word rule from this one entry, which imports no Node module. */
 export { countOf, pluralize, singularize } from "./inflect.js"
 
-/** "blog_post" and "BlogPost" to "Blog Post": words split at underscores and capitals, first letter raised. */
+/**
+ * "blog_post" and "BlogPost" to "Blog Post": words split at underscores and where a capital starts
+ * a word, first letter raised. A run of capitals stays one word, so "USD" and the "API" of "APIKey"
+ * are not spelled out letter by letter. A lone "s" after a run of capitals is the plural of the
+ * acronym ("URLs"), not the start of a word. A name that starts with a lowercase letter then a
+ * capital ("iOS", "eBay") splits after that letter.
+ */
 export function humanize(name: string): string {
   return name
     .replace(/_/g, " ")
-    .replace(/([A-Z])/g, " $1")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z](?!s(?![a-z]))[a-z])/g, "$1 $2")
     .trim()
     .replace(/^\w/, (c) => c.toUpperCase())
 }

@@ -23,6 +23,23 @@ describe("humanize", () => {
     expect(humanize("blog_post")).toBe("Blog post")
     expect(humanize("BlogPost")).toBe("Blog Post")
     expect(humanize("title")).toBe("Title")
+    expect(humanize("USD")).toBe("USD")
+    expect(humanize("APIKey")).toBe("API Key")
+    expect(humanize("oauth2Client")).toBe("Oauth2 Client")
+  })
+
+  it.each([
+    ["FAQs", "FAQs"],
+    ["URLs", "URLs"],
+    ["imageURLs", "Image URLs"],
+    ["HTMLBody", "HTML Body"],
+    ["APIKey", "API Key"],
+    ["userID", "User ID"],
+    ["createdAt", "Created At"],
+    ["blog_post", "Blog post"],
+    ["Blog_Post", "Blog Post"],
+  ])("reads %s as %s", (name, words) => {
+    expect(humanize(name)).toBe(words)
   })
 })
 

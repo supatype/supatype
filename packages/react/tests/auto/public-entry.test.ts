@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import * as entry from "../../src/auto/index.js"
 import * as main from "../../src/index.js"
 import * as editorsEntry from "../../src/auto/editors.js"
-import type { AutoEditors, ListControlActions, RecordForm, RecordList, SubmitEvent, WithheldAccess } from "../../src/auto/index.js"
+import type { AutoEditors, FieldDisplay, ListControlActions, RecordForm, RecordList, SubmitEvent, WithheldAccess } from "../../src/auto/index.js"
 
 /**
  * The public entry, `@supatype/react/auto`: exactly the names the docs promise, and none of the
@@ -60,6 +60,8 @@ describe("the types a hook's result is made of", () => {
     const event: SubmitEvent = { preventDefault: () => undefined }
     const howSure = (form: RecordForm, field: string): WithheldAccess | undefined => form.withheld[field]
     const switchedOn = (editors: AutoEditors): AutoEditors => editors
+    const shownAs = (display: FieldDisplay): FieldDisplay => display
+    expect(typeof shownAs).toBe("function")
     expect(typeof switchedOn).toBe("function")
     expect(typeof controls).toBe("function")
     expect(typeof howSure).toBe("function")
