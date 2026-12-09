@@ -89,7 +89,7 @@ describe("generateProjectClient", () => {
 
   it("imports the registration functions from the package", () => {
     expect(generateProjectClient(ast)).toContain(
-      'import { registerDraftModels, registerFieldKinds } from "@supatype/client"',
+      'import { registerDraftModels, registerFieldKinds, registerModelKeys } from "@supatype/client"',
     )
   })
 
@@ -162,6 +162,83 @@ describe("generateProjectClient: models that keep drafts", () => {
 
   it("still registers, empty, for a schema with no drafts", () => {
     expect(registeredDraftModels(generateProjectClient(plainAst))).toEqual({ version: 1, tables: {} })
+  })
+})
+
+/** The document the generated file passes to `registerModelKeys`, parsed back. */
+function registeredModelKeys(source: string): unknown {
+  const match = /registerModelKeys\((\{[\s\S]*?\n\})\)/.exec(source)
+  return match?.[1] === undefined ? undefined : JSON.parse(match[1])
+}
+
+describe("generateProjectClient: the key of every model", () => {
+  it("registers every model by table, drafts or not, with the column it is keyed by", () => {
+    expect(registeredModelKeys(generateProjectClient(versionedAst))).toEqual({
+      version: 1,
+      tables: {
+        posts: { primaryKey: "id" },
+        page: { primaryKey: "slug" },
+        ledger: { primaryKey: "id" },
+        tags: { primaryKey: "id" },
+      },
+    })
+  })
+
+  it("keys a model that marks no key by id, as the engine does", () => {
+    const unkeyed = { models: [{ name: "Note", fields: { body: { kind: "text" } } }] }
+    expect(registeredModelKeys(generateProjectClient(unkeyed))).toEqual({
+      version: 1,
+      tables: { note: { primaryKey: "id" } },
+    })
+  })
+
+  it("still registers, empty, for a schema with no models", () => {
+    expect(registeredModelKeys(generateProjectClient(plainAst))).toEqual({
+      version: 1,
+      tables: { landing_page: { primaryKey: "id" } },
+    })
+    expect(registeredModelKeys(generateProjectClient({ models: [] }))).toEqual({ version: 1, tables: {} })
+  })
+
+  it("leaves a model with a composite key out, since one id cannot name its row", () => {
+    const composite = {
+      models: [
+        {
+          name: "Membership",
+          fields: {
+            org_id: { kind: "uuid", primaryKey: true },
+            user_id: { kind: "uuid", primaryKey: true },
+          },
+        },
+        { name: "Note", fields: { id: { kind: "uuid", primaryKey: true } } },
+      ],
+    }
+    expect(registeredModelKeys(generateProjectClient(composite))).toEqual({
+      version: 1,
+      tables: { note: { primaryKey: "id" } },
+    })
+  })
+
+  it("registers the column a key declared on a relation field is stored in", () => {
+    const related = {
+      models: [
+        {
+          name: "Profile",
+          fields: { user: { kind: "relation", cardinality: "belongsTo", target: "User", primaryKey: true } },
+        },
+      ],
+    }
+    expect(registeredModelKeys(generateProjectClient(related))).toEqual({
+      version: 1,
+      tables: { profile: { primaryKey: "user_id" } },
+    })
+  })
+
+  it("leaves registerDraftModels as it was, listing only models that keep drafts", () => {
+    expect(registeredDraftModels(generateProjectClient(versionedAst))).toEqual({
+      version: 1,
+      tables: { posts: { primaryKey: "id" }, page: { primaryKey: "slug" } },
+    })
   })
 })
 

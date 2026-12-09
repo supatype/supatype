@@ -71,7 +71,7 @@ function restrictedColumnsOf(model: AstModel): string[] {
 }
 
 /** The key columns, in the order the fields are declared. */
-function primaryKeyOf(model: AstModel): string[] {
+export function primaryKeyOf(model: AstModel): string[] {
   return Object.entries(model.fields)
     .filter(([, meta]) => meta["primaryKey"] === true)
     .flatMap(([name]) => columnOf(model, name))

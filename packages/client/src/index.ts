@@ -10,6 +10,8 @@ import {
   type UnauthorizedHandler,
 } from "./query.js"
 import { registeredDraftModel } from "./draft-models-registry.js"
+import { registeredModelKey } from "./model-keys-registry.js"
+import type { ExactDeltas, IncrementOperation } from "./increment.js"
 import { GENERATED_CLIENT_IMPORT } from "./generated-client.js"
 import type { FetchOptions, RequestTransport } from "./fetch-with-retry.js"
 import { defaultQueryCache, type QueryCache } from "./query-cache.js"
@@ -144,6 +146,16 @@ export {
   type DraftModelsDocument,
   type UnrecognisedDraftModelsDocument,
 } from "./draft-models-registry.js"
+// Also called by the generated file: the primary key of every table, which `increment` and
+// `decrement` need to check their filter before sending anything.
+export {
+  registerModelKeys,
+  forgetRegisteredModelKeys,
+  type ModelKey,
+  type ModelKeysDocument,
+  type UnrecognisedModelKeysDocument,
+} from "./model-keys-registry.js"
+export type { Delta, ExactDeltas, IncrementDeltas } from "./increment.js"
 export { fetchWithRetry, detectServerlessEnvironment, warnIfServerlessDirectConnection } from "./fetch-with-retry.js"
 export type { FetchOptions, ServerlessDetectionResult } from "./fetch-with-retry.js"
 export { createRetryFetch } from "./retry.js"
@@ -369,6 +381,46 @@ class TableClient<
     if (!publish) return undefined
     const message = `{ publish: true } applies to a model that keeps drafts, and "${this.table}" is not one this client knows of. Import the client from the generated ${GENERATED_CLIENT_IMPORT}, which says which models keep drafts.`
     return { refusal: new SupatypeError({ message }) }
+  }
+
+  /**
+   * Add to the number columns of one row, in one step: `increment({ points: 5 }).eq("id", id)`.
+   *
+   * The add happens in the database (`SET col = COALESCE(col, 0) + n`), so two callers adding at
+   * once both count, and a null column counts as 0. Needs exactly one filter, an `eq` on the
+   * primary key; anything else is refused before a request is sent. Resolves to `data: null` unless
+   * `.select()` asks for the row, which comes back with the values this add produced. If that row cannot be
+   * read back, the call still succeeds, with only the columns added to as the row, so a completed add never
+   * looks failed. Amounts must be finite. A composite primary key is not supported. A model with a
+   * before-change hook or a validator on the column, and a model that keeps drafts, are refused.
+   * Needs the generated client, which says each table's primary key.
+   */
+  increment<TDeltas extends ExactDeltas<TDef["Row"], TDeltas>>(deltas: TDeltas): MutationBuilder<TDef["Row"], TTables, TName> {
+    return this.addition("increment", deltas)
+  }
+
+  /** The same call as `increment` with every sign flipped: `decrement({ points: 5 })` subtracts 5. */
+  decrement<TDeltas extends ExactDeltas<TDef["Row"], TDeltas>>(deltas: TDeltas): MutationBuilder<TDef["Row"], TTables, TName> {
+    return this.addition("decrement", deltas)
+  }
+
+  private addition(operation: IncrementOperation, deltas: object): MutationBuilder<TDef["Row"], TTables, TName> {
+    const incrementThrough = {
+      operation,
+      table: this.table,
+      primaryKey: registeredModelKey(this.table)?.primaryKey ?? null,
+      deltas: isJsonObject(deltas) ? deltas : {},
+    }
+    return new MutationBuilder<TDef["Row"], TTables, TName>(
+      this.baseUrl,
+      this.path,
+      this.getHeaders,
+      "POST",
+      undefined,
+      { incrementThrough },
+      this.onUnauthorized,
+      this.send,
+    )
   }
 
   delete(): MutationBuilder<TDef["Row"], TTables, TName> {
