@@ -104,7 +104,7 @@ export { SupatypeIcon, SupatypeWordmark } from "./components/SupatypeLogo.js"
 //
 // Removing them drops CardHeader/CardTitle/CardDescription/CardContent, which have no equivalent
 // here and no caller anywhere.
-export { Badge, Button, Card, Dialog, Input, Table, TableCard, Td, Th, tableRowClass } from "./components/ui.js"
+export { Badge, Button, Card, Dialog, Input, Select, Table, TableCard, Td, Th, tableRowClass } from "./components/ui.js"
 
 // Widgets
 export { FieldWidget } from "./widgets/FieldWidget.js"
