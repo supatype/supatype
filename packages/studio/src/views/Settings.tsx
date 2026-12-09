@@ -10,6 +10,8 @@ import { EmptyState } from "../components/EmptyState.js"
 import { ConnectionStringPanel } from "../components/database/ConnectionStringPanel.js"
 import { ApiCorsSettings } from "./ApiCorsSettings.js"
 import { RoleGate, useRoleRefusalText, type RoleRequirement } from "../components/RoleGate.js"
+import { StudioAccess } from "./StudioAccess.js"
+import { usePlatformApi } from "../hooks/usePlatformApi.js"
 import { proxyFailure, unlessRoleRefused } from "../lib/role-refusal.js"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -23,7 +25,7 @@ interface ApiKey {
   last_used: string | null
 }
 
-type SettingsTab = "general" | "keys" | "env" | "cors" | "database" | "integrations"
+type SettingsTab = "general" | "keys" | "env" | "cors" | "database" | "integrations" | "studio-access"
 
 // ─── General Settings Tab ─────────────────────────────────────────────────────
 
@@ -419,10 +421,12 @@ const SETTINGS_TABS: SettingsTabDef[] = [
   { key: "integrations", label: "Integrations", needs: "administer", activity: "manage integrations" },
 ]
 
-/** The tab bar over the sections. */
-const SETTINGS_TAB_BAR: TabsSpec<SettingsTab> = {
-  label: "Settings sections",
-  items: SETTINGS_TABS.map((t) => ({ id: t.key, label: t.label })),
+/** Studio access is per organisation member on Cloud, so its tab exists only there. */
+const STUDIO_ACCESS_TAB: SettingsTabDef = { key: "studio-access", label: "Studio access", needs: "manageMembers", activity: "see who has Studio access" }
+
+/** The tab bar over the given sections. */
+function tabBar(tabs: readonly SettingsTabDef[]): TabsSpec<SettingsTab> {
+  return { label: "Settings sections", items: tabs.map((t) => ({ id: t.key, label: t.label })) }
 }
 
 /**
@@ -450,17 +454,22 @@ function SettingsTabBody({ tab, demoMode }: { tab: SettingsTab; demoMode: boolea
     case "cors": return <CorsSettings demoMode={demoMode} />
     case "database": return <DatabaseSettings client={client} />
     case "integrations": return <IntegrationsSettings />
+    case "studio-access": return <StudioAccess />
   }
 }
 
 export function Settings({ demoMode = false }: SettingsProps): React.ReactElement {
   const [activeTab, setActiveTab] = useState<SettingsTab>("general")
-  const tab = SETTINGS_TABS.find((t) => t.key === activeTab) ?? SETTINGS_TABS[0]!
+  // No request: Cloud answers at once, and self-host stays "loading", which adds no tab.
+  const platform = usePlatformApi({ enabled: false })
+  const onCloud = platform.state === "ready" && platform.mode === "cloud"
+  const tabs = onCloud ? [...SETTINGS_TABS, STUDIO_ACCESS_TAB] : SETTINGS_TABS
+  const tab = tabs.find((t) => t.key === activeTab) ?? SETTINGS_TABS[0]!
 
   return (
     <>
       <div className="mb-4">
-        <Tabs tabs={SETTINGS_TAB_BAR} value={activeTab} onChange={setActiveTab} />
+        <Tabs tabs={tabBar(tabs)} value={activeTab} onChange={setActiveTab} />
       </div>
       <RoleGate needs={tab.needs} activity={tab.activity}>
         <SettingsTabBody tab={activeTab} demoMode={demoMode} />
