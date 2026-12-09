@@ -61,6 +61,19 @@ export const WIDGET_TYPES = [
 
 export type WidgetType = (typeof WIDGET_TYPES)[number]
 
+/**
+ * One column a relation to a model with a composite key links through, as the engine sends it in
+ * the field's `options.keyColumns`: one entry per field of the target's key, in the target's order.
+ */
+export interface KeyColumn {
+  /** The column on this model that holds the link. */
+  column: string
+  /** The target's key field it holds. */
+  references: string
+  /** Another field of this model declares the column too, so a save fills it only when empty. */
+  shared: boolean
+}
+
 export interface FieldConfig {
   name: string
   label: string

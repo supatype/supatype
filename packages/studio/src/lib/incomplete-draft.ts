@@ -1,7 +1,8 @@
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { isJsonObject } from "./json.js"
 import { isKeyField } from "./record-key.js"
-import { foreignKeyColumn, serializeRecordForApi } from "./recordValues.js"
+import { linkColumns } from "./relation-link.js"
+import { serializeRecordForApi } from "./recordValues.js"
 
 /**
  * The required fields a draft would be saved without.
@@ -16,8 +17,14 @@ import { foreignKeyColumn, serializeRecordForApi } from "./recordValues.js"
 export function emptyRequiredFields(model: ModelConfig, values: Record<string, unknown>): FieldConfig[] {
   const sent = serializeRecordForApi(model, values)
   return model.fields.filter(
-    (field) => editorFills(model, field) && isBlank(sent[foreignKeyColumn(field) ?? field.name], field.localized),
+    (field) => editorFills(model, field) && isMissing(sent, field),
   )
+}
+
+/** Whether the write leaves the field empty: any column of a relation's link, or the field's own. */
+function isMissing(sent: Record<string, unknown>, field: FieldConfig): boolean {
+  const columns = linkColumns(field)
+  return (columns.length > 0 ? columns : [field.name]).some((column) => isBlank(sent[column], field.localized))
 }
 
 function editorFills(model: ModelConfig, field: FieldConfig): boolean {

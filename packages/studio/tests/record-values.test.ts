@@ -117,3 +117,42 @@ describe("serializeRecordForApi: blank slugs", () => {
     expect("slug" in out).toBe(false)
   })
 })
+
+// A relation to a model with a composite key has no column of its own: its value is the target
+// record's id (a JSON array of the key values, in key order), and a save writes one column per key
+// field. A column another field of the model declares too is shared, and is only filled when empty.
+describe("serializeRecordForApi: a relation to a composite-key model", () => {
+  const link = field({
+    name: "membership",
+    widget: "relation",
+    options: {
+      target: "membership",
+      cardinality: "belongsTo",
+      keyColumns: [
+        { column: "org", references: "org", shared: true },
+        { column: "membership_seat", references: "seat", shared: false },
+      ],
+    },
+  })
+  const assignment = model([field({ name: "org" }), link])
+  const id = JSON.stringify(["acme", "7"])
+
+  it("splits the value into the columns, owned and shared", () => {
+    const out = serializeRecordForApi(assignment, { org: "", membership: id })
+    expect(out).toEqual({ org: "acme", membership_seat: "7" })
+  })
+
+  it("leaves a shared column the form already holds alone", () => {
+    const out = serializeRecordForApi(assignment, { org: "other", membership: id })
+    expect(out).toEqual({ org: "other", membership_seat: "7" })
+  })
+
+  it("clears only the columns it owns", () => {
+    const out = serializeRecordForApi(assignment, { org: "acme", membership: null })
+    expect(out).toEqual({ org: "acme", membership_seat: null })
+  })
+
+  it("writes nothing for a relation the form did not carry", () => {
+    expect(serializeRecordForApi(assignment, { org: "acme" })).toEqual({ org: "acme" })
+  })
+})

@@ -13,6 +13,7 @@ import type { FieldConfig, ModelConfig } from "../config.js"
 import { useAdminConfig } from "../hooks/useAdminConfig.js"
 import { keyIsEntered, readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
 import { idLabel, keyFields, recordHref, whereRecord } from "../lib/record-key.js"
+import { withLinkValues } from "../lib/relation-link.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
 import { applyFieldAccess, applyStudioKeeps, lockedColumns, possiblyWithheldColumns, studioKeptColumns, withPossiblyWithheld } from "../lib/field-access-layout.js"
 import { useMaskableColumns } from "../hooks/useMaskableColumns.js"
@@ -135,8 +136,9 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         if (loaded.error !== null) {
           setError(loaded.error)
         } else if (loaded.values !== null) {
-          setValues(loaded.values)
-          setBaseline(loaded.values)
+          const opened = withLinkValues(model, loaded.values)
+          setValues(opened)
+          setBaseline(opened)
           setDirty(false)
         }
       } catch (err) {
