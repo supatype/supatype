@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import { Badge, Button, SavedNotice, type BadgeVariant } from "./ui.js"
 import { IconHistory } from "./icons.js"
 import { PublishSplitButton } from "./PublishMenu.js"
@@ -7,7 +7,7 @@ import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale, type LocaleState as LocaleContextValue } from "../hooks/useLocale.js"
 import { usePublishActions, type PublishActions, type RecordEditor } from "../hooks/usePublishActions.js"
 import { formatTimestamp } from "../lib/utils.js"
-import { recordVersionsHref } from "../lib/record-key.js"
+import { isComposite, keyObject, recordVersionsHref } from "../lib/record-key.js"
 import { describePanel, type PanelModel, type RecordStatus } from "../lib/publish-panel.js"
 import type { ModelConfig } from "../config.js"
 import {
@@ -247,18 +247,24 @@ function PublishLinks({
   record: PublishingRecord & { recordId: string }
   onHistory: () => void
 }): React.ReactElement {
+  const recordKey = useMemo(() => keyObject(record.model, record.recordId) ?? undefined, [record.model, record.recordId])
+  // An id that does not fit a composite key names no record a link could cover, and a link by part of a key would cover another.
+  const shareable = !isComposite(record.model) || recordKey !== undefined
   return (
     <div className="st-edit-sidebar-section">
       <Button variant="ghost" size="sm" aria-label="Version history" onClick={onHistory}>
         <IconHistory />
         History
       </Button>
-      <SharePreview
-        modelName={record.model.name}
-        modelTable={record.model.tableName}
-        recordId={record.recordId}
-        previewUrl={record.previewUrl}
-      />
+      {shareable && (
+        <SharePreview
+          modelName={record.model.name}
+          modelTable={record.model.tableName}
+          recordId={record.recordId}
+          recordKey={recordKey}
+          previewUrl={record.previewUrl}
+        />
+      )}
     </div>
   )
 }
