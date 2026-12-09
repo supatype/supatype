@@ -9,7 +9,7 @@
  */
 import { isJsonObject, type ManifestModelEntry, type ManifestModelField, type ModelMap } from "@supatype/shared"
 import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
-import { columnNameOf, resolveTableName } from "./augmentation-generator.js"
+import { columnNamesOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
 
@@ -46,9 +46,11 @@ function fieldsOf(model: Record<string, unknown>): ManifestModelField[] {
   const metas = Object.fromEntries(Object.entries(declared).flatMap(([name, meta]) => (isJsonObject(meta) ? [[name, meta]] : [])))
   const columns = columnFieldsOf({ fields: metas, options: objectAt(model, "options") })
   return Object.entries(columns).flatMap(([name, meta]) => {
-    const column = columnNameOf(name, meta)
-    if (column === null) return []
     const kind = meta["kind"]
-    return [{ name: column, type: typeof kind === "string" ? kind : "unknown", ...(meta["required"] === true && { required: true }) }]
+    return columnNamesOf(name, meta).map((column) => ({
+      name: column,
+      type: typeof kind === "string" ? kind : "unknown",
+      ...(meta["required"] === true && { required: true }),
+    }))
   })
 }

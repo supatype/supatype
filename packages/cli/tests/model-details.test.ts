@@ -51,7 +51,7 @@ const FIELD_KEYS = [
   "options", "validation",
 ]
 const OPTION_KEYS = [
-  "target", "cardinality", "foreignKey", "junctionTable", "localKey", "values", "bucket", "currency", "step",
+  "target", "cardinality", "foreignKey", "junctionTable", "localKey", "keyColumns", "localKeys", "foreignKeys", "values", "bucket", "currency", "step",
   "dimensions", "from", "sources", "multiline", "template", "studioTimestampDefault", "displayField", "blockTypes",
 ]
 const VALIDATION_KEYS = ["maxLength", "minLength", "maxItems", "minItems", "min", "max"]
@@ -154,6 +154,24 @@ describe("modelDetailsDocument", () => {
     expect(fieldNamed(doc, "Post", "price").validation).toEqual({ min: "0", max: "99999.99" })
     expect(fieldNamed(doc, "Post", "comments").readOnly).toBe(true)
     expect(fieldNamed(doc, "Post", "body").localized).toBe(true)
+  })
+
+  it("carries the link columns of a relation to a composite-key model", () => {
+    expect(fieldNamed(doc, "Post", "membership").options).toEqual({
+      target: "memberships",
+      cardinality: "belongsTo",
+      keyColumns: [
+        { column: "org", references: "org", shared: true },
+        { column: "membership_seat", references: "seat", shared: false },
+      ],
+    })
+    expect(fieldNamed(doc, "Post", "badges").options).toEqual({
+      target: "badges",
+      cardinality: "manyToMany",
+      junctionTable: "badge_post",
+      localKeys: ["post_id"],
+      foreignKeys: ["badge_org", "badge_seat"],
+    })
   })
 
   it("carries the block types of a blocks field with their own fields", () => {

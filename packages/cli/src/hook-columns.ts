@@ -12,7 +12,7 @@
  */
 import { isJsonObject, type AfterHookColumns, type ManifestTableEntry } from "@supatype/shared"
 import { isNonEmptyObject, objectAt } from "./ast-read.js"
-import { astModelsOf, columnNameOf, resolveTableName, type AstModel } from "./augmentation-generator.js"
+import { astModelsOf, columnNamesOf, resolveTableName, type AstModel } from "./augmentation-generator.js"
 import type { AfterHookEvent } from "./hook-events.js"
 
 export { isAfterHookEvent, type AfterHookEvent } from "./hook-events.js"
@@ -85,6 +85,5 @@ function primaryKeyOf(model: AstModel): string[] {
 function columnOf(model: AstModel, name: string): string[] {
   const meta = model.fields[name]
   if (meta === undefined) return [name]
-  const column = columnNameOf(name, meta)
-  return column === null ? [] : [column]
+  return columnNamesOf(name, meta)
 }

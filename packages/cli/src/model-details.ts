@@ -37,6 +37,7 @@ import type {
   ModelFieldDetails,
   ModelFieldOptions,
   ModelFieldValidation,
+  ModelKeyColumn,
   ModelFieldWidget,
 } from "@supatype/common"
 
@@ -59,6 +60,7 @@ const WIDGET_LISTS_AGREE: Equal<(typeof WIDGETS)[number], ModelFieldWidget> = tr
 void WIDGET_LISTS_AGREE
 
 const isStringList = isArrayOf(isString)
+const isKeyColumn: Guard<ModelKeyColumn> = isShape({ column: isString, references: isString, shared: isBoolean })
 const isNumberOrString = (value: unknown): value is number | string => isNumber(value) || isString(value)
 
 /** In the order the keys are written, which is the order they come out in. */
@@ -68,6 +70,9 @@ const OPTION_SHAPE = {
   foreignKey: optional(isString),
   junctionTable: optional(isString),
   localKey: optional(isString),
+  keyColumns: optional(isArrayOf(isKeyColumn)),
+  localKeys: optional(isStringList),
+  foreignKeys: optional(isStringList),
   values: optional(isStringList),
   bucket: optional(isString),
   currency: optional(isBoolean),
@@ -140,9 +145,17 @@ function cutBlockType(raw: unknown): ModelBlockType | undefined {
   return { name, label, ...(icon !== undefined && { icon }), fields: fields.flatMap((f) => cutField(f) ?? []) }
 }
 
+/** `keyColumns` rebuilt entry by entry, so a key the engine adds to one stays out like any other. */
+function cutKeyColumns(picked: Record<string, unknown>): Record<string, unknown> {
+  const list = picked["keyColumns"]
+  if (!Array.isArray(list)) return picked
+  const cut = list.filter(isKeyColumn).map(({ column, references, shared }) => ({ column, references, shared }))
+  return { ...picked, keyColumns: cut }
+}
+
 function cutOptions(raw: unknown): ModelFieldOptions | undefined {
   if (!isJsonObject(raw)) return undefined
-  const scalars = pick(raw, OPTION_SHAPE)
+  const scalars = cutKeyColumns(pick(raw, OPTION_SHAPE))
   const types = Array.isArray(raw["blockTypes"]) ? raw["blockTypes"].flatMap((b) => cutBlockType(b) ?? []) : []
   if (!isScalarOptions(scalars)) return undefined
   const options: ModelFieldOptions = { ...scalars, ...(types.length > 0 && { blockTypes: types }) }

@@ -39,6 +39,16 @@ export interface ModelBlockType {
   readonly fields: readonly ModelFieldDetails[]
 }
 
+/** One link column of a relation to a model with a composite primary key. */
+export interface ModelKeyColumn {
+  /** The column on this model that holds the link. */
+  readonly column: string
+  /** The target's key field it holds. */
+  readonly references: string
+  /** Another field of this model declares the column too, so saving a link fills it only when empty. */
+  readonly shared: boolean
+}
+
 /** Field-specific options. Only the keys named here are carried. */
 export interface ModelFieldOptions {
   readonly target?: string
@@ -46,6 +56,12 @@ export interface ModelFieldOptions {
   readonly foreignKey?: string
   readonly junctionTable?: string
   readonly localKey?: string
+  /** A relation to a composite-key model: its link columns, in the target's key order. */
+  readonly keyColumns?: readonly ModelKeyColumn[]
+  /** A many-to-many through a composite-key model: this side's junction columns. */
+  readonly localKeys?: readonly string[]
+  /** A many-to-many through a composite-key model: the other side's junction columns. */
+  readonly foreignKeys?: readonly string[]
   readonly values?: readonly string[]
   readonly bucket?: string
   readonly currency?: boolean
@@ -146,10 +162,14 @@ const isNumber: Guard = (v) => typeof v === "number"
 const isBoolean: Guard = (v) => typeof v === "boolean"
 const isNumberOrString: Guard = (v) => isNumber(v) || isString(v)
 const isStringList: Guard = (v) => Array.isArray(v) && v.every(isString)
+const isKeyColumns: Guard = (v) =>
+  Array.isArray(v) &&
+  v.every((c) => isObject(c) && isString(c["column"]) && isString(c["references"]) && isBoolean(c["shared"]))
 
 /** In the order the keys are written, so two reads of the same document agree on it. */
 const OPTION_GUARDS: GuardTable = {
   target: isString, cardinality: isString, foreignKey: isString, junctionTable: isString, localKey: isString,
+  keyColumns: isKeyColumns, localKeys: isStringList, foreignKeys: isStringList,
   values: isStringList, bucket: isString, currency: isBoolean, step: isString, dimensions: isNumber, from: isString,
   sources: isStringList, multiline: isBoolean, template: isString, studioTimestampDefault: isString,
   displayField: isString,
@@ -210,10 +230,20 @@ function readBlockType(raw: unknown): ModelBlockType | undefined {
   })
 }
 
+/** `keyColumns` rebuilt entry by entry and frozen, so a key the engine adds to one stays out. */
+function readKeyColumns(picked: JsonObject): JsonObject {
+  const list = picked["keyColumns"]
+  if (!Array.isArray(list)) return picked
+  const cut = list.flatMap((c) =>
+    isObject(c) ? [Object.freeze({ column: c["column"], references: c["references"], shared: c["shared"] })] : [],
+  )
+  return { ...picked, keyColumns: frozenList(cut) }
+}
+
 function readOptions(raw: unknown): ModelFieldOptions | undefined {
   if (!isObject(raw)) return undefined
   const types = Array.isArray(raw["blockTypes"]) ? raw["blockTypes"].flatMap((b) => readBlockType(b) ?? []) : []
-  const out: JsonObject = { ...allowed(raw, OPTION_GUARDS), ...(types.length > 0 && { blockTypes: frozenList(types) }) }
+  const out: JsonObject = { ...readKeyColumns(allowed(raw, OPTION_GUARDS)), ...(types.length > 0 && { blockTypes: frozenList(types) }) }
   return Object.keys(out).length > 0 && isOptions(out) ? Object.freeze(out) : undefined
 }
 
