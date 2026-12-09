@@ -1,5 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
+import type { SpawnOptions } from "node:child_process"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -8,16 +9,17 @@ const SPAWN_HOLD_MS = 400
 
 vi.mock("node:child_process", async () => {
   const actual = await vi.importActual<typeof import("node:child_process")>("node:child_process")
-  const slowSpawn: typeof actual.spawn = ((...args: Parameters<typeof actual.spawn>) => {
-    const child = actual.spawn(...args)
-    const until = Date.now() + SPAWN_HOLD_MS
-    while (Date.now() < until) {
-      // Hold the thread, as a loaded machine does inside spawn.
-    }
-    return child
-  }) as typeof actual.spawn
-  return { ...actual, spawn: slowSpawn }
+  return { ...actual, spawn: (command: string, args: readonly string[], options: SpawnOptions) => held(actual.spawn(command, args, options)) }
 })
+
+/** Holds the thread, as a loaded machine does inside spawn, then hands the started child back. */
+function held<T>(child: T): T {
+  const until = Date.now() + SPAWN_HOLD_MS
+  while (Date.now() < until) {
+    // Busy on purpose: the child is already running while this waits.
+  }
+  return child
+}
 
 const { FAST_CRASH_LIMIT, ProcessManager } = await import("../src/process-manager.js")
 
