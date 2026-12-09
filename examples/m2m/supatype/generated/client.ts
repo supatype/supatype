@@ -8,7 +8,7 @@
 // import is the whole setup. Importing `@supatype/client` directly gets a client that knows
 // nothing about this project.
 
-import { registerDraftModels, registerFieldKinds } from "@supatype/client"
+import { registerDraftModels, registerFieldKinds, registerModelKeys } from "@supatype/client"
 
 declare module "@supatype/client" {
   interface SupatypeModels {
@@ -197,6 +197,29 @@ registerFieldKinds({
 registerDraftModels({
   "version": 1,
   "tables": {}
+})
+
+// The primary key of every model. `increment` and `decrement` check that their filter is an eq on it
+// before sending anything, so a client without this line cannot use them.
+registerModelKeys({
+  "version": 1,
+  "tables": {
+    "member": {
+      "primaryKey": "id"
+    },
+    "lot": {
+      "primaryKey": "id"
+    },
+    "tag": {
+      "primaryKey": "id"
+    },
+    "badge": {
+      "primaryKey": "id"
+    },
+    "shelves": {
+      "primaryKey": "id"
+    }
+  }
 })
 
 export * from "@supatype/client"
