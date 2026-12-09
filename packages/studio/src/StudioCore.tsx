@@ -304,7 +304,10 @@ function CollectionCreateRoute(): React.ReactElement {
 function CollectionRecordRoute(): React.ReactElement {
   const config = useAdminConfig()
   const { model: modelName } = useParams()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
+  // History state is whatever the entry holds, so it is checked before it seeds the form.
+  const state: unknown = location.state
   const onNavigate = useEditNavigate()
   const navigate = useNavigate()
   const model = config.models.find((m) => m.name === modelName)
@@ -312,7 +315,8 @@ function CollectionRecordRoute(): React.ReactElement {
   const record = recordRouteOf(model, pathname)
   if (record === undefined) return <PageError>{model.label} not found</PageError>
   if (record.versions) return <VersionHistory model={model} recordId={record.id} onNavigate={(p) => navigate(p)} />
-  return <EditView model={model} recordId={record.id} onNavigate={onNavigate} />
+  // A create whose links failed to save arrives here carrying them, still to be saved.
+  return <EditView model={model} recordId={record.id} draft={isRecordDraft(state) ? state : undefined} onNavigate={onNavigate} />
 }
 
 function CollectionSchemaRoute(): React.ReactElement {

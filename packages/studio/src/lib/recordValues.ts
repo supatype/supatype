@@ -1,5 +1,6 @@
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { isJsonObject } from "./json.js"
+import { manyToManyFields } from "./junction-links.js"
 import { applyLinks } from "./relation-link.js"
 import { slugifyInput } from "./slugify.js"
 
@@ -68,5 +69,7 @@ export function serializeRecordForApi(
   }
   fillBlankSlugs(model, out)
   applyLinks(model, out)
+  // A many-to-many field has no column: its links are written to the junction (see junction-links.ts).
+  for (const field of manyToManyFields(model)) delete out[field.name]
   return out
 }

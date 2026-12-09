@@ -27,7 +27,10 @@ import { useBooleanStartValues } from "../hooks/useBooleanStartValues.js"
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
 import { fetchRecordForEditing } from "../lib/publishing.js"
 import { duplicateRecord, type RecordDraft } from "../lib/duplicate-record.js"
-import { reportRefusal } from "../lib/write-error.js"
+import { reportLinkFailures, reportRefusal } from "../lib/write-error.js"
+import { linkValuesOf } from "../lib/junction-links.js"
+import { useJunctionLinks } from "../hooks/useJunctionLinks.js"
+import { sameValue } from "../lib/changedFields.js"
 import { useRefusal } from "../hooks/useRefusal.js"
 import { emptyRequiredFields } from "../lib/incomplete-draft.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
@@ -79,6 +82,8 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const createTimestampDefaultsApplied = useRef(false)
 
   const isCreate = recordId === undefined
+  // A create whose links failed to save opens its record with them in the draft, still to be saved.
+  const { load: loadLinks, opened: openedWith, write: writeLinks } = useJunctionLinks(model, isCreate ? undefined : draft, refusal)
   useBooleanStartValues(model, isCreate, setValues)
   const fieldAccess = useStudioFieldAccess()
   const capability = useStudioCapability()
@@ -130,16 +135,19 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         // The pending draft when the model has one, because that is what an editor is editing.
         // The live row is what the world sees, and opening it would show the author their own
         // unsaved-to-the-world content replaced by what they last published.
-        const loaded = await fetchRecordForEditing(client, model, recordId)
+        // The links are read alongside the record: neither waits for the other.
+        const [loaded, links] = await Promise.all([fetchRecordForEditing(client, model, recordId), loadLinks(recordId)])
         setNotFound(loaded.notFound)
         if (loaded.notFound) return
         if (loaded.error !== null) {
           setError(loaded.error)
         } else if (loaded.values !== null) {
-          const opened = withLinkValues(model, loaded.values)
-          setValues(opened)
+          const opened = { ...withLinkValues(model, loaded.values), ...links.linked }
+          const shown = openedWith(opened)
+          setValues(shown)
           setBaseline(opened)
-          setDirty(false)
+          setDirty(!sameValue(opened, shown))
+          reportLinkFailures(refusal, links.failures)
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load record")
@@ -147,7 +155,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         setLoading(false)
       }
     })()
-  }, [client, model, recordId, formNonce])
+  }, [client, loadLinks, openedWith, model, recordId, formNonce])
 
   // The columns the database's Studio guard keeps are never sent from Studio, on create or update.
   const studioKept = useMemo(() => studioKeptColumns(model, capability.mode), [model, capability.mode])
@@ -178,14 +186,27 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     setFormNonce((n) => n + 1)
   }
 
+  /**
+   * The links the form holds, written once the record is saved. A write that fails leaves the form
+   * dirty for that field, its baseline at what the junction holds, so the next save sends the rest.
+   * Answers whether every link was written.
+   */
+  const saveLinkChanges = async (id: string, sent: Record<string, unknown>): Promise<boolean> => {
+    const { linked, failures, report } = await writeLinks(id, { values: sent, baseline, creating: isCreate })
+    setBaseline({ ...sent, ...linked })
+    setDirty(failures.length > 0)
+    if (report === null) return true
+    // A new record exists now: leave for its own page, carrying the links still to save.
+    if (isCreate) onNavigate(recordHref(model, id), { values: linkValuesOf(model, sent), fieldErrors: report.fieldErrors })
+    else setSavedAt(Date.now())
+    return false
+  }
+
   const persistAndMark = async (): Promise<string | null> => {
     const sent = values
     const id = await persist()
-    if (id !== null) {
-      setDirty(false)
-      setBaseline(sent)
-    }
-    return id
+    if (id === null) return null
+    return (await saveLinkChanges(id, sent)) ? id : null
   }
 
   const saveNow = async () => {
