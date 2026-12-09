@@ -1,5 +1,4 @@
 import { createServer, type Server } from "node:http"
-import type { AddressInfo } from "node:net"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { recordExit, type ExitRecorder } from "./support/process-exit.js"
 
@@ -90,7 +89,10 @@ beforeEach(async () => {
     res.end(JSON.stringify({ data: { operations: [], reconcile: [] } }))
   })
   await new Promise<void>((listening) => control.listen(0, "127.0.0.1", listening))
-  server.url = `http://127.0.0.1:${(control.address() as AddressInfo).port}`
+  const address = control.address()
+  if (address === null || typeof address === "string") throw new Error("the stand-in control plane has no port")
+  server.url = `http://127.0.0.1:${address.port}`
+
   ;({ exit, restore: restoreExit } = recordExit())
   printed = []
   vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => void printed.push(a.join(" ")))
