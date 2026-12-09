@@ -24,7 +24,7 @@
  * client that knows nothing about its schema.
  */
 import { exactArrayKindOfField, generateClientAugmentation, resolveTableName } from "./augmentation-generator.js"
-import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
+import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { keepsDrafts } from "./model-versioning.js"
 
 /**
@@ -115,12 +115,21 @@ function fieldKindsDocument(ast: unknown): { version: number; tables: Record<str
   return { version: FORMAT_VERSION, tables }
 }
 
+/**
+ * One drafts model's key: `{ primaryKey }` for a one-field key, exactly as it was written before
+ * composite keys could keep drafts, and `{ primaryKeys }`, with no `primaryKey`, for a key of
+ * several fields. A client that predates `primaryKeys` finds no usable key in the second and does
+ * not route the table to the drafts functions at all.
+ */
+type DraftModelKey = { primaryKey: string } | { primaryKeys: string[] }
+
 /** Every model that keeps drafts, by table, with the key its new records are read back through. */
-function draftModelsDocument(ast: unknown): { version: number; tables: Record<string, { primaryKey: string }> } {
-  const tables: Record<string, { primaryKey: string }> = {}
+function draftModelsDocument(ast: unknown): { version: number; tables: Record<string, DraftModelKey> } {
+  const tables: Record<string, DraftModelKey> = {}
   for (const model of astModels(ast)) {
     if (!keepsDrafts(model)) continue
-    tables[resolveTableName(model)] = { primaryKey: primaryKeyColumn(objectAt(model, "fields")) }
+    const keys = primaryKeyColumns(objectAt(model, "fields"))
+    tables[resolveTableName(model)] = keys.length > 1 ? { primaryKeys: keys } : { primaryKey: keys[0] ?? "id" }
   }
   return { version: FORMAT_VERSION, tables }
 }
