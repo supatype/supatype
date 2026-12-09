@@ -167,7 +167,7 @@ export interface HasManySource {
   links: LinkPair[]
 }
 
-const modelFor = (models: readonly ModelConfig[], table: unknown): ModelConfig | undefined =>
+export const modelFor = (models: readonly ModelConfig[], table: unknown): ModelConfig | undefined =>
   models.find((m) => m.tableName === table || m.name === table)
 
 /** Whether a field is the "many" side of a one-to-many relation, which has no column of its own. */

@@ -1,6 +1,7 @@
 import type { FieldConfig } from "../config.js"
 import { explainRefusal, fieldErrorOf, type RefusalInput } from "./database-refusal.js"
 import type { ModelConstraint } from "./evaluate-constraint.js"
+import type { LinkFailure } from "./junction-links.js"
 import { describeViolations, validateRecord, violationFieldErrors } from "./validate-record.js"
 
 /**
@@ -36,6 +37,55 @@ export function reportRefusal(
   report.setError(explained.banner)
   report.setDetails(explained.details)
   report.setFieldErrors(fieldErrorOf(explained))
+}
+
+/** `text` ending in a full stop, so two refusals read as two sentences. */
+function sentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`
+}
+
+/** Link failures in an editor's words: the banner, the server's text, and the message under each field. */
+export interface LinkReport {
+  banner: string
+  details: string | null
+  fieldErrors: Record<string, string>
+}
+
+function linkWords(failure: LinkFailure, said: string): { banner: string; field: string } {
+  if (failure.stage === "read") {
+    return { banner: `${failure.field.label} could not be read. ${said}`, field: `Could not be read. ${said}` }
+  }
+  return {
+    banner: `${failure.field.label} did not save. ${said} The record itself saved. Save again to retry.`,
+    field: `Did not save. ${said} Save again to retry.`,
+  }
+}
+
+/**
+ * Many-to-many links that could not be read or written, in words.
+ *
+ * A failed write happens after the record itself saved, so the words say so: the record is kept and
+ * only the links are to try again. The server's own text is kept for the details toggle.
+ */
+export function explainLinkFailures(failures: readonly LinkFailure[]): LinkReport {
+  const explained = failures.map((f) => {
+    const said = explainRefusal(f.error, [], {})
+    return { f, said, words: linkWords(f, sentence(said.banner)) }
+  })
+  return {
+    banner: explained.map(({ words }) => words.banner).join(" "),
+    details: explained.map(({ said }) => said.details).find((d) => d !== null) ?? null,
+    fieldErrors: Object.fromEntries(explained.map(({ f, words }) => [f.field.name, words.field])),
+  }
+}
+
+/** Report link failures in the banner, its details toggle, and under each field they are about. */
+export function reportLinkFailures(report: RefusalReport, failures: readonly LinkFailure[]): void {
+  if (failures.length === 0) return
+  const { banner, details, fieldErrors } = explainLinkFailures(failures)
+  report.setError(banner)
+  report.setDetails(details)
+  report.setFieldErrors(fieldErrors)
 }
 
 /** The form's own checks before a write, reported where each belongs; true when the form passes them. */
