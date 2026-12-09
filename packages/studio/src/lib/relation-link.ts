@@ -1,5 +1,6 @@
 import type { SupatypeClient } from "@supatype/client"
-import type { FieldConfig, KeyColumn, ModelConfig } from "../config.js"
+import { isModelKeyColumn, type ModelKeyColumn } from "@supatype/shared/link-columns"
+import type { FieldConfig, ModelConfig } from "../config.js"
 import { isJsonObject } from "./json.js"
 import { idLabel, keyedFrom, keyValues, recordIdOf, whereAnyRecord, whereRecord, type KeyedModel } from "./record-key.js"
 
@@ -21,20 +22,11 @@ import { idLabel, keyedFrom, keyValues, recordIdOf, whereAnyRecord, whereRecord,
 /** What these helpers read of a model: its fields, which a global has too. */
 type FieldsOf = Pick<ModelConfig, "fields">
 
-function isKeyColumn(value: unknown): value is KeyColumn {
-  return (
-    isJsonObject(value) &&
-    typeof value["column"] === "string" &&
-    typeof value["references"] === "string" &&
-    typeof value["shared"] === "boolean"
-  )
-}
-
 /** The link columns of a relation to a composite-key model, or undefined for any other field. */
-export function keyColumnsOf(field: FieldConfig): KeyColumn[] | undefined {
+export function keyColumnsOf(field: FieldConfig): ModelKeyColumn[] | undefined {
   if (field.widget !== "relation") return undefined
   const declared = field.options?.["keyColumns"]
-  if (!Array.isArray(declared) || declared.length === 0 || !declared.every(isKeyColumn)) return undefined
+  if (!Array.isArray(declared) || declared.length === 0 || !declared.every(isModelKeyColumn)) return undefined
   return declared
 }
 
@@ -55,7 +47,7 @@ export function linkColumns(field: FieldConfig): string[] {
 }
 
 /** The target's key as the link names it: its `references` fields, in order. */
-function linkKey(columns: readonly KeyColumn[]): KeyedModel {
+function linkKey(columns: readonly ModelKeyColumn[]): KeyedModel {
   return keyedFrom(columns.map((k) => k.references))
 }
 
@@ -81,7 +73,7 @@ function isEmpty(value: unknown): boolean {
 }
 
 /** One composite relation's value written as its columns: owned ones always, shared ones only to fill. */
-function splitLink(columns: readonly KeyColumn[], id: unknown, out: Record<string, unknown>): void {
+function splitLink(columns: readonly ModelKeyColumn[], id: unknown, out: Record<string, unknown>): void {
   const values = isEmpty(id) ? undefined : keyValues(linkKey(columns), String(id))
   if (values !== undefined && values.length === 0) return
   columns.forEach((k, i) => {

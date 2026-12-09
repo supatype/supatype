@@ -644,6 +644,9 @@ importers:
       '@supatype/client':
         specifier: workspace:*
         version: link:../client
+      '@supatype/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@supatype/types':
         specifier: workspace:*
         version: link:../types

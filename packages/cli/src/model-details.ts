@@ -19,6 +19,7 @@
 import {
   isArrayOf,
   isBoolean,
+  isModelKeyColumn,
   isJsonObject,
   isNumber,
   isOneOf,
@@ -60,7 +61,6 @@ const WIDGET_LISTS_AGREE: Equal<(typeof WIDGETS)[number], ModelFieldWidget> = tr
 void WIDGET_LISTS_AGREE
 
 const isStringList = isArrayOf(isString)
-const isKeyColumn: Guard<ModelKeyColumn> = isShape({ column: isString, references: isString, shared: isBoolean })
 const isNumberOrString = (value: unknown): value is number | string => isNumber(value) || isString(value)
 
 /** In the order the keys are written, which is the order they come out in. */
@@ -70,7 +70,7 @@ const OPTION_SHAPE = {
   foreignKey: optional(isString),
   junctionTable: optional(isString),
   localKey: optional(isString),
-  keyColumns: optional(isArrayOf(isKeyColumn)),
+  keyColumns: optional(isArrayOf(isModelKeyColumn)),
   localKeys: optional(isStringList),
   foreignKeys: optional(isStringList),
   values: optional(isStringList),
@@ -149,7 +149,7 @@ function cutBlockType(raw: unknown): ModelBlockType | undefined {
 function cutKeyColumns(picked: Record<string, unknown>): Record<string, unknown> {
   const list = picked["keyColumns"]
   if (!Array.isArray(list)) return picked
-  const cut = list.filter(isKeyColumn).map(({ column, references, shared }) => ({ column, references, shared }))
+  const cut = list.filter(isModelKeyColumn).map(({ column, references, shared }) => ({ column, references, shared }))
   return { ...picked, keyColumns: cut }
 }
 

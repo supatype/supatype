@@ -12,6 +12,8 @@
  * Nothing is registered at module level: reading is a pure function of its input.
  */
 
+import { isModelKeyColumn, type ModelKeyColumn } from "@supatype/shared/link-columns"
+
 /** Every input type a field can name. A name outside this list is not read, rather than guessed at. */
 export const MODEL_FIELD_WIDGETS = [
   "text", "textarea", "number", "boolean", "date", "datetime", "select", "richtext", "image", "file",
@@ -39,15 +41,7 @@ export interface ModelBlockType {
   readonly fields: readonly ModelFieldDetails[]
 }
 
-/** One link column of a relation to a model with a composite primary key. */
-export interface ModelKeyColumn {
-  /** The column on this model that holds the link. */
-  readonly column: string
-  /** The target's key field it holds. */
-  readonly references: string
-  /** Another field of this model declares the column too, so saving a link fills it only when empty. */
-  readonly shared: boolean
-}
+export type { ModelKeyColumn }
 
 /** Field-specific options. Only the keys named here are carried. */
 export interface ModelFieldOptions {
@@ -162,9 +156,7 @@ const isNumber: Guard = (v) => typeof v === "number"
 const isBoolean: Guard = (v) => typeof v === "boolean"
 const isNumberOrString: Guard = (v) => isNumber(v) || isString(v)
 const isStringList: Guard = (v) => Array.isArray(v) && v.every(isString)
-const isKeyColumns: Guard = (v) =>
-  Array.isArray(v) &&
-  v.every((c) => isObject(c) && isString(c["column"]) && isString(c["references"]) && isBoolean(c["shared"]))
+const isKeyColumns: Guard = (v) => Array.isArray(v) && v.every(isModelKeyColumn)
 
 /** In the order the keys are written, so two reads of the same document agree on it. */
 const OPTION_GUARDS: GuardTable = {
