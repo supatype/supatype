@@ -22,14 +22,21 @@ import { isJsonObject } from "./json.js"
 
 /** What the client needs of one drafts model to create a record and read it back. */
 export type DraftModel = {
-  /** The column the table is keyed by, which the new record is read back through. */
-  readonly primaryKey: string
+  /**
+   * The columns the table is keyed by, in declared order: one for an ordinary key, several for a
+   * composite one. A new record is read back through them, and a record is named by all of them.
+   * Empty when the generated file declared a key this client cannot use: nothing is sent for it.
+   */
+  readonly primaryKeys: readonly string[]
 }
+
+/** One table's entry in the generated file: `primaryKey` for a one-field key, `primaryKeys` for several. */
+export type DraftModelEntry = { readonly primaryKey: string } | { readonly primaryKeys: readonly string[] }
 
 /** The shape the generated file passes. Versioned so an older client declines a newer one. */
 export type DraftModelsDocument = {
   readonly version: 1
-  readonly tables: Readonly<Record<string, DraftModel>>
+  readonly tables: Readonly<Record<string, DraftModelEntry>>
 }
 
 /** A document from a generator this client predates. Accepted so generated code compiles, then ignored. */
@@ -44,11 +51,25 @@ const SUPPORTED_VERSION = 1
 // builds per request.
 let registered: ReadonlyMap<string, DraftModel> | null = null
 
-/** One table's entry, or null when it is not a usable one. */
+function isKeyName(value: unknown): value is string {
+  return typeof value === "string" && value !== ""
+}
+
+/**
+ * One table's entry, or null when it names no key at all.
+ *
+ * `primaryKeys`, when present, is the whole key and wins over `primaryKey`. One that is not a
+ * non-empty list of names yields a model with no keys rather than null: the table is known to
+ * keep drafts, so a write to it is refused instead of going out as a plain write, or with part of a key.
+ */
 function draftModelOf(entry: unknown): DraftModel | null {
   if (!isJsonObject(entry)) return null
+  const keys = entry["primaryKeys"]
+  if (keys !== undefined) {
+    return { primaryKeys: Array.isArray(keys) && keys.length > 0 && keys.every(isKeyName) ? keys : [] }
+  }
   const primaryKey = entry["primaryKey"]
-  return typeof primaryKey === "string" && primaryKey !== "" ? { primaryKey } : null
+  return isKeyName(primaryKey) ? { primaryKeys: [primaryKey] } : null
 }
 
 /**
