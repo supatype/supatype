@@ -125,4 +125,26 @@ describe("withLinkLabels", () => {
     expect(urls).toHaveLength(1)
     vi.unstubAllGlobals()
   })
+
+  it("splits a long list of ids into reads of 50, so the filter cannot outgrow a URL, and still labels every row", async () => {
+    const urls: URL[] = []
+    vi.stubGlobal("fetch", async (raw: string) => {
+      const url = new URL(raw)
+      urls.push(url)
+      const seats = [...decodeURIComponent(url.search).matchAll(/seat\.eq\."(\d+)"/g)].map((m) => m[1])
+      return Response.json(seats.map((seat) => ({ org: "acme", seat, name: `Member ${String(seat)}` })))
+    })
+    const client = testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })
+    const rows = Array.from({ length: 120 }, (_, i) => ({ id: `r${String(i)}`, org: "acme", membership_seat: String(i + 1) }))
+    const labelled = await withLinkLabels(client, [target], assignment, rows)
+    expect(urls).toHaveLength(3)
+    expect(labelled.map((r) => r["membership"])).toEqual(rows.map((r) => `Member ${r.membership_seat}`))
+    vi.unstubAllGlobals()
+  })
+
+  it("returns the rows themselves when no field is a composite relation", async () => {
+    const rows = [{ id: "a", author_id: "x" }]
+    const plain = testModel({ name: "note", fields: [author] })
+    expect(await withLinkLabels(testClient({ url: "http://localhost:8000" }), [target], plain, rows)).toBe(rows)
+  })
 })

@@ -158,14 +158,18 @@ export function recordRouteOf(model: KeyedModel, pathname: string): RecordRoute 
   return id === undefined ? undefined : { id, versions }
 }
 
+/** The key made of `fields`, in order: what the helpers here read of a model. `id` when there are none. */
+export function keyedFrom(fields: readonly string[]): Required<KeyedModel> {
+  return { primaryKey: fields[0] ?? "id", primaryKeyColumns: [...fields] }
+}
+
 /**
  * The key of a table read from the database's own columns, for a table with no model: its primary
  * key columns, or `id` where none is marked, which is what the data browser has always assumed.
  */
 export function columnsKey(columns: ReadonlyArray<{ name: string; is_primary: boolean }>): Required<KeyedModel> {
   const primary = columns.filter((c) => c.is_primary).map((c) => c.name)
-  const fields = primary.length > 0 ? primary : ["id"]
-  return { primaryKey: fields[0] ?? "id", primaryKeyColumns: fields }
+  return keyedFrom(primary.length > 0 ? primary : ["id"])
 }
 
 /** The model's key as the database names a record's version rows: `record_org`, `record_seat`. */

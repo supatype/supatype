@@ -9,15 +9,10 @@
  *
  * The messages are the engine's (V1, V6), so a schema refused here reads as it would there, earlier.
  */
+import { primaryKeyColumns } from "./ast-read.js"
 import type { ExtractedSchemaAstV2, FieldAstV2 } from "./schema-ast-v2.js"
 
 type ExtractedModel = ExtractedSchemaAstV2["models"][number]
-
-/** The fields of `model` that make up its primary key, in declaration order. `id` when none does. */
-export function primaryKeyFieldNames(model: ExtractedModel | undefined): string[] {
-  const keyed = Object.entries(model?.fields ?? {}).filter(([, field]) => field["primaryKey"] === true)
-  return keyed.length === 0 ? ["id"] : keyed.map(([name]) => name)
-}
 
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`
@@ -49,7 +44,7 @@ function resolveField(model: ExtractedModel, relation: string, field: FieldAstV2
   const db = field.annotations?.db
   if (db === undefined) return
   const target = String(field["target"])
-  const keys = primaryKeyFieldNames(byName.get(target))
+  const keys = primaryKeyColumns(byName.get(target)?.fields)
   const declared = db.foreignKeys
   if (declared !== undefined && declared.length !== keys.length) refuseCount(model.name, relation, declared, target, keys)
   if (declared !== undefined) refuseDuplicate(model.name, relation, declared)
