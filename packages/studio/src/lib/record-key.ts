@@ -75,25 +75,44 @@ export function keyValues(model: KeyedModel, id: string): string[] {
  * id that names no record, so a read finds nothing and a write or delete changes nothing, rather
  * than filtering on blanks that could match a real row.
  */
-function matchNothing<Q extends Filterable<Q>>(query: Q, model: KeyedModel): Q {
-  return query.is(keyFields(model)[0] ?? "id", null)
+function matchNothing<Q extends Filterable<Q>>(query: Q, column: string): Q {
+  return query.is(column, null)
+}
+
+/**
+ * `query` narrowed to the one record `id` names, by one column per key field in `columns` (the key
+ * fields themselves, or the columns of a version table that hold them). To no record, filtering on
+ * `none`, when the id does not fit or there are no columns.
+ */
+function narrowTo<Q extends Filterable<Q>>(query: Q, model: KeyedModel, columns: readonly string[], none: string, id: string): Q {
+  const values = keyValues(model, id)
+  if (columns.length === 0 || values.length === 0) return matchNothing(query, columns[0] ?? none)
+  return columns.reduce((q, column, i) => q.eq(column, values[i] ?? ""), query)
+}
+
+/** `query` narrowed to any of the records `ids` name, by every column of each. Ids that name none are left out. */
+function narrowToAny<Q extends Filterable<Q>>(
+  query: Q,
+  model: KeyedModel,
+  columns: readonly string[],
+  none: string,
+  ids: readonly string[],
+): Q {
+  const named = ids.map((id) => keyValues(model, id)).filter((values) => values.length > 0)
+  if (columns.length === 0 || named.length === 0) return matchNothing(query, columns[0] ?? none)
+  if (columns.length === 1) return query.in(columns[0] ?? none, named.map(([value]) => value))
+  const each = named.map((values) => `and(${columns.map((column, i) => `${column}.eq.${quotedValue(values[i] ?? "")}`).join(",")})`)
+  return query.or(each.join(","))
 }
 
 /** `query` narrowed to the one record, by every key field; to no record when `id` names none. */
 export function whereRecord<Q extends Filterable<Q>>(query: Q, model: KeyedModel, id: string): Q {
-  const values = keyValues(model, id)
-  if (values.length === 0) return matchNothing(query, model)
-  return keyFields(model).reduce((q, field, i) => q.eq(field, values[i] ?? ""), query)
+  return narrowTo(query, model, keyFields(model), "id", id)
 }
 
 /** `query` narrowed to any of the records, by every key field of each. Ids that name none are left out. */
 export function whereAnyRecord<Q extends Filterable<Q>>(query: Q, model: KeyedModel, ids: readonly string[]): Q {
-  const named = ids.map((id) => keyValues(model, id)).filter((values) => values.length > 0)
-  if (named.length === 0) return matchNothing(query, model)
-  if (!isComposite(model)) return query.in(keyFields(model)[0] ?? "", named.map(([value]) => value))
-  const fields = keyFields(model)
-  const each = named.map((values) => `and(${fields.map((field, i) => `${field}.eq.${quotedValue(values[i] ?? "")}`).join(",")})`)
-  return query.or(each.join(","))
+  return narrowToAny(query, model, keyFields(model), "id", ids)
 }
 
 /** The key fields' columns to select, so a row can be named afterwards. */
@@ -219,20 +238,12 @@ export function snapshotColumns(model: SnapshotModel): string[] {
 
 /** `query` over a model's version rows narrowed to one record, by every key column; to none when `id` names none. */
 export function whereSnapshot<Q extends Filterable<Q>>(query: Q, model: SnapshotModel, id: string): Q {
-  const columns = snapshotColumns(model)
-  const values = keyValues(model, id)
-  if (columns.length === 0 || values.length === 0) return query.is(columns[0] ?? SNAPSHOT_RECORD_ID, null)
-  return columns.reduce((q, column, i) => q.eq(column, values[i] ?? ""), query)
+  return narrowTo(query, model, snapshotColumns(model), SNAPSHOT_RECORD_ID, id)
 }
 
 /** `query` over a model's version rows narrowed to any of the records, by every key column of each. */
 export function whereAnySnapshot<Q extends Filterable<Q>>(query: Q, model: SnapshotModel, ids: readonly string[]): Q {
-  const columns = snapshotColumns(model)
-  const named = ids.map((id) => keyValues(model, id)).filter((values) => values.length > 0)
-  if (columns.length === 0 || named.length === 0) return query.is(columns[0] ?? SNAPSHOT_RECORD_ID, null)
-  if (!isComposite(model)) return query.in(SNAPSHOT_RECORD_ID, named.map(([value]) => value))
-  const each = named.map((values) => `and(${columns.map((column, i) => `${column}.eq.${quotedValue(values[i] ?? "")}`).join(",")})`)
-  return query.or(each.join(","))
+  return narrowToAny(query, model, snapshotColumns(model), SNAPSHOT_RECORD_ID, ids)
 }
 
 /** The record id a version row names, as `recordIdOf` makes it from the live row; empty when the row holds no full key. */

@@ -6,6 +6,7 @@
  * which runs `create_record` for each inside one call, so a refused record takes the ones before it
  * with it. One call per row would not be all or nothing, and PostgREST cannot batch an RPC.
  */
+import { quotedListValue } from "./filters.js"
 import { isJsonObject } from "./json.js"
 
 /**
@@ -60,9 +61,9 @@ export function wireKey(columns: readonly string[], key: RecordKey): string | Re
 /** A whole number reads the same quoted or not, so it is left bare, as `seat.eq.3`. */
 const WHOLE_NUMBER = /^-?\d+$/
 
-/** `value` as a PostgREST filter operand: bare when it is a whole number, else quoted so a comma or parenthesis in it cannot split the list. */
+/** `value` as a PostgREST filter operand: bare when it is a whole number, else quoted. */
 function filterOperand(value: string): string {
-  return WHOLE_NUMBER.test(value) ? value : `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`
+  return WHOLE_NUMBER.test(value) ? value : quotedListValue(value)
 }
 
 /**
