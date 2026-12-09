@@ -3,6 +3,7 @@ import { useStudioCapability } from "../hooks/useStudioCapability.js"
 import { useLinkAccount } from "../hooks/useLinkAccount.js"
 import { useProjectRowsOnScreen } from "./ElevatedModeBanner.js"
 import { ErrorBanner } from "./ErrorBanner.js"
+import { SignInMethods, useSignInSession, type SignInActions } from "./SignInMethods.js"
 import { Button, Card, Input } from "./ui.js"
 
 /** Reload Studio once linked, so every view reads again as the member. */
@@ -43,6 +44,13 @@ const STUDIO_COPY: LinkAccountCopy = {
   workingLabel: "Linking…",
 }
 
+/**
+ * The other ways a project user can sign in, offered under the password form: SAML single sign-on
+ * and OAuth providers, in the order and words of Studio's own sign-in. The host starts the sign-in
+ * (a provider or SSO sign-in leaves the page) and shows nothing more than the refusal it returns.
+ */
+export type LinkSignIn = Pick<SignInActions, "methods" | "withProvider" | "withSSO">
+
 export interface LinkAccountFormProps {
   /** Signs in and stores the link. Rejects with the reason it was refused, which the form shows. */
   link: (email: string, password: string) => Promise<void>
@@ -51,6 +59,8 @@ export interface LinkAccountFormProps {
   onCancel?: () => void
   /** `false` drops the surrounding Card, for a host that already puts the form in one. */
   framed?: boolean
+  /** Offers provider and SAML sign-in under the password form. Absent, the form is the password form alone. */
+  signIn?: LinkSignIn
 }
 
 type LinkState = { status: "idle" | "working" } | { status: "error"; message: string }
@@ -67,12 +77,23 @@ function useSubmit(link: LinkAccountFormProps["link"]): [LinkState, (email: stri
   return [state, submit]
 }
 
+/** The provider buttons and SSO form under the link form's own password form, with their refusal. */
+function LinkSignInMethods({ signIn }: { signIn: LinkSignIn }): React.ReactElement {
+  const { state, error } = useSignInSession(signIn.methods, null)
+  return (
+    <>
+      <SignInMethods state={state} signIn={signIn} afterForm />
+      {error !== null ? <ErrorBanner message={error} /> : null}
+    </>
+  )
+}
+
 /**
  * The sign-in that links an account, with the way it links injected so a host that has no admin
  * client (Cloud's consent page) can supply its own. Studio's own callers use
  * `AdminLinkAccountForm`.
  */
-export function LinkAccountForm({ link, copy, onCancel, framed = true }: LinkAccountFormProps): React.ReactElement {
+export function LinkAccountForm({ link, copy, onCancel, framed = true, signIn }: LinkAccountFormProps): React.ReactElement {
   const words = { ...STUDIO_COPY, ...copy }
   const [state, submitLink] = useSubmit(link)
   const [email, setEmail] = useState("")
@@ -105,7 +126,16 @@ export function LinkAccountForm({ link, copy, onCancel, framed = true }: LinkAcc
       </div>
     </form>
   )
-  return framed ? <Card className="mb-4 p-4">{form}</Card> : form
+  const content =
+    signIn === undefined ? (
+      form
+    ) : (
+      <div className="flex flex-col gap-3">
+        {form}
+        <LinkSignInMethods signIn={signIn} />
+      </div>
+    )
+  return framed ? <Card className="mb-4 p-4">{content}</Card> : content
 }
 
 /**
