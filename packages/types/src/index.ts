@@ -989,11 +989,11 @@ export type Exists<TSource> = Access<"Exists", {
  * without recursing: the lookup is a `SECURITY DEFINER` function, run once per query.
  *
  * Push generates two functions per members table, so a hand-written SQL function can make the same
- * check instead of copying a subquery. `auth.is_member_of_<table>(group_id, min_role)` answers yes
- * or no, and `auth.groups_of_<table>(min_role)` returns the caller's groups:
+ * check instead of copying a subquery. `_supatype.is_member_of_<table>(group_id, min_role)` answers yes
+ * or no, and `_supatype.groups_of_<table>(min_role)` returns the caller's groups:
  *
  * ```sql
- * IF NOT auth.is_member_of_org_members(p_org_id, 'writer') THEN
+ * IF NOT _supatype.is_member_of_org_members(p_org_id, 'writer') THEN
  *   RAISE EXCEPTION 'not allowed';
  * END IF;
  * ```
@@ -1407,7 +1407,7 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    * Declares this model as a membership table: its rows say "this user belongs to that group".
    *
    * Once declared, `MemberOf<"org_id">` works in any model's access rules, and push generates
-   * `auth.groups_of_<table>(min_role)` and `auth.is_member_of_<table>(group_id, min_role)` for
+   * `_supatype.groups_of_<table>(min_role)` and `_supatype.is_member_of_<table>(group_id, min_role)` for
    * hand-written SQL. Needs an engine that understands it; the CLI refuses a pin that does not.
    *
    * `role` and `roles` come together. `roles` is ranked, lowest first, so a check for a middle

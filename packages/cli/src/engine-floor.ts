@@ -84,14 +84,14 @@ export const ENGINE_MIN_FOR_CHANNELS = "0.11.0"
 
 /**
  * First engine release that reads `membership` and the `memberOf` rule and emits the
- * `auth.groups_of_<table>` and `auth.is_member_of_<table>` functions (schema-engine v0.13.0).
+ * `_supatype.groups_of_<table>` and `_supatype.is_member_of_<table>` functions (schema-engine v0.14.0).
  *
  * Silent, like `versions`: an older engine ignores `membership` and cannot read a `memberOf` rule
  * at all. The push either fails with a parse error that names no part of the project, or, for a
  * model that only declares `membership`, succeeds and generates none of the helpers the rules and
  * hand-written functions call.
  */
-export const ENGINE_MIN_FOR_MEMBER_OF = "0.13.0"
+export const ENGINE_MIN_FOR_MEMBER_OF = "0.14.0"
 
 /**
  * The oldest engine this CLI runs at all (decision D3, local test round 3, N9). A bucket that names
@@ -343,8 +343,8 @@ const ENGINE_REQUIREMENTS: EngineRequirement[] = [
     declaredBy: modelsRequiringMemberOf,
     feature: "`membership` or `MemberOf<>`",
     consequence:
-      `Only engine ${ENGINE_MIN_FOR_MEMBER_OF}+ reads them and creates the auth.groups_of_<table> and ` +
-      `auth.is_member_of_<table> functions the rules call. An older engine ignores \`membership\` and ` +
+      `Only engine ${ENGINE_MIN_FOR_MEMBER_OF}+ reads them and creates the _supatype.groups_of_<table> and ` +
+      `_supatype.is_member_of_<table> functions the rules call. An older engine ignores \`membership\` and ` +
       `cannot parse a \`memberOf\` rule, so the push fails on a schema it does not recognise, or ` +
       `succeeds with none of the helpers your rules and functions depend on.`,
   },

@@ -364,6 +364,6 @@ describe("the MemberOf floor", () => {
   })
 
   it("names the engine release that introduced it", () => {
-    expect(ENGINE_MIN_FOR_MEMBER_OF).toBe("0.13.0")
+    expect(ENGINE_MIN_FOR_MEMBER_OF).toBe("0.14.0")
   })
 })

@@ -58,10 +58,10 @@ export type Doc = Model<{ id: UUID; org_id: UUID }, {
 }>
 ```
 
-Roles are ranked (a `writer` check passes for `admin`); a role not in `roles` passes nothing; without `role`, any row is membership. The third argument is only needed when several models declare `membership`. It composes (`Any<[Role<"admin">, MemberOf<"org_id">]>`), needs a signed-in caller, is refused in `constraints` and channel rules, and needs schema-engine 0.13.0 or newer. Push generates `auth.is_member_of_<table>(group_id, min_role)` and `auth.groups_of_<table>(min_role)` for hand-written SQL:
+Roles are ranked (a `writer` check passes for `admin`); a role not in `roles` passes nothing; without `role`, any row is membership. The third argument is only needed when several models declare `membership`. It composes (`Any<[Role<"admin">, MemberOf<"org_id">]>`), needs a signed-in caller, is refused in `constraints` and channel rules, and needs schema-engine 0.14.0 or newer. Push generates `_supatype.is_member_of_<table>(group_id, min_role)` and `_supatype.groups_of_<table>(min_role)` for hand-written SQL:
 
 ```sql
-IF NOT auth.is_member_of_org_members(p_org_id, 'writer') THEN
+IF NOT _supatype.is_member_of_org_members(p_org_id, 'writer') THEN
   RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
 END IF;
 ```
