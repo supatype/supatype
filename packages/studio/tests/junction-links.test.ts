@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import type { FieldConfig } from "../src/config.js"
-import { diffLinks, isManyToMany, junctionOf, linkIds } from "../src/lib/junction-links.js"
-import { testField, testModel } from "./support.js"
+import { diffLinks, isManyToMany, junctionOf, linkIds, saveLinks } from "../src/lib/junction-links.js"
+import { testClient, testField, testModel } from "./support.js"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { normalizeAdminConfig } from "../src/lib/normalize-admin-config.js"
@@ -80,5 +80,37 @@ describe("diffLinks", () => {
   it("reads a value that is not a list as no links", () => {
     expect(linkIds(undefined)).toEqual([])
     expect(linkIds([1, "b"])).toEqual(["1", "b"])
+  })
+})
+
+describe("saveLinks deleting many links", () => {
+  const field = manyToMany("tags", { target: "tag", junctionTable: "post_tag", localKey: "post_id", foreignKey: "tag_id" })
+  const owner = testModel({ name: "post", tableName: "post", primaryKey: "id", fields: [testField({ name: "id" }), field] })
+  const before = Array.from({ length: 120 }, (_, i) => `t${i}`)
+
+  async function run(failOn: number | null): Promise<{ deletes: number; linked: string[] | undefined; failed: boolean }> {
+    let deletes = 0
+    vi.stubGlobal("fetch", async (_input: string, init?: RequestInit) => {
+      if (init?.method !== "DELETE") return Response.json([])
+      deletes++
+      return deletes === failOn ? Response.json({ message: "boom" }, { status: 500 }) : new Response(null, { status: 204 })
+    })
+    const client = testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })
+    const result = await saveLinks(client, [owner, TAG], owner, "1", { values: { tags: [] }, baseline: { tags: before }, creating: false })
+    vi.unstubAllGlobals()
+    return { deletes, linked: result.linked["tags"], failed: result.failures.length > 0 }
+  }
+
+  it("sends the removals in chunks, not one filter that outgrows a URL", async () => {
+    const outcome = await run(null)
+    expect(outcome.deletes).toBe(3)
+    expect(outcome.linked).toEqual([])
+  })
+
+  it("keeps in the baseline only what a failed chunk left, so a retry sends the rest", async () => {
+    const outcome = await run(2)
+    expect(outcome.failed).toBe(true)
+    expect(outcome.deletes).toBe(2)
+    expect(outcome.linked).toEqual(before.slice(50))
   })
 })

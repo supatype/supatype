@@ -214,9 +214,9 @@ function idsOf(field: FieldConfig, rows: readonly Record<string, unknown>[]): st
 }
 
 /** Ids per read: each adds a clause to an `or=` filter in the URL, which a long list would outgrow. */
-const IDS_PER_READ = 50
+export const IDS_PER_READ = 50
 
-function chunksOf<T>(items: readonly T[], size: number): T[][] {
+export function chunksOf<T>(items: readonly T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size))
 }
 

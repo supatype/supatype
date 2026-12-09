@@ -67,7 +67,7 @@ function linkWords(failure: LinkFailure, said: string): { banner: string; field:
  * A failed write happens after the record itself saved, so the words say so: the record is kept and
  * only the links are to try again. The server's own text is kept for the details toggle.
  */
-export function explainLinkFailures(failures: readonly LinkFailure[]): LinkReport {
+function explainLinkFailures(failures: readonly LinkFailure[]): LinkReport {
   const explained = failures.map((f) => {
     const said = explainRefusal(f.error, [], {})
     return { f, said, words: linkWords(f, sentence(said.banner)) }
@@ -79,13 +79,17 @@ export function explainLinkFailures(failures: readonly LinkFailure[]): LinkRepor
   }
 }
 
-/** Report link failures in the banner, its details toggle, and under each field they are about. */
-export function reportLinkFailures(report: RefusalReport, failures: readonly LinkFailure[]): void {
-  if (failures.length === 0) return
-  const { banner, details, fieldErrors } = explainLinkFailures(failures)
-  report.setError(banner)
-  report.setDetails(details)
-  report.setFieldErrors(fieldErrors)
+/**
+ * Report link failures in the banner, its details toggle, and under each field they are about.
+ * Answers what it reported, or null when there was nothing to report.
+ */
+export function reportLinkFailures(report: RefusalReport, failures: readonly LinkFailure[]): LinkReport | null {
+  if (failures.length === 0) return null
+  const explained = explainLinkFailures(failures)
+  report.setError(explained.banner)
+  report.setDetails(explained.details)
+  report.setFieldErrors(explained.fieldErrors)
+  return explained
 }
 
 /** The form's own checks before a write, reported where each belongs; true when the form passes them. */

@@ -4,7 +4,7 @@ import { sameValue } from "./changedFields.js"
 import { isJsonObject } from "./json.js"
 import type { RecordError } from "./publishing.js"
 import { keyedFrom, keyFields, keyValues, recordIdOf, whereAnyRecord, whereRecord, type KeyedModel } from "./record-key.js"
-import { modelFor } from "./relation-link.js"
+import { chunksOf, IDS_PER_READ, modelFor } from "./relation-link.js"
 
 /**
  * A many-to-many field's links, which live in a junction table and not in the record.
@@ -20,7 +20,7 @@ import { modelFor } from "./relation-link.js"
  */
 
 /** Where one field's links are stored: the junction table and the columns that name each side. */
-export interface Junction {
+interface Junction {
   table: string
   owner: KeyedModel
   target: KeyedModel
@@ -44,6 +44,18 @@ export interface LinkResult {
 /** Whether a field is the many-to-many side of a relation, stored in a junction table. */
 export function isManyToMany(field: FieldConfig): boolean {
   return field.widget === "multirelation" && field.options?.["cardinality"] === "manyToMany"
+}
+
+/** The many-to-many fields of a model. */
+export function manyToManyFields(model: Pick<ModelConfig, "fields">): FieldConfig[] {
+  return model.fields.filter(isManyToMany)
+}
+
+/** What a save compares: the form's values, the baseline it was loaded as, and whether the record is new. */
+export interface LinkForms {
+  values: Record<string, unknown>
+  baseline: Record<string, unknown> | null
+  creating: boolean
 }
 
 function isTextList(value: unknown): value is string[] {
@@ -102,17 +114,17 @@ function linkRow(junction: Junction, ownerId: string, targetId: string): Record<
 
 // ─── Load ────────────────────────────────────────────────────────────────────────────────────────
 
-/** The target ids the junction links to the record, or why they could not be read. */
-async function readLinks(client: SupatypeClient, junction: Junction, ownerId: string): Promise<string[] | RecordError> {
+/** The target ids the junction links to the record, and why they could not be read. */
+async function readLinks(client: SupatypeClient, junction: Junction, ownerId: string): Promise<{ ids: string[]; error: RecordError | null }> {
   const values = keyValues(junction.owner, ownerId)
-  if (values.length === 0) return []
+  if (values.length === 0) return { ids: [], error: null }
   const ownerKey = keyedFrom(junction.ownerColumns)
   const select = client.from(junction.table).select(junction.targetColumns.join(","))
   const result = await whereRecord(select, ownerKey, recordIdOf(ownerKey, rowOf(junction.ownerColumns, values)))
   const rows: unknown = result.data
-  if (result.error !== null) return result.error
-  if (!Array.isArray(rows)) return { message: "No data returned" }
-  return rows.filter(isJsonObject).map((row) => targetIdOf(junction, row))
+  if (result.error !== null) return { ids: [], error: result.error }
+  if (!Array.isArray(rows)) return { ids: [], error: { message: "No data returned" } }
+  return { ids: rows.filter(isJsonObject).map((row) => targetIdOf(junction, row)), error: null }
 }
 
 /** The target id a junction row names, read from its target columns. */
@@ -126,16 +138,12 @@ function failureOf(error: unknown): RecordError {
   return { message: error instanceof Error ? error.message : "Request failed" }
 }
 
-function isRecordError(value: string[] | RecordError): value is RecordError {
-  return !Array.isArray(value)
-}
-
 /** One field's links, as a result: read from the junction, or failed. */
 async function loadOne(client: SupatypeClient, field: FieldConfig, junction: Junction, ownerId: string): Promise<LinkResult> {
   try {
-    const read = await readLinks(client, junction, ownerId)
-    if (isRecordError(read)) return { linked: {}, failures: [{ field, stage: "read", error: read }] }
-    return { linked: { [field.name]: read }, failures: [] }
+    const { ids, error } = await readLinks(client, junction, ownerId)
+    if (error !== null) return { linked: {}, failures: [{ field, stage: "read", error }] }
+    return { linked: { [field.name]: ids }, failures: [] }
   } catch (error) {
     return { linked: {}, failures: [{ field, stage: "read", error: failureOf(error) }] }
   }
@@ -155,19 +163,19 @@ export async function loadLinks(client: SupatypeClient, models: readonly ModelCo
 
 /** `loaded` with the form values a failed create left unsaved put back over the links just read. */
 export function withUnsavedLinks(model: ModelConfig, loaded: Record<string, unknown>, unsaved: Record<string, unknown>): Record<string, unknown> {
-  const kept = model.fields.filter((f) => isManyToMany(f) && Array.isArray(unsaved[f.name]))
+  const kept = manyToManyFields(model).filter((f) => Array.isArray(unsaved[f.name]))
   return { ...loaded, ...Object.fromEntries(kept.map((f) => [f.name, unsaved[f.name]])) }
 }
 
 /** The many-to-many values of `values`, which a failed create hands to the page of the record it made. */
 export function linkValuesOf(model: ModelConfig, values: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(model.fields.filter(isManyToMany).map((f) => [f.name, linkIds(values[f.name])]))
+  return Object.fromEntries(manyToManyFields(model).map((f) => [f.name, linkIds(values[f.name])]))
 }
 
 // ─── Save ────────────────────────────────────────────────────────────────────────────────────────
 
 /** What a field's save changes: the links to remove and the links to add. */
-export interface LinkChange {
+interface LinkChange {
   removed: string[]
   added: string[]
 }
@@ -177,13 +185,17 @@ export function diffLinks(before: readonly string[], after: readonly string[]): 
   return { removed: before.filter((id) => !after.includes(id)), added: after.filter((id) => !before.includes(id)) }
 }
 
-/** The error of a write that failed, or null when it went through. */
-async function removeLinks(client: SupatypeClient, junction: Junction, ownerId: string, removed: readonly string[]): Promise<RecordError | null> {
-  if (removed.length === 0) return null
+/** The links a delete removed, and the error that stopped it, if one did. Removals go in chunks a URL can hold. */
+async function removeLinks(client: SupatypeClient, junction: Junction, ownerId: string, removed: readonly string[]): Promise<{ done: string[]; error: RecordError | null }> {
   const columns = [...junction.ownerColumns, ...junction.targetColumns]
-  const ids = removed.map((id) => recordIdOf(keyedFrom(columns), linkRow(junction, ownerId, id)))
-  const result = await whereAnyRecord(client.from(junction.table).delete(), keyedFrom(columns), ids)
-  return result.error
+  const done: string[] = []
+  for (const chunk of chunksOf(removed, IDS_PER_READ)) {
+    const ids = chunk.map((id) => recordIdOf(keyedFrom(columns), linkRow(junction, ownerId, id)))
+    const { error } = await whereAnyRecord(client.from(junction.table).delete(), keyedFrom(columns), ids)
+    if (error !== null) return { done, error }
+    done.push(...chunk)
+  }
+  return { done, error: null }
 }
 
 async function addLinks(client: SupatypeClient, junction: Junction, ownerId: string, added: readonly string[]): Promise<RecordError | null> {
@@ -194,9 +206,9 @@ async function addLinks(client: SupatypeClient, junction: Junction, ownerId: str
 
 /** One field's change written: removals first, then additions; what the junction holds after, and why it stopped. */
 async function writeChange(client: SupatypeClient, junction: Junction, ownerId: string, before: readonly string[], change: LinkChange): Promise<{ now: string[]; error: RecordError | null }> {
-  const removeError = await removeLinks(client, junction, ownerId, change.removed)
-  if (removeError !== null) return { now: [...before], error: removeError }
-  const kept = before.filter((id) => !change.removed.includes(id))
+  const removal = await removeLinks(client, junction, ownerId, change.removed)
+  const kept = before.filter((id) => !removal.done.includes(id))
+  if (removal.error !== null) return { now: kept, error: removal.error }
   const addError = await addLinks(client, junction, ownerId, change.added)
   return addError === null ? { now: [...kept, ...change.added], error: null } : { now: kept, error: addError }
 }
@@ -217,7 +229,7 @@ async function saveOne(
   client: SupatypeClient,
   entry: { field: FieldConfig; junction: Junction },
   ownerId: string,
-  forms: { values: Record<string, unknown>; baseline: Record<string, unknown> | null; creating: boolean },
+  forms: LinkForms,
 ): Promise<LinkResult> {
   const { field, junction } = entry
   const before = baselineIds(forms.baseline, field, forms.creating)
@@ -238,7 +250,7 @@ async function saveOne(
  * the added, leave the rest. `baseline` is the form as loaded or last saved; a new record has no
  * links to start from. A field that is read only, or that did not change, writes nothing.
  *
- * `linked` holds, for each field written, the links the junction holds afterwards: the new list when
+ * Fields are independent, so they are written side by side. `linked` holds, for each field written, the links the junction holds afterwards: the new list when
  * the write went through, and what is still there when it did not, so a retry sends only what is
  * still missing.
  */
@@ -247,10 +259,8 @@ export async function saveLinks(
   models: readonly ModelConfig[],
   model: ModelConfig,
   ownerId: string,
-  forms: { values: Record<string, unknown>; baseline: Record<string, unknown> | null; creating: boolean },
+  forms: LinkForms,
 ): Promise<LinkResult> {
   const writable = linkedFields(models, model).filter(({ field }) => field.readOnly !== true)
-  const results: LinkResult[] = []
-  for (const entry of writable) results.push(await saveOne(client, entry, ownerId, forms))
-  return merged(results)
+  return merged(await Promise.all(writable.map((entry) => saveOne(client, entry, ownerId, forms))))
 }

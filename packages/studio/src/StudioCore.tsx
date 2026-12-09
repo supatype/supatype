@@ -304,9 +304,10 @@ function CollectionCreateRoute(): React.ReactElement {
 function CollectionRecordRoute(): React.ReactElement {
   const config = useAdminConfig()
   const { model: modelName } = useParams()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   // History state is whatever the entry holds, so it is checked before it seeds the form.
-  const state: unknown = useLocation().state
+  const state: unknown = location.state
   const onNavigate = useEditNavigate()
   const navigate = useNavigate()
   const model = config.models.find((m) => m.name === modelName)
