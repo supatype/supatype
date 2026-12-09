@@ -16,7 +16,7 @@ export function containsPattern(text: string): string {
 }
 
 /** A value quoted for a PostgREST logic list, so a comma or parenthesis in it does not split the list. */
-function quotedValue(value: string): string {
+export function quotedValue(value: string): string {
   return `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`
 }
 

@@ -12,6 +12,7 @@ import {
   sameJson,
   type Guard,
 } from "./json.js"
+import { keyFields, keySelect, recordIdOf, whereRecord } from "./record-key.js"
 
 /**
  * The publishing operations, as calls rather than as SQL.
@@ -328,11 +329,7 @@ async function fetchLiveRow(
   model: ModelConfig,
   recordId: string,
 ): Promise<Record<string, unknown> | null> {
-  const result = await client
-    .from(model.tableName)
-    .select()
-    .eq(model.primaryKey, recordId)
-    .maybeSingle()
+  const result = await whereRecord(client.from(model.tableName).select(), model, recordId).maybeSingle()
   if (result.error !== null) return null
   // A proxy may drop `Accept: object+json` and answer with a one-row array.
   const raw: unknown = Array.isArray(result.data) ? result.data[0] : result.data
@@ -345,12 +342,7 @@ export async function fetchDraft(
   model: ModelConfig,
   recordId: string,
 ): Promise<Record<string, unknown> | null> {
-  const result = await client
-    .from(model.tableName)
-    .draft()
-    .select()
-    .eq(model.primaryKey, recordId)
-    .maybeSingle()
+  const result = await whereRecord(client.from(model.tableName).draft().select(), model, recordId).maybeSingle()
 
   if (result.error !== null) return null
   return isJsonObject(result.data) ? result.data : null
@@ -506,10 +498,12 @@ export async function createRecord(
     return idOf(isJsonObject(result.data) ? result.data["record_id"] : undefined)
   }
   // Only the key: the editor opens the new record by it, and a write returns nothing unasked.
-  const result = await client.from(model.tableName).insert(values).select(model.primaryKey)
+  const result = await client.from(model.tableName).insert(values).select(keySelect(model))
   if (result.error !== null) return { id: null, error: result.error }
   const row: unknown = Array.isArray(result.data) ? result.data[0] : undefined
-  return idOf(isJsonObject(row) ? row[model.primaryKey] : undefined)
+  return isJsonObject(row) && keyFields(model).every((field) => row[field] != null)
+    ? { id: recordIdOf(model, row), error: null }
+    : { id: null, error: { message: "No data returned" } }
 }
 
 /** The columns a copy never takes from its original, whatever the model. */
@@ -534,7 +528,7 @@ export function duplicateValues(
   model: ModelConfig,
   values: Record<string, unknown>,
 ): Record<string, unknown> {
-  const dropped = new Set([model.primaryKey, ...NEVER_COPIED])
+  const dropped = new Set([...keyFields(model), ...NEVER_COPIED])
   if (model.versions?.drafts === true) dropped.add(PUBLISHED_AT)
   return Object.fromEntries(Object.entries(values).filter(([column]) => !dropped.has(column)))
 }
@@ -652,11 +646,7 @@ export async function fetchRecordForEditing(
     if (draft !== null) return { values: draft, fromDraft: true, error: null, notFound: false }
   }
 
-  const result = await client
-    .from(model.tableName)
-    .select()
-    .eq(model.primaryKey, recordId)
-    .single()
+  const result = await whereRecord(client.from(model.tableName).select(), model, recordId).single()
 
   if (result.error !== null) {
     const notFound = result.error.code !== undefined && NOT_A_RECORD.has(result.error.code)
@@ -710,14 +700,14 @@ export async function fetchRecordStates(
   const versions = model.versions
   if (versions === null || !versions.drafts || records.length === 0) return new Map()
 
-  const ids = records.map((r) => String(r[model.primaryKey]))
+  const ids = records.map((r) => recordIdOf(model, r))
   const history = await fetchHistories(client, versions.versionsTable, ids)
   if (history === null) return new Map()
   await attachContent(client, versions.versionsTable, history)
 
   const states = new Map<string, RecordState>()
   for (const record of records) {
-    const id = String(record[model.primaryKey])
+    const id = recordIdOf(model, record)
     const list = history.get(id)
     // Reuses the per-locale derivation rather than repeating it, so a list badge and the editor's
     // own badge cannot disagree about the same record.

@@ -11,6 +11,7 @@ import { Badge, Button, Card, Checkbox, CodeBlock, ConfirmButton, Input, ListBut
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
 import { browseTotal, countModeFor, totalLabel } from "../lib/browse-paging.js"
 import { listOrder, tableKeyColumns, withOrder, type ListOrder } from "../lib/list-order.js"
+import { columnsKey, recordIdOf, whereAnyRecord, whereRecord } from "../lib/record-key.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { useListFreshness } from "../hooks/useListFreshness.js"
 import { RefreshControls } from "../components/RefreshControls.js"
@@ -559,8 +560,8 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
     ? (tables ?? []).filter((t) => t.name.toLowerCase().includes(tableSearch.toLowerCase()))
     : (tables ?? [])
 
-  // Primary key column name
-  const pkColumn = columns.find((c) => c.is_primary)?.name ?? "id"
+  // Every primary key column: a row is named by all of them, not by the first.
+  const rowKey = columnsKey(columns)
 
   // Fetch rows from server with sorting, filtering, and pagination. The count comes back with the
   // page, exact or estimated by the table's size: see `browse-paging.ts`.
@@ -608,7 +609,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
   const [draftNotice, setDraftNotice] = useState<string | null>(null)
   useEffect(() => { setDraftNotice(null) }, [selectedTable])
   const cellSave = useCellSave({
-    client, table: selectedTable, model: tableModel, pkColumn, refuse, setRows, refresh: refreshRows, noteDraft: setDraftNotice,
+    client, table: selectedTable, model: tableModel, rowKey, refuse, setRows, refresh: refreshRows, noteDraft: setDraftNotice,
   })
 
   // Held while a cell is being edited, its save asked about, or a row typed in: a refetch would
@@ -656,7 +657,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
     const column = columns.find((c) => c.name === editingCell.col)
     setEditingCell(null)
     if (!row || !column) return
-    await cellSave.save({ rowId: String(row[pkColumn]), column: column.name, value: typedValue(column, editValue) })
+    await cellSave.save({ rowId: recordIdOf(rowKey, row), column: column.name, value: typedValue(column, editValue) })
   }
 
   // Bulk selection
@@ -664,7 +665,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
     if (selectedIds.size === rows.length) {
       setSelectedIds(new Set())
     } else {
-      setSelectedIds(new Set(rows.map((r) => String(r[pkColumn]))))
+      setSelectedIds(new Set(rows.map((r) => recordIdOf(rowKey, r))))
     }
   }
 
@@ -679,10 +680,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
 
   const handleBulkDelete = async () => {
     const ids = Array.from(selectedIds)
-    const { error } = await client
-      .from(selectedTable)
-      .delete()
-      .in(pkColumn, ids)
+    const { error } = await whereAnyRecord(client.from(selectedTable).delete(), rowKey, ids)
     if (error) {
       refuse(error, {})
     } else {
@@ -695,10 +693,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
 
   // Single row delete
   const handleDeleteRow = async (id: string) => {
-    const { error } = await client
-      .from(selectedTable)
-      .delete()
-      .eq(pkColumn, id)
+    const { error } = await whereRecord(client.from(selectedTable).delete(), rowKey, id)
     if (error) {
       refuse(error, {})
     } else {
@@ -953,7 +948,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
               </thead>
               <tbody>
                 {rows.map((row, rowIdx) => {
-                  const rowId = String(row[pkColumn])
+                  const rowId = recordIdOf(rowKey, row)
                   return (
                     <tr
                       key={rowId}

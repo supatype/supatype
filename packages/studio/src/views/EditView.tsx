@@ -12,6 +12,7 @@ import { appOrigin } from "../lib/membership-url.js"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { useAdminConfig } from "../hooks/useAdminConfig.js"
 import { keyIsEntered, readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
+import { idLabel, isKeyField, keyFields, recordHref, whereRecord } from "../lib/record-key.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
 import { applyFieldAccess, applyStudioKeeps, lockedColumns, possiblyWithheldColumns, studioKeptColumns, withPossiblyWithheld } from "../lib/field-access-layout.js"
 import { useMaskableColumns } from "../hooks/useMaskableColumns.js"
@@ -101,7 +102,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     setValues((prev) => {
       let next = prev
       for (const f of model.fields) {
-        if (f.hidden || f.readOnly || f.name === model.primaryKey) continue
+        if (f.hidden || f.readOnly || isKeyField(model, f.name)) continue
         const already = prev[f.name]
         if (already !== undefined && already !== null) continue
         if (
@@ -116,7 +117,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
       }
       return next
     })
-  }, [recordId, model.fields, model.primaryKey])
+  }, [recordId, model])
 
   useEffect(() => {
     if (!recordId) return
@@ -164,7 +165,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
    */
   const onChanged = (id: string, reloadForm: boolean): void => {
     if (isCreate) {
-      onNavigate(`/models/${model.name}/${id}`)
+      onNavigate(recordHref(model, id))
       return
     }
     setSavedAt(Date.now())
@@ -207,7 +208,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const handleDelete = async () => {
     if (!recordId) return
     try {
-      const { error: refused } = await client.from(model.tableName).delete().eq(model.primaryKey, recordId)
+      const { error: refused } = await whereRecord(client.from(model.tableName).delete(), model, recordId)
       if (refused) reportRefusal(refusal, refused, model.fields, values)
       else onNavigate(`/models/${model.name}`)
     } catch (err) {
@@ -221,7 +222,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
       // A copy of a record with drafts is a new draft too: the form holds the draft's values, and
       // inserting them as the live row put unpublished content live.
       const outcome = await duplicateRecord(client, model, values)
-      if (outcome.kind === "created") onNavigate(`/models/${model.name}/${outcome.id}`)
+      if (outcome.kind === "created") onNavigate(recordHref(model, outcome.id))
       else if (outcome.kind === "needsInput") onNavigate(`/models/${model.name}/create`, outcome.draft)
       else setError(outcome.message)
     } catch (err) {
@@ -240,7 +241,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
       return readOnlyUnless(canWrite, withPossiblyWithheld(applyStudioKeeps(accessed, studioKept), maskable, values))
     }
     const { mainFields, metaFields } = splitEditFields(model.fields, {
-      primaryKey: model.primaryKey,
+      keyColumns: keyFields(model),
       isCreate,
       keyEntered,
       timestamps: model.timestamps,
@@ -262,7 +263,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     return <div className="st-edit-view st-edit-loading">Loading...</div>
   }
   if (notFound && recordId !== undefined) {
-    return <PageError>{model.label} &quot;{recordId}&quot; not found</PageError>
+    return <PageError>{model.label} &quot;{idLabel(model, recordId)}&quot; not found</PageError>
   }
 
   // Publishing lives in the sidebar beside the record's other metadata rather than as a banner
@@ -314,7 +315,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         metaFields={accessibleMetaFields}
         values={values}
         onChange={handleChange}
-        primaryKey={model.primaryKey}
+        keyColumns={keyFields(model)}
         currentLocale={currentLocale}
         defaultLocale={defaultLocale}
         recordSyncKey={recordId ?? "__create__"}

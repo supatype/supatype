@@ -30,7 +30,7 @@ function renderSidebar(handlers: { onSave: () => void; onDuplicate: () => void; 
         metaFields={[]}
         values={{}}
         onChange={() => undefined}
-        primaryKey="id"
+        keyColumns={["id"]}
         currentLocale="en"
         defaultLocale="en"
         recordSyncKey="r1"

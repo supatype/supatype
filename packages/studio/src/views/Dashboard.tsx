@@ -12,6 +12,7 @@ import { studioRestHeaders } from "../lib/studio-auth-headers.js"
 import { type Guard, isArrayOf, isJsonObject, isNumber, isShape, isString, isUnknown, readJson } from "../lib/json.js"
 import { useLocale } from "../hooks/useLocale.js"
 import { recordLabel } from "../lib/localized-field.js"
+import { keyLabel, keySelect, recordHref, recordIdOf } from "../lib/record-key.js"
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
 import { Button, ButtonLink, ConfirmButton, IconButton, Input, Select, Skeleton, TextLink } from "../components/ui.js"
 import { authUserListPath, userListTotal } from "../lib/auth-user-search.js"
@@ -280,6 +281,12 @@ async function rowCount(url: string, headers: Record<string, string>): Promise<n
   return get.ok ? rangeTotal(get) : null
 }
 
+/** The columns to select to count a table's rows: its model's key, or `id` when there is no model. */
+function keySelectFor(models: readonly ModelConfig[], table: string | undefined): string {
+  const model = models.find((m) => m.tableName === table)
+  return model === undefined ? "id" : keySelect(model)
+}
+
 export function StatsBlock({ block }: { block: DashboardBlock }): React.ReactElement {
   const client = useAdminClient()
   const config = useAdminConfig()
@@ -289,12 +296,14 @@ export function StatsBlock({ block }: { block: DashboardBlock }): React.ReactEle
   const [settled, setSettled] = useState(false)
   // The week's count reads created_at, which only some models have.
   const dated = hasCreatedAt(config.models, block.model)
+  // A model's own key columns: it need not have an `id`. A table Studio has no model for keeps `id`.
+  const select = keySelectFor(config.models, block.model)
 
   useEffect(() => {
     if (!block.model) return
     void (async () => {
       try {
-        const url = `${client.url}/rest/v1/${block.model}?select=id`
+        const url = `${client.url}/rest/v1/${block.model}?select=${select}`
         const headers = studioRestHeaders(client, { Prefer: "count=exact" })
         const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString()
         const [total, week] = await Promise.all([
@@ -309,7 +318,7 @@ export function StatsBlock({ block }: { block: DashboardBlock }): React.ReactEle
         setSettled(true)
       }
     })()
-  }, [client, block.model, dated])
+  }, [client, block.model, dated, select])
 
   return (
     <div className="p-5">
@@ -355,8 +364,8 @@ export function RecentBlock({ block }: { block: DashboardBlock }): React.ReactEl
       <ul className="space-y-1">
         {items.map((item, i) => {
           // A localized title is a JSON object; `String()` of it read "[object Object]".
-          const label = recordLabel(item, modelConfig, currentLocale, defaultLocale) ?? String(item["id"] ?? `Item ${i + 1}`)
-          const href = modelConfig ? `/models/${modelConfig.name}/${String(item[modelConfig.primaryKey])}` : undefined
+          const label = recordLabel(item, modelConfig, currentLocale, defaultLocale) ?? (modelConfig ? keyLabel(modelConfig, item) : `Item ${i + 1}`)
+          const href = modelConfig ? recordHref(modelConfig, recordIdOf(modelConfig, item)) : undefined
           return (
             <li key={i} className="py-1.5 border-b border-border last:border-0 text-sm text-foreground">
               {href ? (
