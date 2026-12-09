@@ -1,7 +1,7 @@
 import type { SupatypeClient } from "@supatype/client"
 import type { FieldConfig, KeyColumn, ModelConfig } from "../config.js"
 import { isJsonObject } from "./json.js"
-import { keyValues, recordIdOf, whereAnyRecord, whereRecord, type KeyedModel } from "./record-key.js"
+import { idLabel, keyedFrom, keyValues, recordIdOf, whereAnyRecord, whereRecord, type KeyedModel } from "./record-key.js"
 
 /**
  * How a relation field is linked to the record it points at.
@@ -56,8 +56,7 @@ export function linkColumns(field: FieldConfig): string[] {
 
 /** The target's key as the link names it: its `references` fields, in order. */
 function linkKey(columns: readonly KeyColumn[]): KeyedModel {
-  const fields = columns.map((k) => k.references)
-  return { primaryKey: fields[0] ?? "id", primaryKeyColumns: fields }
+  return keyedFrom(columns.map((k) => k.references))
 }
 
 /** The target record's id from a row's link columns, or null when any of them holds nothing. */
@@ -214,42 +213,70 @@ function labelOf(target: ModelConfig, displayField: string | undefined, row: Rec
     const value = name === undefined ? undefined : row[name]
     if (typeof value === "string" && value !== "") return value
   }
-  return keyValues(target, recordIdOf(target, row)).join(" / ")
+  return idLabel(target, recordIdOf(target, row))
 }
 
-/** The distinct ids the rows hold for one composite relation, for one batched read. */
+/** The distinct ids the rows hold for one composite relation, for batched reads. */
 function idsOf(field: FieldConfig, rows: readonly Record<string, unknown>[]): string[] {
   return [...new Set(rows.flatMap((row) => linkValue(field, row) ?? []))]
 }
 
+/** Ids per read: each adds a clause to an `or=` filter in the URL, which a long list would outgrow. */
+const IDS_PER_READ = 50
+
+function chunksOf<T>(items: readonly T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size))
+}
+
+/** The rows of `target` named by `ids`, as far as they could be read. */
+async function readTargets(client: SupatypeClient, target: ModelConfig, ids: readonly string[]): Promise<Record<string, unknown>[]> {
+  const reads = chunksOf(ids, IDS_PER_READ).map(async (chunk) => {
+    const result = await whereAnyRecord(client.from(target.tableName).select(), target, chunk)
+    const read: unknown = result.data
+    return Array.isArray(read) ? read.filter(isJsonObject) : []
+  })
+  return (await Promise.all(reads)).flat()
+}
+
+/** One composite relation's labels by target id; undefined when there is nothing to read or no model to read it from. */
+async function labelsFor(
+  client: SupatypeClient,
+  models: readonly ModelConfig[],
+  field: FieldConfig,
+  rows: readonly Record<string, unknown>[],
+): Promise<Map<string, string> | undefined> {
+  const target = modelFor(models, field.options?.["target"])
+  const ids = idsOf(field, rows)
+  if (target === undefined || ids.length === 0) return undefined
+  const display = field.options?.["displayField"]
+  const displayField = typeof display === "string" ? display : undefined
+  const found = await readTargets(client, target, ids)
+  return new Map(found.map((row) => [recordIdOf(target, row), labelOf(target, displayField, row)]))
+}
+
 /**
  * `rows` with each composite relation's value replaced by the target record's label, read with one
- * batched lookup per relation. A relation that cannot be read keeps its id, so the cell says
- * something rather than nothing.
+ * batched lookup per relation (in chunks, for a long list), the relations read side by side. A
+ * relation that cannot be read keeps its id, so the cell says something rather than nothing. Rows
+ * with no composite relation come back as they are.
  */
 export async function withLinkLabels(
   client: SupatypeClient,
   models: readonly ModelConfig[],
   model: FieldsOf,
-  rows: readonly Record<string, unknown>[],
+  rows: Record<string, unknown>[],
 ): Promise<Record<string, unknown>[]> {
+  const composite = model.fields.filter((field) => keyColumnsOf(field) !== undefined)
+  if (composite.length === 0) return rows
+  const read = await Promise.all(composite.map((field) => labelsFor(client, models, field, rows)))
   const labelled = rows.map((row) => ({ ...row }))
-  for (const field of model.fields) {
-    if (keyColumnsOf(field) === undefined) continue
-    const target = modelFor(models, field.options?.["target"])
-    const ids = idsOf(field, rows)
-    if (target === undefined || ids.length === 0) continue
-    const result = await whereAnyRecord(client.from(target.tableName).select(), target, ids)
-    const read: unknown = result.data
-    const labels = new Map<string, string>()
-    const display = field.options?.["displayField"]
-    for (const found of Array.isArray(read) ? read.filter(isJsonObject) : []) {
-      labels.set(recordIdOf(target, found), labelOf(target, typeof display === "string" ? display : undefined, found))
-    }
+  composite.forEach((field, n) => {
+    const labels = read[n]
+    if (labels === undefined) return
     labelled.forEach((row, i) => {
       const id = linkValue(field, rows[i] ?? {})
       if (id !== null) row[field.name] = labels.get(id) ?? id
     })
-  }
+  })
   return labelled
 }

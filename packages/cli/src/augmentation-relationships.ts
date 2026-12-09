@@ -15,6 +15,7 @@
  * stated, since a junction is named from the full names and only then cut.
  */
 import { keptName } from "@supatype/shared"
+import { objectAt, primaryKeyColumns } from "./ast-read.js"
 import type { AstModel } from "./augmentation-generator.js"
 
 export interface Relationship {
@@ -43,9 +44,7 @@ function targetTable(target: string, models: AstModel[], tableName: (m: AstModel
 }
 
 function declaredForeignKey(meta: FieldMeta): string | undefined {
-  const annotations = meta["annotations"]
-  if (typeof annotations !== "object" || annotations === null) return undefined
-  const declared = (annotations as { db?: { foreignKey?: unknown } }).db?.foreignKey
+  const declared = objectAt(meta, "annotations", "db")?.["foreignKey"]
   return typeof declared === "string" && declared.length > 0 ? declared : undefined
 }
 
@@ -56,12 +55,13 @@ export function foreignKeyColumn(name: string, meta: FieldMeta): string {
 
 /** The link columns of a relation to a composite-key target, which the extractor settled. */
 function declaredForeignKeys(meta: FieldMeta): string[] | undefined {
-  const annotations = meta["annotations"]
-  if (typeof annotations !== "object" || annotations === null) return undefined
-  const declared = (annotations as { db?: { foreignKeys?: unknown } }).db?.foreignKeys
-  return Array.isArray(declared) && declared.length > 0 && declared.every((c) => typeof c === "string")
-    ? (declared as string[])
-    : undefined
+  const declared = objectAt(meta, "annotations", "db")?.["foreignKeys"]
+  return isColumnList(declared) ? declared : undefined
+}
+
+/** A non-empty list of column names. */
+function isColumnList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0 && value.every((c) => typeof c === "string")
 }
 
 /** Every column a `belongsTo` field links through, in the target's key order: one unless the key is composite. */
@@ -100,11 +100,12 @@ function primaryKeysOf(
   models: AstModel[],
   tsOf: (meta: FieldMeta) => string,
 ): Array<{ column: string; ts: string }> {
-  const model = models.find((m) => m.name === name)
-  const entries = Object.entries(model?.fields ?? {}).filter(([, meta]) => meta["primaryKey"] === true)
-  return entries.length === 0
-    ? [{ column: "id", ts: "string" }]
-    : entries.map(([column, meta]) => ({ column, ts: tsOf({ ...meta, required: true }) }))
+  const fields = models.find((m) => m.name === name)?.fields
+  // A model that marks no key is keyed by `id`, typed as text whatever an unmarked `id` field says.
+  return primaryKeyColumns(fields).map((column) => {
+    const meta = fields?.[column]
+    return { column, ts: meta?.["primaryKey"] === true ? tsOf({ ...meta, required: true }) : "string" }
+  })
 }
 
 /** The columns a junction holds for one side: `<model>_id`, or `<model>_<key>` for each field of a composite key. */

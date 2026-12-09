@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import type { SupatypeClient } from "@supatype/client"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useAdminConfig } from "../hooks/useAdminConfig.js"
 import { isJsonObject } from "../lib/json.js"
-import { keySelect, recordIdOf, type KeyedModel } from "../lib/record-key.js"
+import { keyedFrom, keySelect, recordIdOf, type KeyedModel } from "../lib/record-key.js"
+import { modelKeyColumns } from "../lib/list-order.js"
 import { hasManySource, isHasMany, type LinkPair } from "../lib/relation-link.js"
 import { RelationWidget } from "./RelationWidget.js"
 import type { WidgetProps } from "./FieldWidget.js"
@@ -44,27 +45,26 @@ function ownerFilters(links: readonly LinkPair[], record: Record<string, unknown
  */
 export function HasManyWidget(props: WidgetProps): React.ReactElement {
   const client = useAdminClient()
-  const source = hasManySource(useAdminConfig().models, props.config)
+  const { models } = useAdminConfig()
+  const source = useMemo(() => hasManySource(models, props.config), [models, props.config])
   const filters = source === undefined ? null : ownerFilters(source.links, props.record)
   const [ids, setIds] = useState<string[]>([])
 
-  // Primitives, not `source`: it is derived afresh from the config on every render.
-  const table = source?.target.tableName
-  const keyFields = source?.target.primaryKeyColumns ?? (source === undefined ? undefined : [source.target.primaryKey])
-  const keyText = keyFields?.join(",")
+  // The owner's values as text: the record is a new object whenever the form changes, but the read
+  // is only worth repeating when the values that select the rows have.
   const filterText = filters === null ? null : JSON.stringify(filters)
 
   useEffect(() => {
-    if (table === undefined || keyFields === undefined || filters === null) return
+    if (source === undefined || filters === null) return
     let cancelled = false
-    const key: KeyedModel = { primaryKey: keyFields[0] ?? "id", primaryKeyColumns: keyFields }
-    void relatedIds(client, { table, key, filters }).then((found) => {
+    const key = keyedFrom(modelKeyColumns(source.target))
+    void relatedIds(client, { table: source.target.tableName, key, filters }).then((found) => {
       if (!cancelled && found !== null) setIds(found)
     })
     return () => {
       cancelled = true
     }
-  }, [client, table, keyText, filterText])
+  }, [client, source, filterText])
 
   return <RelationWidget {...props} value={ids} readOnly />
 }
