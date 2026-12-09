@@ -19,6 +19,8 @@ export interface MutationRequest extends DraftUpdateOptions {
    * returning a row needs the right to read it as well as to write it.
    */
   select?: MutationSelect | undefined
+  /** An upsert's conflict columns: the unique constraint to resolve on instead of the primary key. */
+  onConflict?: string | readonly string[] | undefined
 }
 
 export interface MutationOutcome<TRow> {
@@ -57,7 +59,7 @@ function mutationRequest(
     return returning(tableClient.update(data, request).match(filter), request.select)
   }
   if (data === undefined) return `${operation} needs the row or rows to write`
-  return returning(operation === "insert" ? tableClient.insert(data) : tableClient.upsert(data), request.select)
+  return returning(operation === "insert" ? tableClient.insert(data) : tableClient.upsert(data, request.onConflict === undefined ? undefined : { onConflict: request.onConflict }), request.select)
 }
 
 /**

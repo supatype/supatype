@@ -5,7 +5,9 @@ import {
   QueryBuilder,
   MutationBuilder,
   fetchWithOptional401Retry,
+  conflictColumns,
   type DraftCreate,
+  type UpsertOptions,
   type HeadersProvider,
   type UnauthorizedHandler,
 } from "./query.js"
@@ -112,7 +114,7 @@ export type {
   OAuthRegistrationType,
 } from "./auth-oauth.js"
 export { onIdentityChange, type IdentitySource } from "./identity.js"
-export { QueryBuilder, MutationBuilder, type HeadersProvider, type RequestTransport, type UnauthorizedHandler } from "./query.js"
+export { QueryBuilder, MutationBuilder, type UpsertOptions, type HeadersProvider, type RequestTransport, type UnauthorizedHandler } from "./query.js"
 export { QueryCache, defaultQueryCache } from "./query-cache.js"
 export { StorageClient, BucketClient } from "./storage.js"
 export type { StorageObject, StorageFolder, StorageListEntry, ListOptions, RemovedObject, StorageReference, TransformOptions } from "./storage.js"
@@ -315,12 +317,17 @@ class TableClient<
   /**
    * Insert, or update the row a key or unique column already names.
    *
+   * A conflict is resolved on the primary key. For a composite or other unique key, name its columns
+   * in `onConflict`: `upsert(row, { onConflict: ["org_id", "user_id"] })`. A column the model does
+   * not have is a type error.
+   *
    * Never sent through `create_record`, on a drafts model or not: it cannot say what happens on a
    * conflict, and an upsert that met an existing record would make a second one rather than update
    * it. On a drafts model whose read rule hides unpublished records, create through `insert`.
    */
   upsert(
     data: TDef["Insert"] | TDef["Insert"][],
+    options?: UpsertOptions<TDef["Row"]> | undefined,
   ): MutationBuilder<TDef["Row"], TTables, TName> {
     return new MutationBuilder<TDef["Row"], TTables, TName>(
       this.baseUrl,
@@ -328,7 +335,7 @@ class TableClient<
       this.getHeaders,
       "POST",
       data,
-      { upsert: true },
+      { upsert: true, ...(options?.onConflict !== undefined && { onConflict: conflictColumns(options.onConflict) }) },
       this.onUnauthorized,
       this.send,
     )
