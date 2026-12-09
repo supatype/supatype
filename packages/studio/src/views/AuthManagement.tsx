@@ -19,6 +19,7 @@ import { authRefusalText } from "../lib/auth-refusal.js"
 import { useAuthSettings } from "../hooks/useAuthSettings.js"
 import { useSsoProviderList } from "../hooks/useSsoProviders.js"
 import { identityProviderLabel, ssoIdentityProvider, ssoProviderLabel, type SsoProvider } from "../lib/sso-providers.js"
+import { usePlatformApi } from "../hooks/usePlatformApi.js"
 import { StudioAccessCell } from "../components/StudioAccessCell.js"
 import { studioAuthHeaders } from "../lib/studio-auth-headers.js"
 import {
@@ -34,7 +35,7 @@ import {
   readJson,
   readJsonObject,
 } from "../lib/json.js"
-import { Badge, Button, Card, Checkbox, CodeBlock, ConfirmButton, Input, Pager, Select, Table, Textarea, Th, Td, type DestructiveQuestion } from "../components/ui.js"
+import { Badge, Button, Card, Checkbox, CodeBlock, ConfirmButton, Input, Pager, Select, Table, Textarea, TextLink, Th, Td, type DestructiveQuestion } from "../components/ui.js"
 import { EmptyState } from "../components/EmptyState.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { useRoleRefusalText } from "../components/RoleGate.js"
@@ -665,8 +666,8 @@ export function mapAuthUser(raw: AuthUserResponse): AuthUser {
 const WIDE_ONLY = "hidden md:table-cell"
 
 /** The users table's header. Studio access is Studio's own namespace, kept apart from the app role. */
-function UserTableHead(): React.ReactElement {
-  const wide = ["Role", "Studio access", "Providers", "Confirmed", "Status", "MFA", "Last Sign-in", "Created"]
+function UserTableHead({ studioAccess }: { studioAccess: boolean }): React.ReactElement {
+  const wide = ["Role", ...(studioAccess ? ["Studio access"] : []), "Providers", "Confirmed", "Status", "MFA", "Last Sign-in", "Created"]
   return (
     <thead>
       <tr className="border-b border-border">
@@ -687,11 +688,12 @@ interface UserRowActions {
   toggle: (() => void) | null
 }
 
-function UserRow({ user, access, actions }: { user: AuthUser; access: StudioAccessView; actions: UserRowActions }): React.ReactElement {
+/** `access` is null where Studio access is not per app user (Cloud), so the column is absent. */
+function UserRow({ user, access, actions }: { user: AuthUser; access: StudioAccessView | null; actions: UserRowActions }): React.ReactElement {
   // A column each on a wide screen, stacked under the email on a phone. The email gives way first:
   // it may wrap anywhere, so a long address narrows its own column rather than pushing Actions
   // past the card's edge.
-  const studio = <StudioAccessCell userId={user.id} {...access} />
+  const studio = access === null ? null : <StudioAccessCell userId={user.id} {...access} />
   const status = user.disabled ? <Badge variant="red">Disabled</Badge> : <Badge variant="green">Active</Badge>
   const mfa = user.mfa_factors.length
   return (
@@ -701,7 +703,7 @@ function UserRow({ user, access, actions }: { user: AuthUser; access: StudioAcce
         <div className="md:hidden mt-1 flex flex-wrap items-center gap-2 font-normal">{studio}{status}</div>
       </Td>
       <Td className={WIDE_ONLY}><Badge variant={user.role === "admin" ? "indigo" : "green"}>{user.role}</Badge></Td>
-      <Td className={WIDE_ONLY}>{studio}</Td>
+      {studio === null ? null : <Td className={WIDE_ONLY}>{studio}</Td>}
       <Td className={WIDE_ONLY}>
         <div className="flex gap-1">
           {user.providers.map((p) => <ProviderBadge key={p.provider} provider={p.provider} className="text-[0.6rem]" />)}
@@ -847,9 +849,13 @@ export function AuthManagement(): React.ReactElement {
   const client = useStudioClient()
   const studioMembers = useStudioMembers()
   const studioAccess = useStudioCapability()
+  // Cloud answers at once and self-host stays "loading" (no request is made), so the column is
+  // there from the first paint on self-host and never appears and vanishes on Cloud.
+  const platform = usePlatformApi({ enabled: false })
+  const onCloud = platform.state === "ready" && platform.mode === "cloud"
   // Empty unless the viewer may manage members at all, so the control is absent rather than
   // offering a grant the server will refuse.
-  const grantableStudioRoles = studioAccess.canManageMembers
+  const grantableStudioRoles = studioAccess.canManageMembers && !onCloud
     ? studioMembers.roles.map((r) => r.role)
     : []
   // The same reading the auth Configuration page shows, so the form's default cannot disagree with it.
@@ -1125,16 +1131,23 @@ export function AuthManagement(): React.ReactElement {
 
         {panelOpen ? null : actionBanner}
 
+        {onCloud ? (
+          <p className="text-xs text-muted-foreground mb-2">
+            Studio access on Cloud is managed per organisation member, not per app user. See{" "}
+            <TextLink to="/settings">Settings, Studio access</TextLink>.
+          </p>
+        ) : null}
+
         {/* User list */}
         <Card className={loading ? "overflow-auto opacity-60 transition-opacity" : "overflow-auto"} aria-busy={loading}>
           <Table>
-            <UserTableHead />
+            <UserTableHead studioAccess={!onCloud} />
             <tbody>
               {filtered.map((u) => (
                 <UserRow
                   key={u.id}
                   user={u}
-                  access={{ members: studioMembers, currentUserId: studioAccess.userId, canManage: studioAccess.canManageMembers }}
+                  access={onCloud ? null : { members: studioMembers, currentUserId: studioAccess.userId, canManage: studioAccess.canManageMembers }}
                   actions={{
                     open: () => openUser(u),
                     toggle: removalOffered(u.id) ? () => runAction(() => handleToggleDisable(u.id)) : null,
