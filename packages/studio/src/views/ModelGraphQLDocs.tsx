@@ -3,6 +3,7 @@ import type { ModelConfig } from "../config.js"
 import { Button, ListButton, Textarea } from "../components/ui.js"
 import { useStudioClient } from "../StudioCore.js"
 import { cn } from "../lib/utils.js"
+import { keyFields } from "../lib/record-key.js"
 import {
   buildGraphqlListQuery,
   graphqlCollectionField,
@@ -13,11 +14,15 @@ import {
 import { useSendAs } from "../hooks/useSendAs.js"
 import { SendAsField } from "../components/SendAsField.js"
 
-function buildOperations(model: ModelConfig) {
+export function buildOperations(model: ModelConfig) {
   const collection = graphqlCollectionField(model.tableName)
   const entity = graphqlEntityName(model.tableName)
-  const pk = model.primaryKey || "id"
+  // Every key field names the record: a filter on the first alone would match several rows.
+  const keys = keyFields(model)
+  const pk = keys.join(" and ")
   const pkEx = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+  const recordFilter = `filter: { ${keys.map((k) => `${k}: { eq: "${pkEx}" }`).join(", ")} }`
+  const keyLines = keys.join("\n      ")
   const AUTO = new Set(["created_at", "updated_at", "deleted_at"])
 
   const fieldLines = model.fields
@@ -25,7 +30,7 @@ function buildOperations(model: ModelConfig) {
     .map((f) => `        ${f.name}`)
     .join("\n")
 
-  const insertFields = model.fields.filter((f) => f.name !== pk && !AUTO.has(f.name))
+  const insertFields = model.fields.filter((f) => !keys.includes(f.name) && !AUTO.has(f.name))
   const insertPairs = insertFields
     .map((f) => `        ${f.name}: "example_${f.name}"`)
     .join("\n")
@@ -41,7 +46,7 @@ function buildOperations(model: ModelConfig) {
       description: `Fetch a single ${model.label} by ${pk}.`,
       query: `query Get${entity}ById {
   ${collection}(
-    filter: { ${pk}: { eq: "${pkEx}" } }
+    ${recordFilter}
   ) {
     edges {
       node {
@@ -61,7 +66,7 @@ ${insertPairs}
     }]
   ) {
     records {
-      ${pk}
+      ${keyLines}
     }
   }
 }`,
@@ -71,7 +76,7 @@ ${insertPairs}
       description: `Update a ${model.label} by ${pk}.`,
       query: `mutation Update${entity} {
   update${entity}Collection(
-    filter: { ${pk}: { eq: "${pkEx}" } }
+    ${recordFilter}
     set: {
       # fields to update
     }
@@ -87,10 +92,10 @@ ${fieldLines}
       description: `Delete a ${model.label} by ${pk}.`,
       query: `mutation Delete${entity} {
   deleteFrom${entity}Collection(
-    filter: { ${pk}: { eq: "${pkEx}" } }
+    ${recordFilter}
   ) {
     records {
-      ${pk}
+      ${keyLines}
     }
   }
 }`,

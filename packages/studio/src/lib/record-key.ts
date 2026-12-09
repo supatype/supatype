@@ -19,6 +19,7 @@ interface Filterable<Q> {
   eq(column: string, value: unknown): Q
   in(column: string, values: unknown[]): Q
   or(filters: string): Q
+  is(column: string, value: null | boolean): Q
 }
 
 /** The model's key fields, in declared order. */
@@ -35,9 +36,15 @@ function isComposite(model: KeyedModel): boolean {
   return keyFields(model).length > 1
 }
 
-/** The record's id from its row: every key field, in declared order. */
+/**
+ * The record's id from its row: every key field, in declared order. Empty when the row does not
+ * hold them all (a key not loaded or withheld): an empty id names no record, and nothing filters
+ * on the text "undefined".
+ */
 export function recordIdOf(model: KeyedModel, row: Record<string, unknown>): string {
-  const values = keyFields(model).map((field) => String(row[field]))
+  const found = keyFields(model).map((field) => row[field])
+  if (found.some((value) => value === undefined || value === null)) return ""
+  const values = found.map(String)
   return isComposite(model) ? JSON.stringify(values) : (values[0] ?? "")
 }
 
@@ -47,6 +54,7 @@ function isTextList(value: unknown): value is string[] {
 
 /** The id's value for each key field, in declared order. Empty when the id does not fit the key. */
 export function keyValues(model: KeyedModel, id: string): string[] {
+  if (id === "") return []
   if (!isComposite(model)) return [id]
   try {
     const parsed: unknown = JSON.parse(id)
@@ -56,23 +64,29 @@ export function keyValues(model: KeyedModel, id: string): string[] {
   }
 }
 
-/** The PostgREST filter for the record, one `field=eq.value` per key field: `{ org: "eq.acme", seat: "eq.3" }`. */
-export function keyParams(model: KeyedModel, id: string): Record<string, string> {
-  const values = keyValues(model, id)
-  return Object.fromEntries(keyFields(model).map((field, i) => [field, `eq.${values[i] ?? ""}`]))
+/**
+ * Matches no row. A key column is never null, so `is null` on it selects nothing: the filter for an
+ * id that names no record, so a read finds nothing and a write or delete changes nothing, rather
+ * than filtering on blanks that could match a real row.
+ */
+function matchNothing<Q extends Filterable<Q>>(query: Q, model: KeyedModel): Q {
+  return query.is(keyFields(model)[0] ?? "id", null)
 }
 
-/** `query` narrowed to the one record, by every key field. */
+/** `query` narrowed to the one record, by every key field; to no record when `id` names none. */
 export function whereRecord<Q extends Filterable<Q>>(query: Q, model: KeyedModel, id: string): Q {
   const values = keyValues(model, id)
+  if (values.length === 0) return matchNothing(query, model)
   return keyFields(model).reduce((q, field, i) => q.eq(field, values[i] ?? ""), query)
 }
 
-/** `query` narrowed to any of the records, by every key field of each. */
+/** `query` narrowed to any of the records, by every key field of each. Ids that name none are left out. */
 export function whereAnyRecord<Q extends Filterable<Q>>(query: Q, model: KeyedModel, ids: readonly string[]): Q {
-  if (!isComposite(model)) return query.in(keyFields(model)[0] ?? "", [...ids])
+  const named = ids.filter((id) => keyValues(model, id).length > 0)
+  if (named.length === 0) return matchNothing(query, model)
+  if (!isComposite(model)) return query.in(keyFields(model)[0] ?? "", named)
   const fields = keyFields(model)
-  const each = ids.map((id) => {
+  const each = named.map((id) => {
     const values = keyValues(model, id)
     return `and(${fields.map((field, i) => `${field}.eq.${quotedValue(values[i] ?? "")}`).join(",")})`
   })

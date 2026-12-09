@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
   idLabel,
-  keyParams,
   keySelect,
   recordHref,
   recordIdFromSegments,
@@ -21,6 +20,7 @@ const COMPOSITE = testModel({ name: "Membership", primaryKey: "org", primaryKeyC
 class Recorder {
   readonly calls: string[] = []
   eq(column: string, value: unknown): this { this.calls.push(`eq ${column} ${String(value)}`); return this }
+  is(column: string, value: null | boolean): this { this.calls.push(`is ${column} ${String(value)}`); return this }
   in(column: string, values: unknown[]): this { this.calls.push(`in ${column} ${values.join("|")}`); return this }
   or(filters: string): this { this.calls.push(`or ${filters}`); return this }
 }
@@ -29,7 +29,7 @@ describe("naming a record", () => {
   it("is the key's value for a one-field key, as it always was", () => {
     expect(recordIdOf(SINGLE, { id: "p1", title: "x" })).toBe("p1")
     expect(recordHref(SINGLE, "p1")).toBe("/models/Post/p1")
-    expect(keyParams(SINGLE, "p1")).toEqual({ id: "eq.p1" })
+    expect(whereRecord(new Recorder(), SINGLE, "p1").calls).toEqual(["eq id p1"])
     expect(keySelect(SINGLE)).toBe("id")
   })
 
@@ -41,7 +41,6 @@ describe("naming a record", () => {
 
   it("filters on every key field", () => {
     const id = recordIdOf(COMPOSITE, { org: "acme", seat: 3 })
-    expect(keyParams(COMPOSITE, id)).toEqual({ org: "eq.acme", seat: "eq.3" })
     expect(whereRecord(new Recorder(), COMPOSITE, id).calls).toEqual(["eq org acme", "eq seat 3"])
     expect(keySelect(COMPOSITE)).toBe("org,seat")
   })
@@ -53,8 +52,33 @@ describe("naming a record", () => {
   })
 
   it("reads a composite id as unusable when it does not fit the key", () => {
-    expect(keyParams(COMPOSITE, "acme")).toEqual({ org: "eq.", seat: "eq." })
     expect(idLabel(COMPOSITE, "acme")).toBe("acme")
+  })
+
+  it("never lets an id that does not fit the key widen a filter", () => {
+    // Anything but the one record would be a wider write or delete. A key column is never null, so
+    // `is null` on it matches no row.
+    for (const bad of ["acme", "", "[]", "[\"acme\"]", "[\"a\",\"b\",\"c\"]", "[1,2]", "{\"org\":\"acme\"}", "not json"]) {
+      expect(whereRecord(new Recorder(), COMPOSITE, bad).calls).toEqual(["is org null"])
+    }
+    expect(whereRecord(new Recorder(), SINGLE, "").calls).toEqual(["is id null"])
+  })
+
+  it("drops ids that do not fit from a filter on several, and matches nothing when none fit", () => {
+    const good = recordIdOf(COMPOSITE, { org: "acme", seat: "1" })
+    expect(whereAnyRecord(new Recorder(), COMPOSITE, ["acme", good]).calls).toEqual(['or and(org.eq."acme",seat.eq."1")'])
+    expect(whereAnyRecord(new Recorder(), COMPOSITE, ["acme"]).calls).toEqual(["is org null"])
+    expect(whereAnyRecord(new Recorder(), COMPOSITE, []).calls).toEqual(["is org null"])
+  })
+
+  it("makes no id from a row whose key is not loaded, never the text \"undefined\"", () => {
+    for (const row of [{}, { org: "acme" }, { org: "acme", seat: null }, { org: undefined, seat: "1" }]) {
+      expect(recordIdOf(COMPOSITE, row)).toBe("")
+    }
+    expect(recordIdOf(SINGLE, {})).toBe("")
+    expect(recordIdOf(SINGLE, { id: null })).toBe("")
+    expect(recordIdOf(SINGLE, { id: 0 })).toBe("0")
+    expect(recordIdOf(COMPOSITE, { org: "", seat: 0 })).toBe('["","0"]')
   })
 
   it("shows people the values, not the encoding", () => {

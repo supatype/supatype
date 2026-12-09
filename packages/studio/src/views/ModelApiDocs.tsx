@@ -6,6 +6,7 @@ import { cn } from "../lib/utils.js"
 import { useSendAs } from "../hooks/useSendAs.js"
 import { SendAsField } from "../components/SendAsField.js"
 import { exampleRecord, exampleText, exampleValue, isRowColumn } from "../lib/api-examples.js"
+import { keyFields } from "../lib/record-key.js"
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -43,12 +44,27 @@ interface TryItResponse {
 
 // ─── Endpoint builder ─────────────────────────────────────────────────────────
 
-function buildEndpoints(model: ModelConfig): Endpoint[] {
+/** What an example filters a key field on: a value of the field's own kind, or a uuid. */
+function keyExample(model: ModelConfig, name: string): string {
+  const field = model.fields.find((f) => f.name === name)
+  return field ? String(exampleValue(field)) : "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+}
+
+/** What the calls that address one record filter on: every key field, since one alone matches several rows. */
+function recordFilter(model: ModelConfig): { names: string; params: Param[]; eqs: string } {
+  const keys = keyFields(model).map((name) => ({ name, example: keyExample(model, name) }))
+  return {
+    names: keys.map((k) => `\`${k.name}\``).join(" and "),
+    params: keys.map((k) => ({ name: k.name, type: "string", required: true, description: `Filter by ${k.name}`, location: "query" as const, example: `eq.${k.example}` })),
+    eqs: keys.map((k) => `\n  .eq('${k.name}', '${k.example}')`).join(""),
+  }
+}
+
+export function buildEndpoints(model: ModelConfig): Endpoint[] {
   const pk = model.primaryKey || "id"
-  const pkField = model.fields.find((f) => f.name === pk)
-  const pkEx = pkField ? String(exampleValue(pkField)) : "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+  const filter = recordFilter(model)
   const AUTO = new Set(["created_at", "updated_at", "deleted_at"])
-  const writeable = model.fields.filter((f) => f.name !== pk && !AUTO.has(f.name) && isRowColumn(f))
+  const writeable = model.fields.filter((f) => !keyFields(model).includes(f.name) && !AUTO.has(f.name) && isRowColumn(f))
   const t = model.tableName
 
   const rowObj = () => exampleRecord(model.fields)
@@ -73,13 +89,13 @@ function buildEndpoints(model: ModelConfig): Endpoint[] {
       method: "GET",
       path: `/rest/v1/${t}`,
       summary: `Get ${model.label}`,
-      description: `Returns a single ${model.label} filtered by \`${pk}\`.`,
+      description: `Returns a single ${model.label} filtered by ${filter.names}.`,
       params: [
-        { name: pk,       type: "string", required: true,  description: `Filter by ${pk}`, location: "query", example: `eq.${pkEx}` },
+        ...filter.params,
         { name: "select", type: "string", required: false, description: "Columns to return", location: "query", example: "*" },
       ],
       response: JSON.stringify(rowObj(), null, 2),
-      sdkSnippet: `const { data, error } = await client\n  .from('${t}')\n  .select('*')\n  .eq('${pk}', '${pkEx}')`,
+      sdkSnippet: `const { data, error } = await client\n  .from('${t}')\n  .select('*')${filter.eqs}`,
     },
     {
       method: "POST",
@@ -98,23 +114,21 @@ function buildEndpoints(model: ModelConfig): Endpoint[] {
       method: "PATCH",
       path: `/rest/v1/${t}`,
       summary: `Update ${model.label}`,
-      description: `Updates a ${model.label} matching \`${pk}\`. Only include fields you want to change.`,
+      description: `Updates a ${model.label} matching ${filter.names}. Only include fields you want to change.`,
       params: [
-        { name: pk, type: "string", required: true, description: `Filter by ${pk}`, location: "query", example: `eq.${pkEx}` },
+        ...filter.params,
         ...writeable.slice(0, 3).map((f) => ({ name: f.name, type: typeof exampleValue(f), required: false, description: f.label || f.name, location: "body" as const, example: exampleText(f) })),
       ],
       requestBody: bodyObj(writeable.slice(0, 3)),
-      sdkSnippet: `const { data, error } = await client\n  .from('${t}')\n  .update({ /* fields to change */ })\n  .eq('${pk}', '${pkEx}')\n  .select() // without it, data is null`,
+      sdkSnippet: `const { data, error } = await client\n  .from('${t}')\n  .update({ /* fields to change */ })${filter.eqs}\n  .select() // without it, data is null`,
     },
     {
       method: "DELETE",
       path: `/rest/v1/${t}`,
       summary: `Delete ${model.label}`,
-      description: `Deletes a ${model.label} matching \`${pk}\`.`,
-      params: [
-        { name: pk, type: "string", required: true, description: `Filter by ${pk}`, location: "query", example: `eq.${pkEx}` },
-      ],
-      sdkSnippet: `const { error } = await client\n  .from('${t}')\n  .delete()\n  .eq('${pk}', '${pkEx}')`,
+      description: `Deletes a ${model.label} matching ${filter.names}.`,
+      params: filter.params,
+      sdkSnippet: `const { error } = await client\n  .from('${t}')\n  .delete()${filter.eqs}`,
     },
   ]
 }

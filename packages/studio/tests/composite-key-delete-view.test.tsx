@@ -79,3 +79,36 @@ describe("editing a record of a model keyed on two fields", () => {
     expect(input(container, "role")?.readOnly).toBe(false)
   })
 })
+
+describe("opening a composite-key record by an id that does not fit its key", () => {
+  it("asks for no record and says not found, sending no filter on blanks", async () => {
+    const reads: URL[] = []
+    vi.stubGlobal("fetch", async (input: string) => {
+      if (input.includes("/studio/session")) return Response.json({ mode: "studio", fields: {}, access: {} })
+      if (input.includes("/studio/auth/verify")) return Response.json({ role: "owner", seesDrafts: true, permissions: { read: true, write: true } })
+      const url = new URL(input)
+      reads.push(url)
+      // As PostgREST answers a filter that selects nothing, for a single-object read.
+      return Response.json({ code: "PGRST116", message: "no rows" }, { status: 406 })
+    })
+    const { container } = await mount(
+      <MemoryRouter>
+        <AdminConfigContext.Provider value={testConfig({ models: [MODEL] })}>
+          <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })}>
+            <LocaleContext.Provider value={{ currentLocale: "en", setLocale: () => {}, locales: [], defaultLocale: "en" }}>
+              <EditView model={MODEL} recordId="acme" onNavigate={() => {}} />
+            </LocaleContext.Provider>
+          </AdminClientContext.Provider>
+        </AdminConfigContext.Provider>
+      </MemoryRouter>,
+    )
+    await settle()
+    expect(container.textContent).toContain('Membership "acme" not found')
+    const record = reads.filter((u) => u.pathname.endsWith("/membership"))
+    expect(record.length).toBeGreaterThan(0)
+    for (const url of record) {
+      expect(url.searchParams.get("org")).toBe("is.null")
+      expect(url.searchParams.has("seat")).toBe(false)
+    }
+  })
+})
