@@ -12,6 +12,7 @@ import { studioRestHeaders } from "../lib/studio-auth-headers.js"
 import { type Guard, isArrayOf, isJsonObject, isNumber, isShape, isString, isUnknown, readJson } from "../lib/json.js"
 import { useLocale } from "../hooks/useLocale.js"
 import { recordLabel } from "../lib/localized-field.js"
+import { modelForTable } from "../lib/model-lookup.js"
 import { keyLabel, keySelect, recordHref, recordIdOf } from "../lib/record-key.js"
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
 import { Button, ButtonLink, ConfirmButton, IconButton, Input, Select, Skeleton, TextLink } from "../components/ui.js"
@@ -283,7 +284,7 @@ async function rowCount(url: string, headers: Record<string, string>): Promise<n
 
 /** The columns to select to count a table's rows: its model's key, or `id` when there is no model. */
 function keySelectFor(models: readonly ModelConfig[], table: string | undefined): string {
-  const model = models.find((m) => m.tableName === table)
+  const model = modelForTable(models, table)
   return model === undefined ? "id" : keySelect(model)
 }
 
@@ -339,7 +340,7 @@ export function RecentBlock({ block }: { block: DashboardBlock }): React.ReactEl
   const { currentLocale, defaultLocale } = useLocale()
   const [items, setItems] = useState<Record<string, unknown>[]>([])
 
-  const modelConfig = config.models.find((m) => m.tableName === block.model)
+  const modelConfig = modelForTable(config.models, block.model)
   const dated = hasCreatedAt(config.models, block.model)
 
   useEffect(() => {

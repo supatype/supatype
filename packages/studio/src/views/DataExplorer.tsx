@@ -11,6 +11,7 @@ import { Badge, Button, Card, Checkbox, CodeBlock, ConfirmButton, Input, ListBut
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
 import { browseTotal, countModeFor, totalLabel } from "../lib/browse-paging.js"
 import { listOrder, tableKeyColumns, withOrder, type ListOrder } from "../lib/list-order.js"
+import { modelForTable } from "../lib/model-lookup.js"
 import { columnsKey, recordIdOf, whereAnyRecord, whereRecord } from "../lib/record-key.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { useListFreshness } from "../hooks/useListFreshness.js"
@@ -568,7 +569,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
   const countMode = countModeFor(currentTable?.row_count ?? -1)
   // The model this table belongs to, for the order its list starts in. None for a table no model
   // describes, which starts in key order.
-  const tableModel = useContext(AdminConfigContext)?.models.find((m) => m.tableName === selectedTable)
+  const tableModel = modelForTable(useContext(AdminConfigContext)?.models ?? [], selectedTable)
   const defaultSort = tableModel?.defaultSort
   // Joined, so the table list reloading after a write does not count as a new key and refetch.
   const keyNames = tableKeyColumns(currentTable?.columns ?? []).join(",")

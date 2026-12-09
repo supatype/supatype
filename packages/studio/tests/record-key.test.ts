@@ -7,6 +7,7 @@ import {
   recordIdOf,
   recordPath,
   recordRouteOf,
+  recordVersionsHref,
   whereAnyRecord,
   whereRecord,
 } from "../src/lib/record-key.js"
@@ -120,5 +121,14 @@ describe("duplicating a record", () => {
     const row = { org: "acme", seat: "3", role: "admin", created_at: "now" }
     expect(duplicateValues(COMPOSITE, row)).toEqual({ role: "admin" })
     expect(duplicateValues(SINGLE, { id: "p1", title: "x" })).toEqual({ title: "x" })
+  })
+})
+
+describe("a record's version history URL", () => {
+  it("is the record's URL and /versions, and reads back as the same record", () => {
+    const id = recordIdOf(COMPOSITE, { org: "a/b", seat: "3" })
+    expect(recordVersionsHref(COMPOSITE, id)).toBe("/models/Membership/a%2Fb/3/versions")
+    expect(recordRouteOf(COMPOSITE, recordVersionsHref(COMPOSITE, id))).toEqual({ id, versions: true })
+    expect(recordVersionsHref(SINGLE, "p1")).toBe("/models/Post/p1/versions")
   })
 })

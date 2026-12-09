@@ -5,7 +5,7 @@ import { useStudioClient } from "../StudioCore.js"
 import { cn } from "../lib/utils.js"
 import { useSendAs } from "../hooks/useSendAs.js"
 import { SendAsField } from "../components/SendAsField.js"
-import { exampleRecord, exampleText, exampleValue, isRowColumn } from "../lib/api-examples.js"
+import { exampleRecord, exampleText, exampleValue, isRowColumn, keyFieldExample } from "../lib/api-examples.js"
 import { keyFields } from "../lib/record-key.js"
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -44,15 +44,9 @@ interface TryItResponse {
 
 // ─── Endpoint builder ─────────────────────────────────────────────────────────
 
-/** What an example filters a key field on: a value of the field's own kind, or a uuid. */
-function keyExample(model: ModelConfig, name: string): string {
-  const field = model.fields.find((f) => f.name === name)
-  return field ? String(exampleValue(field)) : "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-}
-
 /** What the calls that address one record filter on: every key field, since one alone matches several rows. */
-function recordFilter(model: ModelConfig): { names: string; params: Param[]; eqs: string } {
-  const keys = keyFields(model).map((name) => ({ name, example: keyExample(model, name) }))
+function recordFilter(model: ModelConfig, keyNames: readonly string[]): { names: string; params: Param[]; eqs: string } {
+  const keys = keyNames.map((name) => ({ name, example: keyFieldExample(model.fields, name, (f) => String(exampleValue(f))) }))
   return {
     names: keys.map((k) => `\`${k.name}\``).join(" and "),
     params: keys.map((k) => ({ name: k.name, type: "string", required: true, description: `Filter by ${k.name}`, location: "query" as const, example: `eq.${k.example}` })),
@@ -62,9 +56,10 @@ function recordFilter(model: ModelConfig): { names: string; params: Param[]; eqs
 
 export function buildEndpoints(model: ModelConfig): Endpoint[] {
   const pk = model.primaryKey || "id"
-  const filter = recordFilter(model)
+  const keys = keyFields(model)
+  const filter = recordFilter(model, keys)
   const AUTO = new Set(["created_at", "updated_at", "deleted_at"])
-  const writeable = model.fields.filter((f) => !keyFields(model).includes(f.name) && !AUTO.has(f.name) && isRowColumn(f))
+  const writeable = model.fields.filter((f) => !keys.includes(f.name) && !AUTO.has(f.name) && isRowColumn(f))
   const t = model.tableName
 
   const rowObj = () => exampleRecord(model.fields)

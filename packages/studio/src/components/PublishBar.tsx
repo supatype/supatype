@@ -7,7 +7,7 @@ import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale, type LocaleState as LocaleContextValue } from "../hooks/useLocale.js"
 import { usePublishActions, type PublishActions, type RecordEditor } from "../hooks/usePublishActions.js"
 import { formatTimestamp } from "../lib/utils.js"
-import { recordHref } from "../lib/record-key.js"
+import { recordVersionsHref } from "../lib/record-key.js"
 import { describePanel, type PanelModel, type RecordStatus } from "../lib/publish-panel.js"
 import type { ModelConfig } from "../config.js"
 import {
@@ -93,7 +93,7 @@ export function PublishBar({ record, editor, seesDrafts, onNavigate }: PublishBa
     error: actions.error,
   }
   const toHistory = (): void => {
-    if (recordId !== undefined) onNavigate(`${recordHref(model, recordId)}/versions`)
+    if (recordId !== undefined) onNavigate(recordVersionsHref(model, recordId))
   }
   return (
     <>

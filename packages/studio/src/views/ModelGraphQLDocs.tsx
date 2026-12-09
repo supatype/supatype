@@ -19,7 +19,7 @@ export function buildOperations(model: ModelConfig) {
   const entity = graphqlEntityName(model.tableName)
   // Every key field names the record: a filter on the first alone would match several rows.
   const keys = keyFields(model)
-  const pk = keys.join(" and ")
+  const keysLabel = keys.join(" and ")
   const pkEx = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
   const recordFilter = `filter: { ${keys.map((k) => `${k}: { eq: "${pkEx}" }`).join(", ")} }`
   const keyLines = keys.join("\n      ")
@@ -43,7 +43,7 @@ export function buildOperations(model: ModelConfig) {
     },
     {
       label: "Get by ID",
-      description: `Fetch a single ${model.label} by ${pk}.`,
+      description: `Fetch a single ${model.label} by ${keysLabel}.`,
       query: `query Get${entity}ById {
   ${collection}(
     ${recordFilter}
@@ -73,7 +73,7 @@ ${insertPairs}
     },
     {
       label: "Update",
-      description: `Update a ${model.label} by ${pk}.`,
+      description: `Update a ${model.label} by ${keysLabel}.`,
       query: `mutation Update${entity} {
   update${entity}Collection(
     ${recordFilter}
@@ -89,7 +89,7 @@ ${fieldLines}
     },
     {
       label: "Delete",
-      description: `Delete a ${model.label} by ${pk}.`,
+      description: `Delete a ${model.label} by ${keysLabel}.`,
       query: `mutation Delete${entity} {
   deleteFrom${entity}Collection(
     ${recordFilter}

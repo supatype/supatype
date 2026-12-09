@@ -82,14 +82,11 @@ export function whereRecord<Q extends Filterable<Q>>(query: Q, model: KeyedModel
 
 /** `query` narrowed to any of the records, by every key field of each. Ids that name none are left out. */
 export function whereAnyRecord<Q extends Filterable<Q>>(query: Q, model: KeyedModel, ids: readonly string[]): Q {
-  const named = ids.filter((id) => keyValues(model, id).length > 0)
+  const named = ids.map((id) => keyValues(model, id)).filter((values) => values.length > 0)
   if (named.length === 0) return matchNothing(query, model)
-  if (!isComposite(model)) return query.in(keyFields(model)[0] ?? "", named)
+  if (!isComposite(model)) return query.in(keyFields(model)[0] ?? "", named.map(([value]) => value))
   const fields = keyFields(model)
-  const each = named.map((id) => {
-    const values = keyValues(model, id)
-    return `and(${fields.map((field, i) => `${field}.eq.${quotedValue(values[i] ?? "")}`).join(",")})`
-  })
+  const each = named.map((values) => `and(${fields.map((field, i) => `${field}.eq.${quotedValue(values[i] ?? "")}`).join(",")})`)
   return query.or(each.join(","))
 }
 
@@ -137,9 +134,16 @@ export interface RecordRoute {
   versions: boolean
 }
 
+/** Where a record's version history opens. */
+export function recordVersionsHref(model: Pick<ModelConfig, "name"> & KeyedModel, id: string): string {
+  return `${recordHref(model, id)}/versions`
+}
+
 /**
- * The record a URL names, from the path after Studio's base (`/models/Membership/acme/3/versions`).
- * Undefined when the segments after the model do not fit the model's key.
+ * The record a URL names, from the router's own pathname (`/models/Membership/acme/3/versions`),
+ * which has any basename such as `/studio` already removed. It reads the pathname rather than the
+ * route's splat param because React Router decodes `%2F` in a splat, so a key value holding a slash
+ * would split into extra segments. Undefined when the segments after the model do not fit the key.
  */
 export function recordRouteOf(model: KeyedModel, pathname: string): RecordRoute | undefined {
   const rest = pathname.split("/").slice(3).filter((segment, i, all) => segment !== "" || i < all.length - 1)

@@ -4,7 +4,7 @@ import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { EmptyState } from "../components/EmptyState.js"
 import { cn } from "../lib/utils.js"
 import { appOrigin } from "../lib/membership-url.js"
-import { exampleRecord } from "../lib/api-examples.js"
+import { exampleRecord, keyFieldExample } from "../lib/api-examples.js"
 import { keyFields } from "../lib/record-key.js"
 import { useSendAs } from "../hooks/useSendAs.js"
 import { SendAsField } from "../components/SendAsField.js"
@@ -82,7 +82,7 @@ function exampleForField(f: FieldConfig): string {
 function keyParam(model: ModelConfig, name: string): ApiParam {
   const field = model.fields.find((f) => f.name === name)
   const type = field ? widgetToApiType(field.widget) : "uuid"
-  const example = field ? exampleForField(field) : "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+  const example = keyFieldExample(model.fields, name, exampleForField)
   return { name, type, required: true, description: `Filter by ${name}`, location: "query", example: `eq.${example}` }
 }
 
