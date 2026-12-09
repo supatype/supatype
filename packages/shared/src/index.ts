@@ -20,6 +20,7 @@ export {
   type FunctionDeployEntry,
 } from "./function-deploy.js"
 export { FUNCTIONS_WORKER_DRAIN_MS, FUNCTIONS_WORKER_STOP_GRACE_SECONDS, SERVICE_ROLE_ROUTES_FILE } from "./functions-worker.js"
+export { isModelKeyColumn, type ModelKeyColumn } from "./link-columns.js"
 export { workerLoadsFile } from "./worker-files.js"
 export {
   MAX_IDENTIFIER_BYTES,
