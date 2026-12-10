@@ -4813,21 +4813,21 @@ $ supatype admin list-users
 
 Source: https://www.supatype.com/docs/mcp.html
 
-MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has three MCP servers: one for working on your project's code and schema, one for the content in a running project, and one your app's own users connect their agents to.
+MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has four MCP servers: one for working on your project's code and schema, one for the content in a running project, one for every project in your Cloud organisations, and one your app's own users connect their agents to.
 
 Pre-1.0: APIs and config may change between releases.
 
 ### Which one to use
 
-|  | Developer MCP | Project MCP | App MCP |
-| --- | --- | --- | --- |
-| For | Changing the project: schema, types, pushes, logs, docs | Working with the records in a running project | Your app's users managing their own data through their agent |
-| Runs | On your machine, started by the agent with `supatype mcp` | As a service next to your project, at `/mcp` on its API URL | As the same service, at `/mcp/v1` on its API URL. Off until you turn it on |
-| Talks over | Standard input and output | Streamable HTTP | Streamable HTTP |
-| Sign-in | None. It uses your machine and your linked project | Your Studio login, approved in the browser | The app's own sign-in, approved on a page for your app, or an API key |
-| Acts as | You, through the CLI | You, with your Studio role | The signed-in user, under your access rules |
+|  | Developer MCP | Project MCP | Platform MCP | App MCP |
+| --- | --- | --- | --- | --- |
+| For | Changing the project: schema, types, pushes, logs, docs | Working with the records in a running project | Working with the records in any of your Cloud projects, from one connector | Your app's users managing their own data through their agent |
+| Runs | On your machine, started by the agent with `supatype mcp` | As a service next to your project, at `/mcp` on its API URL | As one Supatype Cloud service, at `https://mcp.supatype.com/mcp` | As the same service, at `/mcp/v1` on its API URL. Off until you turn it on |
+| Talks over | Standard input and output | Streamable HTTP | Streamable HTTP | Streamable HTTP |
+| Sign-in | None. It uses your machine and your linked project | Your Studio login, approved in the browser | Your Cloud account, approved in the browser, or an MCP token | The app's own sign-in, approved on a page for your app, or an API key |
+| Acts as | You, through the CLI | You, with your Studio role | You, with your Studio role in each project | The signed-in user, under your access rules |
 
-Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. Turn on the [app MCP](https://www.supatype.com/docs/mcp.html#app) when the people who use your app should be able to do the same with their own data. You can add the first two together.
+Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. Use the [platform MCP](https://www.supatype.com/docs/mcp.html#platform) when the project is on Supatype Cloud and you want one connection for all of your projects. Turn on the [app MCP](https://www.supatype.com/docs/mcp.html#app) when the people who use your app should be able to do the same with their own data. You can add the first three together.
 
 ### Developer MCP
 
@@ -5348,6 +5348,149 @@ mcp: {
 - On Supatype Cloud a tool call counts as an API request for billing, and the billing page can tell app MCP calls from the Studio MCP's.
 
 Every call is logged with the person, the agent, the tool and the result, and a refused call is logged too. Agent sign-ins last 10 minutes and renew themselves, and signing out or revoking a connection stops data calls at once, because every data call checks the sign-in again. The exception is an API key: a revoked key can keep working for up to 30 seconds (see [API keys](https://www.supatype.com/docs/mcp.html#app-keys)).
+
+### Platform MCP
+
+The platform MCP is one connector for every project in your Supatype Cloud organisations. It lives at `https://mcp.supatype.com/mcp`. You sign in once with your Cloud account, choose which organisations it may use, and the agent can then list your projects and work with their content. It uses the same data tools as the [project MCP](https://www.supatype.com/docs/mcp.html#project), with a `project` argument to say which project a call is for.
+
+It is for Supatype Cloud. A self-hosted stack has no platform MCP: use the project MCP at the stack's own API URL.
+
+#### Add it to your agent
+
+Claude Code:
+
+```sh
+$ claude mcp add --transport http supatype https://mcp.supatype.com/mcp
+```
+
+Then run `/mcp` in Claude Code and choose `supatype` to sign in.
+
+Claude on the web and in the desktop app (claude.ai): open Settings, then Connectors, choose Add custom connector, and enter `https://mcp.supatype.com/mcp` as the URL. Claude opens a Supatype page in your browser to sign in and approve.
+
+Any other client that speaks MCP over Streamable HTTP can use the same URL. `supatype` is a name you choose.
+
+#### Sign-in and approval
+
+The first time the agent connects, it opens your browser at a Supatype approval page. Sign in with your Cloud account if you are not already. The page shows which app is asking and where it will send you back to. Two choices decide what the agent can reach:
+
+- **Organisations it can use.** Tick at least one. There is no "all organisations" choice, so a connection never widens to an organisation you have not seen. To add an organisation later, connect again.
+- **Read only.** Switch it on and the agent can look but not change anything. The seven write tools are not offered, and a write is refused if it is tried anyway.
+
+Choose Approve to finish. Connecting again always shows this page, even for an app you approved before, so a choice is never reused without you seeing it.
+
+The agent then holds a token for the platform MCP and nothing else. Sent to the Cloud API, to Studio or to a project's API, it is refused. The token lasts 10 minutes and renews itself. The agent never sees a project's keys or database URL, and the platform MCP never forwards your token to a project. It asks the Cloud control plane to make each call for you, in your Studio role.
+
+#### Tools
+
+Three tools work on your account. They touch no project's data.
+
+| Tool | Title | Kind | What it does |
+| --- | --- | --- | --- |
+| `list_organizations` | List organisations | Read | The organisations you chose when you connected, that you still belong to, with your role in each |
+| `list_projects` | List projects | Read | Projects with their ref, slug, region, tier and status. Pass `organisation`, an id from `list_organizations`, to list one organisation's projects |
+| `get_project` | Get a project | Read | One project by ref or slug: its region, tier, status and environments with their API URLs. Never keys or database URLs |
+
+Twelve tools work on a project's content. They are the same tools, with the same arguments, as the project MCP's, and [Tools](https://www.supatype.com/docs/mcp.html#project-tools) there describes each one.
+
+| Tool | Title | Kind |
+| --- | --- | --- |
+| `list_models` | List models | Read |
+| `describe_model` | Describe a model | Read |
+| `list_records` | List records | Read |
+| `get_record` | Get a record | Read |
+| `list_versions` | List versions | Read |
+| `create_record` | Create a record | Write |
+| `update_record` | Update a record | Write, destructive |
+| `delete_record` | Delete a record | Write, destructive |
+| `save_draft` | Save a draft | Write |
+| `publish` | Publish a record | Write |
+| `unpublish` | Unpublish a record | Write, destructive |
+| `preview_link` | Create a preview link | Write |
+
+Every tool is marked read-only or not, and the destructive ones say so, so a client can ask you before it runs one. No tool both reads and writes. There are no tools that create, pause or delete a project, or that change billing. Do those in the Cloud dashboard.
+
+A connection made read only lists the five read tools and the three account tools. A connection that can write lists all of them. An MCP token (see [Access tokens for MCP](https://www.supatype.com/docs/mcp.html#platform-tokens)) lists every tool whatever it can do, because the server cannot read its access. A write on a read-only token is still refused.
+
+#### Choosing a project and an environment
+
+Every project tool takes two arguments:
+
+- `project`, required. The project's ref or its slug, as `list_projects` returns it. A slug is unique only inside one organisation, so if the same slug matches in two organisations you chose, the call is refused and the answer lists the refs. Use one of those.
+- `environment`, optional. The environment name, such as `staging`. It defaults to `production`.
+
+Both are limited to letters, digits, dashes and underscores, up to 64 characters. The agent should call `list_projects` first, so it names a project the way the server expects.
+
+#### Your Studio role and acting modes
+
+The agent acts with your Studio role in each project, as Studio does for you. It can do what you can do on Studio's content screens, and no more. The role is looked up on every call, so removing you from an organisation, or narrowing your role on a project, stops the agent on its next call. What each role can do is the same as in [What each role can do](https://www.supatype.com/docs/mcp.html#project-roles).
+
+Because the server cannot know the project before a call names it, it does not hide tools by role. A tool your role may not use is refused when called, with an error that says why.
+
+Each call runs in an acting mode:
+
+| Call | Mode |
+| --- | --- |
+| Any call with no `elevated` argument | Studio mode, for every role |
+| `elevated: false` | Studio mode |
+| `elevated: true` | Full access. Only admins and developers may ask. Other roles get an error |
+
+This differs from the project MCP in one way. The project MCP lets an admin's or developer's read run with full access when the call does not say. The platform MCP never does, because one connection can reach many projects. An agent has to ask for full access with `elevated: true`, call by call.
+
+Studio mode skips your app's row rules, and field rules and masks still apply. Full access acts as the service role, so row rules and masks do not apply. See [Full access and Studio mode](https://www.supatype.com/docs/studio-roles.html#modes).
+
+Studio mode acts as your linked project user. If you have never signed in to that project, you have no linked user yet. Then only `elevated: true` works, and only if your role allows it. Any other call is refused with a message that asks you to sign in to the project once.
+
+#### Access tokens for MCP
+
+A client that cannot open a browser, such as a CI job, can use a token instead. In account settings, open Tokens and create a token. Choose **MCP token**, tick the organisations it may use, and choose whether it is read only, as at the approval page. A token lasts at most 90 days. Leave the expiry empty for the full 90.
+
+```sh
+$ claude mcp add --transport http supatype https://mcp.supatype.com/mcp --header "Authorization: Bearer spt_your_token"
+```
+
+An MCP token works at the platform MCP and nowhere else. It is refused by the rest of the Cloud API, and an ordinary API token is refused by the platform MCP. A token in an agent's config cannot be used to manage your account.
+
+#### Limits and usage
+
+- `list_records` returns 1 to 100 records per call, 20 if you do not say. See the [project MCP's limits](https://www.supatype.com/docs/mcp.html#project-limits) for paging.
+- Each token has a cap on tool calls in flight at once, and so does each project. Both are 8 unless the service is set otherwise. A call over a cap is refused at once, and the agent can retry.
+- There is no rate limit or monthly ceiling at launch.
+- Each call to a project tool counts as one API request for that project's organisation, billed as any API request is. A call to a staging environment counts against its project. A call that is refused before the server has found your project is not counted. The three account tools are not counted.
+
+#### Audit
+
+Every tool call is recorded with who signed in, which app made it, the tool, the project, the mode it ran in and the result. A refused call is recorded too. Calls to a project tool are also written to your organisation's audit log: the person, the app, whether it was a token or a sign-in, the environment, the kind of call, the mode and the status. Reading `list_models` or checking access is not logged there. The log holds no field values, filters or request bodies. Writes made in Studio mode or with full access also appear in the project's own Studio audit, as they do for the project MCP.
+
+#### Errors an agent may see
+
+A refusal comes back as a tool error that says what to do next. These are the ones you may see:
+
+| Message says | Why, and what to do |
+| --- | --- |
+| Connection was granted read access only | A write on a read-only connection. Connect again with Read only off |
+| Outside the organisations you chose | The project is in an organisation you did not tick, or you have left it. Connect again and choose it |
+| Nothing matches that | No such project in your organisations. Call `list_projects` |
+| That slug matches more than one project | Call again with one of the refs the message lists |
+| No Studio role in this project | Your role does not allow that. Ask a project admin for access |
+| Role cannot act with elevated access | Retry without `elevated: true` |
+| Not linked to a user of this project | Retry with `elevated: true` if your role allows it, or sign in to the project once |
+| This project is paused | See [Paused projects](https://www.supatype.com/docs/mcp.html#platform-paused) |
+| This project cannot serve requests right now | The project is starting, or is on a server version that does not support the platform MCP yet. Try again shortly |
+| Too many tool calls in flight | Retry shortly |
+| A server fault you cannot fix | Tell the person and try again later |
+
+If the token is bad, expired or revoked, the server answers 401 instead, and the client asks you to sign in again.
+
+#### Paused projects
+
+The platform MCP never wakes a paused project, and an agent's call does not count as activity that keeps a project awake. A call to a paused project is refused with "This project is paused. Resume it from the Supatype dashboard, then try again." Resume it in the dashboard, then ask the agent again.
+
+#### Revoking access
+
+- **A connection made by signing in.** In account settings, open Connections and revoke it. Its sessions end, and the agent's next call is answered 401.
+- **An MCP token.** In account settings, open Tokens and delete the token.
+- **One organisation.** Leaving an organisation, or being removed from it, takes it out of the connection on the next call. Nothing needs revoking.
+- **One project.** A project admin who removes or narrows your Studio role there stops the agent in that project on its next call.
 
 ## Deploy your frontend
 
