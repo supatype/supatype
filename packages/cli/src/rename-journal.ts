@@ -15,34 +15,29 @@
  */
 import { randomUUID } from "node:crypto"
 import { errorMessage } from "./error-message.js"
-import { isJsonObject } from "@supatype/shared"
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import type { RenameCandidate } from "./engine-client.js"
+import {
+  parseRenameJournal,
+  RENAME_JOURNAL_FILE,
+  RENAME_JOURNAL_VERSION,
+  sameRename,
+  type RenameCandidate,
+  type RenameJournal,
+  type RenameJournalEntry,
+} from "@supatype/schema-extract/rename-journal"
 import type { RenameDeclarationWriter } from "./destructive-consent.js"
 import { projectAuthor } from "./push-audit.js"
 import type { MigrationListEntry } from "./resolve-target.js"
-import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
 
-/** Where the journal lives, relative to the directory holding `supatype.config.ts`. */
-export const RENAME_JOURNAL_FILE = "supatype/renames.json"
-
-/** The journal format this CLI reads and writes. A newer one is refused, never rewritten. */
-export const RENAME_JOURNAL_VERSION = 1
-
-/** One recorded answer: `from` was renamed to `to`, said by `declared_by` at `declared_at`. */
-export interface RenameJournalEntry extends RenameCandidate {
-  id: string
-  /** `Name <email>` from git, else the OS user, marked `(OS user)`. */
-  declared_by: string
-  /** ISO 8601. */
-  declared_at: string
-}
-
-export interface RenameJournal {
-  version: typeof RENAME_JOURNAL_VERSION
-  renames: RenameJournalEntry[]
-}
+export {
+  pruneJournal,
+  RENAME_JOURNAL_FILE,
+  RENAME_JOURNAL_VERSION,
+  withRenameJournal,
+  type RenameJournal,
+  type RenameJournalEntry,
+} from "@supatype/schema-extract/rename-journal"
 
 /** A rename a database's history records as applied, with who declared it when it knows. */
 export interface AppliedRenameRecord extends RenameCandidate {
@@ -65,44 +60,7 @@ export function readRenameJournal(cwd: string): RenameJournal {
   } catch (err) {
     throw new Error(`${RENAME_JOURNAL_FILE} is not valid JSON: ${errorMessage(err)}`)
   }
-  return parseJournal(raw)
-}
-
-function parseJournal(raw: unknown): RenameJournal {
-  if (!isJsonObject(raw)) throw malformed("expected an object")
-  const { version, renames } = raw
-  if (version !== RENAME_JOURNAL_VERSION) {
-    throw new Error(
-      `${RENAME_JOURNAL_FILE} is version ${String(version)}, and this CLI reads version ` +
-        `${RENAME_JOURNAL_VERSION}. Update the CLI rather than edit the file.`,
-    )
-  }
-  if (!Array.isArray(renames)) throw malformed("`renames` must be a list")
-  return { version: RENAME_JOURNAL_VERSION, renames: renames.map(parseEntry) }
-}
-
-function parseEntry(raw: unknown, index: number): RenameJournalEntry {
-  const entry = isJsonObject(raw) ? raw : {}
-  const text = (key: string): string => {
-    const value = entry[key]
-    if (typeof value !== "string" || value === "") throw malformed(`entry ${index + 1} has no ${key}`)
-    return value
-  }
-  const kind = text("kind")
-  if (kind !== "column" && kind !== "table") throw malformed(`entry ${index + 1} has kind "${kind}"`)
-  return {
-    id: text("id"),
-    kind,
-    table: text("table"),
-    from: text("from"),
-    to: text("to"),
-    declared_by: text("declared_by"),
-    declared_at: text("declared_at"),
-  }
-}
-
-function malformed(why: string): Error {
-  return new Error(`${RENAME_JOURNAL_FILE} is malformed: ${why}.`)
+  return parseRenameJournal(raw)
 }
 
 /** Write `journal` for the project at `cwd`, through a temporary file so a reader never sees half. */
@@ -112,10 +70,6 @@ export function writeRenameJournal(cwd: string, journal: RenameJournal): void {
   const temp = `${path}.${process.pid}.tmp`
   writeFileSync(temp, `${JSON.stringify(journal, null, 2)}\n`, "utf8")
   renameSync(temp, path)
-}
-
-function sameRename(a: RenameCandidate, b: RenameCandidate): boolean {
-  return a.kind === b.kind && a.table === b.table && a.from === b.from && a.to === b.to
 }
 
 /** Record `rename` as declared by `declaredBy`, once: an entry already there is returned as it is. */
@@ -168,13 +122,6 @@ export function renameCommandHint(candidate: RenameCandidate): string {
     : `supatype rename ${candidate.table}.${candidate.from} ${candidate.table}.${candidate.to}`
 }
 
-// ─── Replay ──────────────────────────────────────────────────────────────────
-
-/** `ast` carrying the journal as its `renameJournal`, for the engine to read; `ast` itself is kept. */
-export function withRenameJournal(ast: ExtractedSchemaAstV2, journal: RenameJournal): ExtractedSchemaAstV2 {
-  return journal.renames.length === 0 ? ast : { ...ast, renameJournal: journal.renames }
-}
-
 // ─── Pruning ─────────────────────────────────────────────────────────────────
 
 /** A migration as `migrations list` reads it: only what pruning needs. */
@@ -186,16 +133,4 @@ export function appliedRenames(migrations: readonly MigrationRenames[]): RenameC
     .filter((m) => m.rolledBack !== true && (m.status ?? "applied") === "applied")
     .flatMap((m) => m.renames ?? [])
     .map(({ kind, table, from, to }) => ({ kind, table, from, to }))
-}
-
-/** `journal` without the entries `applied` records, and the entries taken out. */
-export function pruneJournal(
-  journal: RenameJournal,
-  applied: readonly RenameCandidate[],
-): { journal: RenameJournal; removed: RenameJournalEntry[] } {
-  const isApplied = (entry: RenameJournalEntry) => applied.some((a) => sameRename(a, entry))
-  return {
-    journal: { ...journal, renames: journal.renames.filter((entry) => !isApplied(entry)) },
-    removed: journal.renames.filter(isApplied),
-  }
 }

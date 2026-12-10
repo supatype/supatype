@@ -8,7 +8,7 @@ import {
 } from "node:fs"
 import { join, resolve, relative } from "node:path"
 import { gzipSync } from "node:zlib"
-import { collectSchemaSourcePaths, type SchemaSourceGraph } from "./type-extractor.js"
+import { collectSchemaSourcePaths, type SchemaSourceGraph } from "@supatype/schema-extract/type-extractor"
 import { loadConfig } from "./config.js"
 import { projectRootFromConfig, schemaPathFromProject } from "./project-config.js"
 import { projectAuthor } from "./push-audit.js"

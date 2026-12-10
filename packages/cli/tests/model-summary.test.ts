@@ -4,9 +4,9 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { isModelMap } from "@supatype/shared"
 import { manifestMaps } from "../src/model-hooks.js"
-import { manifestModels } from "../src/model-summary.js"
+import { manifestModels } from "@supatype/schema-extract/model-summary"
 import type { SupatypeProjectConfig } from "../src/project-config.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 const CONFIG: SupatypeProjectConfig = { project: { name: "t" }, database: { provider: "docker" }, server: { mode: "dev" }, app: { mode: "none" } }
 

@@ -26,11 +26,11 @@
 import { spawnSync } from "node:child_process"
 import { statSync } from "node:fs"
 import { capabilitiesCache, isJsonObject, rememberCapabilitiesSync, type CapabilitiesCache } from "@supatype/shared"
-import { astModels, objectAt } from "./ast-read.js"
+import { astModels, objectAt } from "@supatype/schema-extract/ast-read"
 import { engineBinPath } from "./engine-client.js"
 import { assertReportedEngineVersion, compareVersions, ENGINE_MIN_FOR_CLI } from "./engine-floor.js"
-import { MCP_SQL_TOOLS_ENGINE_REFUSAL, MCP_SQL_TOOLS_SERVER_REFUSAL, mcpSqlToolsNeed } from "./mcp-sql-tools.js"
-import type { EngineMcpToolAst } from "./schema-ast-v2.js"
+import { MCP_SQL_TOOLS_ENGINE_REFUSAL, MCP_SQL_TOOLS_SERVER_REFUSAL, mcpSqlToolsNeed } from "@supatype/schema-extract/mcp-sql-tools"
+import type { EngineMcpToolAst } from "@supatype/schema-extract/schema-ast-v2"
 
 /** Every feature this CLI may need, as the engine's `capabilities` names them. */
 export const OWNERSHIP_FEATURES = [

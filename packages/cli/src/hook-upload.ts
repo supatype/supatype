@@ -13,7 +13,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { join, posix, relative } from "node:path"
 
 import { ADAPTER_IMPORT, ADAPTER_NAME, FLATTENED_ADAPTER_IMPORT, flattenHookSource, type HookMap } from "@supatype/shared"
-import { declaredHooks, declaredValidators, manifestHooks } from "./model-hooks.js"
+import { declaredHandlerNames, manifestHooks } from "@supatype/schema-extract/manifest-maps"
 import type { HookFiles } from "./resolve-target.js"
 import { readWorkerFiles, relativeSpecifiers } from "./worker-module-files.js"
 
@@ -69,9 +69,8 @@ export function readHookUpload(
   ast: unknown,
   hookFiles: HookFiles,
 ): HookUpload | null {
-  const declared = [...declaredHooks(ast), ...declaredValidators(ast)]
-  if (declared.length === 0) return null
-  const names = [...new Set(declared.map((hook) => hook.function))].sort()
+  const names = declaredHandlerNames(ast)
+  if (names.length === 0) return null
   const root = relative(cwd, hooksDir) || hooksDir
   const handlers: HookHandlerUpload[] = []
   const failed: HookFailure[] = []

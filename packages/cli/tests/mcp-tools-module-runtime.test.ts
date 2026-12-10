@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { runInNewContext } from "node:vm"
 import ts from "typescript"
 import { mcpToolsModuleSource } from "../src/mcp-tools-generator.js"
-import type { ExtractedSchemaAstV2 } from "../src/schema-ast-v2.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 
 // The generated mcpTool() runs in the functions worker. It knows the caller only by asking the auth
 // server about the bearer the request carries: no header the gateway signs, and no JWT secret.

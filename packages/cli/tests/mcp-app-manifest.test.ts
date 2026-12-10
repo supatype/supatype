@@ -2,11 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { manifestMcpApp } from "../src/mcp-app-manifest.js"
+import { manifestMcpApp } from "@supatype/schema-extract/mcp-app-manifest"
 import { manifestMaps } from "../src/model-hooks.js"
 import { validateProjectConfig, type SupatypeProjectConfig } from "../src/project-config.js"
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 // The manifest's `mcp_app` key is a wire format read by the server that serves the app MCP
 // (contract section 2). Absent means off, so a project that has not turned it on carries no key.

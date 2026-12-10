@@ -7,14 +7,19 @@
  * `select` or `with` and names no word that writes. It is the cheap early refusal; the engine
  * creates the function with a read-only body and reads what it calls, which is the real check.
  */
-import type { FeatureNeed } from "./engine-ownership-gate.js"
 import type { EngineMcpToolAst } from "./schema-ast-v2.js"
 
 /** The first engine release that creates `supatype_mcp` functions from a schema's SQL tools. */
 export const ENGINE_MIN_FOR_MCP_SQL_TOOLS = "0.13.0"
 
+/** The engine feature a schema's SQL tools need, shaped as the CLI's ownership gate takes a need. */
+export interface McpSqlToolsNeed {
+  feature: "mcp_sql_tools"
+  flag: string
+}
+
 /** What a schema's SQL tools need of the engine, or nothing when it declares none. */
-export function mcpSqlToolsNeed(tools: readonly EngineMcpToolAst[] | undefined): FeatureNeed[] {
+export function mcpSqlToolsNeed(tools: readonly EngineMcpToolAst[] | undefined): McpSqlToolsNeed[] {
   if (tools === undefined || tools.length === 0) return []
   return [{ feature: "mcp_sql_tools", flag: `SQL tools (${tools.map((tool) => tool.name).join(", ")})` }]
 }

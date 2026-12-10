@@ -6,10 +6,10 @@ import { join } from "node:path"
 import { loadConfig, loadSchemaAst } from "../config.js"
 import {
   validateModelHooks,
-  manifestMaps,
   validateModelValidators,
   writeHooksModule,
 } from "../model-hooks.js"
+import { hookDeployMaps } from "@supatype/schema-extract/manifest-maps"
 import { rowCacheChangeNote } from "../model-cache.js"
 import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
 import { reloadHooksWorker } from "../hooks-worker-reload.js"
@@ -46,7 +46,7 @@ import {
 } from "../diff-output.js"
 import { printRoleAccess } from "../diff-access.js"
 import { printChannelChanges } from "../diff-channels.js"
-import { manifestMcpApp } from "../mcp-app-manifest.js"
+import { manifestMcpApp } from "@supatype/schema-extract/mcp-app-manifest"
 import { warnOnMissingConsentPage } from "../mcp-consent-probe.js"
 import { printAppMcpPush, printExposureChanges, readPushedMcpApp } from "../mcp-app-report.js"
 import { printPushWarnings } from "../engine-push-output.js"
@@ -63,7 +63,7 @@ import { pushPlatformSettings } from "../platform-settings-push.js"
 import { isHookDeployAnswer, isHookMap, isJsonObject, type HookDeployAnswer, type HookDeployBody } from "@supatype/shared"
 import { publicEnvFor } from "@supatype/types"
 import { publicValueCount, pushPublicEnv } from "../site-public-env.js"
-import type { ExtractedSchemaAstV2 } from "../schema-ast-v2.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { CREATE_FIRST_ADMIN_HINT, ensureFirstAdminUser } from "./admin.js"
 import { withAdminRoles } from "../studio-admin-roles.js"
 import { fetchAdminDocument, type EngineAdminDocument } from "../admin-document.js"
@@ -750,9 +750,9 @@ export async function prepareHooksDeploy(
   const adapter = readGeneratedAdapter(hooksDir)
   const named = upload?.handlers ?? []
   const handlers = adapter === null || named.length === 0 ? named : [...named, adapter]
-  const { hooks, validators, cache, tables, models, mcp_app } = manifestMaps(ast, config)
+  const maps = hookDeployMaps(ast, config)
   const keep = failed.length > 0 ? { keep: failed.map((hook) => hook.name) } : {}
-  return { kind: "ready", body: { handlers, map: hooks, validators, cache, tables, models, mcp_app, ...keep }, count: named.length, failed }
+  return { kind: "ready", body: { handlers, ...maps, ...keep }, count: named.length, failed }
 }
 
 /**

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { isArrayOf, isBoolean, isShape, isString, nullable, optional } from "@supatype/shared"
-import { isIdentityDependent, type AccessRuleNode } from "../src/cache-identity-scope.js"
+import { isIdentityDependent, type AccessRuleNode } from "@supatype/schema-extract/cache-identity-scope"
 import { parseJsonAs } from "./support/json.js"
 
 /**

@@ -30,7 +30,7 @@ import { askDockerSync, DOCKER_QUERY_TIMEOUT_MS, dockerHasImage } from "./docker
 // it for a lazy import and every command that generates compose would have thrown at runtime, caught
 // by the tests that run the built binary rather than the source.
 import { loadSchemaAst } from "./config.js"
-import { astModels, isNonEmptyObject, objectAt } from "./ast-read.js"
+import { astModels, isNonEmptyObject, objectAt } from "@supatype/schema-extract/ast-read"
 export { nativeMaskLibraryPresent } from "./postgres-ctl.js"
 import { runningPostgresImage } from "./postgres-image.js"
 import type { SupatypeProjectConfig } from "./project-config.js"

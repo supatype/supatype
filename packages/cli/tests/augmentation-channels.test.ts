@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { generateClientAugmentation } from "../src/augmentation-generator.js"
+import { generateClientAugmentation } from "@supatype/schema-extract/augmentation-generator"
 import { generateProjectClient } from "../src/client-generator.js"
 
 const open = { join: { kind: "authenticated" }, send: null, track: null }

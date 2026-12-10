@@ -1,5 +1,5 @@
 // Generated from TypeScript's lib directory by scripts/typescript-libs.mjs. Do not edit: the
-// CLI's build regenerates it, and the schema extractor's type checker reads these files.
+// schema extractor's build regenerates it, and the schema extractor's type checker reads these files.
 export const TYPESCRIPT_LIB_VERSION = "5.9.3"
 export const TYPESCRIPT_ROOT_LIB = "lib.es2022.d.ts"
 export const TYPESCRIPT_LIB_FILES: Readonly<Record<string, string>> = {

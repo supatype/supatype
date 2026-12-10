@@ -549,6 +549,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@supatype/schema-extract':
+        specifier: workspace:*
+        version: link:../schema-extract
       '@supatype/shared':
         specifier: workspace:*
         version: link:../shared
@@ -981,6 +984,25 @@ importers:
       typescript:
         specifier: ^5
         version: 5.9.3
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@22.19.13)(jiti@2.7.0)(jsdom@30.1.1(@noble/hashes@1.8.0))(lightningcss@1.33.0)(terser@5.49.0)(tsx@4.21.0)(yaml@2.8.2)
+
+  packages/schema-extract:
+    dependencies:
+      '@supatype/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@supatype/types':
+        specifier: workspace:*
+        version: link:../types
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+    devDependencies:
+      '@types/node':
+        specifier: ^22
+        version: 22.19.13
       vitest:
         specifier: ^4.0.18
         version: 4.0.18(@types/node@22.19.13)(jiti@2.7.0)(jsdom@30.1.1(@noble/hashes@1.8.0))(lightningcss@1.33.0)(terser@5.49.0)(tsx@4.21.0)(yaml@2.8.2)

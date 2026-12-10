@@ -24,6 +24,7 @@ const packagesDir = join(root, "packages")
 const npmPackages = [
   "types",
   "shared",
+  "schema-extract",
   "plugin-sdk",
   "client",
   "common",

@@ -17,7 +17,7 @@ import {
   schemaChannelDeclarations,
   seedUnsupportedByPinnedEngine,
 } from "../src/engine-floor.js"
-import type { ExtractedSchemaAstV2, FieldAstV2, ModelAstV2 } from "../src/schema-ast-v2.js"
+import type { ExtractedSchemaAstV2, FieldAstV2, ModelAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { errorMessage } from "../src/error-message.js"
 
 function field(overrides: Partial<FieldAstV2> = {}): FieldAstV2 {

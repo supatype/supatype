@@ -24,7 +24,7 @@
  * is nothing to check.
  */
 import { isJsonObject } from "@supatype/shared"
-import type { ExtractedSchemaAstV2, ModelAstV2 } from "./schema-ast-v2.js"
+import type { ExtractedSchemaAstV2, ModelAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 
 /** First engine release that creates the `_supatype` constraint helpers (schema-engine v0.2.0). */
 export const ENGINE_MIN_FOR_BOUNDS = "0.2.0"

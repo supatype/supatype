@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { assertSupported, probeCapabilities, schemaFeatureNeeds, serverAnswerCapabilities, type Capabilities } from "../src/engine-ownership-gate.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 // SQL tools (spec sections 4.3 and 16): the CLI side. The CLI reads the SQL, checks what it can
 // without a database, and hands the tool to the engine in the schema AST as top-level `mcp_tools`.

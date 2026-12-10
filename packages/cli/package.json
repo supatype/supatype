@@ -36,7 +36,7 @@
     }
   },
   "scripts": {
-    "build": "node ../../scripts/release-images.mjs generate && node ../../scripts/functions-worker-source.mjs generate && node ../../scripts/typescript-libs.mjs generate && node ../../scripts/llms-docs.mjs generate && tsc --project tsconfig.json && node --input-type=module -e \"import{cpSync,mkdirSync}from'node:fs';const a='dist/assets';mkdirSync(a,{recursive:true});cpSync('assets/supatype-logo-wordmark.ascii.txt',a+'/supatype-logo-wordmark.ascii.txt')\"",
+    "build": "node ../../scripts/release-images.mjs generate && node ../../scripts/functions-worker-source.mjs generate && node ../../scripts/llms-docs.mjs generate && tsc --project tsconfig.json && node --input-type=module -e \"import{cpSync,mkdirSync}from'node:fs';const a='dist/assets';mkdirSync(a,{recursive:true});cpSync('assets/supatype-logo-wordmark.ascii.txt',a+'/supatype-logo-wordmark.ascii.txt')\"",
     "dev": "tsc --project tsconfig.json --watch",
     "typecheck": "tsc --project tests/tsconfig.json --noEmit && tsc --project bin/tsconfig.json",
     "typecheck:tests": "tsc --project tests/tsconfig.json --noEmit",
@@ -46,6 +46,7 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
+    "@supatype/schema-extract": "workspace:*",
     "@supatype/shared": "workspace:*",
     "@supatype/types": "workspace:*",
     "pg": "^8.13.0",

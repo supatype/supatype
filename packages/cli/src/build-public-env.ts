@@ -15,7 +15,7 @@ import {
   publicEnvProblems,
   type PublicEnvDeclaration,
 } from "@supatype/types"
-import { objectAt } from "./ast-read.js"
+import { objectAt } from "@supatype/schema-extract/ast-read"
 import { readJsonObjectFile } from "./json-file.js"
 import { patchRouteManifest } from "./route-manifest.js"
 import type { SupatypeProjectConfig } from "./project-config.js"

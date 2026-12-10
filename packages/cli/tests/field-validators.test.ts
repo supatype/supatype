@@ -8,7 +8,7 @@ import {
   manifestValidators,
   validateModelValidators,
 } from "../src/model-hooks.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 // A per-field validator that silently never fires is the failure this feature cannot have: the
 // schema would say the field is checked and nothing would be checking it. So the tests here are

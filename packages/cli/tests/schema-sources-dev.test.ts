@@ -7,8 +7,8 @@ import { tmpdir } from "node:os"
  * A colon is a legal file name on macOS and Linux, and Windows cannot create one, so the graph is
  * stubbed: the name is what matters, and restore refuses it on every platform.
  */
-vi.mock("../src/type-extractor.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/type-extractor.js")>()),
+vi.mock("@supatype/schema-extract/type-extractor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@supatype/schema-extract/type-extractor")>()),
   collectSchemaSourcePaths: (_entry: string, root: string) => ({
     entryPoint: "schema/index.ts",
     files: [

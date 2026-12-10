@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process"
 import { error, info, plain, warn } from "../ui/messages.js"
 import { nextSteps } from "../ui/next-steps.js"
 import { isArrayOf, isNumber, isShape, isString, optional, readJson } from "@supatype/shared"
-import { objectAt } from "../ast-read.js"
+import { objectAt } from "@supatype/schema-extract/ast-read"
 import { parsePackageJson, type PackageJson } from "../package-json.js"
 import { errorMessage, responseFailureText } from "../error-message.js"
 

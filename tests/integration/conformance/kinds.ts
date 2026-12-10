@@ -27,7 +27,7 @@
  * extractor really cannot produce it, so a kind marked unreachable that later becomes reachable
  * fails rather than silently going untested.
  */
-import type { FieldKind } from "../../../packages/cli/src/schema-ast-v2.js"
+import type { FieldKind } from "../../../packages/schema-extract/src/schema-ast-v2.js"
 
 /** A kind the public type API can declare, and what it must do. */
 export interface Testable {

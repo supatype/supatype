@@ -13,7 +13,7 @@ import { join, relative } from "node:path"
 import { loadConfig, loadSchemaAst } from "../config.js"
 import { hooksPathFromProject, schemaPathFromProject } from "../project-config.js"
 import { declaredHooks, declaredValidators, ensureHooksModule, hookTableOf, hooksReport, type DeclaredValidator } from "../model-hooks.js"
-import { isAfterHookEvent, type AfterHookEvent } from "../hook-columns.js"
+import { isAfterHookEvent, type AfterHookEvent } from "@supatype/schema-extract/hook-columns"
 import { error, info, plain } from "../ui/messages.js"
 
 export function registerHooks(program: Command): void {

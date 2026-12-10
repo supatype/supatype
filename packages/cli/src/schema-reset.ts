@@ -17,7 +17,7 @@ import { enginePush, ensureEngine, type ComposeEngine } from "./engine-client.js
 import { isEnginePushResult } from "./engine-answers.js"
 import { printPushWarnings, type EnginePushResult } from "./engine-push-output.js"
 import { errorMessage } from "./error-message.js"
-import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { runSeed, seedPaths } from "./commands/seed.js"
 import { info, plain } from "./ui/messages.js"
 

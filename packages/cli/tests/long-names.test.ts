@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { generateClientAugmentation } from "../src/augmentation-generator.js"
+import { generateClientAugmentation } from "@supatype/schema-extract/augmentation-generator"
 import { generateHooksModule } from "../src/hooks-generator.js"
 import { generateProjectClient } from "../src/client-generator.js"
 import { manifestHooks, manifestValidators } from "../src/model-hooks.js"

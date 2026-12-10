@@ -14,7 +14,7 @@
  */
 import { isJsonObject } from "@supatype/shared"
 import { envReferenceName, validateHttpUrl, type EnvReference } from "./auth-providers.js"
-import { objectAt } from "./ast-read.js"
+import { objectAt } from "@supatype/schema-extract/ast-read"
 import type { SupatypeProjectConfig } from "./project-config.js"
 
 /** `services` in the project config. */

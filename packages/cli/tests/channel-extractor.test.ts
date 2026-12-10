@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { isArrayOf, isJsonObject, isShape } from "@supatype/shared"
 import { errorMessage } from "../src/error-message.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { expectShape } from "./support/json.js"
 
 /**

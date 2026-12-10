@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared corpus for the identity-dependence rule, which exists twice: here, for supatype push (packages/cli/src/cache-identity-scope.ts), and in supatype-server (internal/studiobootstrap.IsIdentityDependent) for the runtime cache-scope decision. Two implementations of one rule drift silently, a push that says 'shareable' against a runtime that says 'not', or the reverse, which is a data leak. Both sides run these cases. Add a case here when you change either.",
+  "_comment": "Shared corpus for the identity-dependence rule, which exists twice: here, for supatype push (packages/schema-extract/src/cache-identity-scope.ts), and in supatype-server (internal/studiobootstrap.IsIdentityDependent) for the runtime cache-scope decision. Two implementations of one rule drift silently, a push that says 'shareable' against a runtime that says 'not', or the reverse, which is a data leak. Both sides run these cases. Add a case here when you change either.",
   "cases": [
     { "name": "no rule at all",              "rule": null,                                                         "identityDependent": false },
     { "name": "Public",                      "rule": { "type": "public" },                                          "identityDependent": false },

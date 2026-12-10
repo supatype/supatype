@@ -1,44 +1,19 @@
 /**
  * `mcp.app` in `supatype.config.ts`: the project switch for the app MCP, the server an app's own
- * signed-in users connect their agents to (`/mcp/v1`). Off unless `enabled` is true. Which models it
- * exposes is the schema's say, in each model's `mcp` block (`ModelMeta.mcp`).
+ * signed-in users connect their agents to (`/mcp/v1`). The settings and their types are in
+ * @supatype/schema-extract, which writes the manifest from them; the checks are here.
  */
-import { isJsonObject, type ManifestMcpLimits } from "@supatype/shared"
+import { isJsonObject } from "@supatype/shared"
 import { validateHttpUrl } from "./auth-providers.js"
-import { objectAt } from "./ast-read.js"
-import { manifestLimitsOf, validateMcpAppLimits, type McpAppLimitsConfig } from "./mcp-app-limits.js"
-import type { SupatypeProjectConfig } from "./project-config.js"
+import { objectAt } from "@supatype/schema-extract/ast-read"
+import { validateMcpAppLimits } from "@supatype/schema-extract/mcp-app-limits"
 
-/** `mcp.app` in the project config. */
-export interface McpAppConfig {
-  /** The app MCP answers only when this is true. Absent or false leaves it off. */
-  enabled?: boolean
-  /** What clients and the approval page call this server. */
-  name?: string
-  /** Sent as the server's instructions on `initialize`. */
-  instructions?: string
-  /** The app's own approval page. Absent means Supatype's default page. */
-  consentUrl?: string
-  /** `false` refuses dynamic client registration, so only clients registered by hand can connect. Default true. */
-  dynamicRegistration?: boolean
-  /** Caps this project asks for, each held to the platform's ceiling. Absent keys use the platform default. */
-  limits?: McpAppLimitsConfig
-}
-
-/** `mcp` in the project config. */
-export interface McpConfig {
-  app?: McpAppConfig
-}
-
-/** What the manifest is written from: the switch on, and what `mcp.app` says of it. */
-export interface McpAppSettings {
-  enabled: true
-  name?: string
-  instructions?: string
-  consentUrl?: string
-  dynamicRegistration: boolean
-  limits?: ManifestMcpLimits
-}
+export {
+  mcpAppSettings,
+  type McpAppConfig,
+  type McpAppSettings,
+  type McpConfig,
+} from "@supatype/schema-extract/mcp-app-settings"
 
 const SECTIONS = ["app"] as const
 const SETTINGS = ["enabled", "name", "instructions", "consentUrl", "dynamicRegistration", "limits"] as const
@@ -83,17 +58,3 @@ export function validateMcpApp(cfg: Readonly<Record<string, unknown>>, filename:
   if (app !== undefined) validateApp(app, filename)
 }
 
-/** The app MCP's settings when the config turns it on, else undefined: absent means off. */
-export function mcpAppSettings(cfg: SupatypeProjectConfig): McpAppSettings | undefined {
-  const app = cfg.mcp?.app
-  if (app?.enabled !== true) return undefined
-  const limits = manifestLimitsOf(app.limits)
-  return {
-    enabled: true,
-    ...(app.name !== undefined && { name: app.name }),
-    ...(app.instructions !== undefined && { instructions: app.instructions }),
-    ...(app.consentUrl !== undefined && { consentUrl: app.consentUrl }),
-    dynamicRegistration: app.dynamicRegistration !== false,
-    ...(limits !== undefined && { limits }),
-  }
-}

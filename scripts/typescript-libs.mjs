@@ -3,16 +3,17 @@
  * The schema extractor asks TypeScript's checker what a `JSON<T>` column's `T` is, and the checker
  * needs TypeScript's lib files to know `Array`, `Record` and the rest. The CLI ships as a single
  * compiled executable, which carries the compiler's JavaScript but not those .d.ts files, so they go
- * into the CLI as a generated module: packages/cli/src/generated/typescript-libs.ts.
+ * into the schema extractor as a generated module: packages/schema-extract/src/generated/typescript-libs.ts.
+ * The CLI and Cloud's compile image both run the extractor from there.
  *
- * The root lib and every lib it references go in, read from the TypeScript the CLI depends on, so
+ * The root lib and every lib it references go in, read from the TypeScript the extractor depends on, so
  * the compiler that runs and the libs it reads are one version. Line endings are written as LF
  * whatever the checkout has, so a Windows working tree and a Linux runner generate the same file.
  *
  * Usage:
  *   node scripts/typescript-libs.mjs generate [--check]
  *
- * `generate --check` writes nothing and exits 1 when the CLI's copy is stale.
+ * `generate --check` writes nothing and exits 1 when the extractor's copy is stale.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
@@ -20,8 +21,8 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
-const CLI_DIR = join(ROOT, "packages", "cli")
-const GENERATED = join(CLI_DIR, "src", "generated", "typescript-libs.ts")
+const EXTRACT_DIR = join(ROOT, "packages", "schema-extract")
+const GENERATED = join(EXTRACT_DIR, "src", "generated", "typescript-libs.ts")
 
 /** The lib the extractor's checker loads. ES only: a schema has no use for the DOM. */
 const ROOT_LIB = "lib.es2022.d.ts"
@@ -36,9 +37,9 @@ function lf(text) {
   return text.replace(/\r\n/g, "\n")
 }
 
-/** TypeScript as the CLI resolves it: its lib directory and its version. */
+/** TypeScript as the extractor resolves it: its lib directory and its version. */
 function typescript() {
-  const require = createRequire(join(CLI_DIR, "package.json"))
+  const require = createRequire(join(EXTRACT_DIR, "package.json"))
   const pkg = require.resolve("typescript/package.json")
   return { libDir: join(dirname(pkg), "lib"), version: JSON.parse(readFileSync(pkg, "utf8")).version }
 }
@@ -59,7 +60,7 @@ function libFiles(libDir) {
 function render(version, files) {
   return [
     "// Generated from TypeScript's lib directory by scripts/typescript-libs.mjs. Do not edit: the",
-    "// CLI's build regenerates it, and the schema extractor's type checker reads these files.",
+    "// schema extractor's build regenerates it, and the schema extractor's type checker reads these files.",
     `export const TYPESCRIPT_LIB_VERSION = ${JSON.stringify(version)}`,
     `export const TYPESCRIPT_ROOT_LIB = ${JSON.stringify(ROOT_LIB)}`,
     "export const TYPESCRIPT_LIB_FILES: Readonly<Record<string, string>> = {",

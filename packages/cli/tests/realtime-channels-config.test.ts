@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { defaultScaffoldOptions, scaffold } from "../src/commands/init.js"
 import { mergeProjectConfig, validateProjectConfig, type RealtimeConfig, type SupatypeProjectConfig } from "../src/project-config.js"
 import { withPublishing, withRealtime } from "../src/model-versioning.js"
-import type { ExtractedSchemaAstV2 } from "../src/schema-ast-v2.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { projectConfig } from "./support/project-config.js"
 
 /**

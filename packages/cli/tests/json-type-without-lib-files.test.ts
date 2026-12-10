@@ -14,10 +14,10 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import ts from "typescript"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
-import { generateClientAugmentation } from "../src/augmentation-generator.js"
+import { generateClientAugmentation } from "@supatype/schema-extract/augmentation-generator"
 import { generateProjectClient } from "../src/client-generator.js"
-import { TYPESCRIPT_LIB_FILES, TYPESCRIPT_LIB_VERSION } from "../src/generated/typescript-libs.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { TYPESCRIPT_LIB_FILES, TYPESCRIPT_LIB_VERSION } from "@supatype/schema-extract/generated/typescript-libs"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 const SCHEMA = `
 import type { Default, JSON, Model, UUID } from "@supatype/types"

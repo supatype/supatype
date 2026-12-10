@@ -11,7 +11,7 @@
  * `window.__SUPATYPE_CLOUD__` when it starts.
  */
 import { AUTH_PROVIDERS } from "./auth-providers.js"
-import { objectAt } from "./ast-read.js"
+import { objectAt } from "@supatype/schema-extract/ast-read"
 
 /** A `custom:` provider's identifier, as the auth server accepts it; nothing that needs quoting. */
 const CUSTOM_PROVIDER = /^custom:[a-z0-9][a-z0-9_-]*$/

@@ -14,7 +14,7 @@ import {
   writeHooksModule,
 } from "../src/model-hooks.js"
 import type { SupatypeProjectConfig } from "../src/project-config.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { isJsonObject, isRecordOf } from "@supatype/shared"
 import { expectShape, parseJsonAs } from "./support/json.js"
 
