@@ -38,7 +38,7 @@ const FILLED = testModel({
 })
 
 describe("the key field in the layout", () => {
-  const ctx = (m: ModelConfig, isCreate: boolean) => ({ primaryKey: m.primaryKey, isCreate, keyEntered: keyIsEntered(m) })
+  const ctx = (m: ModelConfig, isCreate: boolean) => ({ keyColumns: [m.primaryKey], isCreate, keyEntered: keyIsEntered(m) })
 
   it("is a main field on create when the caller types it", () => {
     const { mainFields } = splitEditFields(TYPED.fields, ctx(TYPED, true))
@@ -85,7 +85,7 @@ function renderList(keyEditable: boolean): HTMLInputElement {
         fields={[TYPED.fields[0]!]}
         values={{ code: "GB" }}
         onChange={() => undefined}
-        primaryKey="code"
+        keyColumns={["code"]}
         currentLocale="en"
         defaultLocale="en"
         recordSyncKey="k"

@@ -64,7 +64,7 @@ describe("where the preview is opened from", () => {
         metaFields={[]}
         values={{}}
         onChange={() => {}}
-        primaryKey="id"
+        keyColumns={["id"]}
         currentLocale="en"
         defaultLocale="en"
         recordSyncKey="r1"
@@ -84,7 +84,7 @@ describe("where the preview is opened from", () => {
         metaFields={[]}
         values={{}}
         onChange={() => {}}
-        primaryKey="id"
+        keyColumns={["id"]}
         currentLocale="en"
         defaultLocale="en"
         recordSyncKey="r1"

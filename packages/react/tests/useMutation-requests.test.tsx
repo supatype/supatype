@@ -43,13 +43,21 @@ function client(): ReturnType<typeof createClient<AnyDatabase>> {
   return createClient<AnyDatabase>({ url: "http://localhost:9999", anonKey: "anon" })
 }
 
-async function mutateOnce(
+function mutateOnce(
+  operation: MutationOperation,
+  ...args: Parameters<UseMutationResult<unknown>["mutate"]>
+): Promise<Awaited<ReturnType<UseMutationResult<unknown>["mutate"]>>> {
+  return mutateTable("posts", operation, ...args)
+}
+
+async function mutateTable(
+  table: string,
   operation: MutationOperation,
   ...args: Parameters<UseMutationResult<unknown>["mutate"]>
 ): Promise<Awaited<ReturnType<UseMutationResult<unknown>["mutate"]>>> {
   const probe: { mutation: UseMutationResult<unknown> | null } = { mutation: null }
   function Probe(): null {
-    probe.mutation = useMutation<AnyDatabase>("posts", operation)
+    probe.mutation = useMutation<AnyDatabase>(table, operation)
     return null
   }
   await act(async () => {
@@ -215,5 +223,43 @@ describe("useMutation update on a model that keeps drafts", () => {
     const sent = stubDraftsServer()
     await mutateOnce("update", { title: "b" }, { filter: { id: ID }, publish: true })
     expect(sent[1]!.body).toEqual({ model_table: "posts", record_ids: [ID], data: { title: "b" }, publish: true })
+  })
+})
+
+describe("useMutation update on a drafts model with a composite key", () => {
+  const ACME_3 = { org: "acme", seat: 3 }
+
+  /** Answers as the database does: the matched keys, `save_drafts`' answer naming `record_key`, then the draft rows. */
+  function stubCompositeServer(): SentRequest[] {
+    const sent = stubFetch()
+    const answers = [[ACME_3], [{ record_key: ACME_3, version: 2, status: "draft" }], [{ ...ACME_3, role: "admin" }]]
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url)
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : null
+      sent.push({ method: init?.method ?? "GET", path: decodeURIComponent(url.pathname + url.search), body, profile: new Headers(init?.headers).get("Accept-Profile"), range: null })
+      return new Response(JSON.stringify(answers[sent.length - 1] ?? []), { status: 200, headers: { "Content-Type": "application/json" } })
+    })
+    return sent
+  }
+
+  beforeEach(() => registerDraftModels({ version: 1, tables: { memberships: { primaryKeys: ["org", "seat"] } } }))
+  afterEach(() => forgetRegisteredDraftModels())
+
+  it("names each matched record by its whole key and reads the drafts back by it", async () => {
+    const sent = stubCompositeServer()
+    const result = await mutateTable("memberships", "update", { role: "admin" }, { filter: { org: "acme" }, select: true })
+    expect(sent.map((r) => `${r.method} ${r.path}`)).toEqual([
+      "GET /rest/v1/memberships?org=eq.acme&select=org,seat",
+      "POST /rest/v1/rpc/save_drafts",
+      "GET /rest/v1/memberships?select=*&or=(and(org.eq.\"acme\",seat.eq.3))",
+    ])
+    expect(sent[1]!.body).toEqual({
+      model_table: "memberships",
+      record_ids: [{ org: "acme", seat: "3" }],
+      data: { role: "admin" },
+      publish: false,
+    })
+    expect(sent[2]!.profile).toBe("draft")
+    expect(result).toEqual({ data: [{ ...ACME_3, role: "admin" }], error: null, count: 1 })
   })
 })

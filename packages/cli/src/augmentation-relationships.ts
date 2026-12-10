@@ -15,6 +15,7 @@
  * stated, since a junction is named from the full names and only then cut.
  */
 import { keptName } from "@supatype/shared"
+import { objectAt, primaryKeyColumns } from "./ast-read.js"
 import type { AstModel } from "./augmentation-generator.js"
 
 export interface Relationship {
@@ -43,15 +44,30 @@ function targetTable(target: string, models: AstModel[], tableName: (m: AstModel
 }
 
 function declaredForeignKey(meta: FieldMeta): string | undefined {
-  const annotations = meta["annotations"]
-  if (typeof annotations !== "object" || annotations === null) return undefined
-  const declared = (annotations as { db?: { foreignKey?: unknown } }).db?.foreignKey
+  const declared = objectAt(meta, "annotations", "db")?.["foreignKey"]
   return typeof declared === "string" && declared.length > 0 ? declared : undefined
 }
 
 /** The column a `belongsTo` field occupies on its own table. */
 export function foreignKeyColumn(name: string, meta: FieldMeta): string {
   return keptName(declaredForeignKey(meta) ?? `${toSnakeCase(name)}_id`)
+}
+
+/** The link columns of a relation to a composite-key target, which the extractor settled. */
+function declaredForeignKeys(meta: FieldMeta): string[] | undefined {
+  const declared = objectAt(meta, "annotations", "db")?.["foreignKeys"]
+  return isColumnList(declared) ? declared : undefined
+}
+
+/** A non-empty list of column names. */
+function isColumnList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0 && value.every((c) => typeof c === "string")
+}
+
+/** Every column a `belongsTo` field links through, in the target's key order: one unless the key is composite. */
+export function foreignKeyColumns(name: string, meta: FieldMeta): string[] {
+  const declared = declaredForeignKeys(meta)
+  return declared === undefined ? [foreignKeyColumn(name, meta)] : declared.map((column) => keptName(column))
 }
 
 /** Every foreign key `model` holds, one per `belongsTo` field. */
@@ -63,20 +79,39 @@ export function relationshipsOf(
   return Object.entries(model.fields ?? {})
     .filter(([, meta]) => meta["kind"] === "relation" && meta["cardinality"] === "belongsTo")
     .map(([name, meta]) => ({
-      columns: [foreignKeyColumn(name, meta)],
+      columns: foreignKeyColumns(name, meta),
       isOneToOne: meta["uniqueFk"] === true,
       referencedRelation: keptName(targetTable(String(meta["target"]), models, tableName)),
-      referencedColumns: [keptName(typeof meta["references"] === "string" ? meta["references"] : "id")],
+      referencedColumns: referencedColumnsOf(meta, models),
     }))
 }
 
-/** The primary key column of the model named `name`, and the type a column referencing it holds. */
-function primaryKeyOf(name: string, models: AstModel[], tsOf: (meta: FieldMeta) => string) {
-  const model = models.find((m) => m.name === name)
-  const entry = Object.entries(model?.fields ?? {}).find(([, meta]) => meta["primaryKey"] === true)
-  return entry === undefined
-    ? { column: "id", ts: "string" }
-    : { column: entry[0], ts: tsOf({ ...entry[1], required: true }) }
+/** The target columns a link points at: its whole key when composite, else `references` or `id`. */
+function referencedColumnsOf(meta: FieldMeta, models: AstModel[]): string[] {
+  if (declaredForeignKeys(meta) !== undefined) {
+    return primaryKeysOf(String(meta["target"]), models, () => "string").map((key) => keptName(key.column))
+  }
+  return [keptName(typeof meta["references"] === "string" ? meta["references"] : "id")]
+}
+
+/** Each primary key column of the model named `name`, in declaration order, with the type a column referencing it holds. */
+function primaryKeysOf(
+  name: string,
+  models: AstModel[],
+  tsOf: (meta: FieldMeta) => string,
+): Array<{ column: string; ts: string }> {
+  const fields = models.find((m) => m.name === name)?.fields
+  // A model that marks no key is keyed by `id`, typed as text whatever an unmarked `id` field says.
+  return primaryKeyColumns(fields).map((column) => {
+    const meta = fields?.[column]
+    return { column, ts: meta?.["primaryKey"] === true ? tsOf({ ...meta, required: true }) : "string" }
+  })
+}
+
+/** The columns a junction holds for one side: `<model>_id`, or `<model>_<key>` for each field of a composite key. */
+function sideColumns(side: string, keys: Array<{ column: string; ts: string }>): Array<{ column: string; ts: string }> {
+  const base = toSnakeCase(side)
+  return keys.map((key) => ({ column: keptName(keys.length === 1 ? `${base}_id` : `${base}_${key.column}`), ts: key.ts }))
 }
 
 interface JunctionContext {
@@ -106,19 +141,22 @@ function compare(x: string, y: string): number {
 
 function junctionFor(model: AstModel, meta: FieldMeta, ctx: JunctionContext): JunctionTable {
   const { name, ends } = junctionEnds(model, meta, ctx)
-  const sides = ends.map((side) => ({
-    column: keptName(`${toSnakeCase(side)}_id`),
-    key: primaryKeyOf(side, ctx.models, ctx.tsOf),
-    table: keptName(targetTable(side, ctx.models, ctx.tableName)),
-  }))
+  const sides = ends.map((side) => {
+    const keys = primaryKeysOf(side, ctx.models, ctx.tsOf)
+    return {
+      columns: sideColumns(side, keys),
+      keys,
+      table: keptName(targetTable(side, ctx.models, ctx.tableName)),
+    }
+  })
   return {
     name,
-    columns: sides.map(({ column, key }) => ({ column, ts: key.ts })),
-    relationships: sides.map(({ column, key, table }) => ({
-      columns: [column],
+    columns: sides.flatMap(({ columns }) => columns),
+    relationships: sides.map(({ columns, keys, table }) => ({
+      columns: columns.map(({ column }) => column),
       isOneToOne: false,
       referencedRelation: table,
-      referencedColumns: [key.column],
+      referencedColumns: keys.map(({ column }) => column),
     })),
   }
 }

@@ -19,6 +19,10 @@
       "types": "./dist/model-labels.d.ts",
       "default": "./dist/model-labels.js"
     },
+    "./link-columns": {
+      "types": "./dist/link-columns.d.ts",
+      "default": "./dist/link-columns.js"
+    },
     "./mcp-app-tools": {
       "types": "./dist/mcp-app-tools.d.ts",
       "default": "./dist/mcp-app-tools.js"

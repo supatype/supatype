@@ -8,7 +8,7 @@ export interface EditFormFieldListProps {
   fields: FieldConfig[]
   values: Record<string, unknown>
   onChange: (fieldName: string, value: unknown) => void
-  primaryKey: string
+  keyColumns: readonly string[]
   currentLocale: string
   defaultLocale: string
   recordSyncKey: string
@@ -24,7 +24,7 @@ export function EditFormFieldList({
   fields,
   values,
   onChange,
-  primaryKey,
+  keyColumns,
   currentLocale,
   defaultLocale,
   recordSyncKey,
@@ -58,7 +58,7 @@ export function EditFormFieldList({
           readOnly={
             variant === "meta" ||
             fieldConfig.readOnly === true ||
-            (!keyEditable && fieldConfig.name === primaryKey)
+            (!keyEditable && keyColumns.includes(fieldConfig.name))
           }
           record={values}
           currentLocale={currentLocale}

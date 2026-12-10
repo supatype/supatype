@@ -95,6 +95,11 @@ export interface DbFieldAnnotations {
   unique?: boolean
   index?: boolean
   foreignKey?: string
+  /**
+   * Every link column of a relation to a model with a composite primary key, in the order the
+   * target declares its key. Absent for a one-field target, which `foreignKey` names.
+   */
+  foreignKeys?: string[]
   serverGenerated?: boolean
   elementType?: string
   /**

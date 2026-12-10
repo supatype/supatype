@@ -295,3 +295,83 @@ describe("graphql() answer types", () => {
     expectTypeOf(answer).resolves.toEqualTypeOf<{ data: Answer | null; error: SupatypeError | null }>()
   })
 })
+
+// ─── composite-key relations ──────────────────────────────────────────────────
+
+// The `Relationships` the CLI writes for a model that holds links to a composite-key model, copied
+// from `packages/cli/tests/fixtures/composite-relations/relationships.txt`. PostgREST pairs the
+// columns of one foreign key by position, so the typing needs no change beyond reading them as lists.
+type Membership = { org: string; seat: string; name: string }
+type Assignment = { id: string; org: string; membership_org: string; membership_seat: string; reviewer_seat: string | null }
+type Badge = { id: string; label: string }
+
+type CompositeDB = {
+  public: {
+    Tables: {
+      membership: { Row: Membership; Insert: Membership; Update: Partial<Membership>; Relationships: [] }
+      badge: { Row: Badge; Insert: Badge; Update: Partial<Badge>; Relationships: [] }
+      assignment: {
+        Row: Assignment
+        Insert: Assignment
+        Update: Partial<Assignment>
+        Relationships: [
+          {
+            columns: ["membership_org", "membership_seat"]
+            isOneToOne: false
+            referencedRelation: "membership"
+            referencedColumns: ["org", "seat"]
+          },
+          {
+            columns: ["org", "reviewer_seat"]
+            isOneToOne: false
+            referencedRelation: "membership"
+            referencedColumns: ["org", "seat"]
+          },
+        ]
+      }
+      badge_membership: {
+        Row: { badge_id: string; membership_org: string; membership_seat: string }
+        Insert: { badge_id: string; membership_org: string; membership_seat: string }
+        Update: { badge_id?: string; membership_org?: string; membership_seat?: string }
+        Relationships: [
+          { columns: ["badge_id"]; isOneToOne: false; referencedRelation: "badge"; referencedColumns: ["id"] },
+          {
+            columns: ["membership_org", "membership_seat"]
+            isOneToOne: false
+            referencedRelation: "membership"
+            referencedColumns: ["org", "seat"]
+          },
+        ]
+      }
+    }
+  }
+}
+
+const composite = createClient<CompositeDB>({ url: "http://localhost:18473", anonKey: "test" })
+
+describe("select-string inference over a composite-key relation", () => {
+  it("embeds the composite target of a to-one relation, by the hint of its first column", () => {
+    const q = composite.from("assignment").select("id, member:membership!membership_org(name)")
+    expectTypeOf<RowOf<typeof q>>().toEqualTypeOf<{ id: string; member: { name: string } | null }>()
+    const inner = composite.from("assignment").select("member:membership!membership_org!inner(seat)")
+    expectTypeOf<RowOf<typeof inner>>().toEqualTypeOf<{ member: { seat: string } }>()
+  })
+
+  it("embeds the holder of a composite key as many rows from the target's side", () => {
+    const q = composite.from("membership").select("name, assignment!membership_org(id)")
+    expectTypeOf<RowOf<typeof q>>().toEqualTypeOf<{ name: string; assignment: Array<{ id: string }> }>()
+  })
+
+  it("embeds through a junction with a composite side, directly or by naming it", () => {
+    const direct = composite.from("badge").select("membership(name)")
+    expectTypeOf<RowOf<typeof direct>>().toEqualTypeOf<{ membership: Array<{ name: string }> }>()
+    const named = composite.from("membership").select("badge_membership(badge:badge(label))")
+    expectTypeOf<RowOf<typeof named>>().toEqualTypeOf<{ badge_membership: Array<{ badge: { label: string } | null }> }>()
+  })
+
+  it("leaves a hint that names only a later column of the key without a relationship", () => {
+    // Contract Q5: the hint matches a key by its first column, so naming `membership_seat` finds none.
+    const q = composite.from("assignment").select("member:membership!membership_seat(name)")
+    expectTypeOf<RowOf<typeof q>["member"]>().toEqualTypeOf<SelectError<"'assignment' has no relationship to 'membership'">>()
+  })
+})

@@ -17,5 +17,6 @@ export {
   type ModelFieldOptions,
   type ModelFieldValidation,
   type ModelFieldWidget,
+  type ModelKeyColumn,
   type UnrecognisedModelDetailsDocument,
 } from "./model-details.js"

@@ -5,7 +5,8 @@ import {
 } from "./localized-field.js"
 
 export interface SplitEditFieldsContext {
-  primaryKey: string
+  /** Every field of the key: each is fixed once the record exists, and each is typed or filled together. */
+  keyColumns: readonly string[]
   isCreate: boolean
   /** The key is typed by the caller (see {@link keyIsEntered}), so a create form asks for it. */
   keyEntered?: boolean
@@ -24,7 +25,7 @@ export function keyIsEntered(config: { primaryKeyTyped?: boolean }): boolean {
 export function isMetadataField(field: FieldConfig, ctx: SplitEditFieldsContext): boolean {
   if (field.hidden) return false
   if (field.readOnly) return true
-  if (!ctx.isCreate && field.name === ctx.primaryKey) return true
+  if (!ctx.isCreate && ctx.keyColumns.includes(field.name)) return true
   if (field.options?.["studioTimestampDefault"] === "now") return true
   if (
     ctx.timestamps &&
@@ -48,7 +49,7 @@ export function splitEditFields(
     fields.filter((f) => {
       if (f.hidden) return false
       // A key the database fills is left off a create form. A typed key has to be entered.
-      if (ctx.isCreate && f.name === ctx.primaryKey && ctx.keyEntered !== true) return false
+      if (ctx.isCreate && ctx.keyColumns.includes(f.name) && ctx.keyEntered !== true) return false
       return true
     }),
   )

@@ -506,7 +506,18 @@ export type RelationOptions = {
 export interface RelationTarget<T> {
   readonly __relationTarget?: T
 }
-export type RelatedTo<T, TOptions extends RelationOptions = {}> = Relation<
+/**
+ * What `RelatedTo` takes: the shared relation options plus `columns`, the one thing only the model
+ * that holds the link can say.
+ */
+export type RelatedToOptions = RelationOptions & {
+  /**
+   * The columns on this model that hold the link: one per field of the target's primary key, in the
+   * order the target declares them. A column this model already declares is reused, not created.
+   */
+  columns?: readonly [string, ...string[]]
+}
+export type RelatedTo<T, TOptions extends RelatedToOptions = {}> = Relation<
   "RelatedTo",
   RelationTarget<T>
 > & {

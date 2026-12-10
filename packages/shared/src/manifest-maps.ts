@@ -63,8 +63,11 @@ export interface ManifestModelEntry {
   label?: string
   /** The Postgres table, left out when it is the model name. */
   table?: string
-  /** The key column, left out when it is `id`. */
-  primaryKey?: string
+  /**
+   * The key column, left out when it is `id`. A list of every key column, in declared order, for a
+   * model with a composite key: a reader must address a record by all of them, never by the first.
+   */
+  primaryKey?: string | string[]
   /** True when the model keeps drafts; left out otherwise. */
   drafts?: boolean
   versions?: boolean
@@ -248,12 +251,16 @@ export const isTableMap = isRecordOf(
 
 const isModelField = isShape({ name: isString, type: isString, required: optional(isBoolean) })
 
+/** A model's key: one column's name, or every column of a composite key, in declared order. */
+const isModelKey: Guard<string | string[]> = (value): value is string | string[] =>
+  isString(value) || (Array.isArray(value) && value.length > 0 && value.every(isString))
+
 /** A model map: each entry's label, table, key, drafts and versions flags and fields, each of its type. */
 export const isModelMap = isRecordOf(
   isShape({
     label: optional(isString),
     table: optional(isString),
-    primaryKey: optional(isString),
+    primaryKey: optional(isModelKey),
     drafts: optional(isBoolean),
     versions: optional(isBoolean),
     fields: optional(isArrayOf(isModelField)),

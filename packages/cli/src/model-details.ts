@@ -19,6 +19,7 @@
 import {
   isArrayOf,
   isBoolean,
+  isModelKeyColumn,
   isJsonObject,
   isNumber,
   isOneOf,
@@ -37,6 +38,7 @@ import type {
   ModelFieldDetails,
   ModelFieldOptions,
   ModelFieldValidation,
+  ModelKeyColumn,
   ModelFieldWidget,
 } from "@supatype/common"
 
@@ -68,6 +70,9 @@ const OPTION_SHAPE = {
   foreignKey: optional(isString),
   junctionTable: optional(isString),
   localKey: optional(isString),
+  keyColumns: optional(isArrayOf(isModelKeyColumn)),
+  localKeys: optional(isStringList),
+  foreignKeys: optional(isStringList),
   values: optional(isStringList),
   bucket: optional(isString),
   currency: optional(isBoolean),
@@ -140,9 +145,17 @@ function cutBlockType(raw: unknown): ModelBlockType | undefined {
   return { name, label, ...(icon !== undefined && { icon }), fields: fields.flatMap((f) => cutField(f) ?? []) }
 }
 
+/** `keyColumns` rebuilt entry by entry, so a key the engine adds to one stays out like any other. */
+function cutKeyColumns(picked: Record<string, unknown>): Record<string, unknown> {
+  const list = picked["keyColumns"]
+  if (!Array.isArray(list)) return picked
+  const cut = list.filter(isModelKeyColumn).map(({ column, references, shared }) => ({ column, references, shared }))
+  return { ...picked, keyColumns: cut }
+}
+
 function cutOptions(raw: unknown): ModelFieldOptions | undefined {
   if (!isJsonObject(raw)) return undefined
-  const scalars = pick(raw, OPTION_SHAPE)
+  const scalars = cutKeyColumns(pick(raw, OPTION_SHAPE))
   const types = Array.isArray(raw["blockTypes"]) ? raw["blockTypes"].flatMap((b) => cutBlockType(b) ?? []) : []
   if (!isScalarOptions(scalars)) return undefined
   const options: ModelFieldOptions = { ...scalars, ...(types.length > 0 && { blockTypes: types }) }

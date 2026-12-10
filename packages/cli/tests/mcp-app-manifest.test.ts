@@ -23,7 +23,7 @@ function schemaAst(body: string): ReturnType<typeof extractSchemaAstFromTypes> {
   const schemaPath = join(dir, "schema.ts")
   writeFileSync(
     schemaPath,
-    `import type { LoggedIn, Model, NaturalKey, Optional, Owner, Role, SupatypeAuthUserId, Timestamp, UUID } from "@supatype/types"\n${body}\n`,
+    `import type { LoggedIn, Model, NaturalKey, Optional, Owner, PrimaryKey, Role, SupatypeAuthUserId, Timestamp, UUID } from "@supatype/types"\n${body}\n`,
     "utf8",
   )
   return extractSchemaAstFromTypes(schemaPath, dir)
@@ -173,6 +173,15 @@ export type Tag = Model<{ slug: NaturalKey<string>; label: string }, {
     const model = modelsOf(manifestMcpApp(ast, config(ON)))[0]
     expect(model).toMatchObject({ key: ["slug"] })
     expect(model?.fields[0]).toMatchObject({ name: "slug", writable: true, required: true })
+  })
+
+  it("lists every field of a composite key, in declared order, so a record is addressed by all of them", () => {
+    const ast = schemaAst(`
+export type Membership = Model<{ org: PrimaryKey<UUID>; seat: PrimaryKey<string>; note: string }, {
+  access: { read: LoggedIn; update: Role<"editor">; delete: Role<"editor"> }
+  mcp: { description: "A membership"; expose: ["read", "update", "delete"] }
+}>`)
+    expect(modelsOf(manifestMcpApp(ast, config(ON)))[0]).toMatchObject({ key: ["org", "seat"] })
   })
 })
 

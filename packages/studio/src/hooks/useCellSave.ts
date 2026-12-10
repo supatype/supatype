@@ -3,6 +3,7 @@ import type { SupatypeClient } from "@supatype/client"
 import type { ModelConfig } from "../config.js"
 import type { RefusalInput } from "../lib/database-refusal.js"
 import { saveDrafts } from "../lib/publishing.js"
+import { recordIdOf, whereRecord, type KeyedModel } from "../lib/record-key.js"
 import type { PendingCellEdit, SaveChoice } from "../components/database/SaveChoiceDialog.js"
 
 /** What saving a data browser cell needs from the view it is in. */
@@ -11,7 +12,8 @@ export interface CellSaveDeps {
   table: string
   /** The model describing the table, when one does: its drafts decide how an edit is saved. */
   model: ModelConfig | undefined
-  pkColumn: string
+  /** The table's key columns: a row is named by all of them. */
+  rowKey: KeyedModel
   /** Report a refused write, placed on the column it names. */
   refuse: (error: RefusalInput, values: Record<string, unknown>) => void
   setRows: Dispatch<SetStateAction<Record<string, unknown>[]>>
@@ -46,13 +48,13 @@ function errorOf(err: unknown): RefusalInput {
 async function saveLive(deps: CellSaveDeps, edit: PendingCellEdit): Promise<void> {
   const data = { [edit.column]: edit.value }
   try {
-    const { error } = await deps.client.from(deps.table).update(data).eq(deps.pkColumn, edit.rowId)
+    const { error } = await whereRecord(deps.client.from(deps.table).update(data), deps.rowKey, edit.rowId)
     if (error) { deps.refuse(error, data); return }
   } catch (err) {
     deps.refuse(errorOf(err), data)
     return
   }
-  deps.setRows((prev) => prev.map((r) => (String(r[deps.pkColumn]) === edit.rowId ? { ...r, ...data } : r)))
+  deps.setRows((prev) => prev.map((r) => (recordIdOf(deps.rowKey, r) === edit.rowId ? { ...r, ...data } : r)))
 }
 
 /** Save the edit as a draft of its record, published too when chosen: whether it went in. */

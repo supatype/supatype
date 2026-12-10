@@ -1,10 +1,13 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react"
+import React, { useState, useEffect, useCallback, useContext, useMemo } from "react"
 import { Header } from "../components/Header.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
 import { defaultFirstLocales, getLocalizedFieldValue } from "../lib/localized-field.js"
 import { isJsonObject } from "../lib/json.js"
+import { keyFields, recordHref, recordIdOf, whereRecord } from "../lib/record-key.js"
+import { withLinkLabels } from "../lib/relation-link.js"
+import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import type { ModelConfig, FieldConfig } from "../config.js"
 import {
   cellAccess,
@@ -33,7 +36,7 @@ import { RefreshControls } from "../components/RefreshControls.js"
 import { useListFreshness, type ListFreshness } from "../hooks/useListFreshness.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
 import { isPossiblyWithheld } from "../lib/field-access-layout.js"
-import { listOrder, modelKeyColumns, withOrder, type ListOrder } from "../lib/list-order.js"
+import { listOrder, withOrder, type ListOrder } from "../lib/list-order.js"
 import { cn } from "../lib/utils.js"
 
 interface ListViewProps {
@@ -74,8 +77,13 @@ function useSearchable(model: ModelConfig): ReturnType<typeof searchColumns> {
   )
 }
 
+const NO_MODELS: readonly ModelConfig[] = []
+
 function useListRows(model: ModelConfig, query: ListQuery, searchable: ReturnType<typeof searchColumns>): ListRows {
   const client = useAdminClient()
+  // Not `useAdminConfig`, which refuses to run without a provider: a list with no config has no
+  // composite relation to label, and reads as it always did.
+  const models = useContext(AdminConfigContext)?.models ?? NO_MODELS
   const [rows, setRows] = useState<Record<string, unknown>[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -89,16 +97,20 @@ function useListRows(model: ModelConfig, query: ListQuery, searchable: ReturnTyp
       // Every search field, on the server: it searched only the first.
       if (search && searchable.length > 0) read = read.or(anyFieldContains(searchable, search))
       // Never unordered: the chosen or default column, then the key, so a page reads the same twice.
-      read = withOrder(read, listOrder(sort ? [sort] : [], model.defaultSort, modelKeyColumns(model)))
+      read = withOrder(read, listOrder(sort ? [sort] : [], model.defaultSort, keyFields(model)))
       const result = await read.range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
       if (result.error) setError(result.error.message)
-      else { setRows((result.data ?? []).filter(isJsonObject)); setMaskedColumns((result.meta?.maskedFields ?? []).map((m) => m.column)) }
+      else {
+        // A relation to a composite-key model has no column of its own: its cell reads the target's label.
+        setRows(await withLinkLabels(client, models, model, (result.data ?? []).filter(isJsonObject)))
+        setMaskedColumns((result.meta?.maskedFields ?? []).map((m) => m.column))
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load data")
     } finally {
       setLoading(false)
     }
-  }, [client, model, searchable, search, sort, page])
+  }, [client, models, model, searchable, search, sort, page])
 
   return { rows, loading, error, maskedColumns, fetchData }
 }
@@ -140,7 +152,7 @@ interface RowSelection {
   toggleAll: () => void
 }
 
-function useRowSelection(rows: Record<string, unknown>[], primaryKey: string): RowSelection {
+function useRowSelection(rows: Record<string, unknown>[], model: ModelConfig): RowSelection {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const toggle = (id: string): void => {
     setSelected((prev) => {
@@ -151,7 +163,7 @@ function useRowSelection(rows: Record<string, unknown>[], primaryKey: string): R
     })
   }
   const toggleAll = (): void => {
-    setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((r) => String(r[primaryKey]))))
+    setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((r) => recordIdOf(model, r))))
   }
   return { selected, setSelected, toggle, toggleAll }
 }
@@ -188,7 +200,7 @@ export function ListView({ model, onNavigate }: ListViewProps): React.ReactEleme
   const searchable = useSearchable(model)
   const list = useListRows(model, query, searchable)
   const freshness = useListFreshness(list.fetchData, { viewKey: `list.${model.name}` })
-  const selection = useRowSelection(list.rows, model.primaryKey)
+  const selection = useRowSelection(list.rows, model)
   const bulkDelete = useBulkDelete(model, selection, freshness)
 
   return (
@@ -325,7 +337,7 @@ function ListTable({ model, list, view }: { model: ModelConfig; list: ListRows; 
         <NoticeRow span={span}>No {model.labelPlural.toLowerCase()} found.</NoticeRow>
       ) : (
         list.rows.map((row) => {
-          const id = String(row[model.primaryKey])
+          const id = recordIdOf(model, row)
           return <ListRow key={id} record={{ id, row, state: recordStates.get(id) }} table={{ model, columns, access }} view={view} />
         })
       )}
@@ -361,7 +373,7 @@ function ListRow({ record, table, view }: {
   const { id } = record
   const { model, columns } = table
   const { selection } = view
-  const open = (): void => { view.onNavigate(`/models/${model.name}/${id}`) }
+  const open = (): void => { view.onNavigate(recordHref(model, id)) }
   return (
     <tr
       tabIndex={0}
@@ -441,7 +453,7 @@ async function deleteRows(
 ): Promise<Map<string, string>> {
   const refused = new Map<string, string>()
   for (const id of ids) {
-    const { error } = await client.from(model.tableName).delete().eq(model.primaryKey, id)
+    const { error } = await whereRecord(client.from(model.tableName).delete(), model, id)
     if (error) refused.set(id, error.message)
   }
   return refused

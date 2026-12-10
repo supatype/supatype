@@ -12,6 +12,8 @@ import { stringOption } from "./field-options.js"
 import type { WidgetProps } from "./FieldWidget.js"
 import type { ModelConfig } from "../config.js"
 import { containsPattern } from "../lib/postgrest-search.js"
+import { idLabel, keyFields, recordIdOf, type KeyedModel } from "../lib/record-key.js"
+import { anyRecordParams, recordParams, sharedFilters } from "../lib/relation-link.js"
 import type { SupatypeClient } from "@supatype/client"
 import {
   fetchAuthUserById,
@@ -28,6 +30,8 @@ import {
 
 interface RelationOption {
   id: string
+  /** The id as a person reads it: the key value, or `acme / 3` for a composite key. */
+  reference: string
   label: string
   sublabel?: string
   initials: string
@@ -48,12 +52,12 @@ function truncateId(id: string): string {
   return id.length > 12 ? `${id.slice(0, 8)}…` : id
 }
 
-/** The REST address of `table`, every column, with `params` as its query. */
-function restUrl(client: SupatypeClient, table: string, params: Record<string, string>): URL {
-  const url = new URL(`${client.url}/rest/v1/${table}`)
-  url.searchParams.set("select", "*")
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
-  return url
+/**
+ * The REST address of `table`, every column, with `params` as its query. Built as text, because
+ * `client.url` is a path on the page's own origin in Cloud, which `new URL` refuses without a base.
+ */
+function restUrl(client: SupatypeClient, table: string, params: Record<string, string>): string {
+  return `${client.url}/rest/v1/${table}?${new URLSearchParams({ select: "*", ...params }).toString()}`
 }
 
 async function postgrestQuery(
@@ -72,7 +76,7 @@ async function postgrestQuery(
     ...(schema ? { "Accept-Profile": schema } : {}),
   }
   try {
-    const res = await fetch(url.toString(), { headers, credentials: "include" })
+    const res = await fetch(url, { headers, credentials: "include" })
     if (!res.ok) {
       const err = await readJsonObject(res)
       return { data: [], error: { message: bodyMessage(err) ?? `HTTP ${res.status}` } }
@@ -84,10 +88,14 @@ async function postgrestQuery(
   }
 }
 
-function rowToOption(row: Record<string, unknown>, displayField: string): RelationOption {
-  const id = String(row["id"] ?? row[Object.keys(row)[0]!] ?? "")
-  const label = String(row[displayField] ?? row["name"] ?? row["title"] ?? row["email"] ?? id)
-  return { id, label, initials: initialsFromLabel(label) }
+/** The key of a table no model describes, which Studio has always assumed is `id`. */
+const UNMODELLED_KEY: KeyedModel = { primaryKey: "id" }
+
+function rowToOption(row: Record<string, unknown>, displayField: string, key: KeyedModel | undefined): RelationOption {
+  const id = key === undefined ? String(row["id"] ?? row[Object.keys(row)[0]!] ?? "") : recordIdOf(key, row)
+  const reference = key === undefined ? id : idLabel(key, id)
+  const label = String(row[displayField] ?? row["name"] ?? row["title"] ?? row["email"] ?? reference)
+  return { id, reference, label, initials: initialsFromLabel(label) }
 }
 
 // ─── Options, a page at a time ───────────────────────────────────────────────
@@ -103,7 +111,7 @@ interface OptionPage {
 
 function authUserOption(user: AuthUserSummary): RelationOption {
   const display = relationDisplayFromAuthUser(user)
-  return { id: user.id, label: display.label, initials: display.initials, ...(display.sublabel !== undefined && { sublabel: display.sublabel }) }
+  return { id: user.id, reference: user.id, label: display.label, initials: display.initials, ...(display.sublabel !== undefined && { sublabel: display.sublabel }) }
 }
 
 function optionDisplay(opt: RelationOption): RelationDisplay {
@@ -117,23 +125,33 @@ async function authUserOptions(client: SupatypeClient, term: string, page: numbe
 }
 
 /**
- * The column a picker pages a table in order of, so an offset means the same rows on every request:
- * the primary key of the model the table belongs to. A table no model describes has no key Studio
- * knows, so it pages by `ctid`, the row's physical position. That holds while the rows stay put:
+ * The order a picker pages a table in, so an offset means the same rows on every request: every
+ * field of the primary key of the model the table belongs to, in declared order. A table no model
+ * describes has no key Studio knows, so it pages by `ctid`, the row's physical position. That holds while the rows stay put:
  * an update or a vacuum can move a row, so a picker open across such a change may show one twice or
  * miss one, which is the most a table without a known key allows. It is still better than no order,
  * where Postgres may answer any rows for any offset.
  */
-function recordOrderKey(models: readonly ModelConfig[], table: string): string {
-  return models.find((m) => m.tableName === table || m.name === table)?.primaryKey ?? "ctid"
+function recordOrder(model: ModelConfig | undefined): string {
+  return (model === undefined ? ["ctid"] : keyFields(model)).map((column) => `${column}.asc`).join(",")
 }
 
-/** Where the picker reads its records: the table, its schema, the column it shows, and its order. */
+/** The model a relation's target table belongs to, if any. */
+function modelOfTable(models: readonly ModelConfig[], table: string): ModelConfig | undefined {
+  return models.find((m) => m.tableName === table || m.name === table)
+}
+
+/**
+ * Where the picker reads its records: the table, its schema, the column it shows, its order, the
+ * model's key (none for a table no model describes) and the filters a shared column puts on it.
+ */
 interface RecordSource {
   table: string
   schema: string | undefined
   displayField: string
-  orderKey: string
+  order: string
+  key: KeyedModel | undefined
+  filters: Record<string, string>
 }
 
 /** Rows of `source.table` whose display field holds `term`; a full page means there may be more. */
@@ -141,12 +159,13 @@ async function recordOptions(client: SupatypeClient, source: RecordSource, term:
   const params: Record<string, string> = {
     limit: String(RELATION_PAGE_SIZE),
     offset: String(page * RELATION_PAGE_SIZE),
-    order: `${source.orderKey}.asc`,
+    order: source.order,
+    ...source.filters,
   }
   if (term) params[source.displayField] = `ilike.${containsPattern(term)}`
   const result = await postgrestQuery(client, source.table, source.schema, params)
   if (result.error) return { items: [], more: false }
-  const items = result.data.map((row) => rowToOption(row, source.displayField))
+  const items = result.data.map((row) => rowToOption(row, source.displayField, source.key))
   return { items, more: items.length === RELATION_PAGE_SIZE }
 }
 
@@ -229,8 +248,7 @@ function useRelatedRecord(target: string, recordId: string, model: ModelConfig |
     setLoading(true)
     setError(null)
     setRecord(null)
-    const pk = model?.primaryKey ?? "id"
-    postgrestQuery(client, table, schema, { [pk]: `eq.${recordId}`, limit: "1" })
+    postgrestQuery(client, table, schema, { ...recordParams(model ?? UNMODELLED_KEY, recordId), limit: "1" })
       .then((r) => {
         if (r.error) setError(r.error.message)
         else setRecord(r.data[0] ?? null)
@@ -334,7 +352,7 @@ function RelationOptionRow({
         <span id={labelId} className={ELLIPSIS}>{opt.label}</span>
         {opt.sublabel && <span className={cn(ELLIPSIS, "text-[0.72rem] text-muted-foreground")}>{opt.sublabel}</span>}
       </span>
-      {!isAuthUser && <span className="shrink-0 font-mono text-[0.7rem] text-muted-foreground">{truncateId(opt.id)}</span>}
+      {!isAuthUser && <span className="shrink-0 font-mono text-[0.7rem] text-muted-foreground">{truncateId(opt.reference)}</span>}
       {selected && <span className="shrink-0 text-primary"><IconCheck /></span>}
     </ListButton>
   )
@@ -345,22 +363,26 @@ function RelationOptionRow({
 /** Where a relation field's records come from, and how the picker searches and labels them. */
 interface RelationTarget {
   rawTarget: string
+  /** The target's key, for naming a record that has no label yet. */
+  key: KeyedModel
   isAuthUser: boolean
   source: RecordSource
   isMulti: boolean
   searchPlaceholder: string
 }
 
-function useRelationTarget(config: WidgetProps["config"]): RelationTarget {
+function useRelationTarget(config: WidgetProps["config"], record: WidgetProps["record"]): RelationTarget {
   const rawTarget = stringOption(config, "target") ?? ""
   const isAuthUser = inferAuthUserRelation(rawTarget, config.name, config.label)
   const { table, schema } = resolveTarget(rawTarget, isAuthUser)
-  const orderKey = recordOrderKey(useAdminConfig().models, table)
+  const model = modelOfTable(useAdminConfig().models, table)
   const displayField = stringOption(config, "displayField") ?? (isAuthUser ? "email" : "name")
+  const key = model ?? UNMODELLED_KEY
   return {
     rawTarget,
+    key,
     isAuthUser,
-    source: { table, schema, displayField, orderKey },
+    source: { table, schema, displayField, order: recordOrder(model), key: model, filters: sharedFilters(config, record) },
     isMulti: config.widget === "multirelation",
     searchPlaceholder: isAuthUser ? "Search by email or name…" : `Search ${config.label.toLowerCase()}…`,
   }
@@ -386,11 +408,11 @@ function useRelationDisplays(): RelationDisplays & { setResolvingIds: React.Disp
 async function resolveDisplays(client: SupatypeClient, target: RelationTarget, ids: string[]): Promise<Record<string, RelationDisplay>> {
   if (target.isAuthUser) return Object.fromEntries(await fetchAuthUsersByIds(client, ids))
   if (!target.source.table) return {}
-  const result = await postgrestQuery(client, target.source.table, target.source.schema, { id: `in.(${ids.join(",")})` })
+  const result = await postgrestQuery(client, target.source.table, target.source.schema, anyRecordParams(target.key, ids))
   if (result.error || !result.data) return {}
   const entries: Record<string, RelationDisplay> = {}
   result.data.forEach((row) => {
-    const opt = rowToOption(row, target.source.displayField)
+    const opt = rowToOption(row, target.source.displayField, target.source.key)
     entries[opt.id] = { label: opt.label, initials: opt.initials }
   })
   return entries
@@ -434,6 +456,7 @@ function useRelationOptions(target: RelationTarget, search: { open: boolean; ter
   const [optionsAt, setOptionsAt] = useState({ page: 0, more: false })
   const [loading, setLoading] = useState(false)
   const { isAuthUser, source } = target
+  const filterText = JSON.stringify(source.filters)
 
   /** Page `page` of the options matching `term`: the first replaces the list, later ones extend it. */
   const fetchOptions = useCallback(async (term: string, page: number) => {
@@ -448,7 +471,7 @@ function useRelationOptions(target: RelationTarget, search: { open: boolean; ter
     } finally {
       setLoading(false)
     }
-  }, [client, source.table, source.schema, source.displayField, source.orderKey, isAuthUser, mergeDisplay])
+  }, [client, source.table, source.schema, source.displayField, source.order, filterText, isAuthUser, mergeDisplay])
 
   useEffect(() => {
     if (!search.open) return
@@ -720,7 +743,7 @@ function useSelection(props: WidgetProps, target: RelationTarget, ctx: { picker:
     displayFor: (id) => {
       if (displays.displayMap[id]) return displays.displayMap[id]!
       if (displays.resolvingIds.has(id)) return { label: "Loading…", initials: "…" }
-      return { label: target.isAuthUser ? "Unknown user" : truncateId(id), initials: "?" }
+      return { label: target.isAuthUser ? "Unknown user" : truncateId(idLabel(target.key, id)), initials: "?" }
     },
     resolving: displays.resolvingIds,
   }
@@ -728,7 +751,7 @@ function useSelection(props: WidgetProps, target: RelationTarget, ctx: { picker:
 
 export function RelationWidget(props: WidgetProps): React.ReactElement {
   const { config, readOnly } = props
-  const target = useRelationTarget(config)
+  const target = useRelationTarget(config, props.record)
   const picker = usePicker(readOnly)
   const displays = useRelationDisplays()
   const list = useRelationOptions(target, { open: picker.open, term: picker.term }, displays.mergeDisplay)

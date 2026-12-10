@@ -1,5 +1,5 @@
 import {
-  foreignKeyColumn,
+  foreignKeyColumns,
   junctionTablesOf,
   relationshipsOf,
   renderRelationships,
@@ -200,9 +200,9 @@ function modelLines(model: AstModel, models: AstModel[]): string[] {
   const fields = columnFieldsOf(model)
   return [
     `    ${quoteKey(resolveTableName(model))}: {`,
-    `      Row: ${indent(generateRowType(fields), 6)}`,
-    `      Insert: ${indent(generateInsertType(fieldsWithCallerDefaults({ ...model, fields })), 6)}`,
-    `      Update: ${indent(generateUpdateType(fields), 6)}`,
+    `      Row: ${indent(generateRowType(fields, models), 6)}`,
+    `      Insert: ${indent(generateInsertType(fieldsWithCallerDefaults({ ...model, fields }), models), 6)}`,
+    `      Update: ${indent(generateUpdateType(fields, models), 6)}`,
     // Where `update` saves drafts and takes `{ publish: true }`.
     ...(keepsDrafts(model) ? ["      Drafts: true"] : []),
     `      ${renderRelationships(relationshipsOf(model, models, statedTableName), 6)}`,
@@ -245,44 +245,61 @@ function indent(source: string, spaces: number): string {
  * one that does, and the two generated files disagreed about the same field. `hasMany`, `hasOne` and
  * `manyToMany` keep their key on the other table, so there is nothing here to describe.
  */
-function resolveColumn(
+function resolveColumns(
   name: string,
   meta: Record<string, unknown>,
-): { column: string; ts: string } | null {
-  const column = columnNameOf(name, meta)
-  if (column === null) return null
-  if (meta["kind"] !== "relation") return { column, ts: toTsType(meta) }
+  models: AstModel[],
+): Array<{ column: string; ts: string }> {
+  if (meta["kind"] !== "relation") return [{ column: name, ts: toTsType(meta) }]
+  if (meta["cardinality"] !== "belongsTo") return []
+  const columns = foreignKeyColumns(name, meta)
+  if (columns.length === 1) {
+    // Nullable unless the relation asked for `NOT NULL`, which is the engine's rule. A fix that made
+    // every foreign key non-nullable would be wrong in the other direction just as often.
+    return [{ column: columns[0] ?? "", ts: meta["required"] === true ? "string" : "string | null" }]
+  }
+  return columns.map((column, i) => ({ column, ts: linkColumnType(meta, models, i) }))
+}
 
-  // Nullable unless the relation asked for `NOT NULL`, which is the engine's rule. A fix that made
-  // every foreign key non-nullable would be wrong in the other direction just as often.
-  return { column, ts: meta["required"] === true ? "string" : "string | null" }
+/** The type of the `index`th link column of a composite relation: its target key field's, null unless required. */
+function linkColumnType(meta: Record<string, unknown>, models: AstModel[], index: number): string {
+  const target = models.find((m) => m.name === meta["target"])
+  const keys = Object.values(target?.fields ?? {}).filter((field) => field["primaryKey"] === true)
+  const key = keys[index]
+  const required = meta["required"] === true
+  return key === undefined ? (required ? "string" : "string | null") : toTsType({ ...key, required })
 }
 
 /**
- * The name of the column field `name` occupies on its own table, or null when it occupies none: the
- * name half of {@link resolveColumn}, for anything that must name the same columns the Row type does.
+ * The names of the columns field `name` occupies on its own table, none when it occupies none: the
+ * name half of {@link resolveColumns}, for anything that must name the same columns the Row type does.
+ * A relation to a composite-key model links through one column per key field.
  */
-export function columnNameOf(name: string, meta: Record<string, unknown>): string | null {
-  if (meta["kind"] !== "relation") return name
-  return meta["cardinality"] === "belongsTo" ? foreignKeyColumn(name, meta) : null
+export function columnNamesOf(name: string, meta: Record<string, unknown>): string[] {
+  if (meta["kind"] !== "relation") return [name]
+  return meta["cardinality"] === "belongsTo" ? foreignKeyColumns(name, meta) : []
 }
 
-/** Declared fields as the columns they become, dropping the ones that are not columns here. */
-function columnsOf(
-  fields: Record<string, Record<string, unknown>>,
-): Array<{ column: string; ts: string; meta: Record<string, unknown> }> {
-  return Object.entries(fields)
-    .map(([name, meta]) => {
-      const resolved = resolveColumn(name, meta)
-      return resolved === null ? null : { ...resolved, meta }
-    })
-    .filter((entry): entry is { column: string; ts: string; meta: Record<string, unknown> } =>
-      entry !== null,
-    )
+type ColumnEntry = { column: string; ts: string; meta: Record<string, unknown> }
+
+/**
+ * Declared fields as the columns they become, dropping the ones that are not columns here. A link
+ * column another field declares, or an earlier relation already produced, is that field's to emit.
+ */
+function columnsOf(fields: Record<string, Record<string, unknown>>, models: AstModel[]): ColumnEntry[] {
+  const emitted = new Set(
+    Object.entries(fields).filter(([, meta]) => meta["kind"] !== "relation").map(([name]) => name),
+  )
+  return Object.entries(fields).flatMap(([name, meta]) => {
+    const columns = resolveColumns(name, meta, models)
+    const owned = columns.length > 1 ? columns.filter(({ column }) => !emitted.has(column)) : columns
+    for (const { column } of owned) emitted.add(column)
+    return owned.map((resolved) => ({ ...resolved, meta }))
+  })
 }
 
-export function generateRowType(fields: Record<string, Record<string, unknown>>): string {
-  const columns = columnsOf(fields)
+export function generateRowType(fields: Record<string, Record<string, unknown>>, models: AstModel[] = []): string {
+  const columns = columnsOf(fields, models)
   if (columns.length === 0) return "Record<string, unknown>"
   const body = columns.map(({ column, ts }) => `  ${quoteKey(column)}: ${ts}`).join("\n")
   return `{\n${body}\n}`
@@ -327,8 +344,8 @@ function neverWritten(meta: Record<string, unknown>): boolean {
   return meta["generated"] !== undefined || meta["identity"] === "always"
 }
 
-export function generateInsertType(fields: Record<string, Record<string, unknown>>): string {
-  const columns = columnsOf(fields)
+export function generateInsertType(fields: Record<string, Record<string, unknown>>, models: AstModel[] = []): string {
+  const columns = columnsOf(fields, models)
   if (columns.length === 0) return "Record<string, unknown>"
   const body = columns
     .map(({ column, ts, meta }) => {
@@ -340,8 +357,8 @@ export function generateInsertType(fields: Record<string, Record<string, unknown
   return `{\n${body}\n}`
 }
 
-export function generateUpdateType(fields: Record<string, Record<string, unknown>>): string {
-  const columns = columnsOf(fields)
+export function generateUpdateType(fields: Record<string, Record<string, unknown>>, models: AstModel[] = []): string {
+  const columns = columnsOf(fields, models)
   if (columns.length === 0) return "Record<string, unknown>"
   const body = columns
     .map(({ column, ts, meta }) =>

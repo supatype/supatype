@@ -75,3 +75,67 @@ describe("a has-many field on the edit form", () => {
     expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Add…")).toBe(false)
   })
 })
+
+// ─── keys that are not `id`, and a back pointer through several columns ──────────────────────────
+
+const MEMBERS_FIELD = testField({
+  name: "assignments",
+  label: "Assignments",
+  widget: "multirelation",
+  options: { target: "assignment", cardinality: "hasMany" },
+})
+const MEMBERSHIP = testModel({
+  name: "Membership",
+  tableName: "membership",
+  primaryKey: "org",
+  primaryKeyColumns: ["org", "seat"],
+  fields: [testField({ name: "org" }), testField({ name: "seat" }), MEMBERS_FIELD],
+})
+const ASSIGNMENT = testModel({
+  name: "Assignment",
+  tableName: "assignment",
+  primaryKey: "ref",
+  fields: [
+    testField({ name: "title" }),
+    testField({
+      name: "membership",
+      widget: "relation",
+      options: {
+        target: "membership",
+        cardinality: "belongsTo",
+        keyColumns: [
+          { column: "org", references: "org", shared: true },
+          { column: "membership_seat", references: "seat", shared: false },
+        ],
+      },
+    }),
+  ],
+})
+
+describe("a has-many field over a composite-key owner", () => {
+  it("filters the child rows by every pair of the back pointer and reads them by the child's key", async () => {
+    const urls: URL[] = []
+    vi.stubGlobal("fetch", async (raw: string) => {
+      const url = new URL(raw)
+      urls.push(url)
+      if (url.searchParams.get("org") === "eq.o1" && url.searchParams.get("membership_seat") === "eq.3") {
+        return Response.json([{ ref: "r1" }])
+      }
+      return Response.json([{ ref: "r1", title: "Review" }])
+    })
+    const { container } = await mount(
+      <MemoryRouter>
+        <AdminConfigContext.Provider value={testConfig({ models: [MEMBERSHIP, ASSIGNMENT] })}>
+          <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })}>
+            <FieldWidget config={MEMBERS_FIELD} value={undefined} onChange={() => undefined} readOnly={false} record={{ org: "o1", seat: "3" }} />
+          </AdminClientContext.Provider>
+        </AdminConfigContext.Provider>
+      </MemoryRouter>,
+    )
+    await settle()
+    const related = urls.find((u) => u.searchParams.get("select") === "ref")
+    expect(related?.searchParams.get("org")).toBe("eq.o1")
+    expect(related?.searchParams.get("membership_seat")).toBe("eq.3")
+    expect(container.textContent).toContain("Review")
+  })
+})
