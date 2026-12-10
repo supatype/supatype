@@ -350,6 +350,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         isCreate={isCreate}
         keyEntered={keyEntered}
         {...(Object.keys(fieldErrors).length > 0 && { fieldErrors })}
+        draftLinks={model.versions?.drafts === true}
         {...(!isCreate && canWrite && {
           onDuplicate: () => { void handleDuplicate() },
           // Two layers: the table-level verdict withdraws the control where it is settled, and

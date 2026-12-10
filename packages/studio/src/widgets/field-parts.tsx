@@ -17,9 +17,9 @@ export function CharCount({ length, max }: { length: number; max: number }): Rea
   )
 }
 
-/** A line under a field saying what its value means. */
-export function FieldHint({ children }: { children: React.ReactNode }): React.ReactElement {
-  return <p className="mt-1 text-xs text-muted-foreground">{children}</p>
+/** A line under a field saying what its value means. `id` is what the field's `aria-describedby` names. */
+export function FieldHint({ id, children }: { id?: string; children: React.ReactNode }): React.ReactElement {
+  return <p className="mt-1 text-xs text-muted-foreground" {...(id !== undefined && { id })}>{children}</p>
 }
 
 /** Why a field's value was refused, under it, announced as it appears. `id` is what the input names. */

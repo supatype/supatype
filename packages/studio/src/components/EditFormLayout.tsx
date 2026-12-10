@@ -29,6 +29,8 @@ export interface EditFormLayoutProps {
   publishing?: React.ReactNode
   /** Per-field messages from the last refused save, keyed by column. */
   fieldErrors?: Record<string, string>
+  /** The model keeps drafts: many-to-many fields say their links are saved at once. */
+  draftLinks?: boolean
   className?: string
 }
 
@@ -52,8 +54,9 @@ export function EditFormLayout({
   previewAction,
   publishing,
   fieldErrors,
+  draftLinks,
   className,
-}: EditFormLayoutProps): React.ReactElement {
+}:EditFormLayoutProps): React.ReactElement {
   const showSidebar = true
 
   return (
@@ -77,6 +80,7 @@ export function EditFormLayout({
             slugFollowSource={slugFollowSource}
             keyEditable={isCreate === true && keyEntered === true}
             {...(fieldErrors !== undefined && { fieldErrors })}
+            {...(draftLinks !== undefined && { draftLinks })}
           />
         </form>
       </div>

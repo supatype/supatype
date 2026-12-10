@@ -26,7 +26,11 @@ import { widgetFor } from "../lib/widget-input.js"
 import { WithheldValue } from "../components/WithheldValue.js"
 import { IconLanguages } from "../components/icons.js"
 import { cn } from "../lib/utils.js"
-import { FieldError } from "./field-parts.js"
+import { FieldError, FieldHint } from "./field-parts.js"
+import { isManyToMany } from "../lib/junction-links.js"
+
+/** Under a many-to-many field of a model with drafts, where only the record's own fields wait for publish. */
+const DRAFT_LINKS_NOTE = "Links are saved straight away. They do not wait for publish."
 
 export interface WidgetProps {
   config: FieldConfig
@@ -56,6 +60,11 @@ export interface WidgetProps {
   error?: string
   /** Default-locale text shown when the active locale has no translation yet. */
   localePlaceholder?: string | undefined
+  /**
+   * The record's model keeps drafts. A many-to-many field then says its links are saved at once,
+   * since the rest of the record waits for publish.
+   */
+  draftLinks?: boolean
 }
 
 /**
@@ -111,14 +120,20 @@ export function FieldWidget(props: WidgetProps): React.ReactElement {
   const config = { ...derived, widget: widgetFor(derived, props.value) }
   const meta = (props.variant ?? "default") === "meta"
   const invalid = props.error !== undefined
+  const notes = props.draftLinks === true && isManyToMany(config)
+  const noteId = `field-${config.name}-links-note`
 
   return (
     <div className={cn(invalid && "[&_[data-ui=input]]:border-destructive [&_[data-ui=textarea]]:border-destructive")}>
       <FieldLabel config={config} meta={meta} />
-      <div className={meta ? "mb-3" : "mb-4"}>
+      <div
+        className={meta ? "mb-3" : "mb-4"}
+        {...(notes && { role: "group", "aria-label": config.label, "aria-describedby": noteId })}
+      >
         {config.withheld === true || config.withheld === "unknown"
           ? <WithheldValue access={config.withheld === "unknown" ? "unknown" : "hidden"} />
           : <WidgetRenderer {...props} config={config} />}
+        {notes && <FieldHint id={noteId}>{DRAFT_LINKS_NOTE}</FieldHint>}
       </div>
       {invalid && <FieldError id={`field-${config.name}-error`}>{props.error}</FieldError>}
     </div>
