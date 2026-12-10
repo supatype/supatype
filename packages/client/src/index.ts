@@ -6,7 +6,6 @@ import {
   MutationBuilder,
   fetchWithOptional401Retry,
   conflictColumns,
-  type DraftCreate,
   type UpsertOptions,
   type HeadersProvider,
   type UnauthorizedHandler,
@@ -299,19 +298,25 @@ class TableClient<
       this.getHeaders,
       "POST",
       data,
-      { createThrough: this.draftCreate(data) },
+      this.draftCreate(data),
       this.onUnauthorized,
       this.send,
     )
   }
 
-  /** Where an insert of `data` is created through the publishing functions: any rows, on a drafts model. */
-  private draftCreate(data: TDef["Insert"] | TDef["Insert"][]): DraftCreate | undefined {
+  /** How an insert of `data` is made: through the publishing functions for any rows on a drafts model, else plainly. */
+  private draftCreate(data: TDef["Insert"] | TDef["Insert"][]): MutationOptions {
     const model = registeredDraftModel(this.table)
-    if (model === undefined) return undefined
+    if (model === undefined) return {}
     // Nothing to create: the plain insert answers an empty array with no rows, as it always has.
-    if (Array.isArray(data) && data.length === 0) return undefined
-    return { table: this.table, primaryKey: model.primaryKey }
+    if (Array.isArray(data) && data.length === 0) return {}
+    if (model.primaryKeys.length === 0) return { refusal: this.keylessRefusal() }
+    return { createThrough: { table: this.table, primaryKeys: model.primaryKeys } }
+  }
+
+  /** A drafts model whose generated entry names no key this client can use: nothing is sent for it. */
+  private keylessRefusal(): SupatypeError {
+    return new SupatypeError({ message: `the generated client names no key for ${this.table}; regenerate it` })
   }
 
   /**
@@ -351,6 +356,11 @@ class TableClient<
    * went live. The generated
    * `supatype/generated/client.ts` says which models keep drafts; elsewhere this is a plain `PATCH`, and
    * `{ publish: true }` is refused, since there is nothing to publish.
+   *
+   * A model keyed on several fields works the same way: every key column of each matched record is
+   * read and sent as a `record_key` object, and a record is never named by part of its key. To
+   * publish by hand, call `client.rpc("publish", { model_table, record_key: { org: "acme", seat: 3 } },
+   * { schema: "supatype" })`, naming every key field.
    */
   update(
     data: TDef["Update"],
@@ -372,7 +382,8 @@ class TableClient<
   private draftEdit(options: unknown): MutationOptions | undefined {
     const publish = isJsonObject(options) && options["publish"] === true
     const model = registeredDraftModel(this.table)
-    if (model !== undefined) return { editThrough: { table: this.table, primaryKey: model.primaryKey, publish } }
+    if (model?.primaryKeys.length === 0) return { refusal: this.keylessRefusal() }
+    if (model !== undefined) return { editThrough: { table: this.table, primaryKeys: model.primaryKeys, publish } }
     if (!publish) return undefined
     const message = `{ publish: true } applies to a model that keeps drafts, and "${this.table}" is not one this client knows of. Import the client from the generated ${GENERATED_CLIENT_IMPORT}, which says which models keep drafts.`
     return { refusal: new SupatypeError({ message }) }

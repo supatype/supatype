@@ -14,7 +14,7 @@ const ARRAY_ELEMENT_NEEDS_QUOTES = /^$|^null$|[\s,{}"\\]/i
 const IN_VALUE_NEEDS_QUOTES = /[,()]/
 
 /** A value quoted for a PostgREST logic list, with a backslash and a double quote escaped. */
-function quotedListValue(value: string): string {
+export function quotedListValue(value: string): string {
   return `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`
 }
 

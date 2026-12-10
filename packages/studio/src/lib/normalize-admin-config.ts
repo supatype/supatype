@@ -353,10 +353,12 @@ function normalizeVersions(raw: unknown): ModelVersionsConfig | null {
   if (typeof versionsTable !== "string" || versionsTable.length === 0) return null
   const keep = raw["keep"]
   const localizedColumns = raw["localizedColumns"]
+  const recordColumns = raw["recordColumns"]
   return {
     drafts: raw["drafts"] !== false,
     keep: typeof keep === "number" && keep >= 1 ? keep : 20,
     versionsTable,
     localizedColumns: Array.isArray(localizedColumns) ? localizedColumns.filter(isString) : [],
+    ...(Array.isArray(recordColumns) && recordColumns.length > 0 && { recordColumns: recordColumns.filter(isString) }),
   }
 }

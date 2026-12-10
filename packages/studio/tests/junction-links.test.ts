@@ -114,3 +114,44 @@ describe("saveLinks deleting many links", () => {
     expect(outcome.linked).toEqual(before.slice(50))
   })
 })
+
+describe("retrying after a delete that failed on the network", () => {
+  const field = manyToMany("tags", { target: "tag", junctionTable: "post_tag", localKey: "post_id", foreignKey: "tag_id" })
+  const owner = testModel({ name: "post", tableName: "post", primaryKey: "id", fields: [testField({ name: "id" }), field] })
+  const before = Array.from({ length: 120 }, (_, i) => `t${i}`)
+  const forms = { values: { tags: [] }, baseline: { tags: before }, creating: false }
+
+  /** A client whose second DELETE drops the connection (while `dropAt` is set); a DELETE of no rows answers 204, as PostgREST does. */
+  function flaky(): { client: ReturnType<typeof testClient>; deletes: () => number; reconnect: () => void } {
+    let deletes = 0
+    let dropAt: number | null = 2
+    vi.stubGlobal("fetch", async (_input: string, init?: RequestInit) => {
+      if (init?.method !== "DELETE") return Response.json([])
+      deletes++
+      if (deletes === dropAt) throw new TypeError("network error")
+      return new Response(null, { status: 204 })
+    })
+    const client = testClient({ url: "http://localhost:8000/studio/proxy", token: "t", retry: false })
+    return { client, deletes: () => deletes, reconnect: () => { dropAt = null; deletes = 0 } }
+  }
+
+  it("reports the failure and keeps the baseline at what the earlier chunk really removed", async () => {
+    const { client } = flaky()
+    const first = await saveLinks(client, [owner, TAG], owner, "1", forms)
+    vi.unstubAllGlobals()
+    expect(first.failures).toHaveLength(1)
+    expect(first.linked["tags"]).toEqual(before.slice(50))
+  })
+
+  it("completes a retry that sends deletes for links already gone, since deleting no rows answers success", async () => {
+    const { client, deletes, reconnect } = flaky()
+    await saveLinks(client, [owner, TAG], owner, "1", forms)
+    reconnect()
+    // The stale baseline a thrown (not answered) failure would leave: every link, though 50 are gone.
+    const retry = await saveLinks(client, [owner, TAG], owner, "1", forms)
+    vi.unstubAllGlobals()
+    expect(retry.failures).toEqual([])
+    expect(retry.linked["tags"]).toEqual([])
+    expect(deletes()).toBe(3)
+  })
+})

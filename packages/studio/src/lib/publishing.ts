@@ -12,7 +12,19 @@ import {
   sameJson,
   type Guard,
 } from "./json.js"
-import { keyFields, keySelect, recordIdOf, whereRecord } from "./record-key.js"
+import {
+  idDoesNotFit,
+  isComposite,
+  keyFields,
+  keySelect,
+  recordIdOf,
+  recordIdOfSnapshot,
+  recordRef,
+  snapshotColumns,
+  whereAnySnapshot,
+  whereRecord,
+  whereSnapshot,
+} from "./record-key.js"
 
 /**
  * The publishing operations, as calls rather than as SQL.
@@ -66,7 +78,6 @@ const isRecordVersion: Guard<RecordVersion> = isShape({
  * every version of every row on screen would pull the whole table through the list.
  */
 const isStateRow = isShape({
-  record_id: isUnknown,
   version: isNumber,
   published_locales: nullable(isLocaleTimes),
   scheduled_locales: nullable(isLocaleTimes),
@@ -134,11 +145,13 @@ export async function fetchVersions(
   const versions = model.versions
   if (versions === null) return []
 
-  const result = await client
-    .from(versions.versionsTable)
-    .select("id, version, status, created_at, created_by, data, published_locales, scheduled_locales")
-    .eq("record_id", recordId)
-    .order("version", { ascending: false })
+  const result = await whereSnapshot(
+    client
+      .from(versions.versionsTable)
+      .select("id, version, status, created_at, created_by, data, published_locales, scheduled_locales"),
+    model,
+    recordId,
+  ).order("version", { ascending: false })
 
   if (result.error !== null || result.data === null) return []
   return result.data.filter(isRecordVersion)
@@ -418,6 +431,23 @@ async function call(
   return { error: result.error?.message ?? null }
 }
 
+/**
+ * Call `fn` on one record. The record is named by `record_id`, or by `record_key` holding every key
+ * field when the model has several. An id that does not fit the key is never sent: a partial key
+ * would name a different record.
+ */
+async function callRecord(
+  client: SupatypeClient,
+  model: ModelConfig,
+  fn: string,
+  recordId: string,
+  params: Record<string, unknown> = {},
+): Promise<{ error: string | null }> {
+  const ref = recordRef(model, recordId)
+  if (ref === null) return { error: idDoesNotFit(model) }
+  return call(client, fn, { model_table: model.tableName, ...ref, ...params })
+}
+
 /** Save the editor's values as a new draft. The live row does not move. */
 export function createDraft(
   client: SupatypeClient,
@@ -425,11 +455,7 @@ export function createDraft(
   recordId: string,
   data: Record<string, unknown>,
 ): Promise<{ error: string | null }> {
-  return call(client, "create_draft", {
-    model_table: model.tableName,
-    record_id: recordId,
-    data,
-  })
+  return callRecord(client, model, "create_draft", recordId, { data })
 }
 
 /**
@@ -441,9 +467,18 @@ export async function saveDrafts(
   model: ModelConfig,
   edit: { recordIds: string[]; data: Record<string, unknown>; publish: boolean },
 ): Promise<{ error: RecordError | null }> {
-  const params = { model_table: model.tableName, record_ids: edit.recordIds, data: edit.data, publish: edit.publish }
+  const records = edit.recordIds.map((id) => recordIdOnWire(model, id))
+  if (records.some((record) => record === null)) return { error: { message: idDoesNotFit(model) } }
+  const params = { model_table: model.tableName, record_ids: records, data: edit.data, publish: edit.publish }
   const result = await client.rpc("save_drafts", params, { schema: RPC_SCHEMA })
   return { error: result.error }
+}
+
+/** A record as `save_drafts` takes it: its id, or for a composite key the key object; null when the id does not fit. */
+function recordIdOnWire(model: ModelConfig, id: string): string | Record<string, string> | null {
+  const ref = recordRef(model, id)
+  if (ref === null) return null
+  return "record_key" in ref ? ref.record_key : ref.record_id
 }
 
 /**
@@ -495,7 +530,7 @@ export async function createRecord(
     const params = { model_table: model.tableName, data: values }
     const result = await client.rpc("create_record", params, { schema: RPC_SCHEMA })
     if (result.error !== null) return { id: null, error: result.error }
-    return idOf(isJsonObject(result.data) ? result.data["record_id"] : undefined)
+    return createdId(model, result.data)
   }
   // Only the key: the editor opens the new record by it, and a write returns nothing unasked.
   const result = await client.from(model.tableName).insert(values).select(keySelect(model))
@@ -540,6 +575,17 @@ function idOf(value: unknown): CreatedRecord {
 }
 
 /**
+ * The record `create_record` made, from its answer: `record_id`, or for a composite key
+ * `record_key`, which must hold every key field since a partial key opens a different record.
+ */
+function createdId(model: ModelConfig, answer: unknown): CreatedRecord {
+  if (!isJsonObject(answer)) return idOf(undefined)
+  if (!isComposite(model)) return idOf(answer["record_id"])
+  const key = answer["record_key"]
+  return idOf(isJsonObject(key) ? recordIdOf(model, key) || undefined : undefined)
+}
+
+/**
  * Promote a version into the live row.
  *
  * `version` omitted means the newest, and `locales` omitted means every locale the project declares.
@@ -552,9 +598,7 @@ export function publish(
   recordId: string,
   options?: { version?: number; locales?: string[] },
 ): Promise<{ error: string | null }> {
-  return call(client, "publish", {
-    model_table: model.tableName,
-    record_id: recordId,
+  return callRecord(client, model, "publish", recordId, {
     ...(options?.version !== undefined && { version: options.version }),
     ...(options?.locales !== undefined && { locales: options.locales }),
   })
@@ -567,9 +611,7 @@ export function unpublish(
   recordId: string,
   locales?: string[],
 ): Promise<{ error: string | null }> {
-  return call(client, "unpublish", {
-    model_table: model.tableName,
-    record_id: recordId,
+  return callRecord(client, model, "unpublish", recordId, {
     ...(locales !== undefined && { locales }),
   })
 }
@@ -587,11 +629,7 @@ export function restoreVersion(
   recordId: string,
   version: number,
 ): Promise<{ error: string | null }> {
-  return call(client, "restore_version", {
-    model_table: model.tableName,
-    record_id: recordId,
-    version,
-  })
+  return callRecord(client, model, "restore_version", recordId, { version })
 }
 
 /** Put a time on a pending edit. Publishing happens when it arrives, not now. */
@@ -602,9 +640,7 @@ export function schedulePublish(
   at: Date,
   options?: { version?: number; locales?: string[] },
 ): Promise<{ error: string | null }> {
-  return call(client, "schedule_publish", {
-    model_table: model.tableName,
-    record_id: recordId,
+  return callRecord(client, model, "schedule_publish", recordId, {
     at: at.toISOString(),
     ...(options?.version !== undefined && { version: options.version }),
     ...(options?.locales !== undefined && { locales: options.locales }),
@@ -618,9 +654,7 @@ export function unschedulePublish(
   recordId: string,
   options?: { version?: number; locales?: string[] },
 ): Promise<{ error: string | null }> {
-  return call(client, "unschedule_publish", {
-    model_table: model.tableName,
-    record_id: recordId,
+  return callRecord(client, model, "unschedule_publish", recordId, {
     ...(options?.version !== undefined && { version: options.version }),
     ...(options?.locales !== undefined && { locales: options.locales }),
   })
@@ -701,9 +735,9 @@ export async function fetchRecordStates(
   if (versions === null || !versions.drafts || records.length === 0) return new Map()
 
   const ids = records.map((r) => recordIdOf(model, r))
-  const history = await fetchHistories(client, versions.versionsTable, ids)
+  const history = await fetchHistories(client, model, ids)
   if (history === null) return new Map()
-  await attachContent(client, versions.versionsTable, history)
+  await attachContent(client, model, history)
 
   const states = new Map<string, RecordState>()
   for (const record of records) {
@@ -720,7 +754,7 @@ export async function fetchRecordStates(
   return states
 }
 
-const isContentRow = isShape({ record_id: isUnknown, version: isNumber, data: isJsonObject })
+const isContentRow = isShape({ version: isNumber, data: isJsonObject })
 
 /** The versions whose content decides whether an edit is waiting: the newest, and each live one. */
 function contentVersions(list: readonly VersionPublication[]): VersionPublication[] {
@@ -738,9 +772,11 @@ function contentVersions(list: readonly VersionPublication[]): VersionPublicatio
  */
 async function attachContent(
   client: SupatypeClient,
-  versionsTable: string,
+  model: ModelConfig,
   history: Map<string, VersionPublication[]>,
 ): Promise<void> {
+  const versionsTable = model.versions?.versionsTable
+  if (versionsTable === undefined) return
   const wanted = new Map<string, VersionPublication>()
   for (const [id, list] of history) {
     for (const v of contentVersions(list)) wanted.set(`${id}:${String(v.version)}`, v)
@@ -748,14 +784,14 @@ async function attachContent(
   if (wanted.size === 0) return
   const ids = [...new Set([...wanted.keys()].map((key) => key.slice(0, key.lastIndexOf(":"))))]
   const numbers = [...new Set([...wanted.values()].map((v) => v.version))]
-  const result = await client
-    .from(versionsTable)
-    .select("record_id, version, data")
-    .in("record_id", ids)
-    .in("version", numbers)
+  const columns = snapshotColumns(model).join(", ")
+  const result = await whereAnySnapshot(client.from(versionsTable).select(`${columns}, version, data`), model, ids).in(
+    "version",
+    numbers,
+  )
   if (result.error !== null || result.data === null) return
   for (const row of result.data.filter(isContentRow)) {
-    const target = wanted.get(`${String(row.record_id)}:${String(row.version)}`)
+    const target = wanted.get(`${recordIdOfSnapshot(model, row)}:${String(row.version)}`)
     if (target !== undefined) target.data = row.data
   }
 }
@@ -763,20 +799,24 @@ async function attachContent(
 /** Each record's version rows, newest first, or null when the history could not be read. */
 async function fetchHistories(
   client: SupatypeClient,
-  versionsTable: string,
+  model: ModelConfig,
   recordIds: string[],
 ): Promise<Map<string, VersionPublication[]> | null> {
-  const result = await client
-    .from(versionsTable)
-    .select("record_id, version, published_locales, scheduled_locales")
-    .in("record_id", recordIds)
-    .order("version", { ascending: false })
+  const versionsTable = model.versions?.versionsTable
+  if (versionsTable === undefined) return null
+  const columns = snapshotColumns(model).join(", ")
+  const result = await whereAnySnapshot(
+    client.from(versionsTable).select(`${columns}, version, published_locales, scheduled_locales`),
+    model,
+    recordIds,
+  ).order("version", { ascending: false })
 
   if (result.error !== null || result.data === null) return null
 
   const rows = new Map<string, VersionPublication[]>()
   for (const raw of result.data.filter(isStateRow)) {
-    const id = String(raw.record_id)
+    const id = recordIdOfSnapshot(model, raw)
+    if (id === "") continue
     const list = rows.get(id) ?? []
     list.push({
       version: raw.version,

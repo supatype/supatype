@@ -32,7 +32,8 @@ export function isKeyField(model: KeyedModel, field: string): boolean {
   return keyFields(model).includes(field)
 }
 
-function isComposite(model: KeyedModel): boolean {
+/** Whether the model is keyed on more than one field: a record is then named by a key object, and its version rows by one column per key field. */
+export function isComposite(model: KeyedModel): boolean {
   return keyFields(model).length > 1
 }
 
@@ -42,8 +43,13 @@ function isComposite(model: KeyedModel): boolean {
  * on the text "undefined".
  */
 export function recordIdOf(model: KeyedModel, row: Record<string, unknown>): string {
-  const found = keyFields(model).map((field) => row[field])
-  if (found.some((value) => value === undefined || value === null)) return ""
+  return idFromColumns(model, row, keyFields(model))
+}
+
+/** The record id that `columns` of `row` hold, one column per key field in order; empty when any is missing. */
+function idFromColumns(model: KeyedModel, row: Record<string, unknown>, columns: readonly string[]): string {
+  const found = columns.map((column) => row[column])
+  if (columns.length === 0 || found.some((value) => value === undefined || value === null)) return ""
   const values = found.map(String)
   return isComposite(model) ? JSON.stringify(values) : (values[0] ?? "")
 }
@@ -69,25 +75,44 @@ export function keyValues(model: KeyedModel, id: string): string[] {
  * id that names no record, so a read finds nothing and a write or delete changes nothing, rather
  * than filtering on blanks that could match a real row.
  */
-function matchNothing<Q extends Filterable<Q>>(query: Q, model: KeyedModel): Q {
-  return query.is(keyFields(model)[0] ?? "id", null)
+function matchNothing<Q extends Filterable<Q>>(query: Q, column: string): Q {
+  return query.is(column, null)
+}
+
+/**
+ * `query` narrowed to the one record `id` names, by one column per key field in `columns` (the key
+ * fields themselves, or the columns of a version table that hold them). To no record, filtering on
+ * `none`, when the id does not fit or there are no columns.
+ */
+function narrowTo<Q extends Filterable<Q>>(query: Q, model: KeyedModel, columns: readonly string[], none: string, id: string): Q {
+  const values = keyValues(model, id)
+  if (columns.length === 0 || values.length === 0) return matchNothing(query, columns[0] ?? none)
+  return columns.reduce((q, column, i) => q.eq(column, values[i] ?? ""), query)
+}
+
+/** `query` narrowed to any of the records `ids` name, by every column of each. Ids that name none are left out. */
+function narrowToAny<Q extends Filterable<Q>>(
+  query: Q,
+  model: KeyedModel,
+  columns: readonly string[],
+  none: string,
+  ids: readonly string[],
+): Q {
+  const named = ids.map((id) => keyValues(model, id)).filter((values) => values.length > 0)
+  if (columns.length === 0 || named.length === 0) return matchNothing(query, columns[0] ?? none)
+  if (columns.length === 1) return query.in(columns[0] ?? none, named.map(([value]) => value))
+  const each = named.map((values) => `and(${columns.map((column, i) => `${column}.eq.${quotedValue(values[i] ?? "")}`).join(",")})`)
+  return query.or(each.join(","))
 }
 
 /** `query` narrowed to the one record, by every key field; to no record when `id` names none. */
 export function whereRecord<Q extends Filterable<Q>>(query: Q, model: KeyedModel, id: string): Q {
-  const values = keyValues(model, id)
-  if (values.length === 0) return matchNothing(query, model)
-  return keyFields(model).reduce((q, field, i) => q.eq(field, values[i] ?? ""), query)
+  return narrowTo(query, model, keyFields(model), "id", id)
 }
 
 /** `query` narrowed to any of the records, by every key field of each. Ids that name none are left out. */
 export function whereAnyRecord<Q extends Filterable<Q>>(query: Q, model: KeyedModel, ids: readonly string[]): Q {
-  const named = ids.map((id) => keyValues(model, id)).filter((values) => values.length > 0)
-  if (named.length === 0) return matchNothing(query, model)
-  if (!isComposite(model)) return query.in(keyFields(model)[0] ?? "", named.map(([value]) => value))
-  const fields = keyFields(model)
-  const each = named.map((values) => `and(${fields.map((field, i) => `${field}.eq.${quotedValue(values[i] ?? "")}`).join(",")})`)
-  return query.or(each.join(","))
+  return narrowToAny(query, model, keyFields(model), "id", ids)
 }
 
 /** The key fields' columns to select, so a row can be named afterwards. */
@@ -164,4 +189,64 @@ export function keyedFrom(fields: readonly string[]): Required<KeyedModel> {
 export function columnsKey(columns: ReadonlyArray<{ name: string; is_primary: boolean }>): Required<KeyedModel> {
   const primary = columns.filter((c) => c.is_primary).map((c) => c.name)
   return keyedFrom(primary.length > 0 ? primary : ["id"])
+}
+
+/** The model's key as the database names a record's version rows: `record_org`, `record_seat`. */
+export type SnapshotModel = KeyedModel & Pick<ModelConfig, "versions">
+
+/** The one column that names a record in the version rows of a model with a one-field key. */
+const SNAPSHOT_RECORD_ID = "record_id"
+
+/**
+ * The key as an object named by key field, each value as text: what the publishing functions take
+ * as `record_key`. Null for a model with a one-field key, which names a record by its id, and for
+ * an id that does not fit the key, so a partial key is never built.
+ */
+export function keyObject(model: KeyedModel, id: string): Record<string, string> | null {
+  if (!isComposite(model)) return null
+  const values = keyValues(model, id)
+  if (values.length === 0) return null
+  return Object.fromEntries(keyFields(model).map((field, i) => [field, values[i] ?? ""]))
+}
+
+/** How a call names one record: `record_id` for a one-field key, `record_key` for a composite one. */
+export type RecordRef = { record_id: string } | { record_key: Record<string, string> }
+
+/** `id` as the publishing functions take it, or null when it does not fit a composite key. */
+export function recordRef(model: KeyedModel, id: string): RecordRef | null {
+  if (!isComposite(model)) return { record_id: id }
+  const key = keyObject(model, id)
+  return key === null ? null : { record_key: key }
+}
+
+/** Why a record could not be named: the same words wherever the id is not the key's shape. */
+export function idDoesNotFit(model: Pick<ModelConfig, "name">): string {
+  return `This record's id does not fit the key of ${model.name}`
+}
+
+/**
+ * The columns of the version rows that hold a record's key, one per key field in declared order.
+ * `record_id` for a one-field key. For a composite key the engine's own list (`recordColumns`),
+ * or none when it sent none or a list of another length: nothing then matches, rather than a
+ * guess at the names.
+ */
+export function snapshotColumns(model: SnapshotModel): string[] {
+  if (!isComposite(model)) return [SNAPSHOT_RECORD_ID]
+  const columns = model.versions?.recordColumns ?? []
+  return columns.length === keyFields(model).length ? columns : []
+}
+
+/** `query` over a model's version rows narrowed to one record, by every key column; to none when `id` names none. */
+export function whereSnapshot<Q extends Filterable<Q>>(query: Q, model: SnapshotModel, id: string): Q {
+  return narrowTo(query, model, snapshotColumns(model), SNAPSHOT_RECORD_ID, id)
+}
+
+/** `query` over a model's version rows narrowed to any of the records, by every key column of each. */
+export function whereAnySnapshot<Q extends Filterable<Q>>(query: Q, model: SnapshotModel, ids: readonly string[]): Q {
+  return narrowToAny(query, model, snapshotColumns(model), SNAPSHOT_RECORD_ID, ids)
+}
+
+/** The record id a version row names, as `recordIdOf` makes it from the live row; empty when the row holds no full key. */
+export function recordIdOfSnapshot(model: SnapshotModel, row: Record<string, unknown>): string {
+  return idFromColumns(model, row, snapshotColumns(model))
 }

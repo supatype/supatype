@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { Button, Input, Select } from "./ui.js"
-import { usePreviewLinks, type PreviewLinkSummary } from "../hooks/usePreviewLinks.js"
+import { usePreviewLinks, type PreviewLinkSummary, type PreviewRecord } from "../hooks/usePreviewLinks.js"
 import { formatTimestamp } from "../lib/utils.js"
 
 interface SharePreviewProps {
@@ -15,6 +15,12 @@ interface SharePreviewProps {
   /** The model's table name, which is what the preview claim names. */
   modelTable: string
   recordId: string
+  /**
+   * Every key field's value, for a model keyed on several fields. The link names the record by it
+   * instead of by `recordId`, whose JSON-array form is Studio's own and means nothing to the server.
+   * Must be stable between renders: a new object each time would reload the links each time.
+   */
+  recordKey?: Record<string, string> | undefined
   /** Where a preview of this record lives, if the project told Studio. */
   previewUrl?: string | undefined
 }
@@ -42,6 +48,7 @@ export function SharePreview({
   modelName,
   modelTable,
   recordId,
+  recordKey,
   previewUrl,
 }: SharePreviewProps): React.ReactElement {
   const { mint, list, revoke, minting, error } = usePreviewLinks()
@@ -51,13 +58,14 @@ export function SharePreview({
   const [existing, setExisting] = useState<PreviewLinkSummary[]>([])
 
   const configured = previewUrl !== undefined && previewUrl.trim() !== ""
+  const record = useMemo<PreviewRecord>(() => (recordKey === undefined ? { recordId } : { recordKey }), [recordId, recordKey])
 
   const reload = useCallback(async () => {
     // A model the project has not pointed anywhere renders the message below and can never show a
     // link, so asking for its links is a round trip answered into a void.
     if (!configured) return
-    setExisting(await list(modelTable, recordId))
-  }, [configured, list, modelTable, recordId])
+    setExisting(await list(modelTable, record))
+  }, [configured, list, modelTable, record])
 
   useEffect(() => {
     void reload()
@@ -78,7 +86,7 @@ export function SharePreview({
   const share = async (): Promise<void> => {
     setLink(null)
     setCopied(false)
-    const minted = await mint({ scope: "record", model: modelTable, recordId, ttl })
+    const minted = await mint({ scope: "record", model: modelTable, record, ttl })
     if (minted === null) return
     setLink({ url: previewLinkUrl(minted.code, previewUrl), expiresAt: minted.expiresAt })
     await reload()
