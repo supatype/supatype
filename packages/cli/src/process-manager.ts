@@ -223,6 +223,9 @@ export class ProcessManager {
   private spawn(): void {
     if (this.stopped) return
 
+    // Stamped before the spawn: on a loaded machine `spawn` returns after the child has been running
+    // a while, and a life timed from then is short enough to count as a quick crash.
+    const startedAt = Date.now()
     const child = spawn(this.bin, this.args, {
       env: { ...inheritedEnv(this.opts.inheritEnv), ...this.opts.env },
       cwd: this.opts.cwd,
@@ -234,7 +237,6 @@ export class ProcessManager {
     if (child.pid) this.writePid(child.pid)
     endTreeOnExit(child)
     this.pipeOutput(child)
-    const startedAt = Date.now()
 
     child.once("error", (err) => {
       if (this.stopped) return
