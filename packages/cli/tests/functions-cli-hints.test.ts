@@ -185,7 +185,8 @@ describe("functions deploy to Cloud when a function fails", () => {
     linkAndLogIn()
     const bodies: string[] = []
     vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
-      bodies.push(String(init?.body ?? ""))
+      // The check of who deployed each function last is a GET; this reads the deploy.
+      if (init?.method === "POST") bodies.push(String(init.body ?? ""))
       return new Response(JSON.stringify({ data: {} }), { headers: { "Content-Type": "application/json" } })
     })
 
@@ -205,7 +206,7 @@ describe("functions deploy to Cloud when a function fails", () => {
     writeFileSync(join(project.dir, "functions", "hello", "lib", "greet.ts"), "export const greet = 'hi'\n")
     const bodies: unknown[] = []
     vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
-      bodies.push(JSON.parse(String(init?.body ?? "null")))
+      if (init?.method === "POST") bodies.push(JSON.parse(String(init.body ?? "null")))
       return new Response(JSON.stringify({ data: {} }), { headers: { "Content-Type": "application/json" } })
     })
 
@@ -235,7 +236,7 @@ describe("functions deploy to Cloud when a function fails", () => {
     writeFileSync(join(dir, ".env.local"), "SECRET=1\n")
     const bodies: unknown[] = []
     vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
-      bodies.push(JSON.parse(String(init?.body ?? "null")))
+      if (init?.method === "POST") bodies.push(JSON.parse(String(init.body ?? "null")))
       return new Response(JSON.stringify({ data: {} }), { headers: { "Content-Type": "application/json" } })
     })
 
@@ -387,6 +388,7 @@ describe("a deploy of several functions in one request", () => {
     })
     await runCommand(registerFunctions, ["functions", "deploy"], project.dir)
     vi.restoreAllMocks()
-    expect(asked).toEqual([60_000 + 2 * 30_000])
+    // The check of who deployed each function last is the 10 s read before it.
+    expect(asked).toEqual([10_000, 60_000 + 2 * 30_000])
   })
 })

@@ -47,6 +47,7 @@ import {
   sharedFunctionsReadmeSource,
 } from "../functions-deno-types.js"
 import { functionTemplateSource } from "../functions-template.js"
+import { mcpDeployedConflicts, mcpOverwriteMessage } from "../functions-mcp-guard.js"
 import { readSharedImports, readWorkerFiles } from "../worker-module-files.js"
 import { error, info, plain } from "../ui/messages.js"
 import { withSpinner } from "../ui/progress.js"
@@ -67,6 +68,9 @@ const NOT_LINKED = "No linked project. Run: supatype link"
 const ENV_HELP =
   "Values set with `functions env set`, in .env.local or in .env.<name>.local arrive in `ctx.env` " +
   "on each call, never in Deno.env, which every call running at once shares."
+
+/** The environment flag of every command that reads or changes deployed functions. */
+const ENV_OPTION = ["--env <name>", "Target environment when linked"] as const
 
 // ─── Registration ────────────────────────────────────────────────────────────
 
@@ -99,29 +103,33 @@ export function registerFunctions(program: Command): void {
     .option("--only <name>", "Deploy a single function")
     .option("--env <name>", "Target environment when linked")
     .option("--dry-run", "Show what would be deployed without deploying")
-    .action(async (opts: { only?: string; env?: string; dryRun?: boolean }) => {
+    .option("--force-over-mcp", "Deploy a function even though its last deploy came from the hosted MCP and your local files differ")
+    .action(async (opts: DeployOptions) => {
       await deploy(process.cwd(), opts)
     })
 
   fnCmd
     .command("list")
     .description("List all deployed functions for the linked project")
-    .action(async () => {
-      await listFunctions(process.cwd())
+    .option(...ENV_OPTION)
+    .action(async (opts: { env?: string }) => {
+      await listFunctions(process.cwd(), opts.env)
     })
 
   fnCmd
     .command("delete <name>")
     .description("Remove a deployed function")
-    .action(async (name: string) => {
-      await deleteFunction(process.cwd(), name)
+    .option(...ENV_OPTION)
+    .action(async (name: string, opts: { env?: string }) => {
+      await deleteFunction(process.cwd(), name, opts.env)
     })
 
   fnCmd
     .command("logs <name>")
     .description("Tail logs for a deployed function")
     .option("--since <duration>", "Show logs since duration (e.g. 1h, 30m)", "1h")
-    .action(async (name: string, opts: { since: string }) => {
+    .option(...ENV_OPTION)
+    .action(async (name: string, opts: { since: string; env?: string }) => {
       await functionLogs(process.cwd(), name, opts)
     })
 
@@ -392,7 +400,15 @@ export function denoServeEnv(project: FunctionsWorkerProject, listen: ServeListe
 
 // ─── Deploy ──────────────────────────────────────────────────────────────────
 
-async function deploy(cwd: string, opts: { only?: string; env?: string; dryRun?: boolean }): Promise<void> {
+/** What `functions deploy` takes. */
+interface DeployOptions {
+  only?: string
+  env?: string
+  dryRun?: boolean
+  forceOverMcp?: boolean
+}
+
+async function deploy(cwd: string, opts: DeployOptions): Promise<void> {
   const allFns = discoverFunctions(cwd)
   const fns = opts.only
     ? allFns.filter(f => f.name === opts.only)
@@ -422,7 +438,7 @@ async function deploy(cwd: string, opts: { only?: string; env?: string; dryRun?:
   // again another way.
   const target = linkedTarget(cwd, opts.env)
   if (target !== null) {
-    finishDeploy(fns.length, await deployViaTarget(cwd, target, fns))
+    finishDeploy(fns.length, await deployViaTarget(cwd, target, fns, opts.forceOverMcp === true))
     // The deploy has already succeeded: an old link with no API address only loses this hint.
     try {
       info(`Invoke: ${targetFunctions(target).invokeBase}/<name>`)
@@ -491,8 +507,8 @@ function resolveLinkedTarget(cwd: string, env: string | undefined, needsToken: b
 }
 
 /** {@link linkedTarget}, ending the command when the project is not linked. */
-function requireLinkedTarget(cwd: string): DeployTarget {
-  const target = linkedTarget(cwd, undefined)
+function requireLinkedTarget(cwd: string, env?: string): DeployTarget {
+  const target = linkedTarget(cwd, env)
   if (target === null) {
     error(NOT_LINKED)
     process.exit(1)
@@ -517,12 +533,13 @@ async function askTarget<T>(target: DeployTarget, what: string, call: TargetCall
  * restarts once a deploy rather than once a function; saying how each went. A refused request fails
  * every function it carried. Returns the names that failed.
  */
-async function deployViaTarget(cwd: string, target: DeployTarget, fns: DiscoveredFunctionRoute[]): Promise<string[]> {
+async function deployViaTarget(cwd: string, target: DeployTarget, fns: DiscoveredFunctionRoute[], forceOverMcp: boolean): Promise<string[]> {
   info(`Deploying to ${target.mode} project: ${target.projectRef} (${target.environment})`)
   plain()
   const serviceRole = serviceRoleRoutesFor(cwd)
   const { sent, failed } = readSources(fns)
   if (sent.length === 0) return failed
+  if (target.mode === "cloud" && !forceOverMcp) await refuseOverMcpDeploys(target, sent)
   const start = Date.now()
   const body: FunctionDeployBody = { functions: sent, ...(serviceRole !== undefined && { serviceRole }) }
   try {
@@ -534,6 +551,17 @@ async function deployViaTarget(cwd: string, target: DeployTarget, fns: Discovere
   }
   for (const fn of sent) plain(`  ${fn.name} ✓ deployed (${Date.now() - start}ms)`)
   return failed
+}
+
+/**
+ * Ends the command, with nothing deployed, when a function in `sent` was last deployed from the hosted
+ * MCP and its local files differ from what it deployed (functions-mcp-guard.ts).
+ */
+async function refuseOverMcpDeploys(target: DeployTarget, sent: readonly FunctionDeployEntry[]): Promise<void> {
+  const names = await mcpDeployedConflicts(target, sent, info)
+  if (names.length === 0) return
+  error(mcpOverwriteMessage(names, target.environment))
+  process.exit(1)
 }
 
 /**
@@ -614,8 +642,8 @@ function sharedField(shared: Record<string, string>): { shared?: Record<string, 
 
 // ─── List ────────────────────────────────────────────────────────────────────
 
-async function listFunctions(cwd: string): Promise<void> {
-  const target = linkedTarget(cwd, undefined)
+async function listFunctions(cwd: string, env: string | undefined): Promise<void> {
+  const target = linkedTarget(cwd, env)
   if (target === null) return listLocalFunctions(cwd)
   const data = await askTarget(target, "Failed to list functions", { method: "GET", subpath: "/functions" }, isDeployedFunctions)
   if (data.length === 0) {
@@ -650,13 +678,13 @@ function listLocalFunctions(cwd: string): void {
  * project that is not linked has no server to delete from, so the command says so rather than
  * removing files from the working directory.
  */
-async function deleteFunction(cwd: string, name: string): Promise<void> {
+async function deleteFunction(cwd: string, name: string, env: string | undefined): Promise<void> {
   const problem = functionNameProblem(name)
   if (problem !== undefined) {
     error(problem)
     process.exit(1)
   }
-  const target = linkedTarget(cwd, undefined)
+  const target = linkedTarget(cwd, env)
   if (target === null) {
     error(`${NOT_LINKED}. Nothing was deleted: a function is deleted from a linked project's server, and this project is not linked. To stop serving it locally, remove its files from the functions directory.`)
     process.exit(1)
@@ -672,8 +700,8 @@ async function deleteFunction(cwd: string, name: string): Promise<void> {
  * A function's logs from the linked target: a window of past lines from Supatype Cloud, or the
  * worker's live stream from a server, tailed until Ctrl+C.
  */
-async function functionLogs(cwd: string, name: string, opts: { since: string }): Promise<void> {
-  const target = requireLinkedTarget(cwd)
+async function functionLogs(cwd: string, name: string, opts: { since: string; env?: string }): Promise<void> {
+  const target = requireLinkedTarget(cwd, opts.env)
   const logs = targetLogs(target)
   if (logs.kind === "tail") return tailServerLogs(target, logs.tail, name)
   const subpath = `/functions/${encodeURIComponent(name)}/logs?since=${encodeURIComponent(opts.since)}`

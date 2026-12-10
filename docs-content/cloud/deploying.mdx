@@ -56,6 +56,21 @@ Supatype's definitions back.
 
 Edge functions are not part of `deploy`; ship them with `supatype functions deploy`.
 
+### Functions per environment
+
+Each environment (production, staging, preview) has its own copy of every function. `supatype functions deploy`
+deploys to the environment `--env` names, chosen the way `supatype push` chooses it, and to the link's default
+environment without one. A deploy to staging leaves production's functions as they are. `functions list`,
+`functions delete` and `functions logs` take `--env` too. A project's functions count once toward its plan's
+function limit, however many environments have them. Function env vars (`functions env set`) belong to the
+project and are delivered to production's functions only: a function in staging or preview does not receive them.
+
+A function can also be deployed by an agent through the hosted MCP. Before `functions deploy` replaces a
+function on Cloud, it checks whether that function's last deploy to the environment came from the hosted MCP.
+If it did, and your local files are not what the MCP deployed, the deploy refuses and deploys nothing: run
+`supatype pull --deployed` to bring the MCP's version into your project, then deploy. `--force-over-mcp`
+deploys anyway and replaces the MCP's change. A Cloud that does not report this is deployed to as before.
+
 ### Who can deploy
 
 Your role in the project's organisation decides. Owners, admins and developers can push the schema,
