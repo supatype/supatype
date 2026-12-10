@@ -81,6 +81,45 @@ describe("readModelDetails on a good document", () => {
     expect(Object.isFrozen(lookup.field("posts", "title")?.validation)).toBe(true)
   })
 
+  it("carries the link columns of a relation to a composite-key model, and nothing else in them", () => {
+    const document = {
+      ...DOCUMENT,
+      models: [
+        {
+          ...DOCUMENT.models[0],
+          fields: [
+            {
+              name: "membership", label: "Membership", widget: "relation", required: false, readOnly: false, localized: false,
+              showInList: true, filterable: false, sortable: false,
+              options: {
+                target: "memberships", cardinality: "belongsTo",
+                keyColumns: [{ column: "org", references: "org", shared: true, leaked: "x" }],
+                localKeys: ["a"], foreignKeys: ["b", "c"],
+              },
+            },
+          ],
+        },
+      ],
+    }
+    const options = lookupOf(document).field("posts", "membership")?.options
+    expect(options).toEqual({
+      target: "memberships", cardinality: "belongsTo",
+      keyColumns: [{ column: "org", references: "org", shared: true }],
+      localKeys: ["a"], foreignKeys: ["b", "c"],
+    })
+    expect(Object.isFrozen(options?.keyColumns)).toBe(true)
+    expect(Object.isFrozen(options?.keyColumns?.[0])).toBe(true)
+  })
+
+  it("drops a key columns list with an entry it cannot use, and keeps the rest of the options", () => {
+    const field = (keyColumns: unknown) => ({
+      name: "membership", label: "Membership", widget: "relation", required: false, readOnly: false, localized: false,
+      showInList: true, filterable: false, sortable: false, options: { target: "memberships", keyColumns },
+    })
+    const document = { ...DOCUMENT, models: [{ ...DOCUMENT.models[0], fields: [field([{ column: "seat" }])] }] }
+    expect(lookupOf(document).field("posts", "membership")?.options).toEqual({ target: "memberships" })
+  })
+
   it("does not freeze or change the document it was given", () => {
     const given = structuredClone(DOCUMENT)
     lookupOf(given)

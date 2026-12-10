@@ -162,7 +162,7 @@ describe("where publishing lives", () => {
         metaFields={[]}
         values={{}}
         onChange={() => {}}
-        primaryKey="id"
+        keyColumns={["id"]}
         currentLocale="en"
         defaultLocale="en"
         recordSyncKey="r1"

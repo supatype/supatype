@@ -160,6 +160,25 @@ describe("generateProjectClient: models that keep drafts", () => {
     })
   })
 
+  it("registers every key field of a composite key, in declared order, and no single primaryKey", () => {
+    const composite = {
+      models: [
+        {
+          name: "Membership",
+          options: { versions: { drafts: true } },
+          fields: {
+            org: { kind: "text", required: true, primaryKey: true },
+            seat: { kind: "integer", required: true, primaryKey: true },
+            role: { kind: "text" },
+          },
+        },
+      ],
+    }
+    const document = registeredDraftModels(generateProjectClient(composite))
+    expect(document).toEqual({ version: 1, tables: { membership: { primaryKeys: ["org", "seat"] } } })
+    expect(JSON.stringify(document)).not.toContain('"primaryKey"')
+  })
+
   it("still registers, empty, for a schema with no drafts", () => {
     expect(registeredDraftModels(generateProjectClient(plainAst))).toEqual({ version: 1, tables: {} })
   })

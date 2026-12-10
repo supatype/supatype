@@ -7,7 +7,7 @@
  * work, or which hands an anonymous write to every agent, never reaches a manifest.
  */
 import { columnFieldsOf } from "./engine-columns.js"
-import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
+import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { resolveTableName } from "./augmentation-generator.js"
 import { assertChildrenAreCarried, assertNamesFrom, readChild } from "./model-mcp-children.js"
 import type { ModelMcpAst } from "./schema-ast-v2.js"
@@ -99,9 +99,9 @@ function assertFieldNamesExist(model: McpModelFacts, parsed: ParsedModelMcp): vo
 /** A tool that finds a record by its key needs the key among the fields the agent can see. */
 function assertKeyIsExposed(model: McpModelFacts, parsed: ParsedModelMcp, expose: readonly McpOperationName[]): void {
   const only = parsed.fields?.only
-  const key = primaryKeyColumn(model.fields)
   const needsKey = expose.find((operation) => operation !== "create")
-  if (only === undefined || needsKey === undefined || only.includes(key)) return
+  const key = primaryKeyColumns(model.fields).find((column) => only?.includes(column) !== true)
+  if (only === undefined || needsKey === undefined || key === undefined) return
   throw new Error(
     `Model "${model.name}": \`mcp.fields.only\` leaves out the key "${key}", which ${needsKey} needs to find a record. Add "${key}" to the list.`,
   )

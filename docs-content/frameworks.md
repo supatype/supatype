@@ -108,7 +108,7 @@ For anything `filter` cannot say, such as ranges or embeds with conditions, use 
 
 ### useMutation and useFunction
 
-`useMutation(table, operation)` takes `"insert"`, `"update"`, `"delete"` or `"upsert"` and returns `mutate`, `loading` and `error`. `mutate(data, { filter, publish, select })` takes the rows to write; `filter` picks the rows for an update or delete, and `publish: true` publishes the drafts an update saves. Without `select`, the written rows are not returned and `data` is `null`, so call `refetch` on your query afterwards. To get them back, pass `select: true` for every column or a column string such as `select: "id,title"`, written as `.select()` takes it. Returning rows needs permission to read them as well as write them.
+`useMutation(table, operation)` takes `"insert"`, `"update"`, `"delete"` or `"upsert"` and returns `mutate`, `loading` and `error`. `mutate(data, { filter, publish, select, onConflict })` takes the rows to write; `filter` picks the rows for an update or delete, `onConflict` names the unique columns an upsert resolves a conflict on instead of the primary key, and `publish: true` publishes the drafts an update saves. Without `select`, the written rows are not returned and `data` is `null`, so call `refetch` on your query afterwards. To get them back, pass `select: true` for every column or a column string such as `select: "id,title"`, written as `.select()` takes it. Returning rows needs permission to read them as well as write them.
 
 `mutate` resolves with `{ data, error, count }`. There are no `onMutate`, `onSuccess` or `onError` callbacks, so an optimistic update and its rollback are yours to write.
 

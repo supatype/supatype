@@ -2,7 +2,16 @@ import type { QueryCache, QueryCacheOptions, CacheStatus } from "./query-cache.j
 import { buildCacheKey, defaultQueryCache } from "./query-cache.js"
 import type { MaskedField, QueryResult, SelectQueryOptions, TableDef } from "./types.js"
 import { DRAFT_SCHEMA, PUBLISHING_SCHEMA } from "./types.js"
-import { createCall, createdKeys, inCreatedOrder, readBackColumns } from "./draft-create.js"
+import {
+  createCall,
+  createdKeys,
+  inCreatedOrder,
+  keysOfRows,
+  readBackColumns,
+  recordKeysFilter,
+  wireKey,
+  type RecordKey,
+} from "./draft-create.js"
 import type { SelectRow } from "./select-types.js"
 import { parseRowsExactly, tableFromPath } from "./exact-response.js"
 import { stringifyWithBigInts, stringifyWithBigIntLiterals } from "./exact-values.js"
@@ -481,7 +490,7 @@ type HttpMethod = "POST" | "PATCH" | "DELETE"
 /**
  * An insert sent through `supatype.create_record` (one row) or `supatype.create_records` (several,
  * all or none) rather than as a plain `POST`: the table, which keeps drafts, and the key its new
- * records are read back by.
+ * records are read back by: one column, or every column of a composite key.
  *
  * Why at all: a new record on a drafts model is unpublished, and when the model's read rule hides
  * unpublished rows Postgres refuses an insert that asks for the row back, since it checks the
@@ -490,7 +499,7 @@ type HttpMethod = "POST" | "PATCH" | "DELETE"
  */
 export interface DraftCreate {
   readonly table: string
-  readonly primaryKey: string
+  readonly primaryKeys: readonly string[]
 }
 
 /**
@@ -504,9 +513,26 @@ export interface DraftEdit extends DraftCreate {
   readonly publish: boolean
 }
 
+/**
+ * What an upsert takes beyond its rows.
+ *
+ * `onConflict` names the columns of the unique constraint a conflict is resolved on, instead of the
+ * primary key, and is typed against the model's own fields so a misspelt column does not compile.
+ */
+export interface UpsertOptions<TRow> {
+  onConflict?: (keyof TRow & string) | readonly (keyof TRow & string)[] | undefined
+}
+
+/** The conflict columns as a list, whether the caller named one or several. */
+export function conflictColumns(onConflict: string | readonly string[]): readonly string[] {
+  return typeof onConflict === "string" ? [onConflict] : onConflict
+}
+
 /** How a write is made beyond its method and body. */
 export interface MutationOptions {
   upsert?: boolean | undefined
+  /** The columns of the unique constraint an upsert resolves a conflict on, sent as `on_conflict`. */
+  onConflict?: readonly string[] | undefined
   /** Create the records through `create_record` or `create_records`, for an insert on a drafts model. */
   createThrough?: DraftCreate | undefined
   /** Save a draft of each matched record through `save_drafts`, for an update on a drafts model. */
@@ -594,6 +620,7 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
     this.refusal = opts?.refusal
 
     if (opts?.upsert === true) this.prefer("resolution=merge-duplicates")
+    if (opts?.onConflict !== undefined && opts.onConflict.length > 0) this.params.set("on_conflict", opts.onConflict.join(","))
   }
 
   private prefer(preference: string): void {
@@ -726,7 +753,7 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
    */
   private async createDraftRecords(target: DraftCreate): Promise<QueryResult<TRow[]>> {
     const { fn, data } = createCall(this.body)
-    const keys = await this.callPublishing(fn, { model_table: target.table, data })
+    const keys = await this.callPublishing(fn, { model_table: target.table, data }, target.primaryKeys)
     if (!Array.isArray(keys)) return { data: null, error: keys, count: null }
     return this.readDrafts(target, keys)
   }
@@ -740,20 +767,24 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
    * would match them, and `save_drafts` saves all of them or none.
    */
   private async saveDraftRecords(target: DraftEdit): Promise<QueryResult<TRow[]>> {
-    const matched = await this.matchedKeys(target.primaryKey)
+    const matched = await this.matchedKeys(target)
     if (!Array.isArray(matched)) return { data: null, error: matched, count: null }
     // A `PATCH` that matches nothing answers no rows, and so does this, having saved nothing.
     if (matched.length === 0) return this.nothingReturned()
-    const body = { model_table: target.table, record_ids: matched, data: this.body, publish: target.publish }
-    const keys = await this.callPublishing("save_drafts", body)
+    const recordIds = matched.map((key) => wireKey(target.primaryKeys, key))
+    const body = { model_table: target.table, record_ids: recordIds, data: this.body, publish: target.publish }
+    const keys = await this.callPublishing("save_drafts", body, target.primaryKeys)
     if (!Array.isArray(keys)) return { data: null, error: keys, count: null }
     return this.readDrafts(target, keys)
   }
 
-  /** The keys of the rows this write's filters match, read from the table as the caller. */
-  private async matchedKeys(primaryKey: string): Promise<string[] | SupatypeError> {
+  /**
+   * The keys of the rows this write's filters match, read from the table as the caller. Every key
+   * column is read, and a row that does not hold them all is an error: a partial key is never sent.
+   */
+  private async matchedKeys(target: DraftCreate): Promise<RecordKey[] | SupatypeError> {
     const params = new URLSearchParams(this.params)
-    params.set("select", primaryKey)
+    params.set("select", target.primaryKeys.join(","))
     const url = `${this.baseUrl}${this.path}?${params.toString()}`
     let res: Response
     try {
@@ -764,15 +795,19 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
     if (!res.ok) return readRefusal(res, "[supatype:mutation] reading the records to draft failed", async () => ({ url }))
     const rows = readRows<Record<string, unknown>>(await res.text(), this.path, res.status, null)
     if (rows.data === null) return rows.error ?? notRows(res.status)
-    return rows.data.map((row) => String(row[primaryKey]))
+    const keys = keysOfRows(rows.data, target.primaryKeys)
+    if (keys !== null) return keys
+    const fields = target.primaryKeys.join(", ")
+    return new SupatypeError({ message: `update on ${target.table} could not read its key fields (${fields}) from the matched rows` })
   }
 
   /** `keys`' newest drafts, from the draft view, with this write's select and in the order given. */
-  private async readDrafts(target: DraftCreate, keys: string[]): Promise<QueryResult<TRow[]>> {
+  private async readDrafts(target: DraftCreate, keys: RecordKey[]): Promise<QueryResult<TRow[]>> {
     // Only when asked: reading the drafts needs the right to read them, as returning a row does.
     if (!this.returning) return this.nothingReturned()
-    const select = readBackColumns(this.params.get("select"), target.primaryKey, keys.length)
-    const result = await new QueryBuilder<Record<string, unknown>>(
+    const columns = target.primaryKeys
+    const select = readBackColumns(this.params.get("select"), columns, keys.length)
+    const drafts = new QueryBuilder<Record<string, unknown>>(
       this.base,
       this.path,
       this.getHeaders,
@@ -781,9 +816,12 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
       this.onUnauthorized,
       { profile: DRAFT_SCHEMA },
       this.send,
-    ).in(target.primaryKey, keys)
+    )
+    const result = await (columns.length === 1
+      ? drafts.in(columns[0] ?? "", keys.map(([value]) => value))
+      : drafts.or(recordKeysFilter(columns, keys)))
     if (result.data === null) return { ...result, data: null }
-    const rows = callerRows<TRow>(inCreatedOrder(result.data, keys)) ?? []
+    const rows = callerRows<TRow>(inCreatedOrder(result.data, keys, columns)) ?? []
     return { ...result, data: rows, count: rows.length }
   }
 
@@ -845,11 +883,15 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
   }
 
   /** Call the publishing function `fn` with `body`: the record keys it answers with, in order, or why not. */
-  private async callPublishing(fn: string, body: Record<string, unknown>): Promise<string[] | SupatypeError> {
+  private async callPublishing(
+    fn: string,
+    body: Record<string, unknown>,
+    columns: readonly string[],
+  ): Promise<RecordKey[] | SupatypeError> {
     const sent = await this.sendFunction(fn, body)
     if (sent instanceof SupatypeError) return sent
     const answer = parsedOrNull(sent.text)
-    return createdKeys(answer) ?? new SupatypeError({ message: `${fn} answered without the record ids`, status: sent.status })
+    return createdKeys(answer, columns) ?? new SupatypeError({ message: `${fn} answered without the record ids`, status: sent.status })
   }
 
   /** POST `body` to the `supatype` function `fn`: the answer's text and status, or why it was refused. */

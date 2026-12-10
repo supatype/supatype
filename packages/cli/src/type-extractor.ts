@@ -5,6 +5,7 @@ import ts from "typescript"
 import { isJsonObject, isOneOf, parseJsonObject } from "@supatype/shared"
 import type { AuthUserOnDelete } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
+import { resolveRelationColumns } from "./relation-columns.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
 import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelMcp } from "./model-mcp.js"
 import { assertMcpChildrenAreServable } from "./model-mcp-children.js"
@@ -208,6 +209,7 @@ export function extractSchemaAstFromTypes(
 
   if (models.length === 0) return null
 
+  resolveRelationColumns(models)
   const channels = extractChannels(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
   assertToolPrefixesAreUnique({ models })
@@ -807,7 +809,10 @@ function parseFieldType(
             target: flags.relationTarget!,
             ...relationOptionsKernel(relOpts),
           },
-          db: { foreignKey: relationForeignKeyFromField(fieldName) },
+          db: {
+            foreignKey: relationForeignKeyFromField(fieldName),
+            ...(relOpts.columns !== undefined && { foreignKeys: relOpts.columns }),
+          },
           platform: flags.editorReadOnly ? { readOnly: true } : {},
         })
       }
@@ -815,6 +820,7 @@ function parseFieldType(
         flags.relationCardinality = "one"
         flags.relationTarget = relationTargetFromTypeArg(current.typeArguments?.[0], sourceFile)
         const relOpts = parseRelationOptions(current.typeArguments?.[1], sourceFile)
+        refuseColumns(relOpts, context.modelName, fieldName)
         return emitField({
           kind: "relation",
           kernel: {
@@ -830,6 +836,7 @@ function parseFieldType(
         flags.relationCardinality = "many"
         flags.relationTarget = relationTargetFromTypeArg(current.typeArguments?.[0], sourceFile)
         const relOpts = parseRelationOptions(current.typeArguments?.[1], sourceFile)
+        refuseColumns(relOpts, context.modelName, fieldName)
         return emitField({
           kind: "relation",
           kernel: {
@@ -845,6 +852,7 @@ function parseFieldType(
         flags.relationCardinality = "many"
         flags.relationTarget = relationTargetFromTypeArg(current.typeArguments?.[0], sourceFile)
         const relOpts = parseRelationOptions(current.typeArguments?.[1], sourceFile)
+        refuseColumns(relOpts, context.modelName, fieldName)
         return emitField({
           kind: "relation",
           kernel: {
@@ -3828,6 +3836,16 @@ interface ParsedRelationOptions {
   onDelete?: string
   onUpdate?: string
   through?: string
+  columns?: string[]
+}
+
+/** `columns` is the holder's to say: HasMany, HasOne and ManyToMany keep the link on the other side (V5). */
+function refuseColumns(opts: ParsedRelationOptions, model: string | undefined, field: string): void {
+  if (opts.columns === undefined) return
+  throw new Error(
+    `Model '${model ?? "?"}': field '${field}' sets columns, which only RelatedTo takes. ` +
+      "The columns are on the model that holds the link.",
+  )
 }
 
 function parseRelationOptions(
@@ -3844,6 +3862,12 @@ function parseRelationOptions(
 
     if (key === "required" && isBooleanLiteralType(member.type, true)) {
       out.required = true
+      continue
+    }
+
+    if (key === "columns") {
+      const names = stringTuple(member.type)
+      if (names !== null) out.columns = names
       continue
     }
 

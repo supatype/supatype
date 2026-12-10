@@ -42,6 +42,19 @@ export const EVERY_WIDGET_FIELDS: Record<string, unknown>[] = [
   field("cover", "image", { options: { bucket: "covers" } }),
   field("attachment", "file", { options: { bucket: "files" } }),
   field("author", "relation", { options: { target: "authors", cardinality: "belongsTo", foreignKey: "author_id" } }),
+  field("membership", "relation", {
+    options: {
+      target: "memberships",
+      cardinality: "belongsTo",
+      keyColumns: [
+        { column: "org", references: "org", shared: true },
+        { column: "membership_seat", references: "seat", shared: false },
+      ],
+    },
+  }),
+  field("badges", "multirelation", {
+    options: { target: "badges", cardinality: "manyToMany", junctionTable: "badge_post", localKeys: ["post_id"], foreignKeys: ["badge_org", "badge_seat"] },
+  }),
   field("tags", "multirelation", { options: { target: "tags", cardinality: "manyToMany", junctionTable: "posts_tags", localKey: "post_id", foreignKey: "tag_id" } }),
   field("comments", "multirelation", { readOnly: true, options: { target: "comments", cardinality: "hasMany", foreignKey: "post_id" } }),
   field("settings", "json", { validation: { maxItems: 10, minItems: 1 } }),

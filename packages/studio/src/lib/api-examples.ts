@@ -33,6 +33,15 @@ export function exampleValue(f: FieldConfig): unknown {
   }
 }
 
+/**
+ * What an example filters key field `name` on: `example` of the field of that name, or a uuid
+ * for a key the model does not list as a field.
+ */
+export function keyFieldExample(fields: readonly FieldConfig[], name: string, example: (f: FieldConfig) => string): string {
+  const field = fields.find((f) => f.name === name)
+  return field ? example(field) : EXAMPLE_UUID
+}
+
 /** The example as a parameter table shows it: an object as its JSON rather than "[object Object]". */
 export function exampleText(f: FieldConfig): string {
   const value = exampleValue(f)

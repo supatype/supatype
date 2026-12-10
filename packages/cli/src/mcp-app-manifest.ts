@@ -7,8 +7,8 @@
  * through the engine's AST, which drops platform keys it does not know.
  */
 import { MAX_CHILDREN, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpField, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
-import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
-import { columnNameOf, resolveTableName } from "./augmentation-generator.js"
+import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
+import { columnNamesOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { mcpAppSettings } from "./mcp-app-config.js"
 import { mcpToolsOf } from "./mcp-tools.js"
@@ -82,17 +82,17 @@ function exposedFields(model: Meta, mcp: Meta): ManifestMcpField[] {
   const only = objectAt(mcp, "fields")?.["only"]
   const described = objectAt(mcp, "fields", "describe") ?? {}
   return Object.entries(columns).flatMap(([name, meta]) => {
-    const column = columnNameOf(name, meta)
-    if (column === null) return []
-    if (Array.isArray(only) && !only.includes(name) && !only.includes(column)) return []
-    const text = described[name] ?? described[column]
-    return [
-      fieldEntry(column, meta, {
-        restricted: objectAt(rules, column)?.["read"] !== undefined,
-        owned: owned.has(name),
-        description: typeof text === "string" ? text : undefined,
-      }),
-    ]
+    return columnNamesOf(name, meta).flatMap((column) => {
+      if (Array.isArray(only) && !only.includes(name) && !only.includes(column)) return []
+      const text = described[name] ?? described[column]
+      return [
+        fieldEntry(column, meta, {
+          restricted: objectAt(rules, column)?.["read"] !== undefined,
+          owned: owned.has(name),
+          description: typeof text === "string" ? text : undefined,
+        }),
+      ]
+    })
   })
 }
 
@@ -133,7 +133,7 @@ function modelEntry(models: readonly Meta[], model: Meta, mcp: Meta, schema: str
     description: String(mcp["description"] ?? ""),
     tool_prefix: toolPrefixOf(model, mcp["toolPrefix"]),
     operations: operationsOf(mcp),
-    key: [primaryKeyColumn(objectAt(model, "fields"))],
+    key: primaryKeyColumns(objectAt(model, "fields")),
     fields: exposedFields(model, mcp),
     confirm_delete: mcp["confirmDelete"] !== false,
     versions: resolveVersionsOptions(objectAt(model, "options")?.["versions"]) !== undefined,

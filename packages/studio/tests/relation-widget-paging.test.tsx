@@ -17,6 +17,8 @@ import { testClient, testConfig, testField, testModel } from "./support.js"
 
 const PROXY = "http://localhost:8000/studio/proxy"
 const CLIENT = testClient({ url: PROXY, token: "token" })
+/** Cloud Studio reaches the project through a path on its own origin, not a full address. */
+const CLOUD_CLIENT = testClient({ url: "/api/control-plane/projects/demo/proxy", token: "token" })
 const USERS = Array.from({ length: 250 }, (_, i) => ({
   id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
   email: `user${i + 1}@example.com`,
@@ -46,7 +48,7 @@ function stubFetch(): void {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   calls = []
   vi.stubGlobal("fetch", async (raw: string) => {
-    const url = new URL(raw)
+    const url = new URL(raw, window.location.origin)
     calls.push(url)
     if (url.pathname.endsWith("/auth/v1/admin/users")) return userList(url)
     if (url.pathname.endsWith("/rest/v1/things") || url.pathname.endsWith("/rest/v1/loose")) return things(url)
@@ -65,7 +67,7 @@ async function settle(ms = 0): Promise<void> {
 /** `things` is a model keyed on `code`; `loose` is a table no model describes. */
 const CONFIG = testConfig({ models: [testModel({ name: "thing", tableName: "things", primaryKey: "code" })] })
 
-async function openPicker(field: FieldConfig): Promise<void> {
+async function openPicker(field: FieldConfig, client = CLIENT): Promise<void> {
   stubFetch()
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -74,7 +76,7 @@ async function openPicker(field: FieldConfig): Promise<void> {
     root!.render(
       <MemoryRouter>
         <AdminConfigContext.Provider value={CONFIG}>
-          <AdminClientContext.Provider value={CLIENT}>
+          <AdminClientContext.Provider value={client}>
             <RelationWidget config={field} value={null} onChange={() => undefined} readOnly={false} />
           </AdminClientContext.Provider>
         </AdminConfigContext.Provider>
@@ -150,6 +152,13 @@ describe("the relation picker", () => {
     await openPicker(thingField)
     await search("50%")
     expect(calls.at(-1)?.searchParams.get("name")).toBe(String.raw`ilike.%50\%%`)
+  })
+
+  it("lists records when the project is reached through a path on the page's own origin", async () => {
+    await openPicker(thingField, CLOUD_CLIENT)
+    expect(calls.at(-1)?.origin).toBe(window.location.origin)
+    expect(calls.at(-1)?.pathname).toBe("/api/control-plane/projects/demo/proxy/rest/v1/things")
+    expect(options()).toHaveLength(30)
   })
 
   it("loads the next page of records on request", async () => {

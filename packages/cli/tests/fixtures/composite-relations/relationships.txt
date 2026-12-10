@@ -1,0 +1,37 @@
+assignment
+      Relationships: [
+        {
+          columns: ["membership_org", "membership_seat"]
+          isOneToOne: false
+          referencedRelation: "membership"
+          referencedColumns: ["org", "seat"]
+        },
+        {
+          columns: ["org", "reviewer_seat"]
+          isOneToOne: false
+          referencedRelation: "membership"
+          referencedColumns: ["org", "seat"]
+        },
+        {
+          columns: ["badge_id"]
+          isOneToOne: false
+          referencedRelation: "badge"
+          referencedColumns: ["id"]
+        },
+      ]
+
+badge_membership
+      Relationships: [
+        {
+          columns: ["badge_id"]
+          isOneToOne: false
+          referencedRelation: "badge"
+          referencedColumns: ["id"]
+        },
+        {
+          columns: ["membership_org", "membership_seat"]
+          isOneToOne: false
+          referencedRelation: "membership"
+          referencedColumns: ["org", "seat"]
+        },
+      ]

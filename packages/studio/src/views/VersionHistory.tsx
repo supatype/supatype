@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react"
 import { formatTimestamp } from "../lib/utils.js"
+import { recordHref } from "../lib/record-key.js"
 import { Header } from "../components/Header.js"
 import { EmptyState } from "../components/EmptyState.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
@@ -102,7 +103,7 @@ export function VersionHistory({
           <Button
             variant="secondary"
             onClick={() => {
-              onNavigate(`/models/${model.name}/${recordId}`)
+              onNavigate(recordHref(model, recordId))
             }}
           >
             Back to edit

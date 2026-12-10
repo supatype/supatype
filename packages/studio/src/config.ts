@@ -309,4 +309,10 @@ export interface ModelVersionsConfig {
    * English is a key of. Empty for a model with no localized field, which publishes as a whole.
    */
   localizedColumns: string[]
+  /**
+   * The columns of the snapshot table that name the record, one per key field in declared order
+   * (`record_org`, `record_seat`). Sent only for a model keyed on several fields; a one-field key
+   * is always `record_id`, and an engine that predates composite drafts sends none.
+   */
+  recordColumns?: string[]
 }

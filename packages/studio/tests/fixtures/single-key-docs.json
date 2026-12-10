@@ -1,0 +1,339 @@
+{
+  "model": [
+    {
+      "method": "GET",
+      "path": "/rest/v1/post",
+      "summary": "List Posts",
+      "description": "Returns all Posts. Filter with `id=eq.{value}`, sort with `order=id.desc`, and paginate with `limit` and `offset`.",
+      "params": [
+        {
+          "name": "select",
+          "type": "string",
+          "required": false,
+          "description": "Columns to return",
+          "location": "query",
+          "example": "*"
+        },
+        {
+          "name": "order",
+          "type": "string",
+          "required": false,
+          "description": "Sort column (e.g. id.desc)",
+          "location": "query",
+          "example": "id.desc"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "description": "Max rows",
+          "location": "query",
+          "example": "25"
+        },
+        {
+          "name": "offset",
+          "type": "integer",
+          "required": false,
+          "description": "Rows to skip",
+          "location": "query",
+          "example": "0"
+        }
+      ],
+      "response": "[\n  {\n    \"id\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n    \"title\": \"example_title\",\n    \"views\": 1\n  }\n]",
+      "sdkSnippet": "const { data, error } = await client\n  .from('post')\n  .select('*')"
+    },
+    {
+      "method": "GET",
+      "path": "/rest/v1/post",
+      "summary": "Get Post",
+      "description": "Returns a single Post filtered by `id`.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "Filter by id",
+          "location": "query",
+          "example": "eq.a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "required": false,
+          "description": "Columns to return",
+          "location": "query",
+          "example": "*"
+        }
+      ],
+      "response": "{\n  \"id\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n  \"title\": \"example_title\",\n  \"views\": 1\n}",
+      "sdkSnippet": "const { data, error } = await client\n  .from('post')\n  .select('*')\n  .eq('id', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890')"
+    },
+    {
+      "method": "POST",
+      "path": "/rest/v1/post",
+      "summary": "Create Post",
+      "description": "Inserts a new Post. Add `Prefer: return=representation` header to get the created row back.",
+      "params": [
+        {
+          "name": "Prefer",
+          "type": "string",
+          "required": false,
+          "description": "Return=representation to get created row",
+          "location": "header",
+          "example": "return=representation"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "Title",
+          "location": "body",
+          "example": "example_title"
+        },
+        {
+          "name": "views",
+          "type": "number",
+          "required": false,
+          "description": "Views",
+          "location": "body",
+          "example": "1"
+        }
+      ],
+      "requestBody": "{\n  \"title\": \"example_title\",\n  \"views\": 1\n}",
+      "response": "{\n  \"id\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n  \"title\": \"example_title\",\n  \"views\": 1\n}",
+      "sdkSnippet": "const { data, error } = await client\n  .from('post')\n  .insert({\n  \"title\": \"example_title\",\n  \"views\": 1\n})\n  .select() // without it, data is null"
+    },
+    {
+      "method": "PATCH",
+      "path": "/rest/v1/post",
+      "summary": "Update Post",
+      "description": "Updates a Post matching `id`. Only include fields you want to change.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "Filter by id",
+          "location": "query",
+          "example": "eq.a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": false,
+          "description": "Title",
+          "location": "body",
+          "example": "example_title"
+        },
+        {
+          "name": "views",
+          "type": "number",
+          "required": false,
+          "description": "Views",
+          "location": "body",
+          "example": "1"
+        }
+      ],
+      "requestBody": "{\n  \"title\": \"example_title\",\n  \"views\": 1\n}",
+      "sdkSnippet": "const { data, error } = await client\n  .from('post')\n  .update({ /* fields to change */ })\n  .eq('id', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890')\n  .select() // without it, data is null"
+    },
+    {
+      "method": "DELETE",
+      "path": "/rest/v1/post",
+      "summary": "Delete Post",
+      "description": "Deletes a Post matching `id`.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "Filter by id",
+          "location": "query",
+          "example": "eq.a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        }
+      ],
+      "sdkSnippet": "const { error } = await client\n  .from('post')\n  .delete()\n  .eq('id', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890')"
+    }
+  ],
+  "api": [
+    {
+      "method": "GET",
+      "path": "/rest/v1/post",
+      "summary": "List all Posts",
+      "description": "List all Posts with optional filtering, sorting, and pagination.",
+      "table": "post",
+      "category": "rest",
+      "params": [
+        {
+          "name": "select",
+          "type": "string",
+          "required": false,
+          "description": "Comma-separated columns to return. Use * for all.",
+          "location": "query",
+          "example": "*"
+        },
+        {
+          "name": "order",
+          "type": "string",
+          "required": false,
+          "description": "Sort column (e.g. created_at.desc)",
+          "location": "query",
+          "example": "id.desc"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "description": "Max rows to return",
+          "location": "query",
+          "example": "25"
+        },
+        {
+          "name": "offset",
+          "type": "integer",
+          "required": false,
+          "description": "Rows to skip",
+          "location": "query",
+          "example": "0"
+        }
+      ],
+      "response_example": "[\n  {\n    \"id\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n    \"title\": \"example_title\",\n    \"views\": 1\n  }\n]",
+      "response_type": "post[]"
+    },
+    {
+      "method": "GET",
+      "path": "/rest/v1/post?id=eq.{id}",
+      "summary": "Get Post",
+      "description": "Get a single Post by id.",
+      "table": "post",
+      "category": "rest",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true,
+          "description": "Filter by id",
+          "location": "query",
+          "example": "eq.a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        }
+      ],
+      "response_example": "{\n  \"id\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n  \"title\": \"example_title\",\n  \"views\": 1\n}",
+      "response_type": "post"
+    },
+    {
+      "method": "POST",
+      "path": "/rest/v1/post",
+      "summary": "Create Post",
+      "description": "Insert a new Post.",
+      "table": "post",
+      "category": "rest",
+      "params": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "Title",
+          "location": "body",
+          "example": "example_title"
+        },
+        {
+          "name": "views",
+          "type": "number",
+          "required": false,
+          "description": "Views",
+          "location": "body",
+          "example": "1"
+        },
+        {
+          "name": "Prefer",
+          "type": "string",
+          "required": false,
+          "description": "Return=representation to get created record",
+          "location": "header",
+          "example": "return=representation"
+        }
+      ],
+      "request_body_example": "{\n  \"title\": \"example_title\",\n  \"views\": 1\n}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/rest/v1/post?id=eq.{id}",
+      "summary": "Update Post",
+      "description": "Update a Post matching the filter.",
+      "table": "post",
+      "category": "rest",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true,
+          "description": "Filter by id",
+          "location": "query",
+          "example": "eq.a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": false,
+          "description": "Title",
+          "location": "body",
+          "example": "example_title"
+        },
+        {
+          "name": "views",
+          "type": "number",
+          "required": false,
+          "description": "Views",
+          "location": "body",
+          "example": "1"
+        }
+      ],
+      "request_body_example": "{\n  \"title\": \"example_title\",\n  \"views\": 1\n}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/rest/v1/post?id=eq.{id}",
+      "summary": "Delete Post",
+      "description": "Delete a Post matching the filter.",
+      "table": "post",
+      "category": "rest",
+      "params": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true,
+          "description": "Filter by id",
+          "location": "query",
+          "example": "eq.a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        }
+      ]
+    }
+  ],
+  "graphql": [
+    {
+      "label": "List",
+      "description": "Fetch all Posts.",
+      "query": "query {\n  postCollection {\n    edges {\n      node {\n        id\n        title\n        views\n      }\n    }\n  }\n}"
+    },
+    {
+      "label": "Get by ID",
+      "description": "Fetch a single Post by id.",
+      "query": "query GetPostById {\n  postCollection(\n    filter: { id: { eq: \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\" } }\n  ) {\n    edges {\n      node {\n        id\n        title\n        views\n      }\n    }\n  }\n}"
+    },
+    {
+      "label": "Insert",
+      "description": "Create a new Post.",
+      "query": "mutation InsertPost {\n  insertIntoPostCollection(\n    objects: [{\n        title: \"example_title\"\n        views: \"example_views\"\n    }]\n  ) {\n    records {\n      id\n    }\n  }\n}"
+    },
+    {
+      "label": "Update",
+      "description": "Update a Post by id.",
+      "query": "mutation UpdatePost {\n  updatePostCollection(\n    filter: { id: { eq: \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\" } }\n    set: {\n      # fields to update\n    }\n  ) {\n    records {\n        id\n        title\n        views\n    }\n  }\n}"
+    },
+    {
+      "label": "Delete",
+      "description": "Delete a Post by id.",
+      "query": "mutation DeletePost {\n  deleteFromPostCollection(\n    filter: { id: { eq: \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\" } }\n  ) {\n    records {\n      id\n    }\n  }\n}"
+    }
+  ]
+}

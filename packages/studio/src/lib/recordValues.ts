@@ -1,5 +1,7 @@
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { isJsonObject } from "./json.js"
+import { manyToManyFields } from "./junction-links.js"
+import { applyLinks } from "./relation-link.js"
 import { slugifyInput } from "./slugify.js"
 
 /**
@@ -55,23 +57,6 @@ function fillBlankSlugs(model: FieldsOf, out: Record<string, unknown>): void {
   }
 }
 
-/** The column a belongs-to relation is written to; undefined for any other field. */
-export function foreignKeyColumn(field: FieldConfig): string | undefined {
-  if (field.widget !== "relation" || field.options?.["cardinality"] !== "belongsTo") return undefined
-  const fk = field.options["foreignKey"]
-  return typeof fk === "string" && fk !== "" ? fk : `${field.name}_id`
-}
-
-/** Move each belongs-to relation's value to the foreign-key column PostgREST writes. */
-function relationsToForeignKeys(model: FieldsOf, out: Record<string, unknown>): void {
-  for (const field of model.fields) {
-    const fk = foreignKeyColumn(field)
-    if (fk === undefined || field.name === fk || !(field.name in out)) continue
-    out[fk] = out[field.name]
-    delete out[field.name]
-  }
-}
-
 /** Map Studio relation field names to PostgREST FK column names before insert/update. */
 export function serializeRecordForApi(
   model: FieldsOf,
@@ -83,6 +68,8 @@ export function serializeRecordForApi(
     out[key] = keepsBlank(byName.get(key)) ? value : blankToNull(value)
   }
   fillBlankSlugs(model, out)
-  relationsToForeignKeys(model, out)
+  applyLinks(model, out)
+  // A many-to-many field has no column: its links are written to the junction (see junction-links.ts).
+  for (const field of manyToManyFields(model)) delete out[field.name]
   return out
 }

@@ -22,7 +22,7 @@ function extract(body: string): ReturnType<typeof extractSchemaAstFromTypes> {
     schemaPath,
     `
 import type {
-  LoggedIn, Model, Optional, Owner, Public, Role, SupatypeAuthUserId, Timestamp, UUID,
+  LoggedIn, Model, Optional, Owner, PrimaryKey, Public, Role, SupatypeAuthUserId, Timestamp, UUID,
 } from "@supatype/types"
 
 ${body}
@@ -165,6 +165,17 @@ export type Note = Model<{ id: UUID; body: string }, {
     )
     // A create alone needs no key.
     expect(mcpOf(extract(owned(`mcp: { description: "d"; expose: ["create"]; fields: { only: ["title"] } }`)))).toBeDefined()
+  })
+
+  it("a fields.only that names one field of a composite key, leaving out the rest", () => {
+    const body = `
+export type Membership = Model<{ org: PrimaryKey<UUID>; seat: PrimaryKey<string>; note: string }, {
+  access: { read: LoggedIn; update: Role<"editor"> }
+  mcp: { description: "d"; expose: ["update"]; fields: { only: ["org", "note"] } }
+}>`
+    expect(() => extract(body)).toThrow(
+      'Model "Membership": `mcp.fields.only` leaves out the key "seat", which update needs to find a record. Add "seat" to the list.',
+    )
   })
 
   it("a setting it cannot read, rather than exposing more than was meant", () => {

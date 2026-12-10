@@ -23,9 +23,14 @@
  * generated has no file here to import, so the build fails rather than the app running with a
  * client that knows nothing about its schema.
  */
-import { exactArrayKindOfField, generateClientAugmentation, resolveTableName } from "./augmentation-generator.js"
-import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
-import { astModelsOf, type AstModel } from "./augmentation-generator.js"
+import {
+  astModelsOf,
+  exactArrayKindOfField,
+  generateClientAugmentation,
+  resolveTableName,
+  type AstModel,
+} from "./augmentation-generator.js"
+import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { primaryKeyOf } from "./hook-columns.js"
 import { keepsDrafts } from "./model-versioning.js"
 
@@ -131,19 +136,22 @@ function fieldKindsDocument(ast: unknown): { version: number; tables: Record<str
   return { version: FORMAT_VERSION, tables }
 }
 
-/** The tables `keyOf` gives a key for, each with it: a model `keyOf` gives none for is left out. */
-function keyedTables(ast: unknown, keyOf: (model: AstModel) => string | null): Record<string, ModelKeyEntry> {
-  const tables: Record<string, ModelKeyEntry> = {}
-  for (const model of astModelsOf(ast)) {
-    const primaryKey = keyOf(model)
-    if (primaryKey !== null) tables[resolveTableName(model)] = { primaryKey }
-  }
-  return tables
-}
+/**
+ * One drafts model's key: `{ primaryKey }` for a one-field key, exactly as it was written before
+ * composite keys could keep drafts, and `{ primaryKeys }`, with no `primaryKey`, for a key of
+ * several fields. A client that predates `primaryKeys` finds no usable key in the second and does
+ * not route the table to the drafts functions at all.
+ */
+type DraftModelKey = { primaryKey: string } | { primaryKeys: string[] }
 
 /** Every model that keeps drafts, by table, with the key its new records are read back through. */
-function draftModelsDocument(ast: unknown): ModelKeysFormat {
-  const tables = keyedTables(ast, (model) => (keepsDrafts(model) ? primaryKeyColumn(model.fields) : null))
+function draftModelsDocument(ast: unknown): { version: number; tables: Record<string, DraftModelKey> } {
+  const tables: Record<string, DraftModelKey> = {}
+  for (const model of astModels(ast)) {
+    if (!keepsDrafts(model)) continue
+    const keys = primaryKeyColumns(objectAt(model, "fields"))
+    tables[resolveTableName(model)] = keys.length > 1 ? { primaryKeys: keys } : { primaryKey: keys[0] ?? "id" }
+  }
   return { version: FORMAT_VERSION, tables }
 }
 
@@ -152,7 +160,11 @@ function draftModelsDocument(ast: unknown): ModelKeysFormat {
  * keyed by several columns is left out, since one id cannot name its row.
  */
 function modelKeysDocument(ast: unknown): ModelKeysFormat {
-  const tables = keyedTables(ast, singleKeyColumn)
+  const tables: Record<string, ModelKeyEntry> = {}
+  for (const model of astModelsOf(ast)) {
+    const primaryKey = singleKeyColumn(model)
+    if (primaryKey !== null) tables[resolveTableName(model)] = { primaryKey }
+  }
   return { version: MODEL_KEYS_FORMAT_VERSION, tables }
 }
 

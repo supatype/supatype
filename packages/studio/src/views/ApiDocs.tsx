@@ -4,7 +4,8 @@ import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { EmptyState } from "../components/EmptyState.js"
 import { cn } from "../lib/utils.js"
 import { appOrigin } from "../lib/membership-url.js"
-import { exampleRecord } from "../lib/api-examples.js"
+import { exampleRecord, keyFieldExample } from "../lib/api-examples.js"
+import { keyFields } from "../lib/record-key.js"
 import { useSendAs } from "../hooks/useSendAs.js"
 import { SendAsField } from "../components/SendAsField.js"
 import { Badge, Button, Card, CodeBlock, Input, Select, Table, Textarea, Th, Td } from "../components/ui.js"
@@ -77,22 +78,31 @@ function exampleForField(f: FieldConfig): string {
   }
 }
 
-function buildEndpointsFromModels(models?: ModelConfig[]): ApiEndpoint[] {
+/** The query parameter filtering on one key field: its type and an example from the field itself. */
+function keyParam(model: ModelConfig, name: string): ApiParam {
+  const field = model.fields.find((f) => f.name === name)
+  const type = field ? widgetToApiType(field.widget) : "uuid"
+  const example = keyFieldExample(model.fields, name, exampleForField)
+  return { name, type, required: true, description: `Filter by ${name}`, location: "query", example: `eq.${example}` }
+}
+
+export function buildEndpointsFromModels(models?: ModelConfig[]): ApiEndpoint[] {
   const endpoints: ApiEndpoint[] = []
 
   for (const model of models ?? []) {
     const pkName = model.primaryKey || "id"
-    const pkField = model.fields.find((f) => f.name === pkName)
-    const pkType = pkField ? widgetToApiType(pkField.widget) : "uuid"
-    const pkExample = pkField ? exampleForField(pkField) : "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    // Every key field names the record: a filter on the first alone would match several rows.
+    const keys = keyFields(model)
+    const keyQuery = keys.map((k) => `${k}=eq.{${k}}`).join("&")
+    const keyParams = keys.map((k) => keyParam(model, k))
 
     // Fields that can be set on insert (exclude auto-generated pk and timestamps)
     const AUTO = new Set(["created_at", "updated_at", "deleted_at"])
     const insertFields = model.fields.filter(
-      (f) => f.name !== pkName && !AUTO.has(f.name),
+      (f) => !keys.includes(f.name) && !AUTO.has(f.name),
     )
     const updateFields = model.fields.filter(
-      (f) => f.name !== pkName && !AUTO.has(f.name),
+      (f) => !keys.includes(f.name) && !AUTO.has(f.name),
     )
 
     const bodyExample = (fields: FieldConfig[]) => JSON.stringify(exampleRecord(fields), null, 2)
@@ -122,14 +132,12 @@ function buildEndpointsFromModels(models?: ModelConfig[]): ApiEndpoint[] {
     // GET: Single row
     endpoints.push({
       method: "GET",
-      path: `/rest/v1/${model.tableName}?${pkName}=eq.{${pkName}}`,
+      path: `/rest/v1/${model.tableName}?${keyQuery}`,
       summary: `Get ${model.label}`,
-      description: `Get a single ${model.label} by ${pkName}.`,
+      description: `Get a single ${model.label} by ${keys.join(" and ")}.`,
       table: model.tableName,
       category: "rest",
-      params: [
-        { name: pkName, type: pkType, required: true, description: `Filter by ${pkName}`, location: "query", example: `eq.${pkExample}` },
-      ],
+      params: keyParams,
       response_example: responseExample(true),
       response_type: model.tableName,
     })
@@ -159,13 +167,13 @@ function buildEndpointsFromModels(models?: ModelConfig[]): ApiEndpoint[] {
     // PATCH: Update
     endpoints.push({
       method: "PATCH",
-      path: `/rest/v1/${model.tableName}?${pkName}=eq.{${pkName}}`,
+      path: `/rest/v1/${model.tableName}?${keyQuery}`,
       summary: `Update ${model.label}`,
       description: `Update a ${model.label} matching the filter.`,
       table: model.tableName,
       category: "rest",
       params: [
-        { name: pkName, type: pkType, required: true, description: `Filter by ${pkName}`, location: "query", example: `eq.${pkExample}` },
+        ...keyParams,
         ...updateFields.map((f) => ({
           name: f.name,
           type: widgetToApiType(f.widget),
@@ -181,14 +189,12 @@ function buildEndpointsFromModels(models?: ModelConfig[]): ApiEndpoint[] {
     // DELETE: Delete
     endpoints.push({
       method: "DELETE",
-      path: `/rest/v1/${model.tableName}?${pkName}=eq.{${pkName}}`,
+      path: `/rest/v1/${model.tableName}?${keyQuery}`,
       summary: `Delete ${model.label}`,
       description: `Delete a ${model.label} matching the filter.`,
       table: model.tableName,
       category: "rest",
-      params: [
-        { name: pkName, type: pkType, required: true, description: `Filter by ${pkName}`, location: "query", example: `eq.${pkExample}` },
-      ],
+      params: keyParams,
     })
   }
 

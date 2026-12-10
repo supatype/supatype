@@ -15,7 +15,8 @@ import { fileSpec, packWorkspacePackage, run } from "./release-fixture.js"
  * Needs network access for npm, so it runs from `test:packed`, not the default suite.
  */
 
-const WORKSPACE_PACKAGES = ["types", "client", "common", "ui", "react"] as const
+/** `shared` is here because `common` imports from it: left out, npm installs the last release instead of this build. */
+const WORKSPACE_PACKAGES = ["shared", "types", "client", "common", "ui", "react"] as const
 
 /** Everything the app imports, as a plain consumer would write it. */
 const APP_SOURCE = `import { SupatypeProvider } from "@supatype/react"

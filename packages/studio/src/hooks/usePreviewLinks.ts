@@ -25,6 +25,24 @@ export interface PreviewLinkSummary {
   expiresAt: string
 }
 
+/**
+ * The record a link covers: named by its id for a one-field key, by an object of every key field
+ * (each as text) for a composite one. Exactly one of the two goes to the server, which refuses both.
+ */
+export type PreviewRecord = { recordId: string } | { recordKey: Record<string, string> }
+
+/** The record as the mint request carries it. */
+export function previewRecordBody(record: PreviewRecord): Record<string, unknown> {
+  return "recordKey" in record ? { recordKey: record.recordKey } : { recordId: record.recordId }
+}
+
+/** The record as the list request's query carries it: `recordKey` as URL-encoded JSON. */
+export function previewRecordQuery(record: PreviewRecord): string {
+  return "recordKey" in record
+    ? `recordKey=${encodeURIComponent(JSON.stringify(record.recordKey))}`
+    : `recordId=${encodeURIComponent(record.recordId)}`
+}
+
 export interface UsePreviewLinksReturn {
   minting: boolean
   /** Why the last call failed, kept verbatim: the server explains the refusal. */
@@ -32,10 +50,10 @@ export interface UsePreviewLinksReturn {
   mint: (options: {
     scope: PreviewScope
     model?: string
-    recordId?: string
+    record?: PreviewRecord
     ttl?: number
   }) => Promise<MintedPreviewLink | null>
-  list: (model: string, recordId: string) => Promise<PreviewLinkSummary[]>
+  list: (model: string, record: PreviewRecord) => Promise<PreviewLinkSummary[]>
   revoke: (id: string) => Promise<boolean>
   revokeAll: () => Promise<boolean>
 }
@@ -70,7 +88,7 @@ export function usePreviewLinks(): UsePreviewLinksReturn {
           body: {
             scope: options.scope,
             ...(options.model !== undefined && { model: options.model }),
-            ...(options.recordId !== undefined && { recordId: options.recordId }),
+            ...(options.record !== undefined && previewRecordBody(options.record)),
             ...(options.ttl !== undefined && { ttl: options.ttl }),
           },
         })
@@ -91,9 +109,9 @@ export function usePreviewLinks(): UsePreviewLinksReturn {
   )
 
   const list = useCallback<UsePreviewLinksReturn["list"]>(
-    async (model, recordId) => {
+    async (model, record) => {
       try {
-        const query = `?model=${encodeURIComponent(model)}&recordId=${encodeURIComponent(recordId)}`
+        const query = `?model=${encodeURIComponent(model)}&${previewRecordQuery(record)}`
         const body = await membershipRequest(client, `/preview-links${query}`, isJsonObject)
         const links = body["links"]
         const rows = Array.isArray(links) ? links.filter(isJsonObject) : []

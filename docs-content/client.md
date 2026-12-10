@@ -177,7 +177,7 @@ await supatype.from("comment").update({ body: "Edited" }).eq("id", commentId)
 await supatype.from("comment").delete().eq("id", commentId)
 ```
 
-A write returns no rows unless you add `.select()`: without it, `data` is `null`. Returning a row needs permission to read it, so leave `.select()` off when the access rules let the caller create a row but not read it. On a write, `single()` and `maybeSingle()` work only after `.select()`. On a delete, `.select()` returns the rows it deleted. `upsert` inserts or updates by primary key.
+A write returns no rows unless you add `.select()`: without it, `data` is `null`. Returning a row needs permission to read it, so leave `.select()` off when the access rules let the caller create a row but not read it. On a write, `single()` and `maybeSingle()` work only after `.select()`. On a delete, `.select()` returns the rows it deleted. `upsert` inserts or updates by primary key. To resolve a conflict on another unique key, such as a composite one, name its columns: `upsert(row, { onConflict: ["org_id", "user_id"] })` sends them as PostgREST's `on_conflict`. A single column can be given as a string, and a name that is not a field of the model does not compile. Without `onConflict`, the primary key decides.
 
 An update or delete with no filter is refused, so `.delete()` alone returns an error instead of emptying the table. The `supatype/postgres` image loads `pg_safeupdate`, which raises `DELETE requires a WHERE clause` (or the same for `UPDATE`). To change every row, add a filter that matches all of them, such as `.not("id", "is", null)`.
 

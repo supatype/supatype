@@ -3,6 +3,7 @@ import type { ModelConfig } from "../config.js"
 import { Badge, Card, Table, Td, Th } from "../components/ui.js"
 import { useProjectProxy } from "../hooks/useProjectProxy.js"
 import { useApiQuery } from "../hooks/useApiQuery.js"
+import { keyFields } from "../lib/record-key.js"
 
 interface ModelSchemaProps {
   model: ModelConfig
@@ -46,7 +47,7 @@ export function ModelSchema({ model }: ModelSchemaProps): React.ReactElement {
         <div className="divide-y divide-border">
           <MetaRow label="Model name"  value={model.name} mono />
           <MetaRow label="Table"       value={model.tableName} mono />
-          <MetaRow label="Primary key" value={model.primaryKey} mono />
+          <MetaRow label="Primary key" value={keyFields(model).join(", ")} mono />
           <MetaRow label="Timestamps"  value={model.timestamps ? "Enabled" : "Disabled"} />
           <MetaRow
             label="Versioning"
