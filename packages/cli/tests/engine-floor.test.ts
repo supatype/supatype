@@ -6,11 +6,13 @@ import {
   ENGINE_MIN_FOR_BOUNDS,
   ENGINE_MIN_FOR_CHANNELS,
   ENGINE_MIN_FOR_GENERATED_COLUMNS,
+  ENGINE_MIN_FOR_MEMBER_OF,
   ENGINE_MIN_FOR_RICHTEXT_TRIGGER,
   ENGINE_MIN_FOR_SEED,
   ENGINE_MIN_FOR_VERSIONS,
   fieldsGeneratedByTheDatabase,
   fieldsNeedingRichTextTrigger,
+  modelsRequiringMemberOf,
   modelsRequiringVersions,
   schemaChannelDeclarations,
   seedUnsupportedByPinnedEngine,
@@ -313,5 +315,55 @@ describe("the channels floor", () => {
     for (const pin of [ENGINE_MIN_FOR_CHANNELS, undefined, "local"]) {
       expect(() => { assertEngineSupportsSchema(withChannel, pin) }).not.toThrow()
     }
+  })
+})
+
+describe("the MemberOf floor", () => {
+  const withAccess = (access: Record<string, unknown>): ModelAstV2 => {
+    const base = model("Doc", { org_id: field() })
+    return { ...base, annotations: { ...base.annotations, platform: { access } } }
+  }
+  const members: ModelAstV2 = {
+    ...model("OrgMembers", { user_id: field(), org_id: field() }),
+    options: { membership: { user: "user_id", group: "org_id" } },
+  }
+  const MEMBER_RULE = { type: "memberOf", column: "org_id" }
+  const usingRule = schema([withAccess({ read: MEMBER_RULE })])
+  const nestedRule = schema([withAccess({ read: { type: "any", rules: [{ type: "public" }, MEMBER_RULE] } })])
+  const declaring = schema([members])
+
+  it("names the models that declare membership or use the rule, however deep", () => {
+    expect(modelsRequiringMemberOf(usingRule)).toEqual(["Doc"])
+    expect(modelsRequiringMemberOf(nestedRule)).toEqual(["Doc"])
+    expect(modelsRequiringMemberOf(declaring)).toEqual(["OrgMembers"])
+    expect(modelsRequiringMemberOf(WITHOUT_BOUND)).toEqual([])
+  })
+
+  it("refuses all three on an engine that would ignore them, saying what would go wrong", () => {
+    for (const ast of [usingRule, nestedRule, declaring]) {
+      try {
+        assertEngineSupportsSchema(ast, "0.12.0")
+        expect.unreachable("MemberOf on an older engine has to be refused")
+      } catch (err) {
+        const message = errorMessage(err)
+        expect(message).toContain("MemberOf")
+        expect(message).toContain(`schema-engine ${ENGINE_MIN_FOR_MEMBER_OF} or newer`)
+        expect(message).toContain("pins 0.12.0")
+      }
+    }
+  })
+
+  it("allows the release itself, unpinned and local", () => {
+    for (const pin of [ENGINE_MIN_FOR_MEMBER_OF, undefined, "local"]) {
+      expect(() => { assertEngineSupportsSchema(usingRule, pin) }).not.toThrow()
+    }
+  })
+
+  it("leaves a schema that does not use it alone on an older engine", () => {
+    expect(() => { assertEngineSupportsSchema(WITHOUT_BOUND, "0.12.0") }).not.toThrow()
+  })
+
+  it("names the engine release that introduced it", () => {
+    expect(ENGINE_MIN_FOR_MEMBER_OF).toBe("0.14.0")
   })
 })

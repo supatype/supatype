@@ -243,6 +243,84 @@ All<[
 > of a `create`, `update` or `delete`. To tie the rule to the row, use `In<"column", Rows<...>>`.
 > `supatype push` warns when a write rule contains one.
 
+### Team membership with `MemberOf<>`
+
+A membership rule written by hand with `Rows<>` has to be repeated for every role level and every
+function that needs it. Declare the members table once with `membership` and use `MemberOf<>`
+wherever a rule goes:
+
+```typescript
+export type OrgMembers = Model<{
+  id: UUID
+  user_id: SupatypeAuthUserId
+  org_id: UUID
+  role: string
+}, {
+  membership: {
+    user: "user_id"                        // column holding auth.uid()
+    group: "org_id"                        // the group the user belongs to
+    role: "role"                           // optional, comes with roles
+    roles: ["member", "writer", "admin"]   // optional, lowest rank first
+  }
+  access: { read: MemberOf<"org_id"> }     // members see their teammates
+}>
+
+export type Doc = Model<{ id: UUID; org_id: UUID; body: string }, {
+  access: {
+    read:   MemberOf<"org_id">,
+    update: MemberOf<"org_id", "writer">,
+    delete: MemberOf<"org_id", "admin">,
+  }
+}>
+```
+
+`MemberOf<column, minRole?, membershipTable?>`. The column is the one on **this** model that holds
+the group. The third argument names the members table (its table name) and is only needed when more
+than one model declares `membership`.
+
+- **Roles are ranked.** A check for `"writer"` passes for `writer` and `admin`. A role value in the
+  table that is not in `roles` ranks below everything, so it passes nothing. For an exact set use
+  `In<"role", Values<[...]>>` inside a `Rows<>` filter.
+- **Without `role`**, membership means "has a row".
+- **It composes**: `Any<[Role<"admin">, MemberOf<"org_id">]>`.
+- **The members table can guard itself.** A `Rows<>` rule on the table it reads from recurses, and
+  `supatype push` refuses it. `MemberOf<>` looks memberships up through a `SECURITY DEFINER`
+  function that runs once per query, so there is no recursion and no per-row subquery.
+- **It needs a signed-in caller.** On its own it never grants anything to `anon`.
+- **It is refused** in a model `constraints` entry and in a realtime channel rule.
+- **It needs an engine that understands it** (schema-engine 0.14.0 or newer). The CLI refuses a
+  pinned older engine before pushing.
+
+`supatype push` also generates two functions per members table, in the `_supatype` schema, so a
+hand-written function makes the same check instead of copying the subquery:
+
+| Function | Returns |
+|----------|---------|
+| `_supatype.is_member_of_<table>(group_id, min_role)` | `true` when the caller belongs to the group at that role or above |
+| `_supatype.groups_of_<table>(min_role)` | the ids of every group the caller belongs to at that role or above |
+
+`min_role` defaults to `NULL`, meaning any membership. A `min_role` that is not in `roles` matches
+nothing. Both are granted to `anon`, `authenticated` and `service_role`; they only ever answer for
+the caller, so `anon` gets `false` and no groups.
+
+```sql
+-- An RPC that starts with one line instead of a copied subquery.
+CREATE FUNCTION public.archive_doc(p_doc_id uuid, p_org_id uuid)
+RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT _supatype.is_member_of_org_members(p_org_id, 'writer') THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+  UPDATE public.docs SET archived = true WHERE id = p_doc_id AND org_id = p_org_id;
+END $$;
+```
+
+```typescript
+await supatype.rpc("archive_doc", { p_doc_id: docId, p_org_id: orgId })
+```
+
+Removing `membership` drops both functions on the next push.
+
 A note on type-checking: the named rules stay bound to your model's fields, so
 `Owner<"athor_id">` is still a typo your editor catches. Column names *inside* a
 composition are checked by Postgres when the policy is created, not by the editor:
