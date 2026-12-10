@@ -9,7 +9,7 @@
 import React from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, create } from "react-test-renderer"
-import { createClient, forgetRegisteredDraftModels, registerDraftModels, type AnyDatabase } from "@supatype/client"
+import { createClient, forgetRegisteredDraftModels, forgetRegisteredModelKeys, registerDraftModels, registerModelKeys, type AnyDatabase } from "@supatype/client"
 import { SupatypeProvider } from "../src/context.js"
 import { useMutation, type MutationOperation, type UseMutationResult } from "../src/useMutation.js"
 import { useQuery, type UseQueryOptions } from "../src/useQuery.js"
@@ -223,6 +223,46 @@ describe("useMutation update on a model that keeps drafts", () => {
     const sent = stubDraftsServer()
     await mutateOnce("update", { title: "b" }, { filter: { id: ID }, publish: true })
     expect(sent[1]!.body).toEqual({ model_table: "posts", record_ids: [ID], data: { title: "b" }, publish: true })
+  })
+})
+
+describe("useMutation increment and decrement", () => {
+  const ID = "7b1f115e-418d-4e92-91d0-f199ebd06e5e"
+
+  /** Answers the function with the new value and a read with the row. */
+  function stubIncrementServer(): SentRequest[] {
+    const sent = stubFetch()
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url)
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : null
+      sent.push({ method: init?.method ?? "GET", path: decodeURIComponent(url.pathname + url.search), body, profile: null, range: null })
+      const answer = url.pathname.endsWith("/rpc/increment") ? { title: 9 } : [{ title: 8 }]
+      return new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } })
+    })
+    return sent
+  }
+
+  beforeEach(() => registerModelKeys({ version: 1, tables: { posts: { primaryKey: "id" } } }))
+  afterEach(() => forgetRegisteredModelKeys())
+
+  it("passes increment through to supatype.increment, with the filter naming the row", async () => {
+    const sent = stubIncrementServer()
+    const result = await mutateOnce("increment", { title: 5 }, { filter: { id: ID } })
+    expect(sent.map((r) => `${r.method} ${r.path}`)).toEqual(["POST /rest/v1/rpc/increment"])
+    expect(sent[0]!.body).toEqual({ model_table: "posts", record_id: ID, deltas: { title: 5 }, returning: false })
+    expect(result).toEqual({ data: null, error: null, count: null })
+  })
+
+  it("passes decrement through with the sign flipped", async () => {
+    const sent = stubIncrementServer()
+    await mutateOnce("decrement", { title: 5 }, { filter: { id: ID } })
+    expect(sent[0]!.body).toMatchObject({ deltas: { title: -5 } })
+  })
+
+  it("returns the row with the new value when select names columns", async () => {
+    stubIncrementServer()
+    const result = await mutateOnce("increment", { title: 1 }, { filter: { id: ID }, select: "title" })
+    expect(result).toEqual({ data: [{ title: 9 }], error: null, count: 1 })
   })
 })
 

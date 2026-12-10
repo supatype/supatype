@@ -18,6 +18,8 @@ export interface EditFormFieldListProps {
   keyEditable?: boolean
   /** Per-field messages from the last refused save, keyed by column. */
   fieldErrors?: Record<string, string>
+  /** The model keeps drafts: many-to-many fields say their links are saved at once. */
+  draftLinks?: boolean
 }
 
 export function EditFormFieldList({
@@ -32,6 +34,7 @@ export function EditFormFieldList({
   variant = "default",
   keyEditable = false,
   fieldErrors,
+  draftLinks = false,
 }: EditFormFieldListProps): React.ReactElement {
   return (
     <>
@@ -66,6 +69,7 @@ export function EditFormFieldList({
           recordSyncKey={recordSyncKey}
           slugFollowSource={slugFollowSource}
           variant={variant}
+          draftLinks={draftLinks}
         />
       ))}
     </>

@@ -23,8 +23,15 @@
  * generated has no file here to import, so the build fails rather than the app running with a
  * client that knows nothing about its schema.
  */
-import { exactArrayKindOfField, generateClientAugmentation, resolveTableName } from "./augmentation-generator.js"
+import {
+  astModelsOf,
+  exactArrayKindOfField,
+  generateClientAugmentation,
+  resolveTableName,
+  type AstModel,
+} from "./augmentation-generator.js"
 import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
+import { primaryKeyOf } from "./hook-columns.js"
 import { keepsDrafts } from "./model-versioning.js"
 
 /**
@@ -40,6 +47,16 @@ const EXACT_KIND_BY_FIELD_KIND: Readonly<Record<string, "bigint" | "numeric">> =
 }
 
 const FORMAT_VERSION = 1
+
+/**
+ * The model-keys document's own version, apart from the field kinds and draft models documents: a
+ * client reads each registry by its own version, so changing one format must not make an older
+ * client drop the other two.
+ */
+const MODEL_KEYS_FORMAT_VERSION = 1
+
+type ModelKeyEntry = { primaryKey: string }
+type ModelKeysFormat = { version: number; tables: Record<string, ModelKeyEntry> }
 
 /**
  * The full contents of the project's `client.ts`. `importPath` is the specifier, from the project
@@ -62,7 +79,7 @@ export function generateProjectClient(ast: unknown, importPath = "./supatype/gen
     "// import is the whole setup. Importing `@supatype/client` directly gets a client that knows",
     "// nothing about this project.",
     "",
-    'import { registerDraftModels, registerFieldKinds } from "@supatype/client"',
+    'import { registerDraftModels, registerFieldKinds, registerModelKeys } from "@supatype/client"',
     "",
     augmentationBody(augmentation),
     "",
@@ -74,6 +91,10 @@ export function generateProjectClient(ast: unknown, importPath = "./supatype/gen
     "// `supatype.create_records` for several rows, which create each record as its first draft: a plain",
     "// insert asking for the row back is refused by a read rule that hides unpublished records.",
     `registerDraftModels(${JSON.stringify(draftModelsDocument(safe), null, 2)})`,
+    "",
+    "// The primary key of every model. `increment` and `decrement` check that their filter is an eq on it",
+    "// before sending anything, so a client without this line cannot use them.",
+    `registerModelKeys(${JSON.stringify(modelKeysDocument(safe), null, 2)})`,
     "",
     'export * from "@supatype/client"',
     "",
@@ -132,4 +153,24 @@ function draftModelsDocument(ast: unknown): { version: number; tables: Record<st
     tables[resolveTableName(model)] = keys.length > 1 ? { primaryKeys: keys } : { primaryKey: keys[0] ?? "id" }
   }
   return { version: FORMAT_VERSION, tables }
+}
+
+/**
+ * Every model with a single key column, by table: what `increment` and `decrement` filter by. A model
+ * keyed by several columns is left out, since one id cannot name its row.
+ */
+function modelKeysDocument(ast: unknown): ModelKeysFormat {
+  const tables: Record<string, ModelKeyEntry> = {}
+  for (const model of astModelsOf(ast)) {
+    const primaryKey = singleKeyColumn(model)
+    if (primaryKey !== null) tables[resolveTableName(model)] = { primaryKey }
+  }
+  return { version: MODEL_KEYS_FORMAT_VERSION, tables }
+}
+
+/** The one column a model is keyed by (`id` when it marks none, as the engine does), or null for a composite key. */
+function singleKeyColumn(model: AstModel): string | null {
+  const columns = primaryKeyOf(model)
+  if (columns.length === 0) return "id"
+  return columns.length === 1 ? (columns[0] ?? null) : null
 }

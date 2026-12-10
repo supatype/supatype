@@ -2,8 +2,9 @@ import type { AnyClient } from "./index.js"
 import type { DraftUpdateOptions, QueryResult } from "./types.js"
 import { SupatypeError } from "./errors.js"
 import { isRowsOf } from "./caller-types.js"
+import { isDeltas } from "./increment.js"
 
-export type MutationOperation = "insert" | "update" | "delete" | "upsert"
+export type MutationOperation = "insert" | "update" | "delete" | "upsert" | "increment" | "decrement"
 
 export type MutationRows = Record<string, unknown> | Record<string, unknown>[]
 
@@ -57,6 +58,10 @@ function mutationRequest(
   if (operation === "update") {
     if (data === undefined || Array.isArray(data)) return "update needs one object of the changes to make"
     return returning(tableClient.update(data, request).match(filter), request.select)
+  }
+  if (operation === "increment" || operation === "decrement") {
+    if (!isDeltas(data)) return `${operation} needs one object of a number for each column to change`
+    return returning(tableClient[operation](data).match(filter), request.select)
   }
   if (data === undefined) return `${operation} needs the row or rows to write`
   return returning(operation === "insert" ? tableClient.insert(data) : tableClient.upsert(data, request.onConflict === undefined ? undefined : { onConflict: request.onConflict }), request.select)

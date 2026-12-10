@@ -235,6 +235,25 @@ export function stringifyWithBigInts(value: unknown): string {
   )
 }
 
+/**
+ * `JSON.stringify` that writes a bigint as a JSON number, digits intact, rather than as a string.
+ *
+ * For a body whose receiver wants a number: a database function reading `jsonb` tells a number from
+ * a string, and refuses the string. {@link stringifyWithBigInts} suits a column, which Postgres
+ * casts from text.
+ */
+export function stringifyWithBigIntLiterals(value: unknown): string {
+  // A marker no caller's text will hold, so only the bigints we tagged are unquoted again.
+  const marker = `bigint-literal-${Math.random().toString(36).slice(2)}:`
+  // A `function` replacer reads the holder's own value: `toJSON` (a common BigInt polyfill) has already
+  // turned the `item` it is handed into a string.
+  const text = JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown) {
+    const original = this[key]
+    return typeof original === "bigint" ? `${marker}${original.toString()}` : item
+  })
+  return text.replace(new RegExp(`"${marker}(-?\\d+)"`, "g"), "$1")
+}
+
 function coerceRow(row: unknown, fields: ExactFields): unknown {
   return isJsonObject(row) ? coerceRecordKinds(row, fields) : row
 }

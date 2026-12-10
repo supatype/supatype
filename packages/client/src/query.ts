@@ -14,7 +14,8 @@ import {
 } from "./draft-create.js"
 import type { SelectRow } from "./select-types.js"
 import { parseRowsExactly, tableFromPath } from "./exact-response.js"
-import { stringifyWithBigInts } from "./exact-values.js"
+import { stringifyWithBigInts, stringifyWithBigIntLiterals } from "./exact-values.js"
+import { deltasRefusal, engineLacksIncrement, recordIdOf, returnedColumns, signedDeltas, withReturned, type IncrementCall } from "./increment.js"
 import { FilterBuilder } from "./filters.js"
 import { PostgrestErrorCodes, SupatypeError, transportFailure } from "./errors.js"
 import { plainFetch, type FetchOptions, type RequestTransport } from "./fetch-with-retry.js"
@@ -536,6 +537,8 @@ export interface MutationOptions {
   createThrough?: DraftCreate | undefined
   /** Save a draft of each matched record through `save_drafts`, for an update on a drafts model. */
   editThrough?: DraftEdit | undefined
+  /** Add to the matched record's number columns through `supatype.increment`, for increment and decrement. */
+  incrementThrough?: IncrementCall | undefined
   /** Send nothing and answer with this: the write asks for something its table cannot do. */
   refusal?: SupatypeError | undefined
 }
@@ -587,6 +590,7 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
   private readonly body: unknown
   private readonly createThrough: DraftCreate | undefined
   private readonly editThrough: DraftEdit | undefined
+  private readonly incrementThrough: IncrementCall | undefined
   private readonly refusal: SupatypeError | undefined
   /** Set by `select()`: the write asks for the rows it wrote and resolves to them. */
   private returning = false
@@ -612,6 +616,7 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
     this.body = body
     this.createThrough = opts?.createThrough
     this.editThrough = opts?.editThrough
+    this.incrementThrough = opts?.incrementThrough
     this.refusal = opts?.refusal
 
     if (opts?.upsert === true) this.prefer("resolution=merge-duplicates")
@@ -705,6 +710,7 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
     if (this.refusal !== undefined) return { data: null, error: this.refusal, count: null }
     if (this.createThrough !== undefined) return this.createDraftRecords(this.createThrough)
     if (this.editThrough !== undefined) return this.saveDraftRecords(this.editThrough)
+    if (this.incrementThrough !== undefined) return this.incrementRecord(this.incrementThrough)
     const qs = this.params.toString()
     const url = `${this.baseUrl}${this.path}${qs ? `?${qs}` : ""}`
     const resolveRequestHeaders = async (): Promise<Record<string, string>> => ({
@@ -819,14 +825,83 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
     return { ...result, data: rows, count: rows.length }
   }
 
+  /**
+   * Add to the matched record's number columns through `supatype.increment`, then, when `select()`
+   * asked, read the row by its key as any read does and set each column the function returned to the
+   * function's value, so the caller sees the value its own add produced.
+   *
+   * The add has been committed by then, so a read that fails (refused, thrown, or no row) never turns
+   * the call into an error, which a caller would retry and add twice. It answers success with the
+   * function's own returned columns as the row: thinner than the select asked for, holding only the
+   * columns that were added to.
+   */
+  private async incrementRecord(call: IncrementCall): Promise<QueryResult<TRow[]>> {
+    const invalid = deltasRefusal(call)
+    if (invalid !== null) return { data: null, error: invalid, count: null }
+    const recordId = recordIdOf(call, this.params)
+    if (recordId instanceof SupatypeError) return { data: null, error: recordId, count: null }
+    const body = { model_table: call.table, record_id: recordId, deltas: signedDeltas(call), returning: this.returning }
+    const sent = await this.sendFunction("increment", body, stringifyWithBigIntLiterals)
+    if (sent instanceof SupatypeError) return { data: null, error: engineLacksIncrement(sent) ?? sent, count: null }
+    if (!this.returning) return this.nothingReturned()
+    const returned = returnedColumns(sent.text, call.table, sent.status)
+    if (returned instanceof SupatypeError) return { data: null, error: returned, count: null }
+    return this.readIncremented(call, recordId, returned)
+  }
+
+  /** The incremented row, read by key with this write's select, with the function's values laid over it. */
+  private async readIncremented(
+    call: IncrementCall,
+    recordId: string,
+    returned: Record<string, unknown>,
+  ): Promise<QueryResult<TRow[]>> {
+    const read = await this.readByKey(call.primaryKey ?? "", recordId)
+    const select = this.params.get("select")
+    const readRows = read?.data ?? []
+    const source = readRows.length > 0 ? readRows.map((row) => withReturned(row, returned, select)) : [returned]
+    const rows = callerRows<TRow>(source) ?? []
+    return { ...(read ?? { error: null }), data: rows, count: rows.length }
+  }
+
+  /** The row named by key with this write's select, or null when the read could not be made at all. */
+  private async readByKey(primaryKey: string, recordId: string): Promise<QueryResult<Record<string, unknown>[]> | null> {
+    try {
+      const result = await new QueryBuilder<Record<string, unknown>>(
+        this.base,
+        this.path,
+        this.getHeaders,
+        this.params.get("select") ?? undefined,
+        defaultQueryCache,
+        this.onUnauthorized,
+        undefined,
+        this.send,
+      ).eq(primaryKey, recordId)
+      return result.error === null ? result : null
+    } catch {
+      return null
+    }
+  }
+
   /** Call the publishing function `fn` with `body`: the record keys it answers with, in order, or why not. */
   private async callPublishing(
     fn: string,
     body: Record<string, unknown>,
     columns: readonly string[],
   ): Promise<RecordKey[] | SupatypeError> {
+    const sent = await this.sendFunction(fn, body)
+    if (sent instanceof SupatypeError) return sent
+    const answer = parsedOrNull(sent.text)
+    return createdKeys(answer, columns) ?? new SupatypeError({ message: `${fn} answered without the record ids`, status: sent.status })
+  }
+
+  /** POST `body` to the `supatype` function `fn`: the answer's text and status, or why it was refused. */
+  private async sendFunction(
+    fn: string,
+    body: Record<string, unknown>,
+    serialise: (value: unknown) => string = stringifyWithBigInts,
+  ): Promise<{ text: string; status: number } | SupatypeError> {
     const url = `${this.baseUrl}/rest/v1/rpc/${fn}`
-    const init = { method: "POST", body: stringifyWithBigInts(body) }
+    const init = { method: "POST", body: serialise(body) }
     const resolveRequestHeaders = async (): Promise<Record<string, string>> => ({
       ...(await this.getHeaders()),
       "Content-Profile": PUBLISHING_SCHEMA,
@@ -839,8 +914,16 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
     }
     const table = body["model_table"]
     if (!res.ok) return readRefusal(res, `[supatype:mutation] ${fn} failed`, async () => ({ url, table }))
-    const answer: unknown = await res.json().catch(() => null)
-    return createdKeys(answer, columns) ?? new SupatypeError({ message: `${fn} answered without the record ids`, status: res.status })
+    return { text: await res.text(), status: res.status }
+  }
+}
+
+/** A body parsed as JSON, or null when it is not JSON. */
+function parsedOrNull(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
   }
 }
 

@@ -1045,6 +1045,26 @@ A write returns no rows unless you add `.select()`: without it, `data` is `null`
 
 An update or delete with no filter is refused, so `.delete()` alone returns an error instead of emptying the table. The `supatype/postgres` image loads `pg_safeupdate`, which raises `DELETE requires a WHERE clause` (or the same for `UPDATE`). To change every row, add a filter that matches all of them, such as `.not("id", "is", null)`.
 
+#### Add to a number
+
+`increment` and `decrement` add to a row's number columns in one step, in the database, so two callers adding at once both count.
+
+`typescript`:
+
+```ts
+await supatype.from("player").increment({ points: 5 }).eq("id", playerId)
+await supatype.from("player").decrement({ points: 2 }).eq("id", playerId)
+
+const { data } = await supatype.from("player").increment({ points: 5 }).eq("id", playerId).select("points").single()
+```
+
+- It changes one row, named by its primary key: use exactly one `eq` on the key. Any other filter is refused before a request is sent.
+- A null column counts as 0, so adding 5 to a null gives 5.
+- `deltas` takes the row's number columns, as a number or a `bigint`. A column of another type is a type error.
+- Without `.select()`, `data` is `null`. With it, the row comes back with the values this add produced.
+- A table with a before-change hook, or a validator on a column you add to, is refused rather than skipped. A model that keeps drafts is refused too: its numbers change through a draft.
+- The generated client must be current: it tells the client each table's primary key. After updating, run `supatype push` or `supatype generate`. Against an engine that predates `increment`, the error says to update and push.
+
 A `RichText` field takes a plain string on write.
 
 Some owner columns can be left out. A `SupatypeAuthUserId` field that the `create` rule names in `Owner<>`, and that has no default of its own, defaults to the caller. A relation's key, such as `author_id`, is not filled in, so send it.
