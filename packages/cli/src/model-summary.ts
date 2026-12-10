@@ -8,7 +8,7 @@
  * both keep working.
  */
 import { isJsonObject, type ManifestModelEntry, type ManifestModelField, type ModelMap } from "@supatype/shared"
-import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
+import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { columnNamesOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
@@ -29,7 +29,9 @@ function modelEntry(model: Record<string, unknown>): ManifestModelEntry {
   const label = options?.["label"]
   const fields = fieldsOf(model)
   const table = resolveTableName(model)
-  const primaryKey = primaryKeyColumn(objectAt(model, "fields"))
+  const key = primaryKeyColumns(objectAt(model, "fields"))
+  // A composite key is every column, never the first: a reader addresses a record by all of them.
+  const primaryKey = key.length > 1 ? key : key[0] ?? "id"
   return {
     ...(typeof label === "string" && label.length > 0 && { label }),
     ...(table !== model["name"] && { table }),
