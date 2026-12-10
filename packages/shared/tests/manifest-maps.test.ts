@@ -58,7 +58,10 @@ describe("the hook deploy contract", () => {
   it("reads the table, primaryKey and drafts keys of a model entry, each of its type", () => {
     expect(isModelMap({ Post: { table: "posts", primaryKey: "code", drafts: true } })).toBe(true)
     expect(isModelMap({ Post: { table: 3 } })).toBe(false)
-    expect(isModelMap({ Post: { primaryKey: ["a"] } })).toBe(false)
+    expect(isModelMap({ Post: { primaryKey: ["org", "seat"] } })).toBe(true)
+    expect(isModelMap({ Post: { primaryKey: [] } })).toBe(false)
+    expect(isModelMap({ Post: { primaryKey: [1] } })).toBe(false)
+    expect(isModelMap({ Post: { primaryKey: 3 } })).toBe(false)
     expect(isModelMap({ Post: { drafts: "yes" } })).toBe(false)
   })
 

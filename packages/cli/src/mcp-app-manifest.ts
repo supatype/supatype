@@ -7,7 +7,7 @@
  * through the engine's AST, which drops platform keys it does not know.
  */
 import { MAX_CHILDREN, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpField, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
-import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
+import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { columnNameOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { mcpAppSettings } from "./mcp-app-config.js"
@@ -133,7 +133,7 @@ function modelEntry(models: readonly Meta[], model: Meta, mcp: Meta, schema: str
     description: String(mcp["description"] ?? ""),
     tool_prefix: toolPrefixOf(model, mcp["toolPrefix"]),
     operations: operationsOf(mcp),
-    key: [primaryKeyColumn(objectAt(model, "fields"))],
+    key: primaryKeyColumns(objectAt(model, "fields")),
     fields: exposedFields(model, mcp),
     confirm_delete: mcp["confirmDelete"] !== false,
     versions: resolveVersionsOptions(objectAt(model, "options")?.["versions"]) !== undefined,
