@@ -8,7 +8,7 @@ export interface EditFormLayoutProps {
   metaFields: FieldConfig[]
   values: Record<string, unknown>
   onChange: (fieldName: string, value: unknown) => void
-  primaryKey: string
+  keyColumns: readonly string[]
   currentLocale: string
   defaultLocale: string
   recordSyncKey: string
@@ -37,7 +37,7 @@ export function EditFormLayout({
   metaFields,
   values,
   onChange,
-  primaryKey,
+  keyColumns,
   currentLocale,
   defaultLocale,
   recordSyncKey,
@@ -70,7 +70,7 @@ export function EditFormLayout({
             fields={mainFields}
             values={values}
             onChange={onChange}
-            primaryKey={primaryKey}
+            keyColumns={keyColumns}
             currentLocale={currentLocale}
             defaultLocale={defaultLocale}
             recordSyncKey={recordSyncKey}
@@ -87,7 +87,7 @@ export function EditFormLayout({
           metaFields={metaFields}
           values={values}
           onChange={onChange}
-          primaryKey={primaryKey}
+          keyColumns={keyColumns}
           currentLocale={currentLocale}
           defaultLocale={defaultLocale}
           recordSyncKey={recordSyncKey}

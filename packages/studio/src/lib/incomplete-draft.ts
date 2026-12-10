@@ -1,5 +1,6 @@
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { isJsonObject } from "./json.js"
+import { isKeyField } from "./record-key.js"
 import { foreignKeyColumn, serializeRecordForApi } from "./recordValues.js"
 
 /**
@@ -21,7 +22,7 @@ export function emptyRequiredFields(model: ModelConfig, values: Record<string, u
 
 function editorFills(model: ModelConfig, field: FieldConfig): boolean {
   if (!field.required || field.readOnly === true || field.hidden === true) return false
-  if (field.name === model.primaryKey) return false
+  if (isKeyField(model, field.name)) return false
   return field.widget !== "boolean" && field.widget !== "multirelation"
 }
 

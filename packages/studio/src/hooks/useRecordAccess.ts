@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import type { SupatypeClient } from "@supatype/client"
 import type { ModelConfig } from "../config.js"
 import { isJsonObject } from "../lib/json.js"
+import { keyFields, recordIdOf, whereAnyRecord, whereRecord } from "../lib/record-key.js"
 import { useAdminClient } from "./useAdminClient.js"
 import {
   affordanceColumn,
@@ -84,11 +85,8 @@ async function askRecord(
   checks: RecordCheck[],
 ): Promise<RecordAccess> {
   try {
-    const result = await client
-      .from(model.tableName)
-      .select([model.primaryKey, ...checks.map((c) => c.affordance)].join(","))
-      .eq(model.primaryKey, recordId)
-      .single()
+    const columns = [...keyFields(model), ...checks.map((c) => c.affordance)].join(",")
+    const result = await whereRecord(client.from(model.tableName).select(columns), model, recordId).single()
     const row: unknown = result.data
     return result.error !== null || !isJsonObject(row) ? UNASKED : answersOf(row, checks)
   } catch {
@@ -131,7 +129,7 @@ export function useRowsFieldAccess(
 
   useEffect(() => {
     const checks = recordChecks(access, model.tableName).filter((c) => c.kind === "field" && c.operation === "read")
-    const ids = rows.map((row) => String(row[model.primaryKey]))
+    const ids = rows.map((row) => recordIdOf(model, row))
     if (checks.length === 0 || ids.length === 0) {
       setAnswer(NO_ROWS)
       return
@@ -155,15 +153,13 @@ async function askRows(
   checks: RecordCheck[],
 ): Promise<RowsFieldAccess> {
   try {
-    const result = await client
-      .from(model.tableName)
-      .select([model.primaryKey, ...checks.map((c) => c.affordance)].join(","))
-      .in(model.primaryKey, ids)
+    const columns = [...keyFields(model), ...checks.map((c) => c.affordance)].join(",")
+    const result = await whereAnyRecord(client.from(model.tableName).select(columns), model, ids)
     const rows: unknown = result.data
     if (result.error !== null || !Array.isArray(rows)) return NO_ROWS
     const out = new Map<string, RecordFieldAccess>()
     for (const row of rows) {
-      if (isJsonObject(row)) out.set(String(row[model.primaryKey]), answersOf(row, checks).fields)
+      if (isJsonObject(row)) out.set(recordIdOf(model, row), answersOf(row, checks).fields)
     }
     return out
   } catch {

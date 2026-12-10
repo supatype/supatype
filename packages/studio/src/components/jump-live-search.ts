@@ -12,6 +12,7 @@ import type { ModelConfig } from "../config.js"
 import { useDebouncedValue } from "../hooks/useDebouncedValue.js"
 import { isJsonObject } from "../lib/json.js"
 import { recordLabel } from "../lib/localized-field.js"
+import { keyLabel, recordHref, recordIdOf } from "../lib/record-key.js"
 import { anyFieldContains, searchColumns } from "../lib/postgrest-search.js"
 import { searchAuthUsers } from "../lib/relation-auth-users.js"
 import { studioRestHeaders } from "../lib/studio-auth-headers.js"
@@ -78,11 +79,11 @@ function rangeTotal(res: Response, offset: number, rows: number): number {
 
 function recordItem(model: ModelConfig, row: Record<string, unknown>, locales: readonly string[]): SearchItem {
   const [locale = "en"] = locales
-  const label = recordLabel(row, model, locale, locale) ?? String(row[model.primaryKey] ?? "Record")
+  const label = recordLabel(row, model, locale, locale) ?? keyLabel(model, row)
   return {
     label,
     description: model.label,
-    href: `/models/${model.name}/${String(row[model.primaryKey])}`,
+    href: recordHref(model, recordIdOf(model, row)),
     category: model.label,
     kind: "record",
   }

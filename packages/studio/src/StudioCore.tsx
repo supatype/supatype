@@ -37,6 +37,7 @@ export const useStudioClient = useAdminClient
 
 import { globalConfigAsModel } from "./lib/global-model-config.js"
 import { isRecordDraft, type RecordDraft } from "./lib/duplicate-record.js"
+import { recordRouteOf } from "./lib/record-key.js"
 import { Dashboard } from "./views/Dashboard.js"
 import { ListView } from "./views/ListView.js"
 import { EditView } from "./views/EditView.js"
@@ -299,13 +300,19 @@ function CollectionCreateRoute(): React.ReactElement {
   return <EditView model={model} draft={isRecordDraft(state) ? state : undefined} onNavigate={onNavigate} />
 }
 
-function CollectionEditRoute(): React.ReactElement {
+/** A record, or its version history: one path segment per key field after the model, then maybe `versions`. */
+function CollectionRecordRoute(): React.ReactElement {
   const config = useAdminConfig()
-  const { model: modelName, recordId } = useParams()
+  const { model: modelName } = useParams()
+  const { pathname } = useLocation()
   const onNavigate = useEditNavigate()
+  const navigate = useNavigate()
   const model = config.models.find((m) => m.name === modelName)
-  if (!model || !recordId) return <PageError>Model &quot;{modelName}&quot; not found</PageError>
-  return <EditView model={model} recordId={recordId} onNavigate={onNavigate} />
+  if (!model) return <PageError>Model &quot;{modelName}&quot; not found</PageError>
+  const record = recordRouteOf(model, pathname)
+  if (record === undefined) return <PageError>{model.label} not found</PageError>
+  if (record.versions) return <VersionHistory model={model} recordId={record.id} onNavigate={(p) => navigate(p)} />
+  return <EditView model={model} recordId={record.id} onNavigate={onNavigate} />
 }
 
 function CollectionSchemaRoute(): React.ReactElement {
@@ -384,15 +391,6 @@ function GlobalCacheRoute(): React.ReactElement {
       showTableSettings
     />
   )
-}
-
-function CollectionVersionsRoute(): React.ReactElement {
-  const config = useAdminConfig()
-  const { model: modelName, recordId } = useParams()
-  const navigate = useNavigate()
-  const model = config.models.find((m) => m.name === modelName)
-  if (!model || !recordId) return <PageError>Model &quot;{modelName}&quot; not found</PageError>
-  return <VersionHistory model={model} recordId={recordId} onNavigate={(p) => navigate(p)} />
 }
 
 function GlobalsIndexRoute(): React.ReactElement {
@@ -495,8 +493,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="models/:model/mcp" element={<CollectionMcpRoute />} />
               <Route path="models/:model/cache" element={gated(RESPONSE_CACHE, <CollectionCacheRoute />)} />
               <Route path="models/:model/create"  element={<CollectionCreateRoute />} />
-              <Route path="models/:model/:recordId/versions" element={<CollectionVersionsRoute />} />
-              <Route path="models/:model/:recordId" element={<CollectionEditRoute />} />
+              <Route path="models/:model/*" element={<CollectionRecordRoute />} />
               <Route path="globals" element={<Navigate to="/models/globals" replace />} />
               <Route path="globals/:name" element={<LegacyGlobalRedirect />} />
 

@@ -20,7 +20,7 @@ export interface EditFormSidebarProps {
   metaFields: FieldConfig[]
   values: Record<string, unknown>
   onChange: (fieldName: string, value: unknown) => void
-  primaryKey: string
+  keyColumns: readonly string[]
   currentLocale: string
   defaultLocale: string
   recordSyncKey: string
@@ -40,7 +40,7 @@ export function EditFormSidebar({
   metaFields,
   values,
   onChange,
-  primaryKey,
+  keyColumns,
   currentLocale,
   defaultLocale,
   recordSyncKey,
@@ -64,7 +64,7 @@ export function EditFormSidebar({
             fields={metaFields}
             values={values}
             onChange={onChange}
-            primaryKey={primaryKey}
+            keyColumns={keyColumns}
             currentLocale={currentLocale}
             defaultLocale={defaultLocale}
             recordSyncKey={recordSyncKey}

@@ -1,7 +1,8 @@
-import { useEffect, type Dispatch, type SetStateAction } from "react"
+import { useEffect, useMemo, type Dispatch, type SetStateAction } from "react"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { useApiQuery } from "./useApiQuery.js"
 import { useProjectProxy, type SchemaTable } from "./useProjectProxy.js"
+import { keyFields } from "../lib/record-key.js"
 
 /**
  * A create form's boolean fields start with a real value: the column's default, else false.
@@ -26,12 +27,12 @@ export function booleanDefaults(table: SchemaTable | null): Record<string, boole
 /** Each editable boolean field's starting value: its column default, else false. */
 export function booleanStartValues(
   fields: readonly FieldConfig[],
-  primaryKey: string,
+  keyColumns: readonly string[],
   defaults: Record<string, boolean>,
 ): Record<string, boolean> {
   const start: Record<string, boolean> = {}
   for (const f of fields) {
-    if (f.widget !== "boolean" || f.hidden || f.readOnly || f.name === primaryKey) continue
+    if (f.widget !== "boolean" || f.hidden || f.readOnly || keyColumns.includes(f.name)) continue
     start[f.name] = defaults[f.name] ?? false
   }
   return start
@@ -45,7 +46,7 @@ export function withStartValues(values: Record<string, unknown>, start: Record<s
 
 /** Seed a create form's boolean fields once the table's defaults are known. */
 export function useBooleanStartValues(
-  model: Pick<ModelConfig, "fields" | "primaryKey" | "tableName">,
+  model: Pick<ModelConfig, "fields" | "primaryKey" | "primaryKeyColumns" | "tableName">,
   isCreate: boolean,
   setValues: Dispatch<SetStateAction<Record<string, unknown>>>,
 ): void {
@@ -58,10 +59,11 @@ export function useBooleanStartValues(
       return null
     }
   }, [proxy, model.tableName, isCreate])
-  const { fields, primaryKey } = model
+  const { fields } = model
+  const keyColumns = useMemo(() => keyFields(model), [model.primaryKey, model.primaryKeyColumns])
   useEffect(() => {
     if (!isCreate || loading) return
-    const start = booleanStartValues(fields, primaryKey, booleanDefaults(table))
+    const start = booleanStartValues(fields, keyColumns, booleanDefaults(table))
     setValues((prev) => withStartValues(prev, start))
-  }, [isCreate, loading, table, fields, primaryKey, setValues])
+  }, [isCreate, loading, table, fields, keyColumns, setValues])
 }

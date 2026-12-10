@@ -4,6 +4,7 @@ import type { ModelConfig } from "../config.js"
 import { useAdminClient } from "./useAdminClient.js"
 import { serializeRecordForApi } from "../lib/recordValues.js"
 import { keyIsEntered } from "../lib/edit-field-layout.js"
+import { keyFields, whereRecord } from "../lib/record-key.js"
 import { changedFields } from "../lib/changedFields.js"
 import { clearRefusal, passesChecks, reportRefusal, type RefusalReport } from "../lib/write-error.js"
 import { createDraft, createRecord, type RecordError } from "../lib/publishing.js"
@@ -25,7 +26,7 @@ function payload(
   creating = false,
 ): Record<string, unknown> {
   const dropped = new Set(omit)
-  if (!(creating && keyIsEntered(model))) dropped.add(model.primaryKey)
+  if (!(creating && keyIsEntered(model))) for (const field of keyFields(model)) dropped.add(field)
   return Object.fromEntries(Object.entries(serializeRecordForApi(model, values)).filter(([column]) => !dropped.has(column)))
 }
 
@@ -72,7 +73,7 @@ async function write(
     const drafted = await createDraft(client, model, recordId, body)
     return drafted.error === null ? { id: recordId, error: null } : { id: null, error: { message: drafted.error } }
   }
-  const result = await client.from(model.tableName).update(body).eq(model.primaryKey, recordId)
+  const result = await whereRecord(client.from(model.tableName).update(body), model, recordId)
   return result.error === null ? { id: recordId, error: null } : { id: null, error: result.error }
 }
 

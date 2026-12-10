@@ -113,7 +113,7 @@ export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): R
   const isCreate = rowKey(values) === undefined
   const keyEntered = keyIsEntered(globalConfig)
   const split = splitEditFields(globalConfig.fields, {
-    primaryKey: PRIMARY_KEY,
+    keyColumns: KEY_COLUMNS,
     isCreate,
     keyEntered,
     timestamps: hasTimestamps(globalConfig),
@@ -130,7 +130,7 @@ export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): R
         metaFields={readOnlyUnless(canWrite, split.metaFields)}
         values={values}
         onChange={handleChange}
-        primaryKey={PRIMARY_KEY}
+        keyColumns={KEY_COLUMNS}
         currentLocale={currentLocale}
         defaultLocale={defaultLocale}
         recordSyncKey="global"
@@ -147,6 +147,7 @@ export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): R
 }
 
 const PRIMARY_KEY = "id"
+const KEY_COLUMNS = [PRIMARY_KEY]
 
 function hasTimestamps(globalConfig: GlobalConfig): boolean {
   return globalConfig.fields.some((f) => f.name === "created_at")
