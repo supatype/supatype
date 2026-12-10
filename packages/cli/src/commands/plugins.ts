@@ -110,6 +110,7 @@ async function searchPlugins(query: string): Promise<void> {
 
     if (!res.ok) {
       error(`Search failed: ${await responseFailureText(res)}`)
+      process.exitCode = 1
       return
     }
 
@@ -136,6 +137,7 @@ async function searchPlugins(query: string): Promise<void> {
     info("Install: npx supatype plugins add <package-name>")
   } catch (err) {
     error(`Error: ${errorMessage(err)}`)
+    process.exitCode = 1
   }
 }
 

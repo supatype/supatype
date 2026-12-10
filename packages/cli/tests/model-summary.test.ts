@@ -116,6 +116,15 @@ describe("manifestModels table, primaryKey and drafts", () => {
     expect(renamed?.primaryKey).toBe("code")
   })
 
+  it("names every key field of a composite key, in declared order, as a list", () => {
+    const composite = {
+      models: [{ name: "Membership", fields: { org: { kind: "uuid", primaryKey: true }, seat: { kind: "text", primaryKey: true } } }],
+    }
+    const models = manifestModels(composite)
+    expect(models["Membership"]?.primaryKey).toEqual(["org", "seat"])
+    expect(isModelMap(models)).toBe(true)
+  })
+
   it("says drafts only for a model that keeps them", () => {
     const models = manifestModels(ast)
     expect(models["Drafty"]?.drafts).toBe(true)
