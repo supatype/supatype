@@ -9,6 +9,8 @@ import {
   validateModelValidators,
   writeHooksModule,
 } from "../model-hooks.js"
+import { mcpOverwriteRefusal } from "../mcp-last-push.js"
+import { installedTypesVersion } from "../types-version.js"
 import { hookDeployMaps } from "@supatype/schema-extract/manifest-maps"
 import { rowCacheChangeNote } from "../model-cache.js"
 import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
@@ -123,6 +125,10 @@ export function registerPush(program: Command): void {
       "Fire after-hooks for the rows this push's data migrations rewrite (skipped by default)",
     )
     .option(
+      "--force-over-mcp",
+      "Supatype Cloud: push even though the last push came from the hosted MCP and these files differ from it",
+    )
+    .option(
       "--reset-auth-overrides",
       "Supatype Cloud: drop the auth settings saved in Studio so the config's apply in full",
     )
@@ -132,6 +138,7 @@ export function registerPush(program: Command): void {
       overwriteDrift?: boolean
       runHooks?: boolean
       resetAuthOverrides?: boolean
+      forceOverMcp?: boolean
       connection?: string
       env?: string
       direct?: boolean
@@ -149,6 +156,7 @@ export function registerPush(program: Command): void {
         overwriteDrift: opts.overwriteDrift ?? false,
         runHooks: opts.runHooks ?? false,
         resetAuthOverrides: opts.resetAuthOverrides ?? false,
+        forceOverMcp: opts.forceOverMcp ?? false,
         dryRun: opts.dryRun ?? false,
         connection: opts.connection,
       }
@@ -314,6 +322,8 @@ export interface PushRun {
   runHooks?: boolean
   /** `--reset-auth-overrides`: a push to Cloud drops the auth settings saved in Studio first. */
   resetAuthOverrides?: boolean
+  /** `--force-over-mcp`: push to Cloud although the last push came from the hosted MCP and the files differ. */
+  forceOverMcp?: boolean
   /** `--dry-run`: print the plan and its SQL, then stop before anything is asked, applied or recorded. */
   dryRun?: boolean
   /** `--connection`, when one was named. */
@@ -371,6 +381,7 @@ async function pushViaTarget(
   if (run.runHooks === true) await requireTargetFeatures(target, [RUN_HOOKS_NEED])
   // Before the schema is applied: a config Cloud cannot take is refused with nothing changed.
   assertCloudAuthSettings(config, target)
+  if (!(await mcpGuardAllows(cwd, target, run))) return
   if (!(await databaseIsReady(cwd, config, target, ast))) return
   const plan = (schema: unknown) =>
     withSpinner("Diffing against database", () => targetSchemaDiff(target, schema, { schema: pgSchema }))
@@ -416,6 +427,20 @@ async function pushViaTarget(
   if (pushResult === undefined) return
 
   await finishAppliedPush({ cwd, config, target, ast, ...(hooks !== undefined && { hooks }) }, pushResult, diff.warnings ?? [], run)
+}
+
+/**
+ * Whether a push to Cloud may go on: not when the environment's last push came from the hosted MCP
+ * and these files differ from it (said, exit code 1), unless `--force-over-mcp`. A dry run changes
+ * nothing, so it is not held back.
+ */
+async function mcpGuardAllows(cwd: string, target: DeployTarget, run: PushRun): Promise<boolean> {
+  if (run.forceOverMcp === true || run.dryRun === true) return true
+  const refusal = await mcpOverwriteRefusal(cwd, target)
+  if (refusal === undefined) return true
+  error(refusal)
+  process.exitCode = 1
+  return false
 }
 
 /**
@@ -591,6 +616,7 @@ function applyToTarget(
         schemaSources: buildSchemaSourcesPayload(cwd),
         overwriteDrift,
         runHooks: run.runHooks === true,
+        typesVersion: installedTypesVersion(cwd),
       }),
     )
   return pushOfferingAdoption(

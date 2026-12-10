@@ -16,8 +16,16 @@ export function registerPull(program: Command): void {
     .option("--connection <url>", "Database connection URL (overrides config)")
     .option("--out <path>", "Write scaffold to file (default: stdout)")
     .option("--dry-run", "Print scaffold to stdout without writing files")
-    .action(async (opts: { connection?: string; out?: string; dryRun?: boolean }) => {
+    .option("--deployed", "Supatype Cloud: write what the hosted MCP deployed (schema, hooks, functions) into this project")
+    .option("--env <name>", "With --deployed: the environment to read, as for push")
+    .option("--force", "With --deployed: overwrite files here that differ")
+    .action(async (opts: { connection?: string; out?: string; dryRun?: boolean; deployed?: boolean; env?: string; force?: boolean }) => {
       const cwd = process.cwd()
+      if (opts.deployed === true) {
+        const { pullDeployed } = await import("../pull-deployed-command.js")
+        await pullDeployed(cwd, { ...(opts.env !== undefined && { env: opts.env }), force: opts.force === true })
+        return
+      }
       const config = loadConfig(cwd)
       requireLocalStack(cwd, config, "pull", { connection: opts.connection, direct: true })
       const connection = await resolveHostEngineDatabaseUrl(cwd, config, opts.connection)

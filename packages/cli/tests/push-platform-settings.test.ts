@@ -52,6 +52,8 @@ vi.mock("../src/rest-ready.js", () => ({ waitForRestReady: async () => true }))
 vi.mock("../src/target-client.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/target-client.js")>()),
   targetFetch: async (_base: string, _prefix: string, opts: { method: string; path: string; body?: unknown }) => {
+    // The guard against pushing over the hosted MCP asks first; this push was last made from the CLI.
+    if (opts.path.endsWith("/schema/last-push")) return { via: "cli", migration: null, sources: null }
     state.requests.push({ method: opts.method, path: opts.path, body: opts.body })
     if (state.failPlatform && opts.path.endsWith("/platform-settings")) throw new Error("control plane unreachable")
     return {}

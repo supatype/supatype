@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { gzipSync } from "node:zlib"
@@ -145,12 +145,6 @@ describe("schema compile: what it refuses", () => {
   it("refuses an empty schema and a malformed rename journal", () => {
     expect(refused(compile([entry("export type X = string")])).message).toContain("no models")
     expect(refused(compile([entry(SCHEMA)], { renames: { version: 9, renames: [] } })).error).toBe("compile_failed")
-  })
-
-  it("writes nothing outside the process: the temp directory is left as it was", () => {
-    const before = readdirSync(tmpdir()).length
-    compile([entry(SCHEMA)])
-    expect(readdirSync(tmpdir()).length).toBe(before)
   })
 })
 

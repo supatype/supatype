@@ -106,7 +106,7 @@ export function packSchemaSources(graph: SchemaSourceGraph): Buffer {
  * or that does not land inside the project (the root itself included: a file cannot be written there).
  * Every file in it is one restore writes, so one bad name stops it before anything is written.
  */
-function schemaSourceFiles(entries: readonly TarEntry[], projectRoot: string): Map<string, Buffer> {
+export function schemaSourceFiles(entries: readonly TarEntry[], projectRoot: string): Map<string, Buffer> {
   const root = resolve(projectRoot)
   const out = new Map<string, Buffer>()
   for (const entry of entries) {
