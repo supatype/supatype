@@ -121,6 +121,30 @@ describe("ConsentOrgPicker", () => {
     expect(chosen.container.querySelector("[role=alert]")).toBeNull()
   })
 
+  it("offers the deploy level only when asked for and not beside read only", async () => {
+    const write = { orgIds: ["o1"], readOnly: false }
+    const plain = await mount(<ConsentOrgPicker organisations={ORGS} value={write} onChange={() => {}} />)
+    expect(plain.container.querySelector("#deploy-level")).toBeNull()
+    const readOnly = await mount(<ConsentOrgPicker organisations={ORGS} value={{ ...write, readOnly: true }} offersDeploy onChange={() => {}} />)
+    expect(readOnly.container.querySelector("#deploy-level")).toBeNull()
+    const offered = await mount(<ConsentOrgPicker organisations={ORGS} value={write} offersDeploy onChange={() => {}} />)
+    const select = offered.container.querySelector<HTMLSelectElement>("#deploy-level")
+    expect(select?.value).toBe("records")
+    expect(text(offered)).not.toContain("It may change your schema")
+  })
+
+  it("chooses deploy, shows what it allows, and drops it when read only is switched back on", async () => {
+    const onChange = vi.fn()
+    const view = await mount(<ConsentOrgPicker organisations={ORGS} value={{ orgIds: ["o1"], readOnly: false }} offersDeploy onChange={onChange} />)
+    const select = view.container.querySelector<HTMLSelectElement>("#deploy-level")
+    await act(() => { if (select) { select.value = "deploy"; select.dispatchEvent(new Event("change", { bubbles: true })) } })
+    expect(onChange).toHaveBeenLastCalledWith({ orgIds: ["o1"], readOnly: false, deploy: true })
+    const chosen = await mount(<ConsentOrgPicker organisations={ORGS} value={{ orgIds: ["o1"], readOnly: false, deploy: true }} offersDeploy onChange={onChange} />)
+    expect(text(chosen)).toContain("It may change your schema, hooks and functions. Changes to production still need your approval in Studio.")
+    await act(() => chosen.container.querySelector<HTMLButtonElement>("[role=switch]")?.click())
+    expect(onChange).toHaveBeenLastCalledWith({ orgIds: ["o1"], readOnly: true, deploy: false })
+  })
+
   it("offers no select-all control", async () => {
     const view = await mount(<ConsentOrgPicker organisations={ORGS} value={{ orgIds: [], readOnly: true }} onChange={() => {}} />)
     expect(text(view).toLowerCase()).not.toContain("all")
@@ -141,7 +165,17 @@ function list(over: Partial<React.ComponentProps<typeof OAuthGrantList>> = {}): 
   return <OAuthGrantList grants={[GRANT, READ_ONLY_GRANT]} organisations={ORGS} revoke={{ onRevoke: () => {} }} {...over} />
 }
 
+const DEPLOY_GRANT: OAuthGrantRow = { ...GRANT, id: "g3", scope: "mcp:read mcp:write mcp:deploy org:o1" }
+
 describe("OAuthGrantList", () => {
+  it("shows the deploy level and its note only on a deploy grant", async () => {
+    const view = await mount(list({ grants: [DEPLOY_GRANT, GRANT] }))
+    const rows = [...view.container.querySelectorAll("tbody tr")]
+    expect(rows[0]?.textContent).toContain("Read and change your data, schema and code")
+    expect(rows[0]?.textContent).toContain("Changes to production still need your approval in Studio.")
+    expect(rows[1]?.textContent).not.toContain("schema")
+  })
+
   it("shows a row per grant with client, trust, host, organisations, access and date", async () => {
     const view = await mount(list())
     const rows = [...view.container.querySelectorAll("tbody tr")]

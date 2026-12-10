@@ -67,7 +67,7 @@ export { ConsentOrgPicker } from "./components/ConsentOrgPicker.js"
 export type { ConsentOrg, ConsentOrgPickerProps } from "./components/ConsentOrgPicker.js"
 export { OAuthGrantList } from "./components/OAuthGrantList.js"
 export type { OAuthGrantListProps, OAuthGrantRow, RevokeControl } from "./components/OAuthGrantList.js"
-export { formatGrantScope, grantAccessScope, isConsentChoiceValid, parseGrantScope } from "./lib/mcp-grant-scope.js"
+export { DEPLOY_NOTE, DEPLOY_SCOPE, formatGrantScope, grantAccessScope, grantsDeploy, isConsentChoiceValid, parseGrantScope } from "./lib/mcp-grant-scope.js"
 export type { GrantScope } from "./lib/mcp-grant-scope.js"
 export type { ConsentAction } from "./lib/oauth-consent.js"
 // The consent screen's parts, for a host (Cloud) that runs its own consent flow. These names are the
