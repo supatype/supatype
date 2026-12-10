@@ -52,12 +52,12 @@ function truncateId(id: string): string {
   return id.length > 12 ? `${id.slice(0, 8)}…` : id
 }
 
-/** The REST address of `table`, every column, with `params` as its query. */
-function restUrl(client: SupatypeClient, table: string, params: Record<string, string>): URL {
-  const url = new URL(`${client.url}/rest/v1/${table}`)
-  url.searchParams.set("select", "*")
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
-  return url
+/**
+ * The REST address of `table`, every column, with `params` as its query. Built as text, because
+ * `client.url` is a path on the page's own origin in Cloud, which `new URL` refuses without a base.
+ */
+function restUrl(client: SupatypeClient, table: string, params: Record<string, string>): string {
+  return `${client.url}/rest/v1/${table}?${new URLSearchParams({ select: "*", ...params }).toString()}`
 }
 
 async function postgrestQuery(
@@ -76,7 +76,7 @@ async function postgrestQuery(
     ...(schema ? { "Accept-Profile": schema } : {}),
   }
   try {
-    const res = await fetch(url.toString(), { headers, credentials: "include" })
+    const res = await fetch(url, { headers, credentials: "include" })
     if (!res.ok) {
       const err = await readJsonObject(res)
       return { data: [], error: { message: bodyMessage(err) ?? `HTTP ${res.status}` } }
