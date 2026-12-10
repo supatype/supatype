@@ -3,6 +3,37 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.18.0 (2026-12-10)
+
+Ships with schema engine v0.14.2, server v2.17.0 and Postgres 17.2.21. A schema that uses
+`membership` or `MemberOf<>` needs engine v0.14.0 or newer, and the CLI says so before it pushes.
+
+### Features
+
+* **types:** declare team membership once. A model can declare `membership` (the user, the group
+  and an optional ranked list of roles), and any access rule can say `MemberOf<"org_id", "writer">`
+  instead of a hand-written subquery per role.
+* **schema:** relations to a model with a composite primary key, and drafts on such a model. Studio
+  names, edits, links, publishes and deletes a record by every field of its key.
+* **client:** `increment` and `decrement` add to number fields of one record in a single database
+  call, so two callers never lose an add. Needs server v2.17.0.
+* **client:** `upsert(row, { onConflict: [...] })` names the conflict columns, typed against the
+  model's fields. The vue, svelte and solid mutation options pass it through.
+* **studio:** on Cloud, Studio access is managed per organisation member in its own view. The Users
+  page no longer offers a Studio access control that Cloud would refuse.
+* **studio:** on a model with drafts, each many-to-many field says its links are saved at once,
+  not held as a draft.
+
+### Bug Fixes
+
+* **cli:** the manifest and summary tell the server every field of a composite key, so an update or
+  delete reaches one row, not every row sharing the first field.
+* **studio:** the relation picker lists options when the project is reached through a path, as in
+  Cloud Studio. It showed "No records found" for every relation before.
+* **cli:** `supatype plugins search` exits 1 when the registry fails, rather than reporting no hits.
+* **dev:** a service's run is timed from before it is started, so a slow machine no longer leaves a
+  healthy service stopped as crash looping.
+
 ## 0.17.1 (2026-12-08)
 
 Ships with schema engine v0.13.0, server v2.14.0 and Postgres 17.2.21.
