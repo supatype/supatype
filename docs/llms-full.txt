@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.17.1 (released 2026-12-08). Engine v0.14.0, server v2.14.0, Postgres 17.2.21, Deno 2.9.8.
+Docs version: Supatype 0.17.1 (released 2026-12-08). Engine v0.14.2, server v2.17.0, Postgres 17.2.21, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -6922,8 +6922,8 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 | Component | Version | What it is |
 | --- | --- | --- |
 | CLI and npm packages | `0.17.1` | The latest release, 2026-12-08. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.14.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.14.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Schema engine | `v0.14.2` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.17.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `17.2.21` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
