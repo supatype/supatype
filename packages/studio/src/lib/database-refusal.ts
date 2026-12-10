@@ -1,7 +1,7 @@
 import type { FieldConfig } from "../config.js"
 import { SQLSTATE, sqlstateInMessage, unquoteColumn } from "./database-error.js"
 import { countOf } from "@supatype/shared/model-labels"
-import { foreignKeyColumn } from "./recordValues.js"
+import { linkColumns } from "./relation-link.js"
 import { escapeRegExp } from "./utils.js"
 import { widgetFor } from "./widget-input.js"
 
@@ -53,7 +53,12 @@ const FALLBACK = "The database refused this change."
 
 function fieldNamed(fields: readonly FieldConfig[], column: string | undefined): FieldConfig | undefined {
   if (column === undefined) return undefined
-  return fields.find((f) => f.name === column) ?? fields.find((f) => foreignKeyColumn(f) === column)
+  return fields.find((f) => f.name === column) ?? fields.find((f) => linkColumns(f).includes(column))
+}
+
+/** The relation whose link runs through any of `columns`: a foreign key violation is about the whole link. */
+function relationFor(fields: readonly FieldConfig[], columns: readonly string[]): FieldConfig | undefined {
+  return fields.find((f) => linkColumns(f).some((column) => columns.includes(column)))
 }
 
 /** The columns a detail line's `Key (a, b)=(...)` names. */
@@ -100,7 +105,8 @@ const foreignKey: Explainer = ({ error, fields }) => {
   const user = /still referenced from table "([^"]+)"/.exec(details)?.[1]
   if (user !== undefined) return { banner: `This record is still used by a ${user}, so it cannot be removed or changed.` }
   const target = /is not present in table "([^"]+)"/.exec(details)?.[1] ?? "record"
-  const field = fieldNamed(fields, keyColumns(details)[0])
+  const columns = keyColumns(details)
+  const field = relationFor(fields, columns) ?? fieldNamed(fields, columns[0])
   if (field !== undefined) return { field, message: `points to a ${target} that does not exist` }
   return { banner: `A linked ${target} does not exist.` }
 }

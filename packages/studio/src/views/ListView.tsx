@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react"
+import React, { useState, useEffect, useCallback, useContext, useMemo } from "react"
 import { Header } from "../components/Header.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
@@ -6,6 +6,8 @@ import { useLocale } from "../hooks/useLocale.js"
 import { defaultFirstLocales, getLocalizedFieldValue } from "../lib/localized-field.js"
 import { isJsonObject } from "../lib/json.js"
 import { keyFields, recordHref, recordIdOf, whereRecord } from "../lib/record-key.js"
+import { withLinkLabels } from "../lib/relation-link.js"
+import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import type { ModelConfig, FieldConfig } from "../config.js"
 import {
   cellAccess,
@@ -75,8 +77,13 @@ function useSearchable(model: ModelConfig): ReturnType<typeof searchColumns> {
   )
 }
 
+const NO_MODELS: readonly ModelConfig[] = []
+
 function useListRows(model: ModelConfig, query: ListQuery, searchable: ReturnType<typeof searchColumns>): ListRows {
   const client = useAdminClient()
+  // Not `useAdminConfig`, which refuses to run without a provider: a list with no config has no
+  // composite relation to label, and reads as it always did.
+  const models = useContext(AdminConfigContext)?.models ?? NO_MODELS
   const [rows, setRows] = useState<Record<string, unknown>[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -93,13 +100,17 @@ function useListRows(model: ModelConfig, query: ListQuery, searchable: ReturnTyp
       read = withOrder(read, listOrder(sort ? [sort] : [], model.defaultSort, keyFields(model)))
       const result = await read.range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
       if (result.error) setError(result.error.message)
-      else { setRows((result.data ?? []).filter(isJsonObject)); setMaskedColumns((result.meta?.maskedFields ?? []).map((m) => m.column)) }
+      else {
+        // A relation to a composite-key model has no column of its own: its cell reads the target's label.
+        setRows(await withLinkLabels(client, models, model, (result.data ?? []).filter(isJsonObject)))
+        setMaskedColumns((result.meta?.maskedFields ?? []).map((m) => m.column))
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load data")
     } finally {
       setLoading(false)
     }
-  }, [client, model, searchable, search, sort, page])
+  }, [client, models, model, searchable, search, sort, page])
 
   return { rows, loading, error, maskedColumns, fetchData }
 }

@@ -18,6 +18,7 @@ import {
   generateRowType,
   generateUpdateType,
   resolveTableName,
+  type AstModel,
 } from "./augmentation-generator.js"
 import { hiddenColumns, modelHookColumns, type AfterHookEvent, type HookTableColumns } from "./hook-columns.js"
 
@@ -25,11 +26,14 @@ interface HookedModel {
   table: string
   fields: Record<string, Record<string, unknown>>
   columns: HookTableColumns
+  /** Every model of the schema, which types the link columns of a relation to a composite key. */
+  models: AstModel[]
 }
 
 /** Tables that declare at least one hook, sorted for a stable file. */
 function hookedModels(ast: unknown): HookedModel[] {
-  return astModelsOf(ast)
+  const all = astModelsOf(ast)
+  return all
     .filter((model) => {
       const platform = objectAt(model, "annotations", "platform")
       // Validators need the same row types hooks do, so a model declaring only validators must
@@ -42,6 +46,7 @@ function hookedModels(ast: unknown): HookedModel[] {
       table: resolveTableName(model),
       fields: fieldsWithCallerDefaults({ ...model, fields: columnFieldsOf(model) }),
       columns: modelHookColumns(model),
+      models: all,
     }))
     .sort((a, b) => a.table.localeCompare(b.table))
 }
@@ -57,9 +62,9 @@ function tableEntry(model: HookedModel): string {
     return names.length === 0 ? "never" : names.map((name) => JSON.stringify(name)).join(" | ")
   }
   return `  ${JSON.stringify(model.table)}: {
-    Row: ${indent(denoSafe(generateRowType(model.fields)), 4)}
-    Insert: ${indent(denoSafe(generateInsertType(model.fields)), 4)}
-    Update: ${indent(denoSafe(generateUpdateType(model.fields)), 4)}
+    Row: ${indent(denoSafe(generateRowType(model.fields, model.models)), 4)}
+    Insert: ${indent(denoSafe(generateInsertType(model.fields, model.models)), 4)}
+    Update: ${indent(denoSafe(generateUpdateType(model.fields, model.models)), 4)}
     AfterHookHidden: { afterChange: ${hidden("afterChange")}; afterDelete: ${hidden("afterDelete")} }
   }`
 }

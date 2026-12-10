@@ -5,8 +5,8 @@
  * Two passes, because some refusals need only the parent's own declaration and the rest need the
  * child model beside it. Every message names the parent, the relation and the fix.
  */
-import { astModels, objectAt, primaryKeyColumn } from "./ast-read.js"
-import { columnNameOf } from "./augmentation-generator.js"
+import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
+import { columnNamesOf } from "./augmentation-generator.js"
 import { operationsOf } from "./mcp-app-manifest.js"
 import { keepsDrafts } from "./model-versioning.js"
 import { CHILD_OPERATIONS, MAX_CHILDREN, withArticle, type ChildOperation } from "@supatype/shared"
@@ -104,13 +104,12 @@ export function backReferences(child: Meta, parent: string): string[] {
 /** The child's foreign key columns for the relation field `back`, or none when it is not one. */
 export function foreignKeyColumns(child: Meta, back: string): string[] {
   const meta = objectAt(child, "fields", back)
-  const column = meta === undefined ? null : columnNameOf(back, meta)
-  return column === null ? [] : [column]
+  return meta === undefined ? [] : columnNamesOf(back, meta)
 }
 
 /** The parent's key columns a child's foreign key points at. */
 export function referencedColumns(parent: Meta): string[] {
-  return [primaryKeyColumn(objectAt(parent, "fields"))]
+  return primaryKeyColumns(objectAt(parent, "fields"))
 }
 
 function modelNameOf(model: Meta): string {

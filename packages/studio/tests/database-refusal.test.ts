@@ -159,3 +159,44 @@ describe("explainRefusal", () => {
     expect(explain({ code: "P0001", message })).toMatchObject({ field: null, banner: message })
   })
 })
+
+describe("explainRefusal: a relation that links through several columns", () => {
+  const fields: FieldConfig[] = [
+    testField({ name: "org", label: "Org" }),
+    testField({
+      name: "membership",
+      label: "Membership",
+      widget: "relation",
+      options: {
+        target: "membership",
+        cardinality: "belongsTo",
+        keyColumns: [
+          { column: "org", references: "org", shared: true },
+          { column: "membership_seat", references: "seat", shared: false },
+        ],
+      },
+    }),
+  ]
+
+  it("puts a missing foreign key on the relation, not on the shared column's own field", () => {
+    const out = explainRefusal(
+      {
+        code: "23503",
+        message: 'insert or update on table "assignment" violates foreign key constraint "assignment_org_membership_seat_fkey"',
+        details: 'Key (org, membership_seat)=(acme, 9) is not present in table "membership".',
+      },
+      fields,
+      {},
+    )
+    expect(out).toMatchObject({ field: "membership", message: "points to a membership that does not exist" })
+  })
+
+  it("puts a not-null refusal of an owned column on the relation", () => {
+    const out = explainRefusal(
+      { code: "23502", message: 'null value in column "membership_seat" of relation "assignment" violates not-null constraint' },
+      fields,
+      {},
+    )
+    expect(out).toMatchObject({ field: "membership", message: "is required" })
+  })
+})
