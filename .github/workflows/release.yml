@@ -205,7 +205,7 @@ jobs:
   # steps skip what is already published.
   artifacts-published:
     name: every image and binary the CLI runs is published
-    needs: [realtime, storage, docker-storage, docker-realtime, docker-functions-worker, docker-studio, docker-control-plane]
+    needs: [realtime, storage, docker-storage, docker-realtime, docker-functions-worker, docker-studio, docker-control-plane, docker-schema-compile]
     runs-on: ubuntu-latest
     steps:
       - run: echo "realtime binaries, storage archives and all five images are published"
@@ -434,6 +434,40 @@ jobs:
       - uses: docker/build-push-action@v5
         with:
           context: packages/functions-worker
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # Supatype Cloud's schema compile (packages/schema-extract/Dockerfile). The one image published to
+  # GitHub's registry rather than Docker Hub: Cloud pulls it into its own cluster.
+  docker-schema-compile:
+    needs: [prepare, docker-latest-policy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/supatype/schema-compile
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ needs.docker-latest-policy.outputs.docker_push_latest == 'true' }}
+
+      - uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: packages/schema-extract/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
