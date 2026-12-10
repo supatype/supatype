@@ -8,7 +8,7 @@
 // import is the whole setup. Importing `@supatype/client` directly gets a client that knows
 // nothing about this project.
 
-import { registerDraftModels, registerFieldKinds } from "@supatype/client"
+import { registerDraftModels, registerFieldKinds, registerModelKeys } from "@supatype/client"
 
 import type { SerializedEditorState } from "@supatype/types/lexical"
 
@@ -410,6 +410,41 @@ registerDraftModels({
       "primaryKey": "id"
     },
     "talk": {
+      "primaryKey": "id"
+    }
+  }
+})
+
+// The primary key of every model. `increment` and `decrement` check that their filter is an eq on it
+// before sending anything, so a client without this line cannot use them.
+registerModelKeys({
+  "version": 1,
+  "tables": {
+    "page": {
+      "primaryKey": "id"
+    },
+    "speaker": {
+      "primaryKey": "id"
+    },
+    "room": {
+      "primaryKey": "id"
+    },
+    "talk": {
+      "primaryKey": "id"
+    },
+    "sponsor": {
+      "primaryKey": "id"
+    },
+    "attendee": {
+      "primaryKey": "id"
+    },
+    "ticket": {
+      "primaryKey": "id"
+    },
+    "chat_message": {
+      "primaryKey": "id"
+    },
+    "_global_site_settings": {
       "primaryKey": "id"
     }
   }

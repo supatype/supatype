@@ -13,6 +13,7 @@ import {
   quoteExactNumbers,
   coerceExactKinds,
   findLossyNumbers,
+  stringifyWithBigIntLiterals,
   stringifyWithBigInts,
   type ExactFields,
 } from "../src/exact-values.js"
@@ -213,5 +214,27 @@ describe("findLossyNumbers inside arrays", () => {
   it("applies the same rules to elements: trailing zeros pass, lost digits do not", () => {
     expect(findLossyNumbers('[{"rates":[19.0000,1e2]}]')).toEqual([])
     expect(findLossyNumbers('[{"rates":[12345678901234567890.1234]}]')).toEqual(["rates"])
+  })
+})
+
+describe("stringifyWithBigIntLiterals", () => {
+  it("writes a bigint as a number", () => {
+    expect(stringifyWithBigIntLiterals({ points: 9007199254740993n, other: -5n })).toBe(
+      '{"points":9007199254740993,"other":-5}',
+    )
+  })
+
+  it("still writes a number under a BigInt.prototype.toJSON polyfill, which JSON.stringify calls first", () => {
+    Object.defineProperty(BigInt.prototype, "toJSON", {
+      value: function toJSON(this: bigint) {
+        return this.toString()
+      },
+      configurable: true,
+    })
+    try {
+      expect(stringifyWithBigIntLiterals({ deltas: { points: 5n }, list: [7n] })).toBe('{"deltas":{"points":5},"list":[7]}')
+    } finally {
+      Reflect.deleteProperty(BigInt.prototype, "toJSON")
+    }
   })
 })
