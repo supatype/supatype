@@ -56,7 +56,7 @@ export function EditFormLayout({
   fieldErrors,
   draftLinks,
   className,
-}:EditFormLayoutProps): React.ReactElement {
+}: EditFormLayoutProps): React.ReactElement {
   const showSidebar = true
 
   return (
