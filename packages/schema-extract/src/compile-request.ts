@@ -4,7 +4,7 @@
  * The request arrives as JSON on stdin from a process Cloud controls, but the files in it are what an
  * agent wrote, so every field is read as untrusted.
  */
-import { isJsonObject } from "@supatype/shared"
+import { isJsonObject, isShape, isString, type Guard } from "@supatype/shared"
 
 /** One file of the schema tree an agent sent. `path` is relative to the schema root, `/` separated. */
 export interface SentFile {
@@ -48,9 +48,7 @@ export function refusal(error: CompileRefusal, message: string, diagnostics: Dia
   return { ok: false, error, message, diagnostics }
 }
 
-function isSentFile(value: unknown): value is SentFile {
-  return isJsonObject(value) && typeof value["path"] === "string" && typeof value["content"] === "string"
-}
+const isSentFile: Guard<SentFile> = isShape({ path: isString, content: isString })
 
 /** The request in `raw`, or a refusal saying what is wrong with it. */
 export function parseCompileRequest(raw: unknown): CompileRequest | CompileOutcome {
@@ -63,7 +61,7 @@ export function parseCompileRequest(raw: unknown): CompileRequest | CompileOutco
   return { entry, files, ...(renames !== undefined && { renames }) }
 }
 
-/** True when `value` is a refusal rather than a request. */
-export function isOutcome(value: CompileRequest | CompileOutcome): value is CompileOutcome {
+/** True when `value` is a compile outcome rather than the `T` it was being made into. */
+export function isOutcome<T extends object>(value: T | CompileOutcome): value is CompileOutcome {
   return "ok" in value
 }

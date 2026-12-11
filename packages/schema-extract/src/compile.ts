@@ -45,7 +45,7 @@ interface SentFiles {
 }
 
 /** `path` as a clean relative `/` path inside the schema root, or undefined when it is not one. */
-export function cleanSentPath(path: string): string | undefined {
+function cleanSentPath(path: string): string | undefined {
   if (path === "" || path.includes("\\") || path.includes("\0") || path.startsWith("/")) return undefined
   const normal = posix.normalize(path)
   return normal === ".." || normal.startsWith("../") || normal === "." ? undefined : normal
@@ -53,7 +53,7 @@ export function cleanSentPath(path: string): string | undefined {
 
 function sentFiles(files: SentFile[]): SentFiles {
   const absolute = (rel: string): string => join(VIRTUAL_ROOT, ...rel.split("/"))
-  const byPath = new Map(files.map((file) => [absolute(cleanSentPath(file.path) ?? file.path), file.content]))
+  const byPath = new Map(files.map((file) => [absolute(file.path), file.content]))
   return {
     reader: {
       exists: (abs) => byPath.has(abs),
@@ -109,10 +109,6 @@ function withRenames(ast: ExtractedSchemaAstV2, renames: unknown): ExtractedSche
   }
 }
 
-function isRefusal(value: ExtractedSchemaAstV2 | CompileOutcome): value is CompileOutcome {
-  return "ok" in value
-}
-
 /** Compile what an agent sent. Always answers; a crash is a bug, not a refusal. */
 export function compileSchema(raw: unknown): CompileOutcome {
   const request = parseCompileRequest(raw)
@@ -120,13 +116,13 @@ export function compileSchema(raw: unknown): CompileOutcome {
   const refused = requestRefusal(request)
   if (refused !== undefined) return refused
   const files = sentFiles(request.files)
-  const entry = files.absolute(cleanSentPath(request.entry) ?? request.entry)
+  const entry = files.absolute(request.entry)
   const parsed = loadSourceFilesFrom(entry, files.reader)
   const importProblem = importRefusal(parsed, files)
   if (importProblem !== undefined) return importProblem
   const extracted = extractedOrRefusal(parsed, files, request.entry)
-  if (isRefusal(extracted)) return extracted
+  if (isOutcome(extracted)) return extracted
   const ast = withRenames(extracted, request.renames)
-  if (isRefusal(ast)) return ast
+  if (isOutcome(ast)) return ast
   return { ok: true, ast, hookDeploy: hookDeployPieces(ast), warnings: ast.warnings ?? [], compilerVersion: compilerVersion() }
 }

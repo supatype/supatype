@@ -12,7 +12,7 @@ import type { Diagnostic } from "./compile-request.js"
 const TYPES_PACKAGE = "@supatype/types"
 
 /** True for `@supatype/types` and a subpath of it, such as `@supatype/types/lexical`. */
-export function isTypesSpecifier(specifier: string): boolean {
+function isTypesSpecifier(specifier: string): boolean {
   return specifier === TYPES_PACKAGE || specifier.startsWith(`${TYPES_PACKAGE}/`)
 }
 

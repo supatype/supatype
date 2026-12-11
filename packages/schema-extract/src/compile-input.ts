@@ -7,11 +7,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { gunzipSync } from "node:zlib"
 
-export const MAX_PARTS = 16
-export const MAX_PART_BYTES = 512 * 1024
+const MAX_PARTS = 16
+const MAX_PART_BYTES = 512 * 1024
 
 /** The directory named by `--request-dir <dir>` or `--request-dir=<dir>`, or undefined. */
-export function requestDirFrom(args: readonly string[]): string | undefined {
+function requestDirFrom(args: readonly string[]): string | undefined {
   const index = args.findIndex((arg) => arg === "--request-dir" || arg.startsWith("--request-dir="))
   const arg = args[index]
   if (arg === undefined) return undefined
@@ -19,7 +19,7 @@ export function requestDirFrom(args: readonly string[]): string | undefined {
 }
 
 /** The request parsed from the parts in `dir`, read in name order. Throws when they are not what Cloud writes. */
-export function readRequestDir(dir: string): unknown {
+function readRequestDir(dir: string): unknown {
   const names = readdirSync(dir).filter((name) => /^part-\d{3}$/.test(name)).sort()
   if (names.length === 0 || names.length > MAX_PARTS) throw new Error(`expected 1 to ${MAX_PARTS} parts in ${dir}`)
   const parts = names.map((name) => {

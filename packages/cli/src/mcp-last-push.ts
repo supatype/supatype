@@ -6,7 +6,7 @@
  */
 import { isArrayOf, isShape, isString, nullable, optional, type Guard } from "@supatype/shared"
 import { collectSchemaSourcePaths } from "@supatype/schema-extract/type-extractor"
-import { askProjectOf, isNotFound, type AskProject } from "./deployed-ask.js"
+import { askOrNull, askProjectOf, type AskProject } from "./deployed-ask.js"
 import type { DeployTarget } from "./resolve-target.js"
 import { loadConfig } from "./config.js"
 import { projectRootFromConfig, schemaPathFromProject } from "./project-config.js"
@@ -19,7 +19,7 @@ export interface LastPush {
   pushedAt?: string | null
 }
 
-export const isLastPush: Guard<LastPush> = isShape({
+const isLastPush: Guard<LastPush> = isShape({
   via: isString,
   migration: nullable(isString),
   sources: nullable(isArrayOf(isShape({ path: isString, sha256: isString }))),
@@ -28,14 +28,10 @@ export const isLastPush: Guard<LastPush> = isShape({
 
 /** The last push, or null when this Cloud has no such route (an older one). */
 export async function fetchLastPush(ask: AskProject): Promise<LastPush | null> {
-  try {
-    const answer = await ask("/schema/last-push")
-    if (!isLastPush(answer)) throw new Error("Unexpected answer from /schema/last-push")
-    return answer
-  } catch (err) {
-    if (isNotFound(err)) return null
-    throw err
-  }
+  const answer = await askOrNull(ask, "/schema/last-push")
+  if (answer === null) return null
+  if (!isLastPush(answer)) throw new Error("Unexpected answer from /schema/last-push")
+  return answer
 }
 
 /** Why the push must stop, or undefined when it may go on. */

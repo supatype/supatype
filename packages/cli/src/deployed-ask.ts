@@ -12,6 +12,16 @@ export function askProjectOf(target: DeployTarget): AskProject {
   return (subpath) => targetFetch(target.apiBaseUrl, target.apiPrefix, projectRequest(target, "GET", subpath))
 }
 
+/** The answer to `subpath`, or null when the route answers 404. */
+export async function askOrNull(ask: AskProject, subpath: string): Promise<unknown> {
+  try {
+    return await ask(subpath)
+  } catch (err) {
+    if (isNotFound(err)) return null
+    throw err
+  }
+}
+
 /** True when `err` is the route answering 404: an older Cloud that has not got it, or nothing there. */
 export function isNotFound(err: unknown): boolean {
   return err instanceof TargetApiError && err.status === 404

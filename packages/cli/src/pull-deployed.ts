@@ -8,8 +8,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, relative } from "node:path"
-import { isArrayOf, isRecordOf, isShape, isString, optional, resolveInside, type Guard } from "@supatype/shared"
-import { isNotFound, type AskProject } from "./deployed-ask.js"
+import { FUNCTION_ENTRY_FILE, isArrayOf, isRecordOf, isShape, isString, optional, resolveInside, type Guard } from "@supatype/shared"
+import { askOrNull, type AskProject } from "./deployed-ask.js"
 import { functionNameProblem } from "./functions-discovery.js"
 import { fetchLastPush } from "./mcp-last-push.js"
 import { isSchemaSourcesManifest, schemaSourceFiles } from "./schema-sources.js"
@@ -38,14 +38,13 @@ interface SourceBundle {
 const isBundle: Guard<SourceBundle> = isShape({ name: isString, source: isString, files: optional(isRecordOf(isString)) })
 const isHookSources = isShape({ handlers: isArrayOf(isBundle) })
 const isFunctionRow = isShape({ name: isString, lastDeployedVia: optional(isString) })
-const isFunctionSource = isShape({ name: isString, source: isString, files: optional(isRecordOf(isString)) })
 const isSchemaSources = isShape({ schema_sources_base64: isString, schema_sources_manifest: isSchemaSourcesManifest })
 
 /** The files of a bundle under `root/<name>/`: its `files` as given, else its `source` as index.ts. */
 function bundleFiles(root: string, bundle: SourceBundle, source: PulledFile["source"]): PulledFile[] {
   const problem = functionNameProblem(bundle.name)
   if (problem !== undefined) throw new Error(problem)
-  const files = bundle.files !== undefined && Object.keys(bundle.files).length > 0 ? bundle.files : { "index.ts": bundle.source }
+  const files = bundle.files !== undefined && Object.keys(bundle.files).length > 0 ? bundle.files : { [FUNCTION_ENTRY_FILE]: bundle.source }
   const dir = resolveInside(root, bundle.name)
   if (dir === undefined) throw new Error(`"${bundle.name}" is not a name that can be written under ${root}`)
   return Object.entries(files).map(([path, content]) => {
@@ -65,15 +64,6 @@ export async function schemaFilesToPull(ask: AskProject, root: string): Promise<
   return [...files].map(([path, data]) => ({ absolute: resolveInside(root, path) ?? path, content: data.toString("utf8"), source: "schema" }))
 }
 
-async function askOrNull(ask: AskProject, subpath: string): Promise<unknown> {
-  try {
-    return await ask(subpath)
-  } catch (err) {
-    if (isNotFound(err)) return null
-    throw err
-  }
-}
-
 /** The environment's hook handlers, as `GET /hooks/sources` lists them. */
 export async function hookFilesToPull(ask: AskProject, hooksDir: string): Promise<PulledFile[]> {
   const answer = await askOrNull(ask, "/hooks/sources")
@@ -89,7 +79,7 @@ export async function functionFilesToPull(ask: AskProject, functionsDir: string)
   const files: PulledFile[] = []
   for (const name of names) {
     const answer = await ask(`/functions/${encodeURIComponent(name)}/source?version=live`)
-    if (!isFunctionSource(answer)) throw new Error(`Unexpected answer from the source of function ${name}`)
+    if (!isBundle(answer)) throw new Error(`Unexpected answer from the source of function ${name}`)
     files.push(...bundleFiles(functionsDir, answer, "function"))
   }
   return files
@@ -105,14 +95,19 @@ export async function filesToPull(ask: AskProject, roots: PullRoots): Promise<Pu
 
 /** The files that exist and hold something else than the pull would write. */
 export function filesThatDiffer(files: readonly PulledFile[]): PulledFile[] {
-  return files.filter((file) => existsSync(file.absolute) && readFileSync(file.absolute, "utf8") !== file.content)
+  return files.filter((file) => existsSync(file.absolute) && !holdsContent(file))
+}
+
+/** True when the file on disk is there and already holds what the pull would write. */
+function holdsContent(file: PulledFile): boolean {
+  return existsSync(file.absolute) && readFileSync(file.absolute, "utf8") === file.content
 }
 
 /** Writes `files`, making folders, and returns those that were new or changed. */
 export function writePulled(files: readonly PulledFile[]): PulledFile[] {
   const written: PulledFile[] = []
   for (const file of files) {
-    if (existsSync(file.absolute) && readFileSync(file.absolute, "utf8") === file.content) continue
+    if (holdsContent(file)) continue
     mkdirSync(dirname(file.absolute), { recursive: true })
     writeFileSync(file.absolute, file.content, "utf8")
     written.push(file)
