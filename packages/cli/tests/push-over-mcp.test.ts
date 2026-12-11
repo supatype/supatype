@@ -9,12 +9,12 @@ import { projectConfig } from "./support/project-config.js"
  * `supatype push` to Cloud refuses to undo a change the hosted MCP made: when the environment's last
  * push came from the MCP and these schema files differ from it, the push stops and says to run
  * `supatype pull --deployed`. `--force-over-mcp` pushes anyway, an older Cloud with no such route
- * is pushed to as before, and every push to Cloud records the `@supatype/types` version installed here.
+ * is pushed to as before. The push sends no `@supatype/types` version: Cloud compiles with its own.
  */
 
 const state = vi.hoisted(() => ({
   lastPush: undefined as unknown,
-  pushes: [] as Array<{ typesVersion?: string }>,
+  pushes: [] as Array<{ optionNames: string[] }>,
   askedEnvironment: [] as Array<string | undefined>,
   config: undefined as unknown,
 }))
@@ -52,7 +52,6 @@ vi.mock("@supatype/schema-extract/type-extractor", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@supatype/schema-extract/type-extractor")>()),
   collectSchemaSourcePaths: () => ({ entryPoint: "schema/index.ts", files: [{ relativePath: "schema/index.ts", absolutePath: "x", sha256: "local", bytes: 1 }] }),
 }))
-vi.mock("../src/types-version.js", () => ({ installedTypesVersion: () => "0.17.1" }))
 vi.mock("../src/rest-ready.js", () => ({ waitForRestReady: async () => true }))
 vi.mock("../src/target-client.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/target-client.js")>()
@@ -69,8 +68,8 @@ vi.mock("../src/target-client.js", async (importOriginal) => {
 vi.mock("../src/resolve-target.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/resolve-target.js")>()),
   targetSchemaDiff: async () => ({ operations: [] }),
-  targetSchemaPush: async (_target: unknown, _ast: unknown, opts: { typesVersion?: string }) => {
-    state.pushes.push({ ...(opts.typesVersion !== undefined && { typesVersion: opts.typesVersion }) })
+  targetSchemaPush: async (_target: unknown, _ast: unknown, opts: Record<string, unknown>) => {
+    state.pushes.push({ optionNames: Object.keys(opts) })
     return { status: "up_to_date" }
   },
   requireTargetFeatures: async () => undefined,
@@ -152,9 +151,10 @@ describe("supatype push after the hosted MCP pushed", () => {
     expect(state.pushes).toHaveLength(2)
   })
 
-  it("sends the installed @supatype/types version with the push", async () => {
+  it("sends no @supatype/types version with the push", async () => {
     state.lastPush = "404"
     await push()
-    expect(state.pushes).toEqual([{ typesVersion: "0.17.1" }])
+    expect(state.pushes).toHaveLength(1)
+    expect(state.pushes[0]?.optionNames).not.toContain("typesVersion")
   })
 })

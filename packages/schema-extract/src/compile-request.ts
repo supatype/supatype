@@ -18,8 +18,6 @@ export interface CompileRequest {
   files: SentFile[]
   /** The rename journal (`supatype/renames.json` as parsed JSON), or null/absent for none. */
   renames?: unknown
-  /** The `@supatype/types` version the project last pushed with. */
-  typesVersion: string
 }
 
 export interface Diagnostic {
@@ -39,10 +37,10 @@ export interface HookDeployShape {
   handlerNames: string[]
 }
 
-export type CompileRefusal = "compile_failed" | "types_version_unavailable" | "config_refused"
+export type CompileRefusal = "compile_failed" | "config_refused"
 
 export type CompileOutcome =
-  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[] }
+  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string }
   | { ok: false; error: CompileRefusal; message: string; diagnostics: Diagnostic[] }
 
 /** A refusal with one diagnostic, or none when the problem is not in a file. */
@@ -57,15 +55,12 @@ function isSentFile(value: unknown): value is SentFile {
 /** The request in `raw`, or a refusal saying what is wrong with it. */
 export function parseCompileRequest(raw: unknown): CompileRequest | CompileOutcome {
   if (!isJsonObject(raw)) return refusal("compile_failed", "The compile request is not a JSON object")
-  const { entry, files, renames, typesVersion } = raw
+  const { entry, files, renames } = raw
   if (typeof entry !== "string" || entry === "") return refusal("compile_failed", "The compile request has no entry")
-  if (typeof typesVersion !== "string" || typesVersion === "") {
-    return refusal("types_version_unavailable", "The compile request names no @supatype/types version")
-  }
   if (!Array.isArray(files) || !files.every(isSentFile)) {
     return refusal("compile_failed", "The compile request's files must be a list of { path, content }")
   }
-  return { entry, files, typesVersion, ...(renames !== undefined && { renames }) }
+  return { entry, files, ...(renames !== undefined && { renames }) }
 }
 
 /** True when `value` is a refusal rather than a request. */

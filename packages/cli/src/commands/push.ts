@@ -10,7 +10,6 @@ import {
   writeHooksModule,
 } from "../model-hooks.js"
 import { mcpOverwriteRefusal } from "../mcp-last-push.js"
-import { installedTypesVersion } from "../types-version.js"
 import { hookDeployMaps } from "@supatype/schema-extract/manifest-maps"
 import { rowCacheChangeNote } from "../model-cache.js"
 import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
@@ -616,7 +615,6 @@ function applyToTarget(
         schemaSources: buildSchemaSourcesPayload(cwd),
         overwriteDrift,
         runHooks: run.runHooks === true,
-        typesVersion: installedTypesVersion(cwd),
       }),
     )
   return pushOfferingAdoption(

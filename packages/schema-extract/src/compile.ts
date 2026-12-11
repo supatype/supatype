@@ -2,14 +2,16 @@
  * Cloud's schema compile: the files an agent sent in, the engine's AST and the hook deploy pieces out.
  *
  * The same extractor the CLI runs, over an in-memory file system holding only the sent files. It
- * reads type syntax and runs no user code. Nothing is written, and nothing is read but the sent files
- * and the check that the project's `@supatype/types` version is one this image carries.
+ * reads type syntax and runs no user code. Nothing is written, and nothing is read but the sent files.
+ * The project's `@supatype/types` version is not an input: the extractor reads the type syntax of the
+ * sent files and resolves nothing against files on disk.
  *
  * A refusal is an answer, not a crash: `compile` returns it and the process exits 0.
  */
-import { existsSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { join, posix, relative, resolve, sep } from "node:path"
 import type ts from "typescript"
+import { isJsonObject } from "@supatype/shared"
 import { hookDeployPieces } from "./manifest-maps.js"
 import { parseRenameJournal, withRenameJournal } from "./rename-journal.js"
 import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
@@ -24,9 +26,12 @@ import {
   type SentFile,
 } from "./compile-request.js"
 
-export interface CompileOptions {
-  /** Where each carried `@supatype/types` version lives: `<typesRoot>/<version>/node_modules/@supatype/types`. */
-  typesRoot: string
+/** This package's version, read from its package.json: it names the compiler in every successful answer. */
+export function compilerVersion(): string {
+  const manifest: unknown = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"))
+  const version = isJsonObject(manifest) ? manifest["version"] : undefined
+  if (typeof version !== "string" || version === "") throw new Error("@supatype/schema-extract has no version in its package.json")
+  return version
 }
 
 /** Where the sent files sit in the in-memory file system. Only ever compared with itself. */
@@ -60,7 +65,7 @@ function sentFiles(files: SentFile[]): SentFiles {
 }
 
 /** Why the request cannot be compiled at all, before any file is read. */
-function requestRefusal(request: CompileRequest, options: CompileOptions): CompileOutcome | undefined {
+function requestRefusal(request: CompileRequest): CompileOutcome | undefined {
   const paths = request.files.map((file) => cleanSentPath(file.path))
   const bad = request.files.find((_, index) => paths[index] === undefined)
   if (bad !== undefined) return refusal("compile_failed", `"${bad.path}" is not a path inside the schema folder`)
@@ -72,14 +77,7 @@ function requestRefusal(request: CompileRequest, options: CompileOptions): Compi
   if (entry === undefined || !paths.includes(entry)) {
     return refusal("compile_failed", `The entry "${request.entry}" is not one of the files sent`)
   }
-  return typesRefusal(request.typesVersion, options)
-}
-
-function typesRefusal(version: string, options: CompileOptions): CompileOutcome | undefined {
-  const safe = /^[0-9A-Za-z][0-9A-Za-z.+_-]*$/.test(version) && !version.includes("..")
-  const dir = join(options.typesRoot, version, "node_modules", "@supatype", "types")
-  if (safe && existsSync(dir)) return undefined
-  return refusal("types_version_unavailable", `@supatype/types ${version} is not carried by this compile image`)
+  return undefined
 }
 
 /** Every sent TypeScript file that imports something the compile refuses. */
@@ -116,10 +114,10 @@ function isRefusal(value: ExtractedSchemaAstV2 | CompileOutcome): value is Compi
 }
 
 /** Compile what an agent sent. Always answers; a crash is a bug, not a refusal. */
-export function compileSchema(raw: unknown, options: CompileOptions): CompileOutcome {
+export function compileSchema(raw: unknown): CompileOutcome {
   const request = parseCompileRequest(raw)
   if (isOutcome(request)) return request
-  const refused = requestRefusal(request, options)
+  const refused = requestRefusal(request)
   if (refused !== undefined) return refused
   const files = sentFiles(request.files)
   const entry = files.absolute(cleanSentPath(request.entry) ?? request.entry)
@@ -130,5 +128,5 @@ export function compileSchema(raw: unknown, options: CompileOptions): CompileOut
   if (isRefusal(extracted)) return extracted
   const ast = withRenames(extracted, request.renames)
   if (isRefusal(ast)) return ast
-  return { ok: true, ast, hookDeploy: hookDeployPieces(ast), warnings: ast.warnings ?? [] }
+  return { ok: true, ast, hookDeploy: hookDeployPieces(ast), warnings: ast.warnings ?? [], compilerVersion: compilerVersion() }
 }

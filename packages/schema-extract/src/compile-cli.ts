@@ -9,12 +9,9 @@
 import { compileSchema } from "./compile.js"
 import { readRequest } from "./compile-input.js"
 
-const DEFAULT_TYPES_ROOT = "/opt/supatype-types"
-
 function main(): void {
   const raw = readRequest(process.argv.slice(2))
-  const typesRoot = process.env["SUPATYPE_TYPES_ROOT"] ?? DEFAULT_TYPES_ROOT
-  process.stdout.write(`${JSON.stringify(compileSchema(raw, { typesRoot }))}\n`)
+  process.stdout.write(`${JSON.stringify(compileSchema(raw))}\n`)
 }
 
 main()

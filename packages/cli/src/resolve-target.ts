@@ -537,8 +537,6 @@ export async function targetSchemaPush(
     overwriteDrift?: boolean
     /** `push --run-hooks`: the push's data migrations fire after-hooks rather than being skipped. */
     runHooks?: boolean
-    /** The `@supatype/types` version the project has installed; Cloud's compile reads the schema with it. */
-    typesVersion?: string | undefined
   },
 ): Promise<EnginePushResult> {
   const overwriteDrift = opts.overwriteDrift === true
@@ -574,7 +572,6 @@ export async function targetSchemaPush(
     // Who is pushing. A control plane records the identity it authenticated instead.
     ...pushAuditFields(opts.cwd),
   }
-  if (target.mode === "cloud" && opts.typesVersion !== undefined) pushBody["typesVersion"] = opts.typesVersion
   if (opts.schemaSources) {
     pushBody["schemaSources"] = {
       manifest: opts.schemaSources.manifest,

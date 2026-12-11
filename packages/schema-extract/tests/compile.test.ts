@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { gzipSync } from "node:zlib"
 import { fileURLToPath } from "node:url"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { isJsonObject, isRecordOf } from "@supatype/shared"
 import { compileSchema } from "../src/compile.js"
 import type { CompileOutcome, SentFile } from "../src/compile-request.js"
@@ -18,19 +18,8 @@ export type Post = Model<{ id: UUID; title: string }, {
 }>
 `
 
-let typesRoot = ""
-
-beforeEach(() => {
-  typesRoot = mkdtempSync(join(tmpdir(), "supatype-types-root-"))
-  mkdirSync(join(typesRoot, "0.17.1", "node_modules", "@supatype", "types"), { recursive: true })
-})
-
-afterEach(() => {
-  rmSync(typesRoot, { recursive: true, force: true })
-})
-
 function compile(files: SentFile[], extra: Record<string, unknown> = {}): CompileOutcome {
-  return compileSchema({ entry: "schema/index.ts", files, typesVersion: "0.17.1", ...extra }, { typesRoot })
+  return compileSchema({ entry: "schema/index.ts", files, ...extra })
 }
 
 const entry = (content: string): SentFile => ({ path: "schema/index.ts", content })
@@ -130,10 +119,16 @@ describe("schema compile: what it refuses", () => {
     expect(refused(compile([entry(SCHEMA), { path: "/abs.ts", content: "" }])).error).toBe("compile_failed")
   })
 
-  it("refuses a types version this image does not carry", () => {
-    const outcome = refused(compile([entry(SCHEMA)], { typesVersion: "9.9.9" }))
-    expect(outcome.error).toBe("types_version_unavailable")
-    expect(refused(compile([entry(SCHEMA)], { typesVersion: "../0.17.1" })).error).toBe("types_version_unavailable")
+  it("ignores a typesVersion an old caller still sends", () => {
+    const outcome = compile([entry(SCHEMA)], { typesVersion: "9.9.9" })
+    expect(outcome.ok).toBe(true)
+  })
+
+  it("names the compiler by the package version on a success", () => {
+    const manifest: unknown = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8"))
+    const expected = isJsonObject(manifest) ? manifest["version"] : undefined
+    expect(typeof expected).toBe("string")
+    expect(compile([entry(SCHEMA)])).toMatchObject({ ok: true, compilerVersion: expected })
   })
 
   it("answers a schema the extractor rejects as compile_failed, with the extractor's message", () => {
@@ -152,18 +147,18 @@ const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "compile
 
 describe.skipIf(!existsSync(CLI))("supatype-schema-compile", () => {
   const run = (input: string): { status: number | null; stdout: string } => {
-    const done = spawnSync(process.execPath, [CLI], { input, encoding: "utf8", env: { ...process.env, SUPATYPE_TYPES_ROOT: typesRoot } })
+    const done = spawnSync(process.execPath, [CLI], { input, encoding: "utf8" })
     return { status: done.status, stdout: done.stdout }
   }
 
   it("answers one line of JSON and exits 0, for a result and for a refusal", () => {
-    const good = run(JSON.stringify({ entry: "schema/index.ts", files: [entry(SCHEMA)], typesVersion: "0.17.1" }))
+    const good = run(JSON.stringify({ entry: "schema/index.ts", files: [entry(SCHEMA)] }))
     expect(good.status).toBe(0)
     expect(good.stdout.trimEnd().split("\n")).toHaveLength(1)
-    expect(JSON.parse(good.stdout)).toMatchObject({ ok: true })
-    const bad = run(JSON.stringify({ entry: "schema/index.ts", files: [entry(SCHEMA)], typesVersion: "1.0.0" }))
+    expect(JSON.parse(good.stdout)).toMatchObject({ ok: true, compilerVersion: expect.stringMatching(/^\d+\.\d+\.\d+/) })
+    const bad = run(JSON.stringify({ entry: "schema/index.ts", files: [entry(SCHEMA)].slice(1) }))
     expect(bad.status).toBe(0)
-    expect(JSON.parse(bad.stdout)).toMatchObject({ ok: false, error: "types_version_unavailable" })
+    expect(JSON.parse(bad.stdout)).toMatchObject({ ok: false, error: "compile_failed" })
   })
 
   it("exits non-zero only when it crashes", () => {
@@ -187,9 +182,9 @@ describe.skipIf(!existsSync(CLI))("supatype-schema-compile --request-dir", () =>
       rmSync(dir, { recursive: true, force: true })
     }
   }
-  const request = gzipSync(JSON.stringify({ entry: "schema/index.ts", files: [entry(SCHEMA)], typesVersion: "0.17.1" }))
+  const request = gzipSync(JSON.stringify({ entry: "schema/index.ts", files: [entry(SCHEMA)] }))
   const runDir = (dir: string): ReturnType<typeof spawnSync> =>
-    spawnSync(process.execPath, [CLI, "--request-dir", dir], { encoding: "utf8", env: { ...process.env, SUPATYPE_TYPES_ROOT: typesRoot } })
+    spawnSync(process.execPath, [CLI, "--request-dir", dir], { encoding: "utf8" })
 
   it("joins the gzipped parts in name order and answers on the last line", () => {
     const half = Math.floor(request.length / 2)

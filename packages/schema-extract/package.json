@@ -15,8 +15,7 @@
   "files": [
     "bin",
     "dist",
-    "!dist/**/*.tsbuildinfo",
-    "types-versions.json"
+    "!dist/**/*.tsbuildinfo"
   ],
   "exports": {
     ".": {
