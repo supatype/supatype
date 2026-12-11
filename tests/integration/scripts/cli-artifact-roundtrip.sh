@@ -84,7 +84,10 @@ ONLY="${os}-${arch}${libc}" bash "$ROOT_DIR/packages/cli/scripts/build-release-a
 # workflow signs the manifest and only then uploads. Signing afterwards would have install.sh
 # reject the release, which is what it should do.
 echo "==> signing the manifest with a throwaway key"
-minisign -G -W -p "$work/key.pub" -s "$work/key.sec" >/dev/null 2>&1
+# Minisign 2 makes an SLH-DSA key by default and signs into checksums.sha256.minisig2, which
+# install.sh never fetches; -E asks it for the Ed25519 key a release uses. 0.x rejects -E.
+ED25519_FLAG="$(minisign -v 2>/dev/null | grep -Eq '^minisign ([2-9]|[0-9]{2,})\.' && echo -E || true)"
+minisign -G $ED25519_FLAG -W -p "$work/key.pub" -s "$work/key.sec" >/dev/null 2>&1
 ( cd "$work/cdn/cli/v$VERSION" \
     && minisign -S -s "$work/key.sec" -m checksums.sha256 -t "roundtrip $VERSION" >/dev/null 2>&1 )
 PUBKEY="$(sed -n '2p' "$work/key.pub")"
@@ -174,7 +177,7 @@ fi
 grep -iE "updated to" "$work/update.log" | head -1 | sed 's/^/    /'
 
 echo "==> a manifest signed by another key is refused"
-minisign -G -W -p "$work/other.pub" -s "$work/other.sec" >/dev/null 2>&1
+minisign -G $ED25519_FLAG -W -p "$work/other.pub" -s "$work/other.sec" >/dev/null 2>&1
 ( cd "$work/cdn/cli/v$VERSION" \
     && minisign -S -s "$work/other.sec" -m checksums.sha256 -t "wrong key" >/dev/null 2>&1 )
 rm -rf "$HOME/.supatype/cache/cli/$VERSION"
