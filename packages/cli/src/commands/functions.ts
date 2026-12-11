@@ -72,6 +72,14 @@ const ENV_HELP =
 /** The environment flag of every command that reads or changes deployed functions. */
 const ENV_OPTION = ["--env <name>", "Target environment when linked"] as const
 
+/**
+ * Said in the help of every env command: variables belong to an environment, so staging and preview
+ * start with none and never see production's.
+ */
+const ENV_SCOPE_HELP =
+  "On a linked project each environment holds its own variables: staging and preview start empty and " +
+  "never receive production's, so set them with --env. Without --env, production's."
+
 // ─── Registration ────────────────────────────────────────────────────────────
 
 export function registerFunctions(program: Command): void {
@@ -152,12 +160,13 @@ export function registerFunctions(program: Command): void {
   const envCmd = fnCmd
     .command("env")
     .summary("Manage function environment variables")
-    .description(`Manage function environment variables: on the linked project, else in the functions directory's .env.local (or .env.<name>.local with --function).\n\n${ENV_HELP}`)
+    .description(`Manage function environment variables: on the linked project, else in the functions directory's .env.local (or .env.<name>.local with --function).\n\n${ENV_HELP}\n\n${ENV_SCOPE_HELP}`)
 
   envCmd
     .command("list")
-    .description("List environment variables (values masked)")
+    .description(`List environment variables (values masked).\n\n${ENV_SCOPE_HELP}`)
     .option(...FUNCTION_OPTION)
+    .option(...ENV_OPTION)
     .action(async (opts: EnvScope) => {
       await envList(process.cwd(), opts)
     })
@@ -165,16 +174,18 @@ export function registerFunctions(program: Command): void {
   envCmd
     .command("set <keyvalue>")
     .summary("Set an environment variable (KEY=value)")
-    .description(`Set an environment variable (KEY=value).\n\n${ENV_HELP}`)
+    .description(`Set an environment variable (KEY=value).\n\n${ENV_HELP}\n\n${ENV_SCOPE_HELP}`)
     .option(...FUNCTION_OPTION)
+    .option(...ENV_OPTION)
     .action(async (keyvalue: string, opts: EnvScope) => {
       await envSet(process.cwd(), keyvalue, opts)
     })
 
   envCmd
     .command("unset <key>")
-    .description("Remove an environment variable")
+    .description(`Remove an environment variable.\n\n${ENV_SCOPE_HELP}`)
     .option(...FUNCTION_OPTION)
+    .option(...ENV_OPTION)
     .action(async (key: string, opts: EnvScope) => {
       await envUnset(process.cwd(), key, opts)
     })
@@ -902,6 +913,8 @@ interface EnvWork<T> {
   local: "read" | "write"
   /** The function whose own values the command is about, when it is not the shared ones. */
   fn?: string
+  /** The Cloud environment whose variables the command is about; production when absent. */
+  env?: string
   /** The answer to use when the target says the key is not there (a 404 on a function's key). */
   absent?: T
 }
@@ -912,9 +925,10 @@ const FUNCTION_OPTION: readonly [string, string] = [
   "Only this function's own values: a function's own value overrides a shared one of the same name",
 ]
 
-/** What an env command is given by `--function`. */
+/** What an env command is given by `--function` and `--env`. */
 interface EnvScope {
   function?: string
+  env?: string
 }
 
 /** The function an env command is about, or the command ends saying its name would be refused. */
@@ -927,6 +941,11 @@ function envFunction(scope: EnvScope): string | undefined {
     process.exit(1)
   }
   return fn
+}
+
+/** The `env` an env command's work carries, when `--env` named one. */
+function envOf(scope: EnvScope): { env?: string } {
+  return scope.env === undefined ? {} : { env: scope.env }
 }
 
 /** The env route on the target for the shared values, or for `fn`'s own, and for one `key` of them. */
@@ -944,9 +963,13 @@ function envFetch<T>(target: DeployTarget, call: TargetCall, fn: string | undefi
   return targetFetch(target.apiBaseUrl, "/admin/v1", targetAdminRequest(target, call), guard)
 }
 
-/** Whose values a linked target changed, for what a command says: `project acme` or `function x on project acme`. */
-function envScopeText(fn: string | undefined, target: DeployTarget): string {
-  return fn === undefined ? `project ${target.projectRef}` : `function ${fn} on project ${target.projectRef}`
+/**
+ * Whose values a linked target changed, for what a command says: `project acme` or `function x on project acme`,
+ * and the environment when `--env` named one.
+ */
+function envScopeText(fn: string | undefined, target: DeployTarget, env?: string): string {
+  const project = fn === undefined ? `project ${target.projectRef}` : `function ${fn} on project ${target.projectRef}`
+  return env === undefined ? project : `${project} (${env})`
 }
 
 /** What the local env file is called in what a command says. */
@@ -964,7 +987,7 @@ async function envWork<T>(cwd: string, work: EnvWork<T>): Promise<EnvOutcome<T>>
   let outcome: EnvOutcome<T>
   try {
     outcome = await withSpinner(work.spinner, async (): Promise<EnvOutcome<T>> => {
-      const target = resolveLinkedTarget(cwd, undefined, true)
+      const target = resolveLinkedTarget(cwd, work.env, true)
       if (target === null) return { kind: "local", functionsDir: resolveFunctionsDir(cwd, work.local) }
       try {
         return { kind: "target", target, answer: await envFetch(target, work.call, work.fn, work.guard) }
@@ -984,7 +1007,7 @@ async function envWork<T>(cwd: string, work: EnvWork<T>): Promise<EnvOutcome<T>>
 async function envList(cwd: string, scope: EnvScope): Promise<void> {
   const fn = envFunction(scope)
   const call = { method: "GET", subpath: envSubpath(fn) }
-  const work = { spinner: "Listing environment variables", failed: "Failed to list env vars", call, guard: isEnvListing, local: "read", ...(fn !== undefined && { fn }) } as const
+  const work = { spinner: "Listing environment variables", failed: "Failed to list env vars", call, guard: isEnvListing, local: "read", ...(fn !== undefined && { fn }), ...envOf(scope) } as const
   const outcome = await envWork(cwd, work)
   if (outcome.kind === "local") return listLocalEnv(outcome.functionsDir, fn)
   const listed = outcome.answer
@@ -1028,10 +1051,10 @@ async function envSet(cwd: string, keyvalue: string, scope: EnvScope): Promise<v
   }
   const value = keyvalue.slice(eqIdx + 1)
   const call = { method: "POST", subpath: envSubpath(fn), body: { key, value }, restartsWorker: true }
-  const work = { spinner: `Setting ${key}`, failed: "Failed to set env var", call, guard: isUnknown, local: "write", ...(fn !== undefined && { fn }) } as const
+  const work = { spinner: `Setting ${key}`, failed: "Failed to set env var", call, guard: isUnknown, local: "write", ...(fn !== undefined && { fn }), ...envOf(scope) } as const
   const outcome = await envWork(cwd, work)
   if (outcome.kind === "local") return setLocalEnv(outcome.functionsDir, key, value, fn)
-  info(`Set ${key} for ${envScopeText(fn, outcome.target)}.`)
+  info(`Set ${key} for ${envScopeText(fn, outcome.target, scope.env)}.`)
 }
 
 /** Sets `key` in the functions' local env file (or one function's), replacing its line or adding one. */
@@ -1045,13 +1068,13 @@ async function envUnset(cwd: string, key: string, scope: EnvScope): Promise<void
   const fn = envFunction(scope)
   const call = { method: "DELETE", subpath: envSubpath(fn, key), restartsWorker: true }
   const absent = fn === undefined ? {} : { absent: { removed: false } }
-  const work = { spinner: `Removing ${key}`, failed: "Failed to unset env var", call, guard: isUnknown, local: "read", ...(fn !== undefined && { fn }), ...absent } as const
+  const work = { spinner: `Removing ${key}`, failed: "Failed to unset env var", call, guard: isUnknown, local: "read", ...(fn !== undefined && { fn }), ...envOf(scope), ...absent } as const
   const outcome = await envWork(cwd, work)
   if (outcome.kind === "local") return unsetLocalEnv(outcome.functionsDir, key, fn)
   const { answer, target } = outcome
   // A self-hosted server says whether the key was there to remove.
-  if (isJsonObject(answer) && answer["removed"] === false) info(`${key} was not set for ${envScopeText(fn, target)}.`)
-  else info(`Removed ${key} for ${envScopeText(fn, target)}.`)
+  if (isJsonObject(answer) && answer["removed"] === false) info(`${key} was not set for ${envScopeText(fn, target, scope.env)}.`)
+  else info(`Removed ${key} for ${envScopeText(fn, target, scope.env)}.`)
 }
 
 /** Removes `key` from the functions' local env file (or one function's). */

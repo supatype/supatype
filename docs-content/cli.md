@@ -136,7 +136,7 @@ PATCH /admin/v1/config/rest Authorization: Bearer &lt;service role key&gt; { "ca
 | `functions list` **Cloud** | List all deployed functions for the linked project, in one environment | `--env <name>` |
 | `functions delete <name>` | Remove a deployed function and its env values from the linked project, on Cloud or on a self-hosted server. On Cloud it removes the function from one environment. On a project that is not linked it removes nothing and says so | `--env <name>` |
 | `functions logs <name>` **Cloud** | Tail logs for a deployed function, in one environment | `--since <duration>` (default 1h), `--env <name>` |
-| `functions env list`, `set <KEY=value>`, `unset <key>` **Cloud** | Manage function environment variables | `--function <name>` (one function's own values, which override a shared one) |
+| `functions env list`, `set <KEY=value>`, `unset <key>` **Cloud** | Manage function environment variables | `--function <name>` (one function's own values, which override a shared one), `--env <name>` (the environment whose variables: each holds its own, staging and preview start empty, production without `--env`) |
 | `hooks new <name>` | Scaffold a hook handler |  |
 | `hooks list` | Show the hooks the schema declares and whether each one can run |  |
 

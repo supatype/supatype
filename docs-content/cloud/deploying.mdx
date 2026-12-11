@@ -62,8 +62,9 @@ Each environment (production, staging, preview) has its own copy of every functi
 deploys to the environment `--env` names, chosen the way `supatype push` chooses it, and to the link's default
 environment without one. A deploy to staging leaves production's functions as they are. `functions list`,
 `functions delete` and `functions logs` take `--env` too. A project's functions count once toward its plan's
-function limit, however many environments have them. Function env vars (`functions env set`) belong to the
-project and are delivered to production's functions only: a function in staging or preview does not receive them.
+function limit, however many environments have them. Function env vars (`functions env set`) belong to an
+environment too: staging and preview hold their own, start with none, and never receive production's. Set them
+with `--env`.
 
 A function can also be deployed by an agent through the hosted MCP. Before `functions deploy` replaces a
 function on Cloud, it checks whether that function's last deploy to the environment came from the hosted MCP.
@@ -203,4 +204,12 @@ To set a value for one function only, add `--function <name>`. A function's own 
 
 ```bash
 npx supatype functions env set MY_API_KEY=sk-123456 --function send-email
+```
+
+Each environment holds its own variables. Without `--env` these commands act on production. Staging and preview
+start empty and never receive production's values, so set what a function there needs with `--env`:
+
+```bash
+npx supatype functions env set MY_API_KEY=sk-test-123 --env staging
+npx supatype functions env list --env staging
 ```
