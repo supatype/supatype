@@ -39,8 +39,12 @@ export interface HookDeployShape {
 
 export type CompileRefusal = "compile_failed" | "config_refused"
 
+/**
+ * On success `reachedFiles` is the sorted `/` paths of the sent files the entry reached through imports
+ * (and `sqlFile` references), the entry included. A sent file that is not reached is never stored.
+ */
 export type CompileOutcome =
-  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string }
+  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[] }
   | { ok: false; error: CompileRefusal; message: string; diagnostics: Diagnostic[] }
 
 /** A refusal with one diagnostic, or none when the problem is not in a file. */

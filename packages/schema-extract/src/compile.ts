@@ -89,8 +89,22 @@ function importRefusal(parsed: ts.SourceFile[], files: SentFiles): CompileOutcom
   return refusal("compile_failed", `${diagnostics.length} import(s) are not allowed: ${diagnostics[0]?.message ?? ""}`, diagnostics)
 }
 
-function extractedOrRefusal(parsed: ts.SourceFile[], files: SentFiles, entry: string): ExtractedSchemaAstV2 | CompileOutcome {
-  const readFile = (abs: string): string | undefined => (files.reader.exists(abs) ? files.reader.read(abs) : undefined)
+/** Reads a `sqlFile` from the sent files and notes each one it found, so the outcome can name it as reached. */
+function recordingReader(files: SentFiles, reached: Set<string>): (abs: string) => string | undefined {
+  return (abs) => {
+    if (!files.reader.exists(abs)) return undefined
+    reached.add(files.relativeTo(abs))
+    return files.reader.read(abs)
+  }
+}
+
+function extractedOrRefusal(
+  parsed: ts.SourceFile[],
+  files: SentFiles,
+  entry: string,
+  reached: Set<string>,
+): ExtractedSchemaAstV2 | CompileOutcome {
+  const readFile = recordingReader(files, reached)
   try {
     const ast = extractSchemaAstFromSources(parsed, { projectRoot: VIRTUAL_ROOT, readFile })
     return ast ?? refusal("compile_failed", "The schema declares no models")
@@ -120,9 +134,17 @@ export function compileSchema(raw: unknown): CompileOutcome {
   const parsed = loadSourceFilesFrom(entry, files.reader)
   const importProblem = importRefusal(parsed, files)
   if (importProblem !== undefined) return importProblem
-  const extracted = extractedOrRefusal(parsed, files, request.entry)
+  const reached = new Set(parsed.map((sourceFile) => files.relativeTo(sourceFile.fileName)))
+  const extracted = extractedOrRefusal(parsed, files, request.entry, reached)
   if (isOutcome(extracted)) return extracted
   const ast = withRenames(extracted, request.renames)
   if (isOutcome(ast)) return ast
-  return { ok: true, ast, hookDeploy: hookDeployPieces(ast), warnings: ast.warnings ?? [], compilerVersion: compilerVersion() }
+  return {
+    ok: true,
+    ast,
+    hookDeploy: hookDeployPieces(ast),
+    warnings: ast.warnings ?? [],
+    compilerVersion: compilerVersion(),
+    reachedFiles: [...reached].sort(),
+  }
 }

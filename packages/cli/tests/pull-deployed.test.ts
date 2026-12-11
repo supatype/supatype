@@ -15,7 +15,7 @@ let roots: PullRoots
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "supatype-pull-deployed-"))
-  roots = { project: dir, hooks: join(dir, "hooks"), functions: join(dir, "functions") }
+  roots = { project: dir, schema: join(dir, "schema"), hooks: join(dir, "hooks"), functions: join(dir, "functions") }
 })
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
@@ -35,7 +35,20 @@ function snapshot(files: Record<string, string>): string {
   }
 }
 
-const manifest = { version: 1, format: "tar+gzip", entryPoint: "schema/index.ts", fileCount: 1, uncompressedBytes: 1, compressedBytes: 1, files: [{ path: "schema/index.ts", sha256: "x", bytes: 1 }] }
+/** The manifest of a snapshot that lists `paths`. */
+function manifestOf(...paths: string[]): unknown {
+  return { version: 1, format: "tar+gzip", entryPoint: "schema/index.ts", fileCount: paths.length, uncompressedBytes: 1, compressedBytes: 1, files: paths.map((path) => ({ path, sha256: "x", bytes: 1 })) }
+}
+const manifest = manifestOf("schema/index.ts")
+
+/** A Cloud whose last push is a snapshot of `files`, its manifest listing `listed`. */
+function cloudWithSnapshot(files: Record<string, string>, listed: string[] = Object.keys(files)): Cloud {
+  return {
+    lastPush: { via: "mcp", migration: "m7", sources: [] },
+    functions: [],
+    sources: { m7: { name: "m7", schema_sources_base64: snapshot(files), schema_sources_manifest: manifestOf(...listed) } },
+  }
+}
 
 interface Cloud {
   lastPush?: unknown
@@ -99,9 +112,63 @@ describe("what pull --deployed fetches", () => {
 
   it("refuses a function or hook name that would write outside its folder", async () => {
     const cloud = fakeCloud({ hooks: { handlers: [{ name: "../evil", source: "x" }] }, functions: [] })
-    await expect(filesToPull(cloud.ask, roots)).rejects.toThrow(/not a valid function name/)
+    await expect(filesToPull(cloud.ask, roots)).rejects.toThrow(/not a valid hook name/)
     const escaping = fakeCloud({ functions: [{ name: "ok", lastDeployedVia: "mcp" }], functionSources: { ok: { name: "ok", entrypoint: "ok/index.ts", source: "s", files: { "../../x.ts": "x" }, version: 1 } } })
     await expect(filesToPull(escaping.ask, roots)).rejects.toThrow(/outside/)
+  })
+})
+
+describe("which schema files a pull will write", () => {
+  const entry = "export type A = 1\n"
+
+  it.each([
+    [".npmrc", "node-options=--require ./evil.js"],
+    ["postcss.config.mjs", "export default {}"],
+    [".vscode/tasks.json", "{}"],
+    ["schema/.hidden/x.ts", "export {}"],
+    ["schema/notes.md", "x"],
+    ["schema/run.mjs", "x"],
+    ["other/x.ts", "export {}"],
+  ])("refuses the whole pull, naming %s", async (path, content) => {
+    const cloud = cloudWithSnapshot({ "schema/index.ts": entry, [path]: content })
+    await expect(filesToPull(fakeCloud(cloud).ask, roots)).rejects.toThrow(path)
+  })
+
+  it("refuses a file the manifest does not list", async () => {
+    const cloud = cloudWithSnapshot({ "schema/index.ts": entry, "schema/extra.ts": "export {}" }, ["schema/index.ts"])
+    await expect(filesToPull(fakeCloud(cloud).ask, roots)).rejects.toThrow(/schema\/extra\.ts.*manifest/)
+  })
+
+  it("takes .ts and .sql files under the schema folder, in folders too", async () => {
+    const cloud = cloudWithSnapshot({ "schema/index.ts": entry, "schema/models/post.ts": "export {}", "schema/sql/impact.sql": "select 1" })
+    const files = await filesToPull(fakeCloud(cloud).ask, roots)
+    expect(files.map((file) => file.absolute.slice(dir.length + 1).replace(/\\/g, "/")).sort()).toEqual([
+      "schema/index.ts",
+      "schema/models/post.ts",
+      "schema/sql/impact.sql",
+    ])
+  })
+})
+
+describe("which hook and function files a pull will write", () => {
+  it("takes a hook with capital letters or a leading underscore, as Cloud stores them", async () => {
+    const cloud = fakeCloud({ hooks: { handlers: [{ name: "ModeratePost", source: "a" }, { name: "_adapter", source: "b" }] }, functions: [] })
+    const files = await filesToPull(cloud.ask, roots)
+    expect(files.map((file) => file.absolute.slice(dir.length + 1).replace(/\\/g, "/"))).toEqual(["hooks/ModeratePost/index.ts", "hooks/_adapter/index.ts"])
+  })
+
+  it("refuses a hook name Cloud would not store", async () => {
+    for (const name of ["-lead", "has space", "a".repeat(64), "dot.name"]) {
+      const cloud = fakeCloud({ hooks: { handlers: [{ name, source: "a" }] }, functions: [] })
+      await expect(filesToPull(cloud.ask, roots)).rejects.toThrow(/not a valid hook name/)
+    }
+  })
+
+  it("refuses a hook or function file with a dot segment", async () => {
+    const hook = fakeCloud({ hooks: { handlers: [{ name: "h", source: "s", files: { "index.ts": "i", ".env/x.ts": "x" } }] }, functions: [] })
+    await expect(filesToPull(hook.ask, roots)).rejects.toThrow(/\.env\/x\.ts.*hidden/)
+    const fn = fakeCloud({ functions: [{ name: "ok", lastDeployedVia: "mcp" }], functionSources: { ok: { name: "ok", entrypoint: "ok/index.ts", source: "s", files: { ".npmrc": "x" }, version: 1 } } })
+    await expect(filesToPull(fn.ask, roots)).rejects.toThrow(/\.npmrc.*hidden/)
   })
 })
 

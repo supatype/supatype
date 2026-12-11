@@ -380,7 +380,7 @@ async function pushViaTarget(
   if (run.runHooks === true) await requireTargetFeatures(target, [RUN_HOOKS_NEED])
   // Before the schema is applied: a config Cloud cannot take is refused with nothing changed.
   assertCloudAuthSettings(config, target)
-  if (!(await mcpGuardAllows(cwd, target, run))) return
+  if (!(await mcpGuardAllows(cwd, target, ast, run))) return
   if (!(await databaseIsReady(cwd, config, target, ast))) return
   const plan = (schema: unknown) =>
     withSpinner("Diffing against database", () => targetSchemaDiff(target, schema, { schema: pgSchema }))
@@ -430,12 +430,12 @@ async function pushViaTarget(
 
 /**
  * Whether a push to Cloud may go on: not when the environment's last push came from the hosted MCP
- * and these files differ from it (said, exit code 1), unless `--force-over-mcp`. A dry run changes
+ * and these schema files or hook handlers differ from it (said, exit code 1), unless `--force-over-mcp`. A dry run changes
  * nothing, so it is not held back.
  */
-async function mcpGuardAllows(cwd: string, target: DeployTarget, run: PushRun): Promise<boolean> {
+async function mcpGuardAllows(cwd: string, target: DeployTarget, ast: unknown, run: PushRun): Promise<boolean> {
   if (run.forceOverMcp === true || run.dryRun === true) return true
-  const refusal = await mcpOverwriteRefusal(cwd, target)
+  const refusal = await mcpOverwriteRefusal(cwd, target, ast)
   if (refusal === undefined) return true
   error(refusal)
   process.exitCode = 1

@@ -72,6 +72,19 @@ export type Impact = McpTool<{
     const withFile = compile([entry(schema), { path: "impact.sql", content: "select 1" }])
     if (!withFile.ok) throw new Error(withFile.message)
     expect(refused(compile([entry(schema)])).message).toContain("no file impact.sql")
+    expect(withFile.reachedFiles).toEqual(["impact.sql", "schema/index.ts"])
+  })
+
+  it("names only the sent files the entry reached, the entry included", () => {
+    const outcome = compile([
+      entry(`export * from "./post.js"`),
+      { path: "schema/post.ts", content: SCHEMA },
+      { path: "schema/unused.ts", content: "export const x = 1" },
+      { path: ".npmrc", content: "node-options=--require ./evil.js" },
+      { path: "postcss.config.mjs", content: "export default {}" },
+    ])
+    if (!outcome.ok) throw new Error(outcome.message)
+    expect(outcome.reachedFiles).toEqual(["schema/index.ts", "schema/post.ts"])
   })
 })
 

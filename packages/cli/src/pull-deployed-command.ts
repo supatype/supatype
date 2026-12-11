@@ -6,7 +6,7 @@ import { loadConfig } from "./config.js"
 import { askProjectOf } from "./deployed-ask.js"
 import { fatalError } from "./ui/fatal.js"
 import { loadProjectLink } from "./link.js"
-import { hooksPathFromProject, preferredFunctionsPathFromProject, projectRootFromConfig } from "./project-config.js"
+import { hooksPathFromProject, preferredFunctionsPathFromProject, projectRootFromConfig, schemaPathFromProject } from "./project-config.js"
 import {
   differingMessage,
   filesThatDiffer,
@@ -17,7 +17,7 @@ import {
 import { resolveTarget } from "./resolve-target.js"
 import { errorMessage } from "./error-message.js"
 import { info, plain } from "./ui/messages.js"
-import { relative } from "node:path"
+import { dirname, relative } from "node:path"
 
 /** How many files of each kind were written, as one line. */
 function summary(written: readonly PulledFile[]): string {
@@ -32,6 +32,7 @@ export async function pullDeployed(cwd: string, opts: { env?: string; force: boo
   const config = loadConfig(cwd)
   const roots = {
     project: projectRootFromConfig(config, cwd),
+    schema: dirname(schemaPathFromProject(config, cwd)),
     hooks: hooksPathFromProject(config, cwd),
     functions: preferredFunctionsPathFromProject(config, cwd),
   }

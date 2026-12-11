@@ -8,16 +8,19 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, relative } from "node:path"
-import { FUNCTION_ENTRY_FILE, isArrayOf, isRecordOf, isShape, isString, optional, resolveInside, type Guard } from "@supatype/shared"
+import { isArrayOf, isShape, isString, optional, pathInside, resolveInside } from "@supatype/shared"
 import { askOrNull, type AskProject } from "./deployed-ask.js"
 import { functionNameProblem } from "./functions-discovery.js"
+import { bundleFileMap, hasDotSegment, hookNameProblem, isBundle, isHookSources, type SourceBundle } from "./hook-sources.js"
 import { fetchLastPush } from "./mcp-last-push.js"
 import { isSchemaSourcesManifest, schemaSourceFiles } from "./schema-sources.js"
 import { readTarGz } from "./tar-reader.js"
 
-/** Where the three kinds of file are written: the project root, the hooks folder, the functions folder. */
+/** Where the kinds of file are written: the project root, the schema folder, the hooks folder, the functions folder. */
 export interface PullRoots {
   project: string
+  /** The folder the project's schema entry lives in: the only place a pulled schema file may land. */
+  schema: string
   hooks: string
   functions: string
 }
@@ -29,38 +32,57 @@ export interface PulledFile {
   source: "schema" | "hook" | "function"
 }
 
-interface SourceBundle {
-  name: string
-  source: string
-  files?: Record<string, string> | undefined
-}
-
-const isBundle: Guard<SourceBundle> = isShape({ name: isString, source: isString, files: optional(isRecordOf(isString)) })
-const isHookSources = isShape({ handlers: isArrayOf(isBundle) })
 const isFunctionRow = isShape({ name: isString, lastDeployedVia: optional(isString) })
 const isSchemaSources = isShape({ schema_sources_base64: isString, schema_sources_manifest: isSchemaSourcesManifest })
 
 /** The files of a bundle under `root/<name>/`: its `files` as given, else its `source` as index.ts. */
 function bundleFiles(root: string, bundle: SourceBundle, source: PulledFile["source"]): PulledFile[] {
-  const problem = functionNameProblem(bundle.name)
+  const problem = source === "hook" ? hookNameProblem(bundle.name) : functionNameProblem(bundle.name)
   if (problem !== undefined) throw new Error(problem)
-  const files = bundle.files !== undefined && Object.keys(bundle.files).length > 0 ? bundle.files : { [FUNCTION_ENTRY_FILE]: bundle.source }
   const dir = resolveInside(root, bundle.name)
   if (dir === undefined) throw new Error(`"${bundle.name}" is not a name that can be written under ${root}`)
-  return Object.entries(files).map(([path, content]) => {
+  return Object.entries(bundleFileMap(bundle)).map(([path, content]) => {
     const absolute = resolveInside(dir, path)
     if (absolute === undefined) throw new Error(`${bundle.name}/${path} would land outside ${dir}`)
+    if (hasDotSegment(path)) throw new Error(`${bundle.name}/${path} has a hidden (dot) path segment, which a pull never writes`)
     return { absolute, content, source }
   })
 }
 
+/** Where the schema snapshot's files may land, and which of them its manifest lists. */
+interface SchemaPullRules {
+  listed: ReadonlySet<string>
+  schemaDir: string
+  root: string
+}
+
+/** Why the pull must not write the snapshot's file `path`, or undefined when it may: listed, in the schema folder, not hidden, .ts or .sql. */
+export function schemaPathProblem(path: string, rules: SchemaPullRules): string | undefined {
+  if (!rules.listed.has(path)) return "is not listed in the snapshot's manifest"
+  const absolute = resolveInside(rules.root, path)
+  if (absolute === undefined || !pathInside(rules.schemaDir, absolute)) return "is outside the schema folder"
+  if (hasDotSegment(path)) return "has a hidden (dot) path segment"
+  if (!/\.(ts|sql)$/.test(path)) return "is not a .ts or .sql file"
+  return undefined
+}
+
+/** Throws, naming the first path that breaks a rule: one such file refuses the whole pull before anything is written. */
+function assertSchemaPaths(paths: Iterable<string>, rules: SchemaPullRules): void {
+  for (const path of paths) {
+    const problem = schemaPathProblem(path, rules)
+    if (problem !== undefined) throw new Error(`The deployed schema snapshot has a file "${path}" that ${problem}. Nothing was written.`)
+  }
+}
+
 /** The last push's schema sources, nothing when there is no push or this Cloud cannot give them. */
-export async function schemaFilesToPull(ask: AskProject, root: string): Promise<PulledFile[]> {
+export async function schemaFilesToPull(ask: AskProject, root: string, schemaDir: string): Promise<PulledFile[]> {
   const last = await fetchLastPush(ask)
   if (last === null || last.migration === null) return []
   const answer = await askOrNull(ask, `/schema/migrations/${encodeURIComponent(last.migration)}/sources`)
   if (!isSchemaSources(answer)) return []
   const files = schemaSourceFiles(readTarGz(Buffer.from(answer.schema_sources_base64, "base64")), root)
+  const listed = new Set(answer.schema_sources_manifest.files.map((file) => file.path))
+  assertSchemaPaths(files.keys(), { listed, schemaDir, root })
   return [...files].map(([path, data]) => ({ absolute: resolveInside(root, path) ?? path, content: data.toString("utf8"), source: "schema" }))
 }
 
@@ -87,7 +109,7 @@ export async function functionFilesToPull(ask: AskProject, functionsDir: string)
 
 /** Everything the pull would write, in schema, hooks, functions order. */
 export async function filesToPull(ask: AskProject, roots: PullRoots): Promise<PulledFile[]> {
-  const schema = await schemaFilesToPull(ask, roots.project)
+  const schema = await schemaFilesToPull(ask, roots.project, roots.schema)
   const hooks = await hookFilesToPull(ask, roots.hooks)
   const functions = await functionFilesToPull(ask, roots.functions)
   return [...schema, ...hooks, ...functions]

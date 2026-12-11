@@ -1,15 +1,18 @@
 /**
  * The guard against pushing over a change the hosted MCP made. When the environment's last schema
- * push came from the MCP and the local schema sources differ from it, a push from this checkout would
- * silently undo that change, so it is refused until the person runs `supatype pull --deployed` (or
- * passes `--force-over-mcp`).
+ * push came from the MCP and the local schema sources, or the hook handler code the push would
+ * deploy, differ from what is deployed, a push from this checkout would silently undo that change,
+ * so it is refused until the person runs `supatype pull --deployed` (or passes `--force-over-mcp`).
  */
-import { isArrayOf, isShape, isString, nullable, optional, type Guard } from "@supatype/shared"
+import { ADAPTER_NAME, isArrayOf, isShape, isString, nullable, optional, type Guard } from "@supatype/shared"
 import { collectSchemaSourcePaths } from "@supatype/schema-extract/type-extractor"
+import { errorMessage } from "./error-message.js"
 import { askOrNull, askProjectOf, type AskProject } from "./deployed-ask.js"
-import type { DeployTarget } from "./resolve-target.js"
+import { targetHookSupport, type DeployTarget } from "./resolve-target.js"
 import { loadConfig } from "./config.js"
-import { projectRootFromConfig, schemaPathFromProject } from "./project-config.js"
+import { hooksPathFromProject, projectRootFromConfig, schemaPathFromProject } from "./project-config.js"
+import { changedHookNames, isHookSources, type SourceBundle } from "./hook-sources.js"
+import { readHookUpload } from "./hook-upload.js"
 
 /** `GET /projects/:ref/schema/last-push`: where the environment's last schema push came from. */
 export interface LastPush {
@@ -46,9 +49,48 @@ export function mcpPushRefusal(
   if (same) return undefined
   return (
     "The last push to this environment came from the hosted MCP, and the schema files here differ from it. " +
-    "Pushing now would undo that change. Run `supatype pull --deployed` to bring it into this project first, " +
-    "or push anyway with --force-over-mcp. Nothing was changed."
+    "Pushing now would undo that change. " +
+    PULL_FIRST
   )
+}
+
+const PULL_FIRST =
+  "Run `supatype pull --deployed` to bring it into this project first, or push anyway with --force-over-mcp. Nothing was changed."
+
+/** The refusal text for hook handlers the MCP changed (named), or undefined when there are none. */
+export function mcpHookRefusal(names: readonly string[]): string | undefined {
+  if (names.length === 0) return undefined
+  return (
+    "The last push to this environment came from the hosted MCP, and the hook code deployed there differs " +
+    `from the hooks here (${names.join(", ")}). Pushing now would overwrite that code. ` +
+    PULL_FIRST
+  )
+}
+
+/** The deployed handlers, or none when this Cloud has no `/hooks/sources` route. */
+async function deployedHooks(ask: AskProject): Promise<SourceBundle[]> {
+  const answer = await askOrNull(ask, "/hooks/sources")
+  if (answer === null) return []
+  if (!isHookSources(answer)) throw new Error("Unexpected answer from /hooks/sources")
+  return answer.handlers
+}
+
+/** The handlers this checkout's push would deploy, as the target takes them. */
+async function localHooks(cwd: string, target: DeployTarget, ast: unknown): Promise<SourceBundle[]> {
+  const hooksDir = hooksPathFromProject(loadConfig(cwd), cwd)
+  const support = await targetHookSupport(target)
+  return readHookUpload(cwd, hooksDir, ast, support.files)?.handlers ?? []
+}
+
+/** Why the push must stop over hook code, or undefined. A comparison that cannot be made stops it too, since it cannot be shown safe. */
+async function hookRefusal(cwd: string, target: DeployTarget, ast: unknown): Promise<string | undefined> {
+  try {
+    const deployed = await deployedHooks(askProjectOf(target))
+    if (deployed.length === 0) return undefined
+    return mcpHookRefusal(changedHookNames(deployed, await localHooks(cwd, target, ast), ADAPTER_NAME))
+  } catch (err) {
+    return `The last push to this environment came from the hosted MCP, and its hook code could not be compared with the hooks here (${errorMessage(err)}). ${PULL_FIRST}`
+  }
 }
 
 /** The local schema sources, as the push would record them. */
@@ -59,8 +101,9 @@ function localSources(cwd: string): Array<{ path: string; sha256: string }> {
 }
 
 /** For a Cloud target: the refusal text when the push would overwrite an MCP change, else undefined. */
-export async function mcpOverwriteRefusal(cwd: string, target: DeployTarget): Promise<string | undefined> {
+export async function mcpOverwriteRefusal(cwd: string, target: DeployTarget, ast: unknown): Promise<string | undefined> {
   if (target.mode !== "cloud") return undefined
   const last = await fetchLastPush(askProjectOf(target))
-  return last === null ? undefined : mcpPushRefusal(last, () => localSources(cwd))
+  if (last === null || last.via !== "mcp") return undefined
+  return mcpPushRefusal(last, () => localSources(cwd)) ?? (await hookRefusal(cwd, target, ast))
 }

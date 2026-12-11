@@ -9,11 +9,13 @@ import { projectConfig } from "./support/project-config.js"
  * `supatype push` to Cloud refuses to undo a change the hosted MCP made: when the environment's last
  * push came from the MCP and these schema files differ from it, the push stops and says to run
  * `supatype pull --deployed`. `--force-over-mcp` pushes anyway, an older Cloud with no such route
- * is pushed to as before. The push sends no `@supatype/types` version: Cloud compiles with its own.
+ * is pushed to as before. The hook handler code deployed there is compared too: a push that would
+ * replace a hook the MCP changed stops the same way. The push sends no `@supatype/types` version: Cloud compiles with its own.
  */
 
 const state = vi.hoisted(() => ({
   lastPush: undefined as unknown,
+  hooks: undefined as unknown,
   pushes: [] as Array<{ optionNames: string[] }>,
   askedEnvironment: [] as Array<string | undefined>,
   config: undefined as unknown,
@@ -58,6 +60,10 @@ vi.mock("../src/target-client.js", async (importOriginal) => {
   return {
     ...original,
     targetFetch: async (_base: string, _prefix: string, opts: { path: string; environment?: string }) => {
+      if (opts.path.endsWith("/hooks/sources")) {
+        if (state.hooks === "404") throw new original.TargetApiError("not found", 404)
+        return state.hooks
+      }
       if (!opts.path.endsWith("/schema/last-push")) return {}
       state.askedEnvironment.push(opts.environment)
       if (state.lastPush === "404") throw new original.TargetApiError("not found", 404)
@@ -104,6 +110,7 @@ beforeEach(() => {
   originalCwd = process.cwd()
   process.chdir(dir)
   state.pushes.length = 0
+  state.hooks = { handlers: [] }
   state.askedEnvironment.length = 0
   state.config = projectConfig({ project: { name: "acme" }, provider: "docker", database: { provider: "docker" } })
   said = []
@@ -149,6 +156,32 @@ describe("supatype push after the hosted MCP pushed", () => {
     state.lastPush = "404"
     await push()
     expect(state.pushes).toHaveLength(2)
+  })
+
+  it("stops when the schema is the MCP's but a hook handler it deployed is not here", async () => {
+    state.lastPush = viaMcp("local")
+    state.hooks = { handlers: [{ name: "moderate-post", source: "export default () => 1\n" }] }
+    await push()
+    expect(state.pushes).toEqual([])
+    expect(process.exitCode).toBe(1)
+    expect(said.join("\n")).toContain("moderate-post")
+    expect(said.join("\n")).toContain("supatype pull --deployed")
+  })
+
+  it("pushes over a changed hook with --force-over-mcp, and when Cloud has no hook sources route", async () => {
+    state.lastPush = viaMcp("local")
+    state.hooks = { handlers: [{ name: "moderate-post", source: "x" }] }
+    await push("--force-over-mcp")
+    state.hooks = "404"
+    await push()
+    expect(state.pushes).toHaveLength(2)
+  })
+
+  it("does not look at hooks when the last push came from the CLI", async () => {
+    state.lastPush = { via: "cli", migration: "m1", sources: [{ path: "schema/index.ts", sha256: "local" }] }
+    state.hooks = { handlers: [{ name: "moderate-post", source: "x" }] }
+    await push()
+    expect(state.pushes).toHaveLength(1)
   })
 
   it("sends no @supatype/types version with the push", async () => {
