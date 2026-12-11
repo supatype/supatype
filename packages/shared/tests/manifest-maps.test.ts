@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isTableMap, unflattenHookSource, type ManifestMcpApp, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
+import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isChild, isMcpAppMap, isMcpChild, isModelMap, isTableMap, unflattenHookSource, type ManifestChild, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -53,6 +53,16 @@ describe("the hook deploy contract", () => {
     expect(isModelMap({ Post: { fields: [{ name: "id" }] } })).toBe(false)
     expect(isModelMap({ Post: { fields: [{ name: "id", type: "uuid", required: 1 }] } })).toBe(false)
     expect(isHookDeployBody({ handlers: [], map: {}, models: { Post: {} } })).toBe(true)
+  })
+
+  it("reads the children of a model entry, each of the shape the mcp_app model carries", () => {
+    const child = { field: "fields", table: "interface_field", schema: "public", foreign_key: ["interface_id"], references: ["id"], ops: ["create", "update"], max: 50 }
+    expect(isModelMap({ Interface: { children: [child] } })).toBe(true)
+    expect(isModelMap({ Interface: { children: [{ ...child, ops: ["publish"] }] } })).toBe(false)
+    expect(isModelMap({ Interface: { children: [{ ...child, max: "50" }] } })).toBe(false)
+    expect(isModelMap({ Interface: { children: "fields" } })).toBe(false)
+    expect(isChild(child)).toBe(true)
+    expect(isMcpChild).toBe(isChild)
   })
 
   it("reads the table, primaryKey and drafts keys of a model entry, each of its type", () => {
@@ -184,5 +194,13 @@ describe("the mcp_app map", () => {
     expect(manifest["mcp_app"]).toEqual(app)
     expect(applyManifestMaps(manifest, { mcp_app: {} })).toBe(true)
     expect("mcp_app" in manifest).toBe(false)
+  })
+})
+
+describe("ManifestMcpChild", () => {
+  it("stays a name for ManifestChild", () => {
+    const child: ManifestChild = { field: "fields", table: "t", schema: "public", foreign_key: ["a"], references: ["id"], ops: ["create"], max: 1 }
+    const old: ManifestMcpChild = child
+    expect(old).toBe(child)
   })
 })

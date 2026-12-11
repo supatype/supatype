@@ -212,11 +212,15 @@ export interface ModelMcpAst {
   confirmDelete?: false
   /** The unique field `<prefix>_bulk` upserts by. */
   upsertKey?: string
-  /** The `HasMany` relations written through this model's tools, keyed by the relation field. */
-  children?: Record<string, ModelMcpChildAst>
+  /**
+   * True when this model's tools carry the relations in the model's `children` (platform
+   * annotation). The deprecated object form of `mcp.children` is turned into `children` plus this
+   * before the AST is built, so nothing downstream sees it.
+   */
+  children?: true
 }
 
-/** One entry of `mcp.children`, as declared. */
+/** One entry of the model's `children`, as declared. */
 export interface ModelMcpChildAst {
   ops: ChildOperation[]
   max?: number
@@ -257,6 +261,8 @@ export interface ModelAstV2 {
       searchFields?: string[]
       cache?: ModelCacheAst
       mcp?: ModelMcpAst
+      /** The `HasMany` relations written together with the model, keyed by the relation field. */
+      children?: Record<string, ModelMcpChildAst>
     }
   }
 }
@@ -571,6 +577,7 @@ export function emitModel(
   searchFields: string[] = [],
   cache?: ModelCacheAst | undefined,
   mcp?: ModelMcpAst | undefined,
+  children?: Record<string, ModelMcpChildAst> | undefined,
 ): ModelAstV2 {
   return {
     name,
@@ -603,6 +610,9 @@ export function emitModel(
         ...(cache !== undefined && { cache }),
         // The app MCP's exposure sits beside it and travels the same way: the manifest's `mcp_app`.
         ...(mcp !== undefined && { mcp }),
+        // Children sit beside `mcp` and travel the same way: the manifest's `models` map, and the
+        // `mcp_app` map for a model whose `mcp.children` is true. The engine drops the key.
+        ...(children !== undefined && Object.keys(children).length > 0 && { children }),
       },
     },
   }

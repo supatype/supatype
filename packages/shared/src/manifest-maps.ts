@@ -72,6 +72,8 @@ export interface ManifestModelEntry {
   drafts?: boolean
   versions?: boolean
   fields?: ManifestModelField[]
+  /** The relations that may be written with a record of this model (`children`), left out when none. */
+  children?: ManifestChild[]
 }
 
 /**
@@ -104,8 +106,8 @@ export type ChildOperation = (typeof CHILD_OPERATIONS)[number]
 /** Most children of one relation in one call: the default and the ceiling. */
 export const MAX_CHILDREN = 50
 
-/** One relation an agent can write through the parent's tools (`mcp.children`). */
-export interface ManifestMcpChild {
+/** One relation written together with its parent (`children` on the model; the MCP tools carry it when `mcp.children` is true). */
+export interface ManifestChild {
   /** The parent's `HasMany` field the relation is declared on. */
   field: string
   /** The child's table and schema. */
@@ -119,6 +121,9 @@ export interface ManifestMcpChild {
   /** Most children of this relation in one call. */
   max: number
 }
+
+/** The name this shape had when only the MCP tools could write children. */
+export type ManifestMcpChild = ManifestChild
 
 /** One model the app MCP exposes. */
 export interface ManifestMcpModel {
@@ -137,7 +142,7 @@ export interface ManifestMcpModel {
   /** The field `<tool_prefix>_bulk` upserts by. Absent unless the model sets `mcp.upsertKey`. */
   upsert_key?: string
   /** The relations written through this model's tools. Absent unless the model sets `mcp.children`. */
-  children?: ManifestMcpChild[]
+  children?: ManifestChild[]
 }
 
 /**
@@ -249,13 +254,27 @@ export const isTableMap = isRecordOf(
   }),
 )
 
+/** One relation written with its parent, as the manifest lists it. */
+export const isChild = isShape({
+  field: isString,
+  table: isString,
+  schema: isString,
+  foreign_key: isArrayOf(isString),
+  references: isArrayOf(isString),
+  ops: isArrayOf(isOneOf(CHILD_OPERATIONS)),
+  max: isNumber,
+})
+
+/** The name this guard had when only the MCP tools could write children. */
+export const isMcpChild = isChild
+
 const isModelField = isShape({ name: isString, type: isString, required: optional(isBoolean) })
 
 /** A model's key: one column's name, or every column of a composite key, in declared order. */
 const isModelKey: Guard<string | string[]> = (value): value is string | string[] =>
   isString(value) || (Array.isArray(value) && value.length > 0 && value.every(isString))
 
-/** A model map: each entry's label, table, key, drafts and versions flags and fields, each of its type. */
+/** A model map: each entry's label, table, key, drafts and versions flags, fields and children, each of its type. */
 export const isModelMap = isRecordOf(
   isShape({
     label: optional(isString),
@@ -264,6 +283,7 @@ export const isModelMap = isRecordOf(
     drafts: optional(isBoolean),
     versions: optional(isBoolean),
     fields: optional(isArrayOf(isModelField)),
+    children: optional(isArrayOf(isChild)),
   }),
 )
 
@@ -279,16 +299,6 @@ export const isMcpField = isShape({
   description: nullable(isString),
 })
 
-export const isMcpChild = isShape({
-  field: isString,
-  table: isString,
-  schema: isString,
-  foreign_key: isArrayOf(isString),
-  references: isArrayOf(isString),
-  ops: isArrayOf(isOneOf(CHILD_OPERATIONS)),
-  max: isNumber,
-})
-
 const isMcpModel = isShape({
   model: isString,
   schema: isString,
@@ -302,7 +312,7 @@ const isMcpModel = isShape({
   versions: isBoolean,
   drafts: optional(isBoolean),
   upsert_key: optional(isString),
-  children: optional(isArrayOf(isMcpChild)),
+  children: optional(isArrayOf(isChild)),
 })
 
 const isMcpToolAccess: Guard<ManifestMcpToolAccess> = (value): value is ManifestMcpToolAccess => {

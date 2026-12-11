@@ -597,7 +597,7 @@ type RelationFieldKeys<TFields extends Record<string, unknown>> = Extract<{
       : never
     : never
 }[keyof TFields], string>
-/** The keys of `TFields` declared `HasMany`: the relations a parent's MCP tools can write children through. */
+/** The keys of `TFields` declared `HasMany`: the relations a parent can write children through. */
 type HasManyKeys<TFields extends Record<string, unknown>> = Extract<{
   [K in keyof TFields]-?: K extends string
     ? NonNullable<UnwrapModelFieldType<TFields[K]>> extends { readonly __relationKind: "hasMany" }
@@ -1594,12 +1594,42 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    * do; this block decides only which tools exist.
    */
   mcp?: ModelMcpOptions<TFields>
+  /**
+   * The `HasMany` relations that may be written together with this model, in one transaction, by
+   * anyone who may write the rows: a form, the client's `nested` call or an agent. Keyed by a
+   * `HasMany` field of this model. Every row is still judged by its own model's `access` rules.
+   * The child's foreign key is found from its one `RelatedTo` back to this model, never restated.
+   *
+   * ```typescript
+   * children: { fields: { ops: ["create", "update", "delete"], max: 50 } }
+   * ```
+   *
+   * This is where the relation is declared; `mcp.children: true` is how the MCP tools opt in to it.
+   * Push refuses `children` on a model that keeps drafts, or whose child keeps drafts, since a draft
+   * holds no children.
+   */
+  children?: ModelChildren<TFields>
+}
+
+/** One relation of {@link ModelMeta.children}: what may be done to its rows with the parent. */
+export type ModelChild = {
+  /** What may be done to these children with the parent. `update` and `delete` act on existing rows. */
+  readonly ops: readonly McpChildOperation[]
+  /** Most children of this relation in one call. Default and ceiling: 50. */
+  readonly max?: number
+  /** The child's `RelatedTo` field that points back, when it has more than one. */
+  readonly via?: string
+}
+
+/** See {@link ModelMeta.children}: keyed by a `HasMany` field of the model. */
+export type ModelChildren<TFields extends Record<string, unknown>> = {
+  readonly [K in HasManyKeys<TFields>]?: ModelChild
 }
 
 /** An operation the app MCP can hold a tool for. `publish` is only valid on a model with `versions`. */
 export type McpOperation = "read" | "create" | "update" | "delete" | "publish"
 
-/** What a parent's MCP tools may do to the children of one relation. */
+/** What may be done to the children of one relation with the parent. */
 export type McpChildOperation = "create" | "update" | "delete"
 
 /** See {@link ModelMeta.mcp}. */
@@ -1624,25 +1654,22 @@ export type ModelMcpOptions<TFields extends Record<string, unknown>> = {
    */
   readonly upsertKey?: keyof TFields & string
   /**
-   * Relations an agent can write through this model's tools, keyed by a `HasMany` field of this
-   * model. `<toolPrefix>_create` then takes a list of children to create with the parent, and
-   * `<toolPrefix>_update` takes `create`, `update` and `delete` lists, all in one transaction. The
-   * child's foreign key is found from its one `RelatedTo` back to this model, never restated.
+   * Whether this model's tools carry the relations declared in {@link ModelMeta.children}.
+   * `<toolPrefix>_create` then takes a list of children to create with the parent, and
+   * `<toolPrefix>_update` takes `create`, `update` and `delete` lists, all in one transaction.
+   * Agents get only what is handed to them: a relation in `children` reaches the tools only when
+   * this is `true`, and `true` with no model-level `children` is refused.
    *
    * ```typescript
-   * children: { fields: { ops: ["create", "update", "delete"], max: 50 } }
+   * children: { fields: { ops: ["create", "update", "delete"] } },
+   * mcp: { description: "...", expose: ["read", "create", "update"], children: true },
    * ```
+   *
+   * The object form, keyed by a `HasMany` field as {@link ModelMeta.children} is, is **deprecated**
+   * and read for one release: push warns, naming the model, and treats it as `children` plus
+   * `mcp.children: true`. Declaring both forms on one model is refused.
    */
-  readonly children?: {
-    readonly [K in HasManyKeys<TFields>]?: {
-      /** What the parent's tools may do to these children. `update` and `delete` need `update` on the parent. */
-      readonly ops: readonly McpChildOperation[]
-      /** Most children of this relation in one call. Default and ceiling: 50. */
-      readonly max?: number
-      /** The child's `RelatedTo` field that points back, when it has more than one. */
-      readonly via?: string
-    }
-  }
+  readonly children?: true | ModelChildren<TFields>
 }
 
 /** The JSON-like types a custom tool's input may use. */

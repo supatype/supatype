@@ -235,7 +235,7 @@ export function modelDetailsPath(req: Pick<GenerateTypesRequest, "clientPath" | 
 export function writeModelDetails(req: ResolvedTypesRequest): string | undefined {
   const relative = modelDetailsPath(req)
   if (req.admin === undefined || relative === undefined) return undefined
-  writeGeneratedFile(req.cwd, relative, generateProjectModels(req.admin))
+  writeGeneratedFile(req.cwd, relative, generateProjectModels(req.admin, req.ast))
   return `Model details written to ${toPosix(relative)}`
 }
 

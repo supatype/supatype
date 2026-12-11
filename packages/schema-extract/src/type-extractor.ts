@@ -7,8 +7,8 @@ import type { AuthUserOnDelete, ModelMeta } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
 import { resolveRelationColumns } from "./relation-columns.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
-import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelMcp } from "./model-mcp.js"
-import { assertMcpChildrenAreServable } from "./model-mcp-children.js"
+import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelChildren, type ParsedModelMcp } from "./model-mcp.js"
+import { assertChildrenAreServable, resolveModelChildren } from "./model-mcp-children.js"
 import {
   buildMcpTools,
   generatedToolNames,
@@ -42,6 +42,7 @@ import {
   type KernelFieldFacts,
   type IdentityAst,
   type ModelMcpAst,
+  type ModelMcpChildAst,
   type ParsedField,
 } from "./schema-ast-v2.js"
 import {
@@ -206,6 +207,7 @@ export function extractSchemaAstFromSources(
         searchFields,
         cache,
         mcp,
+        children,
       } =
         parseModelMeta(
         metaArg,
@@ -214,6 +216,7 @@ export function extractSchemaAstFromSources(
         fieldsArg,
         fields,
         resolveCtx,
+        warnings,
       )
 
       models.push(
@@ -230,6 +233,7 @@ export function extractSchemaAstFromSources(
           searchFields,
           cache,
           mcp,
+          children,
         ),
       )
     }
@@ -241,7 +245,7 @@ export function extractSchemaAstFromSources(
   const channels = extractChannels(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
   assertToolPrefixesAreUnique({ models })
-  assertMcpChildrenAreServable({ models })
+  assertChildrenAreServable({ models })
   const mcpTools = buildMcpTools(
     sourceFiles.flatMap((sourceFile) => collectMcpTools(sourceFile, resolveCtx)),
     { projectRoot: context.projectRoot, taken: generatedToolNames({ models }), ...(context.readFile !== undefined && { readFile: context.readFile }) },
@@ -2351,6 +2355,7 @@ function parseModelMeta(
   fieldsArg: ts.TypeNode,
   fields: Record<string, FieldAstV2>,
   resolveCtx: ResolveContext,
+  warnings: string[],
 ): {
   tableName: string
   access: Record<string, unknown>
@@ -2362,6 +2367,7 @@ function parseModelMeta(
   searchFields: string[]
   cache: ParsedModelCache | undefined
   mcp: ModelMcpAst | undefined
+  children: Record<string, ModelMcpChildAst> | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
   const singleton = literal.singleton === true
@@ -2393,11 +2399,18 @@ function parseModelMeta(
   const cache = parseModelCache(metaArg, sourceFile)
   if (cache !== undefined) assertCacheIsServable(cache, access, fields, modelName)
 
-  const parsedMcp = parseModelMcp(metaArg)
+  const resolved = resolveModelChildren(modelName, parseModelChildren(metaArg), parseModelMcp(metaArg), warnings)
   const mcp =
-    parsedMcp === undefined
+    resolved.mcp === undefined
       ? undefined
-      : assertMcpIsServable(parsedMcp, { name: modelName, access, fields, options, hasVersions: literal.versions !== undefined })
+      : assertMcpIsServable(resolved.mcp, {
+          name: modelName,
+          access,
+          fields,
+          options,
+          hasVersions: literal.versions !== undefined,
+          ...(resolved.children !== undefined && { children: resolved.children }),
+        })
 
   return {
     tableName,
@@ -2412,6 +2425,7 @@ function parseModelMeta(
     // and the caller cannot destructure it. emitModel is what decides whether it reaches the AST.
     cache,
     mcp,
+    children: resolved.children,
   }
 }
 
@@ -4184,8 +4198,8 @@ function parseMcpChild(field: string, node: ts.TypeNode): { child?: ParsedMcpChi
   return { child, unreadable }
 }
 
-/** `children: { field: { ops, max, via } }` of an `mcp` block, as written. */
-function parseMcpChildren(node: ts.TypeNode): ParsedModelMcp {
+/** `children: { field: { ops, max, via } }`, on the model or in its `mcp` block, as written. */
+function parseChildren(node: ts.TypeNode): ParsedModelChildren {
   if (!ts.isTypeLiteralNode(node)) return { unreadable: ["children"] }
   const children: Record<string, ParsedMcpChild> = {}
   const unreadable: string[] = []
@@ -4219,10 +4233,18 @@ function readMcpMember(key: string, type: ts.TypeNode): ParsedModelMcp {
     case "upsertKey":
       return text === null ? unreadable() : { upsertKey: text }
     case "children":
-      return parseMcpChildren(type)
+      return isBooleanLiteralType(type, true) ? { children: true } : parseChildren(type)
     default:
       return {}
   }
+}
+
+/** `children: { ... }` off a model's meta argument, as written. Absent when the model has none. */
+function parseModelChildren(metaArg: ts.TypeNode | undefined): ParsedModelChildren | undefined {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return undefined
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "children")
+  if (!prop || !ts.isPropertySignature(prop) || !prop.type) return undefined
+  return parseChildren(prop.type)
 }
 
 /** Two parts of one `mcp` block, the later setting winning and the unreadable ones of both kept. */

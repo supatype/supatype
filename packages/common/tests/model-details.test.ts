@@ -64,6 +64,25 @@ describe("readModelDetails on a good document", () => {
     expect(lookup.model("tags")?.primaryKeyTyped).toBe(true)
   })
 
+  it("carries a model's children, and nothing for one that has none", () => {
+    const children = [{ field: "tags", ops: ["create", "update", "delete"], max: 20 }]
+    const lookup = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], children }, DOCUMENT.models[1]] })
+    expect(lookup.model("posts")?.children).toEqual(children)
+    expect(Object.isFrozen(lookup.model("posts")?.children)).toBe(true)
+    expect(lookup.model("tags") !== undefined && "children" in (lookup.model("tags") ?? {})).toBe(false)
+  })
+
+  it("skips a child it cannot read: no field, an unknown op or no max", () => {
+    const children = [
+      { field: "", ops: ["create"], max: 5 },
+      { field: "a", ops: ["publish"], max: 5 },
+      { field: "b", ops: ["create"] },
+      { field: "c", ops: ["create", "publish"], max: 9 },
+    ]
+    const lookup = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], children }] })
+    expect(lookup.model("posts")?.children).toEqual([{ field: "c", ops: ["create"], max: 9 }])
+  })
+
   it("answers undefined for a table or field it does not hold", () => {
     const lookup = lookupOf(DOCUMENT)
     expect(lookup.model("nope")).toBeUndefined()

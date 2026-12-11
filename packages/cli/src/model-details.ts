@@ -25,11 +25,14 @@ import {
   isOneOf,
   isShape,
   isString,
+  MAX_CHILDREN,
   modelLabels,
   optional,
   type Guard,
   type Optional,
 } from "@supatype/shared"
+import { astModels } from "./ast-read.js"
+import { childrenOf, readChild } from "./model-mcp-children.js"
 import type {
   ModelBlockType,
   ModelDefaultSort,
@@ -238,10 +241,20 @@ function cutModel(raw: unknown): ModelDetails | undefined {
  * An input that is not an object, or is not version 1, gives a document with no models rather than
  * an error: `push` is writing files and a document it cannot read is not a reason to stop it.
  */
-export function modelDetailsDocument(admin: unknown): ModelDetailsDocument {
+export function modelDetailsDocument(admin: unknown, ast?: unknown): ModelDetailsDocument {
   const models =
     isJsonObject(admin) && admin["version"] === DOCUMENT_VERSION && Array.isArray(admin["models"])
       ? admin["models"].flatMap((m) => cutModel(m) ?? [])
       : []
-  return { version: DOCUMENT_VERSION, models }
+  return { version: DOCUMENT_VERSION, models: models.map((model) => withChildren(model, ast)) }
+}
+
+/** The model with the relations its schema declares in `children`, as the app's forms read them. Unchanged when it declares none. */
+function withChildren(model: ModelDetails, ast: unknown): ModelDetails {
+  const declared = astModels(ast).find((candidate) => candidate["name"] === model.name)
+  const children = Object.entries(declared === undefined ? {} : (childrenOf(declared) ?? {})).map(([field, entry]) => {
+    const { ops, max } = readChild(entry)
+    return { field, ops, max: max ?? MAX_CHILDREN }
+  })
+  return children.length === 0 ? model : { ...model, children }
 }

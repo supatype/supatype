@@ -81,4 +81,49 @@ describe("ModelMcpOptions.children", () => {
   it("is optional", () => {
     expectTypeOf<undefined>().toExtend<ParentMcp["children"]>()
   })
+
+  it("takes true to opt in to the model's children", () => {
+    expectTypeOf<typeof base & { children: true }>().toExtend<ParentMcp>()
+    expectTypeOf<typeof base & { children: false }>().not.toExtend<ParentMcp>()
+  })
+})
+
+describe("ModelMeta.children", () => {
+  type Child = { id: string }
+  type ParentFields = {
+    id: string
+    name: string
+    fields: HasMany<Child>
+    owner: RelatedTo<Child>
+    tags: ManyToMany<Child>
+    main: HasOne<Child>
+  }
+  type Children = NonNullable<ModelMeta<ParentFields>["children"]>
+
+  it("is keyed by a HasMany field of the model", () => {
+    expectTypeOf<{ fields: { ops: ["create", "update", "delete"]; max: 50; via: "interface" } }>().toExtend<Children>()
+    expectTypeOf<{ fields: { ops: ["create"] } }>().toExtend<Children>()
+  })
+
+  it("refuses a key that is not a HasMany field", () => {
+    expectTypeOf<{ name: { ops: ["create"] } }>().not.toExtend<Children>()
+    expectTypeOf<{ owner: { ops: ["create"] } }>().not.toExtend<Children>()
+    expectTypeOf<{ tags: { ops: ["create"] } }>().not.toExtend<Children>()
+    expectTypeOf<{ main: { ops: ["create"] } }>().not.toExtend<Children>()
+    expectTypeOf<{ nope: { ops: ["create"] } }>().not.toExtend<Children>()
+  })
+
+  it("needs ops, and only create, update and delete in it", () => {
+    expectTypeOf<{ fields: { max: 5 } }>().not.toExtend<Children>()
+    expectTypeOf<{ fields: { ops: ["publish"] } }>().not.toExtend<Children>()
+  })
+
+  it("takes the same entries as the deprecated object form of mcp.children", () => {
+    type Legacy = Exclude<NonNullable<ModelMeta<ParentFields>["mcp"]>["children"], true | undefined>
+    expectTypeOf<Legacy>().toEqualTypeOf<Children>()
+  })
+
+  it("is optional", () => {
+    expectTypeOf<undefined>().toExtend<ModelMeta<ParentFields>["children"]>()
+  })
 })

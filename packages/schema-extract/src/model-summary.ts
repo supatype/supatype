@@ -11,20 +11,22 @@ import { isJsonObject, type ManifestModelEntry, type ManifestModelField, type Mo
 import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { columnNamesOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
+import { childEntries } from "./mcp-app-manifest.js"
 import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
 
-/** Per model name, what the manifest records of it: label, table, primary key, drafts, versions and columns. */
-export function manifestModels(ast: unknown): ModelMap {
+/** Per model name, what the manifest records of it: label, table, primary key, drafts, versions, columns and children. */
+export function manifestModels(ast: unknown, schema = "public"): ModelMap {
   const out: ModelMap = {}
-  for (const model of astModels(ast)) {
+  const all = astModels(ast)
+  for (const model of all) {
     const name = model["name"]
     if (typeof name !== "string" || name.length === 0) continue
-    out[name] = modelEntry(model)
+    out[name] = modelEntry(all, model, schema)
   }
   return out
 }
 
-function modelEntry(model: Record<string, unknown>): ManifestModelEntry {
+function modelEntry(models: readonly Record<string, unknown>[], model: Record<string, unknown>, schema: string): ManifestModelEntry {
   const options = objectAt(model, "options")
   const label = options?.["label"]
   const fields = fieldsOf(model)
@@ -32,6 +34,7 @@ function modelEntry(model: Record<string, unknown>): ManifestModelEntry {
   const key = primaryKeyColumns(objectAt(model, "fields"))
   // A composite key is every column, never the first: a reader addresses a record by all of them.
   const primaryKey = key.length > 1 ? key : key[0] ?? "id"
+  const children = childEntries(models, model, schema)
   return {
     ...(typeof label === "string" && label.length > 0 && { label }),
     ...(table !== model["name"] && { table }),
@@ -39,6 +42,7 @@ function modelEntry(model: Record<string, unknown>): ManifestModelEntry {
     ...(keepsDrafts(model) && { drafts: true }),
     ...(resolveVersionsOptions(options?.["versions"]) !== undefined && { versions: true }),
     ...(fields.length > 0 && { fields }),
+    ...(children.length > 0 && { children }),
   }
 }
 

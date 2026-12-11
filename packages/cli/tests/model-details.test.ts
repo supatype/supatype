@@ -70,6 +70,27 @@ function fieldNamed(doc: ModelDetailsDocument, model: string, name: string): Mod
   return found
 }
 
+describe("modelDetailsDocument children", () => {
+  const astWith = (children: Record<string, unknown>): unknown => ({
+    models: [{ name: "Post", annotations: { platform: { children } } }, { name: "SiteSettings", annotations: { platform: {} } }],
+  })
+
+  it("carries the relations a model declares, with the default max of 50 filled in", () => {
+    const doc = modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, astWith({ comments: { ops: ["create", "update"] }, tags: { ops: ["create"], max: 7 } }))
+    expect(modelNamed(doc, "Post").children).toEqual([
+      { field: "comments", ops: ["create", "update"], max: 50 },
+      { field: "tags", ops: ["create"], max: 7 },
+    ])
+  })
+
+  it("leaves the key out for a model that declares none, and for a caller with no AST", () => {
+    const doc = modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, astWith({ comments: { ops: ["create"] } }))
+    expect("children" in modelNamed(doc, "SiteSettings")).toBe(false)
+    expect("children" in modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT), "Post")).toBe(false)
+    expect(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, astWith({}))).toEqual(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT))
+  })
+})
+
 describe("modelDetailsDocument", () => {
   const doc = modelDetailsDocument(ENGINE_ADMIN_DOCUMENT)
 
@@ -414,6 +435,15 @@ describe("written beside the client", () => {
     expect(existsSync(join(cwd, "supatype", "generated", "client.ts"))).toBe(true)
     expect(readFileSync(file, "utf8")).toBe(generateProjectModels(ENGINE_ADMIN_DOCUMENT))
     expect(messages).toContain("Model details written to supatype/generated/models.ts")
+  })
+
+  it("writes each model's children from the project's AST", () => {
+    const cwd = project()
+    const ast = { models: [{ name: "Post", fields: {}, options: {}, annotations: { platform: { children: { comments: { ops: ["create"], max: 3 } } } } }] }
+    writeAstDerivedOutputs({ cwd, ast, admin: engineDocument(), ...projectOutputPaths(undefined) })
+    const written = readFileSync(join(cwd, "supatype", "generated", "models.ts"), "utf8")
+    expect(written).toBe(generateProjectModels(ENGINE_ADMIN_DOCUMENT, ast))
+    expect(written).toContain('"field": "comments"')
   })
 
   it("follows a moved client path, as client.ts does", () => {

@@ -9,18 +9,25 @@
 import { columnFieldsOf } from "./engine-columns.js"
 import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { resolveTableName } from "./augmentation-generator.js"
-import { assertChildrenAreCarried, assertNamesFrom, readChild } from "./model-mcp-children.js"
-import type { ModelMcpAst } from "./schema-ast-v2.js"
+import { assertChildrenAreCarried, assertNamesFrom } from "./model-mcp-children.js"
+import type { ModelMcpAst, ModelMcpChildAst } from "./schema-ast-v2.js"
 
 /** The operations a model can expose, in the order a tool list shows them. */
 export const MCP_OPERATIONS = ["read", "create", "update", "delete", "publish"] as const
 export type McpOperationName = (typeof MCP_OPERATIONS)[number]
 
-/** One `mcp.children` entry as written: any part may be missing, and `ops` keeps the names as written. */
+/** One `children` entry as written: any part may be missing, and `ops` keeps the names as written. */
 export interface ParsedMcpChild {
   ops?: string[]
   max?: number
   via?: string
+}
+
+/** What the extractor read of a model's `children`: the relations as written, and the settings that could not be read. */
+export interface ParsedModelChildren {
+  children?: Record<string, ParsedMcpChild>
+  /** Settings that were written but could not be read, as `children.fields.max`. */
+  unreadable?: string[]
 }
 
 /** What the extractor read of an `mcp` block, before it is checked: any part may be missing or unreadable. */
@@ -32,8 +39,11 @@ export interface ParsedModelMcp {
   fields?: { only?: string[]; describe?: Record<string, string> }
   confirmDelete?: false
   upsertKey?: string
-  /** The relations written through this model's tools, keyed by the `HasMany` field. */
-  children?: Record<string, ParsedMcpChild>
+  /**
+   * `true` to carry the model's `children` in its tools, or the deprecated object form, the relations
+   * themselves keyed by the `HasMany` field. `resolveModelChildren` turns the object into the first.
+   */
+  children?: true | Record<string, ParsedMcpChild>
   /** Settings that were written but could not be read, as `fields.only` or `confirmDelete`. */
   unreadable?: string[]
 }
@@ -45,6 +55,8 @@ export interface McpModelFacts {
   fields: Record<string, Record<string, unknown>>
   options: Record<string, unknown>
   hasVersions: boolean
+  /** The model's `children`, checked: what `mcp.children: true` carries. */
+  children?: Record<string, ModelMcpChildAst>
 }
 
 const TOOL_PREFIX = /^[A-Za-z][A-Za-z0-9_]*$/
@@ -163,7 +175,7 @@ export function assertMcpIsServable(parsed: ParsedModelMcp, model: McpModelFacts
   assertFieldNamesExist(model, parsed)
   assertKeyIsExposed(model, parsed, expose)
   assertUpsertKeyIsServable(model, parsed, expose)
-  assertChildrenAreCarried(model.name, parsed.children, expose)
+  if (parsed.children === true) assertChildrenAreCarried(model.name, model.children ?? {}, expose)
   if (!hasAnyAccess(model.access)) {
     throw new Error(
       `Model "${model.name}": has an \`mcp\` block but no \`access\` rules, so it is not reachable through the API and the MCP could not serve it.`,
@@ -177,15 +189,8 @@ export function assertMcpIsServable(parsed: ParsedModelMcp, model: McpModelFacts
     ...(parsed.fields !== undefined && { fields: parsed.fields }),
     ...(parsed.confirmDelete === false && { confirmDelete: false as const }),
     ...(parsed.upsertKey !== undefined && { upsertKey: parsed.upsertKey }),
-    ...(parsed.children !== undefined && { children: childrenAst(parsed.children) }),
+    ...(parsed.children === true && { children: true as const }),
   }
-}
-
-/** The children as the AST carries them: the ops checked, `max` and `via` only when written. */
-function childrenAst(children: Record<string, ParsedMcpChild>): NonNullable<ModelMcpAst["children"]> {
-  return Object.fromEntries(
-    Object.entries(children).map(([relation, child]) => [relation, readChild(child)]),
-  )
 }
 
 /** The prefix a model's tools start with: its `toolPrefix`, else its table name. */

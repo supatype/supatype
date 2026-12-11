@@ -12,6 +12,7 @@
  * Nothing is registered at module level: reading is a pure function of its input.
  */
 
+import type { ChildOperation } from "@supatype/shared"
 import { isModelKeyColumn, type ModelKeyColumn } from "@supatype/shared/link-columns"
 
 /** Every input type a field can name. A name outside this list is not read, rather than guessed at. */
@@ -85,6 +86,13 @@ export interface ModelFieldDetails {
   readonly validation?: ModelFieldValidation
 }
 
+/** A `HasMany` relation whose rows are written together with the model: its field, what may be done to them and the most per call. */
+export interface ModelChildDetails {
+  readonly field: string
+  readonly ops: readonly ChildOperation[]
+  readonly max: number
+}
+
 /** The order a list starts in. */
 export interface ModelDefaultSort {
   readonly field: string
@@ -107,6 +115,8 @@ export interface ModelDetails {
   /** True when the caller types the key; false when the database fills it, so a form does not ask. */
   readonly primaryKeyTyped: boolean
   readonly fields: readonly ModelFieldDetails[]
+  /** The relations written together with a record of this model (`children` in the schema). Left out when none. */
+  readonly children?: readonly ModelChildDetails[]
 }
 
 /** The document the generated `models.ts` holds. */
@@ -275,6 +285,26 @@ function isWords(value: unknown): value is string {
   return typeof value === "string" && value !== ""
 }
 
+const CHILD_OPERATION_NAMES: readonly ChildOperation[] = ["create", "update", "delete"]
+
+function isChildOperation(value: unknown): value is ChildOperation {
+  return CHILD_OPERATION_NAMES.some((name) => name === value)
+}
+
+function readChild(raw: unknown): ModelChildDetails | undefined {
+  if (!isObject(raw)) return undefined
+  const { field, ops, max } = raw
+  if (typeof field !== "string" || field === "" || typeof max !== "number" || !Array.isArray(ops)) return undefined
+  const known = ops.filter(isChildOperation)
+  return known.length === 0 ? undefined : Object.freeze({ field, ops: frozenList(known), max })
+}
+
+/** The model's children, malformed entries skipped; `undefined` when none are left, so the key stays absent. */
+function readChildren(raw: unknown): readonly ModelChildDetails[] | undefined {
+  const children = Array.isArray(raw) ? raw.flatMap((c) => readChild(c) ?? []) : []
+  return children.length > 0 ? frozenList(children) : undefined
+}
+
 function readModel(raw: unknown): ModelDetails | undefined {
   if (!isObject(raw)) return undefined
   const { name, tableName, label, labelPlural, fields } = raw
@@ -282,6 +312,7 @@ function readModel(raw: unknown): ModelDetails | undefined {
   if (!isWords(label) || !isWords(labelPlural) || !Array.isArray(fields)) return undefined
   const primaryKey = stringsOf(raw["primaryKey"])
   if (primaryKey.length === 0) return undefined
+  const children = readChildren(raw["children"])
   return Object.freeze({
     name,
     tableName,
@@ -294,6 +325,7 @@ function readModel(raw: unknown): ModelDetails | undefined {
     singleton: raw["singleton"] === true,
     primaryKeyTyped: raw["primaryKeyTyped"] === true,
     fields: frozenList(fields.flatMap((f) => readField(f) ?? [])),
+    ...(children !== undefined && { children }),
   })
 }
 
