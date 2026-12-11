@@ -8,8 +8,8 @@
  * Cloud answers neither field, and then nothing is refused.
  */
 
-import { createHash } from "node:crypto"
 import { isArrayOf, isRecordOf, isShape, isString, nullable, optional, type FunctionDeployEntry } from "@supatype/shared"
+import { digestValue } from "./env-managed-record.js"
 import { targetRequest } from "./target-request.js"
 import { targetFetch } from "./target-client.js"
 import type { DeployTarget } from "./resolve-target.js"
@@ -36,15 +36,10 @@ const ENTRY_PATH = "index.ts"
 /** What the guard reads of one function about to be deployed. */
 export type SentFunction = Pick<FunctionDeployEntry, "name" | "source" | "files">
 
-/** The sha256 (hex) of a module's text, as Cloud's list answer computes it. */
-export function sha256Hex(text: string): string {
-  return createHash("sha256").update(text, "utf8").digest("hex")
-}
-
 /** The sha256 of every module of the function as the deploy sends it, by path, the entry as `index.ts`. */
 export function localHashes(fn: SentFunction): Record<string, string> {
   const modules: Record<string, string> = { ...(fn.files ?? {}), [ENTRY_PATH]: fn.source }
-  return Object.fromEntries(Object.entries(modules).map(([path, text]) => [path, sha256Hex(text)]))
+  return Object.fromEntries(Object.entries(modules).map(([path, text]) => [path, digestValue(text)]))
 }
 
 /** Whether two maps of path to sha256 hold the same paths with the same hashes. */

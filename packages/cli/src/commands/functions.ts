@@ -101,7 +101,7 @@ export function registerFunctions(program: Command): void {
     .command("deploy")
     .description("Deploy all functions (or --only <name> for one) to the linked project")
     .option("--only <name>", "Deploy a single function")
-    .option("--env <name>", "Target environment when linked")
+    .option(...ENV_OPTION)
     .option("--dry-run", "Show what would be deployed without deploying")
     .option("--force-over-mcp", "Deploy a function even though its last deploy came from the hosted MCP and your local files differ")
     .action(async (opts: DeployOptions) => {

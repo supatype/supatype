@@ -3,7 +3,8 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { runCommand, tempProject } from "./support/command-run.js"
 import { registerFunctions } from "../src/commands/functions.js"
-import { localHashes, overwrittenMcpDeploys, sha256Hex } from "../src/functions-mcp-guard.js"
+import { digestValue as sha256Hex } from "../src/env-managed-record.js"
+import { localHashes, overwrittenMcpDeploys } from "../src/functions-mcp-guard.js"
 
 /**
  * `functions deploy` to Supatype Cloud: it names the environment (`X-Supatype-Environment`, as `push`
