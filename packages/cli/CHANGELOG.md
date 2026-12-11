@@ -3,7 +3,7 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
-## 0.18.0 (2026-12-10)
+## 0.18.0 (2026-12-11)
 
 Ships with schema engine v0.14.2, server v2.17.0 and Postgres 17.2.21. A schema that uses
 `membership` or `MemberOf<>` needs engine v0.14.0 or newer, and the CLI says so before it pushes.
