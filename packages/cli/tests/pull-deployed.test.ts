@@ -182,7 +182,8 @@ describe("which files a pull refuses by name or content", () => {
   })
 
   it.each(["vite.config.ts", "vitest.config.ts", "sub/tailwind.config.ts"])("refuses a schema file named %s even when the schema folder is the project root", async (path) => {
-    const rootRoots: PullRoots = { ...roots, schema: dir }
+    writeFileSync(join(dir, "schema.ts"), entry)
+    const rootRoots: PullRoots = { ...roots, schema: dir, schemaEntry: join(dir, "schema.ts") }
     const cloud = cloudWithSnapshot({ "schema.ts": entry, [path]: "export default {}" })
     await expect(filesToPull(fakeCloud(cloud).ask, rootRoots)).rejects.toThrow(new RegExp(`${path.replace(/\./g, "\\.")}.*config`))
   })
@@ -212,6 +213,45 @@ describe("which files a pull refuses by name or content", () => {
     })
     await expect(filesToPull(fakeCloud(withHash("0".repeat(64))).ask, roots)).rejects.toThrow(/schema\/index\.ts.*sha256/)
     expect(await filesToPull(fakeCloud(withHash(good)).ask, roots)).toHaveLength(1)
+  })
+})
+
+describe("a schema at the project root", () => {
+  const writeLocal = (files: Record<string, string>): void => {
+    for (const [path, content] of Object.entries(files)) writeFileSync(join(dir, path), content)
+  }
+  const rootRoots = (): PullRoots => ({ ...roots, schema: dir, schemaEntry: join(dir, "schema.ts") })
+
+  it.each(["middleware.ts", "instrumentation.ts", "src/x.ts"])("refuses the deployed file %s that the local schema does not import", async (path) => {
+    writeLocal({ "schema.ts": "import './models'\n", "models.ts": "export {}\n" })
+    const cloud = cloudWithSnapshot({ "schema.ts": "import './models'\n", "models.ts": "export {}\n", [path]: "export {}\n" })
+    await expect(filesToPull(fakeCloud(cloud).ask, rootRoots())).rejects.toThrow(new RegExp(`${path.replace(/\./g, "\\.")}.*project root.*imports.*own folder`))
+  })
+
+  it("writes only files the local schema already imports", async () => {
+    writeLocal({ "schema.ts": "import './models'\n", "models.ts": "export {}\n" })
+    const cloud = cloudWithSnapshot({ "schema.ts": "import './models'\n// changed\n", "models.ts": "export const a = 1\n" })
+    const files = await filesToPull(fakeCloud(cloud).ask, rootRoots())
+    expect(files.map((file) => file.absolute.replace(/\\/g, "/").split("/").pop()).sort()).toEqual(["models.ts", "schema.ts"])
+  })
+
+  it("leaves a schema in its own folder free to pull new files", async () => {
+    const cloud = cloudWithSnapshot({ "schema/index.ts": "export {}\n", "schema/new.ts": "export {}\n" })
+    expect(await filesToPull(fakeCloud(cloud).ask, roots)).toHaveLength(2)
+  })
+})
+
+describe("config names in hooks and functions", () => {
+  const hookWith = (files: Record<string, string>): Cloud => ({ hooks: { handlers: [{ name: "h", source: "s", files }] }, functions: [] })
+  const fnWith = (files: Record<string, string>): Cloud => ({
+    functions: [{ name: "ok", lastDeployedVia: "mcp" }],
+    functionSources: { ok: { name: "ok", entrypoint: "ok/index.ts", source: "s", files, version: 1 } },
+  })
+
+  it.each(["vite.config.ts", "Vitest.Config.MJS", "lib/next.config.js", "tsconfig.json", "JSConfig.json", "lib/tsconfig.json"])("refuses %s in a hook or function", async (path) => {
+    const escaped = new RegExp(`${path.replace(/\./g, "\\.")}.*config`)
+    await expect(filesToPull(fakeCloud(hookWith({ "index.ts": "i", [path]: "{}" })).ask, roots)).rejects.toThrow(escaped)
+    await expect(filesToPull(fakeCloud(fnWith({ "index.ts": "i", [path]: "{}" })).ask, roots)).rejects.toThrow(escaped)
   })
 })
 

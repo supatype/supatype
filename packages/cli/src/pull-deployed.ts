@@ -8,7 +8,8 @@
  */
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { dirname, relative } from "node:path"
+import { dirname, relative, resolve } from "node:path"
+import { collectSchemaSourcePaths } from "@supatype/schema-extract/type-extractor"
 import { isArrayOf, isShape, isString, optional, pathInside, resolveInside } from "@supatype/shared"
 import { askOrNull, type AskProject } from "./deployed-ask.js"
 import { functionNameProblem } from "./functions-discovery.js"
@@ -22,6 +23,8 @@ export interface PullRoots {
   project: string
   /** The folder the project's schema entry lives in: the only place a pulled schema file may land. */
   schema: string
+  /** The schema entry file. With the schema folder at the project root, only the files it already imports are pulled. */
+  schemaEntry?: string
   hooks: string
   functions: string
 }
@@ -39,6 +42,7 @@ const isSchemaSources = isShape({ schema_sources_base64: isString, schema_source
 /** Base names a pull never writes: package manifests and lockfiles, tooling config that runs on load, test files. */
 const TOOLING_NAME = /^(package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/i
 const CONFIG_NAME = /\.config\.[^.]+$/i
+const TOOLING_CONFIG_JSON = /^(ts|js)config\.json$/i
 const TEST_NAME = /\.(test|spec)\.[^.]+$/i
 const CODE_EXTENSION = /\.(ts|tsx|js|mjs|json)$/
 
@@ -46,7 +50,8 @@ const CODE_EXTENSION = /\.(ts|tsx|js|mjs|json)$/
 function baseNameProblem(path: string, kind: PulledFile["source"]): string | undefined {
   const base = path.split("/").pop() ?? path
   if (TEST_NAME.test(base)) return "is a test file (*.test.* or *.spec.*), which a test runner would pick up"
-  if (kind === "schema") return CONFIG_NAME.test(base) ? "is a tooling config file (*.config.*), which tooling runs on load" : undefined
+  if (CONFIG_NAME.test(base) || (kind !== "schema" && TOOLING_CONFIG_JSON.test(base))) return "is a tooling config file (*.config.*, tsconfig.json, jsconfig.json), which tooling runs on load"
+  if (kind === "schema") return undefined
   if (TOOLING_NAME.test(base)) return "is a package manifest or lockfile, which a pull never writes"
   if (!CODE_EXTENSION.test(base)) return "is not a .ts, .tsx, .js, .mjs or .json file"
   return undefined
@@ -73,6 +78,8 @@ interface SchemaPullRules {
   listed: ReadonlySet<string>
   schemaDir: string
   root: string
+  /** Set when the schema folder is the project root: the only paths a pull may write. */
+  localOnly?: ReadonlySet<string>
 }
 
 /** Why the pull must not write the snapshot's file `path`, or undefined when it may: listed, in the schema folder, not hidden, .ts or .sql. */
@@ -82,7 +89,19 @@ export function schemaPathProblem(path: string, rules: SchemaPullRules): string 
   if (absolute === undefined || !pathInside(rules.schemaDir, absolute)) return "is outside the schema folder"
   if (hasDotSegment(path)) return "has a hidden (dot) path segment"
   if (!/\.(ts|sql)$/.test(path)) return "is not a .ts or .sql file"
-  return baseNameProblem(path, "schema")
+  const base = baseNameProblem(path, "schema")
+  if (base !== undefined) return base
+  if (rules.localOnly !== undefined && !rules.localOnly.has(path)) {
+    return "is not imported by the local schema. The schema lives at the project root, so pull only updates files the schema already imports; move the schema into its own folder to pull new files"
+  }
+  return undefined
+}
+
+/** The paths the local schema imports (entry included) when the schema folder is the project root, else undefined. */
+function localSchemaPaths(root: string, schemaDir: string, entry: string | undefined): ReadonlySet<string> | undefined {
+  if (resolve(schemaDir) !== resolve(root)) return undefined
+  if (entry === undefined || !existsSync(entry)) return new Set()
+  return new Set(collectSchemaSourcePaths(entry, root).files.map((file) => file.relativePath))
 }
 
 /** Throws, naming the first path that breaks a rule: one such file refuses the whole pull before anything is written. */
@@ -105,14 +124,15 @@ function assertSchemaHashes(files: ReadonlyMap<string, Buffer>, listed: Readonly
 }
 
 /** The last push's schema sources, nothing when there is no push or this Cloud cannot give them. */
-export async function schemaFilesToPull(ask: AskProject, root: string, schemaDir: string): Promise<PulledFile[]> {
+export async function schemaFilesToPull(ask: AskProject, root: string, schemaDir: string, schemaEntry?: string): Promise<PulledFile[]> {
   const last = await fetchLastPush(ask)
   if (last === null || last.migration === null) return []
   const answer = await askOrNull(ask, `/schema/migrations/${encodeURIComponent(last.migration)}/sources`)
   if (!isSchemaSources(answer)) return []
   const files = schemaSourceFiles(readTarGz(Buffer.from(answer.schema_sources_base64, "base64")), root)
   const listed = new Set(answer.schema_sources_manifest.files.map((file) => file.path))
-  assertSchemaPaths(files.keys(), { listed, schemaDir, root })
+  const localOnly = localSchemaPaths(root, schemaDir, schemaEntry)
+  assertSchemaPaths(files.keys(), { listed, schemaDir, root, ...(localOnly !== undefined && { localOnly }) })
   assertSchemaHashes(files, answer.schema_sources_manifest.files)
   return [...files].map(([path, data]) => ({ absolute: resolveInside(root, path) ?? path, content: data.toString("utf8"), source: "schema" }))
 }
@@ -140,7 +160,7 @@ export async function functionFilesToPull(ask: AskProject, functionsDir: string)
 
 /** Everything the pull would write, in schema, hooks, functions order. */
 export async function filesToPull(ask: AskProject, roots: PullRoots): Promise<PulledFile[]> {
-  const schema = await schemaFilesToPull(ask, roots.project, roots.schema)
+  const schema = await schemaFilesToPull(ask, roots.project, roots.schema, roots.schemaEntry)
   const hooks = await hookFilesToPull(ask, roots.hooks)
   const functions = await functionFilesToPull(ask, roots.functions)
   return [...schema, ...hooks, ...functions]

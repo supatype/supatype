@@ -33,6 +33,7 @@ export async function pullDeployed(cwd: string, opts: { env?: string; force: boo
   const roots = {
     project: projectRootFromConfig(config, cwd),
     schema: dirname(schemaPathFromProject(config, cwd)),
+    schemaEntry: schemaPathFromProject(config, cwd),
     hooks: hooksPathFromProject(config, cwd),
     functions: preferredFunctionsPathFromProject(config, cwd),
   }
