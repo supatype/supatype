@@ -172,7 +172,8 @@ RUN apk add --no-cache minisign
 WORKDIR /out/engine/v${VERSION}
 COPY ${NAME} ./
 RUN sha256sum "${NAME}" > checksums.sha256 \
-  && minisign -G -W -p /out/key.pub -s /tmp/train.key >/dev/null \
+  && ed25519="$(minisign -v 2>/dev/null | grep -Eq '^minisign ([2-9]|[0-9]{2,})\.' && echo -E || true)" \
+  && minisign -G $ed25519 -W -p /out/key.pub -s /tmp/train.key >/dev/null \
   && minisign -S -s /tmp/train.key -m checksums.sha256 >/dev/null
 FROM scratch
 COPY --from=release /out /

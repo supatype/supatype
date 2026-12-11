@@ -44,7 +44,14 @@ const MAGIC: Record<PlatformId["os"], number[]> = {
 /** The first bytes the CLI checks a storage archive for: a zip on Windows, gzip elsewhere. */
 const ARCHIVE_MAGIC = (os: PlatformId["os"]): number[] => (os === "windows" ? [0x50, 0x4b, 0x03, 0x04] : [0x1f, 0x8b, 0x08, 0x00])
 
-const hasMinisign = spawnSync("minisign", ["-v"]).status === 0
+const minisignVersion = spawnSync("minisign", ["-v"], { encoding: "utf8" })
+const hasMinisign = minisignVersion.status === 0
+/**
+ * Minisign 2 makes an SLH-DSA key pair by default, and its signatures go to `<file>.minisig2`, which
+ * the CLI never fetches. The release key is Ed25519, so ask 2 for one with -E. Minisign 0.x only
+ * makes Ed25519 keys and rejects -E.
+ */
+const ed25519KeyFlag = /^minisign ([2-9]|\d{2,})\./.test(minisignVersion.stdout ?? "") ? ["-E"] : []
 /**
  * A developer without minisign gets a skip; CI does not. Every CI job that runs this suite
  * installs minisign, so its absence there is a broken runner, and a skip would report the
@@ -84,7 +91,7 @@ let keys = ""
 
 /** A throwaway key pair, password-protected like the real one. */
 function generateKey(name: string): void {
-  minisign(["-G", "-f", "-p", `${name}.pub`, "-s", `${name}.key`], `${PASSWORD}\n${PASSWORD}\n`, keys)
+  minisign(["-G", ...ed25519KeyFlag, "-f", "-p", `${name}.pub`, "-s", `${name}.key`], `${PASSWORD}\n${PASSWORD}\n`, keys)
 }
 
 const publicKey = (name: string): string => readFileSync(join(keys, `${name}.pub`), "utf8")
