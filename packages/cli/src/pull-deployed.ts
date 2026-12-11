@@ -6,6 +6,7 @@
  * Nothing is written until every file is known, and when a file it would write exists with other
  * content the whole pull is refused, listing them (Phase 15.8, decision N2), unless `force`.
  */
+import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, relative } from "node:path"
 import { isArrayOf, isShape, isString, optional, pathInside, resolveInside } from "@supatype/shared"
@@ -35,6 +36,22 @@ export interface PulledFile {
 const isFunctionRow = isShape({ name: isString, lastDeployedVia: optional(isString) })
 const isSchemaSources = isShape({ schema_sources_base64: isString, schema_sources_manifest: isSchemaSourcesManifest })
 
+/** Base names a pull never writes: package manifests and lockfiles, tooling config that runs on load, test files. */
+const TOOLING_NAME = /^(package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/i
+const CONFIG_NAME = /\.config\.[^.]+$/i
+const TEST_NAME = /\.(test|spec)\.[^.]+$/i
+const CODE_EXTENSION = /\.(ts|tsx|js|mjs|json)$/
+
+/** Why a pull must not write a file with this base name, or undefined: test files, schema tooling configs, and for hooks and functions package manifests, lockfiles and non-code files. */
+function baseNameProblem(path: string, kind: PulledFile["source"]): string | undefined {
+  const base = path.split("/").pop() ?? path
+  if (TEST_NAME.test(base)) return "is a test file (*.test.* or *.spec.*), which a test runner would pick up"
+  if (kind === "schema") return CONFIG_NAME.test(base) ? "is a tooling config file (*.config.*), which tooling runs on load" : undefined
+  if (TOOLING_NAME.test(base)) return "is a package manifest or lockfile, which a pull never writes"
+  if (!CODE_EXTENSION.test(base)) return "is not a .ts, .tsx, .js, .mjs or .json file"
+  return undefined
+}
+
 /** The files of a bundle under `root/<name>/`: its `files` as given, else its `source` as index.ts. */
 function bundleFiles(root: string, bundle: SourceBundle, source: PulledFile["source"]): PulledFile[] {
   const problem = source === "hook" ? hookNameProblem(bundle.name) : functionNameProblem(bundle.name)
@@ -45,6 +62,8 @@ function bundleFiles(root: string, bundle: SourceBundle, source: PulledFile["sou
     const absolute = resolveInside(dir, path)
     if (absolute === undefined) throw new Error(`${bundle.name}/${path} would land outside ${dir}`)
     if (hasDotSegment(path)) throw new Error(`${bundle.name}/${path} has a hidden (dot) path segment, which a pull never writes`)
+    const problem = baseNameProblem(path, source)
+    if (problem !== undefined) throw new Error(`${bundle.name}/${path} ${problem}. Nothing was written.`)
     return { absolute, content, source }
   })
 }
@@ -63,7 +82,7 @@ export function schemaPathProblem(path: string, rules: SchemaPullRules): string 
   if (absolute === undefined || !pathInside(rules.schemaDir, absolute)) return "is outside the schema folder"
   if (hasDotSegment(path)) return "has a hidden (dot) path segment"
   if (!/\.(ts|sql)$/.test(path)) return "is not a .ts or .sql file"
-  return undefined
+  return baseNameProblem(path, "schema")
 }
 
 /** Throws, naming the first path that breaks a rule: one such file refuses the whole pull before anything is written. */
@@ -71,6 +90,17 @@ function assertSchemaPaths(paths: Iterable<string>, rules: SchemaPullRules): voi
   for (const path of paths) {
     const problem = schemaPathProblem(path, rules)
     if (problem !== undefined) throw new Error(`The deployed schema snapshot has a file "${path}" that ${problem}. Nothing was written.`)
+  }
+}
+
+/** Throws, naming the first file whose contents do not hash to the manifest's sha256 (an entry without a real 64-hex hash is not checked). */
+function assertSchemaHashes(files: ReadonlyMap<string, Buffer>, listed: ReadonlyArray<{ path: string; sha256: string }>): void {
+  for (const entry of listed) {
+    const data = files.get(entry.path)
+    if (data === undefined || !/^[0-9a-f]{64}$/i.test(entry.sha256)) continue
+    if (createHash("sha256").update(data).digest("hex") !== entry.sha256.toLowerCase()) {
+      throw new Error(`The deployed schema snapshot has a file "${entry.path}" whose contents do not match its manifest sha256. Nothing was written.`)
+    }
   }
 }
 
@@ -83,6 +113,7 @@ export async function schemaFilesToPull(ask: AskProject, root: string, schemaDir
   const files = schemaSourceFiles(readTarGz(Buffer.from(answer.schema_sources_base64, "base64")), root)
   const listed = new Set(answer.schema_sources_manifest.files.map((file) => file.path))
   assertSchemaPaths(files.keys(), { listed, schemaDir, root })
+  assertSchemaHashes(files, answer.schema_sources_manifest.files)
   return [...files].map(([path, data]) => ({ absolute: resolveInside(root, path) ?? path, content: data.toString("utf8"), source: "schema" }))
 }
 

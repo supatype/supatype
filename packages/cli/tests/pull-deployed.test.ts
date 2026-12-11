@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
@@ -36,17 +37,17 @@ function snapshot(files: Record<string, string>): string {
 }
 
 /** The manifest of a snapshot that lists `paths`. */
-function manifestOf(...paths: string[]): unknown {
-  return { version: 1, format: "tar+gzip", entryPoint: "schema/index.ts", fileCount: paths.length, uncompressedBytes: 1, compressedBytes: 1, files: paths.map((path) => ({ path, sha256: "x", bytes: 1 })) }
+function manifestOf(paths: string[], sha256 = "x"): unknown {
+  return { version: 1, format: "tar+gzip", entryPoint: "schema/index.ts", fileCount: paths.length, uncompressedBytes: 1, compressedBytes: 1, files: paths.map((path) => ({ path, sha256, bytes: 1 })) }
 }
-const manifest = manifestOf("schema/index.ts")
+const manifest = manifestOf(["schema/index.ts"])
 
 /** A Cloud whose last push is a snapshot of `files`, its manifest listing `listed`. */
 function cloudWithSnapshot(files: Record<string, string>, listed: string[] = Object.keys(files)): Cloud {
   return {
     lastPush: { via: "mcp", migration: "m7", sources: [] },
     functions: [],
-    sources: { m7: { name: "m7", schema_sources_base64: snapshot(files), schema_sources_manifest: manifestOf(...listed) } },
+    sources: { m7: { name: "m7", schema_sources_base64: snapshot(files), schema_sources_manifest: manifestOf(listed) } },
   }
 }
 
@@ -169,6 +170,48 @@ describe("which hook and function files a pull will write", () => {
     await expect(filesToPull(hook.ask, roots)).rejects.toThrow(/\.env\/x\.ts.*hidden/)
     const fn = fakeCloud({ functions: [{ name: "ok", lastDeployedVia: "mcp" }], functionSources: { ok: { name: "ok", entrypoint: "ok/index.ts", source: "s", files: { ".npmrc": "x" }, version: 1 } } })
     await expect(filesToPull(fn.ask, roots)).rejects.toThrow(/\.npmrc.*hidden/)
+  })
+})
+
+describe("which files a pull refuses by name or content", () => {
+  const entry = "export type A = 1\n"
+  const hookWith = (files: Record<string, string>): Cloud => ({ hooks: { handlers: [{ name: "h", source: "s", files }] }, functions: [] })
+  const fnWith = (files: Record<string, string>): Cloud => ({
+    functions: [{ name: "ok", lastDeployedVia: "mcp" }],
+    functionSources: { ok: { name: "ok", entrypoint: "ok/index.ts", source: "s", files, version: 1 } },
+  })
+
+  it.each(["vite.config.ts", "vitest.config.ts", "sub/tailwind.config.ts"])("refuses a schema file named %s even when the schema folder is the project root", async (path) => {
+    const rootRoots: PullRoots = { ...roots, schema: dir }
+    const cloud = cloudWithSnapshot({ "schema.ts": entry, [path]: "export default {}" })
+    await expect(filesToPull(fakeCloud(cloud).ask, rootRoots)).rejects.toThrow(new RegExp(`${path.replace(/\./g, "\\.")}.*config`))
+  })
+
+  it("refuses test and spec files in schema, hooks and functions", async () => {
+    await expect(filesToPull(fakeCloud(cloudWithSnapshot({ "schema/index.ts": entry, "schema/x.test.ts": "export {}" })).ask, roots)).rejects.toThrow(/schema\/x\.test\.ts.*test file/)
+    await expect(filesToPull(fakeCloud(hookWith({ "index.ts": "i", "a.spec.ts": "x" })).ask, roots)).rejects.toThrow(/h\/a\.spec\.ts.*test file/)
+    await expect(filesToPull(fakeCloud(fnWith({ "index.ts": "i", "lib/b.test.js": "x" })).ask, roots)).rejects.toThrow(/ok\/lib\/b\.test\.js.*test file/)
+  })
+
+  it.each(["package.json", "lib/package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "notes.md", "run.sh"])("refuses %s in a function or hook", async (path) => {
+    await expect(filesToPull(fakeCloud(fnWith({ "index.ts": "i", [path]: "{}" })).ask, roots)).rejects.toThrow(path)
+    await expect(filesToPull(fakeCloud(hookWith({ "index.ts": "i", [path]: "{}" })).ask, roots)).rejects.toThrow(path)
+  })
+
+  it("takes .ts, .tsx, .js, .mjs and .json function files", async () => {
+    const files = await filesToPull(fakeCloud(fnWith({ "index.ts": "a", "v.tsx": "b", "c.js": "c", "d.mjs": "d", "data.json": "{}" })).ask, roots)
+    expect(files).toHaveLength(5)
+  })
+
+  it("refuses a schema file whose contents do not match the manifest sha256, and takes one that does", async () => {
+    const good = createHash("sha256").update(entry).digest("hex")
+    const withHash = (sha256: string): Cloud => ({
+      lastPush: { via: "mcp", migration: "m7", sources: [] },
+      functions: [],
+      sources: { m7: { name: "m7", schema_sources_base64: snapshot({ "schema/index.ts": entry }), schema_sources_manifest: manifestOf(["schema/index.ts"], sha256) } },
+    })
+    await expect(filesToPull(fakeCloud(withHash("0".repeat(64))).ask, roots)).rejects.toThrow(/schema\/index\.ts.*sha256/)
+    expect(await filesToPull(fakeCloud(withHash(good)).ask, roots)).toHaveLength(1)
   })
 })
 
