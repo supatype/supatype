@@ -47,6 +47,15 @@ export type CompileOutcome =
   | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[] }
   | { ok: false; error: CompileRefusal; message: string; diagnostics: Diagnostic[] }
 
+/**
+ * The outcome as the one line the compile prints. Every character outside printable ASCII is written
+ * as a \u escape, so the line is the same bytes whatever splits or decodes the log on its way: a
+ * multi-byte character cut between two reads would otherwise change the customer's text in the result.
+ */
+export function resultLine(outcome: CompileOutcome): string {
+  return JSON.stringify(outcome).replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`)
+}
+
 /** A refusal with one diagnostic, or none when the problem is not in a file. */
 export function refusal(error: CompileRefusal, message: string, diagnostics: Diagnostic[] = []): CompileOutcome {
   return { ok: false, error, message, diagnostics }

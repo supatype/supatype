@@ -8,10 +8,11 @@
  */
 import { compileSchema } from "./compile.js"
 import { readRequest } from "./compile-input.js"
+import { resultLine } from "./compile-request.js"
 
 function main(): void {
   const raw = readRequest(process.argv.slice(2))
-  process.stdout.write(`${JSON.stringify(compileSchema(raw))}\n`)
+  process.stdout.write(`${resultLine(compileSchema(raw))}\n`)
 }
 
 main()

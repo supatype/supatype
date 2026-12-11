@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { isJsonObject, isRecordOf } from "@supatype/shared"
 import { compileSchema } from "../src/compile.js"
-import type { CompileOutcome, SentFile } from "../src/compile-request.js"
+import { resultLine, type CompileOutcome, type SentFile } from "../src/compile-request.js"
 
 const SCHEMA = `
 import type { Model, Public, UUID } from "@supatype/types"
@@ -85,6 +85,16 @@ export type Impact = McpTool<{
     ])
     if (!outcome.ok) throw new Error(outcome.message)
     expect(outcome.reachedFiles).toEqual(["schema/index.ts", "schema/post.ts"])
+  })
+})
+
+describe("schema compile: the line it prints", () => {
+  it("is plain ASCII that parses back to the same outcome, whatever text the schema holds", () => {
+    const message = "caf\u00e9 \u{1F600} \u2028 \u0001"
+    const outcome: CompileOutcome = { ok: false, error: "compile_failed", message, diagnostics: [{ file: "schema/\u00fc.ts", line: 1, message }] }
+    const line = resultLine(outcome)
+    expect(line).toMatch(/^[\x20-\x7e]+$/)
+    expect(JSON.parse(line)).toEqual(outcome)
   })
 })
 
