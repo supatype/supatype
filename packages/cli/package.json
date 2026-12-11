@@ -49,8 +49,7 @@
     "@supatype/schema-extract": "workspace:*",
     "@supatype/shared": "workspace:*",
     "@supatype/types": "workspace:*",
-    "pg": "^8.13.0",
-    "typescript": "^5"
+    "pg": "^8.13.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
