@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { setTimeout as sleep } from "node:timers/promises"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { startNativeRealtime, type NativeRealtimeOptions } from "../src/native-realtime.js"
 import { decodingProblem } from "../src/db-preflight.js"
@@ -206,6 +207,36 @@ http.createServer((req, res) => {
       return proc
     }
 
+    /** Resolves once the fake has run `count` times, counted in `runsFile`. */
+    const runsReach = async (runsFile: string, count: number): Promise<void> => {
+      const giveUp = performance.now() + 30_000
+      while (performance.now() < giveUp) {
+        const runs = existsSync(runsFile) ? Number(readFileSync(runsFile, "utf8")) : 0
+        if (runs >= count) return
+        await sleep(25)
+      }
+      throw new Error(`the fake realtime did not run ${count} times`)
+    }
+
+    /**
+     * Starts realtime with its ready deadline under the test's control. The deadline is read from
+     * Date.now(), which is frozen until the fake has run a second time (so crashed once and been
+     * restarted), then moved past the deadline. A wall-clock deadline of a few hundred ms is shorter
+     * than a cold node start on a loaded machine, and passed before the first crash was counted.
+     * The wait polls with real timers: vi.waitFor would advance the faked Date as it polls.
+     */
+    const launchedAfterFirstCrash = async (opts: NativeRealtimeOptions, launch: () => Promise<ComponentLaunchSpec>, runsFile: string) => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      try {
+        const starting = launched(opts, launch)
+        await runsReach(runsFile, 2)
+        vi.setSystemTime(Date.now() + (opts.readyTimeoutMs ?? 0) + 1_000)
+        return await starting
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+
     it("keeps a crash-looping realtime supervised, and switches it back on once it answers", async () => {
       // Exits 1 at once on its first six runs, past the fifth that slows its restarts, then answers.
       const runs = JSON.stringify(join(dir, "runs"))
@@ -216,16 +247,17 @@ fs.writeFileSync(${runs}, String(run))
 if (run <= 6) process.exit(1)
 require("node:http").createServer((req, res) => res.end("{}")).listen(Number(process.env.PORT), "127.0.0.1")
 `)
-      const proc = await launched(quick({ initialBackoffMs: 20, maxBackoffMs: 50, giveUpWaitMs: 60_000 }), launch)
+      const proc = await launchedAfterFirstCrash(quick({ initialBackoffMs: 20, maxBackoffMs: 50, giveUpWaitMs: 60_000 }), launch, join(dir, "runs"))
       expect(proc).not.toBeNull()
       expect(manifest()).toEqual({ services: { realtime: { enabled: false } } })
       expect(warnings.join("\n")).toMatch(/Realtime is not answering yet: it exited with an error \d+ times? as it started/)
-      await vi.waitFor(() => expect(manifest()).toEqual({ services: { realtime: { enabled: true } }, realtime_url: options().url }), { timeout: 8_000 })
+      // Six more real node starts before it answers, each seconds on a loaded machine; the wait ends when it answers.
+      await vi.waitFor(() => expect(manifest()).toEqual({ services: { realtime: { enabled: true } }, realtime_url: options().url }), { timeout: 40_000 })
       expect(logs.filter((line) => line.includes("switched back on at the gateway"))).toEqual([
         `[supatype] Realtime answers at ${options().url} now, so it is switched back on at the gateway.`,
       ])
       expect(pane.join("")).toMatch(/so it is retried less often/)
-    }, 15_000)
+    }, 60_000)
 
     it("still says in its pane when the supervisor gives up on it", async () => {
       const proc = await launched(quick({ initialBackoffMs: 20, maxBackoffMs: 50, giveUpWaitMs: 400 }), fakeRealtime("process.exit(1)\n"))
