@@ -89,6 +89,13 @@ describe("manifestSchedules", () => {
     expect(hookDeployMaps({}, { schedules: CONFIG }).schedules).toHaveProperty("nightly.cron", "0 3 * * *")
     expect(hookDeployMaps({}).schedules).toEqual({})
   })
+
+  it("sends the sources and erasure maps in the deploy body, empty when no model declares them", () => {
+    expect(hookDeployMaps({ models: [] }).sources).toEqual({})
+    expect(hookDeployMaps({ models: [] }).erasure).toEqual({})
+    const ast = { models: [{ name: "Product", fields: {}, options: {}, annotations: { db: { tableName: "product" }, platform: { erasure: { personal: ["email"] } } } }] }
+    expect(hookDeployMaps(ast).erasure).toEqual({ product: { personal: ["email"] } })
+  })
 })
 
 describe("scheduleFunctionNames", () => {

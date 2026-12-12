@@ -190,6 +190,10 @@ export interface HookDeployMaps {
   models: ManifestMaps["models"]
   mcp_app: ManifestMaps["mcp_app"]
   schedules: ManifestMaps["schedules"]
+  /** Each synced model's source, by table. Empty when no model declares one, which clears the target's. */
+  sources: NonNullable<ManifestMaps["sources"]>
+  /** Each model's erasure columns, by table. Empty when none declares them. */
+  erasure: NonNullable<ManifestMaps["erasure"]>
 }
 
 /** The deploy body's maps for `ast`; `config` supplies `mcp.app`, absent means the app MCP is off. */
@@ -203,6 +207,8 @@ export function hookDeployMaps(ast: unknown, config: ManifestConfigInput = {}): 
     models: maps.models,
     mcp_app: maps.mcp_app,
     schedules: maps.schedules,
+    sources: maps.sources ?? {},
+    erasure: maps.erasure ?? {},
   }
 }
 

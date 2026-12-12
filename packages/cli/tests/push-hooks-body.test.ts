@@ -24,7 +24,7 @@ vi.mock("../src/target-client.js", async (importOriginal) => {
   }
 })
 
-const { assertPushPreflight, deployHooksToTarget, uploadHooks } = await import("../src/commands/push.js")
+const { assertPushPreflight, deployHooksToTarget, runPostApplySteps, uploadHooks } = await import("../src/commands/push.js")
 const { forgetServerCapabilities } = await import("../src/resolve-target.js")
 
 /**
@@ -56,7 +56,7 @@ describe("the hook deploy body", () => {
       vi.spyOn(console, "log").mockImplementation(() => undefined)
       const target = { mode, environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
       await deployHooksToTarget(cwd, projectConfig(), target, ast)
-      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {}, schedules: {} }])
+      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, integrations: {} }])
     })
   }
 
@@ -73,6 +73,80 @@ describe("the hook deploy body", () => {
       handlers: [],
       schedules: { nightly: { function: "nightly-report", timeout: 10000, cron: "0 3 * * *" } },
     }])
+  })
+})
+
+describe("the hook deploy body for integrations", () => {
+  const DEFINITION = `export default {
+  name: "shop",
+  events: { signature: { style: "hmac-base64", header: "x-sig", secret: "env(SHOP_SECRET)" }, id: { header: "x-id" }, topic: { header: "x-topic" } },
+}
+`
+  const synced = {
+    models: [
+      {
+        name: "Product",
+        fields: { id: { kind: "uuid", primaryKey: true }, shop: { kind: "text" }, external_id: { kind: "text" }, title: { kind: "text" } },
+        options: {},
+        annotations: {
+          db: { tableName: "product", indexes: [{ name: "product_source_key", fields: ["shop", "external_id"], unique: true, using: "btree" }] },
+          platform: {
+            access: {},
+            source: { integration: "shop", id: "id", columns: { id: "external_id", tenant: "shop" }, save: ["products/update"], remove: [], map: { title: "title" } },
+            erasure: { tenant: "shop", personal: ["title"] },
+          },
+        },
+      },
+    ],
+  }
+
+  it("carries the compiled definitions, and the sources and erasure columns of the models, to the target", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    mkdirSync(join(cwd, "integrations", "shop"), { recursive: true })
+    writeFileSync(join(cwd, "integrations", "shop", "index.ts"), DEFINITION)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const target = { mode: "cloud", environment: "production", projectRef: "demo", apiBaseUrl: "https://api.example.test", apiPrefix: "/api/v1", token: "key", link: null } as const
+    await deployHooksToTarget(cwd, projectConfig(), target, synced)
+    expect(sent.bodies).toMatchObject([
+      {
+        integrations: { shop: { name: "shop", events: { signature: { secret: { env: ["SHOP_SECRET"] } } } } },
+        sources: { product: { model: "Product", integration: "shop" } },
+        erasure: { product: { tenant: "shop", personal: ["title"] } },
+      },
+    ])
+  })
+
+  it("sends the secrets before the hooks, as a push and a deploy both do after the schema", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    mkdirSync(join(cwd, "integrations", "shop"), { recursive: true })
+    writeFileSync(join(cwd, "integrations", "shop", "index.ts"), DEFINITION)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    vi.stubEnv("SHOP_SECRET", "shpss_supersecretvalue1234")
+    const target = { mode: "cloud", environment: "production", projectRef: "demo", apiBaseUrl: "https://api.example.test", apiPrefix: "/api/v1", token: "key", link: null } as const
+    await runPostApplySteps(cwd, projectConfig(), target, { models: [] })
+    vi.unstubAllEnvs()
+    const secretsAt = sent.bodies.findIndex((body) => typeof body === "object" && body !== null && "names" in body)
+    const hooksAt = sent.bodies.findIndex((body) => typeof body === "object" && body !== null && "handlers" in body)
+    expect(sent.bodies[secretsAt]).toEqual({ secrets: { SHOP_SECRET: "shpss_supersecretvalue1234" }, names: ["SHOP_SECRET"] })
+    expect(secretsAt).toBeGreaterThanOrEqual(0)
+    expect(hooksAt).toBeGreaterThan(secretsAt)
+  })
+
+  it("sends nothing and says why when a definition cannot be compiled", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    mkdirSync(join(cwd, "integrations", "shop"), { recursive: true })
+    writeFileSync(join(cwd, "integrations", "shop", "index.ts"), DEFINITION.replace("env(SHOP_SECRET)", "a-literal"))
+    const said: string[] = []
+    for (const stream of ["log", "warn", "error"] as const) {
+      vi.spyOn(console, stream).mockImplementation((...args: unknown[]) => void said.push(args.join(" ")))
+    }
+    const target = { mode: "cloud", environment: "production", projectRef: "demo", apiBaseUrl: "https://api.example.test", apiPrefix: "/api/v1", token: "key", link: null } as const
+    expect(await deployHooksToTarget(cwd, projectConfig(), target, { models: [] })).toBe(true)
+    expect(sent.bodies).toEqual([])
+    expect(said.join("\n")).toContain("its integrations were not deployed")
   })
 })
 
@@ -140,7 +214,7 @@ describe("an empty hook deploy", () => {
   it("is sent from a fresh clone that never deployed, clearing the target's hooks", async () => {
     const cwd = project()
     expect(await deployHooksToTarget(cwd, projectConfig(), target, { models: [] })).toBe(false)
-    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {}, schedules: {} }])
+    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, integrations: {} }])
     expect(said.join("\n")).not.toMatch(/\d+ hook\(s\)/)
   })
 
