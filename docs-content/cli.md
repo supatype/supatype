@@ -55,7 +55,7 @@ Commands marked **Cloud** need Supatype Cloud, which is in closed beta ([request
 | `init [name]` | Scaffold a new Supatype project | `-y, --defaults`, `--no-install`, `--no-keys`, `--admin-email`, `--admin-password`, `--no-admin` |
 | `dev` | Start local Postgres, apply schema, and run supatype-server | `--no-watch`, `--stream`, `--port <port>`, `--reset-db` (Docker only), `--yes`, `--overwrite-drift` |
 | `keys` | Generate ANON_KEY and SERVICE_ROLE_KEY JWTs from your JWT_SECRET and fill the blank ones in .env (printed instead when there is no .env, or with --print) | `--print [target]`, `--env <name>` and `--allow-local` (with `--print frontend`), `--force`, `--secret <secret>`, `--exp-years <years>` (default 10), `--write` |
-| `keys encryption` | Show the database encryption key id and whether encryption is on. With `--enable`, switch it on after you confirm your backup of the key | `--enable`, `--fingerprint <hex>` |
+| `keys encryption` | Show the database encryption key id and whether encryption is on. With `--enable`, switch it on after you re-enter the whole key from your backup (hidden prompt, or stdin with `--key-stdin`; never an argument) | `--enable`, `--key-stdin` |
 | `status` | Show linked target status or local stack services | `--env <name>` |
 | `logs` | Tail logs from the local stack | `--service <name>`, `--since <duration>` (default 5m), `-f, --follow` |
 | `mcp` | Start an MCP server over stdio so a coding agent can read this project's schema, diff, status and logs, push the schema, generate types and search the docs. Run it from the project directory. It prints nothing itself. See [MCP servers](/docs/mcp.html) |  |

@@ -5,7 +5,7 @@ import {
   DbEncryptionKeyError,
   assertUsableDbEncryptionKey,
   dbEncryptionEnabled,
-  dbEncryptionKeyFingerprint,
+  dbEncryptionKeysMatch,
   hasNoDbEncryptionKey,
   readDbEncryptionEnv,
 } from "../db-encryption.js"
@@ -13,11 +13,11 @@ import { errorMessage } from "../error-message.js"
 import { fatalError } from "../ui/fatal.js"
 import { isInteractive } from "../ui/interactive.js"
 import { info, plain, success } from "../ui/messages.js"
-import { promptText } from "../ui/prompts.js"
+import { promptPassword } from "../ui/prompts.js"
 
 interface EncryptionOptions {
   enable?: boolean
-  fingerprint?: string
+  keyStdin?: boolean
 }
 
 /** The key as the confirm command sees it: its id and whether encryption is already on. Never the key. */
@@ -46,20 +46,19 @@ export function dbEncryptionKeyStatus(cwd: string): DbEncryptionKeyStatus {
 }
 
 /**
- * Turn database encryption on when `given` is the fingerprint of the key in `.env`: the first 8 hex
- * characters of sha256 of the key, which the owner reads off their backup. A wrong or blank fingerprint
- * changes nothing. Case and surrounding space are ignored; nothing else is.
+ * Turn database encryption on when `given` is the whole key from the owner's backup and equals the
+ * DB_ENCRYPTION_KEY in `.env`, compared in constant time. A wrong or blank key changes nothing, and
+ * neither key is ever put in the result.
  */
 export function enableDbEncryption(cwd: string, given: string): EnableDbEncryptionResult {
   const env = readDbEncryptionEnv(readEnvFile(cwd))
   assertUsableDbEncryptionKey(env)
-  const expected = dbEncryptionKeyFingerprint(env.key)
-  if (given.trim().toLowerCase() !== expected) {
+  if (!dbEncryptionKeysMatch(given.trim(), env.key)) {
     return {
       ok: false,
       reason:
-        "That fingerprint does not match the key in .env. Encryption stays off. Check the backup you read it " +
-        "from is the copy of this project's DB_ENCRYPTION_KEY, and that the key in .env has not been replaced.",
+        "That key does not match DB_ENCRYPTION_KEY in .env. Encryption stays off. Check the backup you read it " +
+        "from is the copy of this project's key, and that the key in .env has not been replaced.",
     }
   }
   if (dbEncryptionEnabled(env)) return { ok: true, keyId: env.keyId, alreadyEnabled: true }
@@ -67,18 +66,18 @@ export function enableDbEncryption(cwd: string, given: string): EnableDbEncrypti
   return { ok: true, keyId: env.keyId, alreadyEnabled: false }
 }
 
-/** `supatype keys encryption`: shows the key id and state, and with `--enable` asks for the fingerprint first. */
+/** `supatype keys encryption`: shows the key id and state, and with `--enable` asks for the whole key from your backup first. */
 export function registerKeysEncryption(keys: Command): void {
   keys
     .command("encryption")
     .description(
-      "Show the database encryption key id and whether encryption is on. With --enable, confirm your " +
-        "backup by its fingerprint, then switch it on",
+      "Show the database encryption key id and whether encryption is on. With --enable, re-enter the key " +
+        "from your backup, then switch it on",
     )
-    .option("--enable", "Switch database encryption on after confirming the fingerprint of your key backup")
+    .option("--enable", "Switch database encryption on after you re-enter the key from your backup")
     .option(
-      "--fingerprint <hex>",
-      "The key's fingerprint, read from your backup (first 8 hex of sha256 of DB_ENCRYPTION_KEY). Needed when not at a terminal",
+      "--key-stdin",
+      "With --enable: read the key from your backup on stdin instead of prompting. The only way when not at a terminal",
     )
     .action(async (opts: EncryptionOptions) => {
       try {
@@ -98,7 +97,7 @@ async function runKeysEncryption(cwd: string, opts: EncryptionOptions): Promise<
     if (!status.enabled) plain("\nRun `supatype keys encryption --enable` once your key is backed up.")
     return
   }
-  const given = await fingerprintFrom(opts)
+  const given = await keyFromBackup(opts)
   const result = enableDbEncryption(cwd, given)
   if (!result.ok) fatalError(result.reason)
   if (result.alreadyEnabled) {
@@ -109,19 +108,28 @@ async function runKeysEncryption(cwd: string, opts: EncryptionOptions): Promise<
   plain("Restart the stack to apply it: `supatype self-host compose up -d` (or restart `supatype dev`).")
 }
 
-/** The fingerprint from `--fingerprint`, else asked for at a terminal. Never read from `.env`. */
-async function fingerprintFrom(opts: EncryptionOptions): Promise<string> {
-  if (opts.fingerprint !== undefined) return opts.fingerprint
+/** Everything a stream sends, as one trimmed string. */
+export async function readKeyFromStream(stream: AsyncIterable<string | Uint8Array>): Promise<string> {
+  const chunks: string[] = []
+  for await (const chunk of stream) chunks.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"))
+  return chunks.join("").trim()
+}
+
+/**
+ * The key from the owner's backup: from stdin with `--key-stdin`, else typed at a terminal with no
+ * echo. Never an argument (shell history and process lists), and never read from `.env`.
+ */
+async function keyFromBackup(opts: EncryptionOptions): Promise<string> {
+  if (opts.keyStdin === true) return readKeyFromStream(process.stdin)
   if (!isInteractive()) {
-    return fatalError("Pass the key's fingerprint with --fingerprint <hex> when not at a terminal.", [
-      "The fingerprint is the first 8 hex characters of the sha256 of DB_ENCRYPTION_KEY, read from your backup copy.",
+    return fatalError("Pass the key from your backup on stdin with --key-stdin when not at a terminal.", [
+      "For example: pbpaste | supatype keys encryption --enable --key-stdin",
     ])
   }
   plain(
     "\nBefore switching encryption on, confirm you hold a backup of DB_ENCRYPTION_KEY. Losing the key locks out\n" +
       "every password and MFA factor, and nothing can recover it.\n" +
-      "Work out the fingerprint from your backup copy, not from .env: the first 8 hex characters of its sha256,\n" +
-      "for example `printf %s \"<the key from your backup>\" | sha256sum | cut -c1-8`.",
+      "Paste the key from your backup copy, not from .env. Nothing is shown as you type.",
   )
-  return promptText("Fingerprint from your backup")
+  return promptPassword("DB_ENCRYPTION_KEY from your backup")
 }

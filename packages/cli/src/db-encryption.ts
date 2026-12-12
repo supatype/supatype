@@ -7,7 +7,7 @@
  * (`supatype keys encryption --enable`) that asks the owner to prove they hold a backup first.
  */
 
-import { createHash, randomBytes } from "node:crypto"
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { readEnvFile } from "./env-file.js"
 
 export const DB_ENCRYPTION_KEY_ID_ENV = "DB_ENCRYPTION_KEY_ID"
@@ -34,6 +34,12 @@ export interface DbEncryptionKey {
 /** The first 8 hex characters of sha256 of the key: what a person compares against their backup. */
 export function dbEncryptionKeyFingerprint(key: string): string {
   return createHash("sha256").update(key).digest("hex").slice(0, 8)
+}
+
+/** True when the two keys are equal, compared in constant time (over fixed length digests, so length does not leak). */
+export function dbEncryptionKeysMatch(given: string, actual: string): boolean {
+  const digest = (value: string): Buffer => createHash("sha256").update(value).digest()
+  return timingSafeEqual(digest(given), digest(actual))
 }
 
 /** `k<yyyymmdd>-<8 hex of sha256(key)>`, the day in UTC. Unique per key, so a wrong key under a known id cannot happen. */

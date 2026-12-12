@@ -83,11 +83,11 @@ command, with encryption **off**. Turning it on is a separate step so a key you 
 cannot be relied on:
 
 1. Copy `DB_ENCRYPTION_KEY` from `.env` to a place outside the server, such as a password manager.
-2. Work out its fingerprint from that copy, the first 8 hex characters of its sha256, for example
-   `printf %s "<the key>" | sha256sum | cut -c1-8`.
-3. Run `supatype keys encryption --enable` and enter the fingerprint when asked. In a script, pass
-   it with `--fingerprint <hex>`. A wrong fingerprint changes nothing.
-4. Restart the stack with `supatype self-host compose up -d`.
+2. Run `supatype keys encryption --enable` and paste the whole key from that backup copy when asked.
+   Nothing is shown as you type. In a script, pipe the key in with `--key-stdin`; there is no option
+   that takes the key as an argument, since that would land in shell history and process lists. A
+   key that does not match the one in `.env` changes nothing, and the key is never printed.
+3. Restart the stack with `supatype self-host compose up -d`.
 
 Rows written before encryption was on are read as they are and wrapped the next time they are
 used, so switching on breaks no sign-in. Switching off is safe only while the keys stay in
