@@ -4,7 +4,8 @@
  * maps for a local stack and sends the body to a linked one; the self-host control plane reads the
  * body and writes the same maps. Each kept its own copy of these until both drew them from here.
  */
-import { isArrayOf, isBoolean, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape, type Guard } from "./json.js"
+import type { ErasureMap, IntegrationMap, SourceMap } from "@supatype/types"
+import { isArrayOf, isBoolean,isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape, type Guard } from "./json.js"
 
 /** One hook or validator entry, in the shape the server's `proxy.RouteManifest` reads. */
 export interface ManifestHookEntry {
@@ -222,6 +223,15 @@ export interface ManifestMaps {
   tables: TableMap
   models: ModelMap
   mcp_app: McpAppMap
+  /**
+   * The integration definitions, by name. Optional on the type so a producer that does not compile
+   * them (the schema reader) need not name them; the CLI sets it from the project's definitions.
+   */
+  integrations?: IntegrationMap
+  /** Each synced model's source, by table. Set by the schema reader. */
+  sources?: SourceMap
+  /** Each model's erasure columns, by table. Set by the schema reader. */
+  erasure?: ErasureMap
 }
 
 const isHookEntry = isShape({
@@ -376,6 +386,9 @@ const HOOK_DEPLOY_BODY = {
   tables: optional(isUnknown),
   models: optional(isUnknown),
   mcp_app: optional(isUnknown),
+  integrations: optional(isUnknown),
+  sources: optional(isUnknown),
+  erasure: optional(isUnknown),
   keep: optional(isArrayOf(isString)),
 } as const
 
@@ -383,10 +396,12 @@ const HOOK_DEPLOY_BODY = {
  * `POST /projects/:ref/hooks/deploy`: `handlers`, each a name and its flattened source, the adapter
  * among them as {@link ADAPTER_NAME}, and for a hook of more than one file sent to a target that
  * takes them, `files`: every file of its directory by `/` path, as written; `map`, the hook map;
- * `validators`, `cache`, `tables`, `models` and `mcp_app`, the manifest's other maps; and `keep`, the hooks the sender
+ * `validators`, `cache`, `tables`, `models`, `mcp_app`, `integrations`, `sources` and `erasure`, the
+ * manifest's other maps; and `keep`, the hooks the sender
  * could not deploy (they failed its checks), whose code on the target stays exactly as it is. The
  * maps are checked with {@link isHookMap}, {@link isCacheMap}, {@link isTableMap} and {@link isModelMap} by the reader,
- * which says which is wrong.
+ * which says which is wrong; the last three with `isIntegrationMap`, `isSourceMap` and `isErasureMap`
+ * from `@supatype/types`.
  *
  * Each hook passes or fails on its own: a hook that fails keeps its last good version where it has
  * one, and a new one leaves the tables that map it refusing writes until it deploys. A write never

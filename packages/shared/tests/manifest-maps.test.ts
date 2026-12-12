@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isTableMap, unflattenHookSource, type ManifestMcpApp, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
+import type { ErasureMap, IntegrationMap, SourceMap } from "@supatype/types"
+import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isTableMap, unflattenHookSource, type HookDeployBody, type ManifestMcpApp, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -184,5 +185,30 @@ describe("the mcp_app map", () => {
     expect(manifest["mcp_app"]).toEqual(app)
     expect(applyManifestMaps(manifest, { mcp_app: {} })).toBe(true)
     expect("mcp_app" in manifest).toBe(false)
+  })
+})
+
+describe("the integrations, sources and erasure maps", () => {
+  const integrations: IntegrationMap = { shop: { name: "shop", tenantPattern: "^[a-z0-9-]+$" } }
+  const sources: SourceMap = {
+    orders: { model: "Order", integration: "shop", id: "id", columns: { id: "id" }, save: ["orders/create"], remove: [], map: { id: "id" } },
+  }
+  const erasure: ErasureMap = { customers: { subject: "id", personal: ["email"] } }
+
+  it("writes each map as its own manifest key and removes an emptied one", () => {
+    const manifest: Record<string, unknown> = { erasure: { old: { personal: [] } } }
+    expect(applyManifestMaps(manifest, { integrations, sources, erasure: {} })).toBe(true)
+    expect(manifest).toEqual({ integrations, sources })
+  })
+
+  it("leaves the keys alone when a push does not carry them", () => {
+    const manifest: Record<string, unknown> = { integrations }
+    expect(applyManifestMaps(manifest, { hooks: {} })).toBe(false)
+    expect(manifest).toEqual({ integrations })
+  })
+
+  it("takes the three maps in a hook deploy body", () => {
+    const body: HookDeployBody = { integrations, sources, erasure }
+    expect(isHookDeployBody(body)).toBe(true)
   })
 })
