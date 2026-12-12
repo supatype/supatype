@@ -14,20 +14,11 @@ import { existsSync } from "node:fs"
 import { loadSchemaAst } from "./config.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
 import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
-import { isJsonObject } from "@supatype/shared"
+import { DEFAULT_VERSIONS_KEPT, keepsDrafts, resolveVersionsOptions, type VersionsOptions } from "@supatype/shared"
 import { astModels, isNonEmptyObject, objectAt } from "./ast-read.js"
 import { draftVisibilityRoles, previewLimits, schemaPathFromProject } from "./project-config.js"
 
-/** Versions kept per record when the model states no retention. */
-export const DEFAULT_VERSIONS_KEPT = 20
-
-/** What a model's `versions` declaration resolves to. */
-export type VersionsOptions = {
-  /** Editing writes a draft version rather than the live row. */
-  drafts: boolean
-  /** Versions kept per record, oldest pruned beyond it. */
-  keep: number
-}
+export { DEFAULT_VERSIONS_KEPT, keepsDrafts, resolveVersionsOptions, type VersionsOptions }
 
 /** One versioned model, as the callers of this module need it. */
 export type VersionedModel = {
@@ -36,33 +27,6 @@ export type VersionedModel = {
   /** Its table, which is what `<table>_versions` and `draft.<table>` are named after. */
   tableName: string
   options: VersionsOptions
-}
-
-/**
- * Normalise a `versions` value from the AST.
- *
- * `true` is shorthand for `{ drafts: true }` with the default retention, and a non-positive or
- * unparseable `keep` falls back to the default rather than to "keep nothing": pruning to zero would
- * delete the draft the author is editing.
- */
-export function resolveVersionsOptions(raw: unknown): VersionsOptions | undefined {
-  if (raw === true) return { drafts: true, keep: DEFAULT_VERSIONS_KEPT }
-  if (!isJsonObject(raw)) return undefined
-  const { keep: declared, drafts } = raw
-  const keep =
-    typeof declared === "number" && Number.isFinite(declared) && declared >= 1
-      ? Math.floor(declared)
-      : DEFAULT_VERSIONS_KEPT
-  return { drafts: drafts !== false, keep }
-}
-
-/**
- * Whether `model` keeps drafts: it declares `versions` without `drafts: false`. Where the client
- * routes an insert or an update through the publishing functions, and where `update` takes
- * `{ publish: true }`.
- */
-export function keepsDrafts(model: unknown): boolean {
-  return resolveVersionsOptions(objectAt(model, "options")?.["versions"])?.drafts === true
 }
 
 /** Every model in the schema that declares `versions`, in declaration order. */
