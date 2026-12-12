@@ -257,6 +257,8 @@ export interface ModelAstV2 {
       searchFields?: string[]
       cache?: ModelCacheAst
       mcp?: ModelMcpAst
+      /** The `source` declaration, as written. Travels as the manifest's `sources` map. */
+      source?: Record<string, unknown>
     }
   }
 }
@@ -571,6 +573,7 @@ export function emitModel(
   searchFields: string[] = [],
   cache?: ModelCacheAst | undefined,
   mcp?: ModelMcpAst | undefined,
+  source?: Record<string, unknown> | undefined,
 ): ModelAstV2 {
   return {
     name,
@@ -603,6 +606,8 @@ export function emitModel(
         ...(cache !== undefined && { cache }),
         // The app MCP's exposure sits beside it and travels the same way: the manifest's `mcp_app`.
         ...(mcp !== undefined && { mcp }),
+        // A synced model's source travels the same way: the manifest's `sources`.
+        ...(source !== undefined && { source }),
       },
     },
   }
