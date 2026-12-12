@@ -3,7 +3,6 @@ import {
   junctionTablesOf,
   relationshipsOf,
   renderRelationships,
-  toSnakeCase,
   type JunctionTable,
 } from "./augmentation-relationships.js"
 import {
@@ -14,7 +13,10 @@ import {
   isShape,
   isString,
   isUnknown,
+  columnNamesOf,
   keptName,
+  resolveTableName,
+  statedTableName,
   optional,
   type Guard,
 } from "@supatype/shared"
@@ -23,6 +25,8 @@ import type { ChannelParamAst, ChannelParamKind, ExtractedChannelAst } from "./s
 import { columnFieldsOf } from "./engine-columns.js"
 import { keepsDrafts } from "./model-versioning.js"
 import { fieldsWithCallerDefaults } from "./owner-default.js"
+
+export { columnNamesOf, resolveTableName, statedTableName }
 
 export interface AstModel {
   name?: string
@@ -54,32 +58,6 @@ export function astModelsOf(ast: unknown): AstModel[] {
   if (!Array.isArray(models)) return []
   if (!models.every(isAstModel)) throw new Error("The schema AST has a model with no fields map")
   return models
-}
-
-/**
- * The table a model is stored in, as Postgres keeps it (63 bytes, as the engine cuts it). Shared with
- * the hooks generator on purpose.
- *
- * A hook's `row` must be the same shape the client sees for that table, and two copies of this logic
- * would drift: the client would gain a column type the hook handler did not, which is the failure
- * mode this codebase has already paid for once.
- */
-export function resolveTableName(model: unknown): string {
-  return keptName(statedTableName(model))
-}
-
-/**
- * The table name as the schema states it, before Postgres cuts it: its declared name, else the
- * model name in snake_case, as the engine names it. A junction is named from these, joined and then
- * cut, so it needs the full names rather than the kept ones.
- */
-export function statedTableName(model: unknown): string {
-  const fromAnnotations = objectAt(model, "annotations", "db")?.["tableName"]
-  if (typeof fromAnnotations === "string" && fromAnnotations.length > 0) return fromAnnotations
-  const own = objectAt(model)
-  if (typeof own?.["tableName"] === "string" && own["tableName"].length > 0) return own["tableName"]
-  if (typeof own?.["name"] === "string" && own["name"].length > 0) return toSnakeCase(own["name"])
-  return "unknown"
 }
 
 function fieldServerGenerated(meta: Record<string, unknown>): boolean {
@@ -268,16 +246,6 @@ function linkColumnType(meta: Record<string, unknown>, models: AstModel[], index
   const key = keys[index]
   const required = meta["required"] === true
   return key === undefined ? (required ? "string" : "string | null") : toTsType({ ...key, required })
-}
-
-/**
- * The names of the columns field `name` occupies on its own table, none when it occupies none: the
- * name half of {@link resolveColumns}, for anything that must name the same columns the Row type does.
- * A relation to a composite-key model links through one column per key field.
- */
-export function columnNamesOf(name: string, meta: Record<string, unknown>): string[] {
-  if (meta["kind"] !== "relation") return [name]
-  return meta["cardinality"] === "belongsTo" ? foreignKeyColumns(name, meta) : []
 }
 
 type ColumnEntry = { column: string; ts: string; meta: Record<string, unknown> }

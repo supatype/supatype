@@ -100,3 +100,16 @@ export {
   type AfterHookColumns,
 } from "./manifest-maps.js"
 export { countOf, humanize, modelLabels, pluralize, singularize, type ModelLabels, type OwnModelLabels } from "./model-labels.js"
+export { astModels, isNonEmptyObject, objectAt, primaryKeyColumn, primaryKeyColumns } from "./ast-read.js"
+export { columnFieldsOf } from "./engine-columns.js"
+export {
+  columnNamesOf,
+  declaredForeignKeys,
+  foreignKeyColumn,
+  foreignKeyColumns,
+  resolveTableName,
+  statedTableName,
+  toSnakeCase,
+} from "./model-columns.js"
+export { manifestModels } from "./model-summary.js"
+export { DEFAULT_VERSIONS_KEPT, keepsDrafts, resolveVersionsOptions, type VersionsOptions } from "./versions-options.js"

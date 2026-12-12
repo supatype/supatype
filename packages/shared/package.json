@@ -15,6 +15,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./model-summary": {
+      "types": "./dist/model-summary.d.ts",
+      "default": "./dist/model-summary.js"
+    },
     "./model-labels": {
       "types": "./dist/model-labels.d.ts",
       "default": "./dist/model-labels.js"
