@@ -4988,7 +4988,7 @@ Pre-1.0: APIs and config may change between releases.
 
 |  | Developer MCP | Project MCP | Platform MCP | App MCP |
 | --- | --- | --- | --- | --- |
-| For | Changing the project: schema, types, pushes, logs, docs | Working with the records in a running project | Working with the records in any of your Cloud projects, from one connector | Your app's users managing their own data through their agent |
+| For | Changing the project: schema, types, pushes, logs, docs | Working with the records in a running project | Working with the records in any of your Cloud projects, and with your approval changing their schema, functions and sites, from one connector | Your app's users managing their own data through their agent |
 | Runs | On your machine, started by the agent with `supatype mcp` | As a service next to your project, at `/mcp` on its API URL | As one Supatype Cloud service, at `https://mcp.supatype.com/mcp` | As the same service, at `/mcp/v1` on its API URL. Off until you turn it on |
 | Talks over | Standard input and output | Streamable HTTP | Streamable HTTP | Streamable HTTP |
 | Sign-in | None. It uses your machine and your linked project | Your Studio login, approved in the browser | Your Cloud account, approved in the browser, or an MCP token | The app's own sign-in, approved on a page for your app, or an API key |
@@ -5526,7 +5526,7 @@ Every call is logged with the person, the agent, the tool and the result, and a 
 
 ### Platform MCP
 
-The platform MCP is one connector for every project in your Supatype Cloud organisations. It lives at `https://mcp.supatype.com/mcp`. You sign in once with your Cloud account, choose which organisations it may use, and the agent can then list your projects and work with their content. It uses the same data tools as the [project MCP](https://www.supatype.com/docs/mcp.html#project), with a `project` argument to say which project a call is for.
+The platform MCP is one connector for every project in your Supatype Cloud organisations. It lives at `https://mcp.supatype.com/mcp`. You sign in once with your Cloud account, choose which organisations it may use, and the agent can then list your projects and work with their content. It uses the same data tools as the [project MCP](https://www.supatype.com/docs/mcp.html#project), with a `project` argument to say which project a call is for. If you allow it, the agent can also change a project's schema, functions and static site, with a person's approval before anything reaches production: see [Changing schema, functions and sites](https://www.supatype.com/docs/mcp.html#platform-deploy).
 
 It is for Supatype Cloud. A self-hosted stack has no platform MCP: use the project MCP at the stack's own API URL.
 
@@ -5546,10 +5546,11 @@ Any other client that speaks MCP over Streamable HTTP can use the same URL. `sup
 
 #### Sign-in and approval
 
-The first time the agent connects, it opens your browser at a Supatype approval page. Sign in with your Cloud account if you are not already. The page shows which app is asking and where it will send you back to. Two choices decide what the agent can reach:
+The first time the agent connects, it opens your browser at a Supatype approval page. Sign in with your Cloud account if you are not already. The page shows which app is asking and where it will send you back to. These choices decide what the agent can reach:
 
 - **Organisations it can use.** Tick at least one. There is no "all organisations" choice, so a connection never widens to an organisation you have not seen. To add an organisation later, connect again.
-- **Read only.** Switch it on and the agent can look but not change anything. The seven write tools are not offered, and a write is refused if it is tried anyway.
+- **Read only.** Switch it on and the agent can look but not change anything. The seven write tools and the deploy tools are not offered, and a write is refused if it is tried anyway.
+- **What it may change.** When the app asks for it, a third choice appears under Read only, off by default and hidden while Read only is on: *Records only*, or *Records, schema and code*. The second adds the [deploy tools](https://www.supatype.com/docs/mcp.html#platform-deploy). The page says that changes to production still need your approval in Studio.
 
 Choose Approve to finish. Connecting again always shows this page, even for an app you approved before, so a choice is never reused without you seeing it.
 
@@ -5584,7 +5585,7 @@ Twelve tools work on a project's content. They are the same tools, with the same
 
 Every tool is marked read-only or not, and the destructive ones say so, so a client can ask you before it runs one. No tool both reads and writes. There are no tools that create, pause or delete a project, or that change billing. Do those in the Cloud dashboard.
 
-A connection made read only lists the five read tools and the three account tools. A connection that can write lists all of them. An MCP token (see [Access tokens for MCP](https://www.supatype.com/docs/mcp.html#platform-tokens)) lists every tool whatever it can do, because the server cannot read its access. A write on a read-only token is still refused.
+A connection made read only lists the five read tools and the three account tools. A connection that can write lists all 15 of them. A connection at the schema and code level lists those and the 13 [deploy tools](https://www.supatype.com/docs/mcp.html#platform-deploy), 28 in all. An MCP token (see [Access tokens for MCP](https://www.supatype.com/docs/mcp.html#platform-tokens)) lists the 15 whatever it can do, because the server cannot read its access, and never the deploy tools. A write on a read-only token is still refused.
 
 #### Choosing a project and an environment
 
@@ -5615,6 +5616,92 @@ Studio mode skips your app's row rules, and field rules and masks still apply. F
 
 Studio mode acts as your linked project user. If you have never signed in to that project, you have no linked user yet. Then only `elevated: true` works, and only if your role allows it. Any other call is refused with a message that asks you to sign in to the project once.
 
+#### Changing schema, functions and sites
+
+At the highest sign-in level the agent can also change what a Cloud project runs: its schema, its hook handlers, its functions and its static site. Thirteen more tools do this, so the platform MCP lists 28 tools in all. They are never offered to a read-only connection, nor to a connection that may change records only. They are not offered to an MCP token either, which cannot hold this level.
+
+Every deploy tool takes `project` as the other project tools do, and `environment`, which here is required and has no default: `production`, `staging` or `preview`. A change that went to the wrong environment cannot be told apart from one that went to the right one, so the agent has to name it.
+
+The agent sends schema source, the TypeScript files, and never SQL: Supatype plans the SQL itself. It never sends `.env` files or secrets. A change to `supatype.config.ts` cannot be made here, because the file is code that can read secrets. The refusal tells the agent to ask you to push it from the CLI.
+
+Your Studio role must allow it, as for the CLI: schema and hook changes need `schema.push`, and functions and sites need the deploy permission. Owners, admins and developers have both. A role without it is refused, and the agent is told to ask a project admin for access.
+
+| Area | Tool | Title | Kind | What it does |
+| --- | --- | --- | --- | --- |
+| Schema | `get_schema_source` | Get schema source | Read | The schema files of the last push to an environment, the entry file, the migration to plan from and the hook handlers deployed there. Called before `plan_schema_change`, and again if a plan answers `base_moved` |
+| Schema | `list_migrations` | List migrations | Read | An environment's migration history: each migration's name, when it was applied, how (CLI or MCP), by which client and who pushed it |
+| Schema | `plan_schema_change` | Plan a schema change | Write | Compiles the changed schema files and any new or changed hook handlers, compares them with the environment and stores a plan. It applies nothing |
+| Schema | `apply_schema_plan` | Apply a schema plan | Write, destructive | Applies a stored plan by id: the schema change, then its hook handlers |
+| Schema | `rollback_schema` | Roll back the latest migration | Write, destructive | Rolls back an environment's latest applied migration, with the engine's own rollback |
+| Functions | `get_function_source` | Get function source | Read | A deployed function's files: the live version, `previous`, or any kept version by number |
+| Functions | `list_function_versions` | List function versions | Read | The kept versions of a function in one environment, newest first, and which one is live |
+| Functions | `deploy_functions` | Deploy functions | Write, destructive | Deploys functions, each with its entry module and other files, replacing the code that is live |
+| Functions | `rollback_functions` | Roll back a function | Write, destructive | Puts a kept version of one function back, as a new version |
+| Sites | `stage_site_files` | Stage site files | Write | Adds finished static files to a draft of an environment's site. Nothing is live until `publish_site` |
+| Sites | `publish_site` | Publish a site draft | Write, destructive | Makes a staged draft the live site, replacing the files that are live |
+| Sites | `rollback_site` | Roll back a site | Write, destructive | Goes back to the previous live site, or to a deployment named by id |
+| Plans | `get_deploy_plan` | Get a deploy plan | Read | A stored plan by id, whether it is for schema, functions or a site: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan |
+
+Every tool is marked read-only or not, and the ones that replace what is live are marked destructive, so a client can ask you before it runs one.
+
+#### Plans and approval
+
+A schema change is made in two steps. `plan_schema_change` compiles the files, compares them with the environment and stores a plan: the operations with a risk each, the SQL, the hook changes and any warnings. Then `apply_schema_plan` applies it by id. Functions and sites are planned by the call that deploys them. A plan lasts 30 minutes. After that the agent has to plan again.
+
+| Environment | What happens when the agent applies |
+| --- | --- |
+| Plans | `preview`, `staging` | It is applied at once, and recorded |
+| Plans | `production` | Nothing is applied. The call answers `approval_required` with a link to the plan in Studio. A person opens the link, reads the plan and approves it. The agent then calls again and the plan is applied |
+
+The agent cannot approve a plan. Approving takes a Studio sign-in with the role the plan needs, and no MCP token reaches the approve step. The page shows the operations, the SQL, the hook and function source differences and the risks, and what you approve is the exact plan: a plan that has changed since is not approved. A record that tells the agent to drop a table can at most make a plan that you then read.
+
+The agent applies an approved plan by calling the same tool again: with the plan id for the schema and function tools, and with the same arguments for the site tools. Between those, the control plane checks everything again: your membership and role, that the connection still holds this level, and that the environment is still where the plan found it. If it has moved, for example a push landed after the plan was made, the apply is refused with `base_moved` and the agent reads what is live and plans again. A plan that was already applied, or that has expired, is refused too.
+
+Every plan, apply, approval and rollback is written to your organisation's audit log before the call answers. If the entry cannot be written, the change is not made.
+
+#### Destructive changes and rolling back a migration
+
+A schema change that drops or rewrites data, such as removing a table or a column, is refused when it is planned. The agent may set `allow_destructive` only when you asked for the change. The plan then marks those operations destructive. `preview` and `staging` apply it when the agent calls `apply_schema_plan`. For `production` the approval page shows the destructive operations on their own, and to approve you type the name the page shows. Without it the approval is refused.
+
+`rollback_schema` rolls back the environment's latest applied migration with the engine's own rollback. That drops what the migration created, with its rows, so the agent sets `allow_destructive` only when you asked for it. `preview` and `staging` roll back at once. On `production` the call answers `approval_required`, the approval page shows the migration's rollback SQL, and the agent calls again with the plan once you have approved it. It is refused when a newer migration was applied after the plan was made. A rollback leaves hook handlers as they are, as the CLI's rollback does.
+
+A rollback is refused with `data_not_restorable` when it would not bring back the data the migration removed. The agent is told to say so and, if you still want the change undone, to plan a new change that goes forward. A migration that came from a metadata-only push has no rollback SQL and is refused with `no_rollback_sql`.
+
+#### Functions
+
+`deploy_functions` sends each function's entry module and other files. Which functions may use the service role key is never taken from the agent. Supatype keeps the last 10 versions of each function in each environment, and removes the oldest when a new one is deployed. `list_function_versions` lists them with their numbers, when and how each was deployed, and which one is live. `get_function_source` reads any of them.
+
+`rollback_functions` names a function and a kept version to put back. It deploys that version's files as a new version, so the history only grows. `preview` and `staging` roll back at once, and `production` waits for your approval as a deploy does. It is refused when the function was deployed after the plan was made.
+
+#### Static sites
+
+An agent can publish a static site without a build step: finished HTML, CSS, JavaScript and images, with content types taken from the file extensions. A deployed site is public to anyone with its address, so the agent is told never to send secrets or anything that is not meant to be seen.
+
+- **Stage.** `stage_site_files` adds files to a draft. With no `draft` it opens one, starting from the files now live (or from nothing with `base` set to `empty`). With the draft id it adds to that draft, so a larger site goes over several calls. It can also take files out of the draft with `remove`, and set `spa` so that a path that matches no file serves `index.html`. A text file is sent as it is, and a binary file such as an image as base64.
+- **Publish.** `publish_site` makes the draft live. `preview` and `staging` go live at once. `production` waits until you have approved exactly these files in Studio, where small text files show what changed, and the agent then calls again with the same draft. A draft that changed after the plan was made needs a new approval.
+- **Roll back.** `rollback_site` goes back to the previous live site, or to the deployment named by `to`. The environment's earlier site is kept for this.
+
+A draft expires an hour after the last call that touched it, and an environment may have at most 3 open drafts at a time.
+
+| Limit | Value |
+| --- | --- |
+| One `stage_site_files` call | 300 files and 4 MiB of content |
+| One file | 3 MiB |
+| One site | 20 MiB and 2,000 files, or your tier's limit if it is lower |
+| File names | Relative paths under the site root, with no `..` and no `.env` files. A file ending `.br` or `.gz` is refused, because it would be served in place of the file without that ending. Send the plain file: the site is compressed for the visitor |
+
+A site over these limits has to be deployed from the CLI, and the agent says so.
+
+#### After an agent has changed something
+
+The CLI checks before it replaces what an agent deployed. When an environment's last schema push came from the MCP and your local schema files or hook handlers differ from it, `supatype push` refuses and changes nothing. `supatype functions deploy` refuses in the same way for a function whose last deploy came from the MCP. Bring the change into your project first:
+
+```sh
+$ supatype pull --deployed --env production
+```
+
+This writes the last pushed schema files, the environment's hook handlers and every function last deployed from the MCP into your project. Without `--env` it reads the environment that `push` would use. If a file it would write already exists with other content, nothing is written and it lists them. Commit or move your changes, or add `--force` to overwrite them. To go ahead without pulling, pass `--force-over-mcp` to `supatype push` or `supatype functions deploy`. That replaces the agent's change.
+
 #### Access tokens for MCP
 
 A client that cannot open a browser, such as a CI job, can use a token instead. In account settings, open Tokens and create a token. Choose **MCP token**, tick the organisations it may use, and choose whether it is read only, as at the approval page. A token lasts at most 90 days. Leave the expiry empty for the full 90.
@@ -5623,7 +5710,7 @@ A client that cannot open a browser, such as a CI job, can use a token instead. 
 $ claude mcp add --transport http supatype https://mcp.supatype.com/mcp --header "Authorization: Bearer spt_your_token"
 ```
 
-An MCP token works at the platform MCP and nowhere else. It is refused by the rest of the Cloud API, and an ordinary API token is refused by the platform MCP. A token in an agent's config cannot be used to manage your account.
+An MCP token works at the platform MCP and nowhere else. It is refused by the rest of the Cloud API, and an ordinary API token is refused by the platform MCP. A token in an agent's config cannot be used to manage your account. A token never holds the schema and code level: an agent that is to change schema, functions or sites has to sign in at the approval page.
 
 #### Limits and usage
 
@@ -5631,6 +5718,7 @@ An MCP token works at the platform MCP and nowhere else. It is refused by the re
 - Each token has a cap on tool calls in flight at once, and so does each project. Both are 8 unless the service is set otherwise. A call over a cap is refused at once, and the agent can retry.
 - There is no rate limit or monthly ceiling at launch.
 - Each call to a project tool counts as one API request for that project's organisation, billed as any API request is. A call to a staging environment counts against its project. A call that is refused before the server has found your project is not counted. The three account tools are not counted.
+- The deploy tools have their own limits. An organisation may make at most 30 deploy plans an hour. An environment takes at most 10 applies an hour, and at most 20 site publishes an hour. A call over a limit is refused with `rate_limited`, and the agent can try again later.
 
 #### Audit
 
@@ -5653,6 +5741,37 @@ A refusal comes back as a tool error that says what to do next. These are the on
 | This project cannot serve requests right now | The project is starting, or is on a server version that does not support the platform MCP yet. Try again shortly |
 | Too many tool calls in flight | Retry shortly |
 | A server fault you cannot fix | Tell the person and try again later |
+
+The deploy tools answer with a code that starts the message, and then what to do next:
+
+| Code | Why, and what to do |
+| --- | --- |
+| `approval_required` | Not a failure. The change to production is planned and stored, and a person has to approve it in Studio. Show them the link, and call again after they say they approved |
+| `deploy_not_granted` | The connection was not given permission to change schema or code. Connect again and choose the level that allows it |
+| `no_deploy_role` | Your role in this project does not allow this. Ask a project admin for access |
+| `destructive_refused` | The change drops or rewrites data and `allow_destructive` was not set, or the environment changed after the plan was made so that it now does. Plan again with `allow_destructive` only if you asked for the change |
+| `data_not_restorable` | Rolling the migration back would not bring back the data it removed. Fix it forward with a new plan if you want the change undone |
+| `nothing_to_roll_back` | The environment has no applied migration to roll back. `list_migrations` shows its history |
+| `no_rollback_sql` | The migration came from a metadata-only push and has no rollback SQL. Fix it forward, or use the CLI |
+| `engine_too_old` | The schema engine in use cannot yet check what it changes, so a change that drops or rewrites data, or a rollback, cannot be made here |
+| `plan_is_rollback`, `plan_not_rollback` | The plan is a rollback and was sent to `apply_schema_plan`, or it is a schema change and was sent to `rollback_schema`. Use the other tool |
+| `config_refused` | The change touches `supatype.config.ts`, which cannot be changed here. Push it from the CLI |
+| `compile_failed`, `hooks_refused` | The schema did not compile, or a hook handler was refused. The message names the files and lines. Fix them and plan again |
+| `compile_busy` | A compile is already running for this project. Wait a minute and plan again |
+| `base_moved` | The environment changed since the plan was made. Read what is live again, rebuild the change on it and plan again |
+| `plan_applied`, `plan_expired` | The plan was applied already, or has expired after its 30 minutes. `get_deploy_plan` shows it. Plan again |
+| `rate_limited` | Too many plans or applies in the last hour. Wait before trying again |
+| `audit_unavailable` | The change could not be recorded, so it was not made. Try again shortly |
+| `too_large` | The call was too large. Send fewer files in one call |
+| `validation_error`, `invalid_path` | A file, path or argument was refused as sent. Paths must be relative, under the site root, with no `..` and no `.env` files |
+| `not_found` | No such project, environment, plan, draft or deployment. Check the project with `list_projects`, the environment and the id |
+| `draft_expired`, `not_a_draft` | The draft expired, or it is not an open draft because it was published already. Stage the files again for a new draft |
+| `draft_changed` | The draft changed after the plan was made. Call `publish_site` again to make a new plan, and approve it again if it is for production |
+| `too_many_drafts` | The environment already has 3 open drafts. Publish one, or add to one with its draft id |
+| `precompressed_refused`, `precompressed_sibling` | A `.br` or `.gz` file cannot be sent, or a file you changed has one beside it that visitors would be sent instead. Send the plain file, and remove the compressed one from the draft |
+| `site_file_too_large`, `site_too_large`, `site_too_many_files` | A file is over 3 MiB, or the site is over 20 MiB or 2,000 files or your tier's limit. Deploy the site from the CLI |
+| `already_live`, `not_finalized`, `no_previous`, `not_publishable` | The deployment is already live, never went live, there is no earlier site to go back to, or it cannot be used as it is now. Stage the files again if you need a new one |
+| `blobs_missing`, `retry`, `pointer_not_pushed` | A stored file was cleaned up, or the new site is recorded but not serving yet. Stage the files again, or call again with the same arguments |
 
 If the token is bad, expired or revoked, the server answers 401 instead, and the client asks you to sign in again.
 
