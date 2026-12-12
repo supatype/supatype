@@ -510,6 +510,7 @@ describe("hooks deploy route", () => {
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: { tidy: { function: "ghost", timeout: 10000, every: 900 } } })
     assert.equal(res.status, 400)
     assert.match(JSON.stringify(res.json), /ghost/)
+    assert.match(JSON.stringify(res.json), /supatype functions deploy ghost/)
     assert.deepEqual(tree(tmp), before)
   })
 

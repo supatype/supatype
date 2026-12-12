@@ -96,5 +96,5 @@ export function validateScheduleFunctions(config: ScheduleConfigInput, functions
   const missing = new Set(scheduleFunctionNames(config).filter((name) => !exists(name)))
   return Object.entries(config.schedules ?? {})
     .filter(([, job]) => missing.has(job.function))
-    .map(([name, job]) => `  schedules.${name} → "${job.function}" (no ${where}/${job.function}/index.ts)`)
+    .map(([name, job]) => `  schedules.${name} → "${job.function}" (no ${where}/${job.function}/index.ts): add it, then run \`supatype functions deploy ${job.function}\``)
 }

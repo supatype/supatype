@@ -136,8 +136,8 @@ describe("validateScheduleFunctions", () => {
       cwd,
     )
     expect(lines).toEqual([
-      '  schedules.b → "gone" (no functions/gone/index.ts)',
-      '  schedules.c → "empty" (no functions/empty/index.ts)',
+      '  schedules.b → "gone" (no functions/gone/index.ts): add it, then run `supatype functions deploy gone`',
+      '  schedules.c → "empty" (no functions/empty/index.ts): add it, then run `supatype functions deploy empty`',
     ])
   })
 

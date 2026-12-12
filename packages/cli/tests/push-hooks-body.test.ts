@@ -110,7 +110,7 @@ describe("the push preflight for timed jobs", () => {
   it("stops a job whose function is not in the functions folder, naming where it looked", () => {
     expect(preflight(project("none"))).toEqual([
       "A timed job in `schedules` calls a function that does not exist.",
-      '  schedules.nightly → "nightly-report" (no functions/nightly-report/index.ts)',
+      '  schedules.nightly → "nightly-report" (no functions/nightly-report/index.ts): add it, then run `supatype functions deploy nightly-report`',
     ])
   })
 

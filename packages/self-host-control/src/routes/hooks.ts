@@ -112,6 +112,12 @@ function unresolvedSchedules(schedules: ScheduleMap | undefined): string[] {
   return [...new Set(called.filter((name) => !served(name)))].sort()
 }
 
+/** The refusal for timed jobs whose function is not deployed: it names the exact command for each. */
+function notServedMessage(names: readonly string[]): string {
+  const commands = names.map((name) => `\`supatype functions deploy ${name}\``).join(", ")
+  return `The schedules call functions this stack does not serve: ${names.join(", ")}. Deploy each first: ${commands}`
+}
+
 /** The functions the maps call that were not uploaded, so a map never names a missing handler. */
 function unresolved(names: ReadonlySet<string>, maps: ReadonlyArray<HookMap | undefined>): string[] {
   const missing = new Set<string>()
@@ -275,7 +281,7 @@ export function registerHookRoutes(routes: Array<{ method: string; pattern: RegE
     const missing = unresolved(known, [maps.hooks, maps.validators])
     if (missing.length > 0) throw badRequest(`The maps name functions that were not uploaded: ${missing.join(", ")}`)
     const notServed = unresolvedSchedules(maps.schedules)
-    if (notServed.length > 0) throw badRequest(`The schedules call functions this stack does not serve: ${notServed.join(", ")}. Deploy them with \`supatype functions deploy\``)
+    if (notServed.length > 0) throw badRequest(notServedMessage(notServed))
     const manifest = readManifest()
     const changed = applyManifestMaps(manifest, maps)
     // Checked now, so a manifest that is a link fails the deploy before any handler is written.
