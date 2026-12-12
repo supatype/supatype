@@ -19,8 +19,9 @@ import { defaultQueryCache, type QueryCache } from "./query-cache.js"
 import { StorageClient } from "./storage.js"
 import { RealtimeClient } from "./realtime.js"
 import type { RealtimePayload } from "./realtime.js"
+import { NestedClient, type NestedTable } from "./nested.js"
 import { subscribeToTable, type TableSubscribeOptions, type TableSubscription } from "./table-subscription.js"
-import { PostgrestError, SupatypeError, transportFailure } from "./errors.js"
+import { PostgrestError, SupatypeError, transportFailure, versionConflictFrom } from "./errors.js"
 import { createRetryFetch } from "./retry.js"
 import { isJsonObject, isString, readJsonObject, refusalText } from "./json.js"
 import { jwtRole } from "./jwt.js"
@@ -68,6 +69,7 @@ export type {
   SupatypeModels,
   SupatypeBuckets,
   SupatypeChannels,
+  SupatypeChildren,
   DeclaredTopic,
   DeclaredTopics,
   ChannelName,
@@ -126,6 +128,23 @@ export type { ChannelActionRefusal, ChannelActionRefusalCode } from "./realtime-
 export type { TableSubscribeOptions, TableSubscription } from "./table-subscription.js"
 export * from "./errors.js"
 export { MissingClientValuesError, type ClientValue } from "./setup-fault.js"
+export { childRowAt, NestedClient, NestedWriteError } from "./nested.js"
+export type {
+  ChildChanges,
+  ChildEntry,
+  ChildInsert,
+  ChildKey,
+  ChildRowRef,
+  ChildUpdate,
+  NestedChildren,
+  NestedCreate,
+  NestedRelationResult,
+  NestedResponse,
+  NestedResult,
+  NestedTable,
+  NestedUpdate,
+} from "./nested.js"
+export type { VersionBump, VersionOptions } from "./version-options.js"
 export { publicEnv } from "./public-env.js"
 
 // Called by the generated `supatype/generated/client.ts`, which is how a project tells the client which
@@ -665,6 +684,20 @@ export interface SupatypeClient<TDatabase extends AnyDatabase = AugmentedDatabas
     table: TTable,
   ): TableClient<TDatabase["public"]["Tables"][TTable], TDatabase["public"]["Tables"], TTable>
   global<TRow extends Record<string, unknown> = Record<string, unknown>>(name: string): GlobalClient<TRow>
+  /**
+   * Write one row and its child rows in one transaction, as the signed-in user.
+   *
+   * ```typescript
+   * await supatype.nested("interface").create({
+   *   record: { name: "Order" },
+   *   children: { fields: { create: [{ name: "id", type: "uuid" }] } },
+   * })
+   * ```
+   *
+   * The relations are the model's `children` in the schema; child row types come from the generated
+   * `SupatypeChildren`. Needs a signed-in user: the route refuses an anon or service key.
+   */
+  nested<TTable extends NestedTable>(table: TTable): NestedClient<TTable>
   auth: AuthClient
   storage: StorageClient
   realtime: RealtimeClient
@@ -899,6 +932,10 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
       }
     },
 
+    nested<TTable extends NestedTable>(table: TTable): NestedClient<TTable> {
+      return new NestedClient<TTable>({ baseUrl: address, getHeaders: getAuthHeaders, onUnauthorized, send: doFetch }, table)
+    },
+
     auth,
     storage,
     realtime,
@@ -953,6 +990,9 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
 
       if (!res.ok) {
         const body = await readJsonObject(res)
+        // A stale save is its own error, so a caller tests for it rather than for a code.
+        const conflict = versionConflictFrom(body, res.status)
+        if (conflict !== null) return { data: null, error: conflict }
         // A PostgrestError is one of the family: its own fields are the result's, hint and details
         // only when the server gave them.
         const error = PostgrestError.fromResponse(

@@ -19,6 +19,7 @@ import {
   type Guard,
 } from "@supatype/shared"
 import { objectAt } from "./ast-read.js"
+import { childrenLines } from "./augmentation-children.js"
 import type { ChannelParamAst, ChannelParamKind, ExtractedChannelAst } from "./schema-ast-v2.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { keepsDrafts } from "./model-versioning.js"
@@ -115,6 +116,7 @@ export function generateClientAugmentation(ast: unknown): string {
     ...models.flatMap((model) => modelLines(model, models)),
     ...junctions.flatMap(junctionLines),
     "  }",
+    ...childrenLines(ast),
     ...channelLines(ast),
     "}",
     "",
@@ -510,7 +512,7 @@ const NUMERIC_ELEMENT_TYPES = new Set([
   "double precision", "float8", "real", "float4",
 ])
 
-function quoteKey(key: string): string {
+export function quoteKey(key: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key)
 }
 
