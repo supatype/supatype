@@ -17,6 +17,10 @@
     "./bindings": {
       "types": "./dist/bindings.d.ts",
       "import": "./dist/bindings.js"
+    },
+    "./integrations": {
+      "types": "./dist/integrations.d.ts",
+      "import": "./dist/integrations.js"
     }
   },
   "scripts": {
