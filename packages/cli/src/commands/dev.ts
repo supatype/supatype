@@ -613,9 +613,9 @@ export function registerDev(program: Command): void {
       await runSchemaPush(schemaPush).catch(reportUnlessStopping(reportDevPushFailure))
       await haltIfStopping()
 
-      const { ensureFirstAdminUser } = await import("./admin.js")
+      const { ensureFirstAdminOrWarn, ensureFirstAdminUser } = await import("./admin.js")
       await showDevStep("Checking for an admin user")
-      await ensureFirstAdminUser(dbURL, { cwd })
+      await ensureFirstAdminOrWarn(() => ensureFirstAdminUser(dbURL, { cwd }))
 
       // ── 10. Spawn supatype-server ─────────────────────────────────────────
 

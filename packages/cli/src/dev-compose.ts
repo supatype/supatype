@@ -119,7 +119,7 @@ import { withAdminRoles } from "./studio-admin-roles.js"
 import { fetchAdminDocumentOrWarn, warnModelDetailsNotUpdated } from "./admin-document.js"
 import { provisionBucketsFromAst, unprovisionedBuckets, warnBucketsLeft } from "./storage-provision.js"
 import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
-import { ensureFirstAdminUserForProject } from "./commands/admin.js"
+import { ensureFirstAdminOrWarn, ensureFirstAdminUserForProject } from "./commands/admin.js"
 import { demoDataHint, publishDevReady } from "./dev-ready-panel.js"
 import { pushInitialSchema, settleInitialPush, type InitialPushOutcome, type InitialPushSteps } from "./dev-initial-push.js"
 import { offerAdoption, targetAdoptionSteps, type AdoptionSteps } from "./adopt-walkthrough.js"
@@ -1955,9 +1955,9 @@ export async function runDevCompose(cwd: string, config: SupatypeProjectConfig, 
   await waitStorageApiReady(kongPort, serviceRoleKey, 90)
 
   await showDevStep("Checking for an admin user")
-  await ensureFirstAdminUserForProject(cwd, config, {
-    compose: { project, composePath: paths.composePath },
-  })
+  await ensureFirstAdminOrWarn(() =>
+    ensureFirstAdminUserForProject(cwd, config, { compose: { project, composePath: paths.composePath } }),
+  )
 
   writeLocalEnvironment(cwd, {
     target: "local",
