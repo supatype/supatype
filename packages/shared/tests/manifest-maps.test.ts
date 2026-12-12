@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ErasureMap, IntegrationMap, SourceMap } from "@supatype/types"
-import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isTableMap, unflattenHookSource, type HookDeployBody, type ManifestMcpApp, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
+import { applyManifestMaps, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isMcpAppMap, isModelMap, isScheduleMap, isTableMap, unflattenHookSource, type HookDeployBody, type ManifestMcpApp, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -185,6 +185,33 @@ describe("the mcp_app map", () => {
     expect(manifest["mcp_app"]).toEqual(app)
     expect(applyManifestMaps(manifest, { mcp_app: {} })).toBe(true)
     expect("mcp_app" in manifest).toBe(false)
+  })
+})
+
+describe("the schedules map", () => {
+  const nightly = { function: "nightly", timeout: 10000, cron: "0 3 * * *" }
+  const poll = { function: "poll", timeout: 10000, every: 900 }
+
+  it("takes an entry with exactly one of every and cron", () => {
+    expect(isScheduleMap({ nightly, poll })).toBe(true)
+    expect(isScheduleMap({ both: { ...poll, cron: "* * * * *" } })).toBe(false)
+    expect(isScheduleMap({ neither: { function: "poll", timeout: 10000 } })).toBe(false)
+  })
+
+  it("refuses an entry with a missing function or timeout, or a field of the wrong type", () => {
+    expect(isScheduleMap({ poll: { timeout: 10000, every: 900 } })).toBe(false)
+    expect(isScheduleMap({ poll: { function: "poll", every: 900 } })).toBe(false)
+    expect(isScheduleMap({ poll: { ...poll, every: "15m" } })).toBe(false)
+    expect(isScheduleMap({ nightly: { ...nightly, cron: 3 } })).toBe(false)
+  })
+
+  it("is carried by the hook deploy body, and applied and removed like the other maps", () => {
+    expect(isHookDeployBody({ handlers: [], schedules: { nightly, poll } })).toBe(true)
+    const manifest: Record<string, unknown> = {}
+    expect(applyManifestMaps(manifest, { schedules: { nightly, poll } })).toBe(true)
+    expect(manifest["schedules"]).toEqual({ nightly, poll })
+    expect(applyManifestMaps(manifest, { schedules: {} })).toBe(true)
+    expect("schedules" in manifest).toBe(false)
   })
 })
 

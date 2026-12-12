@@ -15,6 +15,7 @@ import { manifestModels } from "./model-summary.js"
 import { manifestMcpApp } from "./mcp-app-manifest.js"
 import { manifestSources } from "./model-source.js"
 import type { ManifestConfigInput } from "./mcp-app-settings.js"
+import { manifestSchedules } from "./schedules-manifest.js"
 
 export interface DeclaredHook {
   model: string
@@ -100,6 +101,7 @@ function timeoutOf(entry: FunctionEntry): number {
  * released server reads every key of a `hooks` table entry as an event. `models` summarises every
  * model for the project MCP service (model-summary.ts). `mcp_app` is what the app MCP exposes, from
  * the config's `mcp.app` and the models' `mcp` blocks, and is empty (so the key is removed) when off.
+ * `schedules` is the config's timed jobs, empty (so the key is removed) when it has none.
  */
 export function manifestMaps(ast: unknown, config: ManifestConfigInput): ManifestMaps {
   return {
@@ -111,6 +113,7 @@ export function manifestMaps(ast: unknown, config: ManifestConfigInput): Manifes
     mcp_app: manifestMcpApp(ast, config),
     sources: manifestSources(ast),
     erasure: manifestErasure(ast),
+    schedules: manifestSchedules(config),
   }
 }
 
@@ -186,6 +189,7 @@ export interface HookDeployMaps {
   tables: ManifestMaps["tables"]
   models: ManifestMaps["models"]
   mcp_app: ManifestMaps["mcp_app"]
+  schedules: ManifestMaps["schedules"]
 }
 
 /** The deploy body's maps for `ast`; `config` supplies `mcp.app`, absent means the app MCP is off. */
@@ -198,6 +202,7 @@ export function hookDeployMaps(ast: unknown, config: ManifestConfigInput = {}): 
     tables: maps.tables,
     models: maps.models,
     mcp_app: maps.mcp_app,
+    schedules: maps.schedules,
   }
 }
 
