@@ -78,6 +78,8 @@ export interface ModelFieldDetails {
   readonly widget: ModelFieldWidget
   readonly required: boolean
   readonly readOnly: boolean
+  /** True when the value is fixed once the record exists: a form draws it read only on edit. Left out otherwise. */
+  readonly immutable?: boolean
   readonly localized: boolean
   readonly showInList: boolean
   readonly filterable: boolean
@@ -284,6 +286,7 @@ function readField(raw: unknown): ModelFieldDetails | undefined {
     widget,
     required: raw["required"] === true,
     readOnly: raw["readOnly"] === true,
+    ...(raw["immutable"] === true && { immutable: true }),
     localized: raw["localized"] === true,
     showInList: raw["showInList"] === true,
     filterable: raw["filterable"] === true,

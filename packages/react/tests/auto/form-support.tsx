@@ -43,6 +43,8 @@ export interface Write {
   query: string
   body: unknown
   prefer: string | null
+  /** The `Supatype-Expected-Version` header, or null. */
+  expected: string | null
 }
 
 export interface PostsServer {
@@ -77,7 +79,7 @@ export function postsServer({ rows = [], onWrite = () => null, rules = [] }: Pos
   const table: Answer = ({ url, method }, init) => {
     if (!url.pathname.endsWith("/posts") && !url.pathname.endsWith("/places")) return null
     if (method === "GET") return Response.json(rows)
-    const write = { method, query: decodeURIComponent(url.search), body: bodyOf(init), prefer: new Headers(init?.headers).get("Prefer") }
+    const write = { method, query: decodeURIComponent(url.search), body: bodyOf(init), prefer: new Headers(init?.headers).get("Prefer"), expected: new Headers(init?.headers).get("Supatype-Expected-Version") }
     writes.push(write)
     return onWrite(write) ?? accepted(write, rows[0] ?? {})
   }

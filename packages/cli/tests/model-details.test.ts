@@ -47,7 +47,7 @@ const MODEL_KEYS = [
   "singleton", "primaryKeyTyped", "fields",
 ]
 const FIELD_KEYS = [
-  "name", "label", "widget", "required", "readOnly", "localized", "showInList", "filterable", "sortable",
+  "name", "label", "widget", "required", "readOnly", "immutable", "localized", "showInList", "filterable", "sortable",
   "options", "validation",
 ]
 const OPTION_KEYS = [
@@ -330,6 +330,16 @@ describe("untrusted input", () => {
     const post = POST
     expect(modelDetailsDocument({ version: 1, models: [{ ...post, fields: "x" }] }).models).toEqual([])
     expect(modelDetailsDocument({ version: 1, models: [{ ...post, fields: [null] }] }).models[0]?.fields).toEqual([])
+  })
+
+  it("carries a field the engine marks immutable, and no key for one that is not", () => {
+    const fields = [
+      { name: "a", label: "A", widget: "text", immutable: true },
+      { name: "b", label: "B", widget: "text", immutable: 1 },
+    ]
+    const out = modelDetailsDocument({ version: 1, models: [{ ...POST, fields }] }).models[0]
+    expect(out?.fields[0]).toMatchObject({ name: "a", immutable: true })
+    expect(out?.fields[1]).not.toHaveProperty("immutable")
   })
 
   it("drops a list, flag, sort, option or bound of the wrong type and keeps the field", () => {

@@ -10,6 +10,7 @@ import type { ChildCheck } from "./child-rows.js"
 import { formValuesOf, keyFilter, unsetSwitches, type FormMode, type FormValues } from "./record-shape.js"
 import { notSaved, saveRecord, type SaveFailure, type SaveInput, type SaveResult, type SaveSuccess, type ValidateRecord, type WriteNested } from "./save-record.js"
 import { useChildRows } from "./use-child-rows.js"
+import { useCurrentVersion, type CurrentVersion } from "./use-current-version.js"
 import { useNestedWrite } from "./use-nested-write.js"
 import { NO_VERSION_CHOICE, versionOptionsOf, type VersionChoice } from "./version-choice.js"
 import { recordKeyOf, useAdopted, useLoadedRecord, type Held, type Loaded, type RecordSource, type RecordStatus } from "./use-loaded-record.js"
@@ -114,6 +115,7 @@ interface Snapshot extends Pick<SaveInput, "insert" | "update"> {
   childRows: ChildRows
   nested: WriteNested
   version: VersionChoice
+  currentVersion: CurrentVersion
 }
 
 /** What a save sent: the values, and the child rows as they were checked. */
@@ -158,6 +160,7 @@ function useSettle(setProblems: (update: (now: Problems) => Problems) => void, l
     settleChildren(result, started, sent)
     if (!result.ok || !result.sent) return
     setVersion(NO_VERSION_CHOICE)
+    started.currentVersion.refresh()
     started.typed.forget(sent.edits)
     // The stored record is read again by the read already mounted: a write through `useMutation` tells
     // every read of the table. When that read is refused the record on screen stays as it was, and the
@@ -176,14 +179,15 @@ function report(result: SaveResult, options: RecordFormOptions): void {
   else tell("onFailure", options.onFailure, result.failure)
 }
 
-function write(started: Snapshot, sent: Sent): Promise<SaveResult> {
+async function write(started: Snapshot, sent: Sent): Promise<SaveResult> {
   const { model, loaded, options } = started
+  const expected = options.expectedVersion ?? (await started.currentVersion.read())
   const filter = (loaded.row === undefined ? undefined : keyFilter(model, loaded.row)) ?? loaded.filter
   return saveRecord({
     model, mode: loaded.mode, values: sent.values, toWrite: sent.toWrite, filter, insert: started.insert, update: started.update,
     validate: options.validate, returnRecord: options.returnRecord,
     children: sent.children, nested: started.nested, // A parent that keeps no versions refuses the three settings (400 not_versioned), so none is sent.
-    version: model.versions === undefined ? undefined : versionOptionsOf(started.version, options.expectedVersion),
+    version: model.versions === undefined ? undefined : versionOptionsOf(started.version, expected),
   })
 }
 
@@ -268,7 +272,8 @@ export function useRecordForm(table: string, options: RecordFormOptions = {}): R
   const [version, setVersionState] = useState<VersionChoice>(NO_VERSION_CHOICE)
   const setVersion = useCallback((choice: Partial<VersionChoice>) => { setVersionState((now) => ({ ...now, ...choice })) }, [])
   const resetVersion = useCallback((choice: VersionChoice) => { setVersionState(choice) }, [])
-  const latest = useLatest<Snapshot>({ model, loaded, typed, options, insert, update, childRows, nested, version })
+  const currentVersion = useCurrentVersion(model, loaded, options.expectedVersion === undefined)
+  const latest = useLatest<Snapshot>({ model, loaded, typed, options, insert, update, childRows, nested, version, currentVersion })
   const { save, handleSubmit, saving } = useSaving(latest, useSettle(problems.set, latest, adopt, resetVersion))
   const recordKey = useMemo(() => (loaded.row === undefined ? "new" : JSON.stringify(keyFilter(model, loaded.row)) ?? loaded.key), [model, loaded.row, loaded.key])
   const { errors, message, setValue, setError, setMessage } = problems

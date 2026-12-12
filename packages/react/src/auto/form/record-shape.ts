@@ -87,11 +87,11 @@ function isKeyField(model: ModelDetails, field: ModelFieldDetails): boolean {
 }
 
 /**
- * Whether a person may not change the field now: it cannot be written, or it is part of the key,
+ * Whether a person may not change the field now: it cannot be written, it is immutable and the record exists, or it is part of the key,
  * which a person types on create only when the model says so and nobody changes afterwards.
  */
 export function isLocked(model: ModelDetails, field: ModelFieldDetails, mode: FormMode): boolean {
-  if (cannotWrite(field)) return true
+  if (cannotWrite(field) || (mode === "edit" && field.immutable === true)) return true
   return isKeyField(model, field) && (mode === "edit" || !model.primaryKeyTyped)
 }
 

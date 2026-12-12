@@ -183,6 +183,7 @@ function cutField(raw: unknown): ModelFieldDetails | undefined {
     widget: widgetOf(widget),
     required: raw["required"] === true,
     readOnly: raw["readOnly"] === true,
+    ...(raw["immutable"] === true && { immutable: true }),
     localized: raw["localized"] === true,
     showInList: raw["showInList"] === true,
     filterable: raw["filterable"] === true,

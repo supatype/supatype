@@ -72,6 +72,18 @@ describe("readModelDetails on a good document", () => {
     expect(lookup.model("tags") !== undefined && "children" in (lookup.model("tags") ?? {})).toBe(false)
   })
 
+  it("carries a field the model marks immutable, and leaves the key out for any other", () => {
+    const fields = [
+      { name: "a", label: "A", widget: "text", immutable: true },
+      { name: "b", label: "B", widget: "text", immutable: false },
+      { name: "c", label: "C", widget: "text", immutable: "yes" },
+      { name: "d", label: "D", widget: "text" },
+    ]
+    const lookup = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], fields }] })
+    expect(lookup.field("posts", "a")?.immutable).toBe(true)
+    for (const name of ["b", "c", "d"]) expect(lookup.field("posts", name) !== undefined && "immutable" in (lookup.field("posts", name) ?? {})).toBe(false)
+  })
+
   it("reads the kind of a child, and takes one with none as a has-many, as documents written before has-one children are", () => {
     const children = [
       { field: "tags", kind: "hasMany", ops: ["create"], max: 20 },
