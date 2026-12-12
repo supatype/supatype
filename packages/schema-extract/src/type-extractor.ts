@@ -9,6 +9,7 @@ import { resolveRelationColumns } from "./relation-columns.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
 import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelMcp } from "./model-mcp.js"
 import { assertMcpChildrenAreServable } from "./model-mcp-children.js"
+import { assertSourceShape } from "./model-source.js"
 import {
   buildMcpTools,
   generatedToolNames,
@@ -206,6 +207,7 @@ export function extractSchemaAstFromSources(
         searchFields,
         cache,
         mcp,
+        source,
       } =
         parseModelMeta(
         metaArg,
@@ -230,6 +232,7 @@ export function extractSchemaAstFromSources(
           searchFields,
           cache,
           mcp,
+          source,
         ),
       )
     }
@@ -2362,6 +2365,7 @@ function parseModelMeta(
   searchFields: string[]
   cache: ParsedModelCache | undefined
   mcp: ModelMcpAst | undefined
+  source: Record<string, unknown> | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
   const singleton = literal.singleton === true
@@ -2412,6 +2416,7 @@ function parseModelMeta(
     // and the caller cannot destructure it. emitModel is what decides whether it reaches the AST.
     cache,
     mcp,
+    source: parseModelSource(metaArg, modelName),
   }
 }
 
@@ -4247,6 +4252,63 @@ function parseModelMcp(metaArg: ts.TypeNode | undefined): ParsedModelMcp | undef
     parsed = mergeMcpParts(parsed, readMcpMember(key, member.type))
   }
   return parsed
+}
+
+// ─── source declaration (generic integrations, build contract 1.2) ──────────
+
+/** A type that is not a literal, with the key it sits under, which is what the author needs to find it. */
+function unreadableSourceKey(model: string, path: string): Error {
+  return new Error(
+    `Model "${model}": \`${path}\` cannot be read. A \`source\` is read as written, so every value in it must be a ` +
+      `string, number or boolean literal, a tuple of them, or an object of them; a type name or an expression is not read.`,
+  )
+}
+
+/** One scalar literal type as its value, or undefined when the node is not one. */
+function scalarLiteralOf(node: ts.TypeNode): string | number | boolean | undefined {
+  const text = literalStringType(node)
+  if (text !== null) return text
+  const number = numberLiteralType(node)
+  if (number !== null) return number
+  if (isBooleanLiteralType(node, true)) return true
+  return isBooleanLiteralType(node, false) ? false : undefined
+}
+
+/** The object a type literal writes, each member read under its own path. */
+function sourceObjectOf(node: ts.TypeLiteralNode, path: string, model: string): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const member of node.members) {
+    const key = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    if (key === null || !ts.isPropertySignature(member) || !member.type) throw unreadableSourceKey(model, path)
+    out[key] = sourceValueOf(member.type, `${path}.${key}`, model)
+  }
+  return out
+}
+
+/** A literal type as the JSON value it writes. Anything else throws, naming `path`. */
+function sourceValueOf(node: ts.TypeNode, path: string, model: string): unknown {
+  if (ts.isParenthesizedTypeNode(node)) return sourceValueOf(node.type, path, model)
+  if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword) return sourceValueOf(node.type, path, model)
+  if (ts.isTupleTypeNode(node)) {
+    return node.elements.map((el, at) => sourceValueOf(ts.isNamedTupleMember(el) ? el.type : el, `${path}[${at}]`, model))
+  }
+  if (ts.isTypeLiteralNode(node)) return sourceObjectOf(node, path, model)
+  const scalar = scalarLiteralOf(node)
+  if (scalar === undefined) throw unreadableSourceKey(model, path)
+  return scalar
+}
+
+/**
+ * Parse `source: { ... }` off a model's meta argument, as written. A key the reader cannot read, or
+ * one it does not know, fails the push naming the model and the key; it is never skipped (decision 3).
+ * Absent when the model has no block.
+ */
+function parseModelSource(metaArg: ts.TypeNode | undefined, model: string): Record<string, unknown> | undefined {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return undefined
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "source")
+  if (!prop || !ts.isPropertySignature(prop)) return undefined
+  if (!prop.type) throw unreadableSourceKey(model, "source")
+  return assertSourceShape(sourceValueOf(prop.type, "source", model), model)
 }
 
 // ─── custom MCP tools (app MCP phase 3, spec 4.1) ────────────────────────────

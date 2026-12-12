@@ -12,6 +12,7 @@ import { hookTableColumns } from "./hook-columns.js"
 import { manifestCache } from "./model-cache.js"
 import { manifestModels } from "./model-summary.js"
 import { manifestMcpApp } from "./mcp-app-manifest.js"
+import { manifestSources } from "./model-source.js"
 import type { ManifestConfigInput } from "./mcp-app-settings.js"
 
 export interface DeclaredHook {
@@ -107,6 +108,7 @@ export function manifestMaps(ast: unknown, config: ManifestConfigInput): Manifes
     tables: hookTableColumns(ast),
     models: manifestModels(ast),
     mcp_app: manifestMcpApp(ast, config),
+    sources: manifestSources(ast),
   }
 }
 
