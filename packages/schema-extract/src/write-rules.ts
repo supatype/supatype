@@ -35,7 +35,7 @@ function sourceRelation(model: Meta, field: string, source: string): Meta {
   return found
 }
 
-/** The relation of the same name on the model `source` points at: the column a child copies from its parent. */
+/** The relation of the same name on the model `source` points at: the column a child copies from its parent, which must never change. */
 function parentRelation(models: readonly Meta[], model: Meta, field: Meta, name: string, source: string): void {
   const via = targetOf(sourceRelation(model, name, source))
   const parent = models.find((candidate) => modelNameOf(candidate) === via)
@@ -46,6 +46,12 @@ function parentRelation(models: readonly Meta[], model: Meta, field: Meta, name:
   }
   if (targetOf(counterpart) !== targetOf(field)) {
     throw new Error(`${where} '${via}.${name}' points at '${targetOf(counterpart)}', not '${targetOf(field)}'. Both must point at the same model.`)
+  }
+  // A copy holds only while the parent keeps the value: a parent moved later would leave its rows behind, in another tenant.
+  if (objectAt(counterpart, "annotations", "db")?.["immutable"] !== true) {
+    throw new Error(
+      `${where} '${via}.${name}' is not immutable: a '${via}' moved after its rows copied it would leave them behind. Mark '${name}' on '${via}' \`Immutable\`.`,
+    )
   }
 }
 

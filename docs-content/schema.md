@@ -327,7 +327,7 @@ export type InterfaceField = Model<{
 }>
 ```
 
-`inheritFrom` names another `RelatedTo` of the same model, and the model that relation points at must have a `RelatedTo` of the same name to the same target. `Immutable` goes on the column or on the `RelatedTo` that holds the link, never on a `HasMany`, `HasOne` or `ManyToMany` field or on a generated column. A key that is also a relation needs a target with a one-field key. The link is read as the person writing, so a link to a row that does not exist, or that the writer cannot read, is refused with SQLSTATE `42501` and the code `parent_not_visible` (naming the link column), not with a foreign key error. A save of a versioned record the writer cannot read is refused `record_not_visible`. Test for these, and for `immutable_column` and `inherit_mismatch`, with `isWriteRuleRefusal(error)` in the client.
+`inheritFrom` names another `RelatedTo` of the same model, and the model that relation points at must have a `RelatedTo` of the same name to the same target, marked `Immutable`. Otherwise a parent moved later would leave the rows that copied it behind. `Immutable` goes on the column or on the `RelatedTo` that holds the link, never on a `HasMany`, `HasOne` or `ManyToMany` field or on a generated column. A key that is also a relation needs a target with a one-field key. The link is read as the person writing, so a link to a row that does not exist, or that the writer cannot read, is refused with SQLSTATE `42501` and the code `parent_not_visible` (naming the link column), not with a foreign key error. A save of a versioned record the writer cannot read is refused `record_not_visible`. Test for these, and for `immutable_column` and `inherit_mismatch`, with `isWriteRuleRefusal(error)` in the client.
 
 <h2 id="drafts">Drafts and versions</h2>
 
@@ -414,7 +414,7 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 | Policies, grants, labels or row level security were changed outside Supatype | `--overwrite-drift` puts Supatype's back. To keep the hand edits, run `supatype doctor --rebaseline --accept-access-drift` |
 | A versioned model has field rules | Remove one of the two |
 | `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), a child whose rule checks a column not copied by `inheritFrom` from an `Immutable` one on the model, or the model keeps drafts. `labels` with drafts | Fix the named model and relation, give both models the same `read` rule, copy the column with `inheritFrom`, or use `drafts: false` |
-| `inheritFrom` names a field that is not a `RelatedTo` of the model, or the parent has no relation of that name to the same model | Name the relation that points at the parent, and add the relation to the parent |
+| `inheritFrom` names a field that is not a `RelatedTo` of the model, the parent has no relation of that name to the same model, or that relation is not `Immutable` | Name the relation that points at the parent, and add the relation to the parent as `Immutable` |
 | `Immutable` is on a `HasMany`, `HasOne`, `ManyToMany` or generated field | Put it on the column, or the `RelatedTo` that holds the link |
 | An `onDelete` key would point at missing users | Delete or fix those rows |
 | An `onDelete` key needs `auth.users` and the database has none | Start the auth server against the database once, or remove `onDelete` |

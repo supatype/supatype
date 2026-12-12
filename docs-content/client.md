@@ -237,7 +237,7 @@ A write that breaks a write rule of the model is refused with SQLSTATE `42501` a
 
 <h3 id="versions-read">Read and restore a record's history</h3>
 
-`supatype.versions(table)` reads the history of a versioned model through its generated version functions, as the signed-in user. On a model with `drafts: false`, anyone who can read the record can read its versions. Restoring is a save, so it needs the record's `update` rule. A version is named by its number or, on a model that labels its versions, its label.
+`supatype.versions(table)` reads the history of a versioned model through its generated version functions, as the signed-in user. On a model with `drafts: false`, anyone who can read the record can read its versions, when every column its `read` rule checks is its key or `Immutable`. If an edit could hand the record to new readers, only whoever made a version, and Studio, can read it. Restoring is a save, so it needs the record's `update` rule. A version is named by its number or, on a model that labels its versions, its label.
 
 ```ts
 const versions = supatype.versions("interface")

@@ -169,6 +169,26 @@ describe("inheritFrom", () => {
     )
   })
 
+  it("is refused when the parent's relation of that name may change", () => {
+    const source = TENANT.replace(
+      "organization: Immutable<RelatedTo<Organization, { required: true }>>",
+      "organization: RelatedTo<Organization, { required: true }>",
+    )
+    expect(() => extract(source)).toThrow(
+      /Model 'InterfaceField': field 'organization' inherits from 'interface', but 'Interface\.organization' is not immutable: a 'Interface' moved after its rows copied it would leave them behind\. Mark 'organization' on 'Interface' `Immutable`\./,
+    )
+  })
+
+  it("takes a parent's relation that is itself inherited, which never changes", () => {
+    const chained = `${TENANT}
+export type Choice = Model<{
+  id: UUID
+  field: RelatedTo<InterfaceField, { required: true }>
+  organization: RelatedTo<Organization, { required: true; inheritFrom: "field" }>
+}>`
+    expect(() => extract(chained)).not.toThrow()
+  })
+
   it("is refused on a HasMany, which has no link to fill", () => {
     expect(() =>
       extract(`export type Doc = Model<{ id: UUID; tags: HasMany<Tag, { inheritFrom: "x" }> }>\nexport type Tag = Model<{ id: UUID; doc: RelatedTo<Doc> }>`),
@@ -323,9 +343,9 @@ export type Note = Model<{ id: UUID; doc: RelatedTo<Doc, { required: true }>; ow
       )
     })
 
-    it("refuses a copy of a column the record may change", () => {
+    it("refuses a copy of a column the record may change, as every inheritFrom does", () => {
       expect(() => extract(OWNED(LINK, COPIED))).toThrow(
-        /whose read rule reads column "owner_id", copied from this model's "owner_id", which is not immutable: a record moved after its rows copied it would hold rows its new readers cannot read\. Mark 'owner' on 'Doc' `Immutable`\. Nothing was applied\./,
+        /Model 'Note': field 'owner' inherits from 'doc', but 'Doc\.owner' is not immutable/,
       )
     })
   })

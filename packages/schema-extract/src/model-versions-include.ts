@@ -142,11 +142,6 @@ function ownerColumnOf(model: Meta, field: string): string {
 }
 
 /** Whether a field's value is fixed once its row exists: marked so, a `createdBy` stamp, or an inherited link. */
-function isImmutable(meta: Record<string, unknown> | undefined): boolean {
-  const db = objectAt(meta, "annotations", "db")
-  return db?.["immutable"] === true || db?.["stamp"] === "createdBy" || db?.["inheritFrom"] !== undefined
-}
-
 /** The child's column holding the record's key, as the engine finds it: the one the relation names, else the child's only RelatedTo back. */
 function includeLinkOf(model: Meta, relation: string, child: Meta): string | undefined {
   const links = Object.values(objectAt(child, "fields") ?? {})
@@ -183,17 +178,11 @@ function notTheRecords(model: Meta, child: Meta, link: string | undefined, read:
     childColumn = read.column
     parentColumn = read.column
   }
-  const field = copyingField(model, child, link, { child: childColumn, parent: parentColumn })
-  if (field === undefined) {
-    return (
-      `whose read rule reads column "${childColumn}" of each row, which is not copied from this model's "${parentColumn}" by \`inheritFrom\` ` +
-      "on the relation back to it: a version is read by whoever may read the record, so every row it holds must be readable by the same readers"
-    )
-  }
-  if (isImmutable(objectAt(model, "fields", field))) return undefined
+  // A copy holds for good: every inheritFrom needs the parent's field immutable (write-rules.ts).
+  if (copyingField(model, child, link, { child: childColumn, parent: parentColumn }) !== undefined) return undefined
   return (
-    `whose read rule reads column "${childColumn}", copied from this model's "${parentColumn}", which is not immutable: a record moved after its rows ` +
-    `copied it would hold rows its new readers cannot read. Mark '${field}' on '${modelNameOf(model)}' \`Immutable\``
+    `whose read rule reads column "${childColumn}" of each row, which is not copied from this model's "${parentColumn}" by \`inheritFrom\` ` +
+    "on the relation back to it: a version is read by whoever may read the record, so every row it holds must be readable by the same readers"
   )
 }
 
