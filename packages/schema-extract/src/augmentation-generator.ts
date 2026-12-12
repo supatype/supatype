@@ -87,6 +87,15 @@ function fieldServerGenerated(meta: Record<string, unknown>): boolean {
   return objectAt(meta, "annotations", "db")?.["serverGenerated"] === true
 }
 
+/**
+ * Whether a trigger fills the column when an insert leaves it out: a `CreatedBy` or `UpdatedBy`
+ * stamp, or a relation that inherits its link from another one. The caller need not send it.
+ */
+function fieldFilledByTrigger(meta: Record<string, unknown>): boolean {
+  const db = objectAt(meta, "annotations", "db")
+  return typeof db?.["stamp"] === "string" || typeof db?.["inheritFrom"] === "string"
+}
+
 export function generateClientAugmentation(ast: unknown): string {
   // In the order the schema declares them. The AST preserves that order, and it is the order
   // the author reads their own schema in.
@@ -330,6 +339,7 @@ function insertColumnOptionalOnInsert(meta: Record<string, unknown>): boolean {
   return (
     meta["default"] !== undefined ||
     fieldServerGenerated(meta) ||
+    fieldFilledByTrigger(meta) ||
     meta["kind"] === "slug" ||
     meta["identity"] !== undefined
   )

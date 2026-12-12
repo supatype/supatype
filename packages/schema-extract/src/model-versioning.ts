@@ -10,7 +10,7 @@
  * needs more than "is `versions` present, and what did it ask for".
  */
 
-import { isJsonObject } from "@supatype/shared"
+import { isJsonObject, type VersionLabels } from "@supatype/shared"
 import { astModels, isNonEmptyObject, objectAt } from "./ast-read.js"
 
 /** Versions kept per record when the model states no retention. */
@@ -22,6 +22,10 @@ export type VersionsOptions = {
   drafts: boolean
   /** Versions kept per record, oldest pruned beyond it. */
   keep: number
+  /** Relation fields whose rows are part of each version. Absent when the version holds the record alone. */
+  include?: string[]
+  /** `"semver"` when each version carries a major, minor and patch number. */
+  labels?: VersionLabels
 }
 
 /** One versioned model, as the callers of this module need it. */
@@ -48,7 +52,13 @@ export function resolveVersionsOptions(raw: unknown): VersionsOptions | undefine
     typeof declared === "number" && Number.isFinite(declared) && declared >= 1
       ? Math.floor(declared)
       : DEFAULT_VERSIONS_KEPT
-  return { drafts: drafts !== false, keep }
+  const include = Array.isArray(raw["include"]) ? raw["include"].filter((name): name is string => typeof name === "string") : []
+  return {
+    drafts: drafts !== false,
+    keep,
+    ...(include.length > 0 && { include }),
+    ...(raw["labels"] === "semver" && { labels: "semver" as const }),
+  }
 }
 
 /**

@@ -138,18 +138,44 @@ function relationIn(parent: Meta, relation: string): Meta | undefined {
   return objectAt(parent, "fields", relation)
 }
 
-function assertIsHasMany(parent: Meta, relation: string): string {
+/** How a `children` relation is declared on the parent: a list of rows, or one detail row. */
+export type ChildKind = "hasMany" | "hasOne"
+
+function isChildKind(cardinality: unknown): cardinality is ChildKind {
+  return cardinality === "hasMany" || cardinality === "hasOne"
+}
+
+/** The kind of a parent's `children` relation, or none when it is not one that can carry children. */
+export function childKindOf(parent: Meta, relation: string): ChildKind | undefined {
+  const cardinality = relationIn(parent, relation)?.["cardinality"]
+  return isChildKind(cardinality) ? cardinality : undefined
+}
+
+function assertIsChildRelation(parent: Meta, relation: string): { target: string; kind: ChildKind } {
   const name = modelNameOf(parent)
   const meta = relationIn(parent, relation)
   if (meta === undefined) {
-    const example = Object.entries(objectAt(parent, "fields") ?? {}).find(([, field]) => objectAt(field)?.["cardinality"] === "hasMany")?.[0]
-    const hint = example === undefined ? "Key it by a HasMany field of the model." : `Key it by a HasMany field such as "${example}".`
+    const example = Object.keys(objectAt(parent, "fields") ?? {}).find((field) => childKindOf(parent, field) !== undefined)
+    const hint = example === undefined ? "Key it by a HasMany or HasOne field of the model." : `Key it by a HasMany or HasOne field such as "${example}".`
     throw new Error(`Model "${name}": \`children\` names "${relation}", which is not a field of the model. ${hint}`)
   }
-  if (meta["kind"] !== "relation" || meta["cardinality"] !== "hasMany" || typeof meta["target"] !== "string") {
-    throw new Error(`Model "${name}": \`children\` names "${relation}", which is not a HasMany relation. Only HasMany children can be written through the parent.`)
+  const kind = childKindOf(parent, relation)
+  if (meta["kind"] !== "relation" || kind === undefined || typeof meta["target"] !== "string") {
+    throw new Error(`Model "${name}": \`children\` names "${relation}", which is not a HasMany or HasOne relation. Only those can be written through the parent.`)
   }
-  return meta["target"]
+  return { target: meta["target"], kind }
+}
+
+/** A has-one child is one row: it is created or updated, never deleted separately, and has nothing to cap. */
+function assertHasOneEntryIsServable(parent: string, relation: string, declared: unknown): void {
+  const { ops, max } = readChild(declared)
+  const where = `Model "${parent}": \`children.${relation}\``
+  if (ops.includes("delete")) {
+    throw new Error(`${where} is a HasOne relation, so its ops are create and update, not delete. A detail row goes with its parent.`)
+  }
+  if (max !== undefined) {
+    throw new Error(`${where.slice(0, -1)}.max\` does not apply to a HasOne relation: it is one row. Drop it.`)
+  }
 }
 
 function pickBackReference(parent: string, relation: string, child: Meta, via: string | undefined): string {
@@ -209,14 +235,26 @@ function assertParentKeepsNoDrafts(parent: Meta): void {
 
 function assertRelationIsServable(models: readonly Meta[], parent: Meta, relation: string, declared: Meta): void {
   const name = modelNameOf(parent)
-  const target = assertIsHasMany(parent, relation)
+  const { target, kind } = assertIsChildRelation(parent, relation)
   const child = models.find((model) => modelNameOf(model) === target)
   if (child === undefined) throw new Error(`Model "${name}": \`children.${relation}\` points at "${target}", which is not a model of the schema.`)
   const { ops, via } = readChild(declared)
+  if (kind === "hasOne") assertHasOneEntryIsServable(name, relation, declared)
   pickBackReference(name, relation, child, via)
   assertChildDeclaresNone(`Model "${name}": \`children.${relation}\``, child)
   assertChildKeepsNoDrafts(name, relation, child)
-  if (mcpOf(parent)?.["children"] === true) assertChildExposes(name, relation, child, ops)
+  if (mcpOf(parent)?.["children"] === true) assertMcpCarries(name, relation, kind, child, ops)
+}
+
+/** The MCP tools carry lists of children; a has-one detail row is written through the nested route only. */
+function assertMcpCarries(parent: string, relation: string, kind: ChildKind, child: Meta, ops: readonly ChildOperation[]): void {
+  if (kind === "hasOne") {
+    throw new Error(
+      `Model "${parent}": \`children.${relation}\` is a HasOne relation, and \`mcp.children\` is true, but the MCP tools carry HasMany relations only. ` +
+        "Drop `mcp.children`, or move the detail row out of `children`.",
+    )
+  }
+  assertChildExposes(parent, relation, child, ops)
 }
 
 /** The cross-model pass: every `children` relation against the child model it writes. Refuses the first that cannot work. */

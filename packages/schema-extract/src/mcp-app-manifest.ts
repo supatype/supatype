@@ -13,7 +13,7 @@ import { columnFieldsOf } from "./engine-columns.js"
 import { mcpAppSettings, type ManifestConfigInput } from "./mcp-app-settings.js"
 import { mcpToolsOf } from "./mcp-tools.js"
 import { toolPrefixOf, type McpOperationName } from "./model-mcp.js"
-import { backReferences, childrenOf, foreignKeyColumns, readChild, referencedColumns } from "./model-mcp-children.js"
+import { backReferences, childKindOf, childrenOf, foreignKeyColumns, readChild, referencedColumns } from "./model-mcp-children.js"
 import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
 import { callerOwnedIds } from "./owner-default.js"
 import { defaultPgTypeForKind } from "./schema-ast-v2.js"
@@ -107,15 +107,17 @@ function childEntry(models: readonly Meta[], parent: Meta, relation: string, dec
   if (child === undefined) return undefined
   const { ops, max, via } = readChild(declared)
   const back = via ?? backReferences(child, String(parent["name"]))[0]
-  if (back === undefined) return undefined
+  const kind = childKindOf(parent, relation)
+  if (back === undefined || kind === undefined) return undefined
   return {
     field: relation,
+    kind,
     table: resolveTableName(child),
     schema,
     foreign_key: foreignKeyColumns(child, back),
     references: referencedColumns(parent),
     ops,
-    max: max ?? MAX_CHILDREN,
+    max: kind === "hasOne" ? 1 : (max ?? MAX_CHILDREN),
   }
 }
 

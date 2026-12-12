@@ -115,15 +115,15 @@ describe("children declaration", () => {
   })
 
   describe("push refuses", () => {
-    it("a field that is not a HasMany of the model", () => {
+    it("a field that is not a HasMany or HasOne of the model", () => {
       expect(() => extract(schema({ children: `children: { nope: { ops: ["create"] } }`, parentMcp: "" }))).toThrow(
-        refusal('Model "Interface": `children` names "nope", which is not a field of the model. Key it by a HasMany field such as "fields".'),
+        refusal('Model "Interface": `children` names "nope", which is not a field of the model. Key it by a HasMany or HasOne field such as "fields".'),
       )
       expect(() => extract(schema({ children: `children: { name: { ops: ["create"] } }`, parentMcp: "" }))).toThrow(
-        refusal('Model "Interface": `children` names "name", which is not a HasMany relation.'),
+        refusal('Model "Interface": `children` names "name", which is not a HasMany or HasOne relation.'),
       )
-      expect(() => extract(schema({ relation: "fields: HasOne<InterfaceField>", parentMcp: "" }))).toThrow(
-        refusal('Model "Interface": `children` names "fields", which is not a HasMany relation.'),
+      expect(() => extract(schema({ relation: "fields: RelatedTo<InterfaceField>", parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children` names "fields", which is not a HasMany or HasOne relation.'),
       )
     })
 
@@ -272,7 +272,7 @@ describe("manifest children and drafts", () => {
   }
   const summaryOf = (body: string) => manifestMaps(extract(body), config()).models["Interface"]
 
-  const FIELDS_CHILD = { field: "fields", table: "interface_field", schema: "public", foreign_key: ["interface_id"], references: ["id"], ops: ["create", "update", "delete"], max: 50 }
+  const FIELDS_CHILD = { field: "fields", kind: "hasMany", table: "interface_field", schema: "public", foreign_key: ["interface_id"], references: ["id"], ops: ["create", "update", "delete"], max: 50 }
 
   it("emits children as the spec shows, with the default max of 50 filled in", () => {
     const entry = modelOf(schema({ children: `children: { fields: { ops: ["create", "update", "delete"] } }` }))
@@ -283,7 +283,7 @@ describe("manifest children and drafts", () => {
     const children = `children: { fields: { ops: ["create"]; max: 7; via: "other" } }`
     const entry = modelOf(schema({ childKey: TWO_BACK_REFERENCES, children }))
     expect(entry.children).toEqual([
-      { field: "fields", table: "interface_field", schema: "public", foreign_key: ["other_id"], references: ["id"], ops: ["create"], max: 7 },
+      { field: "fields", kind: "hasMany", table: "interface_field", schema: "public", foreign_key: ["other_id"], references: ["id"], ops: ["create"], max: 7 },
     ])
   })
 

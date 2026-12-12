@@ -8,6 +8,7 @@ export {
   readModelDetails,
   type ModelBlockType,
   type ModelChildDetails,
+  type ModelVersionsDetails,
   type ModelDefaultSort,
   type ModelDetails,
   type ModelDetailsDocument,

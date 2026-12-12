@@ -112,7 +112,25 @@ export interface DbFieldAnnotations {
    * is what deleting the user does to the row. Absent, the engine adds no key.
    */
   authUserOnDelete?: AuthUserOnDelete
+  /**
+   * `Immutable<F>`, `CreatedBy`, or a relation with `inheritFrom`: the column never changes after
+   * the row is created. The engine refuses an update that changes it, for every caller.
+   */
+  immutable?: true
+  /**
+   * `CreatedBy` or `UpdatedBy`: the engine stamps `auth.uid()` on insert, and for `updatedBy` on
+   * every update, overwriting what was sent. With no signed-in user the sent value is kept.
+   */
+  stamp?: FieldStamp
+  /**
+   * A `RelatedTo` with `inheritFrom`: the name of another belongsTo field of the same model. On
+   * insert the link columns are copied from the row that field points at.
+   */
+  inheritFrom?: string
 }
+
+/** Which of `CreatedBy` and `UpdatedBy` a field is, as the AST spells it. */
+export type FieldStamp = "createdBy" | "updatedBy"
 
 export interface PlatformFieldAnnotations {
   editor?: string

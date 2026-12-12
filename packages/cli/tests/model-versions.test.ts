@@ -189,6 +189,16 @@ describe("resolveVersionsOptions", () => {
     })
   })
 
+  it("keeps the relations to include and the labelling, and nothing for an empty include", () => {
+    expect(resolveVersionsOptions({ drafts: false, include: ["fields", 3, "detail"], labels: "semver" })).toEqual({
+      drafts: false,
+      keep: DEFAULT_VERSIONS_KEPT,
+      include: ["fields", "detail"],
+      labels: "semver",
+    })
+    expect(resolveVersionsOptions({ include: [], labels: "calver" })).toEqual({ drafts: true, keep: DEFAULT_VERSIONS_KEPT })
+  })
+
   it("reads `false` and a non-object as no versioning at all", () => {
     expect(resolveVersionsOptions(false)).toBeUndefined()
     expect(resolveVersionsOptions(undefined)).toBeUndefined()

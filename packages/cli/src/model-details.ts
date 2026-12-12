@@ -31,10 +31,12 @@ import {
   type Guard,
   type Optional,
 } from "@supatype/shared"
-import { astModels } from "./ast-read.js"
-import { childrenOf, readChild } from "./model-mcp-children.js"
+import { astModels, objectAt } from "./ast-read.js"
+import { childKindOf, childrenOf, readChild } from "./model-mcp-children.js"
+import { resolveVersionsOptions } from "./model-versioning.js"
 import type {
   ModelBlockType,
+  ModelChildDetails,
   ModelDefaultSort,
   ModelDetails,
   ModelDetailsDocument,
@@ -42,6 +44,7 @@ import type {
   ModelFieldOptions,
   ModelFieldValidation,
   ModelKeyColumn,
+  ModelVersionsDetails,
   ModelFieldWidget,
 } from "@supatype/common"
 
@@ -246,15 +249,34 @@ export function modelDetailsDocument(admin: unknown, ast?: unknown): ModelDetail
     isJsonObject(admin) && admin["version"] === DOCUMENT_VERSION && Array.isArray(admin["models"])
       ? admin["models"].flatMap((m) => cutModel(m) ?? [])
       : []
-  return { version: DOCUMENT_VERSION, models: models.map((model) => withChildren(model, ast)) }
+  return { version: DOCUMENT_VERSION, models: models.map((model) => withSchemaDetails(model, ast)) }
 }
 
-/** The model with the relations its schema declares in `children`, as the app's forms read them. Unchanged when it declares none. */
-function withChildren(model: ModelDetails, ast: unknown): ModelDetails {
-  const declared = astModels(ast).find((candidate) => candidate["name"] === model.name)
-  const children = Object.entries(declared === undefined ? {} : (childrenOf(declared) ?? {})).map(([field, entry]) => {
+/** The relations the model's schema declares in `children`, as the app's forms read them. Empty when it declares none. */
+function childDetails(declared: Record<string, unknown>): ModelChildDetails[] {
+  return Object.entries(childrenOf(declared) ?? {}).map(([field, entry]) => {
     const { ops, max } = readChild(entry)
-    return { field, ops, max: max ?? MAX_CHILDREN }
+    const kind = childKindOf(declared, field) ?? "hasMany"
+    return { field, kind, ops, max: kind === "hasOne" ? 1 : (max ?? MAX_CHILDREN) }
   })
-  return children.length === 0 ? model : { ...model, children }
+}
+
+/** What the model's `versions` declares, or none when it keeps no versions. */
+function versionsDetails(declared: Record<string, unknown>): ModelVersionsDetails | undefined {
+  const versions = resolveVersionsOptions(objectAt(declared, "options")?.["versions"])
+  if (versions === undefined) return undefined
+  return {
+    drafts: versions.drafts,
+    ...(versions.labels !== undefined && { labels: versions.labels }),
+    ...(versions.include !== undefined && { include: versions.include }),
+  }
+}
+
+/** The model with what its schema declares beyond the engine's document: its `children` and `versions`. Unchanged when it declares neither. */
+function withSchemaDetails(model: ModelDetails, ast: unknown): ModelDetails {
+  const declared = astModels(ast).find((candidate) => candidate["name"] === model.name)
+  if (declared === undefined) return model
+  const children = childDetails(declared)
+  const versions = versionsDetails(declared)
+  return { ...model, ...(children.length > 0 && { children }), ...(versions !== undefined && { versions }) }
 }

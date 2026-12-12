@@ -78,9 +78,26 @@ describe("modelDetailsDocument children", () => {
   it("carries the relations a model declares, with the default max of 50 filled in", () => {
     const doc = modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, astWith({ comments: { ops: ["create", "update"] }, tags: { ops: ["create"], max: 7 } }))
     expect(modelNamed(doc, "Post").children).toEqual([
-      { field: "comments", ops: ["create", "update"], max: 50 },
-      { field: "tags", ops: ["create"], max: 7 },
+      { field: "comments", kind: "hasMany", ops: ["create", "update"], max: 50 },
+      { field: "tags", kind: "hasMany", ops: ["create"], max: 7 },
     ])
+  })
+
+  it("says hasOne for a HasOne relation, with a max of one", () => {
+    const ast = {
+      models: [{ name: "Post", fields: { detail: { kind: "relation", cardinality: "hasOne", target: "Detail" } }, annotations: { platform: { children: { detail: { ops: ["create", "update"] } } } } }],
+    }
+    expect(modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, ast), "Post").children).toEqual([
+      { field: "detail", kind: "hasOne", ops: ["create", "update"], max: 1 },
+    ])
+  })
+
+  it("carries the versions a model declares: drafts, labels and the relations included", () => {
+    const post = (versions: unknown): unknown => ({ models: [{ name: "Post", options: { versions }, annotations: { platform: {} } }] })
+    const declared = { drafts: false, keep: 5, include: ["fields"], labels: "semver" }
+    expect(modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, post(declared)), "Post").versions).toEqual({ drafts: false, labels: "semver", include: ["fields"] })
+    expect(modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, post(true)), "Post").versions).toEqual({ drafts: true })
+    expect("versions" in modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, post(undefined)), "Post")).toBe(false)
   })
 
   it("leaves the key out for a model that declares none, and for a caller with no AST", () => {

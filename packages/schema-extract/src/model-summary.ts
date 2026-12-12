@@ -35,12 +35,15 @@ function modelEntry(models: readonly Record<string, unknown>[], model: Record<st
   // A composite key is every column, never the first: a reader addresses a record by all of them.
   const primaryKey = key.length > 1 ? key : key[0] ?? "id"
   const children = childEntries(models, model, schema)
+  const versions = resolveVersionsOptions(options?.["versions"])
   return {
     ...(typeof label === "string" && label.length > 0 && { label }),
     ...(table !== model["name"] && { table }),
     ...(primaryKey !== "id" && { primaryKey }),
     ...(keepsDrafts(model) && { drafts: true }),
-    ...(resolveVersionsOptions(options?.["versions"]) !== undefined && { versions: true }),
+    ...(versions !== undefined && { versions: true }),
+    ...(versions?.labels !== undefined && { versions_labels: versions.labels }),
+    ...(versions?.include !== undefined && { versions_include: versions.include }),
     ...(fields.length > 0 && { fields }),
     ...(children.length > 0 && { children }),
   }

@@ -67,9 +67,40 @@ describe("readModelDetails on a good document", () => {
   it("carries a model's children, and nothing for one that has none", () => {
     const children = [{ field: "tags", ops: ["create", "update", "delete"], max: 20 }]
     const lookup = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], children }, DOCUMENT.models[1]] })
-    expect(lookup.model("posts")?.children).toEqual(children)
+    expect(lookup.model("posts")?.children).toEqual([{ ...children[0], kind: "hasMany" }])
     expect(Object.isFrozen(lookup.model("posts")?.children)).toBe(true)
     expect(lookup.model("tags") !== undefined && "children" in (lookup.model("tags") ?? {})).toBe(false)
+  })
+
+  it("reads the kind of a child, and takes one with none as a has-many, as documents written before has-one children are", () => {
+    const children = [
+      { field: "tags", kind: "hasMany", ops: ["create"], max: 20 },
+      { field: "detail", kind: "hasOne", ops: ["create", "update"], max: 1 },
+      { field: "old", ops: ["create"], max: 5 },
+      { field: "odd", kind: "belongsTo", ops: ["create"], max: 5 },
+    ]
+    const lookup = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], children }] })
+    expect(lookup.model("posts")?.children?.map((child) => [child.field, child.kind])).toEqual([
+      ["tags", "hasMany"],
+      ["detail", "hasOne"],
+      ["old", "hasMany"],
+      ["odd", "hasMany"],
+    ])
+  })
+
+  it("carries what a model's versions hold, and nothing for a model with none", () => {
+    const versions = { drafts: false, labels: "semver", include: ["detail", "fields"] }
+    const lookup = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], versions }, DOCUMENT.models[1]] })
+    expect(lookup.model("posts")?.versions).toEqual(versions)
+    expect(Object.isFrozen(lookup.model("posts")?.versions?.include)).toBe(true)
+    expect(lookup.model("tags") !== undefined && "versions" in (lookup.model("tags") ?? {})).toBe(false)
+  })
+
+  it("reads versions without labels or include as drafts alone, and skips what is not an object", () => {
+    const one = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], versions: { drafts: true, labels: "calver", include: [3] } }] })
+    expect(one.model("posts")?.versions).toEqual({ drafts: true })
+    const two = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], versions: true }] })
+    expect(two.model("posts") !== undefined && "versions" in (two.model("posts") ?? {})).toBe(false)
   })
 
   it("skips a child it cannot read: no field, an unknown op or no max", () => {
@@ -80,7 +111,7 @@ describe("readModelDetails on a good document", () => {
       { field: "c", ops: ["create", "publish"], max: 9 },
     ]
     const lookup = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], children }] })
-    expect(lookup.model("posts")?.children).toEqual([{ field: "c", ops: ["create"], max: 9 }])
+    expect(lookup.model("posts")?.children).toEqual([{ field: "c", kind: "hasMany", ops: ["create"], max: 9 }])
   })
 
   it("answers undefined for a table or field it does not hold", () => {
