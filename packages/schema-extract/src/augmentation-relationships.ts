@@ -14,7 +14,7 @@
  * as Postgres keeps it, cut to 63 bytes as the engine cuts it; `tableName` gives the names as
  * stated, since a junction is named from the full names and only then cut.
  */
-import { keptName } from "@supatype/shared"
+import { declaredForeignKeys, foreignKeyColumn, foreignKeyColumns, keptName, toSnakeCase } from "@supatype/shared"
 import { objectAt, primaryKeyColumns } from "./ast-read.js"
 import type { AstModel } from "./augmentation-generator.js"
 
@@ -33,41 +33,12 @@ export interface JunctionTable {
 
 type FieldMeta = Record<string, unknown>
 
-export function toSnakeCase(name: string): string {
-  return name.replace(/([A-Z])/g, "_$1").replace(/^_/, "").toLowerCase()
-}
+export { foreignKeyColumn, foreignKeyColumns, toSnakeCase }
 
 /** The table a relation's `target` (a model name) lives in, as stated. */
 function targetTable(target: string, models: AstModel[], tableName: (m: AstModel) => string): string {
   const model = models.find((m) => m.name === target)
   return model === undefined ? toSnakeCase(target) : tableName(model)
-}
-
-function declaredForeignKey(meta: FieldMeta): string | undefined {
-  const declared = objectAt(meta, "annotations", "db")?.["foreignKey"]
-  return typeof declared === "string" && declared.length > 0 ? declared : undefined
-}
-
-/** The column a `belongsTo` field occupies on its own table. */
-export function foreignKeyColumn(name: string, meta: FieldMeta): string {
-  return keptName(declaredForeignKey(meta) ?? `${toSnakeCase(name)}_id`)
-}
-
-/** The link columns of a relation to a composite-key target, which the extractor settled. */
-function declaredForeignKeys(meta: FieldMeta): string[] | undefined {
-  const declared = objectAt(meta, "annotations", "db")?.["foreignKeys"]
-  return isColumnList(declared) ? declared : undefined
-}
-
-/** A non-empty list of column names. */
-function isColumnList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.length > 0 && value.every((c) => typeof c === "string")
-}
-
-/** Every column a `belongsTo` field links through, in the target's key order: one unless the key is composite. */
-export function foreignKeyColumns(name: string, meta: FieldMeta): string[] {
-  const declared = declaredForeignKeys(meta)
-  return declared === undefined ? [foreignKeyColumn(name, meta)] : declared.map((column) => keptName(column))
 }
 
 /** Every foreign key `model` holds, one per `belongsTo` field. */
