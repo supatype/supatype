@@ -64,7 +64,7 @@ import { isHookDeployAnswer, isHookMap, isJsonObject, type HookDeployAnswer, typ
 import { publicEnvFor } from "@supatype/types"
 import { publicValueCount, pushPublicEnv } from "../site-public-env.js"
 import type { ExtractedSchemaAstV2 } from "../schema-ast-v2.js"
-import { ensureFirstAdminUser } from "./admin.js"
+import { CREATE_FIRST_ADMIN_HINT, ensureFirstAdminUser } from "./admin.js"
 import { withAdminRoles } from "../studio-admin-roles.js"
 import { fetchAdminDocument, type EngineAdminDocument } from "../admin-document.js"
 import { cacheKeyspaceNotes, cacheSeedingNotes, cloudCacheNotes } from "../api-config-cache.js"
@@ -616,9 +616,7 @@ async function finishLocalPush(cwd: string, config: SupatypeProjectConfig, targe
   const engineAdmin = await writeLocalAdminConfig(ast, config)
   const stackUrl = projectStackUrl(cwd, config, target.databaseUrl)
   const studioUrl = stackStudioUrl(config, stackUrl)
-  if (target.databaseUrl) {
-    await ensureFirstAdminUser(target.databaseUrl, { cwd, studioUrl })
-  }
+  const adminFailed = target.databaseUrl ? await firstAdminFailed(target.databaseUrl, { cwd, studioUrl }) : false
   const written = await generateTypesLocal(cwd, ast, config, isProjectDatabase(cwd, config, target.databaseUrl), {
     admin: engineAdmin,
   })
@@ -636,7 +634,21 @@ async function finishLocalPush(cwd: string, config: SupatypeProjectConfig, targe
   await reportCacheSeeding(cwd, ast)
   printAppMcpPush(manifestMcpApp(ast, config), stackUrl)
   await warnOnMissingConsentPage(config)
-  reportLocalPush(target, studioUrl, storageFailed)
+  reportLocalPush(target, studioUrl, storageFailed || adminFailed)
+}
+
+/**
+ * The first admin, after the schema is applied. A failure is said the way every step after the
+ * apply says one, and ends the push non-zero (post-apply.ts). True when it failed.
+ */
+async function firstAdminFailed(databaseUrl: string, options: { cwd: string; studioUrl: string | undefined }): Promise<boolean> {
+  try {
+    await ensureFirstAdminUser(databaseUrl, options)
+    return false
+  } catch (err) {
+    postApplyFailed(`the first admin user was not made: ${errorMessage(err)}`, CREATE_FIRST_ADMIN_HINT)
+    return true
+  }
 }
 
 /**

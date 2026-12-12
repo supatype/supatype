@@ -25,7 +25,7 @@ import { enterLocalStack } from "../dev-session-lock.js"
 import { selfHostComposePaths } from "../self-host-compose.js"
 import { confirm as uiConfirm } from "../ui/confirm.js"
 import { adminPromptDeclined, recordAdminPromptDeclined } from "../admin-prompt-state.js"
-import { error, info, plain } from "../ui/messages.js"
+import { error, info, plain, warn } from "../ui/messages.js"
 import { promptPassword, promptText } from "../ui/prompts.js"
 import { isInteractive } from "../ui/interactive.js"
 import { errorMessage, spawnFailureText } from "../error-message.js"
@@ -346,12 +346,11 @@ function memberLine(row: UnknownRow): string {
   return `  ${row.id}  ${row.email.padEnd(30)} ${row.role.padEnd(12)} ${date}`
 }
 
-/** @deprecated Use ensureFirstAdminUser */
-export const promptFirstAdminUser = ensureFirstAdminUser
-
 /**
  * Ensure a first admin user exists (idempotent). Called from `dev` and `push`
- * when auth.users is ready and no admin users exist yet.
+ * when auth.users is ready and no admin users exist yet. A database with no auth
+ * schema yet makes nothing and is no failure; any other failure is thrown, for
+ * the caller to end the push or warn in dev (`ensureFirstAdminOrWarn`).
  */
 export async function ensureFirstAdminUser(
   connection: string,
@@ -361,10 +360,25 @@ export async function ensureFirstAdminUser(
   const pool = new pg.Pool({ connectionString: connection, max: 2 })
   try {
     await ensureFirstAdminWithQuery(rowsQuery(pool), options)
-  } catch {
-    // Non-fatal: skip when DB is unreachable or auth schema is not ready
   } finally {
-    await pool.end()
+    // A pool that fails to close must not hide the reason the admin was not made.
+    await pool.end().catch(() => undefined)
+  }
+}
+
+/** How to make the first admin by hand, when dev or a push could not. */
+export const CREATE_FIRST_ADMIN_HINT = "Create one by hand: supatype admin create-user --email <email> --role admin"
+
+/**
+ * `supatype dev` keeps running when the first admin cannot be made: it says what failed and how to
+ * make one by hand. A push ends non-zero instead (push.ts).
+ */
+export async function ensureFirstAdminOrWarn(make: () => Promise<void>): Promise<void> {
+  try {
+    await make()
+  } catch (err) {
+    warn(`The first admin user was not made: ${errorMessage(err)}`)
+    plain(`  ${CREATE_FIRST_ADMIN_HINT}`)
   }
 }
 
@@ -385,14 +399,8 @@ export async function ensureFirstAdminUserForProject(
   }
 
   if (writesAdminThroughCompose(config, merged) && merged.compose) {
-    try {
-      await ensureFirstAdminWithQuery(
-        (sql, params) => composeExecQuery(root, merged.compose!, sql, params),
-        merged,
-      )
-    } catch (err) {
-      error(`Could not ensure first admin user: ${errorMessage(err)}`)
-    }
+    const compose = merged.compose
+    await ensureFirstAdminWithQuery((sql, params) => composeExecQuery(root, compose, sql, params), merged)
     return
   }
 
@@ -445,8 +453,7 @@ export async function ensureFirstAdminWithQuery(
       cwd,
     })
   } catch (err) {
-    error(`Failed to create admin user: ${errorMessage(err)}`)
-    return
+    throw new Error(`could not create "${credentials.email}": ${errorMessage(err)}`, { cause: err })
   }
   clearAdminSeedPassword(cwd)
   logFirstAdminCreated(credentials.email, role, options.studioUrl)
