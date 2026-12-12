@@ -203,6 +203,53 @@ A `RichText` field takes a plain string on write.
 
 Some owner columns can be left out. A `SupatypeAuthUserId` field that the `create` rule names in `Owner<>`, and that has no default of its own, defaults to the caller. A relation's key, such as `author_id`, is not filled in, so send it.
 
+<h3 id="nested">Write a row and its child rows</h3>
+
+`nested` writes one row and its child rows in one request and one transaction, as the signed-in user, with every row under its own model's rules. Either all of it is written or none. The relations are the ones the model lists in `children` in the schema, and each child row is typed from the generated `SupatypeChildren` as the child's own row without the link back to the parent, which the server fills. A has-many takes `create`, `update` and `delete` lists, limited to the `ops` the schema allows. A has-one takes one row to create or to update. It needs a signed-in user: a request with only the anon or service key is refused.
+
+```ts
+const { data, error } = await supatype.nested("interface").create({
+  record: { name: "Order" },
+  children: { fields: { create: [{ name: "id", type: "uuid" }] } },
+})
+
+await supatype.nested("interface").update({ id }, {
+  record: { name: "Renamed" },
+  children: { fields: { update: [{ id: fieldId, name: "a" }], delete: [{ id: oldFieldId }] } },
+  version: { bump: "minor", summary: "Renamed, one field dropped", expected: "1.0.1" },
+})
+```
+
+An update names the row by its key. Leave out `record` when only children changed. `data.record` is the written row, or `null` when no parent field changed, and `data.children` lists what each relation created, updated and deleted. A refusal names the row it is about: `error.row` reads as `{ relation, op, index }` and `error.field` names the column a validator or write rule refused.
+
+<h3 id="versions-write">Say how a write is versioned</h3>
+
+A model that labels its versions, or keeps its child rows in each version, takes three settings with a write: how to bump the label (`"major"`, `"minor"` or `"patch"`, a patch when left out), a line saying what changed, and the version the caller read. On `nested` they are the `version` option. On a plain insert or update they are `.version()`, which sends the `Supatype-Version-Bump`, `Supatype-Change-Summary` and `Supatype-Expected-Version` headers:
+
+```ts
+await supatype.from("interface").update({ name }).eq("id", id)
+  .version({ bump: "minor", summary: "Renamed", expected: "1.0.1" })
+```
+
+A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. A `nested` answer keeps `bigInt` and `decimal` columns exact in the record and in each relation's rows, as a read does, once `supatype push` has generated the client. The summary may be any text up to 2000 characters, line breaks and non-Latin characters included: on a plain write the client sends it in the header as base64 of its UTF-8 bytes, and the database decodes it. A model that keeps no versions refuses all three settings with `not_versioned`.
+
+A write that breaks a write rule of the model is refused with SQLSTATE `42501` and one of four codes: `immutable_column` and `inherit_mismatch` (`error.field` names the column), `parent_not_visible` (`error.field` names the link to a record that does not exist or cannot be read) and `record_not_visible` (the record itself does not exist or cannot be read). `isWriteRuleRefusal(error)` is true for all four, from a plain write, `rpc`, `nested` and a restore alike. An ordinary permission refusal, which has the same SQLSTATE, is not one. AutoForm says each in plain words beside the field.
+
+<h3 id="versions-read">Read and restore a record's history</h3>
+
+`supatype.versions(table)` reads the history of a versioned model through its generated version functions, as the signed-in user. On a model with `drafts: false`, anyone who can read the record can read its versions, when every column its `read` rule checks is its key or `Immutable`. If an edit could hand the record to new readers, only whoever made a version, and Studio, can read it. Restoring is a save, so it needs the record's `update` rule. A version is named by its number or, on a model that labels its versions, its label.
+
+```ts
+const versions = supatype.versions("interface")
+const { data: history } = await versions.list(id)              // newest first: version, label, status, change_summary, created_at, created_by
+const { data: now } = await versions.current(id)              // { version, label }, or null
+const { data: old } = await versions.get(id, "1.0.0")         // the record's row and each included relation's rows
+const { data: diff } = await versions.diff(id, "1.0.0", "1.0.2") // fields and child rows added, removed and changed
+await versions.restore(id, "1.0.0", { expected: "1.0.2" })
+```
+
+`restore` puts the record and each included relation's rows back as they were, as a new version. A stale `expected` is a `VersionConflictError`. A version that does not exist or cannot be read is error code `02000`, and a malformed one `22023`. A model that keeps drafts restores through its draft, then publishes, and `restore` refuses it. `get` and `diff` keep `bigInt` and `decimal` columns exact in the record, in each relation's rows and in the values a field had in each version, as a read does, once `supatype push` has generated the client.
+
 <h2 id="drafts">Drafts and publishing</h2>
 
 On a model with `versions: { drafts: true }`, `update` saves a draft. The live row does not change until the record is published.

@@ -29,10 +29,18 @@ const SHAPES: Partial<Record<ModelFieldWidget, WidgetShape>> = {
   derivedText: { column: true, keepsBlank: false, usesRecord: true },
 }
 
-const shapeOf = (field: ModelFieldDetails): WidgetShape => SHAPES[field.widget] ?? PLAIN
+/** A has-one has no column on this table either: its row is on the other side, and only a form that writes it with the record has anything to show. */
+const HAS_ONE: WidgetShape = { column: false, keepsBlank: false, usesRecord: true }
 
-/** True for a field a form draws: a column, or a has-many, which reads from the other side. */
-function isRowField(field: ModelFieldDetails): boolean {
+function isHasOne(field: ModelFieldDetails): boolean {
+  return field.widget === "relation" && field.options?.cardinality === "hasOne"
+}
+
+const shapeOf = (field: ModelFieldDetails): WidgetShape => (isHasOne(field) ? HAS_ONE : (SHAPES[field.widget] ?? PLAIN))
+
+/** True for a field a form draws: a column, a has-many, which reads from the other side, or a has-one the model lists in `children`. */
+function isRowField(model: ModelDetails, field: ModelFieldDetails): boolean {
+  if (isHasOne(field)) return model.children?.some((child) => child.field === field.name) === true
   return shapeOf(field).column || field.options?.cardinality === "hasMany"
 }
 
@@ -79,17 +87,17 @@ function isKeyField(model: ModelDetails, field: ModelFieldDetails): boolean {
 }
 
 /**
- * Whether a person may not change the field now: it cannot be written, or it is part of the key,
+ * Whether a person may not change the field now: it cannot be written, it is immutable and the record exists, or it is part of the key,
  * which a person types on create only when the model says so and nobody changes afterwards.
  */
 export function isLocked(model: ModelDetails, field: ModelFieldDetails, mode: FormMode): boolean {
-  if (cannotWrite(field)) return true
+  if (cannotWrite(field) || (mode === "edit" && field.immutable === true)) return true
   return isKeyField(model, field) && (mode === "edit" || !model.primaryKeyTyped)
 }
 
 /** The fields drawn when the app names none: the model's fields in order, less what no form can fill. */
 export function defaultFields(model: ModelDetails): readonly ModelFieldDetails[] {
-  return model.fields.filter((f) => isRowField(f) && !(isKeyField(model, f) && !model.primaryKeyTyped))
+  return model.fields.filter((f) => isRowField(model, f) && !(isKeyField(model, f) && !model.primaryKeyTyped))
 }
 
 /**

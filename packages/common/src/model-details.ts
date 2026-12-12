@@ -12,6 +12,7 @@
  * Nothing is registered at module level: reading is a pure function of its input.
  */
 
+import type { ChildKind, ChildOperation, VersionLabels } from "@supatype/shared"
 import { isModelKeyColumn, type ModelKeyColumn } from "@supatype/shared/link-columns"
 
 /** Every input type a field can name. A name outside this list is not read, rather than guessed at. */
@@ -77,12 +78,38 @@ export interface ModelFieldDetails {
   readonly widget: ModelFieldWidget
   readonly required: boolean
   readonly readOnly: boolean
+  /** True when the value is fixed once the record exists: a form draws it read only on edit. Left out otherwise. */
+  readonly immutable?: boolean
   readonly localized: boolean
   readonly showInList: boolean
   readonly filterable: boolean
   readonly sortable: boolean
   readonly options?: ModelFieldOptions
   readonly validation?: ModelFieldValidation
+}
+
+/**
+ * A `HasMany` or `HasOne` relation whose rows are written together with the model: its field, what
+ * may be done to them and the most per call (1 for a `HasOne`, which has no `delete`).
+ */
+export interface ModelChildDetails {
+  readonly field: string
+  /** Left out by a document written before has-one children, which the reader takes as `hasMany`: it always fills it. */
+  readonly kind?: ChildKind
+  readonly ops: readonly ChildOperation[]
+  readonly max: number
+  /**
+   * The child's field that links back to this model, when the child has more than one and the schema
+   * names which is this relation's (`via`). Left out when the child has a single link back.
+   */
+  readonly via?: string
+}
+
+/** What a versioned model keeps: whether it holds drafts, how versions are labelled and which relations' rows each one holds. */
+export interface ModelVersionsDetails {
+  readonly drafts: boolean
+  readonly labels?: VersionLabels
+  readonly include?: readonly string[]
 }
 
 /** The order a list starts in. */
@@ -107,6 +134,10 @@ export interface ModelDetails {
   /** True when the caller types the key; false when the database fills it, so a form does not ask. */
   readonly primaryKeyTyped: boolean
   readonly fields: readonly ModelFieldDetails[]
+  /** The relations written together with a record of this model (`children` in the schema). Left out when none. */
+  readonly children?: readonly ModelChildDetails[]
+  /** What the model's `versions` declares. Left out when the model keeps no versions. */
+  readonly versions?: ModelVersionsDetails
 }
 
 /** The document the generated `models.ts` holds. */
@@ -255,6 +286,7 @@ function readField(raw: unknown): ModelFieldDetails | undefined {
     widget,
     required: raw["required"] === true,
     readOnly: raw["readOnly"] === true,
+    ...(raw["immutable"] === true && { immutable: true }),
     localized: raw["localized"] === true,
     showInList: raw["showInList"] === true,
     filterable: raw["filterable"] === true,
@@ -275,6 +307,40 @@ function isWords(value: unknown): value is string {
   return typeof value === "string" && value !== ""
 }
 
+const CHILD_OPERATION_NAMES: readonly ChildOperation[] = ["create", "update", "delete"]
+
+function isChildOperation(value: unknown): value is ChildOperation {
+  return CHILD_OPERATION_NAMES.some((name) => name === value)
+}
+
+function readChild(raw: unknown): ModelChildDetails | undefined {
+  if (!isObject(raw)) return undefined
+  const { field, ops, max } = raw
+  if (typeof field !== "string" || field === "" || typeof max !== "number" || !Array.isArray(ops)) return undefined
+  const known = ops.filter(isChildOperation)
+  const kind: ChildKind = raw["kind"] === "hasOne" ? "hasOne" : "hasMany"
+  const via = raw["via"]
+  const link = typeof via === "string" && via !== "" ? { via } : {}
+  return known.length === 0 ? undefined : Object.freeze({ field, kind, ops: frozenList(known), max, ...link })
+}
+
+/** The model's `versions`, or `undefined` when it keeps none. A label other than `semver` and a non-text relation name are skipped. */
+function readVersions(raw: unknown): ModelVersionsDetails | undefined {
+  if (!isObject(raw) || typeof raw["drafts"] !== "boolean") return undefined
+  const include = stringsOf(raw["include"])
+  return Object.freeze({
+    drafts: raw["drafts"],
+    ...(raw["labels"] === "semver" && { labels: "semver" as const }),
+    ...(include.length > 0 && { include }),
+  })
+}
+
+/** The model's children, malformed entries skipped; `undefined` when none are left, so the key stays absent. */
+function readChildren(raw: unknown): readonly ModelChildDetails[] | undefined {
+  const children = Array.isArray(raw) ? raw.flatMap((c) => readChild(c) ?? []) : []
+  return children.length > 0 ? frozenList(children) : undefined
+}
+
 function readModel(raw: unknown): ModelDetails | undefined {
   if (!isObject(raw)) return undefined
   const { name, tableName, label, labelPlural, fields } = raw
@@ -282,6 +348,8 @@ function readModel(raw: unknown): ModelDetails | undefined {
   if (!isWords(label) || !isWords(labelPlural) || !Array.isArray(fields)) return undefined
   const primaryKey = stringsOf(raw["primaryKey"])
   if (primaryKey.length === 0) return undefined
+  const children = readChildren(raw["children"])
+  const versions = readVersions(raw["versions"])
   return Object.freeze({
     name,
     tableName,
@@ -294,6 +362,8 @@ function readModel(raw: unknown): ModelDetails | undefined {
     singleton: raw["singleton"] === true,
     primaryKeyTyped: raw["primaryKeyTyped"] === true,
     fields: frozenList(fields.flatMap((f) => readField(f) ?? [])),
+    ...(children !== undefined && { children }),
+    ...(versions !== undefined && { versions }),
   })
 }
 

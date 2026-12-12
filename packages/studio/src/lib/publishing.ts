@@ -25,6 +25,7 @@ import {
   whereRecord,
   whereSnapshot,
 } from "./record-key.js"
+import { keepsAggregateVersions, restoreToVersion } from "./aggregate-versions.js"
 
 /**
  * The publishing operations, as calls rather than as SQL.
@@ -629,6 +630,8 @@ export function restoreVersion(
   recordId: string,
   version: number,
 ): Promise<{ error: string | null }> {
+  // A model without drafts brings its children back too, which only the aggregate restore does.
+  if (keepsAggregateVersions(model)) return restoreToVersion(client, model, recordId, { version })
   return callRecord(client, model, "restore_version", recordId, { version })
 }
 

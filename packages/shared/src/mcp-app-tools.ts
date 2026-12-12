@@ -10,7 +10,7 @@
  * users' agents will see before anything is pushed. The server builds its own list from the same
  * manifest entry; this one is the CLI's statement of it.
  */
-import { CHILD_OPERATIONS, MAX_CHILDREN } from "./manifest-maps.js"
+import { CHILD_OPERATIONS, MAX_CHILDREN, childKind } from "./manifest-maps.js"
 import type { ChildOperation, ManifestMcpApp, ManifestMcpChild, ManifestMcpField, ManifestMcpModel, ManifestMcpTool } from "./manifest-maps.js"
 
 // The guard and manifest types Studio needs, from this browser-safe entry: the package root also
@@ -268,7 +268,7 @@ function resolveChild(parent: ManifestMcpModel, child: ManifestMcpChild, all: re
 /** The relations a model's create and update tools take children for. A model that keeps drafts takes none. */
 function nestedRelations(model: ManifestMcpModel, all: readonly ManifestMcpModel[]): NestedRelation[] {
   if (model.drafts === true) return []
-  return (model.children ?? []).flatMap((child) => resolveChild(model, child, all) ?? [])
+  return (model.children ?? []).filter((child) => childKind(child) === "hasMany").flatMap((child) => resolveChild(model, child, all) ?? [])
 }
 
 /** The parent tools that carry children. */

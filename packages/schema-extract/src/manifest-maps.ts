@@ -11,7 +11,7 @@ import { astModels, objectAt } from "./ast-read.js"
 import { hookTableColumns } from "./hook-columns.js"
 import { manifestCache } from "./model-cache.js"
 import { manifestModels } from "./model-summary.js"
-import { manifestMcpApp } from "./mcp-app-manifest.js"
+import { manifestMcpApp, pgSchemaOf } from "./mcp-app-manifest.js"
 import type { ManifestConfigInput } from "./mcp-app-settings.js"
 
 export interface DeclaredHook {
@@ -105,7 +105,7 @@ export function manifestMaps(ast: unknown, config: ManifestConfigInput): Manifes
     validators: manifestValidators(ast),
     cache: manifestCache(ast),
     tables: hookTableColumns(ast),
-    models: manifestModels(ast),
+    models: manifestModels(ast, pgSchemaOf(config)),
     mcp_app: manifestMcpApp(ast, config),
   }
 }

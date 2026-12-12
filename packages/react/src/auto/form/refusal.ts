@@ -1,4 +1,4 @@
-import { PostgrestErrorCodes, type SupatypeError } from "@supatype/client"
+import { isWriteRuleRefusal, PostgrestErrorCodes, type SupatypeError, type WriteRuleCode } from "@supatype/client"
 import type { ModelDetails, ModelFieldDetails } from "@supatype/common/model-details"
 import { foreignKeyColumn } from "../inputs/hooks/use-models.js"
 
@@ -96,8 +96,32 @@ function kindOf(error: SupatypeError): Kind | undefined {
   return KINDS.find((k) => k.code === error.code) ?? KINDS.find((k) => k.pattern.test(error.message))
 }
 
+/** What each write rule's refusal says of the field it names, as a phrase to follow the field's name. */
+const RULE_WORDS: Readonly<Record<Exclude<WriteRuleCode, "record_not_visible">, string>> = {
+  immutable_column: "cannot be changed once the record exists",
+  inherit_mismatch: "must match the record it belongs to",
+  parent_not_visible: "points to a record that does not exist or that you cannot see",
+}
+
+const RECORD_NOT_VISIBLE = "This record does not exist, or you cannot read it."
+
+/** The phrase a write rule's refusal puts under the field it names, or undefined for a refusal that names no field. */
+export function ruleWordsOf(error: SupatypeError): string | undefined {
+  const code = isWriteRuleRefusal(error) ? error.code : undefined
+  return code === undefined || code === "record_not_visible" ? undefined : RULE_WORDS[code]
+}
+
+/** A write rule's refusal in plain words: under its field when it names one, else on the form alone. */
+function ruleRefusal(error: SupatypeError, model: ModelDetails): Refusal {
+  const words = ruleWordsOf(error)
+  const named = error.field === undefined ? undefined : fieldOfColumn(model, error.field)
+  if (words === undefined || named === undefined) return { message: error.code === "record_not_visible" ? RECORD_NOT_VISIBLE : error.message, fieldErrors: {} }
+  return { message: `${named.label} ${words}.`, fieldErrors: { [named.name]: words } }
+}
+
 /** What a refused save puts on the form, and under which field. */
 export function refusalOf(error: SupatypeError, model: ModelDetails): Refusal {
+  if (isWriteRuleRefusal(error)) return ruleRefusal(error, model)
   // A field validator's refusal arrives already in the project's own words, about the field it names.
   const named = error.field === undefined ? undefined : fieldOfColumn(model, error.field)
   if (named !== undefined) return { message: error.message, fieldErrors: { [named.name]: error.message } }

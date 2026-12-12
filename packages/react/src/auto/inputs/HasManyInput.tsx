@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from "react"
 import type { AnyDatabase } from "@supatype/client"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { useSupatype } from "../../context.js"
+import { useChildRelation } from "../form/child-form-context.js"
+import { ChildRowsInput } from "./ChildRowsInput.js"
 import { type FieldInputProps } from "./contract.js"
 import { FieldError } from "../field-error.js"
 import { FieldHint } from "./field-parts.js"
@@ -60,12 +62,21 @@ async function relatedRows(client: RelationClient, { source, foreignKey, ownerId
 }
 
 /**
- * A has-many field: the rows on the other side whose foreign key names this record, read from that
- * table because the record itself holds no column for them. Read only, since each row's link is
- * written on that row; an unsaved record has none yet. Read as the signed-in person, so rows their
- * rules hide are not listed, and a refusal is said. At most a hundred are listed.
+ * A has-many field. When the form's model lists it in `children` it is editable rows (see
+ * `ChildRowsInput`); otherwise it is the read only list of `ReadOnlyHasMany`.
  */
 export function HasManyInput(props: FieldInputProps): React.ReactElement {
+  const editing = useChildRelation(props.config.name)
+  return editing === undefined ? <ReadOnlyHasMany {...props} /> : <ChildRowsInput {...props} editing={editing} />
+}
+
+/**
+ * A has-many field the form does not write: the rows on the other side whose foreign key names this
+ * record, read from that table because the record itself holds no column for them. Read only, since
+ * each row's link is written on that row; an unsaved record has none yet. Read as the signed-in
+ * person, so rows their rules hide are not listed, and a refusal is said. At most a hundred are listed.
+ */
+function ReadOnlyHasMany(props: FieldInputProps): React.ReactElement {
   const client = useSupatype<AnyDatabase>()
   const models = useModels()
   const source = useMemo(() => hasManySource(models, props.config), [models, props.config])

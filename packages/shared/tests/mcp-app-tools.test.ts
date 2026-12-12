@@ -665,6 +665,11 @@ describe("children on create and update", () => {
     expect(argumentsOf("interface_create", INTERFACE, { ...FIELD, schema: "other" })["fields"]).toBeUndefined()
   })
 
+  it("leaves a has-one child out, since the tools carry lists of children only", () => {
+    expect(argumentsOf("interface_create", withChild({ kind: "hasOne", max: 1, ops: ["create", "update"] }), FIELD)["fields"]).toBeUndefined()
+    expect(argumentsOf("interface_create", withChild({ kind: "hasMany" }), FIELD)["fields"]).toBeDefined()
+  })
+
   it("changes nothing for a model with no children", () => {
     expect(argumentsOf("task_create", TASK)).toEqual(argumentsOf("task_create", { ...TASK, children: [] }))
     expect(hintsOf("task_update")).toEqual({ idempotentHint: true, destructiveHint: false, openWorldHint: false })

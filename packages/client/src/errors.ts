@@ -1,3 +1,4 @@
+import { isJsonObject } from "./json.js"
 import type { SupatypeErrorFields } from "./types.js"
 
 /**
@@ -271,6 +272,147 @@ export class RateLimitError extends SupatypeCodedError {
   }
 }
 nameErrors(RateLimitError, "RateLimitError")
+
+/** The code a refused stale save carries, from REST and from the nested route alike. */
+export const VERSION_CONFLICT = "version_conflict"
+
+/**
+ * A save refused because the record changed since the version the caller read. Nothing was written.
+ *
+ * `expected` is the version the write named and `current` the one the record is at now, each as the
+ * model labels it (`1.0.1`) or as the integer when it keeps no labels. Read the record again and
+ * apply the change to it. Test for it with {@link isVersionConflict}.
+ */
+export class VersionConflictError extends SupatypeCodedError {
+  readonly expected: string | undefined
+  readonly current: string | undefined
+
+  constructor(versions: { expected?: string | undefined; current?: string | undefined }, fields: { message?: string | undefined; status?: number | undefined; hint?: string | undefined } = {}) {
+    super(fields.message ?? "The record changed since it was read.", VERSION_CONFLICT, fields.status ?? 409)
+    this.expected = versions.expected
+    this.current = versions.current
+    if (fields.hint !== undefined && fields.hint !== "") keep(this, "hint", fields.hint)
+  }
+}
+nameErrors(VersionConflictError, "VersionConflictError")
+
+/**
+ * Whether `value` is a `VersionConflictError`.
+ *
+ * By name rather than `instanceof`, so it holds across two copies of this package in one bundle.
+ */
+export function isVersionConflict(value: unknown): value is VersionConflictError {
+  return value instanceof Error && value.name === "VersionConflictError" && "expected" in value && "current" in value
+}
+
+/** A version as the text a caller compares: a label, or an integer sent as a number. */
+function versionText(value: unknown): string | undefined {
+  if (typeof value === "string" && value !== "") return value
+  return typeof value === "number" ? String(value) : undefined
+}
+
+/** The versions a conflict names, from a body that is the nested route's or the database's `DETAIL`. */
+function conflictVersions(body: Record<string, unknown>): { expected?: string | undefined; current?: string | undefined } {
+  return {
+    expected: versionText(body["expected_version"] ?? body["expected"]),
+    current: versionText(body["current_version"] ?? body["current"]),
+  }
+}
+
+/** The JSON a PostgREST error's `details` holds, when it holds an object. */
+function detailsObject(body: Record<string, unknown>): Record<string, unknown> | null {
+  if (typeof body["details"] !== "string") return null
+  try {
+    const parsed: unknown = JSON.parse(body["details"])
+    return isJsonObject(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A refused request's body as a `VersionConflictError`, or null when it is some other refusal.
+ *
+ * Decided by the `code` in the body or in the database error's `DETAIL`, not by the SQLSTATE: the
+ * `PT409` the database raises is only a 409 where PostgREST honours it. The nested route's body
+ * carries the code itself, and the same body is read when a gateway answers a REST write with it.
+ */
+export function versionConflictFrom(body: Record<string, unknown>, status: number): VersionConflictError | null {
+  const detail = detailsObject(body)
+  const own = body["code"] === VERSION_CONFLICT || body["error"] === VERSION_CONFLICT || (body["code"] === "PT409" && body["message"] === VERSION_CONFLICT)
+  if (!own && detail?.["code"] !== VERSION_CONFLICT) return null
+  const hint = typeof body["hint"] === "string" ? body["hint"] : undefined
+  const message = typeof body["message"] === "string" && body["message"] !== VERSION_CONFLICT ? body["message"] : undefined
+  return new VersionConflictError(conflictVersions(detail?.["code"] === VERSION_CONFLICT ? detail : body), { message, status, hint })
+}
+
+/** The codes of the write rules a database refuses a write for, each with SQLSTATE 42501. */
+export const WRITE_RULE_CODES = ["immutable_column", "inherit_mismatch", "record_not_visible", "parent_not_visible"] as const
+
+export type WriteRuleCode = (typeof WRITE_RULE_CODES)[number]
+
+function isWriteRuleCode(value: unknown): value is WriteRuleCode {
+  return WRITE_RULE_CODES.some((code) => code === value)
+}
+
+/**
+ * A write refused by a write rule of the model, and nothing was written. `code` is the rule:
+ *
+ * - `immutable_column`: the column cannot change once the row exists; `field` names it.
+ * - `inherit_mismatch`: the column must match the row the link points at; `field` names it.
+ * - `parent_not_visible`: the link names a row that does not exist or that the writer cannot read; `field` names the link.
+ * - `record_not_visible`: the record does not exist or the writer cannot read it; `key` names it.
+ *
+ * `table` is the table the rule is on. Test for it with {@link isWriteRuleRefusal}.
+ */
+export class WriteRuleError extends SupatypeCodedError {
+  readonly table: string | undefined
+  readonly key: string | undefined
+
+  constructor(rule: { code: WriteRuleCode; table?: string | undefined; column?: string | undefined; key?: string | undefined }, fields: { message?: string | undefined; status?: number | undefined; hint?: string | undefined } = {}) {
+    super(fields.message ?? "The write was refused by a rule of the model.", rule.code, fields.status ?? 403)
+    this.table = rule.table
+    this.key = rule.key
+    if (rule.column !== undefined) keep(this, "field", rule.column)
+    if (fields.hint !== undefined && fields.hint !== "") keep(this, "hint", fields.hint)
+  }
+}
+nameErrors(WriteRuleError, "WriteRuleError")
+
+/**
+ * Whether `value` is a write rule's refusal: a `WriteRuleError`, or a nested route's error that carries
+ * one of the rule codes (which also names the child row). By code, so it holds across two copies of this package.
+ */
+export function isWriteRuleRefusal(value: unknown): value is SupatypeError & { readonly code: WriteRuleCode } {
+  return value instanceof SupatypeError && isWriteRuleCode(value.code)
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined
+}
+
+/**
+ * A refused request's body as a `WriteRuleError`, or null when it is some other refusal. Decided by the
+ * rule's `code` in the body (a gateway or the nested route) or in the database error's `DETAIL`, not
+ * by the SQLSTATE, which an ordinary permission refusal shares.
+ */
+export function writeRuleFrom(body: Record<string, unknown>, status: number): WriteRuleError | null {
+  const detail = detailsObject(body)
+  const source = isWriteRuleCode(body["code"]) ? body : isWriteRuleCode(detail?.["code"]) ? detail : null
+  const code = source?.["code"]
+  if (source === null || !isWriteRuleCode(code)) return null
+  const own = (key: string): string | undefined => text(source[key]) ?? text(body[key])
+  const key = source["key"]
+  return new WriteRuleError(
+    { code, table: own("table"), column: own("column"), key: typeof key === "number" ? String(key) : own("key") },
+    { message: text(body["message"]), status, hint: text(body["hint"]) },
+  )
+}
+
+/** A refusal this client gives its own error: a stale save, or a write rule's. Null for any other. */
+export function knownRefusalFrom(body: Record<string, unknown>, status: number): VersionConflictError | WriteRuleError | null {
+  return versionConflictFrom(body, status) ?? writeRuleFrom(body, status)
+}
 
 // ── Common error codes ────────────────────────────────────────────
 

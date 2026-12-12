@@ -47,7 +47,7 @@ const MODEL_KEYS = [
   "singleton", "primaryKeyTyped", "fields",
 ]
 const FIELD_KEYS = [
-  "name", "label", "widget", "required", "readOnly", "localized", "showInList", "filterable", "sortable",
+  "name", "label", "widget", "required", "readOnly", "immutable", "localized", "showInList", "filterable", "sortable",
   "options", "validation",
 ]
 const OPTION_KEYS = [
@@ -69,6 +69,52 @@ function fieldNamed(doc: ModelDetailsDocument, model: string, name: string): Mod
   if (found === undefined) throw new Error(`no field ${name}`)
   return found
 }
+
+describe("modelDetailsDocument children", () => {
+  const astWith = (children: Record<string, unknown>): unknown => ({
+    models: [{ name: "Post", annotations: { platform: { children } } }, { name: "SiteSettings", annotations: { platform: {} } }],
+  })
+
+  it("carries the relations a model declares, with the default max of 50 filled in", () => {
+    const doc = modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, astWith({ comments: { ops: ["create", "update"] }, tags: { ops: ["create"], max: 7 } }))
+    expect(modelNamed(doc, "Post").children).toEqual([
+      { field: "comments", kind: "hasMany", ops: ["create", "update"], max: 50 },
+      { field: "tags", kind: "hasMany", ops: ["create"], max: 7 },
+    ])
+  })
+
+  it("says hasOne for a HasOne relation, with a max of one", () => {
+    const ast = {
+      models: [{ name: "Post", fields: { detail: { kind: "relation", cardinality: "hasOne", target: "Detail" } }, annotations: { platform: { children: { detail: { ops: ["create", "update"] } } } } }],
+    }
+    expect(modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, ast), "Post").children).toEqual([
+      { field: "detail", kind: "hasOne", ops: ["create", "update"], max: 1 },
+    ])
+  })
+
+  it("writes the via a relation declares, and nothing for one that declares none", () => {
+    const doc = modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, astWith({ tasks: { ops: ["create"], via: "reviewer" }, tags: { ops: ["create"] } }))
+    expect(modelNamed(doc, "Post").children).toEqual([
+      { field: "tasks", kind: "hasMany", ops: ["create"], max: 50, via: "reviewer" },
+      { field: "tags", kind: "hasMany", ops: ["create"], max: 50 },
+    ])
+  })
+
+  it("carries the versions a model declares: drafts, labels and the relations included", () => {
+    const post = (versions: unknown): unknown => ({ models: [{ name: "Post", options: { versions }, annotations: { platform: {} } }] })
+    const declared = { drafts: false, keep: 5, include: ["fields"], labels: "semver" }
+    expect(modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, post(declared)), "Post").versions).toEqual({ drafts: false, labels: "semver", include: ["fields"] })
+    expect(modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, post(true)), "Post").versions).toEqual({ drafts: true })
+    expect("versions" in modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, post(undefined)), "Post")).toBe(false)
+  })
+
+  it("leaves the key out for a model that declares none, and for a caller with no AST", () => {
+    const doc = modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, astWith({ comments: { ops: ["create"] } }))
+    expect("children" in modelNamed(doc, "SiteSettings")).toBe(false)
+    expect("children" in modelNamed(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT), "Post")).toBe(false)
+    expect(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, astWith({}))).toEqual(modelDetailsDocument(ENGINE_ADMIN_DOCUMENT))
+  })
+})
 
 describe("modelDetailsDocument", () => {
   const doc = modelDetailsDocument(ENGINE_ADMIN_DOCUMENT)
@@ -286,6 +332,16 @@ describe("untrusted input", () => {
     expect(modelDetailsDocument({ version: 1, models: [{ ...post, fields: [null] }] }).models[0]?.fields).toEqual([])
   })
 
+  it("carries a field the engine marks immutable, and no key for one that is not", () => {
+    const fields = [
+      { name: "a", label: "A", widget: "text", immutable: true },
+      { name: "b", label: "B", widget: "text", immutable: 1 },
+    ]
+    const out = modelDetailsDocument({ version: 1, models: [{ ...POST, fields }] }).models[0]
+    expect(out?.fields[0]).toMatchObject({ name: "a", immutable: true })
+    expect(out?.fields[1]).not.toHaveProperty("immutable")
+  })
+
   it("drops a list, flag, sort, option or bound of the wrong type and keeps the field", () => {
     const wrong = {
       name: "f", label: "F", widget: "select", required: "yes", readOnly: 1, localized: null, showInList: "no",
@@ -414,6 +470,15 @@ describe("written beside the client", () => {
     expect(existsSync(join(cwd, "supatype", "generated", "client.ts"))).toBe(true)
     expect(readFileSync(file, "utf8")).toBe(generateProjectModels(ENGINE_ADMIN_DOCUMENT))
     expect(messages).toContain("Model details written to supatype/generated/models.ts")
+  })
+
+  it("writes each model's children from the project's AST", () => {
+    const cwd = project()
+    const ast = { models: [{ name: "Post", fields: {}, options: {}, annotations: { platform: { children: { comments: { ops: ["create"], max: 3 } } } } }] }
+    writeAstDerivedOutputs({ cwd, ast, admin: engineDocument(), ...projectOutputPaths(undefined) })
+    const written = readFileSync(join(cwd, "supatype", "generated", "models.ts"), "utf8")
+    expect(written).toBe(generateProjectModels(ENGINE_ADMIN_DOCUMENT, ast))
+    expect(written).toContain('"field": "comments"')
   })
 
   it("follows a moved client path, as client.ts does", () => {

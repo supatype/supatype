@@ -4,6 +4,7 @@
  */
 import { objectAt } from "./ast-read.js"
 import { isJsonObject } from "./json.js"
+import type { VersionLabels } from "./manifest-maps.js"
 
 /** Versions kept per record when the model states no retention. */
 export const DEFAULT_VERSIONS_KEPT = 20
@@ -14,6 +15,10 @@ export type VersionsOptions = {
   drafts: boolean
   /** Versions kept per record, oldest pruned beyond it. */
   keep: number
+  /** Relation fields whose rows are part of each version. Absent when the version holds the record alone. */
+  include?: string[]
+  /** `"semver"` when each version carries a major, minor and patch number. */
+  labels?: VersionLabels
 }
 
 /**
@@ -31,7 +36,13 @@ export function resolveVersionsOptions(raw: unknown): VersionsOptions | undefine
     typeof declared === "number" && Number.isFinite(declared) && declared >= 1
       ? Math.floor(declared)
       : DEFAULT_VERSIONS_KEPT
-  return { drafts: drafts !== false, keep }
+  const include = Array.isArray(raw["include"]) ? raw["include"].filter((name): name is string => typeof name === "string") : []
+  return {
+    drafts: drafts !== false,
+    keep,
+    ...(include.length > 0 && { include }),
+    ...(raw["labels"] === "semver" && { labels: "semver" as const }),
+  }
 }
 
 /**

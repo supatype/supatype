@@ -230,9 +230,19 @@ export function spawnDocker(args: readonly string[], options: SpawnOptions): Chi
   return spawn("docker", [...args], options)
 }
 
-/** Whether Docker has `image` on this machine. */
+/**
+ * Whether Docker has `image` on this machine. A slow answer is waited through, as for any question
+ * about the stack: read as "no", a timeout on a loaded machine made `supatype update` call an image
+ * built here missing while Docker still held it. Only a Docker that never answers, or no `docker`
+ * at all, is taken as "no".
+ */
 export function dockerHasImage(image: string): boolean {
-  return askDockerSync(["image", "inspect", image], { stdio: "ignore", timeoutMs: DOCKER_QUERY_TIMEOUT_MS }).status === 0
+  try {
+    return askDockerState(["image", "inspect", image]).status === 0
+  } catch (error) {
+    if (error instanceof DockerNotResponding) return false
+    throw error
+  }
 }
 
 /**

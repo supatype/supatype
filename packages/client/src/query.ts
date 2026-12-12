@@ -17,7 +17,8 @@ import { parseRowsExactly, tableFromPath } from "./exact-response.js"
 import { stringifyWithBigInts, stringifyWithBigIntLiterals } from "./exact-values.js"
 import { deltasRefusal, engineLacksIncrement, recordIdOf, returnedColumns, signedDeltas, withReturned, type IncrementCall } from "./increment.js"
 import { FilterBuilder } from "./filters.js"
-import { PostgrestErrorCodes, SupatypeError, transportFailure } from "./errors.js"
+import { PostgrestErrorCodes, SupatypeError, transportFailure, knownRefusalFrom } from "./errors.js"
+import { summaryRefusal, versionHeaders, type VersionOptions } from "./version-options.js"
 import { plainFetch, type FetchOptions, type RequestTransport } from "./fetch-with-retry.js"
 import { isJsonObject, isOneOf, readJsonObject, refusalText } from "./json.js"
 import { bearerRole } from "./jwt.js"
@@ -85,6 +86,8 @@ function notOneRow(): SupatypeError {
  * validator only ever runs on a write, so the column it named never reached the caller.
  */
 function refusal(err: Record<string, unknown>, status: number): SupatypeError {
+  const known = knownRefusalFrom(err, status)
+  if (known !== null) return known
   return new SupatypeError({
     message: refusalText(err) ?? String(err["hint"] ?? "Request failed"),
     status,
@@ -591,7 +594,7 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
   private readonly createThrough: DraftCreate | undefined
   private readonly editThrough: DraftEdit | undefined
   private readonly incrementThrough: IncrementCall | undefined
-  private readonly refusal: SupatypeError | undefined
+  private refusal: SupatypeError | undefined
   /** Set by `select()`: the write asks for the rows it wrote and resolves to them. */
   private returning = false
 
@@ -627,6 +630,26 @@ export class MutationBuilder<TRow, TTables = unknown, TName extends string = str
     const current = this.extraHeaders["Prefer"]
     if (current?.split(",").includes(preference) === true) return
     this.extraHeaders["Prefer"] = current === undefined ? preference : `${current},${preference}`
+  }
+
+  /**
+   * Say how this write versions the record: how to bump the label, what changed, and the version
+   * the caller read. Sent as the `Supatype-Version-Bump`, `Supatype-Change-Summary` and
+   * `Supatype-Expected-Version` headers, which the database reads at commit.
+   *
+   * ```typescript
+   * await supatype.from("interface").update({ name }).eq("id", id).version({ expected: "1.0.1", summary: "Renamed" })
+   * ```
+   *
+   * A write whose `expected` is stale is refused with a `VersionConflictError`, and nothing is written.
+   * A model that keeps no labels or aggregate versions ignores all three. A change that carries child
+   * rows goes through `supatype.nested(...)`, which takes the same options.
+   */
+  version(options: VersionOptions): this {
+    const refused = options.summary === undefined ? null : summaryRefusal(options.summary)
+    if (refused !== null) this.refusal = refused
+    else Object.assign(this.extraHeaders, versionHeaders(options))
+    return this
   }
 
   /**
