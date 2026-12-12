@@ -73,6 +73,7 @@ import {
   givenJwtSecret,
   ignoredJwtSecretWarning,
   KEYSPACE_USERNAME,
+  nativeDbEncryptionSettings,
   secretFingerprint,
 } from "../local-secrets.js"
 import { keyspacePasswordOrigin, projectKeyspacePassword } from "../keyspace-password-file.js"
@@ -744,6 +745,8 @@ export function registerDev(program: Command): void {
         ...nativeAuthGroupsEnv(config, providerEnvironment),
         // auth.sso.saml, with the signing key from .env (generated there the first time SAML is on).
         ...nativeSamlEnv(cwd, config),
+        // The database encryption key from .env (generated there first when missing), ENCRYPT always true or false.
+        ...nativeDbEncryptionSettings(cwd),
         ...nativeServerDotEnvLayer({ dotEnv, config, denoPort, environment: providerEnvironment }),
         // After .env, which can hold a keyspace password for a Docker phase of the project (N-RB2).
         ...nativeKeyspaceServerEnv(cache, providerEnvironment),

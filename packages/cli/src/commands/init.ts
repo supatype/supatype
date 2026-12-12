@@ -35,6 +35,7 @@ import {
   OBJECT_STORE_ACCESS_KEY_ENV,
   OBJECT_STORE_SECRET_KEY_ENV,
 } from "../local-secrets.js"
+import { DB_ENCRYPTION_KEY_ENV, dbEncryptionEnvSection } from "../db-encryption.js"
 import { KEYSPACE_PASSWORD_FILE_ENV, shellNamesKeyspacePasswordFile } from "../keyspace-password-file.js"
 import { file, error, info, plain, warn } from "../ui/messages.js"
 import { nextSteps } from "../ui/next-steps.js"
@@ -1642,6 +1643,10 @@ ${FORWARDING_SECRET_ENV}=${generateControlPlaneSecret()}`)
 # a call the MCP service proved with it, so the token is no use anywhere but the MCP.
 ${MCP_GATEWAY_KEY_ENV}=${generateControlPlaneSecret()}`)
 
+  // On at once for local development. A production self-host project keeps it off until the owner
+  // confirms their backup with `supatype keys encryption --enable`.
+  sections.push(dbEncryptionEnvSection(opts.productionTarget !== "self-host"))
+
   // Dev wrote it on first start, appended with no comment (0.9.2 release test round 2, R2-S14).
   sections.push(`# The cache's password when the cache runs in Postgres (pg_keyspace): the keyspace user
 # \`${KEYSPACE_USERNAME}\`'s, which the API server logs in with, and the gateway when HTTPS is on.
@@ -1942,7 +1947,7 @@ function printNextSteps(args: InitStepsArgs): void {
 export function initStepBlocks(args: InitStepsArgs): InitStepBlock[] {
   const blocks: InitStepBlock[] = [
     { title: initSetupComplete(args) ? "Next steps:" : "Finish setup:", steps: initFirstSteps(args) },
-    { title: "Secrets: generated for this project, kept in .env:", steps: initSecretLines(args.result.storageLocal), after: SECRETS_CLOSING },
+    { title: "Secrets: generated for this project, kept in .env:", steps: initSecretLines(args.result.storageLocal, args.result.productionTarget), after: SECRETS_CLOSING },
   ]
   const deploy = deployBlock(args.result)
   return deploy === undefined ? blocks : [...blocks, deploy]
@@ -2018,15 +2023,30 @@ const OBJECT_STORE_SECRETS: ReadonlyArray<readonly [name: string, description: s
   [OBJECT_STORE_SECRET_KEY_ENV, "its password"],
 ]
 
+/**
+ * What the secrets list says about the database encryption key. BACK IT UP either way: losing it locks
+ * out every password and MFA factor. A production self-host project has it off until the owner confirms.
+ */
+function dbEncryptionKeyDescription(productionTarget: ProductionTarget): string {
+  const warning = "BACK IT UP: losing it locks out every password and MFA factor"
+  return productionTarget === "self-host"
+    ? `encrypts passwords and MFA secrets; off in production until you back it up and run \`supatype keys encryption --enable\`. ${warning}`
+    : `encrypts passwords and MFA secrets, on for local development. ${warning}`
+}
+
 const SECRETS_CLOSING = "Keep .env out of version control, and use different values in production."
 
 /**
  * One line per secret init wrote, each description two spaces past the longest name. With
  * development storage in an S3 bucket of your own, init generates no object-store login.
  */
-export function initSecretLines(storageLocal: StorageProvider = "local"): string[] {
+export function initSecretLines(
+  storageLocal: StorageProvider = "local",
+  productionTarget: ProductionTarget = "later",
+): string[] {
   const generated = shellNamesKeyspacePasswordFile() ? INIT_SECRETS.filter(([name]) => name !== KEYSPACE_PASSWORD_ENV) : INIT_SECRETS
-  const secrets = generatesObjectStoreLogin(storageLocal) ? [...generated, ...OBJECT_STORE_SECRETS] : generated
+  const withStore = generatesObjectStoreLogin(storageLocal) ? [...generated, ...OBJECT_STORE_SECRETS] : generated
+  const secrets = [...withStore, [DB_ENCRYPTION_KEY_ENV, dbEncryptionKeyDescription(productionTarget)] as const]
   const width = Math.max(...secrets.map(([name]) => name.length)) + 2
   return secrets.map(([name, description]) => `${name.padEnd(width)}${description}`)
 }

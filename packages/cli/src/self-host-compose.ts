@@ -45,6 +45,7 @@ import { addressPoolExhaustionHint } from "./docker-address-pool.js"
 import { composeAuthProviderEnv } from "./auth-providers.js"
 import { composeAuthGroupsEnv } from "./auth-groups-env.js"
 import { composeSamlEnv, ensureSamlPrivateKey } from "./saml-config.js"
+import { composeDbEncryptionEnv, dbEncryptionEnabled, readDbEncryptionEnv } from "./db-encryption.js"
 import { mcpOauthServerEnv } from "./mcp-oauth-env.js"
 import {
   BUNDLED_DB_USER,
@@ -58,6 +59,7 @@ import {
   MCP_DATA_PASSWORD_ENV,
   SQL_EDITOR_PASSWORD_ENV,
   ensureControlPlaneSecret,
+  ensureDbEncryptionKey,
   ensureKeyspacePassword,
   ensureObjectStoreCredentials,
   KEYSPACE_PASSWORD_ENV,
@@ -961,6 +963,8 @@ ${mounts.functionsDir}
   const authProviderEnv = composeAuthProviderEnv(config, publicApiUrl)
   // SAML's service provider sits under the same public URL, at /auth/v1 like the OAuth callback.
   const samlEnv = composeSamlEnv(config, publicApiUrl)
+  // The database encryption key: ENCRYPT is always true or false, and the key lines are required only when on.
+  const dbEncryptionEnv = composeDbEncryptionEnv(dbEncryptionEnabled(readDbEncryptionEnv(readEnvFile(cwd)))).trimEnd()
   // Hooks, captcha, password, session, MFA, phone and rate limit settings: only what the config states.
   const authGroupsEnv = composeAuthGroupsEnv(config)
   const studioHostDev = devLocal && hasStudioOverride(config)
@@ -1587,6 +1591,7 @@ ${composeEnvLines(mailerUrlPathsEnv())}
       # to get them and a resend or ses provider fell back to the noop mailer.
 ${composeEnvLines(composeMailerPassthrough(config))}
       SUPATYPE_DISABLE_SIGNUP: \${DISABLE_SIGNUP:-${composeDisableSignupFallback(config)}}
+${dbEncryptionEnv}
 ${config.auth?.anonymous?.enabled === undefined ? ANONYMOUS_SIGN_IN_FROM_ENV : ""}${composeAllowListLine(config)}${authProviderEnv}${authGroupsEnv}${samlEnv}
     depends_on:
 ${dbDependencyClause}${keyspaceInPg ? "" : "      valkey:\n        condition: service_started\n"}      postgrest:
@@ -1926,6 +1931,7 @@ export function writeSelfHostCompose(
   ensureControlPlaneSecret(cwd)
   ensureForwardingSecret(cwd)
   ensureMcpGatewayKey(cwd)
+  ensureDbEncryptionKey(cwd)
   ensureMcpDataPassword(cwd)
   // The keyspace password the same way, where the keyspace requires one (N-RB2) and the project
   // keeps it in .env. An existing project gets one on its next dev or up, and compose recreates db

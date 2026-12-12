@@ -63,10 +63,36 @@ because you changed `supatype.config.ts` is not a hand edit and gets no warning.
 | `SERVICE_ROLE_KEY` | None | The admin API key, minted the same way. Required by the control plane |
 | `SUPATYPE_CONTROL_PLANE_SECRET` | Generated | Shared by the API server and the control plane only. Every `self-host compose` command writes one into `.env` when it is missing |
 | `SUPATYPE_MCP_GATEWAY_KEY` | Generated | Shared by the API server and the MCP service only. The server accepts an MCP client's token only on a call the MCP proved with it, so the token works nowhere but the MCP. Generated the same way |
+| `DB_ENCRYPTION_KEY_ID` | Generated | The id of the database encryption key, `k<yyyymmdd>-<8 hex of the key's sha256>`. Written once, with the next two, by `init` and by every `self-host compose` command that finds none |
+| `DB_ENCRYPTION_KEY` | Generated | The key that encrypts password hashes, MFA secrets and session keys in the database: 32 random bytes, base64url. **Back it up. Losing it locks out every password and MFA factor.** The CLI never prints it and never generates over one that exists; a half-present key stops the command with an error |
+| `DB_DECRYPTION_KEYS` | Generated | Every key the server may still need to read, as `id:key,id2:key2`. It starts as the current key and must always list it. Keep old keys in it forever |
+| `DB_ENCRYPTION_ENABLED` | `false` | Whether the server encrypts. `init` sets it `true` for local development and leaves it `false` for a production self-host project. Switch it on with `supatype keys encryption --enable`, see [Database encryption key](#database-encryption-key) |
 | `SUPATYPE_KEYSPACE_PASSWORD` | Generated | The cache's password, required when the cache runs inside Postgres on `supatype/postgres` 17.2.13 or later. Generated the same way. See [Cache](#cache) |
 
 Access tokens expire after 3600 seconds. The generated file fixes this value; `.env` does not
 change it.
+
+### Database encryption key
+
+Each project has one key that wraps the password hashes, MFA secrets and session keys the auth
+server stores. The four `DB_ENCRYPTION_*` and `DB_DECRYPTION_KEYS` names in `.env` become the
+server's `SUPATYPE_SECURITY_DB_ENCRYPTION_*` settings, in the compose file and under `supatype dev`.
+
+An existing project gets a key the next time you run `supatype dev` or a `self-host compose`
+command, with encryption **off**. Turning it on is a separate step so a key you never backed up
+cannot be relied on:
+
+1. Copy `DB_ENCRYPTION_KEY` from `.env` to a place outside the server, such as a password manager.
+2. Run `supatype keys encryption --enable` and paste the whole key from that backup copy when asked.
+   Nothing is shown as you type. In a script, pipe the key in with `--key-stdin`; there is no option
+   that takes the key as an argument, since that would land in shell history and process lists. A
+   key that does not match the one in `.env` changes nothing, and the key is never printed.
+3. Restart the stack with `supatype self-host compose up -d`.
+
+Rows written before encryption was on are read as they are and wrapped the next time they are
+used, so switching on breaks no sign-in. Switching off is safe only while the keys stay in
+`DB_DECRYPTION_KEYS`: a wrapped row with no key to read it answers 500. `supatype keys encryption`
+without `--enable` shows the key id and whether encryption is on, and never the key.
 
 ### JWT secret length
 
