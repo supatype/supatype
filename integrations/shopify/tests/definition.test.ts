@@ -32,6 +32,15 @@ describe("the shopify example definition", () => {
     expect(JSON.stringify(spec)).not.toContain("env(")
   })
 
+  it("reads the numeric shop id after sign-in, under the same base URL and API version", () => {
+    const connection = compileIntegrations([asLoaded()])["shopify"]?.connection
+    expect(connection?.session).toEqual({
+      request: { method: "GET", path: "/shop.json" },
+      claims: { "app_metadata.shop_id": "shop.id" },
+    })
+    expect(connection?.baseUrl).toBe("https://{tenant}/admin/api/2026-10")
+  })
+
   it("renews with the stored renewal key, never the access key", () => {
     const renew = compileIntegrations([asLoaded()])["shopify"]?.connection?.renew
     expect(renew?.form["refresh_token"]).toBe("{renewalKey}")

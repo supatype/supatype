@@ -65,6 +65,13 @@ const connection = {
   baseUrl: `https://{tenant}/admin/api/${API_VERSION}`,
   apply: { header: "X-Shopify-Access-Token", format: "{key}" },
   budget: { style: "body", path: "extensions.cost.throttleStatus.currentlyAvailable" },
+  // The session token names the shop by domain, but Shopify's own data names it by number. After a
+  // sign-in the server reads the shop from the REST endpoint (under baseUrl, so the API version is
+  // the one above) and keeps its numeric id in the user's app metadata.
+  session: {
+    request: { method: "GET", path: "/shop.json" },
+    claims: { "app_metadata.shop_id": "shop.id" },
+  },
 } as const
 
 const events = {
