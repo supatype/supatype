@@ -477,6 +477,38 @@ describe("hooks deploy route", () => {
     assert.deepEqual(tree(tmp), before)
   })
 
+  const INTEGRATIONS = { shop: { name: "shop", events: { signature: { style: "hmac-base64", header: "x-sig", secret: { env: ["SHOP_SECRET"] } } } } }
+  const SOURCES = { product: { model: "Product", integration: "shop", id: "id", columns: { id: "external_id" }, save: ["products/update"], remove: [], map: { title: "title" } } }
+  const ERASURE = { product: { tenant: "shop", personal: ["title"] } }
+
+  test("writes the integration, source and erasure maps, and an empty map removes each", async () => {
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, integrations: INTEGRATIONS, sources: SOURCES, erasure: ERASURE })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["integrations"], INTEGRATIONS)
+    assert.deepEqual(manifest(projectDir)["sources"], SOURCES)
+    assert.deepEqual(manifest(projectDir)["erasure"], ERASURE)
+    const off = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, integrations: {}, sources: {}, erasure: {} })
+    assert.equal(off.status, 200, JSON.stringify(off.json))
+    for (const key of ["integrations", "sources", "erasure"]) assert.equal(key in manifest(projectDir), false, key)
+  })
+
+  test("leaves a map the body does not send as the manifest has it", async () => {
+    await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, integrations: INTEGRATIONS })
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["integrations"], INTEGRATIONS)
+  })
+
+  test("refuses each integration map that is not the contract's, naming the key, and writes nothing", async () => {
+    const before = tree(tmp)
+    for (const [key, value] of [["integrations", { shop: { name: 1 } }], ["sources", { product: { model: "Product" } }], ["erasure", { product: { tenant: "shop" } }]] as const) {
+      const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, [key]: value })
+      assert.equal(res.status, 400, `${key}: ${JSON.stringify(res.json)}`)
+      assert.match(JSON.stringify(res.json), new RegExp(key))
+    }
+    assert.deepEqual(tree(tmp), before)
+  })
+
   const SCHEDULES = { tidy: { function: "report", timeout: 10000, cron: "0 3 * * *" }, poll: { function: "report", timeout: 5000, every: 900 } }
 
   /** The edge function the jobs call, served from the project's functions folder as `functions deploy` leaves it. */

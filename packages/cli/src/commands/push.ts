@@ -16,6 +16,9 @@ import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
 import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
 import { validateScheduleFunctions } from "../schedules-config.js"
+import { buildIntegrationMaps, integrationProblemLines, type IntegrationDeployMaps } from "../integrations/deploy-maps.js"
+import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
+import { isIntegrationMap } from "@supatype/types"
 import { checkServiceRoleRoutes, serviceRoleProblemLines } from "../service-role-check.js"
 import { fatalError, type FatalOptions } from "../ui/fatal.js"
 import { assertMcpToolFunctions } from "../mcp-tools.js"
@@ -519,12 +522,32 @@ export async function runPostApplySteps(
   ast: unknown,
   hooks?: PreparedHooks,
 ): Promise<boolean> {
+  // The secrets first, so a definition a deploy just referenced finds its values already stored.
+  const secretsFailed = await pushSecretsFor(cwd, config, target, ast, hooks)
   const hooksFailed = target.mode === "cloud" || target.mode === "self-host"
     ? await deployHooksToTarget(cwd, config, target, ast, hooks)
     : false
   const corsFailed = await pushCorsOrigins(target, config)
   const platformFailed = await pushPlatformSettings(cwd, config, target)
-  return hooksFailed || corsFailed || platformFailed
+  return secretsFailed || hooksFailed || corsFailed || platformFailed
+}
+
+/**
+ * The integration secrets step. Uses the definitions the hooks deploy already compiled when it has
+ * them, so a push loads each definition once; a definition that does not compile fails the step.
+ */
+async function pushSecretsFor(
+  cwd: string,
+  config: SupatypeProjectConfig,
+  target: DeployTarget,
+  ast: unknown,
+  hooks?: PreparedHooks,
+): Promise<boolean> {
+  if (hooks?.kind === "ready" && isIntegrationMap(hooks.body.integrations)) {
+    return pushIntegrationSecrets(cwd, hooks.body.integrations, target)
+  }
+  const built = integrationMapsOrFailure(cwd, config, ast)
+  return "report" in built ? built.report() : pushIntegrationSecrets(cwd, built.integrations, target)
 }
 
 
@@ -777,8 +800,28 @@ export async function prepareHooksDeploy(
   const named = upload?.handlers ?? []
   const handlers = adapter === null || named.length === 0 ? named : [...named, adapter]
   const maps = hookDeployMaps(ast, config)
+  const integrations = integrationMapsOrFailure(cwd, config, ast)
+  if ("report" in integrations) return { kind: "failed", report: integrations.report }
   const keep = failed.length > 0 ? { keep: failed.map((hook) => hook.name) } : {}
-  return { kind: "ready", body: { handlers, ...maps, ...keep }, count: named.length, failed }
+  return { kind: "ready", body: { handlers, ...maps, integrations: integrations.integrations, ...keep }, count: named.length, failed }
+}
+
+/**
+ * The project's compiled integration definitions, or the report of why they cannot be sent. The
+ * preflight refuses the same problems before anything is applied; this is for a caller that skipped it.
+ */
+function integrationMapsOrFailure(
+  cwd: string,
+  config: SupatypeProjectConfig,
+  ast: unknown,
+): IntegrationDeployMaps | { report: () => true } {
+  try {
+    return buildIntegrationMaps(cwd, config, ast)
+  } catch (err) {
+    const lines = integrationProblemLines(err)
+    if (lines === undefined) throw err
+    return { report: () => (postApplyFailed(`its integrations were not deployed: ${lines.join("; ")}`), true) }
+  }
 }
 
 /**
@@ -960,7 +1003,7 @@ function tablesNaming(name: string, maps: readonly unknown[]): { refusing: strin
 
 /** Whether a deploy body carries no handler and no map entry. */
 function emptyDeploy(body: HookDeployBody): boolean {
-  const maps = [body.map, body.validators, body.cache, body.tables, body.models]
+  const maps = [body.map, body.validators, body.cache, body.tables, body.models, body.integrations, body.sources, body.erasure]
   return (body.handlers ?? []).length === 0 && maps.every((map) => map === undefined || (isJsonObject(map) && Object.keys(map).length === 0))
 }
 
@@ -1074,6 +1117,7 @@ export function assertPushPreflight(cwd: string, config: SupatypeProjectConfig, 
   assertModelHooksResolve(cwd, config, ast, fail)
   assertServiceRoleGrantsResolve(cwd, config, fail)
   assertScheduleFunctionsResolve(cwd, config, fail)
+  assertIntegrationsValid(cwd, config, ast, fail)
   assertEngineSupportsSchema(ast, pinnedVersion("engine", config))
   assertPreviewAddressesResolve(config, fail)
 }
@@ -1137,6 +1181,21 @@ function assertModelHooksResolve(cwd: string, config: SupatypeProjectConfig, ast
       validatorProblems,
       { brand: { intro: "Push" } },
     )
+  }
+}
+
+/**
+ * Stop the push when an integration definition does not compile, or a model fed by one fails its
+ * checks (unknown integration or column, a missing unique index, a map that does not cover the same
+ * columns). The warnings of a push that goes ahead are printed here, once.
+ */
+function assertIntegrationsValid(cwd: string, config: SupatypeProjectConfig, ast: unknown, fail: PreflightFail): void {
+  try {
+    for (const warning of buildIntegrationMaps(cwd, config, ast).warnings) warn(warning)
+  } catch (err) {
+    const lines = integrationProblemLines(err)
+    if (lines === undefined) throw err
+    fail("The project's integrations are not valid.", lines, { brand: { intro: "Push" } })
   }
 }
 

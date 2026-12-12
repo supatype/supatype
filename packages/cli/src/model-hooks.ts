@@ -16,6 +16,8 @@ import { readJsonObjectFile } from "./json-file.js"
 import { serviceSwitch } from "./route-manifest.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
 import { writeIfChanged } from "./write-if-changed.js"
+import { compiledIntegrationsOrWarn } from "./integrations/deploy-maps.js"
+import { warn } from "./ui/messages.js"
 import { applyManifestMaps } from "@supatype/shared"
 import {
   declaredHooks,
@@ -198,7 +200,10 @@ export function syncManifestHooks(cwd: string, ast: unknown, config: SupatypePro
   const parsed = readJsonObjectFile(manifestPath)
   if (parsed === undefined) return false
 
-  if (!applyManifestMaps(parsed, manifestMaps(ast, config))) return false
+  // The definitions are not part of the schema, so they come from the project's folder; one that does
+  // not compile leaves the manifest's as they were (said once), and the push preflight is what refuses it.
+  const integrations = compiledIntegrationsOrWarn(cwd, config, warn)
+  if (!applyManifestMaps(parsed, { ...manifestMaps(ast, config), ...(integrations !== undefined && { integrations }) })) return false
 
   writeFileSync(manifestPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8")
   return true

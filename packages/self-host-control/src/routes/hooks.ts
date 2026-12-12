@@ -7,7 +7,7 @@
  * it sends Cloud (`HookDeployBody`, @supatype/shared): `handlers`, each a name and its flattened
  * source, the generated adapter among them as `_supatype-hooks`; `map`, the hook map; and the
  * manifest's other maps, `validators` (the functions a field's validator names travel with the
- * handlers), `cache`, `tables` (each hooked table's after-hook columns and key), `models` (a summary of each model), `mcp_app` (what the app MCP exposes) and `schedules` (the timed jobs; each calls an edge function, which is deployed with `functions deploy` and only has to exist here).
+ * handlers), `cache`, `tables` (each hooked table's after-hook columns and key), `models` (a summary of each model), `mcp_app` (what the app MCP exposes) and `schedules` (the timed jobs; each calls an edge function, which is deployed with `functions deploy` and only has to exist here), and `integrations`, `sources` and `erasure` (the generic integration definitions, each model's source and its erasure columns; they travel to the server as they are).
  *
  * The stack's worker serves hooks from the project's hooks directory (SUPATYPE_HOOKS_ROOT), and the
  * server reads which hook or validator runs around a write, and what may be cached, from the
@@ -44,6 +44,7 @@ import {
   type ScheduleMap,
   type TableMap,
 } from "@supatype/shared"
+import { isErasureMap, isIntegrationMap, isSourceMap, type ErasureMap, type IntegrationMap, type SourceMap } from "@supatype/types"
 import { badRequest, bodyOf, HttpError, route } from "../http.js"
 import type { RouteHandler } from "../http.js"
 import { assertProject } from "../project.js"
@@ -73,7 +74,9 @@ function checkedHookMap(map: unknown, key: "map" | "validators"): HookMap {
 }
 
 /** The body's maps, each checked; a map not sent is undefined and left as the manifest has it. */
-function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" | "tables" | "models" | "mcp_app" | "schedules">): {
+function checkedMaps(
+  body: Pick<HookDeployBody, "map" | "validators" | "cache" | "tables" | "models" | "mcp_app" | "schedules" | "integrations" | "sources" | "erasure">,
+): {
   hooks: HookMap
   validators: HookMap | undefined
   cache: CacheMap | undefined
@@ -81,6 +84,9 @@ function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" |
   models: ModelMap | undefined
   mcp_app: McpAppMap | undefined
   schedules: ScheduleMap | undefined
+  integrations: IntegrationMap | undefined
+  sources: SourceMap | undefined
+  erasure: ErasureMap | undefined
 } {
   const hooks = checkedHookMap(body.map ?? {}, "map")
   const validators = body.validators === undefined ? undefined : checkedHookMap(body.validators, "validators")
@@ -97,7 +103,38 @@ function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" |
   if (body.schedules !== undefined && !isScheduleMap(body.schedules)) {
     throw badRequest("schedules must be job name to its function, timeout and exactly one of every (seconds) and cron")
   }
-  return { hooks, validators, cache: body.cache, tables: body.tables, models: body.models, mcp_app: body.mcp_app, schedules: body.schedules }
+  return {
+    hooks,
+    validators,
+    cache: body.cache,
+    tables: body.tables,
+    models: body.models,
+    mcp_app: body.mcp_app,
+    schedules: body.schedules,
+    ...checkedIntegrationMaps(body),
+  }
+}
+
+/**
+ * The integration, source and erasure maps of the body, each checked with the guard its shape lives
+ * behind in `@supatype/types`; one not sent is undefined and left as the manifest has it. An entry is
+ * not read further here: the server validates each one and leaves an invalid one out.
+ */
+function checkedIntegrationMaps(body: Pick<HookDeployBody, "integrations" | "sources" | "erasure">): {
+  integrations: IntegrationMap | undefined
+  sources: SourceMap | undefined
+  erasure: ErasureMap | undefined
+} {
+  if (body.integrations !== undefined && !isIntegrationMap(body.integrations)) {
+    throw badRequest("integrations must be integration name to its definition: signIn, events, connection and erasure")
+  }
+  if (body.sources !== undefined && !isSourceMap(body.sources)) {
+    throw badRequest("sources must be table to the source of its rows: integration, id, columns, save, remove and map")
+  }
+  if (body.erasure !== undefined && !isErasureMap(body.erasure)) {
+    throw badRequest("erasure must be table to its personal columns, and optionally its tenant and subject columns")
+  }
+  return { integrations: body.integrations, sources: body.sources, erasure: body.erasure }
 }
 
 /**
