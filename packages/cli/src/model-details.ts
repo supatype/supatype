@@ -31,8 +31,8 @@ import {
   type Guard,
   type Optional,
 } from "@supatype/shared"
-import { astModels, objectAt } from "./ast-read.js"
-import { childKindOf, childrenOf, readChild } from "./model-mcp-children.js"
+import { astModels, objectAt } from "@supatype/schema-extract/ast-read"
+import { childKindOf, childrenOf, readChild } from "@supatype/schema-extract/model-mcp-children"
 import { resolveVersionsOptions } from "./model-versioning.js"
 import type {
   ModelBlockType,

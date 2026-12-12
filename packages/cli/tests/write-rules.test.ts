@@ -2,12 +2,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { generateInsertType, generateUpdateType } from "../src/augmentation-generator.js"
+import { generateInsertType, generateUpdateType } from "@supatype/schema-extract/augmentation-generator"
 import { manifestMaps } from "../src/model-hooks.js"
 import { validateProjectConfig, type SupatypeProjectConfig } from "../src/project-config.js"
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
-import type { FieldAstV2 } from "../src/schema-ast-v2.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import type { FieldAstV2 } from "@supatype/schema-extract/schema-ast-v2"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 // Write rules (Write-Rules-And-Aggregate-Versions plan, section 4): `Immutable`, `CreatedBy` and
 // `UpdatedBy`, `inheritFrom`, has-one children, versions `include` and `labels`, and a key that is

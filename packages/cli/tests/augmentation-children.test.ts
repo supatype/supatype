@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { generateClientAugmentation } from "../src/augmentation-generator.js"
+import { generateClientAugmentation } from "@supatype/schema-extract/augmentation-generator"
 
 // `supatype.nested(table)` types each child row from the generated `SupatypeChildren`: the child's
 // table, whether it is a list or one row, what may be done to it, and the link column back to the
