@@ -166,6 +166,13 @@ $ npx supatype functions env unset RESEND_API_KEY --function send-invite
 
 On Supatype Cloud the per-function routes need a control plane that serves `/projects/<ref>/functions/<name>/env`.
 
+On a Cloud project each environment holds its own variables. `list`, `set` and `unset` take `--env <name>` and act on production without it. Staging and preview start with none and never receive production's values.
+
+```sh
+$ npx supatype functions env set RESEND_API_KEY=re_test --env staging
+$ npx supatype functions env list --env staging
+```
+
 ```ts title="functions/send-invite/index.ts"
 const apiKey = ctx.env["RESEND_API_KEY"]
 if (!apiKey) return Response.json({ message: "RESEND_API_KEY is not set" }, { status: 500 })

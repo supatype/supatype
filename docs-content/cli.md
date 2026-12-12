@@ -132,11 +132,11 @@ PATCH /admin/v1/config/rest Authorization: Bearer &lt;service role key&gt; { "ca
 | `functions new <name>` | Scaffold a new edge function |  |
 | `functions serve` | Start a local Deno server that serves all functions with hot reload | `--port <port>` (default 18472), `--env-file <path>` (default `.env.local`) |
 | `functions invoke <name>` | Invoke a local or deployed function; exits 1 when it answers 400 or above | `--data <json>`, `--auth`, `--local` (a running `functions serve` if one answers, else the dev API), `--port <port>` (of that serve, default 18472) |
-| `functions deploy` | Deploy all functions (or `--only <name>` for one) to the linked project | `--only <name>`, `--env <name>`, `--dry-run` |
-| `functions list` **Cloud** | List all deployed functions for the linked project |  |
-| `functions delete <name>` | Remove a deployed function and its env values from the linked project, on Cloud or on a self-hosted server. On a project that is not linked it removes nothing and says so |  |
-| `functions logs <name>` **Cloud** | Tail logs for a deployed function | `--since <duration>` (default 1h) |
-| `functions env list`, `set <KEY=value>`, `unset <key>` **Cloud** | Manage function environment variables | `--function <name>` (one function's own values, which override a shared one) |
+| `functions deploy` | Deploy all functions (or `--only <name>` for one) to the linked project. On Cloud it deploys to one environment (`--env`, else the link's default) and refuses a function whose last deploy there came from the hosted MCP when your local files differ from it | `--only <name>`, `--env <name>`, `--dry-run`, `--force-over-mcp` |
+| `functions list` **Cloud** | List all deployed functions for the linked project, in one environment | `--env <name>` |
+| `functions delete <name>` | Remove a deployed function and its env values from the linked project, on Cloud or on a self-hosted server. On Cloud it removes the function from one environment. On a project that is not linked it removes nothing and says so | `--env <name>` |
+| `functions logs <name>` **Cloud** | Tail logs for a deployed function, in one environment | `--since <duration>` (default 1h), `--env <name>` |
+| `functions env list`, `set <KEY=value>`, `unset <key>` **Cloud** | Manage function environment variables | `--function <name>` (one function's own values, which override a shared one), `--env <name>` (the environment whose variables: each holds its own, staging and preview start empty, production without `--env`) |
 | `hooks new <name>` | Scaffold a hook handler |  |
 | `hooks list` | Show the hooks the schema declares and whether each one can run |  |
 
