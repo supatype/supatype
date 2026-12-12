@@ -60,16 +60,16 @@ describe("ModelMcpOptions.children", () => {
   type ParentMcp = NonNullable<ModelMeta<ParentFields>["mcp"]>
   const base = { description: "t", expose: ["read", "create", "update"] } as const
 
-  it("is keyed by a HasMany field of the model", () => {
+  it("is keyed by a HasMany or HasOne field of the model", () => {
     expectTypeOf<typeof base & { children: { fields: { ops: ["create", "update", "delete"]; max: 50; via: "interface" } } }>().toExtend<ParentMcp>()
     expectTypeOf<typeof base & { children: { fields: { ops: ["create"] } } }>().toExtend<ParentMcp>()
   })
 
-  it("refuses a key that is not a HasMany field", () => {
+  it("refuses a key that is not a HasMany or HasOne field", () => {
     expectTypeOf<typeof base & { children: { name: { ops: ["create"] } } }>().not.toExtend<ParentMcp>()
     expectTypeOf<typeof base & { children: { owner: { ops: ["create"] } } }>().not.toExtend<ParentMcp>()
     expectTypeOf<typeof base & { children: { tags: { ops: ["create"] } } }>().not.toExtend<ParentMcp>()
-    expectTypeOf<typeof base & { children: { main: { ops: ["create"] } } }>().not.toExtend<ParentMcp>()
+    expectTypeOf<typeof base & { children: { name: { ops: ["create"] } } }>().not.toExtend<ParentMcp>()
     expectTypeOf<typeof base & { children: { nope: { ops: ["create"] } } }>().not.toExtend<ParentMcp>()
   })
 
@@ -100,16 +100,16 @@ describe("ModelMeta.children", () => {
   }
   type Children = NonNullable<ModelMeta<ParentFields>["children"]>
 
-  it("is keyed by a HasMany field of the model", () => {
+  it("is keyed by a HasMany or HasOne field of the model", () => {
     expectTypeOf<{ fields: { ops: ["create", "update", "delete"]; max: 50; via: "interface" } }>().toExtend<Children>()
     expectTypeOf<{ fields: { ops: ["create"] } }>().toExtend<Children>()
   })
 
-  it("refuses a key that is not a HasMany field", () => {
+  it("refuses a key that is not a HasMany or HasOne field", () => {
     expectTypeOf<{ name: { ops: ["create"] } }>().not.toExtend<Children>()
     expectTypeOf<{ owner: { ops: ["create"] } }>().not.toExtend<Children>()
     expectTypeOf<{ tags: { ops: ["create"] } }>().not.toExtend<Children>()
-    expectTypeOf<{ main: { ops: ["create"] } }>().not.toExtend<Children>()
+    expectTypeOf<{ name: { ops: ["create"] } }>().not.toExtend<Children>()
     expectTypeOf<{ nope: { ops: ["create"] } }>().not.toExtend<Children>()
   })
 
