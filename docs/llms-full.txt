@@ -776,6 +776,8 @@ A direct API update of the live row is refused with error `42501`. Save a draft 
 
 With `drafts: false` a version can hold more than the record. `include` names `HasMany` and `HasOne` fields of the model, and each version holds the record and those rows. The database records one version per record per transaction, at commit, whichever way the rows were written, so a save that edits a record and three of its child rows is one version. Restoring puts the record and the included rows back, as the caller. A child with `access.fields` read rules cannot be included, for the same reason a versioned model cannot have them.
 
+Anyone who can read a record can read its versions, so each included row must have exactly the record's readers. The child's `read` rule must be the record's own. When that rule checks a column of the row, such as `MemberOf<"organization_id">`, the child must copy that column from the record with `inheritFrom`, and the record's column must be `Immutable`. Otherwise one child row could have other readers than its record, and `supatype push` refuses.
+
 `labels: "semver"` gives each version a `major`, `minor` and `patch` number. The first is `1.0.0`. A write says how to bump with the `Supatype-Version-Bump` header (`major`, `minor` or `patch`, default `patch`) and may send a note in `Supatype-Change-Summary`, as base64 of its UTF-8 text (the client does this for you). The nested route takes `version_bump` and `change_summary` in its body.
 
 To refuse a save made from a stale read, send the version you read in `Supatype-Expected-Version` (`1.0.1` on a labelled model, the version number on another), or `expected_version` in a nested body. If the record has moved on, nothing is written and the answer is `409` with code `version_conflict` and the current version. A change to child rows alone counts.
@@ -846,7 +848,7 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 | A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs | Answer yes in a terminal, or pass `--yes` |
 | Policies, grants, labels or row level security were changed outside Supatype | `--overwrite-drift` puts Supatype's back. To keep the hand edits, run `supatype doctor --rebaseline --accept-access-drift` |
 | A versioned model has field rules | Remove one of the two |
-| `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), or the model keeps drafts. `labels` with drafts | Fix the named model and relation, give both models the same `read` rule, or use `drafts: false` |
+| `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), a child whose rule checks a column not copied by `inheritFrom` from an `Immutable` one on the model, or the model keeps drafts. `labels` with drafts | Fix the named model and relation, give both models the same `read` rule, copy the column with `inheritFrom`, or use `drafts: false` |
 | `inheritFrom` names a field that is not a `RelatedTo` of the model, or the parent has no relation of that name to the same model | Name the relation that points at the parent, and add the relation to the parent |
 | `Immutable` is on a `HasMany`, `HasOne`, `ManyToMany` or generated field | Put it on the column, or the `RelatedTo` that holds the link |
 | An `onDelete` key would point at missing users | Delete or fix those rows |
@@ -1179,7 +1181,7 @@ A write that breaks a write rule of the model is refused with SQLSTATE `42501` a
 
 #### Read and restore a record's history
 
-`supatype.versions(table)` reads the history of a versioned model through its generated version functions, as the signed-in user, so a person sees the versions their access allows. A version is named by its number or, on a model that labels its versions, its label.
+`supatype.versions(table)` reads the history of a versioned model through its generated version functions, as the signed-in user. On a model with `drafts: false`, anyone who can read the record can read its versions. Restoring is a save, so it needs the record's `update` rule. A version is named by its number or, on a model that labels its versions, its label.
 
 `typescript`:
 

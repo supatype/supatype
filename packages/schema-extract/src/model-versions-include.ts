@@ -64,13 +64,136 @@ function sameRule(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(right).length && keys.every((key) => key in right && sameRule(left[key], right[key]))
 }
 
+/** The opening every include refusal shares, as the engine words it. */
+function refusalOf(model: Meta, relation: string, why: string): Error {
+  return new Error(`Model '${modelNameOf(model)}': \`versions.include\` names '${relation}', ${why}. Nothing was applied.`)
+}
+
 /** A version is read by whoever may read its record, so a child whose rows another rule governs cannot be part of it. */
 function assertChildIsReadByTheSameRule(model: Meta, relation: string, child: Meta): void {
   if (sameRule(readRuleOf(model), readRuleOf(child))) return
-  throw new Error(
-    `Model '${modelNameOf(model)}': \`versions.include\` names '${relation}', whose model's read rule is not this model's: ` +
-      "a version is read by whoever may read the record, so the rows it holds must be read by the same rule. Nothing was applied.",
+  throw refusalOf(
+    model,
+    relation,
+    "whose model's read rule is not this model's: a version is read by whoever may read the record, so the rows it holds must be read by the same rule",
   )
+}
+
+/** One way a read rule reads the row it guards: a column by name, or `Owner<field>`, whose column each model resolves for itself. */
+type RowRead = { readonly column: string } | { readonly owner: string }
+
+function pushName(value: unknown, read: (name: string) => RowRead, out: RowRead[]): void {
+  if (typeof value === "string") out.push(read(value))
+}
+
+/** Every way `rule` reads the row it guards. A `Rows` source's filter is not among them: it reads its own table. */
+function rowReads(rule: unknown, out: RowRead[] = []): RowRead[] {
+  const node = objectAt(rule)
+  switch (node?.["type"]) {
+    case "owner":
+      pushName(node["field"], (owner) => ({ owner }), out)
+      break
+    case "matches":
+    case "in":
+    case "memberOf":
+      pushName(node["column"], (column) => ({ column }), out)
+      break
+    case "compare":
+      operandReads(node["left"], out)
+      operandReads(node["right"], out)
+      break
+    case "nullCheck":
+      operandReads(node["operand"], out)
+      break
+    case "any":
+    case "all":
+      for (const inner of Array.isArray(node["rules"]) ? node["rules"] : []) rowReads(inner, out)
+      break
+    case "not":
+      rowReads(node["rule"], out)
+      break
+  }
+  return out
+}
+
+/** [`rowReads`] for one operand. A channel's `param` has no place in a model's rule, so it is taken for a column and refused. */
+function operandReads(operand: unknown, out: RowRead[]): void {
+  const node = objectAt(operand)
+  switch (node?.["kind"]) {
+    case "column":
+    case "param":
+      pushName(node["name"], (column) => ({ column }), out)
+      break
+    case "length":
+    case "itemCount":
+      pushName(node["column"], (column) => ({ column }), out)
+      break
+    case "after":
+    case "before":
+      operandReads(node["base"], out)
+      break
+  }
+}
+
+/** The column `Owner<field>` reads on `model`: `id`, a relation's link column, or the field's own column. */
+function ownerColumnOf(model: Meta, field: string): string {
+  if (field === "id") return "id"
+  const meta = objectAt(model, "fields", field)
+  const link = objectAt(meta, "annotations", "db")?.["foreignKey"]
+  if (meta?.["kind"] === "relation" && typeof link === "string") return link
+  return field.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
+}
+
+/** Whether a field's value is fixed once its row exists: marked so, a `createdBy` stamp, or an inherited link. */
+function isImmutable(meta: Record<string, unknown> | undefined): boolean {
+  const db = objectAt(meta, "annotations", "db")
+  return db?.["immutable"] === true || db?.["stamp"] === "createdBy" || db?.["inheritFrom"] !== undefined
+}
+
+/** The field of `child` that copies `childColumn` from `model`'s `parentColumn` by `inheritFrom` through a relation back to `model`. */
+function copyingField(model: Meta, child: Meta, childColumn: string, parentColumn: string): string | undefined {
+  const fields = objectAt(child, "fields") ?? {}
+  return Object.keys(fields).find((name) => {
+    const db = objectAt(fields[name], "annotations", "db")
+    const source = typeof db?.["inheritFrom"] === "string" ? objectAt(fields[db["inheritFrom"]]) : undefined
+    const parentLink = objectAt(model, "fields", name, "annotations", "db")?.["foreignKey"]
+    return db?.["foreignKey"] === childColumn && source?.["target"] === modelNameOf(model) && parentLink === parentColumn
+  })
+}
+
+/** Why the child's value behind `read` may differ from the record's, if it may. */
+function notTheRecords(model: Meta, child: Meta, read: RowRead): string | undefined {
+  let childColumn: string
+  let parentColumn: string
+  if ("owner" in read) {
+    const target = (m: Meta) => objectAt(m, "fields", read.owner)?.["target"]
+    if (target(model) !== target(child)) return `whose read rule \`Owner<'${read.owner}'>\` is owned through another model than this model's`
+    childColumn = ownerColumnOf(child, read.owner)
+    parentColumn = ownerColumnOf(model, read.owner)
+  } else {
+    childColumn = read.column
+    parentColumn = read.column
+  }
+  const field = copyingField(model, child, childColumn, parentColumn)
+  if (field === undefined) {
+    return (
+      `whose read rule reads column "${childColumn}" of each row, which is not copied from this model's "${parentColumn}" by \`inheritFrom\` ` +
+      "on the relation back to it: a version is read by whoever may read the record, so every row it holds must be readable by the same readers"
+    )
+  }
+  if (isImmutable(objectAt(model, "fields", field))) return undefined
+  return (
+    `whose read rule reads column "${childColumn}", copied from this model's "${parentColumn}", which is not immutable: a record moved after its rows ` +
+    `copied it would hold rows its new readers cannot read. Mark '${field}' on '${modelNameOf(model)}' \`Immutable\``
+  )
+}
+
+/** Each column the shared read rule reads on a child row must hold the record's value for good, so the rule answers the same for both. */
+function assertChildRowsHaveTheRecordsReaders(model: Meta, relation: string, child: Meta): void {
+  for (const read of rowReads(readRuleOf(child))) {
+    const why = notTheRecords(model, child, read)
+    if (why !== undefined) throw refusalOf(model, relation, why)
+  }
 }
 
 function assertIncludeIsServable(models: readonly Meta[], model: Meta, relation: string): void {
@@ -81,6 +204,7 @@ function assertIncludeIsServable(models: readonly Meta[], model: Meta, relation:
   }
   assertChildHasNoReadRules(model, relation, child)
   assertChildIsReadByTheSameRule(model, relation, child)
+  assertChildRowsHaveTheRecordsReaders(model, relation, child)
 }
 
 function assertOptionKeepsNoDrafts(model: Meta, option: "include" | "labels", why: string): void {

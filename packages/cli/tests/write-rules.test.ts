@@ -21,7 +21,7 @@ afterEach(() => {
 })
 
 const HEAD = `import type {
-  CreatedBy, Generated, HasMany, HasOne, Immutable, LoggedIn, ManyToMany, Model, Optional, PrimaryKey, Private,
+  CreatedBy, Generated, HasMany, HasOne, Immutable, LoggedIn, ManyToMany, Model, Optional, Owner, PrimaryKey, Private,
   RelatedTo, UpdatedBy, UUID,
 } from "@supatype/types"`
 
@@ -302,6 +302,31 @@ export type InterfaceField = Model<{ id: UUID; interface: RelatedTo<Interface>; 
     it("takes the same rule on both, and no rule on either", () => {
       expect(() => extract(WITH("; access: { read: Private }", "access: { read: Private }"))).not.toThrow()
       expect(() => extract(WITH("", ""))).not.toThrow()
+    })
+  })
+
+  describe("whose rows' readers are decided by the record's own values", () => {
+    const LINK = "RelatedTo<Person, { required: true }>"
+    const COPIED = `RelatedTo<Person, { required: true; inheritFrom: "doc" }>`
+    const OWNED = (docOwner: string, noteOwner: string) => `
+export type Person = Model<{ id: UUID; name: string }>
+export type Doc = Model<{ id: UUID; owner: ${docOwner}; title: string; notes: HasMany<Note> }, { versions: { drafts: false; include: ["notes"] }; access: { read: Owner<"owner_id"> } }>
+export type Note = Model<{ id: UUID; doc: RelatedTo<Doc, { required: true }>; owner: ${noteOwner}; body: string }, { access: { read: Owner<"owner_id"> } }>`
+
+    it("takes a column the child copies from the record's immutable one", () => {
+      expect(() => extract(OWNED(`Immutable<${LINK}>`, COPIED))).not.toThrow()
+    })
+
+    it("refuses a column the child sets for itself", () => {
+      expect(() => extract(OWNED(`Immutable<${LINK}>`, LINK))).toThrow(
+        /Model 'Doc': `versions\.include` names 'notes', whose read rule reads column "owner_id" of each row, which is not copied from this model's "owner_id" by `inheritFrom` on the relation back to it: a version is read by whoever may read the record, so every row it holds must be readable by the same readers\. Nothing was applied\./,
+      )
+    })
+
+    it("refuses a copy of a column the record may change", () => {
+      expect(() => extract(OWNED(LINK, COPIED))).toThrow(
+        /whose read rule reads column "owner_id", copied from this model's "owner_id", which is not immutable: a record moved after its rows copied it would hold rows its new readers cannot read\. Mark 'owner' on 'Doc' `Immutable`\. Nothing was applied\./,
+      )
     })
   })
 
