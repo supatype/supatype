@@ -233,6 +233,8 @@ await supatype.from("interface").update({ name }).eq("id", id)
 
 A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. A `nested` answer keeps `bigInt` and `decimal` columns exact in the record and in each relation's rows, as a read does, once `supatype push` has generated the client. The summary may be any text up to 2000 characters, line breaks and non-Latin characters included: on a plain write the client sends it in the header as base64 of its UTF-8 bytes, and the database decodes it. A model that keeps no versions refuses all three settings with `not_versioned`.
 
+A write that breaks a write rule of the model is refused with SQLSTATE `42501` and one of four codes: `immutable_column` and `inherit_mismatch` (`error.field` names the column), `parent_not_visible` (`error.field` names the link to a record that does not exist or cannot be read) and `record_not_visible` (the record itself does not exist or cannot be read). `isWriteRuleRefusal(error)` is true for all four, from a plain write, `rpc`, `nested` and a restore alike. An ordinary permission refusal, which has the same SQLSTATE, is not one. AutoForm says each in plain words beside the field.
+
 <h3 id="versions-read">Read and restore a record's history</h3>
 
 `supatype.versions(table)` reads the history of a versioned model through its generated version functions, as the signed-in user, so a person sees the versions their access allows. A version is named by its number or, on a model that labels its versions, its label.

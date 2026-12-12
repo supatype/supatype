@@ -17,7 +17,7 @@ import { parseRowsExactly, tableFromPath } from "./exact-response.js"
 import { stringifyWithBigInts, stringifyWithBigIntLiterals } from "./exact-values.js"
 import { deltasRefusal, engineLacksIncrement, recordIdOf, returnedColumns, signedDeltas, withReturned, type IncrementCall } from "./increment.js"
 import { FilterBuilder } from "./filters.js"
-import { PostgrestErrorCodes, SupatypeError, transportFailure, versionConflictFrom } from "./errors.js"
+import { PostgrestErrorCodes, SupatypeError, transportFailure, knownRefusalFrom } from "./errors.js"
 import { summaryRefusal, versionHeaders, type VersionOptions } from "./version-options.js"
 import { plainFetch, type FetchOptions, type RequestTransport } from "./fetch-with-retry.js"
 import { isJsonObject, isOneOf, readJsonObject, refusalText } from "./json.js"
@@ -86,8 +86,8 @@ function notOneRow(): SupatypeError {
  * validator only ever runs on a write, so the column it named never reached the caller.
  */
 function refusal(err: Record<string, unknown>, status: number): SupatypeError {
-  const conflict = versionConflictFrom(err, status)
-  if (conflict !== null) return conflict
+  const known = knownRefusalFrom(err, status)
+  if (known !== null) return known
   return new SupatypeError({
     message: refusalText(err) ?? String(err["hint"] ?? "Request failed"),
     status,

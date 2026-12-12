@@ -21,7 +21,7 @@ afterEach(() => {
 })
 
 const HEAD = `import type {
-  CreatedBy, Generated, HasMany, HasOne, Immutable, ManyToMany, Model, Optional, PrimaryKey, Private,
+  CreatedBy, Generated, HasMany, HasOne, Immutable, LoggedIn, ManyToMany, Model, Optional, PrimaryKey, Private,
   RelatedTo, UpdatedBy, UUID,
 } from "@supatype/types"`
 
@@ -279,6 +279,30 @@ export type Detail = Model<{ id: PrimaryKey<RelatedTo<Interface>>; note: string 
     expect(() => extract(VERSIONED(`{ drafts: false; include: ["fields"] }`, withRules))).toThrow(
       /Model "Interface": `versions.include` names "fields", whose model "InterfaceField" has per-column read rules on `label`\. A snapshot is opaque JSONB, so the rules cannot be enforced inside it\./,
     )
+  })
+
+  describe("whose rows must be read by the record's own rule", () => {
+    const WITH = (parentAccess: string, childAccess: string) => `
+export type Interface = Model<{ id: UUID; name: string; fields: HasMany<InterfaceField> }, { versions: { drafts: false; include: ["fields"] }${parentAccess} }>
+export type InterfaceField = Model<{ id: UUID; interface: RelatedTo<Interface>; label: string }${childAccess === "" ? "" : `, { ${childAccess} }`}>`
+    const REFUSAL = /Model 'Interface': `versions\.include` names 'fields', whose model's read rule is not this model's: a version is read by whoever may read the record, so the rows it holds must be read by the same rule\. Nothing was applied\./
+
+    it("refuses a child that has a read rule when the record has none", () => {
+      expect(() => extract(WITH("", "access: { read: Private }"))).toThrow(REFUSAL)
+    })
+
+    it("refuses a record that has a read rule when the child has none", () => {
+      expect(() => extract(WITH("; access: { read: Private }", ""))).toThrow(REFUSAL)
+    })
+
+    it("refuses two different rules", () => {
+      expect(() => extract(WITH("; access: { read: LoggedIn }", "access: { read: Private }"))).toThrow(REFUSAL)
+    })
+
+    it("takes the same rule on both, and no rule on either", () => {
+      expect(() => extract(WITH("; access: { read: Private }", "access: { read: Private }"))).not.toThrow()
+      expect(() => extract(WITH("", ""))).not.toThrow()
+    })
   })
 
   it("refuse labels while drafts are kept, since a draft has no label yet", () => {

@@ -1,5 +1,5 @@
 import { parseVersionExactly, type ExactParse } from "./exact-response.js"
-import { PostgrestError, SupatypeError, transportFailure, versionConflictFrom } from "./errors.js"
+import { PostgrestError, SupatypeError, knownRefusalFrom, transportFailure } from "./errors.js"
 import type { RequestTransport } from "./fetch-with-retry.js"
 import {
   isArrayOf,
@@ -134,8 +134,8 @@ const FUNCTIONS_SCHEMA = "supatype"
 
 /** The error a refused call answered with: a stale restore, or the database's own refusal. */
 function refusalOf(body: Record<string, unknown>, status: number): SupatypeError {
-  const conflict = versionConflictFrom(body, status)
-  if (conflict !== null) return conflict
+  const known = knownRefusalFrom(body, status)
+  if (known !== null) return known
   const text = (key: string): string | undefined => (typeof body[key] === "string" ? body[key] : undefined)
   return PostgrestError.fromResponse({ message: refusalText(body), code: text("code"), details: text("details"), hint: text("hint") }, status)
 }

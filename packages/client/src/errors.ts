@@ -346,6 +346,74 @@ export function versionConflictFrom(body: Record<string, unknown>, status: numbe
   return new VersionConflictError(conflictVersions(detail?.["code"] === VERSION_CONFLICT ? detail : body), { message, status, hint })
 }
 
+/** The codes of the write rules a database refuses a write for, each with SQLSTATE 42501. */
+export const WRITE_RULE_CODES = ["immutable_column", "inherit_mismatch", "record_not_visible", "parent_not_visible"] as const
+
+export type WriteRuleCode = (typeof WRITE_RULE_CODES)[number]
+
+function isWriteRuleCode(value: unknown): value is WriteRuleCode {
+  return WRITE_RULE_CODES.some((code) => code === value)
+}
+
+/**
+ * A write refused by a write rule of the model, and nothing was written. `code` is the rule:
+ *
+ * - `immutable_column`: the column cannot change once the row exists; `field` names it.
+ * - `inherit_mismatch`: the column must match the row the link points at; `field` names it.
+ * - `parent_not_visible`: the link names a row that does not exist or that the writer cannot read; `field` names the link.
+ * - `record_not_visible`: the record does not exist or the writer cannot read it; `key` names it.
+ *
+ * `table` is the table the rule is on. Test for it with {@link isWriteRuleRefusal}.
+ */
+export class WriteRuleError extends SupatypeCodedError {
+  readonly table: string | undefined
+  readonly key: string | undefined
+
+  constructor(rule: { code: WriteRuleCode; table?: string | undefined; column?: string | undefined; key?: string | undefined }, fields: { message?: string | undefined; status?: number | undefined; hint?: string | undefined } = {}) {
+    super(fields.message ?? "The write was refused by a rule of the model.", rule.code, fields.status ?? 403)
+    this.table = rule.table
+    this.key = rule.key
+    if (rule.column !== undefined) keep(this, "field", rule.column)
+    if (fields.hint !== undefined && fields.hint !== "") keep(this, "hint", fields.hint)
+  }
+}
+nameErrors(WriteRuleError, "WriteRuleError")
+
+/**
+ * Whether `value` is a write rule's refusal: a `WriteRuleError`, or a nested route's error that carries
+ * one of the rule codes (which also names the child row). By code, so it holds across two copies of this package.
+ */
+export function isWriteRuleRefusal(value: unknown): value is SupatypeError & { readonly code: WriteRuleCode } {
+  return value instanceof SupatypeError && isWriteRuleCode(value.code)
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined
+}
+
+/**
+ * A refused request's body as a `WriteRuleError`, or null when it is some other refusal. Decided by the
+ * rule's `code` in the body (a gateway or the nested route) or in the database error's `DETAIL`, not
+ * by the SQLSTATE, which an ordinary permission refusal shares.
+ */
+export function writeRuleFrom(body: Record<string, unknown>, status: number): WriteRuleError | null {
+  const detail = detailsObject(body)
+  const source = isWriteRuleCode(body["code"]) ? body : isWriteRuleCode(detail?.["code"]) ? detail : null
+  const code = source?.["code"]
+  if (source === null || !isWriteRuleCode(code)) return null
+  const own = (key: string): string | undefined => text(source[key]) ?? text(body[key])
+  const key = source["key"]
+  return new WriteRuleError(
+    { code, table: own("table"), column: own("column"), key: typeof key === "number" ? String(key) : own("key") },
+    { message: text(body["message"]), status, hint: text(body["hint"]) },
+  )
+}
+
+/** A refusal this client gives its own error: a stale save, or a write rule's. Null for any other. */
+export function knownRefusalFrom(body: Record<string, unknown>, status: number): VersionConflictError | WriteRuleError | null {
+  return versionConflictFrom(body, status) ?? writeRuleFrom(body, status)
+}
+
 // ── Common error codes ────────────────────────────────────────────
 
 /**

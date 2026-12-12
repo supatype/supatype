@@ -327,7 +327,7 @@ export type InterfaceField = Model<{
 }>
 ```
 
-`inheritFrom` names another `RelatedTo` of the same model, and the model that relation points at must have a `RelatedTo` of the same name to the same target. `Immutable` goes on the column or on the `RelatedTo` that holds the link, never on a `HasMany`, `HasOne` or `ManyToMany` field or on a generated column. A key that is also a relation needs a target with a one-field key.
+`inheritFrom` names another `RelatedTo` of the same model, and the model that relation points at must have a `RelatedTo` of the same name to the same target. `Immutable` goes on the column or on the `RelatedTo` that holds the link, never on a `HasMany`, `HasOne` or `ManyToMany` field or on a generated column. A key that is also a relation needs a target with a one-field key. The link is read as the person writing, so a link to a row that does not exist, or that the writer cannot read, is refused with SQLSTATE `42501` and the code `parent_not_visible` (naming the link column), not with a foreign key error. A save of a versioned record the writer cannot read is refused `record_not_visible`. Test for these, and for `immutable_column` and `inherit_mismatch`, with `isWriteRuleRefusal(error)` in the client.
 
 <h2 id="drafts">Drafts and versions</h2>
 
@@ -411,7 +411,7 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 | A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs | Answer yes in a terminal, or pass `--yes` |
 | Policies, grants, labels or row level security were changed outside Supatype | `--overwrite-drift` puts Supatype's back. To keep the hand edits, run `supatype doctor --rebaseline --accept-access-drift` |
 | A versioned model has field rules | Remove one of the two |
-| `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, or the model keeps drafts. `labels` with drafts | Fix the named model and relation, or use `drafts: false` |
+| `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), or the model keeps drafts. `labels` with drafts | Fix the named model and relation, give both models the same `read` rule, or use `drafts: false` |
 | `inheritFrom` names a field that is not a `RelatedTo` of the model, or the parent has no relation of that name to the same model | Name the relation that points at the parent, and add the relation to the parent |
 | `Immutable` is on a `HasMany`, `HasOne`, `ManyToMany` or generated field | Put it on the column, or the `RelatedTo` that holds the link |
 | An `onDelete` key would point at missing users | Delete or fix those rows |

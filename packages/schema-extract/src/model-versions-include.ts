@@ -47,6 +47,32 @@ function assertChildHasNoReadRules(model: Meta, relation: string, child: Meta): 
   )
 }
 
+/** A model's row-level read rule as the AST carries it, or undefined when it declares none. */
+function readRuleOf(model: Meta): unknown {
+  return objectAt(model, "annotations", "platform", "access")?.["read"]
+}
+
+/** Structural equality of two parsed rules: same variants, fields and operands, arrays in the same order; the order of an object's keys does not matter. */
+function sameRule(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => sameRule(item, b[index]))
+  }
+  const left = objectAt(a)
+  const right = objectAt(b)
+  if (left === undefined || right === undefined) return a === b
+  const keys = Object.keys(left)
+  return keys.length === Object.keys(right).length && keys.every((key) => key in right && sameRule(left[key], right[key]))
+}
+
+/** A version is read by whoever may read its record, so a child whose rows another rule governs cannot be part of it. */
+function assertChildIsReadByTheSameRule(model: Meta, relation: string, child: Meta): void {
+  if (sameRule(readRuleOf(model), readRuleOf(child))) return
+  throw new Error(
+    `Model '${modelNameOf(model)}': \`versions.include\` names '${relation}', whose model's read rule is not this model's: ` +
+      "a version is read by whoever may read the record, so the rows it holds must be read by the same rule. Nothing was applied.",
+  )
+}
+
 function assertIncludeIsServable(models: readonly Meta[], model: Meta, relation: string): void {
   const target = assertIsChildRelation(model, relation)
   const child = models.find((candidate) => modelNameOf(candidate) === target)
@@ -54,6 +80,7 @@ function assertIncludeIsServable(models: readonly Meta[], model: Meta, relation:
     throw new Error(`Model "${modelNameOf(model)}": \`versions.include\` names "${relation}", which points at "${target}", which is not a model of the schema.`)
   }
   assertChildHasNoReadRules(model, relation, child)
+  assertChildIsReadByTheSameRule(model, relation, child)
 }
 
 function assertOptionKeepsNoDrafts(model: Meta, option: "include" | "labels", why: string): void {

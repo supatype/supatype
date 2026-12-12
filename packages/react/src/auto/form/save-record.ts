@@ -2,7 +2,7 @@ import { isVersionConflict, NestedWriteError, SupatypeError, type NestedResponse
 import { reportThrown, type MutationOutcome, type MutationRequest } from "@supatype/client/bindings"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { describeViolations, validateRecord, violationFieldErrors } from "@supatype/common/record-checks"
-import { refusalOf } from "./refusal.js"
+import { refusalOf, ruleWordsOf } from "./refusal.js"
 import { rowOfEntry, type ChildCheck, type ChildErrors, type RelationChanges } from "./child-rows.js"
 import { columnsToRead, rowToWrite, type FormMode, type FormValues } from "./record-shape.js"
 
@@ -144,7 +144,8 @@ function refusedNested(model: ModelDetails, error: SupatypeError, children: Extr
   const entry = error instanceof NestedWriteError ? error.row : null
   const id = entry === null ? undefined : rowOfEntry(children.origins, entry)
   if (entry === null || id === undefined) return refused(model, error)
-  const fields = error.field === undefined ? {} : { [error.field]: error.message }
+  const said = ruleWordsOf(error) ?? error.message
+  const fields = error.field === undefined ? {} : { [error.field]: said }
   return { ok: false, failure: { message: error.message, fieldErrors: {}, error, childErrors: { [entry.relation]: { [id]: { message: error.message, fields } } } } }
 }
 

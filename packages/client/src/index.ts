@@ -22,7 +22,7 @@ import type { RealtimePayload } from "./realtime.js"
 import { NestedClient, type NestedTable } from "./nested.js"
 import { VersionsClient } from "./versions.js"
 import { subscribeToTable, type TableSubscribeOptions, type TableSubscription } from "./table-subscription.js"
-import { PostgrestError, SupatypeError, transportFailure, versionConflictFrom } from "./errors.js"
+import { PostgrestError, SupatypeError, knownRefusalFrom, transportFailure } from "./errors.js"
 import { createRetryFetch } from "./retry.js"
 import { isJsonObject, isString, readJsonObject, refusalText } from "./json.js"
 import { jwtRole } from "./jwt.js"
@@ -1017,8 +1017,8 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
       if (!res.ok) {
         const body = await readJsonObject(res)
         // A stale save is its own error, so a caller tests for it rather than for a code.
-        const conflict = versionConflictFrom(body, res.status)
-        if (conflict !== null) return { data: null, error: conflict }
+        const known = knownRefusalFrom(body, res.status)
+        if (known !== null) return { data: null, error: known }
         // A PostgrestError is one of the family: its own fields are the result's, hint and details
         // only when the server gave them.
         const error = PostgrestError.fromResponse(
