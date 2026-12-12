@@ -7,7 +7,7 @@
  * it sends Cloud (`HookDeployBody`, @supatype/shared): `handlers`, each a name and its flattened
  * source, the generated adapter among them as `_supatype-hooks`; `map`, the hook map; and the
  * manifest's other maps, `validators` (the functions a field's validator names travel with the
- * handlers), `cache`, `tables` (each hooked table's after-hook columns and key), `models` (a summary of each model), `mcp_app` (what the app MCP exposes) and `schedules` (the timed jobs, whose functions travel with the handlers).
+ * handlers), `cache`, `tables` (each hooked table's after-hook columns and key), `models` (a summary of each model), `mcp_app` (what the app MCP exposes) and `schedules` (the timed jobs; each calls an edge function, which is deployed with `functions deploy` and only has to exist here).
  *
  * The stack's worker serves hooks from the project's hooks directory (SUPATYPE_HOOKS_ROOT), and the
  * server reads which hook or validator runs around a write, and what may be cached, from the
@@ -62,7 +62,7 @@ import {
   type WriteRoot,
 } from "../deploy-files.js"
 import { manifestFile, readManifest } from "../manifest.js"
-import { answerWithWorkerCurrent, childDir, hooksRoot } from "../worker.js"
+import { answerWithWorkerCurrent, childDir, functionsRoot, hooksRoot } from "../worker.js"
 
 /** Where a project keeps the generated adapter under its hooks root. */
 const ADAPTER_PATH = "_supatype/hooks.ts"
@@ -100,10 +100,16 @@ function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" |
   return { hooks, validators, cache: body.cache, tables: body.tables, models: body.models, mcp_app: body.mcp_app, schedules: body.schedules }
 }
 
-/** The functions the timed jobs call that were not uploaded, so a job never names a missing handler. */
-function unresolvedSchedules(names: ReadonlySet<string>, schedules: ScheduleMap | undefined): string[] {
+/**
+ * The functions the timed jobs call that the stack does not serve as edge functions (`<name>/index.ts`
+ * or `<name>.ts` under the functions root), so a job never names a function that is not there. A job is
+ * an ordinary call to the function, so hooks sent in this body do not count.
+ */
+function unresolvedSchedules(schedules: ScheduleMap | undefined): string[] {
+  const root = functionsRoot()
   const called = Object.values(schedules ?? {}).map((entry) => entry.function)
-  return [...new Set(called.filter((name) => !names.has(name)))].sort()
+  const served = (name: string): boolean => existsSync(join(root, name, FUNCTION_ENTRY_FILE)) || existsSync(join(root, `${name}.ts`))
+  return [...new Set(called.filter((name) => !served(name)))].sort()
 }
 
 /** The functions the maps call that were not uploaded, so a map never names a missing handler. */
@@ -266,8 +272,10 @@ export function registerHookRoutes(routes: Array<{ method: string; pattern: RegE
     const maps = checkedMaps(body)
     // A map may name a hook kept or refused: its tables then run the previous version, or refuse writes.
     const known = new Set([...plan.writes.map((write) => write.name), ...plan.refused.map((r) => r.name), ...plan.keep])
-    const missing = [...unresolved(known, [maps.hooks, maps.validators]), ...unresolvedSchedules(known, maps.schedules)]
+    const missing = unresolved(known, [maps.hooks, maps.validators])
     if (missing.length > 0) throw badRequest(`The maps name functions that were not uploaded: ${missing.join(", ")}`)
+    const notServed = unresolvedSchedules(maps.schedules)
+    if (notServed.length > 0) throw badRequest(`The schedules call functions this stack does not serve: ${notServed.join(", ")}. Deploy them with \`supatype functions deploy\``)
     const manifest = readManifest()
     const changed = applyManifestMaps(manifest, maps)
     // Checked now, so a manifest that is a link fails the deploy before any handler is written.

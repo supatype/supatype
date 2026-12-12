@@ -477,9 +477,16 @@ describe("hooks deploy route", () => {
     assert.deepEqual(tree(tmp), before)
   })
 
-  const SCHEDULES = { tidy: { function: "tag-note", timeout: 10000, cron: "0 3 * * *" }, poll: { function: "tag-note", timeout: 5000, every: 900 } }
+  const SCHEDULES = { tidy: { function: "report", timeout: 10000, cron: "0 3 * * *" }, poll: { function: "report", timeout: 5000, every: 900 } }
+
+  /** The edge function the jobs call, served from the project's functions folder as `functions deploy` leaves it. */
+  function serveReport(): void {
+    mkdirSync(join(projectDir, "functions", "report"), { recursive: true })
+    writeFileSync(join(projectDir, "functions", "report", "index.ts"), "export default () => new Response(null, { status: 204 })\n")
+  }
 
   test("writes the timed jobs, and an empty map removes them", async () => {
+    serveReport()
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: SCHEDULES })
     assert.equal(res.status, 200, JSON.stringify(res.json))
     assert.deepEqual(manifest(projectDir)["schedules"], SCHEDULES)
@@ -489,18 +496,30 @@ describe("hooks deploy route", () => {
   })
 
   test("refuses a job with both every and cron, and writes nothing", async () => {
+    serveReport()
     const before = tree(tmp)
-    const both = { tidy: { function: "tag-note", timeout: 10000, every: 900, cron: "0 3 * * *" } }
+    const both = { tidy: { function: "report", timeout: 10000, every: 900, cron: "0 3 * * *" } }
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: both })
     assert.equal(res.status, 400, JSON.stringify(res.json))
     assert.match(JSON.stringify(res.json), /exactly one of every/)
     assert.deepEqual(tree(tmp), before)
   })
 
-  test("refuses a job that calls a function that was not uploaded", async () => {
+  test("refuses a job that calls a function the stack does not serve, and writes nothing", async () => {
+    const before = tree(tmp)
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: { tidy: { function: "ghost", timeout: 10000, every: 900 } } })
     assert.equal(res.status, 400)
     assert.match(JSON.stringify(res.json), /ghost/)
+    assert.deepEqual(tree(tmp), before)
+  })
+
+  test("does not take a hook handler for the edge function a job calls", async () => {
+    // tag-note is a hook here (already on disk and sent again); a job calls the public function of that name, which is not there.
+    mkdirSync(join(projectDir, "hooks", "tag-note"), { recursive: true })
+    writeFileSync(join(projectDir, "hooks", "tag-note", "index.ts"), "export default () => {}\n")
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: { tidy: { function: "tag-note", timeout: 10000, every: 900 } } })
+    assert.equal(res.status, 400)
+    assert.match(JSON.stringify(res.json), /tag-note/)
   })
 
   test("refuses a cache map whose settings are not the manifest's", async () => {

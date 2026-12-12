@@ -51,8 +51,8 @@ describe("schedules validation", () => {
   })
 
   it("refuses a job with no function", () => {
-    expect(() => config({ poll: { every: "1h" } })).toThrow("schedules.poll.function must name a function")
-    expect(() => config({ poll: { function: " ", every: "1h" } })).toThrow("schedules.poll.function must name a function")
+    expect(() => config({ poll: { every: "1h" } })).toThrow("schedules.poll.function must name an edge function (a directory under the functions folder)")
+    expect(() => config({ poll: { function: " ", every: "1h" } })).toThrow("schedules.poll.function must name an edge function")
   })
 
   it("refuses a job with both every and cron, or neither", () => {
@@ -112,37 +112,51 @@ describe("validateScheduleFunctions", () => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
   })
 
-  function project(...functions: string[]): { cwd: string; hooks: string } {
+  function project(...functions: string[]): { cwd: string; dirs: string[] } {
     const cwd = mkdtempSync(join(tmpdir(), "supatype-schedules-"))
     roots.push(cwd)
     for (const name of functions) {
-      mkdirSync(join(cwd, "hooks", name), { recursive: true })
-      writeFileSync(join(cwd, "hooks", name, "index.ts"), "export default () => new Response(null, { status: 204 })\n")
+      mkdirSync(join(cwd, "functions", name), { recursive: true })
+      writeFileSync(join(cwd, "functions", name, "index.ts"), "export default () => new Response(null, { status: 204 })\n")
     }
-    return { cwd, hooks: join(cwd, "hooks") }
+    return { cwd, dirs: [join(cwd, "functions"), join(cwd, "supatype/functions")] }
   }
 
-  it("is empty when every job's function exists", () => {
-    const { cwd, hooks } = project("nightly")
-    expect(validateScheduleFunctions(config({ a: { function: "nightly", every: "1h" } }), hooks, cwd)).toEqual([])
+  it("is empty when every job's function is an edge function", () => {
+    const { cwd, dirs } = project("nightly")
+    expect(validateScheduleFunctions(config({ a: { function: "nightly", every: "1h" } }), dirs, cwd)).toEqual([])
   })
 
-  it("names each job whose function has no index.ts", () => {
-    const { cwd, hooks } = project("nightly")
-    mkdirSync(join(hooks, "empty"))
+  it("names each job whose function has no index.ts in the functions folder", () => {
+    const { cwd, dirs } = project("nightly")
+    mkdirSync(join(cwd, "functions", "empty"))
     const lines = validateScheduleFunctions(
       config({ a: { function: "nightly", every: "1h" }, b: { function: "gone", every: "1h" }, c: { function: "empty", cron: "* * * * *" } }),
-      hooks,
+      dirs,
       cwd,
     )
     expect(lines).toEqual([
-      '  schedules.b → "gone" (no hooks/gone/index.ts)',
-      '  schedules.c → "empty" (no hooks/empty/index.ts)',
+      '  schedules.b → "gone" (no functions/gone/index.ts)',
+      '  schedules.c → "empty" (no functions/empty/index.ts)',
     ])
   })
 
+  it("does not take a hook of that name for the function", () => {
+    const { cwd, dirs } = project()
+    mkdirSync(join(cwd, "hooks", "nightly"), { recursive: true })
+    writeFileSync(join(cwd, "hooks", "nightly", "index.ts"), "export default () => {}\n")
+    expect(validateScheduleFunctions(config({ a: { function: "nightly", every: "1h" } }), dirs, cwd)).toHaveLength(1)
+  })
+
+  it("finds a function in the legacy functions folder too", () => {
+    const { cwd, dirs } = project()
+    mkdirSync(join(cwd, "supatype", "functions", "nightly"), { recursive: true })
+    writeFileSync(join(cwd, "supatype", "functions", "nightly", "index.ts"), "export default () => {}\n")
+    expect(validateScheduleFunctions(config({ a: { function: "nightly", every: "1h" } }), dirs, cwd)).toEqual([])
+  })
+
   it("is empty for a config with no jobs", () => {
-    const { cwd, hooks } = project()
-    expect(validateScheduleFunctions(config(), hooks, cwd)).toEqual([])
+    const { cwd, dirs } = project()
+    expect(validateScheduleFunctions(config(), dirs, cwd)).toEqual([])
   })
 })

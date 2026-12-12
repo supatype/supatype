@@ -23,7 +23,7 @@ export const MIN_SCHEDULE_EVERY_SECONDS = 60
 export const MAX_SCHEDULE_EVERY_SECONDS = 366 * 24 * 60 * 60
 
 interface ScheduleBase {
-  /** The function (a directory under the hooks folder) the server calls. */
+  /** The edge function (a directory under the functions folder) the server calls, as `/functions/v1/<name>`. */
   function: string
   /** Milliseconds the call may take. Default {@link DEFAULT_SCHEDULE_TIMEOUT_MS}. */
   timeout?: number
@@ -65,7 +65,7 @@ export function manifestSchedules(config: ScheduleConfigInput): ScheduleMap {
   return Object.fromEntries(Object.entries(config.schedules ?? {}).map(([name, entry]) => [name, manifestEntry(entry)]))
 }
 
-/** The functions the config's jobs call, each once, sorted: handlers a deploy has to carry. */
+/** The functions the config's jobs call, each once, sorted. */
 export function scheduleFunctionNames(config: ScheduleConfigInput): string[] {
   const names = Object.values(config.schedules ?? {}).map((entry) => entry.function)
   return [...new Set(names)].sort()

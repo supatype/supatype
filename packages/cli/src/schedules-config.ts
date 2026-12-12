@@ -4,7 +4,7 @@
  * are here. A job is `{ function, timeout?, every }` or `{ function, timeout?, cron }`.
  *
  * Two kinds of check: the shape of each job when the config is read (`validateSchedules`), and that
- * each job's function exists, which needs the project's hooks folder (`validateScheduleFunctions`).
+ * each job's function is an edge function in the project's functions folder (`validateScheduleFunctions`).
  */
 import { existsSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -61,7 +61,7 @@ function checkJob(name: string, job: Record<string, unknown>, filename: string):
     }
   }
   if (typeof job["function"] !== "string" || job["function"].trim() === "") {
-    throw new Error(`${describe(name, filename)}.function must name a function (a directory under the hooks folder)`)
+    throw new Error(`${describe(name, filename)}.function must name an edge function (a directory under the functions folder)`)
   }
   const timeout = job["timeout"]
   if (timeout !== undefined && (typeof timeout !== "number" || !Number.isInteger(timeout) || timeout < 1)) {
@@ -86,12 +86,14 @@ export function validateSchedules(cfg: Readonly<Record<string, unknown>>, filena
 }
 
 /**
- * Lines naming each job whose function has no `<hooks folder>/<function>/index.ts`, empty when every
- * one resolves. Returned rather than thrown so push decides how to stop, as it does for hooks.
+ * Lines naming each job whose function is not an edge function: no `<functions folder>/<function>/index.ts`
+ * in any of `functionsDirs` (the folder `supatype functions` and `init` use). Empty when every one
+ * resolves. Returned rather than thrown so push decides how to stop.
  */
-export function validateScheduleFunctions(config: ScheduleConfigInput, hooksDir: string, cwd: string): string[] {
-  const where = relative(cwd, hooksDir) || hooksDir
-  const missing = new Set(scheduleFunctionNames(config).filter((name) => !existsSync(join(hooksDir, name, "index.ts"))))
+export function validateScheduleFunctions(config: ScheduleConfigInput, functionsDirs: readonly string[], cwd: string): string[] {
+  const exists = (name: string): boolean => functionsDirs.some((dir) => existsSync(join(dir, name, "index.ts")))
+  const where = (functionsDirs[0] === undefined ? "functions" : relative(cwd, functionsDirs[0]) || functionsDirs[0]).replace(/\\/g, "/")
+  const missing = new Set(scheduleFunctionNames(config).filter((name) => !exists(name)))
   return Object.entries(config.schedules ?? {})
     .filter(([, job]) => missing.has(job.function))
     .map(([name, job]) => `  schedules.${name} → "${job.function}" (no ${where}/${job.function}/index.ts)`)

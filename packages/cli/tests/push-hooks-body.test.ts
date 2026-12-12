@@ -24,7 +24,7 @@ vi.mock("../src/target-client.js", async (importOriginal) => {
   }
 })
 
-const { deployHooksToTarget, uploadHooks } = await import("../src/commands/push.js")
+const { assertPushPreflight, deployHooksToTarget, uploadHooks } = await import("../src/commands/push.js")
 const { forgetServerCapabilities } = await import("../src/resolve-target.js")
 
 /**
@@ -60,19 +60,62 @@ describe("the hook deploy body", () => {
     })
   }
 
-  it("carries the config's timed jobs and uploads the functions they call, though no model names them", async () => {
+  it("carries the config's timed jobs, and sends no hook for the edge function a job calls", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
     dirs.push(cwd)
-    mkdirSync(join(cwd, "hooks", "nightly-report"), { recursive: true })
-    writeFileSync(join(cwd, "hooks", "nightly-report", "index.ts"), "export default () => new Response(null, { status: 204 })\n")
+    mkdirSync(join(cwd, "functions", "nightly-report"), { recursive: true })
+    writeFileSync(join(cwd, "functions", "nightly-report", "index.ts"), "export default () => new Response(null, { status: 204 })\n")
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     const target = { mode: "self-host", environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
     const config = projectConfig({ schedules: { nightly: { function: "nightly-report", cron: "0 3 * * *" } } })
     await deployHooksToTarget(cwd, config, target, { models: [] })
     expect(sent.bodies).toMatchObject([{
-      handlers: [{ name: "nightly-report" }, { name: "_supatype-hooks" }],
+      handlers: [],
       schedules: { nightly: { function: "nightly-report", timeout: 10000, cron: "0 3 * * *" } },
     }])
+  })
+})
+
+describe("the push preflight for timed jobs", () => {
+  const jobs = { nightly: { function: "nightly-report", cron: "0 3 * * *" } } as const
+
+  function project(withFunction: "functions" | "hooks" | "none"): string {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    if (withFunction !== "none") {
+      mkdirSync(join(cwd, withFunction, "nightly-report"), { recursive: true })
+      writeFileSync(join(cwd, withFunction, "nightly-report", "index.ts"), "export default () => new Response(null, { status: 204 })\n")
+    }
+    return cwd
+  }
+
+  function preflight(cwd: string): string[] {
+    const stopped: string[] = []
+    const fail = ((message: string, hints: string[]) => {
+      stopped.push(message, ...hints)
+      throw new Error("stopped")
+    }) as Parameters<typeof assertPushPreflight>[3]
+    try {
+      assertPushPreflight(cwd, projectConfig({ schedules: jobs }), { models: [] } as unknown as Parameters<typeof assertPushPreflight>[2], fail)
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== "stopped") throw err
+    }
+    return stopped
+  }
+
+  it("lets a job whose function is in the functions folder through", () => {
+    expect(preflight(project("functions"))).toEqual([])
+  })
+
+  it("stops a job whose function is not in the functions folder, naming where it looked", () => {
+    expect(preflight(project("none"))).toEqual([
+      "A timed job in `schedules` calls a function that does not exist.",
+      '  schedules.nightly → "nightly-report" (no functions/nightly-report/index.ts)',
+    ])
+  })
+
+  it("does not take a hook of that name for the edge function", () => {
+    expect(preflight(project("hooks"))[0]).toBe("A timed job in `schedules` calls a function that does not exist.")
   })
 })
 

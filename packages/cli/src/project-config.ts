@@ -607,8 +607,8 @@ export interface SupatypeProjectConfig {
   mcp?: McpConfig
   /**
    * Timed jobs: `schedules: { nightly: { function: "nightly-report", cron: "0 3 * * *" } }`. The
-   * server keeps the clock and calls the function (a directory under the hooks folder) each time a
-   * job is due. A job is `every: "15m"` (whole seconds, at least a minute) or a five-field `cron`
+   * server keeps the clock and calls the edge function (a directory under the functions folder, the
+   * one the app calls at `/functions/v1/<name>`) each time a job is due. A job is `every: "15m"` (whole seconds, at least a minute) or a five-field `cron`
    * read in UTC, with an optional `timeout` in milliseconds. A run missed while the server was down
    * is not made up, and a run is skipped while the previous one of the same job is still going.
    */
