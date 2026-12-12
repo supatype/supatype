@@ -51,7 +51,7 @@ const connection = {
       grant_type: "refresh_token",
       client_id: clientId,
       client_secret: clientSecret,
-      refresh_token: "{key}",
+      refresh_token: "{renewalKey}",
     },
     // An expiring offline token lasts one hour.
     before: "5m",

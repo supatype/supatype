@@ -32,6 +32,11 @@ describe("the shopify example definition", () => {
     expect(JSON.stringify(spec)).not.toContain("env(")
   })
 
+  it("renews with the stored renewal key, never the access key", () => {
+    const renew = compileIntegrations([asLoaded()])["shopify"]?.connection?.renew
+    expect(renew?.form["refresh_token"]).toBe("{renewalKey}")
+  })
+
   it("maps the three privacy topics to erasure", () => {
     const erasure = compileIntegrations([asLoaded()])["shopify"]?.erasure
     expect(erasure).toEqual({

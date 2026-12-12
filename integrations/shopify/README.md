@@ -44,7 +44,6 @@ The Admin API version is `2026-10` (`API_VERSION` in `index.ts`). Shopify releas
 These are things this example needs and the current definition types cannot say. Nothing was invented to cover them.
 
 - **`customers/data_request`.** It asks you to send a customer's data to the shop owner. The erasure operations only delete or clear, so mapping this topic to one would destroy the data it asks for. It is stored as an event and nothing acts on it. Handle it with a hook through `events.handlers` in your own copy.
-- **A refresh token placeholder.** The renewal form sends `refresh_token: "{key}"`. The documented placeholders have no name for the stored renewal token, so this assumes `{key}` holds it on renewal. Confirm against the connection code before relying on it.
 - **Placeholders inside `variables`.** The refetch sends `gid://shopify/Product/{id}` as a GraphQL variable. The contract lists templates for paths, URLs and form values, not request variables.
 - **Variants on a refetch or first copy of a product.** A request shape has `map` but no way to map `children`, so the product's own first copy and refetch fill the product table only. Variants come from the variant model's own listing.
 - **Delete and redact topics from an unsigned shop.** The object is gone, so there is nothing to refetch (contract section 8, open question). A `products/delete` from a shop with no stored connection is refused with `unknown_tenant`.

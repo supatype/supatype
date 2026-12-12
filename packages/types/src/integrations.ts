@@ -73,6 +73,7 @@ export interface ConnectionDecl {
   keyUrl?: string
   /** Templates: {tenant} {subjectToken}. */
   exchange?: { form: Record<string, ValueInput> }
+  /** Templates: {tenant} {key} (the current access key) {renewalKey} (the stored renewal key). */
   renew?: { form: Record<string, ValueInput>; before: Duration; keepAlive?: Duration; finalStatus?: readonly number[] }
   /** One-off key swap through the same lock; template {key}. */
   swap?: { form: Record<string, ValueInput> }

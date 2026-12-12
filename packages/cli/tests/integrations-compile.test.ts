@@ -158,6 +158,14 @@ describe("what a definition may not hold", () => {
     expect(refusal(withSetting("connection", "keyUrl", "https://{tenant}/{nope}"))).toContain("{nope} is not a placeholder")
   })
 
+  it("accepts {renewalKey} next to {key} in a renew form, and still refuses a near miss", () => {
+    const renew = { form: { refresh_token: "{renewalKey}", old: "{key}" }, before: "5m" }
+    const spec = compileOne(withSetting("connection", "renew", renew))["partner"]
+    expect(spec?.connection?.renew?.form).toEqual({ refresh_token: "{renewalKey}", old: "{key}" })
+    const bad = withSetting("connection", "renew", { form: { refresh_token: "{renewalkey}" }, before: "5m" })
+    expect(refusal(bad)).toContain("{renewalkey} is not a placeholder")
+  })
+
   it("refuses a setting it cannot read, naming the key, never skipping it", () => {
     expect(refusal({ ...full(), webhooks: {} })).toContain('"webhooks" is not a setting here')
     expect(refusal(withSetting("events", "retries", 3))).toContain('events: "retries" is not a setting here')

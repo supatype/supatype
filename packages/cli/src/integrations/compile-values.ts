@@ -16,8 +16,11 @@ export class IntegrationCompileError extends Error {
 
 export type Raw = Record<string, unknown>
 
-/** The placeholders a template may hold. Anything else fails the push. */
-export const TEMPLATE_PLACEHOLDERS: readonly string[] = ["tenant", "id", "cursor", "since", "subjectToken", "key"]
+/**
+ * The placeholders a template may hold. Anything else fails the push. `key` is always the current
+ * access key; `renewalKey` is the stored renewal key.
+ */
+export const TEMPLATE_PLACEHOLDERS: readonly string[] = ["tenant", "id", "cursor", "since", "subjectToken", "key", "renewalKey"]
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/
 const DURATION = /^(\d+)([smhd])$/
