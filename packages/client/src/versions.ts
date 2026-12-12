@@ -1,3 +1,4 @@
+import { parseVersionExactly, type ExactParse } from "./exact-response.js"
 import { PostgrestError, SupatypeError, transportFailure, versionConflictFrom } from "./errors.js"
 import type { RequestTransport } from "./fetch-with-retry.js"
 import {
@@ -167,23 +168,23 @@ export class VersionsClient {
 
   /** Every version of the record, newest first. */
   list(id: VersionRef): Promise<VersionsResponse<VersionSummary[]>> {
-    return this.call("list_versions", { record_id: String(id) }, isArrayOf(isSummary), "versions list")
+    return this.call("list_versions", { record_id: String(id) }, { guard: isArrayOf(isSummary), what: "versions list" })
   }
 
   /** The version the record is at, or null when the caller cannot see it or it has none. */
   current(id: VersionRef): Promise<VersionsResponse<CurrentVersion | null>> {
-    return this.call("current_version", { record_id: String(id) }, nullable(isCurrent), "current version")
+    return this.call("current_version", { record_id: String(id) }, { guard: nullable(isCurrent), what: "current version" })
   }
 
   /** One version whole, named by its number or its label. */
   get(id: VersionRef, version: VersionRef): Promise<VersionsResponse<VersionDetail>> {
-    return this.call("get_version", { record_id: String(id), version: String(version) }, isDetail, "version")
+    return this.call("get_version", { record_id: String(id), version: String(version) }, { guard: isDetail, what: "version", exact: "get" })
   }
 
   /** What differs between two versions, by number or label. */
   diff(id: VersionRef, from: VersionRef, to: VersionRef): Promise<VersionsResponse<VersionDiff>> {
     const args = { record_id: String(id), from_version: String(from), to_version: String(to) }
-    return this.call("diff_versions", args, isDiff, "version diff")
+    return this.call("diff_versions", args, { guard: isDiff, what: "version diff", exact: "diff" })
   }
 
   /**
@@ -194,10 +195,10 @@ export class VersionsClient {
   restore(id: VersionRef, version: VersionRef, options?: { expected?: VersionRef | undefined }): Promise<VersionsResponse<RestoreResult>> {
     const expected = options?.expected
     const args = { record_id: String(id), version: String(version), ...(expected !== undefined && { expected_version: String(expected) }) }
-    return this.call("restore_to_version", args, isRestore, "restore")
+    return this.call("restore_to_version", args, { guard: isRestore, what: "restore" })
   }
 
-  private async call<TData>(fn: string, args: Record<string, string>, guard: Guard<TData>, what: string): Promise<VersionsResponse<TData>> {
+  private async call<TData>(fn: string, args: Record<string, string>, reading: Reading<TData>): Promise<VersionsResponse<TData>> {
     const headers: HeadersProvider = async () => ({ ...(await this.deps.getHeaders()), "Content-Profile": FUNCTIONS_SCHEMA })
     const url = `${settle(this.deps.baseUrl)}/rest/v1/rpc/${fn}`
     const init = { method: "POST", body: JSON.stringify({ model_table: this.table, ...args }), idempotent: fn !== "restore_to_version" }
@@ -208,7 +209,30 @@ export class VersionsClient {
       return { data: null, error: transportFailure(e) }
     }
     if (!res.ok) return { data: null, error: refusalOf(await readJsonObject(res), res.status) }
-    const body: unknown = await res.json().catch(() => undefined)
-    return guard(body) ? { data: body, error: null } : { data: null, error: unexpected(what) }
+    return this.read(res, reading)
+  }
+
+  /** The answer, read from its text so a bigInt or decimal column keeps its digits where `reading.exact` says the answer holds rows. */
+  private async read<TData>(res: Response, { guard, what, exact }: Reading<TData>): Promise<VersionsResponse<TData>> {
+    const text = await res.text().catch(() => "")
+    const parsed = readText(text, this.table, exact)
+    if (!parsed.ok) return { data: null, error: parsed.columns.length === 0 ? unexpected(what) : new SupatypeError({ message: parsed.message, status: res.status }) }
+    return guard(parsed.value) ? { data: parsed.value, error: null } : { data: null, error: unexpected(what) }
+  }
+}
+
+/** How an answer is read: the guard its shape must pass, what to call it in a refusal, and whether it holds rows whose exact columns must stay exact. */
+interface Reading<TData> {
+  guard: Guard<TData>
+  what: string
+  exact?: "get" | "diff"
+}
+
+/** The answer's text parsed, with exact columns kept when `exact` says it holds rows. A body that is not JSON is a failure with no columns. */
+function readText(text: string, table: string, exact: "get" | "diff" | undefined): ExactParse {
+  try {
+    return exact === undefined ? { ok: true, value: JSON.parse(text) } : parseVersionExactly(text, table, exact)
+  } catch {
+    return { ok: false, columns: [], message: "" }
   }
 }

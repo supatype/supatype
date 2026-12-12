@@ -246,7 +246,7 @@ const { data: diff } = await versions.diff(id, "1.0.0", "1.0.2") // fields and c
 await versions.restore(id, "1.0.0", { expected: "1.0.2" })
 ```
 
-`restore` puts the record and each included relation's rows back as they were, as a new version. A stale `expected` is a `VersionConflictError`. A version that does not exist or cannot be read is error code `02000`, and a malformed one `22023`. A model that keeps drafts restores through its draft, then publishes, and `restore` refuses it.
+`restore` puts the record and each included relation's rows back as they were, as a new version. A stale `expected` is a `VersionConflictError`. A version that does not exist or cannot be read is error code `02000`, and a malformed one `22023`. A model that keeps drafts restores through its draft, then publishes, and `restore` refuses it. `get` and `diff` keep `bigInt` and `decimal` columns exact in the record, in each relation's rows and in the values a field had in each version, as a read does, once `supatype push` has generated the client.
 
 <h2 id="drafts">Drafts and publishing</h2>
 

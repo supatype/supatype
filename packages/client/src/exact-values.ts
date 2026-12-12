@@ -190,21 +190,37 @@ const NO_FIELDS: ExactFields = {}
  * left as sent.
  */
 export function quoteExactNumbersAt(body: string, fieldsAt: (row: RowPlace) => ExactFields): string {
-  const spans: KeyedNumber[] = []
-  forEachKeyedNumber(body, (found) => {
+  return rewriteNumbers(body, (found) => {
     const kind = fieldsAt(found)[found.key]
     // An element only counts inside an array column, and a bare value only outside one.
-    if (kind !== undefined && isArrayKind(kind) === found.element) spans.push(found)
-  })
+    return kind !== undefined && isArrayKind(kind) === found.element
+  }, (literal) => literal)
+}
+
+/** Where a numeric literal sits in a body: its key, how deep, and under which keys. */
+export type NumberPlace = RowPlace & { readonly key: string; readonly element: boolean }
+
+/**
+ * Write each literal `wanted` finds as a JSON string holding `marker` and then the literal, so the
+ * digits survive the parse and a string a column held is not mistaken for one. For a value whose
+ * column is told by a sibling key the scan cannot rely on seeing first.
+ */
+export function markNumbersAt(body: string, marker: string, wanted: (place: NumberPlace) => boolean): string {
+  return rewriteNumbers(body, wanted, (literal) => marker + literal)
+}
+
+/** The body with every literal `wanted` accepts replaced by a string of what `written` makes of it. */
+function rewriteNumbers(body: string, wanted: (place: KeyedNumber) => boolean, written: (literal: string) => string): string {
+  const spans: KeyedNumber[] = []
+  forEachKeyedNumber(body, (found) => { if (wanted(found)) spans.push(found) })
   if (spans.length === 0) return body
 
   let out = ""
   let cursor = 0
   for (const span of spans) {
     // The literal, verbatim. Trailing zeros and exponents are part of what was sent.
-    const literal = body.slice(span.start, span.end)
     out += body.slice(cursor, span.start)
-    out += JSON.stringify(literal)
+    out += JSON.stringify(written(body.slice(span.start, span.end)))
     cursor = span.end
   }
   return out + body.slice(cursor)
@@ -313,7 +329,7 @@ function bigintsIn(items: readonly unknown[]): unknown[] {
 }
 
 /** Whether parsing this literal as a double changes the value it names. */
-function isLossy(literal: string): boolean {
+export function isLossy(literal: string): boolean {
   const asNumber = Number(literal)
   if (!Number.isFinite(asNumber)) return true
   // Compared as values rather than as text, so `19.0000` arriving as `19` is not called a loss.

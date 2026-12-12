@@ -1190,7 +1190,7 @@ const { data: diff } = await versions.diff(id, "1.0.0", "1.0.2") // fields and c
 await versions.restore(id, "1.0.0", { expected: "1.0.2" })
 ```
 
-`restore` puts the record and each included relation's rows back as they were, as a new version. A stale `expected` is a `VersionConflictError`. A version that does not exist or cannot be read is error code `02000`, and a malformed one `22023`. A model that keeps drafts restores through its draft, then publishes, and `restore` refuses it.
+`restore` puts the record and each included relation's rows back as they were, as a new version. A stale `expected` is a `VersionConflictError`. A version that does not exist or cannot be read is error code `02000`, and a malformed one `22023`. A model that keeps drafts restores through its draft, then publishes, and `restore` refuses it. `get` and `diff` keep `bigInt` and `decimal` columns exact in the record, in each relation's rows and in the values a field had in each version, as a read does, once `supatype push` has generated the client.
 
 ### Drafts and publishing
 
@@ -2199,7 +2199,7 @@ A has-many the model does not list in `children` stays a read only list. The add
 
 #### Versioned saves
 
-For a model that labels its versions, `<AutoForm versionFields />` draws two more fields above the submit button: how big the change is (patch, minor or major) and a line saying what changed, both sent with the save and cleared after it. In a layout of your own, draw `<AutoVersionFields />`. The form reads the version of the record it edits when it loads it, and again after each save, and a save of a versioned model is refused when the record has moved on since: the form says so and keeps what was typed. Pass `expectedVersion`, such as `"1.0.1"`, to name the version yourself instead. A field the model marks `Immutable` is typed when a record is made and read only once it exists.
+For a model that labels its versions, `<AutoForm versionFields />` draws two more fields above the submit button: how big the change is (patch, minor or major) and a line saying what changed, both sent with the save and cleared after it. In a layout of your own, draw `<AutoVersionFields />`. The form reads the version of the record it edits before it reads the record, and again before it reads it after each save, so a change made in between makes the save refuse rather than overwrite it. A save of a versioned model is refused when the record has moved on since: the form says so and keeps what was typed. Pass `expectedVersion`, such as `"1.0.1"`, to name the version yourself instead, which a form given its row as `record` needs, since that row was read before the form was. A field the model marks `Immutable` is typed when a record is made and read only once it exists.
 
 #### Getting the saved row back
 
