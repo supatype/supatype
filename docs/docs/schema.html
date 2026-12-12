@@ -180,6 +180,7 @@
         <tr><td><code>RichText</code>, <code>Blocks&lt;T&gt;</code>, <code>Slug&lt;"title"&gt;</code></td><td>content fields, see <a href="#content">below</a></td></tr>
         <tr><td><code>ImageAsset&lt;Bucket&gt;</code>, <code>FileAsset</code></td><td>a file in a storage bucket</td></tr>
         <tr><td><code>SupatypeAuthUserId</code></td><td>the id of a sign-in user, see <a href="#owners">below</a></td></tr>
+        <tr><td><code>CreatedBy</code>, <code>UpdatedBy</code></td><td>the id of the user who created, or last wrote, the row. The database fills them, see <a href="#write-rules">Write rules</a></td></tr>
       </tbody>
     </table></div>
     <p>Wrap a field to add more:</p>
@@ -192,6 +193,7 @@
         <tr><td><code>MinLength&lt;T, n&gt;</code>, <code>MaxLength&lt;T, n&gt;</code></td><td>Bounds the length of text</td></tr>
         <tr><td><code>MinItems&lt;T, n&gt;</code>, <code>MaxItems&lt;T, n&gt;</code></td><td>Bounds how many items an array, JSON array or <code>Blocks</code> field holds</td></tr>
         <tr><td><code>Between&lt;T, min, max&gt;</code></td><td>Bounds a number or a date</td></tr>
+        <tr><td><code>Immutable&lt;T&gt;</code></td><td>The column never changes after the row is created, for every caller. See <a href="#write-rules">Write rules</a></td></tr>
         <tr><td><code>Searchable&lt;T&gt;</code></td><td>Adds the field to the search box in Studio's list</td></tr>
         <tr><td><code>Localized&lt;T&gt;</code></td><td>Stores one value per locale, such as <code>{ "en": "Hello", "de": "Hallo" }</code></td></tr>
       </tbody>
@@ -219,7 +221,8 @@
     <h2 id="relations">Relations</h2>
     <p><code>RelatedTo&lt;Model&gt;</code> adds a foreign key column named after the field plus <code>_id</code>. The field <code>author</code> becomes the column <code>author_id</code>. The column can be null unless you pass <code>{ required: true }</code>.</p>
     <p><code>onDelete</code> takes <code>"cascade"</code>, <code>"setNull"</code>, <code>"restrict"</code> or <code>"noAction"</code>. It defaults to <code>"restrict"</code>: deleting an author with posts is refused. <code>onUpdate</code> takes the same values and defaults to <code>"cascade"</code>.</p>
-    <p><code>HasMany&lt;Model&gt;</code> and <code>HasOne&lt;Model&gt;</code> are the other side of a <code>RelatedTo</code>. They add no column. They let the client and seeds reach the related rows.</p>
+    <p><code>HasMany&lt;Model&gt;</code> and <code>HasOne&lt;Model&gt;</code> are the other side of a <code>RelatedTo</code>. They add no column. They let the client and seeds reach the related rows. Name them in <code>children</code> on the model to write the rows together with their parent in one transaction, see <a href="/docs/mcp.html#app-children">Children</a>.</p>
+    <p>A detail row can share its parent's key: <code>id: PrimaryKey&lt;RelatedTo&lt;Entity&gt;&gt;</code> makes the link the row's own key, and the row is deleted with its parent. <code>inheritFrom</code> copies a link from the parent row, see <a href="#write-rules">Write rules</a>.</p>
     <p><code>ManyToMany&lt;Model&gt;</code> makes one junction table for the pair, whichever side declares it. It is named from both tables in alphabetical order, so posts and tags share <code>post_tag</code>. Pass <code>{ through: "name" }</code> to choose the name.</p>
     <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">import</span> <span class="k">type</span> {
@@ -339,12 +342,69 @@
     </table></div>
     <p>The push that adds the key refuses if existing rows name a user that does not exist. Its message says how many rows and how to remove them. It also refuses if the database has no <code>auth.users</code> table, which Supatype's auth server creates. Start the auth server against the database once, or remove <code>onDelete</code> so the field holds an id with no foreign key.</p>
 
+    <h2 id="write-rules">Write rules</h2>
+    <p>These are held by the database, so every writer gets them: REST, the nested route, MCP, Studio and plain SQL.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Write</th><th scope="col">The database</th></tr></thead>
+      <tbody>
+        <tr><td><code>Immutable&lt;T&gt;</code></td><td>Refuses any update that changes the column, with error <code>42501</code> naming it. It holds for <code>service_role</code> too. Sending the same value back is not a change</td></tr>
+        <tr><td><code>CreatedBy</code></td><td>An auth user id. Set to the signed-in user on insert, whatever the client sent, and immutable after</td></tr>
+        <tr><td><code>UpdatedBy</code></td><td>An auth user id. Set to the signed-in user on insert and on every update, whatever the client sent</td></tr>
+        <tr><td><code>RelatedTo&lt;T, { inheritFrom: "parent" }&gt;</code></td><td>On insert, copied from the row the relation <code>parent</code> points at, then immutable. A child cannot be sent into another tenant</td></tr>
+        <tr><td><code>id: PrimaryKey&lt;RelatedTo&lt;T&gt;&gt;</code></td><td>The row's key is also its link to <code>T</code>, so a detail row shares its parent's id. It is deleted with the parent</td></tr>
+      </tbody>
+    </table></div>
+    <p>With no signed-in user, such as a job running as <code>service_role</code>, <code>CreatedBy</code> and <code>UpdatedBy</code> keep the value sent, so a job can name who it acts for. Inserts may leave <code>CreatedBy</code>, <code>UpdatedBy</code> and an <code>inheritFrom</code> link out, and the generated types say so. A key that is a relation is still sent: the nested route sends the parent&#39;s key for you. Both take <code>onDelete</code> like <code>SupatypeAuthUserId</code>, and count as owner columns for <code>Owner&lt;&gt;</code>.</p>
+    <div class="cb"><div class="cb-bar"><span>schema/write-rules.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import type</span> {
+  <span class="t">CreatedBy</span>, <span class="t">HasMany</span>, <span class="t">HasOne</span>, <span class="t">Immutable</span>, <span class="t">LoggedIn</span>, <span class="t">Model</span>, <span class="t">PrimaryKey</span>, <span class="t">RelatedTo</span>, <span class="t">UpdatedBy</span>, <span class="t">UUID</span>,
+} <span class="k">from</span> <span class="s">"@supatype/types"</span>
+
+<span class="k">export type</span> <span class="t">Organization</span> = <span class="t">Model</span>&lt;{ id: <span class="t">UUID</span>; name: string }, { access: { read: <span class="t">LoggedIn</span> } }&gt;
+
+<span class="k">export type</span> <span class="t">Interface</span> = <span class="t">Model</span>&lt;{
+  id: <span class="t">UUID</span>
+  organization: <span class="t">Immutable</span>&lt;<span class="t">RelatedTo</span>&lt;<span class="t">Organization</span>, { required: <span class="k">true</span> }&gt;&gt;
+  name: string
+  created_by: <span class="t">CreatedBy</span>
+  updated_by: <span class="t">UpdatedBy</span>
+  detail: <span class="t">HasOne</span>&lt;<span class="t">InterfaceDetail</span>&gt;
+  fields: <span class="t">HasMany</span>&lt;<span class="t">InterfaceField</span>&gt;
+}, {
+  access: { read: <span class="t">LoggedIn</span>; create: <span class="t">LoggedIn</span>; update: <span class="t">LoggedIn</span> }
+  versions: { drafts: <span class="k">false</span>; include: [<span class="s">"detail"</span>, <span class="s">"fields"</span>]; labels: <span class="s">"semver"</span> }
+  children: {
+    detail: { ops: [<span class="s">"create"</span>, <span class="s">"update"</span>] }
+    fields: { ops: [<span class="s">"create"</span>, <span class="s">"update"</span>, <span class="s">"delete"</span>] }
+  }
+}&gt;
+
+<span class="k">export type</span> <span class="t">InterfaceDetail</span> = <span class="t">Model</span>&lt;{
+  id: <span class="t">PrimaryKey</span>&lt;<span class="t">RelatedTo</span>&lt;<span class="t">Interface</span>&gt;&gt;
+  notes: string
+}, {
+  access: { read: <span class="t">LoggedIn</span>; create: <span class="t">LoggedIn</span>; update: <span class="t">LoggedIn</span> }
+}&gt;
+
+<span class="k">export type</span> <span class="t">InterfaceField</span> = <span class="t">Model</span>&lt;{
+  id: <span class="t">UUID</span>
+  interface: <span class="t">RelatedTo</span>&lt;<span class="t">Interface</span>, { required: <span class="k">true</span>; onDelete: <span class="s">"cascade"</span> }&gt;
+  organization: <span class="t">RelatedTo</span>&lt;<span class="t">Organization</span>, { required: <span class="k">true</span>; inheritFrom: <span class="s">"interface"</span> }&gt;
+  label: string
+}, {
+  access: { read: <span class="t">LoggedIn</span>; create: <span class="t">LoggedIn</span>; update: <span class="t">LoggedIn</span>; delete: <span class="t">LoggedIn</span> }
+}&gt;</pre></div>
+    <p><code>inheritFrom</code> names another <code>RelatedTo</code> of the same model, and the model that relation points at must have a <code>RelatedTo</code> of the same name to the same target. <code>Immutable</code> goes on the column or on the <code>RelatedTo</code> that holds the link, never on a <code>HasMany</code>, <code>HasOne</code> or <code>ManyToMany</code> field or on a generated column. A key that is also a relation needs a target with a one-field key.</p>
+
     <h2 id="drafts">Drafts and versions</h2>
     <p><code>versions: { drafts: true }</code> keeps drafts and a history of each record. <code>versions: true</code> is short for the same. <code>keep</code> sets how many versions to keep (default 20).</p>
     <p>The model's own table holds the published record. That is what <code>read</code> rules and the public API see. Drafts and old versions live in <code>post_versions</code>.</p>
     <p>Publishing copies a draft into the live table. It also sets <code>published_at</code> if it is empty. The <code>update</code> rule decides who may publish.</p>
     <p>A direct API update of the live row is refused with error <code>42501</code>. Save a draft with the client's <code>update</code>, then publish, or pass <code>{ publish: true }</code> to do both. See <a href="/docs/client.html#drafts">Client</a>.</p>
     <p><code>versions: { drafts: false }</code> keeps history only. Writes go straight to the live row.</p>
+    <p>With <code>drafts: false</code> a version can hold more than the record. <code>include</code> names <code>HasMany</code> and <code>HasOne</code> fields of the model, and each version holds the record and those rows. The database records one version per record per transaction, at commit, whichever way the rows were written, so a save that edits a record and three of its child rows is one version. Restoring puts the record and the included rows back, as the caller. A child with <code>access.fields</code> read rules cannot be included, for the same reason a versioned model cannot have them.</p>
+    <p><code>labels: "semver"</code> gives each version a <code>major</code>, <code>minor</code> and <code>patch</code> number. The first is <code>1.0.0</code>. A write says how to bump with the <code>Supatype-Version-Bump</code> header (<code>major</code>, <code>minor</code> or <code>patch</code>, default <code>patch</code>) and may send a note in <code>Supatype-Change-Summary</code>. The nested route takes <code>version_bump</code> and <code>change_summary</code> in its body.</p>
+    <p>To refuse a save made from a stale read, send the version you read in <code>Supatype-Expected-Version</code> (<code>1.0.1</code> on a labelled model, the version number on another), or <code>expected_version</code> in a nested body. If the record has moved on, nothing is written and the answer is <code>409</code> with code <code>version_conflict</code> and the current version. A change to child rows alone counts.</p>
     <p>The <code>read</code> rule does not decide who sees a draft. The record's creator sees it. So do the Studio roles in <code>publishing.draft_visibility</code> in <code>supatype.config.ts</code> (default admin, developer and editor), and anyone with a signed preview link.</p>
 
     <h2 id="content">Slugs, rich text and blocks</h2>
@@ -391,6 +451,9 @@
         <tr><td>A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs</td><td>Answer yes in a terminal, or pass <code>--yes</code></td></tr>
         <tr><td>Policies, grants, labels or row level security were changed outside Supatype</td><td><code>--overwrite-drift</code> puts Supatype's back. To keep the hand edits, run <code>supatype doctor --rebaseline --accept-access-drift</code></td></tr>
         <tr><td>A versioned model has field rules</td><td>Remove one of the two</td></tr>
+        <tr><td><code>versions.include</code> names something that is not a <code>HasMany</code> or <code>HasOne</code> of the model, a child with field read rules, or the model keeps drafts. <code>labels</code> with drafts</td><td>Fix the named model and relation, or use <code>drafts: false</code></td></tr>
+        <tr><td><code>inheritFrom</code> names a field that is not a <code>RelatedTo</code> of the model, or the parent has no relation of that name to the same model</td><td>Name the relation that points at the parent, and add the relation to the parent</td></tr>
+        <tr><td><code>Immutable</code> is on a <code>HasMany</code>, <code>HasOne</code>, <code>ManyToMany</code> or generated field</td><td>Put it on the column, or the <code>RelatedTo</code> that holds the link</td></tr>
         <tr><td>An <code>onDelete</code> key would point at missing users</td><td>Delete or fix those rows</td></tr>
         <tr><td>An <code>onDelete</code> key needs <code>auth.users</code> and the database has none</td><td>Start the auth server against the database once, or remove <code>onDelete</code></td></tr>
         <tr><td>The schema has identity or generated columns and the engine is older than 0.7.0</td><td>Run <code>supatype update</code></td></tr>

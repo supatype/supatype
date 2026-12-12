@@ -83,6 +83,7 @@ Every field is required (`NOT NULL`) unless you wrap it in `Optional<>`. Use `Op
 | `RichText`, `Blocks<T>`, `Slug<"title">` | content fields, see [below](#content) |
 | `ImageAsset<Bucket>`, `FileAsset` | a file in a storage bucket |
 | `SupatypeAuthUserId` | the id of a sign-in user, see [below](#owners) |
+| `CreatedBy`, `UpdatedBy` | the id of the user who created, or last wrote, the row. The database fills them, see [Write rules](#write-rules) |
 
 Wrap a field to add more:
 
@@ -94,6 +95,7 @@ Wrap a field to add more:
 | `MinLength<T, n>`, `MaxLength<T, n>` | Bounds the length of text |
 | `MinItems<T, n>`, `MaxItems<T, n>` | Bounds how many items an array, JSON array or `Blocks` field holds |
 | `Between<T, min, max>` | Bounds a number or a date |
+| `Immutable<T>` | The column never changes after the row is created, for every caller. See [Write rules](#write-rules) |
 | `Searchable<T>` | Adds the field to the search box in Studio's list |
 | `Localized<T>` | Stores one value per locale, such as `{ "en": "Hello", "de": "Hallo" }` |
 
@@ -132,7 +134,9 @@ A column cannot be both. Neither takes a `Default<>`. The generated client leave
 
 `onDelete` takes `"cascade"`, `"setNull"`, `"restrict"` or `"noAction"`. It defaults to `"restrict"`: deleting an author with posts is refused. `onUpdate` takes the same values and defaults to `"cascade"`.
 
-`HasMany<Model>` and `HasOne<Model>` are the other side of a `RelatedTo`. They add no column. They let the client and seeds reach the related rows.
+`HasMany<Model>` and `HasOne<Model>` are the other side of a `RelatedTo`. They add no column. They let the client and seeds reach the related rows. Name them in `children` on the model to write the rows together with their parent in one transaction, see [Children](/docs/mcp.html#app-children).
+
+A detail row can share its parent's key: `id: PrimaryKey<RelatedTo<Entity>>` makes the link the row's own key, and the row is deleted with its parent. `inheritFrom` copies a link from the parent row, see [Write rules](#write-rules).
 
 `ManyToMany<Model>` makes one junction table for the pair, whichever side declares it. It is named from both tables in alphabetical order, so posts and tags share `post_tag`. Pass `{ through: "name" }` to choose the name.
 
@@ -268,6 +272,63 @@ By default there is no foreign key to the user. Deleting a user leaves their row
 
 The push that adds the key refuses if existing rows name a user that does not exist. Its message says how many rows and how to remove them. It also refuses if the database has no `auth.users` table, which Supatype's auth server creates. Start the auth server against the database once, or remove `onDelete` so the field holds an id with no foreign key.
 
+<h2 id="write-rules">Write rules</h2>
+
+These are held by the database, so every writer gets them: REST, the nested route, MCP, Studio and plain SQL.
+
+| Write | The database |
+| --- | --- |
+| `Immutable<T>` | Refuses any update that changes the column, with error `42501` naming it. It holds for `service_role` too. Sending the same value back is not a change |
+| `CreatedBy` | An auth user id. Set to the signed-in user on insert, whatever the client sent, and immutable after |
+| `UpdatedBy` | An auth user id. Set to the signed-in user on insert and on every update, whatever the client sent |
+| `RelatedTo<T, { inheritFrom: "parent" }>` | On insert, copied from the row the relation `parent` points at, then immutable. A child cannot be sent into another tenant |
+| `id: PrimaryKey<RelatedTo<T>>` | The row's key is also its link to `T`, so a detail row shares its parent's id. It is deleted with the parent |
+
+With no signed-in user, such as a job running as `service_role`, `CreatedBy` and `UpdatedBy` keep the value sent, so a job can name who it acts for. Inserts may leave `CreatedBy`, `UpdatedBy` and an `inheritFrom` link out, and the generated types say so. A key that is a relation is still sent: the nested route sends the parent's key for you. Both take `onDelete` like `SupatypeAuthUserId`, and count as owner columns for `Owner<>`.
+
+```ts title="schema/write-rules.ts"
+import type {
+  CreatedBy, HasMany, HasOne, Immutable, LoggedIn, Model, PrimaryKey, RelatedTo, UpdatedBy, UUID,
+} from "@supatype/types"
+
+export type Organization = Model<{ id: UUID; name: string }, { access: { read: LoggedIn } }>
+
+export type Interface = Model<{
+  id: UUID
+  organization: Immutable<RelatedTo<Organization, { required: true }>>
+  name: string
+  created_by: CreatedBy
+  updated_by: UpdatedBy
+  detail: HasOne<InterfaceDetail>
+  fields: HasMany<InterfaceField>
+}, {
+  access: { read: LoggedIn; create: LoggedIn; update: LoggedIn }
+  versions: { drafts: false; include: ["detail", "fields"]; labels: "semver" }
+  children: {
+    detail: { ops: ["create", "update"] }
+    fields: { ops: ["create", "update", "delete"] }
+  }
+}>
+
+export type InterfaceDetail = Model<{
+  id: PrimaryKey<RelatedTo<Interface>>
+  notes: string
+}, {
+  access: { read: LoggedIn; create: LoggedIn; update: LoggedIn }
+}>
+
+export type InterfaceField = Model<{
+  id: UUID
+  interface: RelatedTo<Interface, { required: true; onDelete: "cascade" }>
+  organization: RelatedTo<Organization, { required: true; inheritFrom: "interface" }>
+  label: string
+}, {
+  access: { read: LoggedIn; create: LoggedIn; update: LoggedIn; delete: LoggedIn }
+}>
+```
+
+`inheritFrom` names another `RelatedTo` of the same model, and the model that relation points at must have a `RelatedTo` of the same name to the same target. `Immutable` goes on the column or on the `RelatedTo` that holds the link, never on a `HasMany`, `HasOne` or `ManyToMany` field or on a generated column. A key that is also a relation needs a target with a one-field key.
+
 <h2 id="drafts">Drafts and versions</h2>
 
 `versions: { drafts: true }` keeps drafts and a history of each record. `versions: true` is short for the same. `keep` sets how many versions to keep (default 20).
@@ -279,6 +340,12 @@ Publishing copies a draft into the live table. It also sets `published_at` if it
 A direct API update of the live row is refused with error `42501`. Save a draft with the client's `update`, then publish, or pass `{ publish: true }` to do both. See [Client](/docs/client.html#drafts).
 
 `versions: { drafts: false }` keeps history only. Writes go straight to the live row.
+
+With `drafts: false` a version can hold more than the record. `include` names `HasMany` and `HasOne` fields of the model, and each version holds the record and those rows. The database records one version per record per transaction, at commit, whichever way the rows were written, so a save that edits a record and three of its child rows is one version. Restoring puts the record and the included rows back, as the caller. A child with `access.fields` read rules cannot be included, for the same reason a versioned model cannot have them.
+
+`labels: "semver"` gives each version a `major`, `minor` and `patch` number. The first is `1.0.0`. A write says how to bump with the `Supatype-Version-Bump` header (`major`, `minor` or `patch`, default `patch`) and may send a note in `Supatype-Change-Summary`. The nested route takes `version_bump` and `change_summary` in its body.
+
+To refuse a save made from a stale read, send the version you read in `Supatype-Expected-Version` (`1.0.1` on a labelled model, the version number on another), or `expected_version` in a nested body. If the record has moved on, nothing is written and the answer is `409` with code `version_conflict` and the current version. A change to child rows alone counts.
 
 The `read` rule does not decide who sees a draft. The record's creator sees it. So do the Studio roles in `publishing.draft_visibility` in `supatype.config.ts` (default admin, developer and editor), and anyone with a signed preview link.
 
@@ -344,6 +411,9 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 | A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs | Answer yes in a terminal, or pass `--yes` |
 | Policies, grants, labels or row level security were changed outside Supatype | `--overwrite-drift` puts Supatype's back. To keep the hand edits, run `supatype doctor --rebaseline --accept-access-drift` |
 | A versioned model has field rules | Remove one of the two |
+| `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, or the model keeps drafts. `labels` with drafts | Fix the named model and relation, or use `drafts: false` |
+| `inheritFrom` names a field that is not a `RelatedTo` of the model, or the parent has no relation of that name to the same model | Name the relation that points at the parent, and add the relation to the parent |
+| `Immutable` is on a `HasMany`, `HasOne`, `ManyToMany` or generated field | Put it on the column, or the `RelatedTo` that holds the link |
 | An `onDelete` key would point at missing users | Delete or fix those rows |
 | An `onDelete` key needs `auth.users` and the database has none | Start the auth server against the database once, or remove `onDelete` |
 | The schema has identity or generated columns and the engine is older than 0.7.0 | Run `supatype update` |

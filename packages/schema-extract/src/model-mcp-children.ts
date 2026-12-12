@@ -121,7 +121,8 @@ export function referencedColumns(parent: Meta): string[] {
   return primaryKeyColumns(objectAt(parent, "fields"))
 }
 
-function modelNameOf(model: Meta): string {
+/** The model's declared name, or an empty string when the entry has none. */
+export function modelNameOf(model: Meta): string {
   return typeof model["name"] === "string" ? model["name"] : ""
 }
 

@@ -6,14 +6,10 @@
  * names the model and the relation, and says what to change.
  */
 import { astModels, isNonEmptyObject, objectAt } from "./ast-read.js"
-import { childKindOf } from "./model-mcp-children.js"
+import { childKindOf, modelNameOf } from "./model-mcp-children.js"
 import { keepsDrafts } from "./model-versioning.js"
 
 type Meta = Record<string, unknown>
-
-function nameOf(model: Meta): string {
-  return typeof model["name"] === "string" ? model["name"] : ""
-}
 
 /** The relation names a model's `versions` lists in `include`, as the AST carries them. */
 export function versionsIncludeOf(model: Meta): string[] {
@@ -31,7 +27,7 @@ function columnsWithReadRules(child: Meta): string[] {
 }
 
 function assertIsChildRelation(model: Meta, relation: string): string {
-  const where = `Model "${nameOf(model)}": \`versions.include\` names "${relation}", which is not`
+  const where = `Model "${modelNameOf(model)}": \`versions.include\` names "${relation}", which is not`
   const field = objectAt(model, "fields", relation)
   if (field === undefined) throw new Error(`${where} a field of the model.`)
   const kind = childKindOf(model, relation)
@@ -45,7 +41,7 @@ function assertChildHasNoReadRules(model: Meta, relation: string, child: Meta): 
   const masked = columnsWithReadRules(child)
   if (masked.length === 0) return
   throw new Error(
-    `Model "${nameOf(model)}": \`versions.include\` names "${relation}", whose model "${nameOf(child)}" has per-column read rules on ` +
+    `Model "${modelNameOf(model)}": \`versions.include\` names "${relation}", whose model "${modelNameOf(child)}" has per-column read rules on ` +
       `${masked.map((column) => `\`${column}\``).join(", ")}. A snapshot is opaque JSONB, so the rules cannot be enforced inside it. ` +
       "Drop the relation from `include`, or the rules from the model.",
   )
@@ -53,16 +49,16 @@ function assertChildHasNoReadRules(model: Meta, relation: string, child: Meta): 
 
 function assertIncludeIsServable(models: readonly Meta[], model: Meta, relation: string): void {
   const target = assertIsChildRelation(model, relation)
-  const child = models.find((candidate) => nameOf(candidate) === target)
+  const child = models.find((candidate) => modelNameOf(candidate) === target)
   if (child === undefined) {
-    throw new Error(`Model "${nameOf(model)}": \`versions.include\` names "${relation}", which points at "${target}", which is not a model of the schema.`)
+    throw new Error(`Model "${modelNameOf(model)}": \`versions.include\` names "${relation}", which points at "${target}", which is not a model of the schema.`)
   }
   assertChildHasNoReadRules(model, relation, child)
 }
 
 function assertOptionKeepsNoDrafts(model: Meta, option: "include" | "labels", why: string): void {
   if (!keepsDrafts(model)) return
-  throw new Error(`Model "${nameOf(model)}": \`versions.${option}\` cannot be used while the model keeps drafts: ${why}. Use \`drafts: false\`.`)
+  throw new Error(`Model "${modelNameOf(model)}": \`versions.${option}\` cannot be used while the model keeps drafts: ${why}. Use \`drafts: false\`.`)
 }
 
 /** Every model's `versions.include` against the child models it names. Refuses the first that cannot work. */

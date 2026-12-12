@@ -456,9 +456,9 @@ In Studio, the bulk tool is switched off with the model's `create` operation.
 
 <h3 id="app-children">Children</h3>
 
-To write a record and its child records in one call, name the relation in `children` on the model, beside `access`. It is keyed by a `HasMany` field of the model, and lists what may be done to those children with the parent: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
+To write a record and its child records in one call, name the relation in `children` on the model, beside `access`. It is keyed by a `HasMany` or `HasOne` field of the model, and lists what may be done to those children with the parent: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). A `HasOne` entry is one detail row: it takes `create` and `update` only and no `max`, and it goes with its parent. Give the detail row the parent's key, `id: PrimaryKey<RelatedTo<Parent>>`, to address it by the parent. The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
 
-Agents get only what you hand them. A relation in `children` reaches this model's tools only when you also set `mcp.children` to `true`.
+Agents get only what you hand them. A relation in `children` reaches this model's tools only when you also set `mcp.children` to `true`. The tools carry `HasMany` relations only, so a model with a `HasOne` child cannot set `mcp.children`.
 
 ```ts title="schema/index.ts"
 import type { HasMany, Model, Owner, RelatedTo, SupatypeAuthUserId, UUID } from "@supatype/types"
@@ -494,7 +494,8 @@ export type InterfaceField = Model<{
 
 A push refuses a declaration that cannot work, and says which model and relation to fix:
 
-- the key is not a `HasMany` field of the model;
+- the key is not a `HasMany` or `HasOne` field of the model;
+- a `HasOne` entry lists `delete` or sets `max`, or `mcp.children` is `true` beside one;
 - the child has no `RelatedTo` back to the model, or has more than one and no `via`;
 - `mcp.children` is `true` and the child has no `mcp` block, or does not expose every operation you list;
 - `mcp.children` is `true` and `update` or `delete` is listed but the model does not expose `update`, or the model exposes neither `create` nor `update`;
