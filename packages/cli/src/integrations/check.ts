@@ -41,7 +41,10 @@ const asStrings = (value: unknown): string[] => (Array.isArray(value) ? value.fi
 
 /** The columns of a model as name to kind; a relation contributes the column its foreign key names. */
 function columnKinds(model: Record<string, unknown>): Record<string, string> {
-  const fields = isJsonObject(model["fields"]) ? (model["fields"] as Record<string, Record<string, unknown>>) : {}
+  const raw = isJsonObject(model["fields"]) ? model["fields"] : {}
+  const fields = Object.fromEntries(
+    Object.entries(raw).filter((entry): entry is [string, Record<string, unknown>] => isJsonObject(entry[1])),
+  )
   const options = isJsonObject(model["options"]) ? model["options"] : undefined
   const kinds: Record<string, string> = {}
   for (const [name, field] of Object.entries(columnFieldsOf({ fields, options }))) {
