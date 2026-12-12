@@ -158,3 +158,13 @@ describe("refusals", () => {
     expect(fetchCalls(fetch)).toHaveLength(1)
   })
 })
+
+describe("refusals the write rules make", () => {
+  it.each([["immutable_column", 403], ["inherit_mismatch", 403], ["not_versioned", 400]])("names the column of %s as the error's field", async (code, status) => {
+    serve(mockFetch(() => Promise.resolve(jsonResponse({ code, message: "m", column: "organization_id" }, status))))
+    const { error } = await client().nested("interface").create({ record: {}, children: { fields: { create: [{}] } } })
+    expect(error?.code).toBe(code)
+    expect(error?.field).toBe("organization_id")
+    expect(error?.status).toBe(status)
+  })
+})

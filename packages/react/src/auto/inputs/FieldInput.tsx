@@ -27,6 +27,8 @@ import { SlugInput } from "./SlugInput.js"
 import { TextInput } from "./TextInput.js"
 import { XmlInput } from "./XmlInput.js"
 import { isHasMany } from "./hooks/use-models.js"
+import { useChildRelation } from "../form/child-form-context.js"
+import { ChildRowsInput } from "./ChildRowsInput.js"
 import type { Withheld } from "../lib/withheld.js"
 
 /** Class names for the wrapper's own elements, and for the input inside it. */
@@ -109,6 +111,9 @@ function inputFor(widget: FieldInputProps["config"]["widget"]): (props: FieldInp
 
 /** The input for the field's widget, with no label around it. */
 export function InputForWidget(props: FieldInputProps): React.ReactElement {
+  const editing = useChildRelation(props.config.name)
+  // A has-one the form writes with the record has no widget of its own: the form's child rows draw it.
+  if (editing?.relation.kind === "hasOne") return <ChildRowsInput {...props} editing={editing} />
   const Input = inputFor(props.config.widget)
   return <Input {...props} />
 }

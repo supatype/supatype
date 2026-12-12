@@ -144,7 +144,9 @@ export class NestedWriteError extends SupatypeCodedError {
     super(refusalText(body) ?? "The nested write was refused", code, status)
     this.path = isString(body["path"]) && body["path"] !== "" ? body["path"] : undefined
     this.row = childRowAt(this.path)
-    if (isString(body["field"])) Object.defineProperty(this, "field", { value: body["field"], enumerable: true, writable: true, configurable: true })
+    // A validator names its `field`; `immutable_column`, `inherit_mismatch` and `not_versioned` name the `column`.
+    const named = [body["field"], body["column"]].find(isString)
+    if (named !== undefined) Object.defineProperty(this, "field", { value: named, enumerable: true, writable: true, configurable: true })
   }
 }
 Object.defineProperty(NestedWriteError.prototype, "name", { value: "NestedWriteError", writable: true, configurable: true })

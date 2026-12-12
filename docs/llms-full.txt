@@ -1141,6 +1141,40 @@ A `RichText` field takes a plain string on write.
 
 Some owner columns can be left out. A `SupatypeAuthUserId` field that the `create` rule names in `Owner<>`, and that has no default of its own, defaults to the caller. A relation's key, such as `author_id`, is not filled in, so send it.
 
+#### Write a row and its child rows
+
+`nested` writes one row and its child rows in one request and one transaction, as the signed-in user, with every row under its own model's rules. Either all of it is written or none. The relations are the ones the model lists in `children` in the schema, and each child row is typed from the generated `SupatypeChildren` as the child's own row without the link back to the parent, which the server fills. A has-many takes `create`, `update` and `delete` lists, limited to the `ops` the schema allows. A has-one takes one row to create or to update. It needs a signed-in user: a request with only the anon or service key is refused.
+
+`typescript`:
+
+```ts
+const { data, error } = await supatype.nested("interface").create({
+  record: { name: "Order" },
+  children: { fields: { create: [{ name: "id", type: "uuid" }] } },
+})
+
+await supatype.nested("interface").update({ id }, {
+  record: { name: "Renamed" },
+  children: { fields: { update: [{ id: fieldId, name: "a" }], delete: [{ id: oldFieldId }] } },
+  version: { bump: "minor", summary: "Renamed, one field dropped", expected: "1.0.1" },
+})
+```
+
+An update names the row by its key. Leave out `record` when only children changed. `data.record` is the written row, or `null` when no parent field changed, and `data.children` lists what each relation created, updated and deleted. A refusal names the row it is about: `error.row` reads as `{ relation, op, index }` and `error.field` names the column a validator or write rule refused.
+
+#### Say how a write is versioned
+
+A model that labels its versions, or keeps its child rows in each version, takes three settings with a write: how to bump the label (`"major"`, `"minor"` or `"patch"`, a patch when left out), a line saying what changed, and the version the caller read. On `nested` they are the `version` option. On a plain insert or update they are `.version()`, which sends the `Supatype-Version-Bump`, `Supatype-Change-Summary` and `Supatype-Expected-Version` headers:
+
+`typescript`:
+
+```ts
+await supatype.from("interface").update({ name }).eq("id", id)
+  .version({ bump: "minor", summary: "Renamed", expected: "1.0.1" })
+```
+
+A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. On a plain write the summary travels in a header, so it must be one line of Latin-1 text. Use `nested` to send any other text. A model that keeps no versions refuses all three settings with `not_versioned`.
+
 ### Drafts and publishing
 
 On a model with `versions: { drafts: true }`, `update` saves a draft. The live row does not change until the record is published.
@@ -2140,6 +2174,16 @@ Every input hands the field's label to the `Input`, `Textarea` or `Select` part 
 - `save()` sends the latest values, so `form.setValue("title", "Hi")` followed at once by `form.save()` sends "Hi".
 - Before sending, the form checks the bounds each field declares (lengths, item counts, minimum and maximum) and input an input could not read. Required fields and rules that span fields are left to the server.
 
+#### Child rows
+
+A relation the model lists in `children` in the schema is edited in the form, and saved with the record in one request through `supatype.nested`. A has-many draws as an inline table: a column for each of the child's fields except its link back to the record, an add button, a remove button on each row, and the relation's cap shown beside the add button. A has-one draws as a small form for its one row. Each cell is the input its field would have on its own form, and each row is checked with the same bounds, with what is wrong shown on the row. Only the rows that changed are sent: new rows to create, changed rows with their key and changed columns, and the keys of removed rows. A form with no child change saves as before. If the server refuses one row, the message shows on that row and nothing is written.
+
+A has-many the model does not list in `children` stays a read only list. The add and remove buttons follow the `ops` the schema allows, and a relation whose child has no single link back to the record, or a record with a composite key, also stays read only.
+
+#### Versioned saves
+
+For a model that labels its versions, `<AutoForm versionFields />` draws two more fields above the submit button: how big the change is (patch, minor or major) and a line saying what changed, both sent with the save and cleared after it. In a layout of your own, draw `<AutoVersionFields />`. Pass `expectedVersion`, such as `"1.0.1"`, to have the save refused when the record has moved on since it was read. The form says so and keeps what was typed.
+
 #### Getting the saved row back
 
 Set `returnRecord` on `AutoForm` or `useRecordForm` and the write asks the server for the row it stored. `save()` resolves with it, and `onSuccess` receives it as `record`, by column. A new record then becomes the record being edited, using the key that came back, instead of resetting to its defaults. It is off by default because asking for the row back needs the right to read the row as well as to add it: for a person who may add rows but not read them, a save with `returnRecord` on is refused. What was typed while the save was in flight is kept and carries over to the saved record. To make another new record afterwards, mount the form again with a new React `key`, for example `<AutoForm key={n} model="post" returnRecord />` and raise `n`. A `save()` called before the form has drawn the result of the last one gets that save back and writes nothing more. An existing record with nothing changed sends nothing, so its `record` is null; with `returnRecord` on a row you passed as `record`, the form shows the values the server stored. The row that comes back carries no list of withheld columns, so a new record that moves to editing treats a null in a column a field rule may hide as empty.
@@ -2367,7 +2411,7 @@ One limit: the server names the same masked columns to every caller. A person wh
 
 ### Left out of this release
 
-- Nested forms for linked records. A linked record is chosen with a picker and shown by its key.
+- Nested forms for linked records. A linked record is chosen with a picker and shown by its key. Child rows the model lists in `children` are the exception: see Child rows.
 - Localised fields.
 - Draft and published states. The published row is read and written as it is.
 - Locking fields a person can see but not change, before they save. The server refuses the write.

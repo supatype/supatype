@@ -5,8 +5,13 @@ import type { ModelDetails } from "@supatype/common/model-details"
 import { useModelDetails } from "../use-model-details.js"
 import { useMutation } from "../../useMutation.js"
 import type { Withheld } from "../lib/withheld.js"
+import type { ChildRows } from "./child-form-context.js"
+import type { ChildCheck } from "./child-rows.js"
 import { formValuesOf, keyFilter, unsetSwitches, type FormMode, type FormValues } from "./record-shape.js"
-import { notSaved, saveRecord, type SaveFailure, type SaveInput, type SaveResult, type SaveSuccess, type ValidateRecord } from "./save-record.js"
+import { notSaved, saveRecord, type SaveFailure, type SaveInput, type SaveResult, type SaveSuccess, type ValidateRecord, type WriteNested } from "./save-record.js"
+import { useChildRows } from "./use-child-rows.js"
+import { useNestedWrite } from "./use-nested-write.js"
+import { NO_VERSION_CHOICE, versionOptionsOf, type VersionChoice } from "./version-choice.js"
 import { recordKeyOf, useAdopted, useLoadedRecord, type Held, type Loaded, type RecordSource, type RecordStatus } from "./use-loaded-record.js"
 import { useKeyed, useLatest, useSteady } from "./use-keyed.js"
 import { useTypedValues, type Derived, type Typed } from "./use-typed-values.js"
@@ -33,6 +38,12 @@ export interface RecordFormOptions extends RecordSource {
   onSuccess?: ((saved: SaveSuccess) => void) | undefined
   /** Called when a save did not happen: a check failed or the server refused. */
   onFailure?: ((failure: SaveFailure) => void) | undefined
+  /**
+   * The version of the record the person read, which a save of a versioned model is refused against
+   * when the record has moved on (a `VersionConflictError`, shown as the form's message). A label
+   * such as `"1.0.1"` for a model that labels its versions, else the integer version.
+   */
+  expectedVersion?: string | number | undefined
 }
 
 /** What a form's submit is handed: anything that can have its default action stopped. */
@@ -79,6 +90,12 @@ export interface RecordForm {
   save(): Promise<SaveResult>
   /** For a form's `onSubmit`: stops the page reloading, then saves. Stable. */
   handleSubmit(event?: SubmitEvent): void
+  /** The child rows of the relations the model's `children` lets this form edit, and how they are edited. */
+  childRows: ChildRows
+  /** How the person chose to version the next save: the bump and the change summary. */
+  version: VersionChoice
+  /** Change the choice. Stable. The choice goes back to its start after a save. */
+  setVersion(choice: Partial<VersionChoice>): void
 }
 
 interface Problems {
@@ -94,10 +111,18 @@ interface Snapshot extends Pick<SaveInput, "insert" | "update"> {
   loaded: Loaded
   typed: Typed
   options: RecordFormOptions
+  childRows: ChildRows
+  nested: WriteNested
+  version: VersionChoice
+}
+
+/** What a save sent: the values, and the child rows as they were checked. */
+interface Sent extends Derived {
+  children: ChildCheck | undefined
 }
 
 /** What a finished save changes on the form: given the result, the snapshot it started from, and the values it sent. */
-type Settle = (result: SaveResult, started: Snapshot, sent: Derived) => void
+type Settle = (result: SaveResult, started: Snapshot, sent: Sent) => void
 
 /** Run `call` with the value, reporting a callback that throws rather than losing it. */
 function tell<T>(where: string, call: ((value: T) => void) | undefined, value: T): void {
@@ -117,11 +142,22 @@ function adoptReturned(started: Snapshot, record: FormValues | null, adopt: (rec
   adopt({ row: record, maskedFields: loaded.maskedFields })
 }
 
-function useSettle(setProblems: (update: (now: Problems) => Problems) => void, latest: RefObject<Snapshot>, adopt: (record: Held) => void): Settle {
+/** What a save leaves of the child rows: the problems it found, or, once it went through, the rows as saved. */
+function settleChildren(result: SaveResult, started: Snapshot, sent: Sent): void {
+  if (!result.ok) {
+    started.childRows.fail(result.failure.childErrors ?? {})
+    return
+  }
+  if (sent.children?.ok === true && result.children !== undefined) started.childRows.commit({ origins: sent.children.origins, answers: result.children })
+}
+
+function useSettle(setProblems: (update: (now: Problems) => Problems) => void, latest: RefObject<Snapshot>, adopt: (record: Held) => void, setVersion: (choice: VersionChoice) => void): Settle {
   return useCallback((result, started, sent) => {
     if (latest.current.loaded.key !== started.loaded.key) return
     setProblems(() => (result.ok ? NO_PROBLEMS : result.failure))
+    settleChildren(result, started, sent)
     if (!result.ok || !result.sent) return
+    setVersion(NO_VERSION_CHOICE)
     started.typed.forget(sent.edits)
     // The stored record is read again by the read already mounted: a write through `useMutation` tells
     // every read of the table. When that read is refused the record on screen stays as it was, and the
@@ -131,7 +167,7 @@ function useSettle(setProblems: (update: (now: Problems) => Problems) => void, l
       started.typed.remember(result.record === null ? sent.toWrite : formValuesOf(started.model, result.record))
     }
     adoptReturned(started, result.record, adopt)
-  }, [setProblems, latest, adopt])
+  }, [setProblems, latest, adopt, setVersion])
 }
 
 /** Tell the app how a save went. */
@@ -140,18 +176,20 @@ function report(result: SaveResult, options: RecordFormOptions): void {
   else tell("onFailure", options.onFailure, result.failure)
 }
 
-function write(started: Snapshot, sent: Derived): Promise<SaveResult> {
+function write(started: Snapshot, sent: Sent): Promise<SaveResult> {
   const { model, loaded, options } = started
   const filter = (loaded.row === undefined ? undefined : keyFilter(model, loaded.row)) ?? loaded.filter
   return saveRecord({
     model, mode: loaded.mode, values: sent.values, toWrite: sent.toWrite, filter, insert: started.insert, update: started.update,
     validate: options.validate, returnRecord: options.returnRecord,
+    children: sent.children, nested: started.nested, // A parent that keeps no versions refuses the three settings (400 not_versioned), so none is sent.
+    version: model.versions === undefined ? undefined : versionOptionsOf(started.version, options.expectedVersion),
   })
 }
 
 async function perform(latest: RefObject<Snapshot>, settle: Settle): Promise<SaveResult> {
   const started = latest.current
-  const sent = started.typed.now()
+  const sent: Sent = { ...started.typed.now(), children: Object.keys(started.childRows.relations).length === 0 ? undefined : started.childRows.check() }
   const result = started.loaded.status === "ready" ? await write(started, sent) : notSaved("The record is not ready to save.")
   settle(result, started, sent)
   report(result, started.options)
@@ -225,15 +263,26 @@ export function useRecordForm(table: string, options: RecordFormOptions = {}): R
   const problems = useProblems(loaded.key, typed)
   const insert = useMutation<AnyDatabase, string, FormValues>(table, "insert").mutate
   const update = useMutation<AnyDatabase, string, FormValues>(table, "update").mutate
-  const latest = useLatest<Snapshot>({ model, loaded, typed, options, insert, update })
-  const { save, handleSubmit, saving } = useSaving(latest, useSettle(problems.set, latest, adopt))
+  const childRows = useChildRows(model, loaded.key)
+  const nested = useNestedWrite(table, childTablesOf(childRows))
+  const [version, setVersionState] = useState<VersionChoice>(NO_VERSION_CHOICE)
+  const setVersion = useCallback((choice: Partial<VersionChoice>) => { setVersionState((now) => ({ ...now, ...choice })) }, [])
+  const resetVersion = useCallback((choice: VersionChoice) => { setVersionState(choice) }, [])
+  const latest = useLatest<Snapshot>({ model, loaded, typed, options, insert, update, childRows, nested, version })
+  const { save, handleSubmit, saving } = useSaving(latest, useSettle(problems.set, latest, adopt, resetVersion))
   const recordKey = useMemo(() => (loaded.row === undefined ? "new" : JSON.stringify(keyFilter(model, loaded.row)) ?? loaded.key), [model, loaded.row, loaded.key])
   const { errors, message, setValue, setError, setMessage } = problems
   return {
     model, mode: loaded.mode, status: loaded.status, loadError: loaded.error, recordKey,
     values: typed.values, maskedFields: loaded.maskedFields, withheld: typed.withheld, setValue, errors, message, setError, setMessage,
-    changed: typed.changed, hasChanges: Object.keys(typed.changed).length > 0, saving, save, handleSubmit,
+    changed: typed.changed, hasChanges: Object.keys(typed.changed).length > 0 || childRows.changed, saving, save, handleSubmit,
+    childRows, version, setVersion,
   }
+}
+
+/** The tables of the child rows a form edits, for telling their reads a write changed them. */
+function childTablesOf(childRows: ChildRows): string[] {
+  return Object.values(childRows.relations).map((relation) => relation.target.tableName)
 }
 
 function withoutKey(from: Record<string, string>, name: string): Record<string, string> {

@@ -1,8 +1,9 @@
-import type { SupatypeError } from "@supatype/client"
+import { isVersionConflict, NestedWriteError, SupatypeError, type NestedResponse, type VersionOptions } from "@supatype/client"
 import { reportThrown, type MutationOutcome, type MutationRequest } from "@supatype/client/bindings"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { describeViolations, validateRecord, violationFieldErrors } from "@supatype/common/record-checks"
 import { refusalOf } from "./refusal.js"
+import { rowOfEntry, type ChildCheck, type ChildErrors, type RelationChanges } from "./child-rows.js"
 import { columnsToRead, rowToWrite, type FormMode, type FormValues } from "./record-shape.js"
 
 /** A save that did not happen: why, in the words the form shows, and under which fields. */
@@ -11,6 +12,8 @@ export interface SaveFailure {
   fieldErrors: Record<string, string>
   /** The server's refusal, or null when a check, the form's or the app's, stopped the save before anything was sent. */
   error: SupatypeError | null
+  /** What is wrong with child rows, by relation and row, for a form that edits them. */
+  childErrors?: ChildErrors | undefined
 }
 
 /**
@@ -29,6 +32,8 @@ export interface SaveSuccess {
   values: Record<string, unknown>
   /** The row as the server stored it, by column, when `returnRecord` asked for it and something was written; else null. */
   record: FormValues | null
+  /** The child rows the save wrote, by relation, as the route answered. Left out when no child row was written. */
+  children?: Readonly<Record<string, { created: readonly FormValues[]; updated: readonly FormValues[]; deleted: readonly FormValues[] }>> | undefined
 }
 
 export type SaveResult = ({ ok: true } & SaveSuccess) | { ok: false; failure: SaveFailure }
@@ -41,6 +46,19 @@ export type ValidateRecord = (values: FormValues) => FieldMessages | undefined |
 
 /** The write of one table's rows, as `useMutation` gives it. */
 export type WriteRows = (data: Record<string, unknown>, options: MutationRequest) => Promise<MutationOutcome<FormValues>>
+
+/** A nested write as the form makes it: the parent, its child lists, and how it is versioned. */
+export interface NestedCall {
+  mode: FormMode
+  /** Which row an update changes. */
+  key: Record<string, unknown> | undefined
+  record: Record<string, unknown>
+  children: Record<string, RelationChanges>
+  version: VersionOptions | undefined
+}
+
+/** The write of a parent and its child rows in one request, as `supatype.nested` gives it. */
+export type WriteNested = (call: NestedCall) => Promise<NestedResponse<FormValues>>
 
 /** What a save works from. */
 export interface SaveInput {
@@ -58,6 +76,11 @@ export interface SaveInput {
   validate?: ValidateRecord | undefined
   /** Ask the server for the written row, and give it back as `record`. */
   returnRecord?: boolean | undefined
+  /** The form's child rows, checked as the save started. Left out for a form that edits none. */
+  children?: ChildCheck | undefined
+  nested?: WriteNested | undefined
+  /** How a versioned model is to bump, what changed and which version was read. */
+  version?: VersionOptions | undefined
 }
 
 /** The form's own checks, or null when the record passes them. */
@@ -96,25 +119,71 @@ function refused(model: ModelDetails, error: SupatypeError): SaveResult {
   return { ok: false, failure: { ...refusalOf(error, model), error } }
 }
 
+/** What a plain write asks for beyond the row: the columns to read back, and how the record is versioned. */
+function requestOptions(input: SaveInput): { select?: string; version?: VersionOptions } {
+  return {
+    ...(input.returnRecord === true && { select: columnsToRead(input.model) }),
+    ...(input.version !== undefined && Object.keys(input.version).length > 0 && { version: input.version }),
+  }
+}
+
 async function writeOnce(input: SaveInput, row: Record<string, unknown>): Promise<SaveResult> {
   const { model, mode, filter } = input
-  const select = input.returnRecord === true ? { select: columnsToRead(model) } : {}
+  const select = requestOptions(input)
   const outcome = mode === "create" ? await input.insert(row, select) : await input.update(row, { ...(filter !== undefined && { filter }), ...select })
   if (outcome.error !== null) return refused(model, outcome.error)
   return { ok: true, mode, sent: true, changed: true, values: row, record: outcome.data?.[0] ?? null }
 }
 
+/** The failure to show for a nested write the route refused: on the row it names when it names one, and on the form either way. */
+function refusedNested(model: ModelDetails, error: SupatypeError, children: Extract<ChildCheck, { ok: true }>): SaveResult {
+  if (isVersionConflict(error)) {
+    const message = "This record changed since you opened it. Reload it and make your change again."
+    return { ok: false, failure: { message, fieldErrors: {}, error } }
+  }
+  const entry = error instanceof NestedWriteError ? error.row : null
+  const id = entry === null ? undefined : rowOfEntry(children.origins, entry)
+  if (entry === null || id === undefined) return refused(model, error)
+  const fields = error.field === undefined ? {} : { [error.field]: error.message }
+  return { ok: false, failure: { message: error.message, fieldErrors: {}, error, childErrors: { [entry.relation]: { [id]: { message: error.message, fields } } } } }
+}
+
+async function writeNested(input: SaveInput, nested: WriteNested, children: Extract<ChildCheck, { ok: true }>): Promise<SaveResult> {
+  const { model, mode, filter } = input
+  const outcome = await nested({ mode, key: filter, record: rowToWrite(model, input.toWrite), children: children.children, version: input.version })
+  if (outcome.error !== null || outcome.data === null) return refusedNested(model, outcome.error ?? new SupatypeError({ message: "The nested write answered with nothing" }), children)
+  const record = input.returnRecord === true ? outcome.data.record : null
+  return { ok: true, mode, sent: true, changed: true, values: rowToWrite(model, input.toWrite), record, children: outcome.data.children }
+}
+
+/** The form's own failures, and the child rows', as the one failure the form shows. */
+function failureOf(parent: SaveFailure | null, children: ChildCheck | undefined): SaveFailure | null {
+  if (children === undefined || children.ok) return parent
+  const message = parent === null ? children.message : `${parent.message}; ${children.message}`
+  return { message, fieldErrors: parent?.fieldErrors ?? {}, error: null, childErrors: children.errors }
+}
+
+/** True when a child row was added, changed or removed, so the save has to go through the nested write. */
+function writesChildren(children: ChildCheck | undefined): children is Extract<ChildCheck, { ok: true }> {
+  return children?.ok === true && Object.keys(children.children).length > 0
+}
+
 /**
  * Check the record and write it, as the signed-in person, in one request. Never throws: whatever
- * goes wrong comes back as a failure the form can show.
+ * goes wrong comes back as a failure the form can show. A record with child rows that changed is
+ * written with them in one transaction, through the nested route; otherwise it is the plain write.
  */
 export async function saveRecord(input: SaveInput): Promise<SaveResult> {
   const problems = problemsWith(input.model, input.values) ?? (await appChecks(input.validate, input.values))
-  if (problems !== null) return { ok: false, failure: problems }
-  if (input.mode === "edit" && Object.keys(input.toWrite).length === 0) {
+  const failure = failureOf(problems, input.children)
+  if (failure !== null) return { ok: false, failure }
+  const { children, nested } = input
+  const withChildren = writesChildren(children) && nested !== undefined ? { children, nested } : undefined
+  if (input.mode === "edit" && Object.keys(input.toWrite).length === 0 && withChildren === undefined) {
     return { ok: true, mode: "edit", sent: false, changed: false, values: {}, record: null }
   }
   try {
+    if (withChildren !== undefined) return await writeNested(input, withChildren.nested, withChildren.children)
     return await writeOnce(input, rowToWrite(input.model, input.toWrite))
   } catch (thrown) {
     return refused(input.model, reportThrown(`useRecordForm("${input.model.tableName}")`, thrown))

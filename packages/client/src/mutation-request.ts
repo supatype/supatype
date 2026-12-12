@@ -3,6 +3,7 @@ import type { DraftUpdateOptions, QueryResult } from "./types.js"
 import { SupatypeError } from "./errors.js"
 import { isRowsOf } from "./caller-types.js"
 import { isDeltas } from "./increment.js"
+import type { VersionOptions } from "./version-options.js"
 
 export type MutationOperation = "insert" | "update" | "delete" | "upsert" | "increment" | "decrement"
 
@@ -22,6 +23,8 @@ export interface MutationRequest extends DraftUpdateOptions {
   select?: MutationSelect | undefined
   /** An upsert's conflict columns: the unique constraint to resolve on instead of the primary key. */
   onConflict?: string | readonly string[] | undefined
+  /** How a write to a versioned model bumps its label, what changed and which version it read. See `.version()`. */
+  version?: VersionOptions | undefined
 }
 
 export interface MutationOutcome<TRow> {
@@ -39,6 +42,11 @@ function returning(write: SelectableMutation, select: MutationSelect | undefined
   return write.select(select === true ? undefined : select)
 }
 
+/** The write, saying how it versions the record when the request asks. */
+function versioned<TWrite extends { version(options: VersionOptions): TWrite }>(write: TWrite, request: MutationRequest): TWrite {
+  return request.version === undefined ? write : write.version(request.version)
+}
+
 /**
  * The request `operation` makes, or why it cannot make one: an insert or upsert with nothing to
  * write, or an update that is not one object of changes, used to go out and come back as the
@@ -54,17 +62,18 @@ function mutationRequest(
   request: MutationRequest,
 ): PendingMutation | string {
   const filter = request.filter ?? {}
-  if (operation === "delete") return returning(tableClient.delete().match(filter), request.select)
+  if (operation === "delete") return returning(versioned(tableClient.delete(), request).match(filter), request.select)
   if (operation === "update") {
     if (data === undefined || Array.isArray(data)) return "update needs one object of the changes to make"
-    return returning(tableClient.update(data, request).match(filter), request.select)
+    return returning(versioned(tableClient.update(data, request), request).match(filter), request.select)
   }
   if (operation === "increment" || operation === "decrement") {
     if (!isDeltas(data)) return `${operation} needs one object of a number for each column to change`
     return returning(tableClient[operation](data).match(filter), request.select)
   }
   if (data === undefined) return `${operation} needs the row or rows to write`
-  return returning(operation === "insert" ? tableClient.insert(data) : tableClient.upsert(data, request.onConflict === undefined ? undefined : { onConflict: request.onConflict }), request.select)
+  const write = operation === "insert" ? tableClient.insert(data) : tableClient.upsert(data, request.onConflict === undefined ? undefined : { onConflict: request.onConflict })
+  return returning(versioned(write, request), request.select)
 }
 
 /**

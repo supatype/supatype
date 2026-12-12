@@ -1,5 +1,6 @@
 import { useCallback } from "react"
 import type { ModelFieldDetails } from "@supatype/common/model-details"
+import { useChildRelation } from "./child-form-context.js"
 import { useFormControl, useFormState } from "./form-context.js"
 import { fieldNamed, isLocked } from "./record-shape.js"
 
@@ -22,8 +23,10 @@ export function useFormField(name: string, who: string): AutoField {
   const { model, mode, setValue } = useFormControl(who)
   const { values, errors, withheld } = useFormState(who)
   const config = fieldNamed(model, name)
+  // A relation the form writes with the record is not a column, so the lock on one does not apply to it.
+  const writesChildren = useChildRelation(name) !== undefined
   const set = useCallback((next: unknown) => { setValue(name, next) }, [setValue, name])
-  return { value: values[name], setValue: set, error: errors[name], config, readOnly: isLocked(model, config, mode) || withheld[name] !== undefined }
+  return { value: values[name], setValue: set, error: errors[name], config, readOnly: (!writesChildren && isLocked(model, config, mode)) || withheld[name] !== undefined }
 }
 
 /**

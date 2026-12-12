@@ -333,6 +333,16 @@ Every input hands the field's label to the `Input`, `Textarea` or `Select` part 
 - `save()` sends the latest values, so `form.setValue("title", "Hi")` followed at once by `form.save()` sends "Hi".
 - Before sending, the form checks the bounds each field declares (lengths, item counts, minimum and maximum) and input an input could not read. Required fields and rules that span fields are left to the server.
 
+<h3 id="child-rows">Child rows</h3>
+
+A relation the model lists in `children` in the schema is edited in the form, and saved with the record in one request through `supatype.nested`. A has-many draws as an inline table: a column for each of the child's fields except its link back to the record, an add button, a remove button on each row, and the relation's cap shown beside the add button. A has-one draws as a small form for its one row. Each cell is the input its field would have on its own form, and each row is checked with the same bounds, with what is wrong shown on the row. Only the rows that changed are sent: new rows to create, changed rows with their key and changed columns, and the keys of removed rows. A form with no child change saves as before. If the server refuses one row, the message shows on that row and nothing is written.
+
+A has-many the model does not list in `children` stays a read only list. The add and remove buttons follow the `ops` the schema allows, and a relation whose child has no single link back to the record, or a record with a composite key, also stays read only.
+
+<h3 id="version-fields">Versioned saves</h3>
+
+For a model that labels its versions, `<AutoForm versionFields />` draws two more fields above the submit button: how big the change is (patch, minor or major) and a line saying what changed, both sent with the save and cleared after it. In a layout of your own, draw `<AutoVersionFields />`. Pass `expectedVersion`, such as `"1.0.1"`, to have the save refused when the record has moved on since it was read. The form says so and keeps what was typed.
+
 <h3 id="return-record">Getting the saved row back</h3>
 
 Set `returnRecord` on `AutoForm` or `useRecordForm` and the write asks the server for the row it stored. `save()` resolves with it, and `onSuccess` receives it as `record`, by column. A new record then becomes the record being edited, using the key that came back, instead of resetting to its defaults. It is off by default because asking for the row back needs the right to read the row as well as to add it: for a person who may add rows but not read them, a save with `returnRecord` on is refused. What was typed while the save was in flight is kept and carries over to the saved record. To make another new record afterwards, mount the form again with a new React `key`, for example `<AutoForm key={n} model="post" returnRecord />` and raise `n`. A `save()` called before the form has drawn the result of the last one gets that save back and writes nothing more. An existing record with nothing changed sends nothing, so its `record` is null; with `returnRecord` on a row you passed as `record`, the form shows the values the server stored. The row that comes back carries no list of withheld columns, so a new record that moves to editing treats a null in a column a field rule may hide as empty.
@@ -544,7 +554,7 @@ One limit: the server names the same masked columns to every caller. A person wh
 
 <h2 id="left-out">Left out of this release</h2>
 
-- Nested forms for linked records. A linked record is chosen with a picker and shown by its key.
+- Nested forms for linked records. A linked record is chosen with a picker and shown by its key. Child rows the model lists in `children` are the exception: see Child rows.
 - Localised fields.
 - Draft and published states. The published row is read and written as it is.
 - Locking fields a person can see but not change, before they save. The server refuses the write.
