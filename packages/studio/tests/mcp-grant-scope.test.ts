@@ -31,6 +31,28 @@ describe("parseGrantScope", () => {
   })
 })
 
+describe("deploy scope", () => {
+  it("reads mcp:deploy as a deploy grant that may also write", () => {
+    expect(parseGrantScope(`mcp:read mcp:write mcp:deploy org:${A}`)).toEqual({ readOnly: false, deploy: true, orgIds: [A] })
+    expect(parseGrantScope("mcp:deploy").readOnly).toBe(false)
+  })
+
+  it("writes a deploy grant as all three scopes", () => {
+    expect(formatGrantScope({ readOnly: false, deploy: true, orgIds: [A] })).toBe(`mcp:read mcp:write mcp:deploy org:${A}`)
+  })
+
+  it("never writes deploy for a read-only choice", () => {
+    expect(formatGrantScope({ readOnly: true, deploy: true, orgIds: [A] })).toBe(`mcp:read org:${A}`)
+    expect(grantAccessScope({ readOnly: true, deploy: true, orgIds: [A] })).toBe("mcp:read")
+  })
+
+  it("names deploy as the access scope and round trips", () => {
+    const grant = { readOnly: false, deploy: true, orgIds: [A] }
+    expect(grantAccessScope(grant)).toBe("mcp:deploy")
+    expect(parseGrantScope(formatGrantScope(grant))).toEqual(grant)
+  })
+})
+
 describe("formatGrantScope", () => {
   it("writes read-only as mcp:read plus the organisations", () => {
     expect(formatGrantScope({ readOnly: true, orgIds: [A] })).toBe(`mcp:read org:${A}`)

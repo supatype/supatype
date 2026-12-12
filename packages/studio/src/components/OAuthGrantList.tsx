@@ -4,7 +4,7 @@ import { CONNECTED_APPS_TEXT, CONSENT_TEXT, clientTrust, describeScopes, grantTi
 import { EmptyState } from "./EmptyState.js"
 import type { ConsentOrg } from "./ConsentOrgPicker.js"
 import { Badge, Button, TableCard, Td, Th, tableRowClass } from "./ui.js"
-import { grantAccessScope, parseGrantScope } from "../lib/mcp-grant-scope.js"
+import { DEPLOY_NOTE, DEPLOY_SCOPE, grantAccessScope, parseGrantScope, type GrantScope } from "../lib/mcp-grant-scope.js"
 
 /** One approved connection, as the account's grant list shows it. */
 export interface OAuthGrantRow {
@@ -49,6 +49,12 @@ interface GrantRowProps {
   revoke: RevokeControl
 }
 
+function accessWords(scope: GrantScope): string {
+  const access = grantAccessScope(scope)
+  if (access === DEPLOY_SCOPE) return "Read and change your data, schema and code"
+  return describeScopes([access]).join(", ")
+}
+
 function GrantRow({ grant, showRedirect, orgNames, revoke }: GrantRowProps): React.ReactElement {
   const scope = parseGrantScope(grant.scope)
   const title = grantTitle({ client: grant.client, scopes: [], grantedAt: grant.grantedAt })
@@ -66,7 +72,10 @@ function GrantRow({ grant, showRedirect, orgNames, revoke }: GrantRowProps): Rea
         <Td className="text-muted-foreground">{grant.redirectUri === undefined ? "" : redirectHost(grant.redirectUri)}</Td>
       )}
       <Td className="text-muted-foreground">{scope.orgIds.map((id) => orgNames.get(id) ?? id).join(", ")}</Td>
-      <Td className="text-muted-foreground">{describeScopes([grantAccessScope(scope)]).join(", ")}</Td>
+      <Td className="text-muted-foreground">
+        {accessWords(scope)}
+        {grantAccessScope(scope) === DEPLOY_SCOPE && <p className="text-xs">{DEPLOY_NOTE}</p>}
+      </Td>
       <Td className="text-muted-foreground">{shortDate(grant.grantedAt)}</Td>
       <Td>
         <Button type="button" variant="destructive" aria-label={`Revoke ${title}`} disabled={pending} onClick={() => revoke.onRevoke(grant.id)}>
