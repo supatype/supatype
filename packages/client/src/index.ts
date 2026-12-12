@@ -20,6 +20,7 @@ import { StorageClient } from "./storage.js"
 import { RealtimeClient } from "./realtime.js"
 import type { RealtimePayload } from "./realtime.js"
 import { NestedClient, type NestedTable } from "./nested.js"
+import { VersionsClient } from "./versions.js"
 import { subscribeToTable, type TableSubscribeOptions, type TableSubscription } from "./table-subscription.js"
 import { PostgrestError, SupatypeError, transportFailure, versionConflictFrom } from "./errors.js"
 import { createRetryFetch } from "./retry.js"
@@ -129,6 +130,18 @@ export type { TableSubscribeOptions, TableSubscription } from "./table-subscript
 export * from "./errors.js"
 export { MissingClientValuesError, type ClientValue } from "./setup-fault.js"
 export { childRowAt, NestedClient, NestedWriteError } from "./nested.js"
+export { VersionsClient } from "./versions.js"
+export type {
+  ChildChanges as VersionChildChanges,
+  CurrentVersion,
+  FieldChange,
+  RestoreResult,
+  VersionDetail,
+  VersionDiff,
+  VersionRef,
+  VersionsResponse,
+  VersionSummary,
+} from "./versions.js"
 export type {
   ChildChanges,
   ChildEntry,
@@ -698,6 +711,15 @@ export interface SupatypeClient<TDatabase extends AnyDatabase = AugmentedDatabas
    * `SupatypeChildren`. Needs a signed-in user: the route refuses an anon or service key.
    */
   nested<TTable extends NestedTable>(table: TTable): NestedClient<TTable>
+  /**
+   * Read and restore the history of a record of a versioned model: `list`, `current`, `get`, `diff` and
+   * `restore`, through the generated `supatype.*` functions, as the signed-in user.
+   *
+   * ```typescript
+   * const { data } = await supatype.versions("interface").list(id)
+   * ```
+   */
+  versions(table: string): VersionsClient
   auth: AuthClient
   storage: StorageClient
   realtime: RealtimeClient
@@ -934,6 +956,10 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
 
     nested<TTable extends NestedTable>(table: TTable): NestedClient<TTable> {
       return new NestedClient<TTable>({ baseUrl: address, getHeaders: getAuthHeaders, onUnauthorized, send: doFetch }, table)
+    },
+
+    versions(table: string): VersionsClient {
+      return new VersionsClient({ baseUrl: address, getHeaders: getAuthHeaders, onUnauthorized, send: doFetch }, table)
     },
 
     auth,
