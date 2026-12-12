@@ -6,17 +6,19 @@
  * manifest write removes the key. Like `cache`, the declaration travels on the manifest and not
  * through the engine's AST, which drops platform keys it does not know.
  */
-import { MAX_CHILDREN, type ManifestMcpApp, type ManifestChild, type ManifestMcpField, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
+import { childEntries, type ManifestMcpApp, type ManifestMcpField, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
 import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { columnNamesOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { mcpAppSettings, type ManifestConfigInput } from "./mcp-app-settings.js"
 import { mcpToolsOf } from "./mcp-tools.js"
 import { toolPrefixOf, type McpOperationName } from "./model-mcp.js"
-import { backReferences, childKindOf, childrenOf, foreignKeyColumns, readChild, referencedColumns } from "./model-mcp-children.js"
 import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
 import { callerOwnedIds } from "./owner-default.js"
 import { defaultPgTypeForKind } from "./schema-ast-v2.js"
+
+// Moved to `@supatype/shared` so Cloud lists the same children; re-exported for the callers here.
+export { childEntries }
 
 type Meta = Record<string, unknown>
 
@@ -99,31 +101,6 @@ function exposedFields(model: Meta, mcp: Meta): ManifestMcpField[] {
 export function operationsOf(mcp: Meta): McpOperationName[] {
   const expose = mcp["expose"]
   return Array.isArray(expose) ? expose.filter((name): name is McpOperationName => typeof name === "string") as McpOperationName[] : []
-}
-
-/** One `children` relation as the manifest lists it, or none when its child is missing. Push has already checked the child and its key exist. */
-function childEntry(models: readonly Meta[], parent: Meta, relation: string, declared: unknown, schema: string): ManifestChild | undefined {
-  const child = models.find((model) => model["name"] === objectAt(parent, "fields", relation)?.["target"])
-  if (child === undefined) return undefined
-  const { ops, max, via } = readChild(declared)
-  const back = via ?? backReferences(child, String(parent["name"]))[0]
-  const kind = childKindOf(parent, relation)
-  if (back === undefined || kind === undefined) return undefined
-  return {
-    field: relation,
-    kind,
-    table: resolveTableName(child),
-    schema,
-    foreign_key: foreignKeyColumns(child, back),
-    references: referencedColumns(parent),
-    ops,
-    max: kind === "hasOne" ? 1 : (max ?? MAX_CHILDREN),
-  }
-}
-
-/** The relations a model declares in `children`, as the manifest lists them. Empty when it declares none. */
-export function childEntries(models: readonly Meta[], parent: Meta, schema: string): ManifestChild[] {
-  return Object.entries(childrenOf(parent) ?? {}).flatMap(([relation, declared]) => childEntry(models, parent, relation, declared, schema) ?? [])
 }
 
 /** The schema the project's tables live in: `schema.pg_schema`, else `public`. */

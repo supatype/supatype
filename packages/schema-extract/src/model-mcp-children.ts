@@ -6,19 +6,27 @@
  * Two passes, because some refusals need only the parent's own declaration and the rest need the
  * child model beside it. Every message names the parent, the relation and the fix.
  */
-import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
-import { columnNamesOf } from "./augmentation-generator.js"
+import { astModels, objectAt } from "./ast-read.js"
 import { operationsOf } from "./mcp-app-manifest.js"
 import { keepsDrafts } from "./model-versioning.js"
-import { CHILD_OPERATIONS, MAX_CHILDREN, withArticle, type ChildOperation } from "@supatype/shared"
+import {
+  backReferences,
+  CHILD_OPERATIONS,
+  childKindOf,
+  childrenOf,
+  MAX_CHILDREN,
+  readChild,
+  withArticle,
+  type ChildKind,
+  type ChildOperation,
+} from "@supatype/shared"
 import type { McpOperationName, ParsedMcpChild, ParsedModelChildren, ParsedModelMcp } from "./model-mcp.js"
 import type { ModelMcpChildAst } from "./schema-ast-v2.js"
 
-type Meta = Record<string, unknown>
+// The readers moved to `@supatype/shared` so Cloud lists the same children; re-exported for the callers here.
+export { backReferences, childKindOf, childrenOf, readChild, type ChildKind }
 
-function isChildOperation(name: string): name is ChildOperation {
-  return (CHILD_OPERATIONS as readonly string[]).includes(name)
-}
+type Meta = Record<string, unknown>
 
 /**
  * The names a setting lists, every one of them in `allowed`. Refuses an empty list and the first name
@@ -40,22 +48,6 @@ export function assertNamesFrom<T extends string>(
     throw new Error(`${where} names "${unknown}", which is not ${withArticle(wording.kind)} (${allowed.join(", ")}).`)
   }
   return listed.filter(isAllowed)
-}
-
-/**
- * One `children` entry as declared, read from a raw AST object or a parsed one: the ops it names
- * that are child operations, and `max` and `via` only when written. The one place these are read.
- */
-export function readChild(declared: unknown): ModelMcpChildAst {
-  const entry = objectAt(declared) ?? {}
-  const ops = entry["ops"]
-  const max = entry["max"]
-  const via = entry["via"]
-  return {
-    ops: Array.isArray(ops) ? ops.filter((op): op is ChildOperation => typeof op === "string" && isChildOperation(op)) : [],
-    ...(typeof max === "number" && { max }),
-    ...(typeof via === "string" && { via }),
-  }
 }
 
 function assertOpsAreReadable(model: string, relation: string, ops: readonly string[] | undefined): ChildOperation[] {
@@ -103,24 +95,6 @@ export function assertChildrenAreCarried(
   }
 }
 
-/** The names of the child's fields that are a `RelatedTo` pointing at `parent`, in declaration order. */
-export function backReferences(child: Meta, parent: string): string[] {
-  return Object.entries(objectAt(child, "fields") ?? {})
-    .filter(([, meta]) => objectAt(meta)?.["kind"] === "relation" && objectAt(meta)?.["cardinality"] === "belongsTo" && objectAt(meta)?.["target"] === parent)
-    .map(([name]) => name)
-}
-
-/** The child's foreign key columns for the relation field `back`, or none when it is not one. */
-export function foreignKeyColumns(child: Meta, back: string): string[] {
-  const meta = objectAt(child, "fields", back)
-  return meta === undefined ? [] : columnNamesOf(back, meta)
-}
-
-/** The parent's key columns a child's foreign key points at. */
-export function referencedColumns(parent: Meta): string[] {
-  return primaryKeyColumns(objectAt(parent, "fields"))
-}
-
 /** The model's declared name, or an empty string when the entry has none. */
 export function modelNameOf(model: Meta): string {
   return typeof model["name"] === "string" ? model["name"] : ""
@@ -130,26 +104,8 @@ function mcpOf(model: Meta): Meta | undefined {
   return objectAt(model, "annotations", "platform", "mcp")
 }
 
-/** The relations a model declares in `children`, as the AST carries them. */
-export function childrenOf(model: Meta): Meta | undefined {
-  return objectAt(model, "annotations", "platform", "children")
-}
-
 function relationIn(parent: Meta, relation: string): Meta | undefined {
   return objectAt(parent, "fields", relation)
-}
-
-/** How a `children` relation is declared on the parent: a list of rows, or one detail row. */
-export type ChildKind = "hasMany" | "hasOne"
-
-function isChildKind(cardinality: unknown): cardinality is ChildKind {
-  return cardinality === "hasMany" || cardinality === "hasOne"
-}
-
-/** The kind of a parent's `children` relation, or none when it is not one that can carry children. */
-export function childKindOf(parent: Meta, relation: string): ChildKind | undefined {
-  const cardinality = relationIn(parent, relation)?.["cardinality"]
-  return isChildKind(cardinality) ? cardinality : undefined
 }
 
 function assertIsChildRelation(parent: Meta, relation: string): { target: string; kind: ChildKind } {
