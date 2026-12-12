@@ -216,9 +216,9 @@ describe("the schedules map", () => {
 })
 
 describe("the integrations, sources and erasure maps", () => {
-  const integrations: IntegrationMap = { shop: { name: "shop", tenantPattern: "^[a-z0-9-]+$" } }
+  const integrations: IntegrationMap = { account: { name: "account", tenantPattern: "^[a-z0-9-]+$" } }
   const sources: SourceMap = {
-    orders: { model: "Order", integration: "shop", id: "id", columns: { id: "id" }, save: ["orders/create"], remove: [], map: { id: "id" } },
+    orders: { model: "Order", integration: "account", id: "id", columns: { id: "id" }, save: ["orders/create"], remove: [], map: { id: "id" } },
   }
   const erasure: ErasureMap = { customers: { subject: "id", personal: ["email"] } }
 
@@ -232,6 +232,22 @@ describe("the integrations, sources and erasure maps", () => {
     const manifest: Record<string, unknown> = { integrations }
     expect(applyManifestMaps(manifest, { hooks: {} })).toBe(false)
     expect(manifest).toEqual({ integrations })
+  })
+
+  it("carries a connection's session block into the manifest untouched", () => {
+    const session = { request: { method: "GET" as const, path: "/v1/account.json" }, claims: { "app_metadata.account_id": "account.id" } }
+    const connection = {
+      obtain: "static" as const,
+      response: { key: "k", expiresIn: "e", renewal: "r", renewalExpiresIn: "re", scopes: "s" },
+      baseUrl: "https://api.example.test",
+      apply: { header: "Authorization", format: "Bearer {key}" },
+      session,
+    }
+    const withSession: IntegrationMap = { account: { name: "account", connection } }
+    const manifest: Record<string, unknown> = {}
+    expect(applyManifestMaps(manifest, { integrations: withSession })).toBe(true)
+    expect(manifest).toEqual({ integrations: withSession })
+    expect(isHookDeployBody({ integrations: withSession })).toBe(true)
   })
 
   it("takes the three maps in a hook deploy body", () => {

@@ -67,6 +67,16 @@ export type BudgetDecl =
   | { style: "headers"; remaining: string; reset?: string }
   | { style: "back-off" }
 
+/**
+ * A lookup made with the stored key after a token exchange sign-in, whose answer fills the user's
+ * app metadata when it lacks a named claim. `path` is a template: {tenant}.
+ */
+export interface SessionDecl {
+  request: { method?: "GET" | "POST"; path: string; body?: unknown }
+  /** App metadata name to path in the answer. */
+  claims: Record<`app_metadata.${string}`, Path>
+}
+
 export interface ConnectionDecl {
   obtain: "token-exchange" | "oauth-code" | "static"
   /** Template: {tenant}. */
@@ -85,6 +95,7 @@ export interface ConnectionDecl {
   /** Default `{ header: "Authorization", format: "Bearer {key}" }`. */
   apply?: { header: string; format?: string }
   budget?: BudgetDecl
+  session?: SessionDecl
 }
 
 export type ErasureRuleDecl = { eraseSubject: Path } | { eraseTenant: true } | { removeConnection: true }
@@ -213,6 +224,11 @@ export interface EventsSpec {
   handlers?: Record<string, string>
 }
 
+export interface SessionSpec {
+  request: { method: "GET" | "POST"; path: string; body?: unknown }
+  claims: Record<string, string>
+}
+
 export interface ConnectionSpec {
   obtain: "token-exchange" | "oauth-code" | "static"
   keyUrl?: string
@@ -224,6 +240,7 @@ export interface ConnectionSpec {
   baseUrl: string
   apply: { header: string; format: string }
   budget?: BudgetDecl
+  session?: SessionSpec
 }
 
 export type ErasureRuleSpec = { eraseSubject: string } | { eraseTenant: true } | { removeConnection: true }

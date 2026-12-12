@@ -1,4 +1,5 @@
-import type { BudgetDecl, ConnectionSpec } from "@supatype/types"
+import type { BudgetDecl, ConnectionSpec, SessionSpec } from "@supatype/types"
+import { compileClaims } from "./compile-signin.js"
 import {
   asObject,
   checkTemplate,
@@ -13,7 +14,7 @@ import {
   type TemplateUse,
 } from "./compile-values.js"
 
-const CONNECTION_KEYS = ["obtain", "keyUrl", "exchange", "renew", "swap", "response", "key", "baseUrl", "apply", "budget"] as const
+const CONNECTION_KEYS = ["obtain", "keyUrl", "exchange", "renew", "swap", "response", "key", "baseUrl", "apply", "budget", "session"] as const
 const OBTAIN_STYLES = ["token-exchange", "oauth-code", "static"] as const
 const DEFAULT_RESPONSE = {
   key: "access_token",
@@ -93,6 +94,27 @@ function compileBudget(value: unknown, at: string): BudgetDecl {
   }
 }
 
+/** `session`: a lookup after sign-in whose answer fills app metadata. Only app metadata can be set. */
+function compileSession(value: unknown, at: string, use: TemplateUse): SessionSpec {
+  const session = asObject(value, at)
+  onlyKeys(session, ["request", "claims"], at)
+  const request = asObject(session["request"], `${at}.request`)
+  onlyKeys(request, ["method", "path", "body"], `${at}.request`)
+  return {
+    request: {
+      method: sessionMethod(request["method"], `${at}.request.method`),
+      path: checkTemplate(requireString(request, "path", `${at}.request`), `${at}.request.path`, use),
+      ...(request["body"] !== undefined && { body: request["body"] }),
+    },
+    claims: compileClaims(session["claims"], `${at}.claims`),
+  }
+}
+
+function sessionMethod(value: unknown, at: string): "GET" | "POST" {
+  if (value === undefined) return "GET"
+  return value === "GET" || value === "POST" ? value : fail(at, `must be "GET" or "POST", not ${JSON.stringify(value)}`)
+}
+
 /** A key is stored for `static` only; every other style gets one from the platform. */
 function compileKey(conn: Raw, obtain: ConnectionSpec["obtain"], at: string): Pick<ConnectionSpec, "key"> {
   if (obtain === "static") return { key: secretRef(conn["key"], `${at}.key`) }
@@ -123,5 +145,6 @@ export function compileConnection(value: unknown, at: string, use: TemplateUse):
     baseUrl: checkTemplate(requireString(conn, "baseUrl", at), `${at}.baseUrl`, use),
     apply: compileApply(conn["apply"], `${at}.apply`, use),
     ...(conn["budget"] !== undefined && { budget: compileBudget(conn["budget"], `${at}.budget`) }),
+    ...(conn["session"] !== undefined && { session: compileSession(conn["session"], `${at}.session`, use) }),
   }
 }

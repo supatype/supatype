@@ -17,26 +17,26 @@ const full = (): IntegrationDefinition =>
       audience: env("PARTNER_CLIENT_ID"),
       tenant: "dest|host",
       subject: ["sub", "iss"],
-      claims: { "app_metadata.shop": "dest|host" },
+      claims: { "app_metadata.account": "dest|host" },
       leeway: "1m",
     },
     events: {
       signature: { style: "hmac-base64", header: "X-Signature", secret: env("PARTNER_SECRET") },
       id: { header: "X-Event-Id" },
       topic: { header: "X-Topic" },
-      tenant: { header: "X-Shop", unsigned: true },
+      tenant: { header: "X-Account", unsigned: true },
       keepHeaders: ["X-Api-Version"],
       handlers: { "orders/paid": "markPaid" },
     },
     connection: {
       obtain: "token-exchange",
       keyUrl: "https://{tenant}/admin/oauth/access_token",
-      exchange: { form: { client_id: env("PARTNER_CLIENT_ID"), subject_token: "{subjectToken}", shop: "{tenant}" } },
+      exchange: { form: { client_id: env("PARTNER_CLIENT_ID"), subject_token: "{subjectToken}", account: "{tenant}" } },
       renew: { form: { grant_type: "refresh_token" }, before: "5m", keepAlive: "30d", finalStatus: [400] },
       baseUrl: "https://{tenant}/admin/api/2026-10",
       budget: { style: "headers", remaining: "X-Calls-Left" },
     },
-    erasure: { "customers/redact": { eraseSubject: "customer.id" }, "shop/redact": { eraseTenant: true }, "app/uninstalled": { removeConnection: true } },
+    erasure: { "customers/erase": { eraseSubject: "customer.id" }, "account/erase": { eraseTenant: true }, "app/disconnected": { removeConnection: true } },
   })
 
 const compileOne = (def: unknown) => compileIntegrations([def])
@@ -70,7 +70,7 @@ describe("compileIntegrations", () => {
       audience: { env: ["PARTNER_CLIENT_ID"] },
       tenant: "dest|host",
       subject: ["sub", "iss"],
-      claims: { "app_metadata.shop": "dest|host" },
+      claims: { "app_metadata.account": "dest|host" },
       leewaySeconds: 60,
       sessionLifetimeSeconds: 86400,
     })
@@ -78,25 +78,34 @@ describe("compileIntegrations", () => {
       signature: { style: "hmac-base64", header: "X-Signature", secret: { env: ["PARTNER_SECRET"] } },
       id: { header: "X-Event-Id" },
       topic: { header: "X-Topic" },
-      tenant: { header: "X-Shop", unsigned: true },
+      tenant: { header: "X-Account", unsigned: true },
       keepHeaders: ["X-Api-Version"],
       maxBytes: 5 * 1024 * 1024,
       handlers: { "orders/paid": "markPaid" },
     })
     expect(spec?.erasure).toEqual({
-      "customers/redact": { eraseSubject: "customer.id" },
-      "shop/redact": { eraseTenant: true },
-      "app/uninstalled": { removeConnection: true },
+      "customers/erase": { eraseSubject: "customer.id" },
+      "account/erase": { eraseTenant: true },
+      "app/disconnected": { removeConnection: true },
     })
   })
 
   it("compiles the connection with the response and apply defaults, and secrets inside forms", () => {
     const connection = compileIntegrations([full()])["partner"]?.connection
-    expect(connection?.exchange).toEqual({ form: { client_id: { env: ["PARTNER_CLIENT_ID"] }, subject_token: "{subjectToken}", shop: "{tenant}" } })
+    expect(connection?.exchange).toEqual({ form: { client_id: { env: ["PARTNER_CLIENT_ID"] }, subject_token: "{subjectToken}", account: "{tenant}" } })
     expect(connection?.renew).toEqual({ form: { grant_type: "refresh_token" }, beforeSeconds: 300, keepAliveSeconds: 2592000, finalStatus: [400] })
     expect(connection?.response).toEqual({ key: "access_token", expiresIn: "expires_in", renewal: "refresh_token", renewalExpiresIn: "refresh_token_expires_in", scopes: "scope" })
     expect(connection?.apply).toEqual({ header: "Authorization", format: "Bearer {key}" })
     expect(connection?.budget).toEqual({ style: "headers", remaining: "X-Calls-Left" })
+  })
+
+  it("compiles a session lookup, filling the method", () => {
+    const session = { request: { path: "/v1/account.json" }, claims: { "app_metadata.account_id": "account.id" } }
+    const spec = compileOne(withSetting("connection", "session", session))["partner"]?.connection?.session
+    expect(spec).toEqual({ request: { method: "GET", path: "/v1/account.json" }, claims: { "app_metadata.account_id": "account.id" } })
+    const post = { request: { method: "POST", path: "/q/{tenant}", body: { ask: "id" } }, claims: { "app_metadata.a": "x" } }
+    const compiled = compileOne(withSetting("connection", "session", post))["partner"]?.connection?.session
+    expect(compiled?.request).toEqual({ method: "POST", path: "/q/{tenant}", body: { ask: "id" } })
   })
 
   it("accepts a definition with one block, and one with none", () => {
@@ -152,9 +161,17 @@ describe("what a definition may not hold", () => {
     expect(refusal(withSetting("signIn", "claims", { "app_metadata.": "x" }))).toContain("signIn.claims.app_metadata.")
   })
 
+  it("refuses a session claim outside app_metadata., an unknown placeholder and a bad method", () => {
+    const set = (session: unknown): string => refusal(withSetting("connection", "session", session))
+    expect(set({ request: { path: "/a" }, claims: { role: "x" } })).toContain('connection.session.claims.role: a claim must be named "app_metadata.<name>"')
+    expect(set({ request: { path: "/{nope}" }, claims: { "app_metadata.a": "x" } })).toContain("connection.session.request.path: {nope} is not a placeholder")
+    expect(set({ request: { method: "PUT", path: "/a" }, claims: { "app_metadata.a": "x" } })).toContain("connection.session.request.method: must be")
+    expect(set({ request: { path: "/a" }, claims: { "app_metadata.a": "x" }, extra: 1 })).toContain('"extra" is not a setting here')
+  })
+
   it("refuses an unknown placeholder, naming it", () => {
-    const connection = withSetting("connection", "baseUrl", "https://{shop}/api")
-    expect(refusal(connection)).toContain("connection.baseUrl: {shop} is not a placeholder")
+    const connection = withSetting("connection", "baseUrl", "https://{account}/api")
+    expect(refusal(connection)).toContain("connection.baseUrl: {account} is not a placeholder")
     expect(refusal(withSetting("connection", "keyUrl", "https://{tenant}/{nope}"))).toContain("{nope} is not a placeholder")
   })
 

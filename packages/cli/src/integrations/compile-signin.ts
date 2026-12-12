@@ -36,8 +36,11 @@ function compileSubject(value: unknown, at: string): string[] {
   return stringList(value, at)
 }
 
-/** A claim lands in the token's app metadata, so a key anywhere else is refused. */
-function compileClaims(value: unknown, at: string): Record<string, string> {
+/**
+ * A claim lands in the user's app metadata, so a key anywhere else is refused. Shared by
+ * `signIn.claims` and `connection.session.claims`.
+ */
+export function compileClaims(value: unknown, at: string): Record<string, string> {
   const claims = asObject(value, at)
   const out: Record<string, string> = {}
   for (const key of Object.keys(claims)) {
