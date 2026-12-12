@@ -21,6 +21,13 @@ vi.mock("../src/commands/admin.js", async (importOriginal) => ({
     if (admin.fails) throw new Error('could not create "admin@example.com": permission denied for table users')
   },
 }))
+// A database with no stack of this project behind it, settled without asking Docker, which CI's
+// macOS runners do not have.
+vi.mock("../src/local-stack.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/local-stack.js")>()),
+  isProjectDatabase: () => false,
+  projectStackUrl: () => undefined,
+}))
 vi.mock("../src/engine-client.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/engine-client.js")>()),
   ensureEngine: async () => undefined,
