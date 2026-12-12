@@ -200,6 +200,16 @@ export interface ModelCacheAst {
 }
 
 /**
+ * The `erasure` declaration as it reaches the AST: column names only. See `ModelMeta.erasure` in
+ * `@supatype/types`. Travels to the server on the route manifest (`erasure`), like `cache`.
+ */
+export interface ModelErasureAst {
+  tenant?: string
+  subject?: string
+  personal: string[]
+}
+
+/**
  * The `mcp` declaration as it reaches the AST: what the app MCP exposes of the model. See
  * `ModelMeta.mcp` in `@supatype/types`. Like `cache`, it travels to the server on the route
  * manifest (`mcp_app`), not through the engine, which drops platform keys it does not know.
@@ -257,6 +267,7 @@ export interface ModelAstV2 {
       searchFields?: string[]
       cache?: ModelCacheAst
       mcp?: ModelMcpAst
+      erasure?: ModelErasureAst
     }
   }
 }
@@ -571,6 +582,7 @@ export function emitModel(
   searchFields: string[] = [],
   cache?: ModelCacheAst | undefined,
   mcp?: ModelMcpAst | undefined,
+  erasure?: ModelErasureAst | undefined,
 ): ModelAstV2 {
   return {
     name,
@@ -603,6 +615,8 @@ export function emitModel(
         ...(cache !== undefined && { cache }),
         // The app MCP's exposure sits beside it and travels the same way: the manifest's `mcp_app`.
         ...(mcp !== undefined && { mcp }),
+        // Erasure columns travel the same way: the manifest's `erasure`.
+        ...(erasure !== undefined && { erasure }),
       },
     },
   }

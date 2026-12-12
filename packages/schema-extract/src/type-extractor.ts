@@ -9,6 +9,7 @@ import { resolveRelationColumns } from "./relation-columns.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
 import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelMcp } from "./model-mcp.js"
 import { assertMcpChildrenAreServable } from "./model-mcp-children.js"
+import { assertErasureIsServable, ERASURE_KEYS, type ParsedModelErasure } from "./model-erasure.js"
 import {
   buildMcpTools,
   generatedToolNames,
@@ -41,6 +42,7 @@ import {
   type FieldAstV2,
   type KernelFieldFacts,
   type IdentityAst,
+  type ModelErasureAst,
   type ModelMcpAst,
   type ParsedField,
 } from "./schema-ast-v2.js"
@@ -206,6 +208,7 @@ export function extractSchemaAstFromSources(
         searchFields,
         cache,
         mcp,
+        erasure,
       } =
         parseModelMeta(
         metaArg,
@@ -230,6 +233,7 @@ export function extractSchemaAstFromSources(
           searchFields,
           cache,
           mcp,
+          erasure,
         ),
       )
     }
@@ -2362,6 +2366,7 @@ function parseModelMeta(
   searchFields: string[]
   cache: ParsedModelCache | undefined
   mcp: ModelMcpAst | undefined
+  erasure: ModelErasureAst | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
   const singleton = literal.singleton === true
@@ -2412,6 +2417,7 @@ function parseModelMeta(
     // and the caller cannot destructure it. emitModel is what decides whether it reaches the AST.
     cache,
     mcp,
+    erasure: assertErasureIsServable(parseModelErasure(metaArg), { name: modelName, fields, options }),
   }
 }
 
@@ -4463,4 +4469,43 @@ function parseModelCache(
   // would make the model "declared but permitting nothing", which reads the same as no block at
   // all and would put an empty entry in every manifest.
   return Object.keys(parsed).length > 0 ? parsed : undefined
+}
+
+// ─── erasure declaration (generic integrations, S10) ─────────────────────────
+
+/** One `erasure` setting as written, merged into `parsed`; a setting that cannot be read is recorded, never dropped. */
+function readErasureMember(parsed: ParsedModelErasure, key: string, type: ts.TypeNode): void {
+  if (!(ERASURE_KEYS as readonly string[]).includes(key)) {
+    parsed.unknown = [...(parsed.unknown ?? []), key]
+    return
+  }
+  const text = key === "personal" ? null : literalStringType(type)
+  const list = key === "personal" ? stringTuple(type) : null
+  if (text !== null && key === "tenant") parsed.tenant = text
+  else if (text !== null && key === "subject") parsed.subject = text
+  else if (list !== null) parsed.personal = list
+  else parsed.unreadable = [...(parsed.unreadable ?? []), key]
+}
+
+/**
+ * Parse `erasure: { ... }` off a model's meta argument, as written. Travels like `cache`: onto the
+ * route manifest, since the engine drops platform keys it does not know. A key that is there but
+ * cannot be read is recorded so `assertErasureIsServable` can refuse it by name.
+ */
+function parseModelErasure(metaArg: ts.TypeNode | undefined): ParsedModelErasure {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return {}
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "erasure")
+  if (!prop || !ts.isPropertySignature(prop)) return {}
+  if (!prop.type || !ts.isTypeLiteralNode(prop.type)) return { unreadable: ["erasure"] }
+  const parsed: ParsedModelErasure = {}
+  for (const member of prop.type.members) {
+    const key = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    if (key === null || !ts.isPropertySignature(member)) {
+      parsed.unreadable = [...(parsed.unreadable ?? []), member.name === undefined ? "(member)" : member.name.getText()]
+      continue
+    }
+    if (member.type === undefined) parsed.unreadable = [...(parsed.unreadable ?? []), key]
+    else readErasureMember(parsed, key, member.type)
+  }
+  return parsed
 }

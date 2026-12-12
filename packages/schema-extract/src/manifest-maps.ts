@@ -10,6 +10,7 @@ import { keptName, isJsonObject, type ManifestHookEntry, type ManifestMaps } fro
 import { astModels, objectAt } from "./ast-read.js"
 import { hookTableColumns } from "./hook-columns.js"
 import { manifestCache } from "./model-cache.js"
+import { manifestErasure } from "./model-erasure.js"
 import { manifestModels } from "./model-summary.js"
 import { manifestMcpApp } from "./mcp-app-manifest.js"
 import type { ManifestConfigInput } from "./mcp-app-settings.js"
@@ -107,6 +108,7 @@ export function manifestMaps(ast: unknown, config: ManifestConfigInput): Manifes
     tables: hookTableColumns(ast),
     models: manifestModels(ast),
     mcp_app: manifestMcpApp(ast, config),
+    erasure: manifestErasure(ast),
   }
 }
 
