@@ -16,6 +16,7 @@ import {
 import { fatalError } from "../ui/fatal.js"
 import { error, plain, warn } from "../ui/messages.js"
 import { printTarget } from "./keys-print.js"
+import { registerKeysEncryption } from "./keys-encryption.js"
 
 interface KeysOptions {
   secret?: string
@@ -29,7 +30,7 @@ interface KeysOptions {
 }
 
 export function registerKeys(program: Command): void {
-  program
+  const keys = program
     .command("keys")
     .description(
       "Generate ANON_KEY and SERVICE_ROLE_KEY JWTs from your JWT_SECRET and fill the blank ones in .env " +
@@ -73,6 +74,7 @@ export function registerKeys(program: Command): void {
       if (hasEnv && opts.print !== true) writeKeys(cwd, opts, expYears)
       else printKeys(cwd, opts, expYears, hasEnv)
     })
+  registerKeysEncryption(keys)
 }
 
 /** `supatype keys` with a `.env` to write to: blanks only unless `--force` or a new JWT_SECRET. */
