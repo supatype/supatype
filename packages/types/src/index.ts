@@ -1,4 +1,5 @@
 import type { SerializedEditorState } from "./lexical.js"
+import type { ErasureDecl, SourceDecl } from "./integrations.js"
 
 declare const SUPATYPE_TYPE: unique symbol
 declare const SUPATYPE_MODEL: unique symbol
@@ -1594,6 +1595,16 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    * do; this block decides only which tools exist.
    */
   mcp?: ModelMcpOptions<TFields>
+  /**
+   * Where this model's rows come from: an integration's events and listings, mapped to columns.
+   * Types only here; the schema reader refuses any key inside it that it cannot read.
+   */
+  source?: SourceDecl
+  /**
+   * Which columns identify a tenant and a subject, and which hold personal data, for the erasure
+   * routes. Column names only; the schema reader refuses a key it cannot read.
+   */
+  erasure?: ErasureDecl
 }
 
 /** An operation the app MCP can hold a tool for. `publish` is only valid on a model with `versions`. */
@@ -1894,6 +1905,7 @@ export * from "./public-env.js"
 export * from "./seed-contract.js"
 export * from "./auth-settings.js"
 export * from "./auth-settings-groups.js"
+export * from "./integrations.js"
 export {
   FUNCTION_SECRET_NAME_PATTERN,
   FUNCTION_SECRET_NAME_RULE,
