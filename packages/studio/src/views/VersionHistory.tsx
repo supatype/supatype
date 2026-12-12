@@ -9,6 +9,8 @@ import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
 import type { ModelConfig } from "../config.js"
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
+import { AggregateVersionHistory } from "../components/AggregateVersionHistory.js"
+import { keepsAggregateVersions } from "../lib/aggregate-versions.js"
 import {
   fetchVersions,
   publish,
@@ -38,15 +40,32 @@ interface VersionHistoryProps {
  * same act followed by that decision, spent behind one button: the two calls are a database contract
  * and an editor should not have to know about them.
  */
-export function VersionHistory({
+export function VersionHistory(props: VersionHistoryProps): React.ReactElement {
+  // Rows here are read with the service role, so the elevated-access notice applies
+  // to this view. See `useShowsProjectRows`.
+  useShowsProjectRows()
+  return keepsAggregateVersions(props.model) ? <AggregateHistoryPage {...props} /> : <DraftHistoryPage {...props} />
+}
+
+/** A model that keeps versions without drafts: read and restored through the version functions, the children with it. */
+function AggregateHistoryPage({ model, recordId, onNavigate }: VersionHistoryProps): React.ReactElement {
+  return (
+    <div className="p-6 space-y-4">
+      <Header
+        title={`Version history: ${model.label}`}
+        actions={<Button variant="secondary" onClick={() => { onNavigate(recordHref(model, recordId)) }}>Back to edit</Button>}
+      />
+      <AggregateVersionHistory model={model} recordId={recordId} />
+    </div>
+  )
+}
+
+/** A model that keeps drafts: its snapshot table, and the publishing around it. */
+function DraftHistoryPage({
   model,
   recordId,
   onNavigate,
 }: VersionHistoryProps): React.ReactElement {
-  // Rows here are read with the service role, so the elevated-access notice applies
-  // to this view. See `useShowsProjectRows`.
-  useShowsProjectRows()
-
   const client = useAdminClient()
   const { locales: projectLocales } = useLocale()
   const [versions, setVersions] = useState<RecordVersion[]>([])

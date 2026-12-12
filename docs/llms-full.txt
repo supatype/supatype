@@ -1175,6 +1175,23 @@ await supatype.from("interface").update({ name }).eq("id", id)
 
 A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. A `nested` answer keeps `bigInt` and `decimal` columns exact in the record and in each relation's rows, as a read does, once `supatype push` has generated the client. The summary may be any text up to 2000 characters, line breaks and non-Latin characters included: on a plain write the client sends it in the header as base64 of its UTF-8 bytes, and the database decodes it. A model that keeps no versions refuses all three settings with `not_versioned`.
 
+#### Read and restore a record's history
+
+`supatype.versions(table)` reads the history of a versioned model through its generated version functions, as the signed-in user, so a person sees the versions their access allows. A version is named by its number or, on a model that labels its versions, its label.
+
+`typescript`:
+
+```ts
+const versions = supatype.versions("interface")
+const { data: history } = await versions.list(id)              // newest first: version, label, status, change_summary, created_at, created_by
+const { data: now } = await versions.current(id)              // { version, label }, or null
+const { data: old } = await versions.get(id, "1.0.0")         // the record's row and each included relation's rows
+const { data: diff } = await versions.diff(id, "1.0.0", "1.0.2") // fields and child rows added, removed and changed
+await versions.restore(id, "1.0.0", { expected: "1.0.2" })
+```
+
+`restore` puts the record and each included relation's rows back as they were, as a new version. A stale `expected` is a `VersionConflictError`. A version that does not exist or cannot be read is error code `02000`, and a malformed one `22023`. A model that keeps drafts restores through its draft, then publishes, and `restore` refuses it.
+
 ### Drafts and publishing
 
 On a model with `versions: { drafts: true }`, `update` saves a draft. The live row does not change until the record is published.
@@ -2182,7 +2199,7 @@ A has-many the model does not list in `children` stays a read only list. The add
 
 #### Versioned saves
 
-For a model that labels its versions, `<AutoForm versionFields />` draws two more fields above the submit button: how big the change is (patch, minor or major) and a line saying what changed, both sent with the save and cleared after it. In a layout of your own, draw `<AutoVersionFields />`. Pass `expectedVersion`, such as `"1.0.1"`, to have the save refused when the record has moved on since it was read. The form says so and keeps what was typed.
+For a model that labels its versions, `<AutoForm versionFields />` draws two more fields above the submit button: how big the change is (patch, minor or major) and a line saying what changed, both sent with the save and cleared after it. In a layout of your own, draw `<AutoVersionFields />`. The form reads the version of the record it edits when it loads it, and again after each save, and a save of a versioned model is refused when the record has moved on since: the form says so and keeps what was typed. Pass `expectedVersion`, such as `"1.0.1"`, to name the version yourself instead. A field the model marks `Immutable` is typed when a record is made and read only once it exists.
 
 #### Getting the saved row back
 
@@ -4729,6 +4746,8 @@ A model with `versions` keeps a history of each record. On a model with drafts, 
 
 - **Restore as draft** brings the version back as the current draft. Nothing goes live until it is published.
 - **Publish this version** restores it and publishes it in one step.
+
+A model that keeps versions without drafts lists each version by its label (or its number when it keeps no labels) with the summary of what changed. Select one to see what differs from the current version: the fields, and the child rows added, removed and changed. **Restore** puts the record and its child rows back as they were, as a new version, and is refused if the record changed since the history was opened.
 
 A model without `versions` says so, and keeps no history.
 

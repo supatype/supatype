@@ -233,6 +233,21 @@ await supatype.from("interface").update({ name }).eq("id", id)
 
 A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. A `nested` answer keeps `bigInt` and `decimal` columns exact in the record and in each relation's rows, as a read does, once `supatype push` has generated the client. The summary may be any text up to 2000 characters, line breaks and non-Latin characters included: on a plain write the client sends it in the header as base64 of its UTF-8 bytes, and the database decodes it. A model that keeps no versions refuses all three settings with `not_versioned`.
 
+<h3 id="versions-read">Read and restore a record's history</h3>
+
+`supatype.versions(table)` reads the history of a versioned model through its generated version functions, as the signed-in user, so a person sees the versions their access allows. A version is named by its number or, on a model that labels its versions, its label.
+
+```ts
+const versions = supatype.versions("interface")
+const { data: history } = await versions.list(id)              // newest first: version, label, status, change_summary, created_at, created_by
+const { data: now } = await versions.current(id)              // { version, label }, or null
+const { data: old } = await versions.get(id, "1.0.0")         // the record's row and each included relation's rows
+const { data: diff } = await versions.diff(id, "1.0.0", "1.0.2") // fields and child rows added, removed and changed
+await versions.restore(id, "1.0.0", { expected: "1.0.2" })
+```
+
+`restore` puts the record and each included relation's rows back as they were, as a new version. A stale `expected` is a `VersionConflictError`. A version that does not exist or cannot be read is error code `02000`, and a malformed one `22023`. A model that keeps drafts restores through its draft, then publishes, and `restore` refuses it.
+
 <h2 id="drafts">Drafts and publishing</h2>
 
 On a model with `versions: { drafts: true }`, `update` saves a draft. The live row does not change until the record is published.

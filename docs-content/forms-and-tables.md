@@ -341,7 +341,7 @@ A has-many the model does not list in `children` stays a read only list. The add
 
 <h3 id="version-fields">Versioned saves</h3>
 
-For a model that labels its versions, `<AutoForm versionFields />` draws two more fields above the submit button: how big the change is (patch, minor or major) and a line saying what changed, both sent with the save and cleared after it. In a layout of your own, draw `<AutoVersionFields />`. Pass `expectedVersion`, such as `"1.0.1"`, to have the save refused when the record has moved on since it was read. The form says so and keeps what was typed.
+For a model that labels its versions, `<AutoForm versionFields />` draws two more fields above the submit button: how big the change is (patch, minor or major) and a line saying what changed, both sent with the save and cleared after it. In a layout of your own, draw `<AutoVersionFields />`. The form reads the version of the record it edits when it loads it, and again after each save, and a save of a versioned model is refused when the record has moved on since: the form says so and keeps what was typed. Pass `expectedVersion`, such as `"1.0.1"`, to name the version yourself instead. A field the model marks `Immutable` is typed when a record is made and read only once it exists.
 
 <h3 id="return-record">Getting the saved row back</h3>
 
