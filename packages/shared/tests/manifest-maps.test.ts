@@ -66,14 +66,14 @@ describe("the hook deploy contract", () => {
   })
 
   it("reads the kind of a child, and takes a child with no kind as a has-many from an older manifest", () => {
-    const child = { field: "fields", table: "interface_field", schema: "public", foreign_key: ["interface_id"], references: ["id"], ops: ["create", "update"], max: 50 }
+    const child: ManifestChild = { field: "fields", table: "interface_field", schema: "public", foreign_key: ["interface_id"], references: ["id"], ops: ["create", "update"], max: 50 }
     expect(isChild({ ...child, kind: "hasMany" })).toBe(true)
     expect(isChild({ ...child, kind: "hasOne", max: 1 })).toBe(true)
     expect(isChild({ ...child, kind: "belongsTo" })).toBe(false)
     expect(isChild({ ...child, kind: 1 })).toBe(false)
     expect(isChild(child)).toBe(true)
-    expect(childKind(child as ManifestChild)).toBe("hasMany")
-    expect(childKind({ ...child, kind: "hasOne" } as ManifestChild)).toBe("hasOne")
+    expect(childKind(child)).toBe("hasMany")
+    expect(childKind({ ...child, kind: "hasOne" })).toBe("hasOne")
     expect(isModelMap({ Entity: { children: [{ ...child, kind: "hasOne", field: "detail", max: 1 }] } })).toBe(true)
   })
 

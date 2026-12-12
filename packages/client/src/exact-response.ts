@@ -77,7 +77,7 @@ function coerceNested(value: unknown, table: string): unknown {
   const children = value["children"]
   if (!isJsonObject(children)) return { ...value, record }
   const fields = (relation: string): ExactFields => registeredFieldsFor(registeredChildTable(table, relation) ?? "")
-  const coerced = Object.entries(children).map(([relation, lists]) => [relation, coerceLists(lists, fields(relation))])
+  const coerced = Object.entries(children).map(([relation, lists]): [string, unknown] => [relation, coerceLists(lists, fields(relation))])
   return { ...value, record, children: Object.fromEntries(coerced) }
 }
 
@@ -170,14 +170,14 @@ function readRelationChanges(changes: unknown, fields: ExactFields, read: { mark
 function readDiff(value: unknown, table: string, read: { marker: string; lossy: string[] }): unknown {
   if (!isJsonObject(value)) return value
   const children = isJsonObject(value["children"]) ? value["children"] : {}
-  const relations = Object.entries(children).map(([relation, changes]) => [relation, readRelationChanges(changes, relationFields(table, relation), read)])
+  const relations = Object.entries(children).map(([relation, changes]): [string, unknown] => [relation, readRelationChanges(changes, relationFields(table, relation), read)])
   return { ...value, fields: readChanges(value["fields"], registeredFieldsFor(table), read), children: Object.fromEntries(relations) }
 }
 
 function readVersion(value: unknown, table: string): unknown {
   if (!isJsonObject(value)) return value
   const children = isJsonObject(value["children"]) ? value["children"] : {}
-  const relations = Object.entries(children).map(([relation, rows]) => [relation, coerceExactKinds(rows, relationFields(table, relation))])
+  const relations = Object.entries(children).map(([relation, rows]): [string, unknown] => [relation, coerceExactKinds(rows, relationFields(table, relation))])
   return { ...value, data: coerceExactKinds(value["data"], registeredFieldsFor(table)), children: Object.fromEntries(relations) }
 }
 
