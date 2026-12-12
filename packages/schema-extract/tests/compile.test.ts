@@ -103,7 +103,7 @@ describe("schema compile: what it refuses", () => {
     const outcome = refused(compile([entry(`import { readFileSync } from "node:fs"\n${SCHEMA}`)]))
     expect(outcome.error).toBe("compile_failed")
     expect(outcome.diagnostics).toEqual([
-      { file: "schema/index.ts", line: 1, message: expect.stringContaining('"node:fs"') },
+      { file: "schema/index.ts", line: 1, message: expect.stringContaining('"node:fs"') as unknown },
     ])
   })
 
@@ -178,7 +178,7 @@ describe.skipIf(!existsSync(CLI))("supatype-schema-compile", () => {
     const good = run(JSON.stringify({ entry: "schema/index.ts", files: [entry(SCHEMA)] }))
     expect(good.status).toBe(0)
     expect(good.stdout.trimEnd().split("\n")).toHaveLength(1)
-    expect(JSON.parse(good.stdout)).toMatchObject({ ok: true, compilerVersion: expect.stringMatching(/^\d+\.\d+\.\d+/) })
+    expect(JSON.parse(good.stdout)).toMatchObject({ ok: true, compilerVersion: expect.stringMatching(/^\d+\.\d+\.\d+/) as unknown })
     const bad = run(JSON.stringify({ entry: "schema/index.ts", files: [entry(SCHEMA)].slice(1) }))
     expect(bad.status).toBe(0)
     expect(JSON.parse(bad.stdout)).toMatchObject({ ok: false, error: "compile_failed" })

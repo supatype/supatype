@@ -47,6 +47,7 @@ interface Release {
   types: string
   shared: string
   client: string
+  schemaExtract: string
 }
 
 /**
@@ -80,11 +81,12 @@ async function buildRelease(): Promise<Release> {
   const shared = packWorkspacePackage("shared", tarballs)
   const types = packWorkspacePackage("types", tarballs)
   const client = packWorkspacePackage("client", tarballs)
+  const schemaExtract = packWorkspacePackage("schema-extract", tarballs)
   const stage = stageCliPackage(VERSION, shared)
   const cli = packStagedCli(stage, tarballs)
   const program = compileProgram(stage, join(root, "program"))
   const mirror = await serveRelease(join(root, "cdn"), VERSION, program)
-  return { root, mirror, cli, types, shared, client }
+  return { root, mirror, cli, types, shared, client, schemaExtract }
 }
 
 function cliEnv(release: Release, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
@@ -126,6 +128,7 @@ function hostPackageJson(scaffoldDir: string, host: Host, release: Release): str
       "@supatype/shared": fileSpec(release.shared),
       "@supatype/types": fileSpec(release.types),
       "@supatype/client": fileSpec(release.client),
+      "@supatype/schema-extract": fileSpec(release.schemaExtract),
     },
   }, null, 2)
 }
