@@ -1,0 +1,65 @@
+# Shopify integration example
+
+This folder is a complete integration definition for a Shopify app. Copy it into your project as `integrations/shopify/`, set the two secrets below, and push. It is the one place in the product that names Shopify; the server and the CLI know nothing about it.
+
+## What each part does
+
+**Sign-in (`signIn`).** A Shopify app front end holds a short-lived session token. Your app sends it to `POST /auth/v1/token?grant_type=token_exchange` with `integration: "shopify"`. The server checks the token is signed with your app's client secret (HS256), that `iss` looks like `https://<shop>.myshopify.com/admin`, and that `aud` is your client ID. The shop comes from the `dest` claim (host only). The user is the shop plus the `sub` claim, so the same user id in two shops is two users. The shop is also put in the user's `app_metadata.shop`.
+
+**Connection (`connection`).** On first sign-in from a shop, the server trades the same session token for an offline access token (a token exchange with `requested_token_type` offline), and stores it encrypted. It asks for an expiring token (`expiring=1`), which lasts an hour, and renews it with the refresh token five minutes before it ends. A shop nobody has touched for 60 days is refreshed anyway, because a refresh token lasts 90 days. A 401 on refresh means the app was uninstalled or the token is gone, so the connection stops retrying. Your hooks fetch the key from `POST /integrations/v1/connections/shopify/key`, which also gives the Admin API base URL and the `X-Shopify-Access-Token` header to send. The server reads Shopify's remaining query budget from `extensions.cost.throttleStatus.currentlyAvailable` to pace calls.
+
+**Events (`events`).** Shopify posts webhooks to `https://<your project>/events/v1/shopify`. The server checks `X-Shopify-Hmac-Sha256` (base64 HMAC-SHA256 of the exact raw body with your client secret), drops a repeat by `X-Shopify-Webhook-Id`, reads the topic from `X-Shopify-Topic`, and stores the event. It answers fast and does the mapping afterwards.
+
+The shop comes from `X-Shopify-Shop-Domain`. Shopify does not sign that header, so the definition sets `unsigned: true`. The server then accepts an event only from a shop that already has a stored connection, and every synced model here has a `refetch`: the server asks Shopify for the row by id through that shop's connection and saves what Shopify returned, never the webhook body. The body only says which row changed.
+
+**Synced models (`schema/`).** Products, product variants, customers and orders. Each has `shop` and `legacy_id` columns and a declared unique index on both (the push refuses a synced model without one). `legacy_id` is the number Shopify calls `id` in a webhook and `legacyResourceId` in GraphQL. `gid` is the `gid://shopify/...` string, `admin_graphql_api_id` in a webhook and `id` in GraphQL. Each model has two field maps that fill the same columns: one for webhook bodies and one for GraphQL answers (used by `refetch` and `firstCopy`). Where the two spell a value differently (Shopify's GraphQL says `ACTIVE`, a webhook says `active`) the GraphQL map uses `|lower`. Variants arrive inside the product body, so the product's `source` writes them as `children`; the variant model also has its own `source` for the first copy and a refetch. All four models are readable by the service role only: add a rule that matches a signed-in user's `shop` claim to the `shop` column before letting your app's users read them.
+
+**Privacy and uninstall (`erasure`).** Shopify requires every public app to handle three topics:
+
+| Topic | What this definition does |
+|---|---|
+| `customers/redact` | `eraseSubject: "customer.id"`: sets the personal columns of that customer to null in the customer and order tables |
+| `shop/redact` | `eraseTenant`: deletes every row of that shop in every table, and its events and connection |
+| `customers/data_request` | Not mapped, see "Not yet supported" |
+
+`app/uninstalled` is mapped to `removeConnection`, which marks the shop's connection removed and clears the stored keys. Shopify sends `shop/redact` 48 hours after an uninstall and `customers/redact` 5 days after the request. You have 30 days to complete them.
+
+## What you must set
+
+Two secrets, from your app's settings in the Shopify Partner dashboard. The server reads them from these variables:
+
+| Variable | What it is |
+|---|---|
+| `SUPATYPE_INTEGRATION_SHOPIFY_CLIENT_ID` | Your app's client ID. It is the session token's `aud` and goes in the token exchange. |
+| `SUPATYPE_INTEGRATION_SHOPIFY_CLIENT_SECRET` | Your app's client secret. It signs session tokens, signs webhooks, and is sent with the token exchange. |
+
+In a self-hosted project put `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET` in `.env`; the generated compose file passes them on under the names above. On Cloud, `supatype push` sends them. To rotate the secret, write `[env("SHOPIFY_CLIENT_SECRET"), env("SHOPIFY_CLIENT_SECRET_PREVIOUS")]` where the definition reads it.
+
+In Shopify, subscribe the webhook endpoint to `products/create`, `products/update`, `products/delete`, `customers/create`, `customers/update`, `customers/delete`, `orders/create`, `orders/updated`, `orders/delete`, `app/uninstalled`, and the three compliance topics. Ask for the scopes `read_products`, `read_customers` and `read_orders`. Customer and order data is protected customer data, so Shopify may need to approve your app before it can read it. By default an app can read only the last 60 days of orders.
+
+The Admin API version is `2026-10` (`API_VERSION` in `index.ts`). Shopify releases a version every three months and supports each for at least 12 months, so update it before it ends.
+
+## Not yet supported
+
+These are things this example needs and the current definition types cannot say. Nothing was invented to cover them.
+
+- **`customers/data_request`.** It asks you to send a customer's data to the shop owner. The erasure operations only delete or clear, so mapping this topic to one would destroy the data it asks for. It is stored as an event and nothing acts on it. Handle it with a hook through `events.handlers` in your own copy.
+- **A refresh token placeholder.** The renewal form sends `refresh_token: "{key}"`. The documented placeholders have no name for the stored renewal token, so this assumes `{key}` holds it on renewal. Confirm against the connection code before relying on it.
+- **Placeholders inside `variables`.** The refetch sends `gid://shopify/Product/{id}` as a GraphQL variable. The contract lists templates for paths, URLs and form values, not request variables.
+- **Variants on a refetch or first copy of a product.** A request shape has `map` but no way to map `children`, so the product's own first copy and refetch fill the product table only. Variants come from the variant model's own listing.
+- **Delete and redact topics from an unsigned shop.** The object is gone, so there is nothing to refetch (contract section 8, open question). A `products/delete` from a shop with no stored connection is refused with `unknown_tenant`.
+- **Nightly changes and sweeps.** `changes` is not declared. Add `changes: { style: "updated-since", ... }` per model when that part of the server is built.
+- **Token exchange body encoding.** The definition describes the request as a form. The Shopify page does not say which content type it expects.
+
+## Checked against Shopify's documentation
+
+- Session token claims and HS256: https://shopify.dev/docs/apps/build/authentication-authorization/session-tokens
+- Token exchange, expiring offline tokens: https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens/token-exchange
+- Refresh request and its 401: https://shopify.dev/docs/apps/build/authentication-authorization/implement-token-exchange
+- Webhook HMAC and dedup by webhook id: https://shopify.dev/docs/apps/build/webhooks/subscribe/https
+- Webhook headers and topic form: https://shopify.dev/docs/apps/build/webhooks/delivery-structure
+- Mandatory privacy topics: https://shopify.dev/docs/apps/build/compliance/privacy-law-compliance
+- Webhook topics and payloads: https://shopify.dev/docs/api/webhooks
+- API versions: https://shopify.dev/docs/api/usage/versioning
+- Endpoint and access token header: https://shopify.dev/docs/api/admin-graphql
+- Query cost in the response: https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits
