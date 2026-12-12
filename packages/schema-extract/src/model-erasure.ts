@@ -46,7 +46,7 @@ function refuseUnreadable(model: string, parsed: ParsedModelErasure): void {
   const unreadable = parsed.unreadable?.[0]
   if (unreadable === undefined) return
   if (unreadable === "erasure") {
-    throw new Error(`Model "${model}": \`erasure\` could not be read; it must be an object type such as { tenant: "shop"; personal: ["email"] }.`)
+    throw new Error(`Model "${model}": \`erasure\` could not be read; it must be an object type such as { tenant: "account"; personal: ["email"] }.`)
   }
   const wanted = unreadable === "personal" ? 'a tuple of column names, such as ["email", "phone"]' : 'a column name written as a string literal, such as "customer_id"'
   throw new Error(`Model "${model}": \`erasure.${unreadable}\` could not be read; it must be ${wanted}.`)

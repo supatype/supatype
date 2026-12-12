@@ -13,7 +13,7 @@ interface ModelOptions {
 
 const FIELDS: Record<string, Record<string, unknown>> = {
   id: { kind: "uuid", primaryKey: true },
-  shop: { kind: "text" },
+  account: { kind: "text" },
   external_id: { kind: "text" },
   title: { kind: "text" },
   email: { kind: "text" },
@@ -21,7 +21,7 @@ const FIELDS: Record<string, Record<string, unknown>> = {
   raw: { kind: "json" },
 }
 
-const SOURCE_INDEX = { name: "product_source_key", fields: ["shop", "external_id"], unique: true, using: "btree" }
+const SOURCE_INDEX = { name: "product_source_key", fields: ["account", "external_id"], unique: true, using: "btree" }
 
 function model(options: ModelOptions = {}): unknown {
   return {
@@ -40,9 +40,9 @@ const ast = (options?: ModelOptions): unknown => ({ models: [model(options)] })
 function source(over: Partial<SourceSpec> = {}): SourceSpec {
   return {
     model: "Product",
-    integration: "shop",
+    integration: "account",
     id: "id",
-    columns: { id: "external_id", tenant: "shop", version: "updated" },
+    columns: { id: "external_id", tenant: "account", version: "updated" },
     save: ["products/update"],
     remove: ["products/delete"],
     map: { title: "title", email: "email" },
@@ -54,8 +54,8 @@ function source(over: Partial<SourceSpec> = {}): SourceSpec {
 const sources = (over?: Partial<SourceSpec>): SourceMap => ({ product: source(over) })
 
 const integrations = (unsigned = false): IntegrationMap => ({
-  shop: {
-    name: "shop",
+  account: {
+    name:"account",
     events: {
       signature: { style: "hmac-base64", header: "x-sig", secret: { env: ["S"] } },
       id: { header: "x-id" },
@@ -88,7 +88,7 @@ describe("the integration and the columns", () => {
   })
 
   it("refuses a column the model does not have, naming it", () => {
-    const errors = errorsOf(sources({ columns: { id: "ext", tenant: "shop" } }), integrations(), ast())
+    const errors = errorsOf(sources({ columns: { id: "ext", tenant: "account" } }), integrations(), ast())
     expect(errors.join("\n")).toMatch(/columns\.id.*"ext"/)
   })
 
@@ -98,13 +98,13 @@ describe("the integration and the columns", () => {
   })
 
   it("refuses a version column that is not a datetime or an integer", () => {
-    const errors = errorsOf(sources({ columns: { id: "external_id", tenant: "shop", version: "title" } }), integrations(), ast())
+    const errors = errorsOf(sources({ columns: { id: "external_id", tenant: "account", version: "title" } }), integrations(), ast())
     expect(errors.join("\n")).toMatch(/columns\.version.*"title".*text/)
   })
 
   it("accepts an integer version column", () => {
     const fields = { ...FIELDS, rev: { kind: "integer" } }
-    expect(errorsOf(sources({ columns: { id: "external_id", tenant: "shop", version: "rev" } }), integrations(), ast({ fields }))).toEqual([])
+    expect(errorsOf(sources({ columns: { id: "external_id", tenant: "account", version: "rev" } }), integrations(), ast({ fields }))).toEqual([])
   })
 
   it("refuses a keep column that is not json", () => {
@@ -116,7 +116,7 @@ describe("the integration and the columns", () => {
 describe("the unique index on the synced key (decision 6)", () => {
   it("refuses a model without it and names the index to add", () => {
     const errors = errorsOf(sources(), integrations(), ast({ indexes: [] }))
-    expect(errors.join("\n")).toMatch(/unique index.*"shop", "external_id"/)
+    expect(errors.join("\n")).toMatch(/unique index.*"account", "external_id"/)
   })
 
   it("refuses an index that is not unique", () => {
@@ -130,7 +130,7 @@ describe("the unique index on the synced key (decision 6)", () => {
   })
 
   it("accepts the columns in either order", () => {
-    const reversed = { ...SOURCE_INDEX, fields: ["external_id", "shop"] }
+    const reversed = { ...SOURCE_INDEX, fields: ["external_id", "account"] }
     expect(errorsOf(sources(), integrations(), ast({ indexes: [reversed] }))).toEqual([])
   })
 
@@ -197,7 +197,7 @@ describe("shape.map against map (decision 9)", () => {
 describe("an unsigned tenant (decision 7)", () => {
   it("refuses a synced model with no refetch, naming the model and the integration", () => {
     const errors = errorsOf(sources(), integrations(true), ast())
-    expect(errors.join("\n")).toMatch(/Product.*"shop".*source\.refetch/)
+    expect(errors.join("\n")).toMatch(/Product.*"account".*source\.refetch/)
   })
 
   it("accepts a synced model that has a refetch", () => {
@@ -217,7 +217,7 @@ describe("the warning about unlisted columns (decision 8)", () => {
     const warning = warnings[0] ?? ""
     expect(warning).toMatch(/Product/)
     for (const column of ["id", "title"]) expect(warning).toContain(`"${column}"`)
-    for (const column of ["external_id", "shop", "updated", "email", "raw"]) expect(warning).not.toContain(`"${column}"`)
+    for (const column of ["external_id", "account", "updated", "email", "raw"]) expect(warning).not.toContain(`"${column}"`)
   })
 
   it("does not warn about a model with no erasure entry", () => {

@@ -1,7 +1,7 @@
 /**
  * The small readers `compileIntegrations` is built from. A definition arrives as JSON a project's
  * module printed, so nothing in it is trusted: each reader checks what it takes and fails naming
- * where (`integration "shop": events.signature.secret ...`).
+ * where (`integration "partner": events.signature.secret ...`).
  */
 import type { Locator, SecretRef, Value } from "@supatype/types"
 import { envReferenceName } from "@supatype/types"

@@ -34,7 +34,7 @@ ${body}
 const customer = (erasure: string): string => `
 export type Customer = Model<{
   id: UUID
-  shop: string
+  account: string
   customer_id: string
   email: Optional<string>
   phone: Optional<string>
@@ -49,8 +49,8 @@ const erasureOf = (ast: ReturnType<typeof extractSchemaAstFromTypes>): unknown =
 
 describe("reading an erasure block", () => {
   it("carries tenant, subject and personal through to the AST", () => {
-    const ast = extract(customer(`{ tenant: "shop"; subject: "customer_id"; personal: ["email", "phone"] }`))
-    expect(erasureOf(ast)).toEqual({ tenant: "shop", subject: "customer_id", personal: ["email", "phone"] })
+    const ast = extract(customer(`{ tenant: "account"; subject: "customer_id"; personal: ["email", "phone"] }`))
+    expect(erasureOf(ast)).toEqual({ tenant: "account", subject: "customer_id", personal: ["email", "phone"] })
   })
 
   it("accepts a readonly tuple and drops a repeated name", () => {
@@ -86,15 +86,15 @@ describe("refusing what it cannot read", () => {
   })
 
   it("refuses the tenant column among the personal ones", () => {
-    expect(() => extract(customer(`{ tenant: "shop"; personal: ["shop"] }`))).toThrow("lists the tenant column \"shop\"")
+    expect(() => extract(customer(`{ tenant: "account"; personal: ["account"] }`))).toThrow("lists the tenant column \"account\"")
   })
 })
 
 describe("the erasure manifest map", () => {
   it("is keyed by table", () => {
-    const ast = extract(customer(`{ tenant: "shop"; subject: "customer_id"; personal: ["email"] }`))
+    const ast = extract(customer(`{ tenant: "account"; subject: "customer_id"; personal: ["email"] }`))
     const maps = manifestMaps(ast, {})
-    expect(maps.erasure).toEqual({ customers: { tenant: "shop", subject: "customer_id", personal: ["email"] } })
+    expect(maps.erasure).toEqual({ customers: { tenant: "account", subject: "customer_id", personal: ["email"] } })
   })
 
   it("is empty for a schema with no declaration, so the key is removed", () => {

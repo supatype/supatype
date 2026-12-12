@@ -27,17 +27,17 @@ function extract(body: string): ReturnType<typeof extractSchemaAstFromTypes> {
   return extractSchemaAstFromTypes(schemaPath, dir)
 }
 
-const FIELDS = `{ id: UUID; shop: string; external_id: string; title: string; updated: DateTime; raw: JSON }`
+const FIELDS = `{ id: UUID; account: string; external_id: string; title: string; updated: DateTime; raw: JSON }`
 
 function product(source: string): string {
   return `export type Product = Model<${FIELDS}, { access: { read: Public }; source: ${source} }>`
 }
 
 const GOOD = `{
-  integration: "shop"
+  integration: "account"
   id: "id"
   version: "updated_at"
-  columns: { id: "external_id"; tenant: "shop"; version: "updated" }
+  columns: { id: "external_id"; tenant: "account"; version: "updated" }
   save: ["products/create", "products/update"]
   remove: ["products/delete"]
   map: { title: "title" }
@@ -49,15 +49,15 @@ describe("reading a source", () => {
   it("carries every setting through, with the model name added in the manifest", () => {
     const ast = extract(product(GOOD))
     expect(ast?.models[0]?.annotations.platform["source"]).toMatchObject({
-      integration: "shop",
-      columns: { id: "external_id", tenant: "shop", version: "updated" },
+      integration: "account",
+      columns: { id: "external_id", tenant: "account", version: "updated" },
       save: ["products/create", "products/update"],
       remove: ["products/delete"],
       map: { title: "title" },
       refetch: { request: { method: "GET", path: "/products/{id}.json" }, at: "product" },
     })
     const sources = manifestMaps(ast, {}).sources
-    expect(sources?.["product"]).toMatchObject({ model: "Product", integration: "shop", version: { path: "updated_at" } })
+    expect(sources?.["product"]).toMatchObject({ model: "Product", integration: "account", version: { path: "updated_at" } })
   })
 
   it("is absent when the model has none", () => {
@@ -67,7 +67,7 @@ describe("reading a source", () => {
   })
 
   it("refuses a setting it cannot read, naming the key", () => {
-    expect(() => extract(product(GOOD.replace(`integration: "shop"`, `integration: string`)))).toThrow(/source\.integration/)
+    expect(() => extract(product(GOOD.replace(`integration: "account"`, `integration: string`)))).toThrow(/source\.integration/)
   })
 
   it("refuses an unreadable nested key, naming its path", () => {
