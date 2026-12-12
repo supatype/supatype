@@ -17,13 +17,10 @@ export function versionsIncludeOf(model: Meta): string[] {
   return Array.isArray(include) ? include.filter((name): name is string => typeof name === "string") : []
 }
 
-/** The child's columns that carry a per-column read rule (`access.fields`), which a snapshot could not enforce. */
+/** The child's columns that carry a per-column rule (`access.fields`). The engine refuses any, as it does on a versioned model. */
 function columnsWithReadRules(child: Meta): string[] {
   const fields = objectAt(child, "annotations", "platform", "access", "fields")
-  if (!isNonEmptyObject(fields)) return []
-  return Object.entries(fields)
-    .filter(([, rules]) => objectAt(rules)?.["read"] !== undefined)
-    .map(([column]) => column)
+  return isNonEmptyObject(fields) ? Object.keys(fields) : []
 }
 
 function assertIsChildRelation(model: Meta, relation: string): string {
@@ -150,19 +147,31 @@ function isImmutable(meta: Record<string, unknown> | undefined): boolean {
   return db?.["immutable"] === true || db?.["stamp"] === "createdBy" || db?.["inheritFrom"] !== undefined
 }
 
-/** The field of `child` that copies `childColumn` from `model`'s `parentColumn` by `inheritFrom` through a relation back to `model`. */
-function copyingField(model: Meta, child: Meta, childColumn: string, parentColumn: string): string | undefined {
+/** The child's column holding the record's key, as the engine finds it: the one the relation names, else the child's only RelatedTo back. */
+function includeLinkOf(model: Meta, relation: string, child: Meta): string | undefined {
+  const links = Object.values(objectAt(child, "fields") ?? {})
+    .map((meta) => objectAt(meta))
+    .filter((meta) => meta?.["cardinality"] === "belongsTo" && meta["target"] === modelNameOf(model))
+    .map((meta) => objectAt(meta, "annotations", "db")?.["foreignKey"])
+    .filter((column): column is string => typeof column === "string")
+  const named = objectAt(model, "fields", relation)?.["foreignKey"]
+  if (typeof named === "string") return links.includes(named) ? named : undefined
+  return links.length === 1 ? links[0] : undefined
+}
+
+/** The field of `child` that copies `childColumn` from `model`'s `parentColumn` by `inheritFrom` through the include's `link`. */
+function copyingField(model: Meta, child: Meta, link: string | undefined, columns: { child: string; parent: string }): string | undefined {
   const fields = objectAt(child, "fields") ?? {}
   return Object.keys(fields).find((name) => {
     const db = objectAt(fields[name], "annotations", "db")
-    const source = typeof db?.["inheritFrom"] === "string" ? objectAt(fields[db["inheritFrom"]]) : undefined
+    const source = typeof db?.["inheritFrom"] === "string" ? objectAt(fields[db["inheritFrom"]], "annotations", "db") : undefined
     const parentLink = objectAt(model, "fields", name, "annotations", "db")?.["foreignKey"]
-    return db?.["foreignKey"] === childColumn && source?.["target"] === modelNameOf(model) && parentLink === parentColumn
+    return db?.["foreignKey"] === columns.child && source?.["foreignKey"] === link && parentLink === columns.parent
   })
 }
 
 /** Why the child's value behind `read` may differ from the record's, if it may. */
-function notTheRecords(model: Meta, child: Meta, read: RowRead): string | undefined {
+function notTheRecords(model: Meta, child: Meta, link: string | undefined, read: RowRead): string | undefined {
   let childColumn: string
   let parentColumn: string
   if ("owner" in read) {
@@ -174,7 +183,7 @@ function notTheRecords(model: Meta, child: Meta, read: RowRead): string | undefi
     childColumn = read.column
     parentColumn = read.column
   }
-  const field = copyingField(model, child, childColumn, parentColumn)
+  const field = copyingField(model, child, link, { child: childColumn, parent: parentColumn })
   if (field === undefined) {
     return (
       `whose read rule reads column "${childColumn}" of each row, which is not copied from this model's "${parentColumn}" by \`inheritFrom\` ` +
@@ -190,8 +199,9 @@ function notTheRecords(model: Meta, child: Meta, read: RowRead): string | undefi
 
 /** Each column the shared read rule reads on a child row must hold the record's value for good, so the rule answers the same for both. */
 function assertChildRowsHaveTheRecordsReaders(model: Meta, relation: string, child: Meta): void {
+  const link = includeLinkOf(model, relation, child)
   for (const read of rowReads(readRuleOf(child))) {
-    const why = notTheRecords(model, child, read)
+    const why = notTheRecords(model, child, link, read)
     if (why !== undefined) throw refusalOf(model, relation, why)
   }
 }
