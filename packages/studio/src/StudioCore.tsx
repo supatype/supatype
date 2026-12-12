@@ -68,6 +68,7 @@ import { Settings } from "./views/Settings.js"
 import { ComingSoon } from "./views/ComingSoon.js"
 import { RealtimeInspector } from "./views/RealtimeInspector.js"
 import { EdgeFunctions } from "./views/EdgeFunctions.js"
+import { ScheduledJobs } from "./views/ScheduledJobs.js"
 import { Hooks } from "./views/Hooks.js"
 import { PluginsMarketplace } from "./views/PluginsMarketplace.js"
 
@@ -229,6 +230,7 @@ const PROJECT_USERS: RoleRequirement = { needs: "manageUsers", activity: "manage
 const SSO_PROVIDERS: RoleRequirement = { needs: ["manageUsers", "schemaView"], activity: "view the SSO providers" }
 const API_SETTINGS: RoleRequirement = { needs: "administer", activity: "change the API settings" }
 const FUNCTIONS: RoleRequirement = { needs: "administer", activity: "manage functions" }
+const SCHEDULED_JOBS: RoleRequirement = { needs: "administer", activity: "manage scheduled jobs" }
 const REALTIME: RoleRequirement = { needs: "realtimeInspect", activity: "use the Realtime Inspector" }
 const LOGS: RoleRequirement = { needs: "viewLogs", activity: "view logs" }
 const STATIC_SITE: RoleRequirement = { needs: "administer", activity: "see the static site" }
@@ -593,7 +595,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="realtime/:tab"     element={gated(REALTIME, <RealtimeInspector demoMode={demoMode ?? false} />)} />
               <Route path="plugins"        element={<PluginsMarketplace />} />
               <Route path="webhooks"       element={<ComingSoon title="Webhooks" description="Schema-driven webhooks that fire on record create/update/delete. Configure endpoints, retry policies, and delivery history. Coming soon." />} />
-              <Route path="jobs"           element={<ComingSoon title="Scheduled Jobs" description="Cron-scheduled SQL jobs and edge function invocations. View execution history and trigger manually. Coming soon." />} />
+              <Route path="jobs"           element={gated(SCHEDULED_JOBS, <ScheduledJobs />)} />
 
               {/* Intelligence (AI & Agents) */}
               <Route path="ai" element={<Navigate to="/ai/usage" replace />} />
