@@ -17,6 +17,7 @@ import { envReference, type EnvReference } from "./auth-providers.js"
 import { applyProjectNameOverride } from "./project-name-override.js"
 import { info } from "./ui/messages.js"
 import { isJsonObject } from "@supatype/shared"
+import type { IntegrationDefinition } from "@supatype/types"
 
 /** A config module's default export, as the module printed it. */
 interface LoadedConfig {
@@ -91,6 +92,11 @@ export interface AppConfig {
 /** Identity helper: provides type inference for config files. */
 export function defineConfig(config: SupatypeProjectConfig): SupatypeProjectConfig {
   return config
+}
+
+/** Identity helper for `integrations/<name>/index.ts`: provides type inference for a definition. */
+export function defineIntegration(definition: IntegrationDefinition): IntegrationDefinition {
+  return definition
 }
 
 /**
