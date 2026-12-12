@@ -231,7 +231,7 @@ await supatype.from("interface").update({ name }).eq("id", id)
   .version({ bump: "minor", summary: "Renamed", expected: "1.0.1" })
 ```
 
-A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. On a plain write the summary travels in a header, so it must be one line of Latin-1 text. Use `nested` to send any other text. A model that keeps no versions refuses all three settings with `not_versioned`.
+A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. A `nested` answer keeps `bigInt` and `decimal` columns exact in the record and in each relation's rows, as a read does, once `supatype push` has generated the client. The summary may be any text up to 2000 characters, line breaks and non-Latin characters included: on a plain write the client sends it in the header as base64 of its UTF-8 bytes, and the database decodes it. A model that keeps no versions refuses all three settings with `not_versioned`.
 
 <h2 id="drafts">Drafts and publishing</h2>
 

@@ -63,16 +63,20 @@ export const mayCreate = (relation: ChildRelation): boolean => relation.ops.incl
 export const mayUpdate = (relation: ChildRelation): boolean => relation.ops.includes("update")
 export const mayDelete = (relation: ChildRelation): boolean => relation.ops.includes("delete")
 
-/** The fields of the child that point back at `owner`: the link a row never carries. */
-function linksBack(target: ModelDetails, owner: ModelDetails, models: readonly ModelDetails[]): ModelFieldDetails[] {
-  return target.fields.filter((f) => foreignKeyColumn(f) !== undefined && findModel(models, f.options?.target) === owner)
+/**
+ * The fields of the child that point back at `owner`: the link a row never carries. When the model
+ * names one with `via`, that one alone, so a child with two links back is settled by the schema.
+ */
+function linksBack(target: ModelDetails, owner: ModelDetails, models: readonly ModelDetails[], via: string | undefined): ModelFieldDetails[] {
+  const links = target.fields.filter((f) => foreignKeyColumn(f) !== undefined && findModel(models, f.options?.target) === owner)
+  return via === undefined ? links : links.filter((f) => f.name === via)
 }
 
-/** The relation as the form edits it, or undefined when the details do not settle it (no single link back, or a composite key). */
+/** The relation as the form edits it, or undefined when the details do not settle it (no single link back, named by `via` when there are several, or a composite key). */
 function relationOf(declared: ModelChildDetails, owner: ModelDetails, models: readonly ModelDetails[]): ChildRelation | undefined {
   const field = owner.fields.find((f) => f.name === declared.field)
   const target = findModel(models, field?.options?.target)
-  const links = target === undefined ? [] : linksBack(target, owner, models)
+  const links = target === undefined ? [] : linksBack(target, owner, models, declared.via)
   const [link] = links
   const ownerKey = owner.primaryKey[0]
   const linkColumn = link === undefined ? undefined : foreignKeyColumn(link)

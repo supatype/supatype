@@ -337,7 +337,7 @@ Every input hands the field's label to the `Input`, `Textarea` or `Select` part 
 
 A relation the model lists in `children` in the schema is edited in the form, and saved with the record in one request through `supatype.nested`. A has-many draws as an inline table: a column for each of the child's fields except its link back to the record, an add button, a remove button on each row, and the relation's cap shown beside the add button. A has-one draws as a small form for its one row. Each cell is the input its field would have on its own form, and each row is checked with the same bounds, with what is wrong shown on the row. Only the rows that changed are sent: new rows to create, changed rows with their key and changed columns, and the keys of removed rows. A form with no child change saves as before. If the server refuses one row, the message shows on that row and nothing is written.
 
-A has-many the model does not list in `children` stays a read only list. The add and remove buttons follow the `ops` the schema allows, and a relation whose child has no single link back to the record, or a record with a composite key, also stays read only.
+A has-many the model does not list in `children` stays a read only list. The add and remove buttons follow the `ops` the schema allows, and a record with a composite key also stays read only. A child with more than one link back to the record is editable when the schema names the link with `via` in `children`; without it the relation stays read only.
 
 <h3 id="version-fields">Versioned saves</h3>
 

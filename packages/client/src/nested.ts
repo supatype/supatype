@@ -1,6 +1,7 @@
 import { SupatypeCodedError, SupatypeError, transportFailure, versionConflictFrom } from "./errors.js"
 import { stringifyWithBigInts } from "./exact-values.js"
-import { isJsonObject, isString, readJsonObject, refusalText } from "./json.js"
+import { parseNestedExactly } from "./exact-response.js"
+import { isJsonObject, isString, refusalText } from "./json.js"
 import { fetchWithOptional401Retry, type HeadersProvider, type UnauthorizedHandler } from "./query.js"
 import type { RequestTransport } from "./fetch-with-retry.js"
 import type { Deferred } from "./runtime-env.js"
@@ -255,8 +256,36 @@ export class NestedClient<TTable extends string> {
     } catch (e) {
       return { data: null, error: transportFailure(e) }
     }
-    const answer = await readJsonObject(res, { error: `HTTP_${res.status}`, message: "The nested write answered with no readable body" })
-    if (!res.ok) return { data: null, error: refusedWith(answer, res.status) }
-    return { data: readAnswer<RowOf<TTable>>(answer), error: null }
+    return this.answerFrom(res)
+  }
+
+  /** The answer read from the body's text, so a bigInt or decimal column keeps its digits as it does in a read. */
+  private async answerFrom(res: Response): Promise<NestedResponse<RowOf<TTable>>> {
+    const text = await res.text().catch(() => "")
+    const unreadable = { error: `HTTP_${res.status}`, message: "The nested write answered with no readable body" }
+    if (!res.ok) return { data: null, error: refusedWith(objectFromText(text) ?? unreadable, res.status) }
+    const parsed = readExact(text, this.table)
+    if (!parsed.ok) return { data: null, error: new SupatypeError({ message: parsed.message, status: res.status }) }
+    if (!isJsonObject(parsed.value)) return { data: null, error: refusedWith(unreadable, res.status) }
+    return { data: readAnswer<RowOf<TTable>>(parsed.value), error: null }
+  }
+}
+
+/** The JSON object in a body's text, or undefined when it holds none. */
+function objectFromText(text: string): Record<string, unknown> | undefined {
+  try {
+    const body: unknown = JSON.parse(text)
+    return isJsonObject(body) ? body : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** A successful answer's body read with its exact columns kept, or the reason it could not be: not JSON counts as a refusal. */
+function readExact(text: string, table: string): ReturnType<typeof parseNestedExactly> {
+  try {
+    return parseNestedExactly(text, table)
+  } catch {
+    return { ok: false, columns: [], message: "The nested write answered with no readable body" }
   }
 }

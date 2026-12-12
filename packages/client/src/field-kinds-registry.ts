@@ -26,6 +26,8 @@ export type ExactFieldsByTable = Readonly<Record<string, ExactFields>>
 export type FieldKindsDocument = {
   readonly version: 1
   readonly tables: Readonly<Record<string, Readonly<Record<string, ExactKind>>>>
+  /** Each table's child relations: parent table, then relation, to the child's table. Left out when no model has children. */
+  readonly children?: Readonly<Record<string, Readonly<Record<string, string>>>>
 }
 
 /**
@@ -35,6 +37,7 @@ export type FieldKindsDocument = {
 export type UnrecognisedFieldKindsDocument = {
   readonly version: number
   readonly tables: unknown
+  readonly children?: unknown
 }
 
 const SUPPORTED_VERSION = 1
@@ -43,6 +46,7 @@ const NO_FIELDS: ExactFields = {}
 // Module level, and deliberately not per client. Server-side rendering builds a client per
 // request, and the schema does not change between them.
 let registered: ExactFieldsByTable | null = null
+let registeredChildren: Readonly<Record<string, Readonly<Record<string, string>>>> = {}
 
 /**
  * Record a project's exact-value columns. Called by generated code, not by hand.
@@ -55,6 +59,7 @@ export function registerFieldKinds(document: FieldKindsDocument | UnrecognisedFi
   if (!isJsonObject(document)) return
   if (document["version"] !== SUPPORTED_VERSION) return
   const declared = document["tables"]
+  const declaredChildren = document["children"]
   if (!isJsonObject(declared)) return
 
   const tables: Record<string, ExactFields> = {}
@@ -68,6 +73,24 @@ export function registerFieldKinds(document: FieldKindsDocument | UnrecognisedFi
   }
 
   registered = tables
+  registeredChildren = readChildTables(declaredChildren)
+}
+
+/** The child tables a document names, entries that are not text skipped. */
+function readChildTables(raw: unknown): Record<string, Record<string, string>> {
+  const found: Record<string, Record<string, string>> = {}
+  if (!isJsonObject(raw)) return found
+  for (const [parent, relations] of Object.entries(raw)) {
+    if (!isJsonObject(relations)) continue
+    const tables = Object.entries(relations).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== "")
+    if (tables.length > 0) found[parent] = Object.fromEntries(tables)
+  }
+  return found
+}
+
+/** The table a parent's relation holds its rows in, or undefined when generated code did not say. */
+export function registeredChildTable(parent: string, relation: string): string | undefined {
+  return registeredChildren[parent]?.[relation]
 }
 
 /** The exact-value columns of one table, or none when the table has any. */
@@ -89,4 +112,5 @@ export function fieldKindsAreRegistered(): boolean {
 /** Forget what was registered. For tests, and for a process that switches projects. */
 export function forgetRegisteredFieldKinds(): void {
   registered = null
+  registeredChildren = {}
 }

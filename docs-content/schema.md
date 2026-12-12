@@ -343,7 +343,7 @@ A direct API update of the live row is refused with error `42501`. Save a draft 
 
 With `drafts: false` a version can hold more than the record. `include` names `HasMany` and `HasOne` fields of the model, and each version holds the record and those rows. The database records one version per record per transaction, at commit, whichever way the rows were written, so a save that edits a record and three of its child rows is one version. Restoring puts the record and the included rows back, as the caller. A child with `access.fields` read rules cannot be included, for the same reason a versioned model cannot have them.
 
-`labels: "semver"` gives each version a `major`, `minor` and `patch` number. The first is `1.0.0`. A write says how to bump with the `Supatype-Version-Bump` header (`major`, `minor` or `patch`, default `patch`) and may send a note in `Supatype-Change-Summary`. The nested route takes `version_bump` and `change_summary` in its body.
+`labels: "semver"` gives each version a `major`, `minor` and `patch` number. The first is `1.0.0`. A write says how to bump with the `Supatype-Version-Bump` header (`major`, `minor` or `patch`, default `patch`) and may send a note in `Supatype-Change-Summary`, as base64 of its UTF-8 text (the client does this for you). The nested route takes `version_bump` and `change_summary` in its body.
 
 To refuse a save made from a stale read, send the version you read in `Supatype-Expected-Version` (`1.0.1` on a labelled model, the version number on another), or `expected_version` in a nested body. If the record has moved on, nothing is written and the answer is `409` with code `version_conflict` and the current version. A change to child rows alone counts.
 

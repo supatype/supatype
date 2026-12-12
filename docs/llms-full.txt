@@ -776,7 +776,7 @@ A direct API update of the live row is refused with error `42501`. Save a draft 
 
 With `drafts: false` a version can hold more than the record. `include` names `HasMany` and `HasOne` fields of the model, and each version holds the record and those rows. The database records one version per record per transaction, at commit, whichever way the rows were written, so a save that edits a record and three of its child rows is one version. Restoring puts the record and the included rows back, as the caller. A child with `access.fields` read rules cannot be included, for the same reason a versioned model cannot have them.
 
-`labels: "semver"` gives each version a `major`, `minor` and `patch` number. The first is `1.0.0`. A write says how to bump with the `Supatype-Version-Bump` header (`major`, `minor` or `patch`, default `patch`) and may send a note in `Supatype-Change-Summary`. The nested route takes `version_bump` and `change_summary` in its body.
+`labels: "semver"` gives each version a `major`, `minor` and `patch` number. The first is `1.0.0`. A write says how to bump with the `Supatype-Version-Bump` header (`major`, `minor` or `patch`, default `patch`) and may send a note in `Supatype-Change-Summary`, as base64 of its UTF-8 text (the client does this for you). The nested route takes `version_bump` and `change_summary` in its body.
 
 To refuse a save made from a stale read, send the version you read in `Supatype-Expected-Version` (`1.0.1` on a labelled model, the version number on another), or `expected_version` in a nested body. If the record has moved on, nothing is written and the answer is `409` with code `version_conflict` and the current version. A change to child rows alone counts.
 
@@ -1173,7 +1173,7 @@ await supatype.from("interface").update({ name }).eq("id", id)
   .version({ bump: "minor", summary: "Renamed", expected: "1.0.1" })
 ```
 
-A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. On a plain write the summary travels in a header, so it must be one line of Latin-1 text. Use `nested` to send any other text. A model that keeps no versions refuses all three settings with `not_versioned`.
+A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. A `nested` answer keeps `bigInt` and `decimal` columns exact in the record and in each relation's rows, as a read does, once `supatype push` has generated the client. The summary may be any text up to 2000 characters, line breaks and non-Latin characters included: on a plain write the client sends it in the header as base64 of its UTF-8 bytes, and the database decodes it. A model that keeps no versions refuses all three settings with `not_versioned`.
 
 ### Drafts and publishing
 
@@ -2178,7 +2178,7 @@ Every input hands the field's label to the `Input`, `Textarea` or `Select` part 
 
 A relation the model lists in `children` in the schema is edited in the form, and saved with the record in one request through `supatype.nested`. A has-many draws as an inline table: a column for each of the child's fields except its link back to the record, an add button, a remove button on each row, and the relation's cap shown beside the add button. A has-one draws as a small form for its one row. Each cell is the input its field would have on its own form, and each row is checked with the same bounds, with what is wrong shown on the row. Only the rows that changed are sent: new rows to create, changed rows with their key and changed columns, and the keys of removed rows. A form with no child change saves as before. If the server refuses one row, the message shows on that row and nothing is written.
 
-A has-many the model does not list in `children` stays a read only list. The add and remove buttons follow the `ops` the schema allows, and a relation whose child has no single link back to the record, or a record with a composite key, also stays read only.
+A has-many the model does not list in `children` stays a read only list. The add and remove buttons follow the `ops` the schema allows, and a record with a composite key also stays read only. A child with more than one link back to the record is editable when the schema names the link with `via` in `children`; without it the relation stays read only.
 
 #### Versioned saves
 

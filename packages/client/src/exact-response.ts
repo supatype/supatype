@@ -9,9 +9,12 @@ import {
   coerceExactKinds,
   findLossyNumbers,
   quoteExactNumbers,
+  quoteExactNumbersAt,
   type ExactFields,
+  type RowPlace,
 } from "./exact-values.js"
-import { fieldKindsAreRegistered, registeredFieldsFor } from "./field-kinds-registry.js"
+import { fieldKindsAreRegistered, registeredChildTable, registeredFieldsFor } from "./field-kinds-registry.js"
+import { isJsonObject } from "./json.js"
 import { GENERATED_CLIENT_IMPORT } from "./generated-client.js"
 
 /**
@@ -50,6 +53,47 @@ export function parseRowsExactly(body: string, table: string): ExactParse {
   }
 
   return { ok: false, columns: stranded, message: describe(table, stranded) }
+}
+
+const ROW_LISTS: readonly string[] = ["created", "updated", "deleted"]
+
+/** The columns of the row at a place in a nested answer: the parent's `record`, or a row of one relation's list. */
+function nestedFieldsAt(table: string, row: RowPlace): ExactFields {
+  const [first, relation, list] = row.path
+  if (row.depth === 2 && row.path.length === 1 && first === "record") return registeredFieldsFor(table)
+  const isRelationRow = row.depth === 5 && row.path.length === 3 && first === "children" && list !== undefined && ROW_LISTS.includes(list)
+  if (!isRelationRow || relation === undefined) return {}
+  const child = registeredChildTable(table, relation)
+  return child === undefined ? {} : registeredFieldsFor(child)
+}
+
+/** A nested answer with each row's exact columns converted, as the table it belongs to registered them. */
+function coerceNested(value: unknown, table: string): unknown {
+  if (!isJsonObject(value)) return value
+  const record = coerceExactKinds(value["record"], registeredFieldsFor(table))
+  const children = value["children"]
+  if (!isJsonObject(children)) return { ...value, record }
+  const fields = (relation: string): ExactFields => registeredFieldsFor(registeredChildTable(table, relation) ?? "")
+  const coerced = Object.entries(children).map(([relation, lists]) => [relation, coerceLists(lists, fields(relation))])
+  return { ...value, record, children: Object.fromEntries(coerced) }
+}
+
+function coerceLists(lists: unknown, fields: ExactFields): unknown {
+  if (!isJsonObject(lists)) return lists
+  return Object.fromEntries(Object.entries(lists).map(([list, rows]) => [list, ROW_LISTS.includes(list) ? coerceExactKinds(rows, fields) : rows]))
+}
+
+/**
+ * Parse the answer of a nested write, keeping exact-value columns exact in the parent's `record`
+ * and in each relation's rows, as {@link parseRowsExactly} does for a read. A relation's rows are
+ * read as the table generated code registered for it; one it did not register is read as it comes,
+ * and a number that would lose its digits there is reported rather than rounded.
+ */
+export function parseNestedExactly(body: string, table: string): ExactParse {
+  const rewritten = quoteExactNumbersAt(body, (row) => nestedFieldsAt(table, row))
+  const stranded = findLossyNumbers(rewritten)
+  if (stranded.length > 0) return { ok: false, columns: stranded, message: describe(table, stranded) }
+  return { ok: true, value: coerceNested(JSON.parse(rewritten), table) }
 }
 
 function describe(table: string, columns: readonly string[]): string {

@@ -10,7 +10,7 @@ export type VersionBump = "major" | "minor" | "patch"
  */
 export interface VersionOptions {
   bump?: VersionBump | undefined
-  /** At most 2000 characters. On a plain write it travels in a header, so it must be one line of Latin-1 text. */
+  /** At most 2000 characters, any text. On a plain write it travels in a header as base64 of its UTF-8 bytes; the client encodes it. */
   summary?: string | undefined
   /** The label (`"1.0.1"`) of a labelled model, or the integer version of one that keeps none. */
   expected?: string | number | undefined
@@ -36,26 +36,28 @@ export function versionBodyFields(options: VersionOptions | undefined): VersionB
   }
 }
 
-/** Whether `text` can be an HTTP header value: one line of Latin-1. */
-function fitsAHeader(text: string): boolean {
-  return /^[\t\x20-\x7e\x80-\xff]*$/.test(text)
+/** Why a summary cannot be sent, or null when it can: only its length is limited. */
+export function summaryRefusal(summary: string): SupatypeError | null {
+  if (summary.length <= MAX_SUMMARY_LENGTH) return null
+  return new SupatypeError({ message: `The change summary is ${summary.length} characters; the most is ${MAX_SUMMARY_LENGTH}.` })
 }
 
-/** Why a summary cannot travel in a header, or null when it can. */
-export function summaryRefusal(summary: string): SupatypeError | null {
-  if (summary.length > MAX_SUMMARY_LENGTH) {
-    return new SupatypeError({ message: `The change summary is ${summary.length} characters; the most is ${MAX_SUMMARY_LENGTH}.` })
-  }
-  if (fitsAHeader(summary)) return null
-  const message = "The change summary of a plain write travels in a header, so it must be one line of Latin-1 text. Use supatype.nested() to send any other text."
-  return new SupatypeError({ message })
+/**
+ * The summary as a header carries it: base64 of its UTF-8 bytes, since a header value cannot hold line
+ * breaks or most non-Latin text. Built on `TextEncoder` and `btoa`, which a browser and Node both have.
+ */
+export function encodeSummary(summary: string): string {
+  const bytes = new TextEncoder().encode(summary)
+  let binary = ""
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary)
 }
 
 /** The headers a plain write sends for these options, which PostgREST hands the database. */
 export function versionHeaders(options: VersionOptions): Record<string, string> {
   return {
     ...(options.bump !== undefined && { "Supatype-Version-Bump": options.bump }),
-    ...(options.summary !== undefined && { "Supatype-Change-Summary": options.summary }),
+    ...(options.summary !== undefined && { "Supatype-Change-Summary": encodeSummary(options.summary) }),
     ...(options.expected !== undefined && { "Supatype-Expected-Version": String(options.expected) }),
   }
 }

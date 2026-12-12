@@ -53,6 +53,8 @@ type KeyedNumber = {
   readonly key: string
   readonly depth: number
   readonly element: boolean
+  /** The keys of the objects and arrays holding the row, outermost first, as in `["children", "fields", "created"]`. */
+  readonly path: readonly string[]
   readonly start: number
   readonly end: number
 }
@@ -60,6 +62,8 @@ type KeyedNumber = {
 /** An open `{` or `[`, and the column an array belongs to when it is one's value. */
 type Frame = {
   readonly container: "{" | "["
+  /** The key this container is the value of, or null for the root and for an element of an array. */
+  readonly key: string | null
   readonly column: string | null
   readonly columnDepth: number
 }
@@ -75,12 +79,17 @@ function openFrame(
   depth: number,
 ): Frame {
   if (container === "[" && parent?.container === "[" && parent.column !== null) {
-    return { container, column: parent.column, columnDepth: parent.columnDepth }
+    return { container, key: valueKey, column: parent.column, columnDepth: parent.columnDepth }
   }
   if (container === "[" && valueKey !== null) {
-    return { container, column: valueKey, columnDepth: depth }
+    return { container, key: valueKey, column: valueKey, columnDepth: depth }
   }
-  return { container, column: null, columnDepth: depth }
+  return { container, key: valueKey, column: null, columnDepth: depth }
+}
+
+/** The keys of the `depth` outermost containers: where a row sits in the body. */
+function pathTo(frames: readonly Frame[], depth: number): string[] {
+  return frames.slice(0, depth).flatMap((frame) => frame.key ?? [])
 }
 
 /**
@@ -128,7 +137,7 @@ function forEachKeyedNumber(body: string, visit: (found: KeyedNumber) => void): 
     if (owner?.container === "[" && owner.column !== null && (ch === "-" || isDigit(ch))) {
       const end = endOfNumber(body, i)
       if (end > i) {
-        visit({ key: owner.column, depth: owner.columnDepth, element: true, start: i, end })
+        visit({ key: owner.column, depth: owner.columnDepth, element: true, path: pathTo(frames, owner.columnDepth), start: i, end })
         i = end
         continue
       }
@@ -143,7 +152,7 @@ function forEachKeyedNumber(body: string, visit: (found: KeyedNumber) => void): 
       if (key !== null) {
         const end = endOfNumber(body, i)
         if (end > i) {
-          visit({ key, depth, element: false, start: i, end })
+          visit({ key, depth, element: false, path: pathTo(frames, depth), start: i, end })
           i = end
         }
       }
@@ -167,11 +176,23 @@ export function quoteExactNumbers(body: string, fields: ExactFields): string {
   // rewritten at row level: an embedded resource can carry a same-named column of another kind,
   // and the select that produced it is not parsed here, so rewriting it would be a guess.
   const rowDepth = firstMeaningfulChar(body) === "[" ? 2 : 1
+  return quoteExactNumbersAt(body, (row) => (row.depth === rowDepth ? fields : NO_FIELDS))
+}
 
+/** Where a row of a body sits: how deep, and under which keys. */
+export type RowPlace = { readonly depth: number; readonly path: readonly string[] }
+
+const NO_FIELDS: ExactFields = {}
+
+/**
+ * {@link quoteExactNumbers} for a body that holds rows of more than one table, such as a nested
+ * answer: `fieldsAt` says which columns the row at each place has, and a place it gives none for is
+ * left as sent.
+ */
+export function quoteExactNumbersAt(body: string, fieldsAt: (row: RowPlace) => ExactFields): string {
   const spans: KeyedNumber[] = []
   forEachKeyedNumber(body, (found) => {
-    if (found.depth !== rowDepth) return
-    const kind = fields[found.key]
+    const kind = fieldsAt(found)[found.key]
     // An element only counts inside an array column, and a bare value only outside one.
     if (kind !== undefined && isArrayKind(kind) === found.element) spans.push(found)
   })

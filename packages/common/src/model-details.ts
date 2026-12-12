@@ -96,6 +96,11 @@ export interface ModelChildDetails {
   readonly kind?: ChildKind
   readonly ops: readonly ChildOperation[]
   readonly max: number
+  /**
+   * The child's field that links back to this model, when the child has more than one and the schema
+   * names which is this relation's (`via`). Left out when the child has a single link back.
+   */
+  readonly via?: string
 }
 
 /** What a versioned model keeps: whether it holds drafts, how versions are labelled and which relations' rows each one holds. */
@@ -311,7 +316,9 @@ function readChild(raw: unknown): ModelChildDetails | undefined {
   if (typeof field !== "string" || field === "" || typeof max !== "number" || !Array.isArray(ops)) return undefined
   const known = ops.filter(isChildOperation)
   const kind: ChildKind = raw["kind"] === "hasOne" ? "hasOne" : "hasMany"
-  return known.length === 0 ? undefined : Object.freeze({ field, kind, ops: frozenList(known), max })
+  const via = raw["via"]
+  const link = typeof via === "string" && via !== "" ? { via } : {}
+  return known.length === 0 ? undefined : Object.freeze({ field, kind, ops: frozenList(known), max, ...link })
 }
 
 /** The model's `versions`, or `undefined` when it keeps none. A label other than `semver` and a non-text relation name are skipped. */

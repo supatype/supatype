@@ -88,6 +88,20 @@ describe("readModelDetails on a good document", () => {
     ])
   })
 
+  it("carries the link a child names with via, and drops a via that is not text", () => {
+    const children = [
+      { field: "a", ops: ["create"], max: 5, via: "reviewer" },
+      { field: "b", ops: ["create"], max: 5, via: 3 },
+      { field: "c", ops: ["create"], max: 5, via: "" },
+    ]
+    const lookup = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], children }] })
+    expect(lookup.model("posts")?.children).toEqual([
+      { field: "a", kind: "hasMany", ops: ["create"], max: 5, via: "reviewer" },
+      { field: "b", kind: "hasMany", ops: ["create"], max: 5 },
+      { field: "c", kind: "hasMany", ops: ["create"], max: 5 },
+    ])
+  })
+
   it("carries what a model's versions hold, and nothing for a model with none", () => {
     const versions = { drafts: false, labels: "semver", include: ["detail", "fields"] }
     const lookup = lookupOf({ ...DOCUMENT, models: [{ ...DOCUMENT.models[0], versions }, DOCUMENT.models[1]] })

@@ -255,9 +255,9 @@ export function modelDetailsDocument(admin: unknown, ast?: unknown): ModelDetail
 /** The relations the model's schema declares in `children`, as the app's forms read them. Empty when it declares none. */
 function childDetails(declared: Record<string, unknown>): ModelChildDetails[] {
   return Object.entries(childrenOf(declared) ?? {}).map(([field, entry]) => {
-    const { ops, max } = readChild(entry)
+    const { ops, max, via } = readChild(entry)
     const kind = childKindOf(declared, field) ?? "hasMany"
-    return { field, kind, ops, max: kind === "hasOne" ? 1 : (max ?? MAX_CHILDREN) }
+    return { field, kind, ops, max: kind === "hasOne" ? 1 : (max ?? MAX_CHILDREN), ...(via !== undefined && via !== "" && { via }) }
   })
 }
 

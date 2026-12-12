@@ -92,6 +92,14 @@ describe("modelDetailsDocument children", () => {
     ])
   })
 
+  it("writes the via a relation declares, and nothing for one that declares none", () => {
+    const doc = modelDetailsDocument(ENGINE_ADMIN_DOCUMENT, astWith({ tasks: { ops: ["create"], via: "reviewer" }, tags: { ops: ["create"] } }))
+    expect(modelNamed(doc, "Post").children).toEqual([
+      { field: "tasks", kind: "hasMany", ops: ["create"], max: 50, via: "reviewer" },
+      { field: "tags", kind: "hasMany", ops: ["create"], max: 50 },
+    ])
+  })
+
   it("carries the versions a model declares: drafts, labels and the relations included", () => {
     const post = (versions: unknown): unknown => ({ models: [{ name: "Post", options: { versions }, annotations: { platform: {} } }] })
     const declared = { drafts: false, keep: 5, include: ["fields"], labels: "semver" }

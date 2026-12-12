@@ -27,7 +27,7 @@ describe("version()", () => {
       .version({ bump: "major", summary: "Breaking rename", expected: "1.2.3" })
     const { init } = fetchCall(fetch)
     expect(header(init, "Supatype-Version-Bump")).toBe("major")
-    expect(header(init, "Supatype-Change-Summary")).toBe("Breaking rename")
+    expect(header(init, "Supatype-Change-Summary")).toBe(Buffer.from("Breaking rename").toString("base64"))
     expect(header(init, "Supatype-Expected-Version")).toBe("1.2.3")
   })
 
@@ -46,18 +46,32 @@ describe("version()", () => {
     expect(header(fetchCall(fetch).init, "Supatype-Expected-Version")).toBeNull()
   })
 
-  it("refuses a summary a header cannot carry, sending nothing", async () => {
+  it("sends the summary as base64 of its UTF-8 bytes", async () => {
     const fetch = serve(ok())
-    const { error } = await client().from("interface").update({ name: "x" }).eq("id", "1").version({ summary: "Added ✓" })
-    expect(error?.message).toMatch(/summary/i)
+    await client().from("interface").update({ name: "x" }).eq("id", "1").version({ summary: "Added \u2713 and caf\u00e9\nsecond line \u{1F600}" })
+    const sent = header(fetchCall(fetch).init, "Supatype-Change-Summary") ?? ""
+    expect(/^[A-Za-z0-9+/]*={0,2}$/.test(sent)).toBe(true)
+    expect(Buffer.from(sent, "base64").toString("utf8")).toBe("Added \u2713 and caf\u00e9\nsecond line \u{1F600}")
+  })
+
+  it("sends a plain ASCII summary as base64 too", async () => {
+    const fetch = serve(ok())
+    await client().from("interface").update({ name: "x" }).eq("id", "1").version({ summary: "Breaking rename" })
+    expect(header(fetchCall(fetch).init, "Supatype-Change-Summary")).toBe(Buffer.from("Breaking rename").toString("base64"))
+  })
+
+  it("refuses a summary over 2000 characters, sending nothing", async () => {
+    const fetch = serve(ok())
+    const { error } = await client().from("interface").update({ name: "x" }).eq("id", "1").version({ summary: "a".repeat(2001) })
+    expect(error?.message).toMatch(/2000/)
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it("refuses a summary with a line break", async () => {
+  it("takes a summary of exactly 2000 characters", async () => {
     const fetch = serve(ok())
-    const { error } = await client().from("interface").update({ name: "x" }).eq("id", "1").version({ summary: "a\nb" })
-    expect(error).not.toBeNull()
-    expect(fetch).not.toHaveBeenCalled()
+    const { error } = await client().from("interface").update({ name: "x" }).eq("id", "1").version({ summary: "\u2713".repeat(2000) })
+    expect(error).toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 })
 
