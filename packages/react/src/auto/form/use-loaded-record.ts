@@ -46,9 +46,13 @@ export interface Loaded {
   supplied: boolean
   /** Changes when a row that was handed in holds other values; empty for a row that was read. */
   version: string
+  /** Read the record again, as a form does once the version it is saved against has been read. Does nothing for a row that was handed in or a new record. */
+  reread(): void
 }
 
 const NO_MASKED: readonly MaskedField[] = []
+
+function noop(): void {}
 
 /** The filters that name the record, or undefined for a new one. */
 function lookupOf(model: ModelDetails, { id, findBy }: RecordSource): Record<string, unknown> | undefined {
@@ -79,10 +83,10 @@ function useKeptRead(key: string, row: FormValues | undefined, maskedFields: rea
   return kept.current?.key === key ? kept.current.read : undefined
 }
 
-function statusOf(row: FormValues | undefined, query: { loading: boolean; error: SupatypeError | null }): RecordStatus {
+function statusOf(row: FormValues | undefined, query: { loading: boolean; error: SupatypeError | null }, waiting: boolean): RecordStatus {
   if (row !== undefined) return "ready"
   if (query.error !== null) return "failed"
-  return query.loading ? "loading" : "missing"
+  return query.loading || waiting ? "loading" : "missing"
 }
 
 /** The row to edit without reading it: the app's `record`, else the row a save gave back. */
@@ -101,11 +105,14 @@ export function recordKeyOf(model: ModelDetails, filter: Record<string, unknown>
 function heldRecord(model: ModelDetails, held: Held, version: string): Loaded {
   const filter = heldFilter(model, held.row)
   const key = recordKeyOf(model, filter)
-  return { mode: "edit", filter, key, row: held.row, maskedFields: held.maskedFields, status: "ready", error: null, supplied: true, version }
+  return { mode: "edit", filter, key, row: held.row, maskedFields: held.maskedFields, status: "ready", error: null, supplied: true, version, reread: noop }
 }
 
-/** The record read for `filter`, or a new record when there is none. */
-function useReadRecord(model: ModelDetails, filter: Record<string, unknown> | undefined): Loaded {
+/**
+ * The record read for `filter`, or a new record when there is none. `waiting` holds the read back,
+ * as while the version it is saved against is read first.
+ */
+function useReadRecord(model: ModelDetails, filter: Record<string, unknown> | undefined, waiting: boolean): Loaded {
   const key = JSON.stringify([model.tableName, filter ?? null])
   // Draft and published states attach here: a model that keeps drafts is read with `draft: true` and
   // saved with `publish`. Not part of this release, so the published row is read and written as it is.
@@ -114,25 +121,25 @@ function useReadRecord(model: ModelDetails, filter: Record<string, unknown> | un
     ...(filter !== undefined && { filter }),
     select,
     limit: 1,
-    enabled: filter !== undefined,
+    enabled: filter !== undefined && !waiting,
   })
   // While a read is in flight, `data` is still the answer to the last one, which may be another record.
   const first = query.loading ? undefined : query.data?.[0]
   const kept = useKeptRead(key, first, query.maskedFields)
   const row = kept?.row
-  const base = { filter, key, supplied: false, version: "" }
-  if (filter === undefined) return { ...base, mode: "create", row: undefined, maskedFields: NO_MASKED, status: "ready", error: null }
-  return { ...base, mode: "edit", row, maskedFields: kept?.maskedFields ?? NO_MASKED, status: statusOf(row, query), error: row === undefined ? query.error : null }
+  const base = { filter, key, supplied: false, version: "", reread: query.refetch }
+  if (filter === undefined) return { ...base, mode: "create", row: undefined, maskedFields: NO_MASKED, status: "ready", error: null, reread: noop }
+  return { ...base, mode: "edit", row, maskedFields: kept?.maskedFields ?? NO_MASKED, status: statusOf(row, query, waiting), error: row === undefined ? query.error : null }
 }
 
-export function useLoadedRecord(model: ModelDetails, source: RecordSource, adopted: Held | null): Loaded {
+export function useLoadedRecord(model: ModelDetails, source: RecordSource, adopted: Held | null, waiting = false): Loaded {
   if (source.record !== undefined && (source.id !== undefined || source.findBy !== undefined)) {
     throw new Error(`Give "${model.tableName}" either a record or an id or findBy to read one by, not both.`)
   }
   const held = useHeld(source, adopted)
   const heldRow = held?.row
   const version = useMemo(() => (heldRow === undefined ? "" : JSON.stringify(heldRow)), [heldRow])
-  const read = useReadRecord(model, held === undefined ? lookupOf(model, source) : undefined)
+  const read = useReadRecord(model, held === undefined ? lookupOf(model, source) : undefined, waiting)
   return held === undefined ? read : heldRecord(model, held, version)
 }
 

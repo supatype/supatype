@@ -1,24 +1,30 @@
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { AnyDatabase, SupatypeClient } from "@supatype/client"
 import type { ModelDetails } from "@supatype/common/model-details"
 import { useSupatype } from "../../context.js"
-import { keyFilter } from "./record-shape.js"
-import type { Loaded } from "./use-loaded-record.js"
+import type { RecordSource } from "./use-loaded-record.js"
 
 /** The version a form reads for the record it edits, for a save to be made against. */
 export interface CurrentVersion {
+  /** True until the version has been read, so the record is not read before it: a change between the two reads then makes the save refuse as a conflict, never overwrite. */
+  waiting: boolean
   /** The version the record is at: the label on a model that labels its versions, else the number. Undefined when it is not asked for or could not be read. */
   read(): Promise<string | number | undefined>
-  /** Read it again, as after a save made a version of its own. Stable. */
-  refresh(): void
+  /** Read the version again, then call `reread` to read the record again: the version always first. Stable per record. */
+  refresh(reread: () => void): void
 }
 
-/** The record's key as the version functions take it: one column, as text. Undefined for a new record or a composite key. */
-function recordIdOf(model: ModelDetails, loaded: Loaded): string | undefined {
-  if (loaded.mode !== "edit" || loaded.row === undefined || model.versions === undefined) return undefined
-  const filter = keyFilter(model, loaded.row)
+/**
+ * The record's key as the version functions take it, from what names the record before it is read:
+ * the `id`, or a `findBy` that holds the one key column. Undefined for a new record, a row the app
+ * handed in (read before the form was, so a version read now would be newer than it), a composite
+ * key, or a lookup by other columns.
+ */
+function recordIdOf(model: ModelDetails, source: RecordSource): string | undefined {
+  if (model.versions === undefined || source.record !== undefined) return undefined
   const [column, ...rest] = model.primaryKey
-  const value = column === undefined || rest.length > 0 ? undefined : filter?.[column]
+  if (column === undefined || rest.length > 0) return undefined
+  const value = source.id ?? source.findBy?.[column]
   return value === undefined || value === null ? undefined : String(value)
 }
 
@@ -30,23 +36,34 @@ async function readCurrent(client: SupatypeClient<AnyDatabase>, model: ModelDeta
 }
 
 /**
- * Reads the version of the record being edited when the form loads it, and again after each save.
- * A save awaits the read in flight, so it is made against the version the person saw and never one
- * the form had not yet heard of. Reads nothing when the app gave `expectedVersion` (`asked` is
- * false), for a new record, a model that keeps no versions or one with a composite key.
+ * Reads the version of the record being edited before the form reads the record, and again before
+ * each later read of it. The order is the point: a record read after its version can only be newer
+ * than the version, so a save made against that version is refused when the record moved between
+ * the reads, where the other order would overwrite the change without a word. A save awaits the
+ * read in flight. Reads nothing when the app gave `expectedVersion` (`asked` is false), for a new
+ * record, a row the app handed in, a model that keeps no versions or one found by anything but its key.
  */
-export function useCurrentVersion(model: ModelDetails, loaded: Loaded, asked: boolean): CurrentVersion {
+export function useCurrentVersion(model: ModelDetails, source: RecordSource, asked: boolean): CurrentVersion {
   const client = useSupatype<AnyDatabase>()
-  const recordId = asked ? recordIdOf(model, loaded) : undefined
+  const recordId = asked ? recordIdOf(model, source) : undefined
+  const [settledFor, setSettledFor] = useState<string | undefined>(undefined)
   const pending = useRef<Promise<string | number | undefined> | null>(null)
-  const refresh = useCallback(() => {
-    pending.current = recordId === undefined ? null : readCurrent(client, model, recordId)
+
+  useEffect(() => {
+    if (recordId === undefined) return
+    let current = true
+    const run = readCurrent(client, model, recordId)
+    pending.current = run
+    void run.then(() => { if (current) setSettledFor(recordId) })
+    return () => { current = false }
   }, [client, model, recordId])
-  useEffect(() => { refresh() }, [refresh])
-  const read = useCallback(async () => {
-    if (recordId === undefined) return undefined
-    pending.current ??= readCurrent(client, model, recordId)
-    return pending.current
+
+  const refresh = useCallback((reread: () => void) => {
+    if (recordId === undefined) return
+    const run = readCurrent(client, model, recordId)
+    pending.current = run
+    void run.then(reread)
   }, [client, model, recordId])
-  return { read, refresh }
+  const read = useCallback(async () => (recordId === undefined ? undefined : pending.current ?? undefined), [recordId])
+  return { waiting: recordId !== undefined && settledFor !== recordId, read, refresh }
 }

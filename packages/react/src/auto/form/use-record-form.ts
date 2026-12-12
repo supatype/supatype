@@ -160,7 +160,7 @@ function useSettle(setProblems: (update: (now: Problems) => Problems) => void, l
     settleChildren(result, started, sent)
     if (!result.ok || !result.sent) return
     setVersion(NO_VERSION_CHOICE)
-    started.currentVersion.refresh()
+    started.currentVersion.refresh(started.loaded.reread)
     started.typed.forget(sent.edits)
     // The stored record is read again by the read already mounted: a write through `useMutation` tells
     // every read of the table. When that read is refused the record on screen stays as it was, and the
@@ -262,7 +262,8 @@ function useProblems(key: string, typed: Typed): Pick<RecordForm, "errors" | "me
 export function useRecordForm(table: string, options: RecordFormOptions = {}): RecordForm {
   const model = useModelDetails(table)
   const [adopted, adopt] = useAdopted(options, table)
-  const loaded = useLoadedRecord(model, options, adopted)
+  const currentVersion = useCurrentVersion(model, options, options.expectedVersion === undefined)
+  const loaded = useLoadedRecord(model, options, adopted, currentVersion.waiting)
   const typed = useTypedValues(model, loaded, useSteady({ ...unsetSwitches(model), ...options.defaultValues }))
   const problems = useProblems(loaded.key, typed)
   const insert = useMutation<AnyDatabase, string, FormValues>(table, "insert").mutate
@@ -272,7 +273,6 @@ export function useRecordForm(table: string, options: RecordFormOptions = {}): R
   const [version, setVersionState] = useState<VersionChoice>(NO_VERSION_CHOICE)
   const setVersion = useCallback((choice: Partial<VersionChoice>) => { setVersionState((now) => ({ ...now, ...choice })) }, [])
   const resetVersion = useCallback((choice: VersionChoice) => { setVersionState(choice) }, [])
-  const currentVersion = useCurrentVersion(model, loaded, options.expectedVersion === undefined)
   const latest = useLatest<Snapshot>({ model, loaded, typed, options, insert, update, childRows, nested, version, currentVersion })
   const { save, handleSubmit, saving } = useSaving(latest, useSettle(problems.set, latest, adopt, resetVersion))
   const recordKey = useMemo(() => (loaded.row === undefined ? "new" : JSON.stringify(keyFilter(model, loaded.row)) ?? loaded.key), [model, loaded.row, loaded.key])

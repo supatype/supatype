@@ -81,6 +81,57 @@ describe("AutoForm: the version a save is made against", () => {
   })
 })
 
+describe("AutoForm: the version is read before the record", () => {
+  const paths = (sent: { url: URL; method: string }[]): string[] => sent.map((request) => `${request.method} ${request.url.pathname}`)
+  const isRecordRead = (entry: string): boolean => entry.startsWith("GET") && entry.endsWith("/posts")
+  const isVersionRead = (entry: string): boolean => entry.endsWith("/rpc/current_version")
+
+  it("asks for the version first, and only then for the record", async () => {
+    const current = currentVersions({ version: 4, label: "1.0.3" })
+    const { sent } = await showForm(<AutoForm model="posts" id="p1" />, { rows: [A_POST], models: testModels(LABELLED, AUTHORS), rules: [current.rule] })
+    const order = paths(sent)
+    expect(order.findIndex(isVersionRead)).toBeGreaterThanOrEqual(0)
+    expect(order.findIndex(isVersionRead)).toBeLessThan(order.findIndex(isRecordRead))
+  })
+
+  it("is refused as a conflict when the record moves on between the two reads, rather than overwriting it", async () => {
+    let label = "1.0.3"
+    const server: Answer[] = [
+      ({ url }) => (url.pathname.endsWith("/rpc/current_version") ? Response.json({ version: 4, label }) : null),
+      // Someone saves the record just as it is read: the version is 1.0.4 from here on.
+      ({ url, method }) => { if (method === "GET" && url.pathname.endsWith("/posts")) label = "1.0.4"; return null },
+    ]
+    const { container, writes } = await showForm(<AutoForm model="posts" id="p1" />, {
+      rows: [A_POST],
+      models: testModels(LABELLED, AUTHORS),
+      rules: server,
+      onWrite: (write) => (write.expected === label ? null : Response.json({ code: "version_conflict", message: "The record changed.", expected_version: write.expected, current_version: label }, { status: 409 })),
+    })
+    await type(titleBox(container), "Changed")
+    await click(submit(container))
+    expect(writes[0]?.expected).toBe("1.0.3")
+    expect(container.textContent).toContain("The record changed.")
+  })
+
+  it("reads the version again before it reads the record again after a save", async () => {
+    const current = currentVersions({ version: 4, label: "1.0.3" }, { version: 5, label: "1.0.4" })
+    const { container, sent } = await showForm(<AutoForm model="posts" id="p1" />, { rows: [A_POST], models: testModels(LABELLED, AUTHORS), rules: [current.rule] })
+    await type(titleBox(container), "Changed")
+    await click(submit(container))
+    const order = paths(sent)
+    const written = order.findIndex((entry) => entry.startsWith("PATCH"))
+    const after = order.slice(written + 1)
+    expect(after.findIndex(isVersionRead)).toBeGreaterThanOrEqual(0)
+    expect(after.findIndex(isVersionRead)).toBeLessThan(after.map(isRecordRead).lastIndexOf(true))
+  })
+
+  it("does not read the version for a record the app handed in, which was read before the form was", async () => {
+    const current = currentVersions({ version: 4, label: "1.0.3" })
+    await showForm(<AutoForm model="posts" record={A_POST} />, { models: testModels(LABELLED, AUTHORS), rules: [current.rule] })
+    expect(current.calls()).toBe(0)
+  })
+})
+
 describe("AutoForm: a field the model marks immutable", () => {
   const MODEL = testModel({
     name: "Post",
