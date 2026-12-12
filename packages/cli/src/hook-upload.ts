@@ -52,7 +52,8 @@ interface HookDir {
  * Read the hooks a schema actually names, and the functions its validators name, ready to upload
  * to a target that takes hooks as `hookFiles` says. Validators name functions in the same directory
  * as hooks, and a stack whose map names a validator it was never sent refuses every write to that
- * column.
+ * column. `scheduled` is the functions the config's timed jobs call: they are served from the same
+ * place, and a job whose function was never sent would fail on every run.
  *
  * **Named-only**, not every directory under `hooks/`: an unnamed handler would sit on the worker
  * holding the service-role key with nothing able to call it. Uploading it buys nothing and widens what
@@ -68,8 +69,9 @@ export function readHookUpload(
   hooksDir: string,
   ast: unknown,
   hookFiles: HookFiles,
+  scheduled: readonly string[] = [],
 ): HookUpload | null {
-  const names = declaredHandlerNames(ast)
+  const names = [...new Set([...declaredHandlerNames(ast), ...scheduled])].sort()
   if (names.length === 0) return null
   const root = relative(cwd, hooksDir) || hooksDir
   const handlers: HookHandlerUpload[] = []

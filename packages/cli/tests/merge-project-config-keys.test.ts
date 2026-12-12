@@ -37,6 +37,7 @@ const LOCAL: Required<SupatypeProjectConfig> = {
   realtime: { channels: "declared" },
   services: { storage: false },
   mcp: { app: { enabled: true, name: "Local" } },
+  schedules: { nightly: { function: "nightly-report", cron: "0 3 * * *" } },
 }
 
 /** Every key of the config, read off `LOCAL`, which has to set each one. */

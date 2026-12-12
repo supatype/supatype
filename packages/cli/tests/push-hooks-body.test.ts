@@ -56,9 +56,24 @@ describe("the hook deploy body", () => {
       vi.spyOn(console, "log").mockImplementation(() => undefined)
       const target = { mode, environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
       await deployHooksToTarget(cwd, projectConfig(), target, ast)
-      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {} }])
+      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {}, schedules: {} }])
     })
   }
+
+  it("carries the config's timed jobs and uploads the functions they call, though no model names them", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    mkdirSync(join(cwd, "hooks", "nightly-report"), { recursive: true })
+    writeFileSync(join(cwd, "hooks", "nightly-report", "index.ts"), "export default () => new Response(null, { status: 204 })\n")
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const target = { mode: "self-host", environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
+    const config = projectConfig({ schedules: { nightly: { function: "nightly-report", cron: "0 3 * * *" } } })
+    await deployHooksToTarget(cwd, config, target, { models: [] })
+    expect(sent.bodies).toMatchObject([{
+      handlers: [{ name: "nightly-report" }, { name: "_supatype-hooks" }],
+      schedules: { nightly: { function: "nightly-report", timeout: 10000, cron: "0 3 * * *" } },
+    }])
+  })
 })
 
 describe("an empty hook deploy", () => {
@@ -82,7 +97,7 @@ describe("an empty hook deploy", () => {
   it("is sent from a fresh clone that never deployed, clearing the target's hooks", async () => {
     const cwd = project()
     expect(await deployHooksToTarget(cwd, projectConfig(), target, { models: [] })).toBe(false)
-    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {} }])
+    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {}, schedules: {} }])
     expect(said.join("\n")).not.toMatch(/\d+ hook\(s\)/)
   })
 

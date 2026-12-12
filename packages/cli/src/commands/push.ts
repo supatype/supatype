@@ -15,6 +15,7 @@ import { rowCacheChangeNote } from "../model-cache.js"
 import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
 import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
+import { scheduleFunctionNames, validateScheduleFunctions } from "../schedules-config.js"
 import { checkServiceRoleRoutes, serviceRoleProblemLines } from "../service-role-check.js"
 import { fatalError, type FatalOptions } from "../ui/fatal.js"
 import { assertMcpToolFunctions } from "../mcp-tools.js"
@@ -764,7 +765,7 @@ export async function prepareHooksDeploy(
   }
   // Each hook is checked on its own: a failed one is kept on the target as it is (`keep`), where the
   // target deploys hook by hook; anywhere else a failed one means none is sent.
-  const upload = readHookUpload(cwd, hooksDir, ast, support.files)
+  const upload = readHookUpload(cwd, hooksDir, ast, support.files, scheduleFunctionNames(config))
   const failed = upload?.failed ?? []
   if (failed.length > 0 && !support.keep) return { kind: "failed", report: () => reportNoneSent(target, failed) }
   // One body for every target, the manifest's maps in it: a self-host stack learns the validator,
@@ -1134,5 +1135,10 @@ function assertModelHooksResolve(cwd: string, config: SupatypeProjectConfig, ast
       validatorProblems,
       { brand: { intro: "Push" } },
     )
+  }
+
+  const scheduleProblems = validateScheduleFunctions(config, dir, cwd)
+  if (scheduleProblems.length > 0) {
+    fail("A timed job in `schedules` calls a function that does not exist.", scheduleProblems, { brand: { intro: "Push" } })
   }
 }

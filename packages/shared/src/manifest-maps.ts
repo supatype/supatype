@@ -215,6 +215,30 @@ export interface ManifestMcpLimits {
 /** The `mcp_app` map: the whole entry, or empty, which removes the key (absent means off). */
 export type McpAppMap = ManifestMcpApp | Record<string, never>
 
+/**
+ * One timed job, as the manifest's `schedules` key carries it: the function to call, how long the call
+ * may take in milliseconds, and when. Exactly one of `every` (whole seconds, at least 60) and `cron`
+ * (five fields, read in UTC) is set.
+ */
+export interface ManifestSchedule {
+  function: string
+  timeout: number
+  every?: number
+  cron?: string
+}
+
+/** Job name to its schedule. Empty removes the key (absent means no timed jobs). */
+export type ScheduleMap = Record<string, ManifestSchedule>
+
+const isScheduleShape = isShape({ function: isString, timeout: isNumber, every: optional(isNumber), cron: optional(isString) })
+
+/** True for one schedule entry: its shape, and exactly one of `every` and `cron`. */
+export const isScheduleEntry: Guard<ManifestSchedule> = (value): value is ManifestSchedule =>
+  isScheduleShape(value) && (value.every === undefined) !== (value.cron === undefined)
+
+/** The `schedules` map: every entry names its function, its timeout and exactly one of `every` and `cron`. */
+export const isScheduleMap = isRecordOf(isScheduleEntry)
+
 /** The manifest's maps, keyed as the manifest keys them. */
 export interface ManifestMaps {
   hooks: HookMap
@@ -223,6 +247,8 @@ export interface ManifestMaps {
   tables: TableMap
   models: ModelMap
   mcp_app: McpAppMap
+  /** The timed jobs, by name. Empty when the config has none, which removes the key. */
+  schedules: ScheduleMap
   /**
    * The integration definitions, by name. Optional on the type so a producer that does not compile
    * them (the schema reader) need not name them; the CLI sets it from the project's definitions.
@@ -386,6 +412,7 @@ const HOOK_DEPLOY_BODY = {
   tables: optional(isUnknown),
   models: optional(isUnknown),
   mcp_app: optional(isUnknown),
+  schedules: optional(isUnknown),
   integrations: optional(isUnknown),
   sources: optional(isUnknown),
   erasure: optional(isUnknown),
@@ -396,12 +423,12 @@ const HOOK_DEPLOY_BODY = {
  * `POST /projects/:ref/hooks/deploy`: `handlers`, each a name and its flattened source, the adapter
  * among them as {@link ADAPTER_NAME}, and for a hook of more than one file sent to a target that
  * takes them, `files`: every file of its directory by `/` path, as written; `map`, the hook map;
- * `validators`, `cache`, `tables`, `models`, `mcp_app`, `integrations`, `sources` and `erasure`, the
- * manifest's other maps; and `keep`, the hooks the sender
+ * `validators`, `cache`, `tables`, `models`, `mcp_app`, `schedules`, `integrations`, `sources` and
+ * `erasure`, the manifest's other maps; and `keep`, the hooks the sender
  * could not deploy (they failed its checks), whose code on the target stays exactly as it is. The
- * maps are checked with {@link isHookMap}, {@link isCacheMap}, {@link isTableMap} and {@link isModelMap} by the reader,
- * which says which is wrong; the last three with `isIntegrationMap`, `isSourceMap` and `isErasureMap`
- * from `@supatype/types`.
+ * maps are checked with {@link isHookMap}, {@link isCacheMap}, {@link isTableMap}, {@link isModelMap} and
+ * {@link isScheduleMap} by the reader, which says which is wrong; the last three with
+ * `isIntegrationMap`, `isSourceMap` and `isErasureMap` from `@supatype/types`.
  *
  * Each hook passes or fails on its own: a hook that fails keeps its last good version where it has
  * one, and a new one leaves the tables that map it refusing writes until it deploys. A write never

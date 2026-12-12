@@ -7,7 +7,7 @@
  * it sends Cloud (`HookDeployBody`, @supatype/shared): `handlers`, each a name and its flattened
  * source, the generated adapter among them as `_supatype-hooks`; `map`, the hook map; and the
  * manifest's other maps, `validators` (the functions a field's validator names travel with the
- * handlers), `cache`, `tables` (each hooked table's after-hook columns and key), `models` (a summary of each model) and `mcp_app` (what the app MCP exposes).
+ * handlers), `cache`, `tables` (each hooked table's after-hook columns and key), `models` (a summary of each model), `mcp_app` (what the app MCP exposes) and `schedules` (the timed jobs, whose functions travel with the handlers).
  *
  * The stack's worker serves hooks from the project's hooks directory (SUPATYPE_HOOKS_ROOT), and the
  * server reads which hook or validator runs around a write, and what may be cached, from the
@@ -32,6 +32,7 @@ import {
   isHookMap,
   isMcpAppMap,
   isModelMap,
+  isScheduleMap,
   isTableMap,
   parseJsonObject,
   unflattenHookSource,
@@ -40,6 +41,7 @@ import {
   type HookMap,
   type McpAppMap,
   type ModelMap,
+  type ScheduleMap,
   type TableMap,
 } from "@supatype/shared"
 import { badRequest, bodyOf, HttpError, route } from "../http.js"
@@ -71,13 +73,14 @@ function checkedHookMap(map: unknown, key: "map" | "validators"): HookMap {
 }
 
 /** The body's maps, each checked; a map not sent is undefined and left as the manifest has it. */
-function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" | "tables" | "models" | "mcp_app">): {
+function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" | "tables" | "models" | "mcp_app" | "schedules">): {
   hooks: HookMap
   validators: HookMap | undefined
   cache: CacheMap | undefined
   tables: TableMap | undefined
   models: ModelMap | undefined
   mcp_app: McpAppMap | undefined
+  schedules: ScheduleMap | undefined
 } {
   const hooks = checkedHookMap(body.map ?? {}, "map")
   const validators = body.validators === undefined ? undefined : checkedHookMap(body.validators, "validators")
@@ -91,7 +94,16 @@ function checkedMaps(body: Pick<HookDeployBody, "map" | "validators" | "cache" |
   if (body.mcp_app !== undefined && !isMcpAppMap(body.mcp_app)) {
     throw badRequest("mcp_app must be empty (off) or the app MCP's entry: enabled, dynamic_registration, disabled_operations and models")
   }
-  return { hooks, validators, cache: body.cache, tables: body.tables, models: body.models, mcp_app: body.mcp_app }
+  if (body.schedules !== undefined && !isScheduleMap(body.schedules)) {
+    throw badRequest("schedules must be job name to its function, timeout and exactly one of every (seconds) and cron")
+  }
+  return { hooks, validators, cache: body.cache, tables: body.tables, models: body.models, mcp_app: body.mcp_app, schedules: body.schedules }
+}
+
+/** The functions the timed jobs call that were not uploaded, so a job never names a missing handler. */
+function unresolvedSchedules(names: ReadonlySet<string>, schedules: ScheduleMap | undefined): string[] {
+  const called = Object.values(schedules ?? {}).map((entry) => entry.function)
+  return [...new Set(called.filter((name) => !names.has(name)))].sort()
 }
 
 /** The functions the maps call that were not uploaded, so a map never names a missing handler. */
@@ -254,7 +266,7 @@ export function registerHookRoutes(routes: Array<{ method: string; pattern: RegE
     const maps = checkedMaps(body)
     // A map may name a hook kept or refused: its tables then run the previous version, or refuse writes.
     const known = new Set([...plan.writes.map((write) => write.name), ...plan.refused.map((r) => r.name), ...plan.keep])
-    const missing = unresolved(known, [maps.hooks, maps.validators])
+    const missing = [...unresolved(known, [maps.hooks, maps.validators]), ...unresolvedSchedules(known, maps.schedules)]
     if (missing.length > 0) throw badRequest(`The maps name functions that were not uploaded: ${missing.join(", ")}`)
     const manifest = readManifest()
     const changed = applyManifestMaps(manifest, maps)

@@ -18,6 +18,7 @@ import { objectAt } from "@supatype/schema-extract/ast-read"
 import { validateBuildPublicEnv } from "./build-public-env.js"
 import { validatePlatformSettings, type ServicesConfig, type StorageS3Config } from "./platform-settings.js"
 import { validateMcpApp, type McpConfig } from "./mcp-app-config.js"
+import { validateSchedules, type SchedulesConfig } from "./schedules-config.js"
 import { warn } from "./ui/messages.js"
 
 // ---------------------------------------------------------------------------
@@ -604,6 +605,14 @@ export interface SupatypeProjectConfig {
    * true. The models it exposes are chosen in the schema, each with an `mcp` block.
    */
   mcp?: McpConfig
+  /**
+   * Timed jobs: `schedules: { nightly: { function: "nightly-report", cron: "0 3 * * *" } }`. The
+   * server keeps the clock and calls the function (a directory under the hooks folder) each time a
+   * job is due. A job is `every: "15m"` (whole seconds, at least a minute) or a five-field `cron`
+   * read in UTC, with an optional `timeout` in milliseconds. A run missed while the server was down
+   * is not made up, and a run is skipped while the previous one of the same job is still going.
+   */
+  schedules?: SchedulesConfig
 }
 
 // ---------------------------------------------------------------------------
@@ -704,6 +713,7 @@ const MERGE_RULES: { [K in ConfigKey]: MergeFn } = {
   realtime: shallow,
   services: shallow,
   mcp: nested("app"),
+  schedules: shallow,
 }
 
 /**
@@ -779,6 +789,7 @@ export function validateProjectConfig(raw: unknown, filename: string): SupatypeP
   validateRealtime(cfg, filename)
   validatePlatformSettings(cfg, filename)
   validateMcpApp(cfg, filename)
+  validateSchedules(cfg, filename)
   warnUnknownServerKeys(cfg)
 
   if (!isProjectConfig(cfg)) throw new Error(`${filename}: not a project config`)

@@ -13,6 +13,7 @@ import { loadConfig } from "./config.js"
 import { hooksPathFromProject, projectRootFromConfig, schemaPathFromProject } from "./project-config.js"
 import { changedHookNames, isHookSources, type SourceBundle } from "./hook-sources.js"
 import { readHookUpload } from "./hook-upload.js"
+import { scheduleFunctionNames } from "./schedules-config.js"
 
 /** `GET /projects/:ref/schema/last-push`: where the environment's last schema push came from. */
 export interface LastPush {
@@ -77,9 +78,10 @@ async function deployedHooks(ask: AskProject): Promise<SourceBundle[]> {
 
 /** The handlers this checkout's push would deploy, as the target takes them. */
 async function localHooks(cwd: string, target: DeployTarget, ast: unknown): Promise<SourceBundle[]> {
-  const hooksDir = hooksPathFromProject(loadConfig(cwd), cwd)
+  const config = loadConfig(cwd)
+  const hooksDir = hooksPathFromProject(config, cwd)
   const support = await targetHookSupport(target)
-  return readHookUpload(cwd, hooksDir, ast, support.files)?.handlers ?? []
+  return readHookUpload(cwd, hooksDir, ast, support.files, scheduleFunctionNames(config))?.handlers ?? []
 }
 
 /** Why the push must stop over hook code, or undefined. A comparison that cannot be made stops it too, since it cannot be shown safe. */

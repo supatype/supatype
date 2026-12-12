@@ -477,6 +477,32 @@ describe("hooks deploy route", () => {
     assert.deepEqual(tree(tmp), before)
   })
 
+  const SCHEDULES = { tidy: { function: "tag-note", timeout: 10000, cron: "0 3 * * *" }, poll: { function: "tag-note", timeout: 5000, every: 900 } }
+
+  test("writes the timed jobs, and an empty map removes them", async () => {
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: SCHEDULES })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["schedules"], SCHEDULES)
+    const off = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: {} })
+    assert.equal(off.status, 200, JSON.stringify(off.json))
+    assert.equal("schedules" in manifest(projectDir), false)
+  })
+
+  test("refuses a job with both every and cron, and writes nothing", async () => {
+    const before = tree(tmp)
+    const both = { tidy: { function: "tag-note", timeout: 10000, every: 900, cron: "0 3 * * *" } }
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: both })
+    assert.equal(res.status, 400, JSON.stringify(res.json))
+    assert.match(JSON.stringify(res.json), /exactly one of every/)
+    assert.deepEqual(tree(tmp), before)
+  })
+
+  test("refuses a job that calls a function that was not uploaded", async () => {
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: { tidy: { function: "ghost", timeout: 10000, every: 900 } } })
+    assert.equal(res.status, 400)
+    assert.match(JSON.stringify(res.json), /ghost/)
+  })
+
   test("refuses a cache map whose settings are not the manifest's", async () => {
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [], map: {}, cache: { note: { maxTtl: "60" } } })
     assert.equal(res.status, 400)

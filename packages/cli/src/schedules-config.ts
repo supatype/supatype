@@ -1,0 +1,98 @@
+/**
+ * `schedules` in `supatype.config.ts`: timed jobs the server runs by calling a function. The settings
+ * and their types are in @supatype/schema-extract, which writes the manifest from them; the checks
+ * are here. A job is `{ function, timeout?, every }` or `{ function, timeout?, cron }`.
+ *
+ * Two kinds of check: the shape of each job when the config is read (`validateSchedules`), and that
+ * each job's function exists, which needs the project's hooks folder (`validateScheduleFunctions`).
+ */
+import { existsSync } from "node:fs"
+import { join, relative } from "node:path"
+import { isJsonObject } from "@supatype/shared"
+import { cronProblem } from "@supatype/schema-extract/cron-expression"
+import {
+  everySeconds,
+  MAX_SCHEDULE_EVERY_SECONDS,
+  MIN_SCHEDULE_EVERY_SECONDS,
+  scheduleFunctionNames,
+  type ScheduleConfigInput,
+} from "@supatype/schema-extract/schedules-manifest"
+
+export {
+  manifestSchedules,
+  scheduleFunctionNames,
+  type ScheduleConfigEntry,
+  type SchedulesConfig,
+} from "@supatype/schema-extract/schedules-manifest"
+
+const SETTINGS = ["function", "timeout", "every", "cron"] as const
+const JOB_NAME = /^[a-z][a-z0-9_-]{0,63}$/
+
+function describe(name: string, filename: string): string {
+  return `${filename}: schedules.${name}`
+}
+
+function checkInterval(name: string, every: unknown, filename: string): void {
+  const seconds = everySeconds(every)
+  if (seconds === undefined) {
+    throw new Error(`${describe(name, filename)}.every must be a whole duration such as "90s", "15m", "6h" or "1d", got ${JSON.stringify(every)}`)
+  }
+  if (seconds < MIN_SCHEDULE_EVERY_SECONDS) {
+    throw new Error(`${describe(name, filename)}.every must be at least ${MIN_SCHEDULE_EVERY_SECONDS} seconds ("1m"), got ${JSON.stringify(every)}`)
+  }
+  if (seconds > MAX_SCHEDULE_EVERY_SECONDS) {
+    throw new Error(`${describe(name, filename)}.every must be at most ${MAX_SCHEDULE_EVERY_SECONDS} seconds (366 days), got ${JSON.stringify(every)}`)
+  }
+}
+
+function checkCron(name: string, cron: unknown, filename: string): void {
+  if (typeof cron !== "string") throw new Error(`${describe(name, filename)}.cron must be a string, got ${JSON.stringify(cron)}`)
+  const problem = cronProblem(cron)
+  if (problem !== undefined) throw new Error(`${describe(name, filename)}.cron ${JSON.stringify(cron)}: ${problem}`)
+}
+
+function checkJob(name: string, job: Record<string, unknown>, filename: string): void {
+  if (!JOB_NAME.test(name)) {
+    throw new Error(`${filename}: schedules.${name} is not a job name: lowercase letters, digits, "-" and "_", starting with a letter`)
+  }
+  for (const key of Object.keys(job)) {
+    if (!(SETTINGS as readonly string[]).includes(key)) {
+      throw new Error(`${describe(name, filename)}.${key} is not a setting (${SETTINGS.join(", ")})`)
+    }
+  }
+  if (typeof job["function"] !== "string" || job["function"].trim() === "") {
+    throw new Error(`${describe(name, filename)}.function must name a function (a directory under the hooks folder)`)
+  }
+  const timeout = job["timeout"]
+  if (timeout !== undefined && (typeof timeout !== "number" || !Number.isInteger(timeout) || timeout < 1)) {
+    throw new Error(`${describe(name, filename)}.timeout must be a whole number of milliseconds of at least 1, got ${JSON.stringify(timeout)}`)
+  }
+  if ((job["every"] === undefined) === (job["cron"] === undefined)) {
+    throw new Error(`${describe(name, filename)} needs exactly one of every and cron`)
+  }
+  if (job["every"] !== undefined) checkInterval(name, job["every"], filename)
+  else checkCron(name, job["cron"], filename)
+}
+
+/** The shape checks for `schedules`, refused when the config is read. */
+export function validateSchedules(cfg: Readonly<Record<string, unknown>>, filename: string): void {
+  const schedules = cfg["schedules"]
+  if (schedules === undefined) return
+  if (!isJsonObject(schedules)) throw new Error(`${filename}: schedules must be an object of job name to { function, every } or { function, cron }`)
+  for (const [name, job] of Object.entries(schedules)) {
+    if (!isJsonObject(job)) throw new Error(`${describe(name, filename)} must be an object, as in { function: "nightly", cron: "0 3 * * *" }`)
+    checkJob(name, job, filename)
+  }
+}
+
+/**
+ * Lines naming each job whose function has no `<hooks folder>/<function>/index.ts`, empty when every
+ * one resolves. Returned rather than thrown so push decides how to stop, as it does for hooks.
+ */
+export function validateScheduleFunctions(config: ScheduleConfigInput, hooksDir: string, cwd: string): string[] {
+  const where = relative(cwd, hooksDir) || hooksDir
+  const missing = new Set(scheduleFunctionNames(config).filter((name) => !existsSync(join(hooksDir, name, "index.ts"))))
+  return Object.entries(config.schedules ?? {})
+    .filter(([, job]) => missing.has(job.function))
+    .map(([name, job]) => `  schedules.${name} → "${job.function}" (no ${where}/${job.function}/index.ts)`)
+}
