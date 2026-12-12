@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { runSchemaPush } from "../src/commands/dev.js"
 import { assertRealtimeSupportsSchema, REALTIME_MIN_FOR_CHANNELS } from "../src/engine-floor.js"
 import { errorMessage } from "../src/error-message.js"
-import type { ExtractedChannelAst, ExtractedSchemaAstV2 } from "../src/schema-ast-v2.js"
+import type { ExtractedChannelAst, ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { projectConfig } from "./support/project-config.js"
 
 /**

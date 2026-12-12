@@ -102,13 +102,16 @@ export function rewriteWorkspaceDependencies(text: string, version: string): str
   return `${JSON.stringify(pkg, null, 2)}\n`
 }
 
+/** A release archive holds the whole repository, so it may unpack to far more than a schema snapshot may. */
+const RELEASE_ARCHIVE_MAX_BYTES = 512 * 1024 * 1024
+
 /** Download the release, write `examples/<example>/` into `dir`, and say how many files and whether it has a README. */
 export async function initFromExample(options: InitFromExampleOptions): Promise<{ files: number; hasReadme: boolean }> {
   const { dir, example, version } = options
   if (existsSync(dir) && readdirSync(dir).length > 0) {
     throw new Error(`${dir} already exists and is not empty. Choose a new directory for the example.`)
   }
-  const files = selectExample(readTarGz(await options.download(exampleTarballUrl(version))), example)
+  const files = selectExample(readTarGz(await options.download(exampleTarballUrl(version)), RELEASE_ARCHIVE_MAX_BYTES), example)
   for (const file of files) {
     const target = exampleTarget(dir, file.path)
     mkdirSync(dirname(target), { recursive: true })

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import {
   DEFAULT_VERSIONS_KEPT,
   modelsWithVersionsAndFieldRules,

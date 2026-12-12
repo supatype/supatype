@@ -8,7 +8,7 @@ import {
 } from "node:fs"
 import { join, resolve, relative } from "node:path"
 import { gzipSync } from "node:zlib"
-import { collectSchemaSourcePaths, type SchemaSourceGraph } from "./type-extractor.js"
+import { collectSchemaSourcePaths, type SchemaSourceGraph } from "@supatype/schema-extract/type-extractor"
 import { loadConfig } from "./config.js"
 import { projectRootFromConfig, schemaPathFromProject } from "./project-config.js"
 import { projectAuthor } from "./push-audit.js"
@@ -106,7 +106,7 @@ export function packSchemaSources(graph: SchemaSourceGraph): Buffer {
  * or that does not land inside the project (the root itself included: a file cannot be written there).
  * Every file in it is one restore writes, so one bad name stops it before anything is written.
  */
-function schemaSourceFiles(entries: readonly TarEntry[], projectRoot: string): Map<string, Buffer> {
+export function schemaSourceFiles(entries: readonly TarEntry[], projectRoot: string): Map<string, Buffer> {
   const root = resolve(projectRoot)
   const out = new Map<string, Buffer>()
   for (const entry of entries) {

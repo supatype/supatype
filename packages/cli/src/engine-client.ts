@@ -15,8 +15,9 @@ import { spawnComposeEngine, type ComposeEngineTarget } from "./compose-engine-r
 import { ENGINE_SERVICE } from "./compose-engine-service.js"
 import { errorMessage, spawnFailureText } from "./error-message.js"
 import type { Capabilities } from "./engine-ownership-gate.js"
+import type { RenameCandidate } from "@supatype/schema-extract/rename-journal"
 import { hasProjectConfig, loadConfig } from "./config.js"
-import type { RealtimeChannelMode } from "./schema-ast-v2.js"
+import type { RealtimeChannelMode } from "@supatype/schema-extract/schema-ast-v2"
 import { cachedBinaryPath, currentPlatform, newestCachedVersion } from "./binary-cache.js"
 import { ensureBinary } from "./ensure-binary.js"
 import { findJsonLine } from "./engine-json-line.js"
@@ -166,18 +167,6 @@ export interface RoleAccess {
   link?: boolean
   /** What a link denies every API role because the engine could not derive it, and why. */
   denied?: { verbs: string[]; reason: string }
-}
-
-/**
- * A dropped table or column and an added one the engine offers as a possible rename. Renames are
- * declared in the schema, never guessed, so this is only ever asked about.
- */
-export interface RenameCandidate {
-  kind: "column" | "table"
-  /** The table, for a column; the old table, for a table. */
-  table: string
-  from: string
-  to: string
 }
 
 export interface IntrospectResult {
@@ -737,3 +726,5 @@ export function endpointToArgs(
       return [endpoint.replace(/^\//, ""), "--input", reqFile]
   }
 }
+
+export type { RenameCandidate }

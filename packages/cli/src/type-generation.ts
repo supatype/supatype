@@ -15,7 +15,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
-import { generateClientAugmentation } from "./augmentation-generator.js"
+import { generateClientAugmentation } from "@supatype/schema-extract/augmentation-generator"
 import type { ComposeEngine } from "./engine-client.js"
 import { engineRequestIn } from "./stack-engine.js"
 import { isGenerateAnswer } from "./engine-answers.js"

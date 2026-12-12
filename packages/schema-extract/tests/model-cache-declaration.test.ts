@@ -134,7 +134,7 @@ export type Post = Model<{ id: UUID; title: Slug }, {
 
   it("is allowed on a rule that varies by row and by time but not by caller", () => {
     // Refusing this would remove the case public caching exists to serve, so it is asserted from
-    // the permitting side too — a classifier stuck on "identity-dependent" would pass every test
+    // the permitting side too, so a classifier stuck on "identity-dependent" would pass every test
     // above and fail this one.
     const ast = extract(`
 export type Post = Model<{ id: UUID; published_at: Optional<DateTime>; title: Slug }, {
@@ -223,7 +223,7 @@ export type Post = Model<{
 
   it("accepts the bounds themselves", () => {
     expect(withTtl("86400")).not.toThrow()
-    // Zero is the absence of a declared cap, not a cap of zero — both ends read it that way.
+    // Zero is the absence of a declared cap, not a cap of zero: both ends read it that way.
     expect(withTtl("0")).not.toThrow()
   })
 })

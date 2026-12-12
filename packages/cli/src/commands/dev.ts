@@ -27,7 +27,7 @@ import { hasEnvValue, readDotEnvFiles } from "../env-file.js"
 import { retireCliMailerAutoconfirm } from "../mailer-autoconfirm.js"
 import { requireUrlSafeComposePasswords } from "../url-safe-passwords.js"
 import { loadConfig, PROJECT_CONFIG_FILES } from "../config.js"
-import type { ExtractedSchemaAstV2, FieldAstV2, ModelAstV2 } from "../schema-ast-v2.js"
+import type { ExtractedSchemaAstV2, FieldAstV2, ModelAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import {
   bucketSpecsFromAst,
   isParsedBuckets,

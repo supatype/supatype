@@ -7,7 +7,7 @@ import ts from "typescript"
 import { afterEach, describe, expect, it } from "vitest"
 import { isShape } from "@supatype/shared"
 import { generateHooksModule } from "../src/hooks-generator.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { expectShape } from "./support/json.js"
 
 type HookFactory = (h: (ctx: Record<string, unknown>) => unknown) => (req: Request, fn?: unknown) => Promise<Response>

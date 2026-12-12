@@ -1,0 +1,45 @@
+{
+  "name": "@supatype/schema-extract",
+  "version": "0.7.0",
+  "license": "Apache-2.0",
+  "description": "Reads a Supatype schema from TypeScript types: the extractor the CLI and Supatype Cloud share",
+  "engines": {
+    "node": ">=18"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "supatype-schema-compile": "./bin/supatype-schema-compile.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "node ../../scripts/typescript-libs.mjs generate && tsc --project tsconfig.json",
+    "typecheck": "tsc --project tests/tsconfig.json --noEmit",
+    "test": "vitest run --maxWorkers=50%",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@supatype/shared": "workspace:*",
+    "@supatype/types": "workspace:*",
+    "typescript": "^5"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "vitest": "^4.0.18"
+  }
+}

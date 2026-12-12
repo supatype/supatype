@@ -12,7 +12,7 @@ import {
   type DeclareDeps,
   type LiveColumn,
 } from "../src/adopt-columns.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 /** Adopting a column declares it: the field goes into the model whose table it is, or is printed. */
 

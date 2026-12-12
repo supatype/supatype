@@ -99,7 +99,34 @@ export function extractSchemaAstFromTypes(
     throw new Error(`Schema file not found: ${absPath}`)
   }
 
-  const sourceFiles = loadSchemaSourceFiles(absPath)
+  return extractSchemaAstFromSources(loadSchemaSourceFiles(absPath), { projectRoot: resolve(cwd) })
+}
+
+/** Where the extractor reads from when the schema is not on disk: Cloud's compile holds the files in memory. */
+export interface SourceReader {
+  exists(absolutePath: string): boolean
+  read(absolutePath: string): string
+}
+
+/** What the extractor needs of the project besides the parsed source files. */
+export interface ExtractContext {
+  projectRoot: string
+  /** Reads a project file a `McpTool` names (`sqlFile`); undefined means the disk. */
+  readFile?: (absolutePath: string) => string | undefined
+}
+
+/** Parse every file of the schema graph the entry reaches, reading through `reader`. */
+export function loadSourceFilesFrom(entryPath: string, reader: SourceReader): ts.SourceFile[] {
+  return walkSources(entryPath, reader).map((abs) =>
+    ts.createSourceFile(abs, reader.read(abs), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS),
+  )
+}
+
+/** The AST of already parsed schema source files. The disk entry point and Cloud's compile both end here. */
+export function extractSchemaAstFromSources(
+  sourceFiles: ts.SourceFile[],
+  context: ExtractContext,
+): ExtractedSchemaAstV2 | null {
   const resolveCtx = createResolveContext(sourceFiles)
   const bucketAliases = new Map<string, string>()
   const bucketsById = new Map<string, ExtractedStorageBucketAst>()
@@ -217,7 +244,7 @@ export function extractSchemaAstFromTypes(
   assertMcpChildrenAreServable({ models })
   const mcpTools = buildMcpTools(
     sourceFiles.flatMap((sourceFile) => collectMcpTools(sourceFile, resolveCtx)),
-    { projectRoot: resolve(cwd), taken: generatedToolNames({ models }) },
+    { projectRoot: context.projectRoot, taken: generatedToolNames({ models }), ...(context.readFile !== undefined && { readFile: context.readFile }) },
   )
 
   const storageBuckets =
@@ -349,6 +376,15 @@ export function collectSchemaSourcePaths(entryAbsPath: string, projectRoot: stri
 
 /** Every schema source file the entry reaches through relative imports, entry first. */
 export function walkSchemaSourceAbsPaths(entryPath: string): string[] {
+  return walkSources(entryPath, DISK_READER)
+}
+
+const DISK_READER: SourceReader = {
+  exists: (path) => existsSync(path),
+  read: (path) => readFileSync(path, "utf8"),
+}
+
+function walkSources(entryPath: string, reader: SourceReader): string[] {
   const visited = new Set<string>()
   const paths: string[] = []
   const queue: string[] = [entryPath]
@@ -358,10 +394,10 @@ export function walkSchemaSourceAbsPaths(entryPath: string): string[] {
     if (!currentPath) continue
     if (visited.has(currentPath)) continue
     visited.add(currentPath)
-    if (!existsSync(currentPath)) continue
+    if (!reader.exists(currentPath)) continue
     paths.push(currentPath)
 
-    const sourceText = readFileSync(currentPath, "utf8")
+    const sourceText = reader.read(currentPath)
     const sourceFile = ts.createSourceFile(currentPath, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
     const baseDir = dirname(currentPath)
     for (const stmt of sourceFile.statements) {
@@ -376,7 +412,7 @@ export function walkSchemaSourceAbsPaths(entryPath: string): string[] {
         continue
       }
       if (!specifier.startsWith(".")) continue
-      const nextPath = resolveTypeModulePath(baseDir, specifier)
+      const nextPath = resolveTypeModulePath(baseDir, specifier, reader)
       if (!nextPath) continue
       if (!visited.has(nextPath)) queue.push(nextPath)
     }
@@ -386,13 +422,10 @@ export function walkSchemaSourceAbsPaths(entryPath: string): string[] {
 }
 
 function loadSchemaSourceFiles(entryPath: string): ts.SourceFile[] {
-  return walkSchemaSourceAbsPaths(entryPath).map((abs) => {
-    const sourceText = readFileSync(abs, "utf8")
-    return ts.createSourceFile(abs, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-  })
+  return loadSourceFilesFrom(entryPath, DISK_READER)
 }
 
-function resolveTypeModulePath(fromDir: string, specifier: string): string | null {
+export function resolveTypeModulePath(fromDir: string, specifier: string, reader: SourceReader): string | null {
   const basePath = isAbsolute(specifier) ? specifier : resolve(fromDir, specifier)
   const candidates = specifier.endsWith(".js")
     ? [
@@ -412,7 +445,7 @@ function resolveTypeModulePath(fromDir: string, specifier: string): string | nul
       ]
 
   for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate
+    if (reader.exists(candidate)) return candidate
   }
   return null
 }

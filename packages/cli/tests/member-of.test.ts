@@ -3,8 +3,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { errorMessage } from "../src/error-message.js"
-import type { ModelAstV2 } from "../src/schema-ast-v2.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import type { ModelAstV2 } from "@supatype/schema-extract/schema-ast-v2"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 const dirs: string[] = []
 

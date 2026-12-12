@@ -1,8 +1,8 @@
 /** Restore system relation targets (e.g. supatype:user) in engine-generated admin config. */
 
 import { isJsonObject, keptName } from "@supatype/shared"
-import { astModels, objectAt } from "./ast-read.js"
-import { resolveTableName } from "./augmentation-generator.js"
+import { astModels, objectAt } from "@supatype/schema-extract/ast-read"
+import { resolveTableName } from "@supatype/schema-extract/augmentation-generator"
 
 /** The key column a relation field is stored in, as Postgres keeps it. */
 function fieldNameToForeignKey(fieldName: string): string {

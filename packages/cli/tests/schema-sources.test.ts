@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync
 import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { gzipSync } from "node:zlib"
-import { collectSchemaSourcePaths } from "../src/type-extractor.js"
+import { collectSchemaSourcePaths } from "@supatype/schema-extract/type-extractor"
 import {
   packSchemaSources,
   buildSchemaSourcesPayload,

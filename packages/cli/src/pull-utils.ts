@@ -2,7 +2,7 @@
  * Utilities for `pull` and `introspect`, map engine DatabaseState to Model<> scaffold.
  */
 
-import { toSnakeCase } from "./augmentation-relationships.js"
+import { toSnakeCase } from "@supatype/schema-extract/augmentation-relationships"
 
 export interface DbColumnState {
   name: string

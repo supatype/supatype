@@ -9,9 +9,9 @@ import {
   validateProjectConfig,
   type SupatypeProjectConfig,
 } from "./project-config.js"
-import { extractSchemaAstFromTypes } from "./type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { readRenameJournal, withRenameJournal } from "./rename-journal.js"
-import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { uniqueFileToken } from "./unique-file-token.js"
 import { envReference, type EnvReference } from "./auth-providers.js"
 import { applyProjectNameOverride } from "./project-name-override.js"

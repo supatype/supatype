@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { validateProjectConfig } from "../src/project-config.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 /**
  * Q1 and Q3: a schema name is written unquoted in places (the masking labels, `PGRST_DB_SCHEMA`),

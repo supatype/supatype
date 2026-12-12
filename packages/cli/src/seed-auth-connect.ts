@@ -10,9 +10,9 @@
 
 import { isJsonObject } from "@supatype/shared"
 import type { SeedData, SeedIr, SeedOperation, SeedValue } from "./seed.js"
-import type { ModelAstV2 } from "./schema-ast-v2.js"
-import { foreignKeyColumn } from "./augmentation-relationships.js"
-import type { ExtractedSchemaAst } from "./type-extractor.js"
+import type { ModelAstV2 } from "@supatype/schema-extract/schema-ast-v2"
+import { foreignKeyColumn } from "@supatype/schema-extract/augmentation-relationships"
+import type { ExtractedSchemaAst } from "@supatype/schema-extract/type-extractor"
 
 type Models = ReadonlyMap<string, ModelAstV2>
 

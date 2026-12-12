@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ProjectLink } from "../src/link.js"
 import type { DeployTarget } from "../src/resolve-target.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { projectConfig } from "./support/project-config.js"
 import { writeFileSync } from "node:fs"
 

@@ -3,10 +3,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { ManifestMcpModel } from "@supatype/shared"
 import { afterEach, describe, expect, it } from "vitest"
-import { manifestMcpApp } from "../src/mcp-app-manifest.js"
+import { manifestMcpApp } from "@supatype/schema-extract/mcp-app-manifest"
 import { validateProjectConfig, type SupatypeProjectConfig } from "../src/project-config.js"
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 // `mcp.children` lets an agent write a parent and its children in one call (phase 4, spec 3 and 3.1).
 // Push refuses what the server could not honour, naming the model, the relation and the fix.

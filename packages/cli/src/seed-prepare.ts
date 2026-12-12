@@ -14,7 +14,7 @@ import { projectRootFromConfig } from "./project-config.js"
 import { connectAuthUsersByKey } from "./seed-auth-connect.js"
 import { collectSeed } from "./seed-runner.js"
 import { seedBuilderPathWithDefaults } from "./type-generation.js"
-import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import type { SeedConfig, SeedIr } from "./seed.js"
 import { error, info, warn } from "./ui/messages.js"
 

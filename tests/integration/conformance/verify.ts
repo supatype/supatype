@@ -16,7 +16,7 @@
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import type { FieldKind } from "../../../packages/cli/src/schema-ast-v2.js"
+import type { FieldKind } from "../../../packages/schema-extract/src/schema-ast-v2.js"
 import {
   compositeKinds,
   deferredKinds,

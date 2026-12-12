@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Command } from "commander"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { ExtractedSchemaAstV2 } from "../src/schema-ast-v2.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { projectConfig } from "./support/project-config.js"
 
 /**

@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib"
 import { describe, expect, it } from "vitest"
 import { isSafeEntryName, readTarGz } from "../src/tar-reader.js"
 import { fixtureTarball, plainTarball } from "./support/tar-fixture.js"
@@ -8,6 +9,20 @@ import { fixtureTarball, plainTarball } from "./support/tar-fixture.js"
  * `C:` a drive, so a name only checked for POSIX `../` could still land outside wherever it is
  * written. One such name does not spoil the archive: the consumer decides whether it is one it uses.
  */
+
+describe("readTarGz() size limit", () => {
+  it("refuses an archive that inflates to more than 32 MiB, saying so", () => {
+    const bomb = gzipSync(Buffer.alloc(33 * 1024 * 1024))
+    expect(bomb.length).toBeLessThan(1024 * 1024)
+    expect(() => readTarGz(bomb)).toThrow(/larger than 32 MiB/)
+  })
+
+  it("takes a limit from the caller", () => {
+    const tarball = plainTarball([{ path: "a.txt", content: "x".repeat(4096) }])
+    expect(() => readTarGz(tarball, 2048)).toThrow(/larger than/)
+    expect(readTarGz(tarball, 1024 * 1024)).toHaveLength(1)
+  })
+})
 
 describe("readTarGz()", () => {
   it("reads ordinary names and a pax long path", () => {

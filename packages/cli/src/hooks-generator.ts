@@ -8,9 +8,9 @@
  * The `hook()` adapter is why the functions worker needs no change at all: it wraps a typed handler
  * into the `(req: Request) => Response` contract the worker already discovers and serves.
  */
-import { isNonEmptyObject, objectAt } from "./ast-read.js"
-import { fieldsWithCallerDefaults } from "./owner-default.js"
-import { columnFieldsOf } from "./engine-columns.js"
+import { isNonEmptyObject, objectAt } from "@supatype/schema-extract/ast-read"
+import { fieldsWithCallerDefaults } from "@supatype/schema-extract/owner-default"
+import { columnFieldsOf } from "@supatype/schema-extract/engine-columns"
 import { FUNCTION_CONTEXT_INTERFACE } from "./functions-deno-types.js"
 import {
   astModelsOf,
@@ -19,8 +19,8 @@ import {
   generateUpdateType,
   resolveTableName,
   type AstModel,
-} from "./augmentation-generator.js"
-import { hiddenColumns, modelHookColumns, type AfterHookEvent, type HookTableColumns } from "./hook-columns.js"
+} from "@supatype/schema-extract/augmentation-generator"
+import { hiddenColumns, modelHookColumns, type AfterHookEvent, type HookTableColumns } from "@supatype/schema-extract/hook-columns"
 
 interface HookedModel {
   table: string

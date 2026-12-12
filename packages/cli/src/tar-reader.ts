@@ -24,15 +24,24 @@ export interface TarEntry {
 
 const BLOCK = 512
 
-/** Every file and directory in `gz`, unsafe names included; links and other special entries are left out. */
-export function readTarGz(gz: Buffer): TarEntry[] {
-  return readTar(gunzip(gz))
+/** The most an archive may inflate to unless the caller says otherwise: a small archive can expand to gigabytes. */
+export const DEFAULT_MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
+
+/**
+ * Every file and directory in `gz`, unsafe names included; links and other special entries are left
+ * out. An archive that inflates to more than `maxBytes` is refused before it is held in memory.
+ */
+export function readTarGz(gz: Buffer, maxBytes: number = DEFAULT_MAX_ARCHIVE_BYTES): TarEntry[] {
+  return readTar(gunzip(gz, maxBytes))
 }
 
-function gunzip(gz: Buffer): Buffer {
+function gunzip(gz: Buffer, maxBytes: number): Buffer {
   try {
-    return gunzipSync(gz)
+    return gunzipSync(gz, { maxOutputLength: maxBytes })
   } catch (err) {
+    if (err instanceof RangeError) {
+      throw new Error(`The archive is larger than ${Math.floor(maxBytes / (1024 * 1024))} MiB once unpacked, so it was refused.`)
+    }
     throw new Error(`The archive is not a gzipped tarball: ${errorMessage(err)}`)
   }
 }

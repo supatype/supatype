@@ -6,7 +6,7 @@ import { denoServeEnv, serveDisplayUrl } from "../src/commands/functions.js"
 import { assertEngineVersionSupported } from "../src/engine-floor.js"
 import { localLinkLabel } from "../src/local-gateway.js"
 import { databaseStateToSchemaScaffold } from "../src/pull-utils.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { projectConfig } from "./support/project-config.js"
 import { serveCommand } from "./support/serve-command.js"
 

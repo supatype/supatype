@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { manifestMcpApp } from "../src/mcp-app-manifest.js"
+import { manifestMcpApp } from "@supatype/schema-extract/mcp-app-manifest"
 import { assertMcpToolFunctions } from "../src/mcp-tools.js"
 import { mcpToolsModuleSource, writeMcpToolsModule } from "../src/mcp-tools-generator.js"
 import { validateProjectConfig, type SupatypeProjectConfig } from "../src/project-config.js"
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 // Custom tools (app MCP phase 3, spec sections 2 to 4): what the extractor reads from an exported
 // McpTool<>, every refusal of the 4.2 table with its message, and what reaches the manifest.

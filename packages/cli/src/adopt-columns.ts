@@ -18,13 +18,13 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { normalize, relative } from "node:path"
 import { Node, Project, ts, type SourceFile, type TypeLiteralNode, type TypeNode } from "ts-morph"
-import { extractSchemaAstFromTypes, walkSchemaSourceAbsPaths } from "./type-extractor.js"
+import { extractSchemaAstFromTypes, walkSchemaSourceAbsPaths } from "@supatype/schema-extract/type-extractor"
 import type { DbColumnState } from "./pull-utils.js"
 import { isJsonObject, keptName, pathInside, toPosixPath } from "@supatype/shared"
-import { objectAt } from "./ast-read.js"
+import { objectAt } from "@supatype/schema-extract/ast-read"
 import { isDbColumnState } from "./engine-answers.js"
 import { errorMessage } from "./error-message.js"
-import type { ExtractedSchemaAstV2, ModelAstV2 } from "./schema-ast-v2.js"
+import type { ExtractedSchemaAstV2, ModelAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 
 const TYPES_MODULE = "@supatype/types"
 

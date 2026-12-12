@@ -9,7 +9,7 @@
 
 import { isJsonObject } from "@supatype/shared"
 import { apiRoleSql } from "./db-preflight.js"
-import { astModels, objectAt } from "./ast-read.js"
+import { astModels, objectAt } from "@supatype/schema-extract/ast-read"
 import { queryRows, withDatabase, type UnknownRow } from "./db-rows.js"
 
 /** The roles PostgREST switches to per request, which the engine grants to. */

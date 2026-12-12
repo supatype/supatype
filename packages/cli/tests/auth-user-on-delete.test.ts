@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { astRelatesToAuthUsers, findByoGaps } from "../src/byo-preflight.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
 /**
  * `SupatypeAuthUserId<{ onDelete }>` opts one field in to a foreign key to `auth.users`. The CLI

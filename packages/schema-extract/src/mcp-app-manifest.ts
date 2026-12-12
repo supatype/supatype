@@ -10,13 +10,12 @@ import { MAX_CHILDREN, type ManifestMcpApp, type ManifestMcpChild, type Manifest
 import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { columnNamesOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
-import { mcpAppSettings } from "./mcp-app-config.js"
+import { mcpAppSettings, type ManifestConfigInput } from "./mcp-app-settings.js"
 import { mcpToolsOf } from "./mcp-tools.js"
 import { toolPrefixOf, type McpOperationName } from "./model-mcp.js"
 import { backReferences, foreignKeyColumns, readChild, referencedColumns } from "./model-mcp-children.js"
 import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
 import { callerOwnedIds } from "./owner-default.js"
-import type { SupatypeProjectConfig } from "./project-config.js"
 import { defaultPgTypeForKind } from "./schema-ast-v2.js"
 
 type Meta = Record<string, unknown>
@@ -148,7 +147,7 @@ function modelEntry(models: readonly Meta[], model: Meta, mcp: Meta, schema: str
  * else an empty map, which removes the key. `disabled_operations` is Studio's to write, so a push
  * always sends it empty.
  */
-export function manifestMcpApp(ast: unknown, config: SupatypeProjectConfig): McpAppMap {
+export function manifestMcpApp(ast: unknown, config: ManifestConfigInput): McpAppMap {
   const settings = mcpAppSettings(config)
   if (settings === undefined) return {}
   const schema = config.schema?.pg_schema ?? "public"

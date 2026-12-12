@@ -4,8 +4,8 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { SeedCollector, type Manifest } from "../src/seed-ir.js"
 import { connectAuthUsersByKey } from "../src/seed-auth-connect.js"
-import type { ExtractedSchemaAst } from "../src/type-extractor.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
+import type { ExtractedSchemaAst } from "@supatype/schema-extract/type-extractor"
+import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import type { SeedDb, SeedIr } from "../src/seed.js"
 
 /**

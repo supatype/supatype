@@ -52,6 +52,8 @@ vi.mock("../src/target-client.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/target-client.js")>()),
   targetFetch: async (...args: unknown[]) => {
     sent.calls.push(args)
+    // The guard against pushing over the hosted MCP asks first; this push was last made from the CLI.
+    if (JSON.stringify(args).includes("/schema/last-push")) return { via: "cli", migration: null, sources: null }
     return {}
   },
 }))

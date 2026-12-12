@@ -9,7 +9,7 @@
 import { isArrayOf, isBoolean, isNumber, isOneOf, isShape, isString, nullable, optional, type Guard } from "@supatype/shared"
 import { errorMessage, responseFailureText } from "./error-message.js"
 
-export type { ExtractedStorageBucketAst as SchemaStorageBucketAst } from "./schema-ast-v2.js"
+export type { ExtractedStorageBucketAst as SchemaStorageBucketAst } from "@supatype/schema-extract/schema-ast-v2"
 
 /**
  * A declared bucket, as the extractor writes it or as the engine's `parse` prints it. The engine

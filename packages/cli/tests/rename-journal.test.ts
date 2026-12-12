@@ -13,7 +13,7 @@ import {
   readRenameJournal,
   type RenameJournalEntry,
 } from "../src/rename-journal.js"
-import type { ExtractedSchemaAstV2 } from "../src/schema-ast-v2.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 
 /**
  * RN1 (revised): a rename is detected by the engine, asked about once, and recorded in a file the

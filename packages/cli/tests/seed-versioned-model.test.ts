@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { projectConfig } from "./support/project-config.js"
 import type { SeedIr } from "../src/seed.js"
 import { isJsonObject } from "@supatype/shared"
-import type { ExtractedSchemaAstV2 } from "../src/schema-ast-v2.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 
 /**
  * FF-1: a seed against a schema with a versioned model failed, because the engine was sent the bare

@@ -12,94 +12,30 @@ import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } f
 import { dirname, join, relative } from "node:path"
 import { generateHooksModule, hooksModuleSource } from "./hooks-generator.js"
 import { discoverHandlersInDir } from "./functions-discovery.js"
-import { manifestCache } from "./model-cache.js"
-import { astModels, objectAt } from "./ast-read.js"
 import { readJsonObjectFile } from "./json-file.js"
 import { serviceSwitch } from "./route-manifest.js"
-import { hookTableColumns } from "./hook-columns.js"
-import { manifestModels } from "./model-summary.js"
-import { manifestMcpApp } from "./mcp-app-manifest.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
 import { writeIfChanged } from "./write-if-changed.js"
-import { applyManifestMaps, isJsonObject, keptName, type ManifestHookEntry, type ManifestMaps } from "@supatype/shared"
+import { applyManifestMaps } from "@supatype/shared"
+import {
+  declaredHooks,
+  declaredValidators,
+  manifestMaps,
+  type DeclaredHook,
+  type DeclaredValidator,
+} from "@supatype/schema-extract/manifest-maps"
 
-export interface DeclaredHook {
-  model: string
-  event: string
-  function: string
-}
-
-/** Every hook declared across the schema, in a stable order for reporting. */
-export function declaredHooks(ast: unknown): DeclaredHook[] {
-  return modelFunctions(ast, "hooks")
-    .flatMap(({ model, entries }) => entries.map((entry) => ({ model, event: entry.key, function: entry.function })))
-    .sort((a, b) => `${a.model}.${a.event}`.localeCompare(`${b.model}.${b.event}`))
-}
-
-/** The table `model`'s writes land in, which hooks are typed and looked up by; undefined when unnamed. */
-export function hookTableOf(ast: unknown, model: string): string | undefined {
-  const found = modelFunctions(ast, "hooks").find((entry) => entry.model === model)
-  return typeof found?.table === "string" ? found.table : undefined
-}
-
-/** One entry of a model's hook or validator map that names a function. */
-interface FunctionEntry {
-  /** The event (`beforeInsert`) or the field the entry is for. */
-  key: string
-  function: string
-  value: Record<string, unknown>
-}
-
-/** A model's name and table, with the entries of one of its function maps. */
-interface ModelFunctions {
-  model: string
-  table: unknown
-  entries: FunctionEntry[]
-}
-
-/**
- * Per model, the entries of its `hooks` or `validate` map that name a function. Each step is
- * checked, so a malformed model or entry is skipped rather than throwing a TypeError out of
- * `supatype push`.
- */
-function modelFunctions(ast: unknown, map: "hooks" | "validate"): ModelFunctions[] {
-  const out: ModelFunctions[] = []
-  for (const model of astModels(ast)) {
-    const declared = objectAt(model, "annotations", "platform", map)
-    if (declared === undefined) continue
-    const entries: FunctionEntry[] = []
-    for (const [key, value] of Object.entries(declared)) {
-      if (!isJsonObject(value)) continue
-      const fn = value["function"]
-      if (typeof fn === "string" && fn.length > 0) entries.push({ key, function: fn, value })
-    }
-    const name = model["name"]
-    // As Postgres keeps it: the worker looks hooks up by the table a write lands in.
-    const table = objectAt(model, "annotations", "db")?.["tableName"]
-    out.push({ model: typeof name === "string" ? name : "?", table: typeof table === "string" ? keptName(table) : table, entries })
-  }
-  return out
-}
-
-/** Each table's entries as manifest entries, leaving out tables with no name or no entries. */
-function manifestMap(
-  ast: unknown,
-  map: "hooks" | "validate",
-  toEntry: (entry: FunctionEntry) => ManifestHookEntry,
-): Record<string, Record<string, ManifestHookEntry>> {
-  const out: Record<string, Record<string, ManifestHookEntry>> = {}
-  for (const { table, entries } of modelFunctions(ast, map)) {
-    if (typeof table !== "string" || table.length === 0 || entries.length === 0) continue
-    out[table] = Object.fromEntries(entries.map((entry) => [entry.key, toEntry(entry)]))
-  }
-  return out
-}
-
-/** An entry's own `timeout`, or the default. */
-function timeoutOf(entry: FunctionEntry): number {
-  const timeout = entry.value["timeout"]
-  return typeof timeout === "number" ? timeout : DEFAULT_HOOK_TIMEOUT_MS
-}
+export {
+  declaredHooks,
+  declaredValidators,
+  DEFAULT_HOOK_TIMEOUT_MS,
+  hookTableOf,
+  manifestHooks,
+  manifestMaps,
+  manifestValidators,
+  type DeclaredHook,
+  type DeclaredValidator,
+} from "@supatype/schema-extract/manifest-maps"
 
 /** Function directory names available to be used as hooks. */
 function availableFunctions(hooksDir: string): string[] {
@@ -201,76 +137,6 @@ function writeModule(cwd: string, file: string, module: string): string | null {
 }
 
 /**
- * The manifest's maps for `ast`: what a local push writes and a linked push sends. `tables` holds
- * each hooked table's after-hook columns and key, beside `hooks` rather than inside it, because a
- * released server reads every key of a `hooks` table entry as an event. `models` summarises every
- * model for the project MCP service (model-summary.ts). `mcp_app` is what the app MCP exposes, from
- * the config's `mcp.app` and the models' `mcp` blocks, and is empty (so the key is removed) when off.
- */
-export function manifestMaps(ast: unknown, config: SupatypeProjectConfig): ManifestMaps {
-  return {
-    hooks: manifestHooks(ast),
-    validators: manifestValidators(ast),
-    cache: manifestCache(ast),
-    tables: hookTableColumns(ast),
-    models: manifestModels(ast),
-    mcp_app: manifestMcpApp(ast, config),
-  }
-}
-
-/**
- * The hook map for `.supatype/manifest.json`, keyed by **table name**, because that is what the
- * server matches a request path against, not the model name.
- *
- * Defaults are resolved here rather than in the server: one place decides that a `before*` hook
- * rejects when it cannot be reached and an `after*` hook only logs, so the two implementations
- * cannot disagree about the safe direction.
- */
-export function manifestHooks(ast: unknown): Record<string, Record<string, ManifestHookEntry>> {
-  return manifestMap(ast, "hooks", (entry) => {
-    const declared = entry.value["onUnavailable"]
-    const onUnavailable =
-      declared === "reject" || declared === "log" ? declared : entry.key.startsWith("before") ? "reject" : "log"
-    return { function: entry.function, timeout: timeoutOf(entry), onUnavailable }
-  })
-}
-
-
-/** One declared per-field validator. `event` is the field it checks, so reporting reads uniformly. */
-export interface DeclaredValidator {
-  model: string
-  field: string
-  function: string
-  /** The table the model's writes land in, which the validator is typed by; undefined when unnamed. */
-  table: string | undefined
-}
-
-/** Every per-field validator declared across the schema, in a stable order for reporting. */
-export function declaredValidators(ast: unknown): DeclaredValidator[] {
-  return modelFunctions(ast, "validate")
-    .flatMap(({ model, table, entries }) =>
-      entries.map((entry) => ({ model, field: entry.key, function: entry.function, table: typeof table === "string" ? table : undefined })),
-    )
-    .sort((a, b) => `${a.model}.${a.field}`.localeCompare(`${b.model}.${b.field}`))
-}
-
-/**
- * The validator map for `.supatype/manifest.json`, keyed by **table** then **column**.
- *
- * `onUnavailable` is written explicitly as `reject` rather than left to the server's default. The
- * server does default that way, but its policy matches exact event names, and a validator that
- * silently accepted a value because a new event name was missing from a switch is precisely the
- * failure found when that path was built. Saying it here means neither side has to be right alone.
- */
-export function manifestValidators(ast: unknown): Record<string, Record<string, ManifestHookEntry>> {
-  return manifestMap(ast, "validate", (entry) => ({
-    function: entry.function,
-    timeout: timeoutOf(entry),
-    onUnavailable: "reject",
-  }))
-}
-
-/**
  * Validators naming a function that does not exist, as lines for a push failure.
  *
  * Shares `availableFunctions` with the hook check, so "what counts as a function" cannot come to
@@ -302,9 +168,6 @@ export function validateModelValidators(
   )
   return lines
 }
-
-/** Well below the 10s edge-function ceiling, so a hung hook fails fast instead of holding a slot. */
-export const DEFAULT_HOOK_TIMEOUT_MS = 2000
 
 /**
  * Merge the hook and validator maps into an existing `.supatype/manifest.json`.

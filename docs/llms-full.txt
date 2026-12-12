@@ -6762,7 +6762,7 @@ Commands that use Docker first check that it answers. A Docker that says it cann
 
 | Command | Description | Useful flags |
 | --- | --- | --- |
-| `push` | Push schema to the database: diff, prompt for destructive changes, apply migration, generate types. With `--dry-run` it prints the change list and the full SQL the push would apply, then stops: nothing is applied, asked or recorded, and no `--yes` is needed. Supatype Cloud and a linked self-host server cannot write SQL without applying it, so there it prints the change list and says so | `--yes`, `--dry-run`, `--connection <url>`, `--env <name>`, `--direct` (alias `--local`), `--overwrite-drift`, `--run-hooks` |
+| `push` | Push schema to the database: diff, prompt for destructive changes, apply migration, generate types. With `--dry-run` it prints the change list and the full SQL the push would apply, then stops: nothing is applied, asked or recorded, and no `--yes` is needed. Supatype Cloud and a linked self-host server cannot write SQL without applying it, so there it prints the change list and says so | `--yes`, `--dry-run`, `--connection <url>`, `--env <name>`, `--direct` (alias `--local`), `--overwrite-drift`, `--run-hooks`, `--force-over-mcp` |
 | `diff` | Show planned schema changes without applying them (dry run). With `--sql` it then prints the SQL a push would apply, as `migrate` writes it | `--sql`, `--connection <url>`, `--env <name>`, `--direct` |
 | `generate` | Regenerate TypeScript types without running a migration |  |
 | `migrate` | Write the SQL a push would apply, without applying it (to preview it on screen, `supatype diff --sql` or `supatype push --dry-run` print the same SQL after the change list). Plain, it takes no lock your application waits on and the file records nothing: applied by hand, the next push finds the tables unmanaged. With `--record` the file also records the migration as a push does | `-o, --output <file>`, `--record`, `--force` |
@@ -6772,7 +6772,7 @@ Commands that use Docker first check that it answers. A Docker that says it cann
 | `rename [from] [to]` | Record a rename in supatype/renames.json, so every push applies it as a rename and keeps the data: `supatype rename member.name member.title`, or `supatype rename member members` for a table | `--prune` |
 | `doctor` | Report schema drift between schema/index.ts and the live database | `--strict`, `--rebaseline`, `--accept-access-drift`, `--yes` |
 | `adopt` | Hand Supatype the objects a push refuses because their names are taken; take objects back with `--release`, and hand them back with `--reclaim` | `--release <object...>`, `--reclaim <object...>`, `--key <object...>`, `--adopt-none`, `--yes` |
-| `pull` | Scaffold schema/index.ts from live database introspection (draft, review before push) | `--connection <url>`, `--out <path>`, `--dry-run` |
+| `pull` | Scaffold schema/index.ts from live database introspection (draft, review before push) | `--connection <url>`, `--out <path>`, `--dry-run`, `--deployed` (with `--env <name>`, `--force`) |
 | `introspect` | Introspect the live Postgres database (JSON or summary) | `--json`, `--out <path>` |
 | `db check` | Check whether a database meets Supatype's requirements (for external Postgres) | `--connection <url>`, `--schema <name>`, `--emit`, `--fix`, `--authenticator-password <password>` |
 | `types check` | Validate generated client augmentation wiring |  |
@@ -6783,7 +6783,7 @@ A push never guesses a rename. A column that disappears while a new one appears 
 
 An object passed to `adopt` is named as `doctor` names it: `kind:table.name`, or `kind:name` for a table. Studio shows the result under [Schema objects](https://www.supatype.com/docs/studio.html#database).
 
-> **PULL:** `pull` writes a draft. Review it before you push: it types every uuid `id` column as `SupatypeAuthUserId` and does not write `tableName`, so fix those by hand.
+> **PULL:** `pull` writes a draft. Review it before you push: it types every uuid `id` column as `SupatypeAuthUserId` and does not write `tableName`, so fix those by hand. `supatype pull --deployed` is for a project linked to Supatype Cloud whose schema, hooks or functions were changed through the hosted MCP. It writes, from the environment you name with `--env` (the one `push` would choose when you do not), the schema files of the last push, the environment's hook handlers, and every function whose last deploy came from the MCP, into the places the CLI reads them from. If a file it would write exists here with other content it writes nothing and lists those files; `--force` overwrites them. Hook handlers come back as Cloud stores them: one module per hook, with the generated adapter import already rewritten. A `push` to Cloud checks first where the environment's last push came from. When it came from the hosted MCP and the schema files here differ from it, `push` stops and tells you to run `supatype pull --deployed`, so a stale checkout cannot silently undo the change. `--force-over-mcp` pushes anyway. A Cloud that does not offer the check is pushed to as before. Every push to Cloud also records the version of `@supatype/types` installed in the project (read from its `node_modules`), which Cloud uses to read the schema the same way the CLI does; a project with no installed copy sends none.
 
 ### Data and seeds
 
