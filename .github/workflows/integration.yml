@@ -1598,7 +1598,11 @@ jobs:
         # `macos-15-intel`, not `macos-13`: that label was retired on 2025-12-04 and a job requesting
         # it queues forever rather than failing, see the same note in supatype-postgres's
         # native-archives workflow, which is where the current Intel label is recorded.
-        os: [ubuntu-22.04, macos-15-intel]
+        #
+        # macOS runs on pushes to main only. It takes 40 to 90 minutes against Linux's 5, so on a
+        # pull request it held every merge. On main it still gates a release: release.yml refuses a
+        # tag on a commit whose integration run did not succeed.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-22.04", "macos-15-intel"]' || '["ubuntu-22.04"]') }}
     env:
       SUPATYPE_ZTR_INSTALL: workspace
       SUPATYPE_ZTR_KEEP_ON_FAILURE: "1"
