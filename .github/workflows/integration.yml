@@ -1585,7 +1585,10 @@ jobs:
     if: github.event_name != 'schedule'
     needs: images
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # 90, not 60: on a slow macos-15-intel runner the steps before the soak alone (Colima, the
+    # build and loading this checkout's images) have taken 38 minutes, which left the soak too
+    # little of an hour. The Linux job takes about 5.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

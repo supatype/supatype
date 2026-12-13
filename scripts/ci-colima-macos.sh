@@ -18,8 +18,11 @@ BIN=/usr/local/bin
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# The macOS runner has lost its network for over a minute mid-step (a connect timeout, then DNS
+# failing), which curl's default retry does not cover: it skips DNS errors and gave up in 15 seconds.
+# Every error is retried here, 15 seconds apart, for about three minutes in all.
 fetch() {
-  curl -fsSL --retry 3 --retry-delay 5 -o "$2" "$1"
+  curl -fsSL --connect-timeout 30 --retry 8 --retry-delay 15 --retry-all-errors -o "$2" "$1"
 }
 
 # Checks $1 against the sha256 named for it in the checksum file $2.

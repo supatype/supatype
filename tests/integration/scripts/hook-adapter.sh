@@ -77,9 +77,9 @@ import { writeFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 
-const [dist, dir] = process.argv.slice(2)
-const { extractSchemaAstFromTypes } = await import(pathToFileURL(`${dist}/type-extractor.js`).href)
-const { generateHooksModule } = await import(pathToFileURL(`${dist}/hooks-generator.js`).href)
+const [cliDist, extractDist, dir] = process.argv.slice(2)
+const { extractSchemaAstFromTypes } = await import(pathToFileURL(`${extractDist}/type-extractor.js`).href)
+const { generateHooksModule } = await import(pathToFileURL(`${cliDist}/hooks-generator.js`).href)
 
 const ast = extractSchemaAstFromTypes(join(dir, "schema", "index.ts"), dir)
 const mod = generateHooksModule(ast)
@@ -87,7 +87,8 @@ if (mod === null) throw new Error("no hooks module generated for a schema that d
 mkdirSync(join(dir, "functions", "_supatype"), { recursive: true })
 writeFileSync(join(dir, "functions", "_supatype", "hooks.ts"), mod, "utf8")
 GEN
-node "$WORK/generate.mjs" "$REPO_ROOT/packages/cli/dist" "$WORK"
+# The extractor moved to @supatype/schema-extract in #525; the hooks generator stayed in the CLI.
+node "$WORK/generate.mjs" "$REPO_ROOT/packages/cli/dist" "$REPO_ROOT/packages/schema-extract/dist" "$WORK"
 [ -f "$WORK/functions/_supatype/hooks.ts" ] || fail "generator wrote no hooks module"
 
 # ── Handlers: one multiplexed, one exercising previous() ──────────────────────
