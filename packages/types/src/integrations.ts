@@ -306,13 +306,20 @@ function isIntegrationSpec(value: unknown): value is IntegrationSpec {
   return isJson(value) && typeof value["name"] === "string" && blocksAreObjects(value)
 }
 
+const isString = (item: unknown): item is string => typeof item === "string"
+
+/** The `columns` of a source or child: an object whose `fromSession`, when written, maps column names to value names. */
+function isColumnsSpec(value: unknown): boolean {
+  return isJson(value) && (value["fromSession"] === undefined || isMapOf(value["fromSession"], isString))
+}
+
 function isSourceSpec(value: unknown): value is SourceSpec {
   return (
     isJson(value) &&
     typeof value["model"] === "string" &&
     typeof value["integration"] === "string" &&
     typeof value["id"] === "string" &&
-    isJson(value["columns"]) &&
+    isColumnsSpec(value["columns"]) &&
     isStringArray(value["save"]) &&
     isStringArray(value["remove"]) &&
     isMapOf(value["map"], (path): path is string => typeof path === "string")

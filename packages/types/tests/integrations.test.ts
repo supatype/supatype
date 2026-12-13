@@ -71,6 +71,9 @@ describe("the manifest map guards", () => {
     expect(isSourceMap({ orders: { ...source, map: { id: 1 } } })).toBe(false)
     expect(isSourceMap({ orders: { ...source, save: "orders/create" } })).toBe(false)
     expect(isSourceMap({ orders: { ...source, model: undefined } })).toBe(false)
+    expect(isSourceMap({ orders: { ...source, columns: { id: "id", fromSession: { account_id: "account_id" } } } })).toBe(true)
+    expect(isSourceMap({ orders: { ...source, columns: { id: "id", fromSession: { account_id: 1 } } } })).toBe(false)
+    expect(isSourceMap({ orders: { ...source, columns: { id: "id", fromSession: "account_id" } } })).toBe(false)
   })
 
   it("reads an erasure map by table", () => {
