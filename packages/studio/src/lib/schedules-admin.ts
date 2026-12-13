@@ -1,7 +1,6 @@
 import type { SupatypeClient } from "@supatype/client"
 import { isArrayOf, isBoolean, isNumber, isOneOf, isShape, isString, nullable, optional, readJson, type Guard } from "./json.js"
-import { functionsAdminError } from "./functions-admin.js"
-import { studioAuthHeaders } from "./studio-auth-headers.js"
+import { adminFetch, functionsAdminError } from "./functions-admin.js"
 
 /** What a run came to. `skipped` is a run not made because the job's previous run was still going. */
 export const RUN_OUTCOMES = ["ok", "rejected", "unavailable", "error", "skipped"] as const
@@ -68,10 +67,7 @@ const isJobListing: Guard<JobListing> = isShape({
  * reached the same way: as the signed-in user through Studio's proxy, on self-host and on Cloud.
  */
 export function schedulesAdminFetch(client: SupatypeClient, path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`${client.url}/admin/v1/schedules${path}`, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...studioAuthHeaders(client), ...init?.headers },
-  })
+  return adminFetch(client, "/admin/v1/schedules", path, init)
 }
 
 /** The jobs with their next run and last result. A refusal is thrown with its status, never read as no jobs. */

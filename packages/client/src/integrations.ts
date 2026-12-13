@@ -12,6 +12,8 @@
  */
 
 import { SupatypeCodedError } from "./errors.js"
+import { parseRetryAfter, sleep } from "./fetch-with-retry.js"
+import { isJsonObject } from "./json.js"
 
 /** What `integrationFetch` needs from a function's context: where the API is, and the service role key. */
 export interface IntegrationContext {
@@ -42,19 +44,35 @@ const MAX_WAIT_MS = 60_000
 /** How long a spent budget with no stated refill time holds calls back, as on the server. */
 const SPENT_BUDGET_WAIT_MS = 1_000
 
-const keys = new Map<string, HandedKey>()
-const inflight = new Map<string, Promise<HandedKey>>()
-const notBefore = new Map<string, number>()
+/** What is held for one integration and tenant: its key, the request fetching one, and when calls may resume. */
+interface CacheEntry {
+  key?: HandedKey
+  inflight?: Promise<HandedKey>
+  /** Milliseconds since the epoch before which a call is held back. */
+  notBefore?: number
+}
+
+const entries = new Map<string, CacheEntry>()
 
 /** Forget every cached key and pacing wait. For tests, and for code that switches projects. */
 export function resetIntegrationCache(): void {
-  keys.clear()
-  inflight.clear()
-  notBefore.clear()
+  entries.clear()
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v)
+function entryOf(id: string): CacheEntry {
+  const found = entries.get(id)
+  if (found !== undefined) return found
+  const created: CacheEntry = {}
+  entries.set(id, created)
+  return created
+}
+
+/** Drop the entries that hold nothing live: an expired key, no request in flight, no wait pending. */
+function dropExpired(now: number): void {
+  for (const [id, entry] of entries) {
+    const keyLive = entry.key !== undefined && entry.key.validUntil > now
+    if (!keyLive && entry.inflight === undefined && (entry.notBefore ?? 0) <= now) entries.delete(id)
+  }
 }
 
 function cacheId(ctx: IntegrationContext, integration: string, tenant: string): string {
@@ -76,14 +94,14 @@ function resolveUrl(baseUrl: string, path: string): string {
 
 async function errorFrom(res: Response): Promise<IntegrationError> {
   const body: unknown = await res.json().catch(() => null)
-  const code = isRecord(body) && typeof body.code === "string" ? body.code : "unknown"
+  const code = isJsonObject(body) && typeof body.code === "string" ? body.code : "unknown"
   return new IntegrationError(`The key hand-out answered ${res.status} (${code})`, `INTEGRATION_${code.toUpperCase()}`, res.status)
 }
 
 /** Read the hand-out body into a key to use, and note the pacing it reports. */
 function parseHandout(body: unknown, id: string, now: number): HandedKey {
-  const header = isRecord(body) && isRecord(body.header) ? body.header : null
-  if (!isRecord(body) || header === null || typeof header.name !== "string" || typeof header.value !== "string" || typeof body.baseUrl !== "string") {
+  const header = isJsonObject(body) && isJsonObject(body.header) ? body.header : null
+  if (!isJsonObject(body) || header === null || typeof header.name !== "string" || typeof header.value !== "string" || typeof body.baseUrl !== "string") {
     throw new IntegrationError("The key hand-out answered something unexpected", "INTEGRATION_BAD_HANDOUT")
   }
   noteBudget(id, body.budget)
@@ -94,9 +112,9 @@ function parseHandout(body: unknown, id: string, now: number): HandedKey {
 
 /** A spent budget holds the next call back until a second after it was read. */
 function noteBudget(id: string, budget: unknown): void {
-  if (!isRecord(budget) || typeof budget.remaining !== "number" || budget.remaining > 0) return
+  if (!isJsonObject(budget) || typeof budget.remaining !== "number" || budget.remaining > 0) return
   const at = typeof budget.updatedAt === "string" ? Date.parse(budget.updatedAt) : Number.NaN
-  if (!Number.isNaN(at)) notBefore.set(id, at + SPENT_BUDGET_WAIT_MS)
+  if (!Number.isNaN(at)) entryOf(id).notBefore = at + SPENT_BUDGET_WAIT_MS
 }
 
 async function requestHandout(ctx: IntegrationContext, integration: string, tenant: string): Promise<HandedKey> {
@@ -115,46 +133,34 @@ async function requestHandout(ctx: IntegrationContext, integration: string, tena
 /** The key to use now: the cached one while it is good, else one asked for once however many callers wait. */
 async function keyFor(ctx: IntegrationContext, integration: string, tenant: string): Promise<HandedKey> {
   const id = cacheId(ctx, integration, tenant)
-  const cached = keys.get(id)
-  if (cached !== undefined && cached.validUntil > Date.now()) return cached
-  const pending = inflight.get(id)
-  if (pending !== undefined) return pending
+  const entry = entryOf(id)
+  if (entry.key !== undefined && entry.key.validUntil > Date.now()) return entry.key
+  if (entry.inflight !== undefined) return entry.inflight
   const asked = requestHandout(ctx, integration, tenant)
     .then((key) => {
-      keys.set(id, key)
+      dropExpired(Date.now())
+      entryOf(id).key = key
       return key
     })
-    .finally(() => inflight.delete(id))
-  inflight.set(id, asked)
+    .finally(() => {
+      const held = entries.get(id)
+      if (held !== undefined) delete held.inflight
+    })
+  entry.inflight = asked
   return asked
-}
-
-function sleep(ms: number, signal: AbortSignal | null): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted === true) return reject(signal.reason)
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort)
-      resolve()
-    }, ms)
-    const onAbort = (): void => {
-      clearTimeout(timer)
-      reject(signal?.reason)
-    }
-    signal?.addEventListener("abort", onAbort, { once: true })
-  })
 }
 
 /** Hold the call back while the tenant's budget is spent. */
 async function pace(id: string, signal: AbortSignal | null): Promise<void> {
-  const wait = Math.min((notBefore.get(id) ?? 0) - Date.now(), MAX_WAIT_MS)
+  const wait = Math.min((entries.get(id)?.notBefore ?? 0) - Date.now(), MAX_WAIT_MS)
   if (wait > 0) await sleep(wait, signal)
 }
 
 /** A 429 with a Retry-After in seconds holds this tenant's next calls back that long. */
 function noteRateLimit(id: string, res: Response): void {
   if (res.status !== 429) return
-  const seconds = Number(res.headers.get("retry-after"))
-  if (Number.isFinite(seconds) && seconds > 0) notBefore.set(id, Date.now() + seconds * 1000)
+  const seconds = parseRetryAfter(res.headers.get("retry-after"))
+  if (seconds !== undefined && Number.isFinite(seconds) && seconds > 0) entryOf(id).notBefore = Date.now() + seconds * 1000
 }
 
 async function send(ctx: IntegrationContext, integration: string, tenant: string, path: string, init: RequestInit): Promise<Response> {
@@ -192,6 +198,6 @@ export async function integrationFetch(
   const first = await send(ctx, integration, tenant, path, init)
   if (first.status !== 401 || !canReplay(init)) return first
   await first.body?.cancel()
-  keys.delete(cacheId(ctx, integration, tenant))
+  delete entries.get(cacheId(ctx, integration, tenant))?.key
   return send(ctx, integration, tenant, path, init)
 }

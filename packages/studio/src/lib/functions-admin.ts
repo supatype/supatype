@@ -19,7 +19,12 @@ export async function functionsAdminError(res: Response, what: string): Promise<
  * /functions/v1/admin, where it hid a project function named "admin".
  */
 export function functionsAdminFetch(client: SupatypeClient, path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`${client.url}/admin/v1/functions${path}`, {
+  return adminFetch(client, "/admin/v1/functions", path, init)
+}
+
+/** A request under one admin API base path, as the signed-in user, sending and expecting JSON. */
+export function adminFetch(client: SupatypeClient, base: string, path: string, init?: RequestInit): Promise<Response> {
+  return fetch(`${client.url}${base}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",

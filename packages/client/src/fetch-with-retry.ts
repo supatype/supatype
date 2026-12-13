@@ -31,6 +31,7 @@ export const plainFetch: RequestTransport = (url, init) => fetch(url, init)
 const DEFAULT_MAX_RETRIES = 3
 const DEFAULT_TIMEOUT = 30000
 const RETRY_DELAYS = [200, 1000, 3000]
+const DEFAULT_RETRY_AFTER_SECONDS = 5
 const SAFE_METHODS = new Set(["GET", "HEAD"])
 
 /** Whether sending this request twice is harmless: GET, HEAD, or marked `idempotent`. */
@@ -102,7 +103,7 @@ export async function fetchWithRetry(
     }
 
     if (response.status === 429 && isRepeatable(init)) {
-      const retryAfter = parseInt(response.headers.get("Retry-After") || "5", 10)
+      const retryAfter = parseRetryAfter(response.headers.get("Retry-After")) ?? DEFAULT_RETRY_AFTER_SECONDS
       if (!canRetry) throw new RateLimitError(retryAfter)
       await sleep(retryAfter * 1000)
       continue
@@ -115,8 +116,31 @@ export async function fetchWithRetry(
   }
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+/**
+ * A `Retry-After` header as whole seconds, read as `parseInt` reads it (so an HTTP date is `NaN`), or
+ * undefined when the header is absent or empty.
+ */
+export function parseRetryAfter(header: string | null): number | undefined {
+  return header === null || header === "" ? undefined : parseInt(header, 10)
+}
+
+/**
+ * Wait `ms` milliseconds. With a `signal`, an abort ends the wait early by rejecting with the
+ * signal's reason, as an aborted `fetch` does.
+ */
+export function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted === true) return reject(signal.reason)
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort)
+      resolve()
+    }, ms)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    signal?.addEventListener("abort", onAbort, { once: true })
+  })
 }
 
 // ─── Serverless environment detection ────────────────────────────────────────

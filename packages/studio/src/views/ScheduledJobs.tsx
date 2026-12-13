@@ -7,11 +7,11 @@
  * makes, and the page shows the answer it gets back.
  */
 
-import React, { useCallback, useState } from "react"
+import React, { useCallback, useMemo, useState } from "react"
 import { useStudioClient } from "../StudioCore.js"
 import { EmptyState } from "../components/EmptyState.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
-import { Badge, Button, Card, TableCard, Td, Th, type BadgeVariant } from "../components/ui.js"
+import { Badge, Button, LoadingRows, Notice, PageHeader, TableCard, Td, Th, tableRowClass, type BadgeVariant } from "../components/ui.js"
 import { useApiQuery } from "../hooks/useApiQuery.js"
 import { useInterval } from "../hooks/useTabActivity.js"
 import { describeSchedule, formatDuration, formatUtc } from "../lib/schedule-words.js"
@@ -45,19 +45,20 @@ function LastRunCell({ last }: { last: LastRun | null }): React.ReactElement {
   )
 }
 
-interface JobRowProps {
-  job: JobEntry
+/** How Run now behaves for every row: which job is waiting, whether the server refuses, and the call. */
+interface RunControl {
   /** The job whose Run now is waiting for its answer, or null. */
   running: string | null
-  onRun: (name: string) => void
   /** True when no job can run on this server, so Run now is refused. */
   off: boolean
+  onRun: (name: string) => void
 }
 
-function JobRow({ job, running, onRun, off }: JobRowProps): React.ReactElement {
+const JobRow = React.memo(function JobRow({ job, run }: { job: JobEntry; run: RunControl }): React.ReactElement {
+  const { running, off, onRun } = run
   const busy = running === job.name
   return (
-    <tr className="border-b border-border hover:bg-accent/50">
+    <tr className={tableRowClass(true)}>
       <Td className="font-medium font-mono">{job.name}</Td>
       <Td className="font-mono text-xs">{job.function}</Td>
       <Td>{describeSchedule(job)}</Td>
@@ -70,33 +71,33 @@ function JobRow({ job, running, onRun, off }: JobRowProps): React.ReactElement {
       </Td>
     </tr>
   )
-}
+})
 
 /** What a reader needs to know about whose results these are, or why nothing runs. */
 function ListingNotice({ listing }: { listing: JobListing }): React.ReactElement | null {
   if (listing.off !== undefined) {
-    return <Card className="px-4 py-3 text-xs text-muted-foreground">Timed jobs are off on this server: {listing.off}.</Card>
+    return <Notice>Timed jobs are off on this server: {listing.off}.</Notice>
   }
   if (!listing.leader) {
     return (
-      <Card className="px-4 py-3 text-xs text-muted-foreground">
+      <Notice>
         This server runs more than one copy, and the one that answered does not keep the clock. Results from the timer are
         held by the copy that does, so only runs started here are shown.
-      </Card>
+      </Notice>
     )
   }
   return null
 }
 
-interface JobsViewProps {
-  listing: JobListing
-  running: string | null
-  onRun: (name: string) => void
-  onRefresh: () => void
-}
-
 /** Everything the page shows once the list has loaded. */
-export function JobsView({ listing, running, onRun, onRefresh }: JobsViewProps): React.ReactElement {
+function JobsView({ listing, running, onRefresh }: {
+  listing: JobListing
+  running: Pick<RunControl, "running" | "onRun">
+  onRefresh: () => void
+}): React.ReactElement {
+  const { running: waiting, onRun } = running
+  const off = listing.off !== undefined
+  const run = useMemo<RunControl>(() => ({ running: waiting, off, onRun }), [waiting, off, onRun])
   if (listing.jobs.length === 0) {
     return (
       <EmptyState
@@ -109,15 +110,10 @@ export function JobsView({ listing, running, onRun, onRefresh }: JobsViewProps):
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium">Scheduled jobs</h3>
-        <Button size="xs" onClick={onRefresh}>Refresh</Button>
-      </div>
+      <PageHeader title="Scheduled jobs" action={<Button size="xs" onClick={onRefresh}>Refresh</Button>} />
       <ListingNotice listing={listing} />
       <TableCard head={<><Th>Job</Th><Th>Function</Th><Th>Schedule</Th><Th>Next run</Th><Th>Last result</Th><Th /></>}>
-        {listing.jobs.map((job) => (
-          <JobRow key={job.name} job={job} running={running} onRun={onRun} off={listing.off !== undefined} />
-        ))}
+        {listing.jobs.map((job) => <JobRow key={job.name} job={job} run={run} />)}
       </TableCard>
     </div>
   )
@@ -142,11 +138,11 @@ export function ScheduledJobs(): React.ReactElement {
   }, [client, refetch])
 
   if (error !== null && data === null) return <ErrorBanner message={error} onRetry={refetch} />
-  if (data === null) return <div className="text-sm text-muted-foreground">Loading scheduled jobs...</div>
+  if (data === null) return <LoadingRows />
   return (
     <div className="flex flex-col gap-4">
       {runError !== null && <ErrorBanner message={runError} />}
-      <JobsView listing={data} running={running} onRun={onRun} onRefresh={refetch} />
+      <JobsView listing={data} running={{ running, onRun }} onRefresh={refetch} />
     </div>
   )
 }
