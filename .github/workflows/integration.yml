@@ -238,13 +238,19 @@ jobs:
       # Generated types drifting from the schema is a real class of rot: a schema change lands, the
       # committed types keep the old shape, and every example compiles against a lie. It lives here
       # rather than in the cheap CI job because `generate` needs the engine binary, which the step
-      # above has just fetched. Files an example gitignores never show in the diff, so this runs over
-      # all of them without needing to know which commits what.
+      # above has just fetched. Files an example gitignores never show, so this runs over all of them
+      # without needing to know which commits what. A new generated file counts as stale too: `git
+      # diff` alone missed models.ts, which `generate` has written since #494, in ten examples.
       - name: Generated types are up to date
         run: |
           bash scripts/regenerate-examples.sh
-          git diff --exit-code -- examples/ \
-            || { echo "::error::Generated files are stale. Run 'pnpm generate:examples' and commit the result."; exit 1; }
+          stale="$(git status --porcelain --untracked-files=all -- examples/)"
+          if [ -n "$stale" ]; then
+            printf '%s\n' "$stale"
+            git diff -- examples/
+            echo "::error::Generated files are stale or missing. Run 'pnpm generate:examples' and commit the result."
+            exit 1
+          fi
         env:
           SUPATYPE_RELEASE_PUBLIC_KEY: ${{ secrets.MINISIGN_PUBLIC_KEY }}
 
