@@ -9,7 +9,7 @@ vi.mock("ink", () => ({
 
 import { startProxyDevApp } from "../src/app/proxy-dev-app.js"
 import { beginDevSession, endDevSession, type DevSession } from "../src/dev-session.js"
-import { LineBuffer, type ProcessManager } from "../src/process-manager.js"
+import { LineBuffer, type ProcessManager, type SupervisionOptions } from "../src/process-manager.js"
 import { projectConfig } from "./support/project-config.js"
 
 /**
@@ -48,12 +48,12 @@ afterEach(async () => {
 })
 
 /** Starts `source` as a proxy-mode project's `start` script, in a fresh project directory. */
-function startApp(source: string): void {
+function startApp(source: string, supervision: SupervisionOptions = {}): void {
   dir = mkdtempSync(join(tmpdir(), "supatype-proxy-out-"))
   writeFileSync(join(dir, "fake-app.cjs"), source)
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "fake", scripts: { start: "node fake-app.cjs" } }))
   const config = projectConfig({ project: { name: "fake" }, app: { mode: "proxy", start: "start" } })
-  manager = startProxyDevApp(dir, config, join(dir, ".pids"))
+  manager = startProxyDevApp(dir, config, join(dir, ".pids"), supervision)
 }
 
 function appPane(session: DevSession): () => string[] {
@@ -61,6 +61,8 @@ function appPane(session: DevSession): () => string[] {
 }
 
 const UNTIL = { timeout: 10_000, interval: 50 }
+/** A cap for waits that end on an event but start processes, which a loaded machine delays. */
+const SLOW = { timeout: 50_000, interval: 50 }
 
 describe("startProxyDevApp() output in the dashboard", () => {
   it("sends whole lines from the app's stdout and stderr to the app pane", async () => {
@@ -83,15 +85,17 @@ describe("startProxyDevApp() output in the dashboard", () => {
 
   it("shows a crashing app's error on every restart, not only the first", async () => {
     const lines = appPane(beginDevSession("tui"))
-    startApp(CRASHING_APP)
+    // The restart wait is shortened, so the test spends its time on starting node and not on the
+    // supervisor's one-second backoff, which on a loaded machine left too little of the budget for
+    // three starts. The wait below is only the cap on a failure: it ends when the second error shows.
+    startApp(CRASHING_APP, { initialBackoffMs: 10 })
     const errors = () => lines().filter((l) => l === "✗ boom: cannot find module").length
-    // Waited for, not counted after the second restart: a run's exit can be reported before the
-    // last of its output is read, so that run's error sometimes landed just after the count.
-    // Shown only once, the error never reaches two and the wait times out.
-    await vi.waitUntil(() => lines().filter((l) => l.includes("restarting in")).length >= 2 && errors() >= 2, UNTIL)
+    // Waited for, not counted after a restart: a run's exit can be reported before the last of its
+    // output is read. Shown only once, the error never reaches two and the wait times out.
+    await vi.waitUntil(() => errors() >= 2, SLOW)
     await manager?.stop()
     expect(errors()).toBeGreaterThanOrEqual(2)
-  }, 20_000)
+  }, 60_000)
 })
 
 describe("startProxyDevApp() output without the dashboard", () => {
