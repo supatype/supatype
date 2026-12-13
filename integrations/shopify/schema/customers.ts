@@ -30,6 +30,7 @@ export type shopify_customer = Model<{
   erasure: {
     tenant: "shop"
     subject: "legacy_id"
+    subjectFallback: "email"
     personal: ["email", "first_name", "last_name", "phone", "raw"]
   }
   source: {

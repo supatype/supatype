@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { ErasureDecl, IntegrationMap, SourceMap, SourceSpec } from "@supatype/types"
+import type { ConnectionSpec, ErasureDecl, IntegrationMap, SourceMap, SourceSpec } from "@supatype/types"
 import { assertSourcesValid, checkSources, SourceCheckError } from "../src/integrations/check.js"
 
 // Every check in build contract 1.5 step 4 refuses its bad case, names what is wrong in the error
@@ -116,6 +116,55 @@ describe("the integration and the columns", () => {
   })
 })
 
+/** An integration whose connection session lookup produces app_metadata.account_id and app_metadata.plan. */
+const withSession = (): IntegrationMap => {
+  const base = integrations()
+  const account = base["account"]
+  if (account === undefined) throw new Error("fixture")
+  const connection: ConnectionSpec = {
+    obtain: "static",
+    baseUrl: "https://x.example",
+    apply: { header: "Authorization", format: "Bearer {key}" },
+    response: { key: "", expiresIn: "", renewal: "", renewalExpiresIn: "", scopes: "" },
+    session: { request: { method: "GET", path: "/me" }, claims: { "app_metadata.account_id": "me.id", "app_metadata.plan": "me.plan" } },
+  }
+  return { account: { ...account, connection } }
+}
+
+const fromSessionFields = { ...FIELDS, account_id: { kind: "integer" } }
+const stamped = (fromSession: Record<string, string>): SourceMap =>
+  sources({ columns: { id: "external_id", tenant: "account", fromSession } })
+
+describe("fromSession (decision 37)", () => {
+  it("accepts a column the model has that names a value the session lookup produces", () => {
+    expect(errorsOf(stamped({ account_id: "account_id" }), withSession(), ast({ fields: fromSessionFields }))).toEqual([])
+  })
+
+  it("refuses a column the model does not have, naming it", () => {
+    const errors = errorsOf(stamped({ nope: "account_id" }), withSession(), ast({ fields: fromSessionFields }))
+    expect(errors.join("\n")).toMatch(/fromSession.*"nope".*not a column/)
+  })
+
+  it("refuses a value name the session lookup does not produce, naming it and what it does produce", () => {
+    const errors = errorsOf(stamped({ account_id: "other" }), withSession(), ast({ fields: fromSessionFields }))
+    expect(errors.join("\n")).toMatch(/fromSession.*"other".*"account_id", "plan"/)
+  })
+
+  it("refuses any value when the connection has no session lookup", () => {
+    const errors = errorsOf(stamped({ account_id: "account_id" }), integrations(), ast({ fields: fromSessionFields }))
+    expect(errors.join("\n")).toMatch(/fromSession.*"account_id".*no .*session/)
+  })
+
+  it("checks a child the same way, against the child table", () => {
+    const child = { path: "lines", table: "line", parentColumn: "item", id: "id", columns: { id: "id", fromSession: { missing: "account_id", account_id: "gone" } }, map: {} }
+    const lineModel = { name: "Line", fields: { id: { kind: "uuid", primaryKey: true }, account_id: { kind: "integer" } }, options: {}, annotations: { db: { tableName: "line" }, platform: {} } }
+    const both = { models: [model({ fields: fromSessionFields }), lineModel] }
+    const text = errorsOf(sources({ children: [child] }), withSession(), both).join("\n")
+    expect(text).toMatch(/children.*"missing".*not a column/)
+    expect(text).toMatch(/children.*"gone"/)
+  })
+})
+
 describe("the unique index on the synced key (decision 6)", () => {
   it("refuses a model without it and names the index to add", () => {
     const errors = errorsOf(sources(), integrations(), ast({ indexes: [] }))
@@ -205,6 +254,40 @@ describe("an unsigned tenant (decision 7)", () => {
 
   it("accepts a synced model that has a refetch", () => {
     expect(errorsOf(sources({ refetch: REFETCH }), integrations(true), ast())).toEqual([])
+  })
+})
+
+describe("an erasure rule under an unsigned tenant (decision 38)", () => {
+  const withRules = (unsigned: boolean, erasure: NonNullable<IntegrationMap[string]["erasure"]>): IntegrationMap => ({
+    account: { ...integrations(unsigned)["account"]!, erasure },
+  })
+
+  it("refuses a rule with no tenant.body, naming the integration and the topic", () => {
+    const rules = withRules(true, { "customers/erase": { eraseSubject: "customer.id" }, "account/erase": { eraseTenant: true, tenant: { body: "shop" } } })
+    const errors = errorsOf(sources(), rules, ast())
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatch(/Integration "account".*"customers\/erase".*tenant\.body/)
+  })
+
+  it("names every topic that lacks it", () => {
+    const rules = withRules(true, { a: { eraseTenant: true }, b: { removeConnection: true } })
+    expect(errorsOf(sources(), rules, ast())).toHaveLength(2)
+  })
+
+  it("accepts a rule with tenant.body, and any rule when the tenant is signed", () => {
+    expect(errorsOf(sources(), withRules(true, { a: { eraseTenant: true, tenant: { body: "shop" } } }), ast())).toEqual([])
+    expect(errorsOf(sources(), withRules(false, { a: { eraseTenant: true } }), ast())).toEqual([])
+  })
+})
+
+describe("subjectFallback (decision 38)", () => {
+  it("refuses a column the model lacks", () => {
+    const text = errorsOf(sources(), integrations(), ast({ erasure: { subject: "email", subjectFallback: "mail", personal: ["email", "raw"] } })).join("\n")
+    expect(text).toMatch(/erasure\.subjectFallback.*"mail"/)
+  })
+
+  it("accepts a column the model has", () => {
+    expect(errorsOf(sources(), integrations(), ast({ erasure: { subject: "email", subjectFallback: "email", personal: ["email", "raw"] } }))).toEqual([])
   })
 })
 
