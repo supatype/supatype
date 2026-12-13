@@ -481,6 +481,7 @@ The second argument also takes these options:
 | `autoLocalize: true` | Makes copy fields localized by default. Wrap one in `NotLocalized<>` to opt out |
 | `hooks`, `validate` | Runs an edge function before or after an API write, or to check one field. They do not run for direct SQL or seeds |
 | `cache` | Says how reads of the model may be cached |
+| `site` | Rebuilds your static site when a row of the model changes: `site: { rebuild: true }`, and `visibleAt` naming the date field that makes a row appear by time. See [Rebuild when content changes](https://www.supatype.com/docs/deploying-your-frontend.html#content-rebuilds) |
 | `mcp` | Opts the model in to the [app MCP](https://www.supatype.com/docs/mcp.html#app), so the people who use your app can reach it through their agent: a `description`, the `expose`d operations, an optional `toolPrefix` and `fields`. A model with no `mcp` block has no MCP tools |
 
 An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need them. `using` picks the method: `"btree"` (the default), `"gin"`, `"gist"`, `"hnsw"` or `"brin"`. An `"hnsw"` index is for `Vector` fields only. Its `distance` is `"cosine"` (the default), `"l2"` or `"innerProduct"`. A `distance` on any other index is refused.
@@ -848,6 +849,7 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 | A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs | Answer yes in a terminal, or pass `--yes` |
 | Policies, grants, labels or row level security were changed outside Supatype | `--overwrite-drift` puts Supatype's back. To keep the hand edits, run `supatype doctor --rebaseline --accept-access-drift` |
 | A versioned model has field rules | Remove one of the two |
+| `site.rebuild` is a list of site names, or `site` has no `rebuild: true`, or `site.visibleAt` is not a date or timestamp field of the model | Use `rebuild: true` (site names arrive with multi-site) and name a date or timestamp field |
 | `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), a child whose rule checks a column not copied by `inheritFrom` from an `Immutable` one on the model, or the model keeps drafts. `labels` with drafts | Fix the named model and relation, give both models the same `read` rule, copy the column with `inheritFrom`, or use `drafts: false` |
 | `inheritFrom` names a field that is not a `RelatedTo` of the model, the parent has no relation of that name to the same model, or that relation is not `Immutable` | Name the relation that points at the parent, and add the relation to the parent as `Immutable` |
 | `Immutable` is on a `HasMany`, `HasOne`, `ManyToMany` or generated field | Put it on the column, or the `RelatedTo` that holds the link |
@@ -5758,6 +5760,67 @@ Publish the output however you deploy it, and add the address it is served from 
 
 > **IF THE KEY IS MISSING:** The `npx supatype build` step fails and the job stops there. A variable that does not exist reaches the step as an empty string, which counts as not set.
 
+### Rebuild when content changes
+
+A static site shows the content it was built with. To rebuild it when your data changes, say which models matter and where the build runs. Supatype watches committed changes, waits for edits to settle, and asks your build to start. It never builds your site itself: it calls your CI, and your CI runs `supatype deploy`.
+
+Mark each model whose rows appear on the site with `site`:
+
+`schema/index.ts`:
+
+```ts
+export type Post = Model<{
+  id: UUID
+  title: string
+  published_at: Optional<DateTime>
+}, {
+  access: { read: Public }
+  site: { rebuild: true; visibleAt: "published_at" }
+}>
+```
+
+`rebuild: true` rebuilds the site when a row is inserted, updated or deleted, by the API or by SQL. A draft saved on a versioned model does not count; publishing it does. `visibleAt` is optional. It names a date or timestamp field. Supatype reads the next future value and rebuilds at that moment, so a post set to appear at noon is on the site at noon with no edit to trigger it. A list of site names, such as `rebuild: ["blog"]`, is part of the type for projects with several sites; until then `supatype push` refuses it.
+
+Then say where the build runs, in the `build` section of `supatype.config.ts`:
+
+`supatype.config.ts`:
+
+```ts
+build: {
+  rebuild: {
+    target: { kind: "github", repo: "acme/site", token: env("SITE_GITHUB_TOKEN") },
+  },
+},
+```
+
+A `github` target sends a `repository_dispatch` event (`event` defaults to `supatype-content`). The token is a fine-grained token with Contents read and write on that repository. A `webhook` target, `{ kind: "webhook", url: "https://...", secret: env("HOOK_SECRET") }`, posts JSON signed as [Standard Webhooks](https://www.standardwebhooks.com/) (`webhook-id`, `webhook-timestamp`, `webhook-signature`); the URL must be https and the secret is `whsec_` and base64. Secrets are always `env("NAME")` references. `supatype push` sends the name, never the value; on Supatype Cloud it also stores the value, and on a self-hosted stack the compose file reads it from `.env`.
+
+Set up the GitHub side with one command, then add the repository secret `SUPATYPE_ACCESS_TOKEN` and the variable `SUPATYPE_PROJECT`:
+
+```sh
+$ supatype site rebuild init github   # writes .github/workflows/supatype-content.yml
+$ supatype site rebuild test          # sends the target a test request; nothing is built
+```
+
+The workflow runs `supatype deploy --app-only`. Its runs share one concurrency group and a newer run cancels an older one, so two edits a minute apart deploy once, with the later content. The request carries a `rebuildId`, and the workflow passes it on as `SUPATYPE_REBUILD_ID`. `supatype deploy` sends it with the deployment, which is how a rebuild is marked deployed. A value that is not a UUID stops the deploy before it builds. With a webhook target, pass `rebuildId` from the request body to the same variable.
+
+#### When it fires
+
+A rebuild fires 30 seconds after the last change, or 5 minutes after the first when edits do not stop. A request waits for the one before it: only one is in flight. Each tier has a limit of rebuilds an hour, and changes over it are held, never dropped, and sent when the hour allows. Five failures in a row pause the trigger; changes still collect. Fix the target and run `supatype site rebuild resume`, or press Rebuild now. The request holds counts per model, such as `{ "Post": { "insert": 3, "update": 1, "delete": 0 } }`, and no row ids or values.
+
+To rebuild on a clock, for a time column that is not `visibleAt`, run a timed job that calls `POST /admin/site-rebuilds` with the service role key.
+
+#### Watching and pressing it
+
+The Static site page in Studio shows the target, the newest rebuilds with where each is (waiting, build requested, deployed, failed) and a Rebuild now button. The same is available from the terminal on Supatype Cloud and on a self-hosted stack:
+
+```sh
+$ supatype site rebuild --wait     # rebuild now, wait until deployed or failed
+$ supatype site rebuilds            # the target, the models watched and recent rebuilds
+```
+
+`supatype doctor` says when a model declares `site` and no target is set, or the reverse.
+
 ### Your own server
 
 On the server that runs the stack, `supatype build` needs nothing more: its `.env` records the deployment's `API_EXTERNAL_URL` and `ANON_KEY`.
@@ -7016,6 +7079,11 @@ Turn SAML on with `auth.sso.saml.enabled` in `supatype.config.ts` first. The `ss
 | `deploy rollback` | Roll back to the previous static site deployment | `--to <id>`, `--env <name>` |
 | `deploy status` | Show current deployment status | `--env <name>` |
 | `deploy logs [version]` | Show build logs for a deployment | `--env <name>` |
+| `site rebuild` | Rebuild the static site now, as the Rebuild now button does. With `--wait`, stay until the rebuild is deployed, replaced or failed (exit 1 on failure) | `--env <name>`, `--wait` |
+| `site rebuilds` | Show the rebuild target, the models watched, a pause if there is one, and the recent rebuilds with their status | `--env <name>`, `--limit <n>` (1 to 200) |
+| `site rebuild test` | Send the build target a test request. Nothing is stored and no build starts. Exit 1 when the target does not accept it | `--env <name>` |
+| `site rebuild resume` | Resume rebuilds after five failures in a row paused them | `--env <name>` |
+| `site rebuild init github` | Write `.github/workflows/supatype-content.yml`, the workflow a rebuild request starts. Keeps a file that is already there | `--force` |
 
 Every `self-host compose` command renders `.supatype/self-host/docker-compose.yml` again before it runs. The file names each bind mount by its absolute path on this machine, and names its Compose project `supatype-` plus `project.name`. So `docker compose -f .supatype/self-host/docker-compose.yml` run by hand reaches the same stack, and a project moved to another folder is picked up by the next command.
 
@@ -7023,7 +7091,7 @@ A render keeps the stack in the mode it runs in. While `supatype dev` runs for t
 
 Commands that reach the local stack's database or API need that stack running: `push`, `diff`, `adopt`, `doctor`, `seed`, `migrate`, `migrations list`, `rollback`, `reset`, `introspect`, `pull`, `admin`, `cache rest`, and `functions invoke` when no `functions serve` answers. With it stopped they start nothing and refuse with `The local stack isn't running. Start it with `supatype dev`, or `supatype self-host compose up -d` on a server, then run `supatype push` again.`, naming the command run. `seed` exits 2, the others 1. A linked project, `--connection`, `connection` in the config and an external database are reached as they are, and so is an API address named by `SUPATYPE_URL` or `SUPATYPE_API_URL` in `.env`.
 
-`build` takes each value from the first of: the environment (`SUPATYPE_URL`, `SUPATYPE_ANON_KEY` or any framework's name), the `/supatype-env.json` of the server the environment's URL names (for the anon key only, so CI can set just `SUPATYPE_URL`), the linked environment, and a `.env` that records a deployment (`PUBLIC_SUPATYPE_URL` or `API_EXTERNAL_URL`, and `ANON_KEY`). An anon key counts only for the URL being built for; one a source holds for another deployment is listed as skipped. It refuses a local address unless you pass `--allow-local`, never gives the build the service role key, writes no file, and exits with the build's own code. A package.json build script that is itself `supatype build` is refused rather than run again. `deploy` builds the app the same way. See [Deploy your frontend](https://www.supatype.com/docs/deploying-your-frontend.html).
+`build` takes each value from the first of: the environment (`SUPATYPE_URL`, `SUPATYPE_ANON_KEY` or any framework's name), the `/supatype-env.json` of the server the environment's URL names (for the anon key only, so CI can set just `SUPATYPE_URL`), the linked environment, and a `.env` that records a deployment (`PUBLIC_SUPATYPE_URL` or `API_EXTERNAL_URL`, and `ANON_KEY`). An anon key counts only for the URL being built for; one a source holds for another deployment is listed as skipped. It refuses a local address unless you pass `--allow-local`, never gives the build the service role key, writes no file, and exits with the build's own code. A package.json build script that is itself `supatype build` is refused rather than run again. `deploy` builds the app the same way, and sends `SUPATYPE_REBUILD_ID` (a UUID) with the deployment when a content rebuild started it. See [Deploy your frontend](https://www.supatype.com/docs/deploying-your-frontend.html) and [Rebuild when content changes](https://www.supatype.com/docs/deploying-your-frontend.html#content-rebuilds).
 
 For a self-hosted stack, `link --url` takes the stack's gateway URL and `--token` its `SERVICE_ROLE_KEY`. The link is made to the project the server says it serves, whatever this folder is called.
 
