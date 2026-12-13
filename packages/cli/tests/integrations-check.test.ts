@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { ErasureDecl, IntegrationMap, SourceMap, SourceSpec } from "@supatype/types"
+import type { ConnectionSpec, ErasureDecl, IntegrationMap, SourceMap, SourceSpec } from "@supatype/types"
 import { assertSourcesValid, checkSources, SourceCheckError } from "../src/integrations/check.js"
 
 // Every check in build contract 1.5 step 4 refuses its bad case, names what is wrong in the error
@@ -113,6 +113,55 @@ describe("the integration and the columns", () => {
   it("refuses a keep column that is not json", () => {
     const errors = errorsOf(sources({ keep: "title" }), integrations(), ast())
     expect(errors.join("\n")).toMatch(/keep.*"title".*text/)
+  })
+})
+
+/** An integration whose connection session lookup produces app_metadata.account_id and app_metadata.plan. */
+const withSession = (): IntegrationMap => {
+  const base = integrations()
+  const account = base["account"]
+  if (account === undefined) throw new Error("fixture")
+  const connection: ConnectionSpec = {
+    obtain: "static",
+    baseUrl: "https://x.example",
+    apply: { header: "Authorization", format: "Bearer {key}" },
+    response: { key: "", expiresIn: "", renewal: "", renewalExpiresIn: "", scopes: "" },
+    session: { request: { method: "GET", path: "/me" }, claims: { "app_metadata.account_id": "me.id", "app_metadata.plan": "me.plan" } },
+  }
+  return { account: { ...account, connection } }
+}
+
+const fromSessionFields = { ...FIELDS, account_id: { kind: "integer" } }
+const stamped = (fromSession: Record<string, string>): SourceMap =>
+  sources({ columns: { id: "external_id", tenant: "account", fromSession } })
+
+describe("fromSession (decision 37)", () => {
+  it("accepts a column the model has that names a value the session lookup produces", () => {
+    expect(errorsOf(stamped({ account_id: "account_id" }), withSession(), ast({ fields: fromSessionFields }))).toEqual([])
+  })
+
+  it("refuses a column the model does not have, naming it", () => {
+    const errors = errorsOf(stamped({ nope: "account_id" }), withSession(), ast({ fields: fromSessionFields }))
+    expect(errors.join("\n")).toMatch(/fromSession.*"nope".*not a column/)
+  })
+
+  it("refuses a value name the session lookup does not produce, naming it and what it does produce", () => {
+    const errors = errorsOf(stamped({ account_id: "other" }), withSession(), ast({ fields: fromSessionFields }))
+    expect(errors.join("\n")).toMatch(/fromSession.*"other".*"account_id", "plan"/)
+  })
+
+  it("refuses any value when the connection has no session lookup", () => {
+    const errors = errorsOf(stamped({ account_id: "account_id" }), integrations(), ast({ fields: fromSessionFields }))
+    expect(errors.join("\n")).toMatch(/fromSession.*"account_id".*no .*session/)
+  })
+
+  it("checks a child the same way, against the child table", () => {
+    const child = { path: "lines", table: "line", parentColumn: "item", id: "id", columns: { id: "id", fromSession: { missing: "account_id", account_id: "gone" } }, map: {} }
+    const lineModel = { name: "Line", fields: { id: { kind: "uuid", primaryKey: true }, account_id: { kind: "integer" } }, options: {}, annotations: { db: { tableName: "line" }, platform: {} } }
+    const both = { models: [model({ fields: fromSessionFields }), lineModel] }
+    const text = errorsOf(sources({ children: [child] }), withSession(), both).join("\n")
+    expect(text).toMatch(/children.*"missing".*not a column/)
+    expect(text).toMatch(/children.*"gone"/)
   })
 })
 
