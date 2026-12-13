@@ -762,6 +762,13 @@ describe("hooks deploy route", () => {
       assert.deepEqual(manifest(projectDir)["site_rebuild_target"], target)
     })
 
+    test("accepts a webhook URL held in the environment, as { env } and by name only", async () => {
+      const target = { kind: "webhook", url: { env: "SITE_BUILD_HOOK" }, secret: { env: "SITE_HOOK_SECRET" } }
+      const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: target })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], target)
+    })
+
     test("leaves both keys alone when not sent, and removes them when empty or null", async () => {
       await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: GITHUB })
       await deploy({})
@@ -778,6 +785,9 @@ describe("hooks deploy route", () => {
         { site_rebuild_target: { ...GITHUB, token: "ghp_realtoken" } },
         { site_rebuild_target: { ...GITHUB, repo: "not a repo" } },
         { site_rebuild_target: { kind: "ftp" } },
+        { site_rebuild_target: { kind: "webhook", url: { env: "lower_case" }, secret: { env: "SITE_HOOK_SECRET" } } },
+        { site_rebuild_target: { kind: "webhook", url: { env: "" }, secret: { env: "SITE_HOOK_SECRET" } } },
+        { site_rebuild_target: { kind: "webhook", url: 5, secret: { env: "SITE_HOOK_SECRET" } } },
         { site_rebuild: { posts: { model: "Post", sites: 3 } } },
       ]
       for (const body of bad) {

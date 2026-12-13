@@ -6,7 +6,8 @@ import { setManifestKey } from "./manifest.js"
  * The two content rebuild keys a hooks deploy body carries beside the maps:
  *
  *   `site_rebuild`        table to `{ model, sites, visibleAt? }`, the models that rebuild the site
- *   `site_rebuild_target` where the rebuild goes: GitHub or a webhook, with secret NAMES only
+ *   `site_rebuild_target` where the rebuild goes: GitHub or a webhook, with secret NAMES only. A webhook's
+ *                         `url` is a string, or `{ env: NAME }` when the address is itself the secret
  *
  * Both go into the manifest as sent. Absent leaves the manifest as it is; an empty `site_rebuild`
  * or a null `site_rebuild_target` removes the key. A target carrying a secret value instead of an
@@ -20,7 +21,12 @@ const isSiteRebuildMap: Guard<SiteRebuildMap> = isRecordOf(isShape({ model: isSt
 
 const isEnvReference = isShape({ env: isString })
 const isGithubTarget = isShape({ kind: (v: unknown): v is "github" => v === "github", repo: isString, event: optional(isString), token: isEnvReference })
-const isWebhookTarget = isShape({ kind: (v: unknown): v is "webhook" => v === "webhook", url: isString, secret: isEnvReference })
+/** A variable name, as Cloud and the server read it: capitals, digits and underscores. */
+const ENV_NAME = /^[A-Z][A-Z0-9_]{0,63}$/
+/** A webhook's address, or the name of the variable that holds it when the address is itself the secret (a build hook URL). */
+const isWebhookUrl = (value: unknown): value is string | { env: string } =>
+  isString(value) || (isEnvReference(value) && ENV_NAME.test(value.env))
+const isWebhookTarget = isShape({ kind: (v: unknown): v is "webhook" => v === "webhook", url: isWebhookUrl, secret: isEnvReference })
 
 /** The target as sent, or null to remove it; a 400 for anything that is not a target. */
 function checkedTarget(value: unknown): Record<string, unknown> | null {
@@ -28,7 +34,7 @@ function checkedTarget(value: unknown): Record<string, unknown> | null {
   if (isGithubTarget(value) && /^[\w.-]+\/[\w.-]+$/.test(value.repo)) return value
   if (isWebhookTarget(value)) return value
   throw badRequest(
-    "site_rebuild_target must be null, { kind: github, repo: owner/name, event?, token: { env } } or { kind: webhook, url, secret: { env } }; a secret is sent by name only",
+    "site_rebuild_target must be null, { kind: github, repo: owner/name, event?, token: { env } } or { kind: webhook, url or url: { env }, secret: { env } }; a secret is sent by name only",
   )
 }
 
