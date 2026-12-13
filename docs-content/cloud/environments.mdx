@@ -3,9 +3,9 @@ title: Environments
 description: Manage production, staging, and preview environments for your Supatype Cloud project.
 ---
 
-Supatype Cloud supports multiple environments per project, and there are exactly three: `production`, `staging` and `preview`. Each environment is a **full stack of its own** (its own Postgres, PostgREST, storage, realtime, and `supatype-server` with in-process auth), the same shape as a self-hosted compose stack. Edge functions run in production only; staging and preview stacks have no functions worker.
+Supatype Cloud supports multiple environments per project, and there are exactly three: `production`, `staging` and `preview`. Each environment is a **full stack of its own** (its own Postgres, PostgREST, storage, realtime, and `supatype-server` with in-process auth), the same shape as a self-hosted compose stack. Each environment has its own edge functions, deployed to it with `supatype functions deploy --env <name>`.
 
-Staging and preview get the Free plan's Postgres resources and are **paused after 24 hours without activity**. The next request to a paused environment starts it again.
+Staging and preview get the Free plan's Postgres resources and are **paused after 24 hours without activity**. The next request to a paused environment starts it again. Pausing does not stop a preview's hourly cost (see [Preview](#preview)).
 
 ## Environment types
 
@@ -28,6 +28,17 @@ A short-lived stack for pull requests or feature branches.
   a time
 - Fresh database; its own URL (`https://<project ref>-preview.supatype.io`)
 
+A preview is billed by the hour. It costs 0.01344 an hour (the same number in pounds, dollars and
+euros) for every hour it exists, awake or asleep, about 2.26 for its full 7 days. A part of an hour
+counts as a whole hour, and the hours run from when you create it to when you delete it or it expires.
+Preview hours are outside your spend cap, and your plan's compute credit does not cover them. Its
+database, file storage and egress count toward your plan's allowance like any other usage. Staging is
+included in your plan and is not billed by the hour.
+
+Deleting a preview stops its hours, so delete one you have finished with instead of waiting for it to
+expire. The usage page in Studio shows the hours so far this month and when each open preview expires.
+Studio and the CLI show this cost and ask before they create one.
+
 ## Creating environments
 
 Every paid plan offers all three environments, so staging and preview are available on Pro and every
@@ -39,6 +50,14 @@ Create one from the Cloud dashboard (Project settings → Environments), from th
 
 ```bash
 npx supatype envs create staging
+```
+
+Creating a preview prints its cost and asks you to agree first. Pass `--yes` to skip the question,
+for a script or CI job (the cost is still printed). Without a terminal and without `--yes` the command
+refuses and creates nothing:
+
+```bash
+npx supatype envs create preview --yes
 ```
 
 or with the control-plane API:
