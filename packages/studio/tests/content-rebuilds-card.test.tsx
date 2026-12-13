@@ -57,6 +57,15 @@ describe("the rebuild list", () => {
     expect(text).toContain("HTTP 404")
   })
 
+  it("shows a webhook target by its host only, and by the variable name when the URL is read from the environment", async () => {
+    const literal = textOf(await show(fakeApi(listing([], { target: { kind: "webhook", host: "api.netlify.com" } }))))
+    expect(literal).toContain("Webhook api.netlify.com")
+    const fromEnv = textOf(await show(fakeApi(listing([], { target: { kind: "webhook", host: "api.vercel.com", urlEnv: "BUILD_HOOK" } }))))
+    expect(fromEnv).toContain("Webhook api.vercel.com (from env BUILD_HOOK)")
+    const unresolved = textOf(await show(fakeApi(listing([], { target: { kind: "webhook", urlEnv: "BUILD_HOOK" } }))))
+    expect(unresolved).toContain("Webhook (from env BUILD_HOOK)")
+  })
+
   it("says so when there are none", async () => {
     expect(textOf(await show(fakeApi(listing([]))))).toContain("No rebuilds yet.")
   })

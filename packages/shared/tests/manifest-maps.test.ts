@@ -310,6 +310,14 @@ describe("the site_rebuild and site_rebuild_target maps", () => {
     expect(isSiteRebuildMap({})).toBe(true)
   })
 
+  it("accepts a webhook URL named by env, and refuses one that is neither a string nor { env }", () => {
+    expect(isSiteRebuildTargetMap({ kind: "webhook", url: { env: "BUILD_HOOK" }, secret: { env: "S" } })).toBe(true)
+    expect(isSiteRebuildTargetMap({ kind: "webhook", url: { env: 5 }, secret: { env: "S" } })).toBe(false)
+    expect(isSiteRebuildTargetMap({ kind: "webhook", url: 5, secret: { env: "S" } })).toBe(false)
+    const body: HookDeployBody = { site_rebuild_target: { kind: "webhook", url: { env: "BUILD_HOOK" }, secret: { env: "S" } } }
+    expect(checkDeployMaps(body)).toMatchObject({ site_rebuild_target: { kind: "webhook", url: { env: "BUILD_HOOK" } } })
+  })
+
   it("refuses a target that holds a secret value, a list of no sites and an unknown kind", () => {
     expect(isSiteRebuildTargetMap({ kind: "github", repo: "a/b", token: "ghp_x" })).toBe(false)
     expect(isSiteRebuildTargetMap({ kind: "ftp", url: "x" })).toBe(false)

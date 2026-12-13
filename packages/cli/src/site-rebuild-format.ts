@@ -2,7 +2,7 @@
  * The words `supatype site rebuilds` and `site rebuild` print: one line per rebuild, the trigger's
  * state, and what each status means for the person waiting on a deploy.
  */
-import type { SiteRebuildChange, SiteRebuildRow, SiteRebuildState, SiteRebuildStatus } from "@supatype/shared"
+import { siteRebuildTargetWhere, type SiteRebuildChange, type SiteRebuildRow, type SiteRebuildState, type SiteRebuildStatus } from "@supatype/shared"
 
 const STATUS_WORDS: Record<SiteRebuildStatus, string> = {
   pending: "waiting for edits to settle",
@@ -45,7 +45,7 @@ export function rebuildLine(row: SiteRebuildRow): string {
 /** The lines above the list: the target, the models watched, a pause, the limit and the next scheduled moment. */
 export function stateLines(state: SiteRebuildState): string[] {
   const target = state.target
-  const where = target === null ? "none (set build.rebuild.target in supatype.config.ts and push)" : target.kind === "github" ? `github ${target.repo ?? ""}` : `webhook ${target.url ?? ""}`
+  const where = target === null ? "none (set build.rebuild.target in supatype.config.ts and push)" : `${target.kind} ${siteRebuildTargetWhere(target)}`.trim()
   const lines = [`Target: ${where}`, `Watching: ${state.watching.length === 0 ? "no model (add `site` to a model)" : state.watching.join(", ")}`]
   if (state.paused) lines.push("Paused after repeated failures. Fix the target, then run `supatype site rebuild resume`.")
   if (state.limitPerHour > 0) lines.push(`Limit: ${state.limitPerHour} rebuilds an hour. Extra changes are held, never dropped.`)

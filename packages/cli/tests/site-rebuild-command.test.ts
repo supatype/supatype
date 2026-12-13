@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { tempProject } from "./support/command-run.js"
 import { projectConfig } from "./support/project-config.js"
+import { stateLines } from "../src/site-rebuild-format.js"
 
 /**
  * `supatype site rebuild` and `site rebuilds`: the same path shape on every host
@@ -115,6 +116,16 @@ describe("waitForRebuild", () => {
     const last = await waitForRebuild(target, ID, (seen) => heard.push(seen.status), { now: () => now, sleep: async (ms) => void (now += ms) }, 12_000)
     expect(last.status).toBe("sent")
     expect(heard).toEqual(["sent"])
+  })
+})
+
+describe("how the state names a webhook target", () => {
+  const state = (target: { kind: "webhook"; host?: string; urlEnv?: string }): Parameters<typeof stateLines>[0] => ({ target, watching: ["Post"], paused: false, nextVisibleAt: null, limitPerHour: 0 })
+
+  it("shows the host only, and where an env URL is read from", () => {
+    expect(stateLines(state({ kind: "webhook", host: "api.netlify.com" }))[0]).toBe("Target: webhook api.netlify.com")
+    expect(stateLines(state({ kind: "webhook", host: "api.vercel.com", urlEnv: "BUILD_HOOK" }))[0]).toBe("Target: webhook api.vercel.com (from env BUILD_HOOK)")
+    expect(stateLines(state({ kind: "webhook", urlEnv: "BUILD_HOOK" }))[0]).toBe("Target: webhook (from env BUILD_HOOK)")
   })
 })
 

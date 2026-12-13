@@ -291,11 +291,13 @@ export interface ManifestSecretName {
 
 /**
  * Where a rebuild request goes, as the manifest's `site_rebuild_target` carries it. Secrets are
- * names only: the stack reads the value from its own environment, so a push never sends one.
+ * names only: the stack reads the value from its own environment, so a push never sends one. A
+ * webhook's `url` is the address, or `{ env: NAME }` when the address is itself the secret (a build
+ * hook URL): the sender then reads it at send time, as it reads the signing secret.
  */
 export type ManifestSiteRebuildTarget =
   | { kind: "github"; repo: string; event?: string; token: ManifestSecretName }
-  | { kind: "webhook"; url: string; secret: ManifestSecretName }
+  | { kind: "webhook"; url: string | ManifestSecretName; secret: ManifestSecretName }
 
 /** The `site_rebuild_target` map: the target, or empty, which removes the key (absent means no target). */
 export type SiteRebuildTargetMap = ManifestSiteRebuildTarget | Record<string, never>
@@ -312,7 +314,8 @@ export const isSiteRebuildMap = isRecordOf(
 )
 
 const isGithubTarget = isShape({ kind: isOneOf(["github"]), repo: isString, event: optional(isString), token: isSecretName })
-const isWebhookTarget = isShape({ kind: isOneOf(["webhook"]), url: isString, secret: isSecretName })
+const isWebhookUrl = (value: unknown): value is string | ManifestSecretName => isString(value) || isSecretName(value)
+const isWebhookTarget = isShape({ kind: isOneOf(["webhook"]), url: isWebhookUrl, secret: isSecretName })
 
 /** The `site_rebuild_target` map: empty (no target), or one GitHub or webhook target with its secret named. */
 export function isSiteRebuildTargetMap(value: unknown): value is SiteRebuildTargetMap {

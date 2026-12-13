@@ -7,7 +7,7 @@ import { useInterval } from "../../hooks/useTabActivity.js"
 import { changesText, clientSiteRebuildsApi, hasOpenRebuild, REBUILD_STATUS_LABEL, REBUILD_STATUS_VARIANT, type SiteRebuildsApi } from "../../lib/site-rebuilds.js"
 import { ErrorBanner } from "../ErrorBanner.js"
 import { Badge, Button, Card, LoadingRows, Notice, Table, Td, Th } from "../ui.js"
-import type { SiteRebuildListing, SiteRebuildState } from "@supatype/shared"
+import { siteRebuildTargetWhere, type SiteRebuildListing, type SiteRebuildState } from "@supatype/shared"
 
 /** How often the card reads again while a rebuild is on its way. */
 const REFRESH_MS = 10_000
@@ -23,7 +23,7 @@ function stateNotice(state: SiteRebuildState): string | null {
 function targetText(state: SiteRebuildState): string {
   const target = state.target
   if (target === null) return "Not set"
-  return target.kind === "github" ? `GitHub ${target.repo ?? ""}` : `Webhook ${target.url ?? ""}`
+  return `${target.kind === "github" ? "GitHub" : "Webhook"} ${siteRebuildTargetWhere(target)}`.trim()
 }
 
 function RebuildRows({ listing }: { listing: SiteRebuildListing }): React.ReactElement {

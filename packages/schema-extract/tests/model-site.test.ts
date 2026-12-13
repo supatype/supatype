@@ -136,6 +136,11 @@ describe("the site_rebuild_target manifest map", () => {
     })
   })
 
+  it("sends a webhook URL held in the environment as its name, and a literal one as it is", () => {
+    const wire = manifestSiteRebuildTarget({ build: { rebuild: { target: { kind: "webhook", url: "env(BUILD_HOOK)", secret: "env(HOOK_SECRET)" } } } })
+    expect(wire).toEqual({ kind: "webhook", url: { env: "BUILD_HOOK" }, secret: { env: "HOOK_SECRET" } })
+  })
+
   it("keeps a github event when set", () => {
     const map = manifestSiteRebuildTarget({
       build: { rebuild: { target: { kind: "github", repo: "acme/site", event: "content", token: "env(T)" } } },

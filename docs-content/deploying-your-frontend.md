@@ -270,6 +270,8 @@ build: {
 
 A `github` target sends a `repository_dispatch` event (`event` defaults to `supatype-content`). The token is a fine-grained token with Contents read and write on that repository. A `webhook` target, `{ kind: "webhook", url: "https://...", secret: env("HOOK_SECRET") }`, posts JSON signed as [Standard Webhooks](https://www.standardwebhooks.com/) (`webhook-id`, `webhook-timestamp`, `webhook-signature`); the URL must be https and the secret is `whsec_` and base64. Secrets are always `env("NAME")` references. `supatype push` sends the name, never the value; on Supatype Cloud it also stores the value, and on a self-hosted stack the compose file reads it from `.env`.
 
+A Netlify, Vercel or Cloudflare build hook URL is itself the secret, since anyone who holds it can start a build. Give a `webhook` target `url: env("SITE_BUILD_HOOK")` to keep it out of the config: the server reads it from the variable each time it sends, the Studio card and `supatype site rebuilds` show only its host and the variable name, and the full URL is never returned or written to a log. A literal `https` URL still works for a hook that is not secret.
+
 Set up the GitHub side with one command, then add the repository secret `SUPATYPE_ACCESS_TOKEN` and the variable `SUPATYPE_PROJECT`:
 
 ```sh

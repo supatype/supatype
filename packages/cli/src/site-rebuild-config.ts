@@ -49,14 +49,24 @@ function checkGithub(target: Record<string, unknown>, where: string): void {
 function checkWebhook(target: Record<string, unknown>, where: string): void {
   refuseUnknownKeys(target, WEBHOOK_KEYS, where)
   const url = target["url"]
-  let protocol: string | undefined
-  try {
-    protocol = typeof url === "string" ? new URL(url).protocol : undefined
-  } catch {
-    protocol = undefined
+  if (!isEnvReference(url) && !isHttpsUrl(url)) {
+    // The refusal never quotes the value: a build hook URL is a secret, and this message reaches logs.
+    throw new Error(`${where}.url must be an absolute https URL or env("NAME") (a build hook URL belongs in .env as env("NAME"))`)
   }
-  if (protocol !== "https:") throw new Error(`${where}.url must be an absolute https URL, got ${JSON.stringify(url)}`)
   checkSecret(target["secret"], where, "secret")
+}
+
+function isEnvReference(value: unknown): boolean {
+  return typeof value === "string" && envReferenceName(value) !== undefined
+}
+
+function isHttpsUrl(value: unknown): boolean {
+  if (typeof value !== "string") return false
+  try {
+    return new URL(value).protocol === "https:"
+  } catch {
+    return false
+  }
 }
 
 /** The checks for `build.rebuild`, refused when the config is read. */
@@ -82,9 +92,11 @@ export function validateSiteRebuild(cfg: Readonly<Record<string, unknown>>, file
 export function siteRebuildSecretNames(config: { build?: { rebuild?: { target?: SiteRebuildTargetConfig | undefined } | undefined } | undefined }): string[] {
   const target = config.build?.rebuild?.target
   if (target === undefined) return []
-  const reference = target.kind === "github" ? target.token : target.secret
-  const name = envReferenceName(reference)
-  return name === undefined ? [] : [name]
+  const references = target.kind === "github" ? [target.token] : [target.secret, target.url]
+  return references.flatMap((reference) => {
+    const name = envReferenceName(reference)
+    return name === undefined ? [] : [name]
+  })
 }
 
 /** What `supatype doctor` says about content rebuilds: where they are wired and where they are not. */
@@ -93,12 +105,19 @@ export interface SiteRebuildReport {
   models: string[]
   /** Whether `build.rebuild.target` is set. */
   hasTarget: boolean
+  /** The variable a webhook's URL is read from, when it is not written in the config. */
+  urlEnv?: string
+  /** The variables the target names that have no value here, so a push cannot send them to the stack. */
+  unset: string[]
 }
 
-/** The report for a schema and config; read from local files only, so it is the same with the stack down. */
-export function siteRebuildReport(ast: unknown, config: SiteRebuildConfigInput): SiteRebuildReport {
+/** The report for a schema, config and environment; read from local files only, so it is the same with the stack down. */
+export function siteRebuildReport(ast: unknown, config: SiteRebuildConfigInput, environment?: Readonly<Record<string, string | undefined>>): SiteRebuildReport {
   const models = Object.values(manifestSiteRebuild(ast)).map((entry) => entry.model).sort()
-  return { models, hasTarget: config.build?.rebuild?.target !== undefined }
+  const target = config.build?.rebuild?.target
+  const urlName = target?.kind === "webhook" ? envReferenceName(target.url) : undefined
+  const unset = environment === undefined ? [] : siteRebuildSecretNames(config).filter((name) => (environment[name] ?? "") === "")
+  return { models, hasTarget: target !== undefined, ...(urlName !== undefined && { urlEnv: urlName }), unset }
 }
 
 /**
@@ -113,6 +132,8 @@ export function siteRebuildLines(report: SiteRebuildReport): string[] {
     lines.push("  ✗ No build target is set, so these changes rebuild nothing. Add build.rebuild.target to supatype.config.ts, then push.")
   }
   if (report.models.length === 0) lines.push("  ✗ A build target is set but no model declares `site: { rebuild: true }`, so nothing triggers it.")
+  if (report.urlEnv !== undefined) lines.push(`  • The target's URL is read from ${report.urlEnv}, so it stays out of the config`)
+  for (const name of report.unset) lines.push(`  ✗ ${name} is not set in .env or the shell, so a push cannot give it to the stack.`)
   if (report.hasTarget) lines.push("  • Check the target with: supatype site rebuild test")
   return lines
 }

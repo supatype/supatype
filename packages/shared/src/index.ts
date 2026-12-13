@@ -142,6 +142,7 @@ export {
   SITE_REBUILD_FINAL_STATUSES,
   SITE_REBUILD_REASONS,
   SITE_REBUILD_STATUSES,
+  siteRebuildTargetWhere,
   type SiteRebuildChange,
   type SiteRebuildListing,
   type SiteRebuildReason,

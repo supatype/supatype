@@ -56,18 +56,31 @@ const ROW = {
 export const isSiteRebuildRow = isShape(ROW)
 export type SiteRebuildRow = FromShape<typeof ROW>
 
-/** The target as the server reports it: which kind and where, never a secret. */
+/**
+ * The target as the server reports it: which kind and where, never a secret. A webhook is its host
+ * only, since a build hook URL is itself the secret, and `urlEnv` names the variable the URL is read
+ * from when it is not written in the config. `host` is absent while that variable is unset.
+ */
 export interface SiteRebuildReportedTarget {
   kind: "github" | "webhook"
   repo?: string
-  url?: string
+  host?: string
+  urlEnv?: string
 }
 
 const isReportedTarget: Guard<SiteRebuildReportedTarget> = isShape({
   kind: isOneOf(["github", "webhook"] as const),
   repo: optional(isString),
-  url: optional(isString),
+  host: optional(isString),
+  urlEnv: optional(isString),
 })
+
+/** Where a reported target points, in words: the repo, or the host and where an env URL is read from. */
+export function siteRebuildTargetWhere(target: SiteRebuildReportedTarget): string {
+  if (target.kind === "github") return target.repo ?? ""
+  const fromEnv = target.urlEnv === undefined ? "" : `(from env ${target.urlEnv})`
+  return [target.host ?? "", fromEnv].filter((part) => part !== "").join(" ")
+}
 
 /** The trigger's own state: its target, the models it watches, whether it is paused, and its hourly limit (0 is none). */
 export interface SiteRebuildState {

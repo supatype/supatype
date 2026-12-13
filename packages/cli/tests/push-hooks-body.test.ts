@@ -79,6 +79,20 @@ describe("the hook deploy body", () => {
     vi.unstubAllEnvs()
   })
 
+  it("sends a webhook URL held in the environment as its name only, never the URL it holds", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    vi.stubEnv("SITE_BUILD_HOOK", "https://api.netlify.com/build_hooks/valuethatmustnotbesent")
+    vi.stubEnv("SITE_HOOK_SECRET", "whsec_valuethatmustnotbesent")
+    const target = { mode: "self-host", environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
+    const config = projectConfig({ build: { rebuild: { target: { kind: "webhook", url: "env(SITE_BUILD_HOOK)", secret: "env(SITE_HOOK_SECRET)" } } } })
+    await deployHooksToTarget(cwd, config, target, { models: [] })
+    expect(sent.bodies).toMatchObject([{ site_rebuild_target: { kind: "webhook", url: { env: "SITE_BUILD_HOOK" }, secret: { env: "SITE_HOOK_SECRET" } } }])
+    expect(JSON.stringify(sent.bodies)).not.toContain("valuethatmustnotbesent")
+    vi.unstubAllEnvs()
+  })
+
   it("carries the config's timed jobs, and sends no hook for the edge function a job calls", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
     dirs.push(cwd)

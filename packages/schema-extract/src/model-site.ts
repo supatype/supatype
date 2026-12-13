@@ -132,7 +132,7 @@ export type SiteRebuildTargetConfig =
     }
   | {
       kind: "webhook"
-      /** https only. */
+      /** An https URL, or `env("NAME")` when the URL is itself the secret, as a build hook URL is. */
       url: string
       /** The Standard Webhooks secret, `whsec_<base64>`. */
       secret: string
@@ -150,6 +150,11 @@ function secretName(reference: string): { env: string } {
   return { env }
 }
 
+/** A literal address as it is, or the name of the variable that holds it. */
+function webhookUrl(url: string): string | { env: string } {
+  return envReferenceName(url) === undefined ? url : secretName(url)
+}
+
 /**
  * The manifest's `site_rebuild_target` for `config`: the target with each secret as the name of its
  * environment variable. Empty when the config has no target, so the key is removed. No secret value
@@ -161,6 +166,6 @@ export function manifestSiteRebuildTarget(config: SiteRebuildConfigInput): SiteR
   const wire: ManifestSiteRebuildTarget =
     target.kind === "github"
       ? { kind: "github", repo: target.repo, ...(target.event !== undefined && { event: target.event }), token: secretName(target.token) }
-      : { kind: "webhook", url: target.url, secret: secretName(target.secret) }
+      : { kind: "webhook", url: webhookUrl(target.url), secret: secretName(target.secret) }
   return wire
 }

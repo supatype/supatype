@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { buildIntegrationMaps, compiledIntegrationsOrWarn, integrationProblemLines, projectIntegrationSecretNames } from "../src/integrations/deploy-maps.js"
+import { buildIntegrationMaps, compiledIntegrationsOrWarn, integrationProblemLines, nativeIntegrationServerEnv, projectIntegrationSecretNames } from "../src/integrations/deploy-maps.js"
 import type { DefinitionImporter } from "../src/integrations/load.js"
 import { assertPushPreflight } from "../src/commands/push.js"
 import type { ExtractedSchemaAstV2, FieldAstV2 } from "@supatype/schema-extract/schema-ast-v2"
@@ -115,6 +115,23 @@ describe("the manifest and the server's environment", () => {
     const cwd = project(["acme"])
     writeFileSync(join(cwd, "integrations", "acme", "index.ts"), "throw new Error('broken')\n")
     expect(compiledIntegrationsOrWarn(cwd, projectConfig(), () => undefined)).toBeUndefined()
+  })
+})
+
+describe("the site rebuild webhook's URL variable", () => {
+  const config = projectConfig({ build: { rebuild: { target: { kind: "webhook", url: "env(SITE_BUILD_HOOK)", secret: "env(SITE_HOOK_SECRET)" } } } })
+
+  it("is passed to the server with the signing secret, for compose and for native dev", () => {
+    const cwd = project([])
+    expect(projectIntegrationSecretNames(cwd, config, () => undefined)).toEqual(["SITE_BUILD_HOOK", "SITE_HOOK_SECRET"])
+    const env = nativeIntegrationServerEnv(cwd, config, { SITE_BUILD_HOOK: "https://api.netlify.com/build_hooks/x", SITE_HOOK_SECRET: "whsec_x" }, () => undefined)
+    expect(env).toEqual({ SUPATYPE_INTEGRATION_SITE_BUILD_HOOK: "https://api.netlify.com/build_hooks/x", SUPATYPE_INTEGRATION_SITE_HOOK_SECRET: "whsec_x" })
+  })
+
+  it("warns, by name only, when native dev has no value for it", () => {
+    const said: string[] = []
+    nativeIntegrationServerEnv(project([]), config, { SITE_HOOK_SECRET: "whsec_x" }, (message) => said.push(message))
+    expect(said).toEqual(["SITE_BUILD_HOOK is not set; the site rebuild target will not be reached"])
   })
 })
 

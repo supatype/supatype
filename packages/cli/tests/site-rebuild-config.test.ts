@@ -33,6 +33,16 @@ describe("validateSiteRebuild", () => {
     expect(() => check({ kind: "webhook", url: "not a url", secret: "env(S)" })).toThrow("must be an absolute https URL")
   })
 
+  it("accepts a webhook URL held in the environment, since a build hook URL is itself the secret", () => {
+    expect(() => check({ kind: "webhook", url: "env(BUILD_HOOK_URL)", secret: "env(HOOK_SECRET)" })).not.toThrow()
+  })
+
+  it("refuses a URL that is neither an https URL nor an env reference, and a malformed reference", () => {
+    expect(() => check({ kind: "webhook", url: "env(", secret: "env(S)" })).toThrow("build.rebuild.target.url must be an absolute https URL or env(\"NAME\")")
+    expect(() => check({ kind: "webhook", url: "env(1BAD)", secret: "env(S)" })).toThrow("build.rebuild.target.url must be an absolute https URL or env(\"NAME\")")
+    expect(() => check({ kind: "webhook", url: 5, secret: "env(S)" })).toThrow("build.rebuild.target.url must be an absolute https URL or env(\"NAME\")")
+  })
+
   it("refuses a repository that is not owner/name, and an event it cannot dispatch", () => {
     expect(() => check({ ...github, repo: "acme" })).toThrow('build.rebuild.target.repo must be "owner/name"')
     expect(() => check({ ...github, repo: "https://github.com/acme/site" })).toThrow("build.rebuild.target.repo")
@@ -54,6 +64,10 @@ describe("siteRebuildSecretNames", () => {
     expect(siteRebuildSecretNames({ build: { rebuild: { target: { kind: "webhook", url: "https://x.test", secret: "env(S)" } } } })).toEqual(["S"])
     expect(siteRebuildSecretNames({})).toEqual([])
   })
+
+  it("names the variable that holds a webhook's URL as well, after the signing secret", () => {
+    expect(siteRebuildSecretNames({ build: { rebuild: { target: { kind: "webhook", url: "env(BUILD_HOOK)", secret: "env(S)" } } } })).toEqual(["S", "BUILD_HOOK"])
+  })
 })
 
 describe("what doctor says", () => {
@@ -72,6 +86,16 @@ describe("what doctor says", () => {
 
   it("flags a target no model triggers", () => {
     expect(siteRebuildLines(siteRebuildReport({ models: [] }, target)).join("\n")).toContain("no model declares `site")
+  })
+
+  it("says where a webhook's URL is read from, and flags the variable when it is not set here", () => {
+    const hook = { build: { rebuild: { target: { kind: "webhook" as const, url: "env(BUILD_HOOK)", secret: "env(S)" } } } }
+    const set = siteRebuildLines(siteRebuildReport(ast, hook, { BUILD_HOOK: "https://api.netlify.com/build_hooks/x", S: "whsec_x" })).join("\n")
+    expect(set).toContain("URL is read from BUILD_HOOK")
+    expect(set).not.toContain("✗")
+    expect(set).not.toContain("netlify")
+    const unset = siteRebuildLines(siteRebuildReport(ast, hook, { S: "whsec_x" })).join("\n")
+    expect(unset).toContain("✗ BUILD_HOOK is not set")
   })
 
   it("is quiet about problems when both halves are there, and points at the test", () => {
