@@ -13,7 +13,7 @@ import type { EnvReference } from "./auth-settings.js"
 // ---------------------------------------------------------------------------
 
 /** A whole number and a unit: "30s", "5m", "24h", "7d". */
-export type Duration = `${number}${"s" | "m" | "h" | "d"}`
+export type IntegrationDuration = `${number}${"s" | "m" | "h" | "d"}`
 
 /** `env("NAME")`, or two of them during a rotation: current, then previous. */
 export type SecretInput = EnvReference | readonly [EnvReference, EnvReference]
@@ -38,15 +38,15 @@ export interface SignInDecl {
   subject: Path | readonly Path[]
   claims?: Record<`app_metadata.${string}`, Path>
   /** Default "30s". */
-  leeway?: Duration
+  leeway?: IntegrationDuration
   /** Default "24h": a session made by the exchange ends after this. */
-  sessionLifetime?: Duration
+  sessionLifetime?: IntegrationDuration
 }
 
 export type SignatureDecl =
   | { style: "hmac-base64"; header: string; secret: SecretInput }
   | { style: "hmac-hex"; header: string; prefix?: string; secret: SecretInput }
-  | { style: "timestamp-hmac-hex"; header: string; secret: SecretInput; tolerance?: Duration }
+  | { style: "timestamp-hmac-hex"; header: string; secret: SecretInput; tolerance?: IntegrationDuration }
 
 export interface EventsDecl {
   signature: SignatureDecl
@@ -84,7 +84,7 @@ export interface ConnectionDecl {
   /** Templates: {tenant} {subjectToken}. */
   exchange?: { form: Record<string, ValueInput> }
   /** Templates: {tenant} {key} (the current access key) {renewalKey} (the stored renewal key). */
-  renew?: { form: Record<string, ValueInput>; before: Duration; keepAlive?: Duration; finalStatus?: readonly number[] }
+  renew?: { form: Record<string, ValueInput>; before: IntegrationDuration; keepAlive?: IntegrationDuration; finalStatus?: readonly number[] }
   /** One-off key swap through the same lock; template {key}. */
   swap?: { form: Record<string, ValueInput> }
   response?: { key?: Path; expiresIn?: Path; renewal?: Path; renewalExpiresIn?: Path; scopes?: Path }

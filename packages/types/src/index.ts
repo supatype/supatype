@@ -1905,7 +1905,29 @@ export * from "./public-env.js"
 export * from "./seed-contract.js"
 export * from "./auth-settings.js"
 export * from "./auth-settings-groups.js"
-export * from "./integrations.js"
+export type {
+  BudgetDecl,
+  ConnectionSpec,
+  ErasureDecl,
+  ErasureMap,
+  ErasureRuleSpec,
+  ErasureSpec,
+  EventsSpec,
+  IntegrationDefinition,
+  IntegrationDuration,
+  IntegrationMap,
+  IntegrationSpec,
+  Locator,
+  SecretRef,
+  SessionSpec,
+  ShapeSpec,
+  SignInSpec,
+  SourceDecl,
+  SourceMap,
+  SourceSpec,
+  Value,
+} from "./integrations.js"
+export { isErasureMap, isIntegrationMap, isSourceMap } from "./integrations.js"
 export {
   FUNCTION_SECRET_NAME_PATTERN,
   FUNCTION_SECRET_NAME_RULE,

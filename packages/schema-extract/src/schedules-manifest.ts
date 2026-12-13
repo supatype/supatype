@@ -5,13 +5,7 @@
  * manifest is written from them; the checks that need the project's files are in the CLI.
  */
 import type { ManifestSchedule, ScheduleMap } from "@supatype/shared"
-
-/**
- * A whole interval: "90s", "15m", "6h", "1d". The same text shape as the integrations' `Duration`,
- * declared here because `@supatype/types` exports another `Duration` (a field primitive) under that
- * name from its index, which hides the integrations' one.
- */
-export type ScheduleInterval = `${number}${"s" | "m" | "h" | "d"}`
+import type { IntegrationDuration } from "@supatype/types"
 
 /** What a job's function may take, in milliseconds, when the entry sets none: the edge-function ceiling. */
 export const DEFAULT_SCHEDULE_TIMEOUT_MS = 10_000
@@ -30,7 +24,7 @@ interface ScheduleBase {
 }
 
 /** One job in the config: its function and either an interval or a cron expression. */
-export type ScheduleConfigEntry = ScheduleBase & ({ every: ScheduleInterval; cron?: never } | { cron: string; every?: never })
+export type ScheduleConfigEntry = ScheduleBase & ({ every: IntegrationDuration; cron?: never } | { cron: string; every?: never })
 
 /** `schedules` in the project config: job name to entry. */
 export type SchedulesConfig = Record<string, ScheduleConfigEntry>
