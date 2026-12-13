@@ -180,6 +180,7 @@ function erasureColumns(erasure: ErasureSpec): Array<[string, string]> {
   const named: Array<[string, string]> = []
   if (erasure.tenant !== undefined) named.push(["erasure.tenant", erasure.tenant])
   if (erasure.subject !== undefined) named.push(["erasure.subject", erasure.subject])
+  if (erasure.subjectFallback !== undefined) named.push(["erasure.subjectFallback", erasure.subjectFallback])
   for (const column of erasure.personal) named.push(["erasure.personal", column])
   return named
 }
@@ -234,6 +235,24 @@ function checkFromSession(facts: ModelFacts, source: SourceSpec, integrations: I
   return [...own, ...children]
 }
 
+/**
+ * Decision 38 (refining decision 15): an erasure or remove topic cannot be refetched, so when the
+ * tenant comes from a header the signature does not cover, each rule must read the tenant from the
+ * signed body with `tenant.body`. Without it the server would refuse every such topic at run time.
+ */
+function checkUnsignedErasure(integrations: IntegrationMap): string[] {
+  return Object.entries(integrations).flatMap(([name, integration]) => {
+    if (integration.events?.tenant?.unsigned !== true) return []
+    return Object.entries(integration.erasure ?? {})
+      .filter(([, rule]) => rule.tenant === undefined)
+      .map(
+        ([topic]) =>
+          `Integration "${name}": the erasure rule for "${topic}" has no \`tenant.body\`, and the integration reads its tenant from a header the signature does not cover. ` +
+          `Add \`tenant: { body: "<path>" }\` to the rule so the tenant is read from the signed body; without it the server refuses the topic.`,
+      )
+  })
+}
+
 /** Every check that needs the model's source. */
 function checkOneSource(facts: ModelFacts, source: SourceSpec, integrations: IntegrationMap, models: Map<string, ModelFacts>): string[] {
   return [
@@ -252,7 +271,7 @@ function checkOneSource(facts: ModelFacts, source: SourceSpec, integrations: Int
  */
 export function checkSources(sources: SourceMap, integrations: IntegrationMap, ast: unknown): SourceCheckResult {
   const models = factsByTable(ast)
-  const result: SourceCheckResult = { errors: [], warnings: [] }
+  const result: SourceCheckResult = { errors: checkUnsignedErasure(integrations), warnings: [] }
   for (const [table, source] of Object.entries(sources)) {
     const facts = models.get(table)
     if (facts === undefined) {

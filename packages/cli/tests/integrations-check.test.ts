@@ -257,6 +257,40 @@ describe("an unsigned tenant (decision 7)", () => {
   })
 })
 
+describe("an erasure rule under an unsigned tenant (decision 38)", () => {
+  const withRules = (unsigned: boolean, erasure: NonNullable<IntegrationMap[string]["erasure"]>): IntegrationMap => ({
+    account: { ...integrations(unsigned)["account"]!, erasure },
+  })
+
+  it("refuses a rule with no tenant.body, naming the integration and the topic", () => {
+    const rules = withRules(true, { "customers/erase": { eraseSubject: "customer.id" }, "account/erase": { eraseTenant: true, tenant: { body: "shop" } } })
+    const errors = errorsOf(sources(), rules, ast())
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatch(/Integration "account".*"customers\/erase".*tenant\.body/)
+  })
+
+  it("names every topic that lacks it", () => {
+    const rules = withRules(true, { a: { eraseTenant: true }, b: { removeConnection: true } })
+    expect(errorsOf(sources(), rules, ast())).toHaveLength(2)
+  })
+
+  it("accepts a rule with tenant.body, and any rule when the tenant is signed", () => {
+    expect(errorsOf(sources(), withRules(true, { a: { eraseTenant: true, tenant: { body: "shop" } } }), ast())).toEqual([])
+    expect(errorsOf(sources(), withRules(false, { a: { eraseTenant: true } }), ast())).toEqual([])
+  })
+})
+
+describe("subjectFallback (decision 38)", () => {
+  it("refuses a column the model lacks", () => {
+    const text = errorsOf(sources(), integrations(), ast({ erasure: { subject: "email", subjectFallback: "mail", personal: ["email", "raw"] } })).join("\n")
+    expect(text).toMatch(/erasure\.subjectFallback.*"mail"/)
+  })
+
+  it("accepts a column the model has", () => {
+    expect(errorsOf(sources(), integrations(), ast({ erasure: { subject: "email", subjectFallback: "email", personal: ["email", "raw"] } }))).toEqual([])
+  })
+})
+
 describe("a refetch rule on every synced model (decision 36)", () => {
   it("refuses a synced model with no refetch even when the tenant is signed, and says why", () => {
     const text = errorsOf({ item: BARE_SOURCE }, integrations(false), ast()).join("\n")

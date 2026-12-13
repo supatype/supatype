@@ -4,11 +4,12 @@
  * seconds, every `env("NAME")` becomes `{ env: ["NAME"] }`, defaults are filled. A definition the
  * server could not use fails here, naming the integration and the setting.
  */
-import type { ErasureRuleSpec, IntegrationMap, IntegrationSpec } from "@supatype/types"
+import type { IntegrationMap, IntegrationSpec } from "@supatype/types"
+import { compileErasure } from "./compile-erasure.js"
 import { compileConnection, connectionUsesTenant } from "./compile-connection.js"
 import { compileEvents } from "./compile-events.js"
 import { compileSignIn } from "./compile-signin.js"
-import { asObject, fail, onlyKeys, readSettings, requireString, type Raw } from "./compile-values.js"
+import { asObject, fail, onlyKeys, type Raw } from "./compile-values.js"
 
 export { IntegrationCompileError } from "./compile-values.js"
 
@@ -35,21 +36,6 @@ function compileTenantPattern(value: unknown, at: string): string {
   }
   if (NOT_RE2.test(value)) fail(at, `${JSON.stringify(value)} uses look-around or a back-reference, which the server's pattern engine does not have`)
   return value
-}
-
-function compileRule(value: unknown, at: string): ErasureRuleSpec {
-  const rule = readSettings(value, at, ["eraseSubject", "eraseTenant", "removeConnection"])
-  const keys = Object.keys(rule)
-  if (keys.length !== 1) fail(at, "must be exactly one of eraseSubject, eraseTenant, removeConnection")
-  if (rule["eraseTenant"] === true) return { eraseTenant: true }
-  if (rule["removeConnection"] === true) return { removeConnection: true }
-  if (rule["eraseSubject"] !== undefined) return { eraseSubject: requireString(rule, "eraseSubject", at) }
-  return fail(at, `${keys[0] ?? ""} must be true`)
-}
-
-function compileErasure(value: unknown, at: string): Record<string, ErasureRuleSpec> {
-  const rules = asObject(value, at)
-  return Object.fromEntries(Object.keys(rules).map((topic) => [topic, compileRule(rules[topic], `${at}.${topic}`)]))
 }
 
 function compileBlocks(def: Raw, at: string): Omit<IntegrationSpec, "name" | "tenantPattern"> {
