@@ -92,7 +92,7 @@ describe("the hook deploy body for integrations", () => {
           db: { tableName: "item", indexes: [{ name: "item_source_key", fields: ["tenant_id", "external_id"], unique: true, using: "btree" }] },
           platform: {
             access: {},
-            source: { integration: "acme", id: "id", columns: { id: "external_id", tenant: "tenant_id" }, save: ["items/update"], remove: [], map: { title: "title" } },
+            source: { integration: "acme", id: "id", columns: { id: "external_id", tenant: "tenant_id" }, save: ["items/update"], remove: [], map: { title: "title" }, refetch: { request: { method: "GET", path: "/items/{id}" }, at: "item" } },
             erasure: { tenant: "tenant_id", personal: ["title"] },
           },
         },
