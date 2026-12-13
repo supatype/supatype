@@ -13,7 +13,7 @@ import { pidAlive } from "../parent-watch.js"
 import { runCaptured, type CapturedRun } from "../run-captured.js"
 import { appendDevTaskLog } from "../dev-session.js"
 import { DEV_APP_ENV, SELF_START_EXIT_CODE, runsSupatypeDev, selfStartProblem } from "../dev-self-start.js"
-import { ProcessManager, readPid } from "../process-manager.js"
+import { ProcessManager, readPid, type SupervisionOptions } from "../process-manager.js"
 import { killPidTree } from "../process-tree.js"
 import { projectRootFromConfig, type SupatypeProjectConfig } from "../project-config.js"
 
@@ -172,6 +172,7 @@ export function startProxyDevApp(
   cwd: string,
   config: SupatypeProjectConfig,
   pidDir: string,
+  supervision: SupervisionOptions = {},
 ): ProcessManager | null {
   const script = resolveProxyDevScript(config)
   if (!script) return null
@@ -223,6 +224,7 @@ export function startProxyDevApp(
     shell: useShell,
     env: { [DEV_APP_ENV]: "1", ...(host !== undefined && { [DEV_APP_HOST_ENV]: host }) },
     finalExitCode: SELF_START_EXIT_CODE,
+    ...supervision,
     ...(freePort && { beforeStart: freePort, beforeRestart: freePort }),
   })
   manager.start()

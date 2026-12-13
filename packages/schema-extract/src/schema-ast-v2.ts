@@ -218,6 +218,16 @@ export interface ModelCacheAst {
 }
 
 /**
+ * The `erasure` declaration as it reaches the AST: column names only. See `ModelMeta.erasure` in
+ * `@supatype/types`. Travels to the server on the route manifest (`erasure`), like `cache`.
+ */
+export interface ModelErasureAst {
+  tenant?: string
+  subject?: string
+  personal: string[]
+}
+
+/**
  * The `mcp` declaration as it reaches the AST: what the app MCP exposes of the model. See
  * `ModelMeta.mcp` in `@supatype/types`. Like `cache`, it travels to the server on the route
  * manifest (`mcp_app`), not through the engine, which drops platform keys it does not know.
@@ -279,6 +289,9 @@ export interface ModelAstV2 {
       searchFields?: string[]
       cache?: ModelCacheAst
       mcp?: ModelMcpAst
+      /** The `source` declaration, as written. Travels as the manifest's `sources` map. */
+      source?: Record<string, unknown>
+      erasure?: ModelErasureAst
       /** The `HasMany` relations written together with the model, keyed by the relation field. */
       children?: Record<string, ModelMcpChildAst>
     }
@@ -595,6 +608,8 @@ export function emitModel(
   searchFields: string[] = [],
   cache?: ModelCacheAst | undefined,
   mcp?: ModelMcpAst | undefined,
+  source?: Record<string, unknown> | undefined,
+  erasure?: ModelErasureAst | undefined,
   children?: Record<string, ModelMcpChildAst> | undefined,
 ): ModelAstV2 {
   return {
@@ -628,6 +643,10 @@ export function emitModel(
         ...(cache !== undefined && { cache }),
         // The app MCP's exposure sits beside it and travels the same way: the manifest's `mcp_app`.
         ...(mcp !== undefined && { mcp }),
+        // A synced model's source travels the same way: the manifest's `sources`.
+        ...(source !== undefined && { source }),
+        // Erasure columns travel the same way: the manifest's `erasure`.
+        ...(erasure !== undefined && { erasure }),
         // Children sit beside `mcp` and travel the same way: the manifest's `models` map, and the
         // `mcp_app` map for a model whose `mcp.children` is true. The engine drops the key.
         ...(children !== undefined && Object.keys(children).length > 0 && { children }),

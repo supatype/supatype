@@ -222,6 +222,35 @@ export type Post = Model<{ id: UUID; secretNote: string }, {
     })
   })
 
+  it("writes the project's compiled integrations to the manifest, and removes them when the last one goes", () => {
+    const { dir, ast } = project(schema)
+    mkdirSync(join(dir, ".supatype"), { recursive: true })
+    writeFileSync(join(dir, ".supatype", "manifest.json"), JSON.stringify({ functions_enabled: true }), "utf8")
+    mkdirSync(join(dir, "integrations", "acme"), { recursive: true })
+    const definition = `export default { name: "acme", events: { signature: { style: "hmac-base64", header: "x-sig", secret: "env(ACME_SECRET)" }, id: { header: "x-id" }, topic: { header: "x-topic" } } }\n`
+    writeFileSync(join(dir, "integrations", "acme", "index.ts"), definition, "utf8")
+
+    expect(syncManifestHooks(dir, ast, CONFIG)).toBe(true)
+    const written = parseJsonAs(readFileSync(join(dir, ".supatype", "manifest.json"), "utf8"), isJsonObject)
+    expect(expectShape(written["integrations"], isJsonObject)).toMatchObject({ acme: { name: "acme", events: { signature: { secret: { env: ["ACME_SECRET"] } } } } })
+
+    rmSync(join(dir, "integrations"), { recursive: true, force: true })
+    expect(syncManifestHooks(dir, ast, CONFIG)).toBe(true)
+    expect("integrations" in parseJsonAs(readFileSync(join(dir, ".supatype", "manifest.json"), "utf8"), isJsonObject)).toBe(false)
+  })
+
+  it("keeps the manifest's integrations when a definition cannot be read, rather than wiping them", () => {
+    const { dir, ast } = project(schema)
+    mkdirSync(join(dir, ".supatype"), { recursive: true })
+    writeFileSync(join(dir, ".supatype", "manifest.json"), JSON.stringify({ functions_enabled: true, integrations: { acme: { name: "acme" } } }), "utf8")
+    mkdirSync(join(dir, "integrations", "acme"), { recursive: true })
+    writeFileSync(join(dir, "integrations", "acme", "index.ts"), "throw new Error('broken')\n", "utf8")
+
+    syncManifestHooks(dir, ast, CONFIG)
+    const written = parseJsonAs(readFileSync(join(dir, ".supatype", "manifest.json"), "utf8"), isJsonObject)
+    expect(written["integrations"]).toEqual({ acme: { name: "acme" } })
+  })
+
   it("never creates a manifest from scratch", () => {
     // A manifest carrying only hooks says nothing of functions, so the server keeps its start value,
     // off without a configured worker: the defect fixed one commit earlier, by another door.

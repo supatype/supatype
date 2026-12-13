@@ -4,7 +4,8 @@
  * maps for a local stack and sends the body to a linked one; the self-host control plane reads the
  * body and writes the same maps. Each kept its own copy of these until both drew them from here.
  */
-import { isArrayOf, isBoolean, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape, type Guard } from "./json.js"
+import { isErasureMap, isIntegrationMap, isSourceMap, type ErasureMap, type IntegrationMap, type SourceMap } from "@supatype/types"
+import { isArrayOf, isBoolean, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape, type Guard, type Optional } from "./json.js"
 
 /** One hook or validator entry, in the shape the server's `proxy.RouteManifest` reads. */
 export interface ManifestHookEntry {
@@ -245,6 +246,30 @@ export interface ManifestMcpLimits {
 /** The `mcp_app` map: the whole entry, or empty, which removes the key (absent means off). */
 export type McpAppMap = ManifestMcpApp | Record<string, never>
 
+/**
+ * One timed job, as the manifest's `schedules` key carries it: the function to call, how long the call
+ * may take in milliseconds, and when. Exactly one of `every` (whole seconds, at least 60) and `cron`
+ * (five fields, read in UTC) is set.
+ */
+export interface ManifestSchedule {
+  function: string
+  timeout: number
+  every?: number
+  cron?: string
+}
+
+/** Job name to its schedule. Empty removes the key (absent means no timed jobs). */
+export type ScheduleMap = Record<string, ManifestSchedule>
+
+const isScheduleShape = isShape({ function: isString, timeout: isNumber, every: optional(isNumber), cron: optional(isString) })
+
+/** True for one schedule entry: its shape, and exactly one of `every` and `cron`. */
+export const isScheduleEntry: Guard<ManifestSchedule> = (value): value is ManifestSchedule =>
+  isScheduleShape(value) && (value.every === undefined) !== (value.cron === undefined)
+
+/** The `schedules` map: every entry names its function, its timeout and exactly one of `every` and `cron`. */
+export const isScheduleMap = isRecordOf(isScheduleEntry)
+
 /** The manifest's maps, keyed as the manifest keys them. */
 export interface ManifestMaps {
   hooks: HookMap
@@ -253,6 +278,17 @@ export interface ManifestMaps {
   tables: TableMap
   models: ModelMap
   mcp_app: McpAppMap
+  /** The timed jobs, by name. Empty when the config has none, which removes the key. */
+  schedules: ScheduleMap
+  /**
+   * The integration definitions, by name. Optional on the type so a producer that does not compile
+   * them (the schema reader) need not name them; the CLI sets it from the project's definitions.
+   */
+  integrations?: IntegrationMap
+  /** Each synced model's source, by table. Empty when no model declares one. */
+  sources: SourceMap
+  /** Each model's erasure columns, by table. Empty when none declares them. */
+  erasure: ErasureMap
 }
 
 const isHookEntry = isShape({
@@ -407,25 +443,123 @@ export function isMcpAppMap(value: unknown): value is McpAppMap {
   return isJsonObject(value) && (Object.keys(value).length === 0 || isMcpApp(value))
 }
 
-const HOOK_DEPLOY_BODY = {
-  handlers: optional(isArrayOf(isShape({ name: isUnknown, source: isString, files: optional(isRecordOf(isString)) }))),
+/**
+ * Every map a deploy body carries beside its handlers: the manifest key it is written under, the key
+ * the body sends it as (`map` for the hook map, the manifest's `hooks`), the guard its shape is checked
+ * with, and what a refusal says it expected. One list, so a new map is named here once and the body's
+ * shape, the control plane's checks and the CLI's "is there anything to send" all follow.
+ */
+export const DEPLOY_MAPS = [
+  { key: "hooks", bodyKey: "map", guard: isHookMap, expects: "table to event or column to settings that name a function" },
+  { key: "validators", bodyKey: "validators", guard: isHookMap, expects: "table to event or column to settings that name a function" },
+  { key: "cache", bodyKey: "cache", guard: isCacheMap, expects: "table to its settings: enabled, public, rows, maxTtl" },
+  {
+    key: "tables",
+    bodyKey: "tables",
+    guard: isTableMap,
+    expects: 'table to its after-hook columns ("safe" or "all"), restrictedColumns and primaryKey',
+  },
+  {
+    key: "models",
+    bodyKey: "models",
+    guard: isModelMap,
+    expects: "model name to its label, versions flag and fields (name, type, required)",
+  },
+  {
+    key: "mcp_app",
+    bodyKey: "mcp_app",
+    guard: isMcpAppMap,
+    expects: "empty (off) or the app MCP's entry: enabled, dynamic_registration, disabled_operations and models",
+  },
+  {
+    key: "schedules",
+    bodyKey: "schedules",
+    guard: isScheduleMap,
+    expects: "job name to its function, timeout and exactly one of every (seconds) and cron",
+  },
+  {
+    key: "integrations",
+    bodyKey: "integrations",
+    guard: isIntegrationMap,
+    expects: "integration name to its definition: signIn, events, connection and erasure",
+  },
+  {
+    key: "sources",
+    bodyKey: "sources",
+    guard: isSourceMap,
+    expects: "table to the source of its rows: integration, id, columns, save, remove and map",
+  },
+  {
+    key: "erasure",
+    bodyKey: "erasure",
+    guard: isErasureMap,
+    expects: "table to its personal columns, and optionally its tenant and subject columns",
+  },
+] as const satisfies readonly { key: keyof ManifestMaps; bodyKey: string; guard: Guard<unknown>; expects: string }[]
+
+/** The key a deploy body sends a map under. */
+export type DeployMapBodyKey = (typeof DEPLOY_MAPS)[number]["bodyKey"]
+
+// One entry per registry body key: the type rejects a key the registry lacks and one it adds. Each map
+// is read as unknown here and checked by its guard in `checkDeployMaps`.
+const MAP_BODY_SHAPE: Record<DeployMapBodyKey, Optional<unknown>> = {
   map: optional(isUnknown),
   validators: optional(isUnknown),
   cache: optional(isUnknown),
   tables: optional(isUnknown),
   models: optional(isUnknown),
   mcp_app: optional(isUnknown),
+  schedules: optional(isUnknown),
+  integrations: optional(isUnknown),
+  sources: optional(isUnknown),
+  erasure: optional(isUnknown),
+}
+
+const HOOK_DEPLOY_BODY = {
+  handlers: optional(isArrayOf(isShape({ name: isUnknown, source: isString, files: optional(isRecordOf(isString)) }))),
+  ...MAP_BODY_SHAPE,
   keep: optional(isArrayOf(isString)),
 } as const
+
+/** A deploy body's maps, each checked and under its manifest key; the hook map is always there (empty when not sent). */
+export type CheckedDeployMaps = { hooks: HookMap } & { [K in Exclude<keyof ManifestMaps, "hooks">]?: ManifestMaps[K] }
+
+/**
+ * Checks every map `body` carries against its guard. A map not sent is left out, to stay as the
+ * manifest has it; the hook map is the exception, empty when not sent. A map that fails says which.
+ */
+export function checkDeployMaps(body: Readonly<Partial<Record<DeployMapBodyKey, unknown>>>): CheckedDeployMaps | { problem: string } {
+  const maps: Partial<ManifestMaps> = {}
+  for (const spec of DEPLOY_MAPS) {
+    const sent = body[spec.bodyKey]
+    if (sent === undefined) continue
+    if (!keepChecked(maps, spec.key, spec.guard, sent)) return { problem: `${spec.bodyKey} must be ${spec.expects}` }
+  }
+  return { ...maps, hooks: maps.hooks ?? {} }
+}
+
+/** Stores `sent` under `key` when its guard accepts it, so the value is stored under the type its key has. */
+function keepChecked<K extends keyof ManifestMaps>(
+  maps: Partial<ManifestMaps>,
+  key: K,
+  guard: Guard<ManifestMaps[K]>,
+  sent: unknown,
+): boolean {
+  if (!guard(sent)) return false
+  maps[key] = sent
+  return true
+}
 
 /**
  * `POST /projects/:ref/hooks/deploy`: `handlers`, each a name and its flattened source, the adapter
  * among them as {@link ADAPTER_NAME}, and for a hook of more than one file sent to a target that
  * takes them, `files`: every file of its directory by `/` path, as written; `map`, the hook map;
- * `validators`, `cache`, `tables`, `models` and `mcp_app`, the manifest's other maps; and `keep`, the hooks the sender
+ * `validators`, `cache`, `tables`, `models`, `mcp_app`, `schedules`, `integrations`, `sources` and
+ * `erasure`, the manifest's other maps; and `keep`, the hooks the sender
  * could not deploy (they failed its checks), whose code on the target stays exactly as it is. The
- * maps are checked with {@link isHookMap}, {@link isCacheMap}, {@link isTableMap} and {@link isModelMap} by the reader,
- * which says which is wrong.
+ * maps are checked with {@link isHookMap}, {@link isCacheMap}, {@link isTableMap}, {@link isModelMap} and
+ * {@link isScheduleMap} by the reader, which says which is wrong; the last three with
+ * `isIntegrationMap`, `isSourceMap` and `isErasureMap` from `@supatype/types`.
  *
  * Each hook passes or fails on its own: a hook that fails keeps its last good version where it has
  * one, and a new one leaves the tables that map it refusing writes until it deploys. A write never

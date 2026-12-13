@@ -9,6 +9,8 @@ import { resolveRelationColumns } from "./relation-columns.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
 import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelChildren, type ParsedModelMcp } from "./model-mcp.js"
 import { assertChildrenAreServable, resolveModelChildren } from "./model-mcp-children.js"
+import { assertSourceShape } from "./model-source.js"
+import { assertErasureIsServable, ERASURE_KEYS, type ParsedModelErasure } from "./model-erasure.js"
 import { assertVersionIncludesAreServable } from "./model-versions-include.js"
 import { assertWriteRulesAreServable } from "./write-rules.js"
 import {
@@ -43,6 +45,7 @@ import {
   type FieldAstV2,
   type KernelFieldFacts,
   type IdentityAst,
+  type ModelErasureAst,
   type ModelMcpAst,
   type ModelMcpChildAst,
   type ParsedField,
@@ -209,6 +212,8 @@ export function extractSchemaAstFromSources(
         searchFields,
         cache,
         mcp,
+        source,
+        erasure,
         children,
       } =
         parseModelMeta(
@@ -235,6 +240,8 @@ export function extractSchemaAstFromSources(
           searchFields,
           cache,
           mcp,
+          source,
+          erasure,
           children,
         ),
       )
@@ -2405,6 +2412,8 @@ function parseModelMeta(
   searchFields: string[]
   cache: ParsedModelCache | undefined
   mcp: ModelMcpAst | undefined
+  source: Record<string, unknown> | undefined
+  erasure: ModelErasureAst | undefined
   children: Record<string, ModelMcpChildAst> | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
@@ -2463,6 +2472,8 @@ function parseModelMeta(
     // and the caller cannot destructure it. emitModel is what decides whether it reaches the AST.
     cache,
     mcp,
+    source: parseModelSource(metaArg, modelName),
+    erasure: assertErasureIsServable(parseModelErasure(metaArg), { name: modelName, fields, options }),
     children: resolved.children,
   }
 }
@@ -4382,6 +4393,63 @@ function parseModelMcp(metaArg: ts.TypeNode | undefined): ParsedModelMcp | undef
   return parsed
 }
 
+// ─── source declaration (generic integrations, build contract 1.2) ──────────
+
+/** A type that is not a literal, with the key it sits under, which is what the author needs to find it. */
+function unreadableSourceKey(model: string, path: string): Error {
+  return new Error(
+    `Model "${model}": \`${path}\` cannot be read. A \`source\` is read as written, so every value in it must be a ` +
+      `string, number or boolean literal, a tuple of them, or an object of them; a type name or an expression is not read.`,
+  )
+}
+
+/** One scalar literal type as its value, or undefined when the node is not one. */
+function scalarLiteralOf(node: ts.TypeNode): string | number | boolean | undefined {
+  const text = literalStringType(node)
+  if (text !== null) return text
+  const number = numberLiteralType(node)
+  if (number !== null) return number
+  if (isBooleanLiteralType(node, true)) return true
+  return isBooleanLiteralType(node, false) ? false : undefined
+}
+
+/** The object a type literal writes, each member read under its own path. */
+function sourceObjectOf(node: ts.TypeLiteralNode, path: string, model: string): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const member of node.members) {
+    const key = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    if (key === null || !ts.isPropertySignature(member) || !member.type) throw unreadableSourceKey(model, path)
+    out[key] = sourceValueOf(member.type, `${path}.${key}`, model)
+  }
+  return out
+}
+
+/** A literal type as the JSON value it writes. Anything else throws, naming `path`. */
+function sourceValueOf(node: ts.TypeNode, path: string, model: string): unknown {
+  if (ts.isParenthesizedTypeNode(node)) return sourceValueOf(node.type, path, model)
+  if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword) return sourceValueOf(node.type, path, model)
+  if (ts.isTupleTypeNode(node)) {
+    return node.elements.map((el, at) => sourceValueOf(ts.isNamedTupleMember(el) ? el.type : el, `${path}[${at}]`, model))
+  }
+  if (ts.isTypeLiteralNode(node)) return sourceObjectOf(node, path, model)
+  const scalar = scalarLiteralOf(node)
+  if (scalar === undefined) throw unreadableSourceKey(model, path)
+  return scalar
+}
+
+/**
+ * Parse `source: { ... }` off a model's meta argument, as written. A key the reader cannot read, or
+ * one it does not know, fails the push naming the model and the key; it is never skipped (decision 3).
+ * Absent when the model has no block.
+ */
+function parseModelSource(metaArg: ts.TypeNode | undefined, model: string): Record<string, unknown> | undefined {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return undefined
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "source")
+  if (!prop || !ts.isPropertySignature(prop)) return undefined
+  if (!prop.type) throw unreadableSourceKey(model, "source")
+  return assertSourceShape(sourceValueOf(prop.type, "source", model), model)
+}
+
 // ─── custom MCP tools (app MCP phase 3, spec 4.1) ────────────────────────────
 
 /** The text of a string-like literal type, and whether it was a template holding a placeholder. */
@@ -4596,4 +4664,45 @@ function parseModelCache(
   // would make the model "declared but permitting nothing", which reads the same as no block at
   // all and would put an empty entry in every manifest.
   return Object.keys(parsed).length > 0 ? parsed : undefined
+}
+
+// ─── erasure declaration (generic integrations, S10) ─────────────────────────
+
+const isErasureKey = isOneOf(ERASURE_KEYS)
+
+/** One `erasure` setting as written, merged into `parsed`; a setting that cannot be read is recorded, never dropped. */
+function readErasureMember(parsed: ParsedModelErasure, key: string, type: ts.TypeNode): void {
+  if (!isErasureKey(key)) {
+    parsed.unknown = [...(parsed.unknown ?? []), key]
+    return
+  }
+  const text = key === "personal" ? null : literalStringType(type)
+  const list = key === "personal" ? stringTuple(type) : null
+  if (text !== null && key === "tenant") parsed.tenant = text
+  else if (text !== null && key === "subject") parsed.subject = text
+  else if (list !== null) parsed.personal = list
+  else parsed.unreadable = [...(parsed.unreadable ?? []), key]
+}
+
+/**
+ * Parse `erasure: { ... }` off a model's meta argument, as written. Travels like `cache`: onto the
+ * route manifest, since the engine drops platform keys it does not know. A key that is there but
+ * cannot be read is recorded so `assertErasureIsServable` can refuse it by name.
+ */
+function parseModelErasure(metaArg: ts.TypeNode | undefined): ParsedModelErasure {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return {}
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "erasure")
+  if (!prop || !ts.isPropertySignature(prop)) return {}
+  if (!prop.type || !ts.isTypeLiteralNode(prop.type)) return { unreadable: ["erasure"] }
+  const parsed: ParsedModelErasure = {}
+  for (const member of prop.type.members) {
+    const key = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    if (key === null || !ts.isPropertySignature(member)) {
+      parsed.unreadable = [...(parsed.unreadable ?? []), member.name === undefined ? "(member)" : member.name.getText()]
+      continue
+    }
+    if (member.type === undefined) parsed.unreadable = [...(parsed.unreadable ?? []), key]
+    else readErasureMember(parsed, key, member.type)
+  }
+  return parsed
 }

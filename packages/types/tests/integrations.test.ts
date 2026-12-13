@@ -1,0 +1,75 @@
+import { describe, expect, expectTypeOf, it } from "vitest"
+import {
+  isErasureMap,
+  isIntegrationMap,
+  isSourceMap,
+  type ErasureDecl,
+  type IntegrationDefinition,
+  type ModelMeta,
+  type SourceDecl,
+} from "../src/index.js"
+
+type Fields = { id: string; account: string }
+
+describe("ModelMeta.source and ModelMeta.erasure", () => {
+  it("are the declaration types, both optional", () => {
+    expectTypeOf<ModelMeta<Fields>["source"]>().toEqualTypeOf<SourceDecl | undefined>()
+    expectTypeOf<ModelMeta<Fields>["erasure"]>().toEqualTypeOf<ErasureDecl | undefined>()
+  })
+
+  it("take a version as a bare path or as a located one", () => {
+    const base = { integration: "account", id: "id", columns: { id: "id" }, save: [], remove: [], map: {} }
+    expectTypeOf<typeof base & { version: "updated_at" }>().toExtend<SourceDecl>()
+    expectTypeOf<typeof base & { version: { header: "X-Version" } }>().toExtend<SourceDecl>()
+    expectTypeOf<typeof base & { version: 3 }>().not.toExtend<SourceDecl>()
+  })
+})
+
+describe("IntegrationDefinition", () => {
+  it("takes a secret as env(NAME) or a pair, and refuses a literal", () => {
+    type Sig = NonNullable<IntegrationDefinition["events"]>["signature"]
+    expectTypeOf<{ style: "hmac-base64"; header: "X-Sig"; secret: "env(KEY)" }>().toExtend<Sig>()
+    expectTypeOf<{ style: "hmac-base64"; header: "X-Sig"; secret: ["env(A)", "env(B)"] }>().toExtend<Sig>()
+    expectTypeOf<{ style: "hmac-base64"; header: "X-Sig"; secret: "plain" }>().not.toExtend<Sig>()
+  })
+
+  it("takes a path as the value of each app_metadata. claim", () => {
+    // A claim outside app_metadata. is not caught here (a key pattern ignores other keys); the CLI's
+    // compile step refuses it by name.
+    type Claims = NonNullable<NonNullable<IntegrationDefinition["signIn"]>["claims"]>
+    expectTypeOf<{ "app_metadata.account": "dest" }>().toExtend<Claims>()
+    expectTypeOf<{ "app_metadata.account": 1 }>().not.toExtend<Claims>()
+  })
+
+  it("takes an optional session lookup on a connection, with a method of GET or POST", () => {
+    type Session = NonNullable<NonNullable<IntegrationDefinition["connection"]>["session"]>
+    expectTypeOf<{ request: { path: "/a" }; claims: { "app_metadata.id": "a.id" } }>().toExtend<Session>()
+    expectTypeOf<{ request: { method: "POST"; path: "/a"; body: { q: 1 } }; claims: { "app_metadata.id": "a.id" } }>().toExtend<Session>()
+    expectTypeOf<{ request: { method: "PUT"; path: "/a" }; claims: { "app_metadata.id": "a.id" } }>().not.toExtend<Session>()
+    expectTypeOf<{ request: { path: "/a" } }>().not.toExtend<Session>()
+  })
+})
+
+describe("the manifest map guards", () => {
+  it("reads an integration map by name", () => {
+    expect(isIntegrationMap({ account: { name: "account", events: {} } })).toBe(true)
+    expect(isIntegrationMap({ account: { name: 1 } })).toBe(false)
+    expect(isIntegrationMap({ account: { name: "account", signIn: "x" } })).toBe(false)
+    expect(isIntegrationMap([])).toBe(false)
+  })
+
+  it("reads a source map by table", () => {
+    const source = { model: "Order", integration: "account", id: "id", columns: { id: "id" }, save: ["orders/create"], remove: [], map: { id: "id" } }
+    expect(isSourceMap({ orders: source })).toBe(true)
+    expect(isSourceMap({ orders: { ...source, map: { id: 1 } } })).toBe(false)
+    expect(isSourceMap({ orders: { ...source, save: "orders/create" } })).toBe(false)
+    expect(isSourceMap({ orders: { ...source, model: undefined } })).toBe(false)
+  })
+
+  it("reads an erasure map by table", () => {
+    expect(isErasureMap({ customers: { tenant: "account", subject: "id", personal: ["email"] } })).toBe(true)
+    expect(isErasureMap({ customers: { personal: [] } })).toBe(true)
+    expect(isErasureMap({ customers: { personal: "email" } })).toBe(false)
+    expect(isErasureMap({ customers: { subject: 1, personal: [] } })).toBe(false)
+  })
+})

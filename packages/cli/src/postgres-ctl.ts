@@ -329,10 +329,16 @@ export const KEYSPACE_PORT_SPAN = 10
  * keyspace silently dead. The failure lands in the postmaster log and nowhere
  * a developer is looking, so the port is chosen before the server starts
  * rather than fixed and hoped for.
+ *
+ * `inUse` is the probe, the real one unless a test needs an answer no other process can change.
  */
-export async function firstFreePort(base: number, span: number): Promise<number | null> {
+export async function firstFreePort(
+  base: number,
+  span: number,
+  inUse: (port: number) => Promise<boolean> = isPortInUse,
+): Promise<number | null> {
   for (let port = base; port < base + span; port++) {
-    if (!(await isPortInUse(port))) return port
+    if (!(await inUse(port))) return port
   }
   return null
 }

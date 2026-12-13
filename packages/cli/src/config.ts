@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync, unlinkSync } from "node:fs"
 import { resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { importModuleAsJson } from "./tsx-runner.js"
 import { readEnvFile } from "./env-file.js"
 import {
@@ -17,6 +18,7 @@ import { envReference, type EnvReference } from "./auth-providers.js"
 import { applyProjectNameOverride } from "./project-name-override.js"
 import { info } from "./ui/messages.js"
 import { isJsonObject } from "@supatype/shared"
+import type { IntegrationDefinition } from "@supatype/types"
 
 /** A config module's default export, as the module printed it. */
 interface LoadedConfig {
@@ -91,6 +93,11 @@ export interface AppConfig {
 /** Identity helper: provides type inference for config files. */
 export function defineConfig(config: SupatypeProjectConfig): SupatypeProjectConfig {
   return config
+}
+
+/** Identity helper for `integrations/<name>/index.ts`: provides type inference for a definition. */
+export function defineIntegration(definition: IntegrationDefinition): IntegrationDefinition {
+  return definition
 }
 
 /**
@@ -262,8 +269,7 @@ function loadFirstTsConfig(
     const configPath = resolve(cwd, candidate)
     if (!existsSync(configPath)) continue
 
-    const urlPath = "file:///" + configPath.replace(/\\/g, "/")
-    const result = importModuleAsJson(urlPath, { cwd, env: configLoadEnv(cwd) })
+    const result = importModuleAsJson(pathToFileURL(configPath).href,{ cwd, env: configLoadEnv(cwd) })
     if (result.exitCode === 0) {
       return { value: JSON.parse(result.stdout) }
     }
@@ -317,8 +323,7 @@ function loadTsConfigWithoutCliImport(
   // and never written through a name that already exists.
   writeFileSync(tmpPath, wrapper, { encoding: "utf8", mode: 0o600, flag: "wx" })
   try {
-    const urlPath = "file:///" + tmpPath.replace(/\\/g, "/")
-    const result = importModuleAsJson(urlPath, { cwd, env: configLoadEnv(cwd) })
+    const result = importModuleAsJson(pathToFileURL(tmpPath).href,{ cwd, env: configLoadEnv(cwd) })
     if (result.exitCode !== 0) return null
     return { value: JSON.parse(result.stdout) }
   } finally {

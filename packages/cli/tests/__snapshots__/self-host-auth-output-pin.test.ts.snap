@@ -177,6 +177,11 @@ exports[`self-host auth output is pinned > compose server environment 1`] = `
       SUPATYPE_RESEND_FROM: \${SUPATYPE_RESEND_FROM:-}
       SUPATYPE_SES_FROM: \${SUPATYPE_SES_FROM:-}
       SUPATYPE_DISABLE_SIGNUP: \${DISABLE_SIGNUP:-false}
+      # Database encryption key (DB_ENCRYPTION_* in .env). Off until \`supatype keys encryption --enable\`.
+      SUPATYPE_SECURITY_DB_ENCRYPTION_ENCRYPT: "false"
+      SUPATYPE_SECURITY_DB_ENCRYPTION_ENCRYPTION_KEY_ID: "\${DB_ENCRYPTION_KEY_ID:-}"
+      SUPATYPE_SECURITY_DB_ENCRYPTION_ENCRYPTION_KEY: "\${DB_ENCRYPTION_KEY:-}"
+      SUPATYPE_SECURITY_DB_ENCRYPTION_DECRYPTION_KEYS: "\${DB_DECRYPTION_KEYS:-}"
       # Anonymous sign-in, off unless .env turns it on (docs/auth/anonymous.mdx).
       SUPATYPE_EXTERNAL_ANONYMOUS_USERS_ENABLED: \${SUPATYPE_EXTERNAL_ANONYMOUS_USERS_ENABLED:-false}
       # auth.providers from supatype.config.ts. A value in .env wins over each default, and a

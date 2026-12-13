@@ -4653,7 +4653,9 @@ Signing in is not enough on its own. Every person also needs a [Studio role](htt
 
 ### Finding your way
 
-The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site and Realtime; and Plugins. Settings is pinned at the bottom.
+The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site, Realtime and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.
+
+The Scheduled Jobs page lists each timed job declared under `schedules` in `supatype.config.ts`: the edge function it calls, its schedule in plain words, when it runs next, and how it last went since the server started (ok, rejected, unavailable, error or skipped, with the time and how long it took). **Run now** makes one call the way the timer does and shows the answer. The last result is held in memory, so it starts empty when the server restarts, and there is no stored history yet. When the server runs more than one copy, the timer's results are held by the copy that keeps the clock, and the page says so when it is talking to another.
 
 Some entries depend on who you are or where Studio runs. Authentication is hidden from editors and viewers. Realtime is hidden when the server does not offer the Realtime inspector. Static site appears only when the host (Supatype Cloud or a self-host deployment that provides it) describes a site, and its Deployments page needs a host that can list deployments.
 
@@ -6893,6 +6895,7 @@ Commands that use Docker first check that it answers. A Docker that says it cann
 | `init [name]` | Scaffold a new Supatype project | `-y, --defaults`, `--no-install`, `--no-keys`, `--admin-email`, `--admin-password`, `--no-admin` |
 | `dev` | Start local Postgres, apply schema, and run supatype-server | `--no-watch`, `--stream`, `--port <port>`, `--reset-db` (Docker only), `--yes`, `--overwrite-drift` |
 | `keys` | Generate ANON_KEY and SERVICE_ROLE_KEY JWTs from your JWT_SECRET and fill the blank ones in .env (printed instead when there is no .env, or with --print) | `--print [target]`, `--env <name>` and `--allow-local` (with `--print frontend`), `--force`, `--secret <secret>`, `--exp-years <years>` (default 10), `--write` |
+| `keys encryption` | Show the database encryption key id and whether encryption is on. With `--enable`, switch it on after you re-enter the whole key from your backup (hidden prompt, or stdin with `--key-stdin`; never an argument) | `--enable`, `--key-stdin` |
 | `status` | Show linked target status or local stack services | `--env <name>` |
 | `logs` | Tail logs from the local stack | `--service <name>`, `--since <duration>` (default 5m), `-f, --follow` |
 | `mcp` | Start an MCP server over stdio so a coding agent can read this project's schema, diff, status and logs, push the schema, generate types and search the docs. Run it from the project directory. It prints nothing itself. See [MCP servers](https://www.supatype.com/docs/mcp.html) |  |

@@ -171,9 +171,21 @@ describe("choosing the keyspace port", () => {
     }
   }
 
+  // The probe is injected: a port the system hands out and then releases can be taken by a test
+  // running beside this one before the code under test looks at it.
   it("takes the base port when it is free", async () => {
-    const base = await freePort()
-    await expect(firstFreePort(base, 5)).resolves.toBe(base)
+    const probed: number[] = []
+    const free = (port: number): Promise<boolean> => {
+      probed.push(port)
+      return Promise.resolve(false)
+    }
+    await expect(firstFreePort(6379, 5, free)).resolves.toBe(6379)
+    expect(probed).toEqual([6379])
+  })
+
+  it("probes upward and takes the first port the probe reports free", async () => {
+    const taken = new Set([6379, 6380])
+    await expect(firstFreePort(6379, 5, (port) => Promise.resolve(taken.has(port)))).resolves.toBe(6381)
   })
 
   // 6379 is the first port a developer's own Redis, or a sidecar left running

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { applyManifestMaps, childKind, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isChild, isMcpAppMap, isMcpChild, isModelMap, isTableMap, unflattenHookSource, type ManifestChild, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
+import type { ErasureMap, IntegrationMap, SourceMap } from "@supatype/types"
+import { applyManifestMaps, childKind, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isChild, isMcpAppMap, isMcpChild, isModelMap, isScheduleMap, isTableMap, unflattenHookSource, type HookDeployBody, type ManifestChild, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -213,6 +214,74 @@ describe("the mcp_app map", () => {
     expect(manifest["mcp_app"]).toEqual(app)
     expect(applyManifestMaps(manifest, { mcp_app: {} })).toBe(true)
     expect("mcp_app" in manifest).toBe(false)
+  })
+})
+
+describe("the schedules map", () => {
+  const nightly = { function: "nightly", timeout: 10000, cron: "0 3 * * *" }
+  const poll = { function: "poll", timeout: 10000, every: 900 }
+
+  it("takes an entry with exactly one of every and cron", () => {
+    expect(isScheduleMap({ nightly, poll })).toBe(true)
+    expect(isScheduleMap({ both: { ...poll, cron: "* * * * *" } })).toBe(false)
+    expect(isScheduleMap({ neither: { function: "poll", timeout: 10000 } })).toBe(false)
+  })
+
+  it("refuses an entry with a missing function or timeout, or a field of the wrong type", () => {
+    expect(isScheduleMap({ poll: { timeout: 10000, every: 900 } })).toBe(false)
+    expect(isScheduleMap({ poll: { function: "poll", every: 900 } })).toBe(false)
+    expect(isScheduleMap({ poll: { ...poll, every: "15m" } })).toBe(false)
+    expect(isScheduleMap({ nightly: { ...nightly, cron: 3 } })).toBe(false)
+  })
+
+  it("is carried by the hook deploy body, and applied and removed like the other maps", () => {
+    expect(isHookDeployBody({ handlers: [], schedules: { nightly, poll } })).toBe(true)
+    const manifest: Record<string, unknown> = {}
+    expect(applyManifestMaps(manifest, { schedules: { nightly, poll } })).toBe(true)
+    expect(manifest["schedules"]).toEqual({ nightly, poll })
+    expect(applyManifestMaps(manifest, { schedules: {} })).toBe(true)
+    expect("schedules" in manifest).toBe(false)
+  })
+})
+
+describe("the integrations, sources and erasure maps", () => {
+  const integrations: IntegrationMap = { account: { name: "account", tenantPattern: "^[a-z0-9-]+$" } }
+  const sources: SourceMap = {
+    orders: { model: "Order", integration: "account", id: "id", columns: { id: "id" }, save: ["orders/create"], remove: [], map: { id: "id" } },
+  }
+  const erasure: ErasureMap = { customers: { subject: "id", personal: ["email"] } }
+
+  it("writes each map as its own manifest key and removes an emptied one", () => {
+    const manifest: Record<string, unknown> = { erasure: { old: { personal: [] } } }
+    expect(applyManifestMaps(manifest, { integrations, sources, erasure: {} })).toBe(true)
+    expect(manifest).toEqual({ integrations, sources })
+  })
+
+  it("leaves the keys alone when a push does not carry them", () => {
+    const manifest: Record<string, unknown> = { integrations }
+    expect(applyManifestMaps(manifest, { hooks: {} })).toBe(false)
+    expect(manifest).toEqual({ integrations })
+  })
+
+  it("carries a connection's session block into the manifest untouched", () => {
+    const session = { request: { method: "GET" as const, path: "/v1/account.json" }, claims: { "app_metadata.account_id": "account.id" } }
+    const connection = {
+      obtain: "static" as const,
+      response: { key: "k", expiresIn: "e", renewal: "r", renewalExpiresIn: "re", scopes: "s" },
+      baseUrl: "https://api.example.test",
+      apply: { header: "Authorization", format: "Bearer {key}" },
+      session,
+    }
+    const withSession: IntegrationMap = { account: { name: "account", connection } }
+    const manifest: Record<string, unknown> = {}
+    expect(applyManifestMaps(manifest, { integrations: withSession })).toBe(true)
+    expect(manifest).toEqual({ integrations: withSession })
+    expect(isHookDeployBody({ integrations: withSession })).toBe(true)
+  })
+
+  it("takes the three maps in a hook deploy body", () => {
+    const body: HookDeployBody = { integrations, sources, erasure }
+    expect(isHookDeployBody(body)).toBe(true)
   })
 })
 

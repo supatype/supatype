@@ -5,12 +5,12 @@ COPY packages/realtime/ packages/realtime/
 # The identifier cutter it shares with the CLI, a run-time dependency built here and copied into
 # the deploy below.
 COPY packages/shared/ packages/shared/
-# The tests' fixtures import @supatype/types, a dev dependency. Nothing from it ships, but pnpm
-# resolves every workspace dependency of the package it installs and deploys, so its manifest has to
-# be present.
-COPY packages/types/package.json packages/types/
+# @supatype/shared imports @supatype/types, so types is copied whole and built before shared. The
+# tests' fixtures import it too, and pnpm resolves every workspace dependency of the package it
+# installs and deploys.
+COPY packages/types/ packages/types/
 RUN corepack enable pnpm && pnpm install --frozen-lockfile --filter "@supatype/realtime..."
-RUN pnpm --filter @supatype/shared build && pnpm --filter @supatype/realtime build
+RUN pnpm --filter "@supatype/shared..." build && pnpm --filter @supatype/realtime build
 
 # Production dependencies resolved from the lockfile, by the same package manager that installed
 # them above. The runtime stage used to run `npm install --omit=dev` against the package.json

@@ -1,0 +1,333 @@
+/**
+ * Integrations: the types a project writes (`defineIntegration`, a model's `source` and `erasure`)
+ * and the JSON the CLI compiles them to. The compiled half is read by the server and by Cloud, which
+ * cannot import `@supatype/shared`, so it lives here.
+ *
+ * Nothing here names an outside platform. A definition describes how a platform signs its requests,
+ * how its keys are obtained and how its objects map to rows.
+ */
+import type { EnvReference } from "./auth-settings.js"
+
+// ---------------------------------------------------------------------------
+// Authoring types
+// ---------------------------------------------------------------------------
+
+/** A whole number and a unit: "30s", "5m", "24h", "7d". */
+export type IntegrationDuration = `${number}${"s" | "m" | "h" | "d"}`
+
+/** `env("NAME")`, or two of them during a rotation: current, then previous. */
+export type SecretInput = EnvReference | readonly [EnvReference, EnvReference]
+
+/** A literal, or `env("NAME")` for a value that must not be committed. */
+export type ValueInput = string | EnvReference
+
+/** Where a value sits in a request: a header or a path in the body. */
+export type Locator = { header: string } | { body: string }
+
+/** Dotted path, numeric segments index arrays, optional filter suffix "|host", "|lower" or "|tail" (the part after the last "/"). */
+export type Path = string
+
+export interface SignInDecl {
+  verify: { alg: "HS256"; secret: SecretInput } | { alg: "RS256" | "ES256"; jwksUrl: string }
+  /** A glob; "*" matches one DNS label. */
+  issuer: string
+  audience: ValueInput
+  /** In the token claims, e.g. "dest|host". */
+  tenant?: Path
+  /** Joined with "/". */
+  subject: Path | readonly Path[]
+  claims?: Record<`app_metadata.${string}`, Path>
+  /** Default "30s". */
+  leeway?: IntegrationDuration
+  /** Default "24h": a session made by the exchange ends after this. */
+  sessionLifetime?: IntegrationDuration
+}
+
+export type SignatureDecl =
+  | { style: "hmac-base64"; header: string; secret: SecretInput }
+  | { style: "hmac-hex"; header: string; prefix?: string; secret: SecretInput }
+  | { style: "timestamp-hmac-hex"; header: string; secret: SecretInput; tolerance?: IntegrationDuration }
+
+export interface EventsDecl {
+  signature: SignatureDecl
+  id: Locator
+  topic: Locator
+  /** `unsigned`: the signature does not cover it; accepted only under the server's unsigned-tenant rules. */
+  tenant?: Locator & { unsigned?: true }
+  /** Extra headers stored with the event. */
+  keepHeaders?: readonly string[]
+  /** Default 5 MiB, ceiling 20 MiB. */
+  maxBytes?: number
+  /** Topic to hook function name. */
+  handlers?: Record<string, string>
+}
+
+export type BudgetDecl =
+  | { style: "body"; path: Path }
+  | { style: "headers"; remaining: string; reset?: string }
+  | { style: "back-off" }
+
+/**
+ * A lookup made with the stored key after a token exchange sign-in, whose answer fills the user's
+ * app metadata when it lacks a named claim. `path` is a template: {tenant}.
+ */
+export interface SessionDecl {
+  request: { method?: "GET" | "POST"; path: string; body?: unknown }
+  /** App metadata name to path in the answer. */
+  claims: Record<`app_metadata.${string}`, Path>
+}
+
+export interface ConnectionDecl {
+  obtain: "token-exchange" | "oauth-code" | "static"
+  /** Template: {tenant}. */
+  keyUrl?: string
+  /** Templates: {tenant} {subjectToken}. */
+  exchange?: { form: Record<string, ValueInput> }
+  /** Templates: {tenant} {key} (the current access key) {renewalKey} (the stored renewal key). */
+  renew?: { form: Record<string, ValueInput>; before: IntegrationDuration; keepAlive?: IntegrationDuration; finalStatus?: readonly number[] }
+  /** One-off key swap through the same lock; template {key}. */
+  swap?: { form: Record<string, ValueInput> }
+  response?: { key?: Path; expiresIn?: Path; renewal?: Path; renewalExpiresIn?: Path; scopes?: Path }
+  /** `obtain: "static"` only. */
+  key?: SecretInput
+  /** Template: {tenant}. */
+  baseUrl: string
+  /** Default `{ header: "Authorization", format: "Bearer {key}" }`. */
+  apply?: { header: string; format?: string }
+  budget?: BudgetDecl
+  session?: SessionDecl
+}
+
+export type ErasureRuleDecl = { eraseSubject: Path } | { eraseTenant: true } | { removeConnection: true }
+
+export interface IntegrationDefinition {
+  /** /^[a-z][a-z0-9_-]{0,39}$/; equals the folder name. */
+  name: string
+  /** A label only, for messages and docs. */
+  tenant?: string
+  /** RE2, anchored by the server; required when any URL template uses {tenant}. */
+  tenantPattern?: string
+  signIn?: SignInDecl
+  events?: EventsDecl
+  connection?: ConnectionDecl
+  /** Topic to operation. */
+  erasure?: Record<string, ErasureRuleDecl>
+}
+
+// ---------------------------------------------------------------------------
+// Shapes shared by the model-level declarations and the compiled JSON
+// ---------------------------------------------------------------------------
+
+export interface RequestSpec {
+  method: "GET" | "POST"
+  path: string
+  graphql?: string
+  variables?: Record<string, unknown>
+}
+
+export type PageSpec =
+  | { style: "graphql-cursor"; pageInfo: string; variable: string }
+  | { style: "id-cursor"; param: string }
+  | { style: "link-header" }
+
+/** `map` must cover the same columns as the source `map`. */
+export interface ShapeSpec {
+  id?: string
+  version?: string
+  map?: Record<string, string>
+}
+
+export type VersionSpec = { path: string } | { envelope: string } | { header: string }
+
+export interface SourceChild {
+  path: string
+  table: string
+  parentColumn: string
+  id: string
+  columns: { id: string; tenant?: string }
+  map: Record<string, string>
+  keep?: string
+}
+
+export interface SourceListing {
+  request: RequestSpec
+  items: string
+  page: PageSpec
+  shape?: ShapeSpec
+}
+
+export type SourceChanges =
+  | (SourceListing & { style: "updated-since"; cursor: string })
+  | (SourceListing & { style: "event-list"; windowSeconds: number })
+
+/** The parts of a source the same in the model's declaration and in the compiled JSON. */
+export interface SourceBody {
+  integration: string
+  /** Where the object sits in the event body; default the body. */
+  root?: string
+  /** Path in the object. */
+  id: string
+  columns: { id: string; tenant?: string; version?: string }
+  save: string[]
+  remove: string[]
+  /** Column to path. */
+  map: Record<string, string>
+  /** A jsonb column holding the whole object. */
+  keep?: string
+  children?: SourceChild[]
+  refetch?: { request: RequestSpec; at: string; shape?: ShapeSpec }
+  /** A hook function name; returns rows. */
+  transform?: string
+  firstCopy?: SourceListing
+  changes?: SourceChanges
+}
+
+/** A model's `source`, in the meta argument of `Model<Fields, Meta>`. `version` may be a bare path. */
+export type SourceDecl = SourceBody & { version?: Path | VersionSpec }
+
+/** A model's `erasure`: all column names. */
+export interface ErasureDecl {
+  tenant?: string
+  subject?: string
+  personal?: readonly string[]
+}
+
+// ---------------------------------------------------------------------------
+// Compiled JSON (manifest keys `integrations`, `sources`, `erasure`)
+// ---------------------------------------------------------------------------
+
+/** The variable names a secret is read from: one, or two during a rotation. */
+export interface SecretRef {
+  env: string[]
+}
+
+export type Value = string | SecretRef
+
+export interface SignInSpec {
+  verify: { alg: "HS256"; secret: SecretRef } | { alg: "RS256" | "ES256"; jwksUrl: string }
+  issuer: string
+  audience: Value
+  tenant?: string
+  subject: string[]
+  claims?: Record<string, string>
+  leewaySeconds: number
+  sessionLifetimeSeconds: number
+}
+
+export interface EventsSpec {
+  signature: { style: string; header: string; prefix?: string; secret: SecretRef; toleranceSeconds?: number }
+  id: { header: string } | { body: string }
+  topic: { header: string } | { body: string }
+  tenant?: ({ header: string } | { body: string }) & { unsigned?: true }
+  keepHeaders: string[]
+  maxBytes: number
+  handlers?: Record<string, string>
+}
+
+export interface SessionSpec {
+  request: { method: "GET" | "POST"; path: string; body?: unknown }
+  claims: Record<string, string>
+}
+
+export interface ConnectionSpec {
+  obtain: "token-exchange" | "oauth-code" | "static"
+  keyUrl?: string
+  exchange?: { form: Record<string, Value> }
+  renew?: { form: Record<string, Value>; beforeSeconds: number; keepAliveSeconds?: number; finalStatus: number[] }
+  swap?: { form: Record<string, Value> }
+  response: { key: string; expiresIn: string; renewal: string; renewalExpiresIn: string; scopes: string }
+  key?: SecretRef
+  baseUrl: string
+  apply: { header: string; format: string }
+  budget?: BudgetDecl
+  session?: SessionSpec
+}
+
+export type ErasureRuleSpec = { eraseSubject: string } | { eraseTenant: true } | { removeConnection: true }
+
+export interface IntegrationSpec {
+  name: string
+  tenantPattern?: string
+  signIn?: SignInSpec
+  events?: EventsSpec
+  connection?: ConnectionSpec
+  erasure?: Record<string, ErasureRuleSpec>
+}
+
+export interface SourceSpec extends SourceBody {
+  model: string
+  version?: VersionSpec
+}
+
+export interface ErasureSpec {
+  tenant?: string
+  subject?: string
+  personal: string[]
+}
+
+/** Manifest key "integrations", by integration name. */
+export type IntegrationMap = Record<string, IntegrationSpec>
+/** Manifest key "sources", by table. */
+export type SourceMap = Record<string, SourceSpec>
+/** Manifest key "erasure", by table. */
+export type ErasureMap = Record<string, ErasureSpec>
+
+// ---------------------------------------------------------------------------
+// Guards for the maps a deploy body carries. They check the parts a reader
+// indexes by; the server validates the rest when it loads the manifest.
+// ---------------------------------------------------------------------------
+
+type Json = Record<string, unknown>
+
+function isJson(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string")
+}
+
+function isMapOf<T>(value: unknown, entry: (item: unknown) => item is T): value is Record<string, T> {
+  return isJson(value) && Object.values(value).every(entry)
+}
+
+function blocksAreObjects(value: Json): boolean {
+  return ["signIn", "events", "connection", "erasure"].every((key) => value[key] === undefined || isJson(value[key]))
+}
+
+function isIntegrationSpec(value: unknown): value is IntegrationSpec {
+  return isJson(value) && typeof value["name"] === "string" && blocksAreObjects(value)
+}
+
+function isSourceSpec(value: unknown): value is SourceSpec {
+  return (
+    isJson(value) &&
+    typeof value["model"] === "string" &&
+    typeof value["integration"] === "string" &&
+    typeof value["id"] === "string" &&
+    isJson(value["columns"]) &&
+    isStringArray(value["save"]) &&
+    isStringArray(value["remove"]) &&
+    isMapOf(value["map"], (path): path is string => typeof path === "string")
+  )
+}
+
+function isErasureSpec(value: unknown): value is ErasureSpec {
+  if (!isJson(value) || !isStringArray(value["personal"])) return false
+  return [value["tenant"], value["subject"]].every((column) => column === undefined || typeof column === "string")
+}
+
+/** True for the `integrations` manifest map. */
+export function isIntegrationMap(value: unknown): value is IntegrationMap {
+  return isMapOf(value, isIntegrationSpec)
+}
+
+/** True for the `sources` manifest map. */
+export function isSourceMap(value: unknown): value is SourceMap {
+  return isMapOf(value, isSourceSpec)
+}
+
+/** True for the `erasure` manifest map. */
+export function isErasureMap(value: unknown): value is ErasureMap {
+  return isMapOf(value, isErasureSpec)
+}

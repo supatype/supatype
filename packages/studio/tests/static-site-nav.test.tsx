@@ -112,7 +112,7 @@ describe("core rail icons", () => {
 })
 
 describe("core rail placeholders", () => {
-  const PLACEHOLDERS = ["Email", "Webhooks", "Scheduled Jobs", "Intelligence", "Commerce", "Analytics", "Branching", "Integrations", "Observability"]
+  const PLACEHOLDERS = ["Email", "Webhooks", "Intelligence", "Commerce", "Analytics", "Branching", "Integrations", "Observability"]
   // The docked rail shows icons; each item is named by its aria-label.
   const railText = (container: HTMLElement): string =>
     Array.from(container.querySelectorAll(`${RAIL} button`)).map((b) => b.getAttribute("aria-label") ?? "").join("|")
@@ -124,7 +124,7 @@ describe("core rail placeholders", () => {
 
   it("keep every entry that works", async () => {
     const rail = railText(await studioAt("/", { host }))
-    for (const label of ["Models", "Database", "Media & Storage", "Edge Functions", "Static site", "Plugins"]) {
+    for (const label of ["Models", "Database", "Media & Storage", "Edge Functions", "Scheduled Jobs", "Static site", "Plugins"]) {
       expect(rail).toContain(label)
     }
   })

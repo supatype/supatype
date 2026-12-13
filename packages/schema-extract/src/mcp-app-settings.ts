@@ -5,6 +5,7 @@
  */
 import type { ManifestMcpLimits } from "@supatype/shared"
 import { manifestLimitsOf, type McpAppLimitsConfig } from "./mcp-app-limits.js"
+import type { SchedulesConfig } from "./schedules-manifest.js"
 
 /** `mcp.app` in the project config. */
 export interface McpAppConfig {
@@ -27,10 +28,11 @@ export interface McpConfig {
   app?: McpAppConfig
 }
 
-/** The slice of the project config the manifest reads: the schema it is in, and `mcp`. */
+/** The slice of the project config the manifest reads: the schema it is in, `mcp` and `schedules`. */
 export interface ManifestConfigInput {
   schema?: { pg_schema?: string }
   mcp?: McpConfig
+  schedules?: SchedulesConfig | undefined
 }
 
 /** What the manifest is written from: the switch on, and what `mcp.app` says of it. */

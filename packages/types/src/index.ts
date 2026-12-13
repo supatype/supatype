@@ -1,4 +1,5 @@
 import type { SerializedEditorState } from "./lexical.js"
+import type { ErasureDecl, SourceDecl } from "./integrations.js"
 
 declare const SUPATYPE_TYPE: unique symbol
 declare const SUPATYPE_MODEL: unique symbol
@@ -1650,6 +1651,16 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    */
   mcp?: ModelMcpOptions<TFields>
   /**
+   * Where this model's rows come from: an integration's events and listings, mapped to columns.
+   * Types only here; the schema reader refuses any key inside it that it cannot read.
+   */
+  source?: SourceDecl
+  /**
+   * Which columns identify a tenant and a subject, and which hold personal data, for the erasure
+   * routes. Column names only; the schema reader refuses a key it cannot read.
+   */
+  erasure?: ErasureDecl
+  /**
    * The `HasMany` and `HasOne` relations that may be written together with this model, in one
    * transaction, by anyone who may write the rows: a form, the client's `nested` call or an agent.
    * Keyed by a `HasMany` or `HasOne` field of this model. Every row is still judged by its own
@@ -2026,6 +2037,29 @@ export * from "./public-env.js"
 export * from "./seed-contract.js"
 export * from "./auth-settings.js"
 export * from "./auth-settings-groups.js"
+export type {
+  BudgetDecl,
+  ConnectionSpec,
+  ErasureDecl,
+  ErasureMap,
+  ErasureRuleSpec,
+  ErasureSpec,
+  EventsSpec,
+  IntegrationDefinition,
+  IntegrationDuration,
+  IntegrationMap,
+  IntegrationSpec,
+  Locator,
+  SecretRef,
+  SessionSpec,
+  ShapeSpec,
+  SignInSpec,
+  SourceDecl,
+  SourceMap,
+  SourceSpec,
+  Value,
+} from "./integrations.js"
+export { isErasureMap, isIntegrationMap, isSourceMap } from "./integrations.js"
 export {
   FUNCTION_SECRET_NAME_PATTERN,
   FUNCTION_SECRET_NAME_RULE,

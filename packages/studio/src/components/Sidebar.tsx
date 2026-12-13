@@ -39,7 +39,7 @@ const SECONDARY_NAV_ENTRIES: NavEntry[] = [
   { id: "hooks",         label: "Hooks",             icon: "sliders",       href: "/hooks" },
   { id: "realtime",      label: "Realtime",          icon: "radio",     href: "/realtime" },
   { id: "webhooks",      label: "Webhooks",          icon: "webhook",   href: "/webhooks", placeholder: true },
-  { id: "jobs",          label: "Scheduled Jobs",    icon: "clock",     href: "/jobs", placeholder: true },
+  { id: "jobs",          label: "Scheduled Jobs",    icon: "clock",     href: "/jobs" },
   "separator",
   { id: "ai",            label: "Intelligence",      icon: "cpu",       href: "/ai/usage", placeholder: true },
   { id: "commerce",      label: "Commerce",          icon: "cart",      href: "/commerce", placeholder: true },

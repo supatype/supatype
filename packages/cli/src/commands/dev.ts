@@ -23,7 +23,7 @@ import { runCaptured } from "../run-captured.js"
 import { serialRuns } from "../serial-runs.js"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
-import { hasEnvValue, readDotEnvFiles } from "../env-file.js"
+import { hasEnvValue, projectEnvironment, readDotEnvFiles } from "../env-file.js"
 import { retireCliMailerAutoconfirm } from "../mailer-autoconfirm.js"
 import { requireUrlSafeComposePasswords } from "../url-safe-passwords.js"
 import { loadConfig, PROJECT_CONFIG_FILES } from "../config.js"
@@ -73,9 +73,11 @@ import {
   givenJwtSecret,
   ignoredJwtSecretWarning,
   KEYSPACE_USERNAME,
+  nativeDbEncryptionSettings,
   secretFingerprint,
 } from "../local-secrets.js"
 import { keyspacePasswordOrigin, projectKeyspacePassword } from "../keyspace-password-file.js"
+import { nativeIntegrationServerEnv } from "../integrations/deploy-maps.js"
 import {
   normalisePlatformPath,
   cachePath,
@@ -744,6 +746,10 @@ export function registerDev(program: Command): void {
         ...nativeAuthGroupsEnv(config, providerEnvironment),
         // auth.sso.saml, with the signing key from .env (generated there the first time SAML is on).
         ...nativeSamlEnv(cwd, config),
+        // The database encryption key from .env (generated there first when missing), ENCRYPT always true or false.
+        ...nativeDbEncryptionSettings(cwd),
+        // The secrets the integration definitions name with env("NAME"), as SUPATYPE_INTEGRATION_<NAME>.
+        ...nativeIntegrationServerEnv(cwd, config, providerEnvironment, (message) => console.warn(`[supatype] ${message}`)),
         ...nativeServerDotEnvLayer({ dotEnv, config, denoPort, environment: providerEnvironment }),
         // After .env, which can hold a keyspace password for a Docker phase of the project (N-RB2).
         ...nativeKeyspaceServerEnv(cache, providerEnvironment),
@@ -1203,7 +1209,7 @@ async function writeNativeSchemaArtifacts(
  */
 function s3StorageEnvOrExit(cwd: string): Record<string, string> | null {
   try {
-    return nativeS3StorageEnv({ ...readDotEnvFiles(cwd), ...process.env })
+    return nativeS3StorageEnv(projectEnvironment(cwd))
   } catch (err) {
     fatalError(errorMessage(err))
   }

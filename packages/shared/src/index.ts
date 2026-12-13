@@ -13,6 +13,7 @@ export {
 } from "./capabilities-cache.js"
 export { FUNCTION_NAME, FUNCTION_NAME_RULE, HOOK_NAME, HOOK_NAME_RULE, isFunctionName, isHookName } from "./function-name.js"
 export { FUNCTION_ENTRY_FILE, functionRouteName } from "./function-routes.js"
+export { isServedFunction } from "./function-served.js"
 export {
   isFunctionDeployBody,
   isFunctionDeployEntry,
@@ -55,6 +56,8 @@ export {
 export {
   ADAPTER_IMPORT,
   ADAPTER_NAME,
+  DEPLOY_MAPS,
+  checkDeployMaps,
   HOOK_FILES_FEATURE,
   HOOK_KEEP_FEATURE,
   MIGRATE_SQL_FEATURE,
@@ -76,11 +79,15 @@ export {
   isMcpAppMap,
   isModelMap,
   isMcpTool,
+  isScheduleEntry,
+  isScheduleMap,
   isTableMap,
   unflattenHookSource,
   type CacheMap,
+  type CheckedDeployMaps,
   type ChildKind,
   type ChildOperation,
+  type DeployMapBodyKey,
   type VersionLabels,
   type HookDeployBody,
   type HookMap,
@@ -100,8 +107,10 @@ export {
   type ManifestModelEntry,
   type ManifestModelField,
   type ManifestMaps,
+  type ManifestSchedule,
   type ManifestTableEntry,
   type ModelMap,
+  type ScheduleMap,
   type TableMap,
   type AfterHookColumns,
 } from "./manifest-maps.js"
