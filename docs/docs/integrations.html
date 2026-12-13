@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0A0A0C" />
+  <link rel="icon" type="image/svg+xml" href="/supatype-icon.svg" />
+  <link rel="apple-touch-icon" href="/supatype-icon.svg" />
+  <title>Integrations: sign-in, keys, change messages and synced tables | Supatype</title>
+  <meta name="description" content="Connect Supatype to an outside platform with one definition file: sign users in with the platform's tokens, keep its API keys encrypted and renewed, verify its signed change messages, copy its records into your tables, erase data on request, and call it from a function." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.supatype.com/docs/integrations.html" />
+  <link rel="alternate" type="text/plain" href="https://www.supatype.com/llms.txt" title="llms.txt" />
+  <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="https://www.supatype.com/changelog.xml" />
+  <meta property="og:site_name" content="Supatype" />
+  <meta property="og:title" content="Integrations: sign-in, keys, change messages and synced tables | Supatype" />
+  <meta property="og:description" content="Connect Supatype to an outside platform with one definition file: sign users in with the platform's tokens, keep its API keys encrypted and renewed, verify its signed change messages, copy its records into your tables, erase data on request, and call it from a function." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.supatype.com/docs/integrations.html" />
+  <meta property="og:image" content="https://www.supatype.com/og/integrations.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/site.css?v=f24f0508fd" />
+</head>
+<body class="docs-page">
+
+<a href="#main" class="btn btn-primary btn-sm skip-link">Skip to content</a>
+
+<header class="site-header">
+  <nav class="nav" aria-label="Main">
+    <a href="/" class="nav-logo"><img src="/supatype.svg" alt="Supatype" width="141" height="26" /></a>
+    <div class="nav-links">
+      <a href="/#how-it-works">How it works</a>
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/docs/#self-host">Self-hosting</a>
+      <a href="/deploy-vm-github-actions.html">Guides</a>
+    </div>
+    <div class="nav-end">
+      <a href="https://discord.gg/TzMtynufEH" class="nav-sec" target="_blank" rel="noopener">Discord</a>
+      <a href="https://github.com/supatype/supatype" class="nav-sec" target="_blank" rel="noopener">GitHub</a>
+      <a href="/docs/#local-dev" class="btn btn-primary btn-sm" data-event="get_started_clicked" data-where="nav">Get started</a>
+      <button type="button" class="icon-btn nav-menu" aria-label="Menu" aria-expanded="false" aria-controls="nav-drawer">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+  </nav>
+  <div class="nav-drawer" id="nav-drawer" hidden>
+    <ul>
+      <li><a href="/#how-it-works">How it works</a></li>
+      <li><a href="/docs/" aria-current="true">Docs</a></li>
+      <li><a href="/docs/#self-host">Self-hosting</a></li>
+      <li><a href="/deploy-vm-github-actions.html">Guides</a></li>
+      <li><a href="https://discord.gg/TzMtynufEH" target="_blank" rel="noopener">Discord</a></li>
+      <li><a href="https://github.com/supatype/supatype" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<div class="docs">
+
+  <button type="button" class="docs-menu" aria-expanded="false" aria-controls="docs-side">
+    <span>Build: Integrations</span>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg>
+  </button>
+
+  <nav class="docs-side" id="docs-side" aria-label="Docs">
+    <div><span class="label">GET STARTED</span><ul>
+      <li><a href="/docs/#local-dev">Local development</a></li>
+      <li><a href="/docs/#self-host">Self-hosting</a></li>
+    </ul></div>
+    <div><span class="label">BUILD</span><ul>
+      <li><a href="/docs/schema.html">Schema</a></li>
+      <li><a href="/docs/client.html">Client</a></li>
+      <li><a href="/docs/frameworks.html">Frameworks</a></li>
+      <li><a href="/docs/forms-and-tables.html">Forms and tables</a></li>
+      <li><a href="/docs/auth.html">Auth</a></li>
+      <li><a href="/docs/sso.html">Single sign-on</a></li>
+      <li><a href="/docs/storage.html">Storage</a></li>
+      <li><a href="/docs/realtime.html">Realtime</a></li>
+      <li><a href="/docs/functions.html">Functions</a></li>
+      <li><a href="/docs/integrations.html" aria-current="page">Integrations</a></li>
+      <li><a href="/docs/seeding.html">Seeding</a></li>
+      <li><a href="/docs/studio.html">Studio</a></li>
+      <li><a href="/docs/studio-roles.html">Studio roles</a></li>
+      <li><a href="/docs/mcp.html">MCP servers</a></li>
+    </ul></div>
+    <div><span class="label">OPERATE</span><ul>
+      <li><a href="/docs/#deploy-changes">Deploy changes</a></li>
+      <li><a href="/docs/deploying-your-frontend.html">Deploy your frontend</a></li>
+      <li><a href="/docs/#upgrading">Upgrading Supatype</a></li>
+      <li><a href="/docs/#production">Running in production</a></li>
+    </ul></div>
+    <div><span class="label">GUIDES</span><ul>
+      <li><a href="/deploy-vm-github-actions.html">VM + GitHub Actions</a></li>
+      <li><a href="/from-supabase.html">Coming from Supabase</a></li>
+      <li><a href="/from-prisma.html">Coming from Prisma</a></li>
+    </ul></div>
+    <div><span class="label">POSTGRES</span><ul>
+      <li><a href="/postgres.html">The image</a></li>
+      <li><a href="/postgres/pg-keyspace.html">pg_keyspace</a></li>
+      <li><a href="/postgres/pg-topics.html">pg_topics</a></li>
+      <li><a href="/postgres/pg-guard.html">pg_guard</a></li>
+      <li><a href="/postgres/supatype-mask.html">supatype_mask</a></li>
+    </ul></div>
+    <div><span class="label">REFERENCE</span><ul>
+      <li><a href="/docs/cli.html">CLI</a></li>
+      <li><a href="/docs/versions.html">Versions</a></li>
+    </ul></div>
+    <div><span class="label">MORE</span><ul>
+      <li><a href="/licensing.html">Licensing</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+      <li><a href="/changelog.html">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+  </nav>
+
+  <main class="doc" id="main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/docs/">Docs</a> / Integrations</nav>
+    <h1>Integrations</h1>
+    <p class="intro">An integration connects your project to an outside platform: a store, a CRM, a payments service. You describe the platform in one file. Supatype then signs your users in with the platform's own tokens, keeps the platform's API keys safe, receives its change messages, copies its records into your tables and erases them when the platform says so.</p>
+    <p class="pre-release">Pre-1.0: APIs and config may change between releases.</p>
+
+    <h2 id="what">What an integration is</h2>
+    <p>An integration is a folder named after the platform, with an <code>index.ts</code> inside, such as <code>integrations/acme/index.ts</code>. The file describes how the platform signs its requests, how its keys are obtained and renewed, and how its objects map to rows. The server and the CLI do not know any platform by name. Everything they do comes from this file.</p>
+    <p>Every part is optional. Use the parts you need.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Part</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#signin"><code>signIn</code></a></td><td>Trades a token the platform issued for a Supatype session</td></tr>
+        <tr><td><a href="#connection"><code>connection</code></a></td><td>Obtains, stores and renews the platform's API key for each customer</td></tr>
+        <tr><td><a href="#events"><code>events</code></a></td><td>Receives the platform's change messages and checks their signature</td></tr>
+        <tr><td><a href="#models"><code>source</code> on a model</a></td><td>Copies the platform's records into a table and keeps them current</td></tr>
+        <tr><td><a href="#erasure"><code>erasure</code></a></td><td>Removes a customer's data when the platform asks</td></tr>
+      </tbody>
+    </table></div>
+    <p>A <em>tenant</em> is one customer of the platform, such as one account or one store. Most of the rest of this page is about keeping each tenant's keys, messages and rows apart.</p>
+    <p>The definitions live in <code>./integrations</code>. To use another folder, set <code>integrations: { path: "./partners" }</code> in <code>supatype.config.ts</code>. A folder whose name starts with <code>_</code> or <code>.</code> is ignored.</p>
+
+    <h2 id="definition">The definition file</h2>
+    <p>The default export is <code>defineIntegration({ ... })</code>. These are its fields.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Field</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><td><code>name</code></td><td>Required. Lower case letters, digits, <code>_</code> and <code>-</code>, starting with a letter, up to 40 characters. It must equal the folder name</td></tr>
+        <tr><td><code>tenant</code></td><td>A label for the tenant, used in messages and docs. It has no effect</td></tr>
+        <tr><td><code>tenantPattern</code></td><td>A regular expression a tenant must match in full. Required when any URL in <code>connection</code> uses <code>{tenant}</code></td></tr>
+        <tr><td><code>signIn</code></td><td>How a platform token is checked. See <a href="#signin">Sign in</a></td></tr>
+        <tr><td><code>connection</code></td><td>How the platform's key is obtained and kept. See <a href="#connection">Keys and renewal</a></td></tr>
+        <tr><td><code>events</code></td><td>How the platform's messages are signed and read. See <a href="#events">Incoming change messages</a></td></tr>
+        <tr><td><code>erasure</code></td><td>Message topic to what happens to the data. See <a href="#erasure">Privacy erasure</a></td></tr>
+      </tbody>
+    </table></div>
+    <p>A tenant becomes part of a URL the server calls, so <code>tenantPattern</code> keeps a tenant from pointing the server at another host. The pattern uses RE2 syntax, with no look-around and no back-references.</p>
+
+    <h3 id="secrets">Secrets</h3>
+    <p>A secret never goes in the file. Write <code>env("NAME")</code> and set <code>NAME</code> in the environment. The server reads it from <code>SUPATYPE_INTEGRATION_NAME</code>, so a definition cannot make the server read its own secrets such as the JWT secret. A name is capitals, digits and <code>_</code>.</p>
+    <p>Where the value lives depends on where the project runs.</p>
+    <ul>
+      <li>Self-host: put <code>NAME</code> in <code>.env</code>. The generated compose file passes it on as <code>SUPATYPE_INTEGRATION_NAME</code>.</li>
+      <li>Local dev: <code>supatype dev</code> reads the same <code>.env</code> and sets the prefixed variable on the server.</li>
+      <li>Cloud: <code>supatype push</code> sends the values from your shell or <code>.env</code>. A name you do not have locally keeps the value already stored. A stored name no definition uses is deleted.</li>
+    </ul>
+    <p>A name with no value gives a warning on push, and the server answers <code>503 secret_missing</code> on the part that needs it.</p>
+    <p>To rotate a secret, give a pair, current first and previous second. Both are accepted while you roll the change out.</p>
+    <div class="cb"><div class="cb-bar"><span>integrations/acme/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineIntegration, env } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+
+<span class="k">export</span> <span class="k">default</span> defineIntegration({
+  name: <span class="s">"acme"</span>,
+  events: {
+    signature: {
+      style: <span class="s">"hmac-base64"</span>,
+      header: <span class="s">"X-Acme-Signature"</span>,
+      secret: [env(<span class="s">"ACME_CLIENT_SECRET"</span>), env(<span class="s">"ACME_CLIENT_SECRET_PREVIOUS"</span>)],
+    },
+    id: { header: <span class="s">"X-Acme-Delivery"</span> },
+    topic: { header: <span class="s">"X-Acme-Topic"</span> },
+  },
+})</pre></div>
+
+    <h3 id="templates">Templates and paths</h3>
+    <p>URLs and form values may hold these placeholders. Any other name in braces is refused on push.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Placeholder</th><th scope="col">Value</th></tr></thead>
+      <tbody>
+        <tr><td><code>{tenant}</code></td><td>The tenant</td></tr>
+        <tr><td><code>{subjectToken}</code></td><td>The token the user signed in with</td></tr>
+        <tr><td><code>{key}</code></td><td>The current access key</td></tr>
+        <tr><td><code>{renewalKey}</code></td><td>The stored renewal key</td></tr>
+        <tr><td><code>{id}</code>, <code>{cursor}</code>, <code>{since}</code></td><td>Used by the requests in a model's <code>source</code></td></tr>
+      </tbody>
+    </table></div>
+    <p>A <em>path</em> reads a value out of a token or a JSON answer. It is dotted, and a number picks an item from an array, as in <code>data.items.0.id</code>. A path may end in a filter: <code>|host</code> keeps the host of a URL, <code>|lower</code> lower-cases the value, and <code>|tail</code> keeps the part after the last <code>/</code>. If a value ends in <code>/</code>, <code>|tail</code> finds nothing and no value is saved.</p>
+    <p>Durations are a whole number and a unit: <code>"30s"</code>, <code>"5m"</code>, <code>"24h"</code> or <code>"7d"</code>.</p>
+
+    <h2 id="signin">Sign in by token exchange</h2>
+    <p>Some platforms run your app inside their own interface and hand it a short-lived signed token. <code>signIn</code> says how to check that token. A valid token becomes a normal Supatype session, so your access rules apply to the user as to anyone else.</p>
+    <div class="cb"><div class="cb-bar"><span>integrations/acme/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineIntegration, env } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+
+<span class="k">export</span> <span class="k">default</span> defineIntegration({
+  name: <span class="s">"acme"</span>,
+  tenant: <span class="s">"account"</span>,
+  tenantPattern: <span class="s">"[a-z0-9-]+\\.acme\\.example"</span>,
+  signIn: {
+    verify: { alg: <span class="s">"HS256"</span>, secret: env(<span class="s">"ACME_CLIENT_SECRET"</span>) },
+    issuer: <span class="s">"https://*.acme.example/admin"</span>,
+    audience: env(<span class="s">"ACME_CLIENT_ID"</span>),
+    tenant: <span class="s">"dest|host"</span>,
+    subject: [<span class="s">"dest|host"</span>, <span class="s">"sub"</span>],
+    claims: { <span class="s">"app_metadata.account"</span>: <span class="s">"dest|host"</span> },
+    leeway: <span class="s">"30s"</span>,
+    sessionLifetime: <span class="s">"24h"</span>,
+  },
+})</pre></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Field</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>verify</code></td><td><code>{ alg: "HS256", secret }</code> checks a shared secret. <code>{ alg: "RS256" | "ES256", jwksUrl }</code> checks against the platform's published keys</td></tr>
+        <tr><td><code>issuer</code></td><td>A pattern for the token's <code>iss</code>. <code>*</code> matches one DNS label</td></tr>
+        <tr><td><code>audience</code></td><td>The value <code>aud</code> must hold. A literal, or <code>env("NAME")</code></td></tr>
+        <tr><td><code>tenant</code></td><td>A path to the tenant in the token. It must match <code>tenantPattern</code></td></tr>
+        <tr><td><code>subject</code></td><td>A path, or a list of paths joined with <code>/</code>, that names the user. Put the tenant first so the same user id in two tenants is two users</td></tr>
+        <tr><td><code>claims</code></td><td>Token values to copy into the user's app metadata, as <code>"app_metadata.name": path</code>. Only app metadata can be set from a token</td></tr>
+        <tr><td><code>leeway</code></td><td>Clock difference allowed on <code>exp</code> and <code>nbf</code>. Default <code>30s</code></td></tr>
+        <tr><td><code>sessionLifetime</code></td><td>How long a session made this way lasts. Default <code>24h</code>. Refreshing does not extend it, and the user exchanges a fresh token after it ends</td></tr>
+      </tbody>
+    </table></div>
+    <p>Your app sends the token to the token endpoint with the anon key. <code>subject_token_type</code> is optional and, when present, must be the JWT type.</p>
+    <div class="cb"><div class="cb-bar"><span>app/sign-in.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">async</span> <span class="k">function</span> signInWithToken(apiUrl: string, anonKey: string, token: string): <span class="t">Promise</span>&lt;unknown&gt; {
+  <span class="k">const</span> res = <span class="k">await</span> fetch(<span class="s">`${apiUrl}/auth/v1/token?grant_type=token_exchange`</span>, {
+    method: <span class="s">"POST"</span>,
+    headers: { <span class="s">"content-type"</span>: <span class="s">"application/json"</span>, apikey: anonKey },
+    body: <span class="t">JSON</span>.stringify({ integration: <span class="s">"acme"</span>, subject_token: token }),
+  })
+  <span class="k">if</span> (!res.ok) <span class="k">throw</span> <span class="k">new</span> <span class="t">Error</span>(<span class="s">`Token exchange refused (${res.status})`</span>)
+  <span class="k">return</span> res.json()
+}</pre></div>
+    <p>The answer is the usual session: <code>access_token</code>, <code>refresh_token</code> and the user. The server checks the signature, <code>iss</code>, <code>aud</code>, <code>exp</code> and <code>nbf</code>, reads the tenant and subject, and finds or creates the user. The user's identity is the integration name and the joined subject, and the <code>claims</code> are written to app metadata on every sign-in. A token that fails any check gets a <code>400</code> with no reason, because the reason would help someone forging one. A sign-in counts as a monthly active user like any other.</p>
+
+    <h3 id="session">The session lookup</h3>
+    <p>A token often names the tenant one way, and the platform's own data names it another. A token may say <code>acme-store.acme.example</code> while every record carries the account number <code>123</code>. The session lookup, <code>connection.session</code>, closes that gap. After a sign-in, once the tenant has a stored key, the server makes one request with that key and copies fields from the answer into the user's app metadata.</p>
+    <div class="cb"><div class="cb-bar"><span>integrations/acme/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineIntegration, env } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+
+<span class="k">export</span> <span class="k">default</span> defineIntegration({
+  name: <span class="s">"acme"</span>,
+  tenantPattern: <span class="s">"[a-z0-9-]+\\.acme\\.example"</span>,
+  connection: {
+    obtain: <span class="s">"static"</span>,
+    key: env(<span class="s">"ACME_API_KEY"</span>),
+    baseUrl: <span class="s">"https://{tenant}/api"</span>,
+    session: {
+      request: { method: <span class="s">"GET"</span>, path: <span class="s">"/account"</span> },
+      claims: { <span class="s">"app_metadata.account_id"</span>: <span class="s">"account.id|tail"</span> },
+    },
+  },
+})</pre></div>
+    <p><code>request.path</code> is under <code>baseUrl</code> and may use <code>{tenant}</code>. The method is <code>GET</code> or <code>POST</code>, and <code>POST</code> may carry a <code>body</code>. The lookup runs when the user or the connection lacks one of the named values, so later sign-ins reuse what is stored. If the lookup fails, the sign-in still works without the values and the next sign-in tries again. A rule that needs the value then matches nothing, so access fails closed.</p>
+    <p>The values are also saved on the connection. A model can stamp them on its rows, and a function can reach a tenant by them. Both are covered below.</p>
+
+    <h2 id="connection">Keys and renewal</h2>
+    <p><code>connection</code> says how Supatype gets the platform's API key for a tenant and keeps it working. Your code never stores a key. It asks the server for one when it needs it, as shown in <a href="#calling">Calling the outside service</a>.</p>
+    <div class="cb"><div class="cb-bar"><span>integrations/acme/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineIntegration, env } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+
+<span class="k">export</span> <span class="k">default</span> defineIntegration({
+  name: <span class="s">"acme"</span>,
+  tenantPattern: <span class="s">"[a-z0-9-]+\\.acme\\.example"</span>,
+  connection: {
+    obtain: <span class="s">"token-exchange"</span>,
+    keyUrl: <span class="s">"https://{tenant}/admin/oauth/access_token"</span>,
+    exchange: {
+      form: {
+        grant_type: <span class="s">"urn:ietf:params:oauth:grant-type:token-exchange"</span>,
+        client_id: env(<span class="s">"ACME_CLIENT_ID"</span>),
+        client_secret: env(<span class="s">"ACME_CLIENT_SECRET"</span>),
+        subject_token: <span class="s">"{subjectToken}"</span>,
+      },
+    },
+    renew: {
+      form: {
+        grant_type: <span class="s">"refresh_token"</span>,
+        client_id: env(<span class="s">"ACME_CLIENT_ID"</span>),
+        client_secret: env(<span class="s">"ACME_CLIENT_SECRET"</span>),
+        refresh_token: <span class="s">"{renewalKey}"</span>,
+      },
+      before: <span class="s">"5m"</span>,
+      keepAlive: <span class="s">"60d"</span>,
+      finalStatus: [401],
+    },
+    baseUrl: <span class="s">"https://{tenant}/admin/api/v1"</span>,
+    apply: { header: <span class="s">"X-Acme-Token"</span>, format: <span class="s">"{key}"</span> },
+    budget: { style: <span class="s">"headers"</span>, remaining: <span class="s">"X-Acme-Calls-Left"</span> },
+  },
+})</pre></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Field</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>obtain</code></td><td>How the first key arrives. <code>"token-exchange"</code> trades the user's sign-in token for a key at the first sign-in from a tenant. <code>"oauth-code"</code> takes a key from an OAuth code flow. <code>"static"</code> uses one key you supply</td></tr>
+        <tr><td><code>keyUrl</code></td><td>Where the exchange or renewal is posted. May use <code>{tenant}</code></td></tr>
+        <tr><td><code>exchange</code></td><td>The form posted to <code>keyUrl</code> to get a key. Values may be templates or <code>env("NAME")</code></td></tr>
+        <tr><td><code>renew</code></td><td>The form posted to renew a key. See below</td></tr>
+        <tr><td><code>swap</code></td><td>A form for a one-off swap of the key, which runs under the same lock as a renewal. <code>{key}</code> is the current key</td></tr>
+        <tr><td><code>response</code></td><td>Where the answer holds each value, as paths: <code>key</code>, <code>expiresIn</code>, <code>renewal</code>, <code>renewalExpiresIn</code> and <code>scopes</code>. The defaults are <code>access_token</code>, <code>expires_in</code>, <code>refresh_token</code>, <code>refresh_token_expires_in</code> and <code>scope</code></td></tr>
+        <tr><td><code>key</code></td><td>For <code>"static"</code> only: <code>env("NAME")</code>. Any other <code>obtain</code> is refused if it sets one</td></tr>
+        <tr><td><code>baseUrl</code></td><td>Required. The platform's API address. May use <code>{tenant}</code></td></tr>
+        <tr><td><code>apply</code></td><td>How the key goes on a request. Default <code>{ header: "Authorization", format: "Bearer {key}" }</code></td></tr>
+        <tr><td><code>budget</code></td><td>How the server learns how many calls are left, so it can pace them. <code>{ style: "body", path }</code> reads a number from the answer, <code>{ style: "headers", remaining, reset? }</code> reads headers, and <code>{ style: "back-off" }</code> waits after a refusal</td></tr>
+        <tr><td><code>session</code></td><td>The lookup after sign-in, described above</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 id="renew">Renewal</h3>
+    <p>The server renews a key for you. <code>before</code> is how long before it ends a key is renewed. A key within its last 60 seconds is also renewed when your code asks for it, so a caller never gets one that is about to end. <code>keepAlive</code> renews a connection nobody has used for that long, which matters when the renewal key itself expires. <code>finalStatus</code> lists the statuses a renewal can answer that mean the connection is over, such as a <code>401</code> after the customer removed your app. The server then stops retrying and marks the connection as needing a new sign-in.</p>
+    <p>A renewal runs under a lock on the connection, so two requests at once cannot spend the same renewal key twice. If a swap was started and never finished, the server cannot know whether the old key still works. It never sends the swap again. It marks the connection as needing a new sign-in, and the next sign-in obtains a fresh pair.</p>
+
+    <h3 id="encryption">How keys are held</h3>
+    <p>Stored keys are encrypted at rest with the project's database encryption key. Each value is sealed with AES-GCM using a key derived for that row, and it records the id of the key that sealed it. Older keys stay in the decryption list, so a key can be rotated without losing anything.</p>
+    <p>Without an encryption key the rest of the integration still works, and incoming messages are still stored. Anything that has to store or read a key answers <code>503 encryption_key_missing</code>.</p>
+    <div class="callout warn">
+      <span class="callout-label">LOST KEY</span>
+      <p>A lost encryption key locks out every stored connection key, and every password and MFA secret sealed with it. Nothing can recover them. Back the key up before you switch encryption on.</p>
+    </div>
+    <p>On a self-hosted project, <code>supatype dev</code> or <code>supatype self-host compose up</code> generates the key into <code>.env</code> as <code>DB_ENCRYPTION_KEY</code> and never prints it. Encryption stays off until you prove you hold a backup:</p>
+    <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="pr">$</span> supatype keys encryption
+<span class="pr">$</span> supatype keys encryption --enable</pre></div>
+    <p>With no flag the command shows the key id and whether encryption is on. With <code>--enable</code> it asks you to type the whole key from your backup, with hidden input, and compares it in memory with the key in <code>.env</code>. A wrong key changes nothing. Pass <code>--key-stdin</code> to read the key from standard input, which is the only way when there is no terminal.</p>
+
+    <h2 id="events">Incoming change messages</h2>
+    <p>Platforms tell you about changes by posting a message to a URL you register. Register <code>POST https://&lt;your project&gt;/events/v1/acme</code>, with your integration's name at the end.</p>
+    <p>The endpoint needs no API key. The signature is the only credential. The server checks it, drops a message it has already seen, stores the rest and answers at once with <code>{ "received": true, "duplicate": false }</code>. The mapping into your tables happens afterwards, so a slow table never makes the platform time out and retry.</p>
+    <div class="cb"><div class="cb-bar"><span>integrations/acme/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineIntegration, env } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+
+<span class="k">export</span> <span class="k">default</span> defineIntegration({
+  name: <span class="s">"acme"</span>,
+  events: {
+    signature: {
+      style: <span class="s">"timestamp-hmac-hex"</span>,
+      header: <span class="s">"X-Acme-Signature"</span>,
+      secret: env(<span class="s">"ACME_WEBHOOK_SECRET"</span>),
+      tolerance: <span class="s">"5m"</span>,
+    },
+    id: { header: <span class="s">"X-Acme-Delivery"</span> },
+    topic: { body: <span class="s">"event.type"</span> },
+    tenant: { header: <span class="s">"X-Acme-Account"</span> },
+    keepHeaders: [<span class="s">"X-Acme-Api-Version"</span>],
+    maxBytes: 1048576,
+    handlers: { <span class="s">"invoice/paid"</span>: <span class="s">"on-invoice-paid"</span> },
+  },
+})</pre></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Field</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>signature</code></td><td>How the message is signed. See below</td></tr>
+        <tr><td><code>id</code></td><td>Where the delivery's unique id sits, as <code>{ header }</code> or <code>{ body }</code>. A repeat of an id is dropped</td></tr>
+        <tr><td><code>topic</code></td><td>Where the kind of event sits, such as <code>products/update</code>. Also a header or a body path</td></tr>
+        <tr><td><code>tenant</code></td><td>Where the tenant sits. Must match <code>tenantPattern</code> when one is set. See <a href="#unsigned">An unsigned tenant</a></td></tr>
+        <tr><td><code>keepHeaders</code></td><td>Extra headers to store with the event</td></tr>
+        <tr><td><code>maxBytes</code></td><td>The largest body accepted. Default 5 MiB, ceiling 20 MiB. A larger one gets <code>413 too_large</code></td></tr>
+        <tr><td><code>handlers</code></td><td>Topic to the name of a hook function that runs for it</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 id="signing">Signing</h3>
+    <p>The check is over the exact bytes of the body, so nothing is re-encoded first. Every secret you list is tried, which is what makes a rotation safe. A message with a bad or missing signature gets <code>401 invalid_signature</code> and nothing is stored.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Style</th><th scope="col">What the header must hold</th></tr></thead>
+      <tbody>
+        <tr><td><code>hmac-base64</code></td><td>The base64 of HMAC-SHA256 of the body</td></tr>
+        <tr><td><code>hmac-hex</code></td><td>The hex of HMAC-SHA256 of the body, after <code>prefix</code> if you set one, such as <code>sha256=</code></td></tr>
+        <tr><td><code>timestamp-hmac-hex</code></td><td><code>t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code>. The signature covers <code>&lt;t&gt;.&lt;body&gt;</code>, and <code>t</code> must be within <code>tolerance</code> of now, either way. Default <code>5m</code>. The header may hold several <code>v1</code> values</td></tr>
+      </tbody>
+    </table></div>
+    <p>Other errors: <code>400</code> for a missing id, topic or tenant or a tenant that does not match the pattern, <code>404 unknown_integration</code> for an integration with no <code>events</code>, <code>415</code> for a body that is not JSON, and <code>503</code> when the secret is missing or the service is not ready. The platform will retry on a <code>503</code>.</p>
+
+    <h3 id="unsigned">An unsigned tenant</h3>
+    <p>Some platforms send the tenant in a header the signature does not cover, so anyone who knows your endpoint could name any tenant. Set <code>unsigned: true</code> on <code>tenant</code> to accept this knowingly. The server then holds the message to three rules.</p>
+    <ul>
+      <li>Only a definition that sets the flag may read a tenant this way.</li>
+      <li>The tenant must already have a stored connection. Otherwise the answer is <code>400 unknown_tenant</code> and nothing is stored.</li>
+      <li>The server fetches the record again from the platform, through that tenant's connection, before it saves anything. The message supplies only the id and the topic. What is saved is what the platform returned.</li>
+    </ul>
+    <p>A connection that needs a new sign-in still counts as connected here. The refetch then fails without a working key, so the event waits and retries, and nothing unchecked is written. Erasure and removal topics are refused for an unsigned tenant and recorded as failed, because a deleted record leaves nothing to fetch and nothing to check against.</p>
+    <div class="cb"><div class="cb-bar"><span>integrations/acme/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineIntegration, env } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+
+<span class="k">export</span> <span class="k">default</span> defineIntegration({
+  name: <span class="s">"acme"</span>,
+  events: {
+    signature: { style: <span class="s">"hmac-base64"</span>, header: <span class="s">"X-Acme-Signature"</span>, secret: env(<span class="s">"ACME_CLIENT_SECRET"</span>) },
+    id: { header: <span class="s">"X-Acme-Delivery"</span> },
+    topic: { header: <span class="s">"X-Acme-Topic"</span> },
+    tenant: { header: <span class="s">"X-Acme-Account"</span>, unsigned: true },
+  },
+})</pre></div>
+
+    <h3 id="event-keep">Storage and replay</h3>
+    <p>A handled event is kept for 7 days. A failed one is kept for 30 days so it can be replayed. Self-host can change both with <code>SUPATYPE_INTEGRATIONS_EVENT_RETENTION</code> and <code>SUPATYPE_INTEGRATIONS_FAILED_EVENT_RETENTION</code>, which take a duration such as <code>168h</code>. To run events again, post to <code>/integrations/v1/events/replay</code> with the service role key. Send <code>{ "ids": [12, 13] }</code>, or <code>{ "integration": "acme", "state": "dead" }</code> for every failed event of one integration.</p>
+
+    <h2 id="models">Synced models</h2>
+    <p>A model with a <code>source</code> is fed from the platform. Supatype writes its rows from messages and listings, so your app reads them like any other table and your access rules apply.</p>
+    <div class="cb"><div class="cb-bar"><span>schema/acme-order.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> <span class="k">type</span> { <span class="t">BigInt</span>, <span class="t">DateTime</span>, <span class="t">Model</span>, <span class="t">Optional</span>, <span class="t">Role</span>, <span class="t">UUID</span> } <span class="k">from</span> <span class="s">"@supatype/types"</span>
+
+<span class="k">export</span> <span class="k">type</span> acme_order = <span class="t">Model</span>&lt;{
+  id: <span class="t">UUID</span>
+  account: string
+  account_id: <span class="t">Optional</span>&lt;<span class="t">BigInt</span>&gt;
+  legacy_id: <span class="t">BigInt</span>
+  number: string
+  total: <span class="t">Optional</span>&lt;string&gt;
+  source_updated_at: <span class="t">DateTime</span>
+}, {
+  tableName: <span class="s">"acme_orders"</span>
+  access: {
+    read: <span class="t">Role</span>&lt;<span class="s">"service_role"</span>&gt;
+    create: <span class="t">Role</span>&lt;<span class="s">"service_role"</span>&gt;
+    update: <span class="t">Role</span>&lt;<span class="s">"service_role"</span>&gt;
+    delete: <span class="t">Role</span>&lt;<span class="s">"service_role"</span>&gt;
+  }
+  indexes: [{ name: <span class="s">"acme_orders_source_key"</span>; fields: [<span class="s">"account"</span>, <span class="s">"legacy_id"</span>]; unique: true }]
+  erasure: { tenant: <span class="s">"account"</span>; personal: [] }
+  source: {
+    integration: <span class="s">"acme"</span>
+    id: <span class="s">"id"</span>
+    version: <span class="s">"updated_at"</span>
+    columns: { id: <span class="s">"legacy_id"</span>; tenant: <span class="s">"account"</span>; version: <span class="s">"source_updated_at"</span>; fromSession: { account_id: <span class="s">"account_id"</span> } }
+    save: [<span class="s">"orders/create"</span>, <span class="s">"orders/update"</span>]
+    remove: [<span class="s">"orders/delete"</span>]
+    map: { legacy_id: <span class="s">"id"</span>; number: <span class="s">"number"</span>; total: <span class="s">"total_price"</span> }
+    refetch: {
+      request: { method: <span class="s">"GET"</span>; path: <span class="s">"/orders/{id}.json"</span> }
+      at: <span class="s">"order"</span>
+      shape: {
+        id: <span class="s">"id"</span>
+        version: <span class="s">"updated_at"</span>
+        map: { legacy_id: <span class="s">"id"</span>; number: <span class="s">"number"</span>; total: <span class="s">"total_price"</span> }
+      }
+    }
+    firstCopy: {
+      request: { method: <span class="s">"GET"</span>; path: <span class="s">"/orders.json"</span> }
+      items: <span class="s">"orders"</span>
+      page: { style: <span class="s">"link-header"</span> }
+      shape: {
+        id: <span class="s">"id"</span>
+        version: <span class="s">"updated_at"</span>
+        map: { legacy_id: <span class="s">"id"</span>; number: <span class="s">"number"</span>; total: <span class="s">"total_price"</span> }
+      }
+    }
+  }
+}&gt;</pre></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Setting</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>integration</code></td><td>The name of the integration that feeds the model</td></tr>
+        <tr><td><code>root</code></td><td>Where the object sits in the event body. Default the whole body</td></tr>
+        <tr><td><code>id</code></td><td>A path to the object's id</td></tr>
+        <tr><td><code>version</code></td><td>A path to the object's version, such as its update time. A bare path, or <code>{ path }</code>, <code>{ envelope }</code> or <code>{ header }</code></td></tr>
+        <tr><td><code>columns</code></td><td>Which columns hold the id, the tenant and the version, and what <code>fromSession</code> fills</td></tr>
+        <tr><td><code>save</code></td><td>Topics that create or update a row</td></tr>
+        <tr><td><code>remove</code></td><td>Topics that delete a row</td></tr>
+        <tr><td><code>map</code></td><td>Column to path in the object</td></tr>
+        <tr><td><code>keep</code></td><td>A <code>json</code> column that holds the whole object</td></tr>
+        <tr><td><code>children</code></td><td>Rows inside the object that go in another table, such as an order's line items. Each names its <code>path</code>, <code>table</code>, <code>parentColumn</code>, <code>id</code>, <code>columns</code> and <code>map</code></td></tr>
+        <tr><td><code>refetch</code></td><td>How to fetch one row by id. Required. See below</td></tr>
+        <tr><td><code>firstCopy</code></td><td>A listing that fills the table the first time</td></tr>
+        <tr><td><code>changes</code></td><td>A listing of what changed since the last run, as <code>"updated-since"</code> with a <code>cursor</code> or <code>"event-list"</code> with a <code>windowSeconds</code></td></tr>
+        <tr><td><code>transform</code></td><td>The name of a hook function that turns an object into rows</td></tr>
+      </tbody>
+    </table></div>
+    <p>A write is skipped when the stored row has a newer version, so an old message that arrives late never undoes a newer one. The version column must be a datetime or a whole number column.</p>
+    <p>A listing is a request, the path to its items and how it pages: <code>{ style: "graphql-cursor", pageInfo, variable }</code>, <code>{ style: "id-cursor", param }</code> or <code>{ style: "link-header" }</code>. A request may carry a <code>graphql</code> query and <code>variables</code>. Its <code>shape</code> is a second field map for the platform's list answers, which often spell things differently from its messages. The <code>shape.map</code> must fill exactly the same columns as <code>map</code>, and push refuses a difference.</p>
+
+    <h3 id="stamp">The tenant stamp</h3>
+    <p>Every row is stamped with its tenant in the column named by <code>columns.tenant</code>. The value is the one the platform uses, so filters you already write keep working. The row is saved against a unique index on the tenant and id columns. You declare that index yourself, as in the example, and push refuses the model without it. The tenant column must not be listed as personal data, because blanking it would leave a row no erase could find again.</p>
+
+    <h3 id="fromsession">Values from the session lookup</h3>
+    <p>The values <a href="#session">the session lookup</a> finds are saved on the connection. <code>fromSession</code> maps a column to one of those values by name, without the <code>app_metadata.</code> prefix. Every row written for that tenant then gets the column, beside the tenant stamp. In the example, <code>account_id</code> is filled from the <code>account_id</code> value the lookup produced.</p>
+    <p>A row whose connection has no such value yet is written with the column empty. <code>fromSession</code> works on <code>columns</code> of a <code>source</code> and of each child. Push refuses a column the model does not have and a name the session lookup does not produce.</p>
+
+    <h3 id="firstcopy">The first copy</h3>
+    <p>A table starts empty. When a tenant's connection is first stored, the server runs <code>firstCopy</code> for each model that declares one, page by page, and fills the table. After that, messages keep it current. If you declare <code>changes</code>, a nightly run picks up anything a message missed.</p>
+    <p>A <code>static</code> connection has no sign-in to start the copy. Post <code>{ "integration": "acme", "tenant": "..." }</code> to <code>/integrations/v1/first-copy</code> with the service role key to start it.</p>
+
+    <h3 id="sweep">The weekly sweep</h3>
+    <p>A message can be lost, so once a week the server lists every record again and compares. A row that the listing did not show is not deleted on that evidence. The server asks the platform for it by id first, and deletes the row only when the platform says it is gone. A sweep whose listing comes back empty deletes nothing, because an empty answer is more likely a fault than an empty account. Events still remove rows one at a time.</p>
+
+    <h3 id="refetch">The refetch rule</h3>
+    <p>The sweep needs a way to ask for one row, so every synced model must declare <code>refetch</code>. Push refuses a model without it. A model fed from an <a href="#unsigned">unsigned tenant</a> needs it for a second reason: it is also how every row is fetched before it is saved. The error says which of the two applies.</p>
+
+    <h2 id="erasure">Privacy erasure</h2>
+    <p>Platforms often require you to delete a customer's data on request, and everything for a tenant when it leaves. Two places describe this. The definition maps a message topic to an operation. Each model says which of its columns hold personal data.</p>
+    <div class="cb"><div class="cb-bar"><span>integrations/acme/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineIntegration } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+
+<span class="k">export</span> <span class="k">default</span> defineIntegration({
+  name: <span class="s">"acme"</span>,
+  erasure: {
+    <span class="s">"customers/redact"</span>: { eraseSubject: <span class="s">"customer.id"</span> },
+    <span class="s">"account/redact"</span>: { eraseTenant: true },
+    <span class="s">"app/uninstalled"</span>: { removeConnection: true },
+  },
+})</pre></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Operation</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>eraseSubject: path</code></td><td>Reads the subject from the message at <code>path</code> and sets that subject's personal columns to null in every model that names a <code>subject</code> column</td></tr>
+        <tr><td><code>eraseTenant: true</code></td><td>Deletes every row of the tenant in every model that names a <code>tenant</code> column, children first, along with the tenant's stored events and connection</td></tr>
+        <tr><td><code>removeConnection: true</code></td><td>Marks the connection removed and clears its stored keys. The data stays until the tenant is erased</td></tr>
+      </tbody>
+    </table></div>
+    <p>A rule is exactly one of the three. The model side is its <code>erasure</code> setting, and every name in it must be a column.</p>
+    <div class="cb"><div class="cb-bar"><span>schema/acme-customer.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> <span class="k">type</span> { <span class="t">BigInt</span>, <span class="t">Model</span>, <span class="t">Optional</span>, <span class="t">Role</span>, <span class="t">UUID</span> } <span class="k">from</span> <span class="s">"@supatype/types"</span>
+
+<span class="k">export</span> <span class="k">type</span> acme_customer = <span class="t">Model</span>&lt;{
+  id: <span class="t">UUID</span>
+  account: string
+  legacy_id: <span class="t">BigInt</span>
+  email: <span class="t">Optional</span>&lt;string&gt;
+  phone: <span class="t">Optional</span>&lt;string&gt;
+}, {
+  tableName: <span class="s">"acme_customers"</span>
+  access: { read: <span class="t">Role</span>&lt;<span class="s">"service_role"</span>&gt; }
+  erasure: { tenant: <span class="s">"account"</span>; subject: <span class="s">"legacy_id"</span>; personal: [<span class="s">"email"</span>, <span class="s">"phone"</span>] }
+}&gt;</pre></div>
+    <p>Push warns about a synced model's columns that are not listed in <code>personal</code>, because an erase leaves those as they are. If <code>subject</code> is set and the model keeps a copy of the whole object with <code>keep</code>, that column must be listed too, because it holds the personal data as well. Push refuses it otherwise.</p>
+    <p>The same code is available directly, for a request that does not come from the platform. Both routes need the service role key and both are safe to repeat.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Route</th><th scope="col">Body</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /erasure/v1/subject</code></td><td><code>{ "tenant": "...", "subject": "..." }</code>. Runs in one transaction</td></tr>
+        <tr><td><code>POST /erasure/v1/tenant</code></td><td><code>{ "tenant": "...", "integration": "acme" }</code>. With <code>integration</code> it also deletes the tenant's events and connection</td></tr>
+      </tbody>
+    </table></div>
+    <p>A request without the service role key gets <code>401 service_role_required</code>.</p>
+
+    <h2 id="calling">Calling the outside service</h2>
+    <p>To call the platform from your own code, ask the server for the tenant's key. <code>integrationFetch</code> does this for you. It is in <code>@supatype/client/integrations</code> and is meant for code that runs with the service role, such as a hook or a function you listed in <code>functions.serviceRole</code>. The key is never in an error message and is returned nowhere except in the request header.</p>
+    <div class="cb"><div class="cb-bar"><span>functions/sync-orders/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { integrationFetch, <span class="k">type</span> <span class="t">IntegrationContext</span> } <span class="k">from</span> <span class="s">"@supatype/client/integrations"</span>
+
+<span class="k">export</span> <span class="k">default</span> <span class="k">async</span> <span class="k">function</span> handler(req: <span class="t">Request</span>, ctx: <span class="t">IntegrationContext</span>): <span class="t">Promise</span>&lt;<span class="t">Response</span>&gt; {
+  <span class="k">const</span> { account } = (<span class="k">await</span> req.json()) <span class="k">as</span> { account: string }
+  <span class="k">const</span> res = <span class="k">await</span> integrationFetch(ctx, <span class="s">"acme"</span>, account, <span class="s">"/orders.json?limit=10"</span>, { method: <span class="s">"GET"</span> })
+  <span class="k">if</span> (!res.ok) <span class="k">return</span> <span class="t">Response</span>.json({ message: <span class="s">"The platform refused the call"</span> }, { status: 502 })
+  <span class="k">return</span> <span class="t">Response</span>.json(<span class="k">await</span> res.json())
+}</pre></div>
+    <p>The parameters are the context (<code>url</code> and <code>serviceRoleKey</code>), the integration name, the tenant, a path and a <code>fetch</code> init. The path is relative to the connection's <code>baseUrl</code>. A path that names another host is refused with <code>INTEGRATION_PATH</code>, because it would carry the key there. The connection's key header replaces any header of the same name in your init.</p>
+    <p>The function does the following for you.</p>
+    <ul>
+      <li>It keeps the key in memory only, and stops using it a minute before it ends. Many callers waiting at once cause one request for a key.</li>
+      <li>It holds a call back while the tenant's call budget is spent, for at most 60 seconds. A <code>429</code> with <code>Retry-After</code> holds that tenant's next calls for that long.</li>
+      <li>On a <code>401</code> it gets a fresh key and sends the request once more. A request whose body is a stream is not sent twice.</li>
+    </ul>
+    <p>Anything else the platform answers, with any status, comes back to you as it is. A failure to get a key or send the call throws an <code>IntegrationError</code>. Its <code>code</code> names the reason as <code>INTEGRATION_</code> and the server's code in capitals, such as <code>INTEGRATION_NO_CONNECTION</code>, and its <code>status</code> is the hand-out's status.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Hand-out answer</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>401 service_role_required</code></td><td>The context has no service role key, or it is wrong. Without one the function throws <code>INTEGRATION_SERVICE_ROLE_MISSING</code> before it asks</td></tr>
+        <tr><td><code>404 no_connection</code></td><td>The tenant has no connection</td></tr>
+        <tr><td><code>409 needs_reauth</code></td><td>The key cannot be renewed. The tenant must sign in again</td></tr>
+        <tr><td><code>410 removed</code></td><td>The connection was removed</td></tr>
+        <tr><td><code>503 encryption_key_missing</code>, <code>secret_missing</code>, <code>renewal_failed</code></td><td>The project is not set up to hold or renew the key, or the renewal failed</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 id="matching">Reaching a tenant by its session values</h3>
+    <p>Sometimes you know a tenant only by a value, such as an account number from your own data. <code>integrationFetchMatching</code> takes those values in place of the tenant. The server finds the one active connection that holds them and answers with its tenant, and the key is cached under that tenant.</p>
+    <div class="cb"><div class="cb-bar"><span>functions/refresh-account/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { integrationFetchMatching, <span class="k">type</span> <span class="t">IntegrationContext</span> } <span class="k">from</span> <span class="s">"@supatype/client/integrations"</span>
+
+<span class="k">export</span> <span class="k">default</span> <span class="k">async</span> <span class="k">function</span> handler(req: <span class="t">Request</span>, ctx: <span class="t">IntegrationContext</span>): <span class="t">Promise</span>&lt;<span class="t">Response</span>&gt; {
+  <span class="k">const</span> { accountId } = (<span class="k">await</span> req.json()) <span class="k">as</span> { accountId: string }
+  <span class="k">const</span> res = <span class="k">await</span> integrationFetchMatching(ctx, <span class="s">"acme"</span>, { account_id: accountId }, <span class="s">"/account"</span>)
+  <span class="k">return</span> <span class="t">Response</span>.json(<span class="k">await</span> res.json(), { status: res.status })
+}</pre></div>
+    <p>The names in the match are the session values from <a href="#session">the session lookup</a>, as <code>{ account_id: "123" }</code>. No connection holds them gives <code>404 no_connection</code>, and more than one gives <code>409 ambiguous_match</code>. The match is remembered after the first answer, so the next call skips the lookup, and a later <code>404</code> forgets it. Everything else works as in <code>integrationFetch</code>, including the one resend on a <code>401</code>.</p>
+
+    <h2 id="push">What push refuses</h2>
+    <p>Push reads every definition and checks it against your schema before anything is applied. Each refusal names the integration or the model and what to change. A definition that does not compile stops the push too.</p>
+    <p>A definition is refused when:</p>
+    <ul>
+      <li>It will not load, or its <code>name</code> is not the folder name.</li>
+      <li>It holds a setting that is not known. Nothing unreadable is skipped.</li>
+      <li>A secret is a literal and not <code>env("NAME")</code>, or a name is not capitals, digits and <code>_</code>.</li>
+      <li>A template holds a placeholder outside the list above.</li>
+      <li>A URL uses <code>{tenant}</code> and there is no <code>tenantPattern</code>, or the pattern needs look-around or a back-reference.</li>
+      <li>A session claim, or a sign-in claim, is not named <code>app_metadata.&lt;name&gt;</code>.</li>
+      <li>A key is set on a connection that is not <code>static</code>, or a rule in <code>erasure</code> is not exactly one operation.</li>
+      <li>A duration is not a whole number and <code>s</code>, <code>m</code>, <code>h</code> or <code>d</code>, or <code>maxBytes</code> is not from 1 to 20 MiB.</li>
+    </ul>
+    <p>A synced model is refused when:</p>
+    <ul>
+      <li><code>source.integration</code> names an integration no definition declares.</li>
+      <li>A column named in <code>columns</code>, <code>keep</code>, <code>map</code> or <code>erasure</code> is not a column of the model.</li>
+      <li>The version column is not a datetime or a whole number, or the keep column is not <code>json</code>.</li>
+      <li>There is no unique index on the tenant and id columns.</li>
+      <li>There is no <code>refetch</code>.</li>
+      <li>A <code>shape.map</code> does not cover the same columns as <code>map</code>.</li>
+      <li>A <code>fromSession</code> names a missing column, or a value the integration's session lookup does not produce.</li>
+      <li><code>erasure.subject</code> is set and the keep column is not in <code>erasure.personal</code>, or the tenant column is.</li>
+    </ul>
+    <p>Push also warns, without failing, about every column of a synced model that <code>erasure.personal</code> does not list, and about an integration secret that has no value on a stack this machine runs.</p>
+
+    <h2 id="self-host">Self-hosting</h2>
+    <p>Calls to a platform from the server go through an address guard. It refuses private, loopback and link-local addresses, so a tenant cannot make the server reach into your network. If the platform runs on your own network, a self-hosted project can turn the guard off. Add this to <code>.env</code> and pass it to the server service:</p>
+    <div class="cb"><div class="cb-bar"><span>.env</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>SUPATYPE_INTEGRATIONS_ALLOW_PRIVATE_ADDRESSES=true</pre></div>
+    <p>It is off by default and applies to every integration. Cloud has no such setting.</p>
+
+    <h2 id="example">A full example</h2>
+    <p>The <a href="https://github.com/supatype/supatype/tree/main/integrations/shopify"><code>integrations/shopify</code></a> folder in the repository is a complete definition for a real platform. It has sign-in, a connection with a session lookup, signed messages with an unsigned tenant, erasure, and nine synced models with children, first copies and refetch rules. Copy it into <code>integrations/</code> and read its README for what each part does and what it leaves out.</p>
+
+    <nav class="pn" aria-label="More pages">
+      <a href="/docs/functions.html"><small>PREVIOUS</small><span>Functions</span></a>
+      <a href="/docs/seeding.html" class="next"><small>NEXT</small><span>Seeding</span></a>
+    </nav>
+  </main>
+
+  <nav class="toc" aria-label="On this page">
+    <span class="label">ON THIS PAGE</span>
+    <a href="#what">What an integration is</a>
+    <a href="#definition">The definition file</a>
+    <a href="#signin">Sign in by token exchange</a>
+    <a href="#connection">Keys and renewal</a>
+    <a href="#events">Incoming change messages</a>
+    <a href="#models">Synced models</a>
+    <a href="#erasure">Privacy erasure</a>
+    <a href="#calling">Calling the outside service</a>
+    <a href="#push">What push refuses</a>
+    <a href="#self-host">Self-hosting</a>
+    <a href="#example">A full example</a>
+  </nav>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap footer-base footer-slim">
+    <span>© Supatype Ltd, a UK company · Zero drift.</span>
+    <span>SDKs and server MIT · CLI and services Apache 2.0 · Schema engine BSL 1.1 · <a href="/licensing.html">Licensing</a> · <a href="/privacy.html">Privacy</a> · <a href="/#contact">Book a call</a></span>
+  </div>
+</footer>
+
+<script src="/site.js?v=bbe338fcd9"></script>
+</body>
+</html>
