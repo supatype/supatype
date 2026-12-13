@@ -11,6 +11,7 @@ import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, 
 import { assertChildrenAreServable, resolveModelChildren } from "./model-mcp-children.js"
 import { assertSourceShape } from "./model-source.js"
 import { assertErasureIsServable, ERASURE_KEYS, type ParsedModelErasure } from "./model-erasure.js"
+import { assertSiteIsServable, SITE_KEYS, type ParsedModelSite } from "./model-site.js"
 import { assertVersionIncludesAreServable } from "./model-versions-include.js"
 import { assertWriteRulesAreServable } from "./write-rules.js"
 import {
@@ -46,6 +47,7 @@ import {
   type KernelFieldFacts,
   type IdentityAst,
   type ModelErasureAst,
+  type ModelSiteAst,
   type ModelMcpAst,
   type ModelMcpChildAst,
   type ParsedField,
@@ -215,6 +217,7 @@ export function extractSchemaAstFromSources(
         source,
         erasure,
         children,
+        site,
       } =
         parseModelMeta(
         metaArg,
@@ -243,6 +246,7 @@ export function extractSchemaAstFromSources(
           source,
           erasure,
           children,
+          site,
         ),
       )
     }
@@ -2415,6 +2419,7 @@ function parseModelMeta(
   source: Record<string, unknown> | undefined
   erasure: ModelErasureAst | undefined
   children: Record<string, ModelMcpChildAst> | undefined
+  site: ModelSiteAst | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
   const singleton = literal.singleton === true
@@ -2475,6 +2480,7 @@ function parseModelMeta(
     source: parseModelSource(metaArg, modelName),
     erasure: assertErasureIsServable(parseModelErasure(metaArg), { name: modelName, fields, options }),
     children: resolved.children,
+    site: assertSiteIsServable(parseModelSite(metaArg), { name: modelName, fields, options }),
   }
 }
 
@@ -4664,6 +4670,48 @@ function parseModelCache(
   // would make the model "declared but permitting nothing", which reads the same as no block at
   // all and would put an empty entry in every manifest.
   return Object.keys(parsed).length > 0 ? parsed : undefined
+}
+
+// ─── site declaration (static site rebuilds) ─────────────────────────────────
+
+const isSiteKey = isOneOf(SITE_KEYS)
+
+/** One `site` setting as written, merged into `parsed`; a setting that cannot be read is recorded, never dropped. */
+function readSiteMember(parsed: ParsedModelSite, key: string, type: ts.TypeNode): void {
+  if (!isSiteKey(key)) {
+    parsed.unknown = [...(parsed.unknown ?? []), key]
+    return
+  }
+  const list = key === "rebuild" ? stringTuple(type) : null
+  const text = key === "visibleAt" ? literalStringType(type) : null
+  if (key === "rebuild" && isBooleanLiteralType(type, true)) parsed.rebuild = true
+  else if (list !== null) parsed.rebuild = list
+  else if (text !== null) parsed.visibleAt = text
+  else parsed.unreadable = [...(parsed.unreadable ?? []), key]
+}
+
+/**
+ * Parse `site: { ... }` off a model's meta argument, as written; undefined when the model wrote no
+ * block. Travels like `cache`: onto the route manifest, since the engine drops platform keys it does
+ * not know. A key that is there but cannot be read is recorded so `assertSiteIsServable` can refuse it
+ * by name.
+ */
+function parseModelSite(metaArg: ts.TypeNode | undefined): ParsedModelSite | undefined {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return undefined
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "site")
+  if (!prop || !ts.isPropertySignature(prop)) return undefined
+  if (!prop.type || !ts.isTypeLiteralNode(prop.type)) return { unreadable: ["site"] }
+  const parsed: ParsedModelSite = {}
+  for (const member of prop.type.members) {
+    const key = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    if (key === null || !ts.isPropertySignature(member)) {
+      parsed.unreadable = [...(parsed.unreadable ?? []), member.name === undefined ? "(member)" : member.name.getText()]
+      continue
+    }
+    if (member.type === undefined) parsed.unreadable = [...(parsed.unreadable ?? []), key]
+    else readSiteMember(parsed, key, member.type)
+  }
+  return parsed
 }
 
 // ─── erasure declaration (generic integrations, S10) ─────────────────────────

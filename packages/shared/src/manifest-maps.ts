@@ -270,6 +270,55 @@ export const isScheduleEntry: Guard<ManifestSchedule> = (value): value is Manife
 /** The `schedules` map: every entry names its function, its timeout and exactly one of `every` and `cron`. */
 export const isScheduleMap = isRecordOf(isScheduleEntry)
 
+/**
+ * One model that rebuilds the project's static sites, as the manifest's `site_rebuild` carries it:
+ * the model's name (the server reports changes by it), which sites (`"all"`, or names once a
+ * project has several) and, for a model whose rows appear by time, the column that holds the time.
+ */
+export interface ManifestSiteRebuildEntry {
+  model: string
+  sites: "all" | string[]
+  visibleAt?: string
+}
+
+/** Table, as Postgres keeps the name, to what a committed change to it does to the sites. */
+export type SiteRebuildMap = Record<string, ManifestSiteRebuildEntry>
+
+/** The name of an environment variable that holds a secret. The value never travels. */
+export interface ManifestSecretName {
+  env: string
+}
+
+/**
+ * Where a rebuild request goes, as the manifest's `site_rebuild_target` carries it. Secrets are
+ * names only: the stack reads the value from its own environment, so a push never sends one.
+ */
+export type ManifestSiteRebuildTarget =
+  | { kind: "github"; repo: string; event?: string; token: ManifestSecretName }
+  | { kind: "webhook"; url: string; secret: ManifestSecretName }
+
+/** The `site_rebuild_target` map: the target, or empty, which removes the key (absent means no target). */
+export type SiteRebuildTargetMap = ManifestSiteRebuildTarget | Record<string, never>
+
+const isSecretName = isShape({ env: isString })
+
+/** The `site_rebuild` map: each entry names its model, its sites and, when set, its visibility column. */
+export const isSiteRebuildMap = isRecordOf(
+  isShape({
+    model: isString,
+    sites: (value): value is "all" | string[] => value === "all" || (Array.isArray(value) && value.length > 0 && value.every(isString)),
+    visibleAt: optional(isString),
+  }),
+)
+
+const isGithubTarget = isShape({ kind: isOneOf(["github"]), repo: isString, event: optional(isString), token: isSecretName })
+const isWebhookTarget = isShape({ kind: isOneOf(["webhook"]), url: isString, secret: isSecretName })
+
+/** The `site_rebuild_target` map: empty (no target), or one GitHub or webhook target with its secret named. */
+export function isSiteRebuildTargetMap(value: unknown): value is SiteRebuildTargetMap {
+  return isJsonObject(value) && (Object.keys(value).length === 0 || isGithubTarget(value) || isWebhookTarget(value))
+}
+
 /** The manifest's maps, keyed as the manifest keys them. */
 export interface ManifestMaps {
   hooks: HookMap
@@ -289,6 +338,10 @@ export interface ManifestMaps {
   sources: SourceMap
   /** Each model's erasure columns, by table. Empty when none declares them. */
   erasure: ErasureMap
+  /** The models that rebuild the static sites, by table. Empty when none declares `site`. */
+  site_rebuild: SiteRebuildMap
+  /** Where a rebuild goes, from the config's `build.rebuild.target`. Empty when the config has none. */
+  site_rebuild_target: SiteRebuildTargetMap
 }
 
 const isHookEntry = isShape({
@@ -495,6 +548,18 @@ export const DEPLOY_MAPS = [
     guard: isErasureMap,
     expects: "table to its personal columns, and optionally its tenant and subject columns",
   },
+  {
+    key: "site_rebuild",
+    bodyKey: "site_rebuild",
+    guard: isSiteRebuildMap,
+    expects: "table to its model, sites (all, or a list of names) and optional visibleAt column",
+  },
+  {
+    key: "site_rebuild_target",
+    bodyKey: "site_rebuild_target",
+    guard: isSiteRebuildTargetMap,
+    expects: "empty (no target) or a github target (repo, token) or webhook target (url, secret), secrets as { env } names",
+  },
 ] as const satisfies readonly { key: keyof ManifestMaps; bodyKey: string; guard: Guard<unknown>; expects: string }[]
 
 /** The key a deploy body sends a map under. */
@@ -513,6 +578,8 @@ const MAP_BODY_SHAPE: Record<DeployMapBodyKey, Optional<unknown>> = {
   integrations: optional(isUnknown),
   sources: optional(isUnknown),
   erasure: optional(isUnknown),
+  site_rebuild: optional(isUnknown),
+  site_rebuild_target: optional(isUnknown),
 }
 
 const HOOK_DEPLOY_BODY = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ErasureMap, IntegrationMap, SourceMap } from "@supatype/types"
-import { applyManifestMaps, childKind, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isChild, isMcpAppMap, isMcpChild, isModelMap, isScheduleMap, isTableMap, unflattenHookSource, type HookDeployBody, type ManifestChild, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
+import { applyManifestMaps, checkDeployMaps, childKind, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isChild, isMcpAppMap, isMcpChild, isModelMap, isScheduleMap, isSiteRebuildMap, isSiteRebuildTargetMap, isTableMap, unflattenHookSource, type HookDeployBody, type ManifestChild, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -290,5 +290,37 @@ describe("ManifestMcpChild", () => {
     const child: ManifestChild = { field: "fields", table: "t", schema: "public", foreign_key: ["a"], references: ["id"], ops: ["create"], max: 1 }
     const old: ManifestMcpChild = child
     expect(old).toBe(child)
+  })
+})
+
+describe("the site_rebuild and site_rebuild_target maps", () => {
+  const site_rebuild = { posts: { model: "Post", sites: "all" as const, visibleAt: "published_at" }, authors: { model: "Author", sites: "all" as const } }
+  const site_rebuild_target = { kind: "github" as const, repo: "acme/site", event: "supatype-content", token: { env: "SITE_GITHUB_TOKEN" } }
+
+  it("round trips through a deploy body and the guards", () => {
+    const body: HookDeployBody = { site_rebuild, site_rebuild_target }
+    const wire: unknown = JSON.parse(JSON.stringify(body))
+    expect(isHookDeployBody(wire)).toBe(true)
+    expect(checkDeployMaps(body)).toMatchObject({ site_rebuild, site_rebuild_target })
+  })
+
+  it("accepts a webhook target, and empty maps meaning none", () => {
+    expect(isSiteRebuildTargetMap({ kind: "webhook", url: "https://ci.example.com/h", secret: { env: "S" } })).toBe(true)
+    expect(isSiteRebuildTargetMap({})).toBe(true)
+    expect(isSiteRebuildMap({})).toBe(true)
+  })
+
+  it("refuses a target that holds a secret value, a list of no sites and an unknown kind", () => {
+    expect(isSiteRebuildTargetMap({ kind: "github", repo: "a/b", token: "ghp_x" })).toBe(false)
+    expect(isSiteRebuildTargetMap({ kind: "ftp", url: "x" })).toBe(false)
+    expect(isSiteRebuildMap({ posts: { model: "Post", sites: [] } })).toBe(false)
+    const refused = checkDeployMaps({ site_rebuild_target: { kind: "github" } })
+    expect("problem" in refused ? refused.problem : "").toContain("site_rebuild_target must be")
+  })
+
+  it("writes into the manifest and removes the key when empty", () => {
+    const manifest: Record<string, unknown> = { site_rebuild_target }
+    expect(applyManifestMaps(manifest, { site_rebuild, site_rebuild_target: {} })).toBe(true)
+    expect(manifest).toEqual({ site_rebuild })
   })
 })

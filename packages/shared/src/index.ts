@@ -81,6 +81,8 @@ export {
   isMcpTool,
   isScheduleEntry,
   isScheduleMap,
+  isSiteRebuildMap,
+  isSiteRebuildTargetMap,
   isTableMap,
   unflattenHookSource,
   type CacheMap,
@@ -108,9 +110,14 @@ export {
   type ManifestModelField,
   type ManifestMaps,
   type ManifestSchedule,
+  type ManifestSecretName,
+  type ManifestSiteRebuildEntry,
+  type ManifestSiteRebuildTarget,
   type ManifestTableEntry,
   type ModelMap,
   type ScheduleMap,
+  type SiteRebuildMap,
+  type SiteRebuildTargetMap,
   type TableMap,
   type AfterHookColumns,
 } from "./manifest-maps.js"
@@ -126,6 +133,24 @@ export {
   statedTableName,
   toSnakeCase,
 } from "./model-columns.js"
+export {
+  isFinalSiteRebuild,
+  isSiteRebuildListing,
+  isSiteRebuildResumed,
+  isSiteRebuildRow,
+  isSiteRebuildTestResult,
+  SITE_REBUILD_FINAL_STATUSES,
+  SITE_REBUILD_REASONS,
+  SITE_REBUILD_STATUSES,
+  type SiteRebuildChange,
+  type SiteRebuildListing,
+  type SiteRebuildReason,
+  type SiteRebuildReportedTarget,
+  type SiteRebuildRow,
+  type SiteRebuildState,
+  type SiteRebuildStatus,
+  type SiteRebuildTestResult,
+} from "./site-rebuilds.js"
 export { manifestModels } from "./model-summary.js"
 export { backReferences, childEntries, childKindOf, childrenOf, readChild, type ChildDeclaration } from "./model-children.js"
 export { DEFAULT_VERSIONS_KEPT, keepsDrafts, resolveVersionsOptions, type VersionsOptions } from "./versions-options.js"
