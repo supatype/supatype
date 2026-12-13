@@ -12,7 +12,8 @@ export {
   type CapabilitiesCache,
 } from "./capabilities-cache.js"
 export { FUNCTION_NAME, FUNCTION_NAME_RULE, HOOK_NAME, HOOK_NAME_RULE, isFunctionName, isHookName } from "./function-name.js"
-export { FUNCTION_ENTRY_FILE, functionRouteName, isServedFunction } from "./function-routes.js"
+export { FUNCTION_ENTRY_FILE, functionRouteName } from "./function-routes.js"
+export { isServedFunction } from "./function-served.js"
 export {
   isFunctionDeployBody,
   isFunctionDeployEntry,
