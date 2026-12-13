@@ -100,6 +100,15 @@ describe("the shopify example definition", () => {
     expect(() => assertSourcesValid(sources, integrations, ast)).not.toThrow()
   })
 
+  it("stamps the numeric shop id on products and orders from the session lookup", () => {
+    const ast = extractSchemaAstFromTypes(join(schemaDir, "index.ts"), join(schemaDir, ".."))
+    const { sources } = manifestMaps(ast, {}, compileIntegrations([asLoaded()]))
+    for (const table of ["shopify_products", "shopify_orders"]) {
+      expect(sources[table]?.columns.fromSession, table).toEqual({ shop_id: "shop_id" })
+    }
+    for (const file of ["products.ts", "orders.ts"]) expect(source(file), file).toContain("shop_id: Optional<BigInt>")
+  })
+
   it("exports every model file from the schema index", () => {
     const index = readFileSync(join(schemaDir, "index.ts"), "utf8")
     for (const file of MODEL_FILES) expect(index, file).toContain(`"./${file.replace(".ts", ".js")}"`)

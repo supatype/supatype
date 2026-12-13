@@ -9,6 +9,7 @@ import type { BigInt, DateTime, Decimal, JSON, Model, Optional, Role, UUID } fro
 export type shopify_order = Model<{
   id: UUID
   shop: string
+  shop_id: Optional<BigInt>
   legacy_id: BigInt
   gid: string
   name: string
@@ -37,7 +38,7 @@ export type shopify_order = Model<{
     integration: "shopify"
     id: "id"
     version: "updated_at"
-    columns: { id: "legacy_id"; tenant: "shop"; version: "source_updated_at" }
+    columns: { id: "legacy_id"; tenant: "shop"; version: "source_updated_at"; fromSession: { shop_id: "shop_id" } }
     save: ["orders/create", "orders/updated"]
     remove: ["orders/delete"]
     map: {
