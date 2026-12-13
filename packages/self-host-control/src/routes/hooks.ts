@@ -53,6 +53,7 @@ import {
   type WriteRoot,
 } from "../deploy-files.js"
 import { manifestFile, readManifest } from "../manifest.js"
+import { applySiteRebuildKeys, checkedSiteRebuildKeys } from "../site-rebuild-maps.js"
 import { answerWithWorkerCurrent, childDir, functionsRoot, hooksRoot } from "../worker.js"
 
 /** Where a project keeps the generated adapter under its hooks root. */
@@ -239,6 +240,7 @@ export function registerHookRoutes(routes: Array<{ method: string; pattern: RegE
     const body = bodyOf(ctx.body, isHookDeployBody)
     const plan = planHooks(body.handlers ?? [], body.keep ?? [])
     const maps = checkedMaps(body)
+    const rebuildKeys = checkedSiteRebuildKeys(ctx.body)
     // A map may name a hook kept or refused: its tables then run the previous version, or refuse writes.
     const known = new Set([...plan.writes.map((write) => write.name), ...plan.refused.map((r) => r.name), ...plan.keep])
     const missing = unresolved(known, [maps.hooks, maps.validators])
@@ -246,7 +248,8 @@ export function registerHookRoutes(routes: Array<{ method: string; pattern: RegE
     const notServed = unresolvedSchedules(maps.schedules)
     if (notServed.length > 0) throw badRequest(notServedMessage(notServed))
     const manifest = readManifest()
-    const changed = applyManifestMaps(manifest, maps)
+    const changedMaps = applyManifestMaps(manifest, maps)
+    const changed = applySiteRebuildKeys(manifest, rebuildKeys) || changedMaps
     // Checked now, so a manifest that is a link fails the deploy before any handler is written.
     const manifestWrite = manifestFile(manifest)
     if (plan.adapter !== undefined) await writeChanged([plan.adapter])
