@@ -13,7 +13,7 @@
  * A value is never printed, logged, or put in an error.
  */
 import type { IntegrationMap } from "@supatype/types"
-import { readDotEnvFiles } from "../env-file.js"
+import { isJsonObject } from "@supatype/shared"
 import { errorMessage } from "../error-message.js"
 import { postApplyFailed } from "../post-apply.js"
 import type { DeployTarget } from "../resolve-target.js"
@@ -21,12 +21,7 @@ import { TargetApiError, targetFetch } from "../target-client.js"
 import { targetRequest } from "../target-request.js"
 import { info, warn } from "../ui/messages.js"
 import { withSpinner } from "../ui/progress.js"
-import { integrationSecretNames, unsetSecretWarnings } from "./secret-env.js"
-
-export interface IntegrationSecretsOptions {
-  /** What `env("NAME")` resolves against. Default: the shell over `.env` and `.env.local`. */
-  environment?: Readonly<Record<string, string | undefined>>
-}
+import { integrationSecretNames, setSecretValues, unsetSecretWarnings, type SecretEnvironment } from "./secret-env.js"
 
 /** The answer to a push: the names whose stored value was kept because this machine had none. */
 interface SecretsAnswer {
@@ -34,17 +29,7 @@ interface SecretsAnswer {
 }
 
 function isAnswer(value: unknown): value is SecretsAnswer {
-  return typeof value === "object" && value !== null && Array.isArray((value as { kept?: unknown }).kept)
-}
-
-/** Each name `environment` has a value for, by name. Values never leave this map. */
-export function resolveIntegrationSecrets(names: readonly string[], environment: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const secrets: Record<string, string> = {}
-  for (const name of names) {
-    const value = environment[name]
-    if (value !== undefined && value !== "") secrets[name] = value
-  }
-  return secrets
+  return isJsonObject(value) && Array.isArray(value["kept"])
 }
 
 /** The names a 422 `missing_secret` lists, or undefined when the error is not that. */
@@ -75,10 +60,10 @@ function failed(err: unknown, secrets: Readonly<Record<string, string>>): true {
 async function sendToCloud(
   integrations: IntegrationMap,
   target: DeployTarget,
-  environment: Readonly<Record<string, string | undefined>>,
+  environment: SecretEnvironment,
 ): Promise<boolean> {
   const names = integrationSecretNames(integrations)
-  const secrets = resolveIntegrationSecrets(names, environment)
+  const secrets = setSecretValues(names, environment)
   const request = targetRequest(target, { method: "PUT", subpath: `/environments/${target.environment}/integrations/secrets`, body: { secrets, names } })
   try {
     const answer = await withSpinner("Sending integration secrets", () => targetFetch(target.apiBaseUrl, target.apiPrefix, request))
@@ -92,16 +77,11 @@ async function sendToCloud(
 /**
  * The step: send the secrets to Cloud, warn about a name with no value for a stack this machine runs,
  * and do nothing for a project with no integration definitions or a linked self-host server. True when
- * the step failed.
+ * the step failed. `environment` is what `env("NAME")` resolves against: the caller's, so `.env` is
+ * read once by whoever owns the push.
  */
-export async function pushIntegrationSecrets(
-  cwd: string,
-  integrations: IntegrationMap,
-  target: DeployTarget,
-  opts: IntegrationSecretsOptions = {},
-): Promise<boolean> {
+export async function pushIntegrationSecrets(integrations: IntegrationMap, target: DeployTarget, environment: SecretEnvironment): Promise<boolean> {
   if (Object.keys(integrations).length === 0) return false
-  const environment = opts.environment ?? { ...readDotEnvFiles(cwd), ...process.env }
   if (target.mode === "cloud") return sendToCloud(integrations, target, environment)
   if (target.mode === "local" || target.mode === "direct") {
     for (const warning of unsetSecretWarnings(integrations, environment)) warn(warning)

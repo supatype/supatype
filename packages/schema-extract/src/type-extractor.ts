@@ -4535,9 +4535,11 @@ function parseModelCache(
 
 // ─── erasure declaration (generic integrations, S10) ─────────────────────────
 
+const isErasureKey = isOneOf(ERASURE_KEYS)
+
 /** One `erasure` setting as written, merged into `parsed`; a setting that cannot be read is recorded, never dropped. */
 function readErasureMember(parsed: ParsedModelErasure, key: string, type: ts.TypeNode): void {
-  if (!(ERASURE_KEYS as readonly string[]).includes(key)) {
+  if (!isErasureKey(key)) {
     parsed.unknown = [...(parsed.unknown ?? []), key]
     return
   }

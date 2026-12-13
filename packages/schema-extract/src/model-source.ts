@@ -7,8 +7,8 @@
  *
  * Kept free of the TypeScript compiler on purpose: the manifest half is run by Cloud too.
  */
-import { keptName, isJsonObject } from "@supatype/shared"
-import type { SourceMap, SourceSpec } from "@supatype/types"
+import { keptName, isJsonObject, isOneOf } from "@supatype/shared"
+import type { SourceDecl, SourceMap, SourceSpec } from "@supatype/types"
 import { astModels, objectAt } from "./ast-read.js"
 
 /** The keys a `source` block may hold. Anything else is refused by name rather than dropped. */
@@ -28,6 +28,7 @@ const SOURCE_KEYS = [
   "firstCopy",
   "changes",
 ] as const
+const isSourceKey = isOneOf(SOURCE_KEYS)
 
 type Json = Record<string, unknown>
 
@@ -49,9 +50,16 @@ function requiredParts(source: Json): Array<[string, boolean]> {
   ]
 }
 
-/** The optional parts that, when written, must be a string. */
+/** The optional parts that, when written, must be a string; `version` is a bare path or an object. */
 function optionalStrings(source: Json): Array<[string, boolean]> {
-  return ["root", "keep", "transform"].map((key): [string, boolean] => [key, source[key] === undefined || isString(source[key])])
+  const strings = ["root", "keep", "transform"].map((key): [string, boolean] => [key, source[key] === undefined || isString(source[key])])
+  const version = source["version"]
+  return [...strings, ["version", version === undefined || isString(version) || isJsonObject(version)]]
+}
+
+/** True when `value` has every part a source needs, each well formed: the shape {@link SourceDecl} promises. */
+function isSourceDecl(value: unknown): value is SourceDecl {
+  return isJsonObject(value) && [...requiredParts(value), ...optionalStrings(value)].every(([, ok]) => ok)
 }
 
 /**
@@ -61,7 +69,7 @@ function optionalStrings(source: Json): Array<[string, boolean]> {
 export function assertSourceShape(source: unknown, model: string): Json {
   if (!isJsonObject(source)) throw new Error(`Model "${model}": \`source\` must be an object.`)
   for (const key of Object.keys(source)) {
-    if (!(SOURCE_KEYS as readonly string[]).includes(key)) {
+    if (!isSourceKey(key)) {
       throw new Error(`Model "${model}": \`source.${key}\` is not a setting of \`source\`. The settings are: ${SOURCE_KEYS.join(", ")}.`)
     }
   }
@@ -71,17 +79,10 @@ export function assertSourceShape(source: unknown, model: string): Json {
   return source
 }
 
-/** A bare `version` path is `{ path }` in the compiled JSON. */
-function versionOf(version: unknown): SourceSpec["version"] | undefined {
-  if (typeof version === "string") return { path: version }
-  return isJsonObject(version) ? (version as SourceSpec["version"]) : undefined
-}
-
-/** One model's declaration as the manifest carries it: the model's name added, `version` always an object. */
-function toSpec(model: string, declared: Json): SourceSpec {
+/** One model's declaration as the manifest carries it: the model's name added, a bare `version` path made `{ path }`. */
+function toSpec(model: string, declared: SourceDecl): SourceSpec {
   const { version, ...rest } = declared
-  const resolved = versionOf(version)
-  return { ...(rest as unknown as Omit<SourceSpec, "model" | "version">), model, ...(resolved !== undefined && { version: resolved }) }
+  return { ...rest, model, ...(version !== undefined && { version: typeof version === "string" ? { path: version } : version }) }
 }
 
 /**
@@ -95,7 +96,7 @@ export function manifestSources(ast: unknown): SourceMap {
     const table = objectAt(model, "annotations", "db")?.["tableName"]
     const declared = objectAt(model, "annotations", "platform", "source")
     const name = model["name"]
-    if (typeof table !== "string" || table.length === 0 || declared === undefined) continue
+    if (typeof table !== "string" || table.length === 0 || !isSourceDecl(declared)) continue
     out[keptName(table)] = toSpec(typeof name === "string" ? name : table, declared)
   }
   return out

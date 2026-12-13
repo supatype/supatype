@@ -8,7 +8,7 @@
  * value until it is reset, and the push says so. A self-host target never reaches any of this.
  */
 import { authSecretRefs, groupRequiredSecretKeys, validateAuthSettings, type AuthGroupSettings, type AuthSettings } from "@supatype/types"
-import { readDotEnvFiles } from "./env-file.js"
+import { projectEnvironment } from "./env-file.js"
 import { errorMessage } from "./error-message.js"
 import { postApplyFailed } from "./post-apply.js"
 import type { AuthSamlConfig } from "./saml-config.js"
@@ -195,7 +195,7 @@ export async function pushAuthSettings(
     postApplyFailed(`the auth settings are not valid for Supatype Cloud: ${problems.join("; ")}`)
     return true
   }
-  const secrets = resolvedSecrets(settings, opts.environment ?? { ...readDotEnvFiles(cwd), ...process.env })
+  const secrets = resolvedSecrets(settings, opts.environment ?? projectEnvironment(cwd))
   const body = { settings, secrets, resetOverrides: opts.resetOverrides === true }
   const request = targetRequest(target, { method: "PUT", subpath: `/environments/${target.environment}/auth/code`, body })
   try {

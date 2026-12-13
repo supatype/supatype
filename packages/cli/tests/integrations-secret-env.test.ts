@@ -5,6 +5,7 @@ import {
   integrationSecretNames,
   integrationServerVar,
   nativeIntegrationEnv,
+  setSecretValues,
   unsetSecretWarnings,
 } from "../src/integrations/secret-env.js"
 
@@ -68,6 +69,12 @@ describe("composeIntegrationEnv", () => {
 
   it("is empty when no definition names a secret", () => {
     expect(composeIntegrationEnv([])).toBe("")
+  })
+})
+
+describe("setSecretValues", () => {
+  it("takes each name that has a value and leaves out blank and missing ones", () => {
+    expect(setSecretValues(["A", "B", "C"], { A: "one", B: "" })).toEqual({ A: "one" })
   })
 })
 

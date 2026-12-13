@@ -306,6 +306,14 @@ export function readDotEnvFiles(cwd: string): Record<string, string> {
 }
 
 /**
+ * What a project's settings resolve `env("NAME")` against: its `.env` files under the shell's own
+ * variables, which win.
+ */
+export function projectEnvironment(cwd: string): Record<string, string | undefined> {
+  return { ...readDotEnvFiles(cwd), ...process.env }
+}
+
+/**
  * `.env`'s text, or null when there is none, without the byte order mark Windows tools write.
  * Left in, it hid the first key from the single-key readers below.
  */

@@ -61,11 +61,12 @@ function astWith(source: unknown, indexes: unknown[] = [INDEX]): unknown {
 
 describe("buildIntegrationMaps", () => {
   it("is empty for a project with no definitions and no source", () => {
-    expect(buildIntegrationMaps(project([]), projectConfig(), { models: [] })).toEqual({ integrations: {}, sources: {}, erasure: {}, warnings: [] })
+    const { maps, warnings } = buildIntegrationMaps(project([]), projectConfig(), { models: [] })
+    expect({ integrations: maps.integrations, sources: maps.sources, erasure: maps.erasure, warnings }).toEqual({ integrations: {}, sources: {}, erasure: {}, warnings: [] })
   })
 
-  it("compiles the definitions, reads the schema's source and returns the three maps", () => {
-    const maps = buildIntegrationMaps(project(["shop"]), projectConfig(), astWith(SOURCE), printing({ shop: SHOP }))
+  it("compiles the definitions, reads the schema's source and returns every manifest map with them", () => {
+    const { maps } = buildIntegrationMaps(project(["shop"]), projectConfig(), astWith(SOURCE), printing({ shop: SHOP }))
     expect(Object.keys(maps.integrations)).toEqual(["shop"])
     expect(maps.integrations["shop"]?.events?.signature.secret).toEqual({ env: ["SHOP_SECRET"] })
     expect(maps.sources["product"]).toMatchObject({ model: "Product", integration: "shop" })

@@ -26,25 +26,16 @@ import { basename, dirname, join } from "node:path"
 import {
   ADAPTER_NAME,
   applyManifestMaps,
+  checkDeployMaps,
   FUNCTION_ENTRY_FILE,
-  isCacheMap,
   isHookDeployBody,
-  isHookMap,
-  isMcpAppMap,
-  isModelMap,
-  isScheduleMap,
-  isTableMap,
   parseJsonObject,
   unflattenHookSource,
-  type CacheMap,
+  type CheckedDeployMaps,
   type HookDeployBody,
   type HookMap,
-  type McpAppMap,
-  type ModelMap,
   type ScheduleMap,
-  type TableMap,
 } from "@supatype/shared"
-import { isErasureMap, isIntegrationMap, isSourceMap, type ErasureMap, type IntegrationMap, type SourceMap } from "@supatype/types"
 import { badRequest, bodyOf, HttpError, route } from "../http.js"
 import type { RouteHandler } from "../http.js"
 import { assertProject } from "../project.js"
@@ -68,85 +59,31 @@ import { answerWithWorkerCurrent, childDir, functionsRoot, hooksRoot } from "../
 /** Where a project keeps the generated adapter under its hooks root. */
 const ADAPTER_PATH = "_supatype/hooks.ts"
 
-function checkedHookMap(map: unknown, key: "map" | "validators"): HookMap {
-  if (!isHookMap(map)) throw badRequest(`${key} must be table to event or column to settings that name a function`)
-  return map
-}
-
-/** The body's maps, each checked; a map not sent is undefined and left as the manifest has it. */
-function checkedMaps(
-  body: Pick<HookDeployBody, "map" | "validators" | "cache" | "tables" | "models" | "mcp_app" | "schedules" | "integrations" | "sources" | "erasure">,
-): {
-  hooks: HookMap
-  validators: HookMap | undefined
-  cache: CacheMap | undefined
-  tables: TableMap | undefined
-  models: ModelMap | undefined
-  mcp_app: McpAppMap | undefined
-  schedules: ScheduleMap | undefined
-  integrations: IntegrationMap | undefined
-  sources: SourceMap | undefined
-  erasure: ErasureMap | undefined
-} {
-  const hooks = checkedHookMap(body.map ?? {}, "map")
-  const validators = body.validators === undefined ? undefined : checkedHookMap(body.validators, "validators")
-  if (body.cache !== undefined && !isCacheMap(body.cache)) throw badRequest("cache must be table to its settings: enabled, public, rows, maxTtl")
-  if (body.tables !== undefined && !isTableMap(body.tables)) {
-    throw badRequest('tables must be table to its after-hook columns ("safe" or "all"), restrictedColumns and primaryKey')
-  }
-  if (body.models !== undefined && !isModelMap(body.models)) {
-    throw badRequest("models must be model name to its label, versions flag and fields (name, type, required)")
-  }
-  if (body.mcp_app !== undefined && !isMcpAppMap(body.mcp_app)) {
-    throw badRequest("mcp_app must be empty (off) or the app MCP's entry: enabled, dynamic_registration, disabled_operations and models")
-  }
-  if (body.schedules !== undefined && !isScheduleMap(body.schedules)) {
-    throw badRequest("schedules must be job name to its function, timeout and exactly one of every (seconds) and cron")
-  }
-  return {
-    hooks,
-    validators,
-    cache: body.cache,
-    tables: body.tables,
-    models: body.models,
-    mcp_app: body.mcp_app,
-    schedules: body.schedules,
-    ...checkedIntegrationMaps(body),
-  }
-}
-
 /**
- * The integration, source and erasure maps of the body, each checked with the guard its shape lives
- * behind in `@supatype/types`; one not sent is undefined and left as the manifest has it. An entry is
- * not read further here: the server validates each one and leaves an invalid one out.
+ * The body's maps, each checked against the guard its key has in `DEPLOY_MAPS` (@supatype/shared); a
+ * map not sent is left out and stays as the manifest has it. An integration entry is not read further
+ * here: the server validates each one and leaves an invalid one out.
  */
-function checkedIntegrationMaps(body: Pick<HookDeployBody, "integrations" | "sources" | "erasure">): {
-  integrations: IntegrationMap | undefined
-  sources: SourceMap | undefined
-  erasure: ErasureMap | undefined
-} {
-  if (body.integrations !== undefined && !isIntegrationMap(body.integrations)) {
-    throw badRequest("integrations must be integration name to its definition: signIn, events, connection and erasure")
-  }
-  if (body.sources !== undefined && !isSourceMap(body.sources)) {
-    throw badRequest("sources must be table to the source of its rows: integration, id, columns, save, remove and map")
-  }
-  if (body.erasure !== undefined && !isErasureMap(body.erasure)) {
-    throw badRequest("erasure must be table to its personal columns, and optionally its tenant and subject columns")
-  }
-  return { integrations: body.integrations, sources: body.sources, erasure: body.erasure }
+function checkedMaps(body: HookDeployBody): CheckedDeployMaps {
+  const checked = checkDeployMaps(body)
+  if ("problem" in checked) throw badRequest(checked.problem)
+  return checked
+}
+
+/** Whether the worker has a route for `name` under `root` on disk: `<name>/index.ts` or `<name>.ts`. */
+function servedUnder(root: string, name: string): boolean {
+  return existsSync(join(root, name, FUNCTION_ENTRY_FILE)) || existsSync(join(root, `${name}.ts`))
 }
 
 /**
- * The functions the timed jobs call that the stack does not serve as edge functions (`<name>/index.ts`
- * or `<name>.ts` under the functions root), so a job never names a function that is not there. A job is
- * an ordinary call to the function, so hooks sent in this body do not count.
+ * The functions the timed jobs call that the stack does not serve as edge functions, so a job never
+ * names a function that is not there. A job is an ordinary call to the function, so hooks sent in this
+ * body do not count.
  */
 function unresolvedSchedules(schedules: ScheduleMap | undefined): string[] {
   const root = functionsRoot()
   const called = Object.values(schedules ?? {}).map((entry) => entry.function)
-  const served = (name: string): boolean => existsSync(join(root, name, FUNCTION_ENTRY_FILE)) || existsSync(join(root, `${name}.ts`))
-  return [...new Set(called.filter((name) => !served(name)))].sort()
+  return [...new Set(called.filter((name) => !servedUnder(root, name)))].sort()
 }
 
 /** The refusal for timed jobs whose function is not deployed: it names the exact command for each. */
@@ -280,11 +217,6 @@ async function writeHooks(root: WriteRoot, writes: readonly HookWrite[]): Promis
   return outcomes.filter((outcome): outcome is Refusal => outcome !== undefined)
 }
 
-/** Whether the worker has a route for the hook `name` on disk: `<name>/index.ts` or `<name>.ts`. */
-function servedNow(root: WriteRoot, name: string): boolean {
-  return existsSync(join(root.path, name, FUNCTION_ENTRY_FILE)) || existsSync(join(root.path, `${name}.ts`))
-}
-
 /**
  * The answer's data (HookDeployAnswer, @supatype/shared): the hooks deployed, and every hook not
  * deployed, sent to keep or refused here, as kept (its previous version still runs) or locked (it
@@ -295,7 +227,7 @@ function deployAnswer(plan: HookPlan, refused: readonly Refusal[], tables: strin
   const deployed = plan.writes.map((write) => write.name).filter((name) => !notDeployed.has(name)).sort()
   // A hook whose files could not be put back is never "kept": what is on disk is not a version it had.
   const broken = new Set(refused.filter((r) => r.broken === true).map((r) => r.name))
-  const isKept = (name: string): boolean => !broken.has(name) && servedNow(plan.root, name)
+  const isKept = (name: string): boolean => !broken.has(name) && servedUnder(plan.root.path, name)
   const kept = [...notDeployed].filter(isKept).sort()
   const locked = [...notDeployed].filter((name) => !isKept(name)).sort()
   return {

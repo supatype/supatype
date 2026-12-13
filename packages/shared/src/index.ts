@@ -55,6 +55,8 @@ export {
 export {
   ADAPTER_IMPORT,
   ADAPTER_NAME,
+  DEPLOY_MAPS,
+  checkDeployMaps,
   HOOK_FILES_FEATURE,
   HOOK_KEEP_FEATURE,
   MIGRATE_SQL_FEATURE,
@@ -78,7 +80,9 @@ export {
   isTableMap,
   unflattenHookSource,
   type CacheMap,
+  type CheckedDeployMaps,
   type ChildOperation,
+  type DeployMapBodyKey,
   type HookDeployBody,
   type HookMap,
   type ManifestCacheEntry,

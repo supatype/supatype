@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync, unlinkSync } from "node:fs"
 import { resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { importModuleAsJson } from "./tsx-runner.js"
 import { readEnvFile } from "./env-file.js"
 import {
@@ -268,8 +269,7 @@ function loadFirstTsConfig(
     const configPath = resolve(cwd, candidate)
     if (!existsSync(configPath)) continue
 
-    const urlPath = "file:///" + configPath.replace(/\\/g, "/")
-    const result = importModuleAsJson(urlPath, { cwd, env: configLoadEnv(cwd) })
+    const result = importModuleAsJson(pathToFileURL(configPath).href,{ cwd, env: configLoadEnv(cwd) })
     if (result.exitCode === 0) {
       return { value: JSON.parse(result.stdout) }
     }
@@ -323,8 +323,7 @@ function loadTsConfigWithoutCliImport(
   // and never written through a name that already exists.
   writeFileSync(tmpPath, wrapper, { encoding: "utf8", mode: 0o600, flag: "wx" })
   try {
-    const urlPath = "file:///" + tmpPath.replace(/\\/g, "/")
-    const result = importModuleAsJson(urlPath, { cwd, env: configLoadEnv(cwd) })
+    const result = importModuleAsJson(pathToFileURL(tmpPath).href,{ cwd, env: configLoadEnv(cwd) })
     if (result.exitCode !== 0) return null
     return { value: JSON.parse(result.stdout) }
   } finally {

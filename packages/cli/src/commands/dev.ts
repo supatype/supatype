@@ -23,7 +23,7 @@ import { runCaptured } from "../run-captured.js"
 import { serialRuns } from "../serial-runs.js"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
-import { hasEnvValue, readDotEnvFiles } from "../env-file.js"
+import { hasEnvValue, projectEnvironment, readDotEnvFiles } from "../env-file.js"
 import { retireCliMailerAutoconfirm } from "../mailer-autoconfirm.js"
 import { requireUrlSafeComposePasswords } from "../url-safe-passwords.js"
 import { loadConfig, PROJECT_CONFIG_FILES } from "../config.js"
@@ -1209,7 +1209,7 @@ async function writeNativeSchemaArtifacts(
  */
 function s3StorageEnvOrExit(cwd: string): Record<string, string> | null {
   try {
-    return nativeS3StorageEnv({ ...readDotEnvFiles(cwd), ...process.env })
+    return nativeS3StorageEnv(projectEnvironment(cwd))
   } catch (err) {
     fatalError(errorMessage(err))
   }

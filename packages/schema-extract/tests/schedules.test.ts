@@ -79,6 +79,11 @@ describe("manifestSchedules", () => {
     })
   })
 
+  it("throws on an every that is not a duration rather than writing a zero", () => {
+    // "1.5m" satisfies the config's duration type but is not a whole number of minutes.
+    expect(() => manifestSchedules({ schedules: { bad: { function: "f", every: "1.5m" } } })).toThrow(/schedules\.bad\.every is not a duration/)
+  })
+
   it("is empty when the config has no jobs, so the key is removed", () => {
     expect(manifestSchedules({})).toEqual({})
     expect(manifestSchedules({ schedules: {} })).toEqual({})

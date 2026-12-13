@@ -49,27 +49,37 @@ export function composeIntegrationEnv(names: readonly string[]): string {
   return `      # Secrets the integration definitions name with env("NAME"): set each in .env.\n${lines.join("")}`
 }
 
+/** The environment a secret name is looked up in. */
+export type SecretEnvironment = Readonly<Record<string, string | undefined>>
+
+/** Each name `environment` has a non-empty value for, by name. The one rule for "is this secret set". */
+export function setSecretValues(names: readonly string[], environment: SecretEnvironment): Record<string, string> {
+  const set: Record<string, string> = {}
+  for (const name of names) {
+    const value = environment[name]
+    if (value !== undefined && value !== "") set[name] = value
+  }
+  return set
+}
+
 /**
  * The same variables for the native dev server, from `.env` over the shell. A name with no value is
  * left out, so the server sees it unset rather than empty.
  */
-export function nativeIntegrationEnv(names: readonly string[], environment: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const name of names) {
-    const value = environment[name]
-    if (value !== undefined && value !== "") out[integrationServerVar(name)] = value
-  }
-  return out
+export function nativeIntegrationEnv(names: readonly string[], environment: SecretEnvironment): Record<string, string> {
+  return Object.fromEntries(Object.entries(setSecretValues(names, environment)).map(([name, value]) => [integrationServerVar(name), value]))
 }
 
 /**
  * One warning per secret an integration needs and `environment` does not hold, for a stack this machine
  * runs: the server answers 503 `secret_missing` on the part that needs it. Names only, never a value.
  */
-export function unsetSecretWarnings(integrations: IntegrationMap, environment: Readonly<Record<string, string | undefined>>): string[] {
-  return Object.entries(integrations).flatMap(([integration, spec]) =>
-    integrationSecretNames({ [integration]: spec })
-      .filter((name) => (environment[name] ?? "") === "")
-      .map((name) => `${name} is not set; integration ${integration} will refuse signed requests`),
-  )
+export function unsetSecretWarnings(integrations: IntegrationMap, environment: SecretEnvironment): string[] {
+  return Object.entries(integrations).flatMap(([integration, spec]) => {
+    const names = integrationSecretNames({ [integration]: spec })
+    const set = setSecretValues(names, environment)
+    return names
+      .filter((name) => !Object.hasOwn(set, name))
+      .map((name) => `${name} is not set; integration ${integration} will refuse signed requests`)
+  })
 }

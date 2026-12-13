@@ -50,10 +50,13 @@ export function everySeconds(value: unknown): number | undefined {
   return Number(match[1]) * (UNIT_SECONDS[match[2] ?? ""] ?? 0)
 }
 
-function manifestEntry(entry: ScheduleConfigEntry): ManifestSchedule {
+function manifestEntry(name: string, entry: ScheduleConfigEntry): ManifestSchedule {
   const timeout = entry.timeout ?? DEFAULT_SCHEDULE_TIMEOUT_MS
   if (entry.cron !== undefined) return { function: entry.function, timeout, cron: entry.cron.trim().split(/\s+/).join(" ") }
-  return { function: entry.function, timeout, every: everySeconds(entry.every) ?? 0 }
+  const every = everySeconds(entry.every)
+  // The config's own checks refuse this before the manifest is written; 0 would be a job that never waits.
+  if (every === undefined) throw new Error(`schedules.${name}.every is not a duration such as "15m": ${JSON.stringify(entry.every)}`)
+  return { function: entry.function, timeout, every }
 }
 
 /**
@@ -62,7 +65,7 @@ function manifestEntry(entry: ScheduleConfigEntry): ManifestSchedule {
  * removed and a job taken out of the config stops. Read after the config's own checks have passed.
  */
 export function manifestSchedules(config: ScheduleConfigInput): ScheduleMap {
-  return Object.fromEntries(Object.entries(config.schedules ?? {}).map(([name, entry]) => [name, manifestEntry(entry)]))
+  return Object.fromEntries(Object.entries(config.schedules ?? {}).map(([name, entry]) => [name, manifestEntry(name, entry)]))
 }
 
 /** The functions the config's jobs call, each once, sorted. */

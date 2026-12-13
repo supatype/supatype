@@ -6,17 +6,17 @@
  */
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import type { IntegrationDefinition } from "@supatype/types"
 import { readEnvFile } from "../env-file.js"
+import type { SupatypeProjectConfig } from "../project-config.js"
 import { importModuleAsJson, type RunResult } from "../tsx-runner.js"
 
 export const DEFAULT_INTEGRATIONS_DIR = "integrations"
 const ENTRY_FILE = "index.ts"
 
 /** The part of the project config this reads: `integrations: { path }` overrides the folder. */
-export interface IntegrationsPathConfig {
-  integrations?: { path?: string | undefined } | undefined
-}
+export type IntegrationsPathConfig = Pick<SupatypeProjectConfig, "integrations">
 
 /** A definition that cannot be read: it failed to evaluate, is not an object, or is named wrongly. */
 export class IntegrationLoadError extends Error {
@@ -26,11 +26,14 @@ export class IntegrationLoadError extends Error {
   }
 }
 
-/** Runs one entry file and returns what it printed. Replaceable, so the rules can be tested without a subprocess. */
-export type DefinitionImporter = (entryFile: string, cwd: string) => RunResult
+/**
+ * Runs one entry file with `env` as its environment and returns what it printed. Replaceable, so the
+ * rules can be tested without a subprocess.
+ */
+export type DefinitionImporter = (entryFile: string, cwd: string, env: NodeJS.ProcessEnv) => RunResult
 
-const importWithTsx: DefinitionImporter = (entryFile, cwd) =>
-  importModuleAsJson("file:///" + entryFile.replace(/\\/g, "/"), { cwd, env: { ...readEnvFile(cwd), ...process.env } })
+const importWithTsx: DefinitionImporter = (entryFile, cwd, env) =>
+  importModuleAsJson(pathToFileURL(entryFile).href, { cwd, env })
 
 /** The folder the definitions live in, `./integrations` unless the config says otherwise. */
 export function integrationsDir(cwd: string, config: IntegrationsPathConfig = {}): string {
@@ -66,8 +69,8 @@ function parseDefinition(folder: string, printed: string): IntegrationDefinition
   return value
 }
 
-function loadOne(dir: string, folder: string, cwd: string, importer: DefinitionImporter): IntegrationDefinition {
-  const result = importer(join(dir, folder, ENTRY_FILE), cwd)
+function loadOne(dir: string, folder: string, run: (entryFile: string) => RunResult): IntegrationDefinition {
+  const result = run(join(dir, folder, ENTRY_FILE))
   if (result.exitCode !== 0) {
     throw new IntegrationLoadError(`integrations/${folder}/index.ts failed to load:\n${(result.stderr || result.stdout).trim()}`)
   }
@@ -84,5 +87,9 @@ export function loadIntegrations(
   importer: DefinitionImporter = importWithTsx,
 ): IntegrationDefinition[] {
   const dir = integrationsDir(cwd, config)
-  return listIntegrationFolders(dir).map((folder) => loadOne(dir, folder, cwd, importer))
+  const folders = listIntegrationFolders(dir)
+  if (folders.length === 0) return []
+  // The environment every definition runs with: `.env` under the shell's variables, read once.
+  const env = { ...readEnvFile(cwd), ...process.env }
+  return folders.map((folder) => loadOne(dir, folder, (entryFile) => importer(entryFile, cwd, env)))
 }

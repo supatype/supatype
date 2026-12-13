@@ -10,15 +10,16 @@ import {
   writeHooksModule,
 } from "../model-hooks.js"
 import { mcpOverwriteRefusal } from "../mcp-last-push.js"
-import { hookDeployMaps } from "@supatype/schema-extract/manifest-maps"
+import { DEPLOY_MAPS } from "@supatype/shared"
+import { deployMapsOf } from "@supatype/schema-extract/manifest-maps"
+import { projectEnvironment } from "../env-file.js"
 import { rowCacheChangeNote } from "../model-cache.js"
 import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
 import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
 import { validateScheduleFunctions } from "../schedules-config.js"
-import { buildIntegrationMaps, integrationProblemLines, type IntegrationDeployMaps } from "../integrations/deploy-maps.js"
+import { buildIntegrationMaps, integrationProblemLines, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
 import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
-import { isIntegrationMap } from "@supatype/types"
 import { checkServiceRoleRoutes, serviceRoleProblemLines } from "../service-role-check.js"
 import { fatalError, type FatalOptions } from "../ui/fatal.js"
 import { assertMcpToolFunctions } from "../mcp-tools.js"
@@ -153,7 +154,7 @@ export function registerPush(program: Command): void {
       requireLocalStack(cwd, config, "push", { connection: opts.connection, direct: opts.direct === true || opts.local === true })
       const pgSchema = schemaPgSchema(cwd)
       const ast = pushAst(cwd, config)
-      assertPushPreflight(cwd, config, ast, fatalError)
+      const maps = assertPushPreflight(cwd, config, ast, fatalError)
 
       const run: PushRun = {
         yes: opts.yes ?? false,
@@ -167,7 +168,7 @@ export function registerPush(program: Command): void {
       // A refusal (access changed by hand, another push running, an image Docker could not pull)
       // ends with what to do about it, whichever way the push went.
       // Unmanaged tables and lost data are spoken to by the push's own walkthrough.
-      await explainingRefusal("supatype push", () => pushWherever(cwd, config, { ast, pgSchema, run, opts }), [
+      await explainingRefusal("supatype push", () => pushWherever(cwd, config, { ast, maps, pgSchema, run, opts }), [
         "unmanaged-tables",
         "destructive",
       ])
@@ -200,9 +201,9 @@ export function pushAst(cwd: string, config: SupatypeProjectConfig): ExtractedSc
 async function pushWherever(
   cwd: string,
   config: SupatypeProjectConfig,
-  push: { ast: unknown; pgSchema: string; run: PushRun; opts: { connection?: string; env?: string; direct?: boolean; local?: boolean } },
+  push: { ast: unknown; maps: ProjectMaps; pgSchema: string; run: PushRun; opts: { connection?: string; env?: string; direct?: boolean; local?: boolean } },
 ): Promise<void> {
-  const { ast, pgSchema, run, opts } = push
+  const { ast, maps, pgSchema, run, opts } = push
   const useDirect = opts.direct === true || opts.local === true || Boolean(opts.connection)
   if (run.dryRun === true && !loadProjectLink(cwd) && !useDirect && resolveRuntimeProvider(config) === "docker") {
     const localTarget = resolveTarget(cwd, { env: opts.env })
@@ -213,7 +214,7 @@ async function pushWherever(
   }
   const route = pushRoute(cwd, config, opts)
   if (route.kind === "docker") await pushDocker(cwd, config, run)
-  else await pushViaTarget(cwd, config, route.target, ast, pgSchema, run)
+  else await pushViaTarget(cwd, config, route.target, { ast, maps, pgSchema }, run)
 }
 
 /** Where a push that applies goes: through a deploy target, or the docker project's own compose engine. */
@@ -376,10 +377,11 @@ async function pushViaTarget(
   cwd: string,
   config: SupatypeProjectConfig,
   target: DeployTarget,
-  ast: unknown,
-  pgSchema: string,
+  schema: { ast: unknown; maps: ProjectMaps; pgSchema: string },
   run: PushRun,
 ): Promise<void> {
+  let { ast } = schema
+  const { maps, pgSchema } = schema
   // Before anything is read or asked: a server or engine that cannot honour the flag says so now.
   if (run.overwriteDrift) await requireTargetFeatures(target, [OVERWRITE_DRIFT_NEED])
   if (run.runHooks === true) await requireTargetFeatures(target, [RUN_HOOKS_NEED])
@@ -423,14 +425,14 @@ async function pushViaTarget(
   }
 
   // After every question, before the schema: a hooks deploy the target would refuse stops the push here.
-  const hooks = await checkHooksBeforeSchema(cwd, config, target, ast)
+  const hooks = await checkHooksBeforeSchema(cwd, config, target, ast, maps)
   if (hooks === null) return
 
   const pushResult = await applyToTarget(cwd, { target, ast, pgSchema }, { ...run, overwriteDrift }, changes.length > 0)
   // Declined at the drift question: nothing more was applied, and that was said.
   if (pushResult === undefined) return
 
-  await finishAppliedPush({ cwd, config, target, ast, ...(hooks !== undefined && { hooks }) }, pushResult, diff.warnings ?? [], run)
+  await finishAppliedPush({ cwd, config, target, ast, maps, ...(hooks !== undefined && { hooks }) }, pushResult, diff.warnings ?? [], run)
 }
 
 /**
@@ -454,12 +456,12 @@ async function mcpGuardAllows(cwd: string, target: DeployTarget, ast: unknown, r
  * True when a step after the schema failed; each says so itself (post-apply.ts).
  */
 export async function finishAppliedPush(
-  push: { cwd: string; config: SupatypeProjectConfig; target: DeployTarget; ast: unknown; hooks?: PreparedHooks },
+  push: { cwd: string; config: SupatypeProjectConfig; target: DeployTarget; ast: unknown; hooks?: PreparedHooks; maps?: ProjectMaps },
   pushResult: Awaited<ReturnType<typeof targetSchemaPush>>,
   diffWarnings: readonly string[],
   run: Pick<PushRun, "resetAuthOverrides">,
 ): Promise<boolean> {
-  const { cwd, config, target, ast } = push
+  const { cwd, config, target, ast, maps } = push
   if ((pushResult as { status?: string }).status === "up_to_date") {
     info("Schema is up to date.")
   } else {
@@ -473,7 +475,7 @@ export async function finishAppliedPush(
   // The diff's were printed before applying; what is left is what the push found once applied.
   printPushWarnings(pushResult, diffWarnings)
 
-  const stepFailed = await runPostApplySteps(cwd, config, target, ast, push.hooks)
+  const stepFailed = await runPostApplySteps(cwd, config, target, ast, push.hooks, maps)
   // After the hooks, which restart the worker, and whatever they did: neither needs the other.
   const publicEnvFailed = target.mode === "cloud" || target.mode === "self-host" ? await deployPublicEnvToTarget(config, target) : false
   const authFailed = await pushAuthSettings(cwd, config, target, { resetOverrides: run.resetAuthOverrides === true })
@@ -481,7 +483,7 @@ export async function finishAppliedPush(
   if (target.mode === "self-host") await waitForRestReady(target.apiBaseUrl, undefined)
 
   const failed = stepFailed || publicEnvFailed || authFailed
-  await finishTargetPush({ cwd, config, target, ast }, pushResult, failed)
+  await finishTargetPush({ cwd, config, target, ast, ...(maps !== undefined && { maps }) }, pushResult, failed)
   return failed
 }
 
@@ -490,20 +492,20 @@ export async function finishAppliedPush(
  * a linked target reports what it did.
  */
 export async function finishTargetPush(
-  push: { cwd: string; config: SupatypeProjectConfig; target: DeployTarget; ast: unknown },
+  push: { cwd: string; config: SupatypeProjectConfig; target: DeployTarget; ast: unknown; maps?: ProjectMaps },
   pushResult: Awaited<ReturnType<typeof targetSchemaPush>>,
   stepFailed: boolean,
 ): Promise<void> {
-  const { cwd, config, target, ast } = push
+  const { cwd, config, target, ast, maps } = push
   if (target.mode === "direct" || target.mode === "local") {
-    await finishLocalPush(cwd, config, target, ast)
+    await finishLocalPush(cwd, config, target, ast, maps)
     return
   }
   // A linked push writes what the project's own one does: types, client and seed builder describe
   // the schema just applied, and the next seed is refused when they describe an older one.
   // Without the local public values: the push just sent this target its own, and the self-host stack
   // in this folder serves the manifest those would be written into.
-  await generateTypesLocal(cwd, ast, config, false, { syncPublicEnv: false, admin: "fetch" })
+  await generateTypesLocal(cwd, ast, config, false, { syncPublicEnv: false, admin: "fetch", ...(maps !== undefined && { maps }) })
   printAppMcpPush(manifestMcpApp(ast, config), target.link?.environments?.[target.environment]?.apiUrl)
   await warnOnMissingConsentPage(config)
   reportTargetPush(target, pushResult, stepFailed)
@@ -521,11 +523,12 @@ export async function runPostApplySteps(
   target: DeployTarget,
   ast: unknown,
   hooks?: PreparedHooks,
+  maps?: ProjectMaps,
 ): Promise<boolean> {
   // The secrets first, so a definition a deploy just referenced finds its values already stored.
-  const secretsFailed = await pushSecretsFor(cwd, config, target, ast, hooks)
+  const secretsFailed = await pushSecretsFor({ cwd, config, target, ast }, maps ?? (hooks?.kind === "ready" ? hooks.maps : undefined))
   const hooksFailed = target.mode === "cloud" || target.mode === "self-host"
-    ? await deployHooksToTarget(cwd, config, target, ast, hooks)
+    ? await deployHooksToTarget(cwd, config, target, ast, hooks, maps)
     : false
   const corsFailed = await pushCorsOrigins(target, config)
   const platformFailed = await pushPlatformSettings(cwd, config, target)
@@ -533,21 +536,18 @@ export async function runPostApplySteps(
 }
 
 /**
- * The integration secrets step. Uses the definitions the hooks deploy already compiled when it has
- * them, so a push loads each definition once; a definition that does not compile fails the step.
+ * The integration secrets step. Uses the maps the preflight built (`maps`, or the ones the prepared
+ * hooks carry), so a push loads each definition once. A caller that skipped the preflight and has
+ * nothing prepared gets them built here, and a definition that does not compile fails the step.
  */
 async function pushSecretsFor(
-  cwd: string,
-  config: SupatypeProjectConfig,
-  target: DeployTarget,
-  ast: unknown,
-  hooks?: PreparedHooks,
+  push: { cwd: string; config: SupatypeProjectConfig; target: DeployTarget; ast: unknown },
+  maps: ProjectMaps | undefined,
 ): Promise<boolean> {
-  if (hooks?.kind === "ready" && isIntegrationMap(hooks.body.integrations)) {
-    return pushIntegrationSecrets(cwd, hooks.body.integrations, target)
-  }
-  const built = integrationMapsOrFailure(cwd, config, ast)
-  return "report" in built ? built.report() : pushIntegrationSecrets(cwd, built.integrations, target)
+  const { cwd, config, target, ast } = push
+  const carried = maps === undefined ? integrationMapsOrFailure(cwd, config, ast) : { maps }
+  if ("report" in carried) return carried.report()
+  return pushIntegrationSecrets(carried.maps.integrations, target, projectEnvironment(cwd))
 }
 
 
@@ -661,13 +661,14 @@ function applyToTarget(
  * behind it, so it provisions no buckets and prints no Studio link: the default gateway port may be
  * another project's on a machine running two.
  */
-async function finishLocalPush(cwd: string, config: SupatypeProjectConfig, target: DeployTarget, ast: unknown): Promise<void> {
+async function finishLocalPush(cwd: string, config: SupatypeProjectConfig, target: DeployTarget, ast: unknown, maps?: ProjectMaps): Promise<void> {
   const engineAdmin = await writeLocalAdminConfig(ast, config)
   const stackUrl = projectStackUrl(cwd, config, target.databaseUrl)
   const studioUrl = stackStudioUrl(config, stackUrl)
   const adminFailed = target.databaseUrl ? await firstAdminFailed(target.databaseUrl, { cwd, studioUrl }) : false
   const written = await generateTypesLocal(cwd, ast, config, isProjectDatabase(cwd, config, target.databaseUrl), {
     admin: engineAdmin,
+    ...(maps !== undefined && { maps }),
   })
   if (stackUrl !== undefined && resolveRuntimeProvider(config) === "docker") {
     // The stack's worker started before this file existed on a first push, and loads handlers once.
@@ -751,8 +752,9 @@ export async function deployHooksToTarget(
   target: DeployTarget,
   ast: unknown,
   prepared?: PreparedHooks,
+  maps?: ProjectMaps,
 ): Promise<boolean> {
-  const hooks = prepared ?? (await prepareHooksDeploy(cwd, config, target, ast))
+  const hooks = prepared ?? (await prepareHooksDeploy(cwd, config, target, ast, maps))
   if (hooks.kind === "failed") return hooks.report()
   return uploadHooks(target, hooks.body, hooks.count, hooks.failed)
 }
@@ -760,24 +762,39 @@ export async function deployHooksToTarget(
 /**
  * The hooks deploy of a push, built once: either the body to send (with how many hooks it names and
  * which failed their checks), or why none can be sent, reported when the deploy runs after the schema.
- * The check before the schema and the deploy after it send this same body.
+ * The check before the schema and the deploy after it send this same body. `maps` are the manifest maps
+ * the body was built from, the integration definitions among them, for the steps that follow.
  */
 export type PreparedHooks =
-  | { kind: "ready"; body: HookDeployBody; count: number; failed: readonly HookFailure[] }
+  | { kind: "ready"; body: HookDeployBody; maps: ProjectMaps; count: number; failed: readonly HookFailure[] }
   | { kind: "failed"; report: () => true }
 
-/** Builds what {@link deployHooksToTarget} sends, writing the handler types locally on the way. */
+/** Writes the hook and MCP tool handler types the project's handlers import, and says which it wrote. */
+function writeHandlerTypes(cwd: string, config: SupatypeProjectConfig, ast: unknown): void {
+  const hooksPath = writeHooksModule(cwd, hooksPathFromProject(config, cwd), ast)
+  if (hooksPath !== null) info(`Hook handler types written to ${hooksPath}`)
+  const toolsPath = writeMcpToolsModule(cwd, preferredFunctionsPathFromProject(config, cwd), ast)
+  if (toolsPath !== null) info(`MCP tool handler types written to ${toolsPath}`)
+}
+
+/** The handlers a deploy sends: the named ones with the generated adapter, which goes only beside a handler. */
+function withAdapter<T>(named: T[], adapter: T | null): T[] {
+  return adapter === null || named.length === 0 ? named : [...named, adapter]
+}
+
+/**
+ * Builds what {@link deployHooksToTarget} sends, writing the handler types locally on the way.
+ * `maps` are the ones the preflight built; a caller without them gets them built here.
+ */
 export async function prepareHooksDeploy(
   cwd: string,
   config: SupatypeProjectConfig,
   target: DeployTarget,
   ast: unknown,
+  carried?: ProjectMaps,
 ): Promise<PreparedHooks> {
+  writeHandlerTypes(cwd, config, ast)
   const hooksDir = hooksPathFromProject(config, cwd)
-  const hooksPath = writeHooksModule(cwd, hooksDir, ast)
-  if (hooksPath !== null) info(`Hook handler types written to ${hooksPath}`)
-  const toolsPath = writeMcpToolsModule(cwd, preferredFunctionsPathFromProject(config, cwd), ast)
-  if (toolsPath !== null) info(`MCP tool handler types written to ${toolsPath}`)
 
   let support: { files: HookFiles; keep: boolean }
   try {
@@ -796,19 +813,19 @@ export async function prepareHooksDeploy(
   // cache and table maps only here, as a local push writes them (applied-ast-artifacts.ts). It
   // is sent on every push, empty when the schema declares nothing, so it clears what the target was
   // given before from wherever that push came: a record kept on one machine missed a fresh clone's.
-  const adapter = readGeneratedAdapter(hooksDir)
   const named = upload?.handlers ?? []
-  const handlers = adapter === null || named.length === 0 ? named : [...named, adapter]
-  const maps = hookDeployMaps(ast, config)
-  const integrations = integrationMapsOrFailure(cwd, config, ast)
-  if ("report" in integrations) return { kind: "failed", report: integrations.report }
+  const handlers = withAdapter(named, readGeneratedAdapter(hooksDir))
+  const project = carried === undefined ? integrationMapsOrFailure(cwd, config, ast) : { maps: carried }
+  if ("report" in project) return { kind: "failed", report: project.report }
   const keep = failed.length > 0 ? { keep: failed.map((hook) => hook.name) } : {}
-  return { kind: "ready", body: { handlers, ...maps, integrations: integrations.integrations, ...keep }, count: named.length, failed }
+  const body = { handlers, ...deployMapsOf(project.maps), ...keep }
+  return { kind: "ready", body, maps: project.maps, count: named.length, failed }
 }
 
 /**
- * The project's compiled integration definitions, or the report of why they cannot be sent. The
- * preflight refuses the same problems before anything is applied; this is for a caller that skipped it.
+ * The project's maps with its compiled integration definitions, or the report of why they cannot be
+ * sent. The preflight refuses the same problems before anything is applied; this is for a caller that
+ * skipped it.
  */
 function integrationMapsOrFailure(
   cwd: string,
@@ -836,8 +853,9 @@ export async function checkHooksBeforeSchema(
   config: SupatypeProjectConfig,
   target: DeployTarget,
   ast: unknown,
+  maps?: ProjectMaps,
 ): Promise<PreparedHooks | null | undefined> {
-  const { hooks, stop } = await checkHooksQuietly(cwd, config, target, ast, (t, prepared) =>
+  const { hooks, stop } = await checkHooksQuietly(cwd, config, target, ast, maps, (t, prepared) =>
     withSpinner("Checking hooks", () => hooksCheckStop(t, prepared)),
   )
   if (stop === undefined) return hooks
@@ -884,10 +902,11 @@ export async function checkHooksQuietly(
   config: SupatypeProjectConfig,
   target: DeployTarget,
   ast: unknown,
+  maps?: ProjectMaps,
   check: typeof hooksCheckStop = hooksCheckStop,
 ): Promise<{ hooks?: PreparedHooks; stop?: HooksCheckStop }> {
   if (target.mode !== "cloud" && target.mode !== "self-host") return {}
-  const prepared = await prepareHooksDeploy(cwd, config, target, ast)
+  const prepared = await prepareHooksDeploy(cwd, config, target, ast, maps)
   if (prepared.kind === "failed") return { hooks: prepared }
   const stop = await check(target, prepared)
   return stop === undefined ? { hooks: prepared } : { stop }
@@ -1003,7 +1022,7 @@ function tablesNaming(name: string, maps: readonly unknown[]): { refusing: strin
 
 /** Whether a deploy body carries no handler and no map entry. */
 function emptyDeploy(body: HookDeployBody): boolean {
-  const maps = [body.map, body.validators, body.cache, body.tables, body.models, body.integrations, body.sources, body.erasure]
+  const maps = DEPLOY_MAPS.map((spec) => body[spec.bodyKey])
   return (body.handlers ?? []).length === 0 && maps.every((map) => map === undefined || (isJsonObject(map) && Object.keys(map).length === 0))
 }
 
@@ -1034,14 +1053,14 @@ async function generateTypesLocal(
   ast: unknown,
   config: SupatypeProjectConfig,
   ownDatabase: boolean,
-  { syncPublicEnv = true, admin }: { syncPublicEnv?: boolean; admin?: EngineAdminDocument | "fetch" } = {},
+  { syncPublicEnv = true, admin, maps }: { syncPublicEnv?: boolean; admin?: EngineAdminDocument | "fetch"; maps?: ProjectMaps } = {},
 ): Promise<{ workerModulesWritten: boolean }> {
   // Independent of `output`: a project with hooks needs its handler types whether or not it asked
   // for client types, and the module is written next to the functions that import it.
   // The row cache is configured at postmaster start, so this is the one cache setting a push
   // cannot make take effect on its own. Only for the project's own database: `.env` configures that
   // container, and a push to any other database has no container to recreate (A2-N4).
-  const { lines, rowCache, workerModulesWritten } = writeAppliedAstArtifacts(cwd, config, ast, { rowCacheEnv: ownDatabase, syncPublicEnv })
+  const { lines, rowCache, workerModulesWritten } = writeAppliedAstArtifacts(cwd, config, ast, { rowCacheEnv: ownDatabase, syncPublicEnv, ...(maps !== undefined && { maps }) })
   for (const line of lines) info(line)
   if (rowCache !== null) {
     info(
@@ -1111,15 +1130,18 @@ export type PreflightFail = (message: string, hints: string[], opts?: FatalOptio
 /**
  * The checks a push makes of the project before it reads or changes anything: hooks and validators
  * resolve, service-role grants name real functions, the pinned engine understands the schema, and
- * every preview address can open. `fail` says what a failed check does.
+ * every preview address can open. `fail` says what a failed check does. Returns the manifest maps the
+ * project's definitions and schema give, which the push carries to every later step so the definitions
+ * are loaded once.
  */
-export function assertPushPreflight(cwd: string, config: SupatypeProjectConfig, ast: ExtractedSchemaAstV2, fail: PreflightFail): void {
+export function assertPushPreflight(cwd: string, config: SupatypeProjectConfig, ast: ExtractedSchemaAstV2, fail: PreflightFail): ProjectMaps {
   assertModelHooksResolve(cwd, config, ast, fail)
   assertServiceRoleGrantsResolve(cwd, config, fail)
   assertScheduleFunctionsResolve(cwd, config, fail)
-  assertIntegrationsValid(cwd, config, ast, fail)
+  const maps = assertIntegrationsValid(cwd, config, ast, fail)
   assertEngineSupportsSchema(ast, pinnedVersion("engine", config))
   assertPreviewAddressesResolve(config, fail)
+  return maps
 }
 
 /**
@@ -1189,13 +1211,15 @@ function assertModelHooksResolve(cwd: string, config: SupatypeProjectConfig, ast
  * checks (unknown integration or column, a missing unique index, a map that does not cover the same
  * columns). The warnings of a push that goes ahead are printed here, once.
  */
-function assertIntegrationsValid(cwd: string, config: SupatypeProjectConfig, ast: unknown, fail: PreflightFail): void {
+function assertIntegrationsValid(cwd: string, config: SupatypeProjectConfig, ast: unknown, fail: PreflightFail): ProjectMaps {
   try {
-    for (const warning of buildIntegrationMaps(cwd, config, ast).warnings) warn(warning)
+    const built = buildIntegrationMaps(cwd, config, ast)
+    for (const warning of built.warnings) warn(warning)
+    return built.maps
   } catch (err) {
     const lines = integrationProblemLines(err)
     if (lines === undefined) throw err
-    fail("The project's integrations are not valid.", lines, { brand: { intro: "Push" } })
+    return fail("The project's integrations are not valid.", lines, { brand: { intro: "Push" } })
   }
 }
 

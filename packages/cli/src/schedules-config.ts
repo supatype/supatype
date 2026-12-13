@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs"
 import { join, relative } from "node:path"
-import { isJsonObject } from "@supatype/shared"
+import { isJsonObject, isOneOf } from "@supatype/shared"
 import { cronProblem } from "@supatype/schema-extract/cron-expression"
 import {
   everySeconds,
@@ -26,29 +26,31 @@ export {
 } from "@supatype/schema-extract/schedules-manifest"
 
 const SETTINGS = ["function", "timeout", "every", "cron"] as const
+const isSetting = isOneOf(SETTINGS)
 const JOB_NAME = /^[a-z][a-z0-9_-]{0,63}$/
 
-function describe(name: string, filename: string): string {
+/** Where a job is in the config, as an error names it: `supatype.config.ts: schedules.nightly`. */
+function jobPath(name: string, filename: string): string {
   return `${filename}: schedules.${name}`
 }
 
 function checkInterval(name: string, every: unknown, filename: string): void {
   const seconds = everySeconds(every)
   if (seconds === undefined) {
-    throw new Error(`${describe(name, filename)}.every must be a whole duration such as "90s", "15m", "6h" or "1d", got ${JSON.stringify(every)}`)
+    throw new Error(`${jobPath(name, filename)}.every must be a whole duration such as "90s", "15m", "6h" or "1d", got ${JSON.stringify(every)}`)
   }
   if (seconds < MIN_SCHEDULE_EVERY_SECONDS) {
-    throw new Error(`${describe(name, filename)}.every must be at least ${MIN_SCHEDULE_EVERY_SECONDS} seconds ("1m"), got ${JSON.stringify(every)}`)
+    throw new Error(`${jobPath(name, filename)}.every must be at least ${MIN_SCHEDULE_EVERY_SECONDS} seconds ("1m"), got ${JSON.stringify(every)}`)
   }
   if (seconds > MAX_SCHEDULE_EVERY_SECONDS) {
-    throw new Error(`${describe(name, filename)}.every must be at most ${MAX_SCHEDULE_EVERY_SECONDS} seconds (366 days), got ${JSON.stringify(every)}`)
+    throw new Error(`${jobPath(name, filename)}.every must be at most ${MAX_SCHEDULE_EVERY_SECONDS} seconds (366 days), got ${JSON.stringify(every)}`)
   }
 }
 
 function checkCron(name: string, cron: unknown, filename: string): void {
-  if (typeof cron !== "string") throw new Error(`${describe(name, filename)}.cron must be a string, got ${JSON.stringify(cron)}`)
+  if (typeof cron !== "string") throw new Error(`${jobPath(name, filename)}.cron must be a string, got ${JSON.stringify(cron)}`)
   const problem = cronProblem(cron)
-  if (problem !== undefined) throw new Error(`${describe(name, filename)}.cron ${JSON.stringify(cron)}: ${problem}`)
+  if (problem !== undefined) throw new Error(`${jobPath(name, filename)}.cron ${JSON.stringify(cron)}: ${problem}`)
 }
 
 function checkJob(name: string, job: Record<string, unknown>, filename: string): void {
@@ -56,19 +58,19 @@ function checkJob(name: string, job: Record<string, unknown>, filename: string):
     throw new Error(`${filename}: schedules.${name} is not a job name: lowercase letters, digits, "-" and "_", starting with a letter`)
   }
   for (const key of Object.keys(job)) {
-    if (!(SETTINGS as readonly string[]).includes(key)) {
-      throw new Error(`${describe(name, filename)}.${key} is not a setting (${SETTINGS.join(", ")})`)
+    if (!isSetting(key)) {
+      throw new Error(`${jobPath(name, filename)}.${key} is not a setting (${SETTINGS.join(", ")})`)
     }
   }
   if (typeof job["function"] !== "string" || job["function"].trim() === "") {
-    throw new Error(`${describe(name, filename)}.function must name an edge function (a directory under the functions folder)`)
+    throw new Error(`${jobPath(name, filename)}.function must name an edge function (a directory under the functions folder)`)
   }
   const timeout = job["timeout"]
   if (timeout !== undefined && (typeof timeout !== "number" || !Number.isInteger(timeout) || timeout < 1)) {
-    throw new Error(`${describe(name, filename)}.timeout must be a whole number of milliseconds of at least 1, got ${JSON.stringify(timeout)}`)
+    throw new Error(`${jobPath(name, filename)}.timeout must be a whole number of milliseconds of at least 1, got ${JSON.stringify(timeout)}`)
   }
   if ((job["every"] === undefined) === (job["cron"] === undefined)) {
-    throw new Error(`${describe(name, filename)} needs exactly one of every and cron`)
+    throw new Error(`${jobPath(name, filename)} needs exactly one of every and cron`)
   }
   if (job["every"] !== undefined) checkInterval(name, job["every"], filename)
   else checkCron(name, job["cron"], filename)
@@ -80,7 +82,7 @@ export function validateSchedules(cfg: Readonly<Record<string, unknown>>, filena
   if (schedules === undefined) return
   if (!isJsonObject(schedules)) throw new Error(`${filename}: schedules must be an object of job name to { function, every } or { function, cron }`)
   for (const [name, job] of Object.entries(schedules)) {
-    if (!isJsonObject(job)) throw new Error(`${describe(name, filename)} must be an object, as in { function: "nightly", cron: "0 3 * * *" }`)
+    if (!isJsonObject(job)) throw new Error(`${jobPath(name, filename)} must be an object, as in { function: "nightly", cron: "0 3 * * *" }`)
     checkJob(name, job, filename)
   }
 }
