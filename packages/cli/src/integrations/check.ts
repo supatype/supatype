@@ -7,7 +7,8 @@
  * index the processor's upsert needs, and a missing one is refused here.
  */
 import { astModels, columnFieldsOf, isJsonObject, keptName, objectAt } from "@supatype/shared"
-import type { ErasureDecl, IntegrationMap, ShapeSpec, SourceMap, SourceSpec } from "@supatype/types"
+import { manifestErasure } from "@supatype/schema-extract/model-erasure"
+import type { ErasureSpec, IntegrationMap, ShapeSpec, SourceMap, SourceSpec } from "@supatype/types"
 
 export interface SourceCheckResult {
   /** Each one fails the push. */
@@ -34,7 +35,7 @@ interface ModelFacts {
   columns: Record<string, string>
   /** The field sets of the model's unique indexes, and of its single-column unique fields. */
   uniqueSets: string[][]
-  erasure: ErasureDecl | undefined
+  erasure: ErasureSpec | undefined
 }
 
 const asStrings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [])
@@ -63,31 +64,15 @@ function uniqueSetsOf(model: Record<string, unknown>): string[][] {
   return [...fromIndexes, ...single.map(([name]) => [name])]
 }
 
-/**
- * A model's `erasure` entry, as written to `annotations.platform.erasure`.
- * Seam: the declaration is read by the erasure work item (S10), which adds the extractor half. Until
- * its parser exists nothing writes the key and this returns undefined; once it does, the names are
- * checked here against the model's columns with no change to this file.
- */
-function erasureOf(model: Record<string, unknown>): ErasureDecl | undefined {
-  const declared = objectAt(model, "annotations", "platform", "erasure")
-  if (declared === undefined) return undefined
-  const { tenant, subject } = declared
-  return {
-    ...(typeof tenant === "string" && { tenant }),
-    ...(typeof subject === "string" && { subject }),
-    personal: asStrings(declared["personal"]),
-  }
-}
-
-/** The models of `ast` by table, as the `sources` map keys them. */
+/** The models of `ast` by table, as the `sources` map keys them; each model's erasure is the manifest's. */
 function factsByTable(ast: unknown): Map<string, ModelFacts> {
   const facts = new Map<string, ModelFacts>()
+  const erasure = manifestErasure(ast)
   for (const model of astModels(ast)) {
     const table = objectAt(model, "annotations", "db")?.["tableName"]
     if (typeof table !== "string") continue
     const name = typeof model["name"] === "string" ? model["name"] : table
-    facts.set(keptName(table), { name, columns: columnKinds(model), uniqueSets: uniqueSetsOf(model), erasure: erasureOf(model) })
+    facts.set(keptName(table), { name, columns: columnKinds(model), uniqueSets: uniqueSetsOf(model), erasure: erasure[keptName(table)] })
   }
   return facts
 }
@@ -96,10 +81,10 @@ const quoted = (names: readonly string[]): string => names.map((name) => `"${nam
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((name) => b.includes(name))
 
-/** A named column that the model does not hold, as a message; undefined when it holds it. */
-function missingColumn(facts: ModelFacts, key: string, column: string): string | undefined {
-  if (facts.columns[column] !== undefined) return undefined
-  return `Model "${facts.name}": \`${key}\` names "${column}", which is not a column of this model. Columns: ${quoted(Object.keys(facts.columns))}.`
+/** A named column that the model does not hold, as a message; nothing when it holds it. */
+function missingColumn(facts: ModelFacts, key: string, column: string): string[] {
+  if (facts.columns[column] !== undefined) return []
+  return [`Model "${facts.name}": \`${key}\` names "${column}", which is not a column of this model. Columns: ${quoted(Object.keys(facts.columns))}.`]
 }
 
 const VERSION_KINDS = ["datetime", "integer", "smallInt", "bigInt"]
@@ -114,21 +99,23 @@ function checkColumns(facts: ModelFacts, source: SourceSpec): string[] {
     ["source.keep", source.keep],
     ...Object.keys(source.map).map((column): [string, string] => ["source.map", column]),
   ]
-  const missing = named.flatMap(([key, column]) => (column === undefined ? [] : [missingColumn(facts, key, column)]))
-  return [...missing, ...checkColumnKinds(facts, source)].filter((problem): problem is string => problem !== undefined)
+  const missing = named.flatMap(([key, column]) => (column === undefined ? [] : missingColumn(facts, key, column)))
+  return [...missing, ...checkColumnKinds(facts, source)]
 }
 
-function checkColumnKinds(facts: ModelFacts, source: SourceSpec): Array<string | undefined> {
+function checkColumnKinds(facts: ModelFacts, source: SourceSpec): string[] {
   const versionKind = source.columns.version === undefined ? undefined : facts.columns[source.columns.version]
   const keepKind = source.keep === undefined ? undefined : facts.columns[source.keep]
-  return [
-    versionKind !== undefined && !VERSION_KINDS.includes(versionKind)
-      ? `Model "${facts.name}": \`source.columns.version\` names "${source.columns.version}", a ${versionKind} column. It must be a datetime or an integer column.`
-      : undefined,
-    keepKind !== undefined && keepKind !== "json"
-      ? `Model "${facts.name}": \`source.keep\` names "${source.keep}", a ${keepKind} column. It must be a json column.`
-      : undefined,
-  ]
+  const problems: string[] = []
+  if (versionKind !== undefined && !VERSION_KINDS.includes(versionKind)) {
+    problems.push(
+      `Model "${facts.name}": \`source.columns.version\` names "${source.columns.version}", a ${versionKind} column. It must be a datetime or an integer column.`,
+    )
+  }
+  if (keepKind !== undefined && keepKind !== "json") {
+    problems.push(`Model "${facts.name}": \`source.keep\` names "${source.keep}", a ${keepKind} column. It must be a json column.`)
+  }
+  return problems
 }
 
 /** Decision 6: the author declares the unique index the upsert conflicts on, and push refuses without it. */
@@ -181,18 +168,22 @@ function checkIntegration(facts: ModelFacts, source: SourceSpec, integrations: I
   ]
 }
 
+/** The settings of an `erasure` entry that name a column, as [setting, column]. */
+function erasureColumns(erasure: ErasureSpec): Array<[string, string]> {
+  const named: Array<[string, string]> = []
+  if (erasure.tenant !== undefined) named.push(["erasure.tenant", erasure.tenant])
+  if (erasure.subject !== undefined) named.push(["erasure.subject", erasure.subject])
+  for (const column of erasure.personal) named.push(["erasure.personal", column])
+  return named
+}
+
 /** Decision 8: every name in `erasure` is a column, and a subject erase clears the kept object too. */
 function checkErasure(facts: ModelFacts, source: SourceSpec | undefined): string[] {
   const erasure = facts.erasure
   if (erasure === undefined) return []
-  const named: Array<[string, string]> = [
-    ...(erasure.tenant === undefined ? [] : [["erasure.tenant", erasure.tenant] as [string, string]]),
-    ...(erasure.subject === undefined ? [] : [["erasure.subject", erasure.subject] as [string, string]]),
-    ...(erasure.personal ?? []).map((column): [string, string] => ["erasure.personal", column]),
-  ]
-  const unknown = named.flatMap(([key, column]) => missingColumn(facts, key, column) ?? [])
+  const unknown = erasureColumns(erasure).flatMap(([key, column]) => missingColumn(facts, key, column))
   const keep = source?.keep
-  if (erasure.subject === undefined || keep === undefined || (erasure.personal ?? []).includes(keep)) return unknown
+  if (erasure.subject === undefined || keep === undefined || erasure.personal.includes(keep)) return unknown
   return [...unknown, `Model "${facts.name}": \`erasure.subject\` is set, so the keep column "${keep}" holds a copy of the personal data and must be listed in \`erasure.personal\`.`]
 }
 

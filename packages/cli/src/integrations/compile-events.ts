@@ -1,3 +1,4 @@
+import { isOneOf } from "@supatype/shared"
 import type { EventsSpec } from "@supatype/types"
 import {
   asObject,
@@ -6,6 +7,7 @@ import {
   locator,
   onlyKeys,
   optionalString,
+  readSettings,
   requireString,
   secretRef,
   stringList,
@@ -14,13 +16,14 @@ import {
 
 const EVENTS_KEYS = ["signature", "id", "topic", "tenant", "keepHeaders", "maxBytes", "handlers"] as const
 const SIGNATURE_STYLES = ["hmac-base64", "hmac-hex", "timestamp-hmac-hex"] as const
+const isSignatureStyle = isOneOf(SIGNATURE_STYLES)
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024
 const MAX_BYTES_CEILING = 20 * 1024 * 1024
 
 function compileSignature(value: unknown, at: string): EventsSpec["signature"] {
   const sig = asObject(value, at)
   const style = sig["style"]
-  if (typeof style !== "string" || !SIGNATURE_STYLES.some((known) => known === style)) {
+  if (!isSignatureStyle(style)) {
     fail(`${at}.style`, `must be one of ${SIGNATURE_STYLES.join(", ")}, not ${JSON.stringify(style)}`)
   }
   onlyKeys(sig, ["style", "header", "prefix", "secret", "tolerance"], at)
@@ -35,8 +38,7 @@ function compileSignature(value: unknown, at: string): EventsSpec["signature"] {
 }
 
 function compileTenant(value: unknown, at: string): NonNullable<EventsSpec["tenant"]> {
-  const obj = asObject(value, at)
-  onlyKeys(obj, ["header", "body", "unsigned"], at)
+  const obj = readSettings(value, at, ["header", "body", "unsigned"])
   const { unsigned, ...place } = obj
   if (unsigned !== undefined && unsigned !== true) fail(`${at}.unsigned`, "can only be true")
   const where = locator(place, at)
@@ -65,8 +67,7 @@ function optionalParts(events: Raw, at: string): Pick<EventsSpec, "tenant" | "ha
 
 /** `events`: the signature, where id, topic and tenant sit, and the defaults for the rest. */
 export function compileEvents(value: unknown, at: string): EventsSpec {
-  const events = asObject(value, at)
-  onlyKeys(events, EVENTS_KEYS, at)
+  const events = readSettings(value, at, EVENTS_KEYS)
   return {
     signature: compileSignature(events["signature"], `${at}.signature`),
     id: locator(events["id"], `${at}.id`),

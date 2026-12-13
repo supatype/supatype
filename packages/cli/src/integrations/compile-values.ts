@@ -5,6 +5,7 @@
  */
 import type { Locator, SecretRef, Value } from "@supatype/types"
 import { envReferenceName } from "@supatype/types"
+import { everySeconds } from "@supatype/schema-extract/schedules-manifest"
 
 /** A definition that cannot be compiled. The message names the integration and the setting. */
 export class IntegrationCompileError extends Error {
@@ -23,8 +24,6 @@ export type Raw = Record<string, unknown>
 export const TEMPLATE_PLACEHOLDERS: readonly string[] = ["tenant", "id", "cursor", "since", "subjectToken", "key", "renewalKey"]
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/
-const DURATION = /^(\d+)([smhd])$/
-const UNIT_SECONDS: Readonly<Record<string, number>> = { s: 1, m: 60, h: 3600, d: 86400 }
 
 export function fail(at: string, message: string): never {
   throw new IntegrationCompileError(`${at}: ${message}`)
@@ -42,6 +41,13 @@ export function asObject(value: unknown, at: string): Raw {
 export function onlyKeys(obj: Raw, allowed: readonly string[], at: string): void {
   const unknownKey = Object.keys(obj).find((key) => !allowed.includes(key))
   if (unknownKey !== undefined) fail(at, `"${unknownKey}" is not a setting here (known: ${allowed.join(", ")})`)
+}
+
+/** The object at `at`, with every key one of `allowed`: how each block of a definition is opened. */
+export function readSettings(value: unknown, at: string, allowed: readonly string[]): Raw {
+  const settings = asObject(value, at)
+  onlyKeys(settings, allowed, at)
+  return settings
 }
 
 export function requireString(obj: Raw, key: string, at: string): string {
@@ -62,9 +68,8 @@ export function stringList(value: unknown, at: string): string[] {
 
 /** "30s", "5m", "24h", "7d" as whole seconds. */
 export function durationSeconds(value: unknown, at: string): number {
-  const match = typeof value === "string" ? DURATION.exec(value) : null
-  const seconds = match === null ? 0 : Number(match[1]) * (UNIT_SECONDS[match[2] ?? ""] ?? 0)
-  if (seconds <= 0) fail(at, `must be a duration such as "30s", "5m", "24h" or "7d", not ${JSON.stringify(value)}`)
+  const seconds = everySeconds(value)
+  if (seconds === undefined || seconds <= 0) fail(at, `must be a duration such as "30s", "5m", "24h" or "7d", not ${JSON.stringify(value)}`)
   return seconds
 }
 
@@ -97,30 +102,29 @@ export function locator(value: unknown, at: string): Locator {
   return kind[0] === "header" ? { header: requireString(obj, "header", at) } : { body: requireString(obj, "body", at) }
 }
 
-/** What templates seen so far used, so the caller can tell whether a tenant pattern is needed. */
-export interface TemplateUse {
-  tenant: boolean
-}
-
-/** Fails on a placeholder outside {@link TEMPLATE_PLACEHOLDERS}; notes use of `{tenant}`. */
-export function checkTemplate(text: string, at: string, use: TemplateUse): string {
+/** Fails on a placeholder outside {@link TEMPLATE_PLACEHOLDERS}. */
+export function checkTemplate(text: string, at: string): string {
   for (const match of text.matchAll(/\{([^{}]*)\}/g)) {
     const name = match[1] ?? ""
     if (!TEMPLATE_PLACEHOLDERS.includes(name)) {
       fail(at, `{${name}} is not a placeholder (known: ${TEMPLATE_PLACEHOLDERS.map((p) => `{${p}}`).join(" ")})`)
     }
-    if (name === "tenant") use.tenant = true
   }
   return text
 }
 
+/** Whether a checked template holds the `{tenant}` placeholder. A secret reference is not a template. */
+export function templateUsesTenant(value: Value): boolean {
+  return typeof value === "string" && value.includes("{tenant}")
+}
+
 /** A form's values: literals are checked as templates, `env("NAME")` becomes a secret reference. */
-export function formValues(value: unknown, at: string, use: TemplateUse): Record<string, Value> {
+export function formValues(value: unknown, at: string): Record<string, Value> {
   const form = asObject(value, at)
   const out: Record<string, Value> = {}
   for (const [name, raw] of Object.entries(form)) {
     const compiled = valueOf(raw, `${at}.${name}`)
-    out[name] = typeof compiled === "string" ? checkTemplate(compiled, `${at}.${name}`, use) : compiled
+    out[name] = typeof compiled === "string" ? checkTemplate(compiled, `${at}.${name}`) : compiled
   }
   return out
 }

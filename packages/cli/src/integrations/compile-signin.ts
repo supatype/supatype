@@ -5,6 +5,7 @@ import {
   fail,
   onlyKeys,
   optionalString,
+  readSettings,
   requireString,
   secretRef,
   stringList,
@@ -63,8 +64,7 @@ function tenantEntry(sign: Raw, at: string): Pick<SignInSpec, "tenant"> {
 
 /** `signIn`: defaults filled, durations in whole seconds, the secret as a reference. */
 export function compileSignIn(value: unknown, at: string): SignInSpec {
-  const sign = asObject(value, at)
-  onlyKeys(sign, SIGN_IN_KEYS, at)
+  const sign = readSettings(value, at, SIGN_IN_KEYS)
   return {
     verify: compileVerify(sign["verify"], `${at}.verify`),
     issuer: requireString(sign, "issuer", at),

@@ -5,10 +5,10 @@
  * server could not use fails here, naming the integration and the setting.
  */
 import type { ErasureRuleSpec, IntegrationMap, IntegrationSpec } from "@supatype/types"
-import { compileConnection } from "./compile-connection.js"
+import { compileConnection, connectionUsesTenant } from "./compile-connection.js"
 import { compileEvents } from "./compile-events.js"
 import { compileSignIn } from "./compile-signin.js"
-import { asObject, fail, onlyKeys, requireString, type Raw, type TemplateUse } from "./compile-values.js"
+import { asObject, fail, onlyKeys, readSettings, requireString, type Raw } from "./compile-values.js"
 
 export { IntegrationCompileError } from "./compile-values.js"
 
@@ -38,8 +38,7 @@ function compileTenantPattern(value: unknown, at: string): string {
 }
 
 function compileRule(value: unknown, at: string): ErasureRuleSpec {
-  const rule = asObject(value, at)
-  onlyKeys(rule, ["eraseSubject", "eraseTenant", "removeConnection"], at)
+  const rule = readSettings(value, at, ["eraseSubject", "eraseTenant", "removeConnection"])
   const keys = Object.keys(rule)
   if (keys.length !== 1) fail(at, "must be exactly one of eraseSubject, eraseTenant, removeConnection")
   if (rule["eraseTenant"] === true) return { eraseTenant: true }
@@ -53,11 +52,11 @@ function compileErasure(value: unknown, at: string): Record<string, ErasureRuleS
   return Object.fromEntries(Object.keys(rules).map((topic) => [topic, compileRule(rules[topic], `${at}.${topic}`)]))
 }
 
-function compileBlocks(def: Raw, at: string, use: TemplateUse): Omit<IntegrationSpec, "name" | "tenantPattern"> {
+function compileBlocks(def: Raw, at: string): Omit<IntegrationSpec, "name" | "tenantPattern"> {
   return {
     ...(def["signIn"] !== undefined && { signIn: compileSignIn(def["signIn"], `${at}.signIn`) }),
     ...(def["events"] !== undefined && { events: compileEvents(def["events"], `${at}.events`) }),
-    ...(def["connection"] !== undefined && { connection: compileConnection(def["connection"], `${at}.connection`, use) }),
+    ...(def["connection"] !== undefined && { connection: compileConnection(def["connection"], `${at}.connection`) }),
     ...(def["erasure"] !== undefined && { erasure: compileErasure(def["erasure"], `${at}.erasure`) }),
   }
 }
@@ -67,9 +66,8 @@ function compileOne(definition: unknown): IntegrationSpec {
   const name = compileName(def)
   const at = `integration "${name}"`
   onlyKeys(def, DEFINITION_KEYS, at)
-  const use: TemplateUse = { tenant: false }
-  const blocks = compileBlocks(def, at, use)
-  if (use.tenant && def["tenantPattern"] === undefined) {
+  const blocks = compileBlocks(def, at)
+  if (blocks.connection !== undefined && connectionUsesTenant(blocks.connection) && def["tenantPattern"] === undefined) {
     fail(`${at}.tenantPattern`, "is required because a URL template uses {tenant}; without it a tenant could point the server anywhere")
   }
   const tenantPattern = def["tenantPattern"] === undefined ? undefined : compileTenantPattern(def["tenantPattern"], `${at}.tenantPattern`)

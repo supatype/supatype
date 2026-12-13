@@ -1,3 +1,4 @@
+import { isOneOf } from "@supatype/shared"
 import type { BudgetDecl, ConnectionSpec, SessionSpec } from "@supatype/types"
 import { compileClaims } from "./compile-signin.js"
 import {
@@ -8,14 +9,16 @@ import {
   formValues,
   onlyKeys,
   optionalString,
+  readSettings,
   requireString,
   secretRef,
+  templateUsesTenant,
   type Raw,
-  type TemplateUse,
 } from "./compile-values.js"
 
 const CONNECTION_KEYS = ["obtain", "keyUrl", "exchange", "renew", "swap", "response", "key", "baseUrl", "apply", "budget", "session"] as const
 const OBTAIN_STYLES = ["token-exchange", "oauth-code", "static"] as const
+const isObtainStyle = isOneOf(OBTAIN_STYLES)
 const DEFAULT_RESPONSE = {
   key: "access_token",
   expiresIn: "expires_in",
@@ -26,21 +29,18 @@ const DEFAULT_RESPONSE = {
 const DEFAULT_APPLY = { header: "Authorization", format: "Bearer {key}" } as const
 
 function compileObtain(value: unknown, at: string): ConnectionSpec["obtain"] {
-  const found = OBTAIN_STYLES.find((style) => style === value)
-  return found ?? fail(at, `must be one of ${OBTAIN_STYLES.join(", ")}, not ${JSON.stringify(value)}`)
+  return isObtainStyle(value) ? value : fail(at, `must be one of ${OBTAIN_STYLES.join(", ")}, not ${JSON.stringify(value)}`)
 }
 
-function compileForm(value: unknown, at: string, use: TemplateUse): { form: ReturnType<typeof formValues> } {
-  const block = asObject(value, at)
-  onlyKeys(block, ["form"], at)
-  return { form: formValues(block["form"], `${at}.form`, use) }
+function compileForm(value: unknown, at: string): { form: ReturnType<typeof formValues> } {
+  const block = readSettings(value, at, ["form"])
+  return { form: formValues(block["form"], `${at}.form`) }
 }
 
-function compileRenew(value: unknown, at: string, use: TemplateUse): NonNullable<ConnectionSpec["renew"]> {
-  const renew = asObject(value, at)
-  onlyKeys(renew, ["form", "before", "keepAlive", "finalStatus"], at)
+function compileRenew(value: unknown, at: string): NonNullable<ConnectionSpec["renew"]> {
+  const renew = readSettings(value, at, ["form", "before", "keepAlive", "finalStatus"])
   return {
-    form: formValues(renew["form"], `${at}.form`, use),
+    form: formValues(renew["form"], `${at}.form`),
     beforeSeconds: durationSeconds(renew["before"], `${at}.before`),
     ...(renew["keepAlive"] !== undefined && { keepAliveSeconds: durationSeconds(renew["keepAlive"], `${at}.keepAlive`) }),
     finalStatus: finalStatus(renew["finalStatus"], `${at}.finalStatus`),
@@ -55,8 +55,7 @@ function finalStatus(value: unknown, at: string): number[] {
 }
 
 function compileResponse(value: unknown, at: string): ConnectionSpec["response"] {
-  const given = value === undefined ? {} : asObject(value, at)
-  onlyKeys(given, Object.keys(DEFAULT_RESPONSE), at)
+  const given = value === undefined ? {} : readSettings(value, at, Object.keys(DEFAULT_RESPONSE))
   const read = (key: keyof typeof DEFAULT_RESPONSE): string => optionalString(given, key, at) ?? DEFAULT_RESPONSE[key]
   return {
     key: read("key"),
@@ -67,12 +66,11 @@ function compileResponse(value: unknown, at: string): ConnectionSpec["response"]
   }
 }
 
-function compileApply(value: unknown, at: string, use: TemplateUse): ConnectionSpec["apply"] {
+function compileApply(value: unknown, at: string): ConnectionSpec["apply"] {
   if (value === undefined) return { ...DEFAULT_APPLY }
-  const apply = asObject(value, at)
-  onlyKeys(apply, ["header", "format"], at)
+  const apply = readSettings(value, at, ["header", "format"])
   const format = optionalString(apply, "format", at) ?? DEFAULT_APPLY.format
-  return { header: requireString(apply, "header", at), format: checkTemplate(format, `${at}.format`, use) }
+  return { header: requireString(apply, "header", at), format: checkTemplate(format, `${at}.format`) }
 }
 
 function compileBudget(value: unknown, at: string): BudgetDecl {
@@ -95,15 +93,13 @@ function compileBudget(value: unknown, at: string): BudgetDecl {
 }
 
 /** `session`: a lookup after sign-in whose answer fills app metadata. Only app metadata can be set. */
-function compileSession(value: unknown, at: string, use: TemplateUse): SessionSpec {
-  const session = asObject(value, at)
-  onlyKeys(session, ["request", "claims"], at)
-  const request = asObject(session["request"], `${at}.request`)
-  onlyKeys(request, ["method", "path", "body"], `${at}.request`)
+function compileSession(value: unknown, at: string): SessionSpec {
+  const session = readSettings(value, at, ["request", "claims"])
+  const request = readSettings(session["request"], `${at}.request`, ["method", "path", "body"])
   return {
     request: {
       method: sessionMethod(request["method"], `${at}.request.method`),
-      path: checkTemplate(requireString(request, "path", `${at}.request`), `${at}.request.path`, use),
+      path: checkTemplate(requireString(request, "path", `${at}.request`), `${at}.request.path`),
       ...(request["body"] !== undefined && { body: request["body"] }),
     },
     claims: compileClaims(session["claims"], `${at}.claims`),
@@ -122,29 +118,46 @@ function compileKey(conn: Raw, obtain: ConnectionSpec["obtain"], at: string): Pi
   return {}
 }
 
-function compileFlows(conn: Raw, at: string, use: TemplateUse): Pick<ConnectionSpec, "exchange" | "renew" | "swap"> {
+function compileFlows(conn: Raw, at: string): Pick<ConnectionSpec, "exchange" | "renew" | "swap"> {
   return {
-    ...(conn["exchange"] !== undefined && { exchange: compileForm(conn["exchange"], `${at}.exchange`, use) }),
-    ...(conn["renew"] !== undefined && { renew: compileRenew(conn["renew"], `${at}.renew`, use) }),
-    ...(conn["swap"] !== undefined && { swap: compileForm(conn["swap"], `${at}.swap`, use) }),
+    ...(conn["exchange"] !== undefined && { exchange: compileForm(conn["exchange"], `${at}.exchange`) }),
+    ...(conn["renew"] !== undefined && { renew: compileRenew(conn["renew"], `${at}.renew`) }),
+    ...(conn["swap"] !== undefined && { swap: compileForm(conn["swap"], `${at}.swap`) }),
   }
 }
 
 /** `connection`: how a key is obtained and kept, with the response and apply defaults filled. */
-export function compileConnection(value: unknown, at: string, use: TemplateUse): ConnectionSpec {
-  const conn = asObject(value, at)
-  onlyKeys(conn, CONNECTION_KEYS, at)
+export function compileConnection(value: unknown, at: string): ConnectionSpec {
+  const conn = readSettings(value, at, CONNECTION_KEYS)
   const obtain = compileObtain(conn["obtain"], `${at}.obtain`)
   const keyUrl = optionalString(conn, "keyUrl", at)
   return {
     obtain,
-    ...(keyUrl !== undefined && { keyUrl: checkTemplate(keyUrl, `${at}.keyUrl`, use) }),
-    ...compileFlows(conn, at, use),
+    ...(keyUrl !== undefined && { keyUrl: checkTemplate(keyUrl, `${at}.keyUrl`) }),
+    ...compileFlows(conn, at),
     response: compileResponse(conn["response"], `${at}.response`),
     ...compileKey(conn, obtain, at),
-    baseUrl: checkTemplate(requireString(conn, "baseUrl", at), `${at}.baseUrl`, use),
-    apply: compileApply(conn["apply"], `${at}.apply`, use),
+    baseUrl: checkTemplate(requireString(conn, "baseUrl", at), `${at}.baseUrl`),
+    apply: compileApply(conn["apply"], `${at}.apply`),
     ...(conn["budget"] !== undefined && { budget: compileBudget(conn["budget"], `${at}.budget`) }),
-    ...(conn["session"] !== undefined && { session: compileSession(conn["session"], `${at}.session`, use) }),
+    ...(conn["session"] !== undefined && { session: compileSession(conn["session"], `${at}.session`) }),
   }
+}
+
+/**
+ * Whether a URL or header template of the compiled connection holds `{tenant}`, which is why the
+ * definition then has to say what a tenant may look like. Only the places a template is read are
+ * looked at: the key and base URLs, the forms, the apply format and the session's path.
+ */
+export function connectionUsesTenant(connection: ConnectionSpec): boolean {
+  const templates = [
+    connection.keyUrl,
+    connection.baseUrl,
+    connection.apply.format,
+    connection.session?.request.path,
+    ...Object.values(connection.exchange?.form ?? {}),
+    ...Object.values(connection.renew?.form ?? {}),
+    ...Object.values(connection.swap?.form ?? {}),
+  ]
+  return templates.some((template) => template !== undefined && templateUsesTenant(template))
 }
