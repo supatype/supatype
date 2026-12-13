@@ -98,7 +98,26 @@ export interface ConnectionDecl {
   session?: SessionDecl
 }
 
-export type ErasureRuleDecl = { eraseSubject: Path } | { eraseTenant: true } | { removeConnection: true }
+/** What every erasure rule may add (decision 38). */
+export interface ErasureRuleOptions {
+  /** Read the tenant from this path in the signed body. An unsigned tenant header must equal it. Without it, an unsigned tenant refuses the topic. */
+  tenant?: { body: Path }
+  /** Paths the body must have, or the event is refused: stops a body of one topic being relabelled as a wider one. */
+  requires?: readonly Path[]
+  /** Paths the body must not have, or the event is refused. */
+  forbids?: readonly Path[]
+}
+
+export type ErasureRuleDecl = ErasureRuleOptions &
+  (
+    | {
+        eraseSubject: Path
+        /** Used when the subject path is missing: rows are erased where the model's `erasure.subjectFallback` column equals this path's value. */
+        eraseSubjectFallback?: Path
+      }
+    | { eraseTenant: true; eraseSubjectFallback?: never }
+    | { removeConnection: true; eraseSubjectFallback?: never }
+  )
 
 export interface IntegrationDefinition {
   /** /^[a-z][a-z0-9_-]{0,39}$/; equals the folder name. */
@@ -196,6 +215,8 @@ export type SourceDecl = SourceBody & { version?: Path | VersionSpec }
 export interface ErasureDecl {
   tenant?: string
   subject?: string
+  /** The column a fallback erasure matches (the rule's `eraseSubjectFallback` value); a model without one is left alone by it. */
+  subjectFallback?: string
   personal?: readonly string[]
 }
 
@@ -250,7 +271,19 @@ export interface ConnectionSpec {
   session?: SessionSpec
 }
 
-export type ErasureRuleSpec = { eraseSubject: string } | { eraseTenant: true } | { removeConnection: true }
+/** The compiled `ErasureRuleOptions`. */
+export interface ErasureRuleSpecOptions {
+  tenant?: { body: string }
+  requires?: string[]
+  forbids?: string[]
+}
+
+export type ErasureRuleSpec = ErasureRuleSpecOptions &
+  (
+    | { eraseSubject: string; eraseSubjectFallback?: string }
+    | { eraseTenant: true; eraseSubjectFallback?: never }
+    | { removeConnection: true; eraseSubjectFallback?: never }
+  )
 
 export interface IntegrationSpec {
   name: string
@@ -269,6 +302,7 @@ export interface SourceSpec extends SourceBody {
 export interface ErasureSpec {
   tenant?: string
   subject?: string
+  subjectFallback?: string
   personal: string[]
 }
 
@@ -302,8 +336,22 @@ function blocksAreObjects(value: Json): boolean {
   return ["signIn", "events", "connection", "erasure"].every((key) => value[key] === undefined || isJson(value[key]))
 }
 
+/** An erasure rule: the optional settings of decision 38 each have their shape when written. */
+function isErasureRuleSpec(value: unknown): value is ErasureRuleSpec {
+  if (!isJson(value)) return false
+  const { tenant, requires, forbids, eraseSubjectFallback } = value
+  const tenantOk = tenant === undefined || (isJson(tenant) && typeof tenant["body"] === "string")
+  const listsOk = [requires, forbids].every((list) => list === undefined || isStringArray(list))
+  return tenantOk && listsOk && (eraseSubjectFallback === undefined || typeof eraseSubjectFallback === "string")
+}
+
+function rulesAreValid(value: Json): boolean {
+  const rules = value["erasure"]
+  return rules === undefined || (isJson(rules) && Object.values(rules).every(isErasureRuleSpec))
+}
+
 function isIntegrationSpec(value: unknown): value is IntegrationSpec {
-  return isJson(value) && typeof value["name"] === "string" && blocksAreObjects(value)
+  return isJson(value) && typeof value["name"] === "string" && blocksAreObjects(value) && rulesAreValid(value)
 }
 
 const isString = (item: unknown): item is string => typeof item === "string"
@@ -328,7 +376,7 @@ function isSourceSpec(value: unknown): value is SourceSpec {
 
 function isErasureSpec(value: unknown): value is ErasureSpec {
   if (!isJson(value) || !isStringArray(value["personal"])) return false
-  return [value["tenant"], value["subject"]].every((column) => column === undefined || typeof column === "string")
+  return [value["tenant"], value["subject"], value["subjectFallback"]].every((column) => column === undefined || typeof column === "string")
 }
 
 /** True for the `integrations` manifest map. */
