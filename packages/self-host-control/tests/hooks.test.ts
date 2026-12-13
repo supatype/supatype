@@ -477,9 +477,9 @@ describe("hooks deploy route", () => {
     assert.deepEqual(tree(tmp), before)
   })
 
-  const INTEGRATIONS = { shop: { name: "shop", events: { signature: { style: "hmac-base64", header: "x-sig", secret: { env: ["SHOP_SECRET"] } } } } }
-  const SOURCES = { product: { model: "Product", integration: "shop", id: "id", columns: { id: "external_id" }, save: ["products/update"], remove: [], map: { title: "title" } } }
-  const ERASURE = { product: { tenant: "shop", personal: ["title"] } }
+  const INTEGRATIONS = { acme: { name: "acme", events: { signature: { style: "hmac-base64", header: "x-sig", secret: { env: ["ACME_SECRET"] } } } } }
+  const SOURCES = { item: { model: "Item", integration: "acme", id: "id", columns: { id: "external_id" }, save: ["items/update"], remove: [], map: { title: "title" } } }
+  const ERASURE = { item: { tenant: "tenant_id", personal: ["title"] } }
 
   test("writes the integration, source and erasure maps, and an empty map removes each", async () => {
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, integrations: INTEGRATIONS, sources: SOURCES, erasure: ERASURE })
@@ -501,7 +501,7 @@ describe("hooks deploy route", () => {
 
   test("refuses each integration map that is not the contract's, naming the key, and writes nothing", async () => {
     const before = tree(tmp)
-    for (const [key, value] of [["integrations", { shop: { name: 1 } }], ["sources", { product: { model: "Product" } }], ["erasure", { product: { tenant: "shop" } }]] as const) {
+    for (const [key, value] of [["integrations", { acme: { name: 1 } }], ["sources", { item: { model: "Item" } }], ["erasure", { item: { tenant: "tenant_id" } }]] as const) {
       const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, [key]: value })
       assert.equal(res.status, 400, `${key}: ${JSON.stringify(res.json)}`)
       assert.match(JSON.stringify(res.json), new RegExp(key))

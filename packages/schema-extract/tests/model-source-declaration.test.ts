@@ -29,8 +29,8 @@ function extract(body: string): ReturnType<typeof extractSchemaAstFromTypes> {
 
 const FIELDS = `{ id: UUID; account: string; external_id: string; title: string; updated: DateTime; raw: JSON }`
 
-function product(source: string): string {
-  return `export type Product = Model<${FIELDS}, { access: { read: Public }; source: ${source} }>`
+function item(source: string): string {
+  return `export type Item = Model<${FIELDS}, { access: { read: Public }; source: ${source} }>`
 }
 
 const GOOD = `{
@@ -38,51 +38,51 @@ const GOOD = `{
   id: "id"
   version: "updated_at"
   columns: { id: "external_id"; tenant: "account"; version: "updated" }
-  save: ["products/create", "products/update"]
-  remove: ["products/delete"]
+  save: ["items/create", "items/update"]
+  remove: ["items/delete"]
   map: { title: "title" }
   keep: "raw"
-  refetch: { request: { method: "GET"; path: "/products/{id}.json" }; at: "product" }
+  refetch: { request: { method: "GET"; path: "/items/{id}.json" }; at: "item" }
 }`
 
 describe("reading a source", () => {
   it("carries every setting through, with the model name added in the manifest", () => {
-    const ast = extract(product(GOOD))
+    const ast = extract(item(GOOD))
     expect(ast?.models[0]?.annotations.platform["source"]).toMatchObject({
       integration: "account",
       columns: { id: "external_id", tenant: "account", version: "updated" },
-      save: ["products/create", "products/update"],
-      remove: ["products/delete"],
+      save: ["items/create", "items/update"],
+      remove: ["items/delete"],
       map: { title: "title" },
-      refetch: { request: { method: "GET", path: "/products/{id}.json" }, at: "product" },
+      refetch: { request: { method: "GET", path: "/items/{id}.json" }, at: "item" },
     })
     const sources = manifestMaps(ast, {}).sources
-    expect(sources?.["product"]).toMatchObject({ model: "Product", integration: "account", version: { path: "updated_at" } })
+    expect(sources?.["item"]).toMatchObject({ model: "Item", integration: "account", version: { path: "updated_at" } })
   })
 
   it("is absent when the model has none", () => {
-    const ast = extract(`export type Product = Model<${FIELDS}, { access: { read: Public } }>`)
+    const ast = extract(`export type Item = Model<${FIELDS}, { access: { read: Public } }>`)
     expect(ast?.models[0]?.annotations.platform["source"]).toBeUndefined()
     expect(manifestMaps(ast, {}).sources).toEqual({})
   })
 
   it("refuses a setting it cannot read, naming the key", () => {
-    expect(() => extract(product(GOOD.replace(`integration: "account"`, `integration: string`)))).toThrow(/source\.integration/)
+    expect(() => extract(item(GOOD.replace(`integration: "account"`, `integration: string`)))).toThrow(/source\.integration/)
   })
 
   it("refuses an unreadable nested key, naming its path", () => {
-    expect(() => extract(product(GOOD.replace(`at: "product"`, `at: string`)))).toThrow(/source\.refetch\.at/)
+    expect(() => extract(item(GOOD.replace(`at: "item"`, `at: string`)))).toThrow(/source\.refetch\.at/)
   })
 
   it("refuses a list entry it cannot read, naming the list", () => {
-    expect(() => extract(product(GOOD.replace(`["products/delete"]`, `["products/delete", string]`)))).toThrow(/source\.remove/)
+    expect(() => extract(item(GOOD.replace(`["items/delete"]`, `["items/delete", string]`)))).toThrow(/source\.remove/)
   })
 
   it("refuses a key that is not a setting, naming it", () => {
-    expect(() => extract(product(GOOD.replace(`keep: "raw"`, `kepp: "raw"`)))).toThrow(/source\.kepp/)
+    expect(() => extract(item(GOOD.replace(`keep: "raw"`, `kepp: "raw"`)))).toThrow(/source\.kepp/)
   })
 
   it("refuses a block with a required part missing, naming it", () => {
-    expect(() => extract(product(GOOD.replace(`save: ["products/create", "products/update"]`, ``)))).toThrow(/source\.save/)
+    expect(() => extract(item(GOOD.replace(`save: ["items/create", "items/update"]`, ``)))).toThrow(/source\.save/)
   })
 })

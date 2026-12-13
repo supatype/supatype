@@ -21,15 +21,15 @@ const FIELDS: Record<string, Record<string, unknown>> = {
   raw: { kind: "json" },
 }
 
-const SOURCE_INDEX = { name: "product_source_key", fields: ["account", "external_id"], unique: true, using: "btree" }
+const SOURCE_INDEX = { name: "item_source_key", fields: ["account", "external_id"], unique: true, using: "btree" }
 
 function model(options: ModelOptions = {}): unknown {
   return {
-    name: "Product",
+    name: "Item",
     fields: options.fields ?? FIELDS,
     options: {},
     annotations: {
-      db: { tableName: "product", indexes: options.indexes ?? [SOURCE_INDEX] },
+      db: { tableName: "item", indexes: options.indexes ?? [SOURCE_INDEX] },
       platform: { access: {}, ...(options.erasure !== undefined && { erasure: options.erasure }) },
     },
   }
@@ -39,19 +39,19 @@ const ast = (options?: ModelOptions): unknown => ({ models: [model(options)] })
 
 function source(over: Partial<SourceSpec> = {}): SourceSpec {
   return {
-    model: "Product",
+    model: "Item",
     integration: "account",
     id: "id",
     columns: { id: "external_id", tenant: "account", version: "updated" },
-    save: ["products/update"],
-    remove: ["products/delete"],
+    save: ["items/update"],
+    remove: ["items/delete"],
     map: { title: "title", email: "email" },
     keep: "raw",
     ...over,
   }
 }
 
-const sources = (over?: Partial<SourceSpec>): SourceMap => ({ product: source(over) })
+const sources = (over?: Partial<SourceSpec>): SourceMap => ({ item: source(over) })
 
 const integrations = (unsigned = false): IntegrationMap => ({
   account: {
@@ -67,7 +67,7 @@ const integrations = (unsigned = false): IntegrationMap => ({
   },
 })
 
-const REFETCH = { request: { method: "GET" as const, path: "/p/{id}" }, at: "product" }
+const REFETCH = { request: { method: "GET" as const, path: "/p/{id}" }, at: "item" }
 
 const errorsOf = (s: SourceMap, i: IntegrationMap, a: unknown): string[] => checkSources(s, i, a).errors
 
@@ -84,7 +84,7 @@ describe("a good source", () => {
 describe("the integration and the columns", () => {
   it("refuses an integration that does not exist, naming it", () => {
     const errors = errorsOf(sources({ integration: "nope" }), integrations(), ast())
-    expect(errors.join("\n")).toMatch(/Product.*integration "nope"/)
+    expect(errors.join("\n")).toMatch(/Item.*integration "nope"/)
   })
 
   it("refuses a column the model does not have, naming it", () => {
@@ -171,13 +171,13 @@ describe("erasure names (decision 8)", () => {
 
 describe("shape.map against map (decision 9)", () => {
   it("refuses a firstCopy shape that leaves a column out, naming it", () => {
-    const firstCopy = { request: { method: "GET" as const, path: "/p" }, items: "products", page: { style: "link-header" as const }, shape: { map: { title: "t" } } }
+    const firstCopy = { request: { method: "GET" as const, path: "/p" }, items: "items", page: { style: "link-header" as const }, shape: { map: { title: "t" } } }
     const errors = errorsOf(sources({ firstCopy }), integrations(), ast())
     expect(errors.join("\n")).toMatch(/firstCopy\.shape\.map.*"email"/)
   })
 
   it("refuses a changes shape with a column the map does not have, naming it", () => {
-    const changes = { style: "updated-since" as const, request: { method: "GET" as const, path: "/p" }, items: "products", page: { style: "link-header" as const }, cursor: "updated_at", shape: { map: { title: "t", email: "e", extra: "x" } } }
+    const changes = { style: "updated-since" as const, request: { method: "GET" as const, path: "/p" }, items: "items", page: { style: "link-header" as const }, cursor: "updated_at", shape: { map: { title: "t", email: "e", extra: "x" } } }
     const errors = errorsOf(sources({ changes }), integrations(), ast())
     expect(errors.join("\n")).toMatch(/changes\.shape\.map.*"extra"/)
   })
@@ -188,7 +188,7 @@ describe("shape.map against map (decision 9)", () => {
   })
 
   it("accepts shapes that cover the same columns, and a shape with no map", () => {
-    const firstCopy = { request: { method: "GET" as const, path: "/p" }, items: "products", page: { style: "link-header" as const }, shape: { map: { title: "t", email: "e" } } }
+    const firstCopy = { request: { method: "GET" as const, path: "/p" }, items: "items", page: { style: "link-header" as const }, shape: { map: { title: "t", email: "e" } } }
     const refetch = { ...REFETCH, shape: { id: "pid" } }
     expect(errorsOf(sources({ firstCopy, refetch }), integrations(), ast())).toEqual([])
   })
@@ -197,7 +197,7 @@ describe("shape.map against map (decision 9)", () => {
 describe("an unsigned tenant (decision 7)", () => {
   it("refuses a synced model with no refetch, naming the model and the integration", () => {
     const errors = errorsOf(sources(), integrations(true), ast())
-    expect(errors.join("\n")).toMatch(/Product.*"account".*source\.refetch/)
+    expect(errors.join("\n")).toMatch(/Item.*"account".*source\.refetch/)
   })
 
   it("accepts a synced model that has a refetch", () => {
@@ -215,7 +215,7 @@ describe("the warning about unlisted columns (decision 8)", () => {
     expect(errors).toEqual([])
     expect(warnings).toHaveLength(1)
     const warning = warnings[0] ?? ""
-    expect(warning).toMatch(/Product/)
+    expect(warning).toMatch(/Item/)
     for (const column of ["id", "title"]) expect(warning).toContain(`"${column}"`)
     for (const column of ["external_id", "account", "updated", "email", "raw"]) expect(warning).not.toContain(`"${column}"`)
   })

@@ -26,18 +26,18 @@ const { pushIntegrationSecrets } = await import("../src/integrations/secrets-pus
  * ever printed, whatever the server echoes back.
  */
 const VALUE = "shpss_supersecretvalue1234"
-const shop: IntegrationMap = {
-  shop: {
-    name: "shop",
+const acme: IntegrationMap = {
+  acme: {
+    name: "acme",
     events: {
-      signature: { style: "hmac-base64", header: "x-sig", secret: { env: ["SHOP_SECRET"] } },
+      signature: { style: "hmac-base64", header: "x-sig", secret: { env: ["ACME_SECRET"] } },
       id: { header: "x-id" },
       topic: { header: "x-topic" },
       keepHeaders: [],
       maxBytes: 1024,
     },
     signIn: {
-      verify: { alg: "HS256", secret: { env: ["SHOP_SIGNIN_SECRET"] } },
+      verify: { alg: "HS256", secret: { env: ["ACME_SIGNIN_SECRET"] } },
       issuer: "*",
       audience: "x",
       subject: ["sub"],
@@ -68,36 +68,36 @@ afterEach(() => {
 describe("pushIntegrationSecrets to Cloud", () => {
   it("sends the values it has and every name the definitions use, to the environment's integrations route", async () => {
     capture()
-    const failed = await pushIntegrationSecrets(shop, target("cloud"), { SHOP_SECRET: VALUE })
+    const failed = await pushIntegrationSecrets(acme, target("cloud"), { ACME_SECRET: VALUE })
     expect(failed).toBe(false)
     expect(sent.calls).toHaveLength(1)
     expect(sent.calls[0]?.method).toBe("PUT")
     expect(sent.calls[0]?.path).toMatch(/\/environments\/production\/integrations\/secrets$/)
-    expect(sent.calls[0]?.body).toEqual({ secrets: { SHOP_SECRET: VALUE }, names: ["SHOP_SECRET", "SHOP_SIGNIN_SECRET"] })
+    expect(sent.calls[0]?.body).toEqual({ secrets: { ACME_SECRET: VALUE }, names: ["ACME_SECRET", "ACME_SIGNIN_SECRET"] })
   })
 
   it("says which names kept their stored value, without any value", async () => {
     capture()
-    sent.answer = { kept: ["SHOP_SIGNIN_SECRET"], missing: [] }
-    await pushIntegrationSecrets(shop, target("cloud"), { SHOP_SECRET: VALUE })
-    expect(said.join("\n")).toContain("SHOP_SIGNIN_SECRET is not set here, keeping the one stored")
+    sent.answer = { kept: ["ACME_SIGNIN_SECRET"], missing: [] }
+    await pushIntegrationSecrets(acme, target("cloud"), { ACME_SECRET: VALUE })
+    expect(said.join("\n")).toContain("ACME_SIGNIN_SECRET is not set here, keeping the one stored")
     expect(said.join("\n")).not.toContain(VALUE)
   })
 
   it("fails the step naming the missing variable when Cloud has no value for it either", async () => {
     capture()
-    sent.fail = { status: 422, message: "No value", code: "missing_secret", details: { missing: ["SHOP_SIGNIN_SECRET"] } }
-    const failed = await pushIntegrationSecrets(shop, target("cloud"), { SHOP_SECRET: VALUE })
+    sent.fail = { status: 422, message: "No value", code: "missing_secret", details: { missing: ["ACME_SIGNIN_SECRET"] } }
+    const failed = await pushIntegrationSecrets(acme, target("cloud"), { ACME_SECRET: VALUE })
     expect(failed).toBe(true)
     expect(process.exitCode).toBe(1)
-    expect(said.join("\n")).toContain("SHOP_SIGNIN_SECRET is not set here and no value is stored")
+    expect(said.join("\n")).toContain("ACME_SIGNIN_SECRET is not set here and no value is stored")
     expect(said.join("\n")).not.toContain(VALUE)
   })
 
   it("takes a value out of an error the server echoed back", async () => {
     capture()
     sent.fail = { status: 500, message: `could not store ${VALUE}` }
-    expect(await pushIntegrationSecrets(shop, target("cloud"), { SHOP_SECRET: VALUE })).toBe(true)
+    expect(await pushIntegrationSecrets(acme, target("cloud"), { ACME_SECRET: VALUE })).toBe(true)
     expect(said.join("\n")).not.toContain(VALUE)
     expect(said.join("\n")).toContain("could not store ***")
   })
@@ -111,7 +111,7 @@ describe("pushIntegrationSecrets to Cloud", () => {
 describe("pushIntegrationSecrets to a stack this machine does not run", () => {
   it("sends nothing to a linked self-host server, whose .env this machine cannot see", async () => {
     capture()
-    expect(await pushIntegrationSecrets(shop, target("self-host"), {})).toBe(false)
+    expect(await pushIntegrationSecrets(acme, target("self-host"), {})).toBe(false)
     expect(sent.calls).toEqual([])
     expect(said).toEqual([])
   })
@@ -120,10 +120,10 @@ describe("pushIntegrationSecrets to a stack this machine does not run", () => {
 describe("pushIntegrationSecrets to this machine's own stack", () => {
   it.each(["local", "direct"] as const)("warns for each name with no value in a %s push and sends nothing", async (mode) => {
     capture()
-    expect(await pushIntegrationSecrets(shop, target(mode), { SHOP_SECRET: VALUE })).toBe(false)
+    expect(await pushIntegrationSecrets(acme, target(mode), { ACME_SECRET: VALUE })).toBe(false)
     expect(sent.calls).toEqual([])
-    expect(said.join("\n")).toContain("SHOP_SIGNIN_SECRET is not set; integration shop will refuse signed requests")
-    expect(said.join("\n")).not.toContain("SHOP_SECRET is not set")
+    expect(said.join("\n")).toContain("ACME_SIGNIN_SECRET is not set; integration acme will refuse signed requests")
+    expect(said.join("\n")).not.toContain("ACME_SECRET is not set")
     expect(said.join("\n")).not.toContain(VALUE)
   })
 })

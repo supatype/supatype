@@ -14,18 +14,18 @@ import {
  * server's own secrets. These pin the names found in compiled definitions and the two places they are
  * handed on (the compose file and native dev), with no value ever written into the compose text.
  */
-const shop: IntegrationMap[string] = {
-  name: "shop",
+const acme: IntegrationMap[string] = {
+  name: "acme",
   signIn: {
-    verify: { alg: "HS256", secret: { env: ["SHOP_SECRET", "SHOP_SECRET_OLD"] } },
+    verify: { alg: "HS256", secret: { env: ["ACME_SECRET", "ACME_SECRET_OLD"] } },
     issuer: "https://*.example.com",
-    audience: { env: ["SHOP_CLIENT_ID"] },
+    audience: { env: ["ACME_CLIENT_ID"] },
     subject: ["sub"],
     leewaySeconds: 30,
     sessionLifetimeSeconds: 86400,
   },
   events: {
-    signature: { style: "hmac-base64", header: "x-sig", secret: { env: ["SHOP_SECRET"] } },
+    signature: { style: "hmac-base64", header: "x-sig", secret: { env: ["ACME_SECRET"] } },
     id: { header: "x-id" },
     topic: { header: "x-topic" },
     keepHeaders: [],
@@ -42,11 +42,11 @@ const other: IntegrationMap[string] = {
     response: { key: "k", expiresIn: "e", renewal: "r", renewalExpiresIn: "re", scopes: "s" },
   },
 }
-const map: IntegrationMap = { shop, other }
+const map: IntegrationMap = { acme, other }
 
 describe("integrationSecretNames", () => {
   it("finds every name in every block, once each, sorted", () => {
-    expect(integrationSecretNames(map)).toEqual(["OTHER_KEY", "SHOP_CLIENT_ID", "SHOP_SECRET", "SHOP_SECRET_OLD"])
+    expect(integrationSecretNames(map)).toEqual(["ACME_CLIENT_ID", "ACME_SECRET", "ACME_SECRET_OLD", "OTHER_KEY"])
   })
 
   it("finds none in a definition with no secret", () => {
@@ -56,15 +56,15 @@ describe("integrationSecretNames", () => {
 
 describe("the server's variable", () => {
   it("carries the prefix, so a name cannot reach the server's own settings", () => {
-    expect(integrationServerVar("SHOP_SECRET")).toBe("SUPATYPE_INTEGRATION_SHOP_SECRET")
+    expect(integrationServerVar("ACME_SECRET")).toBe("SUPATYPE_INTEGRATION_ACME_SECRET")
   })
 })
 
 describe("composeIntegrationEnv", () => {
   it("names each variable and reads its value from .env, writing no value", () => {
-    const text = composeIntegrationEnv(["SHOP_SECRET", "SHOP_CLIENT_ID"])
-    expect(text).toContain('      SUPATYPE_INTEGRATION_SHOP_SECRET: "${SHOP_SECRET:-}"\n')
-    expect(text).toContain('      SUPATYPE_INTEGRATION_SHOP_CLIENT_ID: "${SHOP_CLIENT_ID:-}"\n')
+    const text = composeIntegrationEnv(["ACME_SECRET", "ACME_CLIENT_ID"])
+    expect(text).toContain('      SUPATYPE_INTEGRATION_ACME_SECRET: "${ACME_SECRET:-}"\n')
+    expect(text).toContain('      SUPATYPE_INTEGRATION_ACME_CLIENT_ID: "${ACME_CLIENT_ID:-}"\n')
   })
 
   it("is empty when no definition names a secret", () => {
@@ -87,12 +87,12 @@ describe("nativeIntegrationEnv", () => {
 
 describe("unsetSecretWarnings", () => {
   it("names the integration and the variable, never a value", () => {
-    const warnings = unsetSecretWarnings(map, { SHOP_SECRET: "topsecret", SHOP_CLIENT_ID: "id", SHOP_SECRET_OLD: "old" })
+    const warnings = unsetSecretWarnings(map, { ACME_SECRET: "topsecret", ACME_CLIENT_ID: "id", ACME_SECRET_OLD: "old" })
     expect(warnings).toEqual(["OTHER_KEY is not set; integration other will refuse signed requests"])
     expect(JSON.stringify(warnings)).not.toContain("topsecret")
   })
 
   it("warns for each missing name of an integration", () => {
-    expect(unsetSecretWarnings({ shop }, {})).toHaveLength(3)
+    expect(unsetSecretWarnings({ acme }, {})).toHaveLength(3)
   })
 })

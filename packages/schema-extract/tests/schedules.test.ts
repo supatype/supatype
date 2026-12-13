@@ -98,8 +98,8 @@ describe("manifestSchedules", () => {
   it("sends the sources and erasure maps in the deploy body, empty when no model declares them", () => {
     expect(hookDeployMaps({ models: [] }).sources).toEqual({})
     expect(hookDeployMaps({ models: [] }).erasure).toEqual({})
-    const ast = { models: [{ name: "Product", fields: {}, options: {}, annotations: { db: { tableName: "product" }, platform: { erasure: { personal: ["email"] } } } }] }
-    expect(hookDeployMaps(ast).erasure).toEqual({ product: { personal: ["email"] } })
+    const ast = { models: [{ name: "Item", fields: {}, options: {}, annotations: { db: { tableName: "item" }, platform: { erasure: { personal: ["email"] } } } }] }
+    expect(hookDeployMaps(ast).erasure).toEqual({ item: { personal: ["email"] } })
   })
 })
 

@@ -16,9 +16,9 @@ afterEach(() => {
 })
 
 const DEFINITION = `export default {
-  name: "shop",
+  name: "acme",
   events: {
-    signature: { style: "hmac-base64", header: "x-sig", secret: "env(SHOP_SECRET)" },
+    signature: { style: "hmac-base64", header: "x-sig", secret: "env(ACME_SECRET)" },
     id: { header: "x-id" },
     topic: { header: "x-topic" },
   },
@@ -29,8 +29,8 @@ function project(definition: string | undefined): string {
   const cwd = mkdtempSync(join(tmpdir(), "supatype-compose-integrations-"))
   dirs.push(cwd)
   if (definition !== undefined) {
-    mkdirSync(join(cwd, "integrations", "shop"), { recursive: true })
-    writeFileSync(join(cwd, "integrations", "shop", "index.ts"), definition)
+    mkdirSync(join(cwd, "integrations", "acme"), { recursive: true })
+    writeFileSync(join(cwd, "integrations", "acme", "index.ts"), definition)
   }
   return cwd
 }
@@ -40,9 +40,9 @@ const config = projectConfig({ server: { mode: "standalone" } })
 describe("the server service's integration secrets", () => {
   it("names one SUPATYPE_INTEGRATION_ variable per env() name, reading its value from .env", () => {
     const cwd = project(DEFINITION)
-    writeFileSync(join(cwd, ".env"), "SHOP_SECRET=never-in-the-compose-file\n")
+    writeFileSync(join(cwd, ".env"), "ACME_SECRET=never-in-the-compose-file\n")
     const compose = renderSelfHostCompose(config, cwd)
-    expect(compose).toContain('SUPATYPE_INTEGRATION_SHOP_SECRET: "${SHOP_SECRET:-}"')
+    expect(compose).toContain('SUPATYPE_INTEGRATION_ACME_SECRET: "${ACME_SECRET:-}"')
     expect(compose).not.toContain("never-in-the-compose-file")
   })
 
