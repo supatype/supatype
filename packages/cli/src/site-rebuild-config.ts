@@ -27,7 +27,7 @@ function refuseUnknownKeys(target: Record<string, unknown>, allowed: readonly st
 }
 
 function checkSecret(value: unknown, where: string, setting: string): void {
-  if (typeof value === "string" && envReferenceName(value) !== undefined) return
+  if (isEnvReference(value)) return
   throw new Error(
     `${where}.${setting} must name an environment variable, not hold the secret: ${setting}: env("SITE_${setting.toUpperCase()}"), ` +
       "with the value in .env. The config is committed.",

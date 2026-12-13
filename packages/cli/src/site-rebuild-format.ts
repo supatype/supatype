@@ -2,7 +2,7 @@
  * The words `supatype site rebuilds` and `site rebuild` print: one line per rebuild, the trigger's
  * state, and what each status means for the person waiting on a deploy.
  */
-import { siteRebuildTargetWhere, type SiteRebuildChange, type SiteRebuildRow, type SiteRebuildState, type SiteRebuildStatus } from "@supatype/shared"
+import { siteRebuildChangesSummary, siteRebuildTargetWhere, type SiteRebuildRow, type SiteRebuildState, type SiteRebuildStatus } from "@supatype/shared"
 
 const STATUS_WORDS: Record<SiteRebuildStatus, string> = {
   pending: "waiting for edits to settle",
@@ -19,18 +19,10 @@ export function statusWords(status: SiteRebuildStatus): string {
   return STATUS_WORDS[status]
 }
 
-/** `Post +3 ~1 -0, Author +1`: each model's inserts, updates and deletes, a zero left out. */
-export function changesSummary(changes: Readonly<Record<string, SiteRebuildChange>>): string {
-  const parts = Object.entries(changes).map(([model, change]) => {
-    const counts = [change.insert > 0 && `+${change.insert}`, change.update > 0 && `~${change.update}`, change.delete > 0 && `-${change.delete}`]
-    return [model, ...counts.filter((count): count is string => count !== false)].join(" ")
-  })
-  return parts.length === 0 ? "no changes" : parts.join(", ")
-}
-
 /** The model changes, or what opened the row when it holds none (a manual press, a scheduled post). */
 function reasonText(row: SiteRebuildRow): string {
-  if (Object.keys(row.changes).length > 0) return changesSummary(row.changes)
+  const changes = siteRebuildChangesSummary(row.changes)
+  if (changes !== "") return changes
   return row.reason === "manual" ? "requested by hand" : row.reason === "scheduled" ? "a post became visible" : "no changes"
 }
 

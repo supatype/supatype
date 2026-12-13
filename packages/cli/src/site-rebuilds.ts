@@ -9,13 +9,14 @@ import {
   isSiteRebuildResumed,
   isSiteRebuildRow,
   isSiteRebuildTestResult,
+  type Guard,
   type SiteRebuildListing,
   type SiteRebuildRow,
   type SiteRebuildTestResult,
 } from "@supatype/shared"
 import type { DeployTarget } from "./resolve-target.js"
 import { targetFetch } from "./target-client.js"
-import { targetRequest } from "./target-request.js"
+import { targetRequest, type TargetCall } from "./target-request.js"
 
 const BASE = "/site/rebuilds"
 
@@ -23,29 +24,34 @@ const BASE = "/site/rebuilds"
 export const WAIT_POLL_MS = 5_000
 export const WAIT_LIMIT_MS = 45 * 60_000
 
+/** One request to the rebuild routes, its answer checked by `guard`. */
+function call<T>(target: DeployTarget, request: TargetCall, guard: Guard<T>): Promise<T> {
+  return targetFetch(target.apiBaseUrl, target.apiPrefix, targetRequest(target, request), guard)
+}
+
 /** The newest rebuilds with the trigger's state. */
 export function listRebuilds(target: DeployTarget, limit: number): Promise<SiteRebuildListing> {
-  return targetFetch(target.apiBaseUrl, target.apiPrefix, targetRequest(target, { method: "GET", subpath: `${BASE}?limit=${limit}` }), isSiteRebuildListing)
+  return call(target, { method: "GET", subpath: `${BASE}?limit=${limit}` }, isSiteRebuildListing)
 }
 
 /** One rebuild. */
 export function getRebuild(target: DeployTarget, id: string): Promise<SiteRebuildRow> {
-  return targetFetch(target.apiBaseUrl, target.apiPrefix, targetRequest(target, { method: "GET", subpath: `${BASE}/${encodeURIComponent(id)}` }), isSiteRebuildRow)
+  return call(target, { method: "GET", subpath: `${BASE}/${encodeURIComponent(id)}` }, isSiteRebuildRow)
 }
 
 /** Ask for a rebuild now: the pending row fires without waiting for quiet. */
 export function requestRebuild(target: DeployTarget): Promise<SiteRebuildRow> {
-  return targetFetch(target.apiBaseUrl, target.apiPrefix, targetRequest(target, { method: "POST", subpath: BASE, body: {} }), isSiteRebuildRow)
+  return call(target, { method: "POST", subpath: BASE, body: {} }, isSiteRebuildRow)
 }
 
 /** Send the target a test request. Nothing is stored and no build is meant to start. */
 export function testRebuildTarget(target: DeployTarget): Promise<SiteRebuildTestResult> {
-  return targetFetch(target.apiBaseUrl, target.apiPrefix, targetRequest(target, { method: "POST", subpath: `${BASE}/test`, body: {} }), isSiteRebuildTestResult)
+  return call(target, { method: "POST", subpath: `${BASE}/test`, body: {} }, isSiteRebuildTestResult)
 }
 
 /** Clear the pause five failures in a row put on the trigger. */
 export async function resumeRebuilds(target: DeployTarget): Promise<void> {
-  await targetFetch(target.apiBaseUrl, target.apiPrefix, targetRequest(target, { method: "POST", subpath: `${BASE}/resume`, body: {} }), isSiteRebuildResumed)
+  await call(target, { method: "POST", subpath: `${BASE}/resume`, body: {} }, isSiteRebuildResumed)
 }
 
 /** The clock and pause `waitForRebuild` uses, so a test does not wait in real time. */

@@ -28,6 +28,16 @@ export interface SiteRebuildChange {
   delete: number
 }
 
+/** `Post +3 ~1 -0, Author +1` as `Post +3 ~1, Author +1`: each model's inserts, updates and deletes, a zero left out. Empty when nothing changed. */
+export function siteRebuildChangesSummary(changes: Readonly<Record<string, SiteRebuildChange>>): string {
+  return Object.entries(changes)
+    .map(([model, change]) => {
+      const counts = [change.insert > 0 && `+${change.insert}`, change.update > 0 && `~${change.update}`, change.delete > 0 && `-${change.delete}`]
+      return [model, ...counts.filter((count): count is string => count !== false)].join(" ")
+    })
+    .join(", ")
+}
+
 const isChange: Guard<SiteRebuildChange> = isShape({ insert: isNumber, update: isNumber, delete: isNumber })
 
 const isSites: Guard<"all" | string[]> = (value): value is "all" | string[] => value === "all" || isArrayOf(isString)(value)

@@ -3,6 +3,7 @@ import {
   isFinalSiteRebuild,
   isSiteRebuildListing,
   isSiteRebuildRow,
+  siteRebuildChangesSummary,
   type SiteRebuildListing,
   type SiteRebuildRow,
   type SiteRebuildStatus,
@@ -72,12 +73,9 @@ export function hasOpenRebuild(rebuilds: readonly SiteRebuildRow[]): boolean {
   return rebuilds.some((row) => !isFinalSiteRebuild(row.status))
 }
 
-/** `Post +3 ~1`: each model's inserts, updates and deletes since the last request, a zero left out. */
+/** The model changes since the last request, or what opened the row when it holds none (a manual press, a scheduled post). */
 export function changesText(row: SiteRebuildRow): string {
-  const parts = Object.entries(row.changes).map(([model, change]) => {
-    const counts = [change.insert > 0 && `+${change.insert}`, change.update > 0 && `~${change.update}`, change.delete > 0 && `-${change.delete}`]
-    return [model, ...counts.filter((count): count is string => count !== false)].join(" ")
-  })
-  if (parts.length > 0) return parts.join(", ")
+  const changes = siteRebuildChangesSummary(row.changes)
+  if (changes !== "") return changes
   return row.reason === "manual" ? "Requested by hand" : row.reason === "scheduled" ? "A post became visible" : "No changes"
 }
