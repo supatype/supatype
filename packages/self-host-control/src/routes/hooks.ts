@@ -21,14 +21,13 @@
  * schema no longer names is left on disk: no map names it, so nothing calls it, and on that same
  * checkout it may be one being written.
  */
-import { existsSync, readFileSync } from "node:fs"
-import { basename, dirname, join } from "node:path"
+import { basename } from "node:path"
 import {
   ADAPTER_NAME,
   applyManifestMaps,
   checkDeployMaps,
-  FUNCTION_ENTRY_FILE,
   isHookDeployBody,
+  isServedFunction,
   parseJsonObject,
   unflattenHookSource,
   type CheckedDeployMaps,
@@ -70,11 +69,6 @@ function checkedMaps(body: HookDeployBody): CheckedDeployMaps {
   return checked
 }
 
-/** Whether the worker has a route for `name` under `root` on disk: `<name>/index.ts` or `<name>.ts`. */
-function servedUnder(root: string, name: string): boolean {
-  return existsSync(join(root, name, FUNCTION_ENTRY_FILE)) || existsSync(join(root, `${name}.ts`))
-}
-
 /**
  * The functions the timed jobs call that the stack does not serve as edge functions, so a job never
  * names a function that is not there. A job is an ordinary call to the function, so hooks sent in this
@@ -83,7 +77,7 @@ function servedUnder(root: string, name: string): boolean {
 function unresolvedSchedules(schedules: ScheduleMap | undefined): string[] {
   const root = functionsRoot()
   const called = Object.values(schedules ?? {}).map((entry) => entry.function)
-  return [...new Set(called.filter((name) => !servedUnder(root, name)))].sort()
+  return [...new Set(called.filter((name) => !isServedFunction(root, name)))].sort()
 }
 
 /** The refusal for timed jobs whose function is not deployed: it names the exact command for each. */
@@ -227,7 +221,7 @@ function deployAnswer(plan: HookPlan, refused: readonly Refusal[], tables: strin
   const deployed = plan.writes.map((write) => write.name).filter((name) => !notDeployed.has(name)).sort()
   // A hook whose files could not be put back is never "kept": what is on disk is not a version it had.
   const broken = new Set(refused.filter((r) => r.broken === true).map((r) => r.name))
-  const isKept = (name: string): boolean => !broken.has(name) && servedUnder(plan.root.path, name)
+  const isKept = (name: string): boolean => !broken.has(name) && isServedFunction(plan.root.path, name)
   const kept = [...notDeployed].filter(isKept).sort()
   const locked = [...notDeployed].filter((name) => !isKept(name)).sort()
   return {

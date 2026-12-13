@@ -136,9 +136,16 @@ describe("validateScheduleFunctions", () => {
       cwd,
     )
     expect(lines).toEqual([
-      '  schedules.b → "gone" (no functions/gone/index.ts): add it, then run `supatype functions deploy gone`',
-      '  schedules.c → "empty" (no functions/empty/index.ts): add it, then run `supatype functions deploy empty`',
+      '  schedules.b → "gone" (no functions/gone/index.ts or functions/gone.ts): add it, then run `supatype functions deploy gone`',
+      '  schedules.c → "empty" (no functions/empty/index.ts or functions/empty.ts): add it, then run `supatype functions deploy empty`',
     ])
+  })
+
+  it("accepts a function saved as <name>.ts, which the server serves", () => {
+    const { cwd, dirs } = project()
+    mkdirSync(join(cwd, "functions"), { recursive: true })
+    writeFileSync(join(cwd, "functions", "nightly.ts"), "export default () => new Response(null, { status: 204 })\n")
+    expect(validateScheduleFunctions(config({ a: { function: "nightly", every: "1h" } }), dirs, cwd)).toEqual([])
   })
 
   it("does not take a hook of that name for the function", () => {

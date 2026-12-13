@@ -6,9 +6,8 @@
  * Two kinds of check: the shape of each job when the config is read (`validateSchedules`), and that
  * each job's function is an edge function in the project's functions folder (`validateScheduleFunctions`).
  */
-import { existsSync } from "node:fs"
-import { join, relative } from "node:path"
-import { isJsonObject, isOneOf } from "@supatype/shared"
+import { relative } from "node:path"
+import { isJsonObject, isOneOf, isServedFunction } from "@supatype/shared"
 import { cronProblem } from "@supatype/schema-extract/cron-expression"
 import {
   everySeconds,
@@ -88,15 +87,15 @@ export function validateSchedules(cfg: Readonly<Record<string, unknown>>, filena
 }
 
 /**
- * Lines naming each job whose function is not an edge function: no `<functions folder>/<function>/index.ts`
- * in any of `functionsDirs` (the folder `supatype functions` and `init` use). Empty when every one
- * resolves. Returned rather than thrown so push decides how to stop.
+ * Lines naming each job whose function is not an edge function: neither `<functions folder>/<function>/index.ts`
+ * nor `<functions folder>/<function>.ts` in any of `functionsDirs` (the folder `supatype functions`
+ * and `init` use). Empty when every one resolves. Returned rather than thrown so push decides how to stop.
  */
 export function validateScheduleFunctions(config: ScheduleConfigInput, functionsDirs: readonly string[], cwd: string): string[] {
-  const exists = (name: string): boolean => functionsDirs.some((dir) => existsSync(join(dir, name, "index.ts")))
+  const exists = (name: string): boolean => functionsDirs.some((dir) => isServedFunction(dir, name))
   const where = (functionsDirs[0] === undefined ? "functions" : relative(cwd, functionsDirs[0]) || functionsDirs[0]).replace(/\\/g, "/")
   const missing = new Set(scheduleFunctionNames(config).filter((name) => !exists(name)))
   return Object.entries(config.schedules ?? {})
     .filter(([, job]) => missing.has(job.function))
-    .map(([name, job]) => `  schedules.${name} → "${job.function}" (no ${where}/${job.function}/index.ts): add it, then run \`supatype functions deploy ${job.function}\``)
+    .map(([name, job]) => `  schedules.${name} → "${job.function}" (no ${where}/${job.function}/index.ts or ${where}/${job.function}.ts): add it, then run \`supatype functions deploy ${job.function}\``)
 }

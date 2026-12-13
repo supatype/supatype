@@ -111,3 +111,12 @@ declare module "node:async_hooks" {
     run<R>(store: T, callback: () => R): R
   }
 }
+
+/** The slice of Node's `fs` and `path` the shared route rule (routes.ts) imports. */
+declare module "node:fs" {
+  export function existsSync(path: string): boolean
+}
+
+declare module "node:path" {
+  export function join(...parts: string[]): string
+}

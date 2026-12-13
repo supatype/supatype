@@ -4,12 +4,22 @@
  * Which entries of a functions or hooks directory the functions worker serves, and by what route
  * name. The worker discovers its routes by this rule and a self-hosted control plane lists them by
  * it, so the list names exactly what answers. The worker cannot import this package: the generator
- * (scripts/functions-worker-source.mjs) copies this file into it as routes.ts, so it must import
- * nothing.
+ * (scripts/functions-worker-source.mjs) copies this file into it as routes.ts, so it may import
+ * only the Node built-ins `node:fs` and `node:path`.
  */
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 
 /** The module a directory route runs; a directory without one is not a route. */
 export const FUNCTION_ENTRY_FILE = "index.ts"
+
+/**
+ * Whether the worker has a route for `name` under `root` on disk: `<name>/index.ts` or `<name>.ts`.
+ * Push and a self-hosted control plane both use it, so neither refuses what the worker serves.
+ */
+export function isServedFunction(root: string, name: string): boolean {
+  return existsSync(join(root, name, FUNCTION_ENTRY_FILE)) || existsSync(join(root, `${name}.ts`))
+}
 
 /**
  * The route the worker serves for `entry`, or undefined for an entry it skips. `_` and `.` prefixed
