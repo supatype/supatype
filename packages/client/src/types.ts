@@ -343,6 +343,12 @@ export type UpdateOptions<TDef extends TableDef> =
 export interface SupatypeModels {}
 export interface SupatypeBuckets {}
 export interface SupatypeChannels {}
+/**
+ * The child relations each model may write together with a row, keyed by model table then relation
+ * (`supatype generate` fills it from the schema's `children`). `supatype.nested(table)` reads its
+ * child row types from it. Empty until the project has generated.
+ */
+export interface SupatypeChildren {}
 
 /** What one `{param}` of a channel pattern holds: a number for an Integer parameter, else text. */
 type TopicParam<TParams, TName extends string> =

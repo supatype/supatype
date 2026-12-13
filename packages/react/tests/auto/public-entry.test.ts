@@ -17,7 +17,7 @@ const INPUTS = [
 ]
 
 const VALUES = [
-  "AutoButton", "AutoForm", "AutoInput", "AutoPartsProvider", "AutoSubmit", "AutoTable", "FieldInput",
+  "AutoButton", "AutoForm", "AutoInput", "AutoPartsProvider", "AutoSubmit", "AutoTable", "AutoVersionFields", "FieldInput",
   "useAutoField", "useAutoParts", "useRecordForm", "useRecordList",
   ...INPUTS,
 ].sort()

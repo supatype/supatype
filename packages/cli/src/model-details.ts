@@ -25,13 +25,18 @@ import {
   isOneOf,
   isShape,
   isString,
+  MAX_CHILDREN,
   modelLabels,
   optional,
   type Guard,
   type Optional,
 } from "@supatype/shared"
+import { astModels, objectAt } from "@supatype/schema-extract/ast-read"
+import { childKindOf, childrenOf, readChild } from "@supatype/schema-extract/model-mcp-children"
+import { resolveVersionsOptions } from "./model-versioning.js"
 import type {
   ModelBlockType,
+  ModelChildDetails,
   ModelDefaultSort,
   ModelDetails,
   ModelDetailsDocument,
@@ -39,6 +44,7 @@ import type {
   ModelFieldOptions,
   ModelFieldValidation,
   ModelKeyColumn,
+  ModelVersionsDetails,
   ModelFieldWidget,
 } from "@supatype/common"
 
@@ -177,6 +183,7 @@ function cutField(raw: unknown): ModelFieldDetails | undefined {
     widget: widgetOf(widget),
     required: raw["required"] === true,
     readOnly: raw["readOnly"] === true,
+    ...(raw["immutable"] === true && { immutable: true }),
     localized: raw["localized"] === true,
     showInList: raw["showInList"] === true,
     filterable: raw["filterable"] === true,
@@ -238,10 +245,39 @@ function cutModel(raw: unknown): ModelDetails | undefined {
  * An input that is not an object, or is not version 1, gives a document with no models rather than
  * an error: `push` is writing files and a document it cannot read is not a reason to stop it.
  */
-export function modelDetailsDocument(admin: unknown): ModelDetailsDocument {
+export function modelDetailsDocument(admin: unknown, ast?: unknown): ModelDetailsDocument {
   const models =
     isJsonObject(admin) && admin["version"] === DOCUMENT_VERSION && Array.isArray(admin["models"])
       ? admin["models"].flatMap((m) => cutModel(m) ?? [])
       : []
-  return { version: DOCUMENT_VERSION, models }
+  return { version: DOCUMENT_VERSION, models: models.map((model) => withSchemaDetails(model, ast)) }
+}
+
+/** The relations the model's schema declares in `children`, as the app's forms read them. Empty when it declares none. */
+function childDetails(declared: Record<string, unknown>): ModelChildDetails[] {
+  return Object.entries(childrenOf(declared) ?? {}).map(([field, entry]) => {
+    const { ops, max, via } = readChild(entry)
+    const kind = childKindOf(declared, field) ?? "hasMany"
+    return { field, kind, ops, max: kind === "hasOne" ? 1 : (max ?? MAX_CHILDREN), ...(via !== undefined && via !== "" && { via }) }
+  })
+}
+
+/** What the model's `versions` declares, or none when it keeps no versions. */
+function versionsDetails(declared: Record<string, unknown>): ModelVersionsDetails | undefined {
+  const versions = resolveVersionsOptions(objectAt(declared, "options")?.["versions"])
+  if (versions === undefined) return undefined
+  return {
+    drafts: versions.drafts,
+    ...(versions.labels !== undefined && { labels: versions.labels }),
+    ...(versions.include !== undefined && { include: versions.include }),
+  }
+}
+
+/** The model with what its schema declares beyond the engine's document: its `children` and `versions`. Unchanged when it declares neither. */
+function withSchemaDetails(model: ModelDetails, ast: unknown): ModelDetails {
+  const declared = astModels(ast).find((candidate) => candidate["name"] === model.name)
+  if (declared === undefined) return model
+  const children = childDetails(declared)
+  const versions = versionsDetails(declared)
+  return { ...model, ...(children.length > 0 && { children }), ...(versions !== undefined && { versions }) }
 }

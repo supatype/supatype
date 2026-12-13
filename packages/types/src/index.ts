@@ -309,6 +309,18 @@ export type Indexed<T> = Modifier<"Indexed", T>
 export type Searchable<T> = Modifier<"Searchable", T>
 export type EditorReadOnly<T> = Modifier<"EditorReadOnly", T>
 /**
+ * A column that never changes after the row is created: `organization_id: Immutable<UUID>`.
+ *
+ * The database refuses any update that changes it, with SQLSTATE `42501` and a message naming the
+ * column. It holds for every caller, `service_role` included, because it is a fact about the data
+ * and not about who writes. An update that sends the same value back is not a change and passes.
+ *
+ * `CreatedBy` is immutable already, and so is a relation with `inheritFrom`; wrapping them again is
+ * allowed and changes nothing. Push refuses it on a generated column and on a `HasMany`, `HasOne` or
+ * `ManyToMany` field, which have no column of their own to hold still.
+ */
+export type Immutable<T> = Modifier<"Immutable", T>
+/**
  * DB / trigger maintained only: Studio treats as read-only + server-generated on insert.
  * There is **no** live preview or “follow title until edited” UX, declare dependencies with
  * {@link ComputedFrom} instead if you want slug-like preview in Studio.
@@ -517,6 +529,17 @@ export type RelatedToOptions = RelationOptions & {
    * order the target declares them. A column this model already declares is reused, not created.
    */
   columns?: readonly [string, ...string[]]
+  /**
+   * Fill this relation from the row another relation of this model points at, instead of from the
+   * client: `organization: RelatedTo<Organization, { inheritFrom: "interface" }>`.
+   *
+   * On insert the link is copied from the parent row that `interface` names, which must have a
+   * relation of the same name to the same model. The value sent with the insert is ignored. The link
+   * is immutable afterwards, so a child cannot move to another tenant than its parent's, and a
+   * nested write need not repeat the tenant on every child row. Push refuses a name that is not a
+   * `RelatedTo` of this model, or a parent with no such relation.
+   */
+  inheritFrom?: string
 }
 export type RelatedTo<T, TOptions extends RelatedToOptions = {}> = Relation<
   "RelatedTo",
@@ -585,6 +608,30 @@ export interface AuthUserIdOptions {
  */
 export type SupatypeAuthUserId<O extends AuthUserIdOptions & OnlyKeysOf<O, AuthUserIdOptions> = {}> =
   Primitive<"SupatypeAuthUserId", string> & FieldOptions<O>
+/**
+ * The user who created the row: an auth user id the database stamps with `auth.uid()` on insert,
+ * whatever the client sent. It is immutable, so the stamp survives every later update, for every
+ * caller. With no signed-in user (a job running as `service_role`) the value sent is kept, so a job
+ * can name who it acts for. The generated insert and update types make it optional.
+ *
+ * ```typescript
+ * created_by: CreatedBy
+ * created_by: Optional<CreatedBy<{ onDelete: "setNull" }>>
+ * ```
+ *
+ * Takes the options of {@link SupatypeAuthUserId}, and counts as an owner column for `Owner<>`.
+ */
+export type CreatedBy<O extends AuthUserIdOptions & OnlyKeysOf<O, AuthUserIdOptions> = {}> =
+  Primitive<"CreatedBy", string> & FieldOptions<O>
+/**
+ * The user who last wrote the row: an auth user id the database stamps with `auth.uid()` on insert
+ * and on every update, overwriting what was sent. With no signed-in user the value sent is kept.
+ * The generated insert and update types make it optional.
+ *
+ * Takes the options of {@link SupatypeAuthUserId}, and counts as an owner column for `Owner<>`.
+ */
+export type UpdatedBy<O extends AuthUserIdOptions & OnlyKeysOf<O, AuthUserIdOptions> = {}> =
+  Primitive<"UpdatedBy", string> & FieldOptions<O>
 /** Every key of `T` that `TAllowed` does not have, typed `never`, so an options object takes no others. */
 type OnlyKeysOf<T, TAllowed> = { readonly [K in Exclude<keyof T, keyof TAllowed>]: never }
 type ModelFieldKeys<TModel> =
@@ -598,14 +645,18 @@ type RelationFieldKeys<TFields extends Record<string, unknown>> = Extract<{
       : never
     : never
 }[keyof TFields], string>
-/** The keys of `TFields` declared `HasMany`: the relations a parent's MCP tools can write children through. */
-type HasManyKeys<TFields extends Record<string, unknown>> = Extract<{
+/** The keys of `TFields` declared with the relation kind `TKind` (`"hasMany"`, `"hasOne"`). */
+type RelationKeysOfKind<TFields extends Record<string, unknown>, TKind extends string> = Extract<{
   [K in keyof TFields]-?: K extends string
-    ? NonNullable<UnwrapModelFieldType<TFields[K]>> extends { readonly __relationKind: "hasMany" }
+    ? NonNullable<UnwrapModelFieldType<TFields[K]>> extends { readonly __relationKind: TKind }
       ? K
       : never
     : never
 }[keyof TFields], string>
+/** The keys of `TFields` declared `HasMany`: relations a parent can write children through. */
+type HasManyKeys<TFields extends Record<string, unknown>> = RelationKeysOfKind<TFields, "hasMany">
+/** The keys of `TFields` declared `HasOne`: a detail row a parent can write, or a version can include. */
+type HasOneKeys<TFields extends Record<string, unknown>> = RelationKeysOfKind<TFields, "hasOne">
 type RelationOwnerKeys<TFields extends Record<string, unknown>> = Extract<{
   [K in keyof TFields]-?: K extends string
     ? NonNullable<UnwrapModelFieldType<TFields[K]>> extends { readonly __relationKind: "relatedTo" }
@@ -614,7 +665,11 @@ type RelationOwnerKeys<TFields extends Record<string, unknown>> = Extract<{
     : never
 }[keyof TFields], string>
 /** The declared types a row can be owned through: a column that holds a user id. */
-type OwnerColumnTag = "primitive:UUID" | "primitive:SupatypeAuthUserId"
+type OwnerColumnTag =
+  | "primitive:UUID"
+  | "primitive:SupatypeAuthUserId"
+  | "primitive:CreatedBy"
+  | "primitive:UpdatedBy"
 /**
  * True when a field is declared `UUID` or `SupatypeAuthUserId`.
  *
@@ -1565,7 +1620,7 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    * cannot see inside it, and a masked value would sit in plain sight for anyone who can read the
    * versions table.
    */
-  versions?: true | ModelVersionsOptions
+  versions?: true | ModelVersionsOptions<TFields>
   /**
    * What this model's reads may be cached as, and where.
    *
@@ -1605,12 +1660,71 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    * routes. Column names only; the schema reader refuses a key it cannot read.
    */
   erasure?: ErasureDecl
+  /**
+   * The `HasMany` and `HasOne` relations that may be written together with this model, in one
+   * transaction, by anyone who may write the rows: a form, the client's `nested` call or an agent.
+   * Keyed by a `HasMany` or `HasOne` field of this model. Every row is still judged by its own
+   * model's `access` rules. The child's foreign key is found from its one `RelatedTo` back to this
+   * model, never restated.
+   *
+   * ```typescript
+   * children: {
+   *   fields: { ops: ["create", "update", "delete"], max: 50 },
+   *   detail: { ops: ["create", "update"] },
+   * }
+   * ```
+   *
+   * A `HasOne` entry takes `create` and `update` only, and no `max`. A has-one child usually shares
+   * the parent's key (`id: PrimaryKey<RelatedTo<Entity>>`), so the detail row is addressed by the
+   * parent's key.
+   *
+   * This is where the relation is declared; `mcp.children: true` is how the MCP tools opt in to it.
+   * Push refuses `children` on a model that keeps drafts, or whose child keeps drafts, since a draft
+   * holds no children.
+   */
+  children?: ModelChildren<TFields>
+}
+
+/** One relation of {@link ModelMeta.children}: what may be done to its rows with the parent. */
+export type ModelChild = {
+  /** What may be done to these children with the parent. `update` and `delete` act on existing rows. */
+  readonly ops: readonly McpChildOperation[]
+  /** Most children of this relation in one call. Default and ceiling: 50. */
+  readonly max?: number
+  /** The child's `RelatedTo` field that points back, when it has more than one. */
+  readonly via?: string
+}
+
+/**
+ * One `HasOne` relation of {@link ModelMeta.children}: a detail row keyed by the parent. Only
+ * `create` and `update` apply (a detail is replaced by updating it, and removed with the parent), and
+ * there is no `max`, since there is at most one row.
+ */
+export type ModelHasOneChild = {
+  readonly ops: readonly HasOneChildOperation[]
+  /** A has-one child is one row, so there is nothing to cap. */
+  readonly max?: never
+  /** The child's `RelatedTo` field that points back, when it has more than one. */
+  readonly via?: string
+}
+
+/** What may be done to a has-one child with the parent. */
+export type HasOneChildOperation = "create" | "update"
+
+/**
+ * See {@link ModelMeta.children}: keyed by a `HasMany` or `HasOne` field of the model. A `HasMany`
+ * entry is a {@link ModelChild}, a `HasOne` entry a {@link ModelHasOneChild}.
+ */
+export type ModelChildren<TFields extends Record<string, unknown>> = {
+  readonly [K in HasManyKeys<TFields>]?: ModelChild
+} & {
+  readonly [K in HasOneKeys<TFields>]?: ModelHasOneChild
 }
 
 /** An operation the app MCP can hold a tool for. `publish` is only valid on a model with `versions`. */
 export type McpOperation = "read" | "create" | "update" | "delete" | "publish"
 
-/** What a parent's MCP tools may do to the children of one relation. */
+/** What may be done to the children of one relation with the parent. */
 export type McpChildOperation = "create" | "update" | "delete"
 
 /** See {@link ModelMeta.mcp}. */
@@ -1635,25 +1749,22 @@ export type ModelMcpOptions<TFields extends Record<string, unknown>> = {
    */
   readonly upsertKey?: keyof TFields & string
   /**
-   * Relations an agent can write through this model's tools, keyed by a `HasMany` field of this
-   * model. `<toolPrefix>_create` then takes a list of children to create with the parent, and
-   * `<toolPrefix>_update` takes `create`, `update` and `delete` lists, all in one transaction. The
-   * child's foreign key is found from its one `RelatedTo` back to this model, never restated.
+   * Whether this model's tools carry the relations declared in {@link ModelMeta.children}.
+   * `<toolPrefix>_create` then takes a list of children to create with the parent, and
+   * `<toolPrefix>_update` takes `create`, `update` and `delete` lists, all in one transaction.
+   * Agents get only what is handed to them: a relation in `children` reaches the tools only when
+   * this is `true`, and `true` with no model-level `children` is refused.
    *
    * ```typescript
-   * children: { fields: { ops: ["create", "update", "delete"], max: 50 } }
+   * children: { fields: { ops: ["create", "update", "delete"] } },
+   * mcp: { description: "...", expose: ["read", "create", "update"], children: true },
    * ```
+   *
+   * The object form, keyed by a `HasMany` field as {@link ModelMeta.children} is, is **deprecated**
+   * and read for one release: push warns, naming the model, and treats it as `children` plus
+   * `mcp.children: true`. Declaring both forms on one model is refused.
    */
-  readonly children?: {
-    readonly [K in HasManyKeys<TFields>]?: {
-      /** What the parent's tools may do to these children. `update` and `delete` need `update` on the parent. */
-      readonly ops: readonly McpChildOperation[]
-      /** Most children of this relation in one call. Default and ceiling: 50. */
-      readonly max?: number
-      /** The child's `RelatedTo` field that points back, when it has more than one. */
-      readonly via?: string
-    }
-  }
+  readonly children?: true | ModelChildren<TFields>
 }
 
 /** The JSON-like types a custom tool's input may use. */
@@ -1789,7 +1900,7 @@ export type ModelCacheOptions = {
 }
 
 /** Retention and behaviour for a versioned model. See {@link ModelMeta.versions}. */
-export type ModelVersionsOptions = {
+export type ModelVersionsOptions<TFields extends Record<string, unknown> = Record<string, unknown>> = {
   /**
    * Editing writes a draft version rather than the live row. Default `true`.
    *
@@ -1804,6 +1915,27 @@ export type ModelVersionsOptions = {
    * Pruning runs on the same schedule as scheduled publishing.
    */
   readonly keep?: number
+  /**
+   * `HasMany` and `HasOne` relations whose rows are part of each version: the snapshot holds the
+   * record and these rows, and restoring puts all of them back, as one transaction, as the caller.
+   *
+   * ```typescript
+   * versions: { drafts: false, include: ["detail", "fields"] }
+   * ```
+   *
+   * One version is taken per record per transaction, at commit, whichever path wrote it (REST, the
+   * nested route, MCP or Studio), so a save that edits the record and three child rows is one
+   * version. Needs `drafts: false` for now, as nested writes refuse drafts. Push refuses a relation
+   * whose child has per-column read rules (`access.fields`), for the reason `versions` cannot be
+   * combined with `access.fields`: the snapshot is opaque `jsonb`.
+   */
+  readonly include?: readonly (HasManyKeys<TFields> | HasOneKeys<TFields>)[]
+  /**
+   * `"semver"` gives each version a `major`, `minor` and `patch` number. A write says how to bump
+   * (`patch` by default) and may carry a change summary: REST takes the `Supatype-Version-Bump` and
+   * `Supatype-Change-Summary` headers, the nested route takes body fields.
+   */
+  readonly labels?: "semver"
 }
 
 /**

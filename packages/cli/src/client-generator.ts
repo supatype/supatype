@@ -32,6 +32,7 @@ import {
 } from "@supatype/schema-extract/augmentation-generator"
 import { astModels, objectAt, primaryKeyColumns } from "@supatype/schema-extract/ast-read"
 import { primaryKeyOf } from "@supatype/schema-extract/hook-columns"
+import { childEntries } from "@supatype/schema-extract/mcp-app-manifest"
 import { keepsDrafts } from "./model-versioning.js"
 
 /**
@@ -114,8 +115,19 @@ function augmentationBody(augmentation: string): string {
     .trimEnd()
 }
 
-/** The exact-value columns of every table, as the registry expects them. */
-function fieldKindsDocument(ast: unknown): { version: number; tables: Record<string, unknown> } {
+/** Each model's child relations as parent table, relation, then the table the relation's rows live in. Empty when none declares children. */
+function childTablesDocument(ast: unknown): Record<string, Record<string, string>> {
+  const models = astModels(ast)
+  const found: Record<string, Record<string, string>> = {}
+  for (const model of models) {
+    const children = childEntries(models, model, "public")
+    if (children.length > 0) found[resolveTableName(model)] = Object.fromEntries(children.map((child) => [child.field, child.table]))
+  }
+  return found
+}
+
+/** The exact-value columns of every table, as the registry expects them, and the tables of child relations when there are any. */
+function fieldKindsDocument(ast: unknown): { version: number; tables: Record<string, unknown>; children?: Record<string, Record<string, string>> } {
   const tables: Record<string, Record<string, string>> = {}
 
   for (const model of astModels(ast)) {
@@ -133,7 +145,8 @@ function fieldKindsDocument(ast: unknown): { version: number; tables: Record<str
     }
   }
 
-  return { version: FORMAT_VERSION, tables }
+  const children = childTablesDocument(ast)
+  return { version: FORMAT_VERSION, tables, ...(Object.keys(children).length > 0 && { children }) }
 }
 
 /**

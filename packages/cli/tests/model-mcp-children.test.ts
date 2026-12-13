@@ -4,11 +4,13 @@ import { join } from "node:path"
 import type { ManifestMcpModel } from "@supatype/shared"
 import { afterEach, describe, expect, it } from "vitest"
 import { manifestMcpApp } from "@supatype/schema-extract/mcp-app-manifest"
+import { manifestMaps } from "../src/model-hooks.js"
 import { validateProjectConfig, type SupatypeProjectConfig } from "../src/project-config.js"
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
 import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
-// `mcp.children` lets an agent write a parent and its children in one call (phase 4, spec 3 and 3.1).
+// `children` lets a parent and its children be written in one call, by a form, the client or, with
+// `mcp.children: true`, an agent (phase 4, spec 3 and 3.1; nested child forms plan, section 7.1).
 // Push refuses what the server could not honour, naming the model, the relation and the fix.
 
 const dirs: string[] = []
@@ -43,8 +45,12 @@ const config = (): SupatypeProjectConfig =>
   )
 
 interface Pieces {
-  /** The `children` setting on the parent, as written. */
+  /** The `children` setting on the parent's meta, as written. */
   children?: string
+  /** The `children` setting inside the parent's `mcp` block, as written. */
+  mcpChildren?: string
+  /** Replaces the parent's whole `mcp` block. */
+  parentMcp?: string
   /** Replaces the parent's `fields: HasMany<InterfaceField>` member. */
   relation?: string
   parentExpose?: string
@@ -68,7 +74,8 @@ export type Interface = Model<{
 }, {
   access: { read: Owner<"owner_id">; create: LoggedIn; update: Owner<"owner_id"> }
   ${pieces.parentOptions ?? ""}
-  mcp: { description: "A data interface the user designs"; expose: ${pieces.parentExpose ?? `["read", "create", "update"]`}; ${pieces.children ?? DEFAULT_CHILDREN} }
+  ${pieces.children ?? DEFAULT_CHILDREN}
+  ${pieces.parentMcp ?? `mcp: { description: "A data interface the user designs"; expose: ${pieces.parentExpose ?? `["read", "create", "update"]`}; ${pieces.mcpChildren ?? "children: true"} }`}
 }>
 
 export type InterfaceField = Model<{
@@ -84,115 +91,175 @@ export type InterfaceField = Model<{
 
 const refusal = (message: string): RegExp => new RegExp(message.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
 
-describe("mcp.children declaration", () => {
-  it("reaches the AST as written", () => {
-    const ast = extract(schema())
-    expect(ast?.models[0]?.annotations.platform.mcp?.children).toEqual({ fields: { ops: ["create", "update", "delete"], max: 50 } })
+const TWO_BACK_REFERENCES = `interface: RelatedTo<Interface>\n  other: RelatedTo<Interface>`
+const READ_ONLY_CHILD_MCP = `mcp: { description: "d"; expose: ["read", "create"] }`
+const LEGACY_MCP_CHILDREN = `children: { fields: { ops: ["create", "update", "delete"], max: 50 } }`
+
+describe("children declaration", () => {
+  it("reaches the AST as written, with the MCP opt in beside it", () => {
+    const platform = extract(schema())?.models[0]?.annotations.platform
+    expect(platform?.children).toEqual({ fields: { ops: ["create", "update", "delete"], max: 50 } })
+    expect(platform?.mcp?.children).toBe(true)
   })
 
-  describe("push refuses (N-T1)", () => {
-    it("1: a field that is not a HasMany of the model", () => {
-      expect(() => extract(schema({ children: `children: { nope: { ops: ["create"] } }` }))).toThrow(
-        refusal('Model "Interface": `mcp.children` names "nope", which is not a field of the model. Key it by a HasMany field such as "fields".'),
+  it("is accepted on a model with no mcp block, and the child needs none", () => {
+    const ast = extract(schema({ parentMcp: "", childMcp: "" }))
+    expect(ast?.models[0]?.annotations.platform.children).toEqual({ fields: { ops: ["create", "update", "delete"], max: 50 } })
+    expect(ast?.models[0]?.annotations.platform.mcp).toBeUndefined()
+  })
+
+  it("leaves mcp.children out of the AST when the model does not opt in", () => {
+    const platform = extract(schema({ mcpChildren: "" }))?.models[0]?.annotations.platform
+    expect(platform?.children).toBeDefined()
+    expect(platform?.mcp?.children).toBeUndefined()
+  })
+
+  describe("push refuses", () => {
+    it("a field that is not a HasMany or HasOne of the model", () => {
+      expect(() => extract(schema({ children: `children: { nope: { ops: ["create"] } }`, parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children` names "nope", which is not a field of the model. Key it by a HasMany or HasOne field such as "fields".'),
       )
-      expect(() => extract(schema({ children: `children: { name: { ops: ["create"] } }` }))).toThrow(
-        refusal('Model "Interface": `mcp.children` names "name", which is not a HasMany relation.'),
+      expect(() => extract(schema({ children: `children: { name: { ops: ["create"] } }`, parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children` names "name", which is not a HasMany or HasOne relation.'),
       )
-      expect(() => extract(schema({ relation: "fields: HasOne<InterfaceField>" }))).toThrow(
-        refusal('Model "Interface": `mcp.children` names "fields", which is not a HasMany relation.'),
+      expect(() => extract(schema({ relation: "fields: RelatedTo<InterfaceField>", parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children` names "fields", which is not a HasMany or HasOne relation.'),
       )
     })
 
-    it("2: a child with no RelatedTo back to the parent, or two with no via, or a via that is not one", () => {
-      expect(() => extract(schema({ childKey: "owner_id: SupatypeAuthUserId" }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields` needs "InterfaceField" to have a RelatedTo field pointing back to "Interface", and it has none.'),
+    it("a child with no RelatedTo back to the parent, or two with no via, or a via that is not one", () => {
+      expect(() => extract(schema({ childKey: "owner_id: SupatypeAuthUserId", parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children.fields` needs "InterfaceField" to have a RelatedTo field pointing back to "Interface", and it has none.'),
       )
-      const two = `interface: RelatedTo<Interface>\n  other: RelatedTo<Interface>`
-      expect(() => extract(schema({ childKey: two }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields` is ambiguous: "InterfaceField" has 2 RelatedTo fields pointing at "Interface" (interface, other). Name one with `via`.'),
+      expect(() => extract(schema({ childKey: TWO_BACK_REFERENCES, parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children.fields` is ambiguous: "InterfaceField" has 2 RelatedTo fields pointing at "Interface" (interface, other). Name one with `via`.'),
       )
-      expect(() => extract(schema({ childKey: two, children: `children: { fields: { ops: ["create"]; via: "name" } }` }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields.via` is "name", which is not a RelatedTo field of "InterfaceField" pointing at "Interface" (interface, other).'),
+      const children = `children: { fields: { ops: ["create"]; via: "name" } }`
+      expect(() => extract(schema({ childKey: TWO_BACK_REFERENCES, children, parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children.fields.via` is "name", which is not a RelatedTo field of "InterfaceField" pointing at "Interface" (interface, other).'),
       )
     })
 
-    it("2: accepts via when there are two", () => {
-      const two = `interface: RelatedTo<Interface>\n  other: RelatedTo<Interface>`
-      const ast = extract(schema({ childKey: two, children: `children: { fields: { ops: ["create"]; via: "other" } }` }))
-      expect(ast?.models[0]?.annotations.platform.mcp?.children).toEqual({ fields: { ops: ["create"], via: "other" } })
+    it("accepts via when there are two", () => {
+      const children = `children: { fields: { ops: ["create"]; via: "other" } }`
+      const ast = extract(schema({ childKey: TWO_BACK_REFERENCES, children, parentMcp: "" }))
+      expect(ast?.models[0]?.annotations.platform.children).toEqual({ fields: { ops: ["create"], via: "other" } })
     })
 
-    it("3: a child with no mcp block, or one that does not expose a listed op", () => {
+    it("a child that has no mcp block, or does not expose a listed op, when mcp.children is true", () => {
       expect(() => extract(schema({ childMcp: "" }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields` writes "InterfaceField", which has no `mcp` block. Give it one that exposes create, update, delete.'),
+        refusal('Model "Interface": `children.fields` writes "InterfaceField", and `mcp.children` is true, so the MCP tools carry it, but "InterfaceField" has no `mcp` block. Give it one that exposes create, update, delete, or drop `mcp.children`.'),
       )
-      const readOnly = `mcp: { description: "d"; expose: ["read", "create"] }`
-      expect(() => extract(schema({ childMcp: readOnly }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields` lists update, delete, but "InterfaceField" does not expose them in `mcp.expose`. Expose them there or drop them from `ops`.'),
-      )
-    })
-
-    it("3: an ops list that is empty or names something that is not an op", () => {
-      expect(() => extract(schema({ children: `children: { fields: { ops: [] } }` }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields.ops` lists no operation. List at least one of create, update, delete.'),
-      )
-      expect(() => extract(schema({ children: `children: { fields: { ops: ["create", "publish"] } }` }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields.ops` names "publish", which is not a child operation (create, update, delete).'),
+      expect(() => extract(schema({ childMcp: READ_ONLY_CHILD_MCP }))).toThrow(
+        refusal('Model "Interface": `children.fields` writes "InterfaceField", and `mcp.children` is true, so the MCP tools carry it, but "InterfaceField" does not expose update, delete in `mcp.expose`. Expose them there or drop them from `ops`.'),
       )
     })
 
-    it("4: update or delete without update on the parent", () => {
+    it("an ops list that is empty or names something that is not an op", () => {
+      expect(() => extract(schema({ children: `children: { fields: { ops: [] } }`, parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children.fields.ops` lists no operation. List at least one of create, update, delete.'),
+      )
+      expect(() => extract(schema({ children: `children: { fields: { ops: ["create", "publish"] } }`, parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children.fields.ops` names "publish", which is not a child operation (create, update, delete).'),
+      )
+    })
+
+    it("update or delete without update on the parent, when mcp.children is true", () => {
       expect(() => extract(schema({ parentExpose: `["read", "create"]` }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields` lists update, delete, which are written through the parent\'s update tool, but the model does not expose update. Add "update" to `mcp.expose` or drop them from `ops`.'),
+        refusal('Model "Interface": `children.fields` lists update, delete, which are written through the parent\'s update tool, but the model does not expose update. Add "update" to `mcp.expose` or drop them from `ops`.'),
       )
     })
 
-    it("4: create alone is fine without update on the parent", () => {
+    it("create alone is fine without update on the parent", () => {
       const children = `children: { fields: { ops: ["create"] } }`
       expect(extract(schema({ parentExpose: `["read", "create"]`, children }))).not.toBeNull()
     })
 
-    it("5: a parent that exposes neither create nor update", () => {
+    it("a parent that exposes neither create nor update, when mcp.children is true", () => {
       expect(() => extract(schema({ parentExpose: `["read"]`, children: `children: { fields: { ops: ["create"] } }` }))).toThrow(
         refusal('Model "Interface": `mcp.children` needs "create" or "update" in `mcp.expose`, since nothing else could carry the children.'),
       )
     })
 
-    it("6: a child that itself declares children", () => {
-      const nested = `mcp: { description: "d"; expose: ["read", "create", "update", "delete"]; children: { subs: { ops: ["create"] } } }`
-      expect(() => extract(schema({ childMcp: nested, childKey: `interface: RelatedTo<Interface>\n  subs: HasMany<Interface>` }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields` writes "InterfaceField", which declares `mcp.children` itself. Nesting goes one level; drop it from "InterfaceField".'),
+    it("a child that itself declares children", () => {
+      const childOptions = `children: { subs: { ops: ["create"] } }`
+      const childKey = `interface: RelatedTo<Interface>\n  subs: HasMany<Interface>`
+      expect(() => extract(schema({ childOptions, childKey, parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children.fields` writes "InterfaceField", which declares `children` itself. Nesting goes one level; drop it from "InterfaceField".'),
       )
     })
 
-    it.each(["0", "51", "1.5", "-1"])("7: max %s", (max) => {
-      expect(() => extract(schema({ children: `children: { fields: { ops: ["create"]; max: ${max} } }` }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields.max` must be a whole number from 1 to 50.'),
+    it.each(["0", "51", "1.5", "-1"])("max %s", (max) => {
+      expect(() => extract(schema({ children: `children: { fields: { ops: ["create"]; max: ${max} } }`, parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children.fields.max` must be a whole number from 1 to 50.'),
       )
     })
 
-    it("7: max that is not a literal number is unreadable", () => {
-      expect(() => extract(schema({ children: `children: { fields: { ops: ["create"]; max: number } }` }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields.max` could not be read.'),
+    it("a max that is not a literal number is unreadable", () => {
+      expect(() => extract(schema({ children: `children: { fields: { ops: ["create"]; max: number } }`, parentMcp: "" }))).toThrow(
+        refusal('Model "Interface": `children.fields.max` could not be read.'),
       )
     })
 
-    it("8 (N-T15): a parent that keeps drafts", () => {
-      expect(() => extract(schema({ parentOptions: "versions: true" }))).toThrow(
-        refusal('Model "Interface": `mcp.children` cannot be used on a model that keeps drafts: a draft holds no children. Use `versions: { drafts: false }` or drop `children`.'),
+    it("a parent that keeps drafts, with or without an mcp block", () => {
+      const message = refusal('Model "Interface": `children` cannot be used on a model that keeps drafts: a draft holds no children. Use `versions: { drafts: false }` or drop `children`.')
+      expect(() => extract(schema({ parentOptions: "versions: true" }))).toThrow(message)
+      expect(() => extract(schema({ parentOptions: "versions: true", parentMcp: "" }))).toThrow(message)
+    })
+
+    it("a child that keeps drafts, with or without an mcp block", () => {
+      const message = refusal('Model "Interface": `children.fields` writes "InterfaceField", which keeps drafts, and a draft cannot be written under a parent. Use `versions: { drafts: false }` on it or drop the relation from `children`.')
+      expect(() => extract(schema({ childOptions: "versions: true" }))).toThrow(message)
+      expect(() => extract(schema({ childOptions: "versions: true", parentMcp: "", childMcp: "" }))).toThrow(message)
+    })
+
+    it("mcp.children: true on a model that declares no children", () => {
+      expect(() => extract(schema({ children: "" }))).toThrow(
+        refusal('Model "Interface": `mcp.children` is true but the model declares no `children` for the tools to carry. Declare them in `children` or drop `mcp.children`.'),
       )
     })
 
-    it("8 (N-T15): a child that keeps drafts", () => {
-      expect(() => extract(schema({ childOptions: "versions: true" }))).toThrow(
-        refusal('Model "Interface": `mcp.children.fields` writes "InterfaceField", which keeps drafts, and a draft cannot be written under a parent. Use `versions: { drafts: false }` on it or drop the relation from `children`.'),
+    it("both forms on one model", () => {
+      expect(() => extract(schema({ mcpChildren: LEGACY_MCP_CHILDREN }))).toThrow(
+        refusal('Model "Interface": declares `children` and the object form of `mcp.children`. Keep the relations in `children` and set `mcp.children` to `true`.'),
       )
     })
+  })
 
-    it("8: history-only versions on either side are accepted", () => {
-      const ast = extract(schema({ parentOptions: "versions: { drafts: false }", childOptions: "versions: { drafts: false }" }))
-      expect(ast).not.toBeNull()
-    })
+  it("accepts history-only versions on either side", () => {
+    const ast = extract(schema({ parentOptions: "versions: { drafts: false }", childOptions: "versions: { drafts: false }" }))
+    expect(ast).not.toBeNull()
+  })
+})
+
+describe("the deprecated object form of mcp.children", () => {
+  const legacy = (pieces: Pieces = {}): string => schema({ children: "", mcpChildren: LEGACY_MCP_CHILDREN, ...pieces })
+
+  it("is read as children plus mcp.children: true", () => {
+    const platform = extract(legacy())?.models[0]?.annotations.platform
+    expect(platform?.children).toEqual({ fields: { ops: ["create", "update", "delete"], max: 50 } })
+    expect(platform?.mcp?.children).toBe(true)
+  })
+
+  it("warns, naming the model", () => {
+    expect(extract(legacy())?.warnings).toContain(
+      'Model "Interface": `mcp.children` as an object is deprecated and will be removed in the next release. ' +
+        "It was read as `children` on the model plus `mcp: { children: true }`. Move the object to `children` and set `mcp.children` to `true`.",
+    )
+  })
+
+  it("does not warn for the new form", () => {
+    expect((extract(schema())?.warnings ?? []).filter((line) => line.includes("deprecated"))).toEqual([])
+  })
+
+  it("is still checked: the same refusals, now naming `children`", () => {
+    const children = `children: { fields: { ops: ["create"]; max: 51 } }`
+    expect(() => extract(legacy({ mcpChildren: children }))).toThrow(refusal("`children.fields.max` must be a whole number from 1 to 50."))
+  })
+
+  it("a setting that cannot be read is still named under mcp", () => {
+    const children = `children: { fields: { ops: ["create"]; max: number } }`
+    expect(() => extract(legacy({ mcpChildren: children }))).toThrow(refusal('Model "Interface": `mcp.children.fields.max` could not be read.'))
   })
 })
 
@@ -203,33 +270,62 @@ describe("manifest children and drafts", () => {
     if (model === undefined) throw new Error("the manifest has no model")
     return model
   }
+  const summaryOf = (body: string) => manifestMaps(extract(body), config()).models["Interface"]
+
+  const FIELDS_CHILD = { field: "fields", kind: "hasMany", table: "interface_field", schema: "public", foreign_key: ["interface_id"], references: ["id"], ops: ["create", "update", "delete"], max: 50 }
 
   it("emits children as the spec shows, with the default max of 50 filled in", () => {
     const entry = modelOf(schema({ children: `children: { fields: { ops: ["create", "update", "delete"] } }` }))
-    expect(entry.children).toEqual([
-      { field: "fields", table: "interface_field", schema: "public", foreign_key: ["interface_id"], references: ["id"], ops: ["create", "update", "delete"], max: 50 },
-    ])
+    expect(entry.children).toEqual([FIELDS_CHILD])
   })
 
   it("emits the declared max, and the foreign key picked by via", () => {
-    const two = `interface: RelatedTo<Interface>\n  other: RelatedTo<Interface>`
-    const entry = modelOf(schema({ childKey: two, children: `children: { fields: { ops: ["create"]; max: 7; via: "other" } }` }))
+    const children = `children: { fields: { ops: ["create"]; max: 7; via: "other" } }`
+    const entry = modelOf(schema({ childKey: TWO_BACK_REFERENCES, children }))
     expect(entry.children).toEqual([
-      { field: "fields", table: "interface_field", schema: "public", foreign_key: ["other_id"], references: ["id"], ops: ["create"], max: 7 },
+      { field: "fields", kind: "hasMany", table: "interface_field", schema: "public", foreign_key: ["other_id"], references: ["id"], ops: ["create"], max: 7 },
     ])
   })
 
+  it("fills the mcp_app model only when mcp.children is true", () => {
+    expect("children" in modelOf(schema({ mcpChildren: "" }))).toBe(false)
+    expect(modelOf(schema()).children).toEqual([FIELDS_CHILD])
+  })
+
+  it("gives the same mcp_app JSON from the deprecated object form as the new form", () => {
+    const fromNew = modelOf(schema())
+    const fromOld = modelOf(schema({ children: "", mcpChildren: LEGACY_MCP_CHILDREN }))
+    expect(fromOld).toEqual(fromNew)
+  })
+
   it("leaves children out when the model declares none", () => {
-    const entry = modelOf(schema({ children: "" }))
+    const entry = modelOf(schema({ children: "", mcpChildren: "" }))
     expect("children" in entry).toBe(false)
   })
 
+  it("lists children in the models map for a model with no mcp block", () => {
+    const entry = summaryOf(schema({ parentMcp: "", childMcp: "" }))
+    expect(entry?.children).toEqual([FIELDS_CHILD])
+  })
+
+  it("lists children in the models map whether or not mcp opts in, and leaves them out when none are declared", () => {
+    expect(summaryOf(schema({ mcpChildren: "" }))?.children).toEqual([FIELDS_CHILD])
+    expect(summaryOf(schema())?.children).toEqual([FIELDS_CHILD])
+    const none = summaryOf(schema({ children: "", mcpChildren: "" }))
+    expect(none !== undefined && "children" in none).toBe(false)
+  })
+
+  it("lists children in the models map for the deprecated form too", () => {
+    expect(summaryOf(schema({ children: "", mcpChildren: LEGACY_MCP_CHILDREN }))?.children).toEqual([FIELDS_CHILD])
+  })
+
   it("says whether a model keeps drafts, apart from whether it has versions", () => {
-    const plain = modelOf(schema({ children: "" }))
+    const base = { children: "", mcpChildren: "" }
+    const plain = modelOf(schema(base))
     expect(plain).toMatchObject({ versions: false, drafts: false })
-    const history = modelOf(schema({ children: "", parentOptions: "versions: { drafts: false }" }))
+    const history = modelOf(schema({ ...base, parentOptions: "versions: { drafts: false }" }))
     expect(history).toMatchObject({ versions: true, drafts: false })
-    const drafts = modelOf(schema({ children: "", parentOptions: "versions: true" }))
+    const drafts = modelOf(schema({ ...base, parentOptions: "versions: true" }))
     expect(drafts).toMatchObject({ versions: true, drafts: true })
   })
 })

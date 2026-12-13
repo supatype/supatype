@@ -133,6 +133,8 @@ A model with `versions` keeps a history of each record. On a model with drafts, 
 - **Restore as draft** brings the version back as the current draft. Nothing goes live until it is published.
 - **Publish this version** restores it and publishes it in one step.
 
+A model that keeps versions without drafts lists each version by its label (or its number when it keeps no labels) with the summary of what changed. Select one to see what differs from the current version: the fields, and the child rows added, removed and changed. **Restore** puts the record and its child rows back as they were, as a new version, and is refused if the record changed since the history was opened.
+
 A model without `versions` says so, and keeps no history.
 
 <h2 id="preview">Live preview and preview links</h2>

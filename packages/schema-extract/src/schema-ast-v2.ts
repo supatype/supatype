@@ -112,7 +112,25 @@ export interface DbFieldAnnotations {
    * is what deleting the user does to the row. Absent, the engine adds no key.
    */
   authUserOnDelete?: AuthUserOnDelete
+  /**
+   * `Immutable<F>`, `CreatedBy`, or a relation with `inheritFrom`: the column never changes after
+   * the row is created. The engine refuses an update that changes it, for every caller.
+   */
+  immutable?: true
+  /**
+   * `CreatedBy` or `UpdatedBy`: the engine stamps `auth.uid()` on insert, and for `updatedBy` on
+   * every update, overwriting what was sent. With no signed-in user the sent value is kept.
+   */
+  stamp?: FieldStamp
+  /**
+   * A `RelatedTo` with `inheritFrom`: the name of another belongsTo field of the same model. On
+   * insert the link columns are copied from the row that field points at.
+   */
+  inheritFrom?: string
 }
+
+/** Which of `CreatedBy` and `UpdatedBy` a field is, as the AST spells it. */
+export type FieldStamp = "createdBy" | "updatedBy"
 
 export interface PlatformFieldAnnotations {
   editor?: string
@@ -222,11 +240,15 @@ export interface ModelMcpAst {
   confirmDelete?: false
   /** The unique field `<prefix>_bulk` upserts by. */
   upsertKey?: string
-  /** The `HasMany` relations written through this model's tools, keyed by the relation field. */
-  children?: Record<string, ModelMcpChildAst>
+  /**
+   * True when this model's tools carry the relations in the model's `children` (platform
+   * annotation). The deprecated object form of `mcp.children` is turned into `children` plus this
+   * before the AST is built, so nothing downstream sees it.
+   */
+  children?: true
 }
 
-/** One entry of `mcp.children`, as declared. */
+/** One entry of the model's `children`, as declared. */
 export interface ModelMcpChildAst {
   ops: ChildOperation[]
   max?: number
@@ -270,6 +292,8 @@ export interface ModelAstV2 {
       /** The `source` declaration, as written. Travels as the manifest's `sources` map. */
       source?: Record<string, unknown>
       erasure?: ModelErasureAst
+      /** The `HasMany` relations written together with the model, keyed by the relation field. */
+      children?: Record<string, ModelMcpChildAst>
     }
   }
 }
@@ -586,6 +610,7 @@ export function emitModel(
   mcp?: ModelMcpAst | undefined,
   source?: Record<string, unknown> | undefined,
   erasure?: ModelErasureAst | undefined,
+  children?: Record<string, ModelMcpChildAst> | undefined,
 ): ModelAstV2 {
   return {
     name,
@@ -622,6 +647,9 @@ export function emitModel(
         ...(source !== undefined && { source }),
         // Erasure columns travel the same way: the manifest's `erasure`.
         ...(erasure !== undefined && { erasure }),
+        // Children sit beside `mcp` and travel the same way: the manifest's `models` map, and the
+        // `mcp_app` map for a model whose `mcp.children` is true. The engine drops the key.
+        ...(children !== undefined && Object.keys(children).length > 0 && { children }),
       },
     },
   }

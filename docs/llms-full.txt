@@ -510,6 +510,7 @@ Every field is required (`NOT NULL`) unless you wrap it in `Optional<>`. Use `Op
 | `RichText`, `Blocks<T>`, `Slug<"title">` | content fields, see [below](https://www.supatype.com/docs/schema.html#content) |
 | `ImageAsset<Bucket>`, `FileAsset` | a file in a storage bucket |
 | `SupatypeAuthUserId` | the id of a sign-in user, see [below](https://www.supatype.com/docs/schema.html#owners) |
+| `CreatedBy`, `UpdatedBy` | the id of the user who created, or last wrote, the row. The database fills them, see [Write rules](https://www.supatype.com/docs/schema.html#write-rules) |
 
 Wrap a field to add more:
 
@@ -521,6 +522,7 @@ Wrap a field to add more:
 | `MinLength<T, n>`, `MaxLength<T, n>` | Bounds the length of text |
 | `MinItems<T, n>`, `MaxItems<T, n>` | Bounds how many items an array, JSON array or `Blocks` field holds |
 | `Between<T, min, max>` | Bounds a number or a date |
+| `Immutable<T>` | The column never changes after the row is created, for every caller. See [Write rules](https://www.supatype.com/docs/schema.html#write-rules) |
 | `Searchable<T>` | Adds the field to the search box in Studio's list |
 | `Localized<T>` | Stores one value per locale, such as `{ "en": "Hello", "de": "Hallo" }` |
 
@@ -561,7 +563,9 @@ A column cannot be both. Neither takes a `Default<>`. The generated client leave
 
 `onDelete` takes `"cascade"`, `"setNull"`, `"restrict"` or `"noAction"`. It defaults to `"restrict"`: deleting an author with posts is refused. `onUpdate` takes the same values and defaults to `"cascade"`.
 
-`HasMany<Model>` and `HasOne<Model>` are the other side of a `RelatedTo`. They add no column. They let the client and seeds reach the related rows.
+`HasMany<Model>` and `HasOne<Model>` are the other side of a `RelatedTo`. They add no column. They let the client and seeds reach the related rows. Name them in `children` on the model to write the rows together with their parent in one transaction, see [Children](https://www.supatype.com/docs/mcp.html#app-children).
+
+A detail row can share its parent's key: `id: PrimaryKey<RelatedTo<Entity>>` makes the link the row's own key, and the row is deleted with its parent. `inheritFrom` copies a link from the parent row, see [Write rules](https://www.supatype.com/docs/schema.html#write-rules).
 
 `ManyToMany<Model>` makes one junction table for the pair, whichever side declares it. It is named from both tables in alphabetical order, so posts and tags share `post_tag`. Pass `{ through: "name" }` to choose the name.
 
@@ -699,6 +703,65 @@ By default there is no foreign key to the user. Deleting a user leaves their row
 
 The push that adds the key refuses if existing rows name a user that does not exist. Its message says how many rows and how to remove them. It also refuses if the database has no `auth.users` table, which Supatype's auth server creates. Start the auth server against the database once, or remove `onDelete` so the field holds an id with no foreign key.
 
+### Write rules
+
+These are held by the database, so every writer gets them: REST, the nested route, MCP, Studio and plain SQL.
+
+| Write | The database |
+| --- | --- |
+| `Immutable<T>` | Refuses any update that changes the column, with error `42501` naming it. It holds for `service_role` too. Sending the same value back is not a change |
+| `CreatedBy` | An auth user id. Set to the signed-in user on insert, whatever the client sent, and immutable after |
+| `UpdatedBy` | An auth user id. Set to the signed-in user on insert and on every update, whatever the client sent |
+| `RelatedTo<T, { inheritFrom: "parent" }>` | On insert, copied from the row the relation `parent` points at, then immutable. A child cannot be sent into another tenant |
+| `id: PrimaryKey<RelatedTo<T>>` | The row's key is also its link to `T`, so a detail row shares its parent's id. It is deleted with the parent |
+
+With no signed-in user, such as a job running as `service_role`, `CreatedBy` and `UpdatedBy` keep the value sent, so a job can name who it acts for. Inserts may leave `CreatedBy`, `UpdatedBy` and an `inheritFrom` link out, and the generated types say so. A key that is a relation is still sent: the nested route sends the parent's key for you. Both take `onDelete` like `SupatypeAuthUserId`, and count as owner columns for `Owner<>`.
+
+`schema/write-rules.ts`:
+
+```ts
+import type {
+  CreatedBy, HasMany, HasOne, Immutable, LoggedIn, Model, PrimaryKey, RelatedTo, UpdatedBy, UUID,
+} from "@supatype/types"
+
+export type Organization = Model<{ id: UUID; name: string }, { access: { read: LoggedIn } }>
+
+export type Interface = Model<{
+  id: UUID
+  organization: Immutable<RelatedTo<Organization, { required: true }>>
+  name: string
+  created_by: CreatedBy
+  updated_by: UpdatedBy
+  detail: HasOne<InterfaceDetail>
+  fields: HasMany<InterfaceField>
+}, {
+  access: { read: LoggedIn; create: LoggedIn; update: LoggedIn }
+  versions: { drafts: false; include: ["detail", "fields"]; labels: "semver" }
+  children: {
+    detail: { ops: ["create", "update"] }
+    fields: { ops: ["create", "update", "delete"] }
+  }
+}>
+
+export type InterfaceDetail = Model<{
+  id: PrimaryKey<RelatedTo<Interface>>
+  notes: string
+}, {
+  access: { read: LoggedIn; create: LoggedIn; update: LoggedIn }
+}>
+
+export type InterfaceField = Model<{
+  id: UUID
+  interface: RelatedTo<Interface, { required: true; onDelete: "cascade" }>
+  organization: RelatedTo<Organization, { required: true; inheritFrom: "interface" }>
+  label: string
+}, {
+  access: { read: LoggedIn; create: LoggedIn; update: LoggedIn; delete: LoggedIn }
+}>
+```
+
+`inheritFrom` names another `RelatedTo` of the same model, and the model that relation points at must have a `RelatedTo` of the same name to the same target, marked `Immutable`. Otherwise a parent moved later would leave the rows that copied it behind. `Immutable` goes on the column or on the `RelatedTo` that holds the link, never on a `HasMany`, `HasOne` or `ManyToMany` field or on a generated column. A key that is also a relation needs a target with a one-field key. The link is read as the person writing, so a link to a row that does not exist, or that the writer cannot read, is refused with SQLSTATE `42501` and the code `parent_not_visible` (naming the link column), not with a foreign key error. A save of a versioned record the writer cannot read is refused `record_not_visible`. Test for these, and for `immutable_column` and `inherit_mismatch`, with `isWriteRuleRefusal(error)` in the client.
+
 ### Drafts and versions
 
 `versions: { drafts: true }` keeps drafts and a history of each record. `versions: true` is short for the same. `keep` sets how many versions to keep (default 20).
@@ -710,6 +773,14 @@ Publishing copies a draft into the live table. It also sets `published_at` if it
 A direct API update of the live row is refused with error `42501`. Save a draft with the client's `update`, then publish, or pass `{ publish: true }` to do both. See [Client](https://www.supatype.com/docs/client.html#drafts).
 
 `versions: { drafts: false }` keeps history only. Writes go straight to the live row.
+
+With `drafts: false` a version can hold more than the record. `include` names `HasMany` and `HasOne` fields of the model, and each version holds the record and those rows. The database records one version per record per transaction, at commit, whichever way the rows were written, so a save that edits a record and three of its child rows is one version. Restoring puts the record and the included rows back, as the caller. A child with `access.fields` read rules cannot be included, for the same reason a versioned model cannot have them.
+
+Anyone who can read a record can read its versions, so each included row must have exactly the record's readers. The child's `read` rule must be the record's own. When that rule checks a column of the row, such as `MemberOf<"organization_id">`, the child must copy that column from the record with `inheritFrom`, and the record's column must be `Immutable`. Otherwise one child row could have other readers than its record, and `supatype push` refuses.
+
+`labels: "semver"` gives each version a `major`, `minor` and `patch` number. The first is `1.0.0`. A write says how to bump with the `Supatype-Version-Bump` header (`major`, `minor` or `patch`, default `patch`) and may send a note in `Supatype-Change-Summary`, as base64 of its UTF-8 text (the client does this for you). The nested route takes `version_bump` and `change_summary` in its body.
+
+To refuse a save made from a stale read, send the version you read in `Supatype-Expected-Version` (`1.0.1` on a labelled model, the version number on another), or `expected_version` in a nested body. If the record has moved on, nothing is written and the answer is `409` with code `version_conflict` and the current version. A change to child rows alone counts.
 
 The `read` rule does not decide who sees a draft. The record's creator sees it. So do the Studio roles in `publishing.draft_visibility` in `supatype.config.ts` (default admin, developer and editor), and anyone with a signed preview link.
 
@@ -777,6 +848,9 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 | A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs | Answer yes in a terminal, or pass `--yes` |
 | Policies, grants, labels or row level security were changed outside Supatype | `--overwrite-drift` puts Supatype's back. To keep the hand edits, run `supatype doctor --rebaseline --accept-access-drift` |
 | A versioned model has field rules | Remove one of the two |
+| `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), a child whose rule checks a column not copied by `inheritFrom` from an `Immutable` one on the model, or the model keeps drafts. `labels` with drafts | Fix the named model and relation, give both models the same `read` rule, copy the column with `inheritFrom`, or use `drafts: false` |
+| `inheritFrom` names a field that is not a `RelatedTo` of the model, the parent has no relation of that name to the same model, or that relation is not `Immutable` | Name the relation that points at the parent, and add the relation to the parent as `Immutable` |
+| `Immutable` is on a `HasMany`, `HasOne`, `ManyToMany` or generated field | Put it on the column, or the `RelatedTo` that holds the link |
 | An `onDelete` key would point at missing users | Delete or fix those rows |
 | An `onDelete` key needs `auth.users` and the database has none | Start the auth server against the database once, or remove `onDelete` |
 | The schema has identity or generated columns and the engine is older than 0.7.0 | Run `supatype update` |
@@ -1068,6 +1142,59 @@ const { data } = await supatype.from("player").increment({ points: 5 }).eq("id",
 A `RichText` field takes a plain string on write.
 
 Some owner columns can be left out. A `SupatypeAuthUserId` field that the `create` rule names in `Owner<>`, and that has no default of its own, defaults to the caller. A relation's key, such as `author_id`, is not filled in, so send it.
+
+#### Write a row and its child rows
+
+`nested` writes one row and its child rows in one request and one transaction, as the signed-in user, with every row under its own model's rules. Either all of it is written or none. The relations are the ones the model lists in `children` in the schema, and each child row is typed from the generated `SupatypeChildren` as the child's own row without the link back to the parent, which the server fills. A has-many takes `create`, `update` and `delete` lists, limited to the `ops` the schema allows. A has-one takes one row to create or to update. It needs a signed-in user: a request with only the anon or service key is refused.
+
+`typescript`:
+
+```ts
+const { data, error } = await supatype.nested("interface").create({
+  record: { name: "Order" },
+  children: { fields: { create: [{ name: "id", type: "uuid" }] } },
+})
+
+await supatype.nested("interface").update({ id }, {
+  record: { name: "Renamed" },
+  children: { fields: { update: [{ id: fieldId, name: "a" }], delete: [{ id: oldFieldId }] } },
+  version: { bump: "minor", summary: "Renamed, one field dropped", expected: "1.0.1" },
+})
+```
+
+An update names the row by its key. Leave out `record` when only children changed. `data.record` is the written row, or `null` when no parent field changed, and `data.children` lists what each relation created, updated and deleted. A refusal names the row it is about: `error.row` reads as `{ relation, op, index }` and `error.field` names the column a validator or write rule refused.
+
+#### Say how a write is versioned
+
+A model that labels its versions, or keeps its child rows in each version, takes three settings with a write: how to bump the label (`"major"`, `"minor"` or `"patch"`, a patch when left out), a line saying what changed, and the version the caller read. On `nested` they are the `version` option. On a plain insert or update they are `.version()`, which sends the `Supatype-Version-Bump`, `Supatype-Change-Summary` and `Supatype-Expected-Version` headers:
+
+`typescript`:
+
+```ts
+await supatype.from("interface").update({ name }).eq("id", id)
+  .version({ bump: "minor", summary: "Renamed", expected: "1.0.1" })
+```
+
+A write whose `expected` version is no longer the record's is refused and writes nothing. Test for it with `isVersionConflict(error)`: the error is a `VersionConflictError` with `expected` and `current`, from a plain write, from `rpc` and from `nested` alike. A `nested` answer keeps `bigInt` and `decimal` columns exact in the record and in each relation's rows, as a read does, once `supatype push` has generated the client. The summary may be any text up to 2000 characters, line breaks and non-Latin characters included: on a plain write the client sends it in the header as base64 of its UTF-8 bytes, and the database decodes it. A model that keeps no versions refuses all three settings with `not_versioned`.
+
+A write that breaks a write rule of the model is refused with SQLSTATE `42501` and one of four codes: `immutable_column` and `inherit_mismatch` (`error.field` names the column), `parent_not_visible` (`error.field` names the link to a record that does not exist or cannot be read) and `record_not_visible` (the record itself does not exist or cannot be read). `isWriteRuleRefusal(error)` is true for all four, from a plain write, `rpc`, `nested` and a restore alike. An ordinary permission refusal, which has the same SQLSTATE, is not one. AutoForm says each in plain words beside the field.
+
+#### Read and restore a record's history
+
+`supatype.versions(table)` reads the history of a versioned model through its generated version functions, as the signed-in user. On a model with `drafts: false`, anyone who can read the record can read its versions, when every column its `read` rule checks is its key or `Immutable`. If an edit could hand the record to new readers, only whoever made a version, and Studio, can read it. Restoring is a save, so it needs the record's `update` rule. A version is named by its number or, on a model that labels its versions, its label.
+
+`typescript`:
+
+```ts
+const versions = supatype.versions("interface")
+const { data: history } = await versions.list(id)              // newest first: version, label, status, change_summary, created_at, created_by
+const { data: now } = await versions.current(id)              // { version, label }, or null
+const { data: old } = await versions.get(id, "1.0.0")         // the record's row and each included relation's rows
+const { data: diff } = await versions.diff(id, "1.0.0", "1.0.2") // fields and child rows added, removed and changed
+await versions.restore(id, "1.0.0", { expected: "1.0.2" })
+```
+
+`restore` puts the record and each included relation's rows back as they were, as a new version. A stale `expected` is a `VersionConflictError`. A version that does not exist or cannot be read is error code `02000`, and a malformed one `22023`. A model that keeps drafts restores through its draft, then publishes, and `restore` refuses it. `get` and `diff` keep `bigInt` and `decimal` columns exact in the record, in each relation's rows and in the values a field had in each version, as a read does, once `supatype push` has generated the client.
 
 ### Drafts and publishing
 
@@ -2068,6 +2195,16 @@ Every input hands the field's label to the `Input`, `Textarea` or `Select` part 
 - `save()` sends the latest values, so `form.setValue("title", "Hi")` followed at once by `form.save()` sends "Hi".
 - Before sending, the form checks the bounds each field declares (lengths, item counts, minimum and maximum) and input an input could not read. Required fields and rules that span fields are left to the server.
 
+#### Child rows
+
+A relation the model lists in `children` in the schema is edited in the form, and saved with the record in one request through `supatype.nested`. A has-many draws as an inline table: a column for each of the child's fields except its link back to the record, an add button, a remove button on each row, and the relation's cap shown beside the add button. A has-one draws as a small form for its one row. Each cell is the input its field would have on its own form, and each row is checked with the same bounds, with what is wrong shown on the row. Only the rows that changed are sent: new rows to create, changed rows with their key and changed columns, and the keys of removed rows. A form with no child change saves as before. If the server refuses one row, the message shows on that row and nothing is written.
+
+A has-many the model does not list in `children` stays a read only list. The add and remove buttons follow the `ops` the schema allows, and a record with a composite key also stays read only. A child with more than one link back to the record is editable when the schema names the link with `via` in `children`; without it the relation stays read only.
+
+#### Versioned saves
+
+For a model that labels its versions, `<AutoForm versionFields />` draws two more fields above the submit button: how big the change is (patch, minor or major) and a line saying what changed, both sent with the save and cleared after it. In a layout of your own, draw `<AutoVersionFields />`. The form reads the version of the record it edits before it reads the record, and again before it reads it after each save, so a change made in between makes the save refuse rather than overwrite it. A save of a versioned model is refused when the record has moved on since: the form says so and keeps what was typed. Pass `expectedVersion`, such as `"1.0.1"`, to name the version yourself instead, which a form given its row as `record` needs, since that row was read before the form was. A field the model marks `Immutable` is typed when a record is made and read only once it exists.
+
 #### Getting the saved row back
 
 Set `returnRecord` on `AutoForm` or `useRecordForm` and the write asks the server for the row it stored. `save()` resolves with it, and `onSuccess` receives it as `record`, by column. A new record then becomes the record being edited, using the key that came back, instead of resetting to its defaults. It is off by default because asking for the row back needs the right to read the row as well as to add it: for a person who may add rows but not read them, a save with `returnRecord` on is refused. What was typed while the save was in flight is kept and carries over to the saved record. To make another new record afterwards, mount the form again with a new React `key`, for example `<AutoForm key={n} model="post" returnRecord />` and raise `n`. A `save()` called before the form has drawn the result of the last one gets that save back and writes nothing more. An existing record with nothing changed sends nothing, so its `record` is null; with `returnRecord` on a row you passed as `record`, the form shows the values the server stored. The row that comes back carries no list of withheld columns, so a new record that moves to editing treats a null in a column a field rule may hide as empty.
@@ -2295,7 +2432,7 @@ One limit: the server names the same masked columns to every caller. A person wh
 
 ### Left out of this release
 
-- Nested forms for linked records. A linked record is chosen with a picker and shown by its key.
+- Nested forms for linked records. A linked record is chosen with a picker and shown by its key. Child rows the model lists in `children` are the exception: see Child rows.
 - Localised fields.
 - Draft and published states. The published row is read and written as it is.
 - Locking fields a person can see but not change, before they save. The server refuses the write.
@@ -4616,6 +4753,8 @@ A model with `versions` keeps a history of each record. On a model with drafts, 
 - **Restore as draft** brings the version back as the current draft. Nothing goes live until it is published.
 - **Publish this version** restores it and publishes it in one step.
 
+A model that keeps versions without drafts lists each version by its label (or its number when it keeps no labels) with the summary of what changed. Select one to see what differs from the current version: the fields, and the child rows added, removed and changed. **Restore** puts the record and its child rows back as they were, as a new version, and is refused if the record changed since the history was opened.
+
 A model without `versions` says so, and keeps no history.
 
 ### Live preview and preview links
@@ -5304,7 +5443,9 @@ In Studio, the bulk tool is switched off with the model's `create` operation.
 
 #### Children
 
-To let an agent write a record and its child records in one call, name the relation in `children`. It is keyed by a `HasMany` field of the model, and lists what the model's tools may do to those children: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
+To write a record and its child records in one call, name the relation in `children` on the model, beside `access`. It is keyed by a `HasMany` or `HasOne` field of the model, and lists what may be done to those children with the parent: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). A `HasOne` entry is one detail row: it takes `create` and `update` only and no `max`, and it goes with its parent. Give the detail row the parent's key, `id: PrimaryKey<RelatedTo<Parent>>`, to address it by the parent. The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
+
+Agents get only what you hand them. A relation in `children` reaches this model's tools only when you also set `mcp.children` to `true`. The tools carry `HasMany` relations only, so a model with a `HasOne` child cannot set `mcp.children`.
 
 `schema/index.ts`:
 
@@ -5318,12 +5459,13 @@ export type Interface = Model<{
   fields: HasMany<InterfaceField>
 }, {
   access: { read: Owner<"owner_id">; create: Owner<"owner_id">; update: Owner<"owner_id"> }
+  children: {
+    fields: { ops: ["create", "update", "delete"], max: 50 }
+  }
   mcp: {
     description: "A data interface the user designs"
     expose: ["read", "create", "update"]
-    children: {
-      fields: { ops: ["create", "update", "delete"], max: 50 }
-    }
+    children: true
   }
 }>
 
@@ -5341,13 +5483,18 @@ export type InterfaceField = Model<{
 
 A push refuses a declaration that cannot work, and says which model and relation to fix:
 
-- the key is not a `HasMany` field of the model;
+- the key is not a `HasMany` or `HasOne` field of the model;
+- a `HasOne` entry lists `delete` or sets `max`, or `mcp.children` is `true` beside one;
 - the child has no `RelatedTo` back to the model, or has more than one and no `via`;
-- the child has no `mcp` block, or does not expose every operation you list;
-- `update` or `delete` is listed and the model does not expose `update`, or the model exposes neither `create` nor `update`;
+- `mcp.children` is `true` and the child has no `mcp` block, or does not expose every operation you list;
+- `mcp.children` is `true` and `update` or `delete` is listed but the model does not expose `update`, or the model exposes neither `create` nor `update`;
+- `mcp.children` is `true` and the model declares no `children`;
 - the child declares `children` itself (one level only);
 - `max` is not a whole number from 1 to 50;
-- the model or the child keeps drafts. Use `versions: { drafts: false }` or leave it out.
+- the model or the child keeps drafts. Use `versions: { drafts: false }` or leave it out;
+- the model writes both `children` and the old object form of `mcp.children`.
+
+Writing the relations as an object inside `mcp.children` still works for one more release. Push warns, naming the model, and reads it as `children` on the model plus `mcp.children: true`. Move the object up to `children` and set `mcp.children` to `true`.
 
 The model's tools then take the relation as an argument named after the field. `interface_create` takes a list of new children, `fields: [{ "label": "Email" }]`. `interface_update` takes an object with any of three lists: `create` for new children, `update` for children to change, named by their key, and `delete` for children to remove, named by their key alone. The parent and all of its children are written in one transaction as the signed-in user, so if any record is refused by its access rules, hooks or validators, nothing is written. A child named by `update` or `delete` must belong to that parent. When the call deletes children of a model that asks before deleting, the person is asked once for the whole call. The answer lists what became of each relation's children: `created`, `updated` and `deleted`.
 

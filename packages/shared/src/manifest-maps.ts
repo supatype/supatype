@@ -72,7 +72,17 @@ export interface ManifestModelEntry {
   /** True when the model keeps drafts; left out otherwise. */
   drafts?: boolean
   versions?: boolean
+  /** `"semver"` when the model labels each version with major, minor and patch; left out otherwise. */
+  versions_labels?: VersionLabels
+  /**
+   * The relations whose rows are part of each version of a record (`versions.include`), by relation
+   * field name; left out when none. The server reads it to route a version's bump, summary and
+   * expected version, and Studio to show what a version holds.
+   */
+  versions_include?: string[]
   fields?: ManifestModelField[]
+  /** The relations that may be written with a record of this model (`children`), left out when none. */
+  children?: ManifestChild[]
 }
 
 /**
@@ -105,10 +115,23 @@ export type ChildOperation = (typeof CHILD_OPERATIONS)[number]
 /** Most children of one relation in one call: the default and the ceiling. */
 export const MAX_CHILDREN = 50
 
-/** One relation an agent can write through the parent's tools (`mcp.children`). */
-export interface ManifestMcpChild {
-  /** The parent's `HasMany` field the relation is declared on. */
+/** How versions are labelled: `"semver"` gives each one a major, minor and patch number. */
+export type VersionLabels = "semver"
+
+/** A child relation is a list of rows (`hasMany`) or one detail row (`hasOne`). */
+export const CHILD_KINDS = ["hasMany", "hasOne"] as const
+export type ChildKind = (typeof CHILD_KINDS)[number]
+
+/** One relation written together with its parent (`children` on the model; the MCP tools carry it when `mcp.children` is true). */
+export interface ManifestChild {
+  /** The parent's `HasMany` or `HasOne` field the relation is declared on. */
   field: string
+  /**
+   * `hasMany` or `hasOne`. A manifest written before has-one children carries no `kind`, and every
+   * child in it is a `hasMany`: read it through {@link childKind}. A `hasOne` has `max` 1 and no
+   * `delete` op.
+   */
+  kind?: ChildKind
   /** The child's table and schema. */
   table: string
   schema: string
@@ -119,6 +142,14 @@ export interface ManifestMcpChild {
   ops: ChildOperation[]
   /** Most children of this relation in one call. */
   max: number
+}
+
+/** The name this shape had when only the MCP tools could write children. */
+export type ManifestMcpChild = ManifestChild
+
+/** The kind of a child; one with no `kind` comes from a manifest that only knew lists, so it is a `hasMany`. */
+export function childKind(child: Pick<ManifestChild, "kind">): ChildKind {
+  return child.kind ?? "hasMany"
 }
 
 /** One model the app MCP exposes. */
@@ -138,7 +169,7 @@ export interface ManifestMcpModel {
   /** The field `<tool_prefix>_bulk` upserts by. Absent unless the model sets `mcp.upsertKey`. */
   upsert_key?: string
   /** The relations written through this model's tools. Absent unless the model sets `mcp.children`. */
-  children?: ManifestMcpChild[]
+  children?: ManifestChild[]
 }
 
 /**
@@ -285,13 +316,28 @@ export const isTableMap = isRecordOf(
   }),
 )
 
+/** One relation written with its parent, as the manifest lists it. */
+export const isChild = isShape({
+  field: isString,
+  kind: optional(isOneOf(CHILD_KINDS)),
+  table: isString,
+  schema: isString,
+  foreign_key: isArrayOf(isString),
+  references: isArrayOf(isString),
+  ops: isArrayOf(isOneOf(CHILD_OPERATIONS)),
+  max: isNumber,
+})
+
+/** The name this guard had when only the MCP tools could write children. */
+export const isMcpChild = isChild
+
 const isModelField = isShape({ name: isString, type: isString, required: optional(isBoolean) })
 
 /** A model's key: one column's name, or every column of a composite key, in declared order. */
 const isModelKey: Guard<string | string[]> = (value): value is string | string[] =>
   isString(value) || (Array.isArray(value) && value.length > 0 && value.every(isString))
 
-/** A model map: each entry's label, table, key, drafts and versions flags and fields, each of its type. */
+/** A model map: each entry's label, table, key, drafts and versions flags, fields and children, each of its type. */
 export const isModelMap = isRecordOf(
   isShape({
     label: optional(isString),
@@ -299,7 +345,10 @@ export const isModelMap = isRecordOf(
     primaryKey: optional(isModelKey),
     drafts: optional(isBoolean),
     versions: optional(isBoolean),
+    versions_labels: optional(isOneOf(["semver"])),
+    versions_include: optional(isArrayOf(isString)),
     fields: optional(isArrayOf(isModelField)),
+    children: optional(isArrayOf(isChild)),
   }),
 )
 
@@ -315,16 +364,6 @@ export const isMcpField = isShape({
   description: nullable(isString),
 })
 
-export const isMcpChild = isShape({
-  field: isString,
-  table: isString,
-  schema: isString,
-  foreign_key: isArrayOf(isString),
-  references: isArrayOf(isString),
-  ops: isArrayOf(isOneOf(CHILD_OPERATIONS)),
-  max: isNumber,
-})
-
 const isMcpModel = isShape({
   model: isString,
   schema: isString,
@@ -338,7 +377,7 @@ const isMcpModel = isShape({
   versions: isBoolean,
   drafts: optional(isBoolean),
   upsert_key: optional(isString),
-  children: optional(isArrayOf(isMcpChild)),
+  children: optional(isArrayOf(isChild)),
 })
 
 const isMcpToolAccess: Guard<ManifestMcpToolAccess> = (value): value is ManifestMcpToolAccess => {

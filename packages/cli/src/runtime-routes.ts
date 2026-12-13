@@ -116,6 +116,13 @@ function runtimeRouteSpecUnified(opts: RuntimeRouteOptions): RuntimeRoute[] {
       stripPath: false,
     },
     {
+      name: "nested-v1",
+      serviceName: "supatype-server-nested",
+      serviceUrl: SERVER_GATEWAY,
+      paths: ["/nested/v1/"],
+      stripPath: false,
+    },
+    {
       name: "auth-v1",
       serviceName: "supatype-server-auth",
       serviceUrl: SERVER_GATEWAY,
@@ -241,6 +248,13 @@ function runtimeRouteSpecSplit(opts: RuntimeRouteOptions): RuntimeRoute[] {
       serviceUrl: "http://postgrest:3000",
       paths: ["/rest/v1/"],
       stripPath: true,
+    },
+    {
+      name: "nested-v1",
+      serviceName: "nested-v1",
+      serviceUrl: "http://server:9999",
+      paths: ["/nested/v1/"],
+      stripPath: false,
     },
     {
       name: "auth-v1",

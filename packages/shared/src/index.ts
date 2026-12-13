@@ -64,8 +64,11 @@ export {
   isHookDeployAnswer,
   type HookDeployAnswer,
   FLATTENED_ADAPTER_IMPORT,
+  CHILD_KINDS,
   CHILD_OPERATIONS,
+  childKind,
   MAX_CHILDREN,
+  isChild,
   isMcpChild,
   isMcpField,
   applyManifestMaps,
@@ -82,13 +85,16 @@ export {
   unflattenHookSource,
   type CacheMap,
   type CheckedDeployMaps,
+  type ChildKind,
   type ChildOperation,
   type DeployMapBodyKey,
+  type VersionLabels,
   type HookDeployBody,
   type HookMap,
   type ManifestCacheEntry,
   type ManifestHookEntry,
   type ManifestMcpApp,
+  type ManifestChild,
   type ManifestMcpChild,
   type ManifestMcpField,
   type ManifestMcpLimits,
@@ -121,4 +127,5 @@ export {
   toSnakeCase,
 } from "./model-columns.js"
 export { manifestModels } from "./model-summary.js"
+export { backReferences, childEntries, childKindOf, childrenOf, readChild, type ChildDeclaration } from "./model-children.js"
 export { DEFAULT_VERSIONS_KEPT, keepsDrafts, resolveVersionsOptions, type VersionsOptions } from "./versions-options.js"

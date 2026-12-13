@@ -71,6 +71,22 @@ describe("generateProjectClient", () => {
     expect(out).toContain('"equityPct": "numeric"')
   })
 
+  it("registers the table each child relation reads its rows from, so a nested answer's exact columns stay exact", () => {
+    const link = { kind: "relation", cardinality: "belongsTo", target: "Interface", required: true, annotations: { db: { foreignKey: "interface_id" } } }
+    const withChildren = {
+      models: [
+        {
+          name: "Interface",
+          annotations: { db: { tableName: "interface" }, platform: { children: { fields: { ops: ["create"] } } } },
+          fields: { id: { kind: "uuid", required: true, primaryKey: true }, fields: { kind: "relation", cardinality: "hasMany", target: "InterfaceField" } },
+        },
+        { name: "InterfaceField", annotations: { db: { tableName: "interface_field" } }, fields: { id: { kind: "uuid", required: true, primaryKey: true }, interface: link } },
+      ],
+    }
+    expect(generateProjectClient(withChildren)).toContain('"children": {\n    "interface": {\n      "fields": "interface_field"')
+    expect(generateProjectClient(ast)).not.toContain('"children"')
+  })
+
   it("leaves ordinary columns out of the registration", () => {
     // Listing a column that survives a parse would invite the client to convert one that was
     // already correct.

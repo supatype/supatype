@@ -456,7 +456,9 @@ In Studio, the bulk tool is switched off with the model's `create` operation.
 
 <h3 id="app-children">Children</h3>
 
-To let an agent write a record and its child records in one call, name the relation in `children`. It is keyed by a `HasMany` field of the model, and lists what the model's tools may do to those children: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
+To write a record and its child records in one call, name the relation in `children` on the model, beside `access`. It is keyed by a `HasMany` or `HasOne` field of the model, and lists what may be done to those children with the parent: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). A `HasOne` entry is one detail row: it takes `create` and `update` only and no `max`, and it goes with its parent. Give the detail row the parent's key, `id: PrimaryKey<RelatedTo<Parent>>`, to address it by the parent. The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
+
+Agents get only what you hand them. A relation in `children` reaches this model's tools only when you also set `mcp.children` to `true`. The tools carry `HasMany` relations only, so a model with a `HasOne` child cannot set `mcp.children`.
 
 ```ts title="schema/index.ts"
 import type { HasMany, Model, Owner, RelatedTo, SupatypeAuthUserId, UUID } from "@supatype/types"
@@ -468,12 +470,13 @@ export type Interface = Model<{
   fields: HasMany<InterfaceField>
 }, {
   access: { read: Owner<"owner_id">; create: Owner<"owner_id">; update: Owner<"owner_id"> }
+  children: {
+    fields: { ops: ["create", "update", "delete"], max: 50 }
+  }
   mcp: {
     description: "A data interface the user designs"
     expose: ["read", "create", "update"]
-    children: {
-      fields: { ops: ["create", "update", "delete"], max: 50 }
-    }
+    children: true
   }
 }>
 
@@ -491,13 +494,18 @@ export type InterfaceField = Model<{
 
 A push refuses a declaration that cannot work, and says which model and relation to fix:
 
-- the key is not a `HasMany` field of the model;
+- the key is not a `HasMany` or `HasOne` field of the model;
+- a `HasOne` entry lists `delete` or sets `max`, or `mcp.children` is `true` beside one;
 - the child has no `RelatedTo` back to the model, or has more than one and no `via`;
-- the child has no `mcp` block, or does not expose every operation you list;
-- `update` or `delete` is listed and the model does not expose `update`, or the model exposes neither `create` nor `update`;
+- `mcp.children` is `true` and the child has no `mcp` block, or does not expose every operation you list;
+- `mcp.children` is `true` and `update` or `delete` is listed but the model does not expose `update`, or the model exposes neither `create` nor `update`;
+- `mcp.children` is `true` and the model declares no `children`;
 - the child declares `children` itself (one level only);
 - `max` is not a whole number from 1 to 50;
-- the model or the child keeps drafts. Use `versions: { drafts: false }` or leave it out.
+- the model or the child keeps drafts. Use `versions: { drafts: false }` or leave it out;
+- the model writes both `children` and the old object form of `mcp.children`.
+
+Writing the relations as an object inside `mcp.children` still works for one more release. Push warns, naming the model, and reads it as `children` on the model plus `mcp.children: true`. Move the object up to `children` and set `mcp.children` to `true`.
 
 The model's tools then take the relation as an argument named after the field. `interface_create` takes a list of new children, `fields: [{ "label": "Email" }]`. `interface_update` takes an object with any of three lists: `create` for new children, `update` for children to change, named by their key, and `delete` for children to remove, named by their key alone. The parent and all of its children are written in one transaction as the signed-in user, so if any record is refused by its access rules, hooks or validators, nothing is written. A child named by `update` or `delete` must belong to that parent. When the call deletes children of a model that asks before deleting, the person is asked once for the whole call. The answer lists what became of each relation's children: `created`, `updated` and `deleted`.
 

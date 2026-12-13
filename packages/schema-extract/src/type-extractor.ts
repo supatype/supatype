@@ -7,10 +7,12 @@ import type { AuthUserOnDelete, ModelMeta } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
 import { resolveRelationColumns } from "./relation-columns.js"
 import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
-import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelMcp } from "./model-mcp.js"
-import { assertMcpChildrenAreServable } from "./model-mcp-children.js"
+import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelChildren, type ParsedModelMcp } from "./model-mcp.js"
+import { assertChildrenAreServable, resolveModelChildren } from "./model-mcp-children.js"
 import { assertSourceShape } from "./model-source.js"
 import { assertErasureIsServable, ERASURE_KEYS, type ParsedModelErasure } from "./model-erasure.js"
+import { assertVersionIncludesAreServable } from "./model-versions-include.js"
+import { assertWriteRulesAreServable } from "./write-rules.js"
 import {
   buildMcpTools,
   generatedToolNames,
@@ -45,6 +47,7 @@ import {
   type IdentityAst,
   type ModelErasureAst,
   type ModelMcpAst,
+  type ModelMcpChildAst,
   type ParsedField,
 } from "./schema-ast-v2.js"
 import {
@@ -211,6 +214,7 @@ export function extractSchemaAstFromSources(
         mcp,
         source,
         erasure,
+        children,
       } =
         parseModelMeta(
         metaArg,
@@ -219,6 +223,7 @@ export function extractSchemaAstFromSources(
         fieldsArg,
         fields,
         resolveCtx,
+        warnings,
       )
 
       models.push(
@@ -237,6 +242,7 @@ export function extractSchemaAstFromSources(
           mcp,
           source,
           erasure,
+          children,
         ),
       )
     }
@@ -248,7 +254,9 @@ export function extractSchemaAstFromSources(
   const channels = extractChannels(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
   assertToolPrefixesAreUnique({ models })
-  assertMcpChildrenAreServable({ models })
+  assertWriteRulesAreServable({ models })
+  assertChildrenAreServable({ models })
+  assertVersionIncludesAreServable({ models })
   const mcpTools = buildMcpTools(
     sourceFiles.flatMap((sourceFile) => collectMcpTools(sourceFile, resolveCtx)),
     { projectRoot: context.projectRoot, taken: generatedToolNames({ models }), ...(context.readFile !== undefined && { readFile: context.readFile }) },
@@ -696,6 +704,8 @@ function parseFieldType(
     localized: false,
     notLocalized: false,
     searchable: false,
+    /** `Immutable<>`: the column never changes after the row is created. */
+    immutable: false,
     bounds: {} as DeclaredBounds,
     /** `Identity<>` / `AutoIncrement<>`: the mode, and whether the integer came as `number` or `bigint`. */
     identity: undefined as IdentityAst | undefined,
@@ -792,6 +802,10 @@ function parseFieldType(
         flags.editorReadOnly = true
         current = current.typeArguments?.[0] ?? current
         continue
+      case "Immutable":
+        flags.immutable = true
+        current = current.typeArguments?.[0] ?? current
+        continue
       case "Computed":
         flags.editorReadOnly = true
         flags.serverGenerated = true
@@ -841,27 +855,13 @@ function parseFieldType(
         flags.relationCardinality = "one"
         flags.relationTarget = relationTargetFromTypeArg(current.typeArguments?.[0], sourceFile)
         const relOpts = parseRelationOptions(current.typeArguments?.[1], sourceFile)
-        // `target` must match `ModelAst.name` to satisfy validator resolution.
-        // FK column follows the field name (two relations to the same model need distinct columns).
-        return emitField({
-          kind: "relation",
-          kernel: {
-            cardinality: "belongsTo",
-            target: flags.relationTarget!,
-            ...relationOptionsKernel(relOpts),
-          },
-          db: {
-            foreignKey: relationForeignKeyFromField(fieldName),
-            ...(relOpts.columns !== undefined && { foreignKeys: relOpts.columns }),
-          },
-          platform: flags.editorReadOnly ? { readOnly: true } : {},
-        })
+        return belongsToField(fieldName, flags.relationTarget, relOpts, flags)
       }
       case "HasOne": {
         flags.relationCardinality = "one"
         flags.relationTarget = relationTargetFromTypeArg(current.typeArguments?.[0], sourceFile)
         const relOpts = parseRelationOptions(current.typeArguments?.[1], sourceFile)
-        refuseColumns(relOpts, context.modelName, fieldName)
+        refuseOwnerOnly(relOpts, flags.immutable, context.modelName, fieldName, "HasOne")
         return emitField({
           kind: "relation",
           kernel: {
@@ -877,7 +877,7 @@ function parseFieldType(
         flags.relationCardinality = "many"
         flags.relationTarget = relationTargetFromTypeArg(current.typeArguments?.[0], sourceFile)
         const relOpts = parseRelationOptions(current.typeArguments?.[1], sourceFile)
-        refuseColumns(relOpts, context.modelName, fieldName)
+        refuseOwnerOnly(relOpts, flags.immutable, context.modelName, fieldName, "HasMany")
         return emitField({
           kind: "relation",
           kernel: {
@@ -893,7 +893,7 @@ function parseFieldType(
         flags.relationCardinality = "many"
         flags.relationTarget = relationTargetFromTypeArg(current.typeArguments?.[0], sourceFile)
         const relOpts = parseRelationOptions(current.typeArguments?.[1], sourceFile)
-        refuseColumns(relOpts, context.modelName, fieldName)
+        refuseOwnerOnly(relOpts, flags.immutable, context.modelName, fieldName, "ManyToMany")
         return emitField({
           kind: "relation",
           kernel: {
@@ -944,6 +944,7 @@ function parseFieldType(
       ...scalarBase.db,
       unique: flags.unique,
       index: flags.index,
+      ...(flags.immutable && { immutable: true as const }),
     },
     platform: {
       ...scalarBase.platform,
@@ -953,6 +954,7 @@ function parseFieldType(
   }
 
   parsed = withGeneration(fieldName, parsed, flags.identity, flags.generated)
+  if (flags.immutable) refuseImmutableGenerated(parsed, context.modelName, fieldName)
   if (flags.autoIncrement) parsed = { ...parsed, kernel: { ...parsed.kernel, autoIncrement: true } }
 
   if (fieldName === "id" && parsed.kind === "uuid" && flags.primaryKey === false) {
@@ -1238,9 +1240,24 @@ function parseScalarType(
       // Marked, because the engine cannot tell an auth user id from any other UUID: a model keyed
       // by one is a user's own, which an owner relation may point at (O1).
       case "SupatypeAuthUserId": {
-        const onDelete = parseAuthUserOnDelete(typeNode.typeArguments?.[0], fieldName)
+        const onDelete = parseAuthUserOnDelete(typeNode.typeArguments?.[0], fieldName, ref)
         return scalar("uuid", {
           db: { authUserId: true, ...(onDelete !== undefined && { authUserOnDelete: onDelete }) },
+        })
+      }
+      // An auth user id the database stamps: `CreatedBy` on insert (and so never changes), `UpdatedBy`
+      // on every write. The engine reads the stamp; the generated insert type leaves the column out.
+      case "CreatedBy":
+      case "UpdatedBy": {
+        const onDelete = parseAuthUserOnDelete(typeNode.typeArguments?.[0], fieldName, ref)
+        const created = ref === "CreatedBy"
+        return scalar("uuid", {
+          db: {
+            authUserId: true,
+            stamp: created ? "createdBy" : "updatedBy",
+            ...(created && { immutable: true as const }),
+            ...(onDelete !== undefined && { authUserOnDelete: onDelete }),
+          },
         })
       }
       case "RichText": {
@@ -1960,11 +1977,15 @@ const isAuthUserOnDelete = isOneOf(["cascade", "restrict", "setNull"] as const s
  * `SupatypeAuthUserId<{ onDelete }>`: what deleting the user does to the row, when the field opts
  * in to a foreign key to `auth.users`. `onDelete` is the only option an auth user id takes.
  */
-function parseAuthUserOnDelete(node: ts.TypeNode | undefined, fieldName: string): AuthUserOnDelete | undefined {
+function parseAuthUserOnDelete(
+  node: ts.TypeNode | undefined,
+  fieldName: string,
+  typeName: string,
+): AuthUserOnDelete | undefined {
   if (node === undefined) return undefined
   if (!ts.isTypeLiteralNode(node)) {
     throw new Error(
-      `Field "${fieldName}": the options of SupatypeAuthUserId<…> are an object type, such as { onDelete: "cascade" }.`,
+      `Field "${fieldName}": the options of ${typeName}<…> are an object type, such as { onDelete: "cascade" }.`,
     )
   }
   let onDelete: AuthUserOnDelete | undefined
@@ -1972,7 +1993,7 @@ function parseAuthUserOnDelete(node: ts.TypeNode | undefined, fieldName: string)
     if (!ts.isPropertySignature(member) || !member.name || !member.type) continue
     const key = getPropertyName(member.name)
     if (key !== "onDelete") {
-      throw new Error(`Field "${fieldName}": SupatypeAuthUserId<…> takes onDelete, not ${key ?? "that option"}.`)
+      throw new Error(`Field "${fieldName}": ${typeName}<…> takes onDelete, not ${key ?? "that option"}.`)
     }
     const action = literalStringType(member.type)
     if (!isAuthUserOnDelete(action)) {
@@ -2101,7 +2122,7 @@ function parseAssetFieldOptions(
 }
 
 /** What `versions` resolved to on a model, or absent when the model declares none. */
-type ParsedVersions = { drafts: boolean; keep: number }
+type ParsedVersions = { drafts: boolean; keep: number; include?: string[]; labels?: "semver" }
 
 /** Versions kept per record when a model states no retention. Mirrors `model-versioning.ts`. */
 const DEFAULT_VERSIONS_KEPT = 20
@@ -2135,11 +2156,11 @@ function parseVersions(
         "  out or as a type alias declared in the schema's files.",
     )
   }
-  return parsedVersionsMembers(literal)
+  return parsedVersionsMembers(literal, modelName)
 }
 
-/** The `drafts` and `keep` members of a resolved `versions` object. */
-function parsedVersionsMembers(literal: ts.TypeLiteralNode): ParsedVersions {
+/** The `drafts`, `keep`, `include` and `labels` members of a resolved `versions` object. */
+function parsedVersionsMembers(literal: ts.TypeLiteralNode, modelName: string): ParsedVersions {
   const parsed: ParsedVersions = { drafts: true, keep: DEFAULT_VERSIONS_KEPT }
   for (const member of literal.members) {
     if (!ts.isPropertySignature(member) || !member.type) continue
@@ -2156,9 +2177,30 @@ function parsedVersionsMembers(literal: ts.TypeLiteralNode): ParsedVersions {
       // A retention of zero would prune the draft being edited, so it reads as "unstated" rather
       // than as an instruction to keep nothing.
       if (Number.isFinite(keep) && keep >= 1) parsed.keep = Math.floor(keep)
+    } else if (key === "include") {
+      const include = parseVersionsInclude(member.type, modelName)
+      if (include.length > 0) parsed.include = include
+    } else if (key === "labels") {
+      parsed.labels = parseVersionsLabels(member.type, modelName)
     }
   }
   return parsed
+}
+
+/** `include: ["fields", "detail"]`: the relation names as string literals, since a name that cannot be read cannot be snapshotted. */
+function parseVersionsInclude(node: ts.TypeNode, modelName: string): string[] {
+  const names = stringTuple(node)
+  if (names === null) {
+    throw new Error(`Model "${modelName}": \`versions.include\` could not be read. Write it as a tuple of relation names, such as ["fields", "detail"].`)
+  }
+  return names
+}
+
+/** `labels: "semver"`, the only labelling there is. */
+function parseVersionsLabels(node: ts.TypeNode, modelName: string): "semver" {
+  const labels = literalStringType(node)
+  if (labels === "semver") return labels
+  throw new Error(`Model "${modelName}": \`versions.labels\` is "semver", the only labelling there is, not ${labels === null ? "something that could not be read" : `"${labels}"`}.`)
 }
 
 /**
@@ -2358,6 +2400,7 @@ function parseModelMeta(
   fieldsArg: ts.TypeNode,
   fields: Record<string, FieldAstV2>,
   resolveCtx: ResolveContext,
+  warnings: string[],
 ): {
   tableName: string
   access: Record<string, unknown>
@@ -2371,6 +2414,7 @@ function parseModelMeta(
   mcp: ModelMcpAst | undefined
   source: Record<string, unknown> | undefined
   erasure: ModelErasureAst | undefined
+  children: Record<string, ModelMcpChildAst> | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
   const singleton = literal.singleton === true
@@ -2402,11 +2446,18 @@ function parseModelMeta(
   const cache = parseModelCache(metaArg, sourceFile)
   if (cache !== undefined) assertCacheIsServable(cache, access, fields, modelName)
 
-  const parsedMcp = parseModelMcp(metaArg)
+  const resolved = resolveModelChildren(modelName, parseModelChildren(metaArg), parseModelMcp(metaArg), warnings)
   const mcp =
-    parsedMcp === undefined
+    resolved.mcp === undefined
       ? undefined
-      : assertMcpIsServable(parsedMcp, { name: modelName, access, fields, options, hasVersions: literal.versions !== undefined })
+      : assertMcpIsServable(resolved.mcp, {
+          name: modelName,
+          access,
+          fields,
+          options,
+          hasVersions: literal.versions !== undefined,
+          ...(resolved.children !== undefined && { children: resolved.children }),
+        })
 
   return {
     tableName,
@@ -2423,6 +2474,7 @@ function parseModelMeta(
     mcp,
     source: parseModelSource(metaArg, modelName),
     erasure: assertErasureIsServable(parseModelErasure(metaArg), { name: modelName, fields, options }),
+    children: resolved.children,
   }
 }
 
@@ -4000,6 +4052,7 @@ interface ParsedRelationOptions {
   onUpdate?: string
   through?: string
   columns?: string[]
+  inheritFrom?: string
 }
 
 /** `columns` is the holder's to say: HasMany, HasOne and ManyToMany keep the link on the other side (V5). */
@@ -4009,6 +4062,78 @@ function refuseColumns(opts: ParsedRelationOptions, model: string | undefined, f
     `Model '${model ?? "?"}': field '${field}' sets columns, which only RelatedTo takes. ` +
       "The columns are on the model that holds the link.",
   )
+}
+
+/** `inheritFrom` fills the link, which only the model that holds it has. */
+function refuseInheritFrom(opts: ParsedRelationOptions, model: string | undefined, field: string): void {
+  if (opts.inheritFrom === undefined) return
+  throw new Error(
+    `Model '${model ?? "?"}': field '${field}' sets inheritFrom, which only RelatedTo takes. ` +
+      "The link is on the model that holds it.",
+  )
+}
+
+/** `Immutable` holds a column still, and these relations have no column of their own. */
+function refuseImmutable(immutable: boolean, model: string | undefined, field: string, kind: string): void {
+  if (!immutable) return
+  throw new Error(
+    `Model '${model ?? "?"}': field '${field}' is Immutable, but a ${kind} field has no column of its own to hold still. ` +
+      "Put Immutable on the RelatedTo that holds the link.",
+  )
+}
+
+/** A generated column is computed by the database and refuses every write, so holding it still says nothing. */
+function refuseImmutableGenerated(parsed: ParsedField, model: string | undefined, field: string): void {
+  if (parsed.kernel.generated === undefined) return
+  throw new Error(
+    `Model '${model ?? "?"}': field '${field}' is Immutable, but a generated column is computed by the database and is never written. ` +
+      "Drop Immutable.",
+  )
+}
+
+/** What only a `RelatedTo` can say, refused on the relations that keep the link on the other model. */
+function refuseOwnerOnly(
+  opts: ParsedRelationOptions,
+  immutable: boolean,
+  model: string | undefined,
+  field: string,
+  kind: string,
+): void {
+  refuseColumns(opts, model, field)
+  refuseInheritFrom(opts, model, field)
+  refuseImmutable(immutable, model, field, kind)
+}
+
+/**
+ * A `RelatedTo`: a link column per target key field, named after the field (two relations to the same
+ * model need distinct columns). `target` must match `ModelAst.name` to satisfy validator resolution.
+ *
+ * `PrimaryKey<RelatedTo<T>>` makes the link the row's own key, which is how a detail row shares its
+ * parent's id: the column is named after the field, so `id` stays `id`, and it dies with the parent.
+ * `inheritFrom` fills the link from another relation on insert, and holds it still afterwards.
+ */
+function belongsToField(
+  fieldName: string,
+  target: string,
+  opts: ParsedRelationOptions,
+  flags: { primaryKey: boolean; immutable: boolean; editorReadOnly: boolean },
+): FieldAstV2 {
+  return emitField({
+    kind: "relation",
+    kernel: {
+      cardinality: "belongsTo",
+      target,
+      ...relationOptionsKernel(opts),
+      ...(flags.primaryKey && { primaryKey: true, required: true, onDelete: opts.onDelete ?? "cascade" }),
+    },
+    db: {
+      foreignKey: flags.primaryKey ? fieldName : relationForeignKeyFromField(fieldName),
+      ...(opts.columns !== undefined && { foreignKeys: opts.columns }),
+      ...(opts.inheritFrom !== undefined && { inheritFrom: opts.inheritFrom }),
+      ...((flags.immutable || opts.inheritFrom !== undefined) && { immutable: true as const }),
+    },
+    platform: flags.editorReadOnly ? { readOnly: true } : {},
+  })
 }
 
 function parseRelationOptions(
@@ -4034,7 +4159,7 @@ function parseRelationOptions(
       continue
     }
 
-    if (key === "onDelete" || key === "onUpdate" || key === "through") {
+    if (key === "onDelete" || key === "onUpdate" || key === "through" || key === "inheritFrom") {
       const text = literalStringType(member.type)
       if (text !== null) out[key] = text
     }
@@ -4195,8 +4320,8 @@ function parseMcpChild(field: string, node: ts.TypeNode): { child?: ParsedMcpChi
   return { child, unreadable }
 }
 
-/** `children: { field: { ops, max, via } }` of an `mcp` block, as written. */
-function parseMcpChildren(node: ts.TypeNode): ParsedModelMcp {
+/** `children: { field: { ops, max, via } }`, on the model or in its `mcp` block, as written. */
+function parseChildren(node: ts.TypeNode): ParsedModelChildren {
   if (!ts.isTypeLiteralNode(node)) return { unreadable: ["children"] }
   const children: Record<string, ParsedMcpChild> = {}
   const unreadable: string[] = []
@@ -4230,10 +4355,18 @@ function readMcpMember(key: string, type: ts.TypeNode): ParsedModelMcp {
     case "upsertKey":
       return text === null ? unreadable() : { upsertKey: text }
     case "children":
-      return parseMcpChildren(type)
+      return isBooleanLiteralType(type, true) ? { children: true } : parseChildren(type)
     default:
       return {}
   }
+}
+
+/** `children: { ... }` off a model's meta argument, as written. Absent when the model has none. */
+function parseModelChildren(metaArg: ts.TypeNode | undefined): ParsedModelChildren | undefined {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return undefined
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "children")
+  if (!prop || !ts.isPropertySignature(prop) || !prop.type) return undefined
+  return parseChildren(prop.type)
 }
 
 /** Two parts of one `mcp` block, the later setting winning and the unreadable ones of both kept. */

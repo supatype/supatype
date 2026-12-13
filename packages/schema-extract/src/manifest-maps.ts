@@ -12,7 +12,7 @@ import { hookTableColumns } from "./hook-columns.js"
 import { manifestCache } from "./model-cache.js"
 import { manifestErasure } from "./model-erasure.js"
 import { manifestModels } from "./model-summary.js"
-import { manifestMcpApp } from "./mcp-app-manifest.js"
+import { manifestMcpApp, pgSchemaOf } from "./mcp-app-manifest.js"
 import { manifestSources } from "./model-source.js"
 import type { ManifestConfigInput } from "./mcp-app-settings.js"
 import { manifestSchedules } from "./schedules-manifest.js"
@@ -112,7 +112,7 @@ export function manifestMaps(ast: unknown, config: ManifestConfigInput, integrat
     validators: manifestValidators(ast),
     cache: manifestCache(ast),
     tables: hookTableColumns(ast),
-    models: manifestModels(ast),
+    models: manifestModels(ast, pgSchemaOf(config)),
     mcp_app: manifestMcpApp(ast, config),
     sources: manifestSources(ast),
     erasure: manifestErasure(ast),

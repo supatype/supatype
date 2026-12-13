@@ -6,6 +6,8 @@ import { FieldError } from "../field-error.js"
 import { useAutoParts } from "../parts.js"
 import { AutoInput } from "./AutoInput.js"
 import { AutoSubmit } from "./AutoSubmit.js"
+import { AutoVersionFields } from "./AutoVersionFields.js"
+import { ChildRowsContext } from "./child-form-context.js"
 import { FormControlContext, FormStateContext, type AutoFormClassNames, type FormControl, type FormState } from "./form-context.js"
 import { defaultFields, fieldNamed, type FormValues } from "./record-shape.js"
 import type { SaveFailure, SaveSuccess, ValidateRecord } from "./save-record.js"
@@ -41,6 +43,10 @@ export interface AutoFormProps {
   onSuccess?: ((saved: SaveSuccess) => void) | undefined
   /** Called when a save did not happen: a check failed or the server refused. */
   onFailure?: ((failure: SaveFailure) => void) | undefined
+  /** Draw the version fields (how big the change is, and what changed) above the submit button, for a model that labels its versions. Sent with the save. Off by default. */
+  versionFields?: boolean | undefined
+  /** The version of the record the person read: a save is refused when the record has moved on since. A label such as "1.0.1" for a model that labels its versions, else the integer version. */
+  expectedVersion?: string | number | undefined
   /** A layout of your own, made of `AutoInput` and `AutoSubmit`. Replaces the fields and the button. */
   children?: React.ReactNode
   /** The form's outermost element. */
@@ -75,16 +81,18 @@ function RecordStatusText({ form, className }: { form: RecordForm; className: st
 interface FieldListProps {
   fields: readonly ModelFieldDetails[]
   classNames: AutoFormClassNames
+  versionFields: boolean
 }
 
 /** The default layout: each field, then the submit button. */
-function FieldList({ fields, classNames }: FieldListProps): React.ReactElement {
+function FieldList({ fields, classNames, versionFields }: FieldListProps): React.ReactElement {
   const { Surface } = useAutoParts()
   return (
     <>
       <Surface className={classNames.fields}>
         {fields.map((f) => <AutoInput key={f.name} name={f.name} />)}
       </Surface>
+      {versionFields && <AutoVersionFields />}
       <Surface className={classNames.actions}><AutoSubmit /></Surface>
     </>
   )
@@ -98,14 +106,14 @@ const NO_CLASS_NAMES: AutoFormClassNames = {}
 
 /** The parts of the form that do not change as the person types, held still so the inputs are not redrawn for them. */
 function useControl(form: RecordForm, classNames: AutoFormClassNames, submitLabel: string | undefined): FormControl {
-  const { model, mode, recordKey, setValue } = form
+  const { model, mode, recordKey, setValue, setVersion } = form
   const label = submitLabel ?? (mode === "create" ? "Create" : "Save")
-  return React.useMemo(() => ({ model, mode, recordKey, setValue, classNames, submitLabel: label }), [model, mode, recordKey, setValue, classNames, label])
+  return React.useMemo(() => ({ model, mode, recordKey, setValue, setVersion, classNames, submitLabel: label }), [model, mode, recordKey, setValue, setVersion, classNames, label])
 }
 
 function useStateValue(form: RecordForm): FormState {
-  const { values, errors, withheld, saving } = form
-  return React.useMemo(() => ({ values, errors, withheld, saving }), [values, errors, withheld, saving])
+  const { values, errors, withheld, version, saving } = form
+  return React.useMemo(() => ({ values, errors, withheld, version, saving }), [values, errors, withheld, version, saving])
 }
 
 /** The props that are the hook's options, left out when not given so the hook's own defaults apply. */
@@ -118,6 +126,7 @@ function optionsOf(props: AutoFormProps): RecordFormOptions {
     ...(props.defaultValues !== undefined && { defaultValues: props.defaultValues }),
     ...(props.returnRecord !== undefined && { returnRecord: props.returnRecord }),
     ...(props.validate !== undefined && { validate: props.validate }),
+    ...(props.expectedVersion !== undefined && { expectedVersion: props.expectedVersion }),
     onSuccess: props.onSuccess,
     onFailure: props.onFailure,
   }
@@ -129,8 +138,9 @@ function optionsOf(props: AutoFormProps): RecordFormOptions {
  * make one. A native `<form>` element holds it, since the set of basic parts has no form part; every
  * other element is drawn through the parts.
  *
- * Left out of this release: nested forms for linked records, localised fields, and draft and
- * published states.
+ * A model whose schema lists `children` gets those relations as editable rows (a has-many as an
+ * inline table, a has-one as a sub-form), saved with the record in one request. `versionFields`
+ * adds how the save is versioned. Left out: localised fields, and draft and published states.
  */
 export function AutoForm(props: AutoFormProps): React.ReactElement {
   const { model, include, exclude, title, submitLabel, children, className, classNames = NO_CLASS_NAMES } = props
@@ -142,12 +152,14 @@ export function AutoForm(props: AutoFormProps): React.ReactElement {
   return (
     <FormControlContext.Provider value={control}>
       <FormStateContext.Provider value={state}>
+        <ChildRowsContext.Provider value={form.childRows}>
         <form className={className} onSubmit={form.handleSubmit} noValidate>
           {heading !== null && <Text as="div" className={classNames.title}>{heading}</Text>}
           {form.message !== null && <FieldError as="div" className={classNames.message}>{form.message}</FieldError>}
           <RecordStatusText form={form} className={classNames.status} />
-          {form.status === "ready" && (children ?? <FieldList fields={chosenFields(form.model, include, exclude)} classNames={classNames} />)}
+          {form.status === "ready" && (children ?? <FieldList fields={chosenFields(form.model, include, exclude)} classNames={classNames} versionFields={props.versionFields === true} />)}
         </form>
+        </ChildRowsContext.Provider>
       </FormStateContext.Provider>
     </FormControlContext.Provider>
   )

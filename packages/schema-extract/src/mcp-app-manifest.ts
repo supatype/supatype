@@ -6,17 +6,19 @@
  * manifest write removes the key. Like `cache`, the declaration travels on the manifest and not
  * through the engine's AST, which drops platform keys it does not know.
  */
-import { MAX_CHILDREN, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpField, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
+import { childEntries, type ManifestMcpApp, type ManifestMcpField, type ManifestMcpModel, type McpAppMap } from "@supatype/shared"
 import { astModels, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { columnNamesOf, resolveTableName } from "./augmentation-generator.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { mcpAppSettings, type ManifestConfigInput } from "./mcp-app-settings.js"
 import { mcpToolsOf } from "./mcp-tools.js"
 import { toolPrefixOf, type McpOperationName } from "./model-mcp.js"
-import { backReferences, foreignKeyColumns, readChild, referencedColumns } from "./model-mcp-children.js"
 import { keepsDrafts, resolveVersionsOptions } from "./model-versioning.js"
 import { callerOwnedIds } from "./owner-default.js"
 import { defaultPgTypeForKind } from "./schema-ast-v2.js"
+
+// Moved to `@supatype/shared` so Cloud lists the same children; re-exported for the callers here.
+export { childEntries }
 
 type Meta = Record<string, unknown>
 
@@ -101,30 +103,14 @@ export function operationsOf(mcp: Meta): McpOperationName[] {
   return Array.isArray(expose) ? expose.filter((name): name is McpOperationName => typeof name === "string") as McpOperationName[] : []
 }
 
-/** One `mcp.children` relation as the manifest lists it, or none when its child is missing. Push has already checked the child and its key exist. */
-function childEntry(models: readonly Meta[], parent: Meta, relation: string, declared: unknown, schema: string): ManifestMcpChild | undefined {
-  const child = models.find((model) => model["name"] === objectAt(parent, "fields", relation)?.["target"])
-  if (child === undefined) return undefined
-  const { ops, max, via } = readChild(declared)
-  const back = via ?? backReferences(child, String(parent["name"]))[0]
-  if (back === undefined) return undefined
-  return {
-    field: relation,
-    table: resolveTableName(child),
-    schema,
-    foreign_key: foreignKeyColumns(child, back),
-    references: referencedColumns(parent),
-    ops,
-    max: max ?? MAX_CHILDREN,
-  }
-}
-
-function childEntries(models: readonly Meta[], parent: Meta, mcp: Meta, schema: string): ManifestMcpChild[] {
-  return Object.entries(objectAt(mcp, "children") ?? {}).flatMap(([relation, declared]) => childEntry(models, parent, relation, declared, schema) ?? [])
+/** The schema the project's tables live in: `schema.pg_schema`, else `public`. */
+export function pgSchemaOf(config: Pick<ManifestConfigInput, "schema">): string {
+  return config.schema?.pg_schema ?? "public"
 }
 
 function modelEntry(models: readonly Meta[], model: Meta, mcp: Meta, schema: string): ManifestMcpModel {
-  const children = childEntries(models, model, mcp, schema)
+  // The tools carry the model's `children` only when it opts in with `mcp.children: true`.
+  const children = mcp["children"] === true ? childEntries(models, model, schema) : []
   return {
     model: String(model["name"]),
     schema,
@@ -150,7 +136,7 @@ function modelEntry(models: readonly Meta[], model: Meta, mcp: Meta, schema: str
 export function manifestMcpApp(ast: unknown, config: ManifestConfigInput): McpAppMap {
   const settings = mcpAppSettings(config)
   if (settings === undefined) return {}
-  const schema = config.schema?.pg_schema ?? "public"
+  const schema = pgSchemaOf(config)
   const all = astModels(ast)
   const models = all.flatMap((model) => {
     const mcp = objectAt(model, "annotations", "platform", "mcp")

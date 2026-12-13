@@ -1161,3 +1161,41 @@ describe("control plane secret", () => {
     expect(secrets[0]).not.toBe(secrets[1])
   })
 })
+
+describe("the nested write route", () => {
+  const serviceOf = (kong: string, route: string): string => {
+    const lines = kong.split("\n")
+    const at = lines.findIndex((line) => line.includes(`name: ${route}`))
+    return at === -1 ? "" : lines.slice(Math.max(0, at - 3), at + 12).join("\n")
+  }
+
+  it("is a route family in the split (dev) and the unified (self-host) specs", () => {
+    for (const opts of [{}, { unifiedGateway: true }]) {
+      const nested = runtimeRouteSpec(opts).find((route) => route.paths.includes("/nested/v1/"))
+      expect(nested, JSON.stringify(opts)).toBeDefined()
+      expect(nested?.stripPath).toBe(false)
+    }
+  })
+
+  it("reaches the server gateway, as the REST route does on the unified stack", () => {
+    const kong = buildKongDeclarative({ unifiedGateway: true })
+    expect(serviceOf(kong, "nested-v1")).toContain("http://server:9999")
+    expect(serviceOf(kong, "nested-v1")).toContain("/nested/v1/")
+  })
+
+  it("reaches the server, not PostgREST, on the dev stack", () => {
+    const kong = buildKongDeclarative({})
+    expect(serviceOf(kong, "nested-v1")).toContain("http://server:9999")
+    expect(serviceOf(kong, "nested-v1")).not.toContain("postgrest")
+  })
+
+  it("is in the kong file the self-host compose renders", () => {
+    const dir = mkdtempSync(join(tmpdir(), "supatype-compose-nested-"))
+    try {
+      const out = writeSelfHostCompose(dir, { ...baseConfig, app: { mode: "none" } })
+      expect(readFileSync(out.kongPath, "utf8")).toContain("/nested/v1/")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

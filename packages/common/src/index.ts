@@ -7,6 +7,8 @@ export {
   MODEL_FIELD_WIDGETS,
   readModelDetails,
   type ModelBlockType,
+  type ModelChildDetails,
+  type ModelVersionsDetails,
   type ModelDefaultSort,
   type ModelDetails,
   type ModelDetailsDocument,

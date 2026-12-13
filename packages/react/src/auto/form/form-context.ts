@@ -35,6 +35,7 @@ export interface FormControl {
   mode: FormMode
   recordKey: string
   setValue: RecordForm["setValue"]
+  setVersion: RecordForm["setVersion"]
   classNames: AutoFormClassNames
   submitLabel: string
 }
@@ -44,6 +45,7 @@ export interface FormState {
   values: RecordForm["values"]
   errors: RecordForm["errors"]
   withheld: RecordForm["withheld"]
+  version: RecordForm["version"]
   saving: boolean
 }
 
