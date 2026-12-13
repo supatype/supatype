@@ -66,11 +66,12 @@ const connection = {
   apply: { header: "X-Shopify-Access-Token", format: "{key}" },
   budget: { style: "body", path: "extensions.cost.throttleStatus.currentlyAvailable" },
   // The session token names the shop by domain, but Shopify's own data names it by number. After a
-  // sign-in the server reads the shop from the REST endpoint (under baseUrl, so the API version is
-  // the one above) and keeps its numeric id in the user's app metadata.
+  // sign-in the server asks the GraphQL Admin API for the shop (under baseUrl, so the API version is
+  // the one above). Its id is a global id such as gid://shopify/Shop/123; `|tail` keeps the part after
+  // the last "/", the number, which goes in the user's app metadata.
   session: {
-    request: { method: "GET", path: "/shop.json" },
-    claims: { "app_metadata.shop_id": "shop.id" },
+    request: { method: "POST", path: "/graphql.json", body: { query: "{ shop { id } }" } },
+    claims: { "app_metadata.shop_id": "data.shop.id|tail" },
   },
 } as const
 

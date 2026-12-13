@@ -24,7 +24,7 @@ export type ValueInput = string | EnvReference
 /** Where a value sits in a request: a header or a path in the body. */
 export type Locator = { header: string } | { body: string }
 
-/** Dotted path, numeric segments index arrays, optional filter suffix "|host" or "|lower". */
+/** Dotted path, numeric segments index arrays, optional filter suffix "|host", "|lower" or "|tail" (the part after the last "/"). */
 export type Path = string
 
 export interface SignInDecl {

@@ -35,8 +35,8 @@ describe("the shopify example definition", () => {
   it("reads the numeric shop id after sign-in, under the same base URL and API version", () => {
     const connection = compileIntegrations([asLoaded()])["shopify"]?.connection
     expect(connection?.session).toEqual({
-      request: { method: "GET", path: "/shop.json" },
-      claims: { "app_metadata.shop_id": "shop.id" },
+      request: { method: "POST", path: "/graphql.json", body: { query: "{ shop { id } }" } },
+      claims: { "app_metadata.shop_id": "data.shop.id|tail" },
     })
     expect(connection?.baseUrl).toBe("https://{tenant}/admin/api/2026-10")
   })

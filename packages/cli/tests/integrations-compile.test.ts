@@ -108,6 +108,13 @@ describe("compileIntegrations", () => {
     expect(compiled?.request).toEqual({ method: "POST", path: "/q/{tenant}", body: { ask: "id" } })
   })
 
+  it("keeps the path filters host, lower and tail on a session claim", () => {
+    const claims = { "app_metadata.a": "data.node.id|tail", "app_metadata.b": "url|host", "app_metadata.c": "name|lower" }
+    const session = { request: { method: "POST", path: "/graphql", body: { query: "{ node { id } }" } }, claims }
+    const spec = compileOne(withSetting("connection", "session", session))["partner"]?.connection?.session
+    expect(spec?.claims).toEqual(claims)
+  })
+
   it("accepts a definition with one block, and one with none", () => {
     expect(compileOne({ name: "bare" })["bare"]).toEqual({ name: "bare" })
     const single = compileOne({ name: "inbox", events: { signature: { style: "hmac-hex", header: "X-S", prefix: "sha256=", secret: "env(INBOX_SECRET)" }, id: { body: "id" }, topic: { body: "type" } } })
