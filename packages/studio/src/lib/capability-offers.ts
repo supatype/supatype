@@ -40,6 +40,20 @@ export function contentWriteOffered(capability: OfferedCapability): boolean {
   return offers(capability, "write")
 }
 
+/**
+ * Pressing Rebuild now on the static site: anyone who may deploy or write content, so editors see
+ * their changes go live. Testing the build target and resuming a paused trigger set the target up,
+ * so they need `deploy` alone ({@link siteRebuildSetupOffered}).
+ */
+export function siteRebuildOffered(capability: OfferedCapability): boolean {
+  return offers(capability, "deploy") || offers(capability, "write")
+}
+
+/** Testing the build target and resuming paused rebuilds: owners, admins and developers. */
+export function siteRebuildSetupOffered(capability: OfferedCapability): boolean {
+  return offers(capability, "deploy")
+}
+
 /** The schema catalogue (Migration History, the schema push status): owners, admins, developers and viewers. */
 export function schemaViewOffered(capability: OfferedCapability): boolean {
   return offers(capability, "schemaView")

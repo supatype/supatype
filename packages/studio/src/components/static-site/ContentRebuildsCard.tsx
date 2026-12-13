@@ -1,6 +1,8 @@
 import React, { useCallback, useMemo, useState } from "react"
 import { useAdminClient } from "../../hooks/useAdminClient.js"
 import { useApiQuery } from "../../hooks/useApiQuery.js"
+import { useStudioCapability } from "../../hooks/useStudioCapability.js"
+import { siteRebuildOffered } from "../../lib/capability-offers.js"
 import { useInterval } from "../../hooks/useTabActivity.js"
 import { changesText, clientSiteRebuildsApi, hasOpenRebuild, REBUILD_STATUS_LABEL, REBUILD_STATUS_VARIANT, type SiteRebuildsApi } from "../../lib/site-rebuilds.js"
 import { ErrorBanner } from "../ErrorBanner.js"
@@ -55,11 +57,21 @@ function RebuildRows({ listing }: { listing: SiteRebuildListing }): React.ReactE
   )
 }
 
+/** What the card needs from its host. */
+export interface ContentRebuildsProps {
+  api: SiteRebuildsApi
+  /**
+   * Whether the signed-in Studio role may press Rebuild now ({@link siteRebuildOffered}). A host that
+   * cannot tell leaves it true: only what the server has said is withheld, and the server still refuses.
+   */
+  mayRebuild?: boolean
+}
+
 /**
  * Content-triggered rebuilds of the static site: where a change is sent, the newest requests with
  * where each is, and "Rebuild now". The same card on self-host and Cloud; the host supplies `api`.
  */
-export function ContentRebuildsCard({ api }: { api: SiteRebuildsApi }): React.ReactElement {
+export function ContentRebuildsCard({ api, mayRebuild = true }: ContentRebuildsProps): React.ReactElement {
   const { data, error, refetch } = useApiQuery<SiteRebuildListing>(() => api.list(), [api])
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
@@ -92,9 +104,13 @@ export function ContentRebuildsCard({ api }: { api: SiteRebuildsApi }): React.Re
               Target: {targetText(data.state)}. Watching: {data.state.watching.length === 0 ? "no model" : data.state.watching.join(", ")}.
             </p>
           </div>
-          <Button size="xs" disabled={starting || data.state.target === null} onClick={onRebuild}>
-            {starting ? "Requesting..." : "Rebuild now"}
-          </Button>
+          {mayRebuild ? (
+            <Button size="xs" disabled={starting || data.state.target === null} onClick={onRebuild}>
+              {starting ? "Requesting..." : "Rebuild now"}
+            </Button>
+          ) : (
+            <span className="text-xs text-muted-foreground">Your Studio role can&apos;t rebuild the site.</span>
+          )}
         </div>
         <RebuildRows listing={data} />
       </Card>
@@ -106,5 +122,6 @@ export function ContentRebuildsCard({ api }: { api: SiteRebuildsApi }): React.Re
 export function ClientContentRebuilds(): React.ReactElement {
   const client = useAdminClient()
   const api = useMemo(() => clientSiteRebuildsApi(client), [client])
-  return <ContentRebuildsCard api={api} />
+  const capability = useStudioCapability()
+  return <ContentRebuildsCard api={api} mayRebuild={siteRebuildOffered(capability)} />
 }

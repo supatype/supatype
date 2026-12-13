@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest"
 import { SITE_REBUILD_STATUSES, type SiteRebuildListing, type SiteRebuildRow, type SiteRebuildStatus } from "@supatype/shared"
 import { ContentRebuildsCard } from "../src/components/static-site/ContentRebuildsCard.js"
 import { clientSiteRebuildsApi, REBUILD_STATUS_LABEL, type SiteRebuildsApi } from "../src/lib/site-rebuilds.js"
-import { act, button, isolateEachTest, mount, settle, testClient } from "./support.js"
+import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { ClientContentRebuilds } from "../src/components/static-site/ContentRebuildsCard.js"
+import { siteRebuildOffered, siteRebuildSetupOffered } from "../src/lib/capability-offers.js"
+import { act, button, findButton, isolateEachTest, mount, settle, testClient } from "./support.js"
 
 /**
  * The Content rebuilds card: one badge per status, the state notices, and "Rebuild now" asking the
@@ -89,6 +92,45 @@ describe("Rebuild now", () => {
     await act(() => { button(container, "Rebuild now").click() })
     await settle()
     expect(textOf(container)).toContain("HTTP 403")
+  })
+})
+
+describe("who may press Rebuild now", () => {
+  it("hides the button for a role that may not, and says why", async () => {
+    const view = await mount(<ContentRebuildsCard api={fakeApi(listing([]))} mayRebuild={false} />)
+    await settle()
+    expect(findButton(view.container, "Rebuild now")).toBeUndefined()
+    expect(textOf(view.container)).toContain("Your Studio role can't rebuild the site.")
+  })
+
+  it("keeps the button when the host says nothing", async () => {
+    expect(button(await show(fakeApi(listing([]))), "Rebuild now").disabled).toBe(false)
+  })
+
+  it("follows the matrix: deploy or write may rebuild, only deploy may test and resume", () => {
+    const role = (permissions: Record<string, boolean>) => ({ role: "x", permissions })
+    expect(siteRebuildOffered(role({ deploy: true, write: true }))).toBe(true)
+    expect(siteRebuildOffered(role({ write: true }))).toBe(true)
+    expect(siteRebuildOffered(role({ read: true }))).toBe(false)
+    expect(siteRebuildSetupOffered(role({ write: true }))).toBe(false)
+    expect(siteRebuildSetupOffered(role({ deploy: true }))).toBe(true)
+    expect(siteRebuildOffered({ role: null, permissions: {} })).toBe(true)
+  })
+
+  it.each([
+    ["viewer", { read: true }, false],
+    ["editor", { write: true }, true],
+    ["developer", { write: true, deploy: true }, true],
+  ])("on self-host the %s role's verify answer decides", async (role, permissions, shown) => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith("/studio/auth/verify")) return Response.json({ sub: "u1", role, permissions })
+      return Response.json({ data: listing([]) })
+    })
+    const client = testClient({ url: "http://localhost:8000/studio/proxy", token: "token" })
+    const view = await mount(<AdminClientContext.Provider value={client}><ClientContentRebuilds /></AdminClientContext.Provider>)
+    await settle()
+    expect(findButton(view.container, "Rebuild now") !== undefined).toBe(shown)
   })
 })
 
