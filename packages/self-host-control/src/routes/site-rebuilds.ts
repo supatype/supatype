@@ -23,16 +23,13 @@ import { callServer, serverAdmin } from "../server-admin-client.js"
  */
 
 type Routes = Array<{ method: string; pattern: RegExp; handler: RouteHandler }>
+type RouteContext = Parameters<RouteHandler>[0]
 
 /** What a rebuild id looks like in a path: one segment, nothing that could reshape the path. */
 const REBUILD_ID = /^[0-9A-Za-z-]{1,64}$/
 
 /** Relay `path` on the server and answer with what it said; a server that cannot be reached is a 502. */
-async function relay(
-  ctx: Parameters<RouteHandler>[0],
-  path: string,
-  method: string,
-): Promise<void> {
+async function relay(ctx: RouteContext, path: string, method: string): Promise<void> {
   const body = method === "POST" ? JSON.stringify(ctx.body ?? {}) : undefined
   let upstream: Response
   try {
@@ -60,7 +57,7 @@ async function sendUpstream(res: ServerResponse, upstream: Response): Promise<vo
   sendJson(res, upstream.status, payload)
 }
 
-function listPath(ctx: Parameters<RouteHandler>[0]): string {
+function listPath(ctx: RouteContext): string {
   const limit = new URL(ctx.req.url ?? "/", "http://localhost").searchParams.get("limit")
   return `/admin/site-rebuilds${limit !== null && limit !== "" ? `?limit=${encodeURIComponent(limit)}` : ""}`
 }

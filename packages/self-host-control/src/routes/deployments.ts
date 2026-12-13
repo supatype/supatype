@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto"
 import { isArrayOf, isBoolean, isShape, isString, isUnknown, optional, resolveInside, type FromShape } from "@supatype/shared"
 import { badRequest, bodyOf, HttpError, route, sendJson } from "../http.js"
 import type { RouteHandler } from "../http.js"
+import { isUuid } from "../audit.js"
 import { assertProject, projectRoot } from "../project.js"
 import { callServer, serverAdminOrNull } from "../server-admin-client.js"
 
@@ -49,13 +50,10 @@ const isRollbackBody = isShape({ to: optional(isUnknown) })
 /** What `randomUUID().slice(0, 8)` produces, so an id can only ever name a directory of its own. */
 const DEPLOYMENT_ID = /^[0-9a-f]{8}$/
 
-/** What a content rebuild's id looks like: the UUID the server gave it. */
-const REBUILD_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 /** The rebuild a deployment was made for, undefined when it was not made for one; a 400 for anything else. */
 function checkedRebuildId(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined
-  if (typeof value !== "string" || !REBUILD_UUID.test(value)) {
+  if (typeof value !== "string" || !isUuid(value)) {
     throw new HttpError(400, "invalid_rebuild_id", "rebuildId must be a UUID")
   }
   return value
