@@ -99,4 +99,9 @@ describe("PREVIEW_COST_NOTICE", () => {
     const fixture = readFileSync(join(import.meta.dirname, "fixtures", "preview-cost-notice.txt"), "utf8").trim()
     expect(PREVIEW_COST_NOTICE).toBe(fixture)
   })
+
+  it("says the full 7 days cost up to 2.27, from 169 clock hours", () => {
+    expect(PREVIEW_COST_NOTICE).toContain("awake or asleep, up to 2.27 for its full 7 days.")
+    expect(PREVIEW_COST_NOTICE).not.toContain("about 2.26")
+  })
 })
