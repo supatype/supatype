@@ -64,6 +64,21 @@ describe("reading an erasure block", () => {
   })
 })
 
+describe("subjectFallback (decision 38)", () => {
+  it("carries the fallback column through the AST and the manifest", () => {
+    const ast = extract(customer(`{ tenant: "account"; subject: "customer_id"; subjectFallback: "email"; personal: ["email"] }`))
+    expect(erasureOf(ast)).toEqual({ tenant: "account", subject: "customer_id", subjectFallback: "email", personal: ["email"] })
+    expect(manifestMaps(ast, {}).erasure).toEqual({
+      customers: { tenant: "account", subject: "customer_id", subjectFallback: "email", personal: ["email"] },
+    })
+  })
+
+  it("names a fallback column the model does not have, and one written in a form it cannot read", () => {
+    expect(() => extract(customer(`{ subjectFallback: "mail" }`))).toThrow('`erasure.subjectFallback` names "mail", which is not a column of the model.')
+    expect(() => extract(customer(`{ subjectFallback: ["email"] }`))).toThrow("`erasure.subjectFallback` could not be read")
+  })
+})
+
 describe("refusing what it cannot read", () => {
   it("names a column the model does not have, with the setting it was written under", () => {
     expect(() => extract(customer(`{ personal: ["email", "nickname"] }`))).toThrow(
