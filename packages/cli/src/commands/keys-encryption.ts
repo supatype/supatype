@@ -4,10 +4,9 @@ import {
   DB_ENCRYPTION_ENABLED_ENV,
   DbEncryptionKeyError,
   assertUsableDbEncryptionKey,
-  dbEncryptionEnabled,
   dbEncryptionKeysMatch,
   hasNoDbEncryptionKey,
-  readDbEncryptionEnv,
+  readDbEncryption,
 } from "../db-encryption.js"
 import { errorMessage } from "../error-message.js"
 import { fatalError } from "../ui/fatal.js"
@@ -35,14 +34,14 @@ export type EnableDbEncryptionResult =
  * than describing it, since turning encryption on over one would wrap rows with a key nobody can restore.
  */
 export function dbEncryptionKeyStatus(cwd: string): DbEncryptionKeyStatus {
-  const env = readDbEncryptionEnv(readEnvFile(cwd))
+  const { env, enabled } = readDbEncryption(readEnvFile(cwd))
   if (hasNoDbEncryptionKey(env)) {
     throw new DbEncryptionKeyError(
       "There is no database encryption key in .env yet. Run `supatype self-host compose up` or `supatype dev` to generate one, then back it up.",
     )
   }
   assertUsableDbEncryptionKey(env)
-  return { keyId: env.keyId, enabled: dbEncryptionEnabled(env) }
+  return { keyId: env.keyId, enabled }
 }
 
 /**
@@ -51,7 +50,7 @@ export function dbEncryptionKeyStatus(cwd: string): DbEncryptionKeyStatus {
  * neither key is ever put in the result.
  */
 export function enableDbEncryption(cwd: string, given: string): EnableDbEncryptionResult {
-  const env = readDbEncryptionEnv(readEnvFile(cwd))
+  const { env, enabled } = readDbEncryption(readEnvFile(cwd))
   assertUsableDbEncryptionKey(env)
   if (!dbEncryptionKeysMatch(given.trim(), env.key)) {
     return {
@@ -61,7 +60,7 @@ export function enableDbEncryption(cwd: string, given: string): EnableDbEncrypti
         "from is the copy of this project's key, and that the key in .env has not been replaced.",
     }
   }
-  if (dbEncryptionEnabled(env)) return { ok: true, keyId: env.keyId, alreadyEnabled: true }
+  if (enabled) return { ok: true, keyId: env.keyId, alreadyEnabled: true }
   upsertEnvFile(cwd, { [DB_ENCRYPTION_ENABLED_ENV]: "true" })
   return { ok: true, keyId: env.keyId, alreadyEnabled: false }
 }

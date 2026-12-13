@@ -21,11 +21,11 @@ import { adminEmailProblem, answerProblem, askText, smtpHostProblem, smtpPortPro
 import { assertEnvValues } from "../env-value.js"
 import { ensureFunctionsEnvLocal, FUNCTIONS_ENV_LOCAL } from "../functions-env-local.js"
 import { generateAndWriteKeys } from "./keys.js"
+import { generateRandomKey } from "../random-key.js"
 import {
   BUNDLED_DB_USER,
   CONTROL_PLANE_SECRET_ENV,
   FORWARDING_SECRET_ENV,
-  generateControlPlaneSecret,
   generateObjectStoreCredentials,
   givenJwtSecret,
   KEYSPACE_PASSWORD_ENV,
@@ -1633,15 +1633,15 @@ SERVICE_ROLE_KEY=`)
 
   sections.push(`# Shared by the API server and the control plane only. The control plane refuses any
 # request without it, so code running in the functions worker cannot call it directly.
-${CONTROL_PLANE_SECRET_ENV}=${generateControlPlaneSecret()}`)
+${CONTROL_PLANE_SECRET_ENV}=${generateRandomKey()}`)
 
   sections.push(`# Held by the API server, the gateway and the functions worker. The server believes a client address
 # passed on in a header only on a request that carries it; code in a function never sees it.
-${FORWARDING_SECRET_ENV}=${generateControlPlaneSecret()}`)
+${FORWARDING_SECRET_ENV}=${generateRandomKey()}`)
 
   sections.push(`# Held by the API server and the MCP service only. The server accepts an MCP client's token only on
 # a call the MCP service proved with it, so the token is no use anywhere but the MCP.
-${MCP_GATEWAY_KEY_ENV}=${generateControlPlaneSecret()}`)
+${MCP_GATEWAY_KEY_ENV}=${generateRandomKey()}`)
 
   // On at once for local development. A production self-host project keeps it off until the owner
   // confirms their backup with `supatype keys encryption --enable`.

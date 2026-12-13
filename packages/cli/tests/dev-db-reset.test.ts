@@ -33,6 +33,7 @@ const lines: string[] = []
 vi.mock("../src/ui/messages.js", () => ({
   error: (line: string) => lines.push(`error: ${line}`),
   plain: (line?: string) => lines.push(line ?? ""),
+  warn: (line: string) => lines.push(`warn: ${line}`),
 }))
 
 const { devDbVolumeName, resetDevDatabase } = await import("../src/dev-db-reset.js")

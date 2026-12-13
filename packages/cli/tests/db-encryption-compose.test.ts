@@ -58,7 +58,15 @@ describe("compose: database encryption", () => {
   it("renders ENCRYPT as false when nothing is set, and never empty", () => {
     writeEnv({ JWT_SECRET: "x" })
     const vars = serverEnv(renderSelfHostCompose(config(), dir))
-    expect(vars.get(ENCRYPT)).toBe("${DB_ENCRYPTION_ENABLED:-false}")
+    expect(vars.get(ENCRYPT)).toBe("false")
+  })
+
+  it("renders the same ENCRYPT value as native dev for a differently cased true", () => {
+    const { keyId, key, decryptionKeys } = generateDbEncryptionKey()
+    writeEnv({ DB_ENCRYPTION_KEY_ID: keyId, DB_ENCRYPTION_KEY: key, DB_DECRYPTION_KEYS: decryptionKeys, DB_ENCRYPTION_ENABLED: "TRUE" })
+    const rendered = serverEnv(renderSelfHostCompose(config(), dir)).get(ENCRYPT)
+    expect(nativeDbEncryptionEnv(dir)[ENCRYPT]).toBe("true")
+    expect(rendered).toBe("true")
   })
 
   it("starts with encryption off and no key: the key lines are optional", () => {
@@ -70,17 +78,17 @@ describe("compose: database encryption", () => {
   })
 
   it("renders no ENCRYPT value that can be empty, whatever .env holds", () => {
-    for (const enabled of ["", "false", "true"]) {
+    for (const enabled of ["", "false", "true", "TRUE", "yes"]) {
       writeEnv({ DB_ENCRYPTION_ENABLED: enabled })
       const value = serverEnv(renderSelfHostCompose(config(), dir)).get(ENCRYPT) ?? ""
-      expect(value).toMatch(/^\$\{DB_ENCRYPTION_ENABLED:-false\}$/)
+      expect(value).toMatch(/^(true|false)$/)
     }
   })
 
   it("requires the three key lines once encryption is on", () => {
     writeEnv({ DB_ENCRYPTION_ENABLED: "true" })
     const vars = serverEnv(renderSelfHostCompose(config(), dir))
-    expect(vars.get(ENCRYPT)).toBe("${DB_ENCRYPTION_ENABLED:-false}")
+    expect(vars.get(ENCRYPT)).toBe("true")
     expect(vars.get(KEY_ID)).toBe("${DB_ENCRYPTION_KEY_ID:?DB_ENCRYPTION_KEY_ID is missing from .env}")
     expect(vars.get(KEY)).toBe("${DB_ENCRYPTION_KEY:?DB_ENCRYPTION_KEY is missing from .env}")
     expect(vars.get(KEYS)).toBe("${DB_DECRYPTION_KEYS:?DB_DECRYPTION_KEYS is missing from .env}")

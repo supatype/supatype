@@ -7,19 +7,28 @@
  * (`supatype keys encryption --enable`) that asks the owner to prove they hold a backup first.
  */
 
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
+import { createHash, timingSafeEqual } from "node:crypto"
 import { readEnvFile } from "./env-file.js"
+import { generateRandomKey } from "./random-key.js"
 
 export const DB_ENCRYPTION_KEY_ID_ENV = "DB_ENCRYPTION_KEY_ID"
 export const DB_ENCRYPTION_KEY_ENV = "DB_ENCRYPTION_KEY"
 export const DB_DECRYPTION_KEYS_ENV = "DB_DECRYPTION_KEYS"
 export const DB_ENCRYPTION_ENABLED_ENV = "DB_ENCRYPTION_ENABLED"
 
-/** The server settings the four `.env` names map to. */
-const SERVER_ENCRYPT = "SUPATYPE_SECURITY_DB_ENCRYPTION_ENCRYPT"
-const SERVER_KEY_ID = "SUPATYPE_SECURITY_DB_ENCRYPTION_ENCRYPTION_KEY_ID"
-const SERVER_KEY = "SUPATYPE_SECURITY_DB_ENCRYPTION_ENCRYPTION_KEY"
-const SERVER_DECRYPTION_KEYS = "SUPATYPE_SECURITY_DB_ENCRYPTION_DECRYPTION_KEYS"
+/**
+ * The server setting each `.env` name maps to. The one table the compose file and native dev both
+ * render from, so the two cannot name a setting differently.
+ */
+const SERVER_SETTINGS = {
+  enabled: { env: DB_ENCRYPTION_ENABLED_ENV, server: "SUPATYPE_SECURITY_DB_ENCRYPTION_ENCRYPT" },
+  keyId: { env: DB_ENCRYPTION_KEY_ID_ENV, server: "SUPATYPE_SECURITY_DB_ENCRYPTION_ENCRYPTION_KEY_ID" },
+  key: { env: DB_ENCRYPTION_KEY_ENV, server: "SUPATYPE_SECURITY_DB_ENCRYPTION_ENCRYPTION_KEY" },
+  decryptionKeys: { env: DB_DECRYPTION_KEYS_ENV, server: "SUPATYPE_SECURITY_DB_ENCRYPTION_DECRYPTION_KEYS" },
+} as const
+
+/** The three key settings, in the order they are rendered. */
+const KEY_SETTINGS = [SERVER_SETTINGS.keyId, SERVER_SETTINGS.key, SERVER_SETTINGS.decryptionKeys] as const
 
 /** The key is raw base64url of exactly 32 bytes: 43 characters. */
 const KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/
@@ -50,7 +59,7 @@ export function dbEncryptionKeyId(key: string, now: Date): string {
 
 /** A new key: 32 random bytes, raw base64url. */
 export function generateDbEncryptionKey(now: Date = new Date()): DbEncryptionKey {
-  const key = randomBytes(32).toString("base64url")
+  const key = generateRandomKey()
   const keyId = dbEncryptionKeyId(key, now)
   return { keyId, key, decryptionKeys: `${keyId}:${key}` }
 }
@@ -71,22 +80,26 @@ export interface DbEncryptionEnv {
   keyId: string
   key: string
   decryptionKeys: string
-  enabled: string
 }
 
-export function readDbEncryptionEnv(env: Readonly<Record<string, string>>): DbEncryptionEnv {
-  const value = (name: string): string => env[name]?.trim() ?? ""
+/** The key lines `.env` holds, and whether it asks for encryption on. */
+export interface DbEncryptionSettings {
+  env: DbEncryptionEnv
+  /** True when `DB_ENCRYPTION_ENABLED` is `true` in any case; anything else, blank included, is off. */
+  enabled: boolean
+}
+
+/** The one reader of the four `.env` names: every caller that needs the key or the switch reads it here. */
+export function readDbEncryption(values: Readonly<Record<string, string>>): DbEncryptionSettings {
+  const value = (name: string): string => values[name]?.trim() ?? ""
   return {
-    keyId: value(DB_ENCRYPTION_KEY_ID_ENV),
-    key: value(DB_ENCRYPTION_KEY_ENV),
-    decryptionKeys: value(DB_DECRYPTION_KEYS_ENV),
-    enabled: value(DB_ENCRYPTION_ENABLED_ENV),
+    env: {
+      keyId: value(SERVER_SETTINGS.keyId.env),
+      key: value(SERVER_SETTINGS.key.env),
+      decryptionKeys: value(SERVER_SETTINGS.decryptionKeys.env),
+    },
+    enabled: value(SERVER_SETTINGS.enabled.env).toLowerCase() === "true",
   }
-}
-
-/** True when `.env` asks for encryption on. Anything but `true` is off, which is what compose renders. */
-export function dbEncryptionEnabled(env: DbEncryptionEnv): boolean {
-  return env.enabled.toLowerCase() === "true"
 }
 
 /** The key of `id` in a `id:key,id2:key2` list, or undefined. */
@@ -125,20 +138,20 @@ export function hasNoDbEncryptionKey(env: DbEncryptionEnv): boolean {
 /**
  * The server service's `environment:` lines for compose.
  *
- * ENCRYPT is always `true` or `false`, never empty: an empty value stops the server starting. The key
- * lines are required (`:?`) only when `.env` says encryption is on, so a project with it off and no key
- * yet still starts. With it on, a missing key stops compose with a message, not a server that decrypts
- * nothing.
+ * ENCRYPT is the computed switch rendered as `true` or `false`, as native dev passes it, so a
+ * differently cased `DB_ENCRYPTION_ENABLED=TRUE` means the same in both and the value is never empty
+ * (an empty value stops the server starting). The key lines are required (`:?`) only when encryption
+ * is on, so a project with it off and no key yet still starts. With it on, a missing key stops compose
+ * with a message, not a server that decrypts nothing.
  */
 export function composeDbEncryptionEnv(enabled: boolean): string {
   const need = (name: string): string =>
     enabled ? `\${${name}:?${name} is missing from .env}` : `\${${name}:-}`
+  const keyLines = KEY_SETTINGS.map(({ env, server }) => `      ${server}: "${need(env)}"\n`).join("")
   return (
     "      # Database encryption key (DB_ENCRYPTION_* in .env). Off until `supatype keys encryption --enable`.\n" +
-    `      ${SERVER_ENCRYPT}: "\${${DB_ENCRYPTION_ENABLED_ENV}:-false}"\n` +
-    `      ${SERVER_KEY_ID}: "${need(DB_ENCRYPTION_KEY_ID_ENV)}"\n` +
-    `      ${SERVER_KEY}: "${need(DB_ENCRYPTION_KEY_ENV)}"\n` +
-    `      ${SERVER_DECRYPTION_KEYS}: "${need(DB_DECRYPTION_KEYS_ENV)}"\n`
+    `      ${SERVER_SETTINGS.enabled.server}: "${enabled ? "true" : "false"}"\n` +
+    keyLines
   )
 }
 
@@ -147,15 +160,14 @@ export function composeDbEncryptionEnv(enabled: boolean): string {
  * the key settings are left out while blank, which the server accepts with encryption off.
  */
 export function nativeDbEncryptionEnv(cwd: string): Record<string, string> {
-  const env = readDbEncryptionEnv(readEnvFile(cwd))
-  const enabled = dbEncryptionEnabled(env)
+  const { env, enabled } = readDbEncryption(readEnvFile(cwd))
   if (enabled) assertUsableDbEncryptionKey(env)
-  const present = (name: string, value: string): Record<string, string> => (value === "" ? {} : { [name]: value })
+  const present = (server: string, value: string): Record<string, string> => (value === "" ? {} : { [server]: value })
   return {
-    [SERVER_ENCRYPT]: enabled ? "true" : "false",
-    ...present(SERVER_KEY_ID, env.keyId),
-    ...present(SERVER_KEY, env.key),
-    ...present(SERVER_DECRYPTION_KEYS, env.decryptionKeys),
+    [SERVER_SETTINGS.enabled.server]: enabled ? "true" : "false",
+    ...present(SERVER_SETTINGS.keyId.server, env.keyId),
+    ...present(SERVER_SETTINGS.key.server, env.key),
+    ...present(SERVER_SETTINGS.decryptionKeys.server, env.decryptionKeys),
   }
 }
 

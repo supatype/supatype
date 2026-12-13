@@ -47,7 +47,7 @@ import { composeAuthGroupsEnv } from "./auth-groups-env.js"
 import { projectIntegrationSecretNames } from "./integrations/deploy-maps.js"
 import { composeIntegrationEnv } from "./integrations/secret-env.js"
 import { composeSamlEnv, ensureSamlPrivateKey } from "./saml-config.js"
-import { composeDbEncryptionEnv, dbEncryptionEnabled, readDbEncryptionEnv } from "./db-encryption.js"
+import { composeDbEncryptionEnv, readDbEncryption } from "./db-encryption.js"
 import { mcpOauthServerEnv } from "./mcp-oauth-env.js"
 import {
   BUNDLED_DB_USER,
@@ -966,7 +966,7 @@ ${mounts.functionsDir}
   // SAML's service provider sits under the same public URL, at /auth/v1 like the OAuth callback.
   const samlEnv = composeSamlEnv(config, publicApiUrl)
   // The database encryption key: ENCRYPT is always true or false, and the key lines are required only when on.
-  const dbEncryptionEnv = composeDbEncryptionEnv(dbEncryptionEnabled(readDbEncryptionEnv(readEnvFile(cwd)))).trimEnd()
+  const dbEncryptionEnv = composeDbEncryptionEnv(readDbEncryption(readEnvFile(cwd)).enabled).trimEnd()
   // The secrets the integration definitions name with env("NAME"), as SUPATYPE_INTEGRATION_<NAME> read from .env.
   const integrationEnv = composeIntegrationEnv(projectIntegrationSecretNames(cwd, config, warn))
   // Hooks, captcha, password, session, MFA, phone and rate limit settings: only what the config states.

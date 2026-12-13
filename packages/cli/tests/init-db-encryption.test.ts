@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { defaultScaffoldOptions, initSecretLines, scaffold } from "../src/commands/init.js"
 import { readEnvFile } from "../src/env-file.js"
-import { assertUsableDbEncryptionKey, readDbEncryptionEnv } from "../src/db-encryption.js"
+import { assertUsableDbEncryptionKey, readDbEncryption } from "../src/db-encryption.js"
 
 /**
  * init writes the database encryption key into `.env`. Local development has it on at once, with a
@@ -24,7 +24,7 @@ describe("init .env database encryption", () => {
     scaffold(dir, defaultScaffoldOptions("dev-app"))
     const env = readEnvFile(dir)
     expect(env["DB_ENCRYPTION_ENABLED"]).toBe("true")
-    expect(() => assertUsableDbEncryptionKey(readDbEncryptionEnv(env))).not.toThrow()
+    expect(() => assertUsableDbEncryptionKey(readDbEncryption(env).env)).not.toThrow()
     expect(readFileSync(join(dir, ".env"), "utf8")).toMatch(/BACK IT UP: losing it locks out every password and MFA factor/)
   })
 
@@ -32,7 +32,7 @@ describe("init .env database encryption", () => {
     scaffold(dir, defaultScaffoldOptions("prod-app", "self-host"))
     const env = readEnvFile(dir)
     expect(env["DB_ENCRYPTION_ENABLED"]).toBe("false")
-    expect(() => assertUsableDbEncryptionKey(readDbEncryptionEnv(env))).not.toThrow()
+    expect(() => assertUsableDbEncryptionKey(readDbEncryption(env).env)).not.toThrow()
   })
 })
 
