@@ -15,8 +15,11 @@ import { callServer, serverAdmin } from "../server-admin-client.js"
  *   POST /projects/:ref/site/rebuilds/test     send a test delivery, stored nowhere
  *   POST /projects/:ref/site/rebuilds/resume   resume a paused target
  *
- * Who may act is the server's call (`studioauth.SiteRebuildAccess`): the caller's identity is
- * forwarded, the decision is not made here.
+ * Who may act is NOT decided here or by the server's role matrix. Every call is made with the
+ * project's service role key, and `studioauth.SiteRebuildAccess` admits the service role for every
+ * need, so the server admits whatever this control plane relays. Studio's /platform/v1 is
+ * service-role only, which is what gates these routes. The caller's identity headers are forwarded
+ * only so the server records who acted; they do not decide whether the call is allowed.
  */
 
 type Routes = Array<{ method: string; pattern: RegExp; handler: RouteHandler }>
