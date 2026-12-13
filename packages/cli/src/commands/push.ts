@@ -20,6 +20,7 @@ import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.j
 import { validateScheduleFunctions } from "../schedules-config.js"
 import { buildIntegrationMaps, integrationProblemLines, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
 import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
+import { siteRebuildSecretNames } from "../site-rebuild-config.js"
 import { checkServiceRoleRoutes, serviceRoleProblemLines } from "../service-role-check.js"
 import { fatalError, type FatalOptions } from "../ui/fatal.js"
 import { assertMcpToolFunctions } from "../mcp-tools.js"
@@ -547,7 +548,7 @@ async function pushSecretsFor(
   const { cwd, config, target, ast } = push
   const carried = maps === undefined ? integrationMapsOrFailure(cwd, config, ast) : { maps }
   if ("report" in carried) return carried.report()
-  return pushIntegrationSecrets(carried.maps.integrations, target, projectEnvironment(cwd))
+  return pushIntegrationSecrets(carried.maps.integrations, target, projectEnvironment(cwd), siteRebuildSecretNames(config))
 }
 
 

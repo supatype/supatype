@@ -131,6 +131,8 @@ export interface DeploySiteOptions {
   /** Whether `build.spa` in the config set `spa`, so Studio can say so. Left out when the caller does not know. */
   spaFromConfig?: boolean
   preview: boolean
+  /** The id of the content rebuild this deploy answers (`SUPATYPE_REBUILD_ID`), so the platform can mark it deployed. */
+  rebuildId?: string | undefined
   /** Base wait before an upload or finalize is retried, multiplied by the attempt number. Tests set 0. */
   retryDelayMs?: number
 }
@@ -268,6 +270,7 @@ export async function deploySite(target: SiteTarget, outputDir: string, opts: De
         preview: opts.preview,
         spa: opts.spa,
         ...(opts.spaFromConfig !== undefined && { spaFromConfig: opts.spaFromConfig }),
+        ...(opts.rebuildId !== undefined && { rebuildId: opts.rebuildId }),
         files: manifestOf(files),
       },
     },

@@ -56,9 +56,28 @@ describe("the hook deploy body", () => {
       vi.spyOn(console, "log").mockImplementation(() => undefined)
       const target = { mode, environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
       await deployHooksToTarget(cwd, projectConfig(), target, ast)
-      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, integrations: {} }])
+      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, site_rebuild: {}, site_rebuild_target: {}, integrations: {} }])
     })
   }
+
+  it("carries each model's site rebuild and the config's target with its secret as a name, never a value", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    vi.stubEnv("SITE_GITHUB_TOKEN", "ghp_valuethatmustnotbesent")
+    const target = { mode: "self-host", environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
+    const config = projectConfig({ build: { rebuild: { target: { kind: "github", repo: "acme/site", token: "env(SITE_GITHUB_TOKEN)" } } } })
+    const siteAst = { models: [{ name: "Post", fields: {}, annotations: { db: { tableName: "posts" }, platform: { site: { rebuild: true, visibleAt: "published_at" } } } }] }
+    await deployHooksToTarget(cwd, config, target, siteAst)
+    expect(sent.bodies).toMatchObject([
+      {
+        site_rebuild: { posts: { model: "Post", sites: "all", visibleAt: "published_at" } },
+        site_rebuild_target: { kind: "github", repo: "acme/site", token: { env: "SITE_GITHUB_TOKEN" } },
+      },
+    ])
+    expect(JSON.stringify(sent.bodies)).not.toContain("ghp_valuethatmustnotbesent")
+    vi.unstubAllEnvs()
+  })
 
   it("carries the config's timed jobs, and sends no hook for the edge function a job calls", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
@@ -214,7 +233,7 @@ describe("an empty hook deploy", () => {
   it("is sent from a fresh clone that never deployed, clearing the target's hooks", async () => {
     const cwd = project()
     expect(await deployHooksToTarget(cwd, projectConfig(), target, { models: [] })).toBe(false)
-    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, integrations: {} }])
+    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, site_rebuild: {}, site_rebuild_target: {}, integrations: {} }])
     expect(said.join("\n")).not.toMatch(/\d+ hook\(s\)/)
   })
 
