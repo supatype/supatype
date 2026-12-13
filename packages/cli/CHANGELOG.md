@@ -3,6 +3,39 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.19.0 (2026-12-13)
+
+Ships with schema engine v0.15.0, server v2.18.0 and Postgres 17.2.21. Write rules, nested child
+writes and aggregate versions need engine v0.15.0 and server v2.18.0.
+
+### Features
+
+* **types:** write rules. `Immutable`, `CreatedBy`, `UpdatedBy` and `inheritFrom` are read into the
+  schema, and has-one children and aggregate version options (`include`, `labels`) are declared on
+  the model. A push refuses an `inheritFrom` whose parent relation is not `Immutable`, and an
+  include whose child rows could have readers other than the record.
+* **client:** write a row and its child rows in one call. `supatype.versions(table)` lists, reads,
+  compares and restores a record's versions, and `isWriteRuleRefusal` tells a write rule refusal
+  apart from other errors.
+* **react:** AutoForm edits child rows and saves them with the record in one request, against the
+  version the form read. Immutable fields lock on edit.
+* **studio:** history for a model without drafts. The consent page offers the `mcp:deploy` level
+  when a client asks for it, and the grant list shows it.
+* **cli:** `supatype pull --deployed` writes the deployed schema, hooks and functions, and refuses
+  any file it should not write. `supatype push` and `functions deploy` stop over a change the
+  hosted MCP deployed, unless `--force-over-mcp`.
+* **cli:** `supatype functions deploy` and `functions env list|set|unset` take `--env <name>`.
+* **schema-extract:** the schema extractor is its own package, `@supatype/schema-extract`, and the
+  model summary builder is exported from `@supatype/shared`.
+
+### Bug Fixes
+
+* **cli:** `supatype push` fails when the first admin cannot be made, naming the admin and the
+  database's reason. It exited 0 before, with no one able to log in to Studio. `supatype dev`
+  warns with the same hint and keeps running.
+* **cli:** a slow Docker no longer reads as a missing image.
+* **cli:** the CLI no longer lists `typescript` as a runtime dependency.
+
 ## 0.18.0 (2026-12-11)
 
 Ships with schema engine v0.14.2, server v2.17.0 and Postgres 17.2.21. A schema that uses
