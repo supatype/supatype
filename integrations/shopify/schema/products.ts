@@ -49,6 +49,19 @@ export type shopify_product = Model<{
     }
     keep: "raw"
     children: [{
+      path: "options"
+      table: "shopify_product_options"
+      parentColumn: "product_legacy_id"
+      id: "id"
+      columns: { id: "legacy_id"; tenant: "shop" }
+      map: {
+        legacy_id: "id"
+        name: "name"
+        position: "position"
+        values: "values"
+      }
+      keep: "raw"
+    }, {
       path: "variants"
       table: "shopify_product_variants"
       parentColumn: "product_legacy_id"

@@ -114,13 +114,14 @@ describe("the project's database after Postgres first answers", () => {
     expect(out).toContain("supatype dev --reset-db")
   })
 
-  it("leaves any other failure to the caller, as before", async () => {
+  it("keeps the database's logs for any other failure, and leaves the rest to the caller", async () => {
     const s = steps(async () => {
       throw new Error(TIMEOUT)
     })
 
     await expect(waitForFirstDatabaseStart(s)).rejects.toThrow(TIMEOUT)
     expect(s.onFailure).not.toHaveBeenCalled()
-    expect(s.dumpLogs).not.toHaveBeenCalled()
+    expect(s.dumpLogs).toHaveBeenCalledTimes(1)
+    expect(s.dumpLogs).toHaveBeenCalledWith(`Postgres did not answer on its first start (${TIMEOUT})`)
   })
 })

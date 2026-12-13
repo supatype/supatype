@@ -149,13 +149,20 @@ function checkShapes(facts: ModelFacts, source: SourceSpec): string[] {
   ]
 }
 
-/** Decision 7: an integration that reads an unsigned tenant refetches every row it saves. */
-function checkUnsignedTenant(facts: ModelFacts, source: SourceSpec, integrations: IntegrationMap): string[] {
+/**
+ * Decision 36: every synced model needs a refetch rule, because the weekly sweep confirms a deletion
+ * with the service before it deletes (decision 32). Decision 7 adds a second reason for an integration
+ * that reads an unsigned tenant: it refetches every row it saves. One error carries both reasons.
+ */
+function checkRefetch(facts: ModelFacts, source: SourceSpec, integrations: IntegrationMap): string[] {
+  if (source.refetch !== undefined) return []
   const unsigned = integrations[source.integration]?.events?.tenant?.unsigned === true
-  if (!unsigned || source.refetch !== undefined) return []
+  const because = unsigned
+    ? `integration "${source.integration}" reads its tenant from a header the signature does not cover, so the row is fetched by id from the outside service before it is saved, and `
+    : `integration "${source.integration}": `
   return [
-    `Model "${facts.name}": integration "${source.integration}" reads its tenant from a header the signature does not cover, ` +
-      `so this model needs a \`source.refetch\`: the row is fetched by id from the outside service before it is saved.`,
+    `Model "${facts.name}": ${because}this synced model needs a \`source.refetch\` rule. ` +
+      `Add one that fetches a row by id: the weekly sweep needs it to confirm a deletion with the service before it deletes the row.`,
   ]
 }
 
@@ -204,7 +211,7 @@ function checkOneSource(facts: ModelFacts, source: SourceSpec, integrations: Int
     ...checkColumns(facts, source),
     ...checkUniqueIndex(facts, source),
     ...checkShapes(facts, source),
-    ...checkUnsignedTenant(facts, source, integrations),
+    ...checkRefetch(facts, source, integrations),
   ]
 }
 

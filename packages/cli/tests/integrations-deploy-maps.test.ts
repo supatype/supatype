@@ -51,6 +51,7 @@ const SOURCE: Record<string, unknown> = {
   save: ["items/update"],
   remove: ["items/delete"],
   map: { title: "title" },
+  refetch: { request: { method: "GET", path: "/items/{id}" }, at: "item" },
 }
 const INDEX = { name: "item_source_key", fields: ["tenant_id", "external_id"], unique: true, using: "btree" }
 

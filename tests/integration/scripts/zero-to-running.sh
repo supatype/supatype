@@ -109,8 +109,20 @@ pull_hub_image() {
     echo "  Using cached $label ($tag)"
     return 0
   fi
-  echo "  Pulling $label ($tag)..."
-  docker pull "$tag"
+  # The macOS runners pull through a VM whose name lookups fail for a few seconds at a time, so a
+  # pull gets three tries before the run gives up.
+  local attempt
+  for attempt in 1 2 3; do
+    echo "  Pulling $label ($tag), try $attempt of 3..."
+    if docker pull "$tag"; then
+      return 0
+    fi
+    if [ "$attempt" -lt 3 ]; then
+      sleep $((attempt * 15))
+    fi
+  done
+  echo "  Could not pull $label ($tag) after 3 tries." >&2
+  return 1
 }
 
 prefetch_hub_images() {

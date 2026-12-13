@@ -70,13 +70,17 @@ export class ProjectDatabaseMissingError extends Error {
 
 /**
  * Wait for the bundled Postgres as `dev` starts it, failing the start when the project's database
- * is missing ({@link ProjectDatabaseMissingError}). Any other failure is the caller's, as before.
+ * is missing ({@link ProjectDatabaseMissingError}). Any other failure is the caller's, as before,
+ * once the database's logs are kept: a first start that never answered left nothing to read.
  */
 export async function waitForFirstDatabaseStart(steps: DatabaseReadySteps): Promise<void> {
   try {
     await steps.waitHealthy()
   } catch (err) {
-    if (!(err instanceof ProjectDatabaseMissingError)) throw err
+    if (!(err instanceof ProjectDatabaseMissingError)) {
+      steps.dumpLogs(`Postgres did not answer on its first start (${errorMessage(err)})`)
+      throw err
+    }
     steps.onFailure?.()
     steps.dumpLogs("Postgres came up without the project's database")
     exitComposeFailed(

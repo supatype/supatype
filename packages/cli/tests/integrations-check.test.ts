@@ -37,18 +37,23 @@ function model(options: ModelOptions = {}): unknown {
 
 const ast = (options?: ModelOptions): unknown => ({ models: [model(options)] })
 
+const REFETCH = { request: { method: "GET" as const, path: "/p/{id}" }, at: "item" }
+
+/** A synced model with no refetch rule: what decision 36 refuses. */
+const BARE_SOURCE: SourceSpec = {
+  model: "Item",
+  integration: "account",
+  id: "id",
+  columns: { id: "external_id", tenant: "account", version: "updated" },
+  save: ["items/update"],
+  remove: ["items/delete"],
+  map: { title: "title", email: "email" },
+  keep: "raw",
+}
+
+/** A good synced model: it has the refetch rule the weekly sweep needs. */
 function source(over: Partial<SourceSpec> = {}): SourceSpec {
-  return {
-    model: "Item",
-    integration: "account",
-    id: "id",
-    columns: { id: "external_id", tenant: "account", version: "updated" },
-    save: ["items/update"],
-    remove: ["items/delete"],
-    map: { title: "title", email: "email" },
-    keep: "raw",
-    ...over,
-  }
+  return { ...BARE_SOURCE, refetch: REFETCH, ...over }
 }
 
 const sources = (over?: Partial<SourceSpec>): SourceMap => ({ item: source(over) })
@@ -66,8 +71,6 @@ const integrations = (unsigned = false): IntegrationMap => ({
     },
   },
 })
-
-const REFETCH = { request: { method: "GET" as const, path: "/p/{id}" }, at: "item" }
 
 const errorsOf = (s: SourceMap, i: IntegrationMap, a: unknown): string[] => checkSources(s, i, a).errors
 
@@ -195,16 +198,28 @@ describe("shape.map against map (decision 9)", () => {
 })
 
 describe("an unsigned tenant (decision 7)", () => {
-  it("refuses a synced model with no refetch, naming the model and the integration", () => {
-    const errors = errorsOf(sources(), integrations(true), ast())
-    expect(errors.join("\n")).toMatch(/Item.*"account".*source\.refetch/)
+  it("refuses a synced model with no refetch, naming the model, the integration and the unsigned header", () => {
+    const errors = errorsOf({ item: BARE_SOURCE }, integrations(true), ast())
+    expect(errors.join("\n")).toMatch(/Item.*"account".*signature does not cover.*source\.refetch/)
   })
 
   it("accepts a synced model that has a refetch", () => {
     expect(errorsOf(sources({ refetch: REFETCH }), integrations(true), ast())).toEqual([])
   })
+})
 
-  it("does not ask for a refetch when the tenant is signed", () => {
+describe("a refetch rule on every synced model (decision 36)", () => {
+  it("refuses a synced model with no refetch even when the tenant is signed, and says why", () => {
+    const text = errorsOf({ item: BARE_SOURCE }, integrations(false), ast()).join("\n")
+    expect(text).toMatch(/Model "Item".*integration "account".*source\.refetch/)
+    expect(text).toMatch(/weekly sweep/)
+  })
+
+  it("reports one error, not two, when the tenant is unsigned and the refetch is missing", () => {
+    expect(errorsOf({ item: BARE_SOURCE }, integrations(true), ast())).toHaveLength(1)
+  })
+
+  it("accepts a synced model that has a refetch", () => {
     expect(errorsOf(sources(), integrations(false), ast())).toEqual([])
   })
 })
