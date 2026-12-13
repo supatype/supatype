@@ -35,6 +35,11 @@ export type {
   HostRead,
 } from "./lib/static-site-host.js"
 
+// The Content rebuilds card, for a host that shows it outside the Static site Overview (Cloud, with its
+// deployments): it takes the routes it reads and acts through as `api`.
+export { ContentRebuildsCard, ClientContentRebuilds } from "./components/static-site/ContentRebuildsCard.js"
+export { clientSiteRebuildsApi, type SiteRebuildsApi } from "./lib/site-rebuilds.js"
+
 export type {
   BlockTypeConfig,
   NavGroup as ConfigNavGroup,

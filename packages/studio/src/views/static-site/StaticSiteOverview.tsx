@@ -61,6 +61,7 @@ function liveFacts(live: LiveSite): Fact[] {
 export function StaticSiteOverview(): React.ReactElement {
   const host = useRequiredStaticSiteHost()
   const { data, loading, error } = host.useOverview()
+  const ContentRebuilds = host.ContentRebuilds
   return (
     <div className="space-y-5 max-w-3xl">
       <PageHeader title="Static site" />
@@ -74,6 +75,7 @@ export function StaticSiteOverview(): React.ReactElement {
       )}
       {data !== null && data.mode !== "none" && <FactsCard title="Site" facts={siteFacts(data)} />}
       {data?.live !== undefined && <FactsCard title="Live version" facts={liveFacts(data.live)} />}
+      {ContentRebuilds !== undefined && <ContentRebuilds />}
     </div>
   )
 }
