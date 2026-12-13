@@ -144,7 +144,8 @@ export interface SourceChild {
   table: string
   parentColumn: string
   id: string
-  columns: { id: string; tenant?: string }
+  /** `fromSession`: as on {@link SourceBody}, for the child table's own columns. */
+  columns: { id: string; tenant?: string; fromSession?: Record<string, string> }
   map: Record<string, string>
   keep?: string
 }
@@ -167,7 +168,13 @@ export interface SourceBody {
   root?: string
   /** Path in the object. */
   id: string
-  columns: { id: string; tenant?: string; version?: string }
+  /**
+   * `fromSession`: column to session value name. Every row written for a tenant gets these columns from that
+   * tenant's connection, beside the tenant stamp. The name is a value the integration's `connection.session.claims`
+   * produces, without its `app_metadata.` prefix. A row whose connection lacks the value is written without it.
+   * Push refuses a column the model does not have and a name the session lookup does not produce.
+   */
+  columns: { id: string; tenant?: string; version?: string; fromSession?: Record<string, string> }
   save: string[]
   remove: string[]
   /** Column to path. */

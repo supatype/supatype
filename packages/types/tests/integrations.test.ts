@@ -25,6 +25,13 @@ describe("ModelMeta.source and ModelMeta.erasure", () => {
   })
 })
 
+describe("fromSession on a source and on a child", () => {
+  it("maps a column to a session value name, on the source columns and on a child", () => {
+    expectTypeOf<SourceDecl["columns"]["fromSession"]>().toEqualTypeOf<Record<string, string> | undefined>()
+    expectTypeOf<NonNullable<SourceDecl["children"]>[number]["columns"]["fromSession"]>().toEqualTypeOf<Record<string, string> | undefined>()
+  })
+})
+
 describe("IntegrationDefinition", () => {
   it("takes a secret as env(NAME) or a pair, and refuses a literal", () => {
     type Sig = NonNullable<IntegrationDefinition["events"]>["signature"]
