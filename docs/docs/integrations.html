@@ -386,7 +386,7 @@
       <li>The tenant must already have a stored connection. Otherwise the answer is <code>400 unknown_tenant</code> and nothing is stored.</li>
       <li>The server fetches the record again from the platform, through that tenant's connection, before it saves anything. The message supplies only the id and the topic. What is saved is what the platform returned.</li>
     </ul>
-    <p>A connection that needs a new sign-in still counts as connected here. The refetch then fails without a working key, so the event waits and retries, and nothing unchecked is written. Erasure and removal topics are refused for an unsigned tenant and recorded as failed, because a deleted record leaves nothing to fetch and nothing to check against.</p>
+    <p>A connection that needs a new sign-in still counts as connected here. The refetch then fails without a working key, so the event waits and retries, and nothing unchecked is written. Erasure and removal topics are refused for an unsigned tenant and recorded as failed, because a deleted record leaves nothing to fetch and nothing to check against. A rule can avoid this by reading the tenant from the signed body, as <a href="#erasure-body">described under privacy erasure</a>.</p>
     <div class="cb"><div class="cb-bar"><span>integrations/acme/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">import</span> { defineIntegration, env } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
 
@@ -515,7 +515,7 @@
         <tr><td><code>removeConnection: true</code></td><td>Marks the connection removed and clears its stored keys. The data stays until the tenant is erased</td></tr>
       </tbody>
     </table></div>
-    <p>A rule is exactly one of the three. The model side is its <code>erasure</code> setting, and every name in it must be a column.</p>
+    <p>A rule is exactly one of the three, plus the optional settings below. The model side is its <code>erasure</code> setting, and every name in it must be a column.</p>
     <div class="cb"><div class="cb-bar"><span>schema/acme-customer.ts</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">import</span> <span class="k">type</span> { <span class="t">BigInt</span>, <span class="t">Model</span>, <span class="t">Optional</span>, <span class="t">Role</span>, <span class="t">UUID</span> } <span class="k">from</span> <span class="s">"@supatype/types"</span>
 
@@ -531,6 +531,53 @@
   erasure: { tenant: <span class="s">"account"</span>; subject: <span class="s">"legacy_id"</span>; personal: [<span class="s">"email"</span>, <span class="s">"phone"</span>] }
 }&gt;</pre></div>
     <p>Push warns about a synced model's columns that are not listed in <code>personal</code>, because an erase leaves those as they are. If <code>subject</code> is set and the model keeps a copy of the whole object with <code>keep</code>, that column must be listed too, because it holds the personal data as well. Push refuses it otherwise.</p>
+
+    <h3 id="erasure-body">Reading the tenant from the signed body</h3>
+    <p>Some platforms sign only the body and send the tenant in a header, while their privacy messages also carry the tenant inside the body. A rule can read the tenant from there. The topic header is not signed either, so a rule can also say which parts the body must and must not have, which stops a body sent under one topic being taken for a wider one.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Setting on a rule</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>tenant: { body: path }</code></td><td>Reads the tenant from <code>path</code> in the signed body. When the integration's tenant comes from an <a href="#unsigned">unsigned header</a>, the header must equal this value, or the message is refused and recorded as failed. A rule without it is refused for an unsigned tenant, as before</td></tr>
+        <tr><td><code>requires: path[]</code></td><td>The body must have every one of these paths, or the message is refused and recorded as failed</td></tr>
+        <tr><td><code>forbids: path[]</code></td><td>The body must have none of these paths, or the message is refused and recorded as failed</td></tr>
+        <tr><td><code>eraseSubjectFallback: path</code></td><td>Only on <code>eraseSubject</code>. Used when the subject path is missing from the body: rows are erased where the model's <code>subjectFallback</code> column equals the value at this path</td></tr>
+      </tbody>
+    </table></div>
+    <div class="cb"><div class="cb-bar"><span>integrations/acme/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineIntegration, env } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+
+<span class="k">export</span> <span class="k">default</span> defineIntegration({
+  name: <span class="s">"acme"</span>,
+  events: {
+    signature: { style: <span class="s">"hmac-base64"</span>, header: <span class="s">"X-Acme-Hmac"</span>, secret: env(<span class="s">"ACME_SECRET"</span>) },
+    id: { header: <span class="s">"X-Acme-Event-Id"</span> },
+    topic: { header: <span class="s">"X-Acme-Topic"</span> },
+    tenant: { header: <span class="s">"X-Acme-Account"</span>, unsigned: true },
+  },
+  erasure: {
+    <span class="s">"customers/redact"</span>: {
+      eraseSubject: <span class="s">"customer.id"</span>,
+      eraseSubjectFallback: <span class="s">"customer.email"</span>,
+      tenant: { body: <span class="s">"account"</span> },
+      requires: [<span class="s">"customer"</span>],
+    },
+    <span class="s">"account/redact"</span>: { eraseTenant: true, tenant: { body: <span class="s">"account"</span> }, forbids: [<span class="s">"customer"</span>] },
+  },
+})</pre></div>
+    <p>The model names the column a fallback erase matches. A model with no <code>subjectFallback</code> is left alone by a fallback erase.</p>
+    <div class="cb"><div class="cb-bar"><span>schema/acme-contact.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> <span class="k">type</span> { <span class="t">BigInt</span>, <span class="t">Model</span>, <span class="t">Optional</span>, <span class="t">Role</span>, <span class="t">UUID</span> } <span class="k">from</span> <span class="s">"@supatype/types"</span>
+
+<span class="k">export</span> <span class="k">type</span> acme_contact = <span class="t">Model</span>&lt;{
+  id: <span class="t">UUID</span>
+  account: string
+  legacy_id: <span class="t">BigInt</span>
+  email: <span class="t">Optional</span>&lt;string&gt;
+}, {
+  tableName: <span class="s">"acme_contacts"</span>
+  access: { read: <span class="t">Role</span>&lt;<span class="s">"service_role"</span>&gt; }
+  erasure: { tenant: <span class="s">"account"</span>; subject: <span class="s">"legacy_id"</span>; subjectFallback: <span class="s">"email"</span>; personal: [<span class="s">"email"</span>] }
+}&gt;</pre></div>
     <p>The same code is available directly, for a request that does not come from the platform. Both routes need the service role key and both are safe to repeat.</p>
     <div class="tbl"><table>
       <thead><tr><th scope="col">Route</th><th scope="col">Body</th></tr></thead>
@@ -593,7 +640,8 @@
       <li>A template holds a placeholder outside the list above.</li>
       <li>A URL uses <code>{tenant}</code> and there is no <code>tenantPattern</code>, or the pattern needs look-around or a back-reference.</li>
       <li>A session claim, or a sign-in claim, is not named <code>app_metadata.&lt;name&gt;</code>.</li>
-      <li>A key is set on a connection that is not <code>static</code>, or a rule in <code>erasure</code> is not exactly one operation.</li>
+      <li>The integration reads an <a href="#unsigned">unsigned tenant</a> and a rule in <code>erasure</code> has no <code>tenant.body</code>.</li>
+      <li>A key is set on a connection that is not <code>static</code>, or a rule in <code>erasure</code> is not exactly one operation, or its <code>tenant</code> is not <code>{ body: path }</code>, or an <code>eraseSubjectFallback</code> is on a rule that is not <code>eraseSubject</code>.</li>
       <li>A duration is not a whole number and <code>s</code>, <code>m</code>, <code>h</code> or <code>d</code>, or <code>maxBytes</code> is not from 1 to 20 MiB.</li>
     </ul>
     <p>A synced model is refused when:</p>
@@ -605,6 +653,7 @@
       <li>There is no <code>refetch</code>.</li>
       <li>A <code>shape.map</code> does not cover the same columns as <code>map</code>.</li>
       <li>A <code>fromSession</code> names a missing column, or a value the integration's session lookup does not produce.</li>
+      <li><code>erasure.subjectFallback</code> names a column the model does not have.</li>
       <li><code>erasure.subject</code> is set and the keep column is not in <code>erasure.personal</code>, or the tenant column is.</li>
     </ul>
     <p>Push also warns, without failing, about every column of a synced model that <code>erasure.personal</code> does not list, and about an integration secret that has no value on a stack this machine runs.</p>

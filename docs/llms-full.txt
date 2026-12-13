@@ -4649,7 +4649,7 @@ Some platforms send the tenant in a header the signature does not cover, so anyo
 - The tenant must already have a stored connection. Otherwise the answer is `400 unknown_tenant` and nothing is stored.
 - The server fetches the record again from the platform, through that tenant's connection, before it saves anything. The message supplies only the id and the topic. What is saved is what the platform returned.
 
-A connection that needs a new sign-in still counts as connected here. The refetch then fails without a working key, so the event waits and retries, and nothing unchecked is written. Erasure and removal topics are refused for an unsigned tenant and recorded as failed, because a deleted record leaves nothing to fetch and nothing to check against.
+A connection that needs a new sign-in still counts as connected here. The refetch then fails without a working key, so the event waits and retries, and nothing unchecked is written. Erasure and removal topics are refused for an unsigned tenant and recorded as failed, because a deleted record leaves nothing to fetch and nothing to check against. A rule can avoid this by reading the tenant from the signed body, as [described under privacy erasure](https://www.supatype.com/docs/integrations.html#erasure-body).
 
 `integrations/acme/index.ts`:
 
@@ -4799,7 +4799,7 @@ export default defineIntegration({
 | `eraseTenant: true` | Deletes every row of the tenant in every model that names a `tenant` column, children first, along with the tenant's stored events and connection |
 | `removeConnection: true` | Marks the connection removed and clears its stored keys. The data stays until the tenant is erased |
 
-A rule is exactly one of the three. The model side is its `erasure` setting, and every name in it must be a column.
+A rule is exactly one of the three, plus the optional settings below. The model side is its `erasure` setting, and every name in it must be a column.
 
 `schema/acme-customer.ts`:
 
@@ -4820,6 +4820,61 @@ export type acme_customer = Model<{
 ```
 
 Push warns about a synced model's columns that are not listed in `personal`, because an erase leaves those as they are. If `subject` is set and the model keeps a copy of the whole object with `keep`, that column must be listed too, because it holds the personal data as well. Push refuses it otherwise.
+
+#### Reading the tenant from the signed body
+
+Some platforms sign only the body and send the tenant in a header, while their privacy messages also carry the tenant inside the body. A rule can read the tenant from there. The topic header is not signed either, so a rule can also say which parts the body must and must not have, which stops a body sent under one topic being taken for a wider one.
+
+| Setting on a rule | What it does |
+| --- | --- |
+| `tenant: { body: path }` | Reads the tenant from `path` in the signed body. When the integration's tenant comes from an [unsigned header](https://www.supatype.com/docs/integrations.html#unsigned), the header must equal this value, or the message is refused and recorded as failed. A rule without it is refused for an unsigned tenant, as before |
+| `requires: path[]` | The body must have every one of these paths, or the message is refused and recorded as failed |
+| `forbids: path[]` | The body must have none of these paths, or the message is refused and recorded as failed |
+| `eraseSubjectFallback: path` | Only on `eraseSubject`. Used when the subject path is missing from the body: rows are erased where the model's `subjectFallback` column equals the value at this path |
+
+`integrations/acme/index.ts`:
+
+```ts
+import { defineIntegration, env } from "@supatype/cli"
+
+export default defineIntegration({
+  name: "acme",
+  events: {
+    signature: { style: "hmac-base64", header: "X-Acme-Hmac", secret: env("ACME_SECRET") },
+    id: { header: "X-Acme-Event-Id" },
+    topic: { header: "X-Acme-Topic" },
+    tenant: { header: "X-Acme-Account", unsigned: true },
+  },
+  erasure: {
+    "customers/redact": {
+      eraseSubject: "customer.id",
+      eraseSubjectFallback: "customer.email",
+      tenant: { body: "account" },
+      requires: ["customer"],
+    },
+    "account/redact": { eraseTenant: true, tenant: { body: "account" }, forbids: ["customer"] },
+  },
+})
+```
+
+The model names the column a fallback erase matches. A model with no `subjectFallback` is left alone by a fallback erase.
+
+`schema/acme-contact.ts`:
+
+```ts
+import type { BigInt, Model, Optional, Role, UUID } from "@supatype/types"
+
+export type acme_contact = Model<{
+  id: UUID
+  account: string
+  legacy_id: BigInt
+  email: Optional<string>
+}, {
+  tableName: "acme_contacts"
+  access: { read: Role<"service_role"> }
+  erasure: { tenant: "account"; subject: "legacy_id"; subjectFallback: "email"; personal: ["email"] }
+}>
+```
 
 The same code is available directly, for a request that does not come from the platform. Both routes need the service role key and both are safe to repeat.
 
@@ -4895,7 +4950,8 @@ A definition is refused when:
 - A template holds a placeholder outside the list above.
 - A URL uses `{tenant}` and there is no `tenantPattern`, or the pattern needs look-around or a back-reference.
 - A session claim, or a sign-in claim, is not named `app_metadata.<name>`.
-- A key is set on a connection that is not `static`, or a rule in `erasure` is not exactly one operation.
+- The integration reads an [unsigned tenant](https://www.supatype.com/docs/integrations.html#unsigned) and a rule in `erasure` has no `tenant.body`.
+- A key is set on a connection that is not `static`, or a rule in `erasure` is not exactly one operation, or its `tenant` is not `{ body: path }`, or an `eraseSubjectFallback` is on a rule that is not `eraseSubject`.
 - A duration is not a whole number and `s`, `m`, `h` or `d`, or `maxBytes` is not from 1 to 20 MiB.
 
 A synced model is refused when:
@@ -4907,6 +4963,7 @@ A synced model is refused when:
 - There is no `refetch`.
 - A `shape.map` does not cover the same columns as `map`.
 - A `fromSession` names a missing column, or a value the integration's session lookup does not produce.
+- `erasure.subjectFallback` names a column the model does not have.
 - `erasure.subject` is set and the keep column is not in `erasure.personal`, or the tenant column is.
 
 Push also warns, without failing, about every column of a synced model that `erasure.personal` does not list, and about an integration secret that has no value on a stack this machine runs.
