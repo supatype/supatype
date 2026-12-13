@@ -7,7 +7,7 @@ import {
   type SiteRebuildListing,
   type SiteRebuildRow,
   type SiteRebuildStatus,
-} from "@supatype/shared"
+} from "@supatype/shared/site-rebuilds"
 import { functionsAdminError, adminFetch } from "./functions-admin.js"
 import { isShape, readJson } from "./json.js"
 import type { BadgeVariant } from "../components/ui.js"

@@ -7,7 +7,7 @@ import { useInterval } from "../../hooks/useTabActivity.js"
 import { changesText, clientSiteRebuildsApi, hasOpenRebuild, REBUILD_STATUS_LABEL, REBUILD_STATUS_VARIANT, type SiteRebuildsApi } from "../../lib/site-rebuilds.js"
 import { ErrorBanner } from "../ErrorBanner.js"
 import { Badge, Button, Card, LoadingRows, Notice, Table, Td, Th } from "../ui.js"
-import { siteRebuildTargetWhere, type SiteRebuildListing, type SiteRebuildState } from "@supatype/shared"
+import { siteRebuildTargetWhere, type SiteRebuildListing, type SiteRebuildState } from "@supatype/shared/site-rebuilds"
 
 /** How often the card reads again while a rebuild is on its way. */
 const REFRESH_MS = 10_000
