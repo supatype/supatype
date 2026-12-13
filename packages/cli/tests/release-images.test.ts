@@ -11,10 +11,11 @@ import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { PINNED_IMAGES } from "../src/generated/release-images.js"
-import { defaultComponentVersion, isReleaseVersion, KONG_IMAGE, RELEASE_IMAGES, releaseImages, VALKEY_IMAGE } from "../src/release-images.js"
+import { defaultComponentVersion, isReleaseVersion, KONG_IMAGE, postgresReleaseVersion, postgresTagMajor, RELEASE_IMAGES, releaseImages, VALKEY_IMAGE } from "../src/release-images.js"
 import { renderSelfHostCompose, schemaEngineImageForPush } from "../src/self-host-compose.js"
-import { resolveVersionFor } from "../src/binary-cache.js"
+import { currentPostgresMajor, resolveVersionFor, setPostgresMajor } from "../src/binary-cache.js"
 import * as engineFloors from "../src/engine-floor.js"
+import { DEFAULT_POSTGRES_MAJOR } from "../src/components.js"
 import { projectConfig } from "./support/project-config.js"
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..")
@@ -22,12 +23,37 @@ const { compareVersions } = engineFloors
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  setPostgresMajor(DEFAULT_POSTGRES_MAJOR)
 })
 
 describe("release/images.json", () => {
   it("is what the CLI was generated from", () => {
     const pins: unknown = JSON.parse(readFileSync(join(REPO_ROOT, "release", "images.json"), "utf8"))
     expect(pins).toEqual(PINNED_IMAGES)
+  })
+})
+
+describe("postgresReleaseVersion()", () => {
+  it("splits a product image tag back into the release version the CDN names", () => {
+    expect(postgresReleaseVersion("17-20.0.0")).toBe("20.0.0")
+  })
+
+  it("leaves a legacy release tag alone, because it named its image directly", () => {
+    expect(postgresReleaseVersion("17.2.21")).toBe("17.2.21")
+  })
+
+  it("keeps a prerelease suffix, which is part of the version the CDN names", () => {
+    expect(postgresReleaseVersion("17-20.0.0-rc.1")).toBe("20.0.0-rc.1")
+  })
+})
+
+describe("postgresTagMajor()", () => {
+  it("reads the major a product-line image tag carries", () => {
+    expect(postgresTagMajor("18-20.0.0")).toBe("18")
+  })
+
+  it("says nothing for a tag that is the version alone", () => {
+    expect(postgresTagMajor("17.2.21")).toBeUndefined()
   })
 })
 
@@ -122,7 +148,7 @@ describe("what runs when the project names no version", () => {
   it.each([
     ["engine", PINNED_IMAGES.engine.tag.replace(/^v/, "")],
     ["server", PINNED_IMAGES.server.tag.replace(/^v/, "")],
-    ["postgres", PINNED_IMAGES.postgres.tag.replace(/^v/, "")],
+    ["postgres", postgresReleaseVersion(PINNED_IMAGES.postgres.tag)],
   ] as const)("downloads the pinned %s binary, without asking the CDN", async (component, version) => {
     vi.stubGlobal("fetch", () => Promise.reject(new Error("no network in this test")))
     await expect(resolveVersionFor(component, projectConfig())).resolves.toBe(version)
@@ -132,6 +158,19 @@ describe("what runs when the project names no version", () => {
     expect(defaultComponentVersion("realtime", "0.7.0")).toBe("0.7.0")
     expect(defaultComponentVersion("realtime", "")).toBeUndefined()
     expect(defaultComponentVersion("deno", "0.7.0")).toBeUndefined()
+  })
+
+  it("downloads the release a prefixed postgres pin names, not the image tag", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("no network in this test")))
+    const config = projectConfig({ versions: { postgres: "17-20.0.0" } })
+    await expect(resolveVersionFor("postgres", config)).resolves.toBe("20.0.0")
+  })
+
+  it("names the postgres archive after the major its own pin states", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("no network in this test")))
+    const config = projectConfig({ versions: { postgres: "18-20.0.0" } })
+    await resolveVersionFor("postgres", config)
+    expect(currentPostgresMajor()).toBe("18")
   })
 })
 

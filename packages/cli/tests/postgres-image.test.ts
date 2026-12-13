@@ -36,7 +36,7 @@ const pinned = (postgres: string, over: ProjectOverrides = {}): SupatypeProjectC
   project({ versions: { postgres }, ...over })
 
 /** Tags this fake registry has published; anything else is missing. */
-const PUBLISHED = new Set(["17.2.8", "17.2.9", "17.2.10"])
+const PUBLISHED = new Set(["17.2.8", "17.2.9", "17.2.10", "17-20.0.0"])
 
 const registry: PostgresTagCheck = (ref) => {
   const tag = ref.slice(ref.lastIndexOf(":") + 1)
@@ -58,6 +58,8 @@ describe("resolvePostgresImage", () => {
     { pin: "v17.2.9", ref: "supatype/postgres:17.2.9", keyspace: true },
     { pin: "17.2.8", ref: "supatype/postgres:17.2.8", keyspace: false },
     { pin: "17-latest", ref: "supatype/postgres:17-latest", keyspace: true },
+    // A product release no longer encodes the PostgreSQL major, so the image tag carries it.
+    { pin: "17-20.0.0", ref: "supatype/postgres:17-20.0.0", keyspace: true },
   ]
 
   for (const row of table) {
@@ -86,6 +88,15 @@ describe("resolvePostgresImage", () => {
     expect(image.keyspace).toBe(true)
     expect(image.warning).toContain('versions.postgres "17.2.99"')
     expect(image.warning).toContain("supatype/postgres:17.2.99 is not published")
+    expect(image.warning).toContain("running supatype/postgres:17-latest instead")
+  })
+
+  it("falls back to the major and says so when an exact product release is not published", () => {
+    const image = resolvePostgresImage(pinned("17-20.0.99"), registry)
+    expect(image.ref).toBe("supatype/postgres:17-latest")
+    expect(image.keyspace).toBe(true)
+    expect(image.warning).toContain('versions.postgres "17-20.0.99"')
+    expect(image.warning).toContain("supatype/postgres:17-20.0.99 is not published")
     expect(image.warning).toContain("running supatype/postgres:17-latest instead")
   })
 
