@@ -24,7 +24,18 @@ beforeEach(() => {
     "utf8",
   )
 })
+let restoreStdin: (() => void) | undefined
+/** Replace process.stdin with `text` as a stream until the test ends, restoring the real descriptor. */
+function feedStdin(text: string): void {
+  const original = Object.getOwnPropertyDescriptor(process, "stdin")
+  Object.defineProperty(process, "stdin", { value: Readable.from([text]), configurable: true })
+  restoreStdin = () => {
+    if (original !== undefined) Object.defineProperty(process, "stdin", original)
+  }
+}
 afterEach(() => {
+  restoreStdin?.()
+  restoreStdin = undefined
   vi.restoreAllMocks()
   rmSync(dir, { recursive: true, force: true })
 })
@@ -88,12 +99,12 @@ describe("supatype keys encryption", () => {
       return true
     })
     vi.spyOn(process, "cwd").mockReturnValue(dir)
-    if (stdin !== undefined) vi.spyOn(process, "stdin", "get").mockReturnValue(Readable.from([stdin]) as typeof process.stdin)
+    if (stdin !== undefined) feedStdin(stdin)
     let exitCode: number | undefined
-    vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
-      exitCode = code ?? 0
+    vi.spyOn(process, "exit").mockImplementation((code) => {
+      exitCode = code === undefined || code === null ? 0 : Number(code)
       throw new Error("exit")
-    }) as never)
+    })
     const program = new Command().exitOverride()
     registerKeysEncryption(program.command("keys"))
     await program.parseAsync(["node", "supatype", "keys", "encryption", ...args]).catch((err: unknown) => {

@@ -66,8 +66,10 @@ function describeDayForms(parts: { time: string; dom: string; month: string; dow
 export function describeCron(expression: string): string {
   const fields = expression.trim().split(/\s+/)
   const raw = `cron ${expression} (UTC)`
-  if (fields.length !== 5) return raw
-  const [minute, hour, dom, month, dow] = fields as [string, string, string, string, string]
+  const [minute, hour, dom, month, dow, ...extra] = fields
+  if (minute === undefined || hour === undefined || dom === undefined || month === undefined || dow === undefined || extra.length > 0) {
+    return raw
+  }
   if (dom === "*" && month === "*" && dow === "*") {
     const frequent = describeEveryMinuteForms(minute, hour)
     if (frequent !== null) return frequent

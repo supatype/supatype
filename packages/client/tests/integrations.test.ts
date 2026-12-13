@@ -29,6 +29,13 @@ function stubFetch(handout: Responder, outside: Responder): { handouts: Call[]; 
   return seen
 }
 
+/** The tenant a hand-out request body names. */
+function tenantOf(body: RequestInit["body"]): string {
+  const parsed: unknown = JSON.parse(String(body))
+  if (typeof parsed === "object" && parsed !== null && "tenant" in parsed && typeof parsed.tenant === "string") return parsed.tenant
+  throw new Error("hand-out body has no tenant")
+}
+
 function handedOut(key = KEY, over: Record<string, unknown> = {}): Response {
   return Response.json({
     key,
@@ -104,7 +111,7 @@ describe("integrationFetch", () => {
     const seen = stubFetch(() => handedOut(), ok)
     await integrationFetch(CTX, "acme", "one", "/a")
     await integrationFetch(CTX, "acme", "two", "/a")
-    const tenants = seen.handouts.map((c) => (JSON.parse(String(c.init.body)) as { tenant: string }).tenant)
+    const tenants = seen.handouts.map((c) => tenantOf(c.init.body))
     expect(tenants).toEqual(["one", "two"])
   })
 
@@ -226,7 +233,8 @@ describe("hand-out failures", () => {
     expect(err).toBeInstanceOf(IntegrationError)
     expect(err).toBeInstanceOf(main.SupatypeError)
     expect(err).toMatchObject({ status, code: `INTEGRATION_${code.toUpperCase()}`, name: "IntegrationError" })
-    expect(String((err as Error).message)).not.toContain(KEY)
+    if (!(err instanceof Error)) throw new Error("expected an Error")
+    expect(err.message).not.toContain(KEY)
     expect(seen.outsides).toHaveLength(0)
   })
 
