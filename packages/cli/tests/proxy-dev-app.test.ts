@@ -188,15 +188,15 @@ describe("linuxHostHint()", () => {
 
 // 0.9.1 release test (FF22): dev ended any program on the app's port, another project's included.
 describe("belongsToApp()", () => {
-  const app = { dir: String.raw`D:\work\shop`, command: "npm run dev" }
+  const app = { dir: String.raw`D:\work\acme`, command: "npm run dev" }
 
   it("owns a process run from the app's directory, whatever the case or separators", () => {
-    const commandLine = "node d:/Work/Shop/node_modules/vite/bin/vite.js --host 127.0.0.1"
+    const commandLine = "node d:/Work/Acme/node_modules/vite/bin/vite.js --host 127.0.0.1"
     expect(belongsToApp({ commandLine }, app, true)).toBe(true)
   })
 
   it("does not own one from a sibling directory that only starts the same", () => {
-    const commandLine = String.raw`node D:\work\shop2\node_modules\vite\bin\vite.js`
+    const commandLine = String.raw`node D:\work\acme2\node_modules\vite\bin\vite.js`
     expect(belongsToApp({ commandLine }, app, true)).toBe(false)
   })
 
@@ -206,8 +206,8 @@ describe("belongsToApp()", () => {
   })
 
   it("owns a process whose working directory is the app's, off Windows", () => {
-    const posixApp = { dir: "/home/me/shop", command: "pnpm run dev" }
-    expect(belongsToApp({ commandLine: "node server.js", cwd: "/home/me/shop" }, posixApp, false)).toBe(true)
+    const posixApp = { dir: "/home/me/acme", command: "pnpm run dev" }
+    expect(belongsToApp({ commandLine: "node server.js", cwd: "/home/me/acme" }, posixApp, false)).toBe(true)
     expect(belongsToApp({ commandLine: "node server.js", cwd: "/home/me/other" }, posixApp, false)).toBe(false)
   })
 })

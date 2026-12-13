@@ -263,7 +263,7 @@ describe("an erasure rule under an unsigned tenant (decision 38)", () => {
   })
 
   it("refuses a rule with no tenant.body, naming the integration and the topic", () => {
-    const rules = withRules(true, { "customers/erase": { eraseSubject: "customer.id" }, "account/erase": { eraseTenant: true, tenant: { body: "shop" } } })
+    const rules = withRules(true, { "customers/erase": { eraseSubject: "customer.id" }, "account/erase": { eraseTenant: true, tenant: { body: "account" } } })
     const errors = errorsOf(sources(), rules, ast())
     expect(errors).toHaveLength(1)
     expect(errors[0]).toMatch(/Integration "account".*"customers\/erase".*tenant\.body/)
@@ -275,7 +275,7 @@ describe("an erasure rule under an unsigned tenant (decision 38)", () => {
   })
 
   it("accepts a rule with tenant.body, and any rule when the tenant is signed", () => {
-    expect(errorsOf(sources(), withRules(true, { a: { eraseTenant: true, tenant: { body: "shop" } } }), ast())).toEqual([])
+    expect(errorsOf(sources(), withRules(true, { a: { eraseTenant: true, tenant: { body: "account" } } }), ast())).toEqual([])
     expect(errorsOf(sources(), withRules(false, { a: { eraseTenant: true } }), ast())).toEqual([])
   })
 })

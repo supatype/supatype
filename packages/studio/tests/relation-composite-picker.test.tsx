@@ -17,7 +17,7 @@ isolateEachTest()
 
 const CLIENT = testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })
 
-const GADGET = testModel({ name: "gadget", tableName: "gadgets", primaryKey: "code", fields: [testField({ name: "name" })] })
+const WIDGET = testModel({ name: "widget", tableName: "widgets", primaryKey: "code", fields: [testField({ name: "name" })] })
 const MEMBERSHIP = testModel({
   name: "membership",
   tableName: "membership",
@@ -25,9 +25,9 @@ const MEMBERSHIP = testModel({
   primaryKeyColumns: ["org", "seat"],
   fields: [testField({ name: "name" })],
 })
-const CONFIG = testConfig({ models: [GADGET, MEMBERSHIP] })
+const CONFIG = testConfig({ models: [WIDGET, MEMBERSHIP] })
 
-const gadgetField = testField({ name: "gadget", label: "Gadget", widget: "relation", options: { target: "gadgets", displayField: "name" } })
+const widgetField = testField({ name: "widget", label: "Widget", widget: "relation", options: { target: "widgets", displayField: "name" } })
 const membershipField = testField({
   name: "membership",
   label: "Membership",
@@ -50,7 +50,7 @@ function serve(): void {
   vi.stubGlobal("fetch", async (raw: string) => {
     const url = new URL(raw)
     calls.push(url)
-    if (url.pathname.endsWith("/rest/v1/gadgets")) return Response.json([{ id: 9, code: "g-1", name: "Widget" }])
+    if (url.pathname.endsWith("/rest/v1/widgets")) return Response.json([{ id: 9, code: "g-1", name: "Widget" }])
     if (url.pathname.endsWith("/rest/v1/membership")) {
       return Response.json([{ org: "o1", seat: "3", name: "Ada" }])
     }
@@ -58,7 +58,7 @@ function serve(): void {
   })
 }
 
-async function render(config: typeof gadgetField, value: unknown, record?: Record<string, unknown>, onChange = vi.fn()) {
+async function render(config: typeof widgetField, value: unknown, record?: Record<string, unknown>, onChange = vi.fn()) {
   serve()
   const view = await mount(
     <MemoryRouter>
@@ -83,14 +83,14 @@ const lastRows = (table: string): URL | undefined => calls.filter((u) => u.pathn
 
 describe("a relation to a model keyed on something other than id", () => {
   it("names an option by the model's key, not by its id column", async () => {
-    const { container, onChange } = await render(gadgetField, null)
+    const { container, onChange } = await render(widgetField, null)
     await pickFirst(container)
     expect(onChange).toHaveBeenCalledWith("g-1")
   })
 
   it("looks up the labels of picked records by the key", async () => {
-    await render(gadgetField, "g-1")
-    const url = lastRows("gadgets")
+    await render(widgetField, "g-1")
+    const url = lastRows("widgets")
     expect(url?.searchParams.get("code")).toBe("in.(g-1)")
     expect(url?.searchParams.has("id")).toBe(false)
   })

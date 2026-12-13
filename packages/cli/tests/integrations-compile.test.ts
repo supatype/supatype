@@ -236,9 +236,9 @@ describe("what a definition may not hold", () => {
 
   it("refuses a malformed tenant body, a bad requires or forbids, and a fallback on a rule that is not eraseSubject", () => {
     const rule = (over: Record<string, unknown>): unknown => ({ ...full(), erasure: { t: { eraseTenant: true, ...over } } })
-    expect(refusal(rule({ tenant: "shop" }))).toContain("erasure.t.tenant: must be an object")
-    expect(refusal(rule({ tenant: { header: "X-Shop" } }))).toContain('erasure.t.tenant: must be { body: "<path>" }')
-    expect(refusal(rule({ tenant: { body: "shop..domain" } }))).toContain("erasure.t.tenant.body: \"shop..domain\" is not a path")
+    expect(refusal(rule({ tenant: "account" }))).toContain("erasure.t.tenant: must be an object")
+    expect(refusal(rule({ tenant: { header: "X-Account" } }))).toContain('erasure.t.tenant: must be { body: "<path>" }')
+    expect(refusal(rule({ tenant: { body: "account..domain" } }))).toContain("erasure.t.tenant.body: \"account..domain\" is not a path")
     expect(refusal(rule({ tenant: { body: "" } }))).toContain("erasure.t.tenant.body")
     expect(refusal(rule({ requires: "customer" }))).toContain("erasure.t.requires: must be a list of non-empty strings")
     expect(refusal(rule({ forbids: ["a b"] }))).toContain("erasure.t.forbids[0]: \"a b\" is not a path")
