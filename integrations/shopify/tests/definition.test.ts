@@ -2,10 +2,27 @@ import { readFileSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
+import { assertSourcesValid } from "../../../packages/cli/src/integrations/check.js"
 import { compileIntegrations } from "../../../packages/cli/src/integrations/compile.js"
+import { manifestMaps } from "../../../packages/schema-extract/src/manifest-maps.js"
+import { extractSchemaAstFromTypes } from "../../../packages/schema-extract/src/type-extractor.js"
 import definition from "../index.js"
 
 const schemaDir = join(dirname(fileURLToPath(import.meta.url)), "..", "schema")
+
+const MODEL_FILES = [
+  "collections.ts",
+  "customers.ts",
+  "fulfillments.ts",
+  "order-line-items.ts",
+  "orders.ts",
+  "product-images.ts",
+  "product-options.ts",
+  "products.ts",
+  "variants.ts",
+]
+
+const source = (file: string): string => readFileSync(join(schemaDir, file), "utf8")
 
 /** What the CLI reads: the module's default export as JSON. */
 function asLoaded(): unknown {
@@ -57,11 +74,52 @@ describe("the shopify example definition", () => {
 
   it("declares the unique index and a refetch on every synced model", () => {
     const files = readdirSync(schemaDir).filter((file) => file !== "index.ts")
-    expect(files).toHaveLength(4)
+    expect(files.sort()).toEqual(MODEL_FILES)
     for (const file of files) {
       const text = readFileSync(join(schemaDir, file), "utf8")
       expect(text, file).toContain('fields: ["shop", "legacy_id"]; unique: true')
       expect(text, file).toContain("refetch:")
     }
+  })
+
+  it("extracts every model and passes the push checks", () => {
+    const ast = extractSchemaAstFromTypes(join(schemaDir, "index.ts"), join(schemaDir, ".."))
+    const integrations = compileIntegrations([asLoaded()])
+    const { sources } = manifestMaps(ast, {}, integrations)
+    expect(Object.keys(sources).sort()).toEqual([
+      "shopify_collections",
+      "shopify_customers",
+      "shopify_fulfillments",
+      "shopify_order_line_items",
+      "shopify_orders",
+      "shopify_product_images",
+      "shopify_product_options",
+      "shopify_product_variants",
+      "shopify_products",
+    ])
+    expect(() => assertSourcesValid(sources, integrations, ast)).not.toThrow()
+  })
+
+  it("exports every model file from the schema index", () => {
+    const index = readFileSync(join(schemaDir, "index.ts"), "utf8")
+    for (const file of MODEL_FILES) expect(index, file).toContain(`"./${file.replace(".ts", ".js")}"`)
+  })
+
+  it("listens to the collection and fulfillment topics, and to no delete topic Shopify does not send", () => {
+    expect(source("collections.ts")).toContain('save: ["collections/create", "collections/update"]')
+    expect(source("collections.ts")).toContain('remove: ["collections/delete"]')
+    expect(source("fulfillments.ts")).toContain('save: ["fulfillments/create", "fulfillments/update"]')
+    expect(source("fulfillments.ts")).toContain("remove: []")
+  })
+
+  it("fills options and line items as children of their parent, and gives each its own refetch by id", () => {
+    expect(source("products.ts")).toContain('table: "shopify_product_options"')
+    expect(source("orders.ts")).toContain('table: "shopify_order_line_items"')
+    expect(source("product-options.ts")).toContain("gid://shopify/ProductOption/{id}")
+    expect(source("order-line-items.ts")).toContain("gid://shopify/LineItem/{id}")
+  })
+
+  it("keeps no copy of a fulfillment's destination address", () => {
+    expect(source("fulfillments.ts")).not.toMatch(/keep:|raw:/)
   })
 })

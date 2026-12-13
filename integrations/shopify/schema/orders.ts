@@ -51,6 +51,21 @@ export type shopify_order = Model<{
       customer_legacy_id: "customer.id"
     }
     keep: "raw"
+    children: [{
+      path: "line_items"
+      table: "shopify_order_line_items"
+      parentColumn: "order_legacy_id"
+      id: "id"
+      columns: { id: "legacy_id"; tenant: "shop" }
+      map: {
+        legacy_id: "id"
+        title: "title"
+        sku: "sku"
+        quantity: "quantity"
+        price: "price"
+      }
+      keep: "raw"
+    }]
     refetch: {
       request: {
         method: "POST"
