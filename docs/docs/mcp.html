@@ -7,14 +7,14 @@
   <link rel="icon" type="image/svg+xml" href="/supatype-icon.svg" />
   <link rel="apple-touch-icon" href="/supatype-icon.svg" />
   <title>MCP servers | Supatype</title>
-  <meta name="description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp) or the project MCP, and let your app's own users connect theirs with the app MCP: how to add each, what the tools do, who can use them and the limits." />
+  <meta name="description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp), the project MCP, or the platform MCP for every project in your Cloud organisations, and let your app's own users connect theirs with the app MCP: how to add each, what the tools do, who can use them and the limits." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://www.supatype.com/docs/mcp.html" />
   <link rel="alternate" type="text/plain" href="https://www.supatype.com/llms.txt" title="llms.txt" />
   <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="https://www.supatype.com/changelog.xml" />
   <meta property="og:site_name" content="Supatype" />
   <meta property="og:title" content="MCP servers | Supatype" />
-  <meta property="og:description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp) or the project MCP, and let your app's own users connect theirs with the app MCP: how to add each, what the tools do, who can use them and the limits." />
+  <meta property="og:description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp), the project MCP, or the platform MCP for every project in your Cloud organisations, and let your app's own users connect theirs with the app MCP: how to add each, what the tools do, who can use them and the limits." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.supatype.com/docs/mcp.html" />
   <meta property="og:image" content="https://www.supatype.com/og/mcp.png" />
@@ -119,21 +119,21 @@
   <main class="doc" id="main">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/docs/">Docs</a> / MCP servers</nav>
     <h1>MCP servers</h1>
-    <p class="intro">MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has three MCP servers: one for working on your project's code and schema, one for the content in a running project, and one your app's own users connect their agents to.</p>
+    <p class="intro">MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has four MCP servers: one for working on your project's code and schema, one for the content in a running project, one for every project in your Cloud organisations, and one your app's own users connect their agents to.</p>
     <p class="pre-release">Pre-1.0: APIs and config may change between releases.</p>
 
     <h2 id="which">Which one to use</h2>
     <div class="tbl"><table>
-      <thead><tr><th scope="col"></th><th scope="col">Developer MCP</th><th scope="col">Project MCP</th><th scope="col">App MCP</th></tr></thead>
+      <thead><tr><th scope="col"></th><th scope="col">Developer MCP</th><th scope="col">Project MCP</th><th scope="col">Platform MCP</th><th scope="col">App MCP</th></tr></thead>
       <tbody>
-        <tr><td>For</td><td>Changing the project: schema, types, pushes, logs, docs</td><td>Working with the records in a running project</td><td>Your app's users managing their own data through their agent</td></tr>
-        <tr><td>Runs</td><td>On your machine, started by the agent with <code>supatype mcp</code></td><td>As a service next to your project, at <code>/mcp</code> on its API URL</td><td>As the same service, at <code>/mcp/v1</code> on its API URL. Off until you turn it on</td></tr>
-        <tr><td>Talks over</td><td>Standard input and output</td><td>Streamable HTTP</td><td>Streamable HTTP</td></tr>
-        <tr><td>Sign-in</td><td>None. It uses your machine and your linked project</td><td>Your Studio login, approved in the browser</td><td>The app's own sign-in, approved on a page for your app, or an API key</td></tr>
-        <tr><td>Acts as</td><td>You, through the CLI</td><td>You, with your Studio role</td><td>The signed-in user, under your access rules</td></tr>
+        <tr><td>For</td><td>Changing the project: schema, types, pushes, logs, docs</td><td>Working with the records in a running project</td><td>Working with the records in any of your Cloud projects, and with your approval changing their schema, functions and sites, from one connector</td><td>Your app's users managing their own data through their agent</td></tr>
+        <tr><td>Runs</td><td>On your machine, started by the agent with <code>supatype mcp</code></td><td>As a service next to your project, at <code>/mcp</code> on its API URL</td><td>As one Supatype Cloud service, at <code>https://mcp.supatype.com/mcp</code></td><td>As the same service, at <code>/mcp/v1</code> on its API URL. Off until you turn it on</td></tr>
+        <tr><td>Talks over</td><td>Standard input and output</td><td>Streamable HTTP</td><td>Streamable HTTP</td><td>Streamable HTTP</td></tr>
+        <tr><td>Sign-in</td><td>None. It uses your machine and your linked project</td><td>Your Studio login, approved in the browser</td><td>Your Cloud account, approved in the browser, or an MCP token</td><td>The app's own sign-in, approved on a page for your app, or an API key</td></tr>
+        <tr><td>Acts as</td><td>You, through the CLI</td><td>You, with your Studio role</td><td>You, with your Studio role in each project</td><td>The signed-in user, under your access rules</td></tr>
       </tbody>
     </table></div>
-    <p>Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. Turn on the <a href="#app">app MCP</a> when the people who use your app should be able to do the same with their own data. You can add the first two together.</p>
+    <p>Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. Use the <a href="#platform">platform MCP</a> when the project is on Supatype Cloud and you want one connection for all of your projects. Turn on the <a href="#app">app MCP</a> when the people who use your app should be able to do the same with their own data. You can add the first three together.</p>
 
     <h2 id="developer">Developer MCP</h2>
     <p><code>supatype mcp</code> starts an MCP server over standard input and output, for the project in the current directory. It prints nothing else, because the output carries the protocol. It finds the project's config and target the way every other command does, so it works against the local stack, a linked self-hosted server or a linked Supatype Cloud project. See <a href="/docs/cli.html#mcp"><code>supatype mcp</code></a> in the CLI reference.</p>
@@ -562,6 +562,236 @@ mcp: {
     </ul>
     <p>Every call is logged with the person, the agent, the tool and the result, and a refused call is logged too. Agent sign-ins last 10 minutes and renew themselves, and signing out or revoking a connection stops data calls at once, because every data call checks the sign-in again. The exception is an API key: a revoked key can keep working for up to 30 seconds (see <a href="#app-keys">API keys</a>).</p>
 
+    <h2 id="platform">Platform MCP</h2>
+    <p>The platform MCP is one connector for every project in your Supatype Cloud organisations. It lives at <code>https://mcp.supatype.com/mcp</code>. You sign in once with your Cloud account, choose which organisations it may use, and the agent can then list your projects and work with their content. It uses the same data tools as the <a href="#project">project MCP</a>, with a <code>project</code> argument to say which project a call is for. If you allow it, the agent can also change a project's schema, functions and static site, with a person's approval before anything reaches production: see <a href="#platform-deploy">Changing schema, functions and sites</a>.</p>
+    <p>It is for Supatype Cloud. A self-hosted stack has no platform MCP: use the project MCP at the stack's own API URL.</p>
+
+    <h3 id="platform-add">Add it to your agent</h3>
+    <p>Claude Code:</p>
+    <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="pr">$</span> claude mcp add --transport http supatype https://mcp.supatype.com/mcp</pre></div>
+    <p>Then run <code>/mcp</code> in Claude Code and choose <code>supatype</code> to sign in.</p>
+    <p>Claude on the web and in the desktop app (claude.ai): open Settings, then Connectors, choose Add custom connector, and enter <code>https://mcp.supatype.com/mcp</code> as the URL. Claude opens a Supatype page in your browser to sign in and approve.</p>
+    <p>Any other client that speaks MCP over Streamable HTTP can use the same URL. <code>supatype</code> is a name you choose.</p>
+
+    <h3 id="platform-signin">Sign-in and approval</h3>
+    <p>The first time the agent connects, it opens your browser at a Supatype approval page. Sign in with your Cloud account if you are not already. The page shows which app is asking and where it will send you back to. These choices decide what the agent can reach:</p>
+    <ul>
+      <li><strong>Organisations it can use.</strong> Tick at least one. There is no "all organisations" choice, so a connection never widens to an organisation you have not seen. To add an organisation later, connect again.</li>
+      <li><strong>Read only.</strong> Switch it on and the agent can look but not change anything. The seven write tools and the deploy tools are not offered, and a write is refused if it is tried anyway.</li>
+      <li><strong>What it may change.</strong> When the app asks for it, a third choice appears under Read only, off by default and hidden while Read only is on: <em>Records only</em>, or <em>Records, schema and code</em>. The second adds the <a href="#platform-deploy">deploy tools</a>. The page says that changes to production still need your approval in Studio.</li>
+    </ul>
+    <p>Choose Approve to finish. Connecting again always shows this page, even for an app you approved before, so a choice is never reused without you seeing it.</p>
+    <p>The agent then holds a token for the platform MCP and nothing else. Sent to the Cloud API, to Studio or to a project's API, it is refused. The token lasts 10 minutes and renews itself. The agent never sees a project's keys or database URL, and the platform MCP never forwards your token to a project. It asks the Cloud control plane to make each call for you, in your Studio role.</p>
+
+    <h3 id="platform-tools">Tools</h3>
+    <p>Three tools work on your account. They touch no project's data.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">Title</th><th scope="col">Kind</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>list_organizations</code></td><td>List organisations</td><td>Read</td><td>The organisations you chose when you connected, that you still belong to, with your role in each</td></tr>
+        <tr><td><code>list_projects</code></td><td>List projects</td><td>Read</td><td>Projects with their ref, slug, region, tier and status. Pass <code>organisation</code>, an id from <code>list_organizations</code>, to list one organisation's projects</td></tr>
+        <tr><td><code>get_project</code></td><td>Get a project</td><td>Read</td><td>One project by ref or slug: its region, tier, status and environments with their API URLs. Never keys or database URLs</td></tr>
+      </tbody>
+    </table></div>
+    <p>Twelve tools work on a project's content. They are the same tools, with the same arguments, as the project MCP's, and <a href="#project-tools">Tools</a> there describes each one.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">Title</th><th scope="col">Kind</th></tr></thead>
+      <tbody>
+        <tr><td><code>list_models</code></td><td>List models</td><td>Read</td></tr>
+        <tr><td><code>describe_model</code></td><td>Describe a model</td><td>Read</td></tr>
+        <tr><td><code>list_records</code></td><td>List records</td><td>Read</td></tr>
+        <tr><td><code>get_record</code></td><td>Get a record</td><td>Read</td></tr>
+        <tr><td><code>list_versions</code></td><td>List versions</td><td>Read</td></tr>
+        <tr><td><code>create_record</code></td><td>Create a record</td><td>Write</td></tr>
+        <tr><td><code>update_record</code></td><td>Update a record</td><td>Write, destructive</td></tr>
+        <tr><td><code>delete_record</code></td><td>Delete a record</td><td>Write, destructive</td></tr>
+        <tr><td><code>save_draft</code></td><td>Save a draft</td><td>Write</td></tr>
+        <tr><td><code>publish</code></td><td>Publish a record</td><td>Write</td></tr>
+        <tr><td><code>unpublish</code></td><td>Unpublish a record</td><td>Write, destructive</td></tr>
+        <tr><td><code>preview_link</code></td><td>Create a preview link</td><td>Write</td></tr>
+      </tbody>
+    </table></div>
+    <p>Every tool is marked read-only or not, and the destructive ones say so, so a client can ask you before it runs one. No tool both reads and writes. There are no tools that create, pause or delete a project, or that change billing. Do those in the Cloud dashboard.</p>
+    <p>A connection made read only lists the five read tools and the three account tools. A connection that can write lists all 15 of them. A connection at the schema and code level lists those and the 13 <a href="#platform-deploy">deploy tools</a>, 28 in all. An MCP token (see <a href="#platform-tokens">Access tokens for MCP</a>) lists the 15 whatever it can do, because the server cannot read its access, and never the deploy tools. A write on a read-only token is still refused.</p>
+
+    <h3 id="platform-project">Choosing a project and an environment</h3>
+    <p>Every project tool takes two arguments:</p>
+    <ul>
+      <li><code>project</code>, required. The project's ref or its slug, as <code>list_projects</code> returns it. A slug is unique only inside one organisation, so if the same slug matches in two organisations you chose, the call is refused and the answer lists the refs. Use one of those.</li>
+      <li><code>environment</code>, optional. The environment name, such as <code>staging</code>. It defaults to <code>production</code>.</li>
+    </ul>
+    <p>Both are limited to letters, digits, dashes and underscores, up to 64 characters. The agent should call <code>list_projects</code> first, so it names a project the way the server expects.</p>
+
+    <h3 id="platform-roles">Your Studio role and acting modes</h3>
+    <p>The agent acts with your Studio role in each project, as Studio does for you. It can do what you can do on Studio's content screens, and no more. The role is looked up on every call, so removing you from an organisation, or narrowing your role on a project, stops the agent on its next call. What each role can do is the same as in <a href="#project-roles">What each role can do</a>.</p>
+    <p>Because the server cannot know the project before a call names it, it does not hide tools by role. A tool your role may not use is refused when called, with an error that says why.</p>
+    <p>Each call runs in an acting mode:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Call</th><th scope="col">Mode</th></tr></thead>
+      <tbody>
+        <tr><td>Any call with no <code>elevated</code> argument</td><td>Studio mode, for every role</td></tr>
+        <tr><td><code>elevated: false</code></td><td>Studio mode</td></tr>
+        <tr><td><code>elevated: true</code></td><td>Full access. Only admins and developers may ask. Other roles get an error</td></tr>
+      </tbody>
+    </table></div>
+    <p>This differs from the project MCP in one way. The project MCP lets an admin's or developer's read run with full access when the call does not say. The platform MCP never does, because one connection can reach many projects. An agent has to ask for full access with <code>elevated: true</code>, call by call.</p>
+    <p>Studio mode skips your app's row rules, and field rules and masks still apply. Full access acts as the service role, so row rules and masks do not apply. See <a href="/docs/studio-roles.html#modes">Full access and Studio mode</a>.</p>
+    <p>Studio mode acts as your linked project user. If you have never signed in to that project, you have no linked user yet. Then only <code>elevated: true</code> works, and only if your role allows it. Any other call is refused with a message that asks you to sign in to the project once.</p>
+
+    <h3 id="platform-deploy">Changing schema, functions and sites</h3>
+    <p>At the highest sign-in level the agent can also change what a Cloud project runs: its schema, its hook handlers, its functions and its static site. Thirteen more tools do this, so the platform MCP lists 28 tools in all. They are never offered to a read-only connection, nor to a connection that may change records only. They are not offered to an MCP token either, which cannot hold this level.</p>
+    <p>Every deploy tool takes <code>project</code> as the other project tools do, and <code>environment</code>, which here is required and has no default: <code>production</code>, <code>staging</code> or <code>preview</code>. A change that went to the wrong environment cannot be told apart from one that went to the right one, so the agent has to name it.</p>
+    <p>The agent sends schema source, the TypeScript files, and never SQL: Supatype plans the SQL itself. It never sends <code>.env</code> files or secrets. A change to <code>supatype.config.ts</code> cannot be made here, because the file is code that can read secrets. The refusal tells the agent to ask you to push it from the CLI.</p>
+    <p>Your Studio role must allow it, as for the CLI: schema and hook changes need <code>schema.push</code>, and functions and sites need the deploy permission. Owners, admins and developers have both. A role without it is refused, and the agent is told to ask a project admin for access.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Area</th><th scope="col">Tool</th><th scope="col">Title</th><th scope="col">Kind</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td>Schema</td><td><code>get_schema_source</code></td><td>Get schema source</td><td>Read</td><td>The schema files of the last push to an environment, the entry file, the migration to plan from and the hook handlers deployed there. Called before <code>plan_schema_change</code>, and again if a plan answers <code>base_moved</code></td></tr>
+        <tr><td>Schema</td><td><code>list_migrations</code></td><td>List migrations</td><td>Read</td><td>An environment's migration history: each migration's name, when it was applied, how (CLI or MCP), by which client and who pushed it</td></tr>
+        <tr><td>Schema</td><td><code>plan_schema_change</code></td><td>Plan a schema change</td><td>Write</td><td>Compiles the changed schema files and any new or changed hook handlers, compares them with the environment and stores a plan. It applies nothing</td></tr>
+        <tr><td>Schema</td><td><code>apply_schema_plan</code></td><td>Apply a schema plan</td><td>Write, destructive</td><td>Applies a stored plan by id: the schema change, then its hook handlers</td></tr>
+        <tr><td>Schema</td><td><code>rollback_schema</code></td><td>Roll back the latest migration</td><td>Write, destructive</td><td>Rolls back an environment's latest applied migration, with the engine's own rollback</td></tr>
+        <tr><td>Functions</td><td><code>get_function_source</code></td><td>Get function source</td><td>Read</td><td>A deployed function's files: the live version, <code>previous</code>, or any kept version by number</td></tr>
+        <tr><td>Functions</td><td><code>list_function_versions</code></td><td>List function versions</td><td>Read</td><td>The kept versions of a function in one environment, newest first, and which one is live</td></tr>
+        <tr><td>Functions</td><td><code>deploy_functions</code></td><td>Deploy functions</td><td>Write, destructive</td><td>Deploys functions, each with its entry module and other files, replacing the code that is live</td></tr>
+        <tr><td>Functions</td><td><code>rollback_functions</code></td><td>Roll back a function</td><td>Write, destructive</td><td>Puts a kept version of one function back, as a new version</td></tr>
+        <tr><td>Sites</td><td><code>stage_site_files</code></td><td>Stage site files</td><td>Write</td><td>Adds finished static files to a draft of an environment's site. Nothing is live until <code>publish_site</code></td></tr>
+        <tr><td>Sites</td><td><code>publish_site</code></td><td>Publish a site draft</td><td>Write, destructive</td><td>Makes a staged draft the live site, replacing the files that are live</td></tr>
+        <tr><td>Sites</td><td><code>rollback_site</code></td><td>Roll back a site</td><td>Write, destructive</td><td>Goes back to the previous live site, or to a deployment named by id</td></tr>
+        <tr><td>Plans</td><td><code>get_deploy_plan</code></td><td>Get a deploy plan</td><td>Read</td><td>A stored plan by id, whether it is for schema, functions or a site: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan</td></tr>
+      </tbody>
+    </table></div>
+    <p>Every tool is marked read-only or not, and the ones that replace what is live are marked destructive, so a client can ask you before it runs one.</p>
+
+    <h3 id="platform-plans">Plans and approval</h3>
+    <p>A schema change is made in two steps. <code>plan_schema_change</code> compiles the files, compares them with the environment and stores a plan: the operations with a risk each, the SQL, the hook changes and any warnings. Then <code>apply_schema_plan</code> applies it by id. Functions and sites are planned by the call that deploys them. A plan lasts 30 minutes. After that the agent has to plan again.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Environment</th><th scope="col">What happens when the agent applies</th></tr></thead>
+      <tbody>
+        <tr><td>Plans</td><td><code>preview</code>, <code>staging</code></td><td>It is applied at once, and recorded</td></tr>
+        <tr><td>Plans</td><td><code>production</code></td><td>Nothing is applied. The call answers <code>approval_required</code> with a link to the plan in Studio. A person opens the link, reads the plan and approves it. The agent then calls again and the plan is applied</td></tr>
+      </tbody>
+    </table></div>
+    <p>The agent cannot approve a plan. Approving takes a Studio sign-in with the role the plan needs, and no MCP token reaches the approve step. The page shows the operations, the SQL, the hook and function source differences and the risks, and what you approve is the exact plan: a plan that has changed since is not approved. A record that tells the agent to drop a table can at most make a plan that you then read.</p>
+    <p>The agent applies an approved plan by calling the same tool again: with the plan id for the schema and function tools, and with the same arguments for the site tools. Between those, the control plane checks everything again: your membership and role, that the connection still holds this level, and that the environment is still where the plan found it. If it has moved, for example a push landed after the plan was made, the apply is refused with <code>base_moved</code> and the agent reads what is live and plans again. A plan that was already applied, or that has expired, is refused too.</p>
+    <p>Every plan, apply, approval and rollback is written to your organisation's audit log before the call answers. If the entry cannot be written, the change is not made.</p>
+
+    <h3 id="platform-destructive">Destructive changes and rolling back a migration</h3>
+    <p>A schema change that drops or rewrites data, such as removing a table or a column, is refused when it is planned. The agent may set <code>allow_destructive</code> only when you asked for the change. The plan then marks those operations destructive. <code>preview</code> and <code>staging</code> apply it when the agent calls <code>apply_schema_plan</code>. For <code>production</code> the approval page shows the destructive operations on their own, and to approve you type the name the page shows. Without it the approval is refused.</p>
+    <p><code>rollback_schema</code> rolls back the environment's latest applied migration with the engine's own rollback. That drops what the migration created, with its rows, so the agent sets <code>allow_destructive</code> only when you asked for it. <code>preview</code> and <code>staging</code> roll back at once. On <code>production</code> the call answers <code>approval_required</code>, the approval page shows the migration's rollback SQL, and the agent calls again with the plan once you have approved it. It is refused when a newer migration was applied after the plan was made. A rollback leaves hook handlers as they are, as the CLI's rollback does.</p>
+    <p>A rollback is refused with <code>data_not_restorable</code> when it would not bring back the data the migration removed. The agent is told to say so and, if you still want the change undone, to plan a new change that goes forward. A migration that came from a metadata-only push has no rollback SQL and is refused with <code>no_rollback_sql</code>.</p>
+
+    <h3 id="platform-functions">Functions</h3>
+    <p><code>deploy_functions</code> sends each function's entry module and other files. Which functions may use the service role key is never taken from the agent. Supatype keeps the last 10 versions of each function in each environment, and removes the oldest when a new one is deployed. <code>list_function_versions</code> lists them with their numbers, when and how each was deployed, and which one is live. <code>get_function_source</code> reads any of them.</p>
+    <p><code>rollback_functions</code> names a function and a kept version to put back. It deploys that version's files as a new version, so the history only grows. <code>preview</code> and <code>staging</code> roll back at once, and <code>production</code> waits for your approval as a deploy does. It is refused when the function was deployed after the plan was made.</p>
+
+    <h3 id="platform-sites">Static sites</h3>
+    <p>An agent can publish a static site without a build step: finished HTML, CSS, JavaScript and images, with content types taken from the file extensions. A deployed site is public to anyone with its address, so the agent is told never to send secrets or anything that is not meant to be seen.</p>
+    <ul>
+      <li><strong>Stage.</strong> <code>stage_site_files</code> adds files to a draft. With no <code>draft</code> it opens one, starting from the files now live (or from nothing with <code>base</code> set to <code>empty</code>). With the draft id it adds to that draft, so a larger site goes over several calls. It can also take files out of the draft with <code>remove</code>, and set <code>spa</code> so that a path that matches no file serves <code>index.html</code>. A text file is sent as it is, and a binary file such as an image as base64.</li>
+      <li><strong>Publish.</strong> <code>publish_site</code> makes the draft live. <code>preview</code> and <code>staging</code> go live at once. <code>production</code> waits until you have approved exactly these files in Studio, where small text files show what changed, and the agent then calls again with the same draft. A draft that changed after the plan was made needs a new approval.</li>
+      <li><strong>Roll back.</strong> <code>rollback_site</code> goes back to the previous live site, or to the deployment named by <code>to</code>. The environment's earlier site is kept for this.</li>
+    </ul>
+    <p>A draft expires an hour after the last call that touched it, and an environment may have at most 3 open drafts at a time.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Limit</th><th scope="col">Value</th></tr></thead>
+      <tbody>
+        <tr><td>One <code>stage_site_files</code> call</td><td>300 files and 4 MiB of content</td></tr>
+        <tr><td>One file</td><td>3 MiB</td></tr>
+        <tr><td>One site</td><td>20 MiB and 2,000 files, or your tier's limit if it is lower</td></tr>
+        <tr><td>File names</td><td>Relative paths under the site root, with no <code>..</code> and no <code>.env</code> files. A file ending <code>.br</code> or <code>.gz</code> is refused, because it would be served in place of the file without that ending. Send the plain file: the site is compressed for the visitor</td></tr>
+      </tbody>
+    </table></div>
+    <p>A site over these limits has to be deployed from the CLI, and the agent says so.</p>
+
+    <h3 id="platform-cli">After an agent has changed something</h3>
+    <p>The CLI checks before it replaces what an agent deployed. When an environment's last schema push came from the MCP and your local schema files or hook handlers differ from it, <code>supatype push</code> refuses and changes nothing. <code>supatype functions deploy</code> refuses in the same way for a function whose last deploy came from the MCP. Bring the change into your project first:</p>
+    <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="pr">$</span> supatype pull --deployed --env production</pre></div>
+    <p>This writes the last pushed schema files, the environment's hook handlers and every function last deployed from the MCP into your project. Without <code>--env</code> it reads the environment that <code>push</code> would use. If a file it would write already exists with other content, nothing is written and it lists them. Commit or move your changes, or add <code>--force</code> to overwrite them. To go ahead without pulling, pass <code>--force-over-mcp</code> to <code>supatype push</code> or <code>supatype functions deploy</code>. That replaces the agent's change.</p>
+
+    <h3 id="platform-tokens">Access tokens for MCP</h3>
+    <p>A client that cannot open a browser, such as a CI job, can use a token instead. In account settings, open Tokens and create a token. Choose <strong>MCP token</strong>, tick the organisations it may use, and choose whether it is read only, as at the approval page. A token lasts at most 90 days. Leave the expiry empty for the full 90.</p>
+    <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="pr">$</span> claude mcp add --transport http supatype https://mcp.supatype.com/mcp --header "Authorization: Bearer spt_your_token"</pre></div>
+    <p>An MCP token works at the platform MCP and nowhere else. It is refused by the rest of the Cloud API, and an ordinary API token is refused by the platform MCP. A token in an agent's config cannot be used to manage your account. A token never holds the schema and code level: an agent that is to change schema, functions or sites has to sign in at the approval page.</p>
+
+    <h3 id="platform-limits">Limits and usage</h3>
+    <ul>
+      <li><code>list_records</code> returns 1 to 100 records per call, 20 if you do not say. See the <a href="#project-limits">project MCP's limits</a> for paging.</li>
+      <li>Each token has a cap on tool calls in flight at once, and so does each project. Both are 8 unless the service is set otherwise. A call over a cap is refused at once, and the agent can retry.</li>
+      <li>There is no rate limit or monthly ceiling at launch.</li>
+      <li>Each call to a project tool counts as one API request for that project's organisation, billed as any API request is. A call to a staging environment counts against its project. A call that is refused before the server has found your project is not counted. The three account tools are not counted.</li>
+      <li>The deploy tools have their own limits. An organisation may make at most 30 deploy plans an hour. An environment takes at most 10 applies an hour, and at most 20 site publishes an hour. A call over a limit is refused with <code>rate_limited</code>, and the agent can try again later.</li>
+    </ul>
+
+    <h3 id="platform-audit">Audit</h3>
+    <p>Every tool call is recorded with who signed in, which app made it, the tool, the project, the mode it ran in and the result. A refused call is recorded too. Calls to a project tool are also written to your organisation's audit log: the person, the app, whether it was a token or a sign-in, the environment, the kind of call, the mode and the status. Reading <code>list_models</code> or checking access is not logged there. The log holds no field values, filters or request bodies. Writes made in Studio mode or with full access also appear in the project's own Studio audit, as they do for the project MCP.</p>
+
+    <h3 id="platform-errors">Errors an agent may see</h3>
+    <p>A refusal comes back as a tool error that says what to do next. These are the ones you may see:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Message says</th><th scope="col">Why, and what to do</th></tr></thead>
+      <tbody>
+        <tr><td>Connection was granted read access only</td><td>A write on a read-only connection. Connect again with Read only off</td></tr>
+        <tr><td>Outside the organisations you chose</td><td>The project is in an organisation you did not tick, or you have left it. Connect again and choose it</td></tr>
+        <tr><td>Nothing matches that</td><td>No such project in your organisations. Call <code>list_projects</code></td></tr>
+        <tr><td>That slug matches more than one project</td><td>Call again with one of the refs the message lists</td></tr>
+        <tr><td>No Studio role in this project</td><td>Your role does not allow that. Ask a project admin for access</td></tr>
+        <tr><td>Role cannot act with elevated access</td><td>Retry without <code>elevated: true</code></td></tr>
+        <tr><td>Not linked to a user of this project</td><td>Retry with <code>elevated: true</code> if your role allows it, or sign in to the project once</td></tr>
+        <tr><td>This project is paused</td><td>See <a href="#platform-paused">Paused projects</a></td></tr>
+        <tr><td>This project cannot serve requests right now</td><td>The project is starting, or is on a server version that does not support the platform MCP yet. Try again shortly</td></tr>
+        <tr><td>Too many tool calls in flight</td><td>Retry shortly</td></tr>
+        <tr><td>A server fault you cannot fix</td><td>Tell the person and try again later</td></tr>
+      </tbody>
+    </table></div>
+    <p>The deploy tools answer with a code that starts the message, and then what to do next:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Why, and what to do</th></tr></thead>
+      <tbody>
+        <tr><td><code>approval_required</code></td><td>Not a failure. The change to production is planned and stored, and a person has to approve it in Studio. Show them the link, and call again after they say they approved</td></tr>
+        <tr><td><code>deploy_not_granted</code></td><td>The connection was not given permission to change schema or code. Connect again and choose the level that allows it</td></tr>
+        <tr><td><code>no_deploy_role</code></td><td>Your role in this project does not allow this. Ask a project admin for access</td></tr>
+        <tr><td><code>destructive_refused</code></td><td>The change drops or rewrites data and <code>allow_destructive</code> was not set, or the environment changed after the plan was made so that it now does. Plan again with <code>allow_destructive</code> only if you asked for the change</td></tr>
+        <tr><td><code>data_not_restorable</code></td><td>Rolling the migration back would not bring back the data it removed. Fix it forward with a new plan if you want the change undone</td></tr>
+        <tr><td><code>nothing_to_roll_back</code></td><td>The environment has no applied migration to roll back. <code>list_migrations</code> shows its history</td></tr>
+        <tr><td><code>no_rollback_sql</code></td><td>The migration came from a metadata-only push and has no rollback SQL. Fix it forward, or use the CLI</td></tr>
+        <tr><td><code>engine_too_old</code></td><td>The schema engine in use cannot yet check what it changes, so a change that drops or rewrites data, or a rollback, cannot be made here</td></tr>
+        <tr><td><code>plan_is_rollback</code>, <code>plan_not_rollback</code></td><td>The plan is a rollback and was sent to <code>apply_schema_plan</code>, or it is a schema change and was sent to <code>rollback_schema</code>. Use the other tool</td></tr>
+        <tr><td><code>config_refused</code></td><td>The change touches <code>supatype.config.ts</code>, which cannot be changed here. Push it from the CLI</td></tr>
+        <tr><td><code>compile_failed</code>, <code>hooks_refused</code></td><td>The schema did not compile, or a hook handler was refused. The message names the files and lines. Fix them and plan again</td></tr>
+        <tr><td><code>compile_busy</code></td><td>A compile is already running for this project. Wait a minute and plan again</td></tr>
+        <tr><td><code>base_moved</code></td><td>The environment changed since the plan was made. Read what is live again, rebuild the change on it and plan again</td></tr>
+        <tr><td><code>plan_applied</code>, <code>plan_expired</code></td><td>The plan was applied already, or has expired after its 30 minutes. <code>get_deploy_plan</code> shows it. Plan again</td></tr>
+        <tr><td><code>rate_limited</code></td><td>Too many plans or applies in the last hour. Wait before trying again</td></tr>
+        <tr><td><code>audit_unavailable</code></td><td>The change could not be recorded, so it was not made. Try again shortly</td></tr>
+        <tr><td><code>too_large</code></td><td>The call was too large. Send fewer files in one call</td></tr>
+        <tr><td><code>validation_error</code>, <code>invalid_path</code></td><td>A file, path or argument was refused as sent. Paths must be relative, under the site root, with no <code>..</code> and no <code>.env</code> files</td></tr>
+        <tr><td><code>not_found</code></td><td>No such project, environment, plan, draft or deployment. Check the project with <code>list_projects</code>, the environment and the id</td></tr>
+        <tr><td><code>draft_expired</code>, <code>not_a_draft</code></td><td>The draft expired, or it is not an open draft because it was published already. Stage the files again for a new draft</td></tr>
+        <tr><td><code>draft_changed</code></td><td>The draft changed after the plan was made. Call <code>publish_site</code> again to make a new plan, and approve it again if it is for production</td></tr>
+        <tr><td><code>too_many_drafts</code></td><td>The environment already has 3 open drafts. Publish one, or add to one with its draft id</td></tr>
+        <tr><td><code>precompressed_refused</code>, <code>precompressed_sibling</code></td><td>A <code>.br</code> or <code>.gz</code> file cannot be sent, or a file you changed has one beside it that visitors would be sent instead. Send the plain file, and remove the compressed one from the draft</td></tr>
+        <tr><td><code>site_file_too_large</code>, <code>site_too_large</code>, <code>site_too_many_files</code></td><td>A file is over 3 MiB, or the site is over 20 MiB or 2,000 files or your tier's limit. Deploy the site from the CLI</td></tr>
+        <tr><td><code>already_live</code>, <code>not_finalized</code>, <code>no_previous</code>, <code>not_publishable</code></td><td>The deployment is already live, never went live, there is no earlier site to go back to, or it cannot be used as it is now. Stage the files again if you need a new one</td></tr>
+        <tr><td><code>blobs_missing</code>, <code>retry</code>, <code>pointer_not_pushed</code></td><td>A stored file was cleaned up, or the new site is recorded but not serving yet. Stage the files again, or call again with the same arguments</td></tr>
+      </tbody>
+    </table></div>
+    <p>If the token is bad, expired or revoked, the server answers 401 instead, and the client asks you to sign in again.</p>
+
+    <h3 id="platform-paused">Paused projects</h3>
+    <p>The platform MCP never wakes a paused project, and an agent's call does not count as activity that keeps a project awake. A call to a paused project is refused with "This project is paused. Resume it from the Supatype dashboard, then try again." Resume it in the dashboard, then ask the agent again.</p>
+
+    <h3 id="platform-revoke">Revoking access</h3>
+    <ul>
+      <li><strong>A connection made by signing in.</strong> In account settings, open Connections and revoke it. Its sessions end, and the agent's next call is answered 401.</li>
+      <li><strong>An MCP token.</strong> In account settings, open Tokens and delete the token.</li>
+      <li><strong>One organisation.</strong> Leaving an organisation, or being removed from it, takes it out of the connection on the next call. Nothing needs revoking.</li>
+      <li><strong>One project.</strong> A project admin who removes or narrows your Studio role there stops the agent in that project on its next call.</li>
+    </ul>
+
     <nav class="pn" aria-label="More pages">
       <a href="/docs/studio-roles.html"><small>PREVIOUS</small><span>Studio roles</span></a>
       <a href="/docs/deploying-your-frontend.html" class="next"><small>NEXT</small><span>Deploy your frontend</span></a>
@@ -574,6 +804,7 @@ mcp: {
     <a href="#developer">Developer MCP</a>
     <a href="#project">Project MCP</a>
     <a href="#app">App MCP</a>
+    <a href="#platform">Platform MCP</a>
   </nav>
 </div>
 
