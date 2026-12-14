@@ -769,12 +769,12 @@ describe("hooks deploy route", () => {
       assert.deepEqual(manifest(projectDir)["site_rebuild_target"], target)
     })
 
-    test("leaves both keys alone when not sent, and removes them when empty or null", async () => {
+    test("leaves both keys alone when not sent, and removes them when empty", async () => {
       await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: GITHUB })
       await deploy({})
       assert.deepEqual(manifest(projectDir)["site_rebuild"], SITE_REBUILD)
       assert.deepEqual(manifest(projectDir)["site_rebuild_target"], GITHUB)
-      const res = await deploy({ site_rebuild: {}, site_rebuild_target: null })
+      const res = await deploy({ site_rebuild: {}, site_rebuild_target: {} })
       assert.equal(res.status, 200, JSON.stringify(res.json))
       assert.equal("site_rebuild" in manifest(projectDir), false)
       assert.equal("site_rebuild_target" in manifest(projectDir), false)
@@ -787,11 +787,12 @@ describe("hooks deploy route", () => {
       assert.equal("site_rebuild_target" in manifest(projectDir), false)
     })
 
-    test("refuses a target that carries a secret value, a bad repo or a bad map, and writes nothing", async () => {
+    test("refuses a null target, a target that carries a secret value, a bad repo or a bad map, and writes nothing", async () => {
       const bad: Array<Record<string, unknown>> = [
         { site_rebuild_target: { ...GITHUB, token: "ghp_realtoken" } },
         { site_rebuild_target: { ...GITHUB, repo: "not a repo" } },
         { site_rebuild_target: { kind: "ftp" } },
+        { site_rebuild_target: null },
         { site_rebuild_target: { kind: "webhook", url: { env: "lower_case" }, secret: { env: "SITE_HOOK_SECRET" } } },
         { site_rebuild_target: { kind: "webhook", url: { env: "" }, secret: { env: "SITE_HOOK_SECRET" } } },
         { site_rebuild_target: { kind: "webhook", url: 5, secret: { env: "SITE_HOOK_SECRET" } } },

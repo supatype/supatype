@@ -10,7 +10,8 @@ import { setManifestKey } from "./manifest.js"
  *                         `url` is a string, or `{ env: NAME }` when the address is itself the secret
  *
  * Both go into the manifest as sent. Absent leaves the manifest as it is; an empty `site_rebuild`
- * or a null `site_rebuild_target` removes the key. A target carrying a secret value instead of an
+ * or an empty `site_rebuild_target`, the `{}` the CLI sends for no target, removes the key. A null
+ * target is refused, as the shared deploy map check (`DEPLOY_MAPS`) refuses it. A target carrying a secret value instead of an
  * `{ env }` reference is refused, so a token can never be written into the manifest.
  */
 
@@ -28,13 +29,13 @@ const isWebhookUrl = (value: unknown): value is string | { env: string } =>
   isString(value) || (isEnvReference(value) && ENV_NAME.test(value.env))
 const isWebhookTarget = isShape({ kind: (v: unknown): v is "webhook" => v === "webhook", url: isWebhookUrl, secret: isEnvReference })
 
-/** The target as sent, or null to remove it (sent as null or as the empty map the CLI sends); a 400 for anything that is not a target. */
+/** The target as sent, or null to remove it (sent as the empty map the CLI sends); a 400 for anything that is not a target. */
 function checkedTarget(value: unknown): Record<string, unknown> | null {
-  if (value === null || (isJsonObject(value) && Object.keys(value).length === 0)) return null
+  if (isJsonObject(value) && Object.keys(value).length === 0) return null
   if (isGithubTarget(value) && /^[\w.-]+\/[\w.-]+$/.test(value.repo)) return value
   if (isWebhookTarget(value)) return value
   throw badRequest(
-    "site_rebuild_target must be null, { kind: github, repo: owner/name, event?, token: { env } } or { kind: webhook, url or url: { env }, secret: { env } }; a secret is sent by name only",
+    "site_rebuild_target must be {} for no target, { kind: github, repo: owner/name, event?, token: { env } } or { kind: webhook, url or url: { env }, secret: { env } }; a secret is sent by name only",
   )
 }
 
