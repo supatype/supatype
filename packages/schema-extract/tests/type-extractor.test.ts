@@ -238,7 +238,7 @@ import type { Model, UUID, Default, Int, RichText } from "@supatype/types"
 export type Product = Model<{
   id: UUID
   stock: Default<Int, 0>
-  blurb: Default<RichText, "Welcome to our shop.">
+  blurb: Default<RichText, "Welcome to our site.">
 }>
 `,
       "utf8",
@@ -251,7 +251,7 @@ export type Product = Model<{
     expect(ast?.models[0]?.fields["blurb"]).toMatchObject({
       kind: "richText",
       annotations: { db: { pgType: "JSONB" }, platform: { editor: "rich" } },
-      default: { kind: "value", value: "Welcome to our shop." },
+      default: { kind: "value", value: "Welcome to our site." },
     })
   })
 

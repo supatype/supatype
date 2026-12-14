@@ -102,11 +102,11 @@ describe("a drafts-model write without select()", () => {
 
 // Checked by `tsc -p tests/tsconfig.json`, not by vitest.
 type Order = { Row: { id: string; title: string }; Insert: { title: string }; Update: { title?: string } }
-type Shop = { public: { Tables: { orders: Order } } }
+type Store ={ public: { Tables: { orders: Order } } }
 
 describe("the types of a write", () => {
   it("resolve to null without select(), to rows with it, and allow single() only after it", () => {
-    const typed = createClient<Shop>({ url: BASE, anonKey: "anon-key" })
+    const typed = createClient<Store>({ url: BASE, anonKey: "anon-key" })
     expectTypeOf(typed.from("orders").insert({ title: "x" })).resolves.toEqualTypeOf<QueryResult<null>>()
     expectTypeOf(typed.from("orders").insert({ title: "x" }).select("id")).resolves.toEqualTypeOf<QueryResult<{ id: string }[]>>()
     void typed.from("orders").insert({ title: "x" }).select().single()

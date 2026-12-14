@@ -180,6 +180,7 @@ function erasureColumns(erasure: ErasureSpec): Array<[string, string]> {
   const named: Array<[string, string]> = []
   if (erasure.tenant !== undefined) named.push(["erasure.tenant", erasure.tenant])
   if (erasure.subject !== undefined) named.push(["erasure.subject", erasure.subject])
+  if (erasure.subjectFallback !== undefined) named.push(["erasure.subjectFallback", erasure.subjectFallback])
   for (const column of erasure.personal) named.push(["erasure.personal", column])
   return named
 }
@@ -204,14 +205,63 @@ function warnUnlisted(facts: ModelFacts, source: SourceSpec): string[] {
   return [`Model "${facts.name}": ${quoted(unlisted)} are not listed in \`erasure.personal\`, so an erase of a subject leaves them as they are.`]
 }
 
+/** The value names a connection's session lookup produces: its claims without their `app_metadata.` prefix. */
+function sessionValueNames(integrations: IntegrationMap, name: string): string[] {
+  const claims = integrations[name]?.connection?.session?.claims ?? {}
+  return Object.keys(claims).map((claim) => claim.replace(/^app_metadata\./, ""))
+}
+
+/** One `fromSession` map: each column is one of `facts`, each value name one the session lookup produces. */
+function checkFromSessionMap(facts: ModelFacts, key: string, fromSession: Record<string, string> | undefined, produced: string[]): string[] {
+  const entries = Object.entries(fromSession ?? {})
+  const columns = entries.flatMap(([column]) => missingColumn(facts, key, column))
+  const offered = produced.length > 0 ? `It produces: ${quoted(produced)}.` : `The connection has no \`session\` lookup, so it produces none.`
+  const values = entries
+    .filter(([, value]) => !produced.includes(value))
+    .map(([column, value]) => `Model "${facts.name}": \`${key}\` maps "${column}" to "${value}", which the integration's \`connection.session.claims\` does not produce. ${offered}`)
+  return [...columns, ...values]
+}
+
+/** Decision 37: a source's and its children's `fromSession` name real columns and values the session lookup produces. */
+function checkFromSession(facts: ModelFacts, source: SourceSpec, integrations: IntegrationMap, models: Map<string, ModelFacts>): string[] {
+  if (integrations[source.integration] === undefined) return []
+  const produced = sessionValueNames(integrations, source.integration)
+  const own = checkFromSessionMap(facts, "source.columns.fromSession", source.columns.fromSession, produced)
+  const children = (source.children ?? []).flatMap((child, index) => {
+    const childFacts = models.get(keptName(child.table))
+    if (childFacts === undefined) return []
+    return checkFromSessionMap(childFacts, `source.children[${index}].columns.fromSession`, child.columns.fromSession, produced)
+  })
+  return [...own, ...children]
+}
+
+/**
+ * Decision 38 (refining decision 15): an erasure or remove topic cannot be refetched, so when the
+ * tenant comes from a header the signature does not cover, each rule must read the tenant from the
+ * signed body with `tenant.body`. Without it the server would refuse every such topic at run time.
+ */
+function checkUnsignedErasure(integrations: IntegrationMap): string[] {
+  return Object.entries(integrations).flatMap(([name, integration]) => {
+    if (integration.events?.tenant?.unsigned !== true) return []
+    return Object.entries(integration.erasure ?? {})
+      .filter(([, rule]) => rule.tenant === undefined)
+      .map(
+        ([topic]) =>
+          `Integration "${name}": the erasure rule for "${topic}" has no \`tenant.body\`, and the integration reads its tenant from a header the signature does not cover. ` +
+          `Add \`tenant: { body: "<path>" }\` to the rule so the tenant is read from the signed body; without it the server refuses the topic.`,
+      )
+  })
+}
+
 /** Every check that needs the model's source. */
-function checkOneSource(facts: ModelFacts, source: SourceSpec, integrations: IntegrationMap): string[] {
+function checkOneSource(facts: ModelFacts, source: SourceSpec, integrations: IntegrationMap, models: Map<string, ModelFacts>): string[] {
   return [
     ...checkIntegration(facts, source, integrations),
     ...checkColumns(facts, source),
     ...checkUniqueIndex(facts, source),
     ...checkShapes(facts, source),
     ...checkRefetch(facts, source, integrations),
+    ...checkFromSession(facts, source, integrations, models),
   ]
 }
 
@@ -221,14 +271,14 @@ function checkOneSource(facts: ModelFacts, source: SourceSpec, integrations: Int
  */
 export function checkSources(sources: SourceMap, integrations: IntegrationMap, ast: unknown): SourceCheckResult {
   const models = factsByTable(ast)
-  const result: SourceCheckResult = { errors: [], warnings: [] }
+  const result: SourceCheckResult = { errors: checkUnsignedErasure(integrations), warnings: [] }
   for (const [table, source] of Object.entries(sources)) {
     const facts = models.get(table)
     if (facts === undefined) {
       result.errors.push(`Table "${table}" has a source for model "${source.model}", which the schema does not hold.`)
       continue
     }
-    result.errors.push(...checkOneSource(facts, source, integrations))
+    result.errors.push(...checkOneSource(facts, source, integrations, models))
     result.warnings.push(...warnUnlisted(facts, source))
   }
   for (const [table, facts] of models) result.errors.push(...checkErasure(facts, sources[table]))

@@ -66,10 +66,28 @@ describe("the shopify example definition", () => {
   it("maps the three privacy topics to erasure", () => {
     const erasure = compileIntegrations([asLoaded()])["shopify"]?.erasure
     expect(erasure).toEqual({
-      "customers/redact": { eraseSubject: "customer.id" },
-      "shop/redact": { eraseTenant: true },
-      "app/uninstalled": { removeConnection: true },
+      "customers/redact": {
+        eraseSubject: "customer.id",
+        eraseSubjectFallback: "customer.email",
+        tenant: { body: "shop_domain" },
+        requires: ["customer"],
+      },
+      "shop/redact": { eraseTenant: true, tenant: { body: "shop_domain" }, forbids: ["customer"] },
+      "app/uninstalled": { removeConnection: true, tenant: { body: "myshopify_domain" }, forbids: ["customer", "shop_domain"] },
     })
+  })
+
+  it("reads the shop from the signed body of every privacy topic, so the unsigned header is never trusted for them", () => {
+    const rules = compileIntegrations([asLoaded()])["shopify"]?.erasure ?? {}
+    for (const [topic, rule] of Object.entries(rules)) expect(rule.tenant?.body, topic).toBeDefined()
+  })
+
+  it("erases a customer by email when the redact body carries no id, on the models that hold the email", () => {
+    const ast = extractSchemaAstFromTypes(join(schemaDir, "index.ts"), join(schemaDir, ".."))
+    const { erasure } = manifestMaps(ast, {}, compileIntegrations([asLoaded()]))
+    expect(erasure["shopify_customers"]?.subjectFallback).toBe("email")
+    expect(erasure["shopify_orders"]?.subjectFallback).toBe("email")
+    expect(Object.keys(erasure).filter((table) => erasure[table]?.subjectFallback !== undefined).sort()).toEqual(["shopify_customers", "shopify_orders"])
   })
 
   it("declares the unique index and a refetch on every synced model", () => {
@@ -98,6 +116,15 @@ describe("the shopify example definition", () => {
       "shopify_products",
     ])
     expect(() => assertSourcesValid(sources, integrations, ast)).not.toThrow()
+  })
+
+  it("stamps the numeric shop id on products and orders from the session lookup", () => {
+    const ast = extractSchemaAstFromTypes(join(schemaDir, "index.ts"), join(schemaDir, ".."))
+    const { sources } = manifestMaps(ast, {}, compileIntegrations([asLoaded()]))
+    for (const table of ["shopify_products", "shopify_orders"]) {
+      expect(sources[table]?.columns.fromSession, table).toEqual({ shop_id: "shop_id" })
+    }
+    for (const file of ["products.ts", "orders.ts"]) expect(source(file), file).toContain("shop_id: Optional<BigInt>")
   })
 
   it("exports every model file from the schema index", () => {

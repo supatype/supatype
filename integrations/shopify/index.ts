@@ -86,11 +86,25 @@ const events = {
   keepHeaders: ["X-Shopify-API-Version", "X-Shopify-Event-Id"],
 } as const
 
-/** The three mandatory privacy topics, plus the uninstall that ends the connection. */
+/**
+ * The three mandatory privacy topics, plus the uninstall that ends the connection.
+ *
+ * The shop header is not signed, so each rule reads the shop from the signed body instead
+ * (`tenant.body`), and the server refuses a delivery whose header names another shop. The topic
+ * header is not signed either, so `requires` and `forbids` stop one topic's body being sent as a
+ * wider one: a customer redact must carry `customer`, and a shop redact or an uninstall must not.
+ * `customer` may hold only an email, so a customer redact falls back to the email column.
+ */
 const erasure = {
-  "customers/redact": { eraseSubject: "customer.id" },
-  "shop/redact": { eraseTenant: true },
-  "app/uninstalled": { removeConnection: true },
+  "customers/redact": {
+    eraseSubject: "customer.id",
+    eraseSubjectFallback: "customer.email",
+    tenant: { body: "shop_domain" },
+    requires: ["customer"],
+  },
+  "shop/redact": { eraseTenant: true, tenant: { body: "shop_domain" }, forbids: ["customer"] },
+  // The uninstall body is the shop record: it names the shop as myshopify_domain, not shop_domain.
+  "app/uninstalled": { removeConnection: true, tenant: { body: "myshopify_domain" }, forbids: ["customer", "shop_domain"] },
 } as const
 
 export default defineIntegration({

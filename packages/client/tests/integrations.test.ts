@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import * as main from "../src/index.js"
-import { IntegrationError, integrationFetch, resetIntegrationCache, type IntegrationContext } from "../src/integrations.js"
+import { IntegrationError, integrationFetch, integrationFetchMatching, resetIntegrationCache, type IntegrationContext } from "../src/integrations.js"
 
 const CTX: IntegrationContext = { url: "http://api.test/", serviceRoleKey: "service-role-example" }
 const HANDOUT = "http://api.test/integrations/v1/connections/acme/key"
@@ -260,9 +260,99 @@ describe("hand-out failures", () => {
   })
 })
 
+describe("integrationFetchMatching", () => {
+  const MATCH = { account_id: "123" }
+
+  /** A hand-out that answers a `{ match }` body with its tenant and a `{ tenant }` body for that tenant. */
+  function matchingHandout(tenant = "workspace-a"): Responder {
+    return ({ init }) => {
+      const body: unknown = JSON.parse(String(init.body))
+      if (typeof body === "object" && body !== null && "match" in body) return handedOut(KEY, { tenant })
+      return handedOut(KEY)
+    }
+  }
+
+  it("asks the hand-out with the match, reads the tenant from the answer and calls with the key", async () => {
+    const seen = stubFetch(matchingHandout(), ok)
+    const res = await integrationFetchMatching(CTX, "acme", MATCH, "/items", { method: "POST", body: "{}" })
+    expect(res.status).toBe(200)
+    expect(JSON.parse(String(seen.handouts[0]?.init.body))).toEqual({ match: MATCH })
+    expect(new Headers(seen.outsides[0]?.init.headers).get("x-token")).toBe(KEY)
+    expect(seen.outsides[0]?.url).toBe("https://workspace.example.test/api/items")
+  })
+
+  it("keeps the key under the resolved tenant, so a call by that tenant reuses it", async () => {
+    const seen = stubFetch(matchingHandout("workspace-a"), ok)
+    await integrationFetchMatching(CTX, "acme", MATCH, "/a")
+    await integrationFetch(CTX, "acme", "workspace-a", "/b")
+    expect(seen.handouts).toHaveLength(1)
+    expect(seen.outsides).toHaveLength(2)
+  })
+
+  it("skips resolving the next time the same match comes, whatever order its keys are in", async () => {
+    const seen = stubFetch(matchingHandout(), ok)
+    await integrationFetchMatching(CTX, "acme", { a: "1", b: "2" }, "/a")
+    await integrationFetchMatching(CTX, "acme", { b: "2", a: "1" }, "/b")
+    expect(seen.handouts).toHaveLength(1)
+  })
+
+  it("asks once when calls with the same match run together", async () => {
+    const seen = stubFetch(matchingHandout(), ok)
+    await Promise.all([integrationFetchMatching(CTX, "acme", MATCH, "/a"), integrationFetchMatching(CTX, "acme", MATCH, "/b")])
+    expect(seen.handouts).toHaveLength(1)
+  })
+
+  it("sends a 401 once more with a fresh key asked for by the tenant it resolved", async () => {
+    let n = 0
+    const seen = stubFetch(
+      (call) => {
+        const body: unknown = JSON.parse(String(call.init.body))
+        n += 1
+        const key = `key-${n}`
+        return typeof body === "object" && body !== null && "match" in body ? handedOut(key, { tenant: "workspace-a" }) : handedOut(key)
+      },
+      (_c, count) => new Response("{}", { status: count === 1 ? 401 : 200 }),
+    )
+    const res = await integrationFetchMatching(CTX, "acme", MATCH, "/a")
+    expect(res.status).toBe(200)
+    expect(seen.handouts.map((call) => JSON.parse(String(call.init.body)))).toEqual([{ match: MATCH }, { tenant: "workspace-a" }])
+    expect(new Headers(seen.outsides[1]?.init.headers).get("x-token")).toBe("key-2")
+  })
+
+  it("raises an IntegrationError for no match or an ambiguous one, and does not remember the failure", async () => {
+    const seen = stubFetch((_c, n) => (n === 1 ? Response.json({ code: "ambiguous_match" }, { status: 409 }) : handedOut(KEY, { tenant: "workspace-a" })), ok)
+    await expect(integrationFetchMatching(CTX, "acme", MATCH, "/a")).rejects.toMatchObject({ status: 409, code: "INTEGRATION_AMBIGUOUS_MATCH" })
+    expect((await integrationFetchMatching(CTX, "acme", MATCH, "/a")).status).toBe(200)
+    expect(seen.handouts).toHaveLength(2)
+  })
+
+  it("raises an IntegrationError when the answer names no tenant", async () => {
+    stubFetch(() => handedOut(), ok)
+    await expect(integrationFetchMatching(CTX, "acme", MATCH, "/a")).rejects.toMatchObject({ code: "INTEGRATION_BAD_HANDOUT" })
+  })
+
+  it("forgets the match when its tenant has no connection any more, so the next call resolves again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    let gone = false
+    const seen = stubFetch((call) => {
+      const body: unknown = JSON.parse(String(call.init.body))
+      if (typeof body === "object" && body !== null && "match" in body) return handedOut(KEY, { tenant: "workspace-a" })
+      return gone ? Response.json({ code: "no_connection" }, { status: 404 }) : handedOut(KEY)
+    }, ok)
+    await integrationFetchMatching(CTX, "acme", MATCH, "/a")
+    vi.setSystemTime(Date.now() + 2 * 3_600_000)
+    gone = true
+    await expect(integrationFetchMatching(CTX, "acme", MATCH, "/a")).rejects.toMatchObject({ status: 404 })
+    gone = false
+    await integrationFetchMatching(CTX, "acme", MATCH, "/a")
+    expect(seen.handouts.map((call) => JSON.parse(String(call.init.body)))).toEqual([{ match: MATCH }, { tenant: "workspace-a" }, { match: MATCH }])
+  })
+})
+
 describe("the ./integrations entry point", () => {
   it("is kept off the main entry and mapped in package.json", () => {
     expect(main).not.toHaveProperty("integrationFetch")
+    expect(main).not.toHaveProperty("integrationFetchMatching")
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"))
     expect(pkg).toHaveProperty(["exports", "./integrations"], { types: "./dist/integrations.d.ts", import: "./dist/integrations.js" })
   })

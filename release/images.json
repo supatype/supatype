@@ -6,12 +6,12 @@
   },
   "server": {
     "image": "supatype/server",
-    "tag": "v2.18.0",
-    "commit": "66728fb096482eb04115c42e4bbad292cb251fbe"
+    "tag": "v2.20.0",
+    "commit": "edb01fdfd65cb17f3ffe8eda4ba915260ad89f1e"
   },
   "postgres": {
     "image": "supatype/postgres",
-    "tag": "17.2.21",
-    "commit": "5276472ee2a71db4eb63f56c9740623210a05673"
+    "tag": "17.2.22",
+    "commit": "fb4a17c437cfc3be8985020c56975a20a0433601"
   }
 }
