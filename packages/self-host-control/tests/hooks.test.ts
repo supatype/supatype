@@ -742,6 +742,70 @@ describe("hooks deploy route", () => {
     assert.match(String(res.json["message"]), /no functions-worker container exists/)
   })
 
+  describe("content rebuild keys", () => {
+    const deploy = (extra: Record<string, unknown>) =>
+      request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [], map: {}, ...extra })
+    const SITE_REBUILD = { posts: { model: "Post", sites: "all", visibleAt: "published_at" }, authors: { model: "Author", sites: "all" } }
+    const GITHUB = { kind: "github", repo: "acme/site", event: "supatype-content", token: { env: "SITE_GITHUB_TOKEN" } }
+
+    test("writes site_rebuild and site_rebuild_target into the manifest as sent", async () => {
+      const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: GITHUB })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.deepEqual(manifest(projectDir)["site_rebuild"], SITE_REBUILD)
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], GITHUB)
+    })
+
+    test("accepts a webhook target and a list of site names", async () => {
+      const target = { kind: "webhook", url: "https://ci.example.com/hook", secret: { env: "SITE_HOOK_SECRET" } }
+      const res = await deploy({ site_rebuild: { posts: { model: "Post", sites: ["blog"] } }, site_rebuild_target: target })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], target)
+    })
+
+    test("accepts a webhook URL held in the environment, as { env } and by name only", async () => {
+      const target = { kind: "webhook", url: { env: "SITE_BUILD_HOOK" }, secret: { env: "SITE_HOOK_SECRET" } }
+      const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: target })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], target)
+    })
+
+    test("leaves both keys alone when not sent, and removes them when empty or null", async () => {
+      await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: GITHUB })
+      await deploy({})
+      assert.deepEqual(manifest(projectDir)["site_rebuild"], SITE_REBUILD)
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], GITHUB)
+      const res = await deploy({ site_rebuild: {}, site_rebuild_target: null })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.equal("site_rebuild" in manifest(projectDir), false)
+      assert.equal("site_rebuild_target" in manifest(projectDir), false)
+    })
+
+    test("removes the target when the CLI sends it as an empty map", async () => {
+      await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: GITHUB })
+      const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: {} })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.equal("site_rebuild_target" in manifest(projectDir), false)
+    })
+
+    test("refuses a target that carries a secret value, a bad repo or a bad map, and writes nothing", async () => {
+      const bad: Array<Record<string, unknown>> = [
+        { site_rebuild_target: { ...GITHUB, token: "ghp_realtoken" } },
+        { site_rebuild_target: { ...GITHUB, repo: "not a repo" } },
+        { site_rebuild_target: { kind: "ftp" } },
+        { site_rebuild_target: { kind: "webhook", url: { env: "lower_case" }, secret: { env: "SITE_HOOK_SECRET" } } },
+        { site_rebuild_target: { kind: "webhook", url: { env: "" }, secret: { env: "SITE_HOOK_SECRET" } } },
+        { site_rebuild_target: { kind: "webhook", url: 5, secret: { env: "SITE_HOOK_SECRET" } } },
+        { site_rebuild: { posts: { model: "Post", sites: 3 } } },
+      ]
+      for (const body of bad) {
+        const res = await deploy(body)
+        assert.equal(res.status, 400, JSON.stringify(body))
+        assert.equal("site_rebuild" in manifest(projectDir), false)
+        assert.equal("site_rebuild_target" in manifest(projectDir), false)
+      }
+    })
+  })
+
   test("answers another project ref as unknown", async () => {
     const res = await request(baseUrl, "POST", "/projects/other/hooks/deploy", { handlers: [], map: {} })
     assert.equal(res.status, 404)

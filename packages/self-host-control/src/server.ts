@@ -9,6 +9,7 @@ import { registerStatusRoute } from "./routes/status.js"
 import { registerRealtimeRoutes } from "./routes/realtime.js"
 import { registerProjectRoute } from "./routes/project.js"
 import { registerSeedRoutes } from "./routes/seed.js"
+import { registerSiteRebuildRoutes } from "./routes/site-rebuilds.js"
 import { secretCheck } from "./auth.js"
 
 const routes: Array<{ method: string; pattern: RegExp; handler: RouteHandler }> = []
@@ -22,6 +23,7 @@ registerStatusRoute(routes)
 registerRealtimeRoutes(routes)
 registerProjectRoute(routes)
 registerSeedRoutes(routes)
+registerSiteRebuildRoutes(routes)
 
 /**
  * The control plane's HTTP server, answering only requests that present `secret`.

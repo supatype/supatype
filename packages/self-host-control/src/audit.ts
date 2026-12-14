@@ -21,9 +21,14 @@ export interface AuditWriter {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/** Whether `value` is a UUID in its canonical text form. */
+export function isUuid(value: string): boolean {
+  return UUID.test(value)
+}
+
 /** The actor as the table's uuid column can take it. */
 export function auditActor(actor: string | null): string | null {
-  return actor !== null && UUID.test(actor) ? actor : null
+  return actor !== null && isUuid(actor) ? actor : null
 }
 
 /** Writes through one small pool on the owner connection the control plane already has. */
