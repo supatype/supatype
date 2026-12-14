@@ -3,7 +3,7 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
-## 0.19.0 (2026-12-13)
+## 0.19.0 (2026-12-14)
 
 Ships with schema engine v0.15.0, server v2.20.0 and Postgres 17.2.22. Write rules, nested child
 writes and aggregate versions need engine v0.15.0 and server v2.18.0. Integrations and timed jobs
