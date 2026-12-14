@@ -225,6 +225,27 @@ describe("what a definition may not hold", () => {
     expect(refusal({ ...full(), erasure: { t: { delete: true } } })).toContain('"delete" is not a setting here')
   })
 
+  it("compiles the tenant body path, requires, forbids and the subject fallback of an erasure rule (decision 38)", () => {
+    const erasure = {
+      "customers/erase": { eraseSubject: "customer.id", eraseSubjectFallback: "customer.email", tenant: { body: "shop_domain" }, requires: ["customer"] },
+      "account/erase": { eraseTenant: true, tenant: { body: "shop_domain" }, forbids: ["customer"] },
+      "app/disconnected": { removeConnection: true, tenant: { body: "domain|lower" }, forbids: ["customer", "shop_domain"] },
+    }
+    expect(compileOne({ ...full(), erasure })[`partner`]?.erasure).toEqual(erasure)
+  })
+
+  it("refuses a malformed tenant body, a bad requires or forbids, and a fallback on a rule that is not eraseSubject", () => {
+    const rule = (over: Record<string, unknown>): unknown => ({ ...full(), erasure: { t: { eraseTenant: true, ...over } } })
+    expect(refusal(rule({ tenant: "account" }))).toContain("erasure.t.tenant: must be an object")
+    expect(refusal(rule({ tenant: { header: "X-Account" } }))).toContain('erasure.t.tenant: must be { body: "<path>" }')
+    expect(refusal(rule({ tenant: { body: "account..domain" } }))).toContain("erasure.t.tenant.body: \"account..domain\" is not a path")
+    expect(refusal(rule({ tenant: { body: "" } }))).toContain("erasure.t.tenant.body")
+    expect(refusal(rule({ requires: "customer" }))).toContain("erasure.t.requires: must be a list of non-empty strings")
+    expect(refusal(rule({ forbids: ["a b"] }))).toContain("erasure.t.forbids[0]: \"a b\" is not a path")
+    expect(refusal(rule({ eraseSubjectFallback: "customer.email" }))).toContain("erasure.t.eraseSubjectFallback: is only for an eraseSubject rule")
+    expect(refusal({ ...full(), erasure: { t: { eraseSubject: "customer.id", eraseSubjectFallback: 3 } } })).toContain("erasure.t.eraseSubjectFallback")
+  })
+
   it("refuses a locator that names both a header and a body path, or neither", () => {
     expect(refusal(withSetting("events", "id", { header: "A", body: "b" }))).toContain("events.id: must name where the value sits")
     expect(refusal(withSetting("events", "topic", {}))).toContain("events.topic: must name where the value sits")

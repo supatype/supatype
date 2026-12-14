@@ -3,13 +3,25 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
-## 0.19.0 (2026-12-13)
+## 0.19.0 (2026-12-14)
 
-Ships with schema engine v0.15.0, server v2.18.0 and Postgres 17.2.21. Write rules, nested child
-writes and aggregate versions need engine v0.15.0 and server v2.18.0.
+Ships with schema engine v0.15.0, server v2.20.0 and Postgres 17.2.22. Write rules, nested child
+writes and aggregate versions need engine v0.15.0 and server v2.18.0. Integrations and timed jobs
+need server v2.20.0 and Postgres 17.2.22, which creates the `integrations` schema.
 
 ### Features
 
+* **integrations:** declare an integration once in `integrations/<name>` with `@supatype/types`
+  (sources, erasure and session lookup). A push compiles it, checks it against the schema, and
+  delivers its maps and secrets to Cloud and self-host. Models declare `source` and `erasure`.
+  A push refuses a synced model with no refetch rule.
+* **integrations:** a source's `columns` can stamp a value the connection's session lookup found,
+  with `fromSession`. `integrationFetchMatching` in `@supatype/client/integrations` finds a
+  connection's key by one of those values. The docs gain an Integrations page.
+* **cli:** timed jobs call edge functions. A push refuses a job whose function is not deployed and
+  names the `supatype functions deploy <name>` to run. Studio lists the jobs and runs one now.
+* **cli:** `supatype keys encryption` manages the database encryption key, with a whole-key
+  confirmation and `--key-stdin`.
 * **types:** write rules. `Immutable`, `CreatedBy`, `UpdatedBy` and `inheritFrom` are read into the
   schema, and has-one children and aggregate version options (`include`, `labels`) are declared on
   the model. A push refuses an `inheritFrom` whose parent relation is not `Immutable`, and an

@@ -5,6 +5,8 @@ import {
   isSourceMap,
   type ErasureDecl,
   type IntegrationDefinition,
+  type ErasureRuleDecl,
+  type ErasureRuleSpec,
   type ModelMeta,
   type SourceDecl,
 } from "../src/index.js"
@@ -22,6 +24,13 @@ describe("ModelMeta.source and ModelMeta.erasure", () => {
     expectTypeOf<typeof base & { version: "updated_at" }>().toExtend<SourceDecl>()
     expectTypeOf<typeof base & { version: { header: "X-Version" } }>().toExtend<SourceDecl>()
     expectTypeOf<typeof base & { version: 3 }>().not.toExtend<SourceDecl>()
+  })
+})
+
+describe("fromSession on a source and on a child", () => {
+  it("maps a column to a session value name, on the source columns and on a child", () => {
+    expectTypeOf<SourceDecl["columns"]["fromSession"]>().toEqualTypeOf<Record<string, string> | undefined>()
+    expectTypeOf<NonNullable<SourceDecl["children"]>[number]["columns"]["fromSession"]>().toEqualTypeOf<Record<string, string> | undefined>()
   })
 })
 
@@ -64,6 +73,9 @@ describe("the manifest map guards", () => {
     expect(isSourceMap({ orders: { ...source, map: { id: 1 } } })).toBe(false)
     expect(isSourceMap({ orders: { ...source, save: "orders/create" } })).toBe(false)
     expect(isSourceMap({ orders: { ...source, model: undefined } })).toBe(false)
+    expect(isSourceMap({ orders: { ...source, columns: { id: "id", fromSession: { account_id: "account_id" } } } })).toBe(true)
+    expect(isSourceMap({ orders: { ...source, columns: { id: "id", fromSession: { account_id: 1 } } } })).toBe(false)
+    expect(isSourceMap({ orders: { ...source, columns: { id: "id", fromSession: "account_id" } } })).toBe(false)
   })
 
   it("reads an erasure map by table", () => {
@@ -71,5 +83,36 @@ describe("the manifest map guards", () => {
     expect(isErasureMap({ customers: { personal: [] } })).toBe(true)
     expect(isErasureMap({ customers: { personal: "email" } })).toBe(false)
     expect(isErasureMap({ customers: { subject: 1, personal: [] } })).toBe(false)
+  })
+})
+
+describe("erasure rules that take the tenant from the body (decision 38)", () => {
+  it("takes tenant, requires, forbids and, on eraseSubject only, a fallback", () => {
+    const subject = { eraseSubject: "customer.id", eraseSubjectFallback: "customer.email", tenant: { body: "account" }, requires: ["customer"], forbids: ["x"] }
+    expectTypeOf(subject).toExtend<ErasureRuleDecl>()
+    expectTypeOf(subject).toExtend<ErasureRuleSpec>()
+    expectTypeOf({ eraseTenant: true as const, tenant: { body: "account" }, forbids: ["customer"] }).toExtend<ErasureRuleDecl>()
+    expectTypeOf<{ eraseTenant: true; eraseSubjectFallback: string }>().not.toExtend<ErasureRuleDecl>()
+    expectTypeOf<{ removeConnection: true; eraseSubjectFallback: string }>().not.toExtend<ErasureRuleSpec>()
+  })
+
+  it("gives a model's erasure a subjectFallback column", () => {
+    expectTypeOf<ErasureDecl["subjectFallback"]>().toEqualTypeOf<string | undefined>()
+  })
+
+  it("reads the four fields in an integration map and refuses the wrong shapes", () => {
+    const rule = (over: Record<string, unknown>): unknown => ({ account: { name: "account", erasure: { "customers/erase": { eraseSubject: "customer.id", ...over } } } })
+    expect(isIntegrationMap(rule({ tenant: { body: "account" }, requires: ["customer"], forbids: [], eraseSubjectFallback: "customer.email" }))).toBe(true)
+    expect(isIntegrationMap(rule({ tenant: "account" }))).toBe(false)
+    expect(isIntegrationMap(rule({ tenant: { body: 1 } }))).toBe(false)
+    expect(isIntegrationMap(rule({ requires: "customer" }))).toBe(false)
+    expect(isIntegrationMap(rule({ forbids: [1] }))).toBe(false)
+    expect(isIntegrationMap(rule({ eraseSubjectFallback: 1 }))).toBe(false)
+    expect(isIntegrationMap({ account: { name: "account", erasure: { t: "nope" } } })).toBe(false)
+  })
+
+  it("reads a model erasure subjectFallback", () => {
+    expect(isErasureMap({ customers: { subject: "id", subjectFallback: "email", personal: [] } })).toBe(true)
+    expect(isErasureMap({ customers: { subjectFallback: 1, personal: [] } })).toBe(false)
   })
 })

@@ -39,8 +39,8 @@ const PREVIEW = {
     item("table_grant", "item", "anon"),
     item("table_grant", "item", "authenticated"),
     item("policy", "item", "item_read"),
-    item("table", "gadget", "gadget"),
-    item("table_grant", "gadget", "anon"),
+    item("table", "gizmo", "gizmo"),
+    item("table_grant", "gizmo", "anon"),
   ],
 }
 
@@ -87,7 +87,7 @@ describe("adopt --key table:item", () => {
     expect(questions.some((q) => /grants and policies/.test(q))).toBe(true)
     for (const key of ACCESS) expect(printed()).toContain(key)
     // Another table's conflicts are not offered: only what belongs to the table named.
-    expect(printed()).not.toContain("table_grant:gadget.anon")
+    expect(printed()).not.toContain("table_grant:gizmo.anon")
   })
 
   it("adopts only the table when the group is declined, and says the next push refuses the rest", async () => {

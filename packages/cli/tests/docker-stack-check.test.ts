@@ -73,20 +73,20 @@ afterEach(() => {
 describe("runningStackMode with a slow Docker", () => {
   it("waits through a Docker that times out first and then answers", () => {
     script("timeout", "running")
-    expect(runningStackMode(project, "shop")).toBe("dev")
+    expect(runningStackMode(project, "acme")).toBe("dev")
     expect(docker.serverCalls).toBe(2)
   })
 
   it("waits through a Docker that fails first and then answers", () => {
     script("fail", "running")
-    expect(runningStackMode(project, "shop")).toBe("dev")
+    expect(runningStackMode(project, "acme")).toBe("dev")
   })
 
   it("reports Docker did not respond, not a stack that is down, when it never answers", () => {
     script("timeout")
     const err = (() => {
       try {
-        runningStackMode(project, "shop")
+        runningStackMode(project, "acme")
       } catch (e) {
         return e
       }
@@ -101,7 +101,7 @@ describe("runningStackMode with a slow Docker", () => {
 
   it("gives up after about a minute in all: limits of 10, 20 and 30 seconds", () => {
     script("timeout")
-    expect(() => runningStackMode(project, "shop")).toThrow(DockerNotResponding)
+    expect(() => runningStackMode(project, "acme")).toThrow(DockerNotResponding)
     // The mode lookup may ask more than once; each ask is one 10, 20, 30 second round.
     expect(docker.timeouts.length).toBeGreaterThan(0)
     expect(docker.timeouts.length % 3).toBe(0)
@@ -112,13 +112,13 @@ describe("runningStackMode with a slow Docker", () => {
 
   it("still says no stack when Docker answers that nothing runs", () => {
     script("none")
-    expect(runningStackMode(project, "shop")).toBeUndefined()
+    expect(runningStackMode(project, "acme")).toBeUndefined()
     expect(docker.serverCalls).toBe(1)
   })
 })
 
 describe("composeServiceIsRunning with a slow Docker", () => {
-  const stack = { project: "supatype-shop", composePath: "compose.yml" }
+  const stack = { project: "supatype-acme", composePath: "compose.yml" }
 
   it("waits through a timeout and then answers", () => {
     script("timeout", "running")

@@ -60,6 +60,19 @@ describe("reading a source", () => {
     expect(sources?.["item"]).toMatchObject({ model: "Item", integration: "account", version: { path: "updated_at" } })
   })
 
+  it("carries fromSession on the columns and on a child through to the manifest", () => {
+    const withSession = GOOD.replace(
+      `columns: { id: "external_id"; tenant: "account"; version: "updated" }`,
+      `columns: { id: "external_id"; tenant: "account"; version: "updated"; fromSession: { title: "account_id" } }`,
+    ).replace(
+      `keep: "raw"`,
+      `keep: "raw"; children: [{ path: "lines"; table: "item_line"; parentColumn: "item"; id: "id"; columns: { id: "id"; fromSession: { code: "account_id" } }; map: {} }]`,
+    )
+    const source = manifestMaps(extract(item(withSession)), {}).sources?.["item"]
+    expect(source?.columns.fromSession).toEqual({ title: "account_id" })
+    expect(source?.children?.[0]?.columns.fromSession).toEqual({ code: "account_id" })
+  })
+
   it("is absent when the model has none", () => {
     const ast = extract(`export type Item = Model<${FIELDS}, { access: { read: Public } }>`)
     expect(ast?.models[0]?.annotations.platform["source"]).toBeUndefined()

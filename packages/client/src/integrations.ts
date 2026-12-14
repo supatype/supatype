@@ -8,6 +8,9 @@
  * and sends the request once more.
  *
  * Meant for code that runs with the service role: a hook or a function the project granted it.
+ * `integrationFetchMatching` does the same for a tenant known only by its session values, such as a
+ * number the outside service uses: it asks the server which tenant holds them and caches under it.
+ *
  * The key is never put in an error message, and is returned nowhere but in the request header.
  */
 
@@ -22,6 +25,9 @@ export interface IntegrationContext {
   /** The service role key. Present only when the project granted this code the service role. */
   readonly serviceRoleKey?: string | undefined
 }
+
+/** What identifies a tenant by session values: value name to value. */
+export type IntegrationMatch = Readonly<Record<string, string | number>>
 
 /** A failure to get a key or to send the call. `code` says which; `status` is the hand-out's status when it answered. */
 export class IntegrationError extends SupatypeCodedError {}
@@ -54,9 +60,13 @@ interface CacheEntry {
 
 const entries = new Map<string, CacheEntry>()
 
+/** Match to the tenant it resolved to, or the request resolving it, so a later call with the same match skips the hand-out. */
+const resolvedMatches = new Map<string, Promise<string>>()
+
 /** Forget every cached key and pacing wait. For tests, and for code that switches projects. */
 export function resetIntegrationCache(): void {
   entries.clear()
+  resolvedMatches.clear()
 }
 
 function entryOf(id: string): CacheEntry {
@@ -117,17 +127,29 @@ function noteBudget(id: string, budget: unknown): void {
   if (!Number.isNaN(at)) entryOf(id).notBefore = at + SPENT_BUDGET_WAIT_MS
 }
 
-async function requestHandout(ctx: IntegrationContext, integration: string, tenant: string): Promise<HandedKey> {
+/** Post `request` to the integration's hand-out with the service role and return its answer's body. */
+async function postHandout(ctx: IntegrationContext, integration: string, request: object): Promise<unknown> {
   if (ctx.serviceRoleKey === undefined || ctx.serviceRoleKey === "") {
     throw new IntegrationError("integrationFetch needs the service role key in the context", "INTEGRATION_SERVICE_ROLE_MISSING")
   }
   const res = await fetch(handoutUrl(ctx, integration), {
     method: "POST",
     headers: { "content-type": "application/json", apikey: ctx.serviceRoleKey, authorization: `Bearer ${ctx.serviceRoleKey}` },
-    body: JSON.stringify({ tenant }),
+    body: JSON.stringify(request),
   })
   if (!res.ok) throw await errorFrom(res)
-  return parseHandout(await res.json().catch(() => null), cacheId(ctx, integration, tenant), Date.now())
+  return res.json().catch(() => null)
+}
+
+async function requestHandout(ctx: IntegrationContext, integration: string, tenant: string): Promise<HandedKey> {
+  const body = await postHandout(ctx, integration, { tenant })
+  return parseHandout(body, cacheId(ctx, integration, tenant), Date.now())
+}
+
+/** Keep a key under the entry `id`, after dropping what has gone stale. */
+function storeKey(id: string, key: HandedKey): void {
+  dropExpired(Date.now())
+  entryOf(id).key = key
 }
 
 /** The key to use now: the cached one while it is good, else one asked for once however many callers wait. */
@@ -138,8 +160,7 @@ async function keyFor(ctx: IntegrationContext, integration: string, tenant: stri
   if (entry.inflight !== undefined) return entry.inflight
   const asked = requestHandout(ctx, integration, tenant)
     .then((key) => {
-      dropExpired(Date.now())
-      entryOf(id).key = key
+      storeKey(id, key)
       return key
     })
     .finally(() => {
@@ -200,4 +221,56 @@ export async function integrationFetch(
   await first.body?.cancel()
   delete entries.get(cacheId(ctx, integration, tenant))?.key
   return send(ctx, integration, tenant, path, init)
+}
+
+/** What a match is called in the cache: the same match gives the same name whatever order its keys were written in. */
+function matchId(ctx: IntegrationContext, integration: string, match: IntegrationMatch): string {
+  const sorted = Object.entries(match).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return [ctx.url, integration, JSON.stringify(sorted)].join("\n")
+}
+
+/** Ask the hand-out by match: it answers with the key and the `tenant` it belongs to. The key is kept under that tenant. */
+async function resolveMatch(ctx: IntegrationContext, integration: string, match: IntegrationMatch): Promise<string> {
+  const body = await postHandout(ctx, integration, { match })
+  if (!isJsonObject(body) || typeof body.tenant !== "string" || body.tenant === "") {
+    throw new IntegrationError("The key hand-out answered something unexpected", "INTEGRATION_BAD_HANDOUT")
+  }
+  storeKey(cacheId(ctx, integration, body.tenant), parseHandout(body, cacheId(ctx, integration, body.tenant), Date.now()))
+  return body.tenant
+}
+
+/** The tenant a match resolves to: remembered after the first answer, asked once however many callers wait, never remembered when it fails. */
+function tenantFor(ctx: IntegrationContext, integration: string, match: IntegrationMatch): Promise<string> {
+  const id = matchId(ctx, integration, match)
+  const known = resolvedMatches.get(id)
+  if (known !== undefined) return known
+  const asked = resolveMatch(ctx, integration, match)
+  resolvedMatches.set(id, asked)
+  asked.catch(() => resolvedMatches.delete(id))
+  return asked
+}
+
+/**
+ * Call an outside service as the one tenant of an integration whose session values hold `match`.
+ *
+ * `match` maps a session value name to a value, as `{ account_id: "123" }`. The hand-out finds the one
+ * active connection holding them (404 `no_connection` when none, 409 `ambiguous_match` when several)
+ * and answers with its `tenant`. The key is cached under that tenant, and the match is remembered, so
+ * the next call with it skips resolving. A 404 from a later hand-out by tenant forgets the match.
+ * Everything else is as `integrationFetch`, including the one resend on a 401.
+ */
+export async function integrationFetchMatching(
+  ctx: IntegrationContext,
+  integration: string,
+  match: IntegrationMatch,
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const tenant = await tenantFor(ctx, integration, match)
+  try {
+    return await integrationFetch(ctx, integration, tenant, path, init)
+  } catch (err) {
+    if (err instanceof IntegrationError && err.status === 404) resolvedMatches.delete(matchId(ctx, integration, match))
+    throw err
+  }
 }

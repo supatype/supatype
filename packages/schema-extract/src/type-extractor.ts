@@ -4680,6 +4680,7 @@ function readErasureMember(parsed: ParsedModelErasure, key: string, type: ts.Typ
   const list = key === "personal" ? stringTuple(type) : null
   if (text !== null && key === "tenant") parsed.tenant = text
   else if (text !== null && key === "subject") parsed.subject = text
+  else if (text !== null && key === "subjectFallback") parsed.subjectFallback = text
   else if (list !== null) parsed.personal = list
   else parsed.unreadable = [...(parsed.unreadable ?? []), key]
 }
