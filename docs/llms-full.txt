@@ -7781,7 +7781,7 @@ All of these need Supatype Cloud, which is in closed beta ([request access](http
 | `projects pause <slug>` | Pause a project | `--org <slug>` |
 | `projects resume <slug>` | Resume a paused project | `--org <slug>` |
 | `domains list`, `add <domain>`, `remove <domainId>`, `verify <domainId>` | Manage custom domains for a project |  |
-| `envs create <name>` | Create a cloud environment (staging/preview) |  |
+| `envs create <name>` | Create a cloud environment (staging/preview). A preview is billed by the hour: the command prints its cost and asks first | `--yes` (skip the question for a preview) |
 | `db connection-string` | Show the database connection string for the linked project | `--transaction`, `--env <name>` |
 | `db reset-password` | Reset the database password for the linked project | `--env <name>` |
 

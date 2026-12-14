@@ -304,7 +304,7 @@ Authorization: Bearer &lt;service role key&gt;
         <tr><td><code>projects pause &lt;slug&gt;</code></td><td>Pause a project</td><td><code>--org &lt;slug&gt;</code></td></tr>
         <tr><td><code>projects resume &lt;slug&gt;</code></td><td>Resume a paused project</td><td><code>--org &lt;slug&gt;</code></td></tr>
         <tr><td><code>domains list</code>, <code>add &lt;domain&gt;</code>, <code>remove &lt;domainId&gt;</code>, <code>verify &lt;domainId&gt;</code></td><td>Manage custom domains for a project</td><td></td></tr>
-        <tr><td><code>envs create &lt;name&gt;</code></td><td>Create a cloud environment (staging/preview)</td><td></td></tr>
+        <tr><td><code>envs create &lt;name&gt;</code></td><td>Create a cloud environment (staging/preview). A preview is billed by the hour: the command prints its cost and asks first</td><td><code>--yes</code> (skip the question for a preview)</td></tr>
         <tr><td><code>db connection-string</code></td><td>Show the database connection string for the linked project</td><td><code>--transaction</code>, <code>--env &lt;name&gt;</code></td></tr>
         <tr><td><code>db reset-password</code></td><td>Reset the database password for the linked project</td><td><code>--env &lt;name&gt;</code></td></tr>
       </tbody>

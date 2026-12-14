@@ -87,7 +87,7 @@ describe("envs create", () => {
 
   it("sends a known name as it is", async () => {
     respond = (call) => (call.method === "GET" ? [{ name: "preview", apiUrl: "https://preview.example.test" }] : {})
-    const run = await runCommand(registerCloud, ["envs", "create", "preview"], project.dir)
+    const run = await runCommand(registerCloud, ["envs", "create", "preview", "--yes"], project.dir)
     expect(run.exitCode).toBeUndefined()
     expect(calls.find((call) => call.method === "POST")?.body).toEqual({ name: "preview" })
   })
