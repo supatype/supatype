@@ -30,7 +30,7 @@ const TWO_CONFLICTS = {
   status: "preview",
   adopt: [
     ...PREVIEW.adopt,
-    { kind: "table", table: "gadget", name: "gadget", message: "Table gadget will be Supatype's" },
+    { kind: "table", table: "gizmo", name: "gizmo", message: "Table gizmo will be Supatype's" },
   ],
 }
 
@@ -210,7 +210,7 @@ describe("supatype adopt", () => {
     await adopt("--key", "table:widget")
     const printed = stdout.mock.calls.flat().join("\n")
     expect(printed).toContain("Table widget will be Supatype's")
-    expect(printed).not.toContain("Table gadget")
+    expect(printed).not.toContain("Table gizmo")
     expect(targetSchemaAdopt.mock.calls.at(-1)?.[2].keys).toEqual(["table:widget"])
   })
 

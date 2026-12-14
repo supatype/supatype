@@ -100,7 +100,7 @@ describe("seeding the database identity", () => {
       POSTGRES_USER: "supatype_admin",
       POSTGRES_DB: "supatype",
     })
-    expect(seedMissingDatabaseIdentity(project("POSTGRES_DB=shop\n"), bundled())).toEqual({
+    expect(seedMissingDatabaseIdentity(project("POSTGRES_DB=acme\n"), bundled())).toEqual({
       POSTGRES_USER: "supatype_admin",
     })
   })

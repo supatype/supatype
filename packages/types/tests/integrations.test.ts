@@ -88,10 +88,10 @@ describe("the manifest map guards", () => {
 
 describe("erasure rules that take the tenant from the body (decision 38)", () => {
   it("takes tenant, requires, forbids and, on eraseSubject only, a fallback", () => {
-    const subject = { eraseSubject: "customer.id", eraseSubjectFallback: "customer.email", tenant: { body: "shop" }, requires: ["customer"], forbids: ["x"] }
+    const subject = { eraseSubject: "customer.id", eraseSubjectFallback: "customer.email", tenant: { body: "account" }, requires: ["customer"], forbids: ["x"] }
     expectTypeOf(subject).toExtend<ErasureRuleDecl>()
     expectTypeOf(subject).toExtend<ErasureRuleSpec>()
-    expectTypeOf({ eraseTenant: true as const, tenant: { body: "shop" }, forbids: ["customer"] }).toExtend<ErasureRuleDecl>()
+    expectTypeOf({ eraseTenant: true as const, tenant: { body: "account" }, forbids: ["customer"] }).toExtend<ErasureRuleDecl>()
     expectTypeOf<{ eraseTenant: true; eraseSubjectFallback: string }>().not.toExtend<ErasureRuleDecl>()
     expectTypeOf<{ removeConnection: true; eraseSubjectFallback: string }>().not.toExtend<ErasureRuleSpec>()
   })
@@ -102,8 +102,8 @@ describe("erasure rules that take the tenant from the body (decision 38)", () =>
 
   it("reads the four fields in an integration map and refuses the wrong shapes", () => {
     const rule = (over: Record<string, unknown>): unknown => ({ account: { name: "account", erasure: { "customers/erase": { eraseSubject: "customer.id", ...over } } } })
-    expect(isIntegrationMap(rule({ tenant: { body: "shop" }, requires: ["customer"], forbids: [], eraseSubjectFallback: "customer.email" }))).toBe(true)
-    expect(isIntegrationMap(rule({ tenant: "shop" }))).toBe(false)
+    expect(isIntegrationMap(rule({ tenant: { body: "account" }, requires: ["customer"], forbids: [], eraseSubjectFallback: "customer.email" }))).toBe(true)
+    expect(isIntegrationMap(rule({ tenant: "account" }))).toBe(false)
     expect(isIntegrationMap(rule({ tenant: { body: 1 } }))).toBe(false)
     expect(isIntegrationMap(rule({ requires: "customer" }))).toBe(false)
     expect(isIntegrationMap(rule({ forbids: [1] }))).toBe(false)

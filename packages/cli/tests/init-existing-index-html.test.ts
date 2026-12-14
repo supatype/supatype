@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defaultScaffoldOptions, scaffold, type ScaffoldOptions } from "../src/commands/init.js"
 
 const TAG = '<script src="/supatype-env.js" vite-ignore></script>'
-const VITE_PAGE = '<!doctype html>\n<html>\n  <head>\n    <title>shop</title>\n  </head>\n  <body><div id="app"></div></body>\n</html>\n'
+const VITE_PAGE = '<!doctype html>\n<html>\n  <head>\n    <title>acme</title>\n  </head>\n  <body><div id="app"></div></body>\n</html>\n'
 
 let dir: string
 let printed: string[]
@@ -34,7 +34,7 @@ afterEach(() => {
 function scaffoldViteApp(page: string, app: Partial<ScaffoldOptions["app"]> = {}): string {
   writeFileSync(join(dir, "index.html"), page, "utf8")
   writeFileSync(join(dir, "vite.config.ts"), "export default {}\n", "utf8")
-  const options = defaultScaffoldOptions("shop")
+  const options = defaultScaffoldOptions("acme")
   scaffold(dir, { ...options, app: { mode: "static", staticDir: "./dist", viteDevUrl: "http://localhost:5173", ...app } })
   return printed.join("\n")
 }
