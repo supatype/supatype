@@ -406,7 +406,7 @@ A write is skipped when the stored row has a newer version, so an old message th
 
 A listing is a request, the path to its items and how it pages: `{ style: "graphql-cursor", pageInfo, variable }`, `{ style: "id-cursor", param }` or `{ style: "link-header" }`. A request may carry a `graphql` query and `variables`. Its `shape` is a second field map for the platform's list answers, which often spell things differently from its messages. The `shape.map` must fill exactly the same columns as `map`, and push refuses a difference.
 
-A listing answer often carries a row's children too, such as an order with its lines. A shape's `children` says where. It is keyed by a child's `table`, which must be one of the source's `children`. A child needs a `path` to its rows in the answer, and may give its own `id` and `map` where the answer spells them differently. A `map` may only name columns the child's own `map` already fills. A path takes the same `|host`, `|lower` and `|tail` suffixes as any other, and `|tail` keeps the part after the last `/`, which turns `gid://shop/Line/42` into `42`.
+A listing answer often carries a row's children too, such as an order with its lines. A shape's `children` says where. It is keyed by a child's `table`, which must be one of the source's `children`. A child needs a `path` to its rows in the answer, and may give its own `id` and `map` where the answer spells them differently. A `map` may only name columns the child's own `map` already fills. A path takes the same `|host`, `|lower` and `|tail` suffixes as any other, and `|tail` keeps the part after the last `/`, which turns `gid://example/Line/42` into `42`.
 
 ```ts
 refetch: {
