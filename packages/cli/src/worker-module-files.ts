@@ -16,11 +16,24 @@ export function readWorkerFiles(dir: string): Record<string, string> {
   return files
 }
 
+/** A relative specifier in an import, export-from or dynamic import: the keyword part, the quote, and the specifier. */
+const RELATIVE_SPECIFIER = /((?:from|import)\s*\(?\s*)(["'])(\.[^"']*)\2/g
+
 /** Relative specifiers in `source`: `from "./…"` and `import("./…")`, every form resolved against the file's own path. */
 export function relativeSpecifiers(source: string): string[] {
   const found = new Set<string>()
-  for (const match of source.matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']*)["']/g)) found.add(match[1]!)
+  for (const match of source.matchAll(RELATIVE_SPECIFIER)) found.add(match[3]!)
   return [...found].sort()
+}
+
+/**
+ * `source` with each relative specifier replaced by `rewrite(specifier)`, found by the same pattern as
+ * {@link relativeSpecifiers}. Only the specifier text changes; every other byte, quotes included, stays.
+ */
+export function rewriteRelativeSpecifiers(source: string, rewrite: (specifier: string) => string): string {
+  return source.replace(RELATIVE_SPECIFIER, (_all, head: string, quote: string, specifier: string) => {
+    return `${head}${quote}${rewrite(specifier)}${quote}`
+  })
 }
 
 /** Whether `child` is `parent` or inside it. */
