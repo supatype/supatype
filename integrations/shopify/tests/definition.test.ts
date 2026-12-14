@@ -63,6 +63,13 @@ describe("the shopify example definition", () => {
     expect(renew?.form["refresh_token"]).toBe("{renewalKey}")
   })
 
+  it("swaps an old token that never expires for an expiring one, sending the stored key as the subject", () => {
+    const swap = compileIntegrations([asLoaded()])["shopify"]?.connection?.swap
+    expect(swap?.form["subject_token"]).toBe("{key}")
+    expect(swap?.form["subject_token_type"]).toBe("urn:shopify:params:oauth:token-type:offline-access-token")
+    expect(swap?.form["expiring"]).toBe("1")
+  })
+
   it("maps the three privacy topics to erasure", () => {
     const erasure = compileIntegrations([asLoaded()])["shopify"]?.erasure
     expect(erasure).toEqual({
