@@ -2084,6 +2084,7 @@ export type {
   Locator,
   SecretRef,
   SessionSpec,
+  ShapeChildSpec,
   ShapeSpec,
   SignInSpec,
   SourceDecl,

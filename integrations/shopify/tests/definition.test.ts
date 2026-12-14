@@ -146,6 +146,15 @@ describe("the shopify example definition", () => {
     expect(source("order-line-items.ts")).toContain("gid://shopify/LineItem/{id}")
   })
 
+  it("reads line items and options from the refetch and first copy answers too, so a listed row has its children", () => {
+    const lines = /shopify_order_line_items: \{\s+path: "lineItems.nodes"\s+id: "id\|tail"/g
+    const options = /shopify_product_options: \{\s+path: "options"\s+id: "id\|tail"/g
+    expect(source("orders.ts").match(lines)).toHaveLength(2)
+    expect(source("products.ts").match(options)).toHaveLength(2)
+    expect(source("orders.ts").match(/lineItems\(first: 100\) \{ nodes \{ id title sku quantity originalUnitPriceSet \{ shopMoney \{ amount \} \} \} \}/g)).toHaveLength(2)
+    expect(source("products.ts").match(/options \{ id name position values \}/g)).toHaveLength(2)
+  })
+
   it("keeps no copy of a fulfillment's destination address", () => {
     expect(source("fulfillments.ts")).not.toMatch(/keep:|raw:/)
   })

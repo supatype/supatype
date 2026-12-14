@@ -406,6 +406,22 @@ A write is skipped when the stored row has a newer version, so an old message th
 
 A listing is a request, the path to its items and how it pages: `{ style: "graphql-cursor", pageInfo, variable }`, `{ style: "id-cursor", param }` or `{ style: "link-header" }`. A request may carry a `graphql` query and `variables`. Its `shape` is a second field map for the platform's list answers, which often spell things differently from its messages. The `shape.map` must fill exactly the same columns as `map`, and push refuses a difference.
 
+A listing answer often carries a row's children too, such as an order with its lines. A shape's `children` says where. It is keyed by a child's `table`, which must be one of the source's `children`. A child needs a `path` to its rows in the answer, and may give its own `id` and `map` where the answer spells them differently. A `map` may only name columns the child's own `map` already fills. A path takes the same `|host`, `|lower` and `|tail` suffixes as any other, and `|tail` keeps the part after the last `/`, which turns `gid://shop/Line/42` into `42`.
+
+```ts
+refetch: {
+  request: { method: "GET"; path: "/orders/{id}.json" }
+  at: "order"
+  shape: {
+    id: "id"
+    map: { legacy_id: "id"; number: "number"; total: "total_price" }
+    children: {
+      acme_order_lines: { path: "lines.nodes"; id: "id|tail"; map: { legacy_id: "id|tail"; qty: "quantity" } }
+    }
+  }
+}
+```
+
 <h3 id="stamp">The tenant stamp</h3>
 
 Every row is stamped with its tenant in the column named by `columns.tenant`. The value is the one the platform uses, so filters you already write keep working. The row is saved against a unique index on the tenant and id columns. You declare that index yourself, as in the example, and push refuses the model without it. The tenant column must not be listed as personal data, because blanking it would leave a row no erase could find again.
@@ -606,6 +622,7 @@ A synced model is refused when:
 - There is no unique index on the tenant and id columns.
 - There is no `refetch`.
 - A `shape.map` does not cover the same columns as `map`.
+- A `shape.children` entry names a table that is not one of `children`, has no `path`, or maps a column the child's own `map` does not fill.
 - A `fromSession` names a missing column, or a value the integration's session lookup does not produce.
 - `erasure.subjectFallback` names a column the model does not have.
 - `erasure.subject` is set and the keep column is not in `erasure.personal`, or the tenant column is.
