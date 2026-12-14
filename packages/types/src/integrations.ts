@@ -149,11 +149,24 @@ export type PageSpec =
   | { style: "id-cursor"; param: string }
   | { style: "link-header" }
 
+/**
+ * How a shape reads one child table's rows: where they sit in the answer, and the id and field map to use
+ * when the child's own are spelled differently there. Paths take the same `|host`, `|lower` and `|tail` suffixes.
+ */
+export interface ShapeChildSpec {
+  path: string
+  id?: string
+  /** Keys must be columns the child's own `map` already fills. */
+  map?: Record<string, string>
+}
+
 /** `map` must cover the same columns as the source `map`. */
 export interface ShapeSpec {
   id?: string
   version?: string
   map?: Record<string, string>
+  /** By the child's `table`, which must be one of the source's `children`. */
+  children?: Record<string, ShapeChildSpec>
 }
 
 export type VersionSpec = { path: string } | { envelope: string } | { header: string }
@@ -361,9 +374,28 @@ function isColumnsSpec(value: unknown): boolean {
   return isJson(value) && (value["fromSession"] === undefined || isMapOf(value["fromSession"], isString))
 }
 
+function isShapeChild(value: unknown): value is ShapeChildSpec {
+  return isJson(value) && isString(value["path"]) && (value["id"] === undefined || isString(value["id"])) && (value["map"] === undefined || isMapOf(value["map"], isString))
+}
+
+/** A shape's `children`, when written, is an object of child entries; the server checks the rest. */
+function isShapeSpec(value: unknown): boolean {
+  if (!isJson(value)) return false
+  return value["children"] === undefined || isMapOf(value["children"], isShapeChild)
+}
+
+/** The shapes a source can carry: on its refetch, first copy and changes. */
+function shapesAreValid(value: Json): boolean {
+  return ["refetch", "firstCopy", "changes"].every((key) => {
+    const block = value[key]
+    return block === undefined || !isJson(block) || block["shape"] === undefined || isShapeSpec(block["shape"])
+  })
+}
+
 function isSourceSpec(value: unknown): value is SourceSpec {
   return (
     isJson(value) &&
+    shapesAreValid(value) &&
     typeof value["model"] === "string" &&
     typeof value["integration"] === "string" &&
     typeof value["id"] === "string" &&

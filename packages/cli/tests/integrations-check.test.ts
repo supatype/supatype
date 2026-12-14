@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { ConnectionSpec, ErasureDecl, IntegrationMap, SourceMap, SourceSpec } from "@supatype/types"
+import type { ConnectionSpec, ShapeChildSpec, ErasureDecl, IntegrationMap, SourceMap, SourceSpec } from "@supatype/types"
 import { assertSourcesValid, checkSources, SourceCheckError } from "../src/integrations/check.js"
 
 // Every check in build contract 1.5 step 4 refuses its bad case, names what is wrong in the error
@@ -243,6 +243,40 @@ describe("shape.map against map (decision 9)", () => {
     const firstCopy = { request: { method: "GET" as const, path: "/p" }, items: "items", page: { style: "link-header" as const }, shape: { map: { title: "t", email: "e" } } }
     const refetch = { ...REFETCH, shape: { id: "pid" } }
     expect(errorsOf(sources({ firstCopy, refetch }), integrations(), ast())).toEqual([])
+  })
+})
+
+describe("shape.children against source.children", () => {
+  const child = { path: "lines", table: "line", parentColumn: "item", id: "id", columns: { id: "id" }, map: { qty: "quantity", name: "title" } }
+  const withChild = (children: Record<string, ShapeChildSpec>): Partial<SourceSpec> => ({
+    children: [child],
+    refetch: { ...REFETCH, shape: { children } },
+  })
+
+  it("accepts a listed child with a path and a map of columns the child already maps", () => {
+    const children = { line: { path: "lines.nodes", id: "id|tail", map: { qty: "quantity" } } }
+    expect(errorsOf(sources(withChild(children)), integrations(), ast())).toEqual([])
+  })
+
+  it("refuses a table that is not one of source.children, naming it and the ones that are", () => {
+    const errors = errorsOf(sources(withChild({ nope: { path: "lines" } })), integrations(), ast())
+    expect(errors.join("\n")).toMatch(/refetch\.shape\.children.*"nope".*"line"/)
+  })
+
+  it("refuses a child with no path", () => {
+    const errors = errorsOf(sources(withChild({ line: { path: "", id: "id" } })), integrations(), ast())
+    expect(errors.join("\n")).toMatch(/refetch\.shape\.children\["line"\].*path/)
+  })
+
+  it("refuses a map key the child does not map, naming it", () => {
+    const errors = errorsOf(sources(withChild({ line: { path: "lines", map: { qty: "q", ghost: "g" } } })), integrations(), ast())
+    expect(errors.join("\n")).toMatch(/refetch\.shape\.children\["line"\]\.map.*"ghost"/)
+  })
+
+  it("checks a firstCopy shape the same way", () => {
+    const firstCopy = { request: { method: "GET" as const, path: "/p" }, items: "items", page: { style: "link-header" as const }, shape: { children: { nope: { path: "x" } } } }
+    const errors = errorsOf(sources({ children: [child], firstCopy }), integrations(), ast())
+    expect(errors.join("\n")).toMatch(/firstCopy\.shape\.children.*"nope"/)
   })
 })
 

@@ -61,6 +61,7 @@ These are things this example needs and the current definition types cannot say.
 - Session token claims and HS256: https://shopify.dev/docs/apps/build/authentication-authorization/session-tokens
 - Token exchange, expiring offline tokens: https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens/token-exchange
 - Refresh request and its 401: https://shopify.dev/docs/apps/build/authentication-authorization/implement-token-exchange
+- Swapping an old token that never expires: https://shopify.dev/docs/apps/build/authentication-authorization/migrate-to-expiring-offline-access-tokens
 - Webhook HMAC and dedup by webhook id: https://shopify.dev/docs/apps/build/webhooks/subscribe/https
 - Webhook headers and topic form: https://shopify.dev/docs/apps/build/webhooks/delivery-structure
 - Mandatory privacy topics: https://shopify.dev/docs/apps/build/compliance/privacy-law-compliance

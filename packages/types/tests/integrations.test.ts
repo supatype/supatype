@@ -8,6 +8,8 @@ import {
   type ErasureRuleDecl,
   type ErasureRuleSpec,
   type ModelMeta,
+  type ShapeChildSpec,
+  type ShapeSpec,
   type SourceDecl,
 } from "../src/index.js"
 
@@ -109,6 +111,20 @@ describe("erasure rules that take the tenant from the body (decision 38)", () =>
     expect(isIntegrationMap(rule({ forbids: [1] }))).toBe(false)
     expect(isIntegrationMap(rule({ eraseSubjectFallback: 1 }))).toBe(false)
     expect(isIntegrationMap({ account: { name: "account", erasure: { t: "nope" } } })).toBe(false)
+  })
+
+  it("reads a source whose shape lists children, and refuses one whose children are not objects", () => {
+    const base = { model: "M", integration: "a", id: "id", columns: { id: "id" }, save: [], remove: [], map: { a: "a" } }
+    const refetch = (children: unknown): unknown => ({ m: { ...base, refetch: { request: { method: "GET", path: "/" }, at: "x", shape: { children } } } })
+    expect(isSourceMap(refetch({ line: { path: "lines", id: "id|tail", map: { qty: "quantity" } } }))).toBe(true)
+    expect(isSourceMap(refetch("nope"))).toBe(false)
+    expect(isSourceMap(refetch({ line: { path: 1 } }))).toBe(false)
+    expect(isSourceMap(refetch({ line: { path: "p", map: { qty: 1 } } }))).toBe(false)
+  })
+
+  it("types a shape's children by table, each with a path", () => {
+    expectTypeOf<NonNullable<ShapeSpec["children"]>>().toEqualTypeOf<Record<string, ShapeChildSpec>>()
+    expectTypeOf<{ id: string }>().not.toExtend<ShapeChildSpec>()
   })
 
   it("reads a model erasure subjectFallback", () => {

@@ -60,6 +60,20 @@ const connection = {
     // 401 invalid_request is terminal: the refresh token is gone or the app was uninstalled.
     finalStatus: [401],
   },
+  // A shop brought in with an old offline token that never expires has it exchanged once for an
+  // expiring one with a refresh token. Shopify retires the old token at once, so the server records
+  // the attempt before sending and never sends it twice.
+  swap: {
+    form: {
+      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+      client_id: clientId,
+      client_secret: clientSecret,
+      subject_token: "{key}",
+      subject_token_type: "urn:shopify:params:oauth:token-type:offline-access-token",
+      requested_token_type: "urn:shopify:params:oauth:token-type:offline-access-token",
+      expiring: "1",
+    },
+  },
   // The response names (access_token, expires_in, refresh_token, refresh_token_expires_in, scope)
   // are the defaults, and they are Shopify's.
   baseUrl: `https://{tenant}/admin/api/${API_VERSION}`,

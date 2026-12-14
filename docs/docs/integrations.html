@@ -476,6 +476,19 @@
     </table></div>
     <p>A write is skipped when the stored row has a newer version, so an old message that arrives late never undoes a newer one. The version column must be a datetime or a whole number column.</p>
     <p>A listing is a request, the path to its items and how it pages: <code>{ style: "graphql-cursor", pageInfo, variable }</code>, <code>{ style: "id-cursor", param }</code> or <code>{ style: "link-header" }</code>. A request may carry a <code>graphql</code> query and <code>variables</code>. Its <code>shape</code> is a second field map for the platform's list answers, which often spell things differently from its messages. The <code>shape.map</code> must fill exactly the same columns as <code>map</code>, and push refuses a difference.</p>
+    <p>A listing answer often carries a row's children too, such as an order with its lines. A shape's <code>children</code> says where. It is keyed by a child's <code>table</code>, which must be one of the source's <code>children</code>. A child needs a <code>path</code> to its rows in the answer, and may give its own <code>id</code> and <code>map</code> where the answer spells them differently. A <code>map</code> may only name columns the child's own <code>map</code> already fills. A path takes the same <code>|host</code>, <code>|lower</code> and <code>|tail</code> suffixes as any other, and <code>|tail</code> keeps the part after the last <code>/</code>, which turns <code>gid://example/Line/42</code> into <code>42</code>.</p>
+    <div class="cb"><div class="cb-bar"><span>schema/orders.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>refetch: {
+  request: { method: <span class="s">"GET"</span>; path: <span class="s">"/orders/{id}.json"</span> }
+  at: <span class="s">"order"</span>
+  shape: {
+    id: <span class="s">"id"</span>
+    map: { legacy_id: <span class="s">"id"</span>; number: <span class="s">"number"</span>; total: <span class="s">"total_price"</span> }
+    children: {
+      acme_order_lines: { path: <span class="s">"lines.nodes"</span>; id: <span class="s">"id|tail"</span>; map: { legacy_id: <span class="s">"id|tail"</span>; qty: <span class="s">"quantity"</span> } }
+    }
+  }
+}</pre></div>
 
     <h3 id="stamp">The tenant stamp</h3>
     <p>Every row is stamped with its tenant in the column named by <code>columns.tenant</code>. The value is the one the platform uses, so filters you already write keep working. The row is saved against a unique index on the tenant and id columns. You declare that index yourself, as in the example, and push refuses the model without it. The tenant column must not be listed as personal data, because blanking it would leave a row no erase could find again.</p>
@@ -652,6 +665,7 @@
       <li>There is no unique index on the tenant and id columns.</li>
       <li>There is no <code>refetch</code>.</li>
       <li>A <code>shape.map</code> does not cover the same columns as <code>map</code>.</li>
+      <li>A <code>shape.children</code> entry names a table that is not one of <code>children</code>, has no <code>path</code>, or maps a column the child's own <code>map</code> does not fill.</li>
       <li>A <code>fromSession</code> names a missing column, or a value the integration's session lookup does not produce.</li>
       <li><code>erasure.subjectFallback</code> names a column the model does not have.</li>
       <li><code>erasure.subject</code> is set and the keep column is not in <code>erasure.personal</code>, or the tenant column is.</li>

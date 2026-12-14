@@ -63,6 +63,13 @@ describe("the shopify example definition", () => {
     expect(renew?.form["refresh_token"]).toBe("{renewalKey}")
   })
 
+  it("swaps an old token that never expires for an expiring one, sending the stored key as the subject", () => {
+    const swap = compileIntegrations([asLoaded()])["shopify"]?.connection?.swap
+    expect(swap?.form["subject_token"]).toBe("{key}")
+    expect(swap?.form["subject_token_type"]).toBe("urn:shopify:params:oauth:token-type:offline-access-token")
+    expect(swap?.form["expiring"]).toBe("1")
+  })
+
   it("maps the three privacy topics to erasure", () => {
     const erasure = compileIntegrations([asLoaded()])["shopify"]?.erasure
     expect(erasure).toEqual({
@@ -144,6 +151,15 @@ describe("the shopify example definition", () => {
     expect(source("orders.ts")).toContain('table: "shopify_order_line_items"')
     expect(source("product-options.ts")).toContain("gid://shopify/ProductOption/{id}")
     expect(source("order-line-items.ts")).toContain("gid://shopify/LineItem/{id}")
+  })
+
+  it("reads line items and options from the refetch and first copy answers too, so a listed row has its children", () => {
+    const lines = /shopify_order_line_items: \{\s+path: "lineItems.nodes"\s+id: "id\|tail"/g
+    const options = /shopify_product_options: \{\s+path: "options"\s+id: "id\|tail"/g
+    expect(source("orders.ts").match(lines)).toHaveLength(2)
+    expect(source("products.ts").match(options)).toHaveLength(2)
+    expect(source("orders.ts").match(/lineItems\(first: 100\) \{ nodes \{ id title sku quantity originalUnitPriceSet \{ shopMoney \{ amount \} \} \} \}/g)).toHaveLength(2)
+    expect(source("products.ts").match(/options \{ id name position values \}/g)).toHaveLength(2)
   })
 
   it("keeps no copy of a fulfillment's destination address", () => {
