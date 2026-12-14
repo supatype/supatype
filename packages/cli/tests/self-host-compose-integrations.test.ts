@@ -50,3 +50,27 @@ describe("the server service's integration secrets", () => {
     expect(renderSelfHostCompose(config, project(undefined))).not.toContain("SUPATYPE_INTEGRATION_")
   })
 })
+
+describe("the site rebuild target's secret", () => {
+  it("reaches the server as SUPATYPE_INTEGRATION_<NAME>, read from .env, with no value in the file", () => {
+    const cwd = project(undefined)
+    writeFileSync(join(cwd, ".env"), "SITE_GITHUB_TOKEN=ghp_never-in-the-compose-file\n")
+    const withTarget = projectConfig({
+      server: { mode: "standalone" },
+      build: { rebuild: { target: { kind: "github", repo: "acme/site", token: "env(SITE_GITHUB_TOKEN)" } } },
+    })
+    const compose = renderSelfHostCompose(withTarget, cwd)
+    expect(compose).toContain('SUPATYPE_INTEGRATION_SITE_GITHUB_TOKEN: "${SITE_GITHUB_TOKEN:-}"')
+    expect(compose).not.toContain("ghp_never-in-the-compose-file")
+  })
+})
+
+describe("the control plane's address for the server", () => {
+  it("sets SUPATYPE_SERVER_URL on the control plane, pointing at the server service", () => {
+    const compose = renderSelfHostCompose(config, project(undefined))
+    const start = compose.indexOf("\n  control-plane:")
+    const block = compose.slice(start, compose.indexOf("\n  server:", start))
+    expect(block).toContain("SUPATYPE_SERVER_URL: http://server:9999")
+    expect(block).toContain("SUPATYPE_SERVICE_ROLE_KEY")
+  })
+})

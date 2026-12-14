@@ -229,6 +229,16 @@ export interface ModelErasureAst {
 }
 
 /**
+ * The `site` declaration as it reaches the AST. See `ModelMeta.site` in `@supatype/types`.
+ * `visibleAt` is the column name. Travels to the server on the route manifest (`site_rebuild`), like
+ * `cache`. Only `rebuild: true` gets this far: push refuses a list of site names.
+ */
+export interface ModelSiteAst {
+  rebuild: true | string[]
+  visibleAt?: string
+}
+
+/**
  * The `mcp` declaration as it reaches the AST: what the app MCP exposes of the model. See
  * `ModelMeta.mcp` in `@supatype/types`. Like `cache`, it travels to the server on the route
  * manifest (`mcp_app`), not through the engine, which drops platform keys it does not know.
@@ -293,6 +303,8 @@ export interface ModelAstV2 {
       /** The `source` declaration, as written. Travels as the manifest's `sources` map. */
       source?: Record<string, unknown>
       erasure?: ModelErasureAst
+      /** The `site` declaration. Travels as the manifest's `site_rebuild` map. */
+      site?: ModelSiteAst
       /** The `HasMany` relations written together with the model, keyed by the relation field. */
       children?: Record<string, ModelMcpChildAst>
     }
@@ -612,6 +624,7 @@ export function emitModel(
   source?: Record<string, unknown> | undefined,
   erasure?: ModelErasureAst | undefined,
   children?: Record<string, ModelMcpChildAst> | undefined,
+  site?: ModelSiteAst | undefined,
 ): ModelAstV2 {
   return {
     name,
@@ -648,6 +661,8 @@ export function emitModel(
         ...(source !== undefined && { source }),
         // Erasure columns travel the same way: the manifest's `erasure`.
         ...(erasure !== undefined && { erasure }),
+        // The site rebuild declaration travels the same way: the manifest's `site_rebuild`.
+        ...(site !== undefined && { site }),
         // Children sit beside `mcp` and travel the same way: the manifest's `models` map, and the
         // `mcp_app` map for a model whose `mcp.children` is true. The engine drops the key.
         ...(children !== undefined && Object.keys(children).length > 0 && { children }),

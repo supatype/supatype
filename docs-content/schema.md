@@ -54,6 +54,7 @@ The second argument also takes these options:
 | `autoLocalize: true` | Makes copy fields localized by default. Wrap one in `NotLocalized<>` to opt out |
 | `hooks`, `validate` | Runs an edge function before or after an API write, or to check one field. They do not run for direct SQL or seeds |
 | `cache` | Says how reads of the model may be cached |
+| `site` | Rebuilds your static site when a row of the model changes: `site: { rebuild: true }`, and `visibleAt` naming the date field that makes a row appear by time. See [Rebuild when content changes](/docs/deploying-your-frontend.html#content-rebuilds) |
 | `mcp` | Opts the model in to the [app MCP](/docs/mcp.html#app), so the people who use your app can reach it through their agent: a `description`, the `expose`d operations, an optional `toolPrefix` and `fields`. A model with no `mcp` block has no MCP tools |
 
 An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need them. `using` picks the method: `"btree"` (the default), `"gin"`, `"gist"`, `"hnsw"` or `"brin"`. An `"hnsw"` index is for `Vector` fields only. Its `distance` is `"cosine"` (the default), `"l2"` or `"innerProduct"`. A `distance` on any other index is refused.
@@ -413,6 +414,7 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 | A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs | Answer yes in a terminal, or pass `--yes` |
 | Policies, grants, labels or row level security were changed outside Supatype | `--overwrite-drift` puts Supatype's back. To keep the hand edits, run `supatype doctor --rebaseline --accept-access-drift` |
 | A versioned model has field rules | Remove one of the two |
+| `site.rebuild` is a list of site names, or `site` has no `rebuild: true`, or `site.visibleAt` is not a date or timestamp field of the model | Use `rebuild: true` (site names arrive with multi-site) and name a date or timestamp field |
 | `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), a child whose rule checks a column not copied by `inheritFrom` from an `Immutable` one on the model, or the model keeps drafts. `labels` with drafts | Fix the named model and relation, give both models the same `read` rule, copy the column with `inheritFrom`, or use `drafts: false` |
 | `inheritFrom` names a field that is not a `RelatedTo` of the model, the parent has no relation of that name to the same model, or that relation is not `Immutable` | Name the relation that points at the parent, and add the relation to the parent as `Immutable` |
 | `Immutable` is on a `HasMany`, `HasOne`, `ManyToMany` or generated field | Put it on the column, or the `RelatedTo` that holds the link |

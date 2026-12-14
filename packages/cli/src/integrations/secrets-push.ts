@@ -58,11 +58,10 @@ function failed(err: unknown, secrets: Readonly<Record<string, string>>): true {
 
 /** Send the secrets to a Cloud target. True when the step failed (it has said so and set the exit code). */
 async function sendToCloud(
-  integrations: IntegrationMap,
+  names: readonly string[],
   target: DeployTarget,
   environment: SecretEnvironment,
 ): Promise<boolean> {
-  const names = integrationSecretNames(integrations)
   const secrets = setSecretValues(names, environment)
   const request = targetRequest(target, { method: "PUT", subpath: `/environments/${target.environment}/integrations/secrets`, body: { secrets, names } })
   try {
@@ -75,16 +74,25 @@ async function sendToCloud(
 }
 
 /**
- * The step: send the secrets to Cloud, warn about a name with no value for a stack this machine runs,
+ * The step: send the secrets to Cloud (the integrations' and the site rebuild target's, `targetNames`), warn about a name with no value for a stack this machine runs,
  * and do nothing for a project with no integration definitions or a linked self-host server. True when
  * the step failed. `environment` is what `env("NAME")` resolves against: the caller's, so `.env` is
  * read once by whoever owns the push.
  */
-export async function pushIntegrationSecrets(integrations: IntegrationMap, target: DeployTarget, environment: SecretEnvironment): Promise<boolean> {
-  if (Object.keys(integrations).length === 0) return false
-  if (target.mode === "cloud") return sendToCloud(integrations, target, environment)
+export async function pushIntegrationSecrets(
+  integrations: IntegrationMap,
+  target: DeployTarget,
+  environment: SecretEnvironment,
+  targetNames: readonly string[] = [],
+): Promise<boolean> {
+  if (Object.keys(integrations).length === 0 && targetNames.length === 0) return false
+  const names = [...new Set([...integrationSecretNames(integrations), ...targetNames])].sort()
+  if (target.mode === "cloud") return sendToCloud(names, target, environment)
   if (target.mode === "local" || target.mode === "direct") {
     for (const warning of unsetSecretWarnings(integrations, environment)) warn(warning)
+    for (const name of targetNames.filter((item) => !Object.hasOwn(setSecretValues([item], environment), item))) {
+      warn(`${name} is not set; the site rebuild target will not be reached`)
+    }
   }
   return false
 }

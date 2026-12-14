@@ -19,6 +19,7 @@ import { validateBuildPublicEnv } from "./build-public-env.js"
 import { validatePlatformSettings, type ServicesConfig, type StorageS3Config } from "./platform-settings.js"
 import { validateMcpApp, type McpConfig } from "./mcp-app-config.js"
 import { validateSchedules, type SchedulesConfig } from "./schedules-config.js"
+import { validateSiteRebuild, type SiteRebuildTarget } from "./site-rebuild-config.js"
 import { validateIntegrationsConfig, type IntegrationsConfig } from "./integrations/integrations-config.js"
 import { warn } from "./ui/messages.js"
 
@@ -517,6 +518,12 @@ export interface SupatypeProjectConfig {
      * is refused. A name set here shows read-only in Studio.
      */
     publicEnv?: PublicEnvDeclaration
+    /**
+     * Where a content change sends its rebuild request: your CI (a GitHub `repository_dispatch`) or a
+     * URL that takes a signed webhook. Which models trigger it is each model's `site` option. The
+     * secret is an `env("NAME")` reference; `supatype push` sends the name, never the value.
+     */
+    rebuild?: { target: SiteRebuildTarget }
   }
   /**
    * Persistent environment defaults for `resolveTarget()` when `--env` is omitted.
@@ -794,6 +801,7 @@ export function validateProjectConfig(raw: unknown, filename: string): SupatypeP
   validatePlatformSettings(cfg, filename)
   validateMcpApp(cfg, filename)
   validateSchedules(cfg, filename)
+  validateSiteRebuild(cfg, filename)
   validateIntegrationsConfig(cfg, filename)
   warnUnknownServerKeys(cfg)
 

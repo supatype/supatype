@@ -72,7 +72,7 @@ export type shopify_order = Model<{
       request: {
         method: "POST"
         path: "/graphql.json"
-        graphql: "query ($id: ID!) { order(id: $id) { id legacyResourceId name email currencyCode updatedAt displayFinancialStatus totalPriceSet { shopMoney { amount } } customer { legacyResourceId } } }"
+        graphql: "query ($id: ID!) { order(id: $id) { id legacyResourceId name email currencyCode updatedAt displayFinancialStatus totalPriceSet { shopMoney { amount } } customer { legacyResourceId } lineItems(first: 100) { nodes { id title sku quantity originalUnitPriceSet { shopMoney { amount } } } } } }"
         variables: { id: "gid://shopify/Order/{id}" }
       }
       at: "data.order"
@@ -89,13 +89,26 @@ export type shopify_order = Model<{
           financial_status: "displayFinancialStatus|lower"
           customer_legacy_id: "customer.legacyResourceId"
         }
+        children: {
+          shopify_order_line_items: {
+            path: "lineItems.nodes"
+            id: "id|tail"
+            map: {
+              legacy_id: "id|tail"
+              title: "title"
+              sku: "sku"
+              quantity: "quantity"
+              price: "originalUnitPriceSet.shopMoney.amount"
+            }
+          }
+        }
       }
     }
     firstCopy: {
       request: {
         method: "POST"
         path: "/graphql.json"
-        graphql: "query ($first: Int!, $after: String) { orders(first: $first, after: $after) { nodes { id legacyResourceId name email currencyCode updatedAt displayFinancialStatus totalPriceSet { shopMoney { amount } } customer { legacyResourceId } } pageInfo { hasNextPage endCursor } } }"
+        graphql: "query ($first: Int!, $after: String) { orders(first: $first, after: $after) { nodes { id legacyResourceId name email currencyCode updatedAt displayFinancialStatus totalPriceSet { shopMoney { amount } } customer { legacyResourceId } lineItems(first: 100) { nodes { id title sku quantity originalUnitPriceSet { shopMoney { amount } } } } } pageInfo { hasNextPage endCursor } } }"
         variables: { first: 100 }
       }
       items: "data.orders.nodes"
@@ -112,6 +125,19 @@ export type shopify_order = Model<{
           total_price: "totalPriceSet.shopMoney.amount"
           financial_status: "displayFinancialStatus|lower"
           customer_legacy_id: "customer.legacyResourceId"
+        }
+        children: {
+          shopify_order_line_items: {
+            path: "lineItems.nodes"
+            id: "id|tail"
+            map: {
+              legacy_id: "id|tail"
+              title: "title"
+              sku: "sku"
+              quantity: "quantity"
+              price: "originalUnitPriceSet.shopMoney.amount"
+            }
+          }
         }
       }
     }

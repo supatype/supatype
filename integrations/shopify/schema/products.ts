@@ -81,7 +81,7 @@ export type shopify_product = Model<{
       request: {
         method: "POST"
         path: "/graphql.json"
-        graphql: "query ($id: ID!) { product(id: $id) { id legacyResourceId title handle vendor productType status updatedAt } }"
+        graphql: "query ($id: ID!) { product(id: $id) { id legacyResourceId title handle vendor productType status updatedAt options { id name position values } } }"
         variables: { id: "gid://shopify/Product/{id}" }
       }
       at: "data.product"
@@ -97,13 +97,25 @@ export type shopify_product = Model<{
           product_type: "productType"
           status: "status|lower"
         }
+        children: {
+          shopify_product_options: {
+            path: "options"
+            id: "id|tail"
+            map: {
+              legacy_id: "id|tail"
+              name: "name"
+              position: "position"
+              values: "values"
+            }
+          }
+        }
       }
     }
     firstCopy: {
       request: {
         method: "POST"
         path: "/graphql.json"
-        graphql: "query ($first: Int!, $after: String) { products(first: $first, after: $after) { nodes { id legacyResourceId title handle vendor productType status updatedAt } pageInfo { hasNextPage endCursor } } }"
+        graphql: "query ($first: Int!, $after: String) { products(first: $first, after: $after) { nodes { id legacyResourceId title handle vendor productType status updatedAt options { id name position values } } pageInfo { hasNextPage endCursor } } }"
         variables: { first: 100 }
       }
       items: "data.products.nodes"
@@ -119,6 +131,18 @@ export type shopify_product = Model<{
           vendor: "vendor"
           product_type: "productType"
           status: "status|lower"
+        }
+        children: {
+          shopify_product_options: {
+            path: "options"
+            id: "id|tail"
+            map: {
+              legacy_id: "id|tail"
+              name: "name"
+              position: "position"
+              values: "values"
+            }
+          }
         }
       }
     }

@@ -65,6 +65,31 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe("pushIntegrationSecrets with a site rebuild target", () => {
+  it("sends the target's secret with the integrations' and lists its name, so the stored one is not deleted", async () => {
+    capture()
+    const failed = await pushIntegrationSecrets(acme, target("cloud"), { ACME_SECRET: VALUE, SITE_GITHUB_TOKEN: "ghp_tokenvalue" }, ["SITE_GITHUB_TOKEN"])
+    expect(failed).toBe(false)
+    expect(sent.calls[0]?.body).toEqual({
+      secrets: { ACME_SECRET: VALUE, SITE_GITHUB_TOKEN: "ghp_tokenvalue" },
+      names: ["ACME_SECRET", "ACME_SIGNIN_SECRET", "SITE_GITHUB_TOKEN"],
+    })
+  })
+
+  it("sends the target's name alone for a project with no integration definitions", async () => {
+    capture()
+    await pushIntegrationSecrets({}, target("cloud"), { SITE_GITHUB_TOKEN: "ghp_tokenvalue" }, ["SITE_GITHUB_TOKEN"])
+    expect(sent.calls[0]?.body).toEqual({ secrets: { SITE_GITHUB_TOKEN: "ghp_tokenvalue" }, names: ["SITE_GITHUB_TOKEN"] })
+  })
+
+  it("warns, for a stack this machine runs, about a target secret with no value, naming it and no value", async () => {
+    capture()
+    await pushIntegrationSecrets({}, target("local"), {}, ["SITE_GITHUB_TOKEN"])
+    expect(sent.calls).toHaveLength(0)
+    expect(said.join("\n")).toContain("SITE_GITHUB_TOKEN is not set; the site rebuild target will not be reached")
+  })
+})
+
 describe("pushIntegrationSecrets to Cloud", () => {
   it("sends the values it has and every name the definitions use, to the environment's integrations route", async () => {
     capture()

@@ -9,6 +9,8 @@
  * Now:
  *  - an exact `X.Y.Z` (or `vX.Y.Z`) runs `supatype/postgres:X.Y.Z` when that tag exists, and
  *    otherwise `X-latest` with a warning naming the pin, the missing tag and the image run instead;
+ *  - an exact `<pg-major>-<version>` (`17-20.0.0`) runs that tag: a product-line release no longer
+ *    encodes the PostgreSQL major in its version, so the image tag carries both;
  *  - `X` or `X.Y` runs `X-latest`, never a stale `X.Y` tag;
  *  - a `-latest` pin and `database.image` run as written;
  *  - the keyspace follows the image chosen, by {@link KEYSPACE_TOGGLE_SINCE}.
@@ -21,7 +23,8 @@ import { pinnedVersion, VERSION_PIN_LOCAL } from "./binary-cache.js"
 import { compareVersions } from "./engine-floor.js"
 import { readEnvFile } from "./env-file.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
-import { pinnedComponentVersion, RELEASE_IMAGES } from "./release-images.js"
+import { RELEASE_IMAGES } from "./release-images.js"
+import { PINNED_IMAGES } from "./generated/release-images.js"
 
 const REPOSITORY = "supatype/postgres"
 
@@ -65,11 +68,17 @@ export interface PostgresImage {
 }
 
 const EXACT = /^v?(\d+)\.(\d+)\.(\d+)$/
+/**
+ * A product-line release tag: the PostgreSQL major and the release version, e.g. `17-20.0.0`. The
+ * release version alone names no image, so an exact pin of one must be spelled this way.
+ */
+const PRODUCT_EXACT = /^v?(\d+)-(\d+\.\d+\.\d+)$/
 const FLOATING = /^(?:\d+-)?latest$/
 
 /** Whether a supatype/postgres tag is `since` or later; a floating tag is, and one this cannot read is not. */
 function tagIsSince(tag: string, since: string): boolean {
-  if (FLOATING.test(tag)) return true
+  // Every product-line release came after the legacy milestones, which are read from versions.
+  if (FLOATING.test(tag) || PRODUCT_EXACT.test(tag)) return true
   return postgresVersionIsSince(tag, since)
 }
 
@@ -105,14 +114,21 @@ function floatingImage(tag: string): PostgresImage {
   return { ref: `${REPOSITORY}:${tag}`, ...tagKeyspace(tag) }
 }
 
+/** The image tag an exact pin names, or undefined when the pin is not an exact version. */
+function exactTagOf(pin: string): string | undefined {
+  const product = PRODUCT_EXACT.exec(pin)
+  if (product) return `${product[1]}-${product[2]}`
+  const legacy = EXACT.exec(pin)
+  return legacy ? `${legacy[1]}.${legacy[2]}.${legacy[3]}` : undefined
+}
+
 /** An exact pin: its own tag when it can be run, else the major's latest and a warning saying so. */
-function exactImage(pin: string, version: RegExpExecArray, check: PostgresTagCheck): PostgresImage {
-  const [, major, minor, patch] = version
-  const tag = `${major}.${minor}.${patch}`
+function exactImage(pin: string, tag: string, check: PostgresTagCheck): PostgresImage {
   const ref = `${REPOSITORY}:${tag}`
   const presence = check(ref)
   if (presence === "local" || presence === "published") return { ref, ...tagKeyspace(tag) }
-  const fallback = floatingImage(`${major}-latest`)
+  // `17.2.8` and `17-20.0.0` both fall back to their PostgreSQL line.
+  const fallback = floatingImage(`${tag.split(/[.-]/)[0]}-latest`)
   const reason =
     presence === "missing"
       ? `${ref} is not published`
@@ -121,8 +137,8 @@ function exactImage(pin: string, version: RegExpExecArray, check: PostgresTagChe
 }
 
 function pinnedImage(pin: string, check: PostgresTagCheck): PostgresImage {
-  const exact = EXACT.exec(pin)
-  if (exact) return exactImage(pin, exact, check)
+  const tag = exactTagOf(pin)
+  if (tag !== undefined) return exactImage(pin, tag, check)
   if (FLOATING.test(pin) || pin.includes("-latest")) return floatingImage(pin)
   return floatingImage(`${pin.replace(/^v/, "").split(".")[0]}-latest`)
 }
@@ -132,7 +148,7 @@ export function resolvePostgresImage(config: SupatypeProjectConfig, check: Postg
   const image = config.database?.image?.trim()
   if (image) return configuredImage(image)
   const pin = pinnedVersion("postgres", config)
-  if (pin === undefined) return { ref: undefined, ...tagKeyspace(pinnedComponentVersion("postgres")) }
+  if (pin === undefined) return { ref: undefined, ...tagKeyspace(PINNED_IMAGES.postgres.tag) }
   // A machine-local build is named in `.env`, not here, so nothing can be said about it.
   if (pin === VERSION_PIN_LOCAL) return { ref: undefined, ...UNKNOWN_KEYSPACE }
   return pinnedImage(pin, check)

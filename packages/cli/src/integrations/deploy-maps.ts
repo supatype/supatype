@@ -11,6 +11,7 @@ import type { ManifestMaps } from "@supatype/shared"
 import type { IntegrationMap } from "@supatype/types"
 import type { SupatypeProjectConfig } from "../project-config.js"
 import { assertSourcesValid, SourceCheckError } from "./check.js"
+import { siteRebuildSecretNames } from "../site-rebuild-config.js"
 import { compileIntegrations, IntegrationCompileError } from "./compile.js"
 import { integrationSecretNames, nativeIntegrationEnv, unsetSecretWarnings, type SecretEnvironment } from "./secret-env.js"
 import { IntegrationLoadError, loadIntegrations, type DefinitionImporter } from "./load.js"
@@ -47,7 +48,8 @@ export function compiledIntegrationsOrWarn(cwd: string, config: SupatypeProjectC
  */
 export function projectIntegrationSecretNames(cwd: string, config: SupatypeProjectConfig, warn: (message: string) => void): string[] {
   const compiled = compiledIntegrationsOrWarn(cwd, config, warn)
-  return compiled === undefined ? [] : integrationSecretNames(compiled)
+  // The site rebuild target's secret rides the same road: the server reads it as SUPATYPE_INTEGRATION_<NAME>.
+  return [...new Set([...(compiled === undefined ? [] : integrationSecretNames(compiled)), ...siteRebuildSecretNames(config)])].sort()
 }
 
 /**
@@ -62,7 +64,11 @@ export function nativeIntegrationServerEnv(
 ): Record<string, string> {
   const integrations = compiledIntegrationsOrWarn(cwd, config, warn) ?? {}
   for (const warning of unsetSecretWarnings(integrations, environment)) warn(warning)
-  return nativeIntegrationEnv(integrationSecretNames(integrations), environment)
+  const targetNames = siteRebuildSecretNames(config)
+  for (const name of targetNames.filter((item) => environment[item] === undefined || environment[item] === "")) {
+    warn(`${name} is not set; the site rebuild target will not be reached`)
+  }
+  return nativeIntegrationEnv([...new Set([...integrationSecretNames(integrations), ...targetNames])].sort(), environment)
 }
 
 /**

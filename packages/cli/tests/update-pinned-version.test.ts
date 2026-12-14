@@ -18,11 +18,16 @@ const project = vi.hoisted(() => ({
   versions: undefined as Record<string, string> | undefined,
   latest: {} as Record<string, string>,
   cached: new Set<string>(),
+  /** Whether the postgres release it serves states `pg_major`, as the product line does. */
+  namesMajor: false,
+  pgMajor: "17",
 }))
 
 vi.mock("../src/binary-cache.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/binary-cache.js")>()),
   currentPlatform: () => ({ os: "linux", arch: "amd64" }),
+  currentPostgresMajor: () => project.pgMajor,
+  postgresLatestNamesMajor: () => project.namesMajor,
   fetchAllLatestVersions: vi.fn(async () => project.latest),
   isCachedBinaryReady: vi.fn((component: string, version: string) => project.cached.has(`${component}@${version}`)),
   download: vi.fn(async (component: string, version: string) => ({
@@ -96,6 +101,8 @@ afterEach(() => {
   project.versions = undefined
   project.latest = {}
   project.cached.clear()
+  project.namesMajor = false
+  project.pgMajor = "17"
   rmSync(cwd, { recursive: true, force: true })
 })
 
@@ -226,7 +233,7 @@ describe("FF-4: writing the new pin into the config", () => {
     const before = withRealPin(initConfig(), '  versions: { postgres: "17.2.11", server: "local" },')
     const after = await updatePostgres(before)
     expect(after).toBe(before.replace('versions: { postgres: "17.2.11"', 'versions: { postgres: "17.2.12"'))
-    expect(after).toContain('  // versions: { engine: "0.1.2", server: "1.0.5", postgres: "17.2", deno: "2.9.8" },')
+    expect(after).toContain('  // versions: { engine: "0.1.2", server: "1.0.5", postgres: "17-20.0.0", deno: "2.9.8" },')
     expect(messages.info).toContain("supatype.config.ts updated.")
   })
 
@@ -235,6 +242,20 @@ describe("FF-4: writing the new pin into the config", () => {
     const after = await updatePostgres(before)
     expect(after).toBe(before.replace('    postgres: "17.2.11",', '    postgres: "17.2.12",'))
     expect(messages.info).toContain("supatype.config.ts updated.")
+  })
+
+  it("writes a product release's pin as its image tag, which also carries the PostgreSQL major", async () => {
+    const before = withRealPin(initConfig(), '  versions: { postgres: "17-19.0.0", server: "local" },')
+    writeFileSync(join(cwd, "supatype.config.ts"), before, "utf8")
+    project.namesMajor = true
+    pinned({ postgres: "17-19.0.0" }, { postgres: "20.0.0" })
+    await runUpdate().catch((err: unknown) => {
+      messages.error.push(err instanceof Error ? err.message : String(err))
+    })
+    // The CDN names the release `20.0.0`; the image tag names it `17-20.0.0`.
+    expect(vi.mocked(download)).toHaveBeenCalledWith("postgres", "20.0.0", { os: "linux", arch: "amd64" })
+    expect(readFileSync(join(cwd, "supatype.config.ts"), "utf8")).toContain("versions: { postgres: \"17-20.0.0\", server: \"local\" }")
+    expect(messages.error).toEqual([])
   })
 
   it("leaves the file alone and says so when the pin is not in it", async () => {

@@ -124,7 +124,7 @@ and Postgres run the releases pinned for that CLI. A newer CLI moves them: upgra
 `supatype update` (or `self-host compose up -d`) pulls the new tags. To run another image, set its
 `SUPATYPE_*_IMAGE` in `.env` (for example `SUPATYPE_SERVER_IMAGE=supatype/server:v2.3.0`) or pin
 `versions.engine`, `versions.server` or `versions.postgres` in config; both win over the release's
-pins.
+pins. A Postgres pin is the image tag, which carries its PostgreSQL major: `"17-20.0.0"`.
 
 **`compose up` checks `JWT_SECRET`.** Shorter than 32 characters stops it with
 `JWT_SECRET in .env is <n> characters, and the REST API needs at least 32.` (PostgREST 14 would

@@ -49,7 +49,7 @@ jobs:
           COMPONENT: ${{ matrix.component }}
         run: |
           set -euo pipefail
-          pinned="v$(bash scripts/pin.sh tag "$COMPONENT" | sed 's/^v//')"
+          pinned="v$(bash scripts/pin.sh version "$COMPONENT")"
           latest="$(bash scripts/pin.sh latest "$COMPONENT")"
           newest="$(printf '%s\n%s\n' "$pinned" "$latest" | sort -V | tail -n 1)"
           echo "$COMPONENT: pinned $pinned, newest stable release $latest"

@@ -1,6 +1,7 @@
 import type { SupatypeClient } from "@supatype/client"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useApiQuery } from "../hooks/useApiQuery.js"
+import { ClientContentRebuilds } from "../components/static-site/ContentRebuildsCard.js"
 import { bodyErrorText, isBoolean, isNumber, isOneOf, isRecordOf, isShape, isString, optional, readJson, readJsonObject, type Guard } from "./json.js"
 import { studioAuthHeaders } from "./studio-auth-headers.js"
 import type {
@@ -119,6 +120,7 @@ function useSiteStatus(): HostRead<SiteStatus> & { address: string } {
 
 /** Self-host Studio's host: the gateway's own status route. It has no Deployments page. */
 export const selfHostStaticSite: StaticSiteHost = {
+  ContentRebuilds: ClientContentRebuilds,
   useOffered() {
     const client = useAdminClient()
     const { data } = useApiQuery(() => fetchSiteRouteExists(client), [client])

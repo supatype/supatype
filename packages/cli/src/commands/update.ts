@@ -18,14 +18,16 @@ import { DOCKER_PULL_TIMEOUT_MS, dockerHasImage } from "../docker-exec.js"
 import {
   download,
   currentPlatform,
+  currentPostgresMajor,
   fetchAllLatestVersions,
   isCachedBinaryReady,
   pinnedVersion,
+  postgresLatestNamesMajor,
   ReleaseVerificationError,
   type Component,
   type PlatformId,
 } from "../binary-cache.js"
-import { defaultComponentVersion } from "../release-images.js"
+import { defaultComponentVersion, postgresReleaseVersion } from "../release-images.js"
 import { BINARY_COMPONENTS, RELEASE_VERSIONED_COMPONENTS } from "../components.js"
 import { error, info, plain } from "../ui/messages.js"
 import { fatalError } from "../ui/fatal.js"
@@ -245,7 +247,9 @@ function planComponent(component: Component, config: SupatypeProjectConfig, opti
   if (current === "local") return null
   // Unpinned with no version to fetch: this CLI names none, and neither does the CDN.
   if (!current) return missingLatest(component)
-  if (latest !== undefined && movesTo(current, latest)) {
+  // A postgres pin is an image tag, which may also carry the PostgreSQL major; compare releases.
+  const currentVersion = component === "postgres" ? postgresReleaseVersion(current) : current
+  if (latest !== undefined && movesTo(currentVersion, latest)) {
     return { kind: "update", update: { component, from: current, to: latest } }
   }
   return keptPin({ component, version: current }, options)
@@ -390,7 +394,7 @@ function patchConfigVersions(cwd: string, updates: readonly ComponentUpdate[]): 
       text = edit.text
       edited = true
     } else if (edit.kind === "current") {
-      info(`${file} already pins ${update.component} ${update.to}.`)
+      info(`${file} already pins ${update.component} ${configPin(update.component, update.to)}.`)
     } else {
       unwritten.push(unwrittenPin(file, update, edit))
     }
@@ -405,8 +409,21 @@ function patchConfigVersions(cwd: string, updates: readonly ComponentUpdate[]): 
 /** What becomes of one pin: the local override's when it may set it, otherwise an edit of `text`. */
 function pinOutcome(text: string, local: { file: string; text: string } | undefined, { component, to }: ComponentUpdate): PinOutcome {
   const state = local === undefined ? "unset" : pinState(local.text, component)
-  if (local === undefined || state === "unset") return withPinnedVersion(text, component, to)
+  if (local === undefined || state === "unset") return withPinnedVersion(text, component, configPin(component, to))
   return { kind: state === "set" ? "local" : "local-unreadable", file: local.file }
+}
+
+/**
+ * The value `versions.<component>` holds for a downloaded release.
+ *
+ * Postgres pins the Docker tag, and from the product line that tag also carries the PostgreSQL
+ * major (`17-20.0.0`) while the CDN names the release by its version alone (`postgres/v20.0.0`).
+ * The release's own `latest.json` says which it is: one that states `pg_major` gets the prefixed
+ * tag, and one from before the product line keeps the version it has always been pinned by.
+ */
+function configPin(component: Component, version: string): string {
+  if (component !== "postgres" || /^\d+-/.test(version)) return version
+  return postgresLatestNamesMajor() ? `${currentPostgresMajor()}-${version}` : version
 }
 
 /** What became of one pin: an edit of the config file, or why there was none. */
@@ -423,7 +440,7 @@ function unwrittenPin(file: string, { component, to }: ComponentUpdate, edit: Un
   return {
     name: component,
     reason: `v${to} is on this machine, but ${whyUnwritten(file, component, edit)}`,
-    advice: `Set versions.${component} to "${to}" by hand, in the file that pins it.`,
+    advice: `Set versions.${component} to "${configPin(component, to)}" by hand, in the file that pins it.`,
   }
 }
 

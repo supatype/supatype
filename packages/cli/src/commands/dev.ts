@@ -82,9 +82,10 @@ import {
   normalisePlatformPath,
   cachePath,
   currentPlatform,
+  currentPostgresMajor,
   hasMeaningfulOverrides,
   describeActiveOverrides,
-  postgresArchiveTag,
+  postgresArchiveName,
   pinnedVersion,
   download,
   type PlatformId,
@@ -1389,8 +1390,7 @@ export async function extractPostgresArchive(
   platform: PlatformId,
   extractDir: string,
 ): Promise<void> {
-  const ext = platform.os === "windows" ? ".zip" : ".tar.gz"
-  const archiveName = `supatype-pg-${postgresArchiveTag(version)}-${platform.os}-${platform.arch}${ext}`
+  const archiveName = postgresArchiveName(currentPostgresMajor(), platform)
   const archivePath = join(pgCacheDir, archiveName)
 
   // Fetched like the engine, server and PostgREST are: a first `dev` on a clean home needs no `update`.

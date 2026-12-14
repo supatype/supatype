@@ -13,6 +13,7 @@ import { manifestCache } from "./model-cache.js"
 import { manifestErasure } from "./model-erasure.js"
 import { manifestModels } from "./model-summary.js"
 import { manifestMcpApp, pgSchemaOf } from "./mcp-app-manifest.js"
+import { manifestSiteRebuild, manifestSiteRebuildTarget } from "./model-site.js"
 import { manifestSources } from "./model-source.js"
 import type { ManifestConfigInput } from "./mcp-app-settings.js"
 import { manifestSchedules } from "./schedules-manifest.js"
@@ -117,6 +118,8 @@ export function manifestMaps(ast: unknown, config: ManifestConfigInput, integrat
     sources: manifestSources(ast),
     erasure: manifestErasure(ast),
     schedules: manifestSchedules(config),
+    site_rebuild: manifestSiteRebuild(ast),
+    site_rebuild_target: manifestSiteRebuildTarget(config),
   }
 }
 
@@ -197,6 +200,10 @@ export interface HookDeployMaps {
   sources: ManifestMaps["sources"]
   /** Each model's erasure columns, by table. Empty when none declares them. */
   erasure: ManifestMaps["erasure"]
+  /** The models that rebuild the static sites, by table. Empty when none declares `site`. */
+  site_rebuild: ManifestMaps["site_rebuild"]
+  /** Where a rebuild goes, from the config. Empty when the config has none, which clears the target's. */
+  site_rebuild_target: ManifestMaps["site_rebuild_target"]
   /** The integration definitions, by name. Present only when `maps` carried them. */
   integrations?: ManifestMaps["integrations"]
 }
@@ -219,6 +226,8 @@ export function deployMapsOf(maps: ManifestMaps): HookDeployMaps {
     schedules: maps.schedules,
     sources: maps.sources,
     erasure: maps.erasure,
+    site_rebuild: maps.site_rebuild,
+    site_rebuild_target: maps.site_rebuild_target,
   }
 }
 

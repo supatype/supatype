@@ -79,6 +79,9 @@ describe("imageShipsMaskExtension", () => {
     expect(
       imageShipsMaskExtension(project({ provider: "docker", image: "supatype/postgres:17-latest" })),
     ).toBe(true)
+    expect(
+      imageShipsMaskExtension(project({ provider: "docker", image: "supatype/postgres:17-20.0.0" })),
+    ).toBe(true)
   })
 })
 

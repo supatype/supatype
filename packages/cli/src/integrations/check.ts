@@ -8,7 +8,7 @@
  */
 import { astModels, columnFieldsOf, isJsonObject, keptName, objectAt } from "@supatype/shared"
 import { manifestErasure } from "@supatype/schema-extract/model-erasure"
-import type { ErasureSpec, IntegrationMap, ShapeSpec, SourceMap, SourceSpec } from "@supatype/types"
+import type { ErasureSpec, IntegrationMap, ShapeChildSpec, ShapeSpec, SourceMap, SourceSpec } from "@supatype/types"
 
 export interface SourceCheckResult {
   /** Each one fails the push. */
@@ -141,8 +141,33 @@ function checkShape(facts: ModelFacts, source: SourceSpec, where: string, shape:
   return [`Model "${facts.name}": \`source.${where}.shape.map\` ${parts.join(" and ")}. It must cover the same columns as \`source.map\`.`]
 }
 
+/** One listed child of a shape: it must be a child of the source, have a path, and map only columns the child maps. */
+function checkShapeChild(facts: ModelFacts, source: SourceSpec, key: string, table: string, entry: ShapeChildSpec): string[] {
+  const child = (source.children ?? []).find((candidate) => candidate.table === table)
+  if (child === undefined) {
+    const tables = (source.children ?? []).map((candidate) => candidate.table)
+    return [`Model "${facts.name}": \`${key}\` lists "${table}", which is not one of \`source.children\`. Children: ${tables.length > 0 ? quoted(tables) : "none"}.`]
+  }
+  const where = `${key}["${table}"]`
+  const path = typeof entry.path === "string" && entry.path.length > 0 ? [] : [`Model "${facts.name}": \`${where}\` needs a \`path\`, where the child's rows sit in the answer.`]
+  const unknown = Object.keys(entry.map ?? {}).filter((column) => child.map[column] === undefined)
+  const keys = unknown.length === 0 ? [] : [`Model "${facts.name}": \`${where}.map\` names ${quoted(unknown)}, which the child's \`map\` does not fill. Columns: ${quoted(Object.keys(child.map))}.`]
+  return [...path, ...keys]
+}
+
+/** The `children` of a shape: each entry checked against the source's own children. */
+function checkShapeChildren(facts: ModelFacts, source: SourceSpec, where: string, shape: ShapeSpec | undefined): string[] {
+  return Object.entries(shape?.children ?? {}).flatMap(([table, entry]) => checkShapeChild(facts, source, `source.${where}.shape.children`, table, entry))
+}
+
 function checkShapes(facts: ModelFacts, source: SourceSpec): string[] {
+  const shapes: Array<[string, ShapeSpec | undefined]> = [
+    ["firstCopy", source.firstCopy?.shape],
+    ["changes", source.changes?.shape],
+    ["refetch", source.refetch?.shape],
+  ]
   return [
+    ...shapes.flatMap(([where, shape]) => checkShapeChildren(facts, source, where, shape)),
     ...checkShape(facts, source, "firstCopy", source.firstCopy?.shape),
     ...checkShape(facts, source, "changes", source.changes?.shape),
     ...checkShape(facts, source, "refetch", source.refetch?.shape),
