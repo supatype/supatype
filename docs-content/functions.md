@@ -341,6 +341,8 @@ A `before*` handler returns `{}` to let the write through. `beforeChange` can re
 
 To keep a model's whole lifecycle in one directory, point several events at the same name and export `hooks({ beforeChange: checkPost, afterChange: notify })` instead of `hook(...)`. An event with no handler in that map lets the write through.
 
+A handler may import code that lives elsewhere in the project, such as `../../functions/_shared/acme.ts`, with a relative path. The file stays where it is. When `push` uploads the hook to Cloud or a linked server, it packs that file and everything it imports in turn into the hook's directory under `_outside/`, by its path from the project root, and points the imports at the copies. Each push packs them afresh, so nothing is copied on disk and nothing drifts. A hook may pull in up to 50 such files. An import that leaves the project, or names a file that does not exist, fails that hook's upload with the file named. On Cloud, where a hook is one module, import shared code by package or URL (`npm:`, `jsr:`, `https:`) instead.
+
 ### How hooks run
 
 - The server reads the whole request body before any hook runs. A body over 1 MiB on a write to a hooked table is refused, rather than written without the hook.

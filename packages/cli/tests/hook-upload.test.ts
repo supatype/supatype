@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { FLATTENED_ADAPTER_IMPORT } from "@supatype/shared"
@@ -181,5 +181,118 @@ describe("readHookUpload for a target that takes a hook's directory", () => {
     const upload = readHookUpload(cwd, hooks, astWith({ beforeChange: "moderate-post" }), "directory")
     expect(Object.keys(upload?.handlers[0]?.files ?? {}).sort()).toEqual(["helpers.ts", "index.ts"])
     expect(upload?.handlers[0]?.files?.["index.ts"]).toContain("../_supatype/hooks.ts")
+  })
+})
+
+/** Shared code a hook imports from outside its folder is packed in at upload, never copied on disk. */
+describe("readHookUpload for a hook importing code outside its folder", () => {
+  function writeProjectFile(cwd: string, path: string, contents: string): void {
+    const full = join(cwd, ...path.split("/"))
+    mkdirSync(dirname(full), { recursive: true })
+    writeFileSync(full, contents, "utf8")
+  }
+
+  function upload(cwd: string, hooks: string) {
+    return readHookUpload(cwd, hooks, astWith({ beforeChange: "acme-hook" }), "directory")
+  }
+
+  const ENTRY = `import { a } from "../../functions/_shared/a.ts"\n` + HANDLER
+
+  it("packs the shared file and what it imports, and rewrites every specifier that moved", () => {
+    const { cwd, hooks } = project()
+    writeHook(hooks, "acme-hook", ENTRY)
+    writeProjectFile(cwd, "functions/_shared/a.ts", `import { b } from "./b.ts"\nexport const a = b\n`)
+    writeProjectFile(cwd, "functions/_shared/b.ts", "export const b = 1\n")
+
+    const result = upload(cwd, hooks)
+    const handler = result?.handlers[0]
+    expect(result?.failed).toEqual([])
+    expect(Object.keys(handler?.files ?? {}).sort()).toEqual([
+      "_outside/functions/_shared/a.ts",
+      "_outside/functions/_shared/b.ts",
+      "index.ts",
+    ])
+    expect(handler?.files?.["index.ts"]).toContain(`from "./_outside/functions/_shared/a.ts"`)
+    expect(handler?.files?.["index.ts"]).toContain("../_supatype/hooks.ts")
+    expect(handler?.source).toContain(`from "./_outside/functions/_shared/a.ts"`)
+    expect(handler?.source).toContain(FLATTENED_ADAPTER_IMPORT)
+    expect(handler?.files?.["_outside/functions/_shared/a.ts"]).toBe(`import { b } from "./b.ts"\nexport const a = b\n`)
+  })
+
+  it("packs a file imported by two files once, and points both at it", () => {
+    const { cwd, hooks } = project()
+    writeHook(hooks, "acme-hook", ENTRY, { "other.ts": `export { b } from "../../functions/_shared/b.ts"\n` })
+    writeProjectFile(cwd, "functions/_shared/a.ts", `import { b } from "./b.ts"\nexport const a = b\n`)
+    writeProjectFile(cwd, "functions/_shared/b.ts", "export const b = 1\n")
+
+    const files = upload(cwd, hooks)?.handlers[0]?.files ?? {}
+    expect(Object.keys(files).filter((path) => path.endsWith("b.ts"))).toEqual(["_outside/functions/_shared/b.ts"])
+    expect(files["other.ts"]).toBe(`export { b } from "./_outside/functions/_shared/b.ts"\n`)
+  })
+
+  it("follows a cycle without looping", () => {
+    const { cwd, hooks } = project()
+    writeHook(hooks, "acme-hook", ENTRY)
+    writeProjectFile(cwd, "functions/_shared/a.ts", `import "./b.ts"\nexport const a = 1\n`)
+    writeProjectFile(cwd, "functions/_shared/b.ts", `import "./a.ts"\nexport const b = 1\n`)
+
+    const result = upload(cwd, hooks)
+    expect(result?.failed).toEqual([])
+    expect(Object.keys(result?.handlers[0]?.files ?? {})).toHaveLength(3)
+  })
+
+  it("points a shared file that imports back into the hook at the hook's own file", () => {
+    const { cwd, hooks } = project()
+    writeHook(hooks, "acme-hook", ENTRY, { "own.ts": "export const own = 1\n" })
+    writeProjectFile(cwd, "functions/_shared/a.ts", `import { own } from "../../hooks/acme-hook/own.ts"\nexport const a = own\n`)
+
+    const files = upload(cwd, hooks)?.handlers[0]?.files ?? {}
+    expect(files["_outside/functions/_shared/a.ts"]).toContain(`from "../../../own.ts"`)
+  })
+
+  it("refuses an import that leaves the project, naming the file", () => {
+    const { cwd, hooks } = project()
+    writeHook(hooks, "acme-hook", `import { x } from "../../../../elsewhere.ts"\n` + HANDLER)
+
+    const result = upload(cwd, hooks)
+    expect(result?.handlers).toEqual([])
+    expect(result?.failed[0]?.reason).toMatch(/\.\.\/\.\.\/\.\.\/\.\.\/elsewhere\.ts/)
+    expect(result?.failed[0]?.reason).toMatch(/outside the project/)
+  })
+
+  it("refuses an import of a file that does not exist, naming it", () => {
+    const { cwd, hooks } = project()
+    writeHook(hooks, "acme-hook", ENTRY)
+
+    const result = upload(cwd, hooks)
+    expect(result?.handlers).toEqual([])
+    expect(result?.failed[0]?.reason).toMatch(/functions\/_shared\/a\.ts/)
+    expect(result?.failed[0]?.reason).toMatch(/does not exist/)
+  })
+
+  it("refuses a sibling import that is missing, as before", () => {
+    const { cwd, hooks } = project()
+    writeHook(hooks, "acme-hook", `import { x } from "./helpers.ts"\n` + HANDLER)
+
+    const result = upload(cwd, hooks)
+    expect(result?.failed[0]?.reason).toMatch(/\.\/helpers\.ts/)
+  })
+
+  it("states the cap when a hook pulls in too many outside files", () => {
+    const { cwd, hooks } = project()
+    const imports = Array.from({ length: 51 }, (_, i) => `import "../../shared/f${i}.ts"\n`).join("")
+    writeHook(hooks, "acme-hook", imports + HANDLER)
+    for (let i = 0; i < 51; i++) writeProjectFile(cwd, `shared/f${i}.ts`, "export {}\n")
+
+    expect(upload(cwd, hooks)?.failed[0]?.reason).toMatch(/more than 50/)
+  })
+
+  it("refuses a hook that already has a file at the reserved path", () => {
+    const { cwd, hooks } = project()
+    mkdirSync(join(hooks, "acme-hook", "_outside", "functions", "_shared"), { recursive: true })
+    writeHook(hooks, "acme-hook", ENTRY, { "_outside/functions/_shared/a.ts": "export const a = 0\n" })
+    writeProjectFile(cwd, "functions/_shared/a.ts", "export const a = 1\n")
+
+    expect(upload(cwd, hooks)?.failed[0]?.reason).toMatch(/_outside/)
   })
 })
