@@ -16,7 +16,7 @@ import type { Command } from "commander"
 import { existsSync, readdirSync, readFileSync, statSync, mkdirSync, cpSync } from "node:fs"
 import { join, relative } from "node:path"
 import { loadConfig, loadSchemaAst } from "../config.js"
-import { pgSchema, schemaPathFromProject } from "../project-config.js"
+import { pgSchema, schemaPathFromProject, type SupatypeProjectConfig } from "../project-config.js"
 import { resolveHostDatabaseUrl } from "../host-database.js"
 import { deploySchemaToLinkedProject, pushSchemaToLinkedProject } from "./cloud.js"
 import { loadProjectLink, type ProjectLink } from "../link.js"
@@ -135,6 +135,26 @@ async function installAndBuild(
  * name binaries that live in `node_modules/.bin`, which only a package manager puts on PATH, so the
  * app's own `.bin` and every one above it (a monorepo root's) are put there, as `npm run` does.
  */
+/**
+ * What `supatype deploy` says when it has no app to deploy because the config has no `build` section.
+ * Without it the command printed nothing and exited 0. `--skip-build` also skips the schema step, so
+ * it says so rather than leave "nothing was deployed" ambiguous.
+ */
+export function noBuildSectionMessage(
+  app: Pick<SupatypeProjectConfig["app"], "mode" | "static_dir">,
+  skipBuild: boolean,
+): string {
+  const dir = app.static_dir?.trim()
+  const line = app.mode === "static" && dir
+    ? `build: { framework: "static", directory: ${JSON.stringify(dir)} }`
+    : `build: { framework: "vite" }`
+  const skipped = skipBuild ? " The schema step was also skipped by --skip-build." : ""
+  return (
+    "No app was deployed: supatype.config.ts has no `build` section." + skipped +
+    ` To deploy your app, add one, for example: ${line}`
+  )
+}
+
 export function runAppBuild(appConfig: Pick<ResolvedAppConfig, "directory" | "buildCommand">, env: NodeJS.ProcessEnv): void {
   const argv = appConfig.buildCommand.split(" ").filter((part) => part !== "")
   runDeployStep(appConfig.directory, commandSpawn(argv), withProjectBins(env, appConfig.directory), { timeoutMs: 10 * 60 * 1000, failure: "Build failed." })
@@ -287,7 +307,7 @@ export function registerDeploy(program: Command): void {
             error("No build section found in supatype.config.ts")
             process.exit(1)
           }
-          // No build config: skip app deployment silently
+          info(noBuildSectionMessage(config.app, opts.skipBuild === true))
           return
         }
 

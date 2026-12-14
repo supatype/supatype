@@ -157,14 +157,14 @@ describe("secretFingerprint", () => {
 
 describe("devDatabaseIdentity", () => {
   it("is the project's password and database, as the bundled superuser", () => {
-    const dir = project("POSTGRES_PASSWORD=pg-mine\nPOSTGRES_DB=shop\n")
+    const dir = project("POSTGRES_PASSWORD=pg-mine\nPOSTGRES_DB=acme\n")
     expect(devDatabaseIdentity(dir)).toEqual({
       user: "supatype_admin",
       password: "pg-mine",
-      database: "shop",
+      database: "acme",
     })
     expect(devDatabaseUrl(dir, "db:5432")).toBe(
-      "postgresql://supatype_admin:pg-mine@db:5432/shop?sslmode=disable",
+      "postgresql://supatype_admin:pg-mine@db:5432/acme?sslmode=disable",
     )
   })
 

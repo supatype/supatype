@@ -12,6 +12,7 @@ import type { BigInt, DateTime, JSON, Model, Optional, Role, UUID } from "@supat
 export type shopify_product = Model<{
   id: UUID
   shop: string
+  shop_id: Optional<BigInt>
   legacy_id: BigInt
   gid: string
   title: string
@@ -35,7 +36,7 @@ export type shopify_product = Model<{
     integration: "shopify"
     id: "id"
     version: "updated_at"
-    columns: { id: "legacy_id"; tenant: "shop"; version: "source_updated_at" }
+    columns: { id: "legacy_id"; tenant: "shop"; version: "source_updated_at"; fromSession: { shop_id: "shop_id" } }
     save: ["products/create", "products/update"]
     remove: ["products/delete"]
     map: {

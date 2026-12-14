@@ -28,8 +28,8 @@ describe("studioAdminRoles", () => {
 
 describe("the project's own name", () => {
   it("is written into the admin config so Studio can show the real name, not a branding label", () => {
-    const merged = withAdminRoles({ models: [] }, { ...baseConfig, project: { name: "shop" } })
-    expect(merged["projectName"]).toBe("shop")
+    const merged = withAdminRoles({ models: [] }, { ...baseConfig, project: { name: "acme" } })
+    expect(merged["projectName"]).toBe("acme")
   })
 })
 

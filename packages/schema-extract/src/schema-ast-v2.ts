@@ -224,6 +224,7 @@ export interface ModelCacheAst {
 export interface ModelErasureAst {
   tenant?: string
   subject?: string
+  subjectFallback?: string
   personal: string[]
 }
 

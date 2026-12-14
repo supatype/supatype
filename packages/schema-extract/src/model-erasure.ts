@@ -16,12 +16,13 @@ import { columnFieldsOf } from "./engine-columns.js"
 import type { ModelErasureAst } from "./schema-ast-v2.js"
 
 /** The settings an `erasure` block may carry. Any other key is refused. */
-export const ERASURE_KEYS = ["tenant", "subject", "personal"] as const
+export const ERASURE_KEYS = ["tenant", "subject", "subjectFallback", "personal"] as const
 
 /** What the extractor read of an `erasure` block, before it is checked: any part may be missing or unreadable. */
 export interface ParsedModelErasure {
   tenant?: string
   subject?: string
+  subjectFallback?: string
   personal?: string[]
   /** Keys written but not readable (not a string literal, not a tuple of them) or not a setting at all. */
   unreadable?: string[]
@@ -57,6 +58,7 @@ function refuseUnknownColumns(model: ErasureModelFacts, parsed: ParsedModelErasu
   const named: Array<[string, string[]]> = [
     ["tenant", parsed.tenant === undefined ? [] : [parsed.tenant]],
     ["subject", parsed.subject === undefined ? [] : [parsed.subject]],
+    ["subjectFallback", parsed.subjectFallback === undefined ? [] : [parsed.subjectFallback]],
     ["personal", parsed.personal ?? []],
   ]
   for (const [setting, names] of named) {
@@ -84,10 +86,12 @@ export function assertErasureIsServable(parsed: ParsedModelErasure, model: Erasu
   refuseUnknownColumns(model, parsed)
   refuseTenantAsPersonal(model.name, parsed)
   const personal = [...new Set(parsed.personal ?? [])]
-  if (parsed.tenant === undefined && parsed.subject === undefined && personal.length === 0) return undefined
+  const columns = [parsed.tenant, parsed.subject, parsed.subjectFallback]
+  if (columns.every((column) => column === undefined) && personal.length === 0) return undefined
   return {
     ...(parsed.tenant !== undefined && { tenant: parsed.tenant }),
     ...(parsed.subject !== undefined && { subject: parsed.subject }),
+    ...(parsed.subjectFallback !== undefined && { subjectFallback: parsed.subjectFallback }),
     personal,
   }
 }
@@ -109,6 +113,7 @@ export function manifestErasure(ast: unknown): ErasureMap {
     const entry: ErasureSpec = { personal: stringsOf(erasure["personal"]) }
     if (typeof erasure["tenant"] === "string") entry.tenant = erasure["tenant"]
     if (typeof erasure["subject"] === "string") entry.subject = erasure["subject"]
+    if (typeof erasure["subjectFallback"] === "string") entry.subjectFallback = erasure["subjectFallback"]
     out[keptName(table)] = entry
   }
   return out
