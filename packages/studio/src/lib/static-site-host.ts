@@ -105,6 +105,12 @@ export interface StaticSiteHost {
    * runtime. Absent on self-host, where nothing renders.
    */
   PublicValues?: React.ComponentType
+  /**
+   * The Content rebuilds card on the Overview page: the target, the newest rebuilds and "Rebuild now".
+   * A host that has the card elsewhere (Cloud shows it with its deployments) leaves this out, so the
+   * Overview shows nothing it was not asked to.
+   */
+  ContentRebuilds?: React.ComponentType
 }
 
 export const StaticSiteCtx = createContext<StaticSiteHost | undefined>(undefined)

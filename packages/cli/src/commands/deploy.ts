@@ -16,7 +16,7 @@ import type { Command } from "commander"
 import { existsSync, readdirSync, readFileSync, statSync, mkdirSync, cpSync } from "node:fs"
 import { join, relative } from "node:path"
 import { loadConfig, loadSchemaAst } from "../config.js"
-import { pgSchema, schemaPathFromProject } from "../project-config.js"
+import { pgSchema, schemaPathFromProject, type SupatypeProjectConfig } from "../project-config.js"
 import { resolveHostDatabaseUrl } from "../host-database.js"
 import { deploySchemaToLinkedProject, pushSchemaToLinkedProject } from "./cloud.js"
 import { loadProjectLink, type ProjectLink } from "../link.js"
@@ -44,6 +44,8 @@ import { siteBuildEnv } from "../site-build-env.js"
 import { publicValueCount } from "../site-public-env.js"
 import { describeFrontendSources } from "../frontend-values.js"
 import { deploySite, formatSiteSize, overPlanLines } from "../site-deploy.js"
+import { rebuildIdFrom } from "../site-rebuild-id.js"
+import { errorMessage } from "../error-message.js"
 import { spawnSync } from "node:child_process"
 import { error, info, plain, step, warn } from "../ui/messages.js"
 import { responseFailureText } from "../error-message.js"
@@ -133,6 +135,26 @@ async function installAndBuild(
  * name binaries that live in `node_modules/.bin`, which only a package manager puts on PATH, so the
  * app's own `.bin` and every one above it (a monorepo root's) are put there, as `npm run` does.
  */
+/**
+ * What `supatype deploy` says when it has no app to deploy because the config has no `build` section.
+ * Without it the command printed nothing and exited 0. `--skip-build` also skips the schema step, so
+ * it says so rather than leave "nothing was deployed" ambiguous.
+ */
+export function noBuildSectionMessage(
+  app: Pick<SupatypeProjectConfig["app"], "mode" | "static_dir">,
+  skipBuild: boolean,
+): string {
+  const dir = app.static_dir?.trim()
+  const line = app.mode === "static" && dir
+    ? `build: { framework: "static", directory: ${JSON.stringify(dir)} }`
+    : `build: { framework: "vite" }`
+  const skipped = skipBuild ? " The schema step was also skipped by --skip-build." : ""
+  return (
+    "No app was deployed: supatype.config.ts has no `build` section." + skipped +
+    ` To deploy your app, add one, for example: ${line}`
+  )
+}
+
 export function runAppBuild(appConfig: Pick<ResolvedAppConfig, "directory" | "buildCommand">, env: NodeJS.ProcessEnv): void {
   const argv = appConfig.buildCommand.split(" ").filter((part) => part !== "")
   runDeployStep(appConfig.directory, commandSpawn(argv), withProjectBins(env, appConfig.directory), { timeoutMs: 10 * 60 * 1000, failure: "Build failed." })
@@ -197,6 +219,7 @@ export function registerDeploy(program: Command): void {
         process.exit(1)
       }
       const config = loadConfig(cwd, { local: false })
+      const rebuildId = rebuildIdOrExit(process.env)
       const envName = opts.env ?? opts.environment ?? "production"
       // A linked deploy is checked against the server it pushes to (`targetSchemaPush`), a local one
       // against the engine binary, before either sends the flag.
@@ -284,7 +307,7 @@ export function registerDeploy(program: Command): void {
             error("No build section found in supatype.config.ts")
             process.exit(1)
           }
-          // No build config: skip app deployment silently
+          info(noBuildSectionMessage(config.app, opts.skipBuild === true))
           return
         }
 
@@ -330,6 +353,7 @@ export function registerDeploy(program: Command): void {
             env: envName,
             spa: appConfig.spa,
             spaFromConfig: config.build.spa !== undefined,
+            rebuildId,
           })
         } else {
           deploySelfHost(appConfig.outputDirectory, cwd)
@@ -476,10 +500,20 @@ function printDeploymentStatus(data: CurrentDeployment): void {
   }
 }
 
+/** The rebuild id the CI run was started with, or undefined; one that is not a UUID stops the deploy before anything runs. */
+function rebuildIdOrExit(environment: Readonly<Record<string, string | undefined>>): string | undefined {
+  try {
+    return rebuildIdFrom(environment)
+  } catch (err) {
+    error(errorMessage(err))
+    process.exit(1)
+  }
+}
+
 async function deployStaticSite(
   cwd: string,
   outputDir: string,
-  opts: { preview?: boolean; env?: string; spa: boolean; spaFromConfig: boolean },
+  opts: { preview?: boolean; env?: string; spa: boolean; spaFromConfig: boolean; rebuildId?: string | undefined },
 ): Promise<string> {
   const target = resolveTarget(cwd, { env: opts.env })
   const token = target.token
@@ -504,7 +538,7 @@ async function deployStaticSite(
       {
         method: "POST",
         path: `/projects/${target.projectRef}/deployments`,
-        body: { preview: opts.preview ?? false, files: filePayload },
+        body: { preview: opts.preview ?? false, ...(opts.rebuildId !== undefined && { rebuildId: opts.rebuildId }), files: filePayload },
         token,
         orgId: target.orgId,
       },
@@ -527,7 +561,7 @@ async function deployStaticSite(
   const deployed = await deploySite(
     { apiBaseUrl: target.apiBaseUrl, projectRef: target.projectRef, token, orgId: target.orgId, environment: target.environment },
     outputDir,
-    { spa: opts.spa, spaFromConfig: opts.spaFromConfig, preview: opts.preview ?? false },
+    { spa: opts.spa, spaFromConfig: opts.spaFromConfig, preview: opts.preview ?? false, rebuildId: opts.rebuildId },
   )
   return deployed.url
 }

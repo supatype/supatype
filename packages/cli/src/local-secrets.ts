@@ -14,6 +14,19 @@
 import { randomBytes } from "node:crypto"
 import { hasEnvValue, readEnvFile, readEnvValue, upsertEnvFile } from "./env-file.js"
 import { databaseUrlHostPort, localDatabaseUrl } from "./db-port.js"
+import {
+  DB_DECRYPTION_KEYS_ENV,
+  DB_ENCRYPTION_ENABLED_ENV,
+  DB_ENCRYPTION_KEY_ENV,
+  DB_ENCRYPTION_KEY_ID_ENV,
+  DbEncryptionKeyError,
+  assertUsableDbEncryptionKey,
+  generateDbEncryptionKey,
+  hasNoDbEncryptionKey,
+  nativeDbEncryptionEnv,
+  readDbEncryption,
+} from "./db-encryption.js"
+import { generateRandomKey } from "./random-key.js"
 import { verifyJwt } from "./jwt.js"
 import {
   GIVEN_JWT_SECRET_REMEDY,
@@ -32,11 +45,6 @@ import { usesExternalDatabase, type SupatypeProjectConfig } from "./project-conf
  * to nothing else.
  */
 export const CONTROL_PLANE_SECRET_ENV = "SUPATYPE_CONTROL_PLANE_SECRET"
-
-/** A new control plane secret: 32 random bytes, base64url, so 43 characters. */
-export function generateControlPlaneSecret(): string {
-  return randomBytes(32).toString("base64url")
-}
 
 /**
  * Generate the control plane secret into `.env` when the project has none.
@@ -58,7 +66,43 @@ export function ensureControlPlaneSecret(cwd: string): void {
 /** Write a new random secret under `name` into `.env` when the project has none, and never change it after. */
 function ensureGeneratedSecret(cwd: string, name: string): void {
   if (hasEnvValue(cwd, name)) return
-  upsertEnvFile(cwd, { [name]: generateControlPlaneSecret() })
+  upsertEnvFile(cwd, { [name]: generateRandomKey() })
+}
+
+/**
+ * Generate the database encryption key into `.env` when the project has none, and never turn it on.
+ *
+ * **Never generated over a key that exists.** A lost key locks out every password and MFA factor, so a
+ * half-present set (an id without a key, a decryption list missing the current id, a different key under
+ * the same id) stops with an error instead of being repaired. Encryption on with no key stops too: the
+ * rows it wrapped need the key that wrapped them. Written once and left alone, as `.env` is compose's
+ * input. `DB_ENCRYPTION_ENABLED` is only ever set by `init` for local dev and by
+ * `supatype keys encryption --enable`.
+ *
+ * @returns true when a key was generated.
+ */
+export function ensureDbEncryptionKey(cwd: string, now: Date = new Date()): boolean {
+  const { env, enabled } = readDbEncryption(readEnvFile(cwd))
+  if (hasNoDbEncryptionKey(env)) {
+    if (enabled) {
+      throw new DbEncryptionKeyError(`${DB_ENCRYPTION_ENABLED_ENV} is true but .env holds no database encryption key.`)
+    }
+    const { keyId, key, decryptionKeys } = generateDbEncryptionKey(now)
+    upsertEnvFile(cwd, {
+      [DB_ENCRYPTION_KEY_ID_ENV]: keyId,
+      [DB_ENCRYPTION_KEY_ENV]: key,
+      [DB_DECRYPTION_KEYS_ENV]: decryptionKeys,
+    })
+    return true
+  }
+  assertUsableDbEncryptionKey(env)
+  return false
+}
+
+/** The native dev server's encryption settings, the key generated into `.env` first when it has none. */
+export function nativeDbEncryptionSettings(cwd: string): Record<string, string> {
+  ensureDbEncryptionKey(cwd)
+  return nativeDbEncryptionEnv(cwd)
 }
 
 /**

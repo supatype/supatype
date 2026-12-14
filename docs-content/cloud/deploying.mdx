@@ -136,7 +136,8 @@ jobs:
 
 For pull requests, push the schema to the project's preview environment. The preview environment
 must exist, and it expires 7 days after it is created, so create it again with
-`supatype envs create preview` once it has gone. `--schema-only` keeps the pull request's app away
+`supatype envs create preview --yes` once it has gone (a preview is billed by the hour, see the Environments page).
+`--schema-only` keeps the pull request's app away
 from the live site:
 
 ```yaml

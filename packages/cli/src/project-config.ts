@@ -18,6 +18,9 @@ import { objectAt } from "@supatype/schema-extract/ast-read"
 import { validateBuildPublicEnv } from "./build-public-env.js"
 import { validatePlatformSettings, type ServicesConfig, type StorageS3Config } from "./platform-settings.js"
 import { validateMcpApp, type McpConfig } from "./mcp-app-config.js"
+import { validateSchedules, type SchedulesConfig } from "./schedules-config.js"
+import { validateSiteRebuild, type SiteRebuildTarget } from "./site-rebuild-config.js"
+import { validateIntegrationsConfig, type IntegrationsConfig } from "./integrations/integrations-config.js"
 import { warn } from "./ui/messages.js"
 
 // ---------------------------------------------------------------------------
@@ -515,6 +518,12 @@ export interface SupatypeProjectConfig {
      * is refused. A name set here shows read-only in Studio.
      */
     publicEnv?: PublicEnvDeclaration
+    /**
+     * Where a content change sends its rebuild request: your CI (a GitHub `repository_dispatch`) or a
+     * URL that takes a signed webhook. Which models trigger it is each model's `site` option. The
+     * secret is an `env("NAME")` reference; `supatype push` sends the name, never the value.
+     */
+    rebuild?: { target: SiteRebuildTarget }
   }
   /**
    * Persistent environment defaults for `resolveTarget()` when `--env` is omitted.
@@ -604,6 +613,16 @@ export interface SupatypeProjectConfig {
    * true. The models it exposes are chosen in the schema, each with an `mcp` block.
    */
   mcp?: McpConfig
+  /**
+   * Timed jobs: `schedules: { nightly: { function: "nightly-report", cron: "0 3 * * *" } }`. The
+   * server keeps the clock and calls the edge function (a directory under the functions folder, the
+   * one the app calls at `/functions/v1/<name>`) each time a job is due. A job is `every: "15m"` (whole seconds, at least a minute) or a five-field `cron`
+   * read in UTC, with an optional `timeout` in milliseconds. A run missed while the server was down
+   * is not made up, and a run is skipped while the previous one of the same job is still going.
+   */
+  schedules?: SchedulesConfig
+  /** Where the integration definitions live: `integrations: { path: "./integrations" }` (the default). */
+  integrations?: IntegrationsConfig
 }
 
 // ---------------------------------------------------------------------------
@@ -704,6 +723,8 @@ const MERGE_RULES: { [K in ConfigKey]: MergeFn } = {
   realtime: shallow,
   services: shallow,
   mcp: nested("app"),
+  schedules: shallow,
+  integrations: shallow,
 }
 
 /**
@@ -779,6 +800,9 @@ export function validateProjectConfig(raw: unknown, filename: string): SupatypeP
   validateRealtime(cfg, filename)
   validatePlatformSettings(cfg, filename)
   validateMcpApp(cfg, filename)
+  validateSchedules(cfg, filename)
+  validateSiteRebuild(cfg, filename)
+  validateIntegrationsConfig(cfg, filename)
   warnUnknownServerKeys(cfg)
 
   if (!isProjectConfig(cfg)) throw new Error(`${filename}: not a project config`)

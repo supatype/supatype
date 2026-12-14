@@ -16,7 +16,9 @@ import { readJsonObjectFile } from "./json-file.js"
 import { serviceSwitch } from "./route-manifest.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
 import { writeIfChanged } from "./write-if-changed.js"
-import { applyManifestMaps } from "@supatype/shared"
+import { compiledIntegrationsOrWarn } from "./integrations/deploy-maps.js"
+import { warn } from "./ui/messages.js"
+import { applyManifestMaps, type ManifestMaps } from "@supatype/shared"
 import {
   declaredHooks,
   declaredValidators,
@@ -190,7 +192,7 @@ export function validateModelValidators(
  *
  * Returns true when the file was rewritten.
  */
-export function syncManifestHooks(cwd: string, ast: unknown, config: SupatypeProjectConfig): boolean {
+export function syncManifestHooks(cwd: string, ast: unknown, config: SupatypeProjectConfig, carried?: ManifestMaps): boolean {
   const manifestPath = join(cwd, ".supatype", "manifest.json")
   if (!existsSync(manifestPath)) return false
 
@@ -198,7 +200,11 @@ export function syncManifestHooks(cwd: string, ast: unknown, config: SupatypePro
   const parsed = readJsonObjectFile(manifestPath)
   if (parsed === undefined) return false
 
-  if (!applyManifestMaps(parsed, manifestMaps(ast, config))) return false
+  // A push passes the maps its preflight built. Otherwise the definitions, which are not part of the
+  // schema, come from the project's folder; one that does not compile leaves the manifest's as they
+  // were (said once), and the push preflight is what refuses it.
+  const maps = carried ?? manifestMaps(ast, config, compiledIntegrationsOrWarn(cwd, config, warn))
+  if (!applyManifestMaps(parsed, maps)) return false
 
   writeFileSync(manifestPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8")
   return true

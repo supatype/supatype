@@ -12,7 +12,9 @@ import { randomUUID } from "node:crypto"
 import { isArrayOf, isBoolean, isShape, isString, isUnknown, optional, resolveInside, type FromShape } from "@supatype/shared"
 import { badRequest, bodyOf, HttpError, route, sendJson } from "../http.js"
 import type { RouteHandler } from "../http.js"
+import { isUuid } from "../audit.js"
 import { assertProject, projectRoot } from "../project.js"
+import { callServer, serverAdminOrNull } from "../server-admin-client.js"
 
 const DEPLOYMENT_META = {
   id: isString,
@@ -20,6 +22,7 @@ const DEPLOYMENT_META = {
   preview: optional(isBoolean),
   createdAt: optional(isString),
   finalizedAt: optional(isString),
+  rebuildId: optional(isString),
 } as const
 
 /** What `writeMeta` writes to a deployment's meta.json. */
@@ -36,12 +39,25 @@ interface DeploymentFile {
   encoding?: string
 }
 
-const isDeployBody = isShape({ files: optional(isArrayOf(isDeploymentFile)), preview: optional(isBoolean) })
+const isDeployBody = isShape({
+  files: optional(isArrayOf(isDeploymentFile)),
+  preview: optional(isBoolean),
+  rebuildId: optional(isUnknown),
+})
 
 const isRollbackBody = isShape({ to: optional(isUnknown) })
 
 /** What `randomUUID().slice(0, 8)` produces, so an id can only ever name a directory of its own. */
 const DEPLOYMENT_ID = /^[0-9a-f]{8}$/
+
+/** The rebuild a deployment was made for, undefined when it was not made for one; a 400 for anything else. */
+function checkedRebuildId(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== "string" || !isUuid(value)) {
+    throw new HttpError(400, "invalid_rebuild_id", "rebuildId must be a UUID")
+  }
+  return value
+}
 
 /** `id` when it is a deployment id; a 400 otherwise. */
 function checkedId(id: unknown): string {
@@ -161,6 +177,26 @@ function makeLive(id: string, meta: DeploymentMeta): void {
   promoteDeploymentToStatic(id, meta)
 }
 
+/**
+ * Tell the project server the rebuild it asked for is now being served. A 404 means the server no
+ * longer has the row, which is fine; anything else is logged and never fails the deploy.
+ */
+async function reportDeployed(rebuildId: string, version: string): Promise<void> {
+  const admin = serverAdminOrNull()
+  if (admin === null) return
+  try {
+    const res = await callServer(admin, `/admin/site-rebuilds/${rebuildId}/deployed`, {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    })
+    if (!res.ok && res.status !== 404) {
+      console.error(`[control-plane] site rebuild ${rebuildId} was not marked deployed: server answered ${res.status}`)
+    }
+  } catch (err) {
+    console.error(`[control-plane] site rebuild ${rebuildId} was not marked deployed: ${String(err)}`)
+  }
+}
+
 /** The deployment a rollback goes to: the one named by `to`, else the latest previous one. */
 function rollbackTarget(to: unknown): DeploymentMeta {
   if (to === undefined || to === null || to === "") {
@@ -182,6 +218,7 @@ export function registerDeploymentRoutes(
   route(routes, "POST", "/projects/:ref/deployments", async (ctx) => {
     assertProject(ctx.params["ref"]!)
     const body = bodyOf(ctx.body, isDeployBody)
+    const rebuildId = checkedRebuildId(body.rebuildId)
     const id = randomUUID().slice(0, 8)
     const dest = join(deploymentsDir(), id, "files")
     writeDeploymentFiles(dest, body.files ?? [])
@@ -191,6 +228,7 @@ export function registerDeploymentRoutes(
       status: "pending",
       preview: body.preview ?? false,
       createdAt: new Date().toISOString(),
+      ...(rebuildId !== undefined && { rebuildId }),
     })
 
     sendJson(ctx.res, 201, { data: { id, uploadUrl: null } })
@@ -217,6 +255,7 @@ export function registerDeploymentRoutes(
       return
     }
     makeLive(id, meta)
+    if (meta.rebuildId !== undefined) await reportDeployed(meta.rebuildId, id)
     sendJson(ctx.res, 200, { data: { id, status: "live" } })
   })
 

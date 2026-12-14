@@ -34,6 +34,7 @@ export interface HookDeployShape {
   tables: unknown
   models: unknown
   mcp_app: unknown
+  schedules: unknown
   handlerNames: string[]
 }
 

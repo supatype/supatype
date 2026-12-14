@@ -121,7 +121,33 @@ export function devBuildInitNote(
 
 /** A pinned component's version as the CDN and `versions` spell it: the tag without its `v`. */
 export function pinnedComponentVersion(component: PinnedComponent): string {
-  return PINNED_IMAGES[component].tag.replace(/^v/, "")
+  const tag = PINNED_IMAGES[component].tag
+  return component === "postgres" ? postgresReleaseVersion(tag) : tag.replace(/^v/, "")
+}
+
+/** `17-20.0.0`: the PostgreSQL major plus the release version, which no longer encodes it. */
+const PREFIXED_POSTGRES_TAG = /^(\d+)-(\d+\.\d+\.\d+(?:-.+)?)$/
+
+/** The two halves of a product-line image tag, or undefined when the tag is a legacy version. */
+function prefixedPostgresTag(tag: string): { major: string; version: string } | undefined {
+  const match = PREFIXED_POSTGRES_TAG.exec(tag.replace(/^v/, ""))
+  return match === null ? undefined : { major: match[1]!, version: match[2]! }
+}
+
+/**
+ * The release version a pinned postgres image tag was built from.
+ *
+ * The image tag carries the PostgreSQL major (`17-20.0.0`) while the CDN names the release by its
+ * version alone (`postgres/v20.0.0`), so the pin needs both readings. A release from before the
+ * product line tagged its image with the version itself, and is returned unchanged.
+ */
+export function postgresReleaseVersion(tag: string): string {
+  return prefixedPostgresTag(tag)?.version ?? tag.replace(/^v/, "")
+}
+
+/** The PostgreSQL major a product-line image tag names, which a legacy version tag does not. */
+export function postgresTagMajor(tag: string): string | undefined {
+  return prefixedPostgresTag(tag)?.major
 }
 
 /**

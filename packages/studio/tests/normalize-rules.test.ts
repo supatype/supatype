@@ -77,9 +77,9 @@ describe("what crosses the CLI to Studio boundary", () => {
   })
 
   it("carries the project name and the site URL through to the General settings", () => {
-    const out = normalizeAdminConfig({ ...base, projectName: "shop", siteUrl: "https://shop.example.com" })
-    expect(out.projectName).toBe("shop")
-    expect(out.siteUrl).toBe("https://shop.example.com")
+    const out = normalizeAdminConfig({ ...base, projectName: "acme", siteUrl: "https://acme.example.com" })
+    expect(out.projectName).toBe("acme")
+    expect(out.siteUrl).toBe("https://acme.example.com")
   })
 
   it("leaves the project name and site URL absent when the server sent none or sent rubbish", () => {

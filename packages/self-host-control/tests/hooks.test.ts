@@ -477,6 +477,84 @@ describe("hooks deploy route", () => {
     assert.deepEqual(tree(tmp), before)
   })
 
+  const INTEGRATIONS = { acme: { name: "acme", events: { signature: { style: "hmac-base64", header: "x-sig", secret: { env: ["ACME_SECRET"] } } } } }
+  const SOURCES = { item: { model: "Item", integration: "acme", id: "id", columns: { id: "external_id" }, save: ["items/update"], remove: [], map: { title: "title" } } }
+  const ERASURE = { item: { tenant: "tenant_id", personal: ["title"] } }
+
+  test("writes the integration, source and erasure maps, and an empty map removes each", async () => {
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, integrations: INTEGRATIONS, sources: SOURCES, erasure: ERASURE })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["integrations"], INTEGRATIONS)
+    assert.deepEqual(manifest(projectDir)["sources"], SOURCES)
+    assert.deepEqual(manifest(projectDir)["erasure"], ERASURE)
+    const off = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, integrations: {}, sources: {}, erasure: {} })
+    assert.equal(off.status, 200, JSON.stringify(off.json))
+    for (const key of ["integrations", "sources", "erasure"]) assert.equal(key in manifest(projectDir), false, key)
+  })
+
+  test("leaves a map the body does not send as the manifest has it", async () => {
+    await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, integrations: INTEGRATIONS })
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["integrations"], INTEGRATIONS)
+  })
+
+  test("refuses each integration map that is not the contract's, naming the key, and writes nothing", async () => {
+    const before = tree(tmp)
+    for (const [key, value] of [["integrations", { acme: { name: 1 } }], ["sources", { item: { model: "Item" } }], ["erasure", { item: { tenant: "tenant_id" } }]] as const) {
+      const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, [key]: value })
+      assert.equal(res.status, 400, `${key}: ${JSON.stringify(res.json)}`)
+      assert.match(JSON.stringify(res.json), new RegExp(key))
+    }
+    assert.deepEqual(tree(tmp), before)
+  })
+
+  const SCHEDULES = { tidy: { function: "report", timeout: 10000, cron: "0 3 * * *" }, poll: { function: "report", timeout: 5000, every: 900 } }
+
+  /** The edge function the jobs call, served from the project's functions folder as `functions deploy` leaves it. */
+  function serveReport(): void {
+    mkdirSync(join(projectDir, "functions", "report"), { recursive: true })
+    writeFileSync(join(projectDir, "functions", "report", "index.ts"), "export default () => new Response(null, { status: 204 })\n")
+  }
+
+  test("writes the timed jobs, and an empty map removes them", async () => {
+    serveReport()
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: SCHEDULES })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["schedules"], SCHEDULES)
+    const off = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: {} })
+    assert.equal(off.status, 200, JSON.stringify(off.json))
+    assert.equal("schedules" in manifest(projectDir), false)
+  })
+
+  test("refuses a job with both every and cron, and writes nothing", async () => {
+    serveReport()
+    const before = tree(tmp)
+    const both = { tidy: { function: "report", timeout: 10000, every: 900, cron: "0 3 * * *" } }
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: both })
+    assert.equal(res.status, 400, JSON.stringify(res.json))
+    assert.match(JSON.stringify(res.json), /exactly one of every/)
+    assert.deepEqual(tree(tmp), before)
+  })
+
+  test("refuses a job that calls a function the stack does not serve, and writes nothing", async () => {
+    const before = tree(tmp)
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: { tidy: { function: "ghost", timeout: 10000, every: 900 } } })
+    assert.equal(res.status, 400)
+    assert.match(JSON.stringify(res.json), /ghost/)
+    assert.match(JSON.stringify(res.json), /supatype functions deploy ghost/)
+    assert.deepEqual(tree(tmp), before)
+  })
+
+  test("does not take a hook handler for the edge function a job calls", async () => {
+    // tag-note is a hook here (already on disk and sent again); a job calls the public function of that name, which is not there.
+    mkdirSync(join(projectDir, "hooks", "tag-note"), { recursive: true })
+    writeFileSync(join(projectDir, "hooks", "tag-note", "index.ts"), "export default () => {}\n")
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, schedules: { tidy: { function: "tag-note", timeout: 10000, every: 900 } } })
+    assert.equal(res.status, 400)
+    assert.match(JSON.stringify(res.json), /tag-note/)
+  })
+
   test("refuses a cache map whose settings are not the manifest's", async () => {
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [], map: {}, cache: { note: { maxTtl: "60" } } })
     assert.equal(res.status, 400)
@@ -662,6 +740,70 @@ describe("hooks deploy route", () => {
     const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP })
     assert.equal(res.status, 502)
     assert.match(String(res.json["message"]), /no functions-worker container exists/)
+  })
+
+  describe("content rebuild keys", () => {
+    const deploy = (extra: Record<string, unknown>) =>
+      request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [], map: {}, ...extra })
+    const SITE_REBUILD = { posts: { model: "Post", sites: "all", visibleAt: "published_at" }, authors: { model: "Author", sites: "all" } }
+    const GITHUB = { kind: "github", repo: "acme/site", event: "supatype-content", token: { env: "SITE_GITHUB_TOKEN" } }
+
+    test("writes site_rebuild and site_rebuild_target into the manifest as sent", async () => {
+      const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: GITHUB })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.deepEqual(manifest(projectDir)["site_rebuild"], SITE_REBUILD)
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], GITHUB)
+    })
+
+    test("accepts a webhook target and a list of site names", async () => {
+      const target = { kind: "webhook", url: "https://ci.example.com/hook", secret: { env: "SITE_HOOK_SECRET" } }
+      const res = await deploy({ site_rebuild: { posts: { model: "Post", sites: ["blog"] } }, site_rebuild_target: target })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], target)
+    })
+
+    test("accepts a webhook URL held in the environment, as { env } and by name only", async () => {
+      const target = { kind: "webhook", url: { env: "SITE_BUILD_HOOK" }, secret: { env: "SITE_HOOK_SECRET" } }
+      const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: target })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], target)
+    })
+
+    test("leaves both keys alone when not sent, and removes them when empty or null", async () => {
+      await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: GITHUB })
+      await deploy({})
+      assert.deepEqual(manifest(projectDir)["site_rebuild"], SITE_REBUILD)
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], GITHUB)
+      const res = await deploy({ site_rebuild: {}, site_rebuild_target: null })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.equal("site_rebuild" in manifest(projectDir), false)
+      assert.equal("site_rebuild_target" in manifest(projectDir), false)
+    })
+
+    test("removes the target when the CLI sends it as an empty map", async () => {
+      await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: GITHUB })
+      const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: {} })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.equal("site_rebuild_target" in manifest(projectDir), false)
+    })
+
+    test("refuses a target that carries a secret value, a bad repo or a bad map, and writes nothing", async () => {
+      const bad: Array<Record<string, unknown>> = [
+        { site_rebuild_target: { ...GITHUB, token: "ghp_realtoken" } },
+        { site_rebuild_target: { ...GITHUB, repo: "not a repo" } },
+        { site_rebuild_target: { kind: "ftp" } },
+        { site_rebuild_target: { kind: "webhook", url: { env: "lower_case" }, secret: { env: "SITE_HOOK_SECRET" } } },
+        { site_rebuild_target: { kind: "webhook", url: { env: "" }, secret: { env: "SITE_HOOK_SECRET" } } },
+        { site_rebuild_target: { kind: "webhook", url: 5, secret: { env: "SITE_HOOK_SECRET" } } },
+        { site_rebuild: { posts: { model: "Post", sites: 3 } } },
+      ]
+      for (const body of bad) {
+        const res = await deploy(body)
+        assert.equal(res.status, 400, JSON.stringify(body))
+        assert.equal("site_rebuild" in manifest(projectDir), false)
+        assert.equal("site_rebuild_target" in manifest(projectDir), false)
+      }
+    })
   })
 
   test("answers another project ref as unknown", async () => {

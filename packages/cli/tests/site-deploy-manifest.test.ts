@@ -90,4 +90,22 @@ describe("deploySite create call", () => {
       expect(JSON.parse(site.seen[0]?.body.toString() ?? "{}")).toMatchObject({ spa: true, spaFromConfig: fromConfig })
     }
   })
+  it("sends the rebuild id when the deploy answers a content rebuild, and none otherwise", async () => {
+    write("index.html", "<html></html>")
+    const ID = "0f9c2c1e-6a1b-4f43-9d1e-2b6f3c1d8a77"
+    for (const rebuildId of [ID, undefined]) {
+      await site?.close()
+      site = await mockSite((req, res) => {
+        if (req.method === "POST" && req.url.endsWith("/deployments")) {
+          sendJson(res, 201, { data: { deploymentId: "d1", version: "v1", uploadUrl: `${site?.base ?? ""}/blobs`, missing: [], limits: {} } })
+          return
+        }
+        sendJson(res, 200, { data: { version: "v1", status: "live", url: "https://demo.example.test" } })
+      })
+      await deploySite(site.target, project.dir, { spa: true, preview: false, rebuildId })
+      const body: unknown = JSON.parse(site.seen[0]?.body.toString() ?? "{}")
+      if (rebuildId === undefined) expect(body).not.toHaveProperty("rebuildId")
+      else expect(body).toMatchObject({ rebuildId })
+    }
+  })
 })

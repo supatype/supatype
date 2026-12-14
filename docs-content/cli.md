@@ -55,6 +55,7 @@ Commands marked **Cloud** need Supatype Cloud, which is in closed beta ([request
 | `init [name]` | Scaffold a new Supatype project | `-y, --defaults`, `--no-install`, `--no-keys`, `--admin-email`, `--admin-password`, `--no-admin` |
 | `dev` | Start local Postgres, apply schema, and run supatype-server | `--no-watch`, `--stream`, `--port <port>`, `--reset-db` (Docker only), `--yes`, `--overwrite-drift` |
 | `keys` | Generate ANON_KEY and SERVICE_ROLE_KEY JWTs from your JWT_SECRET and fill the blank ones in .env (printed instead when there is no .env, or with --print) | `--print [target]`, `--env <name>` and `--allow-local` (with `--print frontend`), `--force`, `--secret <secret>`, `--exp-years <years>` (default 10), `--write` |
+| `keys encryption` | Show the database encryption key id and whether encryption is on. With `--enable`, switch it on after you re-enter the whole key from your backup (hidden prompt, or stdin with `--key-stdin`; never an argument) | `--enable`, `--key-stdin` |
 | `status` | Show linked target status or local stack services | `--env <name>` |
 | `logs` | Tail logs from the local stack | `--service <name>`, `--since <duration>` (default 5m), `-f, --follow` |
 | `mcp` | Start an MCP server over stdio so a coding agent can read this project's schema, diff, status and logs, push the schema, generate types and search the docs. Run it from the project directory. It prints nothing itself. See [MCP servers](/docs/mcp.html) |  |
@@ -177,6 +178,11 @@ Turn SAML on with `auth.sso.saml.enabled` in `supatype.config.ts` first. The `ss
 | `deploy rollback` | Roll back to the previous static site deployment | `--to <id>`, `--env <name>` |
 | `deploy status` | Show current deployment status | `--env <name>` |
 | `deploy logs [version]` | Show build logs for a deployment | `--env <name>` |
+| `site rebuild` | Rebuild the static site now, as the Rebuild now button does. With `--wait`, stay until the rebuild is deployed, replaced or failed (exit 1 on failure) | `--env <name>`, `--wait` |
+| `site rebuilds` | Show the rebuild target, the models watched, a pause if there is one, and the recent rebuilds with their status | `--env <name>`, `--limit <n>` (1 to 200) |
+| `site rebuild test` | Send the build target a test request. Nothing is stored and no build starts. Exit 1 when the target does not accept it | `--env <name>` |
+| `site rebuild resume` | Resume rebuilds after five failures in a row paused them | `--env <name>` |
+| `site rebuild init github` | Write `.github/workflows/supatype-content.yml`, the workflow a rebuild request starts. Keeps a file that is already there | `--force` |
 
 Every `self-host compose` command renders `.supatype/self-host/docker-compose.yml` again before it runs. The file names each bind mount by its absolute path on this machine, and names its Compose project `supatype-` plus `project.name`. So `docker compose -f .supatype/self-host/docker-compose.yml` run by hand reaches the same stack, and a project moved to another folder is picked up by the next command.
 
@@ -184,7 +190,7 @@ A render keeps the stack in the mode it runs in. While `supatype dev` runs for t
 
 Commands that reach the local stack's database or API need that stack running: `push`, `diff`, `adopt`, `doctor`, `seed`, `migrate`, `migrations list`, `rollback`, `reset`, `introspect`, `pull`, `admin`, `cache rest`, and `functions invoke` when no `functions serve` answers. With it stopped they start nothing and refuse with `The local stack isn't running. Start it with `supatype dev`, or `supatype self-host compose up -d` on a server, then run `supatype push` again.`, naming the command run. `seed` exits 2, the others 1. A linked project, `--connection`, `connection` in the config and an external database are reached as they are, and so is an API address named by `SUPATYPE_URL` or `SUPATYPE_API_URL` in `.env`.
 
-`build` takes each value from the first of: the environment (`SUPATYPE_URL`, `SUPATYPE_ANON_KEY` or any framework's name), the `/supatype-env.json` of the server the environment's URL names (for the anon key only, so CI can set just `SUPATYPE_URL`), the linked environment, and a `.env` that records a deployment (`PUBLIC_SUPATYPE_URL` or `API_EXTERNAL_URL`, and `ANON_KEY`). An anon key counts only for the URL being built for; one a source holds for another deployment is listed as skipped. It refuses a local address unless you pass `--allow-local`, never gives the build the service role key, writes no file, and exits with the build's own code. A package.json build script that is itself `supatype build` is refused rather than run again. `deploy` builds the app the same way. See [Deploy your frontend](/docs/deploying-your-frontend.html).
+`build` takes each value from the first of: the environment (`SUPATYPE_URL`, `SUPATYPE_ANON_KEY` or any framework's name), the `/supatype-env.json` of the server the environment's URL names (for the anon key only, so CI can set just `SUPATYPE_URL`), the linked environment, and a `.env` that records a deployment (`PUBLIC_SUPATYPE_URL` or `API_EXTERNAL_URL`, and `ANON_KEY`). An anon key counts only for the URL being built for; one a source holds for another deployment is listed as skipped. It refuses a local address unless you pass `--allow-local`, never gives the build the service role key, writes no file, and exits with the build's own code. A package.json build script that is itself `supatype build` is refused rather than run again. `deploy` builds the app the same way, and sends `SUPATYPE_REBUILD_ID` (a UUID) with the deployment when a content rebuild started it. See [Deploy your frontend](/docs/deploying-your-frontend.html) and [Rebuild when content changes](/docs/deploying-your-frontend.html#content-rebuilds).
 
 For a self-hosted stack, `link --url` takes the stack's gateway URL and `--token` its `SERVICE_ROLE_KEY`. The link is made to the project the server says it serves, whatever this folder is called.
 
@@ -206,7 +212,7 @@ All of these need Supatype Cloud, which is in closed beta ([request access](/#cl
 | `projects pause <slug>` | Pause a project | `--org <slug>` |
 | `projects resume <slug>` | Resume a paused project | `--org <slug>` |
 | `domains list`, `add <domain>`, `remove <domainId>`, `verify <domainId>` | Manage custom domains for a project |  |
-| `envs create <name>` | Create a cloud environment (staging/preview) |  |
+| `envs create <name>` | Create a cloud environment (staging/preview). A preview is billed by the hour: the command prints its cost and asks first | `--yes` (skip the question for a preview) |
 | `db connection-string` | Show the database connection string for the linked project | `--transaction`, `--env <name>` |
 | `db reset-password` | Reset the database password for the linked project | `--env <name>` |
 

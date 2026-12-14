@@ -335,6 +335,7 @@ describe("runtime contract", () => {
     expect(isRegistryPullableImageRef("supatype/server:latest")).toBe(true)
     expect(isRegistryPullableImageRef("supatype/schema-engine:v0.4.2")).toBe(true)
     expect(isRegistryPullableImageRef("supatype/postgres:17-latest")).toBe(true)
+    expect(isRegistryPullableImageRef("supatype/postgres:17-20.0.0")).toBe(true)
     expect(isRegistryPullableImageRef("supatype/control-plane:local")).toBe(false)
     expect(isRegistryPullableImageRef("supatype/server:keepsake-local")).toBe(false)
   })
@@ -1141,7 +1142,7 @@ describe("control plane secret", () => {
   })
 
   it("keeps a secret the project already has", () => {
-    const env = `JWT_SECRET=kept\n${SECRET_VAR}=operator-chosen-value\n${OBJECT_STORE_ACCESS_KEY_ENV}=key\n${OBJECT_STORE_SECRET_KEY_ENV}=secret\nSUPATYPE_KEYSPACE_PASSWORD=kept-too\nSUPATYPE_FORWARDING_SECRET=kept-as-well\nSUPATYPE_MCP_GATEWAY_KEY=kept-also\nSUPATYPE_MCP_DATA_PASSWORD=kept-data\n`
+    const env = `JWT_SECRET=kept\n${SECRET_VAR}=operator-chosen-value\n${OBJECT_STORE_ACCESS_KEY_ENV}=key\n${OBJECT_STORE_SECRET_KEY_ENV}=secret\nSUPATYPE_KEYSPACE_PASSWORD=kept-too\nSUPATYPE_FORWARDING_SECRET=kept-as-well\nSUPATYPE_MCP_GATEWAY_KEY=kept-also\nSUPATYPE_MCP_DATA_PASSWORD=kept-data\nDB_ENCRYPTION_KEY_ID=kept-id\nDB_ENCRYPTION_KEY=${"k".repeat(43)}\nDB_DECRYPTION_KEYS=kept-id:${"k".repeat(43)}\n`
     withProject(env, (dir) => {
       writeSelfHostCompose(dir, baseConfig)
       expect(readEnv(dir)).toBe(env)

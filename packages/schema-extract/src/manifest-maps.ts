@@ -10,9 +10,13 @@ import { keptName, isJsonObject, type ManifestHookEntry, type ManifestMaps } fro
 import { astModels, objectAt } from "./ast-read.js"
 import { hookTableColumns } from "./hook-columns.js"
 import { manifestCache } from "./model-cache.js"
+import { manifestErasure } from "./model-erasure.js"
 import { manifestModels } from "./model-summary.js"
 import { manifestMcpApp, pgSchemaOf } from "./mcp-app-manifest.js"
+import { manifestSiteRebuild, manifestSiteRebuildTarget } from "./model-site.js"
+import { manifestSources } from "./model-source.js"
 import type { ManifestConfigInput } from "./mcp-app-settings.js"
+import { manifestSchedules } from "./schedules-manifest.js"
 
 export interface DeclaredHook {
   model: string
@@ -98,15 +102,24 @@ function timeoutOf(entry: FunctionEntry): number {
  * released server reads every key of a `hooks` table entry as an event. `models` summarises every
  * model for the project MCP service (model-summary.ts). `mcp_app` is what the app MCP exposes, from
  * the config's `mcp.app` and the models' `mcp` blocks, and is empty (so the key is removed) when off.
+ * `schedules` is the config's timed jobs, empty (so the key is removed) when it has none.
+ * `integrations` are not part of the schema: a caller that has compiled the project's definitions
+ * passes them and the result carries the key; without them the key is absent.
  */
-export function manifestMaps(ast: unknown, config: ManifestConfigInput): ManifestMaps {
+export function manifestMaps(ast: unknown, config: ManifestConfigInput, integrations?: ManifestMaps["integrations"]): ManifestMaps {
   return {
+    ...(integrations !== undefined && { integrations }),
     hooks: manifestHooks(ast),
     validators: manifestValidators(ast),
     cache: manifestCache(ast),
     tables: hookTableColumns(ast),
     models: manifestModels(ast, pgSchemaOf(config)),
     mcp_app: manifestMcpApp(ast, config),
+    sources: manifestSources(ast),
+    erasure: manifestErasure(ast),
+    schedules: manifestSchedules(config),
+    site_rebuild: manifestSiteRebuild(ast),
+    site_rebuild_target: manifestSiteRebuildTarget(config),
   }
 }
 
@@ -182,18 +195,39 @@ export interface HookDeployMaps {
   tables: ManifestMaps["tables"]
   models: ManifestMaps["models"]
   mcp_app: ManifestMaps["mcp_app"]
+  schedules: ManifestMaps["schedules"]
+  /** Each synced model's source, by table. Empty when no model declares one, which clears the target's. */
+  sources: ManifestMaps["sources"]
+  /** Each model's erasure columns, by table. Empty when none declares them. */
+  erasure: ManifestMaps["erasure"]
+  /** The models that rebuild the static sites, by table. Empty when none declares `site`. */
+  site_rebuild: ManifestMaps["site_rebuild"]
+  /** Where a rebuild goes, from the config. Empty when the config has none, which clears the target's. */
+  site_rebuild_target: ManifestMaps["site_rebuild_target"]
+  /** The integration definitions, by name. Present only when `maps` carried them. */
+  integrations?: ManifestMaps["integrations"]
 }
 
 /** The deploy body's maps for `ast`; `config` supplies `mcp.app`, absent means the app MCP is off. */
 export function hookDeployMaps(ast: unknown, config: ManifestConfigInput = {}): HookDeployMaps {
-  const maps = manifestMaps(ast, config)
+  return deployMapsOf(manifestMaps(ast, config))
+}
+
+/** The deploy body's maps for maps already read, so a caller that holds them does not read the schema again. */
+export function deployMapsOf(maps: ManifestMaps): HookDeployMaps {
   return {
+    ...(maps.integrations !== undefined && { integrations: maps.integrations }),
     map: maps.hooks,
     validators: maps.validators,
     cache: maps.cache,
     tables: maps.tables,
     models: maps.models,
     mcp_app: maps.mcp_app,
+    schedules: maps.schedules,
+    sources: maps.sources,
+    erasure: maps.erasure,
+    site_rebuild: maps.site_rebuild,
+    site_rebuild_target: maps.site_rebuild_target,
   }
 }
 

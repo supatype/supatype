@@ -1,0 +1,20 @@
+{
+  "name": "@supatype/example-integration-shopify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Example integration definition: sign-in, webhooks, a connection and synced models for a Shopify app",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supatype/cli": "workspace:*",
+    "@supatype/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5",
+    "vitest": "^4.0.18"
+  }
+}

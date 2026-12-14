@@ -6,6 +6,7 @@
  * Each command used to write its own subset. Native dev wrote no context module at all, and Docker
  * dev and `push` worded the same manifest write two ways.
  */
+import type { ManifestMaps } from "@supatype/shared"
 import { refreshFunctionsContext } from "./functions-context-refresh.js"
 import { syncRowCacheEnv } from "./model-cache.js"
 import { PUBLIC_ENV_WRITTEN, syncManifestPublicEnv } from "./build-public-env.js"
@@ -30,13 +31,14 @@ export interface AppliedAstArtifacts {
  * this project's to write, which it is for the project's own database container and not for
  * native Postgres or a database elsewhere. `syncPublicEnv` is false for a push to a linked project:
  * the manifest in this folder is the one a self-host stack here serves, and the values that push
- * sent were the target's own, not the `local` ones this would write over them.
+ * sent were the target's own, not the `local` ones this would write over them. `maps`: the manifest
+ * maps a push already built, so they are not read again; without them they are read here.
  */
 export function writeAppliedAstArtifacts(
   cwd: string,
   config: SupatypeProjectConfig,
   ast: unknown,
-  { rowCacheEnv, syncPublicEnv = true }: { rowCacheEnv: boolean; syncPublicEnv?: boolean },
+  { rowCacheEnv, syncPublicEnv = true, maps }: { rowCacheEnv: boolean; syncPublicEnv?: boolean; maps?: ManifestMaps },
 ): AppliedAstArtifacts {
   const lines: string[] = []
   // Independent of `output`: a project with hooks needs its handler types whether or not it asked
@@ -52,7 +54,7 @@ export function writeAppliedAstArtifacts(
   if (contextModule !== undefined) lines.push(`Function context type written to ${contextModule}`)
   // The server watches the manifest, so a hook or validator added to the schema takes effect
   // without a restart.
-  if (syncManifestHooks(cwd, ast, config)) lines.push(HOOK_MAPS_WRITTEN)
+  if (syncManifestHooks(cwd, ast, config, maps)) lines.push(HOOK_MAPS_WRITTEN)
   if (syncPublicEnv && syncManifestPublicEnv(cwd, config)) lines.push(PUBLIC_ENV_WRITTEN)
   return { lines, rowCache: rowCacheEnv ? syncRowCacheEnv(cwd, ast) : null, workerModulesWritten: hooksModule !== null || toolsModule !== null }
 }

@@ -10,7 +10,7 @@ import {
   askDocker, askDockerSync, DOCKER_QUERY_TIMEOUT_MS, NO_DOCKER_LIMIT, spawnDocker, type DockerAnswer, type DockerLimit,
 } from "./docker-exec.js"
 import { fatalError } from "./ui/fatal.js"
-import { plain } from "./ui/messages.js"
+import { plain, warn } from "./ui/messages.js"
 import { getActiveFlowApi } from "./ui/runtime/flow-session.js"
 import {
   COMPOSE_DEV_KONG_PORT,
@@ -44,7 +44,10 @@ import { upKeepingKongCurrent, upKeepingKongCurrentAsync } from "./compose-kong.
 import { addressPoolExhaustionHint } from "./docker-address-pool.js"
 import { composeAuthProviderEnv } from "./auth-providers.js"
 import { composeAuthGroupsEnv } from "./auth-groups-env.js"
+import { projectIntegrationSecretNames } from "./integrations/deploy-maps.js"
+import { composeIntegrationEnv } from "./integrations/secret-env.js"
 import { composeSamlEnv, ensureSamlPrivateKey } from "./saml-config.js"
+import { composeDbEncryptionEnv, readDbEncryption } from "./db-encryption.js"
 import { mcpOauthServerEnv } from "./mcp-oauth-env.js"
 import {
   BUNDLED_DB_USER,
@@ -58,6 +61,7 @@ import {
   MCP_DATA_PASSWORD_ENV,
   SQL_EDITOR_PASSWORD_ENV,
   ensureControlPlaneSecret,
+  ensureDbEncryptionKey,
   ensureKeyspacePassword,
   ensureObjectStoreCredentials,
   KEYSPACE_PASSWORD_ENV,
@@ -298,6 +302,8 @@ export function isRegistryPullableImageRef(ref: string): boolean {
   if (tag === "latest") return true
   if (/^v?\d+\.\d+/.test(tag)) return true
   if (/^\d+-latest$/.test(tag)) return true
+  // `<pg-major>-<version>`, e.g. `17-20.0.0`.
+  if (/^\d+-\d+\.\d+\.\d+$/.test(tag)) return true
   return false
 }
 
@@ -961,6 +967,10 @@ ${mounts.functionsDir}
   const authProviderEnv = composeAuthProviderEnv(config, publicApiUrl)
   // SAML's service provider sits under the same public URL, at /auth/v1 like the OAuth callback.
   const samlEnv = composeSamlEnv(config, publicApiUrl)
+  // The database encryption key: ENCRYPT is always true or false, and the key lines are required only when on.
+  const dbEncryptionEnv = composeDbEncryptionEnv(readDbEncryption(readEnvFile(cwd)).enabled).trimEnd()
+  // The secrets the integration definitions name with env("NAME"), as SUPATYPE_INTEGRATION_<NAME> read from .env.
+  const integrationEnv = composeIntegrationEnv(projectIntegrationSecretNames(cwd, config, warn))
   // Hooks, captcha, password, session, MFA, phone and rate limit settings: only what the config states.
   const authGroupsEnv = composeAuthGroupsEnv(config)
   const studioHostDev = devLocal && hasStudioOverride(config)
@@ -1463,6 +1473,9 @@ ${mounts.projectWritable}
       ${CONTROL_PLANE_SECRET_REQUIRED}
       # What the control plane presents to realtime's admin API for the Studio inspector.
       SUPATYPE_SERVICE_ROLE_KEY: \${SERVICE_ROLE_KEY:?SERVICE_ROLE_KEY is missing from .env}
+      # The project server's base URL on the compose network. With the key above, finalize tells the
+      # server a deploy built from a content rebuild is live, and the site rebuild routes proxy to it.
+      SUPATYPE_SERVER_URL: http://server:9999
 ${realtimeControlPlaneEnv}${dbDependency}
   server:
     image: ${serverImage}
@@ -1587,7 +1600,8 @@ ${composeEnvLines(mailerUrlPathsEnv())}
       # to get them and a resend or ses provider fell back to the noop mailer.
 ${composeEnvLines(composeMailerPassthrough(config))}
       SUPATYPE_DISABLE_SIGNUP: \${DISABLE_SIGNUP:-${composeDisableSignupFallback(config)}}
-${config.auth?.anonymous?.enabled === undefined ? ANONYMOUS_SIGN_IN_FROM_ENV : ""}${composeAllowListLine(config)}${authProviderEnv}${authGroupsEnv}${samlEnv}
+${dbEncryptionEnv}
+${config.auth?.anonymous?.enabled === undefined ? ANONYMOUS_SIGN_IN_FROM_ENV : ""}${composeAllowListLine(config)}${authProviderEnv}${authGroupsEnv}${samlEnv}${integrationEnv}
     depends_on:
 ${dbDependencyClause}${keyspaceInPg ? "" : "      valkey:\n        condition: service_started\n"}      postgrest:
         condition: service_started
@@ -1926,6 +1940,7 @@ export function writeSelfHostCompose(
   ensureControlPlaneSecret(cwd)
   ensureForwardingSecret(cwd)
   ensureMcpGatewayKey(cwd)
+  ensureDbEncryptionKey(cwd)
   ensureMcpDataPassword(cwd)
   // The keyspace password the same way, where the keyspace requires one (N-RB2) and the project
   // keeps it in .env. An existing project gets one on its next dev or up, and compose recreates db

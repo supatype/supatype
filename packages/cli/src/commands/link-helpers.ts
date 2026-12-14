@@ -25,6 +25,7 @@ import { projectConfigIfAny } from "../local-stack-guard.js"
 import { configEnvironment } from "../resolve-target.js"
 import { nextSteps } from "../ui/next-steps.js"
 import { isInteractive } from "../ui/interactive.js"
+import { previewCostAnswer } from "../preview-cost.js"
 import { ensureNotCancelled, p, runClackFlow } from "../ui/prompts.js"
 
 interface LinkTokenOptions {
@@ -165,8 +166,9 @@ export function registerEnvs(program: Command): void {
 
   envs
     .command("create <name>")
-    .description("Create a cloud environment (staging/preview)")
-    .action(async (name: string) => {
+    .description("Create a cloud environment (staging/preview). A preview is billed by the hour")
+    .option("--yes", "Create a preview without asking about its cost (the notice is still printed)")
+    .action(async (name: string, opts: { yes?: boolean }) => {
       const cwd = process.cwd()
       const link = loadProjectLink(cwd)
       if (!link || link.kind !== "cloud") {
@@ -186,6 +188,12 @@ export function registerEnvs(program: Command): void {
             `Use one of: ${CREATABLE_CLOUD_ENVIRONMENTS.join(", ")} (production exists already).`,
         )
         process.exit(1)
+      }
+      const answer = bodyName === "preview" ? await previewCostAnswer(opts.yes === true) : "agreed"
+      if (answer === "unattended") process.exit(1)
+      if (answer === "declined") {
+        info("Preview not created.")
+        return
       }
       await targetFetch(link.cloudApiUrl, "/api/v1", {
         method: "POST",

@@ -68,14 +68,37 @@ const STUDIO_SERVER_PATHS: ReadonlyArray<{ name: string; path: string }> = [
   { name: "studio-session", path: "/studio/session" },
 ]
 
-function studioServerRoutes(serviceName: (route: string) => string): RuntimeRoute[] {
-  return STUDIO_SERVER_PATHS.map(({ name, path }) => ({
+/** One route per named path, each sent to the server with the path kept. */
+function serverPathRoutes(
+  paths: ReadonlyArray<{ name: string; path: string }>,
+  serviceName: (route: string) => string,
+): RuntimeRoute[] {
+  return paths.map(({ name, path }) => ({
     name,
     serviceName: serviceName(name),
     serviceUrl: SERVER_GATEWAY,
     paths: [path],
     stripPath: false,
   }))
+}
+
+function studioServerRoutes(serviceName: (route: string) => string): RuntimeRoute[] {
+  return serverPathRoutes(STUDIO_SERVER_PATHS, serviceName)
+}
+
+/**
+ * The prefixes the server's integrations service answers: events a platform sends (checked by the
+ * platform's signature, so no API key is asked for), connection keys, and erasure (both checked by
+ * the server against the service role key). The path is kept as sent: the server routes on it.
+ */
+const INTEGRATION_PATHS: ReadonlyArray<{ name: string; path: string }> = [
+  { name: "events-v1", path: "/events/v1/" },
+  { name: "integrations-v1", path: "/integrations/v1/" },
+  { name: "erasure-v1", path: "/erasure/v1/" },
+]
+
+function integrationServerRoutes(serviceName: (route: string) => string): RuntimeRoute[] {
+  return serverPathRoutes(INTEGRATION_PATHS, serviceName)
 }
 
 /**
@@ -165,6 +188,7 @@ function runtimeRouteSpecUnified(opts: RuntimeRouteOptions): RuntimeRoute[] {
       paths: ["/sql"],
       stripPath: false,
     },
+    ...integrationServerRoutes((name) => `supatype-server-${name}`),
     ...studioServerRoutes((name) => `supatype-server-${name}`),
     // The project MCP service, its own container. `~/mcp/v1$` (the app MCP) is listed before `~/mcp$`
     // (the Studio MCP). Each is the endpoint alone (a prefix would also take /mcpanything), and the

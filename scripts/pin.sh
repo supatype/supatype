@@ -9,13 +9,15 @@
 #   bash scripts/pin.sh check [--release-only]               verify every pin, print component=commit
 #   bash scripts/pin.sh latest <component>                   the newest stable release tag
 #   bash scripts/pin.sh commit|tag|image <component>         read a pin
+#   bash scripts/pin.sh version <component>                  the release a pin names, without its v
 #   bash scripts/pin.sh engine-image [--release-only]        the engine image a control plane copies
 #
 # `set` reads the commit from the tag in the component's repository rather than from someone's
 # clipboard, refuses a tag whose Docker Hub image is missing or was built from a different commit,
 # and refuses one whose binary the CLI downloads natively is missing from the CDN. Tags: the engine
-# and the server tag images `vX.Y.Z` like their repositories; Postgres tags images `X.Y.Z` and its
-# repository `vX.Y.Z`. Either spelling is accepted.
+# and the server tag images `vX.Y.Z` like their repositories; Postgres tags its repository `vX.Y.Z`
+# and its image `<pg-major>-X.Y.Z`, or `X.Y.Z` for a release from before its images carried the
+# major. Either spelling is accepted.
 #
 # The commit check reads the image's org.opencontainers.image.revision label. The engine's images
 # carry it. The server's and Postgres's do not (their release workflows set no labels), so for those
@@ -109,9 +111,35 @@ image_ref() {
   printf '%s:%s\n' "$image" "$2"
 }
 
-# A version's spellings: the repository tags vX.Y.Z; Postgres tags its images without the v.
+# The repository tag for a version: always vX.Y.Z, whichever component it is.
 git_tag() { printf 'v%s\n' "${1#v}"; }
-image_tag() { if [[ "$1" == postgres ]]; then printf '%s\n' "${2#v}"; else git_tag "$2"; fi; }
+
+# The PostgreSQL major a postgres release was built for, as the release states it beside its
+# archives; fails for a release old enough not to carry the file.
+postgres_major() {
+  local body
+  body="$(curl -fsS "$CDN_BASE/postgres/v${1#v}/release.json" 2>/dev/null)" || return 1
+  node -e 'const r = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    if (!/^[0-9]+$/.test(String(r.pg_major ?? ""))) process.exit(1);
+    process.stdout.write(String(r.pg_major))' <<<"$body" 2>/dev/null
+}
+
+# The Docker tag a version is published under: vX.Y.Z for the engine and the server, and for postgres
+# `<pg-major>-X.Y.Z` from the product line, or plain X.Y.Z for a release from before it.
+image_tag() {
+  local component="$1" version="${2#v}" major
+  if [[ "$component" != postgres ]]; then git_tag "$version"; return 0; fi
+  if major="$(postgres_major "$version")"; then printf '%s-%s\n' "$major" "$version"
+  else printf '%s\n' "$version"; fi
+}
+
+# The release a pin names, from the Docker tag it stores: the inverse of image_tag. Only a tag whose
+# suffix is a version is read as a prefixed one, so a prerelease `17.2.13-rc.1` stays whole.
+pin_version() {
+  local component="$1" tag="${2#v}"
+  if [[ "$component" == postgres && "$tag" =~ ^[0-9]+-([0-9]+\.[0-9]+\.[0-9]+.*)$ ]]; then printf '%s\n' "${BASH_REMATCH[1]}"
+  else printf '%s\n' "$tag"; fi
+}
 
 # `<commit> <tag>` for every release tag in a component's repository. An annotated tag is listed
 # twice, once as the tag object and once peeled (`^{}`) to its commit; only the commit is wanted,
@@ -166,14 +194,16 @@ verify_cdn() {
 
 cmd_set() {
   local component="${1:?usage: pin.sh set <engine|server|postgres> <tag>}" tag="${2:?usage: pin.sh set <component> <tag>}"
-  local repo sha ref
+  local repo sha ref version image
   repo="$(repo_of "$component")"
-  sha="$(commit_of "$repo" "$(git_tag "$tag")")"
-  [[ -n "$sha" ]] || die "$OWNER/$repo has no tag $(git_tag "$tag")"
-  ref="$(image_ref "$component" "$(image_tag "$component" "$tag")")"
+  version="$(pin_version "$component" "$tag")"
+  sha="$(commit_of "$repo" "$(git_tag "$version")")"
+  [[ -n "$sha" ]] || die "$OWNER/$repo has no tag $(git_tag "$version")"
+  image="$(image_tag "$component" "$version")"
+  ref="$(image_ref "$component" "$image")"
   verify_image "$ref" "$sha"
-  verify_cdn "$component" "$tag"
-  pins set "$component" "$(image_tag "$component" "$tag")" "$sha"
+  verify_cdn "$component" "$version"
+  pins set "$component" "$image" "$sha"
   note "release/images.json now pins $component to $ref ($sha)"
   if [[ "$component" == engine ]]; then
     note "regenerate the examples with it and commit them too: pnpm generate:examples"
@@ -182,19 +212,20 @@ cmd_set() {
 
 # Verifies one pin and prints `<component>=<commit>`.
 check_one() {
-  local component="$1" release_only="$2" repo tag sha named ref
+  local component="$1" release_only="$2" repo tag sha named ref version
   repo="$(repo_of "$component")"
   tag="$(pins get "$component" tag)"
   sha="$(pins get "$component" commit)"
-  if [[ "$release_only" == 1 && "$tag" == *-* ]]; then
-    die "$component: $tag is a prerelease, and a release ships released components. Run 'bash scripts/pin.sh set $component <stable tag>'"
+  version="$(pin_version "$component" "$tag")"
+  if [[ "$release_only" == 1 && "$version" == *-* ]]; then
+    die "$component: $(git_tag "$version") is a prerelease, and a release ships released components. Run 'bash scripts/pin.sh set $component <stable tag>'"
   fi
-  named="$(commit_of "$repo" "$(git_tag "$tag")")"
-  [[ -n "$named" ]] || die "$component: $OWNER/$repo has no tag $(git_tag "$tag")"
-  [[ "$named" == "$sha" ]] || die "$component: $(git_tag "$tag") names $named, not the pinned $sha"
+  named="$(commit_of "$repo" "$(git_tag "$version")")"
+  [[ -n "$named" ]] || die "$component: $OWNER/$repo has no tag $(git_tag "$version")"
+  [[ "$named" == "$sha" ]] || die "$component: $(git_tag "$version") names $named, not the pinned $sha"
   ref="$(image_ref "$component" "$tag")"
   verify_image "$ref" "$sha"
-  verify_cdn "$component" "$tag"
+  verify_cdn "$component" "$version"
   printf '%s=%s\n' "$component" "$sha"
 }
 
@@ -203,6 +234,11 @@ cmd_check() {
   [[ "${1:-}" == "--release-only" ]] && release_only=1
   for component in "${COMPONENTS[@]}"; do check_one "$component" "$release_only"; done
   pins generate --check
+}
+
+cmd_version() {
+  local component="${1:?usage: pin.sh version <component>}"
+  pin_version "$component" "$(pins get "$component" tag)"
 }
 
 cmd_latest() {
@@ -260,6 +296,7 @@ case "${1:-}" in
   set) shift; cmd_set "$@" ;;
   check) shift; cmd_check "$@" ;;
   latest) shift; cmd_latest "$@" ;;
+  version) shift; cmd_version "$@" ;;
   engine-image) shift; cmd_engine_image "$@" ;;
-  *) sed -n '2,45p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,47p' "$0" >&2; exit 2 ;;
 esac

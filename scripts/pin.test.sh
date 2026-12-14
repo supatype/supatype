@@ -70,10 +70,14 @@ fi
 STUB
   cat >"$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
-# Succeeds for a URL listed in $STUB_CDN, fails like `curl -f` for any other.
+# Succeeds for a URL listed in $STUB_CDN, fails like `curl -f` for any other. A file beside the list,
+# named after the URL, is its body: that is how a release.json answers with its contents.
 set -euo pipefail
 url="${*: -1}"
 grep -qxF "$url" "$STUB_CDN" || { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }
+body="$STUB_CDN.body/$(printf '%s' "$url" | tr '/:' '__')"
+[[ -f "$body" ]] && cat "$body"
+exit 0
 STUB
   chmod +x "$WORK/bin/docker" "$WORK/bin/curl"
 }
@@ -87,6 +91,13 @@ publish() {
 }
 
 cdn() { printf 'https://releases.supatype.com/%s/v%s/checksums.sha256\n' "$1" "$2" >>"$STUB_CDN"; }
+
+# Publishes a body at a URL, for a response that is more than an existence check (a release.json).
+cdn_body() {
+  local url="$1" body="$2"
+  printf '%s\n' "$url" >>"$STUB_CDN"
+  printf '%s\n' "$body" >"$STUB_CDN.body/$(printf '%s' "$url" | tr '/:' '__')"
+}
 
 # A fresh repository root holding the scripts under test and pins at v1.0.0 for all three.
 new_root() {
@@ -120,7 +131,7 @@ start() {
   CASE="$1" CASE_FAILED=0
   CASE_N=$((CASE_N + 1))
   export STUB_IMAGES="$WORK/images-$CASE_N" STUB_CDN="$WORK/cdn-$CASE_N"
-  mkdir -p "$STUB_IMAGES"
+  mkdir -p "$STUB_IMAGES" "$STUB_CDN.body"
   : >"$STUB_CDN"
   new_root
   publish_all
@@ -143,10 +154,32 @@ if out="$(pin set server v1.1.0 2>&1)"; then
   ok
 else fail "exit $?: $out"; fi
 
-start "set postgres tags the image without the v and the repository with it"
+start "set postgres keeps a release tag from before images carried the major"
 if out="$(pin set postgres 1.1.0 2>&1)"; then
   [[ "$(pinned postgres tag)" == 1.1.0 ]] || fail "tag is $(pinned postgres tag)"
   [[ "$(pinned postgres commit)" == "$(sha_of postgres v1.1.0)" ]] || fail "commit is $(pinned postgres commit)"
+  ok
+else fail "exit $?: $out"; fi
+
+start "set postgres keeps a prerelease tag whole, which is not a major prefix"
+publish supatype/postgres 1.2.0-rc.1 ""
+cdn postgres 1.2.0-rc.1
+if out="$(pin set postgres 1.2.0-rc.1 2>&1)"; then
+  [[ "$(pinned postgres tag)" == 1.2.0-rc.1 ]] || fail "tag is $(pinned postgres tag)"
+  [[ "$(pin version postgres)" == 1.2.0-rc.1 ]] || fail "version is $(pin version postgres)"
+  ok
+else fail "exit $?: $out"; fi
+
+start "set postgres tags a product release with its PostgreSQL major"
+git -C "$WORK/remotes/postgres.git" tag v2.0.0
+publish supatype/postgres 17-2.0.0 ""
+cdn postgres 2.0.0
+cdn_body "https://releases.supatype.com/postgres/v2.0.0/release.json" '{"version":"2.0.0","pg_major":17}'
+if out="$(pin set postgres v2.0.0 2>&1)"; then
+  [[ "$(pinned postgres tag)" == 17-2.0.0 ]] || fail "tag is $(pinned postgres tag)"
+  [[ "$(pinned postgres commit)" == "$(sha_of postgres v2.0.0)" ]] || fail "commit is $(pinned postgres commit)"
+  [[ "$(pin version postgres)" == 2.0.0 ]] || fail "version is $(pin version postgres)"
+  [[ "$(pin image postgres)" == supatype/postgres:17-2.0.0 ]] || fail "image is $(pin image postgres)"
   ok
 else fail "exit $?: $out"; fi
 

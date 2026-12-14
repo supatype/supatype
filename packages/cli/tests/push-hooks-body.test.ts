@@ -24,7 +24,7 @@ vi.mock("../src/target-client.js", async (importOriginal) => {
   }
 })
 
-const { deployHooksToTarget, uploadHooks } = await import("../src/commands/push.js")
+const { assertPushPreflight, deployHooksToTarget, runPostApplySteps, uploadHooks } = await import("../src/commands/push.js")
 const { forgetServerCapabilities } = await import("../src/resolve-target.js")
 
 /**
@@ -56,9 +56,174 @@ describe("the hook deploy body", () => {
       vi.spyOn(console, "log").mockImplementation(() => undefined)
       const target = { mode, environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
       await deployHooksToTarget(cwd, projectConfig(), target, ast)
-      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {} }])
+      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, site_rebuild: {}, site_rebuild_target: {}, integrations: {} }])
     })
   }
+
+  it("carries each model's site rebuild and the config's target with its secret as a name, never a value", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    vi.stubEnv("SITE_GITHUB_TOKEN", "ghp_valuethatmustnotbesent")
+    const target = { mode: "self-host", environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
+    const config = projectConfig({ build: { rebuild: { target: { kind: "github", repo: "acme/site", token: "env(SITE_GITHUB_TOKEN)" } } } })
+    const siteAst = { models: [{ name: "Post", fields: {}, annotations: { db: { tableName: "posts" }, platform: { site: { rebuild: true, visibleAt: "published_at" } } } }] }
+    await deployHooksToTarget(cwd, config, target, siteAst)
+    expect(sent.bodies).toMatchObject([
+      {
+        site_rebuild: { posts: { model: "Post", sites: "all", visibleAt: "published_at" } },
+        site_rebuild_target: { kind: "github", repo: "acme/site", token: { env: "SITE_GITHUB_TOKEN" } },
+      },
+    ])
+    expect(JSON.stringify(sent.bodies)).not.toContain("ghp_valuethatmustnotbesent")
+    vi.unstubAllEnvs()
+  })
+
+  it("sends a webhook URL held in the environment as its name only, never the URL it holds", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    vi.stubEnv("SITE_BUILD_HOOK", "https://api.netlify.com/build_hooks/valuethatmustnotbesent")
+    vi.stubEnv("SITE_HOOK_SECRET", "whsec_valuethatmustnotbesent")
+    const target = { mode: "self-host", environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
+    const config = projectConfig({ build: { rebuild: { target: { kind: "webhook", url: "env(SITE_BUILD_HOOK)", secret: "env(SITE_HOOK_SECRET)" } } } })
+    await deployHooksToTarget(cwd, config, target, { models: [] })
+    expect(sent.bodies).toMatchObject([{ site_rebuild_target: { kind: "webhook", url: { env: "SITE_BUILD_HOOK" }, secret: { env: "SITE_HOOK_SECRET" } } }])
+    expect(JSON.stringify(sent.bodies)).not.toContain("valuethatmustnotbesent")
+    vi.unstubAllEnvs()
+  })
+
+  it("carries the config's timed jobs, and sends no hook for the edge function a job calls", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    mkdirSync(join(cwd, "functions", "nightly-report"), { recursive: true })
+    writeFileSync(join(cwd, "functions", "nightly-report", "index.ts"), "export default () => new Response(null, { status: 204 })\n")
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const target = { mode: "self-host", environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
+    const config = projectConfig({ schedules: { nightly: { function: "nightly-report", cron: "0 3 * * *" } } })
+    await deployHooksToTarget(cwd, config, target, { models: [] })
+    expect(sent.bodies).toMatchObject([{
+      handlers: [],
+      schedules: { nightly: { function: "nightly-report", timeout: 10000, cron: "0 3 * * *" } },
+    }])
+  })
+})
+
+describe("the hook deploy body for integrations", () => {
+  const DEFINITION = `export default {
+  name: "acme",
+  events: { signature: { style: "hmac-base64", header: "x-sig", secret: "env(ACME_SECRET)" }, id: { header: "x-id" }, topic: { header: "x-topic" } },
+}
+`
+  const synced = {
+    models: [
+      {
+        name: "Item",
+        fields: { id: { kind: "uuid", primaryKey: true }, tenant_id: { kind: "text" }, external_id: { kind: "text" }, title: { kind: "text" } },
+        options: {},
+        annotations: {
+          db: { tableName: "item", indexes: [{ name: "item_source_key", fields: ["tenant_id", "external_id"], unique: true, using: "btree" }] },
+          platform: {
+            access: {},
+            source: { integration: "acme", id: "id", columns: { id: "external_id", tenant: "tenant_id" }, save: ["items/update"], remove: [], map: { title: "title" }, refetch: { request: { method: "GET", path: "/items/{id}" }, at: "item" } },
+            erasure: { tenant: "tenant_id", personal: ["title"] },
+          },
+        },
+      },
+    ],
+  }
+
+  it("carries the compiled definitions, and the sources and erasure columns of the models, to the target", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    mkdirSync(join(cwd, "integrations", "acme"), { recursive: true })
+    writeFileSync(join(cwd, "integrations", "acme", "index.ts"), DEFINITION)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const target = { mode: "cloud", environment: "production", projectRef: "demo", apiBaseUrl: "https://api.example.test", apiPrefix: "/api/v1", token: "key", link: null } as const
+    await deployHooksToTarget(cwd, projectConfig(), target, synced)
+    expect(sent.bodies).toMatchObject([
+      {
+        integrations: { acme: { name: "acme", events: { signature: { secret: { env: ["ACME_SECRET"] } } } } },
+        sources: { item:{ model: "Item", integration: "acme" } },
+        erasure: { item:{ tenant: "tenant_id", personal: ["title"] } },
+      },
+    ])
+  })
+
+  it("sends the secrets before the hooks, as a push and a deploy both do after the schema", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    mkdirSync(join(cwd, "integrations", "acme"), { recursive: true })
+    writeFileSync(join(cwd, "integrations", "acme", "index.ts"), DEFINITION)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    vi.stubEnv("ACME_SECRET", "acmess_supersecretvalue1234")
+    const target = { mode: "cloud", environment: "production", projectRef: "demo", apiBaseUrl: "https://api.example.test", apiPrefix: "/api/v1", token: "key", link: null } as const
+    await runPostApplySteps(cwd, projectConfig(), target, { models: [] })
+    vi.unstubAllEnvs()
+    const secretsAt = sent.bodies.findIndex((body) => typeof body === "object" && body !== null && "names" in body)
+    const hooksAt = sent.bodies.findIndex((body) => typeof body === "object" && body !== null && "handlers" in body)
+    expect(sent.bodies[secretsAt]).toEqual({ secrets: { ACME_SECRET: "acmess_supersecretvalue1234" }, names: ["ACME_SECRET"] })
+    expect(secretsAt).toBeGreaterThanOrEqual(0)
+    expect(hooksAt).toBeGreaterThan(secretsAt)
+  })
+
+  it("sends nothing and says why when a definition cannot be compiled", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    mkdirSync(join(cwd, "integrations", "acme"), { recursive: true })
+    writeFileSync(join(cwd, "integrations", "acme", "index.ts"), DEFINITION.replace("env(ACME_SECRET)", "a-literal"))
+    const said: string[] = []
+    for (const stream of ["log", "warn", "error"] as const) {
+      vi.spyOn(console, stream).mockImplementation((...args: unknown[]) => void said.push(args.join(" ")))
+    }
+    const target = { mode: "cloud", environment: "production", projectRef: "demo", apiBaseUrl: "https://api.example.test", apiPrefix: "/api/v1", token: "key", link: null } as const
+    expect(await deployHooksToTarget(cwd, projectConfig(), target, { models: [] })).toBe(true)
+    expect(sent.bodies).toEqual([])
+    expect(said.join("\n")).toContain("its integrations were not deployed")
+  })
+})
+
+describe("the push preflight for timed jobs", () => {
+  const jobs = { nightly: { function: "nightly-report", cron: "0 3 * * *" } } as const
+
+  function project(withFunction: "functions" | "hooks" | "none"): string {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    if (withFunction !== "none") {
+      mkdirSync(join(cwd, withFunction, "nightly-report"), { recursive: true })
+      writeFileSync(join(cwd, withFunction, "nightly-report", "index.ts"), "export default () => new Response(null, { status: 204 })\n")
+    }
+    return cwd
+  }
+
+  function preflight(cwd: string): string[] {
+    const stopped: string[] = []
+    const fail = ((message: string, hints: string[]) => {
+      stopped.push(message, ...hints)
+      throw new Error("stopped")
+    }) as Parameters<typeof assertPushPreflight>[3]
+    try {
+      assertPushPreflight(cwd, projectConfig({ schedules: jobs }), { astVersion: 2, models: [] }, fail)
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== "stopped") throw err
+    }
+    return stopped
+  }
+
+  it("lets a job whose function is in the functions folder through", () => {
+    expect(preflight(project("functions"))).toEqual([])
+  })
+
+  it("stops a job whose function is not in the functions folder, naming where it looked", () => {
+    expect(preflight(project("none"))).toEqual([
+      "A timed job in `schedules` calls a function that does not exist.",
+      '  schedules.nightly → "nightly-report" (no functions/nightly-report/index.ts or functions/nightly-report.ts): add it, then run `supatype functions deploy nightly-report`',
+    ])
+  })
+
+  it("does not take a hook of that name for the edge function", () => {
+    expect(preflight(project("hooks"))[0]).toBe("A timed job in `schedules` calls a function that does not exist.")
+  })
 })
 
 describe("an empty hook deploy", () => {
@@ -82,7 +247,7 @@ describe("an empty hook deploy", () => {
   it("is sent from a fresh clone that never deployed, clearing the target's hooks", async () => {
     const cwd = project()
     expect(await deployHooksToTarget(cwd, projectConfig(), target, { models: [] })).toBe(false)
-    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {} }])
+    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, site_rebuild: {}, site_rebuild_target: {}, integrations: {} }])
     expect(said.join("\n")).not.toMatch(/\d+ hook\(s\)/)
   })
 

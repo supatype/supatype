@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.18.0 (released 2026-12-11). Engine v0.14.2, server v2.17.0, Postgres 17.2.21, Deno 2.9.8.
+Docs version: Supatype 0.19.0 (released 2026-12-14). Engine v0.15.0, server v2.20.0, Postgres 17.2.22, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -301,7 +301,7 @@ $ supatype push
 
 > **PORTS:** Only the gateway is published on every interface, at `SUPATYPE_KONG_PORT`, or on ports 80 and 443 once HTTPS is on. Postgres (`SUPATYPE_DB_PORT`, default 5432), the API server (`SUPATYPE_SERVER_PORT`, default 9999) and SeaweedFS (`SUPATYPE_SEAWEEDFS_PORT`, default 8333, when the stack runs one) bind `127.0.0.1`, so they are reachable from the server itself and nowhere else. To reach them from other machines, set `SUPATYPE_PUBLISH_ADDRESS=0.0.0.0` (or one interface's address) in `.env` and run `supatype self-host compose up -d`. Put a firewall in front first. `supatype init` lists these variables, commented out, in `.env`.
 
-Images come from Docker Hub, and each CLI release runs the exact images it was tested with, never `:latest`: `supatype/studio`, `supatype/storage`, `supatype/realtime`, `supatype/functions-worker` and `supatype/control-plane` at the CLI's own version, and `supatype/schema-engine`, `supatype/server` and `supatype/postgres` at the releases pinned for it. The stack also runs `postgrest/postgrest`, `kong` and SeaweedFS, and Valkey when the cache does not run inside Postgres. Upgrading the CLI moves them; `supatype update` pulls the new tags. To run another image, set its `SUPATYPE_*_IMAGE` in `.env` (for example `SUPATYPE_SERVER_IMAGE=supatype/server:v2.3.0`), or pin `versions.engine`, `versions.server` or `versions.postgres` in `supatype.config.ts`.
+Images come from Docker Hub, and each CLI release runs the exact images it was tested with, never `:latest`: `supatype/studio`, `supatype/storage`, `supatype/realtime`, `supatype/functions-worker` and `supatype/control-plane` at the CLI's own version, and `supatype/schema-engine`, `supatype/server` and `supatype/postgres` at the releases pinned for it. The stack also runs `postgrest/postgrest`, `kong` and SeaweedFS, and Valkey when the cache does not run inside Postgres. Upgrading the CLI moves them; `supatype update` pulls the new tags. To run another image, set its `SUPATYPE_*_IMAGE` in `.env` (for example `SUPATYPE_SERVER_IMAGE=supatype/server:v2.3.0`), or pin `versions.engine`, `versions.server` or `versions.postgres` in `supatype.config.ts`. A Postgres pin is the image tag, which carries its PostgreSQL major: `"17-20.0.0"`.
 
 To run on a Postgres you already have, such as RDS or Cloud SQL, set `database: { external: { url: process.env.DATABASE_URL! } }` in `supatype.config.ts`. The stack then starts no `db` service, and every service connects there. It needs Postgres 17 or later. Field-level access rules are enforced through generated views instead of the planner rewrite in `supatype/postgres`. Realtime needs `wal_level = logical`, a free replication slot, the `wal2json` plugin and a role with `REPLICATION`. `supatype db check --connection "$DATABASE_URL"` reports what a database lacks, and `--emit` prints the SQL that fixes what it can.
 
@@ -481,6 +481,7 @@ The second argument also takes these options:
 | `autoLocalize: true` | Makes copy fields localized by default. Wrap one in `NotLocalized<>` to opt out |
 | `hooks`, `validate` | Runs an edge function before or after an API write, or to check one field. They do not run for direct SQL or seeds |
 | `cache` | Says how reads of the model may be cached |
+| `site` | Rebuilds your static site when a row of the model changes: `site: { rebuild: true }`, and `visibleAt` naming the date field that makes a row appear by time. See [Rebuild when content changes](https://www.supatype.com/docs/deploying-your-frontend.html#content-rebuilds) |
 | `mcp` | Opts the model in to the [app MCP](https://www.supatype.com/docs/mcp.html#app), so the people who use your app can reach it through their agent: a `description`, the `expose`d operations, an optional `toolPrefix` and `fields`. A model with no `mcp` block has no MCP tools |
 
 An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need them. `using` picks the method: `"btree"` (the default), `"gin"`, `"gist"`, `"hnsw"` or `"brin"`. An `"hnsw"` index is for `Vector` fields only. Its `distance` is `"cosine"` (the default), `"l2"` or `"innerProduct"`. A `distance` on any other index is refused.
@@ -848,6 +849,7 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 | A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs | Answer yes in a terminal, or pass `--yes` |
 | Policies, grants, labels or row level security were changed outside Supatype | `--overwrite-drift` puts Supatype's back. To keep the hand edits, run `supatype doctor --rebaseline --accept-access-drift` |
 | A versioned model has field rules | Remove one of the two |
+| `site.rebuild` is a list of site names, or `site` has no `rebuild: true`, or `site.visibleAt` is not a date or timestamp field of the model | Use `rebuild: true` (site names arrive with multi-site) and name a date or timestamp field |
 | `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), a child whose rule checks a column not copied by `inheritFrom` from an `Immutable` one on the model, or the model keeps drafts. `labels` with drafts | Fix the named model and relation, give both models the same `read` rule, copy the column with `inheritFrom`, or use `drafts: false` |
 | `inheritFrom` names a field that is not a `RelatedTo` of the model, the parent has no relation of that name to the same model, or that relation is not `Immutable` | Name the relation that points at the parent, and add the relation to the parent as `Immutable` |
 | `Immutable` is on a `HasMany`, `HasOne`, `ManyToMany` or generated field | Put it on the column, or the `RelatedTo` that holds the link |
@@ -4337,6 +4339,672 @@ A function that never yields, such as `while (true) {}`, holds the worker's one 
 
 With the isolate variables set, each function loads on its first call and stays warm. Module-level state, globals and open connections belong to one function and are lost when its isolate is stopped or retired. Isolates share the worker's permissions and its container: leave room in the container memory limit for every function that could reach its limit at once (one that is stopped can hold about 275 MB until the memory is reused).
 
+## Integrations
+
+Source: https://www.supatype.com/docs/integrations.html
+
+An integration connects your project to an outside platform: a store, a CRM, a payments service. You describe the platform in one file. Supatype then signs your users in with the platform's own tokens, keeps the platform's API keys safe, receives its change messages, copies its records into your tables and erases them when the platform says so.
+
+Pre-1.0: APIs and config may change between releases.
+
+### What an integration is
+
+An integration is a folder named after the platform, with an `index.ts` inside, such as `integrations/acme/index.ts`. The file describes how the platform signs its requests, how its keys are obtained and renewed, and how its objects map to rows. The server and the CLI do not know any platform by name. Everything they do comes from this file.
+
+Every part is optional. Use the parts you need.
+
+| Part | What it does |
+| --- | --- |
+| [`signIn`](https://www.supatype.com/docs/integrations.html#signin) | Trades a token the platform issued for a Supatype session |
+| [`connection`](https://www.supatype.com/docs/integrations.html#connection) | Obtains, stores and renews the platform's API key for each customer |
+| [`events`](https://www.supatype.com/docs/integrations.html#events) | Receives the platform's change messages and checks their signature |
+| [`source` on a model](https://www.supatype.com/docs/integrations.html#models) | Copies the platform's records into a table and keeps them current |
+| [`erasure`](https://www.supatype.com/docs/integrations.html#erasure) | Removes a customer's data when the platform asks |
+
+A *tenant* is one customer of the platform, such as one account or one store. Most of the rest of this page is about keeping each tenant's keys, messages and rows apart.
+
+The definitions live in `./integrations`. To use another folder, set `integrations: { path: "./partners" }` in `supatype.config.ts`. A folder whose name starts with `_` or `.` is ignored.
+
+### The definition file
+
+The default export is `defineIntegration({ ... })`. These are its fields.
+
+| Field | What it holds |
+| --- | --- |
+| `name` | Required. Lower case letters, digits, `_` and `-`, starting with a letter, up to 40 characters. It must equal the folder name |
+| `tenant` | A label for the tenant, used in messages and docs. It has no effect |
+| `tenantPattern` | A regular expression a tenant must match in full. Required when any URL in `connection` uses `{tenant}` |
+| `signIn` | How a platform token is checked. See [Sign in](https://www.supatype.com/docs/integrations.html#signin) |
+| `connection` | How the platform's key is obtained and kept. See [Keys and renewal](https://www.supatype.com/docs/integrations.html#connection) |
+| `events` | How the platform's messages are signed and read. See [Incoming change messages](https://www.supatype.com/docs/integrations.html#events) |
+| `erasure` | Message topic to what happens to the data. See [Privacy erasure](https://www.supatype.com/docs/integrations.html#erasure) |
+
+A tenant becomes part of a URL the server calls, so `tenantPattern` keeps a tenant from pointing the server at another host. The pattern uses RE2 syntax, with no look-around and no back-references.
+
+#### Secrets
+
+A secret never goes in the file. Write `env("NAME")` and set `NAME` in the environment. The server reads it from `SUPATYPE_INTEGRATION_NAME`, so a definition cannot make the server read its own secrets such as the JWT secret. A name is capitals, digits and `_`.
+
+Where the value lives depends on where the project runs.
+
+- Self-host: put `NAME` in `.env`. The generated compose file passes it on as `SUPATYPE_INTEGRATION_NAME`.
+- Local dev: `supatype dev` reads the same `.env` and sets the prefixed variable on the server.
+- Cloud: `supatype push` sends the values from your shell or `.env`. A name you do not have locally keeps the value already stored. A stored name no definition uses is deleted.
+
+A name with no value gives a warning on push, and the server answers `503 secret_missing` on the part that needs it.
+
+To rotate a secret, give a pair, current first and previous second. Both are accepted while you roll the change out.
+
+`integrations/acme/index.ts`:
+
+```ts
+import { defineIntegration, env } from "@supatype/cli"
+
+export default defineIntegration({
+  name: "acme",
+  events: {
+    signature: {
+      style: "hmac-base64",
+      header: "X-Acme-Signature",
+      secret: [env("ACME_CLIENT_SECRET"), env("ACME_CLIENT_SECRET_PREVIOUS")],
+    },
+    id: { header: "X-Acme-Delivery" },
+    topic: { header: "X-Acme-Topic" },
+  },
+})
+```
+
+#### Templates and paths
+
+URLs and form values may hold these placeholders. Any other name in braces is refused on push.
+
+| Placeholder | Value |
+| --- | --- |
+| `{tenant}` | The tenant |
+| `{subjectToken}` | The token the user signed in with |
+| `{key}` | The current access key |
+| `{renewalKey}` | The stored renewal key |
+| `{id}`, `{cursor}`, `{since}` | Used by the requests in a model's `source` |
+
+A *path* reads a value out of a token or a JSON answer. It is dotted, and a number picks an item from an array, as in `data.items.0.id`. A path may end in a filter: `|host` keeps the host of a URL, `|lower` lower-cases the value, and `|tail` keeps the part after the last `/`. If a value ends in `/`, `|tail` finds nothing and no value is saved.
+
+Durations are a whole number and a unit: `"30s"`, `"5m"`, `"24h"` or `"7d"`.
+
+### Sign in by token exchange
+
+Some platforms run your app inside their own interface and hand it a short-lived signed token. `signIn` says how to check that token. A valid token becomes a normal Supatype session, so your access rules apply to the user as to anyone else.
+
+`integrations/acme/index.ts`:
+
+```ts
+import { defineIntegration, env } from "@supatype/cli"
+
+export default defineIntegration({
+  name: "acme",
+  tenant: "account",
+  tenantPattern: "[a-z0-9-]+\\.acme\\.example",
+  signIn: {
+    verify: { alg: "HS256", secret: env("ACME_CLIENT_SECRET") },
+    issuer: "https://*.acme.example/admin",
+    audience: env("ACME_CLIENT_ID"),
+    tenant: "dest|host",
+    subject: ["dest|host", "sub"],
+    claims: { "app_metadata.account": "dest|host" },
+    leeway: "30s",
+    sessionLifetime: "24h",
+  },
+})
+```
+
+| Field | What it does |
+| --- | --- |
+| `verify` | `{ alg: "HS256", secret }` checks a shared secret. `{ alg: "RS256" \| "ES256", jwksUrl }` checks against the platform's published keys |
+| `issuer` | A pattern for the token's `iss`. `*` matches one DNS label |
+| `audience` | The value `aud` must hold. A literal, or `env("NAME")` |
+| `tenant` | A path to the tenant in the token. It must match `tenantPattern` |
+| `subject` | A path, or a list of paths joined with `/`, that names the user. Put the tenant first so the same user id in two tenants is two users |
+| `claims` | Token values to copy into the user's app metadata, as `"app_metadata.name": path`. Only app metadata can be set from a token |
+| `leeway` | Clock difference allowed on `exp` and `nbf`. Default `30s` |
+| `sessionLifetime` | How long a session made this way lasts. Default `24h`. Refreshing does not extend it, and the user exchanges a fresh token after it ends |
+
+Your app sends the token to the token endpoint with the anon key. `subject_token_type` is optional and, when present, must be the JWT type.
+
+`app/sign-in.ts`:
+
+```ts
+async function signInWithToken(apiUrl: string, anonKey: string, token: string): Promise<unknown> {
+  const res = await fetch(`${apiUrl}/auth/v1/token?grant_type=token_exchange`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: anonKey },
+    body: JSON.stringify({ integration: "acme", subject_token: token }),
+  })
+  if (!res.ok) throw new Error(`Token exchange refused (${res.status})`)
+  return res.json()
+}
+```
+
+The answer is the usual session: `access_token`, `refresh_token` and the user. The server checks the signature, `iss`, `aud`, `exp` and `nbf`, reads the tenant and subject, and finds or creates the user. The user's identity is the integration name and the joined subject, and the `claims` are written to app metadata on every sign-in. A token that fails any check gets a `400` with no reason, because the reason would help someone forging one. A sign-in counts as a monthly active user like any other.
+
+#### The session lookup
+
+A token often names the tenant one way, and the platform's own data names it another. A token may say `acme-store.acme.example` while every record carries the account number `123`. The session lookup, `connection.session`, closes that gap. After a sign-in, once the tenant has a stored key, the server makes one request with that key and copies fields from the answer into the user's app metadata.
+
+`integrations/acme/index.ts`:
+
+```ts
+import { defineIntegration, env } from "@supatype/cli"
+
+export default defineIntegration({
+  name: "acme",
+  tenantPattern: "[a-z0-9-]+\\.acme\\.example",
+  connection: {
+    obtain: "static",
+    key: env("ACME_API_KEY"),
+    baseUrl: "https://{tenant}/api",
+    session: {
+      request: { method: "GET", path: "/account" },
+      claims: { "app_metadata.account_id": "account.id|tail" },
+    },
+  },
+})
+```
+
+`request.path` is under `baseUrl` and may use `{tenant}`. The method is `GET` or `POST`, and `POST` may carry a `body`. The lookup runs when the user or the connection lacks one of the named values, so later sign-ins reuse what is stored. If the lookup fails, the sign-in still works without the values and the next sign-in tries again. A rule that needs the value then matches nothing, so access fails closed.
+
+The values are also saved on the connection. A model can stamp them on its rows, and a function can reach a tenant by them. Both are covered below.
+
+### Keys and renewal
+
+`connection` says how Supatype gets the platform's API key for a tenant and keeps it working. Your code never stores a key. It asks the server for one when it needs it, as shown in [Calling the outside service](https://www.supatype.com/docs/integrations.html#calling).
+
+`integrations/acme/index.ts`:
+
+```ts
+import { defineIntegration, env } from "@supatype/cli"
+
+export default defineIntegration({
+  name: "acme",
+  tenantPattern: "[a-z0-9-]+\\.acme\\.example",
+  connection: {
+    obtain: "token-exchange",
+    keyUrl: "https://{tenant}/admin/oauth/access_token",
+    exchange: {
+      form: {
+        grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+        client_id: env("ACME_CLIENT_ID"),
+        client_secret: env("ACME_CLIENT_SECRET"),
+        subject_token: "{subjectToken}",
+      },
+    },
+    renew: {
+      form: {
+        grant_type: "refresh_token",
+        client_id: env("ACME_CLIENT_ID"),
+        client_secret: env("ACME_CLIENT_SECRET"),
+        refresh_token: "{renewalKey}",
+      },
+      before: "5m",
+      keepAlive: "60d",
+      finalStatus: [401],
+    },
+    baseUrl: "https://{tenant}/admin/api/v1",
+    apply: { header: "X-Acme-Token", format: "{key}" },
+    budget: { style: "headers", remaining: "X-Acme-Calls-Left" },
+  },
+})
+```
+
+| Field | What it does |
+| --- | --- |
+| `obtain` | How the first key arrives. `"token-exchange"` trades the user's sign-in token for a key at the first sign-in from a tenant. `"oauth-code"` takes a key from an OAuth code flow. `"static"` uses one key you supply |
+| `keyUrl` | Where the exchange or renewal is posted. May use `{tenant}` |
+| `exchange` | The form posted to `keyUrl` to get a key. Values may be templates or `env("NAME")` |
+| `renew` | The form posted to renew a key. See below |
+| `swap` | A form for a one-off swap of the key, which runs under the same lock as a renewal. `{key}` is the current key |
+| `response` | Where the answer holds each value, as paths: `key`, `expiresIn`, `renewal`, `renewalExpiresIn` and `scopes`. The defaults are `access_token`, `expires_in`, `refresh_token`, `refresh_token_expires_in` and `scope` |
+| `key` | For `"static"` only: `env("NAME")`. Any other `obtain` is refused if it sets one |
+| `baseUrl` | Required. The platform's API address. May use `{tenant}` |
+| `apply` | How the key goes on a request. Default `{ header: "Authorization", format: "Bearer {key}" }` |
+| `budget` | How the server learns how many calls are left, so it can pace them. `{ style: "body", path }` reads a number from the answer, `{ style: "headers", remaining, reset? }` reads headers, and `{ style: "back-off" }` waits after a refusal |
+| `session` | The lookup after sign-in, described above |
+
+#### Renewal
+
+The server renews a key for you. `before` is how long before it ends a key is renewed. A key within its last 60 seconds is also renewed when your code asks for it, so a caller never gets one that is about to end. `keepAlive` renews a connection nobody has used for that long, which matters when the renewal key itself expires. `finalStatus` lists the statuses a renewal can answer that mean the connection is over, such as a `401` after the customer removed your app. The server then stops retrying and marks the connection as needing a new sign-in.
+
+A renewal runs under a lock on the connection, so two requests at once cannot spend the same renewal key twice. If a swap was started and never finished, the server cannot know whether the old key still works. It never sends the swap again. It marks the connection as needing a new sign-in, and the next sign-in obtains a fresh pair.
+
+#### How keys are held
+
+Stored keys are encrypted at rest with the project's database encryption key. Each value is sealed with AES-GCM using a key derived for that row, and it records the id of the key that sealed it. Older keys stay in the decryption list, so a key can be rotated without losing anything.
+
+Without an encryption key the rest of the integration still works, and incoming messages are still stored. Anything that has to store or read a key answers `503 encryption_key_missing`.
+
+> **LOST KEY:** A lost encryption key locks out every stored connection key, and every password and MFA secret sealed with it. Nothing can recover them. Back the key up before you switch encryption on.
+
+On a self-hosted project, `supatype dev` or `supatype self-host compose up` generates the key into `.env` as `DB_ENCRYPTION_KEY` and never prints it. Encryption stays off until you prove you hold a backup:
+
+```sh
+$ supatype keys encryption
+$ supatype keys encryption --enable
+```
+
+With no flag the command shows the key id and whether encryption is on. With `--enable` it asks you to type the whole key from your backup, with hidden input, and compares it in memory with the key in `.env`. A wrong key changes nothing. Pass `--key-stdin` to read the key from standard input, which is the only way when there is no terminal.
+
+### Incoming change messages
+
+Platforms tell you about changes by posting a message to a URL you register. Register `POST https://<your project>/events/v1/acme`, with your integration's name at the end.
+
+The endpoint needs no API key. The signature is the only credential. The server checks it, drops a message it has already seen, stores the rest and answers at once with `{ "received": true, "duplicate": false }`. The mapping into your tables happens afterwards, so a slow table never makes the platform time out and retry.
+
+`integrations/acme/index.ts`:
+
+```ts
+import { defineIntegration, env } from "@supatype/cli"
+
+export default defineIntegration({
+  name: "acme",
+  events: {
+    signature: {
+      style: "timestamp-hmac-hex",
+      header: "X-Acme-Signature",
+      secret: env("ACME_WEBHOOK_SECRET"),
+      tolerance: "5m",
+    },
+    id: { header: "X-Acme-Delivery" },
+    topic: { body: "event.type" },
+    tenant: { header: "X-Acme-Account" },
+    keepHeaders: ["X-Acme-Api-Version"],
+    maxBytes: 1048576,
+    handlers: { "invoice/paid": "on-invoice-paid" },
+  },
+})
+```
+
+| Field | What it does |
+| --- | --- |
+| `signature` | How the message is signed. See below |
+| `id` | Where the delivery's unique id sits, as `{ header }` or `{ body }`. A repeat of an id is dropped |
+| `topic` | Where the kind of event sits, such as `products/update`. Also a header or a body path |
+| `tenant` | Where the tenant sits. Must match `tenantPattern` when one is set. See [An unsigned tenant](https://www.supatype.com/docs/integrations.html#unsigned) |
+| `keepHeaders` | Extra headers to store with the event |
+| `maxBytes` | The largest body accepted. Default 5 MiB, ceiling 20 MiB. A larger one gets `413 too_large` |
+| `handlers` | Topic to the name of a hook function that runs for it |
+
+#### Signing
+
+The check is over the exact bytes of the body, so nothing is re-encoded first. Every secret you list is tried, which is what makes a rotation safe. A message with a bad or missing signature gets `401 invalid_signature` and nothing is stored.
+
+| Style | What the header must hold |
+| --- | --- |
+| `hmac-base64` | The base64 of HMAC-SHA256 of the body |
+| `hmac-hex` | The hex of HMAC-SHA256 of the body, after `prefix` if you set one, such as `sha256=` |
+| `timestamp-hmac-hex` | `t=<unix seconds>,v1=<hex>`. The signature covers `<t>.<body>`, and `t` must be within `tolerance` of now, either way. Default `5m`. The header may hold several `v1` values |
+
+Other errors: `400` for a missing id, topic or tenant or a tenant that does not match the pattern, `404 unknown_integration` for an integration with no `events`, `415` for a body that is not JSON, and `503` when the secret is missing or the service is not ready. The platform will retry on a `503`.
+
+#### An unsigned tenant
+
+Some platforms send the tenant in a header the signature does not cover, so anyone who knows your endpoint could name any tenant. Set `unsigned: true` on `tenant` to accept this knowingly. The server then holds the message to three rules.
+
+- Only a definition that sets the flag may read a tenant this way.
+- The tenant must already have a stored connection. Otherwise the answer is `400 unknown_tenant` and nothing is stored.
+- The server fetches the record again from the platform, through that tenant's connection, before it saves anything. The message supplies only the id and the topic. What is saved is what the platform returned.
+
+A connection that needs a new sign-in still counts as connected here. The refetch then fails without a working key, so the event waits and retries, and nothing unchecked is written. Erasure and removal topics are refused for an unsigned tenant and recorded as failed, because a deleted record leaves nothing to fetch and nothing to check against. A rule can avoid this by reading the tenant from the signed body, as [described under privacy erasure](https://www.supatype.com/docs/integrations.html#erasure-body).
+
+`integrations/acme/index.ts`:
+
+```ts
+import { defineIntegration, env } from "@supatype/cli"
+
+export default defineIntegration({
+  name: "acme",
+  events: {
+    signature: { style: "hmac-base64", header: "X-Acme-Signature", secret: env("ACME_CLIENT_SECRET") },
+    id: { header: "X-Acme-Delivery" },
+    topic: { header: "X-Acme-Topic" },
+    tenant: { header: "X-Acme-Account", unsigned: true },
+  },
+})
+```
+
+#### Storage and replay
+
+A handled event is kept for 7 days. A failed one is kept for 30 days so it can be replayed. Self-host can change both with `SUPATYPE_INTEGRATIONS_EVENT_RETENTION` and `SUPATYPE_INTEGRATIONS_FAILED_EVENT_RETENTION`, which take a duration such as `168h`. To run events again, post to `/integrations/v1/events/replay` with the service role key. Send `{ "ids": [12, 13] }`, or `{ "integration": "acme", "state": "dead" }` for every failed event of one integration.
+
+### Synced models
+
+A model with a `source` is fed from the platform. Supatype writes its rows from messages and listings, so your app reads them like any other table and your access rules apply.
+
+`schema/acme-order.ts`:
+
+```ts
+import type { BigInt, DateTime, Model, Optional, Role, UUID } from "@supatype/types"
+
+export type acme_order = Model<{
+  id: UUID
+  account: string
+  account_id: Optional<BigInt>
+  legacy_id: BigInt
+  number: string
+  total: Optional<string>
+  source_updated_at: DateTime
+}, {
+  tableName: "acme_orders"
+  access: {
+    read: Role<"service_role">
+    create: Role<"service_role">
+    update: Role<"service_role">
+    delete: Role<"service_role">
+  }
+  indexes: [{ name: "acme_orders_source_key"; fields: ["account", "legacy_id"]; unique: true }]
+  erasure: { tenant: "account"; personal: [] }
+  source: {
+    integration: "acme"
+    id: "id"
+    version: "updated_at"
+    columns: { id: "legacy_id"; tenant: "account"; version: "source_updated_at"; fromSession: { account_id: "account_id" } }
+    save: ["orders/create", "orders/update"]
+    remove: ["orders/delete"]
+    map: { legacy_id: "id"; number: "number"; total: "total_price" }
+    refetch: {
+      request: { method: "GET"; path: "/orders/{id}.json" }
+      at: "order"
+      shape: {
+        id: "id"
+        version: "updated_at"
+        map: { legacy_id: "id"; number: "number"; total: "total_price" }
+      }
+    }
+    firstCopy: {
+      request: { method: "GET"; path: "/orders.json" }
+      items: "orders"
+      page: { style: "link-header" }
+      shape: {
+        id: "id"
+        version: "updated_at"
+        map: { legacy_id: "id"; number: "number"; total: "total_price" }
+      }
+    }
+  }
+}>
+```
+
+| Setting | What it does |
+| --- | --- |
+| `integration` | The name of the integration that feeds the model |
+| `root` | Where the object sits in the event body. Default the whole body |
+| `id` | A path to the object's id |
+| `version` | A path to the object's version, such as its update time. A bare path, or `{ path }`, `{ envelope }` or `{ header }` |
+| `columns` | Which columns hold the id, the tenant and the version, and what `fromSession` fills |
+| `save` | Topics that create or update a row |
+| `remove` | Topics that delete a row |
+| `map` | Column to path in the object |
+| `keep` | A `json` column that holds the whole object |
+| `children` | Rows inside the object that go in another table, such as an order's line items. Each names its `path`, `table`, `parentColumn`, `id`, `columns` and `map` |
+| `refetch` | How to fetch one row by id. Required. See below |
+| `firstCopy` | A listing that fills the table the first time |
+| `changes` | A listing of what changed since the last run, as `"updated-since"` with a `cursor` or `"event-list"` with a `windowSeconds` |
+| `transform` | The name of a hook function that turns an object into rows |
+
+A write is skipped when the stored row has a newer version, so an old message that arrives late never undoes a newer one. The version column must be a datetime or a whole number column.
+
+A listing is a request, the path to its items and how it pages: `{ style: "graphql-cursor", pageInfo, variable }`, `{ style: "id-cursor", param }` or `{ style: "link-header" }`. A request may carry a `graphql` query and `variables`. Its `shape` is a second field map for the platform's list answers, which often spell things differently from its messages. The `shape.map` must fill exactly the same columns as `map`, and push refuses a difference.
+
+A listing answer often carries a row's children too, such as an order with its lines. A shape's `children` says where. It is keyed by a child's `table`, which must be one of the source's `children`. A child needs a `path` to its rows in the answer, and may give its own `id` and `map` where the answer spells them differently. A `map` may only name columns the child's own `map` already fills. A path takes the same `|host`, `|lower` and `|tail` suffixes as any other, and `|tail` keeps the part after the last `/`, which turns `gid://example/Line/42` into `42`.
+
+`schema/orders.ts`:
+
+```ts
+refetch: {
+  request: { method: "GET"; path: "/orders/{id}.json" }
+  at: "order"
+  shape: {
+    id: "id"
+    map: { legacy_id: "id"; number: "number"; total: "total_price" }
+    children: {
+      acme_order_lines: { path: "lines.nodes"; id: "id|tail"; map: { legacy_id: "id|tail"; qty: "quantity" } }
+    }
+  }
+}
+```
+
+#### The tenant stamp
+
+Every row is stamped with its tenant in the column named by `columns.tenant`. The value is the one the platform uses, so filters you already write keep working. The row is saved against a unique index on the tenant and id columns. You declare that index yourself, as in the example, and push refuses the model without it. The tenant column must not be listed as personal data, because blanking it would leave a row no erase could find again.
+
+#### Values from the session lookup
+
+The values [the session lookup](https://www.supatype.com/docs/integrations.html#session) finds are saved on the connection. `fromSession` maps a column to one of those values by name, without the `app_metadata.` prefix. Every row written for that tenant then gets the column, beside the tenant stamp. In the example, `account_id` is filled from the `account_id` value the lookup produced.
+
+A row whose connection has no such value yet is written with the column empty. `fromSession` works on `columns` of a `source` and of each child. Push refuses a column the model does not have and a name the session lookup does not produce.
+
+#### The first copy
+
+A table starts empty. When a tenant's connection is first stored, the server runs `firstCopy` for each model that declares one, page by page, and fills the table. After that, messages keep it current. If you declare `changes`, a nightly run picks up anything a message missed.
+
+A `static` connection has no sign-in to start the copy. Post `{ "integration": "acme", "tenant": "..." }` to `/integrations/v1/first-copy` with the service role key to start it.
+
+#### The weekly sweep
+
+A message can be lost, so once a week the server lists every record again and compares. A row that the listing did not show is not deleted on that evidence. The server asks the platform for it by id first, and deletes the row only when the platform says it is gone. A sweep whose listing comes back empty deletes nothing, because an empty answer is more likely a fault than an empty account. Events still remove rows one at a time.
+
+#### The refetch rule
+
+The sweep needs a way to ask for one row, so every synced model must declare `refetch`. Push refuses a model without it. A model fed from an [unsigned tenant](https://www.supatype.com/docs/integrations.html#unsigned) needs it for a second reason: it is also how every row is fetched before it is saved. The error says which of the two applies.
+
+### Privacy erasure
+
+Platforms often require you to delete a customer's data on request, and everything for a tenant when it leaves. Two places describe this. The definition maps a message topic to an operation. Each model says which of its columns hold personal data.
+
+`integrations/acme/index.ts`:
+
+```ts
+import { defineIntegration } from "@supatype/cli"
+
+export default defineIntegration({
+  name: "acme",
+  erasure: {
+    "customers/redact": { eraseSubject: "customer.id" },
+    "account/redact": { eraseTenant: true },
+    "app/uninstalled": { removeConnection: true },
+  },
+})
+```
+
+| Operation | What it does |
+| --- | --- |
+| `eraseSubject: path` | Reads the subject from the message at `path` and sets that subject's personal columns to null in every model that names a `subject` column |
+| `eraseTenant: true` | Deletes every row of the tenant in every model that names a `tenant` column, children first, along with the tenant's stored events and connection |
+| `removeConnection: true` | Marks the connection removed and clears its stored keys. The data stays until the tenant is erased |
+
+A rule is exactly one of the three, plus the optional settings below. The model side is its `erasure` setting, and every name in it must be a column.
+
+`schema/acme-customer.ts`:
+
+```ts
+import type { BigInt, Model, Optional, Role, UUID } from "@supatype/types"
+
+export type acme_customer = Model<{
+  id: UUID
+  account: string
+  legacy_id: BigInt
+  email: Optional<string>
+  phone: Optional<string>
+}, {
+  tableName: "acme_customers"
+  access: { read: Role<"service_role"> }
+  erasure: { tenant: "account"; subject: "legacy_id"; personal: ["email", "phone"] }
+}>
+```
+
+Push warns about a synced model's columns that are not listed in `personal`, because an erase leaves those as they are. If `subject` is set and the model keeps a copy of the whole object with `keep`, that column must be listed too, because it holds the personal data as well. Push refuses it otherwise.
+
+#### Reading the tenant from the signed body
+
+Some platforms sign only the body and send the tenant in a header, while their privacy messages also carry the tenant inside the body. A rule can read the tenant from there. The topic header is not signed either, so a rule can also say which parts the body must and must not have, which stops a body sent under one topic being taken for a wider one.
+
+| Setting on a rule | What it does |
+| --- | --- |
+| `tenant: { body: path }` | Reads the tenant from `path` in the signed body. When the integration's tenant comes from an [unsigned header](https://www.supatype.com/docs/integrations.html#unsigned), the header must equal this value, or the message is refused and recorded as failed. A rule without it is refused for an unsigned tenant, as before |
+| `requires: path[]` | The body must have every one of these paths, or the message is refused and recorded as failed |
+| `forbids: path[]` | The body must have none of these paths, or the message is refused and recorded as failed |
+| `eraseSubjectFallback: path` | Only on `eraseSubject`. Used when the subject path is missing from the body: rows are erased where the model's `subjectFallback` column equals the value at this path |
+
+`integrations/acme/index.ts`:
+
+```ts
+import { defineIntegration, env } from "@supatype/cli"
+
+export default defineIntegration({
+  name: "acme",
+  events: {
+    signature: { style: "hmac-base64", header: "X-Acme-Hmac", secret: env("ACME_SECRET") },
+    id: { header: "X-Acme-Event-Id" },
+    topic: { header: "X-Acme-Topic" },
+    tenant: { header: "X-Acme-Account", unsigned: true },
+  },
+  erasure: {
+    "customers/redact": {
+      eraseSubject: "customer.id",
+      eraseSubjectFallback: "customer.email",
+      tenant: { body: "account" },
+      requires: ["customer"],
+    },
+    "account/redact": { eraseTenant: true, tenant: { body: "account" }, forbids: ["customer"] },
+  },
+})
+```
+
+The model names the column a fallback erase matches. A model with no `subjectFallback` is left alone by a fallback erase.
+
+`schema/acme-contact.ts`:
+
+```ts
+import type { BigInt, Model, Optional, Role, UUID } from "@supatype/types"
+
+export type acme_contact = Model<{
+  id: UUID
+  account: string
+  legacy_id: BigInt
+  email: Optional<string>
+}, {
+  tableName: "acme_contacts"
+  access: { read: Role<"service_role"> }
+  erasure: { tenant: "account"; subject: "legacy_id"; subjectFallback: "email"; personal: ["email"] }
+}>
+```
+
+The same code is available directly, for a request that does not come from the platform. Both routes need the service role key and both are safe to repeat.
+
+| Route | Body |
+| --- | --- |
+| `POST /erasure/v1/subject` | `{ "tenant": "...", "subject": "..." }`. Runs in one transaction |
+| `POST /erasure/v1/tenant` | `{ "tenant": "...", "integration": "acme" }`. With `integration` it also deletes the tenant's events and connection |
+
+A request without the service role key gets `401 service_role_required`.
+
+### Calling the outside service
+
+To call the platform from your own code, ask the server for the tenant's key. `integrationFetch` does this for you. It is in `@supatype/client/integrations` and is meant for code that runs with the service role, such as a hook or a function you listed in `functions.serviceRole`. The key is never in an error message and is returned nowhere except in the request header.
+
+`functions/sync-orders/index.ts`:
+
+```ts
+import { integrationFetch, type IntegrationContext } from "@supatype/client/integrations"
+
+export default async function handler(req: Request, ctx: IntegrationContext): Promise<Response> {
+  const { account } = (await req.json()) as { account: string }
+  const res = await integrationFetch(ctx, "acme", account, "/orders.json?limit=10", { method: "GET" })
+  if (!res.ok) return Response.json({ message: "The platform refused the call" }, { status: 502 })
+  return Response.json(await res.json())
+}
+```
+
+The parameters are the context (`url` and `serviceRoleKey`), the integration name, the tenant, a path and a `fetch` init. The path is relative to the connection's `baseUrl`. A path that names another host is refused with `INTEGRATION_PATH`, because it would carry the key there. The connection's key header replaces any header of the same name in your init.
+
+The function does the following for you.
+
+- It keeps the key in memory only, and stops using it a minute before it ends. Many callers waiting at once cause one request for a key.
+- It holds a call back while the tenant's call budget is spent, for at most 60 seconds. A `429` with `Retry-After` holds that tenant's next calls for that long.
+- On a `401` it gets a fresh key and sends the request once more. A request whose body is a stream is not sent twice.
+
+Anything else the platform answers, with any status, comes back to you as it is. A failure to get a key or send the call throws an `IntegrationError`. Its `code` names the reason as `INTEGRATION_` and the server's code in capitals, such as `INTEGRATION_NO_CONNECTION`, and its `status` is the hand-out's status.
+
+| Hand-out answer | Meaning |
+| --- | --- |
+| `401 service_role_required` | The context has no service role key, or it is wrong. Without one the function throws `INTEGRATION_SERVICE_ROLE_MISSING` before it asks |
+| `404 no_connection` | The tenant has no connection |
+| `409 needs_reauth` | The key cannot be renewed. The tenant must sign in again |
+| `410 removed` | The connection was removed |
+| `503 encryption_key_missing`, `secret_missing`, `renewal_failed` | The project is not set up to hold or renew the key, or the renewal failed |
+
+#### Reaching a tenant by its session values
+
+Sometimes you know a tenant only by a value, such as an account number from your own data. `integrationFetchMatching` takes those values in place of the tenant. The server finds the one active connection that holds them and answers with its tenant, and the key is cached under that tenant.
+
+`functions/refresh-account/index.ts`:
+
+```ts
+import { integrationFetchMatching, type IntegrationContext } from "@supatype/client/integrations"
+
+export default async function handler(req: Request, ctx: IntegrationContext): Promise<Response> {
+  const { accountId } = (await req.json()) as { accountId: string }
+  const res = await integrationFetchMatching(ctx, "acme", { account_id: accountId }, "/account")
+  return Response.json(await res.json(), { status: res.status })
+}
+```
+
+The names in the match are the session values from [the session lookup](https://www.supatype.com/docs/integrations.html#session), as `{ account_id: "123" }`. No connection holds them gives `404 no_connection`, and more than one gives `409 ambiguous_match`. The match is remembered after the first answer, so the next call skips the lookup, and a later `404` forgets it. Everything else works as in `integrationFetch`, including the one resend on a `401`.
+
+### What push refuses
+
+Push reads every definition and checks it against your schema before anything is applied. Each refusal names the integration or the model and what to change. A definition that does not compile stops the push too.
+
+A definition is refused when:
+
+- It will not load, or its `name` is not the folder name.
+- It holds a setting that is not known. Nothing unreadable is skipped.
+- A secret is a literal and not `env("NAME")`, or a name is not capitals, digits and `_`.
+- A template holds a placeholder outside the list above.
+- A URL uses `{tenant}` and there is no `tenantPattern`, or the pattern needs look-around or a back-reference.
+- A session claim, or a sign-in claim, is not named `app_metadata.<name>`.
+- The integration reads an [unsigned tenant](https://www.supatype.com/docs/integrations.html#unsigned) and a rule in `erasure` has no `tenant.body`.
+- A key is set on a connection that is not `static`, or a rule in `erasure` is not exactly one operation, or its `tenant` is not `{ body: path }`, or an `eraseSubjectFallback` is on a rule that is not `eraseSubject`.
+- A duration is not a whole number and `s`, `m`, `h` or `d`, or `maxBytes` is not from 1 to 20 MiB.
+
+A synced model is refused when:
+
+- `source.integration` names an integration no definition declares.
+- A column named in `columns`, `keep`, `map` or `erasure` is not a column of the model.
+- The version column is not a datetime or a whole number, or the keep column is not `json`.
+- There is no unique index on the tenant and id columns.
+- There is no `refetch`.
+- A `shape.map` does not cover the same columns as `map`.
+- A `shape.children` entry names a table that is not one of `children`, has no `path`, or maps a column the child's own `map` does not fill.
+- A `fromSession` names a missing column, or a value the integration's session lookup does not produce.
+- `erasure.subjectFallback` names a column the model does not have.
+- `erasure.subject` is set and the keep column is not in `erasure.personal`, or the tenant column is.
+
+Push also warns, without failing, about every column of a synced model that `erasure.personal` does not list, and about an integration secret that has no value on a stack this machine runs.
+
+### Self-hosting
+
+Calls to a platform from the server go through an address guard. It refuses private, loopback and link-local addresses, so a tenant cannot make the server reach into your network. If the platform runs on your own network, a self-hosted project can turn the guard off. Add this to `.env` and pass it to the server service:
+
+`.env`:
+
+```ini
+SUPATYPE_INTEGRATIONS_ALLOW_PRIVATE_ADDRESSES=true
+```
+
+It is off by default and applies to every integration. Cloud has no such setting.
+
+### A full example
+
+The [`integrations/shopify`](https://github.com/supatype/supatype/tree/main/integrations/shopify) folder in the repository is a complete definition for a real platform. It has sign-in, a connection with a session lookup, signed messages with an unsigned tenant, erasure, and nine synced models with children, first copies and refetch rules. Copy it into `integrations/` and read its README for what each part does and what it leaves out.
+
 ## Seeding
 
 Source: https://www.supatype.com/docs/seeding.html
@@ -4653,7 +5321,9 @@ Signing in is not enough on its own. Every person also needs a [Studio role](htt
 
 ### Finding your way
 
-The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site and Realtime; and Plugins. Settings is pinned at the bottom.
+The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site, Realtime and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.
+
+The Scheduled Jobs page lists each timed job declared under `schedules` in `supatype.config.ts`: the edge function it calls, its schedule in plain words, when it runs next, and how it last went since the server started (ok, rejected, unavailable, error or skipped, with the time and how long it took). **Run now** makes one call the way the timer does and shows the answer. The last result is held in memory, so it starts empty when the server restarts, and there is no stored history yet. When the server runs more than one copy, the timer's results are held by the copy that keeps the clock, and the page says so when it is talking to another.
 
 Some entries depend on who you are or where Studio runs. Authentication is hidden from editors and viewers. Realtime is hidden when the server does not offer the Realtime inspector. Static site appears only when the host (Supatype Cloud or a self-host deployment that provides it) describes a site, and its Deployments page needs a host that can list deployments.
 
@@ -6018,6 +6688,69 @@ Publish the output however you deploy it, and add the address it is served from 
 
 > **IF THE KEY IS MISSING:** The `npx supatype build` step fails and the job stops there. A variable that does not exist reaches the step as an empty string, which counts as not set.
 
+### Rebuild when content changes
+
+A static site shows the content it was built with. To rebuild it when your data changes, say which models matter and where the build runs. Supatype watches committed changes, waits for edits to settle, and asks your build to start. It never builds your site itself: it calls your CI, and your CI runs `supatype deploy`.
+
+Mark each model whose rows appear on the site with `site`:
+
+`schema/index.ts`:
+
+```ts
+export type Post = Model<{
+  id: UUID
+  title: string
+  published_at: Optional<DateTime>
+}, {
+  access: { read: Public }
+  site: { rebuild: true; visibleAt: "published_at" }
+}>
+```
+
+`rebuild: true` rebuilds the site when a row is inserted, updated or deleted, by the API or by SQL. A draft saved on a versioned model does not count; publishing it does. `visibleAt` is optional. It names a date or timestamp field. Supatype reads the next future value and rebuilds at that moment, so a post set to appear at noon is on the site at noon with no edit to trigger it. A list of site names, such as `rebuild: ["blog"]`, is part of the type for projects with several sites; until then `supatype push` refuses it.
+
+Then say where the build runs, in the `build` section of `supatype.config.ts`:
+
+`supatype.config.ts`:
+
+```ts
+build: {
+  rebuild: {
+    target: { kind: "github", repo: "acme/site", token: env("SITE_GITHUB_TOKEN") },
+  },
+},
+```
+
+A `github` target sends a `repository_dispatch` event (`event` defaults to `supatype-content`). The token is a fine-grained token with Contents read and write on that repository. A `webhook` target, `{ kind: "webhook", url: "https://...", secret: env("HOOK_SECRET") }`, posts JSON signed as [Standard Webhooks](https://www.standardwebhooks.com/) (`webhook-id`, `webhook-timestamp`, `webhook-signature`); the URL must be https and the secret is `whsec_` and base64. Secrets are always `env("NAME")` references. `supatype push` sends the name, never the value; on Supatype Cloud it also stores the value, and on a self-hosted stack the compose file reads it from `.env`.
+
+A Netlify, Vercel or Cloudflare build hook URL is itself the secret, since anyone who holds it can start a build. Give a `webhook` target `url: env("SITE_BUILD_HOOK")` to keep it out of the config: the server reads it from the variable each time it sends, the Studio card and `supatype site rebuilds` show only its host and the variable name, and the full URL is never returned or written to a log. A literal `https` URL still works for a hook that is not secret.
+
+Set up the GitHub side with one command, then add the repository secret `SUPATYPE_ACCESS_TOKEN` and the variable `SUPATYPE_PROJECT`:
+
+```sh
+$ supatype site rebuild init github   # writes .github/workflows/supatype-content.yml
+$ supatype site rebuild test          # sends the target a test request; nothing is built
+```
+
+The workflow runs `supatype deploy --app-only`. Its runs share one concurrency group and a newer run cancels an older one, so two edits a minute apart deploy once, with the later content. The request carries a `rebuildId`, and the workflow passes it on as `SUPATYPE_REBUILD_ID`. `supatype deploy` sends it with the deployment, which is how a rebuild is marked deployed. A value that is not a UUID stops the deploy before it builds. With a webhook target, pass `rebuildId` from the request body to the same variable.
+
+#### When it fires
+
+A rebuild fires 30 seconds after the last change, or 5 minutes after the first when edits do not stop. A request waits for the one before it: only one is in flight. Each tier has a limit of rebuilds an hour, and changes over it are held, never dropped, and sent when the hour allows. Five failures in a row pause the trigger; changes still collect. Fix the target and run `supatype site rebuild resume`, or press Rebuild now. The request holds counts per model, such as `{ "Post": { "insert": 3, "update": 1, "delete": 0 } }`, and no row ids or values.
+
+To rebuild on a clock, for a time column that is not `visibleAt`, run a timed job that calls `POST /admin/site-rebuilds` with the service role key.
+
+#### Watching and pressing it
+
+The Static site page in Studio shows the target, the newest rebuilds with where each is (waiting, build requested, deployed, failed) and a Rebuild now button. The same is available from the terminal on Supatype Cloud and on a self-hosted stack:
+
+```sh
+$ supatype site rebuild --wait     # rebuild now, wait until deployed or failed
+$ supatype site rebuilds            # the target, the models watched and recent rebuilds
+```
+
+`supatype doctor` says when a model declares `site` and no target is set, or the reverse.
+
 ### Your own server
 
 On the server that runs the stack, `supatype build` needs nothing more: its `.env` records the deployment's `API_EXTERNAL_URL` and `ANON_KEY`.
@@ -7155,6 +7888,7 @@ Commands that use Docker first check that it answers. A Docker that says it cann
 | `init [name]` | Scaffold a new Supatype project | `-y, --defaults`, `--no-install`, `--no-keys`, `--admin-email`, `--admin-password`, `--no-admin` |
 | `dev` | Start local Postgres, apply schema, and run supatype-server | `--no-watch`, `--stream`, `--port <port>`, `--reset-db` (Docker only), `--yes`, `--overwrite-drift` |
 | `keys` | Generate ANON_KEY and SERVICE_ROLE_KEY JWTs from your JWT_SECRET and fill the blank ones in .env (printed instead when there is no .env, or with --print) | `--print [target]`, `--env <name>` and `--allow-local` (with `--print frontend`), `--force`, `--secret <secret>`, `--exp-years <years>` (default 10), `--write` |
+| `keys encryption` | Show the database encryption key id and whether encryption is on. With `--enable`, switch it on after you re-enter the whole key from your backup (hidden prompt, or stdin with `--key-stdin`; never an argument) | `--enable`, `--key-stdin` |
 | `status` | Show linked target status or local stack services | `--env <name>` |
 | `logs` | Tail logs from the local stack | `--service <name>`, `--since <duration>` (default 5m), `-f, --follow` |
 | `mcp` | Start an MCP server over stdio so a coding agent can read this project's schema, diff, status and logs, push the schema, generate types and search the docs. Run it from the project directory. It prints nothing itself. See [MCP servers](https://www.supatype.com/docs/mcp.html) |  |
@@ -7275,6 +8009,11 @@ Turn SAML on with `auth.sso.saml.enabled` in `supatype.config.ts` first. The `ss
 | `deploy rollback` | Roll back to the previous static site deployment | `--to <id>`, `--env <name>` |
 | `deploy status` | Show current deployment status | `--env <name>` |
 | `deploy logs [version]` | Show build logs for a deployment | `--env <name>` |
+| `site rebuild` | Rebuild the static site now, as the Rebuild now button does. With `--wait`, stay until the rebuild is deployed, replaced or failed (exit 1 on failure) | `--env <name>`, `--wait` |
+| `site rebuilds` | Show the rebuild target, the models watched, a pause if there is one, and the recent rebuilds with their status | `--env <name>`, `--limit <n>` (1 to 200) |
+| `site rebuild test` | Send the build target a test request. Nothing is stored and no build starts. Exit 1 when the target does not accept it | `--env <name>` |
+| `site rebuild resume` | Resume rebuilds after five failures in a row paused them | `--env <name>` |
+| `site rebuild init github` | Write `.github/workflows/supatype-content.yml`, the workflow a rebuild request starts. Keeps a file that is already there | `--force` |
 
 Every `self-host compose` command renders `.supatype/self-host/docker-compose.yml` again before it runs. The file names each bind mount by its absolute path on this machine, and names its Compose project `supatype-` plus `project.name`. So `docker compose -f .supatype/self-host/docker-compose.yml` run by hand reaches the same stack, and a project moved to another folder is picked up by the next command.
 
@@ -7282,7 +8021,7 @@ A render keeps the stack in the mode it runs in. While `supatype dev` runs for t
 
 Commands that reach the local stack's database or API need that stack running: `push`, `diff`, `adopt`, `doctor`, `seed`, `migrate`, `migrations list`, `rollback`, `reset`, `introspect`, `pull`, `admin`, `cache rest`, and `functions invoke` when no `functions serve` answers. With it stopped they start nothing and refuse with `The local stack isn't running. Start it with `supatype dev`, or `supatype self-host compose up -d` on a server, then run `supatype push` again.`, naming the command run. `seed` exits 2, the others 1. A linked project, `--connection`, `connection` in the config and an external database are reached as they are, and so is an API address named by `SUPATYPE_URL` or `SUPATYPE_API_URL` in `.env`.
 
-`build` takes each value from the first of: the environment (`SUPATYPE_URL`, `SUPATYPE_ANON_KEY` or any framework's name), the `/supatype-env.json` of the server the environment's URL names (for the anon key only, so CI can set just `SUPATYPE_URL`), the linked environment, and a `.env` that records a deployment (`PUBLIC_SUPATYPE_URL` or `API_EXTERNAL_URL`, and `ANON_KEY`). An anon key counts only for the URL being built for; one a source holds for another deployment is listed as skipped. It refuses a local address unless you pass `--allow-local`, never gives the build the service role key, writes no file, and exits with the build's own code. A package.json build script that is itself `supatype build` is refused rather than run again. `deploy` builds the app the same way. See [Deploy your frontend](https://www.supatype.com/docs/deploying-your-frontend.html).
+`build` takes each value from the first of: the environment (`SUPATYPE_URL`, `SUPATYPE_ANON_KEY` or any framework's name), the `/supatype-env.json` of the server the environment's URL names (for the anon key only, so CI can set just `SUPATYPE_URL`), the linked environment, and a `.env` that records a deployment (`PUBLIC_SUPATYPE_URL` or `API_EXTERNAL_URL`, and `ANON_KEY`). An anon key counts only for the URL being built for; one a source holds for another deployment is listed as skipped. It refuses a local address unless you pass `--allow-local`, never gives the build the service role key, writes no file, and exits with the build's own code. A package.json build script that is itself `supatype build` is refused rather than run again. `deploy` builds the app the same way, and sends `SUPATYPE_REBUILD_ID` (a UUID) with the deployment when a content rebuild started it. See [Deploy your frontend](https://www.supatype.com/docs/deploying-your-frontend.html) and [Rebuild when content changes](https://www.supatype.com/docs/deploying-your-frontend.html#content-rebuilds).
 
 For a self-hosted stack, `link --url` takes the stack's gateway URL and `--token` its `SERVICE_ROLE_KEY`. The link is made to the project the server says it serves, whatever this folder is called.
 
@@ -7304,7 +8043,7 @@ All of these need Supatype Cloud, which is in closed beta ([request access](http
 | `projects pause <slug>` | Pause a project | `--org <slug>` |
 | `projects resume <slug>` | Resume a paused project | `--org <slug>` |
 | `domains list`, `add <domain>`, `remove <domainId>`, `verify <domainId>` | Manage custom domains for a project |  |
-| `envs create <name>` | Create a cloud environment (staging/preview) |  |
+| `envs create <name>` | Create a cloud environment (staging/preview). A preview is billed by the hour: the command prints its cost and asks first | `--yes` (skip the question for a preview) |
 | `db connection-string` | Show the database connection string for the linked project | `--transaction`, `--env <name>` |
 | `db reset-password` | Reset the database password for the linked project | `--env <name>` |
 
@@ -7337,10 +8076,10 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.18.0` | The latest release, 2026-12-11. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.14.2` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.17.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
-| Postgres | `17.2.21` | The database image, with its extensions (`supatype/postgres`) |
+| CLI and npm packages | `0.19.0` | The latest release, 2026-12-14. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.15.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.20.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Postgres | `17.2.22` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
 The pins come from `release/images.json` in the repository, and the page is generated from it, so it is out of date only between a pin changing and the next site sync.

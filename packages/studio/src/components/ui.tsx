@@ -525,6 +525,11 @@ export function Card({
   )
 }
 
+/** A card holding a short explanation of the state of the page below it, in small muted text. */
+export function Notice({ children }: { children: React.ReactNode }): React.ReactElement {
+  return <Card className="px-4 py-3 text-xs text-muted-foreground">{children}</Card>
+}
+
 /* ─── Popover ─── */
 
 /**

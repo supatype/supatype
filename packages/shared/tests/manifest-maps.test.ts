@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { applyManifestMaps, childKind, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isChild, isMcpAppMap, isMcpChild, isModelMap, isTableMap, unflattenHookSource, type ManifestChild, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
+import type { ErasureMap, IntegrationMap, SourceMap } from "@supatype/types"
+import { applyManifestMaps, checkDeployMaps, childKind, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isChild, isMcpAppMap, isMcpChild, isModelMap, isScheduleMap, isSiteRebuildMap, isSiteRebuildTargetMap, isTableMap, unflattenHookSource, type HookDeployBody, type ManifestChild, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -216,10 +217,118 @@ describe("the mcp_app map", () => {
   })
 })
 
+describe("the schedules map", () => {
+  const nightly = { function: "nightly", timeout: 10000, cron: "0 3 * * *" }
+  const poll = { function: "poll", timeout: 10000, every: 900 }
+
+  it("takes an entry with exactly one of every and cron", () => {
+    expect(isScheduleMap({ nightly, poll })).toBe(true)
+    expect(isScheduleMap({ both: { ...poll, cron: "* * * * *" } })).toBe(false)
+    expect(isScheduleMap({ neither: { function: "poll", timeout: 10000 } })).toBe(false)
+  })
+
+  it("refuses an entry with a missing function or timeout, or a field of the wrong type", () => {
+    expect(isScheduleMap({ poll: { timeout: 10000, every: 900 } })).toBe(false)
+    expect(isScheduleMap({ poll: { function: "poll", every: 900 } })).toBe(false)
+    expect(isScheduleMap({ poll: { ...poll, every: "15m" } })).toBe(false)
+    expect(isScheduleMap({ nightly: { ...nightly, cron: 3 } })).toBe(false)
+  })
+
+  it("is carried by the hook deploy body, and applied and removed like the other maps", () => {
+    expect(isHookDeployBody({ handlers: [], schedules: { nightly, poll } })).toBe(true)
+    const manifest: Record<string, unknown> = {}
+    expect(applyManifestMaps(manifest, { schedules: { nightly, poll } })).toBe(true)
+    expect(manifest["schedules"]).toEqual({ nightly, poll })
+    expect(applyManifestMaps(manifest, { schedules: {} })).toBe(true)
+    expect("schedules" in manifest).toBe(false)
+  })
+})
+
+describe("the integrations, sources and erasure maps", () => {
+  const integrations: IntegrationMap = { account: { name: "account", tenantPattern: "^[a-z0-9-]+$" } }
+  const sources: SourceMap = {
+    orders: { model: "Order", integration: "account", id: "id", columns: { id: "id" }, save: ["orders/create"], remove: [], map: { id: "id" } },
+  }
+  const erasure: ErasureMap = { customers: { subject: "id", personal: ["email"] } }
+
+  it("writes each map as its own manifest key and removes an emptied one", () => {
+    const manifest: Record<string, unknown> = { erasure: { old: { personal: [] } } }
+    expect(applyManifestMaps(manifest, { integrations, sources, erasure: {} })).toBe(true)
+    expect(manifest).toEqual({ integrations, sources })
+  })
+
+  it("leaves the keys alone when a push does not carry them", () => {
+    const manifest: Record<string, unknown> = { integrations }
+    expect(applyManifestMaps(manifest, { hooks: {} })).toBe(false)
+    expect(manifest).toEqual({ integrations })
+  })
+
+  it("carries a connection's session block into the manifest untouched", () => {
+    const session = { request: { method: "GET" as const, path: "/v1/account.json" }, claims: { "app_metadata.account_id": "account.id" } }
+    const connection = {
+      obtain: "static" as const,
+      response: { key: "k", expiresIn: "e", renewal: "r", renewalExpiresIn: "re", scopes: "s" },
+      baseUrl: "https://api.example.test",
+      apply: { header: "Authorization", format: "Bearer {key}" },
+      session,
+    }
+    const withSession: IntegrationMap = { account: { name: "account", connection } }
+    const manifest: Record<string, unknown> = {}
+    expect(applyManifestMaps(manifest, { integrations: withSession })).toBe(true)
+    expect(manifest).toEqual({ integrations: withSession })
+    expect(isHookDeployBody({ integrations: withSession })).toBe(true)
+  })
+
+  it("takes the three maps in a hook deploy body", () => {
+    const body: HookDeployBody = { integrations, sources, erasure }
+    expect(isHookDeployBody(body)).toBe(true)
+  })
+})
+
 describe("ManifestMcpChild", () => {
   it("stays a name for ManifestChild", () => {
     const child: ManifestChild = { field: "fields", table: "t", schema: "public", foreign_key: ["a"], references: ["id"], ops: ["create"], max: 1 }
     const old: ManifestMcpChild = child
     expect(old).toBe(child)
+  })
+})
+
+describe("the site_rebuild and site_rebuild_target maps", () => {
+  const site_rebuild = { posts: { model: "Post", sites: "all" as const, visibleAt: "published_at" }, authors: { model: "Author", sites: "all" as const } }
+  const site_rebuild_target = { kind: "github" as const, repo: "acme/site", event: "supatype-content", token: { env: "SITE_GITHUB_TOKEN" } }
+
+  it("round trips through a deploy body and the guards", () => {
+    const body: HookDeployBody = { site_rebuild, site_rebuild_target }
+    const wire: unknown = JSON.parse(JSON.stringify(body))
+    expect(isHookDeployBody(wire)).toBe(true)
+    expect(checkDeployMaps(body)).toMatchObject({ site_rebuild, site_rebuild_target })
+  })
+
+  it("accepts a webhook target, and empty maps meaning none", () => {
+    expect(isSiteRebuildTargetMap({ kind: "webhook", url: "https://ci.example.com/h", secret: { env: "S" } })).toBe(true)
+    expect(isSiteRebuildTargetMap({})).toBe(true)
+    expect(isSiteRebuildMap({})).toBe(true)
+  })
+
+  it("accepts a webhook URL named by env, and refuses one that is neither a string nor { env }", () => {
+    expect(isSiteRebuildTargetMap({ kind: "webhook", url: { env: "BUILD_HOOK" }, secret: { env: "S" } })).toBe(true)
+    expect(isSiteRebuildTargetMap({ kind: "webhook", url: { env: 5 }, secret: { env: "S" } })).toBe(false)
+    expect(isSiteRebuildTargetMap({ kind: "webhook", url: 5, secret: { env: "S" } })).toBe(false)
+    const body: HookDeployBody = { site_rebuild_target: { kind: "webhook", url: { env: "BUILD_HOOK" }, secret: { env: "S" } } }
+    expect(checkDeployMaps(body)).toMatchObject({ site_rebuild_target: { kind: "webhook", url: { env: "BUILD_HOOK" } } })
+  })
+
+  it("refuses a target that holds a secret value, a list of no sites and an unknown kind", () => {
+    expect(isSiteRebuildTargetMap({ kind: "github", repo: "a/b", token: "ghp_x" })).toBe(false)
+    expect(isSiteRebuildTargetMap({ kind: "ftp", url: "x" })).toBe(false)
+    expect(isSiteRebuildMap({ posts: { model: "Post", sites: [] } })).toBe(false)
+    const refused = checkDeployMaps({ site_rebuild_target: { kind: "github" } })
+    expect("problem" in refused ? refused.problem : "").toContain("site_rebuild_target must be")
+  })
+
+  it("writes into the manifest and removes the key when empty", () => {
+    const manifest: Record<string, unknown> = { site_rebuild_target }
+    expect(applyManifestMaps(manifest, { site_rebuild, site_rebuild_target: {} })).toBe(true)
+    expect(manifest).toEqual({ site_rebuild })
   })
 })

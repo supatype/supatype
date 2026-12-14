@@ -37,6 +37,7 @@ describe("schema compile: what it makes", () => {
     expect(outcome.hookDeploy.handlerNames).toEqual(["moderate-post"])
     expect(JSON.stringify(outcome.hookDeploy.map)).toContain("moderate-post")
     expect(outcome.hookDeploy.mcp_app).toEqual({})
+    expect(outcome.hookDeploy.schedules).toEqual({})
   })
 
   it("follows a relative import between the files it was sent", () => {

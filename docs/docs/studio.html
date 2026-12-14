@@ -80,6 +80,7 @@
       <li><a href="/docs/storage.html">Storage</a></li>
       <li><a href="/docs/realtime.html">Realtime</a></li>
       <li><a href="/docs/functions.html">Functions</a></li>
+      <li><a href="/docs/integrations.html">Integrations</a></li>
       <li><a href="/docs/seeding.html">Seeding</a></li>
       <li><a href="/docs/studio.html" aria-current="page">Studio</a></li>
       <li><a href="/docs/studio-roles.html">Studio roles</a></li>
@@ -135,7 +136,8 @@
     <p>Signing in is not enough on its own. Every person also needs a <a href="/docs/studio-roles.html">Studio role</a>.</p>
 
     <h2 id="layout">Finding your way</h2>
-    <p>The sidebar lists, top to bottom: Dashboard and Models; Database and Media &amp; Storage; Authentication; Edge Functions, Static site and Realtime; and Plugins. Settings is pinned at the bottom.</p>
+    <p>The sidebar lists, top to bottom: Dashboard and Models; Database and Media &amp; Storage; Authentication; Edge Functions, Static site, Realtime and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.</p>
+    <p>The Scheduled Jobs page lists each timed job declared under <code>schedules</code> in <code>supatype.config.ts</code>: the edge function it calls, its schedule in plain words, when it runs next, and how it last went since the server started (ok, rejected, unavailable, error or skipped, with the time and how long it took). <strong>Run now</strong> makes one call the way the timer does and shows the answer. The last result is held in memory, so it starts empty when the server restarts, and there is no stored history yet. When the server runs more than one copy, the timer's results are held by the copy that keeps the clock, and the page says so when it is talking to another.</p>
     <p>Some entries depend on who you are or where Studio runs. Authentication is hidden from editors and viewers. Realtime is hidden when the server does not offer the Realtime inspector. Static site appears only when the host (Supatype Cloud or a self-host deployment that provides it) describes a site, and its Deployments page needs a host that can list deployments.</p>
     <p>Features that are not built yet have no sidebar entry. Some pages inside a group still say a feature is coming soon: Database Wrappers, Read Replicas and Analytical Warehouse under Database, Backups there too except on Supatype Cloud, and Auth Hooks and Attack Protection under Authentication.</p>
     <p>The Static site group shows the site address, whether it is served from files or proxied to an app, and what is served, with a Settings page for the serving mode, SPA fallback and response headers. A setting that <code>supatype.config.ts</code> sets is marked as such. Where a deployment can list site deployments, the group has a Deployments page. A deployment that cannot describe its site has no Static site group.</p>

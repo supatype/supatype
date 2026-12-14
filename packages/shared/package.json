@@ -30,6 +30,10 @@
     "./mcp-app-tools": {
       "types": "./dist/mcp-app-tools.d.ts",
       "default": "./dist/mcp-app-tools.js"
+    },
+    "./site-rebuilds": {
+      "types": "./dist/site-rebuilds.d.ts",
+      "default": "./dist/site-rebuilds.js"
     }
   },
   "scripts": {
@@ -44,6 +48,7 @@
     "vitest": "^4.0.18"
   },
   "dependencies": {
+    "@supatype/types": "workspace:*",
     "pluralize": "^8.0.0"
   }
 }
