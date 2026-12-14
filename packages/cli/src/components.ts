@@ -10,3 +10,12 @@ export type Component = (typeof BINARY_COMPONENTS)[number]
 export const RELEASE_VERSIONED_COMPONENTS: ReadonlySet<Component> = new Set(["realtime", "storage"])
 
 export type ComponentVersions = Record<Component, string>
+
+/**
+ * The PostgreSQL line this CLI ships and runs by default.
+ *
+ * A product release no longer encodes it: `postgres/latest.json` carries `pg_major` for the
+ * archives, and image tags are `<pg-major>-<version>`. This constant is the line a stack runs when
+ * nothing else says otherwise, so moving the default stack to PostgreSQL 18 is this one change.
+ */
+export const DEFAULT_POSTGRES_MAJOR = "17"

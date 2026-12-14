@@ -302,6 +302,8 @@ export function isRegistryPullableImageRef(ref: string): boolean {
   if (tag === "latest") return true
   if (/^v?\d+\.\d+/.test(tag)) return true
   if (/^\d+-latest$/.test(tag)) return true
+  // `<pg-major>-<version>`, e.g. `17-20.0.0`.
+  if (/^\d+-\d+\.\d+\.\d+$/.test(tag)) return true
   return false
 }
 

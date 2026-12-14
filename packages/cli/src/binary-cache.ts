@@ -44,7 +44,7 @@ import type { SupatypeProjectConfig } from "./project-config.js"
 import { loadProjectLink, migrateLegacyLinkFiles } from "./link.js"
 import { releasePublicKey } from "./release-public-key.js"
 import { cacheRoot } from "./cache-root.js"
-import { defaultComponentVersion } from "./release-images.js"
+import { defaultComponentVersion, postgresReleaseVersion, postgresTagMajor } from "./release-images.js"
 import {
   isDownloadInProgress,
   releaseDownloadLock,
@@ -132,8 +132,8 @@ export function isLinkedToCloudProject(cwd: string, config: SupatypeProjectConfi
 // ---------------------------------------------------------------------------
 
 export type { Component, ComponentVersions } from "./components.js"
-export { BINARY_COMPONENTS } from "./components.js"
-import { BINARY_COMPONENTS, type Component, type ComponentVersions } from "./components.js"
+export { BINARY_COMPONENTS, DEFAULT_POSTGRES_MAJOR } from "./components.js"
+import { BINARY_COMPONENTS, DEFAULT_POSTGRES_MAJOR, type Component, type ComponentVersions } from "./components.js"
 
 export interface PlatformId {
   os: "linux" | "darwin" | "windows"
@@ -146,9 +146,66 @@ export interface PlatformId {
 
 const CDN_BASE = "https://releases.supatype.com"
 
-/** Postgres CDN archives use PG major in the basename (17.2 → `supatype-pg-17-…`). */
-export function postgresArchiveTag(version: string): string {
-  return version.split(".")[0]!
+/** Marker written beside a downloaded archive so a pinned version keeps its major across runs. */
+const POSTGRES_MAJOR_MARKER = ".pg-major"
+
+let postgresMajor = DEFAULT_POSTGRES_MAJOR
+
+function normalisePostgresMajor(value: unknown): string | undefined {
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) return String(value)
+  if (typeof value === "string") {
+    const trimmed = value.trim()
+    if (/^\d+$/.test(trimmed)) return trimmed
+  }
+  return undefined
+}
+
+/** Record the resolved major. Invalid values are ignored rather than poisoning later paths. */
+export function setPostgresMajor(major: unknown): void {
+  const resolved = normalisePostgresMajor(major)
+  if (resolved !== undefined) postgresMajor = resolved
+}
+
+export function currentPostgresMajor(): string {
+  return postgresMajor
+}
+
+/**
+ * Whether the last `postgres/latest.json` this run read named its PostgreSQL major.
+ *
+ * A product release states `pg_major` beside its version, and its image tag carries both
+ * (`17-20.0.0`). A release from before that line does not, and its image tag is the version itself,
+ * so a pin written for it must not gain a prefix it never had.
+ */
+let latestNamesPostgresMajor = false
+
+export function postgresLatestNamesMajor(): boolean {
+  return latestNamesPostgresMajor
+}
+
+/**
+ * `pg_major` from a `postgres/latest.json` payload, falling back to the default major.
+ *
+ * A release from before the product line states no `pg_major`; its own first component is the
+ * PostgreSQL major and the default is what it was built for, so nothing is read out of the version.
+ */
+export function pgMajorFromLatestJson(data: Readonly<Record<string, unknown>>): string {
+  return normalisePostgresMajor(data["pg_major"]) ?? DEFAULT_POSTGRES_MAJOR
+}
+
+/** `supatype-pg-<major>-<os>-<arch>.tar.gz`, `.zip` on Windows. */
+export function postgresArchiveName(major: string, platform: PlatformId): string {
+  return `supatype-pg-${major}-${platform.os}-${platform.arch}${platform.os === "windows" ? ".zip" : ".tar.gz"}`
+}
+
+/** Adopt the major recorded when a pinned postgres version was downloaded, when there is one. */
+function adoptCachedPostgresMajor(version: string): void {
+  try {
+    const marker = join(cachePath("postgres", version), POSTGRES_MAJOR_MARKER)
+    if (existsSync(marker)) setPostgresMajor(readFileSync(marker, "utf8"))
+  } catch {
+    // A missing or unreadable marker falls back to the major already in memory.
+  }
 }
 
 // Checksums file path (one per version directory, covers all platform binaries).
@@ -193,7 +250,7 @@ function binaryName(component: Component, version: string, platform: PlatformId)
   switch (component) {
     case "engine":   return `supatype-engine-${platform.os}-${platform.arch}${win ? ".exe" : ""}`
     case "server":   return `supatype-server-${platform.os}-${platform.arch}${win ? ".exe" : ""}`
-    case "postgres": return `supatype-pg-${postgresArchiveTag(version)}-${platform.os}-${platform.arch}${win ? ".zip" : ".tar.gz"}`
+    case "postgres": return postgresArchiveName(currentPostgresMajor(), platform)
     case "deno":     return `deno-${platform.os}-${platform.arch}${win ? ".exe" : ""}`
     case "realtime": return `supatype-realtime-${platform.os}-${platform.arch}${win ? ".exe" : ""}`
     case "storage":  return `supatype-storage-${platform.os}-${platform.arch}${win ? ".zip" : ".tar.gz"}`
@@ -441,6 +498,10 @@ export async function download(
 
   progress(`Downloading ${component} v${version} (${platform.os}/${platform.arch})...`)
   const manifest = await fetchLeavingNoEmptyDir(component, version, platform, { dir, destPath })
+  if (component === "postgres") {
+    // The archive name carries the PostgreSQL major, which the version no longer encodes.
+    writeFileSync(join(dir, POSTGRES_MAJOR_MARKER), `${currentPostgresMajor()}\n`)
+  }
   if (component === "engine") await saveEngineLicense(manifest, releaseDirUrl(component, version), dir)
   return { path: destPath, fetched: true }
 }
@@ -989,8 +1050,16 @@ export async function resolveVersionFor(
   config: SupatypeProjectConfig,
 ): Promise<string> {
   const pinned = pinnedVersion(component, config)
-  if (pinned) return pinned
-  return defaultComponentVersion(component) ?? fetchLatestVersion(component)
+  const resolved = pinned ?? defaultComponentVersion(component) ?? (await fetchLatestVersion(component))
+  // A postgres pin is the Docker tag, which may carry its PostgreSQL major; the CDN names the
+  // release by its version alone, and so do the archives.
+  const version = component === "postgres" ? postgresReleaseVersion(resolved) : resolved
+  if (component === "postgres") {
+    // A pin that names its major says which archive to fetch; a cached one recorded it when it came.
+    setPostgresMajor(postgresTagMajor(resolved))
+    adoptCachedPostgresMajor(version)
+  }
+  return version
 }
 
 /** @deprecated Prefer {@link pinnedVersion} or {@link resolveVersionFor}. */
@@ -1018,17 +1087,39 @@ export async function fetchLatestVersion(component: Component): Promise<string> 
   if (!resp.ok) {
     throw new Error(`Failed to fetch latest version for ${component} from ${url}: HTTP ${resp.status}. Try again in a moment.`)
   }
-  return readLatestVersion(resp, `latest.json for ${component}`)
+  const latest = parseLatestJson(resp, `latest.json for ${component}`)
+  // A product version no longer says which PostgreSQL the archive was built for.
+  if (component === "postgres") {
+    setPostgresMajor(latest.pgMajor)
+    latestNamesPostgresMajor = latest.namesMajor
+  }
+  return latest.version
+}
+
+interface LatestJson {
+  version: string
+  pgMajor: string
+  /** Whether the file stated `pg_major`, as a product release does and an older one does not. */
+  namesMajor: boolean
+}
+
+function parseLatestJson(resp: { text(): string }, what: string): LatestJson {
+  const data: unknown = JSON.parse(resp.text())
+  const object = isJsonObject(data) ? data : undefined
+  const version = object?.["version"]
+  if (typeof version !== "string" || version.trim() === "") {
+    throw new Error(`Invalid ${what}: missing "version" field`)
+  }
+  return {
+    version: version.trim(),
+    pgMajor: object === undefined ? DEFAULT_POSTGRES_MAJOR : pgMajorFromLatestJson(object),
+    namesMajor: object !== undefined && normalisePostgresMajor(object["pg_major"]) !== undefined,
+  }
 }
 
 /** The version a CDN `latest.json` (`{"version":"x.y.z"}`) names, or a throw naming the file. */
 export async function readLatestVersion(resp: { text(): string }, what: string): Promise<string> {
-  const data: unknown = JSON.parse(resp.text())
-  const version = isJsonObject(data) ? data["version"] : undefined
-  if (typeof version !== "string" || version.trim() === "") {
-    throw new Error(`Invalid ${what}: missing "version" field`)
-  }
-  return version.trim()
+  return parseLatestJson(resp, what).version
 }
 
 /** Fetch the latest version for all components concurrently. Missing CDN entries are omitted. */

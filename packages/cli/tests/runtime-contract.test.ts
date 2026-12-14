@@ -335,6 +335,7 @@ describe("runtime contract", () => {
     expect(isRegistryPullableImageRef("supatype/server:latest")).toBe(true)
     expect(isRegistryPullableImageRef("supatype/schema-engine:v0.4.2")).toBe(true)
     expect(isRegistryPullableImageRef("supatype/postgres:17-latest")).toBe(true)
+    expect(isRegistryPullableImageRef("supatype/postgres:17-20.0.0")).toBe(true)
     expect(isRegistryPullableImageRef("supatype/control-plane:local")).toBe(false)
     expect(isRegistryPullableImageRef("supatype/server:keepsake-local")).toBe(false)
   })
