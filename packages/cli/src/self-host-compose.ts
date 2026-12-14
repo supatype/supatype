@@ -1473,6 +1473,9 @@ ${mounts.projectWritable}
       ${CONTROL_PLANE_SECRET_REQUIRED}
       # What the control plane presents to realtime's admin API for the Studio inspector.
       SUPATYPE_SERVICE_ROLE_KEY: \${SERVICE_ROLE_KEY:?SERVICE_ROLE_KEY is missing from .env}
+      # The project server's base URL on the compose network. With the key above, finalize tells the
+      # server a deploy built from a content rebuild is live, and the site rebuild routes proxy to it.
+      SUPATYPE_SERVER_URL: http://server:9999
 ${realtimeControlPlaneEnv}${dbDependency}
   server:
     image: ${serverImage}

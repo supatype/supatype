@@ -239,6 +239,65 @@ Publish the output however you deploy it, and add the address it is served from 
 The `npx supatype build` step fails and the job stops there. A variable that does not exist reaches the step as an empty string, which counts as not set.
 :::
 
+<h2 id="content-rebuilds">Rebuild when content changes</h2>
+
+A static site shows the content it was built with. To rebuild it when your data changes, say which models matter and where the build runs. Supatype watches committed changes, waits for edits to settle, and asks your build to start. It never builds your site itself: it calls your CI, and your CI runs `supatype deploy`.
+
+Mark each model whose rows appear on the site with `site`:
+
+```ts title="schema/index.ts"
+export type Post = Model<{
+  id: UUID
+  title: string
+  published_at: Optional<DateTime>
+}, {
+  access: { read: Public }
+  site: { rebuild: true; visibleAt: "published_at" }
+}>
+```
+
+`rebuild: true` rebuilds the site when a row is inserted, updated or deleted, by the API or by SQL. A draft saved on a versioned model does not count; publishing it does. `visibleAt` is optional. It names a date or timestamp field. Supatype reads the next future value and rebuilds at that moment, so a post set to appear at noon is on the site at noon with no edit to trigger it. A list of site names, such as `rebuild: ["blog"]`, is part of the type for projects with several sites; until then `supatype push` refuses it.
+
+Then say where the build runs, in the `build` section of `supatype.config.ts`:
+
+```ts title="supatype.config.ts"
+build: {
+  rebuild: {
+    target: { kind: "github", repo: "acme/site", token: env("SITE_GITHUB_TOKEN") },
+  },
+},
+```
+
+A `github` target sends a `repository_dispatch` event (`event` defaults to `supatype-content`). The token is a fine-grained token with Contents read and write on that repository. A `webhook` target, `{ kind: "webhook", url: "https://...", secret: env("HOOK_SECRET") }`, posts JSON signed as [Standard Webhooks](https://www.standardwebhooks.com/) (`webhook-id`, `webhook-timestamp`, `webhook-signature`); the URL must be https and the secret is `whsec_` and base64. Secrets are always `env("NAME")` references. `supatype push` sends the name, never the value; on Supatype Cloud it also stores the value, and on a self-hosted stack the compose file reads it from `.env`.
+
+A Netlify, Vercel or Cloudflare build hook URL is itself the secret, since anyone who holds it can start a build. Give a `webhook` target `url: env("SITE_BUILD_HOOK")` to keep it out of the config: the server reads it from the variable each time it sends, the Studio card and `supatype site rebuilds` show only its host and the variable name, and the full URL is never returned or written to a log. A literal `https` URL still works for a hook that is not secret.
+
+Set up the GitHub side with one command, then add the repository secret `SUPATYPE_ACCESS_TOKEN` and the variable `SUPATYPE_PROJECT`:
+
+```sh
+$ supatype site rebuild init github   # writes .github/workflows/supatype-content.yml
+$ supatype site rebuild test          # sends the target a test request; nothing is built
+```
+
+The workflow runs `supatype deploy --app-only`. Its runs share one concurrency group and a newer run cancels an older one, so two edits a minute apart deploy once, with the later content. The request carries a `rebuildId`, and the workflow passes it on as `SUPATYPE_REBUILD_ID`. `supatype deploy` sends it with the deployment, which is how a rebuild is marked deployed. A value that is not a UUID stops the deploy before it builds. With a webhook target, pass `rebuildId` from the request body to the same variable.
+
+<h3 id="content-rebuilds-timing">When it fires</h3>
+
+A rebuild fires 30 seconds after the last change, or 5 minutes after the first when edits do not stop. A request waits for the one before it: only one is in flight. Each tier has a limit of rebuilds an hour, and changes over it are held, never dropped, and sent when the hour allows. Five failures in a row pause the trigger; changes still collect. Fix the target and run `supatype site rebuild resume`, or press Rebuild now. The request holds counts per model, such as `{ "Post": { "insert": 3, "update": 1, "delete": 0 } }`, and no row ids or values.
+
+To rebuild on a clock, for a time column that is not `visibleAt`, run a timed job that calls `POST /admin/site-rebuilds` with the service role key.
+
+<h3 id="content-rebuilds-watch">Watching and pressing it</h3>
+
+The Static site page in Studio shows the target, the newest rebuilds with where each is (waiting, build requested, deployed, failed) and a Rebuild now button. The same is available from the terminal on Supatype Cloud and on a self-hosted stack:
+
+```sh
+$ supatype site rebuild --wait     # rebuild now, wait until deployed or failed
+$ supatype site rebuilds            # the target, the models watched and recent rebuilds
+```
+
+`supatype doctor` says when a model declares `site` and no target is set, or the reverse.
+
 <h2 id="own-server">Your own server</h2>
 
 On the server that runs the stack, `supatype build` needs nothing more: its `.env` records the deployment's `API_EXTERNAL_URL` and `ANON_KEY`.

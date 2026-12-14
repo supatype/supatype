@@ -21,6 +21,7 @@ import {
   type SiteScope,
 } from "../site-public-env.js"
 import { info, plain, warn } from "../ui/messages.js"
+import { registerSiteRebuild } from "./site-rebuild.js"
 
 /** What every `site env` command takes. */
 export interface SiteEnvOptions {
@@ -126,4 +127,6 @@ export function registerSite(program: Command): void {
     await unsetSiteEnv(process.cwd(), name, opts)
     info(`Removed ${name}.`)
   })
+
+  registerSiteRebuild(site)
 }

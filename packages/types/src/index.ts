@@ -1638,6 +1638,19 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    */
   cache?: ModelCacheOptions
   /**
+   * What a committed change to this model does to the project's static sites: which sites it
+   * rebuilds, and the field that makes a row visible by time.
+   *
+   * ```typescript
+   * site: { rebuild: true, visibleAt: "published_at" }
+   * ```
+   *
+   * A model with no `site` block rebuilds nothing, which is the default. Where the build runs (the
+   * CI repository or the URL to call) is not a model concern: it is `build.rebuild.target` in
+   * `supatype.config.ts`. Types only here; `supatype push` refuses what it cannot serve.
+   */
+  site?: ModelSiteOptions<TFields>
+  /**
    * What the app MCP exposes of this model to the app's own signed-in users.
    *
    * ```typescript
@@ -1897,6 +1910,22 @@ export type ModelCacheOptions = {
    * key *is* the primary key.
    */
   rows?: boolean
+}
+
+/** What a model's committed changes do to the project's static sites. See {@link ModelMeta.site}. */
+export interface ModelSiteOptions<TFields extends Record<string, unknown> = Record<string, unknown>> {
+  /**
+   * Which sites a committed insert, update or delete on this model rebuilds. `true` rebuilds every
+   * site. A list names sites, once a project has several; until then `supatype push` refuses it,
+   * so a typo is not silently accepted.
+   */
+  readonly rebuild: true | readonly [string, ...string[]]
+  /**
+   * The field that makes a row visible by time, such as `published_at`. The server reads the next
+   * future value and rebuilds at that moment, so a post set to appear at noon is on the site at
+   * noon with no write to trigger it. Must be a date or timestamp field.
+   */
+  readonly visibleAt?: keyof TFields & string
 }
 
 /** Retention and behaviour for a versioned model. See {@link ModelMeta.versions}. */

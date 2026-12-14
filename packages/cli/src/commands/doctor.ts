@@ -18,6 +18,8 @@ import { isAfterHookEvent } from "@supatype/schema-extract/hook-columns"
 import type { CheckResult } from "../db-preflight.js"
 import { afterHooksHealthLines, DB_CHECK_HINT, readAfterHooksHealth, type AfterHooksHealth } from "../after-hooks-health.js"
 import { errorMessage } from "../error-message.js"
+import { siteRebuildLines, siteRebuildReport } from "../site-rebuild-config.js"
+import { projectEnvironment } from "../env-file.js"
 import type { SupatypeProjectConfig } from "../config.js"
 
 /**
@@ -229,6 +231,7 @@ async function doctor(opts: DoctorOptions): Promise<void> {
   printHooks(hooks)
   if (afterHooksSource !== undefined) printAfterHooksSource(await afterHooksSource)
   printServiceRoleGrants(checkServiceRoleRoutes(config, cwd), serviceRoleRoutes(config))
+  for (const line of siteRebuildLines(siteRebuildReport(ast, config, projectEnvironment(cwd)))) plain(line)
 
   let report: DoctorReport | undefined = preview
   if (rebaseline) {
