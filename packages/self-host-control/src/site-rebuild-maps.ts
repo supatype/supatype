@@ -28,9 +28,9 @@ const isWebhookUrl = (value: unknown): value is string | { env: string } =>
   isString(value) || (isEnvReference(value) && ENV_NAME.test(value.env))
 const isWebhookTarget = isShape({ kind: (v: unknown): v is "webhook" => v === "webhook", url: isWebhookUrl, secret: isEnvReference })
 
-/** The target as sent, or null to remove it; a 400 for anything that is not a target. */
+/** The target as sent, or null to remove it (sent as null or as the empty map the CLI sends); a 400 for anything that is not a target. */
 function checkedTarget(value: unknown): Record<string, unknown> | null {
-  if (value === null) return null
+  if (value === null || (isJsonObject(value) && Object.keys(value).length === 0)) return null
   if (isGithubTarget(value) && /^[\w.-]+\/[\w.-]+$/.test(value.repo)) return value
   if (isWebhookTarget(value)) return value
   throw badRequest(

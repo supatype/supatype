@@ -780,6 +780,13 @@ describe("hooks deploy route", () => {
       assert.equal("site_rebuild_target" in manifest(projectDir), false)
     })
 
+    test("removes the target when the CLI sends it as an empty map", async () => {
+      await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: GITHUB })
+      const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: {} })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.equal("site_rebuild_target" in manifest(projectDir), false)
+    })
+
     test("refuses a target that carries a secret value, a bad repo or a bad map, and writes nothing", async () => {
       const bad: Array<Record<string, unknown>> = [
         { site_rebuild_target: { ...GITHUB, token: "ghp_realtoken" } },
