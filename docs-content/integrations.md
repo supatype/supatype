@@ -408,7 +408,7 @@ A listing is a request, the path to its items and how it pages: `{ style: "graph
 
 A listing answer often carries a row's children too, such as an order with its lines. A shape's `children` says where. It is keyed by a child's `table`, which must be one of the source's `children`. A child needs a `path` to its rows in the answer, and may give its own `id` and `map` where the answer spells them differently. A `map` may only name columns the child's own `map` already fills. A path takes the same `|host`, `|lower` and `|tail` suffixes as any other, and `|tail` keeps the part after the last `/`, which turns `gid://example/Line/42` into `42`.
 
-```ts
+```ts title="schema/orders.ts"
 refetch: {
   request: { method: "GET"; path: "/orders/{id}.json" }
   at: "order"
