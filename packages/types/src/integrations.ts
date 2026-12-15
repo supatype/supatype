@@ -150,6 +150,7 @@ export type PageSpec =
   | { style: "graphql-cursor"; pageInfo: string; variable: string }
   | { style: "id-cursor"; param: string }
   | { style: "link-header" }
+  | { style: "single" }
 
 /**
  * How a shape reads one child table's rows: where they sit in the answer, and the id and field map to use

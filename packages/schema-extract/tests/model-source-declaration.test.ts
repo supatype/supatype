@@ -45,6 +45,15 @@ const GOOD = `{
   refetch: { request: { method: "GET"; path: "/items/{id}.json" }; at: "item" }
 }`
 
+/** GOOD with a listing under `key` whose page is `page`. */
+function withListing(key: "firstCopy" | "changes", page: string): string {
+  const change = key === "changes" ? `style: "updated-since"; cursor: "updated_at"; ` : ``
+  return GOOD.replace(
+    `refetch: { request: { method: "GET"; path: "/items/{id}.json" }; at: "item" }`,
+    `refetch: { request: { method: "GET"; path: "/items/{id}.json" }; at: "item" }; ${key}: { ${change}request: { method: "GET"; path: "/items.json" }; items: "items"; page: ${page} }`,
+  )
+}
+
 describe("reading a source", () => {
   it("carries every setting through, with the model name added in the manifest", () => {
     const ast = extract(item(GOOD))
@@ -97,5 +106,49 @@ describe("reading a source", () => {
 
   it("refuses a block with a required part missing, naming it", () => {
     expect(() => extract(item(GOOD.replace(`save: ["items/create", "items/update"]`, ``)))).toThrow(/source\.save/)
+  })
+
+  it("accepts a single-page listing whose page has only style on firstCopy", () => {
+    const sources = manifestMaps(extract(item(withListing("firstCopy", `{ style: "single" }`))), {}).sources
+    expect(sources?.["item"]?.firstCopy?.page).toEqual({ style: "single" })
+  })
+
+  it("refuses a single-page listing on changes, naming the style and the allowed cursor styles", () => {
+    expect(() => extract(item(withListing("changes", `{ style: "single" }`)))).toThrow(
+      /source\.changes\.page\.style.*"single".*"graphql-cursor", "id-cursor", "link-header"/,
+    )
+  })
+
+  it("accepts the cursor and link-header page styles with their fields", () => {
+    const pages = [
+      [`{ style: "link-header" }`, { style: "link-header" }],
+      [`{ style: "id-cursor"; param: "cursor" }`, { style: "id-cursor", param: "cursor" }],
+      [`{ style: "graphql-cursor"; pageInfo: "pageInfo"; variable: "after" }`, { style: "graphql-cursor", pageInfo: "pageInfo", variable: "after" }],
+    ] as const
+    for (const [page, expected] of pages) {
+      expect(manifestMaps(extract(item(withListing("firstCopy", page))), {}).sources?.["item"]?.firstCopy?.page).toEqual(expected)
+    }
+  })
+
+  it("refuses fields a single page style does not take, naming the field", () => {
+    for (const field of [`pageInfo: "pageInfo"`, `variable: "after"`, `param: "cursor"`]) {
+      expect(() => extract(item(withListing("firstCopy", `{ style: "single"; ${field} }`)))).toThrow(
+        new RegExp(`source\\.firstCopy\\.page\\.${field.split(":")[0]}`),
+      )
+    }
+  })
+
+  it("refuses a link-header page with extra fields, naming the field", () => {
+    expect(() => extract(item(withListing("firstCopy", `{ style: "link-header"; param: "cursor" }`)))).toThrow(/source\.firstCopy\.page\.param/)
+  })
+
+  it("refuses a cursor page with a missing field, naming it", () => {
+    expect(() => extract(item(withListing("firstCopy", `{ style: "graphql-cursor"; variable: "after" }`)))).toThrow(/source\.firstCopy\.page\.pageInfo/)
+    expect(() => extract(item(withListing("changes", `{ style: "id-cursor" }`)))).toThrow(/source\.changes\.page\.param/)
+  })
+
+  it("refuses an unknown page style and a missing page", () => {
+    expect(() => extract(item(withListing("firstCopy", `{ style: "offset"; offset: "next" }`)))).toThrow(/source\.firstCopy\.page\.style/)
+    expect(() => extract(item(withListing("firstCopy", `{ style: "single" }`).replace(`page: { style: "single" }`, ``)))).toThrow(/source\.firstCopy\.page/)
   })
 })

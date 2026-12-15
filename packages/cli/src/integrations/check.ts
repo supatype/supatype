@@ -8,6 +8,7 @@
  */
 import { astModels, columnFieldsOf, isJsonObject, keptName, objectAt } from "@supatype/shared"
 import { manifestErasure } from "@supatype/schema-extract/model-erasure"
+import { listingPageProblem } from "@supatype/schema-extract/model-source"
 import type { ErasureSpec, IntegrationMap, ShapeChildSpec, ShapeSpec, SourceMap, SourceSpec } from "@supatype/types"
 
 export interface SourceCheckResult {
@@ -230,6 +231,16 @@ function warnUnlisted(facts: ModelFacts, source: SourceSpec): string[] {
   return [`Model "${facts.name}": ${quoted(unlisted)} are not listed in \`erasure.personal\`, so an erase of a subject leaves them as they are.`]
 }
 
+/** A listing's `page` style, its required fields and no others, on `firstCopy` and `changes`. */
+function checkListings(facts: ModelFacts, source: SourceSpec): string[] {
+  return (["firstCopy", "changes"] as const).flatMap((key) => {
+    const listing = source[key]
+    if (listing === undefined) return []
+    const problem = listingPageProblem(listing.page, `source.${key}.page`, facts.name, key === "firstCopy")
+    return problem === undefined ? [] : [problem]
+  })
+}
+
 /** The value names a connection's session lookup produces: its claims without their `app_metadata.` prefix. */
 function sessionValueNames(integrations: IntegrationMap, name: string): string[] {
   const claims = integrations[name]?.connection?.session?.claims ?? {}
@@ -285,6 +296,7 @@ function checkOneSource(facts: ModelFacts, source: SourceSpec, integrations: Int
     ...checkColumns(facts, source),
     ...checkUniqueIndex(facts, source),
     ...checkShapes(facts, source),
+    ...checkListings(facts, source),
     ...checkRefetch(facts, source, integrations),
     ...checkFromSession(facts, source, integrations, models),
   ]

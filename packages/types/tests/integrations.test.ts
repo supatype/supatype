@@ -8,6 +8,7 @@ import {
   type ErasureRuleDecl,
   type ErasureRuleSpec,
   type ModelMeta,
+  type PageSpec,
   type ShapeChildSpec,
   type ShapeSpec,
   type SignInSpec,
@@ -34,6 +35,21 @@ describe("fromSession on a source and on a child", () => {
   it("maps a column to a session value name, on the source columns and on a child", () => {
     expectTypeOf<SourceDecl["columns"]["fromSession"]>().toEqualTypeOf<Record<string, string> | undefined>()
     expectTypeOf<NonNullable<SourceDecl["children"]>[number]["columns"]["fromSession"]>().toEqualTypeOf<Record<string, string> | undefined>()
+  })
+})
+
+describe("listing page styles", () => {
+  it("takes a single style with no pageInfo or variable", () => {
+    expectTypeOf<{ style: "single" }>().toExtend<PageSpec>()
+    expectTypeOf<{ style: "link-header" }>().toExtend<PageSpec>()
+    expectTypeOf<{ style: "single" }>().toExtend<NonNullable<SourceDecl["firstCopy"]>["page"]>()
+  })
+
+  it("still requires each cursor style's fields", () => {
+    expectTypeOf<{ style: "graphql-cursor"; pageInfo: "p" }>().not.toExtend<PageSpec>()
+    expectTypeOf<{ style: "graphql-cursor"; pageInfo: "p"; variable: "after" }>().toExtend<PageSpec>()
+    expectTypeOf<{ style: "id-cursor" }>().not.toExtend<PageSpec>()
+    expectTypeOf<{ style: "id-cursor"; param: "cursor" }>().toExtend<PageSpec>()
   })
 })
 
