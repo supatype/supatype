@@ -12,6 +12,7 @@ import { dirname, relative, resolve } from "node:path"
 import { collectSchemaSourcePaths } from "@supatype/schema-extract/type-extractor"
 import { isArrayOf, isShape, isString, optional, pathInside, resolveInside } from "@supatype/shared"
 import { askOrNull, type AskProject } from "./deployed-ask.js"
+import { settingsFileToPull } from "./deployed-settings.js"
 import { functionNameProblem } from "./functions-discovery.js"
 import { bundleFileMap, hasDotSegment, hookNameProblem, isBundle, isHookSources, type SourceBundle } from "./hook-sources.js"
 import { fetchLastPush } from "./mcp-last-push.js"
@@ -27,13 +28,17 @@ export interface PullRoots {
   schemaEntry?: string
   hooks: string
   functions: string
+  /** The main config file, when it lives somewhere other than the project root. */
+  config?: string
 }
 
 /** One file the pull would write. `absolute` is where, `source` says which part of the pull it is for. */
 export interface PulledFile {
   absolute: string
   content: string
-  source: "schema" | "hook" | "function"
+  source: "schema" | "hook" | "function" | "settings"
+  /** Config settings the local file declares differently, which refuse the pull unless `force`. */
+  conflicting?: readonly string[]
 }
 
 const isFunctionRow = isShape({ name: isString, lastDeployedVia: optional(isString) })
@@ -158,17 +163,22 @@ export async function functionFilesToPull(ask: AskProject, functionsDir: string)
   return files
 }
 
-/** Everything the pull would write, in schema, hooks, functions order. */
+/** Everything the pull would write, in schema, hooks, functions, settings order. */
 export async function filesToPull(ask: AskProject, roots: PullRoots): Promise<PulledFile[]> {
   const schema = await schemaFilesToPull(ask, roots.project, roots.schema, roots.schemaEntry)
   const hooks = await hookFilesToPull(ask, roots.hooks)
   const functions = await functionFilesToPull(ask, roots.functions)
-  return [...schema, ...hooks, ...functions]
+  const configPath = roots.config ?? resolve(roots.project, "supatype.config.ts")
+  const settings = await settingsFileToPull(ask, configPath)
+  return [...schema, ...hooks, ...functions, ...(settings === undefined ? [] : [settings])]
 }
 
 /** The files that exist and hold something else than the pull would write. */
 export function filesThatDiffer(files: readonly PulledFile[]): PulledFile[] {
-  return files.filter((file) => existsSync(file.absolute) && !holdsContent(file))
+  return files.filter((file) => {
+    if (file.source === "settings") return (file.conflicting?.length ?? 0) > 0
+    return existsSync(file.absolute) && !holdsContent(file)
+  })
 }
 
 /** True when the file on disk is there and already holds what the pull would write. */
@@ -190,7 +200,13 @@ export function writePulled(files: readonly PulledFile[]): PulledFile[] {
 
 /** What the pull says when it stops over local changes. */
 export function differingMessage(differ: readonly PulledFile[], cwd: string): string {
-  const list = differ.map((file) => `  ${relative(cwd, file.absolute) || file.absolute}`).join("\n")
+  const list = differ
+    .map((file) => {
+      const path = relative(cwd, file.absolute) || file.absolute
+      const keys = file.conflicting === undefined || file.conflicting.length === 0 ? "" : ` (${file.conflicting.join(", ")})`
+      return `  ${path}${keys}`
+    })
+    .join("\n")
   return `These files here differ from what the hosted MCP deployed, and the pull would overwrite them:\n${list}\nNothing was written. Commit or move your changes, or run \`supatype pull --deployed --force\` to overwrite them.`
 }
 
