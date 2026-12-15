@@ -10,6 +10,7 @@ import {
   type ModelMeta,
   type ShapeChildSpec,
   type ShapeSpec,
+  type SignInSpec,
   type SourceDecl,
 } from "../src/index.js"
 
@@ -50,6 +51,13 @@ describe("IntegrationDefinition", () => {
     type Claims = NonNullable<NonNullable<IntegrationDefinition["signIn"]>["claims"]>
     expectTypeOf<{ "app_metadata.account": "dest" }>().toExtend<Claims>()
     expectTypeOf<{ "app_metadata.account": 1 }>().not.toExtend<Claims>()
+  })
+
+  it("takes fixed claims as literal app metadata values", () => {
+    type FixedClaims = NonNullable<NonNullable<IntegrationDefinition["signIn"]>["fixedClaims"]>
+    expectTypeOf<{ "app_metadata.role": "member" }>().toExtend<FixedClaims>()
+    expectTypeOf<{ "app_metadata.role": 1 }>().not.toExtend<FixedClaims>()
+    expectTypeOf<SignInSpec["fixedClaims"]>().toEqualTypeOf<Record<string, string> | undefined>()
   })
 
   it("takes an optional session lookup on a connection, with a method of GET or POST", () => {

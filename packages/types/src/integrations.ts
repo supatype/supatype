@@ -37,6 +37,8 @@ export interface SignInDecl {
   /** Joined with "/". */
   subject: Path | readonly Path[]
   claims?: Record<`app_metadata.${string}`, Path>
+  /** Literal values written to app metadata on every sign-in. */
+  fixedClaims?: Record<`app_metadata.${string}`, string>
   /** Default "30s". */
   leeway?: IntegrationDuration
   /** Default "24h": a session made by the exchange ends after this. */
@@ -251,6 +253,7 @@ export interface SignInSpec {
   tenant?: string
   subject: string[]
   claims?: Record<string, string>
+  fixedClaims?: Record<string, string>
   leewaySeconds: number
   sessionLifetimeSeconds: number
 }
