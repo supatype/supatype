@@ -12,25 +12,43 @@ The release workflow publishes it to GitHub Container Registry as
 `ghcr.io/supatype/site-build:<version>`, `:<major>.<minor>` and `:latest`; Cloud should pin it by
 digest.
 
-## Request layout
+## Cloud Job layout
 
-The entrypoint reads three directories. Cloud passes `--request-dir`, `--secrets-dir` and
-`--output-dir` when its defaults do not fit.
+Cloud (`supatype-cloud` `src/services/site-build-worker.ts` and `site-build-job.ts`) mounts:
 
-- `/request` (read-only): `manifest.json` and `source.tar.gz`. If `/secrets` is absent and
-  `/request/secrets` exists, secret files are read from there unless `--secrets-dir` is given.
-- `/secrets` (read-only): one file per declared build secret, named exactly as the secret; the file
-  contents are the value.
-- `/output` (writable): receives the build output directory, replacing anything already in it.
+- `/source` (read-only): `part-000`, `part-001`, ... the gzipped source tar split into 512 KiB
+  Secret parts. `SUPATYPE_BUILD_SOURCE_DIR=/source` and the manifest's `sourceParts` says how many
+  parts to concatenate in index order.
+- `/build/secrets` (read-only, mode 0444, readable by UID 65532): one file per declared build
+  secret, named exactly as the secret. `SUPATYPE_BUILD_SECRETS_DIR=/build/secrets`.
+- `/build/token/token` (read-only, mode 0444): the one-build Bearer token.
+  `SUPATYPE_BUILD_TOKEN_FILE=/build/token/token`.
+- `/output` (writable memory-backed emptyDir): the output directory. `SUPATYPE_BUILD_OUTPUT_DIR=/output`.
+- `/tmp` (writable memory-backed emptyDir): temporary work and package caches. `SUPATYPE_BUILD_TMP_DIR=/tmp`.
+- `SUPATYPE_BUILD_MANIFEST`: the JSON manifest below, including `sourceParts`, `secrets` (names
+  only), `publicEnv`, `build`, `apiUrl`, `anonKey` and `uploadUrl`.
 
-`source.tar.gz` is the shared phase 7 source snapshot: gzipped tar, regular files and directories
-only, relative POSIX paths, no `.env*`, `.git/`, `node_modules/` or `.supatype/`, at most 20 MiB
-compressed, 100 MiB unpacked, 2,000 files and 25 MiB per file.
+For local runs the entrypoint also accepts `--request-dir`, `--source-dir`, `--secrets-dir`,
+`--output-dir`, `--token-file`, `--work-dir` and `--cli`. Without `SUPATYPE_BUILD_MANIFEST` it reads
+`<request-dir>/manifest.json`, and without `SUPATYPE_BUILD_SOURCE_DIR` it reads
+`<request-dir>/source.tar.gz`. If `/secrets` is absent and `/request/secrets` exists, secret files
+are read from there unless `--secrets-dir` is given.
 
-`manifest.json`:
+`source.tar.gz` (or the concatenated `/source/part-*`) is the shared phase 7 source snapshot:
+gzipped tar, regular files and directories only, relative POSIX paths, no `.env*`, `.git/`,
+`node_modules/` or `.supatype/`, at most 20 MiB compressed, 100 MiB unpacked, 2,000 files and 25 MiB
+per file.
+
+`manifest.json` / `SUPATYPE_BUILD_MANIFEST`:
 
 ```json
 {
+  "version": 1,
+  "buildId": "6c1d0b7f-2e3a-4d4c-9b8f-0a1b2c3d4e5f",
+  "projectRef": "stqwerty12",
+  "environment": "production",
+  "sourceParts": 2,
+  "uploadUrl": "https://api.supatype.com/projects/stqwerty12/site/builds/6c1d0b7f-2e3a-4d4c-9b8f-0a1b2c3d4e5f/output",
   "build": {
     "framework": "vite",
     "packageManager": "pnpm",
@@ -39,7 +57,7 @@ compressed, 100 MiB unpacked, 2,000 files and 25 MiB per file.
     "directory": ".",
     "spa": true
   },
-  "apiUrl": "https://api.example.com",
+  "apiUrl": "https://stqwerty12.supatype.io",
   "anonKey": "eyJ...",
   "publicEnv": { "MAPS_KEY": "..." },
   "secrets": ["CMS_TOKEN"]
@@ -54,9 +72,16 @@ compressed, 100 MiB unpacked, 2,000 files and 25 MiB per file.
   `NEXT_PUBLIC_`, `EXPO_PUBLIC_`). A service role key is refused.
 - `publicEnv` is the environment's resolved public values, also written under every framework
   prefix. Names, sizes and secret-looking values are checked with `@supatype/types`.
-- `secrets` lists the build secret names the build receives. Only those files are read from
-  `/secrets`; names starting `SUPATYPE_` and service role names are refused. Values enter the child
-  process environment only and are redacted from streamed build logs.
+- `secrets` lists the build secret names the build receives. Only those files are read from the
+  secrets directory; names starting `SUPATYPE_` and service role names are refused. Values enter the
+  child process environment only and are redacted from streamed build logs.
+- `sourceParts` is required when reading `/source/part-*`; the entrypoint concatenates
+  `part-000` through `part-<n-1>` in order and checks the shared 20 MiB compressed cap.
+- `uploadUrl` is where Cloud's one-build output upload route listens. When it is present the
+  entrypoint requires the token file, tars the finished `/output` directory as a deterministic
+  gzipped tar and POSTs it with `Authorization: Bearer <token>` and `Content-Type:
+  application/gzip`. The upload happens before the process exits 0; a failed upload exits non-zero.
+  When `uploadUrl` is absent (local runs) no upload is made.
 
 ## What a build does
 
@@ -68,6 +93,10 @@ compressed, 100 MiB unpacked, 2,000 files and 25 MiB per file.
 4. If there is a build command, runs `<packageManager> install` in the app directory, then
    `supatype build -- <build command...>` with that environment.
 5. Checks the output has HTML and satisfies the SPA index rule, then copies it to `/output`.
+6. When `uploadUrl` is present, packs `/output` as a gzipped tar (regular files only, sorted paths)
+   and uploads it to Cloud. The worker makes the uploaded draft live and marks the build succeeded
+   only after the Job exits 0 and the upload route has stored the output.
 
 A static site with no build command skips install and the CLI build and copies its output directory
-directly. A failed command or invalid output exits non-zero and leaves the output directory untouched.
+directly. A failed command, invalid output or failed upload exits non-zero and leaves the site
+untouched.

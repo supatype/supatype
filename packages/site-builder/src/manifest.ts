@@ -22,6 +22,8 @@ export interface BuildManifest {
   anonKey?: string
   publicEnv: Record<string, string>
   secrets: string[]
+  sourceParts?: number
+  uploadUrl?: string
 }
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/
@@ -100,15 +102,27 @@ function optionalPublicValue(raw: Record<string, unknown>, key: string): string 
   return value === undefined ? undefined : nonEmptyString(value, key)
 }
 
+function optionalSourceParts(raw: unknown): number | undefined {
+  if (raw === undefined) return undefined
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > 1000) {
+    throw new Error("sourceParts must be a whole number from 1 to 1000")
+  }
+  return raw
+}
+
 /** Reads and checks a manifest object, throwing the first problem by field name. */
 export function parseManifest(raw: unknown): BuildManifest {
   if (!isJsonObject(raw)) throw new Error("The build manifest is not a JSON object")
   const apiUrl = optionalPublicValue(raw, "apiUrl")
   const anonKey = optionalPublicValue(raw, "anonKey")
+  const uploadUrl = optionalPublicValue(raw, "uploadUrl")
+  const sourceParts = optionalSourceParts(raw["sourceParts"])
   return {
     build: parseBuild(raw["build"]),
     ...(apiUrl !== undefined && { apiUrl }),
     ...(anonKey !== undefined && { anonKey }),
+    ...(uploadUrl !== undefined && { uploadUrl }),
+    ...(sourceParts !== undefined && { sourceParts }),
     publicEnv: parsePublicEnv(raw["publicEnv"]),
     secrets: parseSecrets(raw["secrets"]),
   }

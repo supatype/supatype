@@ -31,6 +31,16 @@ describe("parseManifest", () => {
     expect(parseManifest({})).toEqual({ build: {}, publicEnv: {}, secrets: [] })
   })
 
+  it("reads the Cloud sourceParts and uploadUrl fields", () => {
+    expect(parseManifest({ ...VALID, sourceParts: 3, uploadUrl: "https://api.example.com/projects/ref/site/builds/id/output" })).toMatchObject({
+      sourceParts: 3,
+      uploadUrl: "https://api.example.com/projects/ref/site/builds/id/output",
+    })
+    expect(() => parseManifest({ sourceParts: 0 })).toThrow("sourceParts")
+    expect(() => parseManifest({ sourceParts: 1.5 })).toThrow("sourceParts")
+    expect(() => parseManifest({ uploadUrl: "" })).toThrow("uploadUrl")
+  })
+
   it("refuses malformed fields by name without echoing values", () => {
     expect(() => parseManifest({ build: { framework: "" } })).toThrow("build.framework")
     expect(() => parseManifest({ build: { packageManager: "zip" } })).toThrow("build must be an object")
