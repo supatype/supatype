@@ -41,6 +41,47 @@ export { ContentRebuildsCard, ClientContentRebuilds, type ContentRebuildsProps }
 export { siteRebuildOffered, siteRebuildSetupOffered } from "./lib/capability-offers.js"
 export { clientSiteRebuildsApi, type SiteRebuildsApi } from "./lib/site-rebuilds.js"
 
+// Per-environment settings forms: the host supplies an EnvironmentSettingsApi implementation.
+export { EnvironmentSettings, type EnvironmentSettingsProps } from "./components/settings/EnvironmentSettings.js"
+export { SettingSourceBadge } from "./components/settings/SettingRow.js"
+export {
+  appMcpChanges,
+  appMcpDraft,
+  formatSettingValue,
+  publishingChanges,
+  publishingDraft,
+  REALTIME_CHANNEL_MODES,
+  realtimeChanges,
+  realtimeDraft,
+  SETTING_SECTIONS,
+  SETTING_SOURCE_LABEL,
+  SETTING_SOURCES,
+  SETTING_SOURCE_VARIANT,
+  STUDIO_ROLE_OPTIONS,
+  type AppMcpDraft,
+  type AppMcpLimits,
+  type AppMcpSection,
+  type AppMcpSettings,
+  type DraftCheck,
+  type DraftVisibilityRole,
+  type EnvironmentSettingsApi,
+  type EnvironmentSettingsSnapshot,
+  type LimitsDraft,
+  type PublishingDraft,
+  type PublishingSection,
+  type PublishingSettings,
+  type RealtimeChannelMode,
+  type RealtimeDraft,
+  type RealtimeSection,
+  type RealtimeSettings,
+  type SettingChange,
+  type SettingEntry,
+  type SettingEntrySummary,
+  type SettingSource,
+  type SettingsSection,
+  type SettingValue,
+} from "./lib/environment-settings.js"
+
 export type {
   BlockTypeConfig,
   NavGroup as ConfigNavGroup,
