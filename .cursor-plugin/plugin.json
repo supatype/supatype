@@ -1,14 +1,16 @@
 {
   "name": "supatype",
-  "version": "0.1.0",
-  "description": "Work with Supatype: schema, CLI, client integration, and self-host",
+  "displayName": "Supatype",
+  "version": "0.2.0",
+  "description": "Connect to Supatype Cloud with the platform MCP and work with Supatype schema, CLI, client integration and self-host.",
   "skills": "./skills",
+  "logo": "assets/logo.svg",
   "author": {
     "name": "Supatype",
-    "email": "hello@supatype.dev"
+    "email": "hello@supatype.com"
   },
-  "homepage": "https://supatype.github.io/supatype/",
+  "homepage": "https://www.supatype.com",
   "repository": "https://github.com/supatype/supatype",
-  "license": "MIT",
-  "keywords": ["supatype", "postgres", "schema", "typescript", "self-host"]
+  "license": "Apache-2.0",
+  "keywords": ["supatype", "mcp", "cloud", "postgres", "schema", "typescript", "self-host"]
 }
