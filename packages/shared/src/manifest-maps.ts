@@ -298,6 +298,7 @@ export interface ManifestSecretName {
 export type ManifestSiteRebuildTarget =
   | { kind: "github"; repo: string; event?: string; token: ManifestSecretName }
   | { kind: "webhook"; url: string | ManifestSecretName; secret: ManifestSecretName }
+  | { kind: "supatype" }
 
 /** The `site_rebuild_target` map: the target, or empty, which removes the key (absent means no target). */
 export type SiteRebuildTargetMap = ManifestSiteRebuildTarget | Record<string, never>
@@ -316,10 +317,12 @@ export const isSiteRebuildMap = isRecordOf(
 const isGithubTarget = isShape({ kind: isOneOf(["github"]), repo: isString, event: optional(isString), token: isSecretName })
 const isWebhookUrl = (value: unknown): value is string | ManifestSecretName => isString(value) || isSecretName(value)
 const isWebhookTarget = isShape({ kind: isOneOf(["webhook"]), url: isWebhookUrl, secret: isSecretName })
+const isSupatypeTarget = (value: unknown): value is { kind: "supatype" } =>
+  isJsonObject(value) && Object.keys(value).length === 1 && value["kind"] === "supatype"
 
-/** The `site_rebuild_target` map: empty (no target), or one GitHub or webhook target with its secret named. */
+/** The `site_rebuild_target` map: empty (no target), or one GitHub, webhook or Supatype target. */
 export function isSiteRebuildTargetMap(value: unknown): value is SiteRebuildTargetMap {
-  return isJsonObject(value) && (Object.keys(value).length === 0 || isGithubTarget(value) || isWebhookTarget(value))
+  return isJsonObject(value) && (Object.keys(value).length === 0 || isGithubTarget(value) || isWebhookTarget(value) || isSupatypeTarget(value))
 }
 
 /** The manifest's maps, keyed as the manifest keys them. */
@@ -561,7 +564,7 @@ export const DEPLOY_MAPS = [
     key: "site_rebuild_target",
     bodyKey: "site_rebuild_target",
     guard: isSiteRebuildTargetMap,
-    expects: "empty (no target) or a github target (repo, token) or webhook target (url, secret), secrets as { env } names",
+    expects: "empty (no target), a github target (repo, token), a webhook target (url, secret), or a supatype target; secrets as { env } names",
   },
 ] as const satisfies readonly { key: keyof ManifestMaps; bodyKey: string; guard: Guard<unknown>; expects: string }[]
 

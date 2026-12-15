@@ -23,7 +23,8 @@ function stateNotice(state: SiteRebuildState): string | null {
 function targetText(state: SiteRebuildState): string {
   const target = state.target
   if (target === null) return "Not set"
-  return `${target.kind === "github" ? "GitHub" : "Webhook"} ${siteRebuildTargetWhere(target)}`.trim()
+  const label = target.kind === "github" ? "GitHub" : target.kind === "webhook" ? "Webhook" : "Supatype"
+  return `${label} ${siteRebuildTargetWhere(target)}`.trim()
 }
 
 function RebuildRows({ listing }: { listing: SiteRebuildListing }): React.ReactElement {

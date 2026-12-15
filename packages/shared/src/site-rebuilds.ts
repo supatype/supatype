@@ -72,22 +72,23 @@ export type SiteRebuildRow = FromShape<typeof ROW>
  * from when it is not written in the config. `host` is absent while that variable is unset.
  */
 export interface SiteRebuildReportedTarget {
-  kind: "github" | "webhook"
+  kind: "github" | "webhook" | "supatype"
   repo?: string
   host?: string
   urlEnv?: string
 }
 
 const isReportedTarget: Guard<SiteRebuildReportedTarget> = isShape({
-  kind: isOneOf(["github", "webhook"] as const),
+  kind: isOneOf(["github", "webhook", "supatype"] as const),
   repo: optional(isString),
   host: optional(isString),
   urlEnv: optional(isString),
 })
 
-/** Where a reported target points, in words: the repo, or the host and where an env URL is read from. */
+/** Where a reported target points, in words: the repo, the host, or nothing for Supatype builds. */
 export function siteRebuildTargetWhere(target: SiteRebuildReportedTarget): string {
   if (target.kind === "github") return target.repo ?? ""
+  if (target.kind === "supatype") return ""
   const fromEnv = target.urlEnv === undefined ? "" : `(from env ${target.urlEnv})`
   return [target.host ?? "", fromEnv].filter((part) => part !== "").join(" ")
 }

@@ -304,10 +304,13 @@ describe("the site_rebuild and site_rebuild_target maps", () => {
     expect(checkDeployMaps(body)).toMatchObject({ site_rebuild, site_rebuild_target })
   })
 
-  it("accepts a webhook target, and empty maps meaning none", () => {
+  it("accepts a webhook target, a supatype target, and empty maps meaning none", () => {
     expect(isSiteRebuildTargetMap({ kind: "webhook", url: "https://ci.example.com/h", secret: { env: "S" } })).toBe(true)
+    expect(isSiteRebuildTargetMap({ kind: "supatype" })).toBe(true)
     expect(isSiteRebuildTargetMap({})).toBe(true)
     expect(isSiteRebuildMap({})).toBe(true)
+    const body: HookDeployBody = { site_rebuild_target: { kind: "supatype" } }
+    expect(checkDeployMaps(body)).toMatchObject({ site_rebuild_target: { kind: "supatype" } })
   })
 
   it("accepts a webhook URL named by env, and refuses one that is neither a string nor { env }", () => {
@@ -320,6 +323,7 @@ describe("the site_rebuild and site_rebuild_target maps", () => {
 
   it("refuses a target that holds a secret value, a list of no sites and an unknown kind", () => {
     expect(isSiteRebuildTargetMap({ kind: "github", repo: "a/b", token: "ghp_x" })).toBe(false)
+    expect(isSiteRebuildTargetMap({ kind: "supatype", repo: "a/b" })).toBe(false)
     expect(isSiteRebuildTargetMap({ kind: "ftp", url: "x" })).toBe(false)
     expect(isSiteRebuildMap({ posts: { model: "Post", sites: [] } })).toBe(false)
     const refused = checkDeployMaps({ site_rebuild_target: { kind: "github" } })

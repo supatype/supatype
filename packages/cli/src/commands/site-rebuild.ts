@@ -7,9 +7,11 @@
  * A failure is thrown, and the CLI's top level prints it and exits 1.
  */
 import type { Command } from "commander"
-import { isFinalSiteRebuild, type SiteRebuildRow } from "@supatype/shared"
+import { isFinalSiteBuild, isFinalSiteRebuild, type SiteBuildRow, type SiteRebuildRow } from "@supatype/shared"
 import { loadConfig, mainConfigFile } from "../config.js"
 import { resolveTarget, type DeployTarget } from "../resolve-target.js"
+import { buildLine, buildLogTail, buildStatusWords } from "../site-build-format.js"
+import { listSiteBuilds, requestSiteBuild, waitForSiteBuild } from "../site-builds.js"
 import { rebuildLine, stateLines, statusWords } from "../site-rebuild-format.js"
 import { initGithubWorkflow, WORKFLOW_PATH } from "../site-rebuild-init.js"
 import { listRebuilds, requestRebuild, resumeRebuilds, testRebuildTarget, waitForRebuild } from "../site-rebuilds.js"
@@ -18,6 +20,7 @@ import { info, plain, warn } from "../ui/messages.js"
 export interface RebuildOptions {
   env?: string | undefined
   wait?: boolean | undefined
+  source?: string | undefined
 }
 
 export interface ListOptions {
@@ -48,9 +51,35 @@ function finish(row: SiteRebuildRow): void {
   }
 }
 
+function finishBuild(row: SiteBuildRow): void {
+  if (row.status === "succeeded") return
+  process.exitCode = 1
+  const reason = row.error != null ? ` (${row.error})` : ""
+  warn(`Build ${row.id}: ${buildStatusWords(row.status)}${reason}`)
+  for (const line of buildLogTail(row)) warn(`  ${line}`)
+}
+
+function configuredTargetKind(cwd: string): string | undefined {
+  if (mainConfigFile(cwd) === undefined) return undefined
+  return loadConfig(cwd).build?.rebuild?.target?.kind
+}
+
+async function rebuildCloudBuild(cwd: string, opts: RebuildOptions, target: DeployTarget): Promise<SiteBuildRow> {
+  if (opts.source !== undefined && opts.source.trim() === "") throw new Error("--source must name a stored source hash.")
+  const built = await requestSiteBuild(target, opts.source)
+  info(`Build ${built.id} requested.`)
+  if (opts.wait !== true) return built
+  const last = await waitForSiteBuild(target, built.id, (seen) => info(`${seen.status}: ${buildStatusWords(seen.status)}`))
+  if (!isFinalSiteBuild(last.status)) warn(`Still ${last.status} after waiting. Check \`supatype site rebuilds\` later.`)
+  finishBuild(last)
+  return last
+}
+
 /** Ask for a rebuild now. With `wait`, stay until it is deployed, replaced or has failed. */
-export async function rebuildNow(cwd: string, opts: RebuildOptions): Promise<SiteRebuildRow> {
+export async function rebuildNow(cwd: string, opts: RebuildOptions): Promise<SiteRebuildRow | SiteBuildRow> {
   const target = targetFor(cwd, opts)
+  if (configuredTargetKind(cwd) === "supatype") return rebuildCloudBuild(cwd, opts, target)
+  if (opts.source !== undefined) throw new Error("--source is only for the supatype build target.")
   const row = await requestRebuild(target)
   info(`Rebuild ${row.id} requested.`)
   if (opts.wait !== true) return row
@@ -60,11 +89,20 @@ export async function rebuildNow(cwd: string, opts: RebuildOptions): Promise<Sit
   return last
 }
 
-/** Print the trigger's state and its newest rebuilds. */
+async function showSiteBuilds(target: DeployTarget, limit: number): Promise<void> {
+  const builds = await listSiteBuilds(target, limit)
+  if (builds.length === 0) info("No builds yet.")
+  else for (const build of builds) plain(buildLine(build))
+}
+
+/** Print the trigger's state and its newest rebuilds or Cloud builds. */
 export async function showRebuilds(cwd: string, opts: ListOptions): Promise<void> {
-  const { state, rebuilds } = await listRebuilds(targetFor(cwd, opts), parseLimit(opts.limit))
+  const limit = parseLimit(opts.limit)
+  const target = targetFor(cwd, opts)
+  const { state, rebuilds } = await listRebuilds(target, limit)
   for (const line of stateLines(state)) plain(line)
   plain()
+  if (state.target?.kind === "supatype") return showSiteBuilds(target, limit)
   if (rebuilds.length === 0) info("No rebuilds yet.")
   else for (const row of rebuilds) plain(rebuildLine(row))
 }
@@ -106,6 +144,7 @@ const withEnv = (command: Command): Command => command.option("--env <name>", "E
 export function registerSiteRebuild(site: Command): void {
   const rebuild = withEnv(site.command("rebuild").description("Rebuild the static site now"))
     .option("--wait", "Wait until the rebuild is deployed or has failed")
+    .option("--source <sha256>", "Stored source hash to build (supatype target; default: the latest source)")
     .action(async (opts: RebuildOptions) => void (await rebuildNow(process.cwd(), opts)))
   withEnv(rebuild.command("test").description("Send the build target a test request; nothing is stored or built")).action((opts: { env?: string }) =>
     testTarget(process.cwd(), opts),
