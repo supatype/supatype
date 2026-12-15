@@ -3,6 +3,40 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.19.1 (2026-12-15)
+
+Ships with schema engine v0.15.0, server v2.22.0 and Postgres 17.2.22. Child shapes on a source and
+the one-off connection key swap need server v2.21.0 or newer.
+
+### Features
+
+* **cli,studio:** rebuild the static site when watched content changes. A model can declare the
+  rebuild, Studio offers Rebuild now to roles that may run it, and a self-hosted deployment links
+  to its rebuild target.
+* **types,cli:** an integration source's `shape` can place child rows for refetch, first copy and
+  changes, with push checks for an unknown child, an empty path or an unmapped column.
+* **cli:** pack project code a hook imports from outside its own folder into the upload, so shared
+  code between functions and hooks no longer has to be copied into each hook. An import outside the
+  project, missing files and more than 50 outside files per hook are refused.
+* **cli:** `envs create preview` prints the preview cost and asks before creating the environment;
+  `--yes` skips the prompt.
+* **cli:** `site source push` packs the project's site source and uploads it to Supatype Cloud for
+  site builds.
+* **cli:** `pull --deployed` writes app MCP, publishing and realtime settings into
+  `supatype.config.ts`, and `push` sends declared settings to Cloud. A `409 settings_differ` names
+  the keys to pull first, and `--force-over-deployed` overrides it.
+* **studio:** shared environment settings forms for app MCP, publishing and realtime, with source
+  badges, read-only config-owned keys and validation.
+
+### Bug Fixes
+
+* **cli:** `deploy` says when it did not deploy the app because `supatype.config.ts` has no `build`
+  section, and names the line to add. Under `--skip-build` it also says the schema step was skipped.
+* **functions-worker:** load npm packages published from 180 minutes ago, instead of waiting a day,
+  so a function pinned to a same-day release loads at once.
+* **cli:** read the PostgreSQL major a release was built for from its release metadata.
+* **self-host:** a hooks deploy clears the static site rebuild target only with `{}`.
+
 ## 0.19.0 (2026-12-14)
 
 Ships with schema engine v0.15.0, server v2.20.0 and Postgres 17.2.22. Write rules, nested child
