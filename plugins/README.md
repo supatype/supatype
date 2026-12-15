@@ -1,9 +1,10 @@
-# Supatype plugin (local testing)
+# Supatype plugin
 
-This repo ships the **supatype** agent skill as an installable plugin for Cursor and Claude Code.
+This repo ships the **supatype** agent skill and the Supatype platform MCP as an installable plugin for Cursor, Grok Build and Claude Code.
 
 - Skill source: `skills/supatype/`
-- Cursor manifest: `.cursor-plugin/plugin.json`
+- Platform MCP: `mcp.json`, pointing at `https://mcp.supatype.com/mcp`
+- Cursor and Grok Build manifest: `.cursor-plugin/plugin.json`
 - Claude Code manifest: `.claude-plugin/plugin.json`
 
 ## Test in Cursor (local)
@@ -34,7 +35,7 @@ This repo ships the **supatype** agent skill as an installable plugin for Cursor
 
 2. **Developer: Reload Window** in Cursor (Command Palette).
 
-3. Open **Settings → Rules** (or Plugins). Confirm the **supatype** skill appears.
+3. Open **Settings → Rules** (or Plugins). Confirm the **supatype** skill and the `supatype` MCP server appear, and sign in to Supatype Cloud when the MCP server asks for OAuth.
 
 4. In Agent chat, try: "Set up a new Supatype project called demo" and confirm the skill loads.
 
@@ -84,7 +85,8 @@ Remove:
 
 | Target | Action |
 |--------|--------|
-| **Cursor public** | Submit `https://github.com/supatype/supatype` at [cursor.com/marketplace/publish](https://cursor.com/marketplace/publish) |
+| **Cursor / Grok Build public** | Submit `https://github.com/supatype/supatype` at [cursor.com/marketplace/publish](https://cursor.com/marketplace/publish) |
+| **Grok marketplace form** | Submit the MCP server at [grok.com/marketplace/submit-a-plugin](https://grok.com/marketplace/submit-a-plugin) |
 | **Cursor team** | Settings → Plugins → Team Marketplaces → Import → paste GitHub repo URL |
 | **Claude Code users** | `/plugin marketplace add supatype/supatype` then `/plugin install supatype@supatype` |
 | **Claude community** | Submit via Claude Code plugin submission flow (see [Create plugins](https://code.claude.com/docs/en/plugins)) |

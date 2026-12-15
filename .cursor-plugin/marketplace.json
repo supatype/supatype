@@ -2,25 +2,25 @@
   "name": "supatype",
   "owner": {
     "name": "Supatype",
-    "email": "hello@supatype.dev"
+    "email": "hello@supatype.com"
   },
   "metadata": {
     "description": "Supatype plugins for AI coding assistants",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "plugins": [
     {
       "name": "supatype",
       "source": "./",
-      "description": "Work with Supatype: schema, CLI, client integration, and self-host",
-      "version": "0.1.0",
+      "description": "Connect to Supatype Cloud with the platform MCP and work with Supatype schema, CLI, client integration and self-host",
+      "version": "0.2.0",
       "author": {
         "name": "Supatype"
       },
-      "homepage": "https://supatype.github.io/supatype/",
+      "homepage": "https://www.supatype.com",
       "repository": "https://github.com/supatype/supatype",
-      "license": "MIT",
-      "keywords": ["supatype", "postgres", "schema", "typescript", "self-host"]
+      "license": "Apache-2.0",
+      "keywords": ["supatype", "mcp", "cloud", "postgres", "schema", "typescript", "self-host"]
     }
   ]
 }
