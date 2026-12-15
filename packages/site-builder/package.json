@@ -1,0 +1,35 @@
+{
+  "name": "@supatype/site-builder",
+  "version": "0.7.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Pinned container entrypoint for Supatype Cloud site builds",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "bin": {
+    "supatype-site-build": "./bin/supatype-site-build.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "typecheck": "tsc --project tests/tsconfig.json --noEmit",
+    "test": "vitest run --maxWorkers=50%",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@supatype/cli": "workspace:*",
+    "@supatype/shared": "workspace:*",
+    "@supatype/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5",
+    "vitest": "^4.0.18"
+  }
+}

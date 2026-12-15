@@ -205,10 +205,10 @@ jobs:
   # steps skip what is already published.
   artifacts-published:
     name: every image and binary the CLI runs is published
-    needs: [realtime, storage, docker-storage, docker-realtime, docker-functions-worker, docker-studio, docker-control-plane, docker-schema-compile]
+    needs: [realtime, storage, docker-storage, docker-realtime, docker-functions-worker, docker-studio, docker-control-plane, docker-schema-compile, docker-site-build]
     runs-on: ubuntu-latest
     steps:
-      - run: echo "realtime binaries, storage archives and all five images are published"
+      - run: echo "realtime binaries, storage archives and all seven images are published"
 
   # The CDN publish of the binaries the cli job built and ran. It moves cli/latest.json, which
   # install.sh and `supatype self-update` resolve, so it waits for artifacts-published.
@@ -468,6 +468,40 @@ jobs:
         with:
           context: .
           file: packages/schema-extract/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # Supatype Cloud's pinned site builder (packages/site-builder/Dockerfile). Published beside
+  # schema-compile to GitHub's registry; Cloud pins the image by digest.
+  docker-site-build:
+    needs: [prepare, docker-latest-policy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/supatype/site-build
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ needs.docker-latest-policy.outputs.docker_push_latest == 'true' }}
+
+      - uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: packages/site-builder/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

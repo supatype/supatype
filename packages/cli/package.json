@@ -31,6 +31,11 @@
       "types": "./dist/seed.d.ts",
       "default": "./dist/seed.js"
     },
+    "./framework": {
+      "types": "./dist/app/framework.d.ts",
+      "import": "./dist/app/framework.js",
+      "default": "./dist/app/framework.js"
+    },
     "./deno": {
       "types": "./deno.d.ts"
     }
