@@ -5,8 +5,9 @@ no entries are missing from this file.
 
 ## 0.19.1 (2026-12-15)
 
-Ships with schema engine v0.15.0, server v2.22.0 and Postgres 17.2.22. Child shapes on a source and
-the one-off connection key swap need server v2.21.0 or newer.
+Ships with schema engine v0.15.0, server v2.23.0 and Postgres 17.2.22. Child shapes on a source and
+the one-off connection key swap need server v2.21.0 or newer. Site source push and environment
+settings sync need server v2.23.0.
 
 ### Features
 
