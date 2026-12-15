@@ -6257,7 +6257,7 @@ Twelve tools work on a project's content. They are the same tools, with the same
 
 Every tool is marked read-only or not, and the destructive ones say so, so a client can ask you before it runs one. No tool both reads and writes. There are no tools that create, pause or delete a project, or that change billing. Do those in the Cloud dashboard.
 
-A connection made read only lists the five read tools and the three account tools. A connection that can write lists all 15 of them. A connection at the schema and code level lists those and the 13 [deploy tools](https://www.supatype.com/docs/mcp.html#platform-deploy), 28 in all. An MCP token (see [Access tokens for MCP](https://www.supatype.com/docs/mcp.html#platform-tokens)) lists the 15 whatever it can do, because the server cannot read its access, and never the deploy tools. A write on a read-only token is still refused.
+A connection made read only lists the five read tools and the three account tools. A connection that can write lists all 15 of them. A connection at the schema and code level lists those and the 22 [deploy tools](https://www.supatype.com/docs/mcp.html#platform-deploy), 37 in all. An MCP token (see [Access tokens for MCP](https://www.supatype.com/docs/mcp.html#platform-tokens)) lists the 15 whatever it can do, because the server cannot read its access, and never the deploy tools. A write on a read-only token is still refused.
 
 #### Choosing a project and an environment
 
@@ -6290,7 +6290,7 @@ Studio mode acts as your linked project user. If you have never signed in to tha
 
 #### Changing schema, functions and sites
 
-At the highest sign-in level the agent can also change what a Cloud project runs: its schema, its hook handlers, its functions and its static site. Thirteen more tools do this, so the platform MCP lists 28 tools in all. They are never offered to a read-only connection, nor to a connection that may change records only. They are not offered to an MCP token either, which cannot hold this level.
+At the highest sign-in level the agent can also change what a Cloud project runs: its schema, its hook handlers, its functions, its static site and its stored site source, and change config-only environment settings. Twenty-two more tools do this, so the platform MCP lists 37 tools in all. They are never offered to a read-only connection, nor to a connection that may change records only. They are not offered to an MCP token either, which cannot hold this level.
 
 Every deploy tool takes `project` as the other project tools do, and `environment`, which here is required and has no default: `production`, `staging` or `preview`. A change that went to the wrong environment cannot be told apart from one that went to the right one, so the agent has to name it.
 
@@ -6312,7 +6312,16 @@ Your Studio role must allow it, as for the CLI: schema and hook changes need `sc
 | Sites | `stage_site_files` | Stage site files | Write | Adds finished static files to a draft of an environment's site. Nothing is live until `publish_site` |
 | Sites | `publish_site` | Publish a site draft | Write, destructive | Makes a staged draft the live site, replacing the files that are live |
 | Sites | `rollback_site` | Roll back a site | Write, destructive | Goes back to the previous live site, or to a deployment named by id |
-| Plans | `get_deploy_plan` | Get a deploy plan | Read | A stored plan by id, whether it is for schema, functions or a site: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan |
+| Cloud builds | `stage_site_source` | Stage site source | Write | Replaces or patches the stored site source an environment builds from, with optional build settings. Production stages a `site_source` plan for approval; nothing builds until `rebuild_site` |
+| Cloud builds | `apply_site_source_plan` | Apply a site source plan | Write, destructive | Promotes an approved production `site_source` plan to approved and enqueues its build |
+| Cloud builds | `rebuild_site` | Rebuild a site | Write | Enqueues a Cloud build from the stored site source. Production with unapproved source answers `approval_required`; returns the build id, status and source hash |
+| Cloud builds | `get_site_source` | Get site source | Read | The latest and approved source hashes, whether the latest waits for approval, file paths and sizes, lockfile and build settings. Never file contents |
+| Cloud builds | `list_site_builds` | List site builds | Read | Recent builds newest first: status, source hash, trigger, timings and linked deployment |
+| Cloud builds | `get_site_build` | Get a site build | Read | One build by id: status, timings, exit code, log tail and linked deployment |
+| Settings | `get_project_settings` | Get project settings | Read | One environment's effective app MCP, publishing and realtime settings, with each key's source and whether a config-owned key is locked |
+| Settings | `update_project_setting` | Update a project setting | Write | Changes one setting of one environment. A key owned by `supatype.config.ts` is refused `config_locked`; only a project owner may unlock it |
+| Plans | `get_deploy_plan` | Get a deploy plan | Read | A stored plan by id, whether it is for schema, functions, a site or site source: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan |
+| Plans | `list_deploy_plans` | List recent deploy plans | Read | Recent plans for an environment, newest first, with their kind, status and expiry |
 
 Every tool is marked read-only or not, and the ones that replace what is live are marked destructive, so a client can ask you before it runs one.
 
@@ -6363,6 +6372,16 @@ A draft expires an hour after the last call that touched it, and an environment 
 | File names | Relative paths under the site root, with no `..` and no `.env` files. A file ending `.br` or `.gz` is refused, because it would be served in place of the file without that ending. Send the plain file: the site is compressed for the visitor |
 
 A site over these limits has to be deployed from the CLI, and the agent says so.
+
+#### Cloud site builds from stored source
+
+An agent can also keep the site's source in Cloud and have Cloud build it. `stage_site_source` replaces or patches the stored source for an environment, with optional build settings (`framework`, `packageManager`, `buildCommand`, `outputDirectory`, `directory` and `spa`). `get_site_source` reads the stored metadata and paths, never file contents. Preview and staging approve stored source at once; production stages a `site_source` deploy plan that waits for a person to approve it in Studio, showing the source change and build settings. After approval, `apply_site_source_plan` promotes the source and enqueues its build.
+
+`rebuild_site` enqueues a build from stored source. One build runs and one waits per environment; a newer source supersedes a running build, and triggers while a build runs coalesce into the queued build. `get_site_build` and `list_site_builds` follow the build, its log tail and its linked deployment. Each build runs in an isolated Kubernetes Job with the pinned builder image, read-only root, no service account token, restricted network access, a 20 minute deadline and a write-only per-environment build secret mount. Build secrets are set in Studio and their values never leave the build. Build minutes count toward the project's tier limit and are metered. A content save or "Rebuild now" can trigger a build of the stored source, and a failed build leaves the previous site live.
+
+#### Config-only settings
+
+`get_project_settings` reads one environment's effective settings for app MCP, publishing and realtime, with each key's source (`config`, `studio` or `mcp`) and whether a config-owned key is locked. The app MCP section covers `enabled`, `name`, `instructions`, `consentUrl`, `dynamicRegistration` and call limits; publishing covers draft visibility and preview TTLs; realtime covers channels and recheck seconds. `update_project_setting` changes one key of one environment and applies immediately. A key owned by `supatype.config.ts` is refused `config_locked`: a project owner may take it over with `unlock: true` only when asked, otherwise change the config file and run `supatype push`. `supatype pull --deployed` writes deployed settings into the config file, and `push` refuses only out-of-band Studio or MCP changes since the last config push unless `--force-over-deployed` is given.
 
 #### After an agent has changed something
 
