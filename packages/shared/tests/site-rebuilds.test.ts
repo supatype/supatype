@@ -17,6 +17,7 @@ describe("the target a rebuild listing reports", () => {
     expect(siteRebuildTargetWhere({ kind: "webhook", host: "api.vercel.com", urlEnv: "BUILD_HOOK" })).toBe("api.vercel.com (from env BUILD_HOOK)")
     expect(siteRebuildTargetWhere({ kind: "webhook", urlEnv: "BUILD_HOOK" })).toBe("(from env BUILD_HOOK)")
     expect(siteRebuildTargetWhere({ kind: "webhook" })).toBe("")
+    expect(siteRebuildTargetWhere({ kind: "supatype" })).toBe("")
   })
 })
 

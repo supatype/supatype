@@ -137,6 +137,7 @@ export type SiteRebuildTargetConfig =
       /** The Standard Webhooks secret, `whsec_<base64>`. */
       secret: string
     }
+  | { kind: "supatype" }
 
 /** The slice of the project config the rebuild target is read from. */
 export interface SiteRebuildConfigInput {
@@ -162,10 +163,13 @@ function webhookUrl(url: string): string | { env: string } {
  */
 export function manifestSiteRebuildTarget(config: SiteRebuildConfigInput): SiteRebuildTargetMap {
   const target = config.build?.rebuild?.target
-  if (target === undefined) return {}
-  const wire: ManifestSiteRebuildTarget =
-    target.kind === "github"
-      ? { kind: "github", repo: target.repo, ...(target.event !== undefined && { event: target.event }), token: secretName(target.token) }
-      : { kind: "webhook", url: webhookUrl(target.url), secret: secretName(target.secret) }
-  return wire
+  return target === undefined ? {} : manifestTarget(target)
+}
+
+function manifestTarget(target: SiteRebuildTargetConfig): ManifestSiteRebuildTarget {
+  if (target.kind === "github") {
+    return { kind: "github", repo: target.repo, ...(target.event !== undefined && { event: target.event }), token: secretName(target.token) }
+  }
+  if (target.kind === "supatype") return { kind: "supatype" }
+  return { kind: "webhook", url: webhookUrl(target.url), secret: secretName(target.secret) }
 }

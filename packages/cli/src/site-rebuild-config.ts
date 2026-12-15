@@ -18,6 +18,8 @@ export const DEFAULT_SITE_REBUILD_EVENT = "supatype-content"
 
 const GITHUB_KEYS = ["kind", "repo", "event", "token"] as const
 const WEBHOOK_KEYS = ["kind", "url", "secret"] as const
+const SUPATYPE_KEYS = ["kind"] as const
+const TARGET_KINDS = '"github", "webhook" or "supatype"'
 const REPO = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/
 const EVENT = /^[A-Za-z0-9._-]{1,100}$/
 
@@ -56,6 +58,10 @@ function checkWebhook(target: Record<string, unknown>, where: string): void {
   checkSecret(target["secret"], where, "secret")
 }
 
+function checkSupatype(target: Record<string, unknown>, where: string): void {
+  refuseUnknownKeys(target, SUPATYPE_KEYS, where)
+}
+
 function isEnvReference(value: unknown): boolean {
   return typeof value === "string" && envReferenceName(value) !== undefined
 }
@@ -79,10 +85,11 @@ export function validateSiteRebuild(cfg: Readonly<Record<string, unknown>>, file
   refuseUnknownKeys(rebuild, ["target"], where)
   const target = rebuild["target"]
   if (target === undefined) return
-  if (!isJsonObject(target)) throw new Error(`${where}.target must be an object with a kind of "github" or "webhook"`)
+  if (!isJsonObject(target)) throw new Error(`${where}.target must be an object with a kind of ${TARGET_KINDS}`)
   if (target["kind"] === "github") checkGithub(target, `${where}.target`)
   else if (target["kind"] === "webhook") checkWebhook(target, `${where}.target`)
-  else throw new Error(`${where}.target.kind must be "github" or "webhook", got ${JSON.stringify(target["kind"])}`)
+  else if (target["kind"] === "supatype") checkSupatype(target, `${where}.target`)
+  else throw new Error(`${where}.target.kind must be ${TARGET_KINDS}, got ${JSON.stringify(target["kind"])}`)
 }
 
 /**
@@ -92,7 +99,7 @@ export function validateSiteRebuild(cfg: Readonly<Record<string, unknown>>, file
 export function siteRebuildSecretNames(config: { build?: { rebuild?: { target?: SiteRebuildTargetConfig | undefined } | undefined } | undefined }): string[] {
   const target = config.build?.rebuild?.target
   if (target === undefined) return []
-  const references = target.kind === "github" ? [target.token] : [target.secret, target.url]
+  const references = target.kind === "github" ? [target.token] : target.kind === "webhook" ? [target.secret, target.url] : []
   return references.flatMap((reference) => {
     const name = envReferenceName(reference)
     return name === undefined ? [] : [name]
@@ -105,6 +112,8 @@ export interface SiteRebuildReport {
   models: string[]
   /** Whether `build.rebuild.target` is set. */
   hasTarget: boolean
+  /** The target's kind, when it is set. */
+  targetKind?: SiteRebuildTargetConfig["kind"]
   /** The variable a webhook's URL is read from, when it is not written in the config. */
   urlEnv?: string
   /** The variables the target names that have no value here, so a push cannot send them to the stack. */
@@ -117,7 +126,13 @@ export function siteRebuildReport(ast: unknown, config: SiteRebuildConfigInput, 
   const target = config.build?.rebuild?.target
   const urlName = target?.kind === "webhook" ? envReferenceName(target.url) : undefined
   const unset = environment === undefined ? [] : siteRebuildSecretNames(config).filter((name) => (environment[name] ?? "") === "")
-  return { models, hasTarget: target !== undefined, ...(urlName !== undefined && { urlEnv: urlName }), unset }
+  return {
+    models,
+    hasTarget: target !== undefined,
+    ...(target !== undefined && { targetKind: target.kind }),
+    ...(urlName !== undefined && { urlEnv: urlName }),
+    unset,
+  }
 }
 
 /**
@@ -134,6 +149,11 @@ export function siteRebuildLines(report: SiteRebuildReport): string[] {
   if (report.models.length === 0) lines.push("  ✗ A build target is set but no model declares `site: { rebuild: true }`, so nothing triggers it.")
   if (report.urlEnv !== undefined) lines.push(`  • The target's URL is read from ${report.urlEnv}, so it stays out of the config`)
   for (const name of report.unset) lines.push(`  ✗ ${name} is not set in .env or the shell, so a push cannot give it to the stack.`)
-  if (report.hasTarget) lines.push("  • Check the target with: supatype site rebuild test")
+  if (report.targetKind === "supatype") {
+    lines.push("  • Supatype builds run from the stored site source. Upload it with: supatype site source push")
+    lines.push("  • Start a build with: supatype site rebuild --wait")
+  } else if (report.hasTarget) {
+    lines.push("  • Check the target with: supatype site rebuild test")
+  }
   return lines
 }

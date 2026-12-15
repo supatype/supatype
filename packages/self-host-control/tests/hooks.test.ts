@@ -762,6 +762,15 @@ describe("hooks deploy route", () => {
       assert.deepEqual(manifest(projectDir)["site_rebuild_target"], target)
     })
 
+    test("accepts a supatype target with only its kind", async () => {
+      const target = { kind: "supatype" }
+      const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: target })
+      assert.equal(res.status, 200, JSON.stringify(res.json))
+      assert.deepEqual(manifest(projectDir)["site_rebuild_target"], target)
+      const bad = await deploy({ site_rebuild_target: { kind: "supatype", repo: "acme/site" } })
+      assert.equal(bad.status, 400)
+    })
+
     test("accepts a webhook URL held in the environment, as { env } and by name only", async () => {
       const target = { kind: "webhook", url: { env: "SITE_BUILD_HOOK" }, secret: { env: "SITE_HOOK_SECRET" } }
       const res = await deploy({ site_rebuild: SITE_REBUILD, site_rebuild_target: target })

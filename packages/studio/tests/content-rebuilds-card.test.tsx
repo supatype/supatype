@@ -64,6 +64,8 @@ describe("the rebuild list", () => {
     expect(fromEnv).toContain("Webhook api.vercel.com (from env BUILD_HOOK)")
     const unresolved = textOf(await show(fakeApi(listing([], { target: { kind: "webhook", urlEnv: "BUILD_HOOK" } }))))
     expect(unresolved).toContain("Webhook (from env BUILD_HOOK)")
+    const supatype = textOf(await show(fakeApi(listing([], { target: { kind: "supatype" } }))))
+    expect(supatype).toContain("Target: Supatype.")
   })
 
   it("says so when there are none", async () => {

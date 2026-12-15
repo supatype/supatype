@@ -14,10 +14,11 @@ const github = { kind: "github", repo: "acme/site", token: "env(SITE_GITHUB_TOKE
 const check = (target: unknown): void => validateSiteRebuild({ build: { rebuild: { target } } }, FILE)
 
 describe("validateSiteRebuild", () => {
-  it("accepts a github and a webhook target with env references", () => {
+  it("accepts a github, a webhook and a supatype target", () => {
     expect(() => check(github)).not.toThrow()
     expect(() => check({ ...github, event: "content" })).not.toThrow()
     expect(() => check({ kind: "webhook", url: "https://ci.example.com/hook", secret: "env(HOOK_SECRET)" })).not.toThrow()
+    expect(() => check({ kind: "supatype" })).not.toThrow()
     expect(() => validateSiteRebuild({}, FILE)).not.toThrow()
     expect(() => validateSiteRebuild({ build: {} }, FILE)).not.toThrow()
   })
@@ -50,8 +51,9 @@ describe("validateSiteRebuild", () => {
   })
 
   it("refuses an unknown kind, an unknown setting and a block of the wrong shape", () => {
-    expect(() => check({ kind: "ftp" })).toThrow('build.rebuild.target.kind must be "github" or "webhook"')
+    expect(() => check({ kind: "ftp" })).toThrow('build.rebuild.target.kind must be "github", "webhook" or "supatype"')
     expect(() => check({ ...github, branch: "main" })).toThrow("build.rebuild.target.branch is not a setting")
+    expect(() => check({ kind: "supatype", repo: "acme/site" })).toThrow("build.rebuild.target.repo is not a setting (kind)")
     expect(() => check("github")).toThrow("build.rebuild.target must be an object")
     expect(() => validateSiteRebuild({ build: { rebuild: { targets: [] } } }, FILE)).toThrow("build.rebuild.targets is not a setting")
     expect(() => validateSiteRebuild({ build: { rebuild: 3 } }, FILE)).toThrow("build.rebuild must be an object")
@@ -59,9 +61,10 @@ describe("validateSiteRebuild", () => {
 })
 
 describe("siteRebuildSecretNames", () => {
-  it("names the variable of either kind, and none without a target", () => {
+  it("names the variable of either kind, and none for a supatype target or no target", () => {
     expect(siteRebuildSecretNames({ build: { rebuild: { target: { kind: "github", repo: "a/b", token: "env(T)" } } } })).toEqual(["T"])
     expect(siteRebuildSecretNames({ build: { rebuild: { target: { kind: "webhook", url: "https://x.test", secret: "env(S)" } } } })).toEqual(["S"])
+    expect(siteRebuildSecretNames({ build: { rebuild: { target: { kind: "supatype" } } } })).toEqual([])
     expect(siteRebuildSecretNames({})).toEqual([])
   })
 
@@ -102,5 +105,14 @@ describe("what doctor says", () => {
     const lines = siteRebuildLines(siteRebuildReport(ast, target)).join("\n")
     expect(lines).not.toContain("✗")
     expect(lines).toContain("supatype site rebuild test")
+  })
+
+  it("points a supatype target at source push and rebuild instead of the test request", () => {
+    const cloud = { build: { rebuild: { target: { kind: "supatype" as const } } } }
+    const lines = siteRebuildLines(siteRebuildReport(ast, cloud, {})).join("\n")
+    expect(lines).not.toContain("✗")
+    expect(lines).toContain("supatype site source push")
+    expect(lines).toContain("supatype site rebuild --wait")
+    expect(lines).not.toContain("site rebuild test")
   })
 })

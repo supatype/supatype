@@ -148,6 +148,10 @@ describe("the site_rebuild_target manifest map", () => {
     expect(map).toMatchObject({ event: "content" })
   })
 
+  it("passes a supatype target through with no secret fields", () => {
+    expect(manifestSiteRebuildTarget({ build: { rebuild: { target: { kind: "supatype" } } } })).toEqual({ kind: "supatype" })
+  })
+
   it("is empty with no target, so the key is removed", () => {
     expect(manifestSiteRebuildTarget({})).toEqual({})
     expect(manifestMaps({}, {}).site_rebuild_target).toEqual({})
