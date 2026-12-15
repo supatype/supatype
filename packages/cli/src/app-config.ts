@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs"
 import { resolve } from "node:path"
+import { isJsonObject } from "@supatype/shared"
 import {
   Node,
   Project,
@@ -171,6 +172,247 @@ export function getRootConfigObject(sourceFile: SourceFile): ObjectLiteralExpres
   throw new Error(
     "supatype.config.ts must export an object literal, defineConfig({...}), or a const holding one.",
   )
+}
+
+/** One setting to write into the config: its path inside the root object and the value. */
+export interface ConfigSettingEdit {
+  path: readonly string[]
+  value: unknown
+  label?: string
+}
+
+function inMemoryProject(): Project {
+  return new Project({
+    useInMemoryFileSystem: true,
+    skipAddingFilesFromTsConfig: true,
+    manipulationSettings: { quoteKind: QuoteKind.Double },
+  })
+}
+
+function inMemorySourceFile(text: string): SourceFile {
+  const project = inMemoryProject()
+  return project.createSourceFile("/supatype.config.ts", text)
+}
+
+/** The config text with each edit written in, keeping every other key, comment and layout intact. */
+export function renderConfigSettings(text: string, edits: readonly ConfigSettingEdit[]): string {
+  let out = text
+  for (const edit of edits) {
+    const sourceFile = inMemorySourceFile(out)
+    out = setPathInObject(sourceFile, getRootConfigObject(sourceFile), edit.path, edit.value)
+  }
+  return out
+}
+
+/** The labels of settings that the config already declares with a different value. */
+export function configSettingsConflicts(text: string, edits: readonly ConfigSettingEdit[]): string[] {
+  const sourceFile = inMemorySourceFile(text)
+  const root = getRootConfigObject(sourceFile)
+  const conflicts: string[] = []
+  for (const edit of edits) {
+    if (comparePathInObject(root, edit.path, edit.value) === "differs") {
+      conflicts.push(edit.label ?? edit.path.join("."))
+    }
+  }
+  return conflicts
+}
+
+function renderConfigValue(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(renderConfigValue).join(", ")}]`
+  if (isJsonObject(value)) {
+    const entries = Object.entries(value).filter(([, entry]) => entry !== undefined)
+    if (entries.length === 0) return "{}"
+    return `{ ${entries.map(([key, entry]) => `${key}: ${renderConfigValue(entry)}`).join(", ")} }`
+  }
+  return JSON.stringify(value) ?? "undefined"
+}
+
+function renderNestedObject(path: readonly string[], value: unknown, indent: string): string {
+  const [head, ...rest] = path
+  if (head === undefined) return renderConfigValue(value)
+  if (rest.length === 0) return `{\n${indent}  ${head}: ${renderConfigValue(value)},\n${indent}}`
+  const childIndent = `${indent}  `
+  return `{\n${childIndent}${head}: ${renderNestedObject(rest, value, childIndent)},\n${indent}}`
+}
+
+function propertyNamed(object: ObjectLiteralExpression, key: string): ObjectLiteralElementLike | undefined {
+  return object.getProperties().find((element) => elementName(element) === key)
+}
+
+function initializerOf(element: ObjectLiteralElementLike | undefined): Node | undefined {
+  return element !== undefined && Node.isPropertyAssignment(element) ? element.getInitializer() : undefined
+}
+
+function setPathInObject(sourceFile: SourceFile, object: ObjectLiteralExpression, path: readonly string[], value: unknown): string {
+  const text = sourceFile.getFullText()
+  const [head, ...rest] = path
+  if (head === undefined) return text
+  const property = propertyNamed(object, head)
+  if (rest.length === 0) return setLeafValue(text, object, head, property, renderConfigValue(value))
+  const initializer = initializerOf(property)
+  if (Node.isObjectLiteralExpression(initializer)) return setPathInObject(sourceFile, initializer, rest, value)
+  const indent = property === undefined ? objectEntryIndent(text, object) : lineIndent(text, property.getStart())
+  const nested = renderNestedObject(rest, value, indent)
+  if (property !== undefined) return replacePropertyValue(text, property, head, nested)
+  return insertProperty(text, object, head, nested)
+}
+
+function setLeafValue(
+  text: string,
+  object: ObjectLiteralExpression,
+  key: string,
+  property: ObjectLiteralElementLike | undefined,
+  valueText: string,
+): string {
+  if (property === undefined) return insertProperty(text, object, key, valueText)
+  if (Node.isPropertyAssignment(property)) {
+    const initializer = property.getInitializer()
+    if (initializer !== undefined) return splice(text, initializer.getStart(), initializer.getEnd(), valueText)
+  }
+  return splice(text, property.getStart(), property.getEnd(), `${key}: ${valueText}`)
+}
+
+function replacePropertyValue(text: string, property: ObjectLiteralElementLike, key: string, valueText: string): string {
+  if (Node.isPropertyAssignment(property)) {
+    const initializer = property.getInitializer()
+    if (initializer !== undefined) return splice(text, initializer.getStart(), initializer.getEnd(), valueText)
+  }
+  return splice(text, property.getStart(), property.getEnd(), `${key}: ${valueText}`)
+}
+
+function objectEntryIndent(text: string, object: ObjectLiteralExpression): string {
+  const first = object.getProperties()[0]
+  if (first !== undefined) return lineIndent(text, first.getStart())
+  const parent = object.getParent()
+  if (parent !== undefined && (Node.isPropertyAssignment(parent) || Node.isShorthandPropertyAssignment(parent))) {
+    return `${lineIndent(text, parent.getStart())}  `
+  }
+  return "  "
+}
+
+function insertSingleLineProperty(text: string, object: ObjectLiteralExpression, key: string, valueText: string): string {
+  const properties = object.getProperties()
+  if (properties.length === 0) {
+    const inner = text.slice(object.getStart() + 1, object.getEnd() - 1)
+    if (inner.trim() === "") {
+      return splice(text, object.getStart() + 1, object.getEnd() - 1, ` ${key}: ${valueText} `)
+    }
+  }
+  const last = properties.at(-1)
+  if (last === undefined) return splice(text, object.getEnd() - 1, object.getEnd() - 1, ` ${key}: ${valueText} `)
+  const comma = last.getNextSiblingIfKind(SyntaxKind.CommaToken)
+  if (comma !== undefined) return splice(text, comma.getEnd(), comma.getEnd(), ` ${key}: ${valueText},`)
+  return splice(text, last.getEnd(), last.getEnd(), `, ${key}: ${valueText}`)
+}
+
+function insertMultilineProperty(
+  text: string,
+  object: ObjectLiteralExpression,
+  key: string,
+  valueText: string,
+): string {
+  const last = object.getProperties().at(-1)
+  if (last === undefined) {
+    const indent = objectEntryIndent(text, object)
+    return splice(text, object.getStart() + 1, object.getStart() + 1, `\n${indent}${key}: ${valueText},`)
+  }
+  const indent = lineIndent(text, last.getStart())
+  const comma = last.getNextSiblingIfKind(SyntaxKind.CommaToken)
+  const separatorEnd = comma?.getEnd() ?? last.getEnd()
+  const at = ts.getTrailingCommentRanges(text, separatorEnd)?.at(-1)?.end ?? separatorEnd
+  const withEntry = splice(text, at, at, `\n${indent}${key}: ${valueText},`)
+  return comma === undefined ? splice(withEntry, last.getEnd(), last.getEnd(), ",") : withEntry
+}
+
+function insertProperty(text: string, object: ObjectLiteralExpression, key: string, valueText: string): string {
+  const singleLine = !text.slice(object.getStart(), object.getEnd()).includes("\n")
+  return singleLine
+    ? insertSingleLineProperty(text, object, key, valueText)
+    : insertMultilineProperty(text, object, key, valueText)
+}
+
+type LiteralResult = { ok: true; value: unknown } | { ok: false }
+
+function literalOfProperty(element: ObjectLiteralElementLike): LiteralResult {
+  if (Node.isShorthandPropertyAssignment(element) || !Node.isPropertyAssignment(element)) return { ok: false }
+  const initializer = element.getInitializer()
+  return initializer === undefined ? { ok: false } : literalOf(initializer)
+}
+
+function literalOfArray(node: Node): LiteralResult {
+  if (!Node.isArrayLiteralExpression(node)) return { ok: false }
+  const values: unknown[] = []
+  for (const element of node.getElements()) {
+    const result = literalOf(element)
+    if (!result.ok) return { ok: false }
+    values.push(result.value)
+  }
+  return { ok: true, value: values }
+}
+
+function literalOfObject(node: Node): LiteralResult {
+  if (!Node.isObjectLiteralExpression(node)) return { ok: false }
+  const entries: Record<string, unknown> = {}
+  for (const property of node.getProperties()) {
+    const name = elementName(property)
+    if (name === undefined) return { ok: false }
+    const result = literalOfProperty(property)
+    if (!result.ok) return { ok: false }
+    entries[name] = result.value
+  }
+  return { ok: true, value: entries }
+}
+
+function literalOf(node: Node): LiteralResult {
+  if (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node) || Node.isNumericLiteral(node)) {
+    return { ok: true, value: node.getLiteralValue() }
+  }
+  const kind = node.getKind()
+  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return { ok: true, value: kind === SyntaxKind.TrueKeyword }
+  if (kind === SyntaxKind.NullKeyword) return { ok: true, value: null }
+  if (Node.isArrayLiteralExpression(node)) return literalOfArray(node)
+  if (Node.isObjectLiteralExpression(node)) return literalOfObject(node)
+  if (Node.isPrefixUnaryExpression(node) && node.getOperatorToken() === SyntaxKind.MinusToken) {
+    const operand = literalOf(node.getOperand())
+    return operand.ok && typeof operand.value === "number"
+      ? { ok: true, value: -operand.value }
+      : { ok: false }
+  }
+  if (Node.isParenthesizedExpression(node) || Node.isAsExpression(node) || Node.isSatisfiesExpression(node)) {
+    return literalOf(node.getExpression())
+  }
+  return { ok: false }
+}
+
+function configValuesEqual(left: unknown, right: unknown): boolean {
+  if (left === right) return true
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length && left.every((entry, index) => configValuesEqual(entry, right[index]))
+  }
+  if (isJsonObject(left) && isJsonObject(right)) {
+    const keys = Object.keys(left)
+    return keys.length === Object.keys(right).length && keys.every((key) => configValuesEqual(left[key], right[key]))
+  }
+  return false
+}
+
+function comparePathInObject(
+  object: ObjectLiteralExpression,
+  path: readonly string[],
+  value: unknown,
+): "missing" | "same" | "differs" {
+  const [head, ...rest] = path
+  if (head === undefined) return "differs"
+  const property = propertyNamed(object, head)
+  if (property === undefined) return "missing"
+  if (rest.length > 0) {
+    const initializer = initializerOf(property)
+    if (!Node.isObjectLiteralExpression(initializer)) return "differs"
+    return comparePathInObject(initializer, rest, value)
+  }
+  const literal = literalOfProperty(property)
+  if (!literal.ok) return "differs"
+  return configValuesEqual(literal.value, value) ? "same" : "differs"
 }
 
 /**

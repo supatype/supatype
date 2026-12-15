@@ -15,6 +15,7 @@ import { schemaPathFromProject } from "../project-config.js"
 import { error, info, plain } from "../ui/messages.js"
 import { nextSteps } from "../ui/next-steps.js"
 import { assertCloudAuthSettings, pushAuthSettings } from "../auth-settings-push.js"
+import { pushSettingsConfig } from "../settings-push.js"
 import { checkHooksBeforeSchema, runPostApplySteps } from "./push.js"
 
 interface CloudConfig {
@@ -152,7 +153,7 @@ export function isCloudLinked(cwd: string): boolean {
 
 export async function pushSchemaToLinkedProject(
   cwd: string,
-  opts?: { force?: boolean; env?: string; overwriteDrift?: boolean; resetAuthOverrides?: boolean },
+  opts?: { force?: boolean; env?: string; overwriteDrift?: boolean; resetAuthOverrides?: boolean; forceOverDeployed?: boolean },
 ): Promise<void> {
   const config = loadConfig(cwd)
   const target = resolveTarget(cwd, { env: opts?.env })
@@ -163,6 +164,7 @@ export async function pushSchemaToLinkedProject(
 
   // Before the schema is applied: a config Cloud cannot take is refused with nothing changed.
   assertCloudAuthSettings(config, target)
+  if (await pushSettingsConfig(config, target, { forceOverDeployed: opts?.forceOverDeployed === true })) return
   const ast = withPublishing(loadSchemaAst(schemaPathFromProject(config, cwd), cwd), config)
   // The hooks are checked with Cloud first: a deploy it would refuse stops here, before the schema.
   const hooks = await checkHooksBeforeSchema(cwd, config, target, ast)

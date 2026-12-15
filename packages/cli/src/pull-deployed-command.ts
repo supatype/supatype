@@ -17,12 +17,13 @@ import {
 import { resolveTarget } from "./resolve-target.js"
 import { errorMessage } from "./error-message.js"
 import { info, plain } from "./ui/messages.js"
-import { dirname, relative } from "node:path"
+import { dirname, relative, resolve } from "node:path"
 
 /** How many files of each kind were written, as one line. */
 function summary(written: readonly PulledFile[]): string {
   const count = (source: PulledFile["source"]) => written.filter((file) => file.source === source).length
-  return `Wrote ${count("schema")} schema file(s), ${count("hook")} hook file(s) and ${count("function")} function file(s).`
+  const files = `Wrote ${count("schema")} schema file(s), ${count("hook")} hook file(s) and ${count("function")} function file(s).`
+  return count("settings") > 0 ? `${files} Updated supatype.config.ts settings.` : files
 }
 
 export async function pullDeployed(cwd: string, opts: { env?: string; force: boolean }): Promise<void> {
@@ -36,6 +37,7 @@ export async function pullDeployed(cwd: string, opts: { env?: string; force: boo
     schemaEntry: schemaPathFromProject(config, cwd),
     hooks: hooksPathFromProject(config, cwd),
     functions: preferredFunctionsPathFromProject(config, cwd),
+    config: resolve(cwd, "supatype.config.ts"),
   }
   let files: PulledFile[]
   try {

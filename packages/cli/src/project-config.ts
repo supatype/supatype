@@ -18,6 +18,7 @@ import { objectAt } from "@supatype/schema-extract/ast-read"
 import { validateBuildPublicEnv } from "./build-public-env.js"
 import { validatePlatformSettings, type ServicesConfig, type StorageS3Config } from "./platform-settings.js"
 import { validateMcpApp, type McpConfig } from "./mcp-app-config.js"
+import { validatePublishingConfig } from "./environment-settings.js"
 import { validateSchedules, type SchedulesConfig } from "./schedules-config.js"
 import { validateSiteRebuild, type SiteRebuildTarget } from "./site-rebuild-config.js"
 import { validateIntegrationsConfig, type IntegrationsConfig } from "./integrations/integrations-config.js"
@@ -794,6 +795,7 @@ export function validateProjectConfig(raw: unknown, filename: string): SupatypeP
   validateAuthEmail(cfg, filename)
   validateAuthConfigFields(cfg, filename)
   validateCorsOrigins(cfg, filename)
+  validatePublishingConfig(cfg, filename)
   validateStudioAuth(cfg, filename)
   validatePublicEnv(cfg, filename)
   validateBuildPublicEnv(cfg, filename)
@@ -826,6 +828,11 @@ function validateRealtime(cfg: Readonly<Record<string, unknown>>, filename: stri
   const section = cfg["realtime"]
   if (section === undefined) return
   if (!isJsonObject(section)) throw new Error(`${filename}: realtime must be an object, as in { channels: "declared" }`)
+  for (const key of Object.keys(section)) {
+    if (key !== "channels" && key !== "recheckSeconds") {
+      throw new Error(`${filename}: realtime.${key} is not a setting (channels, recheckSeconds)`)
+    }
+  }
   const mode = section["channels"]
   if (mode === undefined || mode === "open" || mode === "declared") return
   throw new Error(`${filename}: realtime.channels must be "open" or "declared", got ${JSON.stringify(mode)}`)

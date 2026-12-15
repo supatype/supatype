@@ -68,6 +68,7 @@ import { postApplyFailed } from "../post-apply.js"
 import { assertCloudAuthSettings, pushAuthSettings } from "../auth-settings-push.js"
 import { pushCorsOrigins } from "../cors-origins-push.js"
 import { pushPlatformSettings } from "../platform-settings-push.js"
+import { pushSettingsConfig } from "../settings-push.js"
 import { isHookDeployAnswer, isHookMap, isJsonObject, type HookDeployAnswer, type HookDeployBody } from "@supatype/shared"
 import { publicEnvFor } from "@supatype/types"
 import { publicValueCount, pushPublicEnv } from "../site-public-env.js"
@@ -138,6 +139,10 @@ export function registerPush(program: Command): void {
       "--reset-auth-overrides",
       "Supatype Cloud: drop the auth settings saved in Studio so the config's apply in full",
     )
+    .option(
+      "--force-over-deployed",
+      "Supatype Cloud: overwrite app MCP, publishing and realtime settings changed in Studio or by the MCP since the last push, and re-lock them to the config",
+    )
     .action(async (opts: {
       yes?: boolean
       dryRun?: boolean
@@ -145,6 +150,7 @@ export function registerPush(program: Command): void {
       runHooks?: boolean
       resetAuthOverrides?: boolean
       forceOverMcp?: boolean
+      forceOverDeployed?: boolean
       connection?: string
       env?: string
       direct?: boolean
@@ -163,6 +169,7 @@ export function registerPush(program: Command): void {
         runHooks: opts.runHooks ?? false,
         resetAuthOverrides: opts.resetAuthOverrides ?? false,
         forceOverMcp: opts.forceOverMcp ?? false,
+        forceOverDeployed: opts.forceOverDeployed ?? false,
         dryRun: opts.dryRun ?? false,
         connection: opts.connection,
       }
@@ -330,6 +337,8 @@ export interface PushRun {
   resetAuthOverrides?: boolean
   /** `--force-over-mcp`: push to Cloud although the last push came from the hosted MCP and the files differ. */
   forceOverMcp?: boolean
+  /** `--force-over-deployed`: overwrite settings changed in Studio or by the MCP since the last push. */
+  forceOverDeployed?: boolean
   /** `--dry-run`: print the plan and its SQL, then stop before anything is asked, applied or recorded. */
   dryRun?: boolean
   /** `--connection`, when one was named. */
@@ -389,6 +398,7 @@ async function pushViaTarget(
   // Before the schema is applied: a config Cloud cannot take is refused with nothing changed.
   assertCloudAuthSettings(config, target)
   if (!(await mcpGuardAllows(cwd, target, ast, run))) return
+  if (run.dryRun !== true && (await pushSettingsConfig(config, target, { forceOverDeployed: run.forceOverDeployed === true }))) return
   if (!(await databaseIsReady(cwd, config, target, ast))) return
   const plan = (schema: unknown) =>
     withSpinner("Diffing against database", () => targetSchemaDiff(target, schema, { schema: pgSchema }))
