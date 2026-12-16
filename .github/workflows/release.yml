@@ -76,6 +76,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # pin.sh inspects the pinned images with docker buildx imagetools inspect. Anonymous registry
+      # auth is refused or rate-limited from shared runner addresses, which failed the pins gate on
+      # 0.19.2 while Docker Hub was serving the image; log in so every check asks as the org.
+      - name: Log in to Docker Hub
+        uses: docker/login-action@465a07811f14bebb1938fbed4728c6a1ff8901fc # v2.2.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Every pin is a published release
         id: pins
         env:
