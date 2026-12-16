@@ -11,7 +11,7 @@
   },
   "postgres": {
     "image": "supatype/postgres",
-    "tag": "17.2.22",
-    "commit": "fb4a17c437cfc3be8985020c56975a20a0433601"
+    "tag": "17-20.0.0",
+    "commit": "8003520b0edf0d880495e9bfefe954cd6c1351c7"
   }
 }
