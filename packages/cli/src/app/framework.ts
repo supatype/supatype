@@ -5,7 +5,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import type { AppConfig, AppFramework } from "../config.js"
 import { parsePackageJson } from "../package-json.js"
 
@@ -78,13 +78,50 @@ export function detectMonorepo(cwd: string): { isMonorepo: boolean; tool?: strin
   return { isMonorepo: false }
 }
 
+export type PackageManager = "npm" | "pnpm" | "yarn" | "bun"
+
+const PACKAGE_MANAGERS: readonly PackageManager[] = ["npm", "pnpm", "yarn", "bun"]
+
+const LOCKFILES: ReadonlyArray<{ file: string; packageManager: PackageManager }> = [
+  { file: "pnpm-lock.yaml", packageManager: "pnpm" },
+  { file: "yarn.lock", packageManager: "yarn" },
+  // Before package-lock.json, so an accidental npm install does not make Bun projects look like npm.
+  { file: "bun.lock", packageManager: "bun" },
+  { file: "bun.lockb", packageManager: "bun" },
+  { file: "package-lock.json", packageManager: "npm" },
+]
+
+/** The package manager named by `packageManager` in `dir`'s package.json, if it is a known one. */
+function declaredPackageManager(dir: string): PackageManager | undefined {
+  const pkgPath = join(dir, "package.json")
+  if (!existsSync(pkgPath)) return undefined
+  try {
+    const pkg = parsePackageJson(readFileSync(pkgPath, "utf8"))
+    const declared = pkg.raw["packageManager"]
+    if (typeof declared !== "string") return undefined
+    const name = declared.split("@")[0]
+    return PACKAGE_MANAGERS.find((packageManager) => packageManager === name)
+  } catch {
+    return undefined
+  }
+}
+
 /**
- * Detect package manager from lockfiles.
+ * Detect package manager from `package.json`'s `packageManager` field or lockfiles, walking up
+ * from `dir` so an app in a workspace uses the workspace root's package manager.
  */
-export function detectPackageManager(dir: string): "npm" | "pnpm" | "yarn" {
-  if (existsSync(join(dir, "pnpm-lock.yaml"))) return "pnpm"
-  if (existsSync(join(dir, "yarn.lock"))) return "yarn"
-  return "npm"
+export function detectPackageManager(dir: string): PackageManager {
+  let current = resolve(dir)
+  for (;;) {
+    const declared = declaredPackageManager(current)
+    if (declared !== undefined) return declared
+    for (const { file, packageManager } of LOCKFILES) {
+      if (existsSync(join(current, file))) return packageManager
+    }
+    const parent = dirname(current)
+    if (parent === current) return "npm"
+    current = parent
+  }
 }
 
 /**

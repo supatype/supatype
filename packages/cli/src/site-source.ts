@@ -4,7 +4,7 @@
  */
 import { relative, resolve } from "node:path"
 import { isBoolean, isNumber, isShape, isString, optional } from "@supatype/shared"
-import { detectPackageManager, resolveAppConfig } from "./app/framework.js"
+import { detectPackageManager, resolveAppConfig, type PackageManager } from "./app/framework.js"
 import type { AppFramework } from "./config.js"
 import { loadConfig } from "./config.js"
 import { projectRootFromConfig, type SupatypeProjectConfig } from "./project-config.js"
@@ -15,7 +15,7 @@ import { targetFetch } from "./target-client.js"
 /** Build settings Cloud needs to run the CLI's builder without reading supatype.config.ts. */
 export interface SiteBuildSettings {
   framework: AppFramework
-  packageManager: "npm" | "pnpm" | "yarn"
+  packageManager: PackageManager
   buildCommand: string
   outputDirectory: string
   directory: string

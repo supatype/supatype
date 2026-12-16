@@ -45,10 +45,15 @@ afterEach(() => {
 })
 
 describe("db connection-string on a linked Cloud project", () => {
-  it("prints the control plane's string with no local stack running", async () => {
+  it("says direct connections are not available instead of printing a broken or internal string", async () => {
     const program = new Command().exitOverride()
     registerDb(program)
     await program.parseAsync(["node", "supatype", "db", "connection-string"])
-    expect(printed[0]).toBe("postgres://cloud.example:5432/app")
+    const output = printed.join("\n")
+    expect(process.exitCode).toBe(1)
+    expect(output).toContain("Direct database connections are not available")
+    expect(output).toContain("Studio")
+    expect(output).not.toContain("postgres://")
+    expect(output).not.toContain("Connection string not available")
   })
 })

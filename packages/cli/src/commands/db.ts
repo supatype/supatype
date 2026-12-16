@@ -16,7 +16,7 @@ import type { SupatypeProjectConfig } from "../project-config.js"
 import { loadProjectLink } from "../link.js"
 import { resolveTarget } from "../resolve-target.js"
 import { targetFetch } from "../target-client.js"
-import { isArrayOf, isShape, isString, nullable, optional } from "@supatype/shared"
+import { isShape, isString, nullable, optional } from "@supatype/shared"
 import { error, info, plain, warn } from "../ui/messages.js"
 import {
   applyRemedies,
@@ -56,38 +56,14 @@ export function registerDb(program: Command): void {
         return
       }
 
-      const target = resolveTarget(cwd, { env: opts.env })
       const envName = opts.env || "production"
-
-      try {
-        const data = await targetFetch(
-          target.apiBaseUrl,
-          target.apiPrefix,
-          {
-            method: "GET",
-            path: `/projects/${target.projectRef}/environments`,
-            token: target.token!,
-            orgId: target.orgId,
-          },
-          isArrayOf(isShape({ name: isString, databaseUrl: optional(nullable(isString)) })),
-        )
-
-        const env = data.find((e) => e.name === envName)
-        if (!env) {
-          error(`Environment "${envName}" not found`)
-          process.exitCode = 1
-          return
-        }
-
-        const connStr = env.databaseUrl || "Connection string not available"
-        plain(opts.transaction ? connStr.replace(/:5432\//, ":6432/") : connStr)
-        plain()
-        plain("Session mode (port 5432): for interactive tools (psql, DataGrip, TablePlus)")
-        plain("Transaction mode (port 6432): for application servers and serverless functions")
-      } catch (err) {
-        error(`Failed to fetch connection string: ${errorMessage(err)}`)
-        process.exitCode = 1
-      }
+      // Cloud's project databases are cluster-internal until the database gateway exists. Never
+      // print an internal host or a missing string as if it were a connection the user can make.
+      error(
+        `Direct database connections are not available for the Cloud environment "${envName}" yet. ` +
+          "Use Studio's SQL runner to run queries against this project.",
+      )
+      process.exitCode = 1
     })
 
   db
