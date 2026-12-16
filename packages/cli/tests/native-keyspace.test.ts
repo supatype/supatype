@@ -9,6 +9,7 @@ import {
   nativeMaskLibraryPresent,
   pgServerOptions,
   pgSettingArg,
+  type PgOptions,
 } from "../src/postgres-ctl.js"
 import {
   nativeKeyspaceAddr,
@@ -67,10 +68,11 @@ describe("which libraries the archive carries", () => {
 })
 
 describe("the options pg_ctl hands the server", () => {
-  const opts = (pgBinDir: string, extra: Record<string, unknown> = {}) => ({
+  const opts = (pgBinDir: string, extra: Partial<PgOptions> = {}) => ({
     pgBinDir,
     dataDir: "/tmp/data",
     port: 55432,
+    pgMajor: null,
     ...extra,
   })
 
@@ -153,6 +155,15 @@ describe("the options pg_ctl hands the server", () => {
 
   it("leaves room for the background workers, as the image does", () => {
     expect(pgServerOptions(opts(install([])))).toContain("-c max_worker_processes=16")
+  })
+
+  // PostgreSQL 18 only lets an output plugin create a slot when output_plugin_libraries names it.
+  // Without this, a project on an 18 archive starts with realtime's database changes off.
+  it("allowlists wal2json as an output plugin on PostgreSQL 18 only", () => {
+    expect(pgServerOptions(opts(install([]), { pgMajor: 17 }))).not.toContain("output_plugin_libraries")
+    expect(pgServerOptions(opts(install([]), { pgMajor: 18 }))).toContain(
+      "-c output_plugin_libraries=wal2json",
+    )
   })
 })
 
