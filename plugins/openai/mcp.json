@@ -1,0 +1,29 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "supatype": {
+      "type": "streamable-http",
+      "url": "https://mcp.supatype.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://api.supatype.com/auth/v1/oauth/authorize",
+            "tokenUrl": "https://api.supatype.com/auth/v1/oauth/token",
+            "registrationUrl": "https://api.supatype.com/auth/v1/oauth/clients/register",
+            "authorizationServerBase": "https://api.supatype.com/auth/v1",
+            "resource": "https://mcp.supatype.com/mcp",
+            "client": {
+              "mode": "dcr"
+            },
+            "defaultScopes": [
+              "mcp:read",
+              "mcp:write",
+              "mcp:deploy"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
