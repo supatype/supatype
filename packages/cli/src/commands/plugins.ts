@@ -7,6 +7,7 @@ import { nextSteps } from "../ui/next-steps.js"
 import { isArrayOf, isNumber, isShape, isString, optional, readJson } from "@supatype/shared"
 import { objectAt } from "@supatype/schema-extract/ast-read"
 import { parsePackageJson, type PackageJson } from "../package-json.js"
+import { detectPackageManager } from "../app/framework.js"
 import { errorMessage, responseFailureText } from "../error-message.js"
 
 /**
@@ -150,6 +151,7 @@ function addPlugin(cwd: string, pkg: string): void {
   const pm = detectPackageManager(cwd)
   const installCmd = pm === "pnpm" ? ["pnpm", "add", pkg]
     : pm === "yarn" ? ["yarn", "add", pkg]
+    : pm === "bun" ? ["bun", "add", pkg]
     : ["npm", "install", pkg]
 
   const result = spawnSync(installCmd[0]!, installCmd.slice(1), {
@@ -201,6 +203,7 @@ function removePlugin(cwd: string, pkg: string): void {
   const pm = detectPackageManager(cwd)
   const removeCmd = pm === "pnpm" ? ["pnpm", "remove", pkg]
     : pm === "yarn" ? ["yarn", "remove", pkg]
+    : pm === "bun" ? ["bun", "remove", pkg]
     : ["npm", "uninstall", pkg]
 
   const result = spawnSync(removeCmd[0]!, removeCmd.slice(1), {
@@ -502,12 +505,6 @@ function resolvePackageJson(cwd: string, packageName: string): string | null {
   const parts = packageName.startsWith("@") ? packageName.split("/") : [packageName]
   const pkgPath = resolve(cwd, "node_modules", ...parts, "package.json")
   return existsSync(pkgPath) ? pkgPath : null
-}
-
-function detectPackageManager(cwd: string): "pnpm" | "yarn" | "npm" {
-  if (existsSync(resolve(cwd, "pnpm-lock.yaml"))) return "pnpm"
-  if (existsSync(resolve(cwd, "yarn.lock"))) return "yarn"
-  return "npm"
 }
 
 function findSchemaFiles(cwd: string): string[] {
