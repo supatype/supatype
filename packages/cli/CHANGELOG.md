@@ -3,6 +3,25 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.19.2 (2026-12-16)
+
+Ships with schema engine v0.15.0, server v2.23.1 and Postgres 17-20.1.1. Native PostgreSQL 18 needs
+the CLI to allowlist `wal2json`; the 20.1.1 Postgres release also ships pg_keyspace 0.6.1,
+pg_topics 0.1.2 and the PG18 archive runtime fixes.
+
+### Features
+
+* **plugin:** ship the platform MCP in the Grok Build and Cursor plugin, add the OpenAI ChatGPT and
+  Codex plugin package, and list the platform MCP in the Official MCP Registry.
+
+### Bug Fixes
+
+* **cli:** allowlist `wal2json` in native dev on PostgreSQL 18, so realtime creates its replication
+  slot instead of starting with database changes off. The Docker image already set
+  `output_plugin_libraries`.
+* **release:** pin Postgres to `17-20.1.1`, which carries pg_topics 0.1.2 and the PG18 archive
+  fixes, and pin the server to v2.23.1.
+
 ## 0.19.1 (2026-12-15)
 
 Ships with schema engine v0.15.0, server v2.23.0 and Postgres 17.2.22. Child shapes on a source and
