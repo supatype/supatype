@@ -56,14 +56,39 @@ export function registerDb(program: Command): void {
         return
       }
 
+      const target = resolveTarget(cwd, { env: opts.env })
       const envName = opts.env || "production"
-      // Cloud's project databases are cluster-internal until the database gateway exists. Never
-      // print an internal host or a missing string as if it were a connection the user can make.
-      error(
-        `Direct database connections are not available for the Cloud environment "${envName}" yet. ` +
-          "Use Studio's SQL runner to run queries against this project.",
-      )
-      process.exitCode = 1
+      try {
+        const data = await targetFetch(
+          target.apiBaseUrl,
+          target.apiPrefix,
+          {
+            method: "GET",
+            path: `/projects/${target.projectRef}/environments/${encodeURIComponent(envName)}/connection`,
+            token: target.token!,
+            orgId: target.orgId,
+          },
+          isShape({
+            database: isShape({
+              session: isString,
+              transaction: isString,
+            }),
+          }),
+        )
+
+        const connStr = opts.transaction ? data.database.transaction : data.database.session
+        plain(connStr)
+        plain()
+        plain("Session mode (port 5432): for interactive tools (psql, DataGrip, TablePlus)")
+        plain("Transaction mode (port 6432): for application servers and serverless functions")
+        if (connStr.includes("[PASSWORD]")) {
+          plain()
+          plain(`Replace [PASSWORD] with the environment's database password, or run "supatype db reset-password".`)
+        }
+      } catch (err) {
+        error(`Failed to fetch connection string: ${errorMessage(err)}`)
+        process.exitCode = 1
+      }
     })
 
   db
@@ -93,12 +118,17 @@ export function registerDb(program: Command): void {
             token: target.token!,
             orgId: target.orgId,
           },
-          isShape({ password: optional(nullable(isString)), databaseUrl: optional(nullable(isString)) }),
+          isShape({
+            password: optional(nullable(isString)),
+            databaseUrl: optional(nullable(isString)),
+            transactionUrl: optional(nullable(isString)),
+          }),
         )
 
         info("Database password reset successfully.")
         if (data.databaseUrl) {
-          plain(`\nNew connection string:\n${data.databaseUrl}`)
+          plain(`\nNew connection string (session):\n${data.databaseUrl}`)
+          if (data.transactionUrl) plain(`\nNew connection string (transaction):\n${data.transactionUrl}`)
         } else if (data.password) {
           plain(`\nNew password: ${data.password}`)
         }
