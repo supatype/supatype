@@ -50,4 +50,15 @@ describe("the native cluster's own settings", () => {
     const conf = readFileSync(join(dataDir, "postgresql.conf"), "utf8")
     expect(conf.split("include_if_exists = 'supatype.conf'")).toHaveLength(2)
   })
+
+  it("allowlists wal2json in the cluster file on PostgreSQL 18 only", () => {
+    const pg18 = cluster([])
+    writeClusterSettings({ ...pg18, pgMajor: 18 })
+    expect(readFileSync(join(pg18.dataDir, "supatype.conf"), "utf8")).toContain(
+      "output_plugin_libraries = 'wal2json'",
+    )
+    const pg17 = cluster([])
+    writeClusterSettings({ ...pg17, pgMajor: 17 })
+    expect(readFileSync(join(pg17.dataDir, "supatype.conf"), "utf8")).not.toContain("output_plugin_libraries")
+  })
 })

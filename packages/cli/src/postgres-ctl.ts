@@ -35,10 +35,17 @@ export interface PgOptions {
   keyspacePasswordFile?: string
   /** The project's database, where pg_cron and pg_net run their jobs. */
   database?: string
+  /**
+   * The PostgreSQL major reported by the binaries in pgBinDir. Queried with pgBuild when omitted.
+   * Settings that only exist on newer majors, such as the PostgreSQL 18 output plugin allowlist,
+   * need the build's own major rather than the release's default: an overrides.postgres_dir
+   * points at whatever binaries the developer built.
+   */
+  pgMajor?: number | null
 }
 
 /** What the server's settings are decided from: the install, the keyspace and the database. */
-type PgSettingsOptions = Pick<PgOptions, "pgBinDir" | "keyspacePort" | "keyspaceDatabase" | "keyspacePasswordFile" | "database">
+type PgSettingsOptions = Pick<PgOptions, "pgBinDir" | "keyspacePort" | "keyspaceDatabase" | "keyspacePasswordFile" | "database" | "pgMajor">
 
 /**
  * Native Postgres bundles are built with prefix /usr/local/supatype-pg; dyld/ld
@@ -399,7 +406,17 @@ export function pgServerSettingPairs(opts: PgSettingsOptions): [string, string][
   if (libs.includes("pg_keyspace")) pairs.push(...keyspaceSettings(opts))
   if (libs.includes("pg_cron")) pairs.push(...databaseSetting("cron.database_name", opts), ["cron.use_background_workers", "on"])
   if (libs.includes("pg_net")) pairs.push(...databaseSetting("pg_net.database_name", opts), ["pg_net.batch_size", "200"])
+  // PostgreSQL 18 starts with output_plugin_libraries limited to its built-in plugins, so
+  // realtime's wal2json slot is refused with "library \"wal2json\" may not be used as an output
+  // plugin" until it is listed. The Docker image sets this in config/postgresql.conf; native dev
+  // has to pass it too, and only on 18+: an older server rejects the unknown GUC at startup.
+  if ((pgBuildMajor(opts) ?? 0) >= 18) pairs.push(["output_plugin_libraries", "wal2json"])
   return pairs
+}
+
+/** The build's own PostgreSQL major, queried from the binaries when the caller did not pass it. */
+function pgBuildMajor(opts: PgSettingsOptions): number | null {
+  return opts.pgMajor === undefined ? pgBuild(opts.pgBinDir).major : opts.pgMajor
 }
 
 /** `shared_preload_libraries` in the supatype/postgres image, outermost last. */
@@ -453,6 +470,9 @@ function keyspaceSettings(opts: PgSettingsOptions): [string, string][] {
 export function start(opts: PgOptions): void {
   const logPath = opts.logPath ?? join(opts.dataDir, "postgres.log")
   removeStalePidFile(opts.dataDir)
+  // Resolved once so the command line and supatype.conf agree on settings that depend on the
+  // build's major, and so the binaries are queried once when the caller did not pass it.
+  const resolved: PgOptions = opts.pgMajor === undefined ? { ...opts, pgMajor: pgBuild(opts.pgBinDir).major } : opts
 
   // `supatype_mask` is a planner hook and pg_keyspace registers background
   // workers and shared memory, so both have to be preloaded: `CREATE
@@ -466,11 +486,18 @@ export function start(opts: PgOptions): void {
     "start",
     "-D", opts.dataDir,
     "-l", logPath,
-    "-o", pgServerOptions(opts),
+    "-o", pgServerOptions(resolved),
     "--wait",
   ]
 
-  writeClusterSettings(opts)
+  // PgSettingsOptions is the subset the cluster file reads; the keyspace's per-run settings stay
+  // on the command line only. Include the resolved major so the file gets the PG18 allowlist too.
+  writeClusterSettings({
+    pgBinDir: resolved.pgBinDir,
+    dataDir: opts.dataDir,
+    ...(resolved.pgMajor !== undefined && { pgMajor: resolved.pgMajor }),
+    ...(resolved.database !== undefined && { database: resolved.database }),
+  })
   runPgCtlStart(opts, args, logPath)
 }
 
@@ -489,7 +516,11 @@ export function writeClusterSettings(opts: PgSettingsOptions & { dataDir: string
   const confPath = join(opts.dataDir, "postgresql.conf")
   if (!existsSync(confPath)) return
   // No keyspace port, so none of the keyspace's settings, nor pg_keyspace among the libraries.
-  const settled = { pgBinDir: opts.pgBinDir, ...(opts.database !== undefined && { database: opts.database }) }
+  const settled: PgSettingsOptions = {
+    pgBinDir: opts.pgBinDir,
+    ...(opts.pgMajor !== undefined && { pgMajor: opts.pgMajor }),
+    ...(opts.database !== undefined && { database: opts.database }),
+  }
   const lines = pgServerSettingPairs(settled).map(([name, value]) => `${name} = '${value}'`)
   const header = "# Written by supatype dev at every start of this cluster; edits are replaced. See postgres-ctl.ts."
   writeFileSync(join(opts.dataDir, CLUSTER_SETTINGS_FILE), `${[header, ...lines].join("\n")}\n`)
