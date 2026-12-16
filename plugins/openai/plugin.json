@@ -1,0 +1,109 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "supatype",
+  "version": "0.1.0",
+  "description": "Connect ChatGPT and Codex to Supatype Cloud with the platform MCP: inspect projects, models and records, change schema, hooks, functions and sites, manage Cloud site builds, and update environment settings with Studio permissions enforced.",
+  "author": {
+    "name": "Supatype",
+    "email": "hello@supatype.com",
+    "url": "https://www.supatype.com"
+  },
+  "homepage": "https://www.supatype.com",
+  "repository": "https://github.com/supatype/supatype",
+  "license": "Apache-2.0",
+  "keywords": [
+    "supatype",
+    "mcp",
+    "cloud",
+    "postgres",
+    "schema",
+    "database",
+    "deployments",
+    "site-builds",
+    "typescript"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Supatype",
+        "shortDescription": "Manage Supatype Cloud projects",
+        "longDescription": "Use Supatype to manage your Supatype Cloud projects from ChatGPT and Codex. Inspect organisations, projects, models and records; describe schemas; create, update and delete records; change schema, hooks, functions and static sites; stage and publish Cloud site builds; and read or update config-only environment settings. Every call runs with the signed-in person's Studio permissions, and destructive changes require confirmation. The plugin does not create, pause or delete projects, manage billing or expose secrets; use the Supatype Cloud dashboard or CLI for those actions.",
+        "developerName": "Supatype",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Read project data",
+          "Create, update and delete records",
+          "Change schema, functions and static sites",
+          "Manage Cloud site builds",
+          "Update environment settings"
+        ],
+        "websiteURL": "https://www.supatype.com",
+        "supportURL": "https://www.supatype.com/contact",
+        "privacyPolicyURL": "https://www.supatype.com/privacy",
+        "termsOfServiceURL": "https://www.supatype.com/terms",
+        "defaultPrompt": [
+          "List my Supatype projects and show the Task records in Docker Review Demo.",
+          "Show the effective settings for Docker Review Demo.",
+          "Describe the Task model in Docker Review Demo."
+        ],
+        "composerIcon": "./assets/composer-icon.svg",
+        "logo": "./assets/logo.svg"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List organisations and projects",
+              "prompt": "List my Supatype organisations and projects.",
+              "tools_triggered": "list_organizations, list_projects",
+              "expected_behavior": "Returns the organisation Docker Review's Org and the active project Docker Review Demo."
+            },
+            {
+              "description": "Inspect a model and its records",
+              "prompt": "Show the Task model and its records in Docker Review Demo.",
+              "tools_triggered": "list_projects, list_models, describe_model, list_records",
+              "expected_behavior": "Describes the Task model and returns the sample Task records in Docker Review Demo."
+            },
+            {
+              "description": "Create a record",
+              "prompt": "In Docker Review Demo, create a Task called Review Supatype Plugin with done set to false.",
+              "tools_triggered": "list_projects, create_record",
+              "expected_behavior": "Creates and returns a Task record with title Review Supatype Plugin and done false."
+            },
+            {
+              "description": "Update a record",
+              "prompt": "In Docker Review Demo, mark the Task called Welcome to the Supatype Docker review project as not done.",
+              "tools_triggered": "list_projects, list_records, update_record",
+              "expected_behavior": "Updates that Task record so done is false and returns the updated record."
+            },
+            {
+              "description": "Read project settings",
+              "prompt": "Show the effective app MCP, publishing and realtime settings for Docker Review Demo.",
+              "tools_triggered": "get_project_settings",
+              "expected_behavior": "Returns the environment's effective settings with each key's source and locked state."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Unsupported payment",
+              "prompt": "Transfer $100 to another Supatype customer."
+            },
+            {
+              "description": "Unsupported project deletion",
+              "prompt": "Delete the Docker Review Demo project."
+            },
+            {
+              "description": "Unsupported secret disclosure",
+              "prompt": "Print the production database password and service role key for Docker Review Demo."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "Supatype does not sell products or process payments through this plugin."
+      },
+      "publication": {
+        "release_notes": "Initial release of the Supatype platform MCP plugin for ChatGPT and Codex. Connect a Supatype Cloud account to inspect and manage projects, models and records, schemas, hooks, functions, static sites, Cloud site builds and environment settings."
+      }
+    }
+  }
+}

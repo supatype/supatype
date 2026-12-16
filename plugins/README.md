@@ -6,6 +6,7 @@ This repo ships the **supatype** agent skill and the Supatype platform MCP as an
 - Platform MCP: `mcp.json`, pointing at `https://mcp.supatype.com/mcp`
 - Cursor and Grok Build manifest: `.cursor-plugin/plugin.json`
 - Claude Code manifest: `.claude-plugin/plugin.json`
+- OpenAI ChatGPT and Codex plugin package source: `plugins/openai/` (ZIP that folder for upload at `https://platform.openai.com/plugins`)
 
 ## Test in Cursor (local)
 
