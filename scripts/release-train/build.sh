@@ -83,7 +83,14 @@ extract_engine_binary() {
 }
 
 build_server() { require_repo supatype-auth; build_image server "$SRC/supatype-auth"; }
-build_postgres() { require_repo supatype-postgres; build_image postgres "$SRC/supatype-postgres"; }
+build_postgres() {
+  require_repo supatype-postgres
+  local major="${TRAIN_POSTGRES_MAJOR:-17}"
+  [[ "$major" =~ ^[0-9]+$ ]] || train_die "TRAIN_POSTGRES_MAJOR must be a PostgreSQL major, got '$major'"
+  # The image tag is the train tag; the major selects which PostgreSQL the image carries, so a
+  # dispatch with TRAIN_POSTGRES_MAJOR=18 runs every suite against an 18 build of this commit.
+  build_image postgres "$SRC/supatype-postgres" --build-arg "PG_MAJOR=$major"
+}
 
 build_studio() {
   require_repo supatype

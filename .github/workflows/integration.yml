@@ -14,6 +14,10 @@ on:
         description: schema-engine commit for the ownership job (the engine pin in release/images.json when empty)
         required: false
         type: string
+      postgres_image:
+        description: Postgres image override for testing another major (empty uses the pinned release)
+        required: false
+        type: string
 
 concurrency:
   group: integration-${{ github.ref }}
@@ -25,6 +29,9 @@ concurrency:
 # runs pull anonymously as before rather than failing on a login with no credentials.
 env:
   DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+  # Empty on pull_request/push (scripts treat empty as unset); workflow_dispatch may name another
+  # Postgres release's image to run every live-stack job against that major.
+  SUPATYPE_POSTGRES_IMAGE: ${{ inputs.postgres_image }}
 
 jobs:
   # The five images this repository ships (Studio, storage, realtime, functions-worker and the

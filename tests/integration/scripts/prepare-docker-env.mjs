@@ -11,7 +11,7 @@ const integrationDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const envPath = resolve(integrationDir, ".env")
 
 const updates = {
-  SUPATYPE_POSTGRES_IMAGE: process.env.SUPATYPE_POSTGRES_IMAGE ?? "supatype/postgres:ci-dev",
+  SUPATYPE_POSTGRES_IMAGE: process.env.SUPATYPE_POSTGRES_IMAGE || "supatype/postgres:ci-dev",
   SUPATYPE_ENGINE_IMAGE: process.env.SUPATYPE_ENGINE_IMAGE ?? "supatype/schema-engine:ci-dev",
   SUPATYPE_SERVER_IMAGE: process.env.SUPATYPE_SERVER_IMAGE ?? "supatype/server:local-dev",
   SUPATYPE_REALTIME_IMAGE: process.env.SUPATYPE_REALTIME_IMAGE ?? "supatype/realtime:ci-dev",
