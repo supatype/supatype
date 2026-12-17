@@ -6216,7 +6216,29 @@ Then run `/mcp` in Claude Code and choose `supatype` to sign in.
 
 Claude on the web and in the desktop app (claude.ai): open Settings, then Connectors, choose Add custom connector, and enter `https://mcp.supatype.com/mcp` as the URL. Claude opens a Supatype page in your browser to sign in and approve.
 
-Any other client that speaks MCP over Streamable HTTP can use the same URL. `supatype` is a name you choose.
+Antigravity. Add the hosted MCP server from the Antigravity App, CLI or IDE. In the CLI:
+
+```sh
+$ agy mcp add supatype https://mcp.supatype.com/mcp
+```
+
+Or add it to `~/.gemini/config/mcp_config.json`, or to `.agents/mcp_config.json` in a workspace:
+
+`mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "supatype": {
+      "serverUrl": "https://mcp.supatype.com/mcp"
+    }
+  }
+}
+```
+
+Antigravity signs in with OAuth and works with this hosted server. No local CLI or npm package is needed.
+
+Any other client that speaks MCP over Streamable HTTP can use the same URL. `supatype` is a name you choose. Use this hosted URL for the platform MCP; the local `supatype mcp` command is a separate developer MCP for one project directory.
 
 #### Sign-in and approval
 
