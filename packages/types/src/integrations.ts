@@ -37,6 +37,8 @@ export interface SignInDecl {
   /** Joined with "/". */
   subject: Path | readonly Path[]
   claims?: Record<`app_metadata.${string}`, Path>
+  /** Literal values written to app metadata on every sign-in. */
+  fixedClaims?: Record<`app_metadata.${string}`, string>
   /** Default "30s". */
   leeway?: IntegrationDuration
   /** Default "24h": a session made by the exchange ends after this. */
@@ -148,6 +150,7 @@ export type PageSpec =
   | { style: "graphql-cursor"; pageInfo: string; variable: string }
   | { style: "id-cursor"; param: string }
   | { style: "link-header" }
+  | { style: "single" }
 
 /**
  * How a shape reads one child table's rows: where they sit in the answer, and the id and field map to use
@@ -251,6 +254,7 @@ export interface SignInSpec {
   tenant?: string
   subject: string[]
   claims?: Record<string, string>
+  fixedClaims?: Record<string, string>
   leewaySeconds: number
   sessionLifetimeSeconds: number
 }

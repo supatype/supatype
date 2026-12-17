@@ -99,6 +99,13 @@ describe("compileIntegrations", () => {
     expect(connection?.budget).toEqual({ style: "headers", remaining: "X-Calls-Left" })
   })
 
+  it("compiles fixedClaims as literal app metadata beside token claims", () => {
+    const fixedClaims = { "app_metadata.role": "member", "app_metadata.plan": "pro" }
+    const signIn = compileOne(withSetting("signIn", "fixedClaims", fixedClaims))["partner"]?.signIn
+    expect(signIn?.fixedClaims).toEqual(fixedClaims)
+    expect(signIn?.claims).toEqual({ "app_metadata.account": "dest|host" })
+  })
+
   it("compiles a session lookup, filling the method", () => {
     const session = { request: { path: "/v1/account.json" }, claims: { "app_metadata.account_id": "account.id" } }
     const spec = compileOne(withSetting("connection", "session", session))["partner"]?.connection?.session
@@ -166,6 +173,16 @@ describe("what a definition may not hold", () => {
   it("refuses a claim outside app_metadata., naming it", () => {
     expect(refusal(withSetting("signIn", "claims", { role: "x" }))).toContain('signIn.claims.role: a claim must be named "app_metadata.<name>"')
     expect(refusal(withSetting("signIn", "claims", { "app_metadata.": "x" }))).toContain("signIn.claims.app_metadata.")
+  })
+
+  it("refuses a fixed claim outside app_metadata., without a name, or with an empty or non-string value", () => {
+    const fixed = (value: unknown): string => refusal(withSetting("signIn", "fixedClaims", value))
+    expect(fixed({ role: "member" })).toContain('signIn.fixedClaims.role: a fixed claim must be named "app_metadata.<name>"')
+    expect(fixed({ "app_metadata.": "member" })).toContain("signIn.fixedClaims.app_metadata.")
+    expect(fixed({ "app_metadata.role": "" })).toContain("signIn.fixedClaims.app_metadata.role: is required and must be a non-empty string")
+    expect(fixed({ "app_metadata.role": 1 })).toContain("signIn.fixedClaims.app_metadata.role: is required and must be a non-empty string")
+    expect(fixed("member")).toContain("signIn.fixedClaims: must be an object")
+    expect(fixed([])).toContain("signIn.fixedClaims: must be an object")
   })
 
   it("refuses a session claim outside app_metadata., an unknown placeholder and a bad method", () => {
