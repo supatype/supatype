@@ -91,16 +91,21 @@ Remove:
 From this repo root, on a machine with the Antigravity CLI (`agy`):
 
 ```bash
-agy plugin validate --strict .
-agy plugin install .
-agy plugin list --json
+node scripts/validate-antigravity-plugin.mjs
 ```
+
+If `agy` is not installed, install it first with `irm https://antigravity.google/cli/install.ps1 | iex` on Windows, or `curl -fsSL https://antigravity.google/cli/install.sh | bash` on macOS/Linux, then reopen the terminal. The script:
+
+- runs `agy plugin validate . --strict --json` and fails on any error or unexpected warning;
+- allows the one expected multi-tool warning on root `mcp.json` (Antigravity loads `mcp_config.json` instead; `mcp.json` is for the other plugin clients);
+- runs `agy plugin install .` and verifies `agy plugin list --json` shows the enabled plugin with the `supatype` skill and MCP server.
+
+Use `node scripts/validate-antigravity-plugin.mjs --validate-only` to validate without installing. `pnpm check:antigravity` runs the same script.
 
 Then open Antigravity (App, CLI or IDE). Check **Customizations > Installed** for the Supatype plugin, the `supatype` skill and the `Supatype` MCP server, connect, and complete the Supatype Cloud sign-in when OAuth opens. Try a starter prompt or ask "List my Supatype projects."
 
-- `agy plugin validate --strict .` can warn about files meant for other clients in this multi-tool repo. Errors and warnings on Antigravity files are failures.
 - The plugin bundles the hosted platform MCP at `https://mcp.supatype.com/mcp`. The local developer MCP (`supatype mcp`) is separate and is not part of this plugin.
-- This repo was checked with `node scripts/check-plugin-manifests.mjs`; run that in addition to `agy plugin validate`.
+- Run `node scripts/check-plugin-manifests.mjs` as well; it checks the manifest fields, logo and MCP URLs without needing `agy`.
 
 ## Publish (after testing)
 
