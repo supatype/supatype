@@ -3,6 +3,19 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.19.5 (2026-12-17)
+
+Ships with schema engine v0.15.0, server v2.24.1 and Postgres 18-20.2.0.
+
+### Features
+
+* **cli:** default to PostgreSQL 18 (`18-20.2.0`) for native dev and new Docker stacks, matching the Postgres 20.2.0 release; the image stays pinned in `release/images.json`.
+
+### Bug Fixes
+
+* **server:** reconcile missing first-copy sync rows for every stored connection of an integration on the leader tick when a push adds a source to an already-connected tenant, leaving existing state, cursor and backoff untouched.
+* **server:** split comma-separated lists in integration path filters with the `|csv` suffix, so Shopify product tags from webhooks become arrays.
+
 ## 0.19.4 (2026-12-17)
 
 Ships with schema engine v0.15.0, server v2.24.0 and Postgres 17-20.1.2.
