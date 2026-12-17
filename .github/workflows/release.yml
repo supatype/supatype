@@ -782,8 +782,10 @@ jobs:
           # show up, and the 100 seconds this once waited failed the release on every OS.
           # The version showing up is not enough either: 0.19.0's client was listed while its
           # tarball still answered 404, and the install failed on every OS. So this also waits for
-          # the tarball itself.
-          for pkg in cli client; do
+          # the tarball itself. The CLI's workspace dependencies are packages too: in 0.19.3 the
+          # cli tarball was listed while @supatype/shared@0.19.3 was not, and install failed on
+          # ubuntu and windows.
+          for pkg in cli client types shared schema-extract; do
             for attempt in $(seq 1 30); do
               tarball="$(npm view "@supatype/${pkg}@${VERSION}" dist.tarball 2>/dev/null || true)"
               [ -n "$tarball" ] && curl -fsIL -o /dev/null "$tarball" && break
