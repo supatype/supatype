@@ -255,12 +255,30 @@ export function registerCloud(program: Command): void {
 
       const project = await cloudFetch(
         config, "POST", "/projects",
-        isShape({ slug: isString, name: isString, status: isString, region: isString }),
+        isShape({
+          slug: isString,
+          name: isString,
+          status: isString,
+          region: isString,
+          databasePassword: optional(isString),
+          databaseConnection: optional(isShape({ session: isString, transaction: isString })),
+        }),
         { name, ...(opts.region !== undefined && { region: opts.region }) },
       )
 
       info(`Project created: ${project.name} (${project.slug}) in ${project.region}`)
       info(`Status: ${project.status}`)
+      if (project.databasePassword !== undefined) {
+        plain("\nInitial database password (shown once; save it now):")
+        plain(`  ${project.databasePassword}`)
+        if (project.databaseConnection !== undefined) {
+          plain("\nSession connection string (port 5432):")
+          plain(`  ${project.databaseConnection.session}`)
+          plain("\nTransaction connection string (port 6432):")
+          plain(`  ${project.databaseConnection.transaction}`)
+        }
+        plain("\nIt cannot be viewed again. If you lose it, run: supatype db reset-password")
+      }
       nextSteps("To link this project:", [`supatype link --project ${project.slug}`])
     })
 

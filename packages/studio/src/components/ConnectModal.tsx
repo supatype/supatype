@@ -598,9 +598,11 @@ function DirectContent() {
       </p>
       <ConnectionStringPanel withPsql />
       <div className="rounded-lg border border-border bg-secondary/20 px-3 py-2.5 text-xs text-muted-foreground">
-        Replace [YOUR-PASSWORD] with the database password from{" "}
-        <span className="text-foreground font-medium">Settings → Database</span>.
-        For app integrations, the <span className="text-primary font-medium">SDK</span> tab gives you type-safe queries with no SQL.
+        Replace [YOUR-PASSWORD] with your database password. On Cloud it is shown once when the project
+        is created; if it is lost, reset it under{" "}
+        <span className="text-foreground font-medium">Settings -&gt; Database</span>. On self-host it is
+        under the same settings. For app integrations, the <span className="text-primary font-medium">SDK</span>{" "}
+        tab gives you type-safe queries with no SQL.
       </div>
     </div>
   )

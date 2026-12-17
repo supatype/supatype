@@ -72,6 +72,36 @@ active (`409 project_not_ready` while it is not), and an environment that alread
 `409 already_exists`. The CLI also records the new environment in the link, so
 `supatype deploy --env staging` can reach it straight away.
 
+## Connecting to the database
+
+Each environment has a public database gateway at `db.supatype.io`. Direct Postgres clients connect over TLS (`sslmode=require`, and `verify-full` works):
+
+| Environment | Port | Use |
+|---|---|---|
+| Session | `5432` | Direct to the environment's Postgres primary. For `psql`, GUI clients, migrations and `pg_dump`; session settings, `LISTEN`/`NOTIFY` and advisory locks persist. |
+| Transaction | `6432` | Through the environment's PgBouncer Pooler. For app servers and serverless clients; each connection returns to the pool after its transaction, so session-level settings do not persist. |
+
+The login is scoped to the environment, with the tenant id after the dot, and the database is the role prefix:
+
+| Environment | Username | Database |
+|---|---|---|
+| Production | `<ref>_role.<ref>` | `<ref>` |
+| Staging | `<ref>_stg_role.<ref>-staging` | `<ref>_stg` |
+| Preview | `<ref>_preview_role.<ref>-preview` | `<ref>_preview` |
+
+In a linked project, the CLI prints the session or transaction URL:
+
+```bash
+npx supatype db connection-string
+npx supatype db connection-string --transaction --env staging
+```
+
+The REST and CLI answers use `[PASSWORD]` as a placeholder. In Studio, the Connect button's **Direct** tab shows the same session and transaction strings, as does Settings -> Database.
+
+When a project is created, its initial database password is shown once: in the Cloud Studio create dialog, or by `npx supatype projects create` (and in the `databasePassword` field of the API's `POST /projects` response). It is never shown again by a read route. Save it when you see it and replace `[PASSWORD]` in the connection strings. If you lose it, reset the password as below.
+
+The environment's own role can run any SQL on its databases, including schemas, tables, functions, triggers and foreign keys. It is not a superuser; internal roles and reserved memberships remain protected. This is separate from Studio's SQL runner, which stays deliberately narrower.
+
 ## Resetting an environment's database password
 
 Each environment has its own database and its own owning role, so a password reset applies to one
@@ -82,10 +112,9 @@ project:
 npx supatype db reset-password --env staging
 ```
 
-`--env` defaults to `production`. The CLI prints the new password. The reset stores the new password
-everywhere the platform holds it (Studio, `supatype push`, the environment's services, which restart
-with it), and ends every database session that logged in with the old one. The REST API keeps serving
-throughout: it connects with its own credential, which the reset does not change.
+`--env` defaults to `production`. The CLI prints the new password and the new session and transaction connection strings. The reset stores the new password everywhere the platform holds it (Studio, `supatype push`, the environment's services, which restart with it), and ends every database session that logged in with the old one. The REST API keeps serving throughout: it connects with its own credential, which the reset does not change.
+
+The replacement password is shown once when the reset completes. The initial password is never shown again after project creation; if it was lost, resetting is the only way to recover access.
 
 The same reset is available to the control-plane API:
 

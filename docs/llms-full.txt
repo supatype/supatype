@@ -8062,13 +8062,13 @@ All of these need Supatype Cloud, which is in closed beta ([request access](http
 | `link --project <slug>` | Link this project to cloud or self-host (unified .supatype/link.json). A cloud link asks the Cloud you signed in to with `login`, unless `--api-url` or `SUPATYPE_API_URL` names another | `--api-url <url>`, `--token <token>`, `--env <name>` |
 | `projects list` | List your projects. In a linked project it lists that project's organisation; before a link it lists every organisation you belong to (just the one, if you have one) | `--org <slug>` (one organisation only) |
 | `projects regions` | List the regions a project can be created in, as Cloud reports them, marking the default |  |
-| `projects create <name>` | Create a new project, in your only organisation, or the one `--org` names (required when you belong to several and nothing is linked). It takes the organisation's tier. Without `--region` it goes in Cloud's default region | `--region <region>` (one `projects regions` lists), `--org <slug>` |
+| `projects create <name>` | Create a new project, in your only organisation, or the one `--org` names (required when you belong to several and nothing is linked). It takes the organisation's tier. Without `--region` it goes in Cloud's default region. Prints the initial database password and its session and transaction connection strings once; the password cannot be viewed again | `--region <region>` (one `projects regions` lists), `--org <slug>` |
 | `projects pause <slug>` | Pause a project | `--org <slug>` |
 | `projects resume <slug>` | Resume a paused project | `--org <slug>` |
 | `domains list`, `add <domain>`, `remove <domainId>`, `verify <domainId>` | Manage custom domains for a project |  |
 | `envs create <name>` | Create a cloud environment (staging/preview). A preview is billed by the hour: the command prints its cost and asks first | `--yes` (skip the question for a preview) |
-| `db connection-string` | Show the database connection string for the linked project | `--transaction`, `--env <name>` |
-| `db reset-password` | Reset the database password for the linked project | `--env <name>` |
+| `db connection-string` | Show the Cloud database gateway connection string for the linked project: the session URL on port 5432, or the transaction PgBouncer URL on port 6432 with `--transaction` | `--transaction`, `--env <name>` |
+| `db reset-password` | Reset the database password for the linked project. Prints the new password and its session and transaction connection strings once; existing connections are ended and the old password stops working | `--env <name>` |
 
 ### Binaries and updates
 

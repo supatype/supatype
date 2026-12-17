@@ -15,7 +15,10 @@ interface Call {
 }
 
 const calls = vi.hoisted(() => ({ made: [] as Call[] }))
-const answers = vi.hoisted(() => ({ regions: { regions: ["eu-hel"], default: "eu-hel" } as unknown }))
+const answers = vi.hoisted(() => ({
+  regions: { regions: ["eu-hel"], default: "eu-hel" } as unknown,
+  initialPassword: undefined as string | undefined,
+}))
 
 vi.mock("../src/cloud-credentials.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/cloud-credentials.js")>()),
@@ -44,7 +47,19 @@ const answerFor = vi.hoisted(() => (path: string, body: unknown): unknown => {
   const sent = typeof body === "object" && body !== null ? body : {}
   const name = "name" in sent ? sent.name : undefined
   const region = "region" in sent ? sent.region : "eu-hel"
-  return { name, slug: "my-app", status: "provisioning", region }
+  const password = answers.initialPassword
+  if (password === undefined) return { name, slug: "my-app", status: "provisioning", region }
+  return {
+    name,
+    slug: "my-app",
+    status: "provisioning",
+    region,
+    databasePassword: password,
+    databaseConnection: {
+      session: `postgresql://abc12345_role.abc12345:${password}@db.supatype.io:5432/abc12345?sslmode=require`,
+      transaction: `postgresql://abc12345_role.abc12345:${password}@db.supatype.io:6432/abc12345?sslmode=require`,
+    },
+  }
 })
 
 let cloud: typeof import("../src/commands/cloud.js")
@@ -57,8 +72,9 @@ beforeEach(async () => {
   dir = tempProject("projects-create-region")
   calls.made = []
   answers.regions = { regions: ["eu-hel"], default: "eu-hel" }
+  answers.initialPassword = undefined
   vi.stubEnv("SUPATYPE_ACCESS_TOKEN", "")
-})
+}, 30_000)
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -93,6 +109,22 @@ describe("projects create", () => {
     expect(result.exitCode).toBe(1)
     expect(creates()).toEqual([])
     expect(result.output).toContain('Unknown region "eu-fsn". Available regions: eu-hel, us-east')
+  })
+
+  it("prints the initial database password and gateway connection strings once when Cloud returns them", async () => {
+    answers.initialPassword = "initial-password-value"
+    const result = await run("create", "my-app")
+    expect(result.exitCode).toBeUndefined()
+    expect(result.output).toContain("Initial database password (shown once; save it now):")
+    expect(result.output).toContain("initial-password-value")
+    expect(result.output).toContain(`postgresql://abc12345_role.abc12345:initial-password-value@db.supatype.io:5432/abc12345?sslmode=require`)
+    expect(result.output).toContain(`postgresql://abc12345_role.abc12345:initial-password-value@db.supatype.io:6432/abc12345?sslmode=require`)
+    expect(result.output).toContain("It cannot be viewed again")
+  })
+
+  it("prints no password section when Cloud returns none", async () => {
+    const result = await run("create", "my-app")
+    expect(result.output).not.toContain("Initial database password")
   })
 
   it("no longer takes --tier: the project takes its organisation's tier", async () => {
