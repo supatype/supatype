@@ -211,6 +211,7 @@
     tenant: <span class="s">"dest|host"</span>,
     subject: [<span class="s">"dest|host"</span>, <span class="s">"sub"</span>],
     claims: { <span class="s">"app_metadata.account"</span>: <span class="s">"dest|host"</span> },
+    fixedClaims: { <span class="s">"app_metadata.role"</span>: <span class="s">"member"</span> },
     leeway: <span class="s">"30s"</span>,
     sessionLifetime: <span class="s">"24h"</span>,
   },
@@ -224,6 +225,7 @@
         <tr><td><code>tenant</code></td><td>A path to the tenant in the token. It must match <code>tenantPattern</code></td></tr>
         <tr><td><code>subject</code></td><td>A path, or a list of paths joined with <code>/</code>, that names the user. Put the tenant first so the same user id in two tenants is two users</td></tr>
         <tr><td><code>claims</code></td><td>Token values to copy into the user's app metadata, as <code>"app_metadata.name": path</code>. Only app metadata can be set from a token</td></tr>
+        <tr><td><code>fixedClaims</code></td><td>Literal values written to the user's app metadata on every sign-in, as <code>"app_metadata.name": value</code>. Values are non-empty strings, and only app metadata can be set</td></tr>
         <tr><td><code>leeway</code></td><td>Clock difference allowed on <code>exp</code> and <code>nbf</code>. Default <code>30s</code></td></tr>
         <tr><td><code>sessionLifetime</code></td><td>How long a session made this way lasts. Default <code>24h</code>. Refreshing does not extend it, and the user exchanges a fresh token after it ends</td></tr>
       </tbody>
@@ -239,7 +241,7 @@
   <span class="k">if</span> (!res.ok) <span class="k">throw</span> <span class="k">new</span> <span class="t">Error</span>(<span class="s">`Token exchange refused (${res.status})`</span>)
   <span class="k">return</span> res.json()
 }</pre></div>
-    <p>The answer is the usual session: <code>access_token</code>, <code>refresh_token</code> and the user. The server checks the signature, <code>iss</code>, <code>aud</code>, <code>exp</code> and <code>nbf</code>, reads the tenant and subject, and finds or creates the user. The user's identity is the integration name and the joined subject, and the <code>claims</code> are written to app metadata on every sign-in. A token that fails any check gets a <code>400</code> with no reason, because the reason would help someone forging one. A sign-in counts as a monthly active user like any other.</p>
+    <p>The answer is the usual session: <code>access_token</code>, <code>refresh_token</code> and the user. The server checks the signature, <code>iss</code>, <code>aud</code>, <code>exp</code> and <code>nbf</code>, reads the tenant and subject, and finds or creates the user. The user's identity is the integration name and the joined subject, and the <code>claims</code> and <code>fixedClaims</code> are written to app metadata on every sign-in. A token that fails any check gets a <code>400</code> with no reason, because the reason would help someone forging one. A sign-in counts as a monthly active user like any other.</p>
 
     <h3 id="session">The session lookup</h3>
     <p>A token often names the tenant one way, and the platform's own data names it another. A token may say <code>acme-store.acme.example</code> while every record carries the account number <code>123</code>. The session lookup, <code>connection.session</code>, closes that gap. After a sign-in, once the tenant has a stored key, the server makes one request with that key and copies fields from the answer into the user's app metadata.</p>
@@ -475,7 +477,7 @@
       </tbody>
     </table></div>
     <p>A write is skipped when the stored row has a newer version, so an old message that arrives late never undoes a newer one. The version column must be a datetime or a whole number column.</p>
-    <p>A listing is a request, the path to its items and how it pages: <code>{ style: "graphql-cursor", pageInfo, variable }</code>, <code>{ style: "id-cursor", param }</code> or <code>{ style: "link-header" }</code>. A request may carry a <code>graphql</code> query and <code>variables</code>. Its <code>shape</code> is a second field map for the platform's list answers, which often spell things differently from its messages. The <code>shape.map</code> must fill exactly the same columns as <code>map</code>, and push refuses a difference.</p>
+    <p>A listing is a request, the path to its items and how it pages: <code>{ style: "graphql-cursor", pageInfo, variable }</code>, <code>{ style: "id-cursor", param }</code> or <code>{ style: "link-header" }</code>. A <code>firstCopy</code> listing may use <code>{ style: "single" }</code> when its request returns the whole list on one page; <code>changes</code> listings page with a cursor and do not accept <code>single</code>. A request may carry a <code>graphql</code> query and <code>variables</code>. Its <code>shape</code> is a second field map for the platform's list answers, which often spell things differently from its messages. The <code>shape.map</code> must fill exactly the same columns as <code>map</code>, and push refuses a difference.</p>
     <p>A listing answer often carries a row's children too, such as an order with its lines. A shape's <code>children</code> says where. It is keyed by a child's <code>table</code>, which must be one of the source's <code>children</code>. A child needs a <code>path</code> to its rows in the answer, and may give its own <code>id</code> and <code>map</code> where the answer spells them differently. A <code>map</code> may only name columns the child's own <code>map</code> already fills. A path takes the same <code>|host</code>, <code>|lower</code> and <code>|tail</code> suffixes as any other, and <code>|tail</code> keeps the part after the last <code>/</code>, which turns <code>gid://example/Line/42</code> into <code>42</code>.</p>
     <div class="cb"><div class="cb-bar"><span>schema/orders.ts</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>refetch: {
@@ -652,7 +654,7 @@
       <li>A secret is a literal and not <code>env("NAME")</code>, or a name is not capitals, digits and <code>_</code>.</li>
       <li>A template holds a placeholder outside the list above.</li>
       <li>A URL uses <code>{tenant}</code> and there is no <code>tenantPattern</code>, or the pattern needs look-around or a back-reference.</li>
-      <li>A session claim, or a sign-in claim, is not named <code>app_metadata.&lt;name&gt;</code>.</li>
+      <li>A session claim, or a sign-in claim (<code>claims</code> or <code>fixedClaims</code>), is not named <code>app_metadata.&lt;name&gt;</code>.</li>
       <li>The integration reads an <a href="#unsigned">unsigned tenant</a> and a rule in <code>erasure</code> has no <code>tenant.body</code>.</li>
       <li>A key is set on a connection that is not <code>static</code>, or a rule in <code>erasure</code> is not exactly one operation, or its <code>tenant</code> is not <code>{ body: path }</code>, or an <code>eraseSubjectFallback</code> is on a rule that is not <code>eraseSubject</code>.</li>
       <li>A duration is not a whole number and <code>s</code>, <code>m</code>, <code>h</code> or <code>d</code>, or <code>maxBytes</code> is not from 1 to 20 MiB.</li>
