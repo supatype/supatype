@@ -3,6 +3,25 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.19.4 (2026-12-17)
+
+Ships with schema engine v0.15.0, server v2.24.0 and Postgres 17-20.1.2.
+
+### Features
+
+* **cli:** `supatype projects create` prints the initial database password and its session and
+  transaction gateway connection strings once. The password is not shown again; reset it with
+  `supatype db reset-password` if it is lost.
+* **studio:** the Connect panel's Direct tab explains Cloud's one-time initial database password
+  and reset flow, and where self-hosted passwords live in Settings.
+* **docs:** document Cloud database gateway connections, port and credential naming, TLS, the
+  one-time initial password and the reset flow.
+
+### Bug Fixes
+
+* **studio:** copy buttons fall back to the legacy clipboard path on plain-HTTP local and
+  self-hosted origins instead of silently doing nothing.
+
 ## 0.19.3 (2026-12-17)
 
 Ships with schema engine v0.15.0, server v2.24.0 and Postgres 17-20.1.2.
