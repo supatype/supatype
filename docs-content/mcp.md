@@ -521,7 +521,9 @@ A delete tool asks the person before it deletes. With a client that speaks MCP 2
 
 - `<prefix>_list` returns 1 to 100 records per call. Page with `offset`.
 - By default each person is limited to 2 calls in flight and 60 calls a minute, and each project to 64 calls in flight. A call over a limit is refused at once, and the agent can retry. The counts are kept by each MCP service replica.
-- To change them for your project, set `limits` under `mcp.app`. `perUserInFlight` is the calls one person may have running at once, `perUserPerMinute` is the calls one person may make in a minute, and `perProjectInFlight` is the calls all your users may have running at once. Each key is optional and must be a whole number of at least 1, and a key you leave out keeps the default. `supatype push` refuses anything else and says which key to fix. When you set any, push says so, as in `custom limits: 4 per user in flight`. ```ts title="supatype.config.ts"
+- To change them for your project, set `limits` under `mcp.app`. `perUserInFlight` is the calls one person may have running at once, `perUserPerMinute` is the calls one person may make in a minute, and `perProjectInFlight` is the calls all your users may have running at once. Each key is optional and must be a whole number of at least 1, and a key you leave out keeps the default. `supatype push` refuses anything else and says which key to fix. When you set any, push says so, as in `custom limits: 4 per user in flight`.
+
+```ts title="supatype.config.ts"
 // docs:no-check (a fragment: the rest of your config stays as it is)
 mcp: {
   app: {
@@ -551,7 +553,7 @@ $ claude mcp add --transport http supatype https://mcp.supatype.com/mcp
 
 Then run `/mcp` in Claude Code and choose `supatype` to sign in.
 
-Claude on the web and in the desktop app (claude.ai): open Settings, then Connectors, choose Add custom connector, and enter `https://mcp.supatype.com/mcp` as the URL. Claude opens a Supatype page in your browser to sign in and approve.
+Claude on the web and in the desktop app (claude.ai): open Settings, then Connectors, and find Supatype in the directory. Claude opens a Supatype page in your browser to sign in and approve.
 
 Any other client that speaks MCP over Streamable HTTP can use the same URL. `supatype` is a name you choose.
 
