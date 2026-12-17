@@ -72,7 +72,9 @@ jobs:
       engine: ${{ steps.pins.outputs.engine }}
       server: ${{ steps.pins.outputs.server }}
       postgres: ${{ steps.pins.outputs.postgres }}
-      engine_image: ${{ steps.engine.outputs.image }}
+      # Only the digest: the full image reference contains the org name, which is the value of
+      # DOCKERHUB_USERNAME, and GitHub skips a job output that contains a job's secret value.
+      engine_digest: ${{ steps.engine.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
 
@@ -106,7 +108,12 @@ jobs:
         run: |
           set -euo pipefail
           image="$(bash scripts/pin.sh engine-image --release-only)"
-          echo "image=$image" >>"$GITHUB_OUTPUT"
+          digest="${image#*@}"
+          case "$digest" in
+            sha256:*) ;;
+            *) echo "::error::pin.sh engine-image returned no sha256 digest: $image"; exit 1 ;;
+          esac
+          echo "digest=$digest" >>"$GITHUB_OUTPUT"
           echo "- control-plane engine: $image" >>"$GITHUB_STEP_SUMMARY"
 
   # ── Release train ───────────────────────────────────────────────────────────
@@ -587,7 +594,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            ENGINE_IMAGE=${{ needs.pins.outputs.engine_image }}
+            ENGINE_IMAGE=supatype/schema-engine@${{ needs.pins.outputs.engine_digest }}
 
   # ── GitHub Release ──────────────────────────────────────────────────────────
   github-release:
