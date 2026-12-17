@@ -16,6 +16,6 @@ export type ComponentVersions = Record<Component, string>
  *
  * A product release no longer encodes it: `postgres/latest.json` carries `pg_major` for the
  * archives, and image tags are `<pg-major>-<version>`. This constant is the line a stack runs when
- * nothing else says otherwise, so moving the default stack to PostgreSQL 18 is this one change.
+ * nothing else says otherwise; PostgreSQL 18 is the default.
  */
-export const DEFAULT_POSTGRES_MAJOR = "17"
+export const DEFAULT_POSTGRES_MAJOR = "18"

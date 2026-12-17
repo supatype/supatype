@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { archiveNameCandidates } from "../src/binary-cache.js"
+import { archiveNameCandidates, DEFAULT_POSTGRES_MAJOR } from "../src/binary-cache.js"
+
+const PG_MAJOR = DEFAULT_POSTGRES_MAJOR
 
 /**
  * `supatype-postgres` published the Intel macOS archive as `darwin-x86_64` while the CLI asks for
@@ -13,23 +15,23 @@ import { archiveNameCandidates } from "../src/binary-cache.js"
  */
 describe("archiveNameCandidates", () => {
   it("asks for the canonical amd64 name first on Intel macOS", () => {
-    const names = archiveNameCandidates("postgres", "17.2", { os: "darwin", arch: "amd64" })
-    expect(names[0]).toBe("supatype-pg-17-darwin-amd64.tar.gz")
+    const names = archiveNameCandidates("postgres", "20.2.0", { os: "darwin", arch: "amd64" })
+    expect(names[0]).toBe(`supatype-pg-${PG_MAJOR}-darwin-amd64.tar.gz`)
   })
 
   it("falls back to the legacy x86_64 spelling", () => {
-    const names = archiveNameCandidates("postgres", "17.2", { os: "darwin", arch: "amd64" })
-    expect(names).toContain("supatype-pg-17-darwin-x86_64.tar.gz")
+    const names = archiveNameCandidates("postgres", "20.2.0", { os: "darwin", arch: "amd64" })
+    expect(names).toContain(`supatype-pg-${PG_MAJOR}-darwin-x86_64.tar.gz`)
   })
 
   it("offers one name everywhere else, since only darwin ever disagreed", () => {
     // linux-amd64 and windows-amd64 always matched, so widening them would invite a wrong archive to
     // be accepted for a platform that never had a second name.
-    expect(archiveNameCandidates("postgres", "17.2", { os: "linux", arch: "amd64" })).toEqual([
-      "supatype-pg-17-linux-amd64.tar.gz",
+    expect(archiveNameCandidates("postgres", "20.2.0", { os: "linux", arch: "amd64" })).toEqual([
+      `supatype-pg-${PG_MAJOR}-linux-amd64.tar.gz`,
     ])
-    expect(archiveNameCandidates("postgres", "17.2", { os: "darwin", arch: "arm64" })).toEqual([
-      "supatype-pg-17-darwin-arm64.tar.gz",
+    expect(archiveNameCandidates("postgres", "20.2.0", { os: "darwin", arch: "arm64" })).toEqual([
+      `supatype-pg-${PG_MAJOR}-darwin-arm64.tar.gz`,
     ])
   })
 
