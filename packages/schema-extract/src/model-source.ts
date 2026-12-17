@@ -36,6 +36,40 @@ const isString = (value: unknown): value is string => typeof value === "string" 
 const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every(isString)
 const isStringMap = (value: unknown): boolean => isJsonObject(value) && Object.values(value).every(isString)
 
+/** The fields each listing `page` style requires besides `style`. */
+const PAGE_FIELDS: Record<string, readonly string[]> = {
+  "graphql-cursor": ["pageInfo", "variable"],
+  "id-cursor": ["param"],
+  "link-header": [],
+  single: [],
+}
+
+const PAGE_STYLES = Object.keys(PAGE_FIELDS)
+const LISTING_KEYS = ["firstCopy", "changes"] as const
+
+/**
+ * A listing `page` whose shape is not valid: a known style, its required string fields, and no others.
+ * `single` is accepted only when `allowSingle` is true (firstCopy); changes listings page with a cursor.
+ */
+export function listingPageProblem(page: unknown, at: string, model: string, allowSingle: boolean): string | undefined {
+  if (!isJsonObject(page)) return `Model "${model}": \`${at}\` is missing or is not the kind of value it needs.`
+  const style = page["style"]
+  if (!isString(style)) return `Model "${model}": \`${at}.style\` is missing or is not the kind of value it needs.`
+  const styles = allowSingle ? PAGE_STYLES : PAGE_STYLES.filter((name) => name !== "single")
+  if (style === "single" && !allowSingle) {
+    return `Model "${model}": \`${at}.style\` cannot be "single" on changes; use ${styles.map((name) => `"${name}"`).join(", ")}.`
+  }
+  const fields = PAGE_FIELDS[style]
+  if (fields === undefined) {
+    return `Model "${model}": \`${at}.style\` must be one of ${styles.map((name) => `"${name}"`).join(", ")}.`
+  }
+  const allowed = ["style", ...fields]
+  const extra = Object.keys(page).find((field) => !allowed.includes(field))
+  if (extra !== undefined) return `Model "${model}": \`${at}.${extra}\` is not a setting for style "${style}". The settings are: ${allowed.join(", ")}.`
+  const missing = fields.find((field) => !isString(page[field]))
+  return missing === undefined ? undefined : `Model "${model}": \`${at}.${missing}\` is missing or is not the kind of value it needs.`
+}
+
 /** The required parts of a block and whether each is well formed, in the order they are reported. */
 function requiredParts(source: Json): Array<[string, boolean]> {
   const columns = source["columns"]
@@ -75,6 +109,13 @@ export function assertSourceShape(source: unknown, model: string): Json {
   }
   for (const [key, ok] of [...requiredParts(source), ...optionalStrings(source)]) {
     if (!ok) throw new Error(`Model "${model}": \`source.${key}\` is missing or is not the kind of value it needs.`)
+  }
+  for (const key of LISTING_KEYS) {
+    const listing = source[key]
+    if (listing === undefined) continue
+    if (!isJsonObject(listing)) throw new Error(`Model "${model}": \`source.${key}\` is missing or is not the kind of value it needs.`)
+    const problem = listingPageProblem(listing["page"], `source.${key}.page`, model, key === "firstCopy")
+    if (problem !== undefined) throw new Error(problem)
   }
   return source
 }

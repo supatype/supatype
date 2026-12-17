@@ -2082,6 +2082,7 @@ export type {
   IntegrationMap,
   IntegrationSpec,
   Locator,
+  PageSpec,
   SecretRef,
   SessionSpec,
   ShapeChildSpec,

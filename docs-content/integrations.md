@@ -114,6 +114,7 @@ export default defineIntegration({
     tenant: "dest|host",
     subject: ["dest|host", "sub"],
     claims: { "app_metadata.account": "dest|host" },
+    fixedClaims: { "app_metadata.role": "member" },
     leeway: "30s",
     sessionLifetime: "24h",
   },
@@ -128,6 +129,7 @@ export default defineIntegration({
 | `tenant` | A path to the tenant in the token. It must match `tenantPattern` |
 | `subject` | A path, or a list of paths joined with `/`, that names the user. Put the tenant first so the same user id in two tenants is two users |
 | `claims` | Token values to copy into the user's app metadata, as `"app_metadata.name": path`. Only app metadata can be set from a token |
+| `fixedClaims` | Literal values written to the user's app metadata on every sign-in, as `"app_metadata.name": value`. Values are non-empty strings, and only app metadata can be set |
 | `leeway` | Clock difference allowed on `exp` and `nbf`. Default `30s` |
 | `sessionLifetime` | How long a session made this way lasts. Default `24h`. Refreshing does not extend it, and the user exchanges a fresh token after it ends |
 
@@ -145,7 +147,7 @@ async function signInWithToken(apiUrl: string, anonKey: string, token: string): 
 }
 ```
 
-The answer is the usual session: `access_token`, `refresh_token` and the user. The server checks the signature, `iss`, `aud`, `exp` and `nbf`, reads the tenant and subject, and finds or creates the user. The user's identity is the integration name and the joined subject, and the `claims` are written to app metadata on every sign-in. A token that fails any check gets a `400` with no reason, because the reason would help someone forging one. A sign-in counts as a monthly active user like any other.
+The answer is the usual session: `access_token`, `refresh_token` and the user. The server checks the signature, `iss`, `aud`, `exp` and `nbf`, reads the tenant and subject, and finds or creates the user. The user's identity is the integration name and the joined subject, and the `claims` and `fixedClaims` are written to app metadata on every sign-in. A token that fails any check gets a `400` with no reason, because the reason would help someone forging one. A sign-in counts as a monthly active user like any other.
 
 <h3 id="session">The session lookup</h3>
 
@@ -404,7 +406,7 @@ export type acme_order = Model<{
 
 A write is skipped when the stored row has a newer version, so an old message that arrives late never undoes a newer one. The version column must be a datetime or a whole number column.
 
-A listing is a request, the path to its items and how it pages: `{ style: "graphql-cursor", pageInfo, variable }`, `{ style: "id-cursor", param }` or `{ style: "link-header" }`. A request may carry a `graphql` query and `variables`. Its `shape` is a second field map for the platform's list answers, which often spell things differently from its messages. The `shape.map` must fill exactly the same columns as `map`, and push refuses a difference.
+A listing is a request, the path to its items and how it pages: `{ style: "graphql-cursor", pageInfo, variable }`, `{ style: "id-cursor", param }` or `{ style: "link-header" }`. A `firstCopy` listing may use `{ style: "single" }` when its request returns the whole list on one page; `changes` listings page with a cursor and do not accept `single`. A request may carry a `graphql` query and `variables`. Its `shape` is a second field map for the platform's list answers, which often spell things differently from its messages. The `shape.map` must fill exactly the same columns as `map`, and push refuses a difference.
 
 A listing answer often carries a row's children too, such as an order with its lines. A shape's `children` says where. It is keyed by a child's `table`, which must be one of the source's `children`. A child needs a `path` to its rows in the answer, and may give its own `id` and `map` where the answer spells them differently. A `map` may only name columns the child's own `map` already fills. A path takes the same `|host`, `|lower` and `|tail` suffixes as any other, and `|tail` keeps the part after the last `/`, which turns `gid://example/Line/42` into `42`.
 
@@ -609,7 +611,7 @@ A definition is refused when:
 - A secret is a literal and not `env("NAME")`, or a name is not capitals, digits and `_`.
 - A template holds a placeholder outside the list above.
 - A URL uses `{tenant}` and there is no `tenantPattern`, or the pattern needs look-around or a back-reference.
-- A session claim, or a sign-in claim, is not named `app_metadata.<name>`.
+- A session claim, or a sign-in claim (`claims` or `fixedClaims`), is not named `app_metadata.<name>`.
 - The integration reads an [unsigned tenant](#unsigned) and a rule in `erasure` has no `tenant.body`.
 - A key is set on a connection that is not `static`, or a rule in `erasure` is not exactly one operation, or its `tenant` is not `{ body: path }`, or an `eraseSubjectFallback` is on a rule that is not `eraseSubject`.
 - A duration is not a whole number and `s`, `m`, `h` or `d`, or `maxBytes` is not from 1 to 20 MiB.

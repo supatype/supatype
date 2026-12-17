@@ -8,8 +8,10 @@ import {
   type ErasureRuleDecl,
   type ErasureRuleSpec,
   type ModelMeta,
+  type PageSpec,
   type ShapeChildSpec,
   type ShapeSpec,
+  type SignInSpec,
   type SourceDecl,
 } from "../src/index.js"
 
@@ -36,6 +38,21 @@ describe("fromSession on a source and on a child", () => {
   })
 })
 
+describe("listing page styles", () => {
+  it("takes a single style with no pageInfo or variable", () => {
+    expectTypeOf<{ style: "single" }>().toExtend<PageSpec>()
+    expectTypeOf<{ style: "link-header" }>().toExtend<PageSpec>()
+    expectTypeOf<{ style: "single" }>().toExtend<NonNullable<SourceDecl["firstCopy"]>["page"]>()
+  })
+
+  it("still requires each cursor style's fields", () => {
+    expectTypeOf<{ style: "graphql-cursor"; pageInfo: "p" }>().not.toExtend<PageSpec>()
+    expectTypeOf<{ style: "graphql-cursor"; pageInfo: "p"; variable: "after" }>().toExtend<PageSpec>()
+    expectTypeOf<{ style: "id-cursor" }>().not.toExtend<PageSpec>()
+    expectTypeOf<{ style: "id-cursor"; param: "cursor" }>().toExtend<PageSpec>()
+  })
+})
+
 describe("IntegrationDefinition", () => {
   it("takes a secret as env(NAME) or a pair, and refuses a literal", () => {
     type Sig = NonNullable<IntegrationDefinition["events"]>["signature"]
@@ -50,6 +67,13 @@ describe("IntegrationDefinition", () => {
     type Claims = NonNullable<NonNullable<IntegrationDefinition["signIn"]>["claims"]>
     expectTypeOf<{ "app_metadata.account": "dest" }>().toExtend<Claims>()
     expectTypeOf<{ "app_metadata.account": 1 }>().not.toExtend<Claims>()
+  })
+
+  it("takes fixed claims as literal app metadata values", () => {
+    type FixedClaims = NonNullable<NonNullable<IntegrationDefinition["signIn"]>["fixedClaims"]>
+    expectTypeOf<{ "app_metadata.role": "member" }>().toExtend<FixedClaims>()
+    expectTypeOf<{ "app_metadata.role": 1 }>().not.toExtend<FixedClaims>()
+    expectTypeOf<SignInSpec["fixedClaims"]>().toEqualTypeOf<Record<string, string> | undefined>()
   })
 
   it("takes an optional session lookup on a connection, with a method of GET or POST", () => {

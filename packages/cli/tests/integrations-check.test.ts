@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { ConnectionSpec, ShapeChildSpec, ErasureDecl, IntegrationMap, SourceMap, SourceSpec } from "@supatype/types"
+import type { ConnectionSpec, ShapeChildSpec, ErasureDecl, IntegrationMap, PageSpec, SourceMap, SourceSpec } from "@supatype/types"
 import { assertSourcesValid, checkSources, SourceCheckError } from "../src/integrations/check.js"
 
 // Every check in build contract 1.5 step 4 refuses its bad case, names what is wrong in the error
@@ -277,6 +277,42 @@ describe("shape.children against source.children", () => {
     const firstCopy = { request: { method: "GET" as const, path: "/p" }, items: "items", page: { style: "link-header" as const }, shape: { children: { nope: { path: "x" } } } }
     const errors = errorsOf(sources({ children: [child], firstCopy }), integrations(), ast())
     expect(errors.join("\n")).toMatch(/firstCopy\.shape\.children.*"nope"/)
+  })
+})
+
+describe("listing page styles", () => {
+  const listing = (page: PageSpec): Partial<SourceSpec> => ({
+    firstCopy: { request: { method: "GET", path: "/p" }, items: "items", page },
+  })
+
+  it("accepts a single-page listing with no pageInfo or variable on firstCopy", () => {
+    expect(errorsOf(sources(listing({ style: "single" })), integrations(), ast())).toEqual([])
+  })
+
+  it("refuses a single-page listing on changes, naming the style and the allowed cursor styles", () => {
+    const changes: Partial<SourceSpec> = {
+      changes: { style: "updated-since", cursor: "updated_at", request: { method: "GET", path: "/p" }, items: "items", page: { style: "single" } },
+    }
+    const errors = errorsOf(sources(changes), integrations(), ast())
+    expect(errors.join("\n")).toMatch(/source\.changes\.page\.style.*"single".*"graphql-cursor", "id-cursor", "link-header"/)
+  })
+
+  it("refuses extra fields on a single-page listing, naming the field", () => {
+    // @ts-expect-error a single page takes no pageInfo
+    const errors = errorsOf(sources(listing({ style: "single", pageInfo: "data.pageInfo" })), integrations(), ast())
+    expect(errors.join("\n")).toMatch(/source\.firstCopy\.page\.pageInfo/)
+  })
+
+  it("refuses a cursor style with a missing field and an unknown style", () => {
+    // @ts-expect-error graphql-cursor needs pageInfo
+    const missing = errorsOf(sources(listing({ style: "graphql-cursor", variable: "after" })), integrations(), ast())
+    expect(missing.join("\n")).toMatch(/source\.firstCopy\.page\.pageInfo/)
+    // @ts-expect-error id-cursor needs param
+    const idMissing = errorsOf(sources(listing({ style: "id-cursor" })), integrations(), ast())
+    expect(idMissing.join("\n")).toMatch(/source\.firstCopy\.page\.param/)
+    // @ts-expect-error offset is not a page style
+    const unknown = errorsOf(sources(listing({ style: "offset" })), integrations(), ast())
+    expect(unknown.join("\n")).toMatch(/source\.firstCopy\.page\.style/)
   })
 })
 

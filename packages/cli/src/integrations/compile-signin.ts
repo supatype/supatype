@@ -13,7 +13,7 @@ import {
   type Raw,
 } from "./compile-values.js"
 
-const SIGN_IN_KEYS = ["verify", "issuer", "audience", "tenant", "subject", "claims", "leeway", "sessionLifetime"] as const
+const SIGN_IN_KEYS = ["verify", "issuer", "audience", "tenant", "subject", "claims", "fixedClaims", "leeway", "sessionLifetime"] as const
 const DEFAULT_LEEWAY = "30s"
 const DEFAULT_SESSION_LIFETIME = "24h"
 const CLAIM_PREFIX = "app_metadata."
@@ -57,6 +57,23 @@ function claimsEntry(sign: Raw, at: string): Pick<SignInSpec, "claims"> {
   return sign["claims"] === undefined ? {} : { claims: compileClaims(sign["claims"], `${at}.claims`) }
 }
 
+/** Literal app metadata written on every sign-in; keys take the same app_metadata. rule as claims. */
+function compileFixedClaims(value: unknown, at: string): Record<string, string> {
+  const claims = asObject(value, at)
+  const out: Record<string, string> = {}
+  for (const key of Object.keys(claims)) {
+    if (!key.startsWith(CLAIM_PREFIX) || key.length === CLAIM_PREFIX.length) {
+      fail(`${at}.${key}`, `a fixed claim must be named "${CLAIM_PREFIX}<name>"; only app metadata can be set`)
+    }
+    out[key] = requireString(claims, key, at)
+  }
+  return out
+}
+
+function fixedClaimsEntry(sign: Raw, at: string): Pick<SignInSpec, "fixedClaims"> {
+  return sign["fixedClaims"] === undefined ? {} : { fixedClaims: compileFixedClaims(sign["fixedClaims"], `${at}.fixedClaims`) }
+}
+
 function tenantEntry(sign: Raw, at: string): Pick<SignInSpec, "tenant"> {
   const tenant = optionalString(sign, "tenant", at)
   return tenant === undefined ? {} : { tenant }
@@ -72,6 +89,7 @@ export function compileSignIn(value: unknown, at: string): SignInSpec {
     ...tenantEntry(sign, at),
     subject: compileSubject(sign["subject"], `${at}.subject`),
     ...claimsEntry(sign, at),
+    ...fixedClaimsEntry(sign, at),
     leewaySeconds: durationSeconds(sign["leeway"] ?? DEFAULT_LEEWAY, `${at}.leeway`),
     sessionLifetimeSeconds: durationSeconds(sign["sessionLifetime"] ?? DEFAULT_SESSION_LIFETIME, `${at}.sessionLifetime`),
   }

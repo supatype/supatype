@@ -3,6 +3,20 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.19.3 (2026-12-17)
+
+Ships with schema engine v0.15.0, server v2.24.0 and Postgres 17-20.1.2.
+
+### Features
+
+* **types,cli,server:** an integration definition's `signIn` can set literal app metadata claims with
+  `fixedClaims`, as `"app_metadata.<name>": value`. Configured claims may set roles, while token-derived
+  `claims` still cannot set reserved keys. The server writes the values on every exchange and the CLI
+  compiles them to the manifest.
+* **types,cli,server:** a source `firstCopy` listing can use `{ style: "single" }` when its request
+  returns the whole object on one page; `changes` listings keep cursor paging. The runner fetches one
+  page without a cursor and treats the object at `items` as one item.
+
 ## 0.19.2 (2026-12-16)
 
 Ships with schema engine v0.15.0, server v2.23.1 and Postgres 17-20.1.2. Native PostgreSQL 18 needs
