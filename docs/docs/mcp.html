@@ -572,7 +572,20 @@ mcp: {
 <pre><span class="pr">$</span> claude mcp add --transport http supatype https://mcp.supatype.com/mcp</pre></div>
     <p>Then run <code>/mcp</code> in Claude Code and choose <code>supatype</code> to sign in.</p>
     <p>Claude on the web and in the desktop app (claude.ai): open Settings, then Connectors, choose Add custom connector, and enter <code>https://mcp.supatype.com/mcp</code> as the URL. Claude opens a Supatype page in your browser to sign in and approve.</p>
-    <p>Any other client that speaks MCP over Streamable HTTP can use the same URL. <code>supatype</code> is a name you choose.</p>
+    <p>Antigravity. Add the hosted MCP server from the Antigravity App, CLI or IDE. In the CLI:</p>
+    <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="pr">$</span> agy mcp add supatype https://mcp.supatype.com/mcp</pre></div>
+    <p>Or add it to <code>~/.gemini/config/mcp_config.json</code>, or to <code>.agents/mcp_config.json</code> in a workspace:</p>
+    <div class="cb"><div class="cb-bar"><span>mcp_config.json</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"supatype"</span>: {
+      <span class="s">"serverUrl"</span>: <span class="s">"https://mcp.supatype.com/mcp"</span>
+    }
+  }
+}</pre></div>
+    <p>Antigravity signs in with OAuth and works with this hosted server. No local CLI or npm package is needed.</p>
+    <p>Any other client that speaks MCP over Streamable HTTP can use the same URL. <code>supatype</code> is a name you choose. Use this hosted URL for the platform MCP; the local <code>supatype mcp</code> command is a separate developer MCP for one project directory.</p>
 
     <h3 id="platform-signin">Sign-in and approval</h3>
     <p>The first time the agent connects, it opens your browser at a Supatype approval page. Sign in with your Cloud account if you are not already. The page shows which app is asking and where it will send you back to. These choices decide what the agent can reach:</p>
