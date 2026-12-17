@@ -65,6 +65,10 @@ on:
         description: postgres commit (default branch head when empty)
         required: false
         type: string
+      postgres_major:
+        description: PostgreSQL major to build the train's Postgres image with (default 17)
+        required: false
+        type: string
       harness_ref:
         description: supatype commit holding the train scripts (this run's commit when empty)
         required: false
@@ -76,6 +80,7 @@ on:
       supatype_auth_sha: { required: false, type: string, default: "" }
       supatype_cloud_sha: { required: false, type: string, default: "" }
       supatype_postgres_sha: { required: false, type: string, default: "" }
+      postgres_major: { required: false, type: string, default: "" }
       harness_ref: { required: false, type: string, default: "" }
     secrets:
       PRIVATE_REPO_TOKEN: { required: false }
@@ -213,6 +218,7 @@ jobs:
             repos: supatype
     env:
       TRAIN_SKIP_CLOUD: ${{ needs.resolve.outputs.skip_cloud }}
+      TRAIN_POSTGRES_MAJOR: ${{ inputs.postgres_major || '17' }}
     steps:
       - uses: actions/checkout@v4
         with:
