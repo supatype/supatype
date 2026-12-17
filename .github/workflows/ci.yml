@@ -122,6 +122,9 @@ jobs:
       - name: Runtime contract conformance
         run: pnpm --filter @supatype/cli exec vitest run tests/runtime-contract.test.ts
 
+      - name: Plugin manifests are valid
+        run: node scripts/check-plugin-manifests.mjs
+
       - name: Test
         run: pnpm turbo run test
 

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "supatype",
+  "displayName": "Supatype",
+  "description": "Connect Supatype Cloud with the platform MCP: manage projects, models, records, schema, functions and static sites with Studio permissions.",
+  "version": "0.2.0",
+  "logo": "assets/antigravity-plugin-logo.svg",
+  "suggestedPrompts": [
+    "List my Supatype Cloud projects and describe the models in one project.",
+    "Show the latest records from a model in my project.",
+    "Plan a schema change for my staging environment and explain what it will do."
+  ],
+  "author": {
+    "name": "Supatype",
+    "url": "https://www.supatype.com"
+  },
+  "homepage": "https://www.supatype.com",
+  "repository": "https://github.com/supatype/supatype",
+  "license": "Apache-2.0",
+  "keywords": [
+    "supatype",
+    "mcp",
+    "cloud",
+    "postgres",
+    "schema",
+    "database",
+    "deployments",
+    "typescript"
+  ]
+}

@@ -1,12 +1,16 @@
 # Supatype plugin
 
-This repo ships the **supatype** agent skill and the Supatype platform MCP as an installable plugin for Cursor, Grok Build and Claude Code.
+This repo ships the **supatype** agent skill and the Supatype platform MCP as an installable plugin for Cursor, Grok Build, Claude Code, ChatGPT/Codex and Google Antigravity.
 
 - Skill source: `skills/supatype/`
 - Platform MCP: `mcp.json`, pointing at `https://mcp.supatype.com/mcp`
 - Cursor and Grok Build manifest: `.cursor-plugin/plugin.json`
 - Claude Code manifest: `.claude-plugin/plugin.json`
+- Antigravity manifest: `.antigravity-plugin/plugin.json` (multi-provider layout, with `.antigravity-plugin/README.md` for the Marketplace detail view)
+- Antigravity native MCP config: `mcp_config.json` at the repo root, pointing at `https://mcp.supatype.com/mcp`
 - OpenAI ChatGPT and Codex plugin package source: `plugins/openai/` (ZIP that folder for upload at `https://platform.openai.com/plugins`)
+
+Validate the manifests with `node scripts/check-plugin-manifests.mjs`.
 
 ## Test in Cursor (local)
 
@@ -82,6 +86,22 @@ Remove:
 /plugin marketplace remove supatype
 ```
 
+## Test in Antigravity (local)
+
+From this repo root, on a machine with the Antigravity CLI (`agy`):
+
+```bash
+agy plugin validate --strict .
+agy plugin install .
+agy plugin list --json
+```
+
+Then open Antigravity (App, CLI or IDE). Check **Customizations > Installed** for the Supatype plugin, the `supatype` skill and the `Supatype` MCP server, connect, and complete the Supatype Cloud sign-in when OAuth opens. Try a starter prompt or ask "List my Supatype projects."
+
+- `agy plugin validate --strict .` can warn about files meant for other clients in this multi-tool repo. Errors and warnings on Antigravity files are failures.
+- The plugin bundles the hosted platform MCP at `https://mcp.supatype.com/mcp`. The local developer MCP (`supatype mcp`) is separate and is not part of this plugin.
+- This repo was checked with `node scripts/check-plugin-manifests.mjs`; run that in addition to `agy plugin validate`.
+
 ## Publish (after testing)
 
 | Target | Action |
@@ -91,5 +111,6 @@ Remove:
 | **Cursor team** | Settings → Plugins → Team Marketplaces → Import → paste GitHub repo URL |
 | **Claude Code users** | `/plugin marketplace add supatype/supatype` then `/plugin install supatype@supatype` |
 | **Claude community** | Submit via Claude Code plugin submission flow (see [Create plugins](https://code.claude.com/docs/en/plugins)) |
+| **Antigravity Marketplace and MCP Store** | Validate with `agy plugin validate --strict .`, then submit through the [Antigravity Marketplace partner intake form](https://forms.gle/2EX5RFYPoJe1UgxR9). After approval the partner deep link is `antigravity://plugin/supatype?marketplace=antigravity-plugins-partners` |
 
 Commit and push only after local testing passes.

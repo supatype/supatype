@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Supatype">
+  <rect x="52" y="52" width="408" height="408" rx="76.5" fill="#0A0A0C"/>
+  <g transform="translate(103 121.2) scale(2.13986)">
+    <path d="M40.5171 97.8638L74.979 97.8638L116.285 97.8638L100.062 107.171V125.496L12.6648 125.496L40.5171 97.8638Z" fill="url(#ag0)"/>
+    <path d="M104.213 85.1991L142.766 85.1991L102.481 125.496L64.4751 125.496L104.213 85.1991Z" fill="url(#ag1)"/>
+    <path d="M104.125 85.1991L64.4751 42.3598L66.4889 40.2969L100.658 40.2969L142.766 85.1991L104.125 85.1991Z" fill="url(#ag2)"/>
+    <path d="M102.373 27.8675L68.0636 27.8675L39.1455 28.7834L43.0915 18.4805L43.0915 0L130.101 0L102.373 27.8675Z" fill="url(#ag3)"/>
+    <path d="M38.553 40.2969L0 40.2969L40.2852 0L78.2911 0L38.553 40.2969Z" fill="url(#ag4)"/>
+    <path d="M38.6411 40.2969L78.291 83.1361L76.2773 85.1991L42.1076 85.1991L0 40.2969L38.6411 40.2969Z" fill="url(#ag5)"/>
+  </g>
+  <defs>
+    <linearGradient id="ag0" x1="12.6" y1="111.6" x2="56.3" y2="153.7" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8100DF"/><stop offset="1" stop-color="#1E1E1E"/>
+    </linearGradient>
+    <linearGradient id="ag1" x1="103.6" y1="85.1" x2="103.6" y2="125.4" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7C02C7"/><stop offset="1" stop-color="#3C0161"/>
+    </linearGradient>
+    <linearGradient id="ag2" x1="103.6" y1="40.2" x2="103.5" y2="172.4" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#550385"/><stop offset="1" stop-color="#14011F"/>
+    </linearGradient>
+    <linearGradient id="ag3" x1="130.1" y1="13.9" x2="86.1" y2="-27.8" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8100DF"/><stop offset="1" stop-color="#1E1E1E"/>
+    </linearGradient>
+    <linearGradient id="ag4" x1="39.1" y1="40.3" x2="39.1" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7C02C7"/><stop offset="1" stop-color="#3C0161"/>
+    </linearGradient>
+    <linearGradient id="ag5" x1="39.1" y1="85.2" x2="39.2" y2="-47" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#550385"/><stop offset="1" stop-color="#14011F"/>
+    </linearGradient>
+  </defs>
+</svg>
