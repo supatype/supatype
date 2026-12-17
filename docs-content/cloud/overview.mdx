@@ -27,6 +27,7 @@ Supatype Cloud is in closed beta. [Request access](https://www.supatype.com/#clo
 | Feature | Description |
 |---------|-------------|
 | Managed PostgreSQL | Guaranteed memory: each paid project has memory set aside for it alone. Managed backups and point-in-time recovery are coming soon |
+| Direct database connections | Connect with psql, ORMs and other Postgres clients at `db.supatype.io`: port 5432 (session) and port 6432 (transaction pooling) |
 | Realtime | Included on every plan |
 | SSL/TLS | Automatic HTTPS with managed certificates |
 | Custom domains | Use your own domain with automatic SSL (paid plans) |
@@ -97,6 +98,11 @@ npx @supatype/cli link --project <project-slug>
 `supatype login` opens your browser, you approve the sign-in there, and you type the code the page
 shows into the terminal. The CLI never asks for your password. In CI, use a personal access token
 instead: `supatype login --token <spt_...>`, or set `SUPATYPE_ACCESS_TOKEN`.
+
+When the project is created, Studio shows its initial database password once, together with the
+session and transaction connection strings. Save it then; it is never shown again. If it is lost,
+reset it from Settings -> Database or with `supatype db reset-password`, which replaces it and ends
+existing database sessions.
 
 To point the CLI at a Cloud other than supatype.com, pass `--api-url <url>` to `supatype login`, or
 set `SUPATYPE_API_URL`.
