@@ -104,7 +104,7 @@ export function registerLogin(program: Command): void {
 function registerLoginCommand(program: Command): void {
   program
     .command("login")
-    .description("Sign in to Supatype Cloud in your browser (stores a personal access token for push/deploy; closed beta: request access at https://www.supatype.com/#cloud)")
+    .description("Sign in to Supatype Cloud in your browser (stores a personal access token for push/deploy; open beta: start free at https://www.supatype.com/#cloud)")
     .option("--api-url <url>", "Cloud control plane API URL")
     .option("--name <name>", "Name of the access token this makes (default: cli_<hostname>_<time>)")
     .option("--no-browser", "Print the sign-in URL instead of opening it")
