@@ -1,0 +1,32 @@
+{
+  "name": "@supatype/example-shopify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shopify app starter: embedded App Bridge sign-in, token exchange, synced products and a Polaris admin page on Supatype.",
+  "scripts": {
+    "dev": "supatype dev",
+    "build": "vite build",
+    "push": "supatype push --yes",
+    "keys": "supatype keys --write",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@shopify/polaris": "^13.9.5",
+    "@supatype/cli": "workspace:*",
+    "@supatype/client": "workspace:*",
+    "@supatype/types": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5",
+    "vite": "^6.0.0",
+    "vitest": "^4.0.18"
+  }
+}

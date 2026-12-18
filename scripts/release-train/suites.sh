@@ -24,6 +24,7 @@ TRAIN_SUITES=(
   validation
   kitchen-sink
   supabucks
+  shopify
   blog
   field-conformance
   extension-schema
@@ -69,6 +70,7 @@ suite_command() {
     validation) echo "bash $s/validation-e2e.sh" ;;
     kitchen-sink) echo "bash $s/kitchen-sink-e2e.sh" ;;
     supabucks) echo "bash $s/supabucks-e2e.sh" ;;
+    shopify) echo "bash $s/shopify-e2e.sh" ;;
     blog) echo "bash $s/blog-e2e.sh" ;;
     field-conformance) echo "bash $s/field-conformance.sh" ;;
     extension-schema) echo "bash $s/extension-schema-e2e.sh" ;;
