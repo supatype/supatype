@@ -61,7 +61,7 @@ jobs:
           pnpm turbo run build
           --filter=@supatype/types --filter=@supatype/client --filter=@supatype/react
           --filter=@supatype/react-auth --filter=@supatype/react-native
-          --filter=@supatype/react-native-auth --filter=@supatype/cli
+          --filter=@supatype/react-native-auth --filter=@supatype/cli --filter=@supatype/server
 
       - name: Check code blocks
         run: node scripts/check-docs-code-blocks.mjs

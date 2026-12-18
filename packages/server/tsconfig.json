@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "composite": true,
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "noUnusedLocals": true
+  },
+  "include": ["../../ts-reset.d.ts", "src"],
+  "references": [{ "path": "../client" }]
+}

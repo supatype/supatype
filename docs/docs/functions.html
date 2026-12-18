@@ -80,6 +80,7 @@
       <li><a href="/docs/storage.html">Storage</a></li>
       <li><a href="/docs/realtime.html">Realtime</a></li>
       <li><a href="/docs/functions.html" aria-current="page">Functions</a></li>
+      <li><a href="/docs/server-client.html">Server client</a></li>
       <li><a href="/docs/integrations.html">Integrations</a></li>
       <li><a href="/docs/seeding.html">Seeding</a></li>
       <li><a href="/docs/studio.html">Studio</a></li>
@@ -269,6 +270,7 @@ $ npx supatype functions invoke greet --local --data '{"name":"Alex"}'</pre></di
 <p><code>&lt;project&gt;</code> is your project name from <code>supatype.config.ts</code> in lower case, with spaces and other symbols replaced by <code>-</code>. <code>supatype self-host compose restart functions-worker</code> does the same and finds the project name for you. Env file changes do not need a restart.</p>
 <p>On an unlinked project with a self-host Compose file, <code>supatype functions deploy</code> uploads nothing. It lists the functions it found on disk and prints that restart command.</p>
 <p>The worker gets the anon and service-role keys from the stack. To give functions a database connection, set <code>SUPATYPE_FUNCTIONS_DB_URL</code>; it appears as <code>ctx.dbUrl</code>. It is off by default because a direct connection is not a request through the API: model hooks do not run, and row rules and field masking apply only for the role the URL names. A superuser or <code>BYPASSRLS</code> role (the admin role, <code>service_role</code>) skips both, so point it at a login role that is neither, granted only what your functions need. The database name at the end of the URL is the value of <code>POSTGRES_DB</code> in your <code>.env</code>.</p>
+<p>With that URL, <code>@supatype/server</code> gives a function the same <code>from()</code> builder as the client, with transactions and queries as a signed-in user. See <a href="/docs/server-client.html#functions">Server client</a>.</p>
 <p>The worker runs Deno 2.9.8. Postgres drivers verified against a live database on it: <code>npm:postgres</code> (latest), <code>npm:postgres@3.4.5</code> and <code>npm:pg</code>. <code>npm:postgres</code> 4.0 and later does not run on Deno before 2.8, where it fails with <code>Not implemented: LibuvStreamWrap.prototype.useUserBuffer</code> or <code>socket._handle.useUserBuffer is not a function</code>. Every 3.4 release runs there; a stack on an older worker image should pin <code>npm:postgres@3.4.5</code>.</p>
 <p>Function logs are JSON lines on the container's output, each with the call's <code>request_id</code>, status and duration:</p>
 <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
@@ -389,7 +391,7 @@ $ npx supatype hooks list</pre></div>
 
     <nav class="pn" aria-label="More pages">
       <a href="/docs/realtime.html"><small>PREVIOUS</small><span>Realtime</span></a>
-      <a href="/docs/integrations.html" class="next"><small>NEXT</small><span>Integrations</span></a>
+      <a href="/docs/server-client.html" class="next"><small>NEXT</small><span>Server client</span></a>
     </nav>
   </main>
 

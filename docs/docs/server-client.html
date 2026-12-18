@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0A0A0C" />
+  <link rel="icon" type="image/svg+xml" href="/supatype-icon.svg" />
+  <link rel="apple-touch-icon" href="/supatype-icon.svg" />
+  <title>Server client: transactions and queries as a user from Node and Deno | Supatype</title>
+  <meta name="description" content="Use @supatype/server for the same typed query builder over a direct Postgres connection, with transactions and queries as a signed-in user." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.supatype.com/docs/server-client.html" />
+  <link rel="alternate" type="text/plain" href="https://www.supatype.com/llms.txt" title="llms.txt" />
+  <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="https://www.supatype.com/changelog.xml" />
+  <meta property="og:site_name" content="Supatype" />
+  <meta property="og:title" content="Server client: transactions and queries as a user from Node and Deno | Supatype" />
+  <meta property="og:description" content="Use @supatype/server for the same typed query builder over a direct Postgres connection, with transactions and queries as a signed-in user." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.supatype.com/docs/server-client.html" />
+  <meta property="og:image" content="https://www.supatype.com/og/server-client.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/site.css?v=f24f0508fd" />
+</head>
+<body class="docs-page">
+
+<a href="#main" class="btn btn-primary btn-sm skip-link">Skip to content</a>
+
+<header class="site-header">
+  <nav class="nav" aria-label="Main">
+    <a href="/" class="nav-logo"><img src="/supatype.svg" alt="Supatype" width="141" height="26" /></a>
+    <div class="nav-links">
+      <a href="/#how-it-works">How it works</a>
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/docs/#self-host">Self-hosting</a>
+      <a href="/deploy-vm-github-actions.html">Guides</a>
+    </div>
+    <div class="nav-end">
+      <a href="https://discord.gg/TzMtynufEH" class="nav-sec" target="_blank" rel="noopener">Discord</a>
+      <a href="https://github.com/supatype/supatype" class="nav-sec" target="_blank" rel="noopener">GitHub</a>
+      <a href="/docs/#local-dev" class="btn btn-primary btn-sm" data-event="get_started_clicked" data-where="nav">Get started</a>
+      <button type="button" class="icon-btn nav-menu" aria-label="Menu" aria-expanded="false" aria-controls="nav-drawer">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+  </nav>
+  <div class="nav-drawer" id="nav-drawer" hidden>
+    <ul>
+      <li><a href="/#how-it-works">How it works</a></li>
+      <li><a href="/docs/" aria-current="true">Docs</a></li>
+      <li><a href="/docs/#self-host">Self-hosting</a></li>
+      <li><a href="/deploy-vm-github-actions.html">Guides</a></li>
+      <li><a href="https://discord.gg/TzMtynufEH" target="_blank" rel="noopener">Discord</a></li>
+      <li><a href="https://github.com/supatype/supatype" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<div class="docs">
+
+  <button type="button" class="docs-menu" aria-expanded="false" aria-controls="docs-side">
+    <span>Build: Server client</span>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg>
+  </button>
+
+  <nav class="docs-side" id="docs-side" aria-label="Docs">
+    <div><span class="label">GET STARTED</span><ul>
+      <li><a href="/docs/#local-dev">Local development</a></li>
+      <li><a href="/docs/#self-host">Self-hosting</a></li>
+    </ul></div>
+    <div><span class="label">BUILD</span><ul>
+      <li><a href="/docs/schema.html">Schema</a></li>
+      <li><a href="/docs/client.html">Client</a></li>
+      <li><a href="/docs/frameworks.html">Frameworks</a></li>
+      <li><a href="/docs/forms-and-tables.html">Forms and tables</a></li>
+      <li><a href="/docs/auth.html">Auth</a></li>
+      <li><a href="/docs/sso.html">Single sign-on</a></li>
+      <li><a href="/docs/storage.html">Storage</a></li>
+      <li><a href="/docs/realtime.html">Realtime</a></li>
+      <li><a href="/docs/functions.html">Functions</a></li>
+      <li><a href="/docs/server-client.html" aria-current="page">Server client</a></li>
+      <li><a href="/docs/integrations.html">Integrations</a></li>
+      <li><a href="/docs/seeding.html">Seeding</a></li>
+      <li><a href="/docs/studio.html">Studio</a></li>
+      <li><a href="/docs/studio-roles.html">Studio roles</a></li>
+      <li><a href="/docs/mcp.html">MCP servers</a></li>
+    </ul></div>
+    <div><span class="label">OPERATE</span><ul>
+      <li><a href="/docs/#deploy-changes">Deploy changes</a></li>
+      <li><a href="/docs/deploying-your-frontend.html">Deploy your frontend</a></li>
+      <li><a href="/docs/#upgrading">Upgrading Supatype</a></li>
+      <li><a href="/docs/#production">Running in production</a></li>
+    </ul></div>
+    <div><span class="label">GUIDES</span><ul>
+      <li><a href="/deploy-vm-github-actions.html">VM + GitHub Actions</a></li>
+      <li><a href="/from-supabase.html">Coming from Supabase</a></li>
+      <li><a href="/from-prisma.html">Coming from Prisma</a></li>
+    </ul></div>
+    <div><span class="label">POSTGRES</span><ul>
+      <li><a href="/postgres.html">The image</a></li>
+      <li><a href="/postgres/pg-keyspace.html">pg_keyspace</a></li>
+      <li><a href="/postgres/pg-topics.html">pg_topics</a></li>
+      <li><a href="/postgres/pg-guard.html">pg_guard</a></li>
+      <li><a href="/postgres/supatype-mask.html">supatype_mask</a></li>
+    </ul></div>
+    <div><span class="label">REFERENCE</span><ul>
+      <li><a href="/docs/cli.html">CLI</a></li>
+      <li><a href="/docs/versions.html">Versions</a></li>
+    </ul></div>
+    <div><span class="label">MORE</span><ul>
+      <li><a href="/licensing.html">Licensing</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+      <li><a href="/changelog.html">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+  </nav>
+
+  <main class="doc" id="main">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/docs/">Docs</a> / Server client</nav>
+<h1>Server client</h1>
+<p class="intro"><code>@supatype/server</code> gives code that runs on your server the same <code>from()</code> query builder as <code>@supatype/client</code>, over a direct Postgres connection. It adds transactions, and queries run as a signed-in user.</p>
+
+<h2 id="what">What it is</h2>
+<p>The builder is the one you already know. It is typed by the same generated types, and it returns the same <code>{ data, error, count }</code> results. The difference is the route: <code>@supatype/client</code> sends every query over HTTP to the API, and <code>@supatype/server</code> sends it to Postgres on a connection you give it. That makes three things possible that the API route does not allow:</p>
+<ul>
+<li>Several statements that succeed or fail together, in one transaction.</li>
+<li>Queries as a signed-in user from server code, under the same row rules as an API request.</li>
+<li>No HTTP hop between your code and the database.</li>
+</ul>
+<p>It needs a TCP connection to Postgres, so it runs in Node and in Deno (functions and model hooks), and it never goes in a browser bundle. Edge runtimes without TCP keep using <code>@supatype/client</code>.</p>
+<div class="tbl"><table><thead><tr><th scope="col">If you are</th><th scope="col">Use</th></tr></thead>
+<tbody>
+<tr><td>In a browser, a mobile app or an edge runtime without TCP</td><td><code>@supatype/client</code></td></tr>
+<tr><td>On a server and want the same call to go through the API, with hooks, validators and drafts</td><td><code>@supatype/client</code></td></tr>
+<tr><td>On a server and need several writes to commit or fail together</td><td><code>@supatype/server</code></td></tr>
+<tr><td>In a function or hook with a database connection</td><td><code>@supatype/server</code></td></tr>
+</tbody></table></div>
+
+<h2 id="setup">Set up in a Node server</h2>
+<p>Create one client for the process. It holds a connection pool.</p>
+<div class="cb"><div class="cb-bar"><span>src/db.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { createDatabaseClient } <span class="k">from</span> <span class="s">"@supatype/server"</span>
+<span class="k">import type</span> { <span class="t">AugmentedDatabase</span> } <span class="k">from</span> <span class="s">"@supatype/client"</span>
+<span class="k">import</span> <span class="s">"../supatype/generated/client"</span>
+
+<span class="k">export const</span> db = createDatabaseClient&lt;<span class="t">AugmentedDatabase</span>&gt;({
+  connectionString: process.env.DATABASE_URL,
+  url: process.env.SUPATYPE_URL,
+  anonKey: process.env.SUPATYPE_ANON_KEY,
+})</pre></div>
+<p>Import the generated client file once, as the second import does. It registers the models that keep drafts and the models that run hooks or field validators, and the server client refuses writes to them (see <a href="#refused">What is refused</a>). A project that never generated that file is not protected.</p>
+<p><code>connectionString</code> is a Postgres URL. <code>url</code> and <code>anonKey</code> are your project's API address and anon key. They are only used by <code>asUser</code>, to check a token, so leave them out if you never call it. To use a pool you made yourself, pass <code>pool</code> instead of <code>connectionString</code>. <code>end()</code> closes a pool the client made and leaves yours alone.</p>
+<div class="tbl"><table><thead><tr><th scope="col">Option</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>connectionString</code></td><td>A Postgres URL. Give this or <code>pool</code>.</td></tr>
+<tr><td><code>pool</code></td><td>A <code>pg.Pool</code> of your own.</td></tr>
+<tr><td><code>url</code>, <code>anonKey</code></td><td>The project's API address and anon key, for <code>asUser</code>.</td></tr>
+<tr><td><code>schema</code></td><td>The schema tables are read from. <code>public</code> by default, as in the API.</td></tr>
+<tr><td><code>timeoutMs</code></td><td>How long a transaction may run. <code>5000</code> by default.</td></tr>
+<tr><td><code>maxWaitMs</code></td><td>How long a transaction waits for a free connection. <code>2000</code> by default.</td></tr>
+<tr><td><code>fetch</code></td><td>The <code>fetch</code> that <code>asUser</code> asks the API with. The global one by default.</td></tr>
+</tbody></table></div>
+<p>A single query is one call, in a transaction of its own, as the role in the connection URL:</p>
+<div class="cb"><div class="cb-bar"><span>src/posts.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { db } <span class="k">from</span> <span class="s">"./db"</span>
+
+<span class="k">const</span> { data, error } = <span class="k">await</span> db.from(<span class="s">"posts"</span>).select(<span class="s">"id, title"</span>).eq(<span class="s">"status"</span>, <span class="s">"published"</span>)
+<span class="k">if</span> (error) <span class="k">throw</span> error</pre></div>
+<p>Embedded relations work as they do in the client, for example <code>select("*, author:authors(name)")</code>. That covers to-one, to-many and many-to-many relations, <code>!inner</code> and hints.</p>
+
+<h2 id="functions">Set up in a function or a hook</h2>
+<p>A function or model hook gets what it needs on its context. Pass <code>ctx.dbUrl</code>, <code>ctx.url</code> and <code>ctx.anonKey</code>. <code>ctx.dbUrl</code> exists only when the operator sets <code>SUPATYPE_FUNCTIONS_DB_URL</code>, so check it first. See <a href="/docs/functions.html#self-host">Functions: Self-host</a> for that setting and for which role the URL should name.</p>
+<div class="cb"><div class="cb-bar"><span>functions/archive-post/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="c">// docs:no-check (imports the file the CLI generates into your project)</span>
+<span class="k">import</span> { createDatabaseClient } <span class="k">from</span> <span class="s">"npm:@supatype/server"</span>
+<span class="k">import type</span> { <span class="t">AugmentedDatabase</span> } <span class="k">from</span> <span class="s">"npm:@supatype/client"</span>
+<span class="k">import</span> <span class="s">"../../supatype/generated/client.ts"</span>
+
+<span class="k">export default async function</span> handler(req: <span class="t">Request</span>, ctx: { url: <span class="t">string</span>; anonKey: <span class="t">string</span>; dbUrl?: <span class="t">string</span> }): <span class="t">Promise</span>&lt;<span class="t">Response</span>&gt; {
+  <span class="k">if</span> (ctx.dbUrl === <span class="k">undefined</span>) <span class="k">return</span> Response.json({ message: <span class="s">"No database connection"</span> }, { status: 503 })
+  <span class="k">const</span> db = createDatabaseClient&lt;<span class="t">AugmentedDatabase</span>&gt;({ connectionString: ctx.dbUrl, url: ctx.url, anonKey: ctx.anonKey })
+  <span class="k">try</span> {
+    <span class="k">const</span> { data, error } = <span class="k">await</span> db.from(<span class="s">"posts"</span>).select(<span class="s">"id, title"</span>).limit(10)
+    <span class="k">if</span> (error) <span class="k">return</span> Response.json({ message: error.message }, { status: error.status ?? 500 })
+    <span class="k">return</span> Response.json(data)
+  } <span class="k">finally</span> {
+    <span class="k">await</span> db.end()
+  }
+}</pre></div>
+<p>A function call is short, so this one makes the client per call and closes it. A hook works the same way, with the same fields on its <code>ctx</code>.</p>
+
+<h2 id="transactions">Transactions</h2>
+<p><code>db.transaction(fn)</code> runs <code>fn</code> in one Postgres transaction and gives it <code>tx</code>. Use <code>tx.from()</code> exactly like <code>db.from()</code>. Everything <code>fn</code> writes is kept together or not at all.</p>
+<div class="cb"><div class="cb-bar"><span>src/publish.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { TransactionFailedError } <span class="k">from</span> <span class="s">"@supatype/server"</span>
+<span class="k">import</span> { db } <span class="k">from</span> <span class="s">"./db"</span>
+
+<span class="k">export async function</span> addPostWithComment(authorId: <span class="t">string</span>) {
+  <span class="k">try</span> {
+    <span class="k">await</span> db.transaction(<span class="k">async</span> (tx) =&gt; {
+      <span class="k">const</span> { data: post } = <span class="k">await</span> tx
+        .from(<span class="s">"posts"</span>)
+        .insert({ title: <span class="s">"Hello"</span>, body: <span class="s">"First post"</span>, author_id: authorId })
+        .select(<span class="s">"id"</span>)
+        .single()
+      <span class="c">// This insert fails: there is no such parent row. Nothing from this transaction is kept,</span>
+      <span class="c">// so the post above is not saved either.</span>
+      <span class="k">await</span> tx.from(<span class="s">"comments"</span>).insert({ body: <span class="s">"Welcome"</span>, post_id: <span class="s">"00000000-0000-0000-0000-000000000000"</span>, author_id: authorId })
+      <span class="k">return</span> post
+    })
+  } <span class="k">catch</span> (thrown) {
+    <span class="k">if</span> (thrown <span class="k">instanceof</span> <span class="t">TransactionFailedError</span>) {
+      <span class="k">return</span> thrown.failure.code <span class="c">// "23503", the foreign key violation, as the API reports it</span>
+    }
+    <span class="k">throw</span> thrown
+  }
+}</pre></div>
+<p>The transaction commits when the callback resolves. It rolls back, and the call rejects, in four cases:</p>
+<div class="tbl"><table><thead><tr><th scope="col">What happened</th><th scope="col">The call rejects with</th></tr></thead>
+<tbody>
+<tr><td>The callback threw</td><td>The error it threw.</td></tr>
+<tr><td>It called <code>tx.rollback()</code></td><td><code>TransactionRollbackError</code></td></tr>
+<tr><td>Any statement in it failed, whether or not you read that statement's <code>error</code></td><td><code>TransactionFailedError</code>. Its <code>failure</code> is that statement's error. Statements after the failure are not sent.</td></tr>
+<tr><td>It ran past its timeout</td><td><code>TransactionTimeoutError</code></td></tr>
+</tbody></table></div>
+<p>A statement that fails still returns <code>{ data: null, error }</code> inside the callback, so you can read the error and decide what to return. The transaction is already doomed at that point.</p>
+<p>The options are the second argument: <code>{ timeoutMs, maxWaitMs, isolationLevel }</code>. A transaction gets 5000 ms to run, the whole callback included, and waits at most 2000 ms for a free connection. Both defaults come from the client's options, and a call can override them.</p>
+<h3>Savepoints</h3>
+<p><code>tx.transaction(fn)</code> inside a transaction is a savepoint. If it fails, only its own writes are rolled back, and the outer transaction goes on. Use it for a step that is allowed to fail.</p>
+<h3>Raw SQL</h3>
+<p><code>tx.sql&lt;Row&gt;(text, values)</code> runs SQL the builder cannot express, in the same transaction and as the same role. Rows are parsed by the driver, and <code>Row</code> is your own claim about their shape: nothing checks it.</p>
+
+<h2 id="as-user">Query as a signed-in user</h2>
+<p>By default a query runs as the role in the connection URL. <code>db.asUser(accessToken).transaction(fn)</code> runs it as the user the token belongs to, so row rules apply exactly as they do for that user's API request.</p>
+<div class="cb"><div class="cb-bar"><span>src/my-posts.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { db } <span class="k">from</span> <span class="s">"./db"</span>
+
+<span class="k">export async function</span> myPosts(accessToken: <span class="t">string</span>) {
+  <span class="k">return</span> db.asUser(accessToken).transaction(<span class="k">async</span> (tx) =&gt; {
+    <span class="k">const</span> { data, error } = <span class="k">await</span> tx.from(<span class="s">"posts"</span>).select(<span class="s">"id, title"</span>)
+    <span class="k">if</span> (error) <span class="k">throw</span> error
+    <span class="k">return</span> data
+  })
+}</pre></div>
+<p>The token is checked before any SQL runs. When it signs with an asymmetric key, it is checked against the project's published keys at <code>/auth/v1/.well-known/jwks.json</code>. Otherwise the client asks <code>/auth/v1/user</code>, which also refuses a session that was signed out. Only tokens with the role <code>authenticated</code> are accepted. Any other token is refused with <code>InvalidUserTokenError</code>.</p>
+<p>The user's identity is set for the transaction only, so the pooled connection goes back clean.</p>
+<div class="callout"><span class="callout-label">THE OPERATOR MAKES ONE GRANT</span><p>The login in the connection URL must be allowed to switch to the <code>authenticated</code> role. Run this once, as an admin, with your login role's name:</p></div>
+<div class="cb"><div class="cb-bar"><span>grant.sql</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>GRANT authenticated TO &lt;login role&gt;;</pre></div>
+<p>Without it, <code>asUser</code> fails when the transaction starts. The grant lets that login act as any signed-in user, so give it only to a login that server code uses. Do not widen the role's own privileges for this.</p>
+
+<h2 id="matches">What matches the API</h2>
+<ul>
+<li>Values come back as the API returns them: <code>bigint</code> and <code>numeric</code> columns, timestamps and arrays. Postgres builds the JSON here as it does behind the API.</li>
+<li>Errors carry the same <code>code</code> and <code>status</code> as the API's. A unique violation is <code>23505</code> with status <code>409</code>, and a row rule refusal is <code>42501</code> with <code>401</code> for an anonymous caller and <code>403</code> for a signed-in one.</li>
+<li>A query never throws for a refusal. It returns <code>{ data: null, error }</code>, so code that moves between the two clients reads the same fields.</li>
+</ul>
+
+<h2 id="refused">What is refused</h2>
+<p>A direct write skips everything the API does around a write. The server client refuses a write that would lose something, and says why in <code>error.code</code>.</p>
+<div class="tbl"><table><thead><tr><th scope="col">Refusal</th><th scope="col">When</th></tr></thead>
+<tbody>
+<tr><td><code>hooks_not_run</code></td><td>A write to a table whose model declares hooks or field validators. The message names them. Write it with <code>@supatype/client</code>, which runs them.</td></tr>
+<tr><td><code>drafts_not_supported</code></td><td>An insert or update on a model that keeps drafts. The API client routes these through the publishing functions.</td></tr>
+</tbody></table></div>
+<p>Spread embeds and aggregates are refused for now. The refusals rely on the generated client file being imported, as in <a href="#setup">Set up</a>.</p>
+
+<h2 id="rpc">Atomic writes without the server client</h2>
+<p>A browser or an edge runtime cannot open a transaction, but it can call a Postgres function. Every API request is one transaction, so a function that does all the writes is atomic, and a <code>RAISE EXCEPTION</code> in it undoes them. You create the function yourself and call it with <code>supatype.rpc()</code>. <a href="/docs/schema.html#server-logic">Schema: Server logic in a Postgres function</a> shows how, and <a href="/docs/client.html">Client</a> lists the options of <code>rpc</code>.</p>
+<div class="cb"><div class="cb-bar"><span>src/bid.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { supatype } <span class="k">from</span> <span class="s">"./supatype"</span>
+
+<span class="k">const</span> { data: lot, error } = <span class="k">await</span> supatype.rpc(<span class="s">"place_bid"</span>, { lot_id: <span class="s">"lot-1"</span>, amount: 120 })</pre></div>
+
+    <nav class="pn" aria-label="More pages">
+      <a href="/docs/functions.html"><small>PREVIOUS</small><span>Functions</span></a>
+      <a href="/docs/integrations.html" class="next"><small>NEXT</small><span>Integrations</span></a>
+    </nav>
+  </main>
+
+  <nav class="toc" aria-label="On this page">
+    <span class="label">ON THIS PAGE</span>
+    <a href="#what">What it is</a>
+    <a href="#setup">Set up in a Node server</a>
+    <a href="#functions">Set up in a function or a hook</a>
+    <a href="#transactions">Transactions</a>
+    <a href="#as-user">Query as a signed-in user</a>
+    <a href="#matches">What matches the API</a>
+    <a href="#refused">What is refused</a>
+    <a href="#rpc">Atomic writes without the server client</a>
+  </nav>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap footer-base footer-slim">
+    <span>© Supatype Ltd, a UK company · Zero drift.</span>
+    <span>SDKs and server MIT · CLI and services Apache 2.0 · Schema engine BSL 1.1 · <a href="/licensing.html">Licensing</a> · <a href="/privacy.html">Privacy</a> · <a href="/#contact">Book a call</a></span>
+  </div>
+</footer>
+
+<script src="/site.js?v=bbe338fcd9"></script>
+</body>
+</html>

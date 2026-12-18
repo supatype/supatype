@@ -30,7 +30,7 @@ import {
   resolveTableName,
   type AstModel,
 } from "@supatype/schema-extract/augmentation-generator"
-import { astModels, objectAt, primaryKeyColumns } from "@supatype/schema-extract/ast-read"
+import { astModels, isNonEmptyObject, objectAt, primaryKeyColumns } from "@supatype/schema-extract/ast-read"
 import { primaryKeyOf } from "@supatype/schema-extract/hook-columns"
 import { childEntries } from "@supatype/schema-extract/mcp-app-manifest"
 import { keepsDrafts } from "./model-versioning.js"
@@ -80,7 +80,7 @@ export function generateProjectClient(ast: unknown, importPath = "./supatype/gen
     "// import is the whole setup. Importing `@supatype/client` directly gets a client that knows",
     "// nothing about this project.",
     "",
-    'import { registerDraftModels, registerFieldKinds, registerModelKeys } from "@supatype/client"',
+    'import { registerDraftModels, registerFieldKinds, registerHookedTables, registerModelKeys } from "@supatype/client"',
     "",
     augmentationBody(augmentation),
     "",
@@ -96,6 +96,10 @@ export function generateProjectClient(ast: unknown, importPath = "./supatype/gen
     "// The primary key of every model. `increment` and `decrement` check that their filter is an eq on it",
     "// before sending anything, so a client without this line cannot use them.",
     `registerModelKeys(${JSON.stringify(modelKeysDocument(safe), null, 2)})`,
+    "",
+    "// Models with hooks or field validators, which run on a write through the API. `@supatype/server`",
+    "// writes over a direct connection the API never sees, so it refuses a write to one of these.",
+    `registerHookedTables(${JSON.stringify(hookedTablesDocument(safe), null, 2)})`,
     "",
     'export * from "@supatype/client"',
     "",
@@ -164,6 +168,22 @@ function draftModelsDocument(ast: unknown): { version: number; tables: Record<st
     if (!keepsDrafts(model)) continue
     const keys = primaryKeyColumns(objectAt(model, "fields"))
     tables[resolveTableName(model)] = keys.length > 1 ? { primaryKeys: keys } : { primaryKey: keys[0] ?? "id" }
+  }
+  return { version: FORMAT_VERSION, tables }
+}
+
+/** The hook names `@supatype/client` reads back in `hooked-tables-registry.ts`. A name added here is added there. */
+const HOOK_EVENTS = ["beforeChange", "afterChange", "beforeDelete", "afterDelete"] as const
+
+/** Every model that declares hooks or field validators, by table, with the hooks it declares. */
+function hookedTablesDocument(ast: unknown): { version: number; tables: Record<string, { events: string[]; validators: boolean }> } {
+  const tables: Record<string, { events: string[]; validators: boolean }> = {}
+  for (const model of astModels(ast)) {
+    const platform = objectAt(model, "annotations", "platform")
+    const hooks = objectAt(platform, "hooks") ?? {}
+    const events = HOOK_EVENTS.filter((event) => hooks[event] !== undefined)
+    const validators = isNonEmptyObject(platform?.["validate"])
+    if (events.length > 0 || validators) tables[resolveTableName(model)] = { events, validators }
   }
   return { version: FORMAT_VERSION, tables }
 }

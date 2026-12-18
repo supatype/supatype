@@ -12,14 +12,18 @@ import { isJsonObject } from "./json.js"
  */
 export function decodeJwtPayload(segment: string): Record<string, unknown> | null {
   try {
-    const padded = segment + "=".repeat((4 - (segment.length % 4)) % 4)
-    const b64 = padded.replace(/-/g, "+").replace(/_/g, "/")
-    const json = typeof atob === "function" ? atob(b64) : Buffer.from(b64, "base64").toString("utf8")
-    const claims = JSON.parse(json)
+    // `atob` answers one character per byte, so the bytes are read back as the UTF-8 the claims were written in.
+    const claims: unknown = JSON.parse(new TextDecoder().decode(base64urlBytes(segment)))
     return isJsonObject(claims) ? claims : null
   } catch {
     return null
   }
+}
+
+/** The bytes of a base64url segment, decoded with `atob`, which browsers, Node, Deno and Bun all have. */
+export function base64urlBytes(segment: string): Uint8Array<ArrayBuffer> {
+  const base64 = segment.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(segment.length / 4) * 4, "=")
+  return Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0))
 }
 
 /** The `role` claim of a JWT, or null when the token is not one or names no role. */

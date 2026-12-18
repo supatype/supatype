@@ -42,7 +42,11 @@
   </url>
   <url>
     <loc>https://www.supatype.com/docs/functions.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://www.supatype.com/docs/server-client.html</loc>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://www.supatype.com/docs/integrations.html</loc>
@@ -106,7 +110,7 @@
   </url>
   <url>
     <loc>https://www.supatype.com/docs/versions.html</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://www.supatype.com/licensing.html</loc>
@@ -126,6 +130,6 @@
   </url>
   <url>
     <loc>https://www.supatype.com/llms-full.txt</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
 </urlset>

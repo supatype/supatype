@@ -188,6 +188,16 @@ export {
   type ModelKeysDocument,
   type UnrecognisedModelKeysDocument,
 } from "./model-keys-registry.js"
+// Also called by the generated file: which tables run hooks or validators on a write, so
+// `@supatype/server`, whose writes the API never sees, refuses one whose hooks would not run.
+export {
+  registerHookedTables,
+  forgetRegisteredHookedTables,
+  type HookedTable,
+  type HookEvent,
+  type HookedTablesDocument,
+  type UnrecognisedHookedTablesDocument,
+} from "./hooked-tables-registry.js"
 export type { Delta, ExactDeltas, IncrementDeltas } from "./increment.js"
 export { fetchWithRetry, detectServerlessEnvironment, warnIfServerlessDirectConnection } from "./fetch-with-retry.js"
 export type { FetchOptions, ServerlessDetectionResult } from "./fetch-with-retry.js"
