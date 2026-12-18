@@ -8,6 +8,7 @@ Which one to read depends on what you are trying to find out.
 | [blog](blog/) | A small Next.js blog | A starter to copy. Server rendering, publishing and rich text, without the rest |
 | [auto-parts](auto-parts/) | Vite app, one model | `AutoTable` and `AutoForm` from `@supatype/react/auto`: a table and a form from two lines |
 | [supabucks](supabucks/) | A loyalty-card SPA served by Supatype itself | `app.mode = "static"`: one command, one origin, no CORS |
+| [shopify](shopify/) | Embedded Shopify admin starter | App Bridge token exchange, Polaris, synced Shopify products and the `integrations/shopify` definition |
 | [expo-auth](expo-auth/) | Expo + React Native | Native auth: Secure Store sessions, PKCE OAuth, deep links |
 | [edge-kit](edge-kit/) | Vite app plus a functions kitchen sink | Edge functions: env injection, auth gates, service-role writes, webhook HMAC |
 | [framework-parity](framework-parity/) | The same screen in Vue, Svelte and Solid, one schema | The non-React bindings side by side: auth, queries, realtime and functions in each idiom |
@@ -46,8 +47,8 @@ key from there, so a plain `vite build` works in any order and never ships a loc
 
 An example that only compiles proves less than it looks. These run against a live stack in CI:
 
-- `realtime`, `validation`, `kitchen-sink`, `blog`, `supabucks`, `edge-kit`, `expo-auth` and
-  `framework-parity`, each with a script in `tests/integration/scripts/`
+- `realtime`, `validation`, `kitchen-sink`, `blog`, `supabucks`, `shopify`, `edge-kit`, `expo-auth`
+  and `framework-parity`, each with a script in `tests/integration/scripts/`
 - everything here is typechecked and, where it has a front end, built on every pull request
 
 The live-stack jobs run on every pull request and every push to `main`.
