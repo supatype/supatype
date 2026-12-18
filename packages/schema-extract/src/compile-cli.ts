@@ -5,6 +5,9 @@
  * such argument, from plain JSON on stdin. Exits 0 for every answer, a refusal included. A non-zero
  * exit means the process crashed, which the caller reports as a failed Job, never as something the
  * agent got wrong.
+ *
+ * A request with `config: { path }` also reads the sent supatype.config.ts (compile-config.ts) and puts
+ * it on the line as `config` (plain JSON) or `config_error` (why there is none).
  */
 import { compileSchema } from "./compile.js"
 import { readRequest } from "./compile-input.js"

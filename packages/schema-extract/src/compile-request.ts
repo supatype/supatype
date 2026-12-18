@@ -4,6 +4,7 @@
  * The request arrives as JSON on stdin from a process Cloud controls, but the files in it are what an
  * agent wrote, so every field is read as untrusted.
  */
+import { posix } from "node:path"
 import { isJsonObject, isShape, isString, type Guard } from "@supatype/shared"
 
 /** One file of the schema tree an agent sent. `path` is relative to the schema root, `/` separated. */
@@ -12,10 +13,18 @@ export interface SentFile {
   content: string
 }
 
+/** Where the project config is among the sent files, when the request wants it read. */
+export interface ConfigRequest {
+  /** A clean relative `/` path to `supatype.config.ts` (or .js, .mjs), one of `files`. */
+  path: string
+}
+
 export interface CompileRequest {
   /** The schema entry file, one of `files`. */
   entry: string
   files: SentFile[]
+  /** Evaluate this sent file as the project config and answer with it as plain JSON (compile-config.ts). */
+  config?: ConfigRequest
   /** The rename journal (`supatype/renames.json` as parsed JSON), or null/absent for none. */
   renames?: unknown
 }
@@ -41,11 +50,18 @@ export interface HookDeployShape {
 export type CompileRefusal = "compile_failed" | "config_refused"
 
 /**
+ * What reading the project config came to, which an accepted compile carries when the request asked
+ * for it: the validated config as plain JSON, or why there is none. A compiler from before the
+ * config mode prints neither.
+ */
+export type ConfigAnswer = { config: Record<string, unknown> } | { config_error: string }
+
+/**
  * On success `reachedFiles` is the sorted `/` paths of the sent files the entry reached through imports
  * (and `sqlFile` references), the entry included. A sent file that is not reached is never stored.
  */
 export type CompileOutcome =
-  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[] }
+  | ({ ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[] } & Partial<{ config: Record<string, unknown>; config_error: string }>)
   | { ok: false; error: CompileRefusal; message: string; diagnostics: Diagnostic[] }
 
 /**
@@ -64,15 +80,37 @@ export function refusal(error: CompileRefusal, message: string, diagnostics: Dia
 
 const isSentFile: Guard<SentFile> = isShape({ path: isString, content: isString })
 
+/** `path` as a clean relative `/` path inside the sent files, or undefined when it is not one. */
+export function cleanSentPath(path: string): string | undefined {
+  if (path === "" || path.includes("\\") || path.includes("\0") || path.startsWith("/")) return undefined
+  const normal = posix.normalize(path)
+  return normal === ".." || normal.startsWith("../") || normal === "." ? undefined : normal
+}
+
+/** The names the project config can have, the same three the CLI reads. */
+const CONFIG_FILE_NAME = /^supatype\.config\.(ts|js|mjs)$/
+
+/** The `config` of a request, or a refusal when it is not a clean path to a config file. */
+function parseConfigRequest(value: unknown): ConfigRequest | CompileOutcome {
+  const given = isJsonObject(value) ? value["path"] : undefined
+  const path = isString(given) ? cleanSentPath(given) : undefined
+  if (path === undefined || path !== given || !CONFIG_FILE_NAME.test(posix.basename(path))) {
+    return refusal("compile_failed", "The compile request's config.path must be a relative '/' path to a supatype.config.ts, .js or .mjs among the files, with no '..'")
+  }
+  return { path }
+}
+
 /** The request in `raw`, or a refusal saying what is wrong with it. */
 export function parseCompileRequest(raw: unknown): CompileRequest | CompileOutcome {
   if (!isJsonObject(raw)) return refusal("compile_failed", "The compile request is not a JSON object")
-  const { entry, files, renames } = raw
+  const { entry, files, renames, config } = raw
   if (typeof entry !== "string" || entry === "") return refusal("compile_failed", "The compile request has no entry")
   if (!Array.isArray(files) || !files.every(isSentFile)) {
     return refusal("compile_failed", "The compile request's files must be a list of { path, content }")
   }
-  return { entry, files, ...(renames !== undefined && { renames }) }
+  const configRequest = config === undefined ? undefined : parseConfigRequest(config)
+  if (configRequest !== undefined && isOutcome(configRequest)) return configRequest
+  return { entry, files, ...(renames !== undefined && { renames }), ...(configRequest !== undefined && { config: configRequest }) }
 }
 
 /** True when `value` is a compile outcome rather than the `T` it was being made into. */

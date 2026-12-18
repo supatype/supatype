@@ -17,12 +17,15 @@ import { parseRenameJournal, withRenameJournal } from "./rename-journal.js"
 import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
 import { extractSchemaAstFromSources, loadSourceFilesFrom, type SourceReader } from "./type-extractor.js"
 import { importDiagnostics } from "./compile-imports.js"
+import { evaluateConfig, type CompileOptions } from "./compile-config.js"
 import {
+  cleanSentPath,
   isOutcome,
   parseCompileRequest,
   refusal,
   type CompileOutcome,
   type CompileRequest,
+  type ConfigAnswer,
   type SentFile,
 } from "./compile-request.js"
 
@@ -44,13 +47,6 @@ interface SentFiles {
   relativeTo(absolutePath: string): string
 }
 
-/** `path` as a clean relative `/` path inside the schema root, or undefined when it is not one. */
-function cleanSentPath(path: string): string | undefined {
-  if (path === "" || path.includes("\\") || path.includes("\0") || path.startsWith("/")) return undefined
-  const normal = posix.normalize(path)
-  return normal === ".." || normal.startsWith("../") || normal === "." ? undefined : normal
-}
-
 function sentFiles(files: SentFile[]): SentFiles {
   const absolute = (rel: string): string => join(VIRTUAL_ROOT, ...rel.split("/"))
   const byPath = new Map(files.map((file) => [absolute(file.path), file.content]))
@@ -69,7 +65,8 @@ function requestRefusal(request: CompileRequest): CompileOutcome | undefined {
   const paths = request.files.map((file) => cleanSentPath(file.path))
   const bad = request.files.find((_, index) => paths[index] === undefined)
   if (bad !== undefined) return refusal("compile_failed", `"${bad.path}" is not a path inside the schema folder`)
-  const config = paths.find((path) => path !== undefined && posix.basename(path) === "supatype.config.ts")
+  const wanted = request.config?.path
+  const config = paths.find((path) => path !== undefined && path !== wanted && posix.basename(path) === "supatype.config.ts")
   if (config !== undefined || posix.basename(request.entry) === "supatype.config.ts") {
     return refusal("config_refused", "supatype.config.ts cannot be compiled here: push this from the CLI")
   }
@@ -123,8 +120,13 @@ function withRenames(ast: ExtractedSchemaAstV2, renames: unknown): ExtractedSche
   }
 }
 
+/** What reading the project config adds to an accepted compile, when the request asked for it. */
+function configAnswer(request: CompileRequest, options: CompileOptions): ConfigAnswer | undefined {
+  return request.config === undefined ? undefined : evaluateConfig(request.config.path, request.files, options)
+}
+
 /** Compile what an agent sent. Always answers; a crash is a bug, not a refusal. */
-export function compileSchema(raw: unknown): CompileOutcome {
+export function compileSchema(raw: unknown, options: CompileOptions = {}): CompileOutcome {
   const request = parseCompileRequest(raw)
   if (isOutcome(request)) return request
   const refused = requestRefusal(request)
@@ -146,5 +148,6 @@ export function compileSchema(raw: unknown): CompileOutcome {
     warnings: ast.warnings ?? [],
     compilerVersion: compilerVersion(),
     reachedFiles: [...reached].sort(),
+    ...configAnswer(request, options),
   }
 }
