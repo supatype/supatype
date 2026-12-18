@@ -19,13 +19,14 @@ import { ensureSupatypeGitignore, warnIfLinkNotGitignored } from "../gitignore.j
 import { targetFetch } from "../target-client.js"
 import { localLinkLabel } from "../local-gateway.js"
 import { resolveProjectApiUrl } from "../resolve-api-url.js"
-import { isArrayOf, isShape, isString, optional } from "@supatype/shared"
+import { isArrayOf, isShape, isString, nullable, optional } from "@supatype/shared"
 import { error, info, plain, warn } from "../ui/messages.js"
 import { projectConfigIfAny } from "../local-stack-guard.js"
 import { configEnvironment } from "../resolve-target.js"
 import { nextSteps } from "../ui/next-steps.js"
 import { isInteractive } from "../ui/interactive.js"
 import { previewCostAnswer } from "../preview-cost.js"
+import { isPrPreviewEnvironment, PR_PREVIEWS_FROM_GITHUB } from "../env-names.js"
 import { ensureNotCancelled, p, runClackFlow } from "../ui/prompts.js"
 
 interface LinkTokenOptions {
@@ -115,8 +116,8 @@ export function registerEnvs(program: Command): void {
 
   envs
     .command("list")
-    .description("List linked environments")
-    .action(() => {
+    .description("List linked environments, with any PR previews and when they expire")
+    .action(async () => {
       const cwd = process.cwd()
       const link = loadProjectLink(cwd)
       if (!link) {
@@ -133,9 +134,12 @@ export function registerEnvs(program: Command): void {
         ...(link.environments[current] ? [] : [`not linked: run supatype link --env ${current}`]),
       ]
       plain(`Default: ${current}${notes.length === 0 ? "" : ` (${notes.join(", ")})`}\n`)
-      for (const [name, env] of Object.entries(link.environments)) {
-        const mark = name === current ? " *" : "  "
-        plain(`${mark} ${name.padEnd(14)} ${env.apiUrl}`)
+      const rows = await environmentRows(link)
+      printRows(rows.filter((row) => !isPrPreviewEnvironment(row.name)), current)
+      const previews = rows.filter((row) => isPrPreviewEnvironment(row.name))
+      if (previews.length > 0) {
+        plain("PR previews (made by GitHub, removed when the pull request closes)")
+        printRows(previews, current)
       }
       plain()
     })
@@ -177,6 +181,10 @@ export function registerEnvs(program: Command): void {
       }
       if (!link.token || !link.cloudApiUrl) {
         error("Missing cloud credentials in link.json")
+        process.exit(1)
+      }
+      if (isPrPreviewEnvironment(name)) {
+        error(PR_PREVIEWS_FROM_GITHUB)
         process.exit(1)
       }
       // Cloud creates these two and nothing else (production exists from the start). Any other name
@@ -226,8 +234,50 @@ export function registerEnvs(program: Command): void {
     })
 }
 
-/** A project's environments, as the link file records them. */
-const isEnvironmentList = isArrayOf(isShape({ name: isString, apiUrl: isString }))
+/** A project's environments, as the link file records them. A PR preview also carries its expiry. */
+const isEnvironmentList = isArrayOf(isShape({ name: isString, apiUrl: isString, expiresAt: optional(nullable(isString)) }))
+
+interface EnvironmentRow {
+  name: string
+  apiUrl: string
+  expiresAt?: string
+}
+
+/**
+ * The rows `envs list` prints: the link's environments, plus what a Cloud link's control plane says
+ * now. Cloud answers with the PR previews GitHub made since the link was written, and their expiry.
+ * A control plane that cannot be reached leaves the link's own rows.
+ */
+async function environmentRows(link: ProjectLink): Promise<EnvironmentRow[]> {
+  const rows = new Map<string, EnvironmentRow>(
+    Object.entries(link.environments).map(([name, env]) => [name, { name, apiUrl: env.apiUrl }]),
+  )
+  if (link.kind !== "cloud" || !link.token || !link.cloudApiUrl) return [...rows.values()]
+  try {
+    const listed = await targetFetch(
+      link.cloudApiUrl,
+      "/api/v1",
+      { method: "GET", path: `/projects/${link.projectRef}/environments`, token: link.token, orgId: link.orgId },
+      isEnvironmentList,
+    )
+    for (const env of listed) {
+      if (!rows.has(env.name) && !isPrPreviewEnvironment(env.name)) continue
+      rows.set(env.name, { name: env.name, apiUrl: rows.get(env.name)?.apiUrl ?? env.apiUrl, ...(env.expiresAt ? { expiresAt: env.expiresAt } : {}) })
+    }
+  } catch {
+    // The link's rows still say what is linked.
+  }
+  return [...rows.values()]
+}
+
+/** One line per environment, starred when it is the default, with a PR preview's expiry (its date). */
+function printRows(rows: EnvironmentRow[], current: string): void {
+  for (const row of rows) {
+    const mark = row.name === current ? " *" : "  "
+    const expiry = row.expiresAt === undefined ? "" : `  expires ${row.expiresAt.slice(0, 10)}`
+    plain(`${mark} ${row.name.padEnd(14)} ${row.apiUrl}${expiry}`)
+  }
+}
 
 export function registerLinkOptions(linkCmd: Command): void {
   linkCmd
