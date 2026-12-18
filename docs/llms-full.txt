@@ -33,7 +33,7 @@ Supatype lets developers define backend data models as TypeScript `Model<>` type
 2. Author models in `schema/index.ts`.
 3. Run `supatype dev`. It starts the stack in Docker Compose (or natively), applies the schema, and on every save migrates the database and regenerates the typed client. It keeps running; use a second terminal for other commands. It stops with its stack when the process that started it exits (a killed script, a cancelled CI job), as on Ctrl+C; to leave a stack running with nothing attached, use `supatype self-host compose up -d`. If `dev` itself is killed (its process ended, or its window closed before it finished stopping), the stack can be left running: the next `supatype dev` offers to stop it, and `supatype self-host compose down` stops it now.
 4. Apply the schema to another database (staging, production, a self-hosted server) with `supatype push`. `supatype diff` previews a change; `supatype migrate` writes the SQL without applying it.
-5. Deploy: self-host with `supatype self-host compose up` on a server you own, or Supatype Cloud (`supatype link`, `supatype deploy`), which is in closed beta: request access at https://www.supatype.com/#cloud.
+5. Deploy: self-host with `supatype self-host compose up` on a server you own, or Supatype Cloud (`supatype link`, `supatype deploy`), which is in open beta: start free at https://www.supatype.com/.
 6. Bring an existing database: `supatype pull --out schema/index.ts` drafts the types from it; `supatype adopt` hands Supatype tables that already exist under the schema's names.
 
 ## Stack notes
@@ -334,7 +334,7 @@ Set `API_EXTERNAL_URL` and `SITE_URL` in `.env` to `https://example.com`: values
 
 `supatype dev` never turns HTTPS on, so the same committed config still runs on `http://localhost`.
 
-> **RATHER NOT RUN IT YOURSELF?:** Supatype Cloud runs the same stack for you, and it is in closed beta. [Request access](https://www.supatype.com/#cloud), or [book a call](https://www.supatype.com/#contact) about self-hosting with support.
+> **RATHER NOT RUN IT YOURSELF?:** Supatype Cloud runs the same stack for you, in open beta. [Start free](https://www.supatype.com/#cloud), or [book a call](https://www.supatype.com/#contact) about self-hosting with support.
 
 ### Deploy changes
 
@@ -3865,7 +3865,7 @@ if (error) console.error(error.code, error.message)
 - **Expiry.** A token that expires closes the socket with 4401, as before.
 - **Database down at join.** The service fails closed. It refuses every join, open channels included, with code `unavailable` and `retryable` set, because without the database it cannot tell whether a topic is declared. Retry with a delay.
 - **Database down at a re-check.** Nobody loses a channel because a check could not run. Held channels keep their access and the check is tried again at the next interval. A new token that cannot be checked still withdraws the channels, since the old answer no longer applies.
-- **Shared instance.** A shared realtime service, which serves many projects from one database, does not enforce channel rules. It refuses a join that says `private`, with code `shared_instance`. Supatype Cloud (closed beta) runs one realtime service per project.
+- **Shared instance.** A shared realtime service, which serves many projects from one database, does not enforce channel rules. It refuses a join that says `private`, with code `shared_instance`. Supatype Cloud (open beta) runs one realtime service per project.
 
 ### Refusal codes
 
@@ -7304,7 +7304,7 @@ Watch the run under **Actions** on GitHub. When it succeeds, load your gateway U
 | Site unchanged | `supatype build` writes to the directory in `app.static_dir`, then re-run `supatype self-host compose up -d`. |
 | `supatype build` fails | It lists each source it tried for the API URL and anon key. On the VM both come from `.env`: `API_EXTERNAL_URL` must be the public address, not `localhost`, and `ANON_KEY` must be set. See [Deploy your frontend](https://www.supatype.com/docs/deploying-your-frontend.html#missing). |
 
-> **RATHER NOT RUN IT YOURSELF?:** Supatype Cloud runs the same stack for you, and it is in closed beta. [Request access](https://www.supatype.com/#cloud), or [book a call](https://www.supatype.com/#contact) about self-hosting with support.
+> **RATHER NOT RUN IT YOURSELF?:** Supatype Cloud runs the same stack for you, in open beta. [Start free](https://www.supatype.com/#cloud), or [book a call](https://www.supatype.com/#contact) about self-hosting with support.
 
 ## Coming from Supabase
 
@@ -8135,7 +8135,7 @@ Many commands that reach a database take `--connection <url>` to override the co
 
 Commands that use Docker first check that it answers. A Docker that says it cannot be reached fails the command at once. A Docker that is running but slow to answer, as on a machine carrying many containers, is waited for, with a line saying so, for up to 60 seconds in all; set `SUPATYPE_DOCKER_TIMEOUT` to a whole number of seconds to wait longer or shorter.
 
-> **CLOUD:** Commands marked **Cloud** need Supatype Cloud, which is in closed beta ([request access](https://www.supatype.com/#cloud)). Everything else works locally and on a self-hosted stack.
+> **CLOUD:** Commands marked **Cloud** need Supatype Cloud, which is in open beta ([start free](https://www.supatype.com/#cloud)). Everything else works locally and on a self-hosted stack.
 
 ### Project and local development
 
@@ -8285,11 +8285,11 @@ A folder holds one link, to Supatype Cloud or to a self-hosted server, and `envs
 
 ### Supatype Cloud
 
-All of these need Supatype Cloud, which is in closed beta ([request access](https://www.supatype.com/#cloud)).
+All of these need Supatype Cloud, which is in open beta ([start free](https://www.supatype.com/#cloud)).
 
 | Command | Description | Useful flags |
 | --- | --- | --- |
-| `login` | Sign in to Supatype Cloud in your browser. It opens the accounts site, you approve, and type the code shown there into the terminal; the CLI stores a personal access token (`spt_...`) for push and deploy. The URL is always printed. The CLI asks the control plane where the accounts site is (`GET /api/v1/cli/login/config`), or you set `SUPATYPE_ACCOUNTS_URL`; if neither gives an address, login stops and says so. A Cloud behind a bot check refuses the CLI with `captcha_failed`; login then says that sign-in works only through the browser and points to `--token` for CI. Any other refusal prints the control plane's own message and exits 1. A new Cloud account cannot create a project until it is approved (closed beta) | `--api-url <url>` (a Cloud other than supatype.com; `SUPATYPE_API_URL` sets it too),`--name <name>` (the token's name, default `cli_<hostname>_<time>`), `--no-browser`, `--token <spt_...>` (store a token made in your account instead of signing in, for CI; `SUPATYPE_ACCESS_TOKEN` takes one too) |
+| `login` | Sign in to Supatype Cloud in your browser. It opens the accounts site, you approve, and type the code shown there into the terminal; the CLI stores a personal access token (`spt_...`) for push and deploy. The URL is always printed. The CLI asks the control plane where the accounts site is (`GET /api/v1/cli/login/config`), or you set `SUPATYPE_ACCOUNTS_URL`; if neither gives an address, login stops and says so. A Cloud behind a bot check refuses the CLI with `captcha_failed`; login then says that sign-in works only through the browser and points to `--token` for CI. Any other refusal prints the control plane's own message and exits 1. A new Cloud account can create a project right away | `--api-url <url>` (a Cloud other than supatype.com; `SUPATYPE_API_URL` sets it too),`--name <name>` (the token's name, default `cli_<hostname>_<time>`), `--no-browser`, `--token <spt_...>` (store a token made in your account instead of signing in, for CI; `SUPATYPE_ACCESS_TOKEN` takes one too) |
 | `logout` | Clear stored Supatype Cloud credentials |  |
 | `whoami` | Show the current Supatype Cloud session, checked against the control plane. Exit 0 when valid, 1 when rejected, 2 when the control plane cannot be reached |  |
 | `link --project <slug>` | Link this project to cloud or self-host (unified .supatype/link.json). A cloud link asks the Cloud you signed in to with `login`, unless `--api-url` or `SUPATYPE_API_URL` names another | `--api-url <url>`, `--token <token>`, `--env <name>` |

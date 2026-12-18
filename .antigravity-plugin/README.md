@@ -22,7 +22,7 @@ The platform MCP does not create, pause or delete projects, change billing, or r
 
 ## Prerequisites
 
-- A Supatype Cloud account with access to at least one organisation and project. Supatype Cloud is in closed beta; request access at https://www.supatype.com/#cloud.
+- A Supatype Cloud account with access to at least one organisation and project. Supatype Cloud is in open beta; start free at https://www.supatype.com/#cloud.
 - Antigravity App, Antigravity CLI, Antigravity IDE, or Antigravity Remote Agents.
 
 ## Setup and sign-in
