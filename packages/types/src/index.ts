@@ -1490,6 +1490,31 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
     /** The roles in rank order, lowest first. Requires `role`. */
     roles?: readonly string[]
   }
+  /**
+   * Each row belongs to one tenant, and no caller ever reads or writes another tenant's rows.
+   *
+   * ```typescript
+   * export type Order = Model<{ id: UUID; title: string }, { tenanted: true }>
+   * ```
+   *
+   * Push adds a `tenant` text column (required, indexed, filled from the caller's token on
+   * insert) and row-level policies that admit only rows whose tenant is the caller's. The tenant
+   * is the `app_metadata.tenant` claim, which Shopify sign-in sets to the shop's domain and which
+   * only the auth server can write. No access rule has to mention the tenant: the model's own
+   * rules decide who may do what, and the tenant policies narrow every one of them.
+   *
+   * - A caller with no tenant claim sees no rows of the model.
+   * - An insert that names another tenant, or an update moving a row to one, is refused.
+   * - The `service_role` key and Studio see and write every tenant's rows.
+   * - A unique field is unique within each tenant, so two shops may both hold `"hat"`.
+   * - A model with no access rules at all is open to any signed-in caller of the tenant.
+   * - Turning it on for a table that has rows adds the column empty: those rows stay hidden until
+   *   you set their tenant, and the next push then makes the column required.
+   *
+   * `column` names the field holding the tenant, and may be one the model declares itself (text,
+   * uuid, integer or bigint). `claim` is the dotted path of the token claim naming the caller's.
+   */
+  tenanted?: true | { column?: string; claim?: string }
   searchable?: readonly string[]
   /** Composite or single-column indexes, emitted to Postgres via the schema engine. */
   indexes?: readonly ModelIndex[]

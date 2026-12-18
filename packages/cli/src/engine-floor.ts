@@ -94,6 +94,16 @@ export const ENGINE_MIN_FOR_CHANNELS = "0.11.0"
 export const ENGINE_MIN_FOR_MEMBER_OF = "0.14.0"
 
 /**
+ * First engine release that reads `tenanted` and generates the tenant column and the policies
+ * keeping each tenant's rows to itself (schema-engine v0.16.0).
+ *
+ * Silent, and the most dangerous of these: an older engine ignores `tenanted`, so the push
+ * succeeds with no tenant column and no isolation, and every signed-in caller the model's own rules
+ * admit reads every tenant's rows.
+ */
+export const ENGINE_MIN_FOR_TENANTED = "0.16.0"
+
+/**
  * The oldest engine this CLI runs at all (decision D3, local test round 3, N9). A bucket that names
  * no access mode leaves `public` out of the schema, and engine 0.7.0 fails on it with
  * ``missing field `public` ``, which says nothing about the cause.
@@ -259,6 +269,11 @@ export function modelsRequiringMemberOf(ast: ExtractedSchemaAstV2): string[] {
     .map((model) => model.name)
 }
 
+/** Models that declare `tenanted`, which an older engine ignores, isolating nothing. */
+export function modelsRequiringTenancy(ast: ExtractedSchemaAstV2): string[] {
+  return ast.models.filter((model) => model.options["tenanted"] !== undefined).map((model) => model.name)
+}
+
 /**
  * What in the schema needs the channels floor: each declared channel by name, and `realtime.channels`
  * when the config states a mode, since an older engine drops that key too.
@@ -347,6 +362,16 @@ const ENGINE_REQUIREMENTS: EngineRequirement[] = [
       `_supatype.is_member_of_<table> functions the rules call. An older engine ignores \`membership\` and ` +
       `cannot parse a \`memberOf\` rule, so the push fails on a schema it does not recognise, or ` +
       `succeeds with none of the helpers your rules and functions depend on.`,
+  },
+  {
+    since: ENGINE_MIN_FOR_TENANTED,
+    declaredBy: modelsRequiringTenancy,
+    feature: "`tenanted`",
+    consequence:
+      `Only engine ${ENGINE_MIN_FOR_TENANTED}+ adds the tenant column and the policies that keep ` +
+      `each tenant's rows to itself. An older engine ignores \`tenanted\` and applies the rest, so ` +
+      `the push reports success while every signed-in caller reads every tenant's rows. That ` +
+      `silence is the reason this refuses.`,
   },
 ]
 
