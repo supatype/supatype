@@ -2238,6 +2238,7 @@ interface MetaLiteral {
   label?: string
   labelPlural?: string
   membership?: ParsedMembership
+  tenanted?: ParsedTenancy
   singleton?: boolean
   timestamps?: boolean
   softDelete?: boolean
@@ -2340,6 +2341,53 @@ function parseMembership(node: ts.TypeNode, model: string): ParsedMembership {
   return { ...members, role: membershipColumn(role, "role", model), roles: membershipRoles(roles, model) }
 }
 
+/** A model's `tenanted` declaration, written out in full: the engine reads no shorthand. */
+interface ParsedTenancy {
+  column: string
+  claim: string
+}
+
+/** The column `tenanted` adds, and the claim naming the caller's tenant, when a model names neither. */
+const DEFAULT_TENANCY: ParsedTenancy = { column: "tenant", claim: "app_metadata.tenant" }
+
+/** A column name the engine accepts for a tenant: lower case, as it would be written to the table. */
+const TENANT_COLUMN = /^[a-z_][a-z0-9_]{0,62}$/
+
+/** A dotted claim path, `app_metadata.tenant`: each segment an identifier, none empty. */
+const CLAIM_PATH = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/
+
+/** One string member of a `tenanted` object, checked against `pattern`, or `fallback` when absent. */
+function tenancyEntry(
+  node: ts.TypeLiteralNode,
+  key: keyof ParsedTenancy,
+  pattern: RegExp,
+  model: string,
+): string {
+  const written = membershipEntry(node, key)
+  if (written === undefined) return DEFAULT_TENANCY[key]
+  const value = literalStringType(written)
+  if (value === null || !pattern.test(value)) {
+    const shape = key === "column" ? "a lower-case column name" : "a dotted claim path such as \"app_metadata.tenant\""
+    throw new Error(`Model "${model}": \`tenanted.${key}\` must be ${shape}, as a string literal.`)
+  }
+  return value
+}
+
+/** Read a model's `tenanted`: `true`, or `{ column?, claim? }`, written out with the defaults. */
+function parseTenancy(node: ts.TypeNode, model: string): ParsedTenancy {
+  if (isBooleanLiteralType(node, true)) return { ...DEFAULT_TENANCY }
+  if (!ts.isTypeLiteralNode(node)) {
+    throw new Error(
+      `Model "${model}": \`tenanted\` must be \`true\`, or an object such as ` +
+        `\`{ column: "shop_id"; claim: "app_metadata.shop_id" }\`. Leave it out for a model that is not tenanted.`,
+    )
+  }
+  return {
+    column: tenancyEntry(node, "column", TENANT_COLUMN, model),
+    claim: tenancyEntry(node, "claim", CLAIM_PATH, model),
+  }
+}
+
 function parseMetaLiteral(
   metaArg: ts.TypeNode | undefined,
   sourceFile: ts.SourceFile,
@@ -2374,6 +2422,8 @@ function parseMetaLiteral(
       if (versions !== undefined) result.versions = versions
     } else if (key === "membership") {
       result.membership = parseMembership(member.type, modelName)
+    } else if (key === "tenanted") {
+      result.tenanted = parseTenancy(member.type, modelName)
     } else if (key === "tableName" || key === "label" || key === "labelPlural") {
       const text = literalStringType(member.type)
       if (text !== null) result[key] = text
@@ -2444,6 +2494,7 @@ function parseModelMeta(
   if (literal.label !== undefined) options.label = literal.label
   if (literal.labelPlural !== undefined) options.labelPlural = literal.labelPlural
   if (literal.membership !== undefined) options.membership = literal.membership
+  if (literal.tenanted !== undefined) options.tenanted = literal.tenanted
 
   const access = parseModelAccess(metaArg, sourceFile, modelName, fields, resolveCtx)
   if (literal.versions !== undefined) assertVersionsWithoutFieldRules(access, modelName)
