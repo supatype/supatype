@@ -41,12 +41,30 @@ export async function rowCacheReconcileNotes(cwd: string, ast: unknown): Promise
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
     // An older server has no such route: it reconciles on its own once the manifest goes live.
-    if (res.status === 404) return [`Row cache: this server has no reconcile endpoint, ${LATER}.`]
-    if (!res.ok) return [`Row cache: the server answered HTTP ${res.status}, ${LATER}.`]
+    if (res.status === 404) return failureNote(ast, `this server has no reconcile endpoint, ${LATER}.`)
+    if (!res.ok) return failureNote(ast, `the server answered HTTP ${res.status}${await errorDetail(res)}, ${LATER}.`)
     return outcomeNotes(await readJson(res, isReconcileOutcome), ast)
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
-    return [`Row cache: could not reach the server (${reason}), ${LATER}.`]
+    return failureNote(ast, `could not reach the server (${reason}), ${LATER}.`)
+  }
+}
+
+/**
+ * A failed call is only worth a line to someone who declared the row cache. A schema with no
+ * `rows: true` table has nothing to sign up, and a push against a stopped stack is ordinary.
+ */
+function failureNote(ast: unknown, message: string): string[] {
+  return declaresRowCache(ast) ? [`Row cache: ${message}`] : []
+}
+
+/** The server's own `error` field from a failed answer, when it sent one. */
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const body = await readJson(res, isReconcileOutcome)
+    return body.error === undefined ? "" : ` (${body.error})`
+  } catch {
+    return ""
   }
 }
 

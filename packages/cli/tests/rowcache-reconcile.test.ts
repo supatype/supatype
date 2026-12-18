@@ -96,6 +96,20 @@ describe("the row cache reconcile after a push", () => {
     expect(line).not.toMatch(/fail|error/i)
   })
 
+  it("carries the server's own error on a failed answer", async () => {
+    serverAnswers(503, { error: "this gateway has no database of its own" })
+    expect(await notes(withRows)).toEqual([
+      "Row cache: the server answered HTTP 503 (this gateway has no database of its own), it signs tables up when the server picks up the new schema.",
+    ])
+  })
+
+  it("stays quiet about a failed call when no table declares rows: true", async () => {
+    serverIsDown()
+    expect(await notes(withoutRows)).toEqual([])
+    serverAnswers(404, { error: "not found" })
+    expect(await notes(withoutRows)).toEqual([])
+  })
+
   it("reports a server that is not running in one line", async () => {
     serverIsDown()
     const result = await notes(withRows)
