@@ -1,0 +1,99 @@
+---
+title: GitHub PR previews
+description: Get a preview environment for every pull request, built from the branch and removed when the pull request closes.
+---
+
+**Coming soon.** GitHub PR previews are not live yet. This page describes how they will work, so you can plan for them.
+
+A PR preview is a short-lived [preview environment](/docs/cloud/environments.html#preview) for one pull request. Supatype Cloud builds it from the pull request's branch. It deletes the preview when the pull request closes.
+
+## Set it up
+
+You do this once for your organisation, then once for each project.
+
+1. In Studio, open your organisation's settings and choose **GitHub**. Select **Install the Supatype GitHub App**.
+2. On GitHub, pick the account. Choose which repositories the App can see. You can change this later on GitHub.
+3. In Studio, open the project's settings and choose **GitHub**. Pick one of the repositories you shared.
+4. Set the **root directory**. This is the folder that holds `supatype.config.ts`. The default is `.`.
+5. Set the **production branch**, for example `main`.
+
+Only organisation owners and admins can install the App or connect a repository. A project connects to one repository.
+
+The App asks GitHub for read access to code. It asks for write access only to pull request comments and checks. It cannot push code.
+
+## What a PR preview contains
+
+- **An empty database** with the branch's schema applied. It holds no production data.
+- **The branch's functions.**
+- **The site**, if the project builds one.
+
+Each pull request gets its own environment, named `pr-<number>`. The preview for pull request 42 is `pr-42`. Two open pull requests never share a database.
+
+## Your config is read in a sandbox
+
+Supatype Cloud reads `supatype.config.ts` from the branch. It runs the file in a sandbox with no network and no environment variables.
+
+So your config must not depend on `process.env`. A value read from `process.env` is empty there. Write the setting into the file, or compute it from other values in the file.
+
+Only `@supatype/*` imports work in the sandbox. `supatype.local.config.ts` is never read.
+
+If the config is invalid, the preview fails. The check says why.
+
+## The comment and the check
+
+Supatype adds one comment to each pull request. It shows the preview state, the preview URL, a link to Studio, the public (anon) key and a summary of schema changes. Each push edits the comment. It is never posted again.
+
+Supatype also adds one check run for each commit. It is named `Supatype preview (<project name>)`. It is pending while the preview builds. It passes, with a link, when the preview is ready. It fails, with the reason, if the branch's schema does not apply.
+
+You can make the check required in your branch rules. Then a pull request cannot merge with a broken schema.
+
+The comment and the check never show your service role key.
+
+## When a preview is removed
+
+- The preview is deleted when the pull request closes or merges. The comment is updated to say so.
+- A preview also expires 7 days after the last push. Each push moves the expiry forward.
+
+A closed pull request never gets its preview back. This holds even if GitHub sends an old event late.
+
+## How many you can have
+
+Each plan caps the open PR previews in a project:
+
+| Plan | Open PR previews |
+|---|---|
+| Free | 0 |
+| Pro | 3 |
+| Growth | 5 |
+| Team | 10 |
+
+At the cap, a new pull request gets no preview. The check says the limit was reached. Close a pull request, or delete one of its previews, to make room.
+
+## Cost
+
+A PR preview is billed by the hour, like any other preview. See [Preview](/docs/cloud/environments.html#preview) for the rate and what falls outside your spend cap. Deleting the preview when the pull request closes stops the hours.
+
+## Secrets
+
+A PR preview from your own repository gets the secrets you set for the **preview** scope. These are the function, integration and build secrets of your `preview` environment. Every PR preview in the project shares them.
+
+A preview never gets your production secrets.
+
+## Pull requests from forks
+
+A fork pull request comes from a copy of your repository that someone else controls. You have not reviewed its code. So forks get extra care. For each project you choose one of three settings:
+
+| Setting | What happens |
+|---|---|
+| **Off** (default) | Fork pull requests get no preview. |
+| **Approval** | A fork pull request gets a preview only after someone with write access adds the label `supatype-preview`. |
+| **Schema only** | A fork pull request gets a preview of its schema. It has no functions and no site. |
+
+With **Approval**:
+
+- Supatype checks on GitHub that the person who added the label has write, maintain or admin access. A label from anyone else does nothing.
+- The approval covers one commit. When the fork pushes again, the label is needed again. Remove it and add it back to approve the new commit.
+
+**A fork preview never receives any secrets.** This holds under every setting, even when the `preview` scope has secrets. It gets no function, integration or build secrets. It has no copy of production data. Its comment and check never show a service role key. It does not build a site.
+
+A pull request from a branch in your own repository is not a fork. Anyone who can push there can already change your code. So it is trusted the same way.
