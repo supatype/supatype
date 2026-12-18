@@ -17,6 +17,7 @@
     "../../ts-reset.d.ts",
     "src",
     "schema",
+    "integrations",
     "tests",
     "supatype.config.ts",
     "vite.config.ts",
