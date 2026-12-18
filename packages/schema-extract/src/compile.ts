@@ -26,6 +26,8 @@ import {
   type CompileOutcome,
   type CompileRequest,
   type ConfigAnswer,
+  type ConfigOnlyOutcome,
+  type ConfigOnlyRequest,
   type SentFile,
 } from "./compile-request.js"
 
@@ -125,10 +127,25 @@ function configAnswer(request: CompileRequest, options: CompileOptions): ConfigA
   return request.config === undefined ? undefined : evaluateConfig(request.config.path, request.files, options)
 }
 
+/** Reads only the config: the answer for a request that has no entry yet. */
+function configOnlyOutcome(request: ConfigOnlyRequest, options: CompileOptions): CompileOutcome | ConfigOnlyOutcome {
+  const bad = request.files.find((file) => cleanSentPath(file.path) === undefined)
+  if (bad !== undefined) return refusal("compile_failed", `"${bad.path}" is not a path inside the schema folder`)
+  return { ok: true, configOnly: true, ...evaluateConfig(request.config.path, request.files, options) }
+}
+
+/** What a request is answered with: a config-only request gets the config alone, any other the compile. */
+export function answerRequest(raw: unknown, options: CompileOptions = {}): CompileOutcome | ConfigOnlyOutcome {
+  const request = parseCompileRequest(raw)
+  if (!isOutcome(request) && "configOnly" in request) return configOnlyOutcome(request, options)
+  return compileSchema(raw, options)
+}
+
 /** Compile what an agent sent. Always answers; a crash is a bug, not a refusal. */
 export function compileSchema(raw: unknown, options: CompileOptions = {}): CompileOutcome {
   const request = parseCompileRequest(raw)
   if (isOutcome(request)) return request
+  if ("configOnly" in request) return refusal("compile_failed", "The compile request has no entry")
   const refused = requestRefusal(request)
   if (refused !== undefined) return refused
   const files = sentFiles(request.files)

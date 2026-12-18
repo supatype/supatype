@@ -9,13 +9,13 @@
  * A request with `config: { path }` also reads the sent supatype.config.ts (compile-config.ts) and puts
  * it on the line as `config` (plain JSON) or `config_error` (why there is none).
  */
-import { compileSchema } from "./compile.js"
+import { answerRequest } from "./compile.js"
 import { readRequest } from "./compile-input.js"
 import { resultLine } from "./compile-request.js"
 
 function main(): void {
   const raw = readRequest(process.argv.slice(2))
-  process.stdout.write(`${resultLine(compileSchema(raw))}\n`)
+  process.stdout.write(`${resultLine(answerRequest(raw))}\n`)
 }
 
 main()

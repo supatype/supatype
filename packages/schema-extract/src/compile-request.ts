@@ -29,6 +29,13 @@ export interface CompileRequest {
   renames?: unknown
 }
 
+/** A request with no entry: only the project config is read, because the entry comes from its `schema` path. */
+export interface ConfigOnlyRequest {
+  configOnly: true
+  files: SentFile[]
+  config: ConfigRequest
+}
+
 export interface Diagnostic {
   file: string
   line: number
@@ -56,6 +63,9 @@ export type CompileRefusal = "compile_failed" | "config_refused"
  */
 export type ConfigAnswer = { config: Record<string, unknown> } | { config_error: string }
 
+/** The answer to a config-only request: the config or why there is none, and no schema parts. */
+export type ConfigOnlyOutcome = { ok: true; configOnly: true } & ConfigAnswer
+
 /**
  * On success `reachedFiles` is the sorted `/` paths of the sent files the entry reached through imports
  * (and `sqlFile` references), the entry included. A sent file that is not reached is never stored.
@@ -69,7 +79,7 @@ export type CompileOutcome =
  * as a \u escape, so the line is the same bytes whatever splits or decodes the log on its way: a
  * multi-byte character cut between two reads would otherwise change the customer's text in the result.
  */
-export function resultLine(outcome: CompileOutcome): string {
+export function resultLine(outcome: CompileOutcome | ConfigOnlyOutcome): string {
   return JSON.stringify(outcome).replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`)
 }
 
@@ -101,15 +111,18 @@ function parseConfigRequest(value: unknown): ConfigRequest | CompileOutcome {
 }
 
 /** The request in `raw`, or a refusal saying what is wrong with it. */
-export function parseCompileRequest(raw: unknown): CompileRequest | CompileOutcome {
+export function parseCompileRequest(raw: unknown): CompileRequest | ConfigOnlyRequest | CompileOutcome {
   if (!isJsonObject(raw)) return refusal("compile_failed", "The compile request is not a JSON object")
   const { entry, files, renames, config } = raw
-  if (typeof entry !== "string" || entry === "") return refusal("compile_failed", "The compile request has no entry")
+  if (entry === undefined && config === undefined) return refusal("compile_failed", "The compile request has no entry")
+  if (entry !== undefined && (typeof entry !== "string" || entry === "")) return refusal("compile_failed", "The compile request has no entry")
   if (!Array.isArray(files) || !files.every(isSentFile)) {
     return refusal("compile_failed", "The compile request's files must be a list of { path, content }")
   }
   const configRequest = config === undefined ? undefined : parseConfigRequest(config)
   if (configRequest !== undefined && isOutcome(configRequest)) return configRequest
+  if (entry === undefined && configRequest !== undefined) return { configOnly: true, files, config: configRequest }
+  if (typeof entry !== "string") return refusal("compile_failed", "The compile request has no entry")
   return { entry, files, ...(renames !== undefined && { renames }), ...(configRequest !== undefined && { config: configRequest }) }
 }
 

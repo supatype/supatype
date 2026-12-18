@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { isJsonObject } from "@supatype/shared"
-import { compileSchema } from "../src/compile.js"
+import { answerRequest, compileSchema } from "../src/compile.js"
 import { validateProjectConfig } from "../src/project-config-validate.js"
 import { resultLine, type CompileOutcome, type SentFile } from "../src/compile-request.js"
 
@@ -210,5 +210,38 @@ describe("compile with config: the request", () => {
     expect("config_error" in done).toBe(false)
     const refused = compileSchema({ entry: "schema/index.ts", files: [schemaFile, { path: CONFIG, content: MINIMAL }] })
     expect(refused.ok === false && refused.error).toBe("config_refused")
+  })
+})
+
+describe("compile with config: a config-only request", () => {
+  function only(files: SentFile[], extra: Record<string, unknown> = { config: { path: CONFIG } }): unknown {
+    return answerRequest({ files, ...extra }, { configTimeoutMs: 20_000 })
+  }
+
+  it("returns the config of literal values, with no schema parts", () => {
+    const answer = only([{ path: CONFIG, content: MINIMAL }])
+    expect(answer).toEqual({
+      ok: true,
+      configOnly: true,
+      config: { project: { name: "demo" }, database: {}, server: {}, app: {} },
+    })
+  })
+
+  it("returns config_error for a refused import, without evaluating the file", () => {
+    const marker = join(dir, "ran-only.txt").replace(/\\/g, "/")
+    const content = `import { writeFileSync } from "node:fs"\nwriteFileSync(${JSON.stringify(marker)}, "ran")\nexport default {}\n`
+    const answer = only([{ path: CONFIG, content }])
+    expect(answer).toMatchObject({ ok: true, configOnly: true, config_error: expect.stringContaining('"node:fs"') as unknown })
+    expect(existsSync(marker)).toBe(false)
+  })
+
+  it("refuses a request with neither entry nor config", () => {
+    const answer = answerRequest({ files: [schemaFile] })
+    expect(answer).toMatchObject({ ok: false, error: "compile_failed", message: "The compile request has no entry" })
+  })
+
+  it("leaves a normal request unchanged", () => {
+    const answer = answerRequest({ entry: "schema/index.ts", files: [schemaFile] })
+    expect(answer.ok && "ast" in answer && !("configOnly" in answer)).toBe(true)
   })
 })
