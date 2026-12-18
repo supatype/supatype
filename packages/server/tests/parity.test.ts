@@ -5,6 +5,7 @@
  * client against the same database, and the two results must be deep-equal. Needs
  * `SUPATYPE_SERVER_TEST_POSTGREST_URL` as well as the database. Skips otherwise.
  */
+import pg from "pg"
 import { createClient, registerFieldKinds, type QueryResult } from "@supatype/client"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { createDatabaseClient } from "../src/index.js"
@@ -59,7 +60,9 @@ const FULL_ROW = `
 
 describe.skipIf(!HAS_DB || POSTGREST_URL === "")("parity with the API", () => {
   const rest = createClient({ url: REST_ORIGIN, anonKey: signToken({ role: "anon" }) })
-  const db = createDatabaseClient({ connectionString: DB_URL })
+  // A pool rather than a URL: vitest collects a skipped suite too, and with no database set an empty URL would throw.
+  const pool = new pg.Pool({ connectionString: DB_URL })
+  const db = createDatabaseClient({ pool })
 
   beforeAll(async () => {
     const realFetch = globalThis.fetch
@@ -75,7 +78,7 @@ describe.skipIf(!HAS_DB || POSTGREST_URL === "")("parity with the API", () => {
   })
   afterAll(async () => {
     vi.unstubAllGlobals()
-    await db.end()
+    await pool.end()
   })
 
   const reads: [string, (client: Client) => PromiseLike<QueryResult<unknown>>][] = [
