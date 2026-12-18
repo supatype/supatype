@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Starts the database @supatype/server's suites run against: the Postgres image the release pins and
 # the PostgREST version the CLI runs, on one network, PostgREST logging in as `authenticator`.
-# Ports 54391 (Postgres) and 54392 (PostgREST). The suites apply their own schema.
+# Ports 54391 (Postgres) and 54392 (PostgREST). The suites apply their own schema to `postgres`.
+#
+# The drafts suite needs the publishing functions a push creates, so the drafts fixture project is
+# pushed into a database of its own, `server_drafts`, which the suites' schema never touches. That
+# push runs this checkout's CLI, so build @supatype/cli first.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,7 +27,10 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 docker exec -e PGPASSWORD=postgres st-server-pg psql -h 127.0.0.1 -U supatype_admin -d postgres \
-  -v ON_ERROR_STOP=1 -c "ALTER ROLE authenticator PASSWORD 'authpw'"
+  -v ON_ERROR_STOP=1 -c "ALTER ROLE authenticator PASSWORD 'authpw'" -c "CREATE DATABASE server_drafts"
+(cd "$repo/packages/server/tests/drafts-project" &&
+  node "$repo/packages/cli/bin/supatype.js" push --direct --yes \
+    --connection "postgres://supatype_admin:postgres@127.0.0.1:54391/server_drafts")
 
 docker run -d --name st-server-rest --network st-server-db -p 127.0.0.1:54392:3000 \
   -e PGRST_DB_URI="postgres://authenticator:authpw@st-server-pg:5432/postgres" \
