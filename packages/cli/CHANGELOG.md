@@ -3,6 +3,15 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.20.0 (2026-12-17)
+
+Ships with schema engine v0.15.0, server v2.25.0 and Postgres 18-20.2.0.
+
+### Features
+
+* **plugins:** add the Antigravity Marketplace plugin and platform MCP configuration, and document hosted platform MCP setup for Antigravity.
+* **server:** add `POST /integrations/v1/connections/{integration}/reset` for the service role to clear a stored connection and reacquire its key on the next token-exchange sign-in.
+
 ## 0.19.5 (2026-12-17)
 
 Ships with schema engine v0.15.0, server v2.24.1 and Postgres 18-20.2.0.
