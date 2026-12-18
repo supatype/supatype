@@ -10,7 +10,6 @@
  * `.env` wins over config everywhere else the two overlap (`${KEY:-default}` in the compose file,
  * `.env` spread last in native dev). Projects configured through `.env` alone keep working unchanged.
  */
-import { readEnvFile } from "./env-file.js"
 import { AUTH_CALLBACK_PATH, type AuthProviderName } from "@supatype/types"
 import { AUTH_PROVIDERS, envReferenceName, type AuthProviderConfig } from "@supatype/schema-extract/auth-providers-config"
 import type { SupatypeProjectConfig } from "./project-config.js"
