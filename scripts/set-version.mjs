@@ -33,6 +33,7 @@ const npmPackages = [
   "react-native",
   "react-native-auth",
   "ssr",
+  "server",
   "ui",
   "plugin-seo",
   "plugin-color-picker",

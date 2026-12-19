@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
+import type { SecretInput } from "../jwt-secrets.js"
 import { AdminError } from "./http.js"
 import { actorOf, viewerClaims } from "./auth.js"
 import { TAP_KINDS, Tap, TapSession, type TapFilters, type TapKind } from "./tap.js"
@@ -25,7 +26,7 @@ export interface StreamDeps {
   tap: Tap
   rules: ViewRules
   /** The secret a viewer's token must be signed with: the subscribers' secret. */
-  secret: string
+  secret: SecretInput
 }
 
 interface StreamRequest {

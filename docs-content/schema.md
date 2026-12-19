@@ -55,6 +55,7 @@ The second argument also takes these options:
 | `hooks`, `validate` | Runs an edge function before or after an API write, or to check one field. They do not run for direct SQL or seeds |
 | `cache` | Says how reads of the model may be cached |
 | `site` | Rebuilds your static site when a row of the model changes: `site: { rebuild: true }`, and `visibleAt` naming the date field that makes a row appear by time. See [Rebuild when content changes](/docs/deploying-your-frontend.html#content-rebuilds) |
+| `webhooks` | Declares outbound webhooks for the model's committed creates, updates and deletes. Each entry maps a webhook name (unique across models) to `{ on: ["create", "update", "delete"], url, secret }`: `url` is an https URL or an env name written `"env(POST_WEBHOOK_URL)"`, and `secret` is an env name written `"env(POST_WEBHOOK_SECRET)"` holding a Standard Webhooks `whsec_` secret |
 | `mcp` | Opts the model in to the [app MCP](/docs/mcp.html#app), so the people who use your app can reach it through their agent: a `description`, the `expose`d operations, an optional `toolPrefix` and `fields`. A model with no `mcp` block has no MCP tools |
 
 An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need them. `using` picks the method: `"btree"` (the default), `"gin"`, `"gist"`, `"hnsw"` or `"brin"`. An `"hnsw"` index is for `Vector` fields only. Its `distance` is `"cosine"` (the default), `"l2"` or `"innerProduct"`. A `distance` on any other index is refused.

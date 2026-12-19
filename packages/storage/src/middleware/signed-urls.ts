@@ -15,6 +15,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { config } from "../env.js"
 import { isNumber, isShape, isString } from "../json.js"
+import { acceptedSecrets, parseJwtSecrets } from "../jwt-secrets.js"
 
 const isSignedUrlPayload = isShape({ b: isString, p: isString, exp: isNumber })
 
@@ -71,6 +72,7 @@ export function verifySignedToken(
   token: string,
   expectedBucket: string,
   expectedPath: string,
+  nowMs: number = Date.now(),
 ): SignedUrlPayload | null {
   const dotIndex = token.lastIndexOf(".")
   if (dotIndex === -1) return null
@@ -78,9 +80,9 @@ export function verifySignedToken(
   const payloadStr = token.slice(0, dotIndex)
   const providedSig = token.slice(dotIndex + 1)
 
-  // Verify signature (timing-safe)
-  const expectedSig = sign(payloadStr)
-  if (!timingSafeCompare(providedSig, expectedSig)) {
+  // Verify signature (timing-safe), with the current secret and, in a rotation's window, the previous
+  const accepted = acceptedSecrets(parseJwtSecrets(config.signedUrlSecret, config.signedUrlSecretPrevious), nowMs)
+  if (!accepted.some((secret) => timingSafeCompare(providedSig, sign(payloadStr, secret)))) {
     return null
   }
 
@@ -112,8 +114,8 @@ export function verifySignedToken(
 /**
  * Create an HMAC-SHA256 signature for a payload string.
  */
-function sign(data: string): string {
-  return createHmac("sha256", config.signedUrlSecret)
+function sign(data: string, secret: string = config.signedUrlSecret): string {
+  return createHmac("sha256", secret)
     .update(data)
     .digest("base64url")
 }

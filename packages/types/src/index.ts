@@ -1651,6 +1651,24 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    */
   site?: ModelSiteOptions<TFields>
   /**
+   * Outbound webhooks that fire on this model's committed creates, updates and deletes.
+   *
+   * ```typescript
+   * webhooks: {
+   *   orderEvents: {
+   *     on: ["create", "update", "delete"],
+   *     url: "https://example.com/hooks/orders",
+   *     secret: "env(ORDER_WEBHOOK_SECRET)",
+   *   },
+   * }
+   * ```
+   *
+   * Each webhook name is unique across the project. `url` is an https URL or an `env(NAME)` reference,
+   * and `secret` must be an `env(NAME)` reference holding a Standard Webhooks `whsec_` secret. The
+   * server sends signed webhooks from the change log with retries, and Studio shows every delivery.
+   */
+  webhooks?: ModelWebhooks
+  /**
    * What the app MCP exposes of this model to the app's own signed-in users.
    *
    * ```typescript
@@ -1927,6 +1945,22 @@ export interface ModelSiteOptions<TFields extends Record<string, unknown> = Reco
    */
   readonly visibleAt?: keyof TFields & string
 }
+
+/** One operation a model webhook fires on. See {@link ModelMeta.webhooks}. */
+export type ModelWebhookEvent = "create" | "update" | "delete"
+
+/** One schema-declared outbound webhook. See {@link ModelMeta.webhooks}. */
+export interface ModelWebhookOptions {
+  /** Operations that fire the webhook. */
+  readonly on: readonly ModelWebhookEvent[]
+  /** An https URL, or `env(NAME)` for a URL read from the environment. */
+  readonly url: string
+  /** The environment variable holding the Standard Webhooks `whsec_` signing secret. */
+  readonly secret: string
+}
+
+/** The webhooks declared on one model, keyed by a project-unique name. */
+export type ModelWebhooks = Readonly<Record<string, ModelWebhookOptions>>
 
 /** Retention and behaviour for a versioned model. See {@link ModelMeta.versions}. */
 export type ModelVersionsOptions<TFields extends Record<string, unknown> = Record<string, unknown>> = {

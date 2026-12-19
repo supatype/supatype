@@ -155,6 +155,7 @@
         <tr><td><code>hooks</code>, <code>validate</code></td><td>Runs an edge function before or after an API write, or to check one field. They do not run for direct SQL or seeds</td></tr>
         <tr><td><code>cache</code></td><td>Says how reads of the model may be cached</td></tr>
         <tr><td><code>site</code></td><td>Rebuilds your static site when a row of the model changes: <code>site: { rebuild: true }</code>, and <code>visibleAt</code> naming the date field that makes a row appear by time. See <a href="/docs/deploying-your-frontend.html#content-rebuilds">Rebuild when content changes</a></td></tr>
+        <tr><td><code>webhooks</code></td><td>Declares outbound webhooks for the model's committed creates, updates and deletes. Each entry maps a webhook name (unique across models) to <code>{ on: ["create", "update", "delete"], url, secret }</code>: <code>url</code> is an https URL or an env name written <code>"env(POST_WEBHOOK_URL)"</code>, and <code>secret</code> is an env name written <code>"env(POST_WEBHOOK_SECRET)"</code> holding a Standard Webhooks <code>whsec_</code> secret</td></tr>
         <tr><td><code>mcp</code></td><td>Opts the model in to the <a href="/docs/mcp.html#app">app MCP</a>, so the people who use your app can reach it through their agent: a <code>description</code>, the <code>expose</code>d operations, an optional <code>toolPrefix</code> and <code>fields</code>. A model with no <code>mcp</code> block has no MCP tools</td></tr>
       </tbody>
     </table></div>

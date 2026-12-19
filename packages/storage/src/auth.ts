@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto"
 import type { IncomingMessage } from "node:http"
 import { config } from "./env.js"
+import { acceptedSecrets, parseJwtSecrets } from "./jwt-secrets.js"
 import { isJsonObject, isNumber, isShape, isString, isUnknown, optional, type FromShape } from "./json.js"
 
 const JWT_PAYLOAD = {
@@ -19,19 +20,24 @@ export type JwtPayload = FromShape<typeof JWT_PAYLOAD>
 
 const isJwtPayload = isShape(JWT_PAYLOAD)
 
-/** Decode and verify a HS256 JWT. Returns null if invalid. */
-export function verifyJwt(token: string): JwtPayload | null {
+/** The secrets a token verifies under: the current one, and the previous while a rotation's window is open. */
+const secrets = (nowMs: number): string[] => acceptedSecrets(parseJwtSecrets(config.jwtSecret, config.jwtSecretPrevious), nowMs)
+
+/**
+ * Decode and verify a HS256 JWT. Returns null if invalid. `nowMs` is the clock a rotation's overlap
+ * window is read against; the token's own expiry is read against the real one.
+ */
+export function verifyJwt(token: string, nowMs: number = Date.now()): JwtPayload | null {
   const parts = token.split(".")
   if (parts.length !== 3) return null
 
   const [header = "", payload = "", sig = ""] = parts
 
   // Verify signature
-  const expected = createHmac("sha256", config.jwtSecret)
-    .update(`${header}.${payload}`)
-    .digest("base64url")
-
-  if (sig !== expected) return null
+  const signed = secrets(nowMs).some(
+    (secret) => createHmac("sha256", secret).update(`${header}.${payload}`).digest("base64url") === sig,
+  )
+  if (!signed) return null
 
   try {
     const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"))

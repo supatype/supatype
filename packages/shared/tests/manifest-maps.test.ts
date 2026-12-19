@@ -336,3 +336,35 @@ describe("the site_rebuild and site_rebuild_target maps", () => {
     expect(manifest).toEqual({ site_rebuild })
   })
 })
+
+describe("schema-declared webhooks", () => {
+  const webhooks = {
+    posts: {
+      postEvents: {
+        model: "Post",
+        events: ["create", "update"] as ("create" | "update" | "delete")[],
+        url: "https://example.com/hooks/posts",
+        secret: { env: "POST_WEBHOOK_SECRET" },
+      },
+    },
+  }
+
+  it("accepts a webhook map in a deploy body and writes it into the manifest", () => {
+    const body: HookDeployBody = { webhooks }
+    const wire: unknown = JSON.parse(JSON.stringify(body))
+    expect(isHookDeployBody(wire)).toBe(true)
+    expect(checkDeployMaps(body)).toMatchObject({ webhooks })
+    const manifest: Record<string, unknown> = {}
+    expect(applyManifestMaps(manifest, { webhooks })).toBe(true)
+    expect(manifest).toEqual({ webhooks })
+    expect(applyManifestMaps(manifest, { webhooks: {} })).toBe(true)
+    expect(manifest).toEqual({})
+  })
+
+  it("accepts an env-named URL and refuses malformed maps", () => {
+    const envUrl = { ...webhooks, posts: { postEvents: { ...webhooks.posts.postEvents, url: { env: "POST_WEBHOOK_URL" } } } }
+    expect(checkDeployMaps({ webhooks: envUrl })).toMatchObject({ webhooks: envUrl })
+    expect(checkDeployMaps({ webhooks: { posts: { postEvents: { ...webhooks.posts.postEvents, events: [] } } } })).toHaveProperty("problem")
+    expect(checkDeployMaps({ webhooks: { posts: { postEvents: { ...webhooks.posts.postEvents, secret: "whsec_value" } } } })).toHaveProperty("problem")
+  })
+})
