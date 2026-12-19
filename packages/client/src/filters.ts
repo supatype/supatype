@@ -61,12 +61,44 @@ function inListValue(value: unknown): string {
   return IN_VALUE_NEEDS_QUOTES.test(text) ? `"${text.replace(/"/g, '\\"')}"` : text
 }
 
+/** An operator a filter method names, as PostgREST spells it. */
+export type FilterOperator = "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "like" | "ilike" | "in" | "is" | "cs" | "cd"
+
+/**
+ * One filter as the caller wrote it, kept beside the URL parameter it became.
+ *
+ * The URL is how the browser client sends a filter. `@supatype/server` renders the same filters as
+ * SQL over a direct connection, and parsing them back out of PostgREST's URL syntax would mean
+ * reimplementing PostgREST, so each method records what it was asked as well.
+ *
+ * - `compare`: `column operator operand`, with `negated` for `not()`. `operand` is the text the URL
+ *   carries for every operator but `in`, whose operand is the list of values.
+ * - `logic`: an `or()` list, in PostgREST's own syntax, since that is what the caller wrote.
+ */
+export type RowFilter =
+  | {
+      readonly kind: "compare"
+      readonly column: string
+      readonly operator: string
+      readonly operand: string | readonly string[]
+      readonly negated: boolean
+    }
+  | { readonly kind: "logic"; readonly text: string }
+
 export abstract class FilterBuilder {
   protected readonly params = new URLSearchParams()
+  /** Every filter this builder was given, in order. See {@link RowFilter}. */
+  protected readonly filters: RowFilter[] = []
 
-  private filter(column: string, operator: string, operand: string): this {
-    this.params.append(column, `${operator}.${operand}`)
+  /** Adds a filter twice over: as the URL parameter PostgREST reads, and as `RowFilter` for the server client. */
+  private record(key: string, value: string, filter: RowFilter): this {
+    this.params.append(key, value)
+    this.filters.push(filter)
     return this
+  }
+
+  private filter(column: string, operator: FilterOperator, operand: string): this {
+    return this.record(column, `${operator}.${operand}`, { kind: "compare", column, operator, operand, negated: false })
   }
 
   eq(column: string, value: unknown): this {
@@ -103,7 +135,8 @@ export abstract class FilterBuilder {
 
   /** Values holding a comma or a parenthesis are quoted, so PostgREST does not split them. */
   in(column: string, values: unknown[]): this {
-    return this.filter(column, "in", `(${values.map(inListValue).join(",")})`)
+    const filter: RowFilter = { kind: "compare", column, operator: "in", operand: values.map(String), negated: false }
+    return this.record(column, `in.(${values.map(inListValue).join(",")})`, filter)
   }
 
   is(column: string, value: null | boolean): this {
@@ -111,7 +144,7 @@ export abstract class FilterBuilder {
   }
 
   not(column: string, op: string, value: unknown): this {
-    return this.filter(column, "not", `${op}.${String(value)}`)
+    return this.record(column, `not.${op}.${String(value)}`, { kind: "compare", column, operator: op, operand: String(value), negated: true })
   }
 
   /** Rows whose array, range or jsonb `column` contains `value`. See `containmentOperand`. */
@@ -132,8 +165,7 @@ export abstract class FilterBuilder {
 
   /** PostgREST OR filter: pass conditions in PostgREST syntax, e.g. `"status.eq.active,owner_id.eq.123"`. */
   or(filters: string): this {
-    this.params.append("or", `(${filters})`)
-    return this
+    return this.record("or", `(${filters})`, { kind: "logic", text: filters })
   }
 
   /**

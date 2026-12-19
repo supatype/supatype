@@ -11,6 +11,7 @@
     "@supatype/react-auth": "workspace:*",
     "@supatype/react-native": "workspace:*",
     "@supatype/react-native-auth": "workspace:*",
+    "@supatype/server": "workspace:*",
     "@supatype/types": "workspace:*",
     "@types/node": "^22",
     "@types/react": "^19",

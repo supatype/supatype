@@ -85,7 +85,7 @@ function notOneRow(): SupatypeError {
  * One function for both because they drifted: the write path dropped `field`, and a field
  * validator only ever runs on a write, so the column it named never reached the caller.
  */
-function refusal(err: Record<string, unknown>, status: number): SupatypeError {
+export function refusal(err: Record<string, unknown>, status: number): SupatypeError {
   const known = knownRefusalFrom(err, status)
   if (known !== null) return known
   return new SupatypeError({
@@ -124,7 +124,7 @@ async function readRefusal(
  * Read from the text rather than `res.json()`: a bigInt, decimal or money column is already ruined
  * by the time `JSON.parse` returns, and the digits are only recoverable from the body.
  */
-function readRows<TRow>(body: string, path: string, status: number, count: number | null): QueryResult<TRow[]> {
+export function readRows<TRow>(body: string, path: string, status: number, count: number | null): QueryResult<TRow[]> {
   const parsed = parseRowsExactly(body, tableFromPath(path))
   if (!parsed.ok) return { data: null, error: new SupatypeError({ message: parsed.message, status }), count: null }
   const rows = callerRows<TRow>(parsed.value)

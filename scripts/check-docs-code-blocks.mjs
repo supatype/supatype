@@ -25,7 +25,7 @@ const DOCS = join(ROOT, "docs-content")
 // them through node_modules and each package's own `exports`, as a reader's project does.
 const HOME = join(ROOT, "tests", "docs-code-blocks")
 const BLOCKS = join(HOME, ".blocks")
-const PACKAGES = ["types", "client", "react", "react-auth", "react-native", "react-native-auth", "cli"]
+const PACKAGES = ["types", "client", "react", "react-auth", "react-native", "react-native-auth", "cli", "server"]
 const slash = (path) => path.replace(/\\/g, "/")
 const pageName = (file) => slash(relative(DOCS, file))
 const dist = (pkg, file = "index.d.ts") => slash(join(ROOT, "packages", pkg, "dist", file))
@@ -70,7 +70,7 @@ function pageBlocks({ file, text }, skipped) {
     const part = title && !/^(import|export default) /m.test(body)
     const earlier = part ? entries.findLast((entry) => entry.title === title) : undefined
     if (earlier) earlier.body += `\n${body}`
-    else if (!/@supatype\/(types|client|react|functions|cli)/.test(body)) return
+    else if (!/@supatype\/(types|client|react|functions|cli|server)/.test(body)) return
     else if (body.includes("docs:no-check")) skipped.push(`${pageName(file)} block ${i}`)
     else entries.push({ name: `${pageName(file).replace(/\//g, "__").replace(/\.mdx?$/, "")}__${i}`, ext: lang === "tsx" ? "tsx" : "ts", title, body })
   })
@@ -81,7 +81,7 @@ function pageBlocks({ file, text }, skipped) {
 function writeBlocks(pages, out) {
   // Examples import the reader's own client module as `./supatype`, and the app code they call
   // but do not show as `./app`, so both sit beside them.
-  for (const fixture of ["supatype.ts", "app.ts"]) {
+  for (const fixture of ["supatype.ts", "app.ts", "db.ts"]) {
     writeFileSync(join(out, fixture), readFileSync(join(HOME, "fixtures", fixture), "utf8"))
   }
   let written = 0
