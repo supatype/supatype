@@ -16,20 +16,15 @@ import {
   registeredHookedTable,
   type HookEvent,
 } from "@supatype/client/internal"
-import { errorFrom } from "./errors.js"
 import { renderCount, renderRead, renderWrite, type OrderTerm, type ReadSpec, type WriteSpec } from "./render.js"
-import type { Connection, Executor, StatementResult } from "./session.js"
-import type { Statement } from "./sql.js"
-import type { SchemaFacts } from "./relations.js"
+import { writeDrafts, type DraftWrite } from "./drafts.js"
+import { bodyOf, failed, send } from "./send.js"
+import type { Connection, Executor } from "./session.js"
 
 /** What `select()` takes beyond its columns. A planned or estimated count is counted exactly. */
 export interface ServerSelectOptions {
   count?: "exact" | "planned" | "estimated" | undefined
   head?: boolean | undefined
-}
-
-function failed(error: SupatypeError): { data: null; error: SupatypeError; count: null } {
-  return { data: null, error, count: null }
 }
 
 /** `single()` without exactly one row, as PostgREST answers it: 406 `PGRST116`, saying how many there were. */
@@ -56,23 +51,6 @@ function mixedKeys(rows: readonly Record<string, unknown>[]): SupatypeError | nu
   const same = (row: Record<string, unknown>): boolean => Object.keys(row).length === first.length && first.every((key) => Object.hasOwn(row, key))
   if (rows.every(same)) return null
   return refusal({ code: "PGRST102", details: null, hint: null, message: "All object keys must match" }, 400)
-}
-
-/** The JSON text a rendered statement answers with. */
-function bodyOf(result: StatementResult & { ok: true }): string {
-  const body = result.rows[0]?.["body"]
-  return typeof body === "string" ? body : "[]"
-}
-
-/** Renders with the schema's facts and sends it. A query this client cannot express answers its error. */
-async function send(connection: Connection, render: (facts: SchemaFacts) => Statement): Promise<StatementResult> {
-  let statement: Statement
-  try {
-    statement = render(await connection.facts())
-  } catch (thrown) {
-    return { ok: false, error: errorFrom(thrown) }
-  }
-  return connection.statement(statement)
 }
 
 // ─── Reads ────────────────────────────────────────────────────────────────────
@@ -180,10 +158,11 @@ const DELETE_EVENTS: readonly HookEvent[] = ["beforeDelete", "afterDelete"]
  * Why this client will not make a write the API would have made differently, or null when it will.
  *
  * Hooks and validators run only on a write through the API, and a direct write would skip them
- * without a word. A model that keeps drafts changes its live rows only by publishing, which the API
- * client's `insert` and `update` route through the publishing functions.
+ * without a word. On a model that keeps drafts an upsert is refused, as the API client sends none
+ * through the publishing functions: it cannot say whether it creates a record or drafts one.
  */
-export function writeRefusal(table: string, kind: WriteRequest["kind"]): SupatypeError | null {
+export function writeRefusal(table: string, request: WriteRequest): SupatypeError | null {
+  const { kind } = request
   const hooked = registeredHookedTable(table)
   const events = (hooked?.events ?? []).filter((event) => (kind === "delete" ? DELETE_EVENTS : CHANGE_EVENTS).includes(event))
   const validators = kind !== "delete" && hooked?.validators === true ? ["field validators"] : []
@@ -192,8 +171,8 @@ export function writeRefusal(table: string, kind: WriteRequest["kind"]): Supatyp
     const message = `${table} runs ${skipped.join(", ")} on a write through the API, and a direct write would skip them. Write it with the API client instead.`
     return new SupatypeError({ message, code: "hooks_not_run" })
   }
-  if (kind !== "delete" && registeredDraftModel(table) !== undefined) {
-    const message = `${table} keeps drafts, which the API client's insert and update create. Write it with the API client instead.`
+  if (request.kind === "insert" && request.onConflict !== null && registeredDraftModel(table) !== undefined) {
+    const message = `${table} keeps drafts, and an upsert cannot say whether it creates a record or saves a draft of one. Use insert() or update().`
     return new SupatypeError({ message, code: "drafts_not_supported" })
   }
   return null
@@ -262,7 +241,7 @@ export class ServerMutation<TRow, TTables = unknown, TName extends string = stri
   /** What the write answers without sending anything, or null when it is to be sent. */
   private precheck(): QueryResult<TRow[]> | null {
     const { request } = this
-    const refused = writeRefusal(this.table, request.kind)
+    const refused = writeRefusal(this.table, request)
     if (refused !== null) return failed(refused)
     if (request.kind === "insert" && request.rows.length === 0) return this.nothing()
     const mixed = request.kind === "insert" ? mixedKeys(request.rows) : null
@@ -284,12 +263,30 @@ export class ServerMutation<TRow, TTables = unknown, TName extends string = stri
 
   /** Sends the write. Asks for it to be undone when `single()` needed one row and it wrote another number. */
   private async write(connection: Connection, exactlyOne: boolean): Promise<{ value: QueryResult<TRow[]>; undo: boolean }> {
-    const result = await send(connection, (facts) => renderWrite(facts, connection.schema, this.spec()))
-    if (!result.ok) return { value: failed(result.error), undo: false }
-    if (this.returning === undefined) return { value: this.nothing(), undo: false }
-    const rows = readRows<TRow>(bodyOf(result), this.table, 200, null)
-    const written = rows.data === null ? rows : { ...rows, count: rows.data.length }
+    const drafts = this.draftWrite()
+    const model = drafts === null ? undefined : registeredDraftModel(this.table)
+    const written =
+      drafts === null || model === undefined
+        ? await this.plainWrite(connection)
+        : await writeDrafts<TRow>(connection, this.table, model, drafts, this.returning)
     return { value: written, undo: exactlyOne && written.data !== null && written.data.length !== 1 }
+  }
+
+  /** The write as a drafts model takes it, or null for a delete, which removes the record as it is. */
+  private draftWrite(): DraftWrite | null {
+    const { request } = this
+    if (request.kind === "insert") return { kind: "insert", rows: request.rows }
+    if (request.kind === "update") return { kind: "update", values: request.values, filters: this.filters }
+    return null
+  }
+
+  /** The write as one statement against the table itself. */
+  private async plainWrite(connection: Connection): Promise<QueryResult<TRow[]>> {
+    const result = await send(connection, (facts) => renderWrite(facts, connection.schema, this.spec()))
+    if (!result.ok) return failed(result.error)
+    if (this.returning === undefined) return this.nothing()
+    const rows = readRows<TRow>(bodyOf(result), this.table, 200, null)
+    return rows.data === null ? rows : { ...rows, count: rows.data.length }
   }
 }
 
