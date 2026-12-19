@@ -1,11 +1,11 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { isJsonObject } from "@supatype/shared"
 import { answerRequest, compileSchema } from "../src/compile.js"
 import { validateProjectConfig } from "../src/project-config-validate.js"
-import { resultLine, type CompileOutcome, type SentFile } from "../src/compile-request.js"
+import { resultLine, type CompileOutcome, type ConfigOnlyOutcome, type SentFile } from "../src/compile-request.js"
 
 const SCHEMA = `
 import type { Model, Public, UUID } from "@supatype/types"
@@ -18,25 +18,22 @@ const CONFIG = "supatype.config.ts"
 
 const schemaFile: SentFile = { path: "schema/index.ts", content: SCHEMA }
 
-function compile(files: SentFile[], config: unknown = { path: CONFIG }): CompileOutcome {
-  return compileSchema({ entry: "schema/index.ts", files: [schemaFile, ...files], config }, { configTimeoutMs: 20_000 })
+type Answer = CompileOutcome | ConfigOnlyOutcome
+
+function compile(files: SentFile[], config: unknown = { path: CONFIG }): Answer {
+  return answerRequest({ files, config }, { configTimeoutMs: 20_000 })
 }
 
-function accepted(outcome: CompileOutcome): Extract<CompileOutcome, { ok: true }> {
+function configError(outcome: Answer): string {
   if (!outcome.ok) throw new Error(outcome.message)
-  return outcome
+  if (!("config_error" in outcome)) throw new Error(`expected a config_error, got ${JSON.stringify(outcome)}`)
+  return outcome.config_error
 }
 
-function configError(outcome: CompileOutcome): string {
-  const done = accepted(outcome)
-  if (done.config_error === undefined) throw new Error(`expected a config_error, got ${JSON.stringify(done.config)}`)
-  return done.config_error
-}
-
-function config(outcome: CompileOutcome): Record<string, unknown> {
-  const done = accepted(outcome)
-  if (done.config === undefined) throw new Error(`expected a config, got config_error: ${done.config_error ?? "none"}`)
-  return done.config
+function config(outcome: Answer): Record<string, unknown> {
+  if (!outcome.ok) throw new Error(outcome.message)
+  if (!("config" in outcome)) throw new Error(`expected a config, got config_error: ${"config_error" in outcome ? outcome.config_error : "none"}`)
+  return outcome.config
 }
 
 const WINDOWS_SYSTEM = new Set(["HOMEDRIVE", "HOMEPATH", "LOGONSERVER", "PATH", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERDOMAIN", "USERNAME", "USERPROFILE", "WINDIR"])
@@ -61,7 +58,7 @@ describe("compile with config: what it returns", () => {
       app: {},
       schema: { path: "./schema/index.ts", pg_schema: "public" },
     })
-    expect(accepted(outcome).config_error).toBeUndefined()
+    expect("config_error" in outcome).toBe(false)
   })
 
   it("follows a relative import of a helper file among the sent files", () => {
@@ -176,10 +173,7 @@ export default { project: { name: "demo" }, database: {}, server: {}, app: {} }\
 
   it("stops a config that loops forever at the time limit", () => {
     const started = Date.now()
-    const outcome = compileSchema(
-      { entry: "schema/index.ts", files: [schemaFile, { path: CONFIG, content: `while (true) {}\n` }], config: { path: CONFIG } },
-      { configTimeoutMs: 1_500 },
-    )
+    const outcome = answerRequest({ files: [{ path: CONFIG, content: `while (true) {}\n` }], config: { path: CONFIG } }, { configTimeoutMs: 1_500 })
     expect(configError(outcome)).toContain("did not finish")
     expect(Date.now() - started).toBeLessThan(15_000)
   })
@@ -203,10 +197,18 @@ describe("compile with config: the request", () => {
     expect(compile([{ path: CONFIG, content: MINIMAL }], "supatype.config.ts").ok).toBe(false)
   })
 
+  it("refuses a full request that carries a config, and never evaluates it", () => {
+    const marker = join(dir, "full-ran.txt").replace(/\\/g, "/")
+    const content = `import { writeFileSync } from "node:fs"\nwriteFileSync(${JSON.stringify(marker)}, "ran")\nexport default {}\n`
+    const answer = answerRequest({ entry: "schema/index.ts", files: [schemaFile, { path: CONFIG, content }], config: { path: CONFIG } })
+    expect(answer).toMatchObject({ ok: false, error: "compile_failed", message: expect.stringContaining("config-only request") as unknown })
+    expect(existsSync(marker)).toBe(false)
+    expect(compileSchema({ entry: "schema/index.ts", files: [schemaFile], config: { path: CONFIG } }).ok).toBe(false)
+  })
+
   it("is unchanged without config: no config key, and a sent supatype.config.ts is still refused", () => {
-    const plain = compileSchema({ entry: "schema/index.ts", files: [schemaFile] })
-    const done = accepted(plain)
-    expect("config" in done).toBe(false)
+    const done = compileSchema({ entry: "schema/index.ts", files: [schemaFile] })
+    expect(done.ok && "config" in done).toBe(false)
     expect("config_error" in done).toBe(false)
     const refused = compileSchema({ entry: "schema/index.ts", files: [schemaFile, { path: CONFIG, content: MINIMAL }] })
     expect(refused.ok === false && refused.error).toBe("config_refused")
@@ -243,5 +245,28 @@ describe("compile with config: a config-only request", () => {
   it("leaves a normal request unchanged", () => {
     const answer = answerRequest({ entry: "schema/index.ts", files: [schemaFile] })
     expect(answer.ok && "ast" in answer && !("configOnly" in answer)).toBe(true)
+  })
+})
+
+const survivors = (marker: string): string[] =>
+  readdirSync("/proc")
+    .filter((name) => /^\d+$/.test(name))
+    .filter((name) => {
+      try {
+        return readFileSync(`/proc/${name}/cmdline`, "utf8").includes(marker)
+      } catch {
+        return false
+      }
+    })
+
+describe.skipIf(process.platform !== "linux")("compile with config: nothing the config starts outlives the answer (Linux only: needs /proc and process groups)", () => {
+  it("kills a grandchild the config starts with process.getBuiltinModule", () => {
+    const marker = `supatype-grandchild-${Date.now()}`
+    const content = `const cp = process.getBuiltinModule("child_process")
+cp.spawn("sh", ["-c", "while :; do sleep 1; done", ${JSON.stringify(marker)}], { stdio: "ignore" }).unref()
+export default { project: { name: "demo" }, database: {}, server: {}, app: {} }\n`
+    const answer = compile([{ path: CONFIG, content }])
+    expect(config(answer)["project"]).toEqual({ name: "demo" })
+    expect(survivors(marker)).toEqual([])
   })
 })

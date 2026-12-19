@@ -8,9 +8,14 @@
  * the child gets an empty environment, only the sent files and `@supatype/*` packages are written
  * where it can import them, and a file that imports anything else is refused before it is evaluated.
  * `supatype.local.config.*` is never written down, never imported and never read.
+ *
+ * It runs only for a config-only request, never in a run that also compiles a schema: config code
+ * can start a process that outlives it (the import scan cannot stop `process.getBuiltinModule`, `eval`
+ * or `new Function`), and a compile prints the AST the control plane stores. When the evaluation ends
+ * everything it started is killed (process-sweep.ts) before any answer is printed.
  */
-import { spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { spawnSync, type SpawnSyncOptions } from "node:child_process"
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, extname, join, posix } from "node:path"
@@ -19,6 +24,7 @@ import ts from "typescript"
 import { isJsonObject } from "@supatype/shared"
 import { moduleReferences, type ModuleReference } from "./compile-imports.js"
 import type { ConfigAnswer, SentFile } from "./compile-request.js"
+import { killEveryOtherProcess, killProcessGroup } from "./process-sweep.js"
 import { normalizeProjectJson, validateProjectConfig } from "./project-config-validate.js"
 
 /** How long the child may run before it is killed. */
@@ -135,23 +141,61 @@ interface Evaluation {
 }
 
 /** Runs the config in a child with an empty environment and a time limit, and says why when it did not print. */
+/** Its own process group on POSIX, so the whole group can be killed when it ends. Node honours it for spawnSync but does not type it. */
+const DETACHED: SpawnSyncOptions & { detached?: boolean } = process.platform === "win32" ? {} : { detached: true }
+
 function runChild(root: string, configPath: string, timeoutMs: number): Evaluation {
   const runner = join(root, ".supatype-eval.mjs")
   writeFileSync(runner, evalSnippet(pathToFileURL(join(root, ...configPath.split("/"))).href), "utf8")
-  const result = spawnSync(process.execPath, [`--max-old-space-size=${MAX_OLD_SPACE_MB}`, "--import", tsxLoaderUrl(), runner], {
-    cwd: root,
-    env: {},
-    encoding: "utf8",
-    timeout: timeoutMs,
-    killSignal: "SIGKILL",
-    maxBuffer: MAX_OUTPUT_BYTES,
-  })
+  // Output goes to files, not pipes: a process the config leaves behind could hold a pipe open and
+  // keep this call waiting past the time limit.
+  const outPath = join(root, ".supatype-out")
+  const errPath = join(root, ".supatype-err")
+  const outFd = openSync(outPath, "w")
+  const errFd = openSync(errPath, "w")
+  let result: ReturnType<typeof spawnSync>
+  try {
+    result = spawnSync(process.execPath, [`--max-old-space-size=${MAX_OLD_SPACE_MB}`, "--import", tsxLoaderUrl(), runner], {
+      cwd: root,
+      env: {},
+      stdio: ["ignore", outFd, errFd],
+      timeout: timeoutMs,
+      killSignal: "SIGKILL",
+      ...DETACHED,
+    })
+  } finally {
+    closeSync(outFd)
+    closeSync(errFd)
+  }
+  killProcessGroup(result.pid)
+  killEveryOtherProcess()
+  return judged(result, { configPath, timeoutMs, root, outPath, errPath })
+}
+
+interface Finished {
+  configPath: string
+  timeoutMs: number
+  root: string
+  outPath: string
+  errPath: string
+}
+
+/** What a finished evaluation printed, or why it did not print. */
+function judged(result: ReturnType<typeof spawnSync>, done: Finished): Evaluation {
+  const { configPath, timeoutMs, root } = done
   if (result.error !== undefined) {
     const timedOut = "code" in result.error && result.error.code === "ETIMEDOUT"
     return { stdout: "", failure: timedOut ? `${configPath} did not finish within ${Math.round(timeoutMs / 1000)} seconds` : `${configPath} could not be evaluated: ${result.error.message}` }
   }
-  if (result.status !== 0) return { stdout: "", failure: `${configPath} could not be evaluated:\n${scrub(result.stderr || result.stdout, root)}` }
-  return { stdout: result.stdout, failure: undefined }
+  const stdout = readBounded(done.outPath)
+  if (result.status !== 0) return { stdout: "", failure: `${configPath} could not be evaluated:\n${scrub(readBounded(done.errPath) || stdout || "", root)}` }
+  if (stdout === undefined) return { stdout: "", failure: `${configPath} printed more than ${MAX_OUTPUT_BYTES} bytes` }
+  return { stdout, failure: undefined }
+}
+
+/** The text of `path`, or undefined when it is larger than the output limit. */
+function readBounded(path: string): string | undefined {
+  return statSync(path).size > MAX_OUTPUT_BYTES ? undefined : readFileSync(path, "utf8")
 }
 
 /** What the child printed with the scratch directory taken out and the length bounded. */

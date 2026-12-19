@@ -25,7 +25,6 @@ import {
   refusal,
   type CompileOutcome,
   type CompileRequest,
-  type ConfigAnswer,
   type ConfigOnlyOutcome,
   type ConfigOnlyRequest,
   type SentFile,
@@ -67,8 +66,7 @@ function requestRefusal(request: CompileRequest): CompileOutcome | undefined {
   const paths = request.files.map((file) => cleanSentPath(file.path))
   const bad = request.files.find((_, index) => paths[index] === undefined)
   if (bad !== undefined) return refusal("compile_failed", `"${bad.path}" is not a path inside the schema folder`)
-  const wanted = request.config?.path
-  const config = paths.find((path) => path !== undefined && path !== wanted && posix.basename(path) === "supatype.config.ts")
+  const config = paths.find((path) => path !== undefined && posix.basename(path) === "supatype.config.ts")
   if (config !== undefined || posix.basename(request.entry) === "supatype.config.ts") {
     return refusal("config_refused", "supatype.config.ts cannot be compiled here: push this from the CLI")
   }
@@ -122,11 +120,6 @@ function withRenames(ast: ExtractedSchemaAstV2, renames: unknown): ExtractedSche
   }
 }
 
-/** What reading the project config adds to an accepted compile, when the request asked for it. */
-function configAnswer(request: CompileRequest, options: CompileOptions): ConfigAnswer | undefined {
-  return request.config === undefined ? undefined : evaluateConfig(request.config.path, request.files, options)
-}
-
 /** Reads only the config: the answer for a request that has no entry yet. */
 function configOnlyOutcome(request: ConfigOnlyRequest, options: CompileOptions): CompileOutcome | ConfigOnlyOutcome {
   const bad = request.files.find((file) => cleanSentPath(file.path) === undefined)
@@ -138,11 +131,11 @@ function configOnlyOutcome(request: ConfigOnlyRequest, options: CompileOptions):
 export function answerRequest(raw: unknown, options: CompileOptions = {}): CompileOutcome | ConfigOnlyOutcome {
   const request = parseCompileRequest(raw)
   if (!isOutcome(request) && "configOnly" in request) return configOnlyOutcome(request, options)
-  return compileSchema(raw, options)
+  return compileSchema(raw)
 }
 
 /** Compile what an agent sent. Always answers; a crash is a bug, not a refusal. */
-export function compileSchema(raw: unknown, options: CompileOptions = {}): CompileOutcome {
+export function compileSchema(raw: unknown): CompileOutcome {
   const request = parseCompileRequest(raw)
   if (isOutcome(request)) return request
   if ("configOnly" in request) return refusal("compile_failed", "The compile request has no entry")
@@ -165,6 +158,5 @@ export function compileSchema(raw: unknown, options: CompileOptions = {}): Compi
     warnings: ast.warnings ?? [],
     compilerVersion: compilerVersion(),
     reachedFiles: [...reached].sort(),
-    ...configAnswer(request, options),
   }
 }

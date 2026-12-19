@@ -456,8 +456,8 @@ jobs:
 
   # Supatype Cloud's schema compile (packages/schema-extract/Dockerfile). The one image published to
   # GitHub's registry rather than Docker Hub: Cloud pulls it into its own cluster.
-  # A request with config: { path } also has the sent supatype.config.ts evaluated in the image (empty
-  # environment, time limit, only the sent files and @supatype/* importable) and answered as plain JSON.
+  # A config-only request (config: { path }, no entry) has the sent supatype.config.ts evaluated in the image (empty
+  # environment, time limit, only the sent files and @supatype/* importable) and answered as plain JSON; a compile never does.
   docker-schema-compile:
     needs: [prepare, docker-latest-policy]
     runs-on: ubuntu-latest

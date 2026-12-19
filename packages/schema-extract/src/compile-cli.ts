@@ -6,8 +6,10 @@
  * exit means the process crashed, which the caller reports as a failed Job, never as something the
  * agent got wrong.
  *
- * A request with `config: { path }` also reads the sent supatype.config.ts (compile-config.ts) and puts
- * it on the line as `config` (plain JSON) or `config_error` (why there is none).
+ * A request with `config: { path }` and no `entry` is a config-only request: it reads the sent
+ * supatype.config.ts (compile-config.ts) and answers { ok: true, configOnly: true, config } or
+ * { ok: true, configOnly: true, config_error }. A request with both is refused: a compile never runs
+ * the config.
  */
 import { answerRequest } from "./compile.js"
 import { readRequest } from "./compile-input.js"

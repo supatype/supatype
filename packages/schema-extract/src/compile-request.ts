@@ -23,13 +23,15 @@ export interface CompileRequest {
   /** The schema entry file, one of `files`. */
   entry: string
   files: SentFile[]
-  /** Evaluate this sent file as the project config and answer with it as plain JSON (compile-config.ts). */
-  config?: ConfigRequest
   /** The rename journal (`supatype/renames.json` as parsed JSON), or null/absent for none. */
   renames?: unknown
 }
 
-/** A request with no entry: only the project config is read, because the entry comes from its `schema` path. */
+/**
+ * A request with no entry: only the project config is read, because the entry comes from its `schema`
+ * path. The config is never read in the same run as a compile: evaluating it runs the repo's code,
+ * and a compile prints the AST the control plane stores.
+ */
 export interface ConfigOnlyRequest {
   configOnly: true
   files: SentFile[]
@@ -57,9 +59,8 @@ export interface HookDeployShape {
 export type CompileRefusal = "compile_failed" | "config_refused"
 
 /**
- * What reading the project config came to, which an accepted compile carries when the request asked
- * for it: the validated config as plain JSON, or why there is none. A compiler from before the
- * config mode prints neither.
+ * What reading the project config came to: the validated config as plain JSON, or why there is none.
+ * Only a config-only request is answered with it; a compile never carries either key.
  */
 export type ConfigAnswer = { config: Record<string, unknown> } | { config_error: string }
 
@@ -71,7 +72,7 @@ export type ConfigOnlyOutcome = { ok: true; configOnly: true } & ConfigAnswer
  * (and `sqlFile` references), the entry included. A sent file that is not reached is never stored.
  */
 export type CompileOutcome =
-  | ({ ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[] } & Partial<{ config: Record<string, unknown>; config_error: string }>)
+  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[] }
   | { ok: false; error: CompileRefusal; message: string; diagnostics: Diagnostic[] }
 
 /**
@@ -121,9 +122,12 @@ export function parseCompileRequest(raw: unknown): CompileRequest | ConfigOnlyRe
   }
   const configRequest = config === undefined ? undefined : parseConfigRequest(config)
   if (configRequest !== undefined && isOutcome(configRequest)) return configRequest
+  if (entry !== undefined && configRequest !== undefined) {
+    return refusal("compile_failed", "A config cannot be read in a compile: send the config on its own, as a config-only request (no entry)")
+  }
   if (entry === undefined && configRequest !== undefined) return { configOnly: true, files, config: configRequest }
   if (typeof entry !== "string") return refusal("compile_failed", "The compile request has no entry")
-  return { entry, files, ...(renames !== undefined && { renames }), ...(configRequest !== undefined && { config: configRequest }) }
+  return { entry, files, ...(renames !== undefined && { renames }) }
 }
 
 /** True when `value` is a compile outcome rather than the `T` it was being made into. */
