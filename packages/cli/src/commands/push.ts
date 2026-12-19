@@ -18,7 +18,7 @@ import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
 import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
 import { validateScheduleFunctions } from "../schedules-config.js"
-import { buildIntegrationMaps, integrationProblemLines, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
+import { buildIntegrationMaps, integrationProblemLines, webhookSecretNamesFromMaps, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
 import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
 import { siteRebuildSecretNames } from "../site-rebuild-config.js"
 import { checkServiceRoleRoutes, serviceRoleProblemLines } from "../service-role-check.js"
@@ -558,7 +558,13 @@ async function pushSecretsFor(
   const { cwd, config, target, ast } = push
   const carried = maps === undefined ? integrationMapsOrFailure(cwd, config, ast) : { maps }
   if ("report" in carried) return carried.report()
-  return pushIntegrationSecrets(carried.maps.integrations, target, projectEnvironment(cwd), siteRebuildSecretNames(config))
+  return pushIntegrationSecrets(
+    carried.maps.integrations,
+    target,
+    projectEnvironment(cwd),
+    siteRebuildSecretNames(config),
+    webhookSecretNamesFromMaps(carried.maps.webhooks),
+  )
 }
 
 
