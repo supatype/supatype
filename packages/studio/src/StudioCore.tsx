@@ -69,6 +69,7 @@ import { ComingSoon } from "./views/ComingSoon.js"
 import { RealtimeInspector } from "./views/RealtimeInspector.js"
 import { EdgeFunctions } from "./views/EdgeFunctions.js"
 import { ScheduledJobs } from "./views/ScheduledJobs.js"
+import { Webhooks } from "./views/Webhooks.js"
 import { Hooks } from "./views/Hooks.js"
 import { PluginsMarketplace } from "./views/PluginsMarketplace.js"
 
@@ -231,6 +232,7 @@ const SSO_PROVIDERS: RoleRequirement = { needs: ["manageUsers", "schemaView"], a
 const API_SETTINGS: RoleRequirement = { needs: "administer", activity: "change the API settings" }
 const FUNCTIONS: RoleRequirement = { needs: "administer", activity: "manage functions" }
 const SCHEDULED_JOBS: RoleRequirement = { needs: "administer", activity: "manage scheduled jobs" }
+const WEBHOOKS: RoleRequirement = { needs: "administer", activity: "manage webhooks" }
 const REALTIME: RoleRequirement = { needs: "realtimeInspect", activity: "use the Realtime Inspector" }
 const LOGS: RoleRequirement = { needs: "viewLogs", activity: "view logs" }
 const STATIC_SITE: RoleRequirement = { needs: "administer", activity: "see the static site" }
@@ -594,7 +596,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="realtime/metrics"  element={<ComingSoon title="Realtime Metrics" description="Connection, throughput and latency charts are coming in a later release." />} />
               <Route path="realtime/:tab"     element={gated(REALTIME, <RealtimeInspector demoMode={demoMode ?? false} />)} />
               <Route path="plugins"        element={<PluginsMarketplace />} />
-              <Route path="webhooks"       element={<ComingSoon title="Webhooks" description="Schema-driven webhooks that fire on record create/update/delete. Configure endpoints, retry policies, and delivery history. Coming soon." />} />
+              <Route path="webhooks"       element={gated(WEBHOOKS, <Webhooks />)} />
               <Route path="jobs"           element={gated(SCHEDULED_JOBS, <ScheduledJobs />)} />
 
               {/* Intelligence (AI & Agents) */}

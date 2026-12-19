@@ -3,6 +3,16 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.21.0 (2026-12-19)
+
+Ships with schema engine v0.15.0, server v2.26.0 and Postgres 18-20.2.0.
+
+### Features
+
+* **webhooks:** models can declare outbound `webhooks` with events, a URL and an env-named Standard Webhooks signing secret. `supatype push` validates them, the server delivers create, update and delete events with five attempts and jittered backoff honoring `Retry-After`, and Studio lists declared webhooks with delivery attempts and resend.
+* **schedules:** timed job runs are stored in `integrations.job_runs` with tier-based retention, and Studio shows per-job run history with start, end, duration, status, trigger and error.
+* **examples:** add an embedded Shopify starter example that uses the Shopify integration definition, App Bridge session-token exchange, a shop-scoped read rule and a Polaris product list.
+
 ## 0.20.0 (2026-12-17)
 
 Ships with schema engine v0.15.0, server v2.25.0 and Postgres 18-20.2.0.

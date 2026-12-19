@@ -84,14 +84,18 @@ export async function pushIntegrationSecrets(
   target: DeployTarget,
   environment: SecretEnvironment,
   targetNames: readonly string[] = [],
+  webhookNames: readonly string[] = [],
 ): Promise<boolean> {
-  if (Object.keys(integrations).length === 0 && targetNames.length === 0) return false
-  const names = [...new Set([...integrationSecretNames(integrations), ...targetNames])].sort()
+  if (Object.keys(integrations).length === 0 && targetNames.length === 0 && webhookNames.length === 0) return false
+  const names = [...new Set([...integrationSecretNames(integrations), ...targetNames, ...webhookNames])].sort()
   if (target.mode === "cloud") return sendToCloud(names, target, environment)
   if (target.mode === "local" || target.mode === "direct") {
     for (const warning of unsetSecretWarnings(integrations, environment)) warn(warning)
     for (const name of targetNames.filter((item) => !Object.hasOwn(setSecretValues([item], environment), item))) {
       warn(`${name} is not set; the site rebuild target will not be reached`)
+    }
+    for (const name of webhookNames.filter((item) => !Object.hasOwn(setSecretValues([item], environment), item))) {
+      warn(`${name} is not set; a webhook will not be reached`)
     }
   }
   return false
