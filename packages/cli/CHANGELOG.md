@@ -3,6 +3,20 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.22.0 (2026-12-19)
+
+Ships with schema engine v0.15.0, server v2.27.0 and Postgres 18-20.3.0.
+
+### Features
+
+* **rowcache:** a model with `cache: { rows: true }` is registered for the row cache whenever its schema goes live, not on its first PATCH. `supatype push` and a Docker `dev` save report what was registered. Any write, including psql, triggers, functions and `TRUNCATE`, now invalidates cached REST answers for the tables it touched.
+* **server:** add `@supatype/server`, a server-side client with `transaction()` and `asUser()`. It is published with every release. Inserts and updates on a model that keeps drafts go through its drafts.
+* **realtime, storage:** keep verifying tokens signed with the previous JWT secret for a bounded window after a rotation.
+
+### Bug Fixes
+
+* **server:** GraphQL introspection, max depth and max rows are enforced at the gateway.
+
 ## 0.21.0 (2026-12-19)
 
 Ships with schema engine v0.15.0, server v2.26.0 and Postgres 18-20.2.0.
