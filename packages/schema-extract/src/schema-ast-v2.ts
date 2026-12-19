@@ -238,6 +238,16 @@ export interface ModelSiteAst {
   visibleAt?: string
 }
 
+/** One schema-declared outbound webhook as it reaches the AST. See `ModelMeta.webhooks`. */
+export interface ModelWebhookAst {
+  on: Array<"create" | "update" | "delete">
+  url: string
+  secret: string
+}
+
+/** The `webhooks` declaration on a model, keyed by project-unique webhook name. */
+export type ModelWebhooksAst = Record<string, ModelWebhookAst>
+
 /**
  * The `mcp` declaration as it reaches the AST: what the app MCP exposes of the model. See
  * `ModelMeta.mcp` in `@supatype/types`. Like `cache`, it travels to the server on the route
@@ -305,6 +315,8 @@ export interface ModelAstV2 {
       erasure?: ModelErasureAst
       /** The `site` declaration. Travels as the manifest's `site_rebuild` map. */
       site?: ModelSiteAst
+      /** The `webhooks` declaration. Travels as the manifest's `webhooks` map. */
+      webhooks?: ModelWebhooksAst
       /** The `HasMany` relations written together with the model, keyed by the relation field. */
       children?: Record<string, ModelMcpChildAst>
     }
@@ -625,6 +637,7 @@ export function emitModel(
   erasure?: ModelErasureAst | undefined,
   children?: Record<string, ModelMcpChildAst> | undefined,
   site?: ModelSiteAst | undefined,
+  webhooks?: ModelWebhooksAst | undefined,
 ): ModelAstV2 {
   return {
     name,
@@ -663,6 +676,8 @@ export function emitModel(
         ...(erasure !== undefined && { erasure }),
         // The site rebuild declaration travels the same way: the manifest's `site_rebuild`.
         ...(site !== undefined && { site }),
+        // Outbound webhook declarations travel the same way: the manifest's `webhooks`.
+        ...(webhooks !== undefined && { webhooks }),
         // Children sit beside `mcp` and travel the same way: the manifest's `models` map, and the
         // `mcp_app` map for a model whose `mcp.children` is true. The engine drops the key.
         ...(children !== undefined && Object.keys(children).length > 0 && { children }),

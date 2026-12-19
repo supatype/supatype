@@ -12,6 +12,12 @@ import { assertChildrenAreServable, resolveModelChildren } from "./model-mcp-chi
 import { assertSourceShape } from "./model-source.js"
 import { assertErasureIsServable, ERASURE_KEYS, type ParsedModelErasure } from "./model-erasure.js"
 import { assertSiteIsServable, SITE_KEYS, type ParsedModelSite } from "./model-site.js"
+import {
+  assertWebhookNamesAreUnique,
+  assertWebhooksAreServable,
+  type ParsedModelWebhooks,
+  type ParsedModelWebhook,
+} from "./model-webhooks.js"
 import { assertVersionIncludesAreServable } from "./model-versions-include.js"
 import { assertWriteRulesAreServable } from "./write-rules.js"
 import {
@@ -48,6 +54,7 @@ import {
   type IdentityAst,
   type ModelErasureAst,
   type ModelSiteAst,
+  type ModelWebhooksAst,
   type ModelMcpAst,
   type ModelMcpChildAst,
   type ParsedField,
@@ -218,6 +225,7 @@ export function extractSchemaAstFromSources(
         erasure,
         children,
         site,
+        webhooks,
       } =
         parseModelMeta(
         metaArg,
@@ -247,6 +255,7 @@ export function extractSchemaAstFromSources(
           erasure,
           children,
           site,
+          webhooks,
         ),
       )
     }
@@ -258,6 +267,7 @@ export function extractSchemaAstFromSources(
   const channels = extractChannels(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
   assertToolPrefixesAreUnique({ models })
+  assertWebhookNamesAreUnique({ models })
   assertWriteRulesAreServable({ models })
   assertChildrenAreServable({ models })
   assertVersionIncludesAreServable({ models })
@@ -2420,6 +2430,7 @@ function parseModelMeta(
   erasure: ModelErasureAst | undefined
   children: Record<string, ModelMcpChildAst> | undefined
   site: ModelSiteAst | undefined
+  webhooks: ModelWebhooksAst | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
   const singleton = literal.singleton === true
@@ -2481,6 +2492,7 @@ function parseModelMeta(
     erasure: assertErasureIsServable(parseModelErasure(metaArg), { name: modelName, fields, options }),
     children: resolved.children,
     site: assertSiteIsServable(parseModelSite(metaArg), { name: modelName, fields, options }),
+    webhooks: assertWebhooksAreServable(parseModelWebhooks(metaArg), modelName),
   }
 }
 
@@ -4710,6 +4722,68 @@ function parseModelSite(metaArg: ts.TypeNode | undefined): ParsedModelSite | und
     }
     if (member.type === undefined) parsed.unreadable = [...(parsed.unreadable ?? []), key]
     else readSiteMember(parsed, key, member.type)
+  }
+  return parsed
+}
+
+// ─── webhooks declaration (schema-driven outbound webhooks) ──────────────────────────────────────
+
+function parseWebhookEntry(node: ts.TypeNode): ParsedModelWebhook {
+  if (!ts.isTypeLiteralNode(node)) return { unreadable: ["on"] }
+  const entry: ParsedModelWebhook = {}
+  for (const member of node.members) {
+    if (!ts.isPropertySignature(member) || !member.name) {
+      entry.unreadable = [...(entry.unreadable ?? []), "(member)"]
+      continue
+    }
+    const key = getPropertyName(member.name)
+    if (key === null) {
+      entry.unreadable = [...(entry.unreadable ?? []), member.name.getText()]
+      continue
+    }
+    if (key !== "on" && key !== "url" && key !== "secret") {
+      entry.unknown = [...(entry.unknown ?? []), key]
+      continue
+    }
+    if (!member.type) {
+      entry.unreadable = [...(entry.unreadable ?? []), key]
+      continue
+    }
+    if (key === "on") {
+      const events = stringTuple(member.type)
+      if (events === null) entry.unreadable = [...(entry.unreadable ?? []), key]
+      else entry.on = events
+    } else {
+      const text = literalStringType(member.type)
+      if (text === null) entry.unreadable = [...(entry.unreadable ?? []), key]
+      else entry[key] = text
+    }
+  }
+  return entry
+}
+
+/**
+ * Parse `webhooks: { name: { on, url, secret } }` off a model's meta argument as written. Undefined
+ * when the model wrote no block. A block or entry that cannot be read is recorded so
+ * `assertWebhooksAreServable` refuses it by name.
+ */
+function parseModelWebhooks(metaArg: ts.TypeNode | undefined): ParsedModelWebhooks | undefined {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return undefined
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "webhooks")
+  if (!prop || !ts.isPropertySignature(prop)) return undefined
+  if (!prop.type || !ts.isTypeLiteralNode(prop.type)) return { unreadable: ["webhooks"] }
+  const parsed: ParsedModelWebhooks = { entries: {} }
+  for (const member of prop.type.members) {
+    if (!ts.isPropertySignature(member) || !member.name || !member.type) {
+      parsed.unreadable = [...(parsed.unreadable ?? []), "(member)"]
+      continue
+    }
+    const name = getPropertyName(member.name)
+    if (name === null) {
+      parsed.unreadable = [...(parsed.unreadable ?? []), member.name.getText()]
+      continue
+    }
+    parsed.entries![name] = parseWebhookEntry(member.type)
   }
   return parsed
 }

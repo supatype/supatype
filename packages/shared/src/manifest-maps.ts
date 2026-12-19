@@ -305,6 +305,30 @@ export type SiteRebuildTargetMap = ManifestSiteRebuildTarget | Record<string, ne
 
 const isSecretName = isShape({ env: isString })
 
+/** One schema-declared outbound webhook, as the manifest's `webhooks` key carries it. */
+export interface ManifestWebhookEntry {
+  model: string
+  events: ("create" | "update" | "delete")[]
+  url: string | ManifestSecretName
+  secret: ManifestSecretName
+}
+
+/** Table, then webhook name, to its declaration. Empty removes the key. */
+export type WebhookMap = Record<string, Record<string, ManifestWebhookEntry>>
+
+const isDeclaredWebhookUrl = (value: unknown): value is string | ManifestSecretName => isString(value) || isSecretName(value)
+const isWebhookEventList = (value: unknown): value is ("create" | "update" | "delete")[] =>
+  isArrayOf(isOneOf(["create", "update", "delete"] as const))(value) && value.length > 0
+const isWebhookEntry = isShape({
+  model: isString,
+  events: isWebhookEventList,
+  url: isDeclaredWebhookUrl,
+  secret: isSecretName,
+})
+
+/** The `webhooks` map: each table to webhook name to its model, events, url and secret name. */
+export const isWebhookMap = isRecordOf(isRecordOf(isWebhookEntry))
+
 /** The `site_rebuild` map: each entry names its model, its sites and, when set, its visibility column. */
 export const isSiteRebuildMap = isRecordOf(
   isShape({
@@ -348,6 +372,8 @@ export interface ManifestMaps {
   site_rebuild: SiteRebuildMap
   /** Where a rebuild goes, from the config's `build.rebuild.target`. Empty when the config has none. */
   site_rebuild_target: SiteRebuildTargetMap
+  /** Schema-declared outbound webhooks, by table then webhook name. Empty when none are declared. */
+  webhooks?: WebhookMap
 }
 
 const isHookEntry = isShape({
@@ -566,6 +592,12 @@ export const DEPLOY_MAPS = [
     guard: isSiteRebuildTargetMap,
     expects: "empty (no target), a github target (repo, token), a webhook target (url, secret), or a supatype target; secrets as { env } names",
   },
+  {
+    key: "webhooks",
+    bodyKey: "webhooks",
+    guard: isWebhookMap,
+    expects: "table to webhook name to its model, events, url (string or { env }) and secret ({ env })",
+  },
 ] as const satisfies readonly { key: keyof ManifestMaps; bodyKey: string; guard: Guard<unknown>; expects: string }[]
 
 /** The key a deploy body sends a map under. */
@@ -586,6 +618,7 @@ const MAP_BODY_SHAPE: Record<DeployMapBodyKey, Optional<unknown>> = {
   erasure: optional(isUnknown),
   site_rebuild: optional(isUnknown),
   site_rebuild_target: optional(isUnknown),
+  webhooks: optional(isUnknown),
 }
 
 const HOOK_DEPLOY_BODY = {

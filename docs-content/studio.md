@@ -35,9 +35,11 @@ Signing in is not enough on its own. Every person also needs a [Studio role](/do
 
 <h2 id="layout">Finding your way</h2>
 
-The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site, Realtime and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.
+The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site, Hooks, Realtime, Webhooks and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.
 
-The Scheduled Jobs page lists each timed job declared under `schedules` in `supatype.config.ts`: the edge function it calls, its schedule in plain words, when it runs next, and how it last went since the server started (ok, rejected, unavailable, error or skipped, with the time and how long it took). **Run now** makes one call the way the timer does and shows the answer. The last result is held in memory, so it starts empty when the server restarts, and there is no stored history yet. When the server runs more than one copy, the timer's results are held by the copy that keeps the clock, and the page says so when it is talking to another.
+The Scheduled Jobs page lists each timed job declared under `schedules` in `supatype.config.ts`: the edge function it calls, its schedule in plain words, when it runs next, and how it last went (ok, rejected, unavailable, error or skipped, with the time and how long it took). **Run now** makes one call the way the timer does and shows the answer. **History** opens the job's stored runs, newest first, with start and finish times, duration, status, trigger and error. Runs are kept in the project database for the plan's retention window (Free 1 day, Pro 7 days, Growth 30 days, Team 90 days, Enterprise 365 days; 30 days by default on a self-hosted stack).
+
+The Webhooks page lists the outbound webhooks declared under a model's `webhooks` block in the schema: each one's name, model, table, events and target. **Deliveries** opens one webhook's stored delivery history, newest first, with the event, status, attempt count and each attempt's outcome, and **Resend** starts a fresh delivery cycle for a delivery with the same delivery ID.
 
 Some entries depend on who you are or where Studio runs. Authentication is hidden from editors and viewers. Realtime is hidden when the server does not offer the Realtime inspector. Static site appears only when the host (Supatype Cloud or a self-host deployment that provides it) describes a site, and its Deployments page needs a host that can list deployments.
 
