@@ -13,7 +13,18 @@
 export { FilterBuilder, type FilterOperator, type RowFilter } from "./filters.js"
 export { conflictColumns, readRows, refusal } from "./query.js"
 export { stringifyWithBigInts } from "./exact-values.js"
-export { registeredDraftModel } from "./draft-models-registry.js"
+export { registeredDraftModel, type DraftModel } from "./draft-models-registry.js"
 export { registeredHookedTable, type HookedTable, type HookEvent } from "./hooked-tables-registry.js"
 export { isJsonObject } from "./json.js"
 export { base64urlBytes, decodeJwtPayload } from "./jwt.js"
+export {
+  createCall,
+  createdKeys,
+  inCreatedOrder,
+  keysOfRows,
+  readBackColumns,
+  recordKeysFilter,
+  wireKey,
+  type RecordKey,
+} from "./draft-create.js"
+export { DRAFT_SCHEMA, PUBLISHING_SCHEMA } from "./types.js"

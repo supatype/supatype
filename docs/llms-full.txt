@@ -4363,7 +4363,7 @@ It needs a TCP connection to Postgres, so it runs in Node and in Deno (functions
 | If you are | Use |
 | --- | --- |
 | In a browser, a mobile app or an edge runtime without TCP | `@supatype/client` |
-| On a server and want the same call to go through the API, with hooks, validators and drafts | `@supatype/client` |
+| On a server and want the same call to go through the API, with hooks and validators | `@supatype/client` |
 | On a server and need several writes to commit or fail together | `@supatype/server` |
 | In a function or hook with a database connection | `@supatype/server` |
 
@@ -4385,7 +4385,7 @@ export const db = createDatabaseClient<AugmentedDatabase>({
 })
 ```
 
-Import the generated client file once, as the second import does. It registers the models that keep drafts and the models that run hooks or field validators, and the server client refuses writes to them (see [What is refused](https://www.supatype.com/docs/server-client.html#refused)). A project that never generated that file is not protected.
+Import the generated client file once, as the second import does. It registers the models that keep drafts, whose writes are saved as drafts (see [Models that keep drafts](https://www.supatype.com/docs/server-client.html#drafts)). It also registers the models that run hooks or field validators, whose writes are refused (see [What is refused](https://www.supatype.com/docs/server-client.html#refused)). A project that never generated that file is not protected.
 
 `connectionString` is a Postgres URL. `url` and `anonKey` are your project's API address and anon key. They are only used by `asUser`, to check a token, so leave them out if you never call it. To use a pool you made yourself, pass `pool` instead of `connectionString`. `end()` closes a pool the client made and leaves yours alone.
 
@@ -4527,8 +4527,19 @@ Without it, `asUser` fails when the transaction starts. The grant lets that logi
 ### What matches the API
 
 - Values come back as the API returns them: `bigint` and `numeric` columns, timestamps and arrays. Postgres builds the JSON here as it does behind the API.
-- Errors carry the same `code` and `status` as the API's. A unique violation is `23505` with status `409`, and a row rule refusal is `42501` with `401` for an anonymous caller and `403` for a signed-in one.
+- Errors carry the same `code` and `status` as the API's. A unique violation is `23505` with status `409`, and a row rule refusal is `42501` with `403`. The API answers an anonymous caller `401`, but the server client never runs as one.
 - A query never throws for a refusal. It returns `{ data: null, error }`, so code that moves between the two clients reads the same fields.
+
+### Models that keep drafts
+
+On a model with `versions: { drafts: true }`, writes go through the same functions the API client uses, inside your transaction:
+
+- `insert()` creates each record through `supatype.create_record`, as its first draft, version 1. Several rows go through `create_records`, all or none.
+- `update()` saves a new draft of each row it matches through `supatype.save_drafts`. The live row changes only when the draft is published.
+- `select()` after either returns the new drafts, in the order the rows were sent.
+- `delete()` removes the record as it does on any model.
+
+As the user, only rows the user can read are matched, so `update()` saves no draft of another user's record. A failed write later in the transaction rolls the drafts back with everything else.
 
 ### What is refused
 
@@ -4537,7 +4548,7 @@ A direct write skips everything the API does around a write. The server client r
 | Refusal | When |
 | --- | --- |
 | `hooks_not_run` | A write to a table whose model declares hooks or field validators. The message names them. Write it with `@supatype/client`, which runs them. |
-| `drafts_not_supported` | An insert or update on a model that keeps drafts. The API client routes these through the publishing functions. |
+| `drafts_not_supported` | An `upsert()` on a model that keeps drafts. It cannot say whether it creates a record or drafts one, so use `insert()` or `update()`. |
 
 Spread embeds and aggregates are refused for now. The refusals rely on the generated client file being imported, as in [Set up](https://www.supatype.com/docs/server-client.html#setup).
 

@@ -133,7 +133,7 @@
 <div class="tbl"><table><thead><tr><th scope="col">If you are</th><th scope="col">Use</th></tr></thead>
 <tbody>
 <tr><td>In a browser, a mobile app or an edge runtime without TCP</td><td><code>@supatype/client</code></td></tr>
-<tr><td>On a server and want the same call to go through the API, with hooks, validators and drafts</td><td><code>@supatype/client</code></td></tr>
+<tr><td>On a server and want the same call to go through the API, with hooks and validators</td><td><code>@supatype/client</code></td></tr>
 <tr><td>On a server and need several writes to commit or fail together</td><td><code>@supatype/server</code></td></tr>
 <tr><td>In a function or hook with a database connection</td><td><code>@supatype/server</code></td></tr>
 </tbody></table></div>
@@ -150,7 +150,7 @@
   url: process.env.SUPATYPE_URL,
   anonKey: process.env.SUPATYPE_ANON_KEY,
 })</pre></div>
-<p>Import the generated client file once, as the second import does. It registers the models that keep drafts and the models that run hooks or field validators, and the server client refuses writes to them (see <a href="#refused">What is refused</a>). A project that never generated that file is not protected.</p>
+<p>Import the generated client file once, as the second import does. It registers the models that keep drafts, whose writes are saved as drafts (see <a href="#drafts">Models that keep drafts</a>). It also registers the models that run hooks or field validators, whose writes are refused (see <a href="#refused">What is refused</a>). A project that never generated that file is not protected.</p>
 <p><code>connectionString</code> is a Postgres URL. <code>url</code> and <code>anonKey</code> are your project's API address and anon key. They are only used by <code>asUser</code>, to check a token, so leave them out if you never call it. To use a pool you made yourself, pass <code>pool</code> instead of <code>connectionString</code>. <code>end()</code> closes a pool the client made and leaves yours alone.</p>
 <div class="tbl"><table><thead><tr><th scope="col">Option</th><th scope="col">What it does</th></tr></thead>
 <tbody>
@@ -254,16 +254,26 @@
 <h2 id="matches">What matches the API</h2>
 <ul>
 <li>Values come back as the API returns them: <code>bigint</code> and <code>numeric</code> columns, timestamps and arrays. Postgres builds the JSON here as it does behind the API.</li>
-<li>Errors carry the same <code>code</code> and <code>status</code> as the API's. A unique violation is <code>23505</code> with status <code>409</code>, and a row rule refusal is <code>42501</code> with <code>401</code> for an anonymous caller and <code>403</code> for a signed-in one.</li>
+<li>Errors carry the same <code>code</code> and <code>status</code> as the API's. A unique violation is <code>23505</code> with status <code>409</code>, and a row rule refusal is <code>42501</code> with <code>403</code>. The API answers an anonymous caller <code>401</code>, but the server client never runs as one.</li>
 <li>A query never throws for a refusal. It returns <code>{ data: null, error }</code>, so code that moves between the two clients reads the same fields.</li>
 </ul>
+
+<h2 id="drafts">Models that keep drafts</h2>
+<p>On a model with <code>versions: { drafts: true }</code>, writes go through the same functions the API client uses, inside your transaction:</p>
+<ul>
+<li><code>insert()</code> creates each record through <code>supatype.create_record</code>, as its first draft, version 1. Several rows go through <code>create_records</code>, all or none.</li>
+<li><code>update()</code> saves a new draft of each row it matches through <code>supatype.save_drafts</code>. The live row changes only when the draft is published.</li>
+<li><code>select()</code> after either returns the new drafts, in the order the rows were sent.</li>
+<li><code>delete()</code> removes the record as it does on any model.</li>
+</ul>
+<p>As the user, only rows the user can read are matched, so <code>update()</code> saves no draft of another user's record. A failed write later in the transaction rolls the drafts back with everything else.</p>
 
 <h2 id="refused">What is refused</h2>
 <p>A direct write skips everything the API does around a write. The server client refuses a write that would lose something, and says why in <code>error.code</code>.</p>
 <div class="tbl"><table><thead><tr><th scope="col">Refusal</th><th scope="col">When</th></tr></thead>
 <tbody>
 <tr><td><code>hooks_not_run</code></td><td>A write to a table whose model declares hooks or field validators. The message names them. Write it with <code>@supatype/client</code>, which runs them.</td></tr>
-<tr><td><code>drafts_not_supported</code></td><td>An insert or update on a model that keeps drafts. The API client routes these through the publishing functions.</td></tr>
+<tr><td><code>drafts_not_supported</code></td><td>An <code>upsert()</code> on a model that keeps drafts. It cannot say whether it creates a record or drafts one, so use <code>insert()</code> or <code>update()</code>.</td></tr>
 </tbody></table></div>
 <p>Spread embeds and aggregates are refused for now. The refusals rely on the generated client file being imported, as in <a href="#setup">Set up</a>.</p>
 
@@ -288,6 +298,7 @@
     <a href="#transactions">Transactions</a>
     <a href="#as-user">Query as a signed-in user</a>
     <a href="#matches">What matches the API</a>
+    <a href="#drafts">Models that keep drafts</a>
     <a href="#refused">What is refused</a>
     <a href="#rpc">Atomic writes without the server client</a>
   </nav>

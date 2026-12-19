@@ -71,6 +71,8 @@ export default [
       "**/supatype/generated/**",
       // A project the app MCP agent test pushes to a stack: its files import what push generates.
       "tests/e2e/app-mcp-agent/**",
+      // The drafts project the server client's tests push: its schema imports what push resolves.
+      "packages/server/tests/drafts-project/**",
     ],
   },
   {

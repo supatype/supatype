@@ -1,7 +1,7 @@
 /** The parts that need no database: parsing, refusals, and checking a token against published keys. */
 import { forgetRegisteredDraftModels, forgetRegisteredHookedTables, registerDraftModels, registerHookedTables } from "@supatype/client"
 import { afterEach, describe, expect, it } from "vitest"
-import { writeRefusal } from "../src/builders.js"
+import { writeRefusal, type WriteRequest } from "../src/builders.js"
 import { parseLogic } from "../src/filter-sql.js"
 import { resolveEmbed, type SchemaFacts } from "../src/relations.js"
 import { parseSelect } from "../src/select-parse.js"
@@ -78,6 +78,9 @@ describe("resolveEmbed", () => {
 })
 
 describe("writeRefusal", () => {
+  const INSERT: WriteRequest = { kind: "insert", rows: [{}], onConflict: null }
+  const DELETE: WriteRequest = { kind: "delete" }
+
   afterEach(() => {
     forgetRegisteredHookedTables()
     forgetRegisteredDraftModels()
@@ -85,20 +88,22 @@ describe("writeRefusal", () => {
 
   it("refuses a write whose hooks a direct write would skip, naming them", () => {
     registerHookedTables({ version: 1, tables: { orders: { events: ["beforeChange", "afterDelete"], validators: true } } })
-    expect(writeRefusal("orders", "insert")?.message).toMatch(/orders runs beforeChange, field validators/)
-    expect(writeRefusal("orders", "delete")?.message).toMatch(/orders runs afterDelete/)
-    expect(writeRefusal("orders", "insert")?.code).toBe("hooks_not_run")
-    expect(writeRefusal("lines", "insert")).toBeNull()
+    expect(writeRefusal("orders", INSERT)?.message).toMatch(/orders runs beforeChange, field validators/)
+    expect(writeRefusal("orders", DELETE)?.message).toMatch(/orders runs afterDelete/)
+    expect(writeRefusal("orders", INSERT)?.code).toBe("hooks_not_run")
+    expect(writeRefusal("lines", INSERT)).toBeNull()
   })
 
   it("lets a delete through when only change hooks are declared", () => {
     registerHookedTables({ version: 1, tables: { orders: { events: ["afterChange"], validators: false } } })
-    expect(writeRefusal("orders", "delete")).toBeNull()
+    expect(writeRefusal("orders", DELETE)).toBeNull()
   })
 
-  it("refuses an insert or update on a model that keeps drafts", () => {
+  it("refuses only an upsert on a model that keeps drafts: an insert or update goes through its drafts", () => {
     registerDraftModels({ version: 1, tables: { pages: { primaryKey: "id" } } })
-    expect(writeRefusal("pages", "update")?.code).toBe("drafts_not_supported")
+    expect(writeRefusal("pages", { kind: "insert", rows: [{}], onConflict: [] })?.code).toBe("drafts_not_supported")
+    expect(writeRefusal("pages", INSERT)).toBeNull()
+    expect(writeRefusal("pages", { kind: "update", values: { title: "x" } })).toBeNull()
   })
 })
 

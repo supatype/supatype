@@ -21,8 +21,8 @@
  */
 import pg from "pg"
 import type { AnyDatabase, AugmentedDatabase, QueryResult, SupatypeError } from "@supatype/client"
-import { isJsonObject } from "@supatype/client/internal"
 import { ServerTable } from "./builders.js"
+import { isCallerRow } from "./send.js"
 import { TransactionRollbackError } from "./errors.js"
 import { readSchemaFacts, SCHEMA_FACTS_SQL, type SchemaFacts } from "./relations.js"
 import { runTransaction, type Connection, type Executor, type Identity, type IsolationLevel, type Pooled, type RunOptions, type Session } from "./session.js"
@@ -99,10 +99,6 @@ export interface DatabaseClient<TDatabase extends AnyDatabase> {
   reloadSchema(): void
   /** Close the pool this client made. */
   end(): Promise<void>
-}
-
-function isCallerRow<TRow>(value: unknown): value is TRow {
-  return isJsonObject(value)
 }
 
 /** `rollback()` throws this, and the transaction turns it into a {@link TransactionRollbackError}. */
