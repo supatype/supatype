@@ -77,6 +77,7 @@ import { CREATE_FIRST_ADMIN_HINT, ensureFirstAdminUser } from "./admin.js"
 import { withAdminRoles } from "../studio-admin-roles.js"
 import { fetchAdminDocument, type EngineAdminDocument } from "../admin-document.js"
 import { cacheKeyspaceNotes, cacheSeedingNotes, cloudCacheNotes } from "../api-config-cache.js"
+import { rowCacheReconcileNotes } from "../rowcache-reconcile.js"
 import { waitForRestReady } from "../rest-ready.js"
 import type { SupatypeProjectConfig } from "../project-config.js"
 import {
@@ -1056,6 +1057,8 @@ function emptyDeploy(body: HookDeployBody): boolean {
 async function reportCacheSeeding(cwd: string, ast: unknown): Promise<void> {
   for (const note of await cacheSeedingNotes(cwd, ast)) info(note)
   for (const note of await cacheKeyspaceNotes(cwd, ast)) warn(note)
+  // Last: it is the server answering for a schema that is applied and a manifest that is written.
+  for (const note of await rowCacheReconcileNotes(cwd, ast)) info(note)
 }
 
 /** The generated adapter, flattened to the name handlers were rewritten to import. */
