@@ -17,7 +17,7 @@ function isTypesSpecifier(specifier: string): boolean {
 }
 
 /** Every module specifier a file names, with the node to report it at; a non-literal one has `text` undefined. */
-interface ModuleReference {
+export interface ModuleReference {
   text: string | undefined
   node: ts.Node
 }
@@ -46,7 +46,8 @@ function isModuleLoad(call: ts.CallExpression): boolean {
   return ts.isIdentifier(call.expression) && call.expression.text === "require"
 }
 
-function collectReferences(sourceFile: ts.SourceFile): ModuleReference[] {
+/** Every module a file names, the way a loader would reach it: imports, re-exports, `import()` and `require()`. */
+export function moduleReferences(sourceFile: ts.SourceFile): ModuleReference[] {
   const found: ModuleReference[] = []
   const visit = (node: ts.Node): void => {
     const reference = referenceOf(node)
@@ -77,7 +78,7 @@ function directiveDiagnostics(sourceFile: ts.SourceFile, file: string): Diagnost
  */
 export function importDiagnostics(sourceFile: ts.SourceFile, file: string, reader: SourceReader): Diagnostic[] {
   const out = directiveDiagnostics(sourceFile, file)
-  for (const reference of collectReferences(sourceFile)) {
+  for (const reference of moduleReferences(sourceFile)) {
     const problem = refusedReference(reference.text, sourceFile.fileName, reader)
     if (problem !== undefined) out.push(diagnosticAt(sourceFile, reference.node, file, problem))
   }

@@ -36,6 +36,7 @@
   "dependencies": {
     "@supatype/shared": "workspace:*",
     "@supatype/types": "workspace:*",
+    "tsx": "^4.19.2",
     "typescript": "^5"
   },
   "devDependencies": {
