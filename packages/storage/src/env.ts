@@ -83,6 +83,12 @@ export const config = {
   jwtSecret: env("JWT_SECRET"),
 
   /**
+   * The secret JWT_SECRET replaced, "<unix expiry>:<secret>" (jwt-secrets.ts): a token signed with it
+   * verifies until the expiry. Never signs. Empty outside a rotation window.
+   */
+  jwtSecretPrevious: env("JWT_SECRET_PREVIOUS", ""),
+
+  /**
    * How the service reaches S3: one S3 bucket holding every Supatype bucket as a key prefix when
    * S3_BUCKET is set, else an S3 bucket per Supatype bucket (s3-settings.ts says what each reads).
    */
@@ -105,6 +111,12 @@ export const config = {
 
   /** HMAC secret for pre-signed URL tokens. Falls back to the JWT secret, which is required. */
   signedUrlSecret: env("SIGNED_URL_SECRET", env("JWT_SECRET")),
+
+  /**
+   * The previous secret a signed URL still verifies under: only while the URL secret is the JWT secret.
+   * An explicit SIGNED_URL_SECRET does not rotate with it.
+   */
+  signedUrlSecretPrevious: process.env["SIGNED_URL_SECRET"] ? "" : env("JWT_SECRET_PREVIOUS", ""),
 
   /** Default pre-signed URL expiry in seconds. */
   defaultSignedUrlExpiry: parseInt(env("DEFAULT_SIGNED_URL_EXPIRY", "3600"), 10),

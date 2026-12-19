@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import type { ChannelManager } from "../channels.js"
+import type { SecretInput } from "../jwt-secrets.js"
 import { AdminError, sendData, sendError } from "./http.js"
 import { requireServiceRole } from "./auth.js"
 import { BroadcastLimiter, handleBroadcast, type BroadcastInput } from "./broadcast.js"
@@ -32,7 +33,7 @@ export interface AdminDeps {
   /** The single-tenant connection limit, or null. */
   connectionLimit(projectRef: string | null): number | null
   /** The secret tokens for `projectRef` are signed with, or null for an unknown project. */
-  secretFor(projectRef: string | null): string | null
+  secretFor(projectRef: string | null): SecretInput | null
   multiTenant: boolean
   /** Fan a test broadcast out to the channel, returning how many sockets it reached. */
   broadcast(input: BroadcastInput, projectRef: string | null): number
@@ -43,7 +44,7 @@ interface Routed {
   res: ServerResponse
   url: URL
   projectRef: string | null
-  secret: string
+  secret: SecretInput
 }
 
 export class AdminServer {
@@ -98,7 +99,7 @@ export class AdminServer {
   }
 
   /** Multi-tenant: `?project=` names the project, and its secret verifies the caller. */
-  private resolveProject(url: URL): { projectRef: string | null; secret: string } {
+  private resolveProject(url: URL): { projectRef: string | null; secret: SecretInput } {
     const projectRef = this.deps.multiTenant ? url.searchParams.get("project") : null
     if (this.deps.multiTenant && !projectRef) {
       throw new AdminError(400, "validation_error", "project is required on a multi-tenant instance")
