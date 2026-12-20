@@ -96,6 +96,24 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
       },
     ],
   },
+  topics: {
+    title: "Topics",
+    groups: [
+      {
+        items: [
+          { label: "Overview", href: "/topics" },
+          { label: "Events",   href: "/topics/events" },
+          { label: "Groups",   href: "/topics/groups" },
+        ],
+      },
+      {
+        label: COMING_SOON,
+        items: [
+          { label: "Connect", href: "/topics/connect", unavailable: { note: "Kafka clients are coming soon" } },
+        ],
+      },
+    ],
+  },
   settings: {
     title: "Settings",
     groups: [
@@ -256,6 +274,7 @@ function getSectionId(path: string): string | null {
   if (path.startsWith("/edge-functions")) return "functions"
   if (path === "/static-site" || path.startsWith("/static-site/")) return "static-site"
   if (path === "/realtime" || path.startsWith("/realtime/")) return "realtime"
+  if (path === "/topics" || path.startsWith("/topics/")) return "topics"
   return null
 }
 

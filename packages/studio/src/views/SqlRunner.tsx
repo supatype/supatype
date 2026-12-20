@@ -17,6 +17,7 @@ import { RoleDenied } from "../components/RoleGate.js"
 import { useStudioCapability } from "../hooks/useStudioCapability.js"
 import { sqlEditorOffered } from "../lib/sql-editor-access.js"
 import { UuidCell } from "../components/UuidCell.js"
+import { TOPICS_SCHEMA } from "../lib/topics.js"
 
 // ─── Destructive SQL ──────────────────────────────────────────────────────────
 
@@ -403,16 +404,17 @@ function SqlEditorView(): React.ReactElement {
     ? history.filter((h) => h.query.toLowerCase().includes(historySearch.toLowerCase()))
     : history
 
-  // Load schema for autocomplete (public + auth schemas)
+  // Load schema for autocomplete (public, auth and topics schemas)
   useEffect(() => {
     void (async () => {
       try {
-        const [publicTables, authTables] = await Promise.all([
+        const [publicTables, authTables, topicTables] = await Promise.all([
           introspect("public"),
           introspect("auth").catch(() => []),
+          introspect(TOPICS_SCHEMA).catch(() => []),
         ])
         const map: Record<string, string[]> = {}
-        for (const t of [...publicTables, ...authTables]) {
+        for (const t of [...publicTables, ...authTables, ...topicTables]) {
           const cols = t.columns.map((c) => c.name)
           map[t.name] = cols
           map[`${t.schema}.${t.name}`] = cols
