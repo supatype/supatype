@@ -1,7 +1,9 @@
 import type { ComposeRenderMode } from "./compose-render-mode.js"
 import { readEnvSnapshot, upsertEnvFile } from "./env-file.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
-import { isJsonObject } from "@supatype/shared"
+import { validateAuthEmail } from "@supatype/schema-extract/auth-email-validate"
+
+export { validateAuthEmail }
 
 /**
  * Whether the auth server confirms a new email sign-up by itself, from `auth.email.enableConfirmations`.
@@ -41,23 +43,6 @@ export function configMailerAutoconfirm(config: SupatypeProjectConfig, mode: Com
 /** `"false"` when the config turns email sign-in off, `"true"` (the server's own default) otherwise. */
 export function configEmailEnabled(config: SupatypeProjectConfig): "true" | "false" {
   return config.auth?.email?.enabled === false ? "false" : "true"
-}
-
-/** `auth.email`, when present, is an object whose `enabled` and `enableConfirmations` are booleans. */
-export function validateAuthEmail(cfg: Record<string, unknown>, filename: string): void {
-  const auth = cfg["auth"]
-  if (!isJsonObject(auth)) return
-  const email = auth["email"]
-  if (email === undefined) return
-  if (!isJsonObject(email)) {
-    throw new Error(`${filename}: auth.email must be an object`)
-  }
-  for (const key of ["enabled", "enableConfirmations"]) {
-    const flag = email[key]
-    if (flag !== undefined && typeof flag !== "boolean") {
-      throw new Error(`${filename}: auth.email.${key} must be true or false`)
-    }
-  }
 }
 
 /**
