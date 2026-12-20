@@ -17,12 +17,16 @@ import { parseRenameJournal, withRenameJournal } from "./rename-journal.js"
 import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
 import { extractSchemaAstFromSources, loadSourceFilesFrom, type SourceReader } from "./type-extractor.js"
 import { importDiagnostics } from "./compile-imports.js"
+import { evaluateConfig, type CompileOptions } from "./compile-config.js"
 import {
+  cleanSentPath,
   isOutcome,
   parseCompileRequest,
   refusal,
   type CompileOutcome,
   type CompileRequest,
+  type ConfigOnlyOutcome,
+  type ConfigOnlyRequest,
   type SentFile,
 } from "./compile-request.js"
 
@@ -42,13 +46,6 @@ interface SentFiles {
   reader: SourceReader
   absolute(relativePath: string): string
   relativeTo(absolutePath: string): string
-}
-
-/** `path` as a clean relative `/` path inside the schema root, or undefined when it is not one. */
-function cleanSentPath(path: string): string | undefined {
-  if (path === "" || path.includes("\\") || path.includes("\0") || path.startsWith("/")) return undefined
-  const normal = posix.normalize(path)
-  return normal === ".." || normal.startsWith("../") || normal === "." ? undefined : normal
 }
 
 function sentFiles(files: SentFile[]): SentFiles {
@@ -123,10 +120,25 @@ function withRenames(ast: ExtractedSchemaAstV2, renames: unknown): ExtractedSche
   }
 }
 
+/** Reads only the config: the answer for a request that has no entry yet. */
+function configOnlyOutcome(request: ConfigOnlyRequest, options: CompileOptions): CompileOutcome | ConfigOnlyOutcome {
+  const bad = request.files.find((file) => cleanSentPath(file.path) === undefined)
+  if (bad !== undefined) return refusal("compile_failed", `"${bad.path}" is not a path inside the schema folder`)
+  return { ok: true, configOnly: true, ...evaluateConfig(request.config.path, request.files, options) }
+}
+
+/** What a request is answered with: a config-only request gets the config alone, any other the compile. */
+export function answerRequest(raw: unknown, options: CompileOptions = {}): CompileOutcome | ConfigOnlyOutcome {
+  const request = parseCompileRequest(raw)
+  if (!isOutcome(request) && "configOnly" in request) return configOnlyOutcome(request, options)
+  return compileSchema(raw)
+}
+
 /** Compile what an agent sent. Always answers; a crash is a bug, not a refusal. */
 export function compileSchema(raw: unknown): CompileOutcome {
   const request = parseCompileRequest(raw)
   if (isOutcome(request)) return request
+  if ("configOnly" in request) return refusal("compile_failed", "The compile request has no entry")
   const refused = requestRefusal(request)
   if (refused !== undefined) return refused
   const files = sentFiles(request.files)

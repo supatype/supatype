@@ -8,6 +8,17 @@
 # network and /tmp as the only place it writes. The entrypoint is the compile entry:
 #   --request-dir <dir>   read the gzipped request parts from <dir> (Cloud mounts it read-only)
 # with no argument it reads plain JSON from stdin. The answer is the last line of stdout.
+#
+# Config mode: a request that carries `config: { path }` and no `entry` has that sent supatype.config.ts
+# evaluated (src/compile-config.ts) and answers { ok, configOnly, config } (plain JSON) or { ok,
+# configOnly, config_error }. A request with an entry never evaluates a config (it is refused), so the
+# run that prints the AST runs none of the repo's code. When the evaluation ends, every process it
+# started is killed (this program is pid 1 in the Job, so everything else is the config's) before the
+# answer is printed. The evaluation runs the TypeScript loader the CLI uses (tsx, a dependency of the
+# package, so it is already in /app/node_modules) in a child with an empty environment and a time limit.
+# It can import only the files sent and @supatype/* packages; the image carries @supatype/types,
+# @supatype/shared and @supatype/schema-extract for that, and nothing else. supatype.local.config.* is
+# never read.
 
 FROM node:22-bookworm-slim AS build
 RUN corepack enable

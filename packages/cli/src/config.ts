@@ -10,6 +10,7 @@ import {
   validateProjectConfig,
   type SupatypeProjectConfig,
 } from "./project-config.js"
+import { normalizeProjectJson } from "@supatype/schema-extract/project-config-validate"
 import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { readRenameJournal, withRenameJournal } from "./rename-journal.js"
 import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
@@ -130,23 +131,6 @@ export const PROJECT_CONFIG_FILES: readonly string[] = [...MAIN_CONFIG_CANDIDATE
 /** True when `cwd` holds a project config, whether or not it then loads (a retired one included). */
 export function hasProjectConfig(cwd: string): boolean {
   return [...MAIN_CONFIG_CANDIDATES, LEGACY_TOML].some((candidate) => existsSync(resolve(cwd, candidate)))
-}
-
-/**
- * Normalize a config object parsed from JSON (e.g. shorthand `schema: "./x"`).
- */
-function normalizeProjectJson(raw: unknown): unknown {
-  if (!isJsonObject(raw)) return raw
-  const o = { ...raw }
-  const sch = o["schema"]
-  if (typeof sch === "string") {
-    o["schema"] = {
-      path: sch,
-      pg_schema: typeof o["pg_schema"] === "string" ? o["pg_schema"] : "public",
-    }
-    delete o["pg_schema"]
-  }
-  return o
 }
 
 /**
