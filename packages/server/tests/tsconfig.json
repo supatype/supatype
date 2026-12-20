@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "rootDir": ".."
+  },
+  "include": ["../../../ts-reset.d.ts", "./**/*.ts", "../src/**/*.ts"],
+  // A project the CLI pushes and generates types for: its schema and output are its own, not this build's.
+  "exclude": ["./drafts-project/**"]
+}

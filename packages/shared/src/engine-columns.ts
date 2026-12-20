@@ -14,6 +14,8 @@
  * column is `NOT NULL DEFAULT`, nullable where it has no default.
  */
 
+import { isJsonObject } from "./json.js"
+
 type FieldMeta = Record<string, unknown>
 
 /** `TIMESTAMPTZ NOT NULL DEFAULT NOW()`: always on a row, never needed on insert. */
@@ -44,10 +46,27 @@ const COMPOSITE_COLUMNS: Record<string, Array<[string, FieldMeta]>> = {
   softDelete: [["deleted_at", NULLABLE_TIMESTAMP]],
 }
 
+/**
+ * `tenanted`'s column, `TEXT NOT NULL DEFAULT` the caller's tenant claim: on every row, and filled
+ * by the database when an insert leaves it out.
+ */
+const TENANT: FieldMeta = { kind: "text", required: true, serverGenerated: true }
+
+/** The column a tenanted model's options name, or undefined for a model that is not tenanted. */
+function tenantColumn(options: FieldMeta | undefined): string | undefined {
+  const tenanted = options?.["tenanted"]
+  if (!isJsonObject(tenanted)) return undefined
+  const column = tenanted["column"]
+  return typeof column === "string" ? column : undefined
+}
+
 /** The columns a model's options add after its fields, skipping any a field already provides. */
 function optionColumns(fields: Record<string, FieldMeta>, options: FieldMeta | undefined): Array<[string, FieldMeta]> {
   const has = (...names: string[]): boolean => names.some((name) => fields[name] !== undefined)
   const added: Array<[string, FieldMeta]> = []
+  const tenant = tenantColumn(options)
+  // The engine adds it as the model's last field, so before the columns the other options add.
+  if (tenant !== undefined && !has(tenant)) added.push([tenant, TENANT])
   if (options?.["timestamps"] === true && !has("timestamps")) {
     if (!has("created_at", "createdAt")) added.push(["created_at", FILLED_TIMESTAMP])
     if (!has("updated_at", "updatedAt")) added.push(["updated_at", FILLED_TIMESTAMP])

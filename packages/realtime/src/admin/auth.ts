@@ -1,5 +1,6 @@
 import type { IncomingMessage } from "node:http"
 import { verifyToken, type JwtClaims } from "../auth.js"
+import type { SecretInput } from "../jwt-secrets.js"
 import { AdminError } from "./http.js"
 
 /**
@@ -24,7 +25,7 @@ export function bearer(value: string | string[] | undefined): string | null {
 }
 
 /** Refuse the request unless it carries a service-role token signed with `secret`. */
-export function requireServiceRole(req: IncomingMessage, secret: string): void {
+export function requireServiceRole(req: IncomingMessage, secret: SecretInput): void {
   const token = bearer(req.headers.authorization)
   const claims = token === null ? null : verifyToken(token, secret)
   if (!claims) throw new AdminError(401, "unauthorized", "A service-role bearer token is required")
@@ -40,7 +41,7 @@ export function actorOf(req: IncomingMessage): string {
 }
 
 /** The Studio viewer's verified claims, from {@link VIEWER_HEADER}, or null when absent or invalid. */
-export function viewerClaims(req: IncomingMessage, secret: string): JwtClaims | null {
+export function viewerClaims(req: IncomingMessage, secret: SecretInput): JwtClaims | null {
   const token = bearer(req.headers[VIEWER_HEADER])
   return token === null ? null : verifyToken(token, secret)
 }

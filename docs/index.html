@@ -258,18 +258,15 @@
       <div class="tile soon" id="cloud">
         <div class="split">
           <div class="stack tight">
-            <div class="tile-head"><h3 class="h-card">Supatype Cloud</h3><span class="tag">CLOSED BETA</span></div>
-            <p class="body-sm">The same stack, hosted for you. Closed beta: request access. A free tier to start, paid plans when you grow.</p>
+            <div class="tile-head"><h3 class="h-card">Supatype Cloud</h3><span class="tag">OPEN BETA</span></div>
+            <p class="body-sm">The same stack, hosted for you. Open beta: sign up and start building. A free tier to start, paid plans when you grow.</p>
           </div>
-          <form class="signup stack tight" data-submit-event="waitlist_joined" data-done="Request received. We'll email {email} when your access is ready.">
-            <label for="waitlist-email" class="label">YOUR EMAIL</label>
-            <div class="actions signup-row">
-              <input type="email" id="waitlist-email" name="email" class="input" required autocomplete="email" placeholder="you@company.com" />
-              <button type="submit" class="btn btn-primary btn-sm">Request access</button>
+          <div class="stack tight">
+            <div class="actions">
+              <a href="https://accounts.supatype.com/signup" class="btn btn-primary btn-sm" data-event="start_free_clicked" data-where="cloud">Start free</a>
             </div>
-            <p class="meta" role="status" aria-live="polite">Only Cloud access updates. <a href="/privacy.html" class="link">Privacy</a></p>
-            <template class="signup-blocked">The sign-up did not go through. It may be blocked in your browser. Ask in <a href="https://discord.gg/TzMtynufEH" class="link">Discord</a> and we'll add you.</template>
-          </form>
+            <p class="meta">Free to start. No card needed. Paid plans when you grow.</p>
+          </div>
         </div>
       </div>
     </div>
@@ -500,7 +497,7 @@
           <div class="stack tight">
             <div class="eyebrow">TALK TO US</div>
             <h2 class="h-sub">Running it for a team?</h2>
-            <p class="body-sm">Book a call. We can talk through your stack, self-hosting with support, and Supatype Cloud, which is in closed beta.</p>
+            <p class="body-sm">Book a call. We can talk through your stack, self-hosting with support, and Cloud plans for a team.</p>
           </div>
           <form class="signup stack tight" data-submit-event="call_requested" data-done="Thanks. We'll email {email} to find a time.">
             <label for="contact-email" class="label">YOUR EMAIL</label>

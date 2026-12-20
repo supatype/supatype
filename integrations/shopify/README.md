@@ -2,6 +2,8 @@
 
 This folder is a complete integration definition for a Shopify app. Copy it into your project as `integrations/shopify/`, set the two secrets below, and push. It is the one place in the product that names Shopify; the server and the CLI know nothing about it.
 
+[`examples/shopify`](../../examples/shopify) is a working embedded Shopify starter built from this definition: the definition and synced models, App Bridge token exchange, a Polaris page listing synced products, and a live-stack e2e script that runs without a Shopify account. `bash tests/integration/scripts/shopify-e2e.sh` exercises sign-in, key hand-out, first copy, shop scoped reads and webhooks against a mock Shopify server.
+
 ## What each part does
 
 **Sign-in (`signIn`).** A Shopify app front end holds a short-lived session token. Your app sends it to `POST /auth/v1/token?grant_type=token_exchange` with `integration: "shopify"`. The server checks the token is signed with your app's client secret (HS256), that `iss` looks like `https://<shop>.myshopify.com/admin`, and that `aud` is your client ID. The shop comes from the `dest` claim (host only). The user is the shop plus the `sub` claim, so the same user id in two shops is two users. The shop is also put in the user's `app_metadata.shop`.

@@ -6,7 +6,7 @@ import { adminFetch, functionsAdminError } from "./functions-admin.js"
 export const RUN_OUTCOMES = ["ok", "rejected", "unavailable", "error", "skipped"] as const
 export type RunOutcome = (typeof RUN_OUTCOMES)[number]
 
-/** One run as the server remembers it: held in memory since the server started, never stored. */
+/** One job's latest result. */
 export interface LastRun {
   outcome: RunOutcome
   status?: number | undefined
@@ -14,6 +14,23 @@ export interface LastRun {
   trigger: "timer" | "manual"
   at: string
   durationMs: number
+}
+
+/** Run outcomes plus the in-progress state stored while a function is still answering. */
+export const RUN_STATUSES = ["running", ...RUN_OUTCOMES] as const
+export type RunStatus = (typeof RUN_STATUSES)[number]
+
+/** One stored job run as the history API returns it. */
+export interface RunRecord {
+  id: number
+  jobName: string
+  trigger: "timer" | "manual"
+  status: RunStatus
+  startedAt: string
+  finishedAt: string | null
+  durationMs: number
+  httpStatus?: number | undefined
+  error?: string | undefined
 }
 
 /** One timed job: where it points, its schedule as the manifest states it, and how it last went. */
@@ -62,6 +79,18 @@ const isJobListing: Guard<JobListing> = isShape({
   jobs: isArrayOf(isJobEntry),
 })
 
+const isRunRecord: Guard<RunRecord> = isShape({
+  id: isNumber,
+  jobName: isString,
+  trigger: isOneOf(["timer", "manual"] as const),
+  status: isOneOf(RUN_STATUSES),
+  startedAt: isString,
+  finishedAt: nullable(isString),
+  durationMs: isNumber,
+  httpStatus: optional(isNumber),
+  error: optional(isString),
+})
+
 /**
  * A request to the timed jobs admin API, at `/admin/v1/schedules` beside the functions admin API and
  * reached the same way: as the signed-in user through Studio's proxy, on self-host and on Cloud.
@@ -82,4 +111,12 @@ export async function runJobNow(client: SupatypeClient, name: string): Promise<L
   const res = await schedulesAdminFetch(client, `/${encodeURIComponent(name)}/run`, { method: "POST" })
   if (!res.ok) throw await functionsAdminError(res, `Could not run ${name}`)
   return (await readJson(res, isShape({ result: isLastRun }))).result
+}
+
+/** One page of a job's stored run history, newest first. */
+export async function fetchRuns(client: SupatypeClient, name: string, limit = 50, before?: number): Promise<RunRecord[]> {
+  const query = before === undefined ? `?limit=${limit}` : `?limit=${limit}&before=${before}`
+  const res = await schedulesAdminFetch(client, `/${encodeURIComponent(name)}/runs${query}`)
+  if (!res.ok) throw await functionsAdminError(res, `Could not load run history for ${name}`)
+  return (await readJson(res, isShape({ runs: isArrayOf(isRunRecord) }))).runs
 }

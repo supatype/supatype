@@ -105,7 +105,7 @@ describe("generateProjectClient", () => {
 
   it("imports the registration functions from the package", () => {
     expect(generateProjectClient(ast)).toContain(
-      'import { registerDraftModels, registerFieldKinds, registerModelKeys } from "@supatype/client"',
+      'import { registerDraftModels, registerFieldKinds, registerHookedTables, registerModelKeys } from "@supatype/client"',
     )
   })
 
@@ -405,5 +405,33 @@ describe("generateProjectClient: array columns of exact kinds", () => {
     expect(out).toMatch(/rates: string\[\]/)
     expect(out).toMatch(/prices: string\[\]/)
     expect(out).toMatch(/counts: number\[\]/)
+  })
+})
+
+/** The document the generated file passes to `registerHookedTables`, parsed back. */
+function registeredHookedTables(source: string): unknown {
+  const match = /registerHookedTables\((\{[\s\S]*?\n\})\)/.exec(source)
+  return match?.[1] === undefined ? undefined : JSON.parse(match[1])
+}
+
+describe("generateProjectClient: models with hooks", () => {
+  const hookedAst = {
+    models: [
+      {
+        name: "Order",
+        annotations: { db: { tableName: "orders" }, platform: { hooks: { beforeChange: {}, afterDelete: { columns: "all" } } } },
+        fields: { id: { kind: "uuid" } },
+      },
+      { name: "Signup", annotations: { platform: { validate: { email: "isEmail" } } }, fields: { id: { kind: "uuid" } } },
+      { name: "Tag", annotations: { db: { tableName: "tags" }, platform: { hooks: {} } }, fields: { id: { kind: "uuid" } } },
+    ],
+  }
+
+  // @supatype/server reads this to refuse a direct write whose hooks would not run.
+  it("registers each table that runs hooks or validators on a write, with what it runs", () => {
+    expect(registeredHookedTables(generateProjectClient(hookedAst))).toEqual({
+      version: 1,
+      tables: { orders: { events: ["beforeChange", "afterDelete"], validators: false }, signup: { events: [], validators: true } },
+    })
   })
 })

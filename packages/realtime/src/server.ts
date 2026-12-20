@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http"
 import { createServer } from "node:http"
 import type { RealtimeEnv } from "./env.js"
 import { verifyToken, type JwtClaims } from "./auth.js"
+import { parseJwtSecrets, type SecretInput } from "./jwt-secrets.js"
 import {
   ChannelManager,
   admitChannelAction,
@@ -478,7 +479,7 @@ export class RealtimeServer {
   }
 
   /** The claims of the token the upgrade request carries, verified with `secret`. */
-  private extractClaims(req: IncomingMessage, secret: string | null): JwtClaims | null {
+  private extractClaims(req: IncomingMessage, secret: SecretInput | null): JwtClaims | null {
     if (secret === null) return null
     // Try query parameter first
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`)
@@ -1038,8 +1039,8 @@ export class RealtimeServer {
    * The `auth` message used to verify against the instance-wide secret even in multi-tenant mode,
    * so a client of one project could authenticate with a token that project never issued.
    */
-  private jwtSecretFor(projectRef: string | null): string | null {
-    if (!this.env.multiTenant) return this.env.jwtSecret
+  private jwtSecretFor(projectRef: string | null): SecretInput | null {
+    if (!this.env.multiTenant) return parseJwtSecrets(this.env.jwtSecret, this.env.jwtSecretPrevious)
     if (projectRef === null) return null
     return this.projectRoutes.get(projectRef)?.jwtSecret ?? null
   }

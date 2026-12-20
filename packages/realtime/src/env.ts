@@ -73,6 +73,8 @@ export interface RealtimeEnv {
   connectionLimit?: number | null | undefined
   databaseUrl: string
   jwtSecret: string
+  /** The secret `jwtSecret` replaced, "<unix expiry>:<secret>" (jwt-secrets.ts). Verifies until the expiry; never signs. */
+  jwtSecretPrevious?: string | undefined
   slotName: string
   /**
    * Publication name, currently read by nothing.
@@ -130,6 +132,7 @@ export function loadEnv(): RealtimeEnv {
     connectionLimit: parseOptionalPositiveInt("CONNECTION_LIMIT", process.env["CONNECTION_LIMIT"]),
     databaseUrl,
     jwtSecret,
+    jwtSecretPrevious: process.env["JWT_SECRET_PREVIOUS"],
     slotName: process.env["SLOT_NAME"] ?? "supatype_realtime",
     publicationName: process.env["PUBLICATION_NAME"] ?? "supatype_realtime",
     replicationPollInterval: Number(process.env["REPLICATION_POLL_INTERVAL"] ?? "100"),

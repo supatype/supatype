@@ -8,7 +8,7 @@
 // import is the whole setup. Importing `@supatype/client` directly gets a client that knows
 // nothing about this project.
 
-import { registerDraftModels, registerFieldKinds, registerModelKeys } from "@supatype/client"
+import { registerDraftModels, registerFieldKinds, registerHookedTables, registerModelKeys } from "@supatype/client"
 
 import type { SerializedEditorState } from "@supatype/types/lexical"
 
@@ -446,6 +446,22 @@ registerModelKeys({
     },
     "_global_site_settings": {
       "primaryKey": "id"
+    }
+  }
+})
+
+// Models with hooks or field validators, which run on a write through the API. `@supatype/server`
+// writes over a direct connection the API never sees, so it refuses a write to one of these.
+registerHookedTables({
+  "version": 1,
+  "tables": {
+    "talk": {
+      "events": [],
+      "validators": true
+    },
+    "chat_message": {
+      "events": [],
+      "validators": true
     }
   }
 })
