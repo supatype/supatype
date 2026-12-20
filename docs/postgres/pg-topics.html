@@ -121,7 +121,7 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/postgres.html">Postgres</a> / pg_topics</nav>
     <h1>pg_topics</h1>
     <p class="intro">Kafka topics, with no broker to run. pg_topics turns a Postgres table into a Kafka topic. Stock Kafka clients produce and consume on a port the extension opens, and SQL can do the same work inside your own transaction.</p>
-    <div class="callout warn"><span class="callout-label">SOURCE ONLY</span><p>Not in the supatype/postgres image yet. Build it from source in the supatype/postgres repository.</p></div>
+    <div class="callout"><span class="callout-label">IN THE IMAGE</span><p>The supatype/postgres image loads pg_topics and turns it on for the project database. The Kafka port stays closed until a later release.</p></div>
     <h2 id="problem">Why pg_topics</h2>
     <p>Most teams that want an event log already run Postgres. The usual answer is a second system: a Kafka cluster with its own backups, patching, users and monitoring. Then every write that must also publish an event needs an outbox table to keep the two in step.</p>
     <p>pg_topics puts the topic in the database. Each topic is a table. A Kafka client logs in with a Postgres role and its password, over TLS, and produces and consumes as it would against a broker. A SQL user calls topic.publish inside the same transaction as the rest of their writes, so the event commits with the data or not at all.</p>
