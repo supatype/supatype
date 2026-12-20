@@ -40,12 +40,14 @@ export interface StudioSignInMethods {
   password: boolean
   /** SAML single sign-on, found by the work email's domain. */
   sso: boolean
+  /** Passkey (WebAuthn) sign-in, offered when the auth server has passkeys enabled. */
+  passkeys: boolean
   /** The captcha the server checks on password and SSO sign-in, or null when it checks none. */
   captcha: CaptchaSettings | null
 }
 
 /** What a page offers before the settings arrive, or when they cannot be read: email and password. */
-export const PASSWORD_ONLY: StudioSignInMethods = { providers: [], password: true, sso: false, captcha: null }
+export const PASSWORD_ONLY: StudioSignInMethods = { providers: [], password: true, sso: false, passkeys: false, captcha: null }
 
 /**
  * 0.9.2 release test (N-FF3): an SSO-only project turns email sign-in off, and the first SSO link
@@ -57,6 +59,7 @@ export function studioSignInMethods(settings: AuthSettings, narrowedTo: readonly
     providers: studioSignInProviders(settings, narrowedTo),
     password: settings.external["email"] !== false,
     sso: settings.saml_enabled,
+    passkeys: settings.passkeys_enabled,
     captcha: settings.captcha,
   }
 }
