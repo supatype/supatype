@@ -42,6 +42,20 @@ function orders(client: Client) {
   return handle
 }
 
+/**
+ * The same handle with the generated types taken off, to send what the types would refuse: an
+ * undeclared group or a badly shaped event. Method parameters are bivariant, so no cast is needed.
+ */
+type Untyped = {
+  publish(event: unknown): Promise<{ error: { code?: string | undefined; message: string } | null }>
+  consume(options: { group: string }): AsyncIterable<{ events: unknown[] }>
+}
+const untyped = (client: Client): Untyped => orders(client)
+
+function isOrderEvent(value: unknown): value is OrderEvent {
+  return typeof value === "object" && value !== null && "orderId" in value && "seq" in value
+}
+
 async function publish(client: Client, event: OrderEvent): Promise<void> {
   const { error } = await orders(client).publish(event)
   assert.ifError(error)
@@ -66,7 +80,7 @@ async function read(
   let timer = setTimeout(() => quiet.abort(), opts.quietMs)
   try {
     for await (const batch of orders(client).consume({ group, signal: quiet.signal, ...(opts.batchSize !== undefined && { batchSize: opts.batchSize }) })) {
-      seen.push(...(batch.events as OrderEvent[]))
+      seen.push(...batch.events.filter(isOrderEvent))
       await batch.commit()
       if (opts.stop?.(seen) === true) break
       clearTimeout(timer)
@@ -133,7 +147,7 @@ describe("topics (Phase 31 slice 1)", () => {
 
   test("an undeclared group is refused", async () => {
     await assert.rejects(async () => {
-      for await (const _batch of orders(worker).consume({ group: "sneaky" as "fulfilment" })) break
+      for await (const _batch of untyped(worker).consume({ group: "sneaky" })) break
     }, PERMISSION)
   })
 
@@ -145,7 +159,7 @@ describe("topics (Phase 31 slice 1)", () => {
 
   test("a badly shaped event is refused and nothing is written", async () => {
     const orderId = randomUUID()
-    const { error } = await orders(publisher).publish({ orderId, status: "lost", seq: 1 } as unknown as OrderEvent)
+    const { error } = await untyped(publisher).publish({ orderId, status: "lost", seq: 1 })
     assert.ok(error, "a badly shaped event was accepted")
     const seen = of(orderId)(await read(adminClient(), "email", { quietMs: 3_000 }))
     assert.equal(seen.length, 0)
@@ -159,7 +173,7 @@ describe("topics (Phase 31 slice 1)", () => {
     const reader = (async () => {
       for await (const batch of orders(worker).consume({ group: "nudge", signal: stop.signal })) {
         await batch.commit()
-        if (of(orderId)(batch.events as OrderEvent[]).length > 0) {
+        if (of(orderId)(batch.events.filter(isOrderEvent)).length > 0) {
           arrived = Date.now()
           break
         }
