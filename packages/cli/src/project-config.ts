@@ -434,12 +434,21 @@ export const STACK_API_SCHEMAS = ["supatype", "graphql_public", "auth"] as const
  */
 export const DRAFT_SCHEMA = "draft"
 
+/**
+ * The schema holding a project's generated topic functions (`topics.publish`, `claim`, `read`,
+ * `commit`, `release`). Exposed over REST only when the schema declares a topic; the queue tables
+ * beside them get no API grants, so exposing the schema serves the functions and nothing else.
+ */
+export const TOPICS_SCHEMA = "topics"
+
 /** What shapes the exposed-schema list, beyond the config itself. */
 export type ApiSchemaOptions = {
   /** How field rules will be enforced here. `views` moves the managed schema off the list. */
   tier?: "none" | "extension" | "views" | undefined
   /** True when any model declares `versions`, which is what puts the `draft` schema on the list. */
   drafts?: boolean | undefined
+  /** True when the schema declares any topic, which is what puts the `topics` schema on the list. */
+  topics?: boolean | undefined
 }
 
 /**
@@ -465,9 +474,12 @@ export function apiSchemas(cfg: SupatypeProjectConfig, options?: ApiSchemaOption
   const managed = options?.tier === "views" ? "api" : pgSchema(cfg)
   // `draft` sits behind the managed schema and never in front of it: the first entry is the default
   // profile, and a client that named no profile reading drafts by default would invert the feature.
-  const derived = options?.drafts === true
-    ? [managed, DRAFT_SCHEMA, ...STACK_API_SCHEMAS]
-    : [managed, ...STACK_API_SCHEMAS]
+  const derived = [
+    managed,
+    ...(options?.drafts === true ? [DRAFT_SCHEMA] : []),
+    ...(options?.topics === true ? [TOPICS_SCHEMA] : []),
+    ...STACK_API_SCHEMAS,
+  ]
   const list = explicit && explicit.length > 0 ? explicit : derived
 
   const seen = new Set<string>()
