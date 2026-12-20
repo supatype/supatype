@@ -112,6 +112,10 @@ export function StudioSignInPage({ connection, signIn, intro }: { connection: Ga
         initialError: external.redirectError,
         withProvider: external.signInWithProvider,
         withSSO: external.signInWithSSO,
+        withPasskey: async () => {
+          const { error } = await connection.authClient.auth.signInWithPasskey()
+          return { error: error?.message ?? null }
+        },
         withPassword: async (email, password, captchaToken) => {
           const { error } = await signIn(email, password, captchaToken)
           return { error: error?.message ?? null }

@@ -8,12 +8,17 @@ import type {
   Factor,
   OtpType,
   Session,
+  SignInWithPasskeyOptions,
   SignInWithSSOCredentials,
   SignInWithSSOOptions,
   SignInWithSSOResult,
   User,
   UserIdentity,
 } from "./types.js"
+import {
+  parsePasskeyAuthenticationResponse,
+  requestPasskeyAssertion,
+} from "./passkey.js"
 import {
   createCodeChallengeS256,
   generateCodeVerifier,
@@ -523,6 +528,43 @@ export class AuthClient {
       }),
     })
     return this._parseAuthResponse(res)
+  }
+
+  /**
+   * Sign in with a passkey (WebAuthn), without an email: the authenticator picks an account
+   * through a discoverable credential. Pass `email` for email-first, which limits the prompt to
+   * that account's passkeys. Returns the same session shape as password sign-in; accounts with
+   * verified MFA factors are still AAL1 until they complete their MFA challenge.
+   */
+  async signInWithPasskey(options?: SignInWithPasskeyOptions | undefined): Promise<{
+    data: { session: Session | null; user: User | null }
+    error: SupatypeError | null
+  }> {
+    const email = options?.email?.trim()
+    const optionsRes = await this.send(`${this.url}/passkeys/authentication/options`, {
+      method: "POST",
+      headers: this.baseHeaders,
+      body: JSON.stringify(email !== undefined && email !== "" ? { email } : {}),
+    })
+    if (!optionsRes.ok) {
+      return { data: { session: null, user: null }, error: await this._parseError(optionsRes) }
+    }
+    let assertion: Record<string, unknown>
+    try {
+      const parsed = parsePasskeyAuthenticationResponse(await readJsonObject(optionsRes))
+      assertion = await requestPasskeyAssertion(parsed.options)
+      const verifyRes = await this.send(`${this.url}/passkeys/authentication/verify`, {
+        method: "POST",
+        headers: this.baseHeaders,
+        body: JSON.stringify({ challenge_id: parsed.challengeId, credential_response: assertion }),
+      })
+      return await this._parseAuthResponse(verifyRes)
+    } catch (err) {
+      if (err instanceof SupatypeError) {
+        return { data: { session: null, user: null }, error: err }
+      }
+      return { data: { session: null, user: null }, error: transportFailure(err) }
+    }
   }
 
   async signInAnonymously(credentials?: {

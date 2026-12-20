@@ -124,6 +124,14 @@ export interface SignInWithSSOResult {
   error: SupatypeError | null
 }
 
+// ─── Passkey sign-in ─────────────────────────────────────────────────────────
+
+/** What `signInWithPasskey` takes: nothing for discoverable sign-in, or an email for email-first. */
+export interface SignInWithPasskeyOptions {
+  /** Limits the authenticator prompt to this account's passkeys; omit for discoverable sign-in. */
+  email?: string | undefined
+}
+
 // ─── MFA types ──────────────────────────────────────────────────────────────
 
 export interface AuthMFAEnrollResponse {
