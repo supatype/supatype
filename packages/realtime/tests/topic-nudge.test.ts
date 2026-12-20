@@ -153,7 +153,7 @@ describe("a stamped notification", () => {
     const worker = await open(userToken(WORKER))
     await join(worker, CHANNEL)
 
-    stamps.emit("topics.order_events")
+    stamps.emit("topics.order_events_q")
     await worker.next((m) => m.type === "broadcast")
 
     expect(broadcasts(worker)).toEqual([
@@ -168,7 +168,7 @@ describe("a stamped notification", () => {
     await join(worker, CHANNEL)
     await join(outsider, CHANNEL)
 
-    stamps.emit("topics.order_events")
+    stamps.emit("topics.order_events_q")
     await worker.next((m) => m.type === "broadcast")
     await settle(outsider)
 
@@ -182,12 +182,13 @@ describe("a stamped notification", () => {
     await join(worker, CHANNEL)
     await join(worker, "supatype:topic:invoices")
 
-    stamps.emit("topics.invoices")
+    stamps.emit("topics.invoices_q")
     await worker.next((m) => m.type === "broadcast")
 
     expect(broadcasts(worker).map((m) => m.type === "broadcast" && m.channel)).toEqual(["supatype:topic:invoices"])
   })
 
+  // pg_topics names the queue table, `topics.<name>_q`; the channel carries the topic name.
   it("ignores a notification for another schema or a malformed payload", async () => {
     const { open, stamps } = await harness()
     const worker = await open(userToken(WORKER))
@@ -195,6 +196,8 @@ describe("a stamped notification", () => {
 
     stamps.emit("public.order_events")
     stamps.emit("topics.")
+    stamps.emit("topics.order_events")
+    stamps.emit("topics._q")
     stamps.emit("topics.order_events; DROP TABLE x")
     stamps.emit("")
     await settle(worker)

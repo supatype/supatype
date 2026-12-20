@@ -42,11 +42,18 @@ function validTopicName(name: string): string | null {
   return name.length <= MAX_TOPIC_NAME_LENGTH && TOPIC_NAME.test(name) ? name : null
 }
 
-/** The channel to wake for a `pg_topics_stamped` payload, or null for a payload that names no topic here. */
+/** pg_topics only accepts queue tables named `<name>_q`, so the engine names a topic's table that way. */
+const QUEUE_SUFFIX = "_q"
+
+/**
+ * The channel to wake for a `pg_topics_stamped` payload, or null for a payload that names no topic
+ * here. The payload names the queue table, `topics.order_events_q`; the channel carries the topic
+ * name the client knows, `supatype:topic:order_events`.
+ */
 export function channelOfStamp(payload: string): string | null {
   const prefix = `${TOPICS_SCHEMA}.`
-  if (!payload.startsWith(prefix)) return null
-  const name = validTopicName(payload.slice(prefix.length))
+  if (!payload.startsWith(prefix) || !payload.endsWith(QUEUE_SUFFIX)) return null
+  const name = validTopicName(payload.slice(prefix.length, -QUEUE_SUFFIX.length))
   return name === null ? null : `${TOPIC_CHANNEL_PREFIX}${name}`
 }
 
