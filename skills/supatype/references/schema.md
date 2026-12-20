@@ -70,6 +70,27 @@ END IF;
 await supatype.rpc("archive_doc", { p_doc_id: docId, p_org_id: orgId })
 ```
 
+### One tenant per row with `tenanted`
+
+`tenanted: true` keeps each tenant's rows to that tenant, with no rule mentioning the tenant. Use it for a Shopify app, where each shop is a tenant, and for most B2B apps:
+
+```typescript
+export type Order = Model<{ id: UUID; handle: Unique<string>; title: string }, {
+  tenanted: true
+  access: { read: LoggedIn, create: LoggedIn, update: LoggedIn, delete: LoggedIn }
+}>
+```
+
+Push adds a required, indexed `tenant` text column. An insert fills it from the caller's token, so the client never sends it. The tenant is the `app_metadata.tenant` claim, which Shopify sign-in sets to the shop's domain. Only the auth server can write it. Four restrictive policies admit only rows whose `tenant` equals the caller's claim, on top of the model's own rules:
+
+- A caller with no tenant claim sees no rows.
+- An insert naming another tenant, or an update moving a row to one, fails with `42501`.
+- The `service_role` key and Studio see and write every tenant's rows.
+- A unique field is unique within each tenant, so two shops can both have `"hat"`.
+- A model with no `access` at all is open to any signed-in caller of the tenant.
+
+Name another column or claim with `tenanted: { column: "shop_id"; claim: "app_metadata.shop_id" }`. The model may declare that field itself as text, uuid, integer or bigint. Turning `tenanted` on for a table with rows adds the column empty. Those rows stay hidden until you set their tenant, and then the next push makes the column required. Turning it off drops the column, so push asks for `--force`. Needs schema-engine 0.16.0 or newer, and a tenanted model cannot be a `singleton`.
+
 An anonymous sign-in (`signInAnonymously`, on with `SUPATYPE_EXTERNAL_ANONYMOUS_USERS_ENABLED=true`) is a real user, so it passes `LoggedIn`. To admit only registered users, also test the `is_anonymous` claim the auth server puts in every access token:
 
 ```typescript

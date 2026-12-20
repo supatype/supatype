@@ -30,14 +30,16 @@ interface Call { method: string; path: string }
 interface Server {
   listing: () => Response
   run: (name: string) => Response
+  runs: (name: string) => Response
   calls: Call[]
 }
 
-/** A server whose list and run answers the test sets; every request is recorded. */
+/** A server whose list, run and history answers the test sets; every request is recorded. */
 function serving(overrides: Partial<Server> = {}): Server {
   const server: Server = {
     listing: () => Response.json({ leader: true, jobs: [NEVER_RUN, NIGHTLY] } satisfies JobListing),
     run: () => Response.json({ result: ranOk }),
+    runs: () => Response.json({ runs: [] }),
     calls: [],
     ...overrides,
   }
@@ -47,7 +49,10 @@ function serving(overrides: Partial<Server> = {}): Server {
     const method = init?.method ?? "GET"
     server.calls.push({ method, path })
     const run = /^\/([^/]+)\/run$/.exec(path)
-    return run === null ? server.listing() : server.run(decodeURIComponent(run[1] ?? ""))
+    if (run !== null) return server.run(decodeURIComponent(run[1] ?? ""))
+    const runs = /^\/([^/]+)\/runs$/.exec(path)
+    if (runs !== null) return server.runs(decodeURIComponent(runs[1] ?? ""))
+    return server.listing()
   })
   return server
 }
@@ -81,7 +86,7 @@ describe("the job list", () => {
     expect(text).toContain("poll-stock")
     expect(text).toContain("every 5 minutes")
     expect(text).toContain("2026-12-12 10:05:00 UTC")
-    expect(text).toContain("No run since the server started")
+    expect(text).toContain("No runs yet")
     expect(text).toContain("at 03:00 UTC every day")
     expect(text).toContain("rejected 403")
     expect(text).toContain("2026-12-12 03:00:00 UTC, 850 ms, timer")
@@ -106,9 +111,11 @@ describe("the job list", () => {
     expect(textOf(await show())).toContain("No scheduled jobs")
   })
 
-  it("tells a reader on a replica that does not keep the clock whose results they see", async () => {
+  it("shows the job list from a replica that does not keep the clock, because history is shared", async () => {
     serving({ listing: () => Response.json({ leader: false, jobs: [NEVER_RUN] }) })
-    expect(textOf(await show())).toContain("does not keep the clock")
+    const text = textOf(await show())
+    expect(text).toContain("poll-stock")
+    expect(text).not.toContain("does not keep the clock")
   })
 
   it("says why jobs are off and does not offer Run now", async () => {
@@ -117,6 +124,63 @@ describe("the job list", () => {
     expect(textOf(container)).toContain("Timed jobs are off on this server: no database DSN")
     expect(textOf(container)).toContain("not scheduled")
     expect(button(container, "Run now").disabled).toBe(true)
+  })
+})
+
+describe("run history", () => {
+  const runs = [
+    {
+      id: 2,
+      jobName: "poll",
+      trigger: "manual",
+      status: "error",
+      startedAt: "2026-12-12T10:02:00Z",
+      finishedAt: "2026-12-12T10:02:01Z",
+      durationMs: 1000,
+      error: "function answered 500",
+    },
+    {
+      id: 1,
+      jobName: "poll",
+      trigger: "timer",
+      status: "ok",
+      startedAt: "2026-12-12T10:01:00Z",
+      finishedAt: "2026-12-12T10:01:00Z",
+      durationMs: 40,
+    },
+  ]
+
+  it("loads and shows the stored runs when History is clicked for a job", async () => {
+    const server = serving({ runs: () => Response.json({ runs }) })
+    const container = await show()
+    await act(() => { button(container, "History").click() })
+    await settle()
+    expect(server.calls).toContainEqual({ method: "GET", path: "/poll/runs" })
+    const text = textOf(container)
+    expect(text).toContain("Run history for poll")
+    expect(text).toContain("2026-12-12 10:01:00 UTC")
+    expect(text).toContain("2026-12-12 10:02:01 UTC")
+    expect(text).toContain("error")
+    expect(text).toContain("function answered 500")
+    expect(text).toContain("timer")
+  })
+
+  it("says there are no runs yet for a job with an empty history", async () => {
+    serving({ runs: () => Response.json({ runs: [] }) })
+    const container = await show()
+    await act(() => { button(container, "History").click() })
+    await settle()
+    expect(textOf(container)).toContain("No runs yet")
+  })
+
+  it("reports a refused history instead of showing nothing", async () => {
+    serving({ runs: () => Response.json({ error: "job run history is not available on this server" }, { status: 503, statusText: "Service Unavailable" }) })
+    const container = await show()
+    await act(() => { button(container, "History").click() })
+    await settle()
+    const text = textOf(container)
+    expect(text).toContain("Could not load run history for poll")
+    expect(text).toContain("503")
   })
 })
 

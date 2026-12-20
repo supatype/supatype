@@ -46,6 +46,7 @@ import { recordStackFolder, refuseOtherFoldersStack } from "./stack-folder.js"
 import { endDevSession, showDevStep, startDevSession, withSavePushOutput } from "./dev-session.js"
 import { ensureDevApiConfig } from "./ensure-dev-api-config.js"
 import { cacheSeedingNotes } from "./api-config-cache.js"
+import { rowCacheReconcileNotes } from "./rowcache-reconcile.js"
 import { restartComposeFunctionsWorker, watchFunctionSources, workerSourceDirs } from "./dev-functions-watch.js"
 import { watchDevSchema } from "./dev-schema-watch.js"
 import { offerToSaveShellDbPort } from "./db-port-offer.js"
@@ -804,6 +805,8 @@ async function writeAstDerivedArtifacts(cwd: string, config: SupatypeProjectConf
   // and the only way to find out why was to open Studio and tick a box the schema had already
   // justified.
   for (const note of await cacheSeedingNotes(cwd, ast)) console.log(`[supatype] ${note}`)
+  // The stack is running for a save, so the new declarations are registered now, not at its next start.
+  for (const note of await rowCacheReconcileNotes(cwd, ast)) console.log(`[supatype] ${note}`)
   return workerModulesWritten
 }
 

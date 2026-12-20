@@ -12,6 +12,12 @@ import { assertChildrenAreServable, resolveModelChildren } from "./model-mcp-chi
 import { assertSourceShape } from "./model-source.js"
 import { assertErasureIsServable, ERASURE_KEYS, type ParsedModelErasure } from "./model-erasure.js"
 import { assertSiteIsServable, SITE_KEYS, type ParsedModelSite } from "./model-site.js"
+import {
+  assertWebhookNamesAreUnique,
+  assertWebhooksAreServable,
+  type ParsedModelWebhooks,
+  type ParsedModelWebhook,
+} from "./model-webhooks.js"
 import { assertVersionIncludesAreServable } from "./model-versions-include.js"
 import { assertWriteRulesAreServable } from "./write-rules.js"
 import {
@@ -48,6 +54,7 @@ import {
   type IdentityAst,
   type ModelErasureAst,
   type ModelSiteAst,
+  type ModelWebhooksAst,
   type ModelMcpAst,
   type ModelMcpChildAst,
   type ParsedField,
@@ -218,6 +225,7 @@ export function extractSchemaAstFromSources(
         erasure,
         children,
         site,
+        webhooks,
       } =
         parseModelMeta(
         metaArg,
@@ -247,6 +255,7 @@ export function extractSchemaAstFromSources(
           erasure,
           children,
           site,
+          webhooks,
         ),
       )
     }
@@ -258,6 +267,7 @@ export function extractSchemaAstFromSources(
   const channels = extractChannels(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
   assertToolPrefixesAreUnique({ models })
+  assertWebhookNamesAreUnique({ models })
   assertWriteRulesAreServable({ models })
   assertChildrenAreServable({ models })
   assertVersionIncludesAreServable({ models })
@@ -2238,6 +2248,7 @@ interface MetaLiteral {
   label?: string
   labelPlural?: string
   membership?: ParsedMembership
+  tenanted?: ParsedTenancy
   singleton?: boolean
   timestamps?: boolean
   softDelete?: boolean
@@ -2340,6 +2351,53 @@ function parseMembership(node: ts.TypeNode, model: string): ParsedMembership {
   return { ...members, role: membershipColumn(role, "role", model), roles: membershipRoles(roles, model) }
 }
 
+/** A model's `tenanted` declaration, written out in full: the engine reads no shorthand. */
+interface ParsedTenancy {
+  column: string
+  claim: string
+}
+
+/** The column `tenanted` adds, and the claim naming the caller's tenant, when a model names neither. */
+const DEFAULT_TENANCY: ParsedTenancy = { column: "tenant", claim: "app_metadata.tenant" }
+
+/** A column name the engine accepts for a tenant: lower case, as it would be written to the table. */
+const TENANT_COLUMN = /^[a-z_][a-z0-9_]{0,62}$/
+
+/** A dotted claim path, `app_metadata.tenant`: each segment an identifier, none empty. */
+const CLAIM_PATH = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/
+
+/** One string member of a `tenanted` object, checked against `pattern`, or `fallback` when absent. */
+function tenancyEntry(
+  node: ts.TypeLiteralNode,
+  key: keyof ParsedTenancy,
+  pattern: RegExp,
+  model: string,
+): string {
+  const written = membershipEntry(node, key)
+  if (written === undefined) return DEFAULT_TENANCY[key]
+  const value = literalStringType(written)
+  if (value === null || !pattern.test(value)) {
+    const shape = key === "column" ? "a lower-case column name" : "a dotted claim path such as \"app_metadata.tenant\""
+    throw new Error(`Model "${model}": \`tenanted.${key}\` must be ${shape}, as a string literal.`)
+  }
+  return value
+}
+
+/** Read a model's `tenanted`: `true`, or `{ column?, claim? }`, written out with the defaults. */
+function parseTenancy(node: ts.TypeNode, model: string): ParsedTenancy {
+  if (isBooleanLiteralType(node, true)) return { ...DEFAULT_TENANCY }
+  if (!ts.isTypeLiteralNode(node)) {
+    throw new Error(
+      `Model "${model}": \`tenanted\` must be \`true\`, or an object such as ` +
+        `\`{ column: "shop_id"; claim: "app_metadata.shop_id" }\`. Leave it out for a model that is not tenanted.`,
+    )
+  }
+  return {
+    column: tenancyEntry(node, "column", TENANT_COLUMN, model),
+    claim: tenancyEntry(node, "claim", CLAIM_PATH, model),
+  }
+}
+
 function parseMetaLiteral(
   metaArg: ts.TypeNode | undefined,
   sourceFile: ts.SourceFile,
@@ -2374,6 +2432,8 @@ function parseMetaLiteral(
       if (versions !== undefined) result.versions = versions
     } else if (key === "membership") {
       result.membership = parseMembership(member.type, modelName)
+    } else if (key === "tenanted") {
+      result.tenanted = parseTenancy(member.type, modelName)
     } else if (key === "tableName" || key === "label" || key === "labelPlural") {
       const text = literalStringType(member.type)
       if (text !== null) result[key] = text
@@ -2420,6 +2480,7 @@ function parseModelMeta(
   erasure: ModelErasureAst | undefined
   children: Record<string, ModelMcpChildAst> | undefined
   site: ModelSiteAst | undefined
+  webhooks: ModelWebhooksAst | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
   const singleton = literal.singleton === true
@@ -2444,6 +2505,7 @@ function parseModelMeta(
   if (literal.label !== undefined) options.label = literal.label
   if (literal.labelPlural !== undefined) options.labelPlural = literal.labelPlural
   if (literal.membership !== undefined) options.membership = literal.membership
+  if (literal.tenanted !== undefined) options.tenanted = literal.tenanted
 
   const access = parseModelAccess(metaArg, sourceFile, modelName, fields, resolveCtx)
   if (literal.versions !== undefined) assertVersionsWithoutFieldRules(access, modelName)
@@ -2481,6 +2543,7 @@ function parseModelMeta(
     erasure: assertErasureIsServable(parseModelErasure(metaArg), { name: modelName, fields, options }),
     children: resolved.children,
     site: assertSiteIsServable(parseModelSite(metaArg), { name: modelName, fields, options }),
+    webhooks: assertWebhooksAreServable(parseModelWebhooks(metaArg), modelName),
   }
 }
 
@@ -4710,6 +4773,68 @@ function parseModelSite(metaArg: ts.TypeNode | undefined): ParsedModelSite | und
     }
     if (member.type === undefined) parsed.unreadable = [...(parsed.unreadable ?? []), key]
     else readSiteMember(parsed, key, member.type)
+  }
+  return parsed
+}
+
+// ─── webhooks declaration (schema-driven outbound webhooks) ──────────────────────────────────────
+
+function parseWebhookEntry(node: ts.TypeNode): ParsedModelWebhook {
+  if (!ts.isTypeLiteralNode(node)) return { unreadable: ["on"] }
+  const entry: ParsedModelWebhook = {}
+  for (const member of node.members) {
+    if (!ts.isPropertySignature(member) || !member.name) {
+      entry.unreadable = [...(entry.unreadable ?? []), "(member)"]
+      continue
+    }
+    const key = getPropertyName(member.name)
+    if (key === null) {
+      entry.unreadable = [...(entry.unreadable ?? []), member.name.getText()]
+      continue
+    }
+    if (key !== "on" && key !== "url" && key !== "secret") {
+      entry.unknown = [...(entry.unknown ?? []), key]
+      continue
+    }
+    if (!member.type) {
+      entry.unreadable = [...(entry.unreadable ?? []), key]
+      continue
+    }
+    if (key === "on") {
+      const events = stringTuple(member.type)
+      if (events === null) entry.unreadable = [...(entry.unreadable ?? []), key]
+      else entry.on = events
+    } else {
+      const text = literalStringType(member.type)
+      if (text === null) entry.unreadable = [...(entry.unreadable ?? []), key]
+      else entry[key] = text
+    }
+  }
+  return entry
+}
+
+/**
+ * Parse `webhooks: { name: { on, url, secret } }` off a model's meta argument as written. Undefined
+ * when the model wrote no block. A block or entry that cannot be read is recorded so
+ * `assertWebhooksAreServable` refuses it by name.
+ */
+function parseModelWebhooks(metaArg: ts.TypeNode | undefined): ParsedModelWebhooks | undefined {
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return undefined
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "webhooks")
+  if (!prop || !ts.isPropertySignature(prop)) return undefined
+  if (!prop.type || !ts.isTypeLiteralNode(prop.type)) return { unreadable: ["webhooks"] }
+  const parsed: ParsedModelWebhooks = { entries: {} }
+  for (const member of prop.type.members) {
+    if (!ts.isPropertySignature(member) || !member.name || !member.type) {
+      parsed.unreadable = [...(parsed.unreadable ?? []), "(member)"]
+      continue
+    }
+    const name = getPropertyName(member.name)
+    if (name === null) {
+      parsed.unreadable = [...(parsed.unreadable ?? []), member.name.getText()]
+      continue
+    }
+    parsed.entries![name] = parseWebhookEntry(member.type)
   }
   return parsed
 }

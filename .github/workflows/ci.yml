@@ -300,6 +300,59 @@ jobs:
       - name: The CLI's copy of the docs is current
         run: node scripts/llms-docs.mjs generate --check
 
+  # @supatype/server against a real database: transactions roll back, asUser is held to the row
+  # rules, and every answer matches PostgREST's over the same rows. Postgres is the image the release
+  # pins (release/images.json), which creates the API roles; PostgREST is the version the CLI runs.
+  # The suites skip in `check`, which has no database.
+  server-db:
+    runs-on: ubuntu-latest
+    env:
+      # The drafts fixture is pushed with this checkout's CLI, whose embedded release key is empty
+      # until publish: the engine download verifies against this one instead.
+      SUPATYPE_RELEASE_PUBLIC_KEY: ${{ secrets.MINISIGN_PUBLIC_KEY }}
+      SUPATYPE_STRICT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the Docker Hub mirror
+        run: bash scripts/ci-docker-mirror.sh
+
+      - name: Log in to Docker Hub
+        if: env.DOCKERHUB_USERNAME != ''
+        run: bash scripts/ci-dockerhub-login.sh
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the server client and the CLI
+        run: pnpm turbo run build --filter=@supatype/server... --filter=@supatype/cli...
+
+      - name: Use the pinned engine
+        uses: ./.github/actions/pinned-engine
+        with:
+          github-token: ${{ secrets.PRIVATE_REPO_TOKEN || github.token }}
+
+      - name: Start Postgres and PostgREST
+        run: bash scripts/ci-server-db.sh
+
+      - name: Test the server client against the database
+        run: pnpm --filter @supatype/server test
+        env:
+          SUPATYPE_SERVER_TEST_ADMIN_URL: postgres://supatype_admin:postgres@127.0.0.1:54391/postgres
+          SUPATYPE_SERVER_TEST_DB_URL: postgres://postgres:postgres@127.0.0.1:54391/postgres
+          SUPATYPE_SERVER_TEST_POSTGREST_URL: http://127.0.0.1:54392
+          SUPATYPE_SERVER_TEST_DRAFTS_URL: postgres://postgres:postgres@127.0.0.1:54391/server_drafts
+
   docker:
     runs-on: ubuntu-latest
     steps:

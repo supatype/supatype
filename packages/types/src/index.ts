@@ -1490,6 +1490,31 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
     /** The roles in rank order, lowest first. Requires `role`. */
     roles?: readonly string[]
   }
+  /**
+   * Each row belongs to one tenant, and no caller ever reads or writes another tenant's rows.
+   *
+   * ```typescript
+   * export type Order = Model<{ id: UUID; title: string }, { tenanted: true }>
+   * ```
+   *
+   * Push adds a `tenant` text column (required, indexed, filled from the caller's token on
+   * insert) and row-level policies that admit only rows whose tenant is the caller's. The tenant
+   * is the `app_metadata.tenant` claim, which Shopify sign-in sets to the shop's domain and which
+   * only the auth server can write. No access rule has to mention the tenant: the model's own
+   * rules decide who may do what, and the tenant policies narrow every one of them.
+   *
+   * - A caller with no tenant claim sees no rows of the model.
+   * - An insert that names another tenant, or an update moving a row to one, is refused.
+   * - The `service_role` key and Studio see and write every tenant's rows.
+   * - A unique field is unique within each tenant, so two shops may both hold `"hat"`.
+   * - A model with no access rules at all is open to any signed-in caller of the tenant.
+   * - Turning it on for a table that has rows adds the column empty: those rows stay hidden until
+   *   you set their tenant, and the next push then makes the column required.
+   *
+   * `column` names the field holding the tenant, and may be one the model declares itself (text,
+   * uuid, integer or bigint). `claim` is the dotted path of the token claim naming the caller's.
+   */
+  tenanted?: true | { column?: string; claim?: string }
   searchable?: readonly string[]
   /** Composite or single-column indexes, emitted to Postgres via the schema engine. */
   indexes?: readonly ModelIndex[]
@@ -1650,6 +1675,24 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    * `supatype.config.ts`. Types only here; `supatype push` refuses what it cannot serve.
    */
   site?: ModelSiteOptions<TFields>
+  /**
+   * Outbound webhooks that fire on this model's committed creates, updates and deletes.
+   *
+   * ```typescript
+   * webhooks: {
+   *   orderEvents: {
+   *     on: ["create", "update", "delete"],
+   *     url: "https://example.com/hooks/orders",
+   *     secret: "env(ORDER_WEBHOOK_SECRET)",
+   *   },
+   * }
+   * ```
+   *
+   * Each webhook name is unique across the project. `url` is an https URL or an `env(NAME)` reference,
+   * and `secret` must be an `env(NAME)` reference holding a Standard Webhooks `whsec_` secret. The
+   * server sends signed webhooks from the change log with retries, and Studio shows every delivery.
+   */
+  webhooks?: ModelWebhooks
   /**
    * What the app MCP exposes of this model to the app's own signed-in users.
    *
@@ -1927,6 +1970,22 @@ export interface ModelSiteOptions<TFields extends Record<string, unknown> = Reco
    */
   readonly visibleAt?: keyof TFields & string
 }
+
+/** One operation a model webhook fires on. See {@link ModelMeta.webhooks}. */
+export type ModelWebhookEvent = "create" | "update" | "delete"
+
+/** One schema-declared outbound webhook. See {@link ModelMeta.webhooks}. */
+export interface ModelWebhookOptions {
+  /** Operations that fire the webhook. */
+  readonly on: readonly ModelWebhookEvent[]
+  /** An https URL, or `env(NAME)` for a URL read from the environment. */
+  readonly url: string
+  /** The environment variable holding the Standard Webhooks `whsec_` signing secret. */
+  readonly secret: string
+}
+
+/** The webhooks declared on one model, keyed by a project-unique name. */
+export type ModelWebhooks = Readonly<Record<string, ModelWebhookOptions>>
 
 /** Retention and behaviour for a versioned model. See {@link ModelMeta.versions}. */
 export type ModelVersionsOptions<TFields extends Record<string, unknown> = Record<string, unknown>> = {

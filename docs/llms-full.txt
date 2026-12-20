@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.20.0 (released 2026-12-17). Engine v0.15.0, server v2.25.0, Postgres 18-20.2.0, Deno 2.9.8.
+Docs version: Supatype 0.23.0 (released 2026-12-20). Engine v0.16.0, server v2.27.0, Postgres 18-20.3.0, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -33,7 +33,7 @@ Supatype lets developers define backend data models as TypeScript `Model<>` type
 2. Author models in `schema/index.ts`.
 3. Run `supatype dev`. It starts the stack in Docker Compose (or natively), applies the schema, and on every save migrates the database and regenerates the typed client. It keeps running; use a second terminal for other commands. It stops with its stack when the process that started it exits (a killed script, a cancelled CI job), as on Ctrl+C; to leave a stack running with nothing attached, use `supatype self-host compose up -d`. If `dev` itself is killed (its process ended, or its window closed before it finished stopping), the stack can be left running: the next `supatype dev` offers to stop it, and `supatype self-host compose down` stops it now.
 4. Apply the schema to another database (staging, production, a self-hosted server) with `supatype push`. `supatype diff` previews a change; `supatype migrate` writes the SQL without applying it.
-5. Deploy: self-host with `supatype self-host compose up` on a server you own, or Supatype Cloud (`supatype link`, `supatype deploy`), which is in closed beta: request access at https://www.supatype.com/#cloud.
+5. Deploy: self-host with `supatype self-host compose up` on a server you own, or Supatype Cloud (`supatype link`, `supatype deploy`), which is in open beta: start free at https://www.supatype.com/.
 6. Bring an existing database: `supatype pull --out schema/index.ts` drafts the types from it; `supatype adopt` hands Supatype tables that already exist under the schema's names.
 
 ## Stack notes
@@ -334,7 +334,7 @@ Set `API_EXTERNAL_URL` and `SITE_URL` in `.env` to `https://example.com`: values
 
 `supatype dev` never turns HTTPS on, so the same committed config still runs on `http://localhost`.
 
-> **RATHER NOT RUN IT YOURSELF?:** Supatype Cloud runs the same stack for you, and it is in closed beta. [Request access](https://www.supatype.com/#cloud), or [book a call](https://www.supatype.com/#contact) about self-hosting with support.
+> **RATHER NOT RUN IT YOURSELF?:** Supatype Cloud runs the same stack for you, in open beta. [Start free](https://www.supatype.com/#cloud), or [book a call](https://www.supatype.com/#contact) about self-hosting with support.
 
 ### Deploy changes
 
@@ -482,6 +482,7 @@ The second argument also takes these options:
 | `hooks`, `validate` | Runs an edge function before or after an API write, or to check one field. They do not run for direct SQL or seeds |
 | `cache` | Says how reads of the model may be cached |
 | `site` | Rebuilds your static site when a row of the model changes: `site: { rebuild: true }`, and `visibleAt` naming the date field that makes a row appear by time. See [Rebuild when content changes](https://www.supatype.com/docs/deploying-your-frontend.html#content-rebuilds) |
+| `webhooks` | Declares outbound webhooks for the model's committed creates, updates and deletes. Each entry maps a webhook name (unique across models) to `{ on: ["create", "update", "delete"], url, secret }`: `url` is an https URL or an env name written `"env(POST_WEBHOOK_URL)"`, and `secret` is an env name written `"env(POST_WEBHOOK_SECRET)"` holding a Standard Webhooks `whsec_` secret |
 | `mcp` | Opts the model in to the [app MCP](https://www.supatype.com/docs/mcp.html#app), so the people who use your app can reach it through their agent: a `description`, the `expose`d operations, an optional `toolPrefix` and `fields`. A model with no `mcp` block has no MCP tools |
 
 An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need them. `using` picks the method: `"btree"` (the default), `"gin"`, `"gist"`, `"hnsw"` or `"brin"`. An `"hnsw"` index is for `Vector` fields only. Its `distance` is `"cosine"` (the default), `"l2"` or `"innerProduct"`. A `distance` on any other index is refused.
@@ -3865,7 +3866,7 @@ if (error) console.error(error.code, error.message)
 - **Expiry.** A token that expires closes the socket with 4401, as before.
 - **Database down at join.** The service fails closed. It refuses every join, open channels included, with code `unavailable` and `retryable` set, because without the database it cannot tell whether a topic is declared. Retry with a delay.
 - **Database down at a re-check.** Nobody loses a channel because a check could not run. Held channels keep their access and the check is tried again at the next interval. A new token that cannot be checked still withdraws the channels, since the old answer no longer applies.
-- **Shared instance.** A shared realtime service, which serves many projects from one database, does not enforce channel rules. It refuses a join that says `private`, with code `shared_instance`. Supatype Cloud (closed beta) runs one realtime service per project.
+- **Shared instance.** A shared realtime service, which serves many projects from one database, does not enforce channel rules. It refuses a join that says `private`, with code `shared_instance`. Supatype Cloud (open beta) runs one realtime service per project.
 
 ### Refusal codes
 
@@ -4185,6 +4186,8 @@ On an unlinked project with a self-host Compose file, `supatype functions deploy
 
 The worker gets the anon and service-role keys from the stack. To give functions a database connection, set `SUPATYPE_FUNCTIONS_DB_URL`; it appears as `ctx.dbUrl`. It is off by default because a direct connection is not a request through the API: model hooks do not run, and row rules and field masking apply only for the role the URL names. A superuser or `BYPASSRLS` role (the admin role, `service_role`) skips both, so point it at a login role that is neither, granted only what your functions need. The database name at the end of the URL is the value of `POSTGRES_DB` in your `.env`.
 
+With that URL, `@supatype/server` gives a function the same `from()` builder as the client, with transactions and queries as a signed-in user. See [Server client](https://www.supatype.com/docs/server-client.html#functions).
+
 The worker runs Deno 2.9.8. Postgres drivers verified against a live database on it: `npm:postgres` (latest), `npm:postgres@3.4.5` and `npm:pg`. `npm:postgres` 4.0 and later does not run on Deno before 2.8, where it fails with `Not implemented: LibuvStreamWrap.prototype.useUserBuffer` or `socket._handle.useUserBuffer is not a function`. Every 3.4 release runs there; a stack on an older worker image should pin `npm:postgres@3.4.5`.
 
 Function logs are JSON lines on the container's output, each with the call's `request_id`, status and duration:
@@ -4340,6 +4343,226 @@ A handler may import code that lives elsewhere in the project, such as `../../fu
 A function that never yields, such as `while (true) {}`, holds the worker's one thread, so no timer can run and the timeout cannot fire. The worker answers `GET /_health` with `200` from the same thread, so a blocked worker stops answering it. Point a liveness probe there (Kubernetes `livenessProbe` with an HTTP GET) and a stuck worker is restarted instead of hanging the project. `_health` is reserved: no function can use that name. In `@supatype/client` a timeout arrives as an error with `status` `504` and `code` `"function_timeout"` (`FunctionErrorCodes.FUNCTION_TIMEOUT`), and a limit stop as `status` `546` with `code` `"worker_limit"` (`FunctionErrorCodes.WORKER_LIMIT`).
 
 With the isolate variables set, each function loads on its first call and stays warm. Module-level state, globals and open connections belong to one function and are lost when its isolate is stopped or retired. Isolates share the worker's permissions and its container: leave room in the container memory limit for every function that could reach its limit at once (one that is stopped can hold about 275 MB until the memory is reused).
+
+## Server client
+
+Source: https://www.supatype.com/docs/server-client.html
+
+`@supatype/server` gives code that runs on your server the same `from()` query builder as `@supatype/client`, over a direct Postgres connection. It adds transactions, and queries run as a signed-in user.
+
+### What it is
+
+The builder is the one you already know. It is typed by the same generated types, and it returns the same `{ data, error, count }` results. The difference is the route: `@supatype/client` sends every query over HTTP to the API, and `@supatype/server` sends it to Postgres on a connection you give it. That makes three things possible that the API route does not allow:
+
+- Several statements that succeed or fail together, in one transaction.
+- Queries as a signed-in user from server code, under the same row rules as an API request.
+- No HTTP hop between your code and the database.
+
+It needs a TCP connection to Postgres, so it runs in Node and in Deno (functions and model hooks), and it never goes in a browser bundle. Edge runtimes without TCP keep using `@supatype/client`.
+
+| If you are | Use |
+| --- | --- |
+| In a browser, a mobile app or an edge runtime without TCP | `@supatype/client` |
+| On a server and want the same call to go through the API, with hooks and validators | `@supatype/client` |
+| On a server and need several writes to commit or fail together | `@supatype/server` |
+| In a function or hook with a database connection | `@supatype/server` |
+
+### Set up in a Node server
+
+Create one client for the process. It holds a connection pool.
+
+`src/db.ts`:
+
+```ts
+import { createDatabaseClient } from "@supatype/server"
+import type { AugmentedDatabase } from "@supatype/client"
+import "../supatype/generated/client"
+
+export const db = createDatabaseClient<AugmentedDatabase>({
+  connectionString: process.env.DATABASE_URL,
+  url: process.env.SUPATYPE_URL,
+  anonKey: process.env.SUPATYPE_ANON_KEY,
+})
+```
+
+Import the generated client file once, as the second import does. It registers the models that keep drafts, whose writes are saved as drafts (see [Models that keep drafts](https://www.supatype.com/docs/server-client.html#drafts)). It also registers the models that run hooks or field validators, whose writes are refused (see [What is refused](https://www.supatype.com/docs/server-client.html#refused)). A project that never generated that file is not protected.
+
+`connectionString` is a Postgres URL. `url` and `anonKey` are your project's API address and anon key. They are only used by `asUser`, to check a token, so leave them out if you never call it. To use a pool you made yourself, pass `pool` instead of `connectionString`. `end()` closes a pool the client made and leaves yours alone.
+
+| Option | What it does |
+| --- | --- |
+| `connectionString` | A Postgres URL. Give this or `pool`. |
+| `pool` | A `pg.Pool` of your own. |
+| `url`, `anonKey` | The project's API address and anon key, for `asUser`. |
+| `schema` | The schema tables are read from. `public` by default, as in the API. |
+| `timeoutMs` | How long a transaction may run. `5000` by default. |
+| `maxWaitMs` | How long a transaction waits for a free connection. `2000` by default. |
+| `fetch` | The `fetch` that `asUser` asks the API with. The global one by default. |
+
+A single query is one call, in a transaction of its own, as the role in the connection URL:
+
+`src/posts.ts`:
+
+```ts
+import { db } from "./db"
+
+const { data, error } = await db.from("posts").select("id, title").eq("status", "published")
+if (error) throw error
+```
+
+Embedded relations work as they do in the client, for example `select("*, author:authors(name)")`. That covers to-one, to-many and many-to-many relations, `!inner` and hints.
+
+### Set up in a function or a hook
+
+A function or model hook gets what it needs on its context. Pass `ctx.dbUrl`, `ctx.url` and `ctx.anonKey`. `ctx.dbUrl` exists only when the operator sets `SUPATYPE_FUNCTIONS_DB_URL`, so check it first. See [Functions: Self-host](https://www.supatype.com/docs/functions.html#self-host) for that setting and for which role the URL should name.
+
+`functions/archive-post/index.ts`:
+
+```ts
+// docs:no-check (imports the file the CLI generates into your project)
+import { createDatabaseClient } from "npm:@supatype/server"
+import type { AugmentedDatabase } from "npm:@supatype/client"
+import "../../supatype/generated/client.ts"
+
+export default async function handler(req: Request, ctx: { url: string; anonKey: string; dbUrl?: string }): Promise<Response> {
+  if (ctx.dbUrl === undefined) return Response.json({ message: "No database connection" }, { status: 503 })
+  const db = createDatabaseClient<AugmentedDatabase>({ connectionString: ctx.dbUrl, url: ctx.url, anonKey: ctx.anonKey })
+  try {
+    const { data, error } = await db.from("posts").select("id, title").limit(10)
+    if (error) return Response.json({ message: error.message }, { status: error.status ?? 500 })
+    return Response.json(data)
+  } finally {
+    await db.end()
+  }
+}
+```
+
+A function call is short, so this one makes the client per call and closes it. A hook works the same way, with the same fields on its `ctx`.
+
+### Transactions
+
+`db.transaction(fn)` runs `fn` in one Postgres transaction and gives it `tx`. Use `tx.from()` exactly like `db.from()`. Everything `fn` writes is kept together or not at all.
+
+`src/publish.ts`:
+
+```ts
+import { TransactionFailedError } from "@supatype/server"
+import { db } from "./db"
+
+export async function addPostWithComment(authorId: string) {
+  try {
+    await db.transaction(async (tx) => {
+      const { data: post } = await tx
+        .from("posts")
+        .insert({ title: "Hello", body: "First post", author_id: authorId })
+        .select("id")
+        .single()
+      // This insert fails: there is no such parent row. Nothing from this transaction is kept,
+      // so the post above is not saved either.
+      await tx.from("comments").insert({ body: "Welcome", post_id: "00000000-0000-0000-0000-000000000000", author_id: authorId })
+      return post
+    })
+  } catch (thrown) {
+    if (thrown instanceof TransactionFailedError) {
+      return thrown.failure.code // "23503", the foreign key violation, as the API reports it
+    }
+    throw thrown
+  }
+}
+```
+
+The transaction commits when the callback resolves. It rolls back, and the call rejects, in four cases:
+
+| What happened | The call rejects with |
+| --- | --- |
+| The callback threw | The error it threw. |
+| It called `tx.rollback()` | `TransactionRollbackError` |
+| Any statement in it failed, whether or not you read that statement's `error` | `TransactionFailedError`. Its `failure` is that statement's error. Statements after the failure are not sent. |
+| It ran past its timeout | `TransactionTimeoutError` |
+
+A statement that fails still returns `{ data: null, error }` inside the callback, so you can read the error and decide what to return. The transaction is already doomed at that point.
+
+The options are the second argument: `{ timeoutMs, maxWaitMs, isolationLevel }`. A transaction gets 5000 ms to run, the whole callback included, and waits at most 2000 ms for a free connection. Both defaults come from the client's options, and a call can override them.
+
+#### Savepoints
+
+`tx.transaction(fn)` inside a transaction is a savepoint. If it fails, only its own writes are rolled back, and the outer transaction goes on. Use it for a step that is allowed to fail.
+
+#### Raw SQL
+
+`tx.sql<Row>(text, values)` runs SQL the builder cannot express, in the same transaction and as the same role. Rows are parsed by the driver, and `Row` is your own claim about their shape: nothing checks it.
+
+### Query as a signed-in user
+
+By default a query runs as the role in the connection URL. `db.asUser(accessToken).transaction(fn)` runs it as the user the token belongs to, so row rules apply exactly as they do for that user's API request.
+
+`src/my-posts.ts`:
+
+```ts
+import { db } from "./db"
+
+export async function myPosts(accessToken: string) {
+  return db.asUser(accessToken).transaction(async (tx) => {
+    const { data, error } = await tx.from("posts").select("id, title")
+    if (error) throw error
+    return data
+  })
+}
+```
+
+The token is checked before any SQL runs. When it signs with an asymmetric key, it is checked against the project's published keys at `/auth/v1/.well-known/jwks.json`. Otherwise the client asks `/auth/v1/user`, which also refuses a session that was signed out. Only tokens with the role `authenticated` are accepted. Any other token is refused with `InvalidUserTokenError`.
+
+The user's identity is set for the transaction only, so the pooled connection goes back clean.
+
+> **THE OPERATOR MAKES ONE GRANT:** The login in the connection URL must be allowed to switch to the `authenticated` role. Run this once, as an admin, with your login role's name:
+
+`grant.sql`:
+
+```sql
+GRANT authenticated TO <login role>;
+```
+
+Without it, `asUser` fails when the transaction starts. The grant lets that login act as any signed-in user, so give it only to a login that server code uses. Do not widen the role's own privileges for this.
+
+### What matches the API
+
+- Values come back as the API returns them: `bigint` and `numeric` columns, timestamps and arrays. Postgres builds the JSON here as it does behind the API.
+- Errors carry the same `code` and `status` as the API's. A unique violation is `23505` with status `409`, and a row rule refusal is `42501` with `403`. The API answers an anonymous caller `401`, but the server client never runs as one.
+- A query never throws for a refusal. It returns `{ data: null, error }`, so code that moves between the two clients reads the same fields.
+
+### Models that keep drafts
+
+On a model with `versions: { drafts: true }`, writes go through the same functions the API client uses, inside your transaction:
+
+- `insert()` creates each record through `supatype.create_record`, as its first draft, version 1. Several rows go through `create_records`, all or none.
+- `update()` saves a new draft of each row it matches through `supatype.save_drafts`. The live row changes only when the draft is published.
+- `select()` after either returns the new drafts, in the order the rows were sent.
+- `delete()` removes the record as it does on any model.
+
+As the user, only rows the user can read are matched, so `update()` saves no draft of another user's record. A failed write later in the transaction rolls the drafts back with everything else.
+
+### What is refused
+
+A direct write skips everything the API does around a write. The server client refuses a write that would lose something, and says why in `error.code`.
+
+| Refusal | When |
+| --- | --- |
+| `hooks_not_run` | A write to a table whose model declares hooks or field validators. The message names them. Write it with `@supatype/client`, which runs them. |
+| `drafts_not_supported` | An `upsert()` on a model that keeps drafts. It cannot say whether it creates a record or drafts one, so use `insert()` or `update()`. |
+
+Spread embeds and aggregates are refused for now. The refusals rely on the generated client file being imported, as in [Set up](https://www.supatype.com/docs/server-client.html#setup).
+
+### Atomic writes without the server client
+
+A browser or an edge runtime cannot open a transaction, but it can call a Postgres function. Every API request is one transaction, so a function that does all the writes is atomic, and a `RAISE EXCEPTION` in it undoes them. You create the function yourself and call it with `supatype.rpc()`. [Schema: Server logic in a Postgres function](https://www.supatype.com/docs/schema.html#server-logic) shows how, and [Client](https://www.supatype.com/docs/client.html) lists the options of `rpc`.
+
+`src/bid.ts`:
+
+```ts
+import { supatype } from "./supatype"
+
+const { data: lot, error } = await supatype.rpc("place_bid", { lot_id: "lot-1", amount: 120 })
+```
 
 ## Integrations
 
@@ -5325,9 +5548,11 @@ Signing in is not enough on its own. Every person also needs a [Studio role](htt
 
 ### Finding your way
 
-The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site, Realtime and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.
+The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site, Hooks, Realtime, Webhooks and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.
 
-The Scheduled Jobs page lists each timed job declared under `schedules` in `supatype.config.ts`: the edge function it calls, its schedule in plain words, when it runs next, and how it last went since the server started (ok, rejected, unavailable, error or skipped, with the time and how long it took). **Run now** makes one call the way the timer does and shows the answer. The last result is held in memory, so it starts empty when the server restarts, and there is no stored history yet. When the server runs more than one copy, the timer's results are held by the copy that keeps the clock, and the page says so when it is talking to another.
+The Scheduled Jobs page lists each timed job declared under `schedules` in `supatype.config.ts`: the edge function it calls, its schedule in plain words, when it runs next, and how it last went (ok, rejected, unavailable, error or skipped, with the time and how long it took). **Run now** makes one call the way the timer does and shows the answer. **History** opens the job's stored runs, newest first, with start and finish times, duration, status, trigger and error. Runs are kept in the project database for the plan's retention window (Free 1 day, Pro 7 days, Growth 30 days, Team 90 days, Enterprise 365 days; 30 days by default on a self-hosted stack).
+
+The Webhooks page lists the outbound webhooks declared under a model's `webhooks` block in the schema: each one's name, model, table, events and target. **Deliveries** opens one webhook's stored delivery history, newest first, with the event, status, attempt count and each attempt's outcome, and **Resend** starts a fresh delivery cycle for a delivery with the same delivery ID.
 
 Some entries depend on who you are or where Studio runs. Authentication is hidden from editors and viewers. Realtime is hidden when the server does not offer the Realtime inspector. Static site appears only when the host (Supatype Cloud or a self-host deployment that provides it) describes a site, and its Deployments page needs a host that can list deployments.
 
@@ -7093,7 +7318,7 @@ Watch the run under **Actions** on GitHub. When it succeeds, load your gateway U
 | Site unchanged | `supatype build` writes to the directory in `app.static_dir`, then re-run `supatype self-host compose up -d`. |
 | `supatype build` fails | It lists each source it tried for the API URL and anon key. On the VM both come from `.env`: `API_EXTERNAL_URL` must be the public address, not `localhost`, and `ANON_KEY` must be set. See [Deploy your frontend](https://www.supatype.com/docs/deploying-your-frontend.html#missing). |
 
-> **RATHER NOT RUN IT YOURSELF?:** Supatype Cloud runs the same stack for you, and it is in closed beta. [Request access](https://www.supatype.com/#cloud), or [book a call](https://www.supatype.com/#contact) about self-hosting with support.
+> **RATHER NOT RUN IT YOURSELF?:** Supatype Cloud runs the same stack for you, in open beta. [Start free](https://www.supatype.com/#cloud), or [book a call](https://www.supatype.com/#contact) about self-hosting with support.
 
 ## Coming from Supabase
 
@@ -7924,7 +8149,7 @@ Many commands that reach a database take `--connection <url>` to override the co
 
 Commands that use Docker first check that it answers. A Docker that says it cannot be reached fails the command at once. A Docker that is running but slow to answer, as on a machine carrying many containers, is waited for, with a line saying so, for up to 60 seconds in all; set `SUPATYPE_DOCKER_TIMEOUT` to a whole number of seconds to wait longer or shorter.
 
-> **CLOUD:** Commands marked **Cloud** need Supatype Cloud, which is in closed beta ([request access](https://www.supatype.com/#cloud)). Everything else works locally and on a self-hosted stack.
+> **CLOUD:** Commands marked **Cloud** need Supatype Cloud, which is in open beta ([start free](https://www.supatype.com/#cloud)). Everything else works locally and on a self-hosted stack.
 
 ### Project and local development
 
@@ -8074,11 +8299,11 @@ A folder holds one link, to Supatype Cloud or to a self-hosted server, and `envs
 
 ### Supatype Cloud
 
-All of these need Supatype Cloud, which is in closed beta ([request access](https://www.supatype.com/#cloud)).
+All of these need Supatype Cloud, which is in open beta ([start free](https://www.supatype.com/#cloud)).
 
 | Command | Description | Useful flags |
 | --- | --- | --- |
-| `login` | Sign in to Supatype Cloud in your browser. It opens the accounts site, you approve, and type the code shown there into the terminal; the CLI stores a personal access token (`spt_...`) for push and deploy. The URL is always printed. The CLI asks the control plane where the accounts site is (`GET /api/v1/cli/login/config`), or you set `SUPATYPE_ACCOUNTS_URL`; if neither gives an address, login stops and says so. A Cloud behind a bot check refuses the CLI with `captcha_failed`; login then says that sign-in works only through the browser and points to `--token` for CI. Any other refusal prints the control plane's own message and exits 1. A new Cloud account cannot create a project until it is approved (closed beta) | `--api-url <url>` (a Cloud other than supatype.com; `SUPATYPE_API_URL` sets it too),`--name <name>` (the token's name, default `cli_<hostname>_<time>`), `--no-browser`, `--token <spt_...>` (store a token made in your account instead of signing in, for CI; `SUPATYPE_ACCESS_TOKEN` takes one too) |
+| `login` | Sign in to Supatype Cloud in your browser. It opens the accounts site, you approve, and type the code shown there into the terminal; the CLI stores a personal access token (`spt_...`) for push and deploy. The URL is always printed. The CLI asks the control plane where the accounts site is (`GET /api/v1/cli/login/config`), or you set `SUPATYPE_ACCOUNTS_URL`; if neither gives an address, login stops and says so. A Cloud behind a bot check refuses the CLI with `captcha_failed`; login then says that sign-in works only through the browser and points to `--token` for CI. Any other refusal prints the control plane's own message and exits 1. A new Cloud account can create a project right away | `--api-url <url>` (a Cloud other than supatype.com; `SUPATYPE_API_URL` sets it too),`--name <name>` (the token's name, default `cli_<hostname>_<time>`), `--no-browser`, `--token <spt_...>` (store a token made in your account instead of signing in, for CI; `SUPATYPE_ACCESS_TOKEN` takes one too) |
 | `logout` | Clear stored Supatype Cloud credentials |  |
 | `whoami` | Show the current Supatype Cloud session, checked against the control plane. Exit 0 when valid, 1 when rejected, 2 when the control plane cannot be reached |  |
 | `link --project <slug>` | Link this project to cloud or self-host (unified .supatype/link.json). A cloud link asks the Cloud you signed in to with `login`, unless `--api-url` or `SUPATYPE_API_URL` names another | `--api-url <url>`, `--token <token>`, `--env <name>` |
@@ -8121,10 +8346,10 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.20.0` | The latest release, 2026-12-17. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.15.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.25.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
-| Postgres | `18-20.2.0` | The database image, with its extensions (`supatype/postgres`) |
+| CLI and npm packages | `0.23.0` | The latest release, 2026-12-20. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.16.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.27.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Postgres | `18-20.3.0` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
 The pins come from `release/images.json` in the repository, and the page is generated from it, so it is out of date only between a pin changing and the next site sync.
