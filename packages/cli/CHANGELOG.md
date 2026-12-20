@@ -3,6 +3,14 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.24.0 (2026-12-20)
+
+Ships with schema engine v0.16.0, server v2.28.0 and Postgres 18-20.3.0.
+
+### Features
+
+* **passkeys:** sign in with a passkey (WebAuthn) without a password. `signInWithPasskey()` on `@supatype/client`, and on the React, Vue, Svelte and Solid auth bindings, runs discoverable sign-in with no email or email-first when given an email. Studio's login page offers "Sign in with a passkey" when passkeys are enabled. The server adds `/passkeys/authentication/options` and `/passkeys/authentication/verify` with origin and RP ID checks, sign counter checks and the same MFA rules as password sign-in: a passkey session is AAL1 and still completes MFA step-up for AAL2 when the account has verified factors.
+
 ## 0.23.0 (2026-12-20)
 
 Ships with schema engine v0.16.0, server v2.27.0 and Postgres 18-20.3.0.
