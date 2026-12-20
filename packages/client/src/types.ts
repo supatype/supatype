@@ -352,6 +352,21 @@ export interface SupatypeModels {}
 export interface SupatypeBuckets {}
 export interface SupatypeChannels {}
 /**
+ * The topics the schema declares, keyed by the property `client.topics` reads them from. Filled by
+ * `supatype generate`:
+ *
+ * ```ts
+ * declare module "@supatype/client" {
+ *   interface SupatypeTopics {
+ *     orderEvents: { name: "order_events"; event: OrderEvent; groups: "fulfilment" | "email" }
+ *   }
+ * }
+ * ```
+ *
+ * Empty until the project has generated, when `client.topics` takes any name and events are `unknown`.
+ */
+export interface SupatypeTopics {}
+/**
  * The child relations each model may write together with a row, keyed by model table then relation
  * (`supatype generate` fills it from the schema's `children`). `supatype.nested(table)` reads its
  * child row types from it. Empty until the project has generated.
