@@ -3,6 +3,14 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.23.0 (2026-12-20)
+
+Ships with schema engine v0.16.0, server v2.27.0 and Postgres 18-20.3.0.
+
+### Features
+
+* **tenanted:** mark a model `tenanted: true` and the engine gives it a tenant column read from the signed-in user's `app_metadata.tenant` claim, an index on it, and row security that keeps each tenant's rows away from every other tenant. Inserts take the caller's tenant, writes to another tenant are refused, and unique fields are unique per tenant. The service role still sees every tenant. `supatype push` refuses a tenanted model on an engine older than 0.16.0, which would ignore the option.
+
 ## 0.22.0 (2026-12-19)
 
 Ships with schema engine v0.15.0, server v2.27.0 and Postgres 18-20.3.0.
