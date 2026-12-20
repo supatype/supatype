@@ -35,9 +35,9 @@ type Segment =
 // ─── Pattern ────────────────────────────────────────────────────────────────
 
 function refusePatternShape(channel: string, pattern: string): void {
-  if (pattern.startsWith("realtime:") || pattern.startsWith("_supatype")) {
+  if (pattern.startsWith("realtime:") || pattern.startsWith("_supatype") || pattern.startsWith("supatype:topic:")) {
     throw new Error(
-      `Channel "${channel}": the pattern "${pattern}" starts with realtime: or _supatype, ` +
+      `Channel "${channel}": the pattern "${pattern}" starts with realtime:, _supatype or supatype:topic:, ` +
         "which are reserved for Supatype's own topics. Pick another prefix.",
     )
   }
