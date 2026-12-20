@@ -11,6 +11,8 @@ export interface StudioSignIn {
   /** `captchaToken` is the widget's answer, present when the project has captcha on. */
   withPassword(email: string, password: string, captchaToken: string | undefined): Promise<{ error: string | null }>
   withProvider(provider: string): Promise<{ error: string | null }>
+  /** Passkey (WebAuthn) sign-in, discoverable by default in the browser's passkey prompt. */
+  withPasskey(): Promise<{ error: string | null }>
   /** SAML single sign-on through the provider for the work email's domain. */
   withSSO(email: string, captchaToken: string | undefined): Promise<{ error: string | null }>
   /** A refusal to show when the page opens, such as a provider sign-in the server turned down. */

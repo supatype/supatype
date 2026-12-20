@@ -16,6 +16,8 @@ export interface SignInActions {
    */
   withPassword?(email: string, password: string, captchaToken: string | undefined): Promise<{ error: string | null }>
   withProvider(provider: string): Promise<{ error: string | null }>
+  /** Passkey (WebAuthn) sign-in, discoverable by default in the browser's passkey prompt. */
+  withPasskey?(): Promise<{ error: string | null }>
   /** SAML single sign-on through the provider for the work email's domain. */
   withSSO(email: string, captchaToken: string | undefined): Promise<{ error: string | null }>
 }
@@ -147,6 +149,20 @@ function SsoForm({ state, withSSO, primary }: { state: AttemptState; withSSO: Si
   )
 }
 
+function PasskeyButton({ state, withPasskey }: { state: AttemptState; withPasskey: NonNullable<SignInActions["withPasskey"]> }): React.ReactElement {
+  return (
+    <Button
+      type="button"
+      size="md"
+      disabled={state.busy}
+      className="w-full justify-center"
+      onClick={() => void state.attempt(() => withPasskey())}
+    >
+      Sign in with a passkey
+    </Button>
+  )
+}
+
 function ProviderButtons({ state, signIn }: AttemptProps): React.ReactElement {
   return (
     <div className="space-y-2">
@@ -174,10 +190,11 @@ export interface SignInMethodsProps extends AttemptProps {
 
 /** The sections to draw: the password form only where the host gave a way to use it. */
 function methodSections({ state, signIn }: AttemptProps): React.ReactElement[] {
-  const { password, sso, providers } = signIn.methods
-  const { withPassword } = signIn
+  const { password, passkeys, sso, providers } = signIn.methods
+  const { withPassword, withPasskey } = signIn
   return [
     password && withPassword !== undefined && <PasswordForm key="password" state={state} withPassword={withPassword} />,
+    passkeys && withPasskey !== undefined && <PasskeyButton key="passkey" state={state} withPasskey={withPasskey} />,
     sso && <SsoForm key="sso" state={state} withSSO={signIn.withSSO} primary={!password} />,
     providers.length > 0 && <ProviderButtons key="providers" state={state} signIn={signIn} />,
   ].filter((section): section is React.ReactElement => section !== false)

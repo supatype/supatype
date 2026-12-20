@@ -1,6 +1,6 @@
 import { createSignal, onMount, onCleanup } from "solid-js"
 import type { Accessor } from "solid-js"
-import type { AugmentedDatabase, AnyDatabase, AuthRedirectError, SupatypeError, User, Session, AuthChangeEvent } from "@supatype/client"
+import type { AugmentedDatabase, AnyDatabase, AuthRedirectError, SignInWithPasskeyOptions, SupatypeError, User, Session, AuthChangeEvent } from "@supatype/client"
 import { reportThrown, startOAuthRedirect } from "@supatype/client/bindings"
 import { useSupatype } from "./context.js"
 
@@ -19,6 +19,11 @@ export interface AuthResult {
   signOut: () => Promise<{ error: SupatypeError | null }>
   /** Send the browser to the provider; a refusal (provider not enabled) is returned instead. */
   signInWithOAuth: (provider: string) => Promise<{ error: SupatypeError | null }>
+  /** Sign in with a passkey (WebAuthn), discoverable by default or limited to an email. */
+  signInWithPasskey: (options?: SignInWithPasskeyOptions | undefined) => Promise<{
+    data: { session: Session | null; user: User | null }
+    error: SupatypeError | null
+  }>
   resetPassword: (email: string) => Promise<{ error: SupatypeError | null }>
 }
 
@@ -75,10 +80,12 @@ export function createAuth<TDatabase extends AnyDatabase = AugmentedDatabase>():
 
   const signInWithOAuth = (provider: string) => startOAuthRedirect(client.auth, provider)
 
+  const signInWithPasskey = (options?: SignInWithPasskeyOptions) => client.auth.signInWithPasskey(options)
+
   const resetPassword = async (email: string) => {
     const { error } = await client.auth.resetPasswordForEmail(email)
     return { error }
   }
 
-  return { user, session, loading, error, signIn, signUp, signOut, signInWithOAuth, resetPassword }
+  return { user, session, loading, error, signIn, signUp, signOut, signInWithOAuth, signInWithPasskey, resetPassword }
 }

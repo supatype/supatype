@@ -50,6 +50,7 @@ export type {
   Session,
   AuthChangeEvent,
   AuthFlowType,
+  SignInWithPasskeyOptions,
   SignInWithSSOCredentials,
   SignInWithSSOOptions,
   SignInWithSSOResult,
