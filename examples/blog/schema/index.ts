@@ -150,6 +150,7 @@ export type Comment = Model<{
   authUser: RelatedTo<SupatypeAuthUser>
   authorProfile: RelatedTo<User>
   body: string
+  editNote: Optional<string>
   post: RelatedTo<Post>
   created_at: Timestamp
   updated_at: Timestamp
