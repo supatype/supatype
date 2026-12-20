@@ -459,7 +459,8 @@ cd "$INTEGRATION_DIR"
 
 pnpm exec node --import tsx/esm --test \
   tests/api.test.ts \
-  tests/realtime.test.ts
+  tests/realtime.test.ts \
+  tests/topics.test.ts
 
 echo ""
 echo "==> All tests passed."
