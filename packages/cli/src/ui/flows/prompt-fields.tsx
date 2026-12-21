@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useRef, useState } from "react"
 import { Box, Text, useInput } from "ink"
 import { FlowSpinner } from "../components/FlowSpinner.js"
 import { LineInput } from "../components/LineInput.js"
@@ -45,6 +45,13 @@ interface ConfirmPromptProps {
 
 export function ConfirmPrompt({ spec, onSubmit }: ConfirmPromptProps): React.ReactElement {
   const [value, setValue] = useState(spec.initialValue)
+  // Enter can arrive before the redraw that rebinds this handler, as LineInput explains, so it
+  // submits the choice the last key made, kept here, not the one last drawn.
+  const choice = useRef(spec.initialValue)
+  const choose = (next: boolean): void => {
+    choice.current = next
+    setValue(next)
+  }
 
   useInput((input, key) => {
     if (input === "y" || input === "Y") {
@@ -55,9 +62,9 @@ export function ConfirmPrompt({ spec, onSubmit }: ConfirmPromptProps): React.Rea
       onSubmit(false)
       return
     }
-    if (key.leftArrow || input === "h") setValue(false)
-    if (key.rightArrow || input === "l") setValue(true)
-    if (key.return) onSubmit(value)
+    if (key.leftArrow || input === "h") choose(false)
+    if (key.rightArrow || input === "l") choose(true)
+    if (key.return) onSubmit(choice.current)
   })
 
   return (

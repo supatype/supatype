@@ -72,6 +72,42 @@ describe("a text prompt given a burst of keys", () => {
   })
 })
 
+/**
+ * Hands Ink `keys` as separate input events in one read pass, the way a slow machine delivers
+ * keys typed faster than the prompt redraws: no render runs between them.
+ */
+function keysBeforeRedraw(tty: FakeTty, keys: string[]): void {
+  const queue = [...keys]
+  const read = tty.stdin.read.bind(tty.stdin)
+  tty.stdin.read = (): string | null => queue.shift() ?? null
+  tty.stdin.emit("readable")
+  tty.stdin.read = read
+}
+
+describe("a text prompt given keys faster than it redraws", () => {
+  it("keeps every key, not only those that arrive after a redraw", async () => {
+    const tty = fakeTty(100, 40)
+    const controller = await mountFlow(tty)
+    const answer = controller.waitForPrompt({ kind: "text", message: "Local API gateway port (Kong)" })
+    await tick(50)
+    keysBeforeRedraw(tty, ["1", "8"])
+    await tick(50)
+    keysBeforeRedraw(tty, ["7", "0", "0"])
+    await tick(50)
+    tty.stdin.write("\r")
+    expect(await Promise.race([answer, tick(200).then(() => "unanswered")])).toBe("18700")
+  })
+
+  it("submits the choice a yes/no prompt was moved to by the key before Enter", async () => {
+    const tty = fakeTty(100, 40)
+    const controller = await mountFlow(tty)
+    const answer = controller.waitForPrompt({ kind: "confirm", message: "Start the stack now?", initialValue: false })
+    await tick(50)
+    keysBeforeRedraw(tty, ["l", "\r"])
+    expect(await Promise.race([answer, tick(200).then(() => "unanswered")])).toBe(true)
+  })
+})
+
 describe("editLine", () => {
   it("inserts at the cursor and moves it", () => {
     expect(editLine({ value: "ac", cursor: 1 }, "b", NO_KEY)).toEqual({ value: "abc", cursor: 2, submit: false })
