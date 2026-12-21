@@ -79,6 +79,7 @@
       <li><a href="/docs/sso.html">Single sign-on</a></li>
       <li><a href="/docs/storage.html">Storage</a></li>
       <li><a href="/docs/realtime.html">Realtime</a></li>
+      <li><a href="/docs/topics.html">Topics</a></li>
       <li><a href="/docs/functions.html">Functions</a></li>
       <li><a href="/docs/server-client.html">Server client</a></li>
       <li><a href="/docs/integrations.html">Integrations</a></li>
@@ -152,7 +153,7 @@ SELECT * FROM topic.health();</pre></div>
     <div class="tbl"><table>
       <thead><tr><th scope="col"></th><th scope="col">a Kafka cluster</th><th scope="col">pg_topics</th></tr></thead>
       <tbody>
-        <tr><td>What you run</td><td>A broker cluster beside your database, with its own backups, patching and monitoring.</td><td>Your PostgreSQL 17 server. There is no broker to run, back up or patch.</td></tr>
+        <tr><td>What you run</td><td>A broker cluster beside your database, with its own backups, patching and monitoring.</td><td>Your PostgreSQL 17 or 18 server. There is no broker to run, back up or patch.</td></tr>
         <tr><td>Publish with a database write</td><td>Needs an outbox table, or a second write that can fail on its own.</td><td>topic.publish joins your transaction. A ROLLBACK removes the record.</td></tr>
         <tr><td>Access control</td><td>Its own users and ACLs, kept apart from the database's.</td><td>Postgres roles and grants. A Kafka client logs in as a role.</td></tr>
         <tr><td>Reading history</td><td>Consume the log, or copy it into a database first.</td><td>Every topic is a table that SQL can query, on the primary or a standby.</td></tr>
@@ -164,7 +165,7 @@ SELECT * FROM topic.health();</pre></div>
     </table></div>
     <h2 id="limits">What it does not do</h2>
     <ul>
-      <li>PostgreSQL 17 only. Other versions are not built or tested.</li>
+      <li>PostgreSQL 17 and 18. Other versions are not built or tested in CI.</li>
       <li>A record value must be valid JSON, and a key must be UTF-8 text of 40 characters or fewer.</li>
       <li>A topic name is schema.table_q, and clients must use the full name. A producer aimed at orders gets TOPIC_AUTHORIZATION_FAILED.</li>
       <li>No Kafka transactions or exactly once. A transactional.id gets TRANSACTIONAL_ID_AUTHORIZATION_FAILED.</li>
@@ -179,7 +180,7 @@ SELECT * FROM topic.health();</pre></div>
       <li>A restart of PostgreSQL makes every consumer group rebalance once.</li>
     </ul>
     <h2 id="use-it">Use it on its own</h2>
-    <p>Not in the supatype/postgres image yet. Build it from source in the supatype/postgres repository. Its README covers the install.</p>
+    <p>The supatype/postgres image has it from release 20.4.1 (images 17-20.4.1 and 18-20.4.1), preloaded and idle until you name a database. To use it on your own PostgreSQL, build it from source in the supatype/postgres repository. Its README covers the install.</p>
     <div class="cb"><div class="cb-bar"><span>postgresql.conf</span><button type="button" class="cb-copy">Copy</button></div>
 <pre># Add pg_topics to your existing shared_preload_libraries list.
 shared_preload_libraries = 'pg_topics'
