@@ -28,7 +28,7 @@
   "scripts": {
     "build": "tsc --project tsconfig.json && node scripts/copy-css.mjs",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "test": "node --test tests/package.test.mjs tests/document.test.mjs tests/rich-text-editor.test.mjs tests/round-trip.test.mjs tests/fixtures.test.mjs tests/slash-menu.test.mjs tests/divider.test.mjs tests/code-block.test.mjs tests/table.test.mjs tests/image.test.mjs tests/embed.test.mjs",
+    "test": "node --test tests/package.test.mjs tests/document.test.mjs tests/rich-text-editor.test.mjs tests/round-trip.test.mjs tests/fixtures.test.mjs tests/slash-menu.test.mjs tests/divider.test.mjs tests/code-block.test.mjs tests/table.test.mjs tests/image.test.mjs tests/embed.test.mjs tests/block-menu.test.mjs",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "peerDependencies": {

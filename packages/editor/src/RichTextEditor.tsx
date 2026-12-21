@@ -26,6 +26,8 @@ import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
 import { slashCommands, type EditorCommand } from "./commands.js"
 import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
 import { EmbedPlugin } from "./plugins/EmbedPlugin.js"
+import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
+import { BlockHandlePlugin } from "./plugins/BlockHandlePlugin.js"
 import type { EditorImages } from "./images.js"
 import { MARKDOWN_SHORTCUTS } from "./markdown.js"
 
@@ -71,16 +73,32 @@ interface EditorMedia {
   embedProviders: readonly EmbedProvider[]
 }
 
-/** The editable text and its placeholder, in the surface part. */
-function EditableText({ id, label, className, placeholder }: { id: string | undefined; label: string; className: string; placeholder: string }): React.ReactElement {
+/** The editing area's id, accessible name, classes and placeholder. */
+interface EditableTextProps {
+  id: string | undefined
+  label: string
+  className: string
+  placeholder: string
+}
+
+/**
+ * The editable text and its placeholder, in the surface part, inside the box the block handle and
+ * a block's menu are placed in.
+ */
+function EditableText({ text: { id, label, className, placeholder }, anchorRef }: {
+  text: EditableTextProps
+  anchorRef: (element: HTMLDivElement | null) => void
+}): React.ReactElement {
   const { Surface, Placeholder } = useEditorParts()
   return (
     <Surface>
-      <RichTextPlugin
-        contentEditable={<ContentEditable {...(id !== undefined && { id })} className={className} ariaLabel={label} />}
-        placeholder={<Placeholder>{placeholder}</Placeholder>}
-        ErrorBoundary={LexicalErrorBoundary}
-      />
+      <div ref={anchorRef} style={{ position: "relative" }}>
+        <RichTextPlugin
+          contentEditable={<ContentEditable {...(id !== undefined && { id })} className={className} ariaLabel={label} />}
+          placeholder={<Placeholder>{placeholder}</Placeholder>}
+          ErrorBoundary={LexicalErrorBoundary}
+        />
+      </div>
     </Surface>
   )
 }
@@ -118,15 +136,20 @@ function EditorToolbar(): React.ReactElement {
       <CodeLanguageTool />
       <TableTools />
       <ImageTools />
+      <BlockTool />
     </ToolbarPlugin>
   )
 }
 
-/** Every plugin behind the editing area. The slash menu, shortcuts and insert dialogs only while editing. */
-function EditorPlugins({ canEdit, slash, media: { images, embedProviders } }: {
+/**
+ * Every plugin behind the editing area. The slash menu, shortcuts, insert dialogs, block handle and
+ * block menu only while editing; the handle and menu once the box they sit in is mounted.
+ */
+function EditorPlugins({ canEdit, slash, media: { images, embedProviders }, anchor }: {
   canEdit: boolean
   slash: readonly EditorCommand[]
   media: EditorMedia
+  anchor: HTMLElement | null
 }): React.ReactElement {
   return (
     <>
@@ -139,6 +162,8 @@ function EditorPlugins({ canEdit, slash, media: { images, embedProviders } }: {
       {canEdit && <MarkdownShortcutPlugin transformers={[...MARKDOWN_SHORTCUTS]} />}
       {canEdit && images !== undefined && <ImagePlugin images={images} />}
       {canEdit && embedProviders.length > 0 && <EmbedPlugin providers={embedProviders} />}
+      {canEdit && anchor !== null && <BlockHandlePlugin anchor={anchor} />}
+      {canEdit && anchor !== null && <BlockMenuPlugin anchor={anchor} />}
     </>
   )
 }
@@ -175,6 +200,7 @@ export function RichTextEditor({
   const media = useMemo<EditorMedia>(() => ({ images, embedProviders }), [images, embedProviders])
   const slash = useMemo(() => slashCommands({ images: images !== undefined, embeds: embedProviders.length > 0 }), [images, embedProviders])
   const canEdit = editable && !unreadable
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const { Frame, Notice } = merged
 
   return (
@@ -185,8 +211,8 @@ export function RichTextEditor({
           {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
           <EditablePlugin editable={canEdit} />
           <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
-          <EditableText id={contentEditableId} label={label ?? placeholder} className={contentClassName} placeholder={placeholder} />
-          <EditorPlugins canEdit={canEdit} slash={slash} media={media} />
+          <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} />
+          <EditorPlugins canEdit={canEdit} slash={slash} media={media} anchor={anchor} />
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         </LexicalComposer>
       </Frame>

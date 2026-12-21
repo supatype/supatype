@@ -1,0 +1,156 @@
+import React, { useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
+import { $getNodeByKey, $isElementNode, COMMAND_PRIORITY_EDITOR, type LexicalEditor, type LexicalNode, type NodeKey } from "lexical"
+import {
+  $blockKindOf,
+  $deleteBlock,
+  $duplicateBlock,
+  $moveBlockDown,
+  $moveBlockUp,
+  $selectedRootBlock,
+} from "../block-actions.js"
+import { BLOCK_KIND_COMMANDS } from "../commands.js"
+import { OPEN_BLOCK_MENU_COMMAND } from "../dialog-commands.js"
+import { useEditorParts } from "../parts.js"
+import { keepSelection } from "./ToolbarPlugin.js"
+
+/** One entry of a block's menu. */
+interface BlockMenuItem {
+  key: string
+  label: string
+  run: (editor: LexicalEditor, key: NodeKey) => void
+}
+
+/** An action on the block with `key`, as one undoable edit. */
+const onBlock = (action: (node: LexicalNode) => void) => (editor: LexicalEditor, key: NodeKey): void => {
+  editor.update(() => {
+    const node = $getNodeByKey(key)
+    if (node !== null) action(node)
+  })
+}
+
+/** Turns the block into another kind with the toolbar's own command, run on the block's first line. */
+const turnInto = (command: (typeof BLOCK_KIND_COMMANDS)[number]): BlockMenuItem => ({
+  key: `turn-${command.key}`,
+  label: `Turn into ${command.label.toLowerCase()}`,
+  run: (editor, key) => {
+    editor.update(() => {
+      const node = $getNodeByKey(key)
+      if ($isElementNode(node)) node.selectStart()
+    }, { discrete: true })
+    command.run(editor)
+  },
+})
+
+/** What the menu offers for the block with `key`: only moves it can make, and only kinds it is not. */
+function blockMenuItems(editor: LexicalEditor, key: NodeKey): BlockMenuItem[] {
+  return editor.getEditorState().read(() => {
+    const node = $getNodeByKey(key)
+    if (node === null) return []
+    const kind = $blockKindOf(node)
+    return [
+      ...(node.getPreviousSibling() !== null ? [{ key: "up", label: "Move up", run: onBlock($moveBlockUp) }] : []),
+      ...(node.getNextSibling() !== null ? [{ key: "down", label: "Move down", run: onBlock($moveBlockDown) }] : []),
+      { key: "duplicate", label: "Duplicate", run: onBlock($duplicateBlock) },
+      { key: "delete", label: "Delete", run: onBlock($deleteBlock) },
+      ...(kind === null ? [] : BLOCK_KIND_COMMANDS.filter((command) => command.key !== kind).map(turnInto)),
+    ]
+  })
+}
+
+/** Where the menu for the block with `key` sits: level with the block, inside `anchor`. */
+function menuTop(editor: LexicalEditor, key: NodeKey, anchor: HTMLElement): number {
+  const element = editor.getElementByKey(key)
+  if (element === null) return 0
+  return element.getBoundingClientRect().top - anchor.getBoundingClientRect().top + anchor.scrollTop
+}
+
+/** Up, Down, Home and End move through the menu; Enter and Space pick; Escape closes. */
+function useMenuKeys(count: number, pick: (index: number) => void, close: () => void): {
+  active: number
+  setActive: (index: number) => void
+  onKeyDown: (event: React.KeyboardEvent) => void
+} {
+  const [active, setActive] = useState(0)
+  const moves: Readonly<Record<string, (index: number) => number>> = {
+    ArrowDown: (i) => (i + 1) % count,
+    ArrowUp: (i) => (i - 1 + count) % count,
+    Home: () => 0,
+    End: () => count - 1,
+  }
+  const onKeyDown = (event: React.KeyboardEvent): void => {
+    const move = moves[event.key]
+    if (move !== undefined) setActive(move(active))
+    else if (event.key === "Enter" || event.key === " ") pick(active)
+    else if (event.key === "Escape") close()
+    else return
+    event.preventDefault()
+  }
+  return { active, setActive, onKeyDown }
+}
+
+/** Closes the menu on a press anywhere outside `ref`. */
+function useCloseOnOutsidePress(ref: React.RefObject<HTMLElement | null>, close: () => void): void {
+  useEffect(() => {
+    const onDown = (event: MouseEvent): void => {
+      if (event.target instanceof Node && ref.current?.contains(event.target) !== true) close()
+    }
+    document.addEventListener("mousedown", onDown)
+    return () => { document.removeEventListener("mousedown", onDown) }
+  }, [ref, close])
+}
+
+/** A block's menu: move it, copy it, delete it, or turn it into another kind. */
+function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTMLElement; onClose: () => void }): React.ReactElement {
+  const [editor] = useLexicalComposerContext()
+  const { Menu, MenuItem } = useEditorParts()
+  const items = useMemo(() => blockMenuItems(editor, nodeKey), [editor, nodeKey])
+  const ref = useRef<HTMLDivElement>(null)
+  const pick = (index: number): void => {
+    const item = items[index]
+    onClose()
+    if (item !== undefined) item.run(editor, nodeKey)
+    editor.focus()
+  }
+  const { active, setActive, onKeyDown } = useMenuKeys(items.length, pick, () => { onClose(); editor.focus() })
+  useCloseOnOutsidePress(ref, onClose)
+  useEffect(() => { ref.current?.focus() }, [])
+  return createPortal(
+    <div ref={ref} className="su-richtext-block-menu" style={{ position: "absolute", left: 28, top: menuTop(editor, nodeKey, anchor), zIndex: 20 }} tabIndex={-1} onKeyDown={onKeyDown}>
+      <Menu role="menu" aria-label="Block actions">
+        {items.map((item, index) => (
+          <MenuItem key={item.key} role="menuitem" selected={index === active} onClick={() => { pick(index) }} onMouseEnter={() => { setActive(index) }}>
+            {item.label}
+          </MenuItem>
+        ))}
+      </Menu>
+    </div>,
+    anchor,
+  )
+}
+
+/** Shows a block's menu when the drag handle or the toolbar's Block button asks for it. */
+export function BlockMenuPlugin({ anchor }: { anchor: HTMLElement }): React.ReactElement | null {
+  const [editor] = useLexicalComposerContext()
+  const [open, setOpen] = useState<NodeKey | null>(null)
+  useEffect(() => editor.registerCommand(OPEN_BLOCK_MENU_COMMAND, (key) => { setOpen(key); return true }, COMMAND_PRIORITY_EDITOR), [editor])
+  const close = useMemo(() => () => { setOpen(null) }, [])
+  return open === null ? null : <BlockMenu key={open} nodeKey={open} anchor={anchor} onClose={close} />
+}
+
+/** A toolbar button that opens the menu for the block the caret is in, for keyboard users. */
+export function BlockTool(): React.ReactElement {
+  const [editor] = useLexicalComposerContext()
+  const { ToolbarDivider, ToolButton } = useEditorParts()
+  const open = (): void => {
+    const key = editor.getEditorState().read(() => $selectedRootBlock()?.getKey())
+    if (key !== undefined) editor.dispatchCommand(OPEN_BLOCK_MENU_COMMAND, key)
+  }
+  return (
+    <>
+      <ToolbarDivider />
+      <ToolButton label="Block actions" onMouseDown={keepSelection} onClick={open}>⋮</ToolButton>
+    </>
+  )
+}

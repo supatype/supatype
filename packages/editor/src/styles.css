@@ -89,6 +89,30 @@
   user-select: none;
 }
 
+/* While editing, the text starts after a gutter that holds each block's drag handle. */
+.su-richtext:not(.su-richtext-readonly) .su-richtext-editable {
+  padding-inline-start: calc(var(--su-rt-pad-x) + 1.5rem);
+}
+
+.su-richtext:not(.su-richtext-readonly) .su-richtext-placeholder {
+  left: calc(var(--su-rt-pad-x) + 1.5rem);
+}
+
+.su-richtext-block-handle button {
+  width: 1.5rem;
+  padding: 0.1rem 0;
+  border: 0;
+  border-radius: calc(var(--su-rt-radius) * 2 / 3);
+  background: transparent;
+  color: var(--su-rt-muted);
+  cursor: grab;
+}
+
+.su-richtext-block-handle button:hover {
+  background: var(--su-rt-toolbar-bg);
+  color: var(--su-rt-fg);
+}
+
 /* Content nodes, named by the editor theme in RichTextEditor.tsx */
 
 .su-rt-h1,

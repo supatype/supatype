@@ -53,6 +53,19 @@ Type `/` at the start of a line or after a space and a menu of blocks opens: hea
 bullet list, numbered list, quote, code block, table, image (when the editor is given `images`),
 embed (when at least one provider is allowed) and divider. Typing after the `/` filters it, the arrow keys move through it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
 
+### Moving and changing blocks
+
+While editing, a handle shows beside the block under the pointer. Drag it to move the block. Press
+it for the block's menu: Move up, Move down, Duplicate, Delete, and Turn into each kind the block is
+not (paragraph, heading 1 to 3, bullet list, numbered list, quote, code block). A table, image,
+embed or divider can be moved, copied and deleted, not turned into text. The toolbar's Block
+actions button opens the same menu for the block the caret is in, so it is reachable from the
+keyboard: the arrow keys move through it, Enter picks, and Escape closes it. Each change is one
+step of undo.
+
+The handle sits in a gutter at the start of the text. The package stylesheet makes room for it;
+with a `contentClassName` of your own, leave about 2.25rem of inline start padding while editing.
+
 ### Markdown shortcuts
 
 Markdown typed at the start of a line turns into the block as you type: `# ` to `###### ` for a

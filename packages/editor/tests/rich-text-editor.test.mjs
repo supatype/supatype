@@ -12,7 +12,7 @@ test("the editor follows `editable` after mount, not only at it", async () => {
   await render({ editable: true })
   assert.equal(surface(host)?.getAttribute("contenteditable"), "true")
   const titles = [...host.querySelectorAll(".su-richtext-toolbar button")].map((b) => b.getAttribute("title"))
-  assert.deepEqual(titles, ["Bold", "Italic", "Underline", "Strikethrough", "Heading 1", "Heading 2", "Heading 3", "Paragraph", "Bullet list", "Numbered list"])
+  assert.deepEqual(titles, ["Bold", "Italic", "Underline", "Strikethrough", "Heading 1", "Heading 2", "Heading 3", "Paragraph", "Bullet list", "Numbered list", "Block actions"])
 
   await render({ editable: false })
   assert.equal(surface(host)?.getAttribute("contenteditable"), "false")

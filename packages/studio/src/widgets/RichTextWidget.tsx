@@ -53,7 +53,7 @@ const STUDIO_PARTS: Partial<EditorParts> = {
     <IconButton label={label} className="w-auto min-w-7 px-1.5 text-xs font-semibold text-foreground" {...props}>{children}</IconButton>
   ),
   Surface: ({ children }) => <div className="relative">{children}</div>,
-  Placeholder: ({ children }) => <div className="pointer-events-none absolute left-3 top-2.5 select-none text-[0.9rem] text-muted-foreground">{children}</div>,
+  Placeholder: ({ children }) => <div className="pointer-events-none absolute left-9 top-2.5 select-none text-[0.9rem] text-muted-foreground">{children}</div>,
   Notice: ({ children }) => <div role="status" className="border-b border-border bg-secondary px-3 py-2 text-xs text-muted-foreground">{children}</div>,
   ActionButton: ({ variant, children, ...props }) => <Button type="button" variant={variant} {...props}>{children}</Button>,
   TextInput: (props) => <Input type="text" {...props} />,
@@ -105,7 +105,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       contentEditableId={`field-${config.name}`}
       label={config.label}
       placeholder={localePlaceholder ?? "Write something…"}
-      contentClassName={cn("min-h-40 px-3 py-2.5 text-[0.9rem] leading-relaxed text-foreground outline-none", readOnly && "cursor-default bg-secondary")}
+      contentClassName={cn("min-h-40 py-2.5 pr-3 text-[0.9rem] leading-relaxed text-foreground outline-none", readOnly ? "cursor-default bg-secondary pl-3" : "pl-9")}
       parts={STUDIO_PARTS}
       theme={EDITOR_THEME}
       {...(images !== undefined && { images })}

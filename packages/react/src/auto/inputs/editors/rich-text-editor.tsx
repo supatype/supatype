@@ -55,7 +55,7 @@ function editorParts(parts: AutoParts, buttonClassName: string | undefined): Par
       <IconButton label={label} className={cn("w-auto min-w-7 px-1.5 text-xs font-semibold", buttonClassName)} {...props}>{children}</IconButton>
     ),
     Surface: ({ children }) => <div className="relative">{children}</div>,
-    Placeholder: ({ children }) => <Text as="div" tone="muted" className="pointer-events-none absolute left-3 top-2.5 select-none text-[0.9rem]">{children}</Text>,
+    Placeholder: ({ children }) => <Text as="div" tone="muted" className="pointer-events-none absolute left-9 top-2.5 select-none text-[0.9rem]">{children}</Text>,
     Notice: ({ children }) => <Surface tone="raised" edge="bottom" role="status" className="px-3 py-2 text-xs">{children}</Surface>,
     ActionButton: ({ variant, children, ...props }) => <Button type="button" variant={variant} size="sm" {...props}>{children}</Button>,
     TextInput: ({ "aria-label": label, ...props }) => <Input type="text" label={label} labelHidden aria-label={label} {...props} />,
@@ -105,7 +105,7 @@ export function RichTextEditor(props: RichTextEditorProps): React.ReactElement {
       label={label}
       placeholder={placeholder}
       className={className}
-      contentClassName={cn("min-h-40 px-3 py-2.5 text-[0.9rem] leading-relaxed outline-none", readOnly && "cursor-default")}
+      contentClassName={cn("min-h-40 py-2.5 pr-3 text-[0.9rem] leading-relaxed outline-none", readOnly ? "cursor-default pl-3" : "pl-9")}
       parts={parts}
       theme={EDITOR_THEME}
       {...(images !== undefined && { images })}
