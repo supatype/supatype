@@ -37,10 +37,15 @@ done
 
 export DATABASE_URL="postgres://supatype_admin:postgres@127.0.0.1:${PORT}/postgres"
 export SUPATYPE_FORCE_INTEGRATION_TESTS=1
+# Some suites start a Postgres container of their own (the Topics tests stop and restart theirs).
+# They take the image from INTEGRATION_POSTGRES_IMAGE and fall back to the published
+# supatype/postgres:latest, which run-suite.sh rightly fails as not a train build.
+export INTEGRATION_POSTGRES_IMAGE="$IMAGE"
 
 if command -v cargo >/dev/null 2>&1; then
   (cd "$ENGINE_DIR" && cargo test --tests)
 else
   docker run --rm --network host -e DATABASE_URL -e SUPATYPE_FORCE_INTEGRATION_TESTS \
+    -e INTEGRATION_POSTGRES_IMAGE -v /var/run/docker.sock:/var/run/docker.sock \
     -v "$ENGINE_DIR:/src" -w /src rust:1-bookworm cargo test --tests
 fi
