@@ -5,6 +5,7 @@ import { INSERT_HORIZONTAL_RULE_COMMAND } from "@lexical/react/LexicalHorizontal
 import { $createCodeNode } from "@lexical/code-core"
 import { $isTableNode, INSERT_TABLE_COMMAND } from "@lexical/table"
 import { $blockAtCaret, setSelectedBlocks } from "./blocks.js"
+import { EMBED_PROVIDERS } from "@supatype/types/lexical"
 import { OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
 
 /**
@@ -100,7 +101,7 @@ export const EMBED_COMMAND: EditorCommand = {
   key: "embed",
   label: "Embed",
   glyph: "▶",
-  keywords: ["embed", "video", "youtube", "vimeo", "codesandbox", "sandbox"],
+  keywords: ["embed", "video", "sandbox", ...EMBED_PROVIDERS],
   run: (editor) => { editor.dispatchCommand(OPEN_EMBED_DIALOG_COMMAND, undefined) },
 }
 

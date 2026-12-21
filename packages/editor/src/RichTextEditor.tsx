@@ -103,6 +103,9 @@ function EditableText({ text: { id, label, className, placeholder }, anchorRef }
   )
 }
 
+/** The shortcuts as the plugin takes them, built once so it does not re-register on every render. */
+const SHORTCUT_TRANSFORMERS = [...MARKDOWN_SHORTCUTS]
+
 /** Said in place of a document the editor cannot read, which it will not save over. */
 export const UNREADABLE_NOTICE = "This document holds content this editor cannot show. It is not shown or editable here, so saving cannot lose it."
 
@@ -159,7 +162,7 @@ function EditorPlugins({ canEdit, slash, media: { images, embedProviders }, anch
       <LinkPlugin />
       <HorizontalRulePlugin />
       <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasNestedTables={false} />
-      {canEdit && <MarkdownShortcutPlugin transformers={[...MARKDOWN_SHORTCUTS]} />}
+      {canEdit && <MarkdownShortcutPlugin transformers={SHORTCUT_TRANSFORMERS} />}
       {canEdit && images !== undefined && <ImagePlugin images={images} />}
       {canEdit && embedProviders.length > 0 && <EmbedPlugin providers={embedProviders} />}
       {canEdit && anchor !== null && <BlockHandlePlugin anchor={anchor} />}
@@ -197,7 +200,6 @@ export function RichTextEditor({
     onChange(editorState.toJSON())
   }, [onChange])
   const { unreadable, onUnreadable } = useUnreadable(documentKey)
-  const media = useMemo<EditorMedia>(() => ({ images, embedProviders }), [images, embedProviders])
   const slash = useMemo(() => slashCommands({ images: images !== undefined, embeds: embedProviders.length > 0 }), [images, embedProviders])
   const canEdit = editable && !unreadable
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
@@ -212,7 +214,7 @@ export function RichTextEditor({
           <EditablePlugin editable={canEdit} />
           <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
           <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} />
-          <EditorPlugins canEdit={canEdit} slash={slash} media={media} anchor={anchor} />
+          <EditorPlugins canEdit={canEdit} slash={slash} media={{ images, embedProviders }} anchor={anchor} />
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         </LexicalComposer>
       </Frame>

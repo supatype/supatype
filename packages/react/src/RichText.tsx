@@ -8,26 +8,13 @@ import {
   type RichTextOptions,
 } from "@supatype/common/richtext"
 
-export interface RichTextProps {
+/** The document to render, how to wrap it, and the renderer's options: locale, images, embeds. */
+export interface RichTextProps extends RichTextOptions {
   /**
    * A saved Lexical document: the editor state (`{ root }`), its root node, a list of nodes, or null.
    * A `Localized<RichText>` value (one document per locale) needs `locale`.
    */
   content: RichTextContent | LocalizedRichTextContent
-  /** The locale to render when `content` is a `Localized<RichText>` value. */
-  locale?: string
-  /** The locale to render instead when `locale` has no document yet: usually the default locale. */
-  fallbackLocale?: string
-  /**
-   * The address to load each image from, for a bucket that is not public: given the image's
-   * storage object, return a signed URL. Return undefined to keep the image's own `src`.
-   */
-  resolveImage?: RichTextOptions["resolveImage"]
-  /**
-   * The providers an embed may be framed from. Defaults to youtube, vimeo and codesandbox. An embed
-   * from a provider left out prints as a plain link.
-   */
-  embedProviders?: readonly string[]
   /** Optional CSS class applied to the wrapper element. */
   className?: string
   /** Wrapper element tag. Defaults to `"div"`. */
@@ -64,8 +51,8 @@ function toReactNode(child: RichTextChild, index: number): ReactNode {
  * links only keep a safe href. Works in both Server Components and Client Components.
  */
 export function RichText(props: RichTextProps): ReactElement | null {
-  const { content, locale, fallbackLocale, resolveImage, embedProviders, className, as: Tag = "div" } = props
+  const { content, className, as: Tag = "div", ...options } = props
   if (content === null || content === undefined) return null
-  const tree = richTextTree(content, { locale, fallbackLocale, resolveImage, embedProviders })
+  const tree = richTextTree(content, options)
   return <Tag {...(className !== undefined && { className })}>{tree.map(toReactNode)}</Tag>
 }

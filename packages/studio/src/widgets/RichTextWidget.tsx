@@ -66,7 +66,6 @@ const STUDIO_PARTS: Partial<EditorParts> = {
   ),
 }
 
-/** A `RichText` field: the shared editor, drawn with Studio's parts and type scale. */
 /** The bucket rich text images go in when `admin.richText.imageBucket` names none: the image field's own default. */
 export const DEFAULT_RICH_TEXT_IMAGE_BUCKET = "images"
 
@@ -92,6 +91,7 @@ function useEditorImages(field: string): EditorImages | undefined {
   }, [client, bucket, field])
 }
 
+/** A `RichText` field: the shared editor, drawn with Studio's parts and type scale. */
 export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder }: WidgetProps): React.ReactElement {
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
   const images = useEditorImages(config.name)

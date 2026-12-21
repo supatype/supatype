@@ -66,6 +66,14 @@ function menuTop(editor: LexicalEditor, key: NodeKey, anchor: HTMLElement): numb
   return element.getBoundingClientRect().top - anchor.getBoundingClientRect().top + anchor.scrollTop
 }
 
+/** Where each movement key takes the highlight, in a menu of `count` items. */
+const MENU_MOVES: Readonly<Record<string, (index: number, count: number) => number>> = {
+  ArrowDown: (index, count) => (index + 1) % count,
+  ArrowUp: (index, count) => (index - 1 + count) % count,
+  Home: () => 0,
+  End: (_index, count) => count - 1,
+}
+
 /** Up, Down, Home and End move through the menu; Enter and Space pick; Escape closes. */
 function useMenuKeys(count: number, pick: (index: number) => void, close: () => void): {
   active: number
@@ -73,15 +81,9 @@ function useMenuKeys(count: number, pick: (index: number) => void, close: () => 
   onKeyDown: (event: React.KeyboardEvent) => void
 } {
   const [active, setActive] = useState(0)
-  const moves: Readonly<Record<string, (index: number) => number>> = {
-    ArrowDown: (i) => (i + 1) % count,
-    ArrowUp: (i) => (i - 1 + count) % count,
-    Home: () => 0,
-    End: () => count - 1,
-  }
   const onKeyDown = (event: React.KeyboardEvent): void => {
-    const move = moves[event.key]
-    if (move !== undefined) setActive(move(active))
+    const move = MENU_MOVES[event.key]
+    if (move !== undefined) setActive(move(active, count))
     else if (event.key === "Enter" || event.key === " ") pick(active)
     else if (event.key === "Escape") close()
     else return
@@ -106,6 +108,7 @@ function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTM
   const [editor] = useLexicalComposerContext()
   const { Menu, MenuItem } = useEditorParts()
   const items = useMemo(() => blockMenuItems(editor, nodeKey), [editor, nodeKey])
+  const top = useMemo(() => menuTop(editor, nodeKey, anchor), [editor, nodeKey, anchor])
   const ref = useRef<HTMLDivElement>(null)
   const pick = (index: number): void => {
     const item = items[index]
@@ -117,7 +120,7 @@ function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTM
   useCloseOnOutsidePress(ref, onClose)
   useEffect(() => { ref.current?.focus() }, [])
   return createPortal(
-    <div ref={ref} className="su-richtext-block-menu" style={{ position: "absolute", left: 28, top: menuTop(editor, nodeKey, anchor), zIndex: 20 }} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div ref={ref} className="su-richtext-block-menu" style={{ position: "absolute", left: 28, top, zIndex: 20 }} tabIndex={-1} onKeyDown={onKeyDown}>
       <Menu role="menu" aria-label="Block actions">
         {items.map((item, index) => (
           <MenuItem key={item.key} role="menuitem" selected={index === active} onClick={() => { pick(index) }} onMouseEnter={() => { setActive(index) }}>

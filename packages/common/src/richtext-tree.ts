@@ -119,7 +119,6 @@ interface WalkContext {
 
 type NodeRenderer = (node: RichTextNode, context: WalkContext) => RichTextChild[]
 
-
 /** Text format bits, innermost wrapper first. */
 const FORMAT_TAGS: ReadonlyArray<readonly [bit: number, tag: RichTextTag]> = [
   [16, "code"], [32, "sub"], [64, "sup"], [128, "mark"], [8, "u"], [4, "s"], [2, "em"], [1, "strong"],
@@ -297,7 +296,6 @@ function codeBlock(node: RichTextNode, context: WalkContext): RichTextChild[] {
   return [element("pre", {}, [element("code", attributes, children)])]
 }
 
-/** A node type this walker does not know: its words, so nothing written is lost. */
 /** A cell Lexical marked as a header, of its row, its column or both. */
 function isHeaderCell(cell: unknown): boolean {
   return isNode(cell) && (integerField(cell, "headerState") ?? 0) > 0
@@ -366,17 +364,19 @@ function image(node: RichTextNode, context: WalkContext): RichTextChild[] {
   return [element("figure", {}, [element("img", attributes)])]
 }
 
+const VIDEO_FRAME_STYLE = { aspectRatio: "16 / 9", width: "100%", border: "0" } as const
+
 /** How each provider's frame is drawn: its size, and what it may do. */
 const FRAME_ATTRIBUTES: Readonly<Record<EmbedProvider, RichTextAttributes>> = {
   youtube: {
     allow: "accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture",
     allowfullscreen: true,
-    style: { aspectRatio: "16 / 9", width: "100%", border: "0" },
+    style: VIDEO_FRAME_STYLE,
   },
   vimeo: {
     allow: "fullscreen; picture-in-picture",
     allowfullscreen: true,
-    style: { aspectRatio: "16 / 9", width: "100%", border: "0" },
+    style: VIDEO_FRAME_STYLE,
   },
   codesandbox: {
     sandbox: "allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts",
@@ -384,7 +384,7 @@ const FRAME_ATTRIBUTES: Readonly<Record<EmbedProvider, RichTextAttributes>> = {
   },
 }
 
-/** An embed's address as a plain link, or nothing when the address is not a web page. */
+/** An embed's address as a plain link, or nothing when the address is not an absolute web page. */
 function embedLink(url: string | undefined): RichTextChild[] {
   const href = urlWithSchemeIn(url, WEB_PROTOCOLS)
   if (href === undefined || !/^https?:/i.test(href)) return []
@@ -399,8 +399,9 @@ function embed(node: RichTextNode, context: WalkContext): RichTextChild[] {
   const url = stringField(node, "url")
   const provider = stringField(node, "provider") ?? ""
   const allowed = context.options.embedProviders ?? EMBED_PROVIDERS
-  const src = url !== undefined && allowed.includes(provider) ? embedFrameUrl(url, provider) : undefined
-  if (src === undefined || !isEmbedProvider(provider)) return embedLink(url)
+  if (url === undefined || !isEmbedProvider(provider) || !allowed.includes(provider)) return embedLink(url)
+  const src = embedFrameUrl(url, provider)
+  if (src === undefined) return embedLink(url)
   const frame = element("iframe", {
     src,
     title: `${EMBED_PROVIDER_NAMES[provider]} embed`,
@@ -411,6 +412,7 @@ function embed(node: RichTextNode, context: WalkContext): RichTextChild[] {
   return [element("div", { class: `su-embed su-embed-${provider}` }, [frame])]
 }
 
+/** A node type this walker does not know: its words, so nothing written is lost. */
 function unknownNode(node: RichTextNode, context: WalkContext): RichTextChild[] {
   if (typeof node["text"] === "string") return textRun(node, context)
   return walkChildren(node, context)
