@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { embedFrameUrl, embedProviderOf } from "../src/lexical.js"
+import { embedFrameUrl, embedPageUrl, embedProviderOf } from "../src/lexical.js"
 
 describe("embedFrameUrl", () => {
   it.each([
@@ -38,5 +38,31 @@ describe("embedProviderOf", () => {
   it("names none the allow list leaves out", () => {
     expect(embedProviderOf("https://vimeo.com/76979871", ["youtube"])).toBeUndefined()
     expect(embedProviderOf("https://example.com/video")).toBeUndefined()
+  })
+})
+
+describe("embedPageUrl", () => {
+  it("turns each provider's frame address back into its page, the way a phone opens it", () => {
+    expect(embedPageUrl("https://www.youtube-nocookie.com/embed/M7lc1UVf-VE")).toBe("https://www.youtube.com/watch?v=M7lc1UVf-VE")
+    expect(embedPageUrl("https://player.vimeo.com/video/76979871")).toBe("https://vimeo.com/76979871")
+    expect(embedPageUrl("https://player.vimeo.com/video/76979871?h=abc123")).toBe("https://vimeo.com/76979871/abc123")
+    expect(embedPageUrl("https://codesandbox.io/embed/abc-123")).toBe("https://codesandbox.io/s/abc-123")
+  })
+
+  it("is the inverse of embedFrameUrl for every page it frames", () => {
+    for (const [url, provider] of [
+      ["https://youtu.be/M7lc1UVf-VE", "youtube"],
+      ["https://vimeo.com/76979871/abc123", "vimeo"],
+      ["https://codesandbox.io/p/sandbox/abc-123?file=/x", "codesandbox"],
+    ] as const) {
+      const frame = embedFrameUrl(url, provider)
+      expect(frame === undefined ? undefined : embedFrameUrl(embedPageUrl(frame) ?? "", provider)).toBe(frame)
+    }
+  })
+
+  it("knows no page for an address that is not a frame it builds", () => {
+    for (const src of ["https://evil.example/embed/M7lc1UVf-VE", "https://www.youtube.com/watch?v=M7lc1UVf-VE", "not a url", ""]) {
+      expect(embedPageUrl(src)).toBeUndefined()
+    }
   })
 })

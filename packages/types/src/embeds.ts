@@ -86,6 +86,25 @@ export function embedFrameUrl(url: string, provider: string): string | undefined
   return parsed !== undefined && isEmbedProvider(provider) ? FRAMES[provider](parsed) : undefined
 }
 
+/** Each provider's frame address, as `embedFrameUrl` builds it, and the page it frames. */
+const PAGES: readonly { frame: RegExp; page: (match: RegExpExecArray) => string }[] = [
+  { frame: /^https:\/\/www\.youtube-nocookie\.com\/embed\/([\w-]{11})$/, page: ([, id]) => `https://www.youtube.com/watch?v=${id}` },
+  { frame: /^https:\/\/player\.vimeo\.com\/video\/(\d+)(?:\?h=([0-9a-f]+))?$/i, page: ([, id, hash]) => `https://vimeo.com/${id}${hash === undefined ? "" : `/${hash}`}` },
+  { frame: /^https:\/\/codesandbox\.io\/embed\/([\w-]+)$/, page: ([, id]) => `https://codesandbox.io/s/${id}` },
+]
+
+/**
+ * The provider's own page for a frame address `embedFrameUrl` built, or undefined for any other
+ * address. For a client with no frame to play in, such as a phone app, which opens the page instead.
+ */
+export function embedPageUrl(frameSrc: string): string | undefined {
+  for (const { frame, page } of PAGES) {
+    const match = frame.exec(frameSrc)
+    if (match !== null) return page(match)
+  }
+  return undefined
+}
+
 /** The provider `url` is a page of, among `allowed`, or undefined when it is none of them. */
 export function embedProviderOf(url: string, allowed: readonly string[] = EMBED_PROVIDERS): EmbedProvider | undefined {
   return EMBED_PROVIDERS.find((provider) => allowed.includes(provider) && embedFrameUrl(url, provider) !== undefined)

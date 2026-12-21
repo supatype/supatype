@@ -80,6 +80,7 @@ export {
   EMBED_PROVIDER_NAMES,
   EMBED_PROVIDERS,
   embedFrameUrl,
+  embedPageUrl,
   embedProviderOf,
   isEmbedProvider,
   type EmbedProvider,
