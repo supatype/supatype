@@ -21,6 +21,7 @@ import { RealtimeClient } from "./realtime.js"
 import type { RealtimePayload } from "./realtime.js"
 import { NestedClient, type NestedTable } from "./nested.js"
 import { VersionsClient } from "./versions.js"
+import { createTopics, nudgeSource, type TopicsApi } from "./topics.js"
 import { subscribeToTable, type TableSubscribeOptions, type TableSubscription } from "./table-subscription.js"
 import { PostgrestError, SupatypeError, knownRefusalFrom, transportFailure } from "./errors.js"
 import { createRetryFetch } from "./retry.js"
@@ -50,6 +51,7 @@ export type {
   Session,
   AuthChangeEvent,
   AuthFlowType,
+  SignInWithPasskeyOptions,
   SignInWithSSOCredentials,
   SignInWithSSOOptions,
   SignInWithSSOResult,
@@ -70,6 +72,7 @@ export type {
   SupatypeModels,
   SupatypeBuckets,
   SupatypeChannels,
+  SupatypeTopics,
   SupatypeChildren,
   DeclaredTopic,
   DeclaredTopics,
@@ -123,6 +126,12 @@ export { QueryCache, defaultQueryCache } from "./query-cache.js"
 export { StorageClient, BucketClient } from "./storage.js"
 export type { StorageObject, StorageFolder, StorageListEntry, ListOptions, RemovedObject, StorageReference, TransformOptions } from "./storage.js"
 export { RealtimeClient } from "./realtime.js"
+export type {
+  ConsumeOptions,
+  TopicBatch,
+  TopicHandle,
+  TopicsApi,
+} from "./topics.js"
 export type { RealtimeEvent, RealtimePayload, ChannelStatus, ChannelStatusCallback, ChannelOptions, ChannelSubscription, PresenceEntry, RealtimeConnectionState, RealtimeConnectionListener } from "./realtime.js"
 export type { ChannelActionRefusal, ChannelActionRefusalCode } from "./realtime-refusals.js"
 // The bindings' shared subscription helpers are on `@supatype/client/bindings`, not here.
@@ -735,6 +744,22 @@ export interface SupatypeClient<TDatabase extends AnyDatabase = AugmentedDatabas
   realtime: RealtimeClient
   functions: FunctionsClient
   /**
+   * Publish to and consume the topics the schema declares, as the signed-in user.
+   *
+   * ```ts
+   * await supatype.topics.orderEvents.publish({ orderId, status: "placed", total: 10 })
+   *
+   * for await (const batch of supatype.topics.orderEvents.consume({ group: "fulfilment" })) {
+   *   for (const event of batch.events) handle(event)
+   *   await batch.commit()
+   * }
+   * ```
+   *
+   * Typed from the generated `SupatypeTopics`; before `supatype generate` any name works and events
+   * are `unknown`. A topic needs the `pg_topics` extension: see the Topics page of the docs.
+   */
+  topics: TopicsApi
+  /**
    * Run a GraphQL query. `options.idempotent`: retry on a transient failure, for a query that is not
    * a mutation.
    *
@@ -927,6 +952,68 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
   >(table: string): TableClient<TDef, TTables, TName> =>
     new TableClient<TDef, TTables, TName>(address, table, getAuthHeaders, realtime, queryCache, onUnauthorized, doFetch)
 
+  /** One call of a Postgres function, which `rpc` and the topics client both make. */
+  const sendRpc = async (
+    fn: string,
+    params: unknown,
+    options: RpcOptions | undefined,
+  ): Promise<{ data: unknown; error: SupatypeError | null }> => {
+    const method = options?.head === true ? "HEAD" : "POST"
+    // Resolved per attempt, so the resend after a 401 carries the same `Prefer` and profile as
+    // the first send. It used to rebuild only `Prefer` and drop the schema.
+    const rpcHeaders = async (): Promise<Record<string, string>> => ({
+      ...(await getAuthHeaders()),
+      ...(options?.count !== undefined && { Prefer: `count=${options.count}` }),
+      // PostgREST resolves `/rpc/<name>` against the default profile, so a function in any other
+      // schema is unreachable without this. `Content-Profile` rather than `Accept-Profile`,
+      // because an RPC call is a POST and PostgREST reads the write-side header for it.
+      ...(options?.schema !== undefined && { "Content-Profile": options.schema }),
+    })
+
+    let res: Response
+    try {
+      res = await fetchWithOptional401Retry(
+        doFetch,
+        `${address()}/rest/v1/rpc/${fn}`,
+        {
+          method,
+          ...(params !== undefined && method !== "HEAD" && { body: JSON.stringify(params) }),
+          ...(options?.idempotent === true && { idempotent: true }),
+        },
+        rpcHeaders,
+        onUnauthorized,
+      )
+    } catch (e) {
+      return { data: null, error: transportFailure(e) }
+    }
+
+    if (!res.ok) {
+      const body = await readJsonObject(res)
+      // A stale save is its own error, so a caller tests for it rather than for a code.
+      const known = knownRefusalFrom(body, res.status)
+      if (known !== null) return { data: null, error: known }
+      // A PostgrestError is one of the family: its own fields are the result's, hint and details
+      // only when the server gave them.
+      const error = PostgrestError.fromResponse(
+        {
+          message: refusalText(body),
+          code: typeof body["code"] === "string" ? body["code"] : undefined,
+          details: typeof body["details"] === "string" ? body["details"] : undefined,
+          hint: typeof body["hint"] === "string" ? body["hint"] : undefined,
+        },
+        res.status,
+      )
+      return { data: null, error }
+    }
+
+    if (method === "HEAD" || res.status === 204) {
+      return { data: null, error: null }
+    }
+
+    const data = await res.json()
+    return { data, error: null }
+  }
+
   return {
     /** The API address: as given, else as the page has set it; empty while neither has one. */
     get url(): string {
@@ -976,6 +1063,7 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
     storage,
     realtime,
     functions,
+    topics: createTopics({ rpc: sendRpc, nudges: nudgeSource(realtime) }),
 
     /**
      * Run a GraphQL query. Sent as a POST, so it is not retried unless `options.idempotent` says a
@@ -995,60 +1083,8 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
       params?: FunctionArgs<TDatabase, TFn> | undefined,
       options?: RpcOptions | undefined,
     ): Promise<RpcResult<FunctionReturns<TDatabase, TFn>>> {
-      const method = options?.head === true ? "HEAD" : "POST"
-      // Resolved per attempt, so the resend after a 401 carries the same `Prefer` and profile as
-      // the first send. It used to rebuild only `Prefer` and drop the schema.
-      const rpcHeaders = async (): Promise<Record<string, string>> => ({
-        ...(await getAuthHeaders()),
-        ...(options?.count !== undefined && { Prefer: `count=${options.count}` }),
-        // PostgREST resolves `/rpc/<name>` against the default profile, so a function in any other
-        // schema is unreachable without this. `Content-Profile` rather than `Accept-Profile`,
-        // because an RPC call is a POST and PostgREST reads the write-side header for it.
-        ...(options?.schema !== undefined && { "Content-Profile": options.schema }),
-      })
-
-      let res: Response
-      try {
-        res = await fetchWithOptional401Retry(
-          doFetch,
-          `${address()}/rest/v1/rpc/${fn}`,
-          {
-            method,
-            ...(params !== undefined && method !== "HEAD" && { body: JSON.stringify(params) }),
-            ...(options?.idempotent === true && { idempotent: true }),
-          },
-          rpcHeaders,
-          onUnauthorized,
-        )
-      } catch (e) {
-        return { data: null, error: transportFailure(e) }
-      }
-
-      if (!res.ok) {
-        const body = await readJsonObject(res)
-        // A stale save is its own error, so a caller tests for it rather than for a code.
-        const known = knownRefusalFrom(body, res.status)
-        if (known !== null) return { data: null, error: known }
-        // A PostgrestError is one of the family: its own fields are the result's, hint and details
-        // only when the server gave them.
-        const error = PostgrestError.fromResponse(
-          {
-            message: refusalText(body),
-            code: typeof body["code"] === "string" ? body["code"] : undefined,
-            details: typeof body["details"] === "string" ? body["details"] : undefined,
-            hint: typeof body["hint"] === "string" ? body["hint"] : undefined,
-          },
-          res.status,
-        )
-        return { data: null, error }
-      }
-
-      if (method === "HEAD" || res.status === 204) {
-        return { data: null, error: null }
-      }
-
-      const data = await res.json()
-      return { data: isDeclaredReturn<FunctionReturns<TDatabase, TFn>>(data) ? data : null, error: null }
+      const { data, error } = await sendRpc(fn, params, options)
+      return { data: isDeclaredReturn<FunctionReturns<TDatabase, TFn>>(data) ? data : null, error }
     },
   }
 }

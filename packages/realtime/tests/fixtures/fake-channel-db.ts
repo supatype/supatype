@@ -63,6 +63,12 @@ export class FakeChannelDb implements ChannelDatabase {
   anonLacksPrivilege = false
   /** When true the four functions do not exist, as on a project pushed by an engine before them. */
   noFunctions = false
+  /** Topic name to who may subscribe, as `topics.allowed(topic, 'subscribe')` answers it. A topic not here is not allowed. */
+  readonly topicRules = new Map<string, (claims: JwtClaims | null) => boolean>()
+  /** When true `topics.allowed` does not exist, as on a project with no topic declared. */
+  noTopicFunctions = false
+  /** Every `topics.allowed` question asked, with who asked it. */
+  readonly topicCalls: Array<{ topic: string; operation: string; role: string | undefined }> = []
   /** When true the functions exist and the project has declared no channel, as after a push of a config with none. */
   nothingDeclared = false
 
@@ -118,6 +124,12 @@ export class FakeChannelDb implements ChannelDatabase {
       if (role === undefined || !this.executeGrantedTo.has(role)) {
         throw Object.assign(new Error("permission denied for function realtime_channel_mode"), { code: "42501" })
       }
+    }
+    if (sql.includes("topics.allowed")) {
+      const topic = String(params[0])
+      this.topicCalls.push({ topic, operation: /topics\.allowed\(\$1, '(\w+)'\)/.exec(sql)?.[1] ?? "", role: claims?.role })
+      if (this.noTopicFunctions) throw Object.assign(new Error("function topics.allowed does not exist"), { code: "42883" })
+      return [{ allowed: this.topicRules.get(topic)?.(claims) === true }]
     }
     if (sql.includes("realtime_channel_mode")) return [{ mode: this.mode }]
     if (this.nothingDeclared && /realtime_channel_(send_checks|dependencies|access)/.test(sql)) return []

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react"
 import type {
   AuthClient,
   Session,
+  SignInWithPasskeyOptions,
   SignInWithSSOCredentials,
   SignInWithSSOResult,
   User,
@@ -37,6 +38,11 @@ export interface UseAuthReturn {
     email: string
     password: string
   }): Promise<{ data: { session: Session | null; user: User | null }; error: SupatypeError | null }>
+  /** Sign in with a passkey (WebAuthn), discoverable by default or limited to an email. */
+  signInWithPasskey(options?: SignInWithPasskeyOptions | undefined): Promise<{
+    data: { session: Session | null; user: User | null }
+    error: SupatypeError | null
+  }>
   /** Sign in via OAuth provider (returns redirect URL). */
   signInWithOAuth(opts: {
     provider: string
@@ -117,6 +123,7 @@ function useAuthMethods(auth: AuthClient): AuthMethods {
   return useMemo<AuthMethods>(() => ({
     signUp: (creds) => auth.signUp(creds),
     signIn: (creds) => auth.signInWithPassword(creds),
+    signInWithPasskey: (options) => auth.signInWithPasskey(options),
     signInWithOAuth: (opts) => auth.signInWithOAuth(opts),
     signInWithSSO: (params) => auth.signInWithSSO(params),
     signInWithOtp: (opts) => auth.signInWithOtp(opts),

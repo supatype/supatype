@@ -1,17 +1,17 @@
 {
   "engine": {
     "image": "supatype/schema-engine",
-    "tag": "v0.16.0",
-    "commit": "9d3b970a63671c302352b555543fe156304c7568"
+    "tag": "v0.17.0",
+    "commit": "e9cadf82696da11281ac0d1c1b0b05d44860a2b3"
   },
   "server": {
     "image": "supatype/server",
-    "tag": "v2.27.0",
-    "commit": "4934e8210d107e5c4b84f7635077aec449f7ab21"
+    "tag": "v2.28.0",
+    "commit": "04050a8943fda1bcb11e8ac6c8d5b112b6a630ec"
   },
   "postgres": {
     "image": "supatype/postgres",
-    "tag": "18-20.3.0",
-    "commit": "7993437a0e3daad2fa8044a4ac6009f877ddb719"
+    "tag": "18-20.4.1",
+    "commit": "4b1560d64424c79171100564274d8a067500267d"
   }
 }

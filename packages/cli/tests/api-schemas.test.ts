@@ -81,3 +81,23 @@ describe("apiSchemas", () => {
     ])
   })
 })
+
+describe("apiSchemas with topics", () => {
+  it("exposes the topics schema behind the managed one, so the generated topics.* functions are callable", () => {
+    expect(apiSchemaList(project(), { topics: true })).toBe("public, topics, supatype, graphql_public, auth")
+  })
+
+  it("puts topics behind draft when both are declared", () => {
+    expect(apiSchemaList(project(), { drafts: true, topics: true })).toBe(
+      "public, draft, topics, supatype, graphql_public, auth",
+    )
+  })
+
+  it("leaves the list alone when no topic is declared", () => {
+    expect(apiSchemaList(project(), { topics: false })).toBe("public, supatype, graphql_public, auth")
+  })
+
+  it("still lets an explicit api_schemas win", () => {
+    expect(apiSchemaList(project({ api_schemas: ["public"] }), { topics: true })).toBe("public")
+  })
+})
