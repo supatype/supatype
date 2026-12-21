@@ -169,7 +169,8 @@ export type OrderEvents = Topic&lt;"order-events", {
     fulfilment: Role&lt;"worker"&gt;
   }
 }&gt;</pre></div>
-    <p>An event field can be <code>string</code>, <code>number</code>, <code>boolean</code>, <code>UUID</code>, <code>Timestamp</code>, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push. <code>key</code> must name a top-level field of the event.</p>
+    <p>An event field can be <code>string</code>, <code>number</code>, <code>boolean</code>, <code>UUID</code>, <code>Timestamp</code>, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push. <code>key</code> must name a top-level <code>string</code> or <code>UUID</code> field of the event.</p>
+    <p>Pushing creates the topic. Removing the declaration, or changing <code>bands</code> or <code>key</code>, drops the topic and recreates it, and the log is lost. Push warns about this and asks for consent first. <code>retention</code> and <code>durability</code> change in place.</p>
 
     <h2 id="access">Who may publish and read</h2>
     <p>A topic takes <code>publish</code> and <code>subscribe</code> rules, and a rule for each consumer group. The rules are <code>Public</code>, <code>Private</code>, <code>LoggedIn</code>, <code>Role&lt;...&gt;</code> and <code>Any</code>, <code>All</code> and <code>Not</code> over those. A rule that needs a row, such as <code>Owner</code> or <code>Rows</code>, is a type error, because a topic has no row.</p>
@@ -181,7 +182,7 @@ export type OrderEvents = Topic&lt;"order-events", {
 const { error } = await client.topics.orderEvents.publish({
   orderId, status: "placed", total: 10,
 })</pre></div>
-    <p>The property name is the topic name in camel case, so <code>order-events</code> is <code>orderEvents</code>. <code>publish</code> returns <code>{ error }</code> and does not throw. An event that breaks the declaration fails the publish and writes nothing. A caller the publish rule does not admit gets a <code>TopicPermissionError</code>.</p>
+    <p>The property name is the topic name in camel case, so <code>order-events</code> is <code>orderEvents</code>. <code>publish</code> returns <code>{ error }</code> and does not throw. An event that breaks the declaration fails the publish and writes nothing. The shape check is a SQL <code>CHECK</code> on the queue table, so it holds for SQL publishers too. A caller the publish rule does not admit gets a <code>TopicPermissionError</code>.</p>
     <p>A publish runs in its own request. Called from SQL in a function or hook, it joins your transaction, and a rolled back transaction leaves no event.</p>
 
     <h2 id="consume">Consume</h2>
@@ -191,8 +192,9 @@ const { error } = await client.topics.orderEvents.publish({
   await batch.commit()
 }</pre></div>
     <p><code>consume</code> takes a lease on the group, reads, and gives you a batch. The group moves forward only when you call <code>batch.commit()</code>, so delivery is at least once. A batch you did not commit is delivered again, and a restart resumes after the last commit. Make your handler safe to run twice on the same event.</p>
+    <p>A new group starts at the oldest event. The lease lasts 30 seconds and the client renews it while it runs.</p>
     <p>It keeps the lease while it runs and gives it up when you <code>break</code>, return or throw. Pass <code>batchSize</code> to cap the events in a batch, and an <code>AbortSignal</code> as <code>signal</code> to end the loop, even while it waits.</p>
-    <p>When there is nothing to read, it waits for a wake-up from the <a href="/docs/realtime.html">realtime service</a>. When the socket is down it polls, with a wait that doubles from one second to thirty. The wake-up carries no data, so a missed one costs latency and never an event.</p>
+    <p>When there is nothing to read, it waits for a wake-up from the <a href="/docs/realtime.html">realtime service</a>. When the socket is down it polls, with a wait that doubles from one second to thirty. The wake-up carries no data, so a missed one costs latency and never an event. Joining the wake-up channel runs the same subscribe rule, so a caller the rule refuses gets no wake-ups.</p>
 
     <h3 id="errors">Errors</h3>
     <ul>
@@ -201,7 +203,7 @@ const { error } = await client.topics.orderEvents.publish({
     </ul>
 
     <h2 id="studio">In Studio</h2>
-    <p>Studio lists topics beside models and has a Topics view for them. See <a href="/docs/studio.html">Studio</a>.</p>
+    <p>Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view is shown greyed out, with "Kafka clients are coming soon". The <code>topics</code> schema shows in the database pages and the SQL runner. See <a href="/docs/studio.html">Studio</a>.</p>
 
     <h2 id="not-supported">What topics do not do</h2>
     <p>Read this before you choose a topic for a job.</p>

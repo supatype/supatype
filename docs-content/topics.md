@@ -65,7 +65,9 @@ export type OrderEvents = Topic<"order-events", {
 }>
 ```
 
-An event field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push. `key` must name a top-level field of the event.
+An event field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push. `key` must name a top-level `string` or `UUID` field of the event.
+
+Pushing creates the topic. Removing the declaration, or changing `bands` or `key`, drops the topic and recreates it, and the log is lost. Push warns about this and asks for consent first. `retention` and `durability` change in place.
 
 <h2 id="access">Who may publish and read</h2>
 
@@ -82,7 +84,7 @@ const { error } = await client.topics.orderEvents.publish({
 })
 ```
 
-The property name is the topic name in camel case, so `order-events` is `orderEvents`. `publish` returns `{ error }` and does not throw. An event that breaks the declaration fails the publish and writes nothing. A caller the publish rule does not admit gets a `TopicPermissionError`.
+The property name is the topic name in camel case, so `order-events` is `orderEvents`. `publish` returns `{ error }` and does not throw. An event that breaks the declaration fails the publish and writes nothing. The shape check is a SQL `CHECK` on the queue table, so it holds for SQL publishers too. A caller the publish rule does not admit gets a `TopicPermissionError`.
 
 A publish runs in its own request. Called from SQL in a function or hook, it joins your transaction, and a rolled back transaction leaves no event.
 
@@ -97,9 +99,11 @@ for await (const batch of client.topics.orderEvents.consume({ group: "fulfilment
 
 `consume` takes a lease on the group, reads, and gives you a batch. The group moves forward only when you call `batch.commit()`, so delivery is at least once. A batch you did not commit is delivered again, and a restart resumes after the last commit. Make your handler safe to run twice on the same event.
 
+A new group starts at the oldest event. The lease lasts 30 seconds and the client renews it while it runs.
+
 It keeps the lease while it runs and gives it up when you `break`, return or throw. Pass `batchSize` to cap the events in a batch, and an `AbortSignal` as `signal` to end the loop, even while it waits.
 
-When there is nothing to read, it waits for a wake-up from the [realtime service](/docs/realtime.html). When the socket is down it polls, with a wait that doubles from one second to thirty. The wake-up carries no data, so a missed one costs latency and never an event.
+When there is nothing to read, it waits for a wake-up from the [realtime service](/docs/realtime.html). When the socket is down it polls, with a wait that doubles from one second to thirty. The wake-up carries no data, so a missed one costs latency and never an event. Joining the wake-up channel runs the same subscribe rule, so a caller the rule refuses gets no wake-ups.
 
 <h3 id="errors">Errors</h3>
 
@@ -108,7 +112,7 @@ When there is nothing to read, it waits for a wake-up from the [realtime service
 
 <h2 id="studio">In Studio</h2>
 
-Studio lists topics beside models and has a Topics view for them. See [Studio](/docs/studio.html).
+Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view is shown greyed out, with "Kafka clients are coming soon". The `topics` schema shows in the database pages and the SQL runner. See [Studio](/docs/studio.html).
 
 <h2 id="not-supported">What topics do not do</h2>
 

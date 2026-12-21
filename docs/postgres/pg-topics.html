@@ -153,7 +153,7 @@ SELECT * FROM topic.health();</pre></div>
     <div class="tbl"><table>
       <thead><tr><th scope="col"></th><th scope="col">a Kafka cluster</th><th scope="col">pg_topics</th></tr></thead>
       <tbody>
-        <tr><td>What you run</td><td>A broker cluster beside your database, with its own backups, patching and monitoring.</td><td>Your PostgreSQL 17 server. There is no broker to run, back up or patch.</td></tr>
+        <tr><td>What you run</td><td>A broker cluster beside your database, with its own backups, patching and monitoring.</td><td>Your PostgreSQL 17 or 18 server. There is no broker to run, back up or patch.</td></tr>
         <tr><td>Publish with a database write</td><td>Needs an outbox table, or a second write that can fail on its own.</td><td>topic.publish joins your transaction. A ROLLBACK removes the record.</td></tr>
         <tr><td>Access control</td><td>Its own users and ACLs, kept apart from the database's.</td><td>Postgres roles and grants. A Kafka client logs in as a role.</td></tr>
         <tr><td>Reading history</td><td>Consume the log, or copy it into a database first.</td><td>Every topic is a table that SQL can query, on the primary or a standby.</td></tr>
@@ -165,7 +165,7 @@ SELECT * FROM topic.health();</pre></div>
     </table></div>
     <h2 id="limits">What it does not do</h2>
     <ul>
-      <li>PostgreSQL 17 only. Other versions are not built or tested.</li>
+      <li>PostgreSQL 17 and 18. Other versions are not built or tested in CI.</li>
       <li>A record value must be valid JSON, and a key must be UTF-8 text of 40 characters or fewer.</li>
       <li>A topic name is schema.table_q, and clients must use the full name. A producer aimed at orders gets TOPIC_AUTHORIZATION_FAILED.</li>
       <li>No Kafka transactions or exactly once. A transactional.id gets TRANSACTIONAL_ID_AUTHORIZATION_FAILED.</li>
