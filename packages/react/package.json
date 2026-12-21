@@ -35,6 +35,7 @@
   "dependencies": {
     "@supatype/client": "workspace:*",
     "@supatype/common": "workspace:*",
+    "@supatype/editor": "workspace:*",
     "@supatype/ui": "workspace:*"
   },
   "peerDependencies": {

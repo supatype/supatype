@@ -1,3 +1,7 @@
+// @supatype/editor/document: what a saved RichText document is, without the editor. Nothing here
+// imports Lexical, so a server, a renderer or @supatype/ui's main entry can use it with no Lexical
+// installed.
+
 import type { SerializedEditorState, SerializedLexicalNode } from "@supatype/types/lexical"
 
 /** Lexical-compatible empty document (one empty paragraph). */
@@ -83,4 +87,18 @@ function collectText(node: SerializedLexicalNode): string {
 export function richTextIsEmpty(state: SerializedEditorState | null | undefined): boolean {
   if (state === null || state === undefined) return true
   return collectText(state.root).trim() === ""
+}
+
+function collectTypes(node: unknown, into: Set<string>): void {
+  if (typeof node !== "object" || node === null) return
+  if ("type" in node && typeof node.type === "string") into.add(node.type)
+  const children: unknown = "children" in node ? node.children : undefined
+  if (Array.isArray(children)) for (const child of children) collectTypes(child, into)
+}
+
+/** Every node `type` a saved document holds, the root's included. */
+export function nodeTypesOf(state: SerializedEditorState): Set<string> {
+  const types = new Set<string>()
+  collectTypes(state.root, types)
+  return types
 }

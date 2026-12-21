@@ -1,0 +1,132 @@
+# `@supatype/editor`
+
+The rich text editor for Supatype `RichText` fields: one Lexical editor that Studio, AutoForm and
+your own app all mount, so the people editing content in Studio and the people using your app see
+the same editor and write the same documents.
+
+It reads and writes the Lexical JSON (`SerializedEditorState`) a `RichText` column stores. The
+storage format is Lexical's own; nothing about it is specific to this package.
+
+## Install
+
+```bash
+npm install @supatype/editor lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection
+```
+
+React 18 or 19 and the Lexical packages are peer dependencies. The Lexical ones are optional so that
+an app which only uses the document helpers (below) does not need them; importing the editor
+without them fails at build time.
+
+## Use
+
+```tsx
+import { useState } from "react"
+import "@supatype/editor/styles.css"
+import { RichTextEditor } from "@supatype/editor"
+import { emptyRichTextDocument, type SerializedEditorState } from "@supatype/editor/document"
+
+function BodyField(): React.ReactElement {
+  const [body, setBody] = useState<SerializedEditorState>(emptyRichTextDocument())
+  return <RichTextEditor value={body} onChange={setBody} placeholder="Write your post" />
+}
+```
+
+| Prop | What it does |
+|---|---|
+| `value` | The saved document. Read once, on mount; change `documentKey` to load another one. |
+| `onChange(document)` | Called with the whole document after every edit. Loading `value` is not an edit. |
+| `editable` | `false` shows the document read only, with no toolbar. Can change at any time. |
+| `documentKey` | Change it to load a different document into a mounted editor. |
+| `placeholder` | Shown in an empty editor. |
+| `label` | The accessible name of the editing area. Defaults to the placeholder. |
+| `contentEditableId` | `id` on the editing area, for a `<label htmlFor>`. |
+| `className` | Added to the frame round the toolbar and the text. |
+| `contentClassName` | Classes on the editing area, in place of `su-richtext-editable`. |
+| `parts` | The pieces the editor's chrome is drawn with (see [Your own parts](#your-own-parts)). |
+| `theme` | The classes Lexical puts on the content (see [Your own theme](#your-own-theme)). |
+
+### A document the editor cannot show
+
+A `RichText` column holds whatever JSON was written to it, and an API client can write a node type
+the editor does not register. The editor does not show such a document half loaded: it shows a
+notice instead of the text and is not editable, so saving the record cannot lose what it holds.
+
+## Styling
+
+Import the stylesheet once, before your own CSS:
+
+```ts
+import "@supatype/editor/styles.css"
+```
+
+With no `parts` and no `theme`, the editor renders plain `su-richtext` and `su-rt-*` classes, styled
+by that file and themed with CSS custom properties on `:root` or any ancestor:
+
+| Property | Default | Used for |
+|---|---|---|
+| `--su-rt-border` | `#e5e7eb` | toolbar, surface and button borders |
+| `--su-rt-border-width` | `1px` | toolbar and surface border width |
+| `--su-rt-radius` | `6px` | corner radius (buttons use two thirds of it) |
+| `--su-rt-bg` | `#ffffff` | editing surface, menus and dialogs |
+| `--su-rt-toolbar-bg` | `#f9fafb` | toolbar strip, notices, the selected menu entry |
+| `--su-rt-button-bg` | `--su-rt-bg` | toolbar buttons |
+| `--su-rt-fg` | inherited | toolbar button and dialog text |
+| `--su-rt-muted` | `#6b7280` | placeholder and notice text |
+| `--su-rt-accent` | `#2563eb` | links, toolbar button hover, the primary dialog button |
+| `--su-rt-min-height` | `8rem` | editing surface height |
+| `--su-rt-pad-y`, `--su-rt-pad-x` | `0.75rem`, `1rem` | editing surface padding |
+
+### Your own parts
+
+`parts` swaps the elements the editor's chrome is drawn with for your design system's, the way
+Studio and AutoForm draw it with theirs. Any part left out stays the plain default.
+
+| Part | Props it is given |
+|---|---|
+| `Frame` | `className`, `editable`, `children`: the box round the toolbar and the text |
+| `Toolbar` | `aria-label`, `children`: must render `role="toolbar"` |
+| `ToolbarDivider` | none |
+| `ToolButton` | `label`, `onMouseDown`, `onClick`, `disabled`, `children`: one toolbar button |
+| `Surface` | `children`: the box the text sits in; must be `position: relative` |
+| `Placeholder` | `children` |
+| `Notice` | `children`: must render `role="status"` |
+| `ActionButton` | `variant` (`primary`, `secondary`), `onClick`, `disabled`, `children` |
+| `TextInput` | `id`, `value`, `onChange`, `placeholder`, `aria-label`, `autoFocus` |
+| `Dialog` | `label`, `onClose`, `children` |
+| `Menu` | `role` (`listbox`, `menu`), `aria-label`, `children` |
+| `MenuItem` | `role` (`option`, `menuitem`), `selected`, `onClick`, `onMouseEnter`, `id`, `children` |
+
+### Your own theme
+
+`theme` is Lexical's theme object: the class names put on headings, lists, links, text formats and
+the rest. Pass utility classes to keep the document's type scale with your design system.
+`EDITOR_THEME` is the default, and lists every key the editor uses.
+
+## Document helpers
+
+`@supatype/editor/document` never imports Lexical, so a server or a renderer can use it with no
+Lexical installed:
+
+| Export | What it is |
+|---|---|
+| `emptyRichTextDocument()` | an empty document (one empty paragraph) |
+| `stringToRichTextDocument(text)` | plain text to a document of one paragraph; never parses HTML |
+| `normalizeRichTextDefault(value)` | a stored default (document, JSON string or plain string) to a document, or `null` |
+| `richTextIsEmpty(document)` | true when a document has no visible text |
+| `nodeTypesOf(document)` | every node `type` a document holds |
+| `SerializedEditorState`, `SerializedLexicalNode` | the document JSON types |
+
+To print a saved document, use `RichText` from `@supatype/react` or `renderRichText` from
+`@supatype/common/richtext`; both escape every text run and never print HTML from the document.
+
+## Moving from `@supatype/ui`
+
+The editor used to live in `@supatype/ui`. Those imports still work, marked deprecated:
+
+| Was | Now |
+|---|---|
+| `import { RichTextEditor } from "@supatype/ui/rich-text"` | `import { RichTextEditor } from "@supatype/editor"` |
+| `import { emptyRichTextDocument } from "@supatype/ui"` | `import { emptyRichTextDocument } from "@supatype/editor/document"` |
+| `import "@supatype/ui/styles.css"` | `import "@supatype/editor/styles.css"` |
+
+Saved documents need no change.

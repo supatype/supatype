@@ -1,9 +1,12 @@
 # `@supatype/ui`
 
 React components for Supatype apps: `Button` and the other basic parts a form is drawn from, the
-form controls `Input`, `Select`, `Textarea` and `Checkbox`, `Card`, `Badge`, `Table`, `Skeleton`, a
-`ThemeProvider`, and a Lexical rich text editor that reads and writes the `RichText` JSON a Supatype
-schema stores.
+form controls `Input`, `Select`, `Textarea` and `Checkbox`, `Card`, `Badge`, `Table`, `Skeleton` and a
+`ThemeProvider`.
+
+The rich text editor moved to [`@supatype/editor`](https://www.npmjs.com/package/@supatype/editor). This package still
+re-exports it, and its document helpers, until a later minor version: see
+[Rich text editor](#rich-text-editor).
 
 ## Install
 
@@ -11,12 +14,11 @@ schema stores.
 npm install @supatype/ui
 ```
 
-React 18 or 19 is a peer dependency. The rich text editor also needs Lexical; install it only if
-you use the editor (see [Rich text editor](#rich-text-editor)).
+React 18 or 19 is a peer dependency.
 
 ## Styling: Tailwind is required
 
-Every component except the rich text editor is styled with Tailwind utility classes (arbitrary-value
+Every component is styled with Tailwind utility classes (arbitrary-value
 classes such as `bg-[color:var(--st-primary,theme(colors.purple.600))]`, which read the colour tokens
 in [Colours](#colours)). The package ships those class names in its JavaScript, not as compiled CSS,
 so your app's Tailwind build has to see them. Without that step the components render unstyled.
@@ -154,34 +156,9 @@ have no token yet because no part draws text on those fills.
 
 ## Stylesheet
 
-Import the package stylesheet once, before your own CSS, so your rules can override it:
-
-```ts
-import "@supatype/ui/styles.css"
-```
-
-or, from CSS:
-
-```css
-@import "@supatype/ui/styles.css";
-```
-
-It holds the rich text editor's styles. The editor is themed with CSS custom properties, which you
-can set on `:root` or on any ancestor of the editor:
-
-| Property | Default | Used for |
-|---|---|---|
-| `--su-rt-border` | `#e5e7eb` | toolbar, surface and button borders |
-| `--su-rt-border-width` | `1px` | toolbar and surface border width |
-| `--su-rt-radius` | `6px` | corner radius (buttons use two thirds of it) |
-| `--su-rt-bg` | `#ffffff` | editing surface |
-| `--su-rt-toolbar-bg` | `#f9fafb` | toolbar strip |
-| `--su-rt-button-bg` | `--su-rt-bg` | toolbar buttons |
-| `--su-rt-fg` | inherited | toolbar button text |
-| `--su-rt-muted` | `#6b7280` | placeholder text |
-| `--su-rt-accent` | `#2563eb` | links and toolbar button hover |
-| `--su-rt-min-height` | `8rem` | editing surface height |
-| `--su-rt-pad-y`, `--su-rt-pad-x` | `0.75rem`, `1rem` | editing surface padding |
+`@supatype/ui/styles.css` is a copy of `@supatype/editor/styles.css`, the rich text editor's
+stylesheet, kept so an app that imports it from here keeps its editor styled. Import it from
+`@supatype/editor` instead; the components in this package need no stylesheet of their own.
 
 ## Exports
 
@@ -215,11 +192,7 @@ From `@supatype/ui`:
 | `Table`, `THead`, `TBody`, `Tr`, `Th`, `Td` | styled native table parts; props `TableProps`, `TableSectionProps`, `TrProps`, `ThProps`, `TdProps` |
 | `Skeleton` | pulsing loading placeholder |
 | `ThemeProvider`, `useTheme` | light, dark or system theme, saved in `localStorage` |
-| `emptyRichTextDocument` | an empty rich text document (one empty paragraph) |
-| `stringToRichTextDocument` | plain text to a rich text document |
-| `normalizeRichTextDefault` | turns a stored default (document, JSON string or plain string) into a document, or `null` |
-| `richTextIsEmpty` | true when a document has no text |
-| `SerializedEditorState`, `SerializedLexicalNode` | the rich text JSON types |
+| `emptyRichTextDocument`, `stringToRichTextDocument`, `normalizeRichTextDefault`, `richTextIsEmpty`, `SerializedEditorState`, `SerializedLexicalNode` | deprecated re-exports of the rich text document helpers, which live at `@supatype/editor/document` |
 
 None of these import Lexical.
 
@@ -300,27 +273,13 @@ import { Table, TBody, Td, Th, THead, Tr } from "@supatype/ui"
 
 ## Rich text editor
 
-`RichTextEditor` has its own entry point so that apps which never use it do not need Lexical:
+The editor moved to [`@supatype/editor`](https://www.npmjs.com/package/@supatype/editor):
 
-```bash
-npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection
-```
+| Was | Now |
+|---|---|
+| `import { RichTextEditor } from "@supatype/ui/rich-text"` | `import { RichTextEditor } from "@supatype/editor"` |
+| `import { emptyRichTextDocument } from "@supatype/ui"` (and the other document helpers) | `import { emptyRichTextDocument } from "@supatype/editor/document"` |
+| `import "@supatype/ui/styles.css"` | `import "@supatype/editor/styles.css"` |
 
-```tsx
-import { useState } from "react"
-import "@supatype/ui/styles.css"
-import { RichTextEditor } from "@supatype/ui/rich-text"
-import { emptyRichTextDocument, type SerializedEditorState } from "@supatype/ui"
-
-function BodyField(): React.ReactElement {
-  const [body, setBody] = useState<SerializedEditorState>(emptyRichTextDocument())
-  return <RichTextEditor value={body} onChange={setBody} placeholder="Write your post" />
-}
-```
-
-`value` is read once, on mount. To load a different document into a mounted editor, change
-`documentKey`. Pass `editable={false}` to render a document read only, with no toolbar; `editable`
-can change at any time.
-
-The Lexical packages are optional peer dependencies: your package manager will not install or warn
-about them, and importing `@supatype/ui/rich-text` without them fails at build time.
+The old imports still work and are marked deprecated; they will be removed in a later minor
+version.

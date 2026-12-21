@@ -1,0 +1,186 @@
+import React from "react"
+
+/**
+ * The pieces the editor draws its chrome with: the frame, the toolbar and its buttons, menus and
+ * dialogs. The editor never imports a design system. Studio passes its own primitives, AutoForm
+ * passes the app's auto parts, and an app that passes nothing gets plain elements styled by
+ * `@supatype/editor/styles.css` (the `su-richtext` and `su-rt-*` classes).
+ *
+ * A part only has to honour the props named here. Anything else it draws is its own.
+ */
+
+/** The box round the toolbar and the text. */
+export interface FrameProps {
+  className?: string | undefined
+  editable: boolean
+  children: React.ReactNode
+}
+
+/** The row of formatting buttons. It must render `role="toolbar"` and the `aria-label` it is given. */
+export interface ToolbarProps {
+  "aria-label": string
+  children: React.ReactNode
+}
+
+/**
+ * One button in the toolbar or in a block's menu. `label` is its accessible name. The editor
+ * prevents the default on mouse down so the text keeps its selection, and acts on click, which
+ * Enter and Space also send.
+ */
+export interface ToolButtonProps {
+  label: string
+  onMouseDown: (event: React.MouseEvent<HTMLButtonElement>) => void
+  onClick: () => void
+  disabled?: boolean | undefined
+  children: React.ReactNode
+}
+
+/** A plain button in a dialog: insert, upload, cancel. */
+export interface ActionButtonProps {
+  onClick: () => void
+  disabled?: boolean | undefined
+  variant: "primary" | "secondary"
+  children: React.ReactNode
+}
+
+/** A one-line text box in a dialog. */
+export interface TextInputProps {
+  id: string
+  value: string
+  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void
+  placeholder?: string | undefined
+  "aria-label": string
+  autoFocus?: boolean | undefined
+}
+
+/** A dialog over the page: picking an image, giving an embed's address. */
+export interface DialogProps {
+  label: string
+  onClose: () => void
+  children: React.ReactNode
+}
+
+/** A floating list of choices: the slash menu and a block's menu. It must render `role="listbox"` or `role="menu"` as given. */
+export interface MenuProps {
+  role: "listbox" | "menu"
+  "aria-label": string
+  children: React.ReactNode
+}
+
+/** One choice in a menu. */
+export interface MenuItemProps {
+  id?: string | undefined
+  role: "option" | "menuitem"
+  selected: boolean
+  onClick: () => void
+  onMouseEnter?: (() => void) | undefined
+  children: React.ReactNode
+}
+
+export interface EditorParts {
+  Frame: React.ComponentType<FrameProps>
+  Toolbar: React.ComponentType<ToolbarProps>
+  ToolbarDivider: React.ComponentType
+  ToolButton: React.ComponentType<ToolButtonProps>
+  /** The box the editable text and its placeholder sit in. It must be `position: relative`. */
+  Surface: React.ComponentType<{ children: React.ReactNode }>
+  Placeholder: React.ComponentType<{ children: React.ReactNode }>
+  /** A line of explanation above the text, such as why a document is read only. It must render `role="status"`. */
+  Notice: React.ComponentType<{ children: React.ReactNode }>
+  ActionButton: React.ComponentType<ActionButtonProps>
+  TextInput: React.ComponentType<TextInputProps>
+  Dialog: React.ComponentType<DialogProps>
+  Menu: React.ComponentType<MenuProps>
+  MenuItem: React.ComponentType<MenuItemProps>
+}
+
+/** Joins the class names that are set. */
+export function classNames(...names: (string | false | null | undefined)[]): string {
+  return names.filter((name): name is string => typeof name === "string" && name !== "").join(" ")
+}
+
+function Frame({ className, editable, children }: FrameProps): React.ReactElement {
+  return <div className={classNames("su-richtext", className, !editable && "su-richtext-readonly")}>{children}</div>
+}
+
+function Toolbar({ children, ...props }: ToolbarProps): React.ReactElement {
+  return <div className="su-richtext-toolbar" role="toolbar" {...props}>{children}</div>
+}
+
+function ToolbarDivider(): React.ReactElement {
+  return <span className="su-richtext-toolbar-divider" aria-hidden />
+}
+
+function ToolButton({ label, children, ...props }: ToolButtonProps): React.ReactElement {
+  return <button type="button" title={label} aria-label={label} {...props}>{children}</button>
+}
+
+function Surface({ children }: { children: React.ReactNode }): React.ReactElement {
+  return <div className="su-richtext-surface">{children}</div>
+}
+
+function Placeholder({ children }: { children: React.ReactNode }): React.ReactElement {
+  return <div className="su-richtext-placeholder">{children}</div>
+}
+
+function Notice({ children }: { children: React.ReactNode }): React.ReactElement {
+  return <div className="su-richtext-notice" role="status">{children}</div>
+}
+
+function ActionButton({ variant, children, ...props }: ActionButtonProps): React.ReactElement {
+  return <button type="button" className={`su-richtext-action su-richtext-action-${variant}`} {...props}>{children}</button>
+}
+
+function TextInput({ onChange, ...props }: TextInputProps): React.ReactElement {
+  return <input type="text" className="su-richtext-input" onChange={onChange} {...props} />
+}
+
+function Dialog({ label, onClose, children }: DialogProps): React.ReactElement {
+  return (
+    <div className="su-richtext-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="su-richtext-dialog" role="dialog" aria-modal="true" aria-label={label} onKeyDown={(e) => { if (e.key === "Escape") onClose() }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function Menu({ children, ...props }: MenuProps): React.ReactElement {
+  return <div className="su-richtext-menu" {...props}>{children}</div>
+}
+
+function MenuItem({ selected, children, ...props }: MenuItemProps): React.ReactElement {
+  return (
+    <button type="button" tabIndex={-1} className={classNames("su-richtext-menu-item", selected && "su-richtext-menu-item-selected")} aria-selected={props.role === "option" ? selected : undefined} {...props}>
+      {children}
+    </button>
+  )
+}
+
+/** The parts an editor uses when its caller passes none: plain elements and the package stylesheet. */
+export const defaultEditorParts: EditorParts = {
+  Frame,
+  Toolbar,
+  ToolbarDivider,
+  ToolButton,
+  Surface,
+  Placeholder,
+  Notice,
+  ActionButton,
+  TextInput,
+  Dialog,
+  Menu,
+  MenuItem,
+}
+
+const PartsContext = React.createContext<EditorParts>(defaultEditorParts)
+
+/** Supplies the parts to every plugin of one editor. */
+export function EditorPartsProvider({ parts, children }: { parts: EditorParts; children: React.ReactNode }): React.ReactElement {
+  return <PartsContext.Provider value={parts}>{children}</PartsContext.Provider>
+}
+
+/** The parts the editor above this point draws with. */
+export function useEditorParts(): EditorParts {
+  return React.useContext(PartsContext)
+}

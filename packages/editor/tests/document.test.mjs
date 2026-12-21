@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const pkgDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-const { emptyRichTextDocument, stringToRichTextDocument } = await import(pathToFileURL(join(pkgDir, "dist", "index.js")).href)
+const { emptyRichTextDocument, stringToRichTextDocument } = await import(pathToFileURL(join(pkgDir, "dist", "document.js")).href)
 
 const paragraphOf = (text) => ({
   root: {

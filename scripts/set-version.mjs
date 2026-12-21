@@ -28,6 +28,7 @@ const npmPackages = [
   "plugin-sdk",
   "client",
   "common",
+  "editor",
   "react",
   "react-auth",
   "react-native",

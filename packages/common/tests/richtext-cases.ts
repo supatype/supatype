@@ -5,11 +5,10 @@ import type { SerializedEditorState } from "@supatype/types/lexical"
  * Saved Lexical documents and the HTML each must render to. Shared by the string renderer's tests
  * here and the React component's tests, so both renderers are held to the same output.
  *
- * `lexical-documents.json` is written by Lexical 0.43 itself with Studio's editor node set
- * (packages/studio/tests/lexical-fixtures.test.ts rebuilds it and fails on drift).
- * `lexical-code-block.json` was written the same way with `@lexical/code-core`'s CodeNode, which
- * the editors do not register but pasted or imported content can carry. `kitchenSinkAbstract` is
- * copied verbatim from a talk row in a running kitchen-sink database.
+ * `lexical-documents.json` is what `@supatype/editor` saves, written by Lexical 0.43 itself with the
+ * editor's node set (packages/editor/tests/fixtures.test.mjs rebuilds it and fails on drift).
+ * `lexical-code-block.json` was written the same way with `@lexical/code-core`'s CodeNode.
+ * `kitchenSinkAbstract` is copied verbatim from a talk row in a running kitchen-sink database.
  */
 
 type Documents = Record<string, SerializedEditorState>

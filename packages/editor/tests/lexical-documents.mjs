@@ -1,3 +1,6 @@
+// Documents built with the real Lexical runtime and the editor's own node set and list transforms,
+// so the renderer fixtures in packages/common/tests/fixtures are what the editor writes rather
+// than what someone remembered it writing.
 import {
   $createLineBreakNode,
   $createParagraphNode,
@@ -5,38 +8,23 @@ import {
   $createTextNode,
   $getRoot,
   createEditor,
-  type ElementFormatType,
-  type Klass,
-  type LexicalNode,
-  type TextFormatType,
 } from "lexical"
-import { $createHeadingNode, $createQuoteNode, type HeadingTagType } from "@lexical/rich-text"
-import { $createListItemNode, $createListNode, type ListType } from "@lexical/list"
-import { $createAutoLinkNode, $createLinkNode, type LinkAttributes } from "@lexical/link"
-import {
-  $createHorizontalRuleNode,
-  HorizontalRuleNode,
-} from "@lexical/react/LexicalHorizontalRuleNode"
+import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text"
+import { $createListItemNode, $createListNode, registerList } from "@lexical/list"
+import { $createAutoLinkNode, $createLinkNode } from "@lexical/link"
+import { $createHorizontalRuleNode, HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode"
 
-/**
- * Documents built with the real Lexical runtime, so the renderer fixtures are what Lexical writes
- * rather than what someone remembered it writing. Every builder uses only the node classes Studio's
- * rich text widget registers, except `horizontalRule`, which needs `HorizontalRuleNode` on top.
- */
-
-type Build = () => void
-
-function text(value: string, ...formats: TextFormatType[]): LexicalNode {
+function text(value, ...formats) {
   const node = $createTextNode(value)
   for (const format of formats) node.toggleFormat(format)
   return node
 }
 
-function paragraph(...children: LexicalNode[]): LexicalNode {
+function paragraph(...children) {
   return $createParagraphNode().append(...children)
 }
 
-function list(type: ListType, items: LexicalNode[][], start = 1): LexicalNode {
+function list(type, items, start = 1) {
   const node = $createListNode(type, start)
   items.forEach((children, index) => {
     const checked = type === "check" ? index % 2 === 0 : undefined
@@ -45,16 +33,17 @@ function list(type: ListType, items: LexicalNode[][], start = 1): LexicalNode {
   return node
 }
 
-function link(url: string, label: string, attributes: LinkAttributes = {}): LexicalNode {
+function link(url, label, attributes = {}) {
   return paragraph($createLinkNode(url, attributes).append(text(label)))
 }
 
-const SINGLE_FORMATS: TextFormatType[] = [
+const SINGLE_FORMATS = [
   "bold", "italic", "strikethrough", "underline", "code", "subscript", "superscript", "highlight",
   "lowercase", "uppercase", "capitalize",
 ]
 
-const BUILDERS: Record<string, Build> = {
+/** Each fixture, built inside an editor update. */
+export const BUILDERS = {
   formats: () => {
     $getRoot().append(paragraph(...SINGLE_FORMATS.map((f) => text(f, f))))
   },
@@ -70,12 +59,10 @@ const BUILDERS: Record<string, Build> = {
     )
   },
   headings: () => {
-    const tags: HeadingTagType[] = ["h1", "h2", "h3", "h4", "h5", "h6"]
-    $getRoot().append(...tags.map((tag) => $createHeadingNode(tag).append(text(`Heading ${tag}`))))
+    $getRoot().append(...["h1", "h2", "h3", "h4", "h5", "h6"].map((tag) => $createHeadingNode(tag).append(text(`Heading ${tag}`))))
   },
   blockAttributes: () => {
-    const formats: ElementFormatType[] = ["left", "center", "right", "justify", "start", "end"]
-    $getRoot().append(...formats.map((f) => $createParagraphNode().setFormat(f).append(text(f))))
+    $getRoot().append(...["left", "center", "right", "justify", "start", "end"].map((f) => $createParagraphNode().setFormat(f).append(text(f))))
     $getRoot().append($createParagraphNode().setIndent(2).append(text("indented twice")))
   },
   quote: () => {
@@ -121,17 +108,22 @@ const BUILDERS: Record<string, Build> = {
   },
 }
 
-/** The node classes a fixture needs: what the widget registers, plus the rule for `horizontalRule`. */
-export function buildLexicalDocuments(widgetNodes: ReadonlyArray<Klass<LexicalNode>>): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
+/**
+ * Every fixture, built with `nodes` (the editor's node set) and the list transforms the editor's
+ * list plugin runs, so a list carries the text format the editor gives it. A node class a builder
+ * needs that is not in `nodes` is added, so a fixture can hold a node the editor does not know yet.
+ */
+export function buildLexicalDocuments(nodes) {
+  const out = {}
   for (const [name, build] of Object.entries(BUILDERS)) {
     const editor = createEditor({
       namespace: `fixture-${name}`,
-      nodes: [...widgetNodes, HorizontalRuleNode],
+      nodes: [...new Set([...nodes, HorizontalRuleNode])],
       onError: (error) => {
         throw error
       },
     })
+    registerList(editor)
     editor.update(build, { discrete: true })
     out[name] = editor.getEditorState().toJSON()
   }

@@ -726,6 +726,49 @@ importers:
         specifier: ^4.0.18
         version: 4.0.18(@types/node@22.19.13)(jiti@2.7.0)(jsdom@30.1.1(@noble/hashes@1.8.0))(lightningcss@1.33.0)(terser@5.49.0)(tsx@4.21.0)(yaml@2.8.2)
 
+  packages/editor:
+    dependencies:
+      '@supatype/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@lexical/link':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/list':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/react':
+        specifier: ^0.43.0
+        version: 0.43.0(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(yjs@13.6.30)
+      '@lexical/rich-text':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/selection':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@types/react':
+        specifier: ^19
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.14)
+      jsdom:
+        specifier: ^30.1.1
+        version: 30.1.1(@noble/hashes@1.8.0)
+      lexical:
+        specifier: ^0.43.0
+        version: 0.43.0
+      react:
+        specifier: ^19.0.0
+        version: 19.1.0
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.1.0(react@19.1.0)
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
   packages/mcp-consent-page:
     dependencies:
       '@supatype/client':
@@ -849,6 +892,9 @@ importers:
       '@supatype/common':
         specifier: workspace:*
         version: link:../common
+      '@supatype/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@supatype/ui':
         specifier: workspace:*
         version: link:../ui
@@ -1290,6 +1336,9 @@ importers:
       '@supatype/client':
         specifier: workspace:*
         version: link:../client
+      '@supatype/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@supatype/react':
         specifier: workspace:*
         version: link:../react
@@ -1399,16 +1448,6 @@ importers:
 
   packages/ui:
     dependencies:
-      '@supatype/types':
-        specifier: workspace:*
-        version: link:../types
-      clsx:
-        specifier: ^2.1.0
-        version: 2.1.1
-      tailwind-merge:
-        specifier: ^2.5.0
-        version: 2.6.1
-    devDependencies:
       '@lexical/link':
         specifier: ^0.43.0
         version: 0.43.0
@@ -1424,6 +1463,22 @@ importers:
       '@lexical/selection':
         specifier: ^0.43.0
         version: 0.43.0
+      '@supatype/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@supatype/types':
+        specifier: workspace:*
+        version: link:../types
+      clsx:
+        specifier: ^2.1.0
+        version: 2.1.1
+      lexical:
+        specifier: ^0.43.0
+        version: 0.43.0
+      tailwind-merge:
+        specifier: ^2.5.0
+        version: 2.6.1
+    devDependencies:
       '@tailwindcss/node':
         specifier: ^4.1.0
         version: 4.3.5
@@ -1439,9 +1494,6 @@ importers:
       jsdom:
         specifier: ^30.1.1
         version: 30.1.1(@noble/hashes@1.8.0)
-      lexical:
-        specifier: ^0.43.0
-        version: 0.43.0
       postcss:
         specifier: ^8.4.0
         version: 8.5.20
@@ -10677,6 +10729,12 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
+  '@floating-ui/react-dom@2.1.8(react-dom@19.1.0(react@19.1.0))(react@19.1.0)':
+    dependencies:
+      '@floating-ui/dom': 1.7.6
+      react: 19.1.0
+      react-dom: 19.1.0(react@19.1.0)
+
   '@floating-ui/react-dom@2.1.8(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
       '@floating-ui/dom': 1.7.6
@@ -10689,6 +10747,14 @@ snapshots:
       '@floating-ui/utils': 0.2.11
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
+      tabbable: 6.4.0
+
+  '@floating-ui/react@0.27.19(react-dom@19.1.0(react@19.1.0))(react@19.1.0)':
+    dependencies:
+      '@floating-ui/react-dom': 2.1.8(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+      '@floating-ui/utils': 0.2.11
+      react: 19.1.0
+      react-dom: 19.1.0(react@19.1.0)
       tabbable: 6.4.0
 
   '@floating-ui/react@0.27.19(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
@@ -11019,6 +11085,17 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
+  '@lexical/devtools-core@0.43.0(react-dom@19.1.0(react@19.1.0))(react@19.1.0)':
+    dependencies:
+      '@lexical/html': 0.43.0
+      '@lexical/link': 0.43.0
+      '@lexical/mark': 0.43.0
+      '@lexical/table': 0.43.0
+      '@lexical/utils': 0.43.0
+      lexical: 0.43.0
+      react: 19.1.0
+      react-dom: 19.1.0(react@19.1.0)
+
   '@lexical/devtools-core@0.43.0(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
       '@lexical/html': 0.43.0
@@ -11126,6 +11203,32 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
       react-error-boundary: 6.1.1(react@18.3.1)
+    transitivePeerDependencies:
+      - yjs
+
+  '@lexical/react@0.43.0(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(yjs@13.6.30)':
+    dependencies:
+      '@floating-ui/react': 0.27.19(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+      '@lexical/devtools-core': 0.43.0(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+      '@lexical/dragon': 0.43.0
+      '@lexical/extension': 0.43.0
+      '@lexical/hashtag': 0.43.0
+      '@lexical/history': 0.43.0
+      '@lexical/link': 0.43.0
+      '@lexical/list': 0.43.0
+      '@lexical/mark': 0.43.0
+      '@lexical/markdown': 0.43.0
+      '@lexical/overflow': 0.43.0
+      '@lexical/plain-text': 0.43.0
+      '@lexical/rich-text': 0.43.0
+      '@lexical/table': 0.43.0
+      '@lexical/text': 0.43.0
+      '@lexical/utils': 0.43.0
+      '@lexical/yjs': 0.43.0(yjs@13.6.30)
+      lexical: 0.43.0
+      react: 19.1.0
+      react-dom: 19.1.0(react@19.1.0)
+      react-error-boundary: 6.1.1(react@19.1.0)
     transitivePeerDependencies:
       - yjs
 
@@ -15797,6 +15900,10 @@ snapshots:
   react-error-boundary@6.1.1(react@18.3.1):
     dependencies:
       react: 18.3.1
+
+  react-error-boundary@6.1.1(react@19.1.0):
+    dependencies:
+      react: 19.1.0
 
   react-error-boundary@6.1.1(react@19.2.5):
     dependencies:

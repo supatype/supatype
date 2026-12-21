@@ -1,0 +1,133 @@
+"use client"
+
+import React, { useCallback, useMemo, useState } from "react"
+import type { SerializedEditorState } from "@supatype/types/lexical"
+import { LexicalComposer, type InitialConfigType } from "@lexical/react/LexicalComposer"
+import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
+import { ContentEditable } from "@lexical/react/LexicalContentEditable"
+import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin"
+import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
+import { ListPlugin } from "@lexical/react/LexicalListPlugin"
+import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin"
+import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary"
+import type { EditorState, EditorThemeClasses } from "lexical"
+import { EDITOR_NODES } from "./nodes.js"
+import { EDITOR_THEME } from "./theme.js"
+import { defaultEditorParts, EditorPartsProvider, useEditorParts, type EditorParts } from "./parts.js"
+import { EditablePlugin } from "./plugins/EditablePlugin.js"
+import { InitialStatePlugin } from "./plugins/InitialStatePlugin.js"
+import { ToolbarPlugin, TOOL_GROUPS } from "./plugins/ToolbarPlugin.js"
+
+export interface RichTextEditorProps {
+  /**
+   * The saved document (Lexical JSON). Read on mount only; change `documentKey` to load another.
+   * Anything that is not a document, such as a column that was never written, starts empty.
+   */
+  value?: unknown
+  /** Called with the whole document after every edit. Loading `value` is not an edit. */
+  onChange: (json: SerializedEditorState) => void
+  placeholder?: string | undefined
+  /** Added to the frame round the toolbar and the text. */
+  className?: string | undefined
+  editable?: boolean | undefined
+  /** Change when switching documents so Lexical remounts with the new `value`. */
+  documentKey?: string | undefined
+  /** `id` on the editable surface (e.g. for `<label htmlFor>`). */
+  contentEditableId?: string | undefined
+  /** The accessible name of the editable surface. Defaults to the placeholder. */
+  label?: string | undefined
+  /** Classes on the editable surface, replacing `su-richtext-editable`. */
+  contentClassName?: string | undefined
+  /** The pieces the chrome is drawn with. Any left out are the plain defaults. */
+  parts?: Partial<EditorParts> | undefined
+  /** The classes Lexical puts on the content. Defaults to the `su-rt-*` classes of the package stylesheet. */
+  theme?: EditorThemeClasses | undefined
+}
+
+/** The editable text and its placeholder, in the surface part. */
+function EditableText({ id, label, className, placeholder }: { id: string | undefined; label: string; className: string; placeholder: string }): React.ReactElement {
+  const { Surface, Placeholder } = useEditorParts()
+  return (
+    <Surface>
+      <RichTextPlugin
+        contentEditable={<ContentEditable {...(id !== undefined && { id })} className={className} ariaLabel={label} />}
+        placeholder={<Placeholder>{placeholder}</Placeholder>}
+        ErrorBoundary={LexicalErrorBoundary}
+      />
+    </Surface>
+  )
+}
+
+/** Said in place of a document the editor cannot read, which it will not save over. */
+export const UNREADABLE_NOTICE = "This document holds content this editor cannot show. It is not shown or editable here, so saving cannot lose it."
+
+function editorConfig(documentKey: string, editable: boolean, theme: EditorThemeClasses): InitialConfigType {
+  return {
+    namespace: `supatype-richtext-${documentKey}`,
+    theme,
+    nodes: [...EDITOR_NODES],
+    editable,
+    onError: (err: Error) => { console.error("[RichTextEditor]", err) },
+  }
+}
+
+/**
+ * Whether the document loaded as `documentKey` could not be read. Kept per key, so loading
+ * another document starts editable again.
+ */
+function useUnreadable(documentKey: string): { unreadable: boolean; onUnreadable: (reason: string) => void } {
+  const [unreadableKey, setUnreadableKey] = useState<string | null>(null)
+  const onUnreadable = useCallback((reason: string) => {
+    console.error("[RichTextEditor] the saved document could not be read, so it is not editable:", reason)
+    setUnreadableKey(documentKey)
+  }, [documentKey])
+  return { unreadable: unreadableKey === documentKey, onUnreadable }
+}
+
+/**
+ * The Lexical editor for a `RichText` field. It reads and writes the `SerializedEditorState` JSON a
+ * Supatype schema stores.
+ *
+ * Peer dependencies: `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`,
+ * `@lexical/link`, `@lexical/selection`.
+ */
+export function RichTextEditor({
+  value,
+  onChange,
+  placeholder = "Write something…",
+  className,
+  editable = true,
+  documentKey = "default",
+  contentEditableId,
+  label,
+  contentClassName = "su-richtext-editable",
+  parts,
+  theme = EDITOR_THEME,
+}: RichTextEditorProps): React.ReactElement {
+  const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
+  const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
+  const handleChange = useCallback((editorState: EditorState) => {
+    onChange(editorState.toJSON())
+  }, [onChange])
+  const { unreadable, onUnreadable } = useUnreadable(documentKey)
+  const canEdit = editable && !unreadable
+  const { Frame, Notice } = merged
+
+  return (
+    <EditorPartsProvider parts={merged}>
+      <Frame className={className} editable={canEdit}>
+        <LexicalComposer key={documentKey} initialConfig={initialConfig}>
+          {canEdit && <ToolbarPlugin groups={TOOL_GROUPS} />}
+          {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
+          <EditablePlugin editable={canEdit} />
+          <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
+          <EditableText id={contentEditableId} label={label ?? placeholder} className={contentClassName} placeholder={placeholder} />
+          <HistoryPlugin />
+          <ListPlugin />
+          <LinkPlugin />
+          <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
+        </LexicalComposer>
+      </Frame>
+    </EditorPartsProvider>
+  )
+}
