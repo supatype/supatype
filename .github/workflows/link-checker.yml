@@ -20,7 +20,7 @@ jobs:
       # (/docs/schema/fields.html, /docs/self-hosting/configuration.html and the rest) are built
       # from docs-content/ by the cloud repository's docs site, which www.supatype.com serves, so
       # --remap checks a link to one against the live page, anchor included, rather than reporting
-      # a missing file.
+      # a missing file. The action evaluates args in a shell, so the capture is written \$1.
       #
       # The "Ask ChatGPT" and "Ask Claude" prompt links (chatgpt.com/?q= and claude.ai/new?q=,
       # on the home page today) are skipped on every page: both sites answer an automated request
@@ -35,7 +35,7 @@ jobs:
             --root-dir "${{ github.workspace }}/docs"
             --index-files index.html
             --include-fragments
-            --remap "^file://.*/docs/docs/([a-z-]+/.+)$ https://www.supatype.com/docs/$1"
+            --remap "^file://.*/docs/docs/([a-z-]+/.+)$ https://www.supatype.com/docs/\$1"
             --exclude "^https://chatgpt\.com/\?q="
             --exclude "^https://claude\.ai/new\?q="
             --exclude "^https://ico\.org\.uk/make-a-complaint/"
