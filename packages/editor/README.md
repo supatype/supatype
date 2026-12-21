@@ -51,8 +51,11 @@ function BodyField(): React.ReactElement {
 ### The slash menu
 
 Type `/` at the start of a line or after a space and a menu of blocks opens: headings 1 to 3,
-bullet list, numbered list, quote, code block, table, image (when the editor is given `images`),
-embed (when at least one provider is allowed) and divider. Typing after the `/` filters it, the arrow keys move through it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
+bullet list, numbered list, quote, code block, table, image (when the editor is given `images` or
+`imageHosts`), embed (when at least one provider is allowed) and divider. Typing after the `/` filters it, the arrow keys move through it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
+
+The toolbar has a button for each of the same blocks after the lists: quote, code block, table,
+image, embed and divider, with image and embed shown on the same terms.
 
 ### Moving and changing blocks
 
@@ -62,7 +65,9 @@ not (paragraph, heading 1 to 3, bullet list, numbered list, quote, code block). 
 embed or divider can be moved, copied and deleted, not turned into text. The toolbar's Block
 actions button opens the same menu for the block the caret is in, so it is reachable from the
 keyboard: the arrow keys move through it, Enter picks, and Escape closes it. Each change is one
-step of undo.
+step of undo. The menu opens over the page, so a frame that hides what spills past its edge does
+not cut it off. It moves up to fit when the block is near the bottom of the window, and closes when
+the page scrolls or the window is resized.
 
 The handle sits in a gutter at the start of the text. The package stylesheet makes room for it;
 with a `contentClassName` of your own, leave about 2.25rem of inline start padding while editing.

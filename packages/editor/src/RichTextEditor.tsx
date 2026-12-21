@@ -23,7 +23,7 @@ import { ToolbarPlugin, TOOL_GROUPS } from "./plugins/ToolbarPlugin.js"
 import { CodeLanguageTool } from "./plugins/CodeLanguagePlugin.js"
 import { TableTools } from "./plugins/TableToolsPlugin.js"
 import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
-import { slashCommands, type EditorCommand } from "./commands.js"
+import { insertCommands, slashCommands, type EditorCommand, type InsertOptions } from "./commands.js"
 import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
 import { EmbedPlugin } from "./plugins/EmbedPlugin.js"
 import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
@@ -140,10 +140,16 @@ function useUnreadable(documentKey: string): { unreadable: boolean; onUnreadable
   return { unreadable: unreadableKey === documentKey, onUnreadable }
 }
 
-/** The toolbar: the fixed groups, then the tools that show for the block or image at the caret. */
-function EditorToolbar(): React.ReactElement {
+/** The blocks the toolbar's insert group and the slash menu offer, for what the editor can insert. */
+function useBlockLists({ images, embeds }: InsertOptions): { inserts: EditorCommand[]; slash: EditorCommand[] } {
+  return useMemo(() => ({ inserts: insertCommands({ images, embeds }), slash: slashCommands({ images, embeds }) }), [images, embeds])
+}
+
+/** The toolbar: the fixed groups and the `inserts` group, then the tools that show for the block or image at the caret. */
+function EditorToolbar({ inserts }: { inserts: readonly EditorCommand[] }): React.ReactElement {
+  const groups = useMemo(() => [...TOOL_GROUPS, inserts], [inserts])
   return (
-    <ToolbarPlugin groups={TOOL_GROUPS}>
+    <ToolbarPlugin groups={groups}>
       <CodeLanguageTool />
       <TableTools />
       <ImageTools />
@@ -209,8 +215,7 @@ export function RichTextEditor({
     onChange(editorState.toJSON())
   }, [onChange])
   const { unreadable, onUnreadable } = useUnreadable(documentKey)
-  const canImage = images !== undefined || imageHosts.length > 0
-  const slash = useMemo(() => slashCommands({ images: canImage, embeds: embedProviders.length > 0 }), [canImage, embedProviders])
+  const { inserts, slash } = useBlockLists({ images: images !== undefined || imageHosts.length > 0, embeds: embedProviders.length > 0 })
   const canEdit = editable && !unreadable
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const { Frame, Notice } = merged
@@ -219,7 +224,7 @@ export function RichTextEditor({
     <EditorPartsProvider parts={merged}>
       <Frame className={className} editable={canEdit}>
         <LexicalComposer key={documentKey} initialConfig={initialConfig}>
-          {canEdit && <EditorToolbar />}
+          {canEdit && <EditorToolbar inserts={inserts} />}
           {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
           <EditablePlugin editable={canEdit} />
           <InitialStatePlugin value={value} onUnreadable={onUnreadable} />

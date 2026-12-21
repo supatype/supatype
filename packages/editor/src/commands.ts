@@ -128,13 +128,26 @@ export function matchesQuery(command: EditorCommand, query: string): boolean {
   return words.some((word) => word.startsWith(q)) || command.label.toLowerCase().includes(q)
 }
 
+/** Which of the blocks that need somewhere to come from the editor can offer. */
+export interface InsertOptions {
+  /** The editor was given somewhere to get images. */
+  images: boolean
+  /** At least one embed provider is allowed. */
+  embeds: boolean
+}
+
 /**
- * What the slash menu lists, in order. Image only when the editor was given somewhere to get images,
- * and Embed only when at least one provider is allowed.
+ * The blocks the toolbar's insert group offers, in order. Image only when the editor was given
+ * somewhere to get images, and Embed only when at least one provider is allowed.
  */
-export function slashCommands({ images, embeds }: { images: boolean; embeds: boolean }): EditorCommand[] {
+export function insertCommands({ images, embeds }: InsertOptions): EditorCommand[] {
   return [
-    ...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, CODE_BLOCK_COMMAND, TABLE_COMMAND,
+    QUOTE_COMMAND, CODE_BLOCK_COMMAND, TABLE_COMMAND,
     ...(images ? [IMAGE_COMMAND] : []), ...(embeds ? [EMBED_COMMAND] : []), DIVIDER_COMMAND,
   ]
+}
+
+/** What the slash menu lists, in order: the headings and lists, then the toolbar's insert group. */
+export function slashCommands(options: InsertOptions): EditorCommand[] {
+  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, ...insertCommands(options)]
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import {
@@ -91,11 +91,37 @@ function blockMenuItems(editor: LexicalEditor, key: NodeKey): BlockMenuItem[] {
   })
 }
 
-/** Where the menu for the block with `key` sits: level with the block, inside `anchor`. */
-function menuTop(editor: LexicalEditor, key: NodeKey, anchor: HTMLElement): number {
-  const element = editor.getElementByKey(key)
-  if (element === null) return 0
-  return element.getBoundingClientRect().top - anchor.getBoundingClientRect().top + anchor.scrollTop
+/** The space kept between the menu and the window's edge, in pixels. */
+const WINDOW_GAP = 8
+/** How far right of the editor's left edge the menu opens, clear of the drag handle, in pixels. */
+const MENU_INSET = 28
+
+/** Where the menu sits on the window: its top and left edges, in pixels. */
+interface MenuPlace { top: number; left: number }
+
+/**
+ * Where the menu opens on the window: level with the block, or moved up as far as it must go to end
+ * above the window's bottom edge, but never past its top edge.
+ */
+function menuPlace(blockTop: number, editorLeft: number, menuHeight: number): MenuPlace {
+  const highest = window.innerHeight - menuHeight - WINDOW_GAP
+  return { top: Math.max(WINDOW_GAP, Math.min(blockTop, highest)), left: editorLeft + MENU_INSET }
+}
+
+/**
+ * Places the menu in `ref` beside the block with `key`, once it is drawn and its height is known.
+ * Measured before the page is painted, so the menu never shows in the wrong place.
+ */
+function useMenuPlace(key: NodeKey, anchor: HTMLElement, ref: React.RefObject<HTMLElement | null>): MenuPlace {
+  const [editor] = useLexicalComposerContext()
+  const [place, setPlace] = useState<MenuPlace>({ top: 0, left: 0 })
+  useLayoutEffect(() => {
+    const block = editor.getElementByKey(key)
+    const menu = ref.current
+    if (block === null || menu === null) return
+    setPlace(menuPlace(block.getBoundingClientRect().top, anchor.getBoundingClientRect().left, menu.getBoundingClientRect().height))
+  }, [editor, key, anchor, ref])
+  return place
 }
 
 /** Where each movement key takes the highlight, in a menu of `count` items. */
@@ -135,13 +161,34 @@ function useCloseOnOutsidePress(ref: React.RefObject<HTMLElement | null>, close:
   }, [ref, close])
 }
 
-/** A block's menu: move it, copy it, delete it, or turn it into another kind. */
+/**
+ * Closes the menu when the page scrolls or the window is resized, since it is placed on the window
+ * and would no longer sit beside its block. Scrolling the menu's own list keeps it open.
+ */
+function useCloseOnMove(ref: React.RefObject<HTMLElement | null>, close: () => void): void {
+  useEffect(() => {
+    const onScroll = (event: Event): void => {
+      if (!(event.target instanceof Node && ref.current?.contains(event.target) === true)) close()
+    }
+    window.addEventListener("scroll", onScroll, true)
+    window.addEventListener("resize", close)
+    return () => {
+      window.removeEventListener("scroll", onScroll, true)
+      window.removeEventListener("resize", close)
+    }
+  }, [ref, close])
+}
+
+/**
+ * A block's menu: move it, copy it, delete it, or turn it into another kind. It opens over the page,
+ * not inside the editor, so a frame that hides what spills over its edge cannot cut it off.
+ */
 function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTMLElement; onClose: () => void }): React.ReactElement {
   const [editor] = useLexicalComposerContext()
   const { Menu, MenuItem } = useEditorParts()
   const items = useMemo(() => blockMenuItems(editor, nodeKey), [editor, nodeKey])
-  const top = useMemo(() => menuTop(editor, nodeKey, anchor), [editor, nodeKey, anchor])
   const ref = useRef<HTMLDivElement>(null)
+  const { top, left } = useMenuPlace(nodeKey, anchor, ref)
   const pick = (index: number): void => {
     const item = items[index]
     onClose()
@@ -150,9 +197,10 @@ function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTM
   }
   const { active, setActive, onKeyDown } = useMenuKeys(items.length, pick, () => { onClose(); editor.focus() })
   useCloseOnOutsidePress(ref, onClose)
-  useEffect(() => { ref.current?.focus() }, [])
+  useCloseOnMove(ref, onClose)
+  useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
   return createPortal(
-    <div ref={ref} className="su-richtext-block-menu" style={{ position: "absolute", left: 28, top, zIndex: 20 }} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div ref={ref} className="su-richtext-block-menu" style={{ position: "fixed", left, top, zIndex: 50 }} tabIndex={-1} onKeyDown={onKeyDown}>
       <Menu role="menu" aria-label="Block actions">
         {items.map((item, index) => (
           <MenuItem key={item.key} role="menuitem" selected={index === active} onClick={() => { pick(index) }} onMouseEnter={() => { setActive(index) }}>
@@ -161,7 +209,7 @@ function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTM
         ))}
       </Menu>
     </div>,
-    anchor,
+    document.body,
   )
 }
 

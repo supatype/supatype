@@ -139,3 +139,50 @@ test("turning a list into paragraphs turns every item, not just the first", asyn
   assert.deepEqual(words(saved), ["one", "two", "three"])
   await unmount()
 })
+
+const menuBox = () => menu().parentElement
+
+test("the menu opens over the page, so the editor's box cannot cut it off", async () => {
+  const { host, unmount } = await mount({ value: doc(para("one"), para("two")) })
+  await openMenuAt(host, 0)
+  assert.equal(menu() !== null, true, "the menu opened")
+  assert.equal(host.contains(menu()), false, "the menu is outside the editor")
+  assert.equal(menuBox().style.position, "fixed")
+  await key("Escape")
+  await unmount()
+})
+
+test("a menu opened near the bottom of the window moves up to fit", async () => {
+  const rect = (top, height) => ({ x: 40, y: top, top, left: 40, right: 640, bottom: top + height, width: 600, height, toJSON() { return this } })
+  const original = window.HTMLElement.prototype.getBoundingClientRect
+  window.HTMLElement.prototype.getBoundingClientRect = function () {
+    return this.classList.contains("su-richtext-block-menu") ? rect(0, 300) : rect(700, 20)
+  }
+  try {
+    const { host, unmount } = await mount({ value: doc(para("one"), para("two")) })
+    await openMenuAt(host, 1)
+    const top = Number.parseFloat(menuBox().style.top)
+    assert.equal(top + 300 <= window.innerHeight, true, `the menu runs from ${top} to ${top + 300}, past the window's ${window.innerHeight}`)
+    assert.equal(Number.parseFloat(menuBox().style.left) > 40, true, "the menu sits right of the editor's left edge")
+    await key("Escape")
+    await unmount()
+  } finally {
+    window.HTMLElement.prototype.getBoundingClientRect = original
+  }
+})
+
+test("scrolling the page closes the menu, and scrolling the menu does not", async () => {
+  const { host, unmount } = await mount({ value: doc(para("one"), para("two")) })
+  await openMenuAt(host, 0)
+  await act(async () => { menu().dispatchEvent(new window.Event("scroll")) })
+  await settle()
+  assert.equal(menu() !== null, true, "scrolling the menu's own list keeps it open")
+  await act(async () => { window.dispatchEvent(new window.Event("scroll")) })
+  await settle()
+  assert.equal(menu() === null, true, "scrolling the page closes it")
+  await openMenuAt(host, 0)
+  await act(async () => { window.dispatchEvent(new window.Event("resize")) })
+  await settle()
+  assert.equal(menu() === null, true, "resizing the window closes it too")
+  await unmount()
+})
