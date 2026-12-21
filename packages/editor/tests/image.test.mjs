@@ -212,3 +212,30 @@ test("a stored image whose address points at another site with // is refused", a
   assert.match(dialog().textContent, /not one a page can load/)
   await unmount()
 })
+
+test("an upload that finishes after a link was pasted does not replace the link", async () => {
+  const saved = []
+  let finish
+  const upload = () => new Promise((resolve) => { finish = resolve })
+  const { host, unmount } = await mount({ onChange: (json) => saved.push(json), images: { upload }, imageHosts: UNSPLASH })
+  await openImageDialog(lexicalOf(host))
+  const input = dialog().querySelector("input[type=file]")
+  Object.defineProperty(input, "files", { value: [new window.File(["x"], "door.jpg", { type: "image/jpeg" })] })
+  await act(async () => { input.dispatchEvent(new window.Event("change", { bubbles: true })) })
+  await type(document.querySelector("#su-richtext-image-link"), "https://images.unsplash.com/photo-1.jpg")
+  await act(async () => { finish({ ...STORED, path: "uploads/door.jpg" }) })
+  await settle()
+  assert.match(dialog().textContent, /Image: https:\/\/images\.unsplash\.com\/photo-1\.jpg/)
+  await unmount()
+})
+
+test("clearing an empty link box keeps the stored image already chosen", async () => {
+  const { host, unmount } = await mount({ images: { Picker: pickerOf(STORED) }, imageHosts: UNSPLASH })
+  await openImageDialog(lexicalOf(host))
+  await click(button(dialog(), "Choose a stored image"))
+  await click(button(document.body, "Pick the stored image"))
+  await type(document.querySelector("#su-richtext-image-link"), "h")
+  await type(document.querySelector("#su-richtext-image-link"), "")
+  assert.match(dialog().textContent, /Image: a\.jpg/)
+  await unmount()
+})

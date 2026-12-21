@@ -61,6 +61,44 @@ function linkedChoice(url: string, hosts: readonly string[]): Chosen {
     : { kind: "asset", asset: { src, bucket: "", path: "" } }
 }
 
+/** The dialog's choice. Each choice takes a turn, so an upload that finishes after a later one is ignored. */
+interface ChoiceTurns {
+  chosen: Chosen
+  /** Makes `next` the choice and returns its turn. `fromLink` marks a choice the link box made. */
+  choose: (next: Chosen, fromLink: boolean) => number
+  isLatest: (turn: number) => boolean
+  byLink: () => boolean
+}
+
+function useChoiceTurns(): ChoiceTurns {
+  const [chosen, setChosen] = useState<Chosen>({ kind: "none" })
+  const turn = useRef(0)
+  const fromLinkBox = useRef(false)
+  const choose = (next: Chosen, fromLink: boolean): number => {
+    turn.current += 1
+    fromLinkBox.current = fromLink
+    setChosen(next)
+    return turn.current
+  }
+  return { chosen, choose, isLatest: (mine) => turn.current === mine, byLink: () => fromLinkBox.current }
+}
+
+/**
+ * The link box's part: a link replaces the choice, and emptying the box puts back the stored image
+ * chosen before it was typed in.
+ */
+function useLinkChoice({ chosen, choose, byLink }: ChoiceTurns, hosts: readonly string[]): (url: string) => void {
+  const beforeLink = useRef<Chosen>({ kind: "none" })
+  return (url) => {
+    if (url.trim() === "") {
+      if (byLink()) choose(beforeLink.current, false)
+      return
+    }
+    if (!byLink()) beforeLink.current = chosen.kind === "asset" ? chosen : { kind: "none" }
+    choose(linkedChoice(url, hosts), true)
+  }
+}
+
 /** Choosing the image: an upload from this device, one picked from storage, or a link. */
 function useImageChoice({ images, hosts }: ImageOrigins): {
   chosen: Chosen
@@ -68,18 +106,19 @@ function useImageChoice({ images, hosts }: ImageOrigins): {
   pick: (asset: EditorImageAsset) => void
   link: (url: string) => void
 } {
-  const [chosen, setChosen] = useState<Chosen>({ kind: "none" })
+  const turns = useChoiceTurns()
+  const { choose, isLatest } = turns
   const accept = (asset: EditorImageAsset): void => {
-    setChosen(isSafeImageSrc(asset.src) ? { kind: "asset", asset } : { kind: "failed", message: "That image's address is not one a page can load." })
+    choose(isSafeImageSrc(asset.src) ? { kind: "asset", asset } : { kind: "failed", message: "That image's address is not one a page can load." }, false)
   }
   const upload = (file: File): void => {
     if (images?.upload === undefined) return
-    setChosen({ kind: "uploading" })
-    images.upload(file).then(accept, (error: unknown) => {
-      setChosen({ kind: "failed", message: error instanceof Error ? error.message : "The upload was refused." })
+    const mine = choose({ kind: "uploading" }, false)
+    images.upload(file).then((asset) => { if (isLatest(mine)) accept(asset) }, (error: unknown) => {
+      if (isLatest(mine)) choose({ kind: "failed", message: error instanceof Error ? error.message : "The upload was refused." }, false)
     })
   }
-  return { chosen, upload, pick: accept, link: (url) => { setChosen(linkedChoice(url, hosts)) } }
+  return { chosen: turns.chosen, upload, pick: accept, link: useLinkChoice(turns, hosts) }
 }
 
 /** What the dialog offers, as a sentence: "Upload an image or choose one already stored." */
@@ -117,7 +156,12 @@ function ImageSources({ images, onFile, onBrowse }: { images: EditorImages; onFi
         accept="image/*"
         hidden
         aria-label="Image file"
-        onChange={(event) => { const file = event.target.files?.[0]; if (file) onFile(file) }}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          // Cleared, so choosing the same file again after a refused upload tries it again.
+          event.target.value = ""
+          if (file) onFile(file)
+        }}
       />
     </>
   )

@@ -127,8 +127,9 @@ kept. `OPEN_IMAGE_DIALOG_COMMAND` opens the insert dialog from a button of your 
 
 To let people link an image from another site, list the site in `imageHosts`. The dialog then has a
 link box that takes an https address on one of those sites. A linked image is saved with an empty
-`bucket` and `path`. An address that starts `//` is refused everywhere. Pass the same list as
-`imageHosts` to `RichText` on the page to leave out images from any other site.
+`bucket` and `path`. An address that starts `//` is refused everywhere. `RichText` on the page takes
+`imageHosts` too and leaves out images from any other site, uploaded ones included, so add your
+storage host to that list or pass `resolveImage`.
 
 ```tsx
 <RichTextEditor value={body} onChange={setBody} imageHosts={["images.unsplash.com"]} />

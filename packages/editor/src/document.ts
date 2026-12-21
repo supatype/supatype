@@ -2,7 +2,7 @@
 // imports Lexical, so a server, a renderer or @supatype/ui's main entry can use it with no Lexical
 // installed.
 
-import type { SerializedEditorState, SerializedLexicalNode } from "@supatype/types/lexical"
+import { richTextHasContent, type SerializedEditorState, type SerializedLexicalNode } from "@supatype/types/lexical"
 
 export type { SerializedEditorState, SerializedLexicalNode }
 
@@ -75,27 +75,13 @@ export function normalizeRichTextDefault(
   return null
 }
 
-function collectText(node: SerializedLexicalNode): string {
-  let out = ""
-  if (typeof node.text === "string") out += node.text
-  const children = node.children
-  if (Array.isArray(children)) {
-    for (const c of children) out += collectText(c as SerializedLexicalNode)
-  }
-  return out
-}
-
-/** Blocks that show something without any text of their own: a picture, a frame, a rule. */
-const CONTENT_WITHOUT_TEXT: ReadonlySet<string> = new Set(["image", "embed", "horizontalrule"])
-
 /**
  * True when the document shows nothing: no visible text (whitespace-only counts as empty) and no
- * image, embed or divider. A required rich text field holding only an image is filled in.
+ * image, embed or divider. A required rich text field holding only an image is filled in. The rule
+ * is `richTextHasContent` from `@supatype/types/lexical`, the one the renderers use.
  */
 export function richTextIsEmpty(state: SerializedEditorState | null | undefined): boolean {
-  if (state === null || state === undefined) return true
-  if (collectText(state.root).trim() !== "") return false
-  return ![...nodeTypesOf(state)].some((type) => CONTENT_WITHOUT_TEXT.has(type))
+  return !richTextHasContent(state)
 }
 
 function collectTypes(node: unknown, into: Set<string>): void {

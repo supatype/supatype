@@ -37,6 +37,22 @@ describe("renderRichText tables written by another client", () => {
     expect(html).toBe('<table><tbody><tr><td colspan="2"><p>Wide</p></td></tr><tr><th><p>Side</p></th><td rowspan="3"><p>Tall</p></td></tr></tbody></table>')
   })
 
+  it("keeps a first row out of the head when only its first cell is a column header", () => {
+    const html = renderRichText(table([
+      row([cell("Name", { headerState: 2 }), cell("Ada")]),
+      row([cell("Role", { headerState: 2 }), cell("Engineer")]),
+    ]))
+    expect(html).toBe("<table><tbody><tr><th><p>Name</p></th><td><p>Ada</p></td></tr><tr><th><p>Role</p></th><td><p>Engineer</p></td></tr></tbody></table>")
+  })
+
+  it("puts a first row in the head when its cells are row headers, the corner cell included", () => {
+    const html = renderRichText(table([
+      row([cell("", { headerState: 3 }), cell("Q1", { headerState: 1 })]),
+      row([cell("Sales", { headerState: 2 }), cell("10")]),
+    ]))
+    expect(html).toBe("<table><thead><tr><th><p><br /></p></th><th><p>Q1</p></th></tr></thead><tbody><tr><th><p>Sales</p></th><td><p>10</p></td></tr></tbody></table>")
+  })
+
   it("prints the words of a row found outside a table, and no table markup", () => {
     expect(renderRichText([row([cell("Stray")])])).toBe("<p>Stray</p>")
   })
@@ -125,6 +141,13 @@ describe("pickLocale", () => {
     expect(pickLocale({ en, de: null }, "de", "en")).toBe(en)
     expect(pickLocale({ en }, "de", "en")).toBe(en)
     expect(pickLocale({ en, de: "" }, "de", "en")).toBe(en)
+  })
+
+  it("falls back when the locale's document shows nothing, as one saved after its words were deleted", () => {
+    const words = { root: { type: "root", version: 1, children: [{ type: "paragraph", version: 1, children: [{ type: "text", version: 1, text: "Hallo" }] }] } }
+    const blank = { root: { type: "root", version: 1, children: [{ type: "paragraph", version: 1, children: [] }] } }
+    expect(pickLocale({ en: words, fr: blank }, "fr", "en")).toBe(words)
+    expect(pickLocale({ en: words, fr: blank }, "fr")).toBeNull()
   })
 
   it("leaves a document, a node and a list of nodes alone, whatever the locale", () => {

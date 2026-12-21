@@ -7,7 +7,9 @@ describe("embedFrameUrl", () => {
     ["https://youtu.be/dQw4w9WgXcQ?t=42", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"],
     ["https://m.youtube.com/shorts/dQw4w9WgXcQ", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"],
     ["https://vimeo.com/76979871", "vimeo", "https://player.vimeo.com/video/76979871"],
-    ["https://player.vimeo.com/video/76979871?h=abc", "vimeo", "https://player.vimeo.com/video/76979871"],
+    ["https://player.vimeo.com/video/76979871?h=abc123", "vimeo", "https://player.vimeo.com/video/76979871?h=abc123"],
+    ["https://vimeo.com/76979871/abcdef1234", "vimeo", "https://player.vimeo.com/video/76979871?h=abcdef1234"],
+    ["https://vimeo.com/76979871?h=not-a-hash", "vimeo", "https://player.vimeo.com/video/76979871"],
     ["https://codesandbox.io/s/new-abc12", "codesandbox", "https://codesandbox.io/embed/new-abc12"],
     ["https://codesandbox.io/p/sandbox/abc12", "codesandbox", "https://codesandbox.io/embed/abc12"],
   ])("frames %s on %s's own embed host", (url, provider, frame) => {

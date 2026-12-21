@@ -127,3 +127,15 @@ test("the drag handle is there while editing and gone when read only", async () 
   assert.equal(host.querySelector(".su-richtext-block-handle"), null)
   await unmount()
 })
+
+test("turning a list into paragraphs turns every item, not just the first", async () => {
+  const saved = []
+  const item = (text, value) => ({ type: "listitem", ...block, value, checked: undefined, children: [textNode(text)] })
+  const list = { type: "list", ...block, listType: "bullet", start: 1, tag: "ul", children: [item("one", 1), item("two", 2), item("three", 3)] }
+  const { host, unmount } = await mount({ value: doc(list), onChange: (json) => saved.push(json) })
+  await openMenuAt(host, 0)
+  await pick("Turn into paragraph")
+  assert.deepEqual(saved.at(-1).root.children.map((node) => node.type), ["paragraph", "paragraph", "paragraph"])
+  assert.deepEqual(words(saved), ["one", "two", "three"])
+  await unmount()
+})

@@ -13,6 +13,7 @@ import {
   EMBED_PROVIDERS,
   embedFrameUrl,
   isEmbedProvider,
+  richTextHasContent,
   safeImageSrc,
   type ElementFormat,
   type EmbedProvider,
@@ -299,9 +300,21 @@ function codeBlock(node: RichTextNode, context: WalkContext): RichTextChild[] {
   return [element("pre", {}, [element("code", attributes, children)])]
 }
 
+/** Lexical's header bits on a cell: 1 for a header row, 2 for a header column. */
+const ROW_HEADER = 1
+
+function headerState(cell: unknown): number {
+  return isNode(cell) ? (integerField(cell, "headerState") ?? 0) : 0
+}
+
 /** A cell Lexical marked as a header, of its row, its column or both. */
 function isHeaderCell(cell: unknown): boolean {
-  return isNode(cell) && (integerField(cell, "headerState") ?? 0) > 0
+  return headerState(cell) > 0
+}
+
+/** A cell in a header row, as against one that heads only its column. */
+function isRowHeaderCell(cell: unknown): boolean {
+  return (headerState(cell) & ROW_HEADER) !== 0
 }
 
 function nodesIn(node: RichTextNode): RichTextNode[] {
@@ -331,7 +344,7 @@ function tableRow(row: RichTextNode, context: WalkContext, allHeaders: boolean):
 function table(node: RichTextNode, context: WalkContext): RichTextChild[] {
   const rows = nodesIn(node).filter((row) => row.type === "tablerow")
   const first = rows[0]
-  const headed = first !== undefined && nodesIn(first).some(isHeaderCell)
+  const headed = first !== undefined && nodesIn(first).some(isRowHeaderCell)
   const head = headed ? [element("thead", {}, [tableRow(first, context, true)])] : []
   const bodyRows = (headed ? rows.slice(1) : rows).map((row) => tableRow(row, context, false))
   return [element("table", {}, [...head, ...(bodyRows.length > 0 ? [element("tbody", {}, bodyRows)] : [])])]
@@ -453,19 +466,15 @@ function isLocaleMap(content: unknown): content is Readonly<Record<string, unkno
   return typeof content === "object" && content !== null && !Array.isArray(content) && !("root" in content) && !("type" in content)
 }
 
-function hasDocument(value: unknown): boolean {
-  return value !== null && value !== undefined && value !== ""
-}
-
 /**
- * The document to render for `locale`: the locale's own when it has one, otherwise the fallback
- * locale's. Content that is not a locale map is returned as it is, so one call serves a localized
+ * The document to render for `locale`: the locale's own when it shows something, otherwise the
+ * fallback locale's. A locale whose words were all deleted falls back as one never written does. Content that is not a locale map is returned as it is, so one call serves a localized
  * column and a plain one alike.
  */
 export function pickLocale(content: unknown, locale: string | undefined, fallbackLocale?: string | undefined): unknown {
   if (locale === undefined || !isLocaleMap(content)) return content
   const own = content[locale]
-  if (hasDocument(own)) return own
+  if (richTextHasContent(own)) return own
   return fallbackLocale === undefined ? null : (content[fallbackLocale] ?? null)
 }
 

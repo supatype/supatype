@@ -47,10 +47,14 @@ function youtubeFrame(url: URL): string | undefined {
   return `https://www.youtube-nocookie.com/embed/${id}`
 }
 
+const VIMEO_HASH = /^[0-9a-f]+$/i
+
+/** A Vimeo frame. An unlisted video's hash, from its path or its `h`, is kept: the player needs it. */
 function vimeoFrame(url: URL): string | undefined {
-  const id = /^\/(?:video\/)?(\d+)(?:\/|$)/.exec(url.pathname)?.[1]
+  const [, id, pathHash] = /^\/(?:video\/)?(\d+)(?:\/([^/]+))?\/?$/.exec(url.pathname) ?? []
   if (!onHost(url, "vimeo.com", "player.vimeo.com") || id === undefined) return undefined
-  return `https://player.vimeo.com/video/${id}`
+  const hash = url.searchParams.get("h") ?? pathHash
+  return `https://player.vimeo.com/video/${id}${hash !== undefined && VIMEO_HASH.test(hash) ? `?h=${hash}` : ""}`
 }
 
 function codeSandboxFrame(url: URL): string | undefined {

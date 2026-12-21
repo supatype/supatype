@@ -1,7 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
-import { $getNodeByKey, $isElementNode, COMMAND_PRIORITY_EDITOR, type LexicalEditor, type LexicalNode, type NodeKey } from "lexical"
+import {
+  $createRangeSelection,
+  $getNodeByKey,
+  $isElementNode,
+  $isTextNode,
+  $setSelection,
+  COMMAND_PRIORITY_EDITOR,
+  type ElementNode,
+  type LexicalEditor,
+  type LexicalNode,
+  type NodeKey,
+} from "lexical"
 import {
   $blockKindOf,
   $deleteBlock,
@@ -30,14 +41,35 @@ const onBlock = (action: (node: LexicalNode) => void) => (editor: LexicalEditor,
   })
 }
 
-/** Turns the block into another kind with the toolbar's own command, run on the block's first line. */
+/** Where a selection starts or ends at `node`: inside a text or element, or beside anything else. */
+function edgeOf(node: LexicalNode, atEnd: boolean): { key: NodeKey; offset: number; type: "text" | "element" } {
+  if ($isTextNode(node)) return { key: node.getKey(), offset: atEnd ? node.getTextContentSize() : 0, type: "text" }
+  if ($isElementNode(node)) return { key: node.getKey(), offset: atEnd ? node.getChildrenSize() : 0, type: "element" }
+  const index = node.getIndexWithinParent()
+  return { key: node.getParentOrThrow().getKey(), offset: atEnd ? index + 1 : index, type: "element" }
+}
+
+/** Selects all of `block`, so a command on the selection changes every line of a list, not one. */
+function $selectWhole(block: ElementNode): void {
+  const first = block.getFirstDescendant()
+  const last = block.getLastDescendant()
+  if (first === null || last === null) { block.selectStart(); return }
+  const selection = $createRangeSelection()
+  const start = edgeOf(first, false)
+  const end = edgeOf(last, true)
+  selection.anchor.set(start.key, start.offset, start.type)
+  selection.focus.set(end.key, end.offset, end.type)
+  $setSelection(selection)
+}
+
+/** Turns the block into another kind with the toolbar's own command, run on the whole block. */
 const turnInto = (command: (typeof BLOCK_KIND_COMMANDS)[number]): BlockMenuItem => ({
   key: `turn-${command.key}`,
   label: `Turn into ${command.label.toLowerCase()}`,
   run: (editor, key) => {
     editor.update(() => {
       const node = $getNodeByKey(key)
-      if ($isElementNode(node)) node.selectStart()
+      if ($isElementNode(node)) $selectWhole(node)
     }, { discrete: true })
     command.run(editor)
   },

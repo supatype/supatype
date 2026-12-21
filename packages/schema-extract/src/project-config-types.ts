@@ -576,8 +576,8 @@ export interface SupatypeProjectConfig {
      *
      * `imageHosts` lists other sites an image may be linked from, such as `images.unsplash.com`.
      * Each adds a link box to the image dialog that takes an https address on one of them. It
-     * defaults to none. Pass the same list as `imageHosts` to `<RichText>` on the page to leave out
-     * images from any other site.
+     * defaults to none. `<RichText>` on the page takes `imageHosts` too and leaves out images from any
+     * other site, uploaded ones included, so add your storage host to that list or pass `resolveImage`.
      *
      * ```ts
      * admin: { richText: { imageBucket: "media", embeds: ["youtube"], imageHosts: ["images.unsplash.com"] } }
