@@ -5,6 +5,8 @@ import { Routes, Route, Navigate, Outlet, useNavigate, useLocation, useParams } 
 import type { SidebarSection, StudioCoreProps, StudioExtension } from "./types.js"
 import type { AdminConfig } from "./config.js"
 import { AdminConfigContext, useAdminConfig } from "./hooks/useAdminConfig.js"
+import { NoModelsGuideContext } from "./hooks/useNoModelsGuide.js"
+import { NoModelsState } from "./components/NoModelsPlaceholder.js"
 import { ExtensionRoutesContext, routePathOf } from "./hooks/useExtensionRoutes.js"
 import { useMobileNav, type MobileNav } from "./hooks/useMobileNav.js"
 import { AdminClientContext, useAdminClient } from "./hooks/useAdminClient.js"
@@ -271,12 +273,7 @@ function ModelsOverview(): React.ReactElement {
   if (config.models.length > 0) {
     return <Navigate to={`/models/${config.models[0]!.name}`} replace />
   }
-  return (
-    <div className="flex flex-col items-center justify-center h-64 text-center">
-      <p className="text-muted-foreground text-sm">No models defined yet.</p>
-      <p className="text-muted-foreground text-xs mt-1">Push your schema to create models.</p>
-    </div>
-  )
+  return <NoModelsState surface="models" />
 }
 
 function CollectionListRoute(): React.ReactElement {
@@ -473,6 +470,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
     <ConnectionCtx.Provider value={connection}>
     <StaticSiteCtx.Provider value={staticSite}>
     <SizeSourceCtx.Provider value={sizeSource}>
+    <NoModelsGuideContext.Provider value={extensions?.noModelsGuide ?? null}>
     <AdminConfigContext.Provider value={config}>
     <ExtensionRoutesContext.Provider value={served}>
       <AdminClientContext.Provider value={client}>
@@ -668,6 +666,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
       </AdminClientContext.Provider>
     </ExtensionRoutesContext.Provider>
     </AdminConfigContext.Provider>
+    </NoModelsGuideContext.Provider>
     </SizeSourceCtx.Provider>
     </StaticSiteCtx.Provider>
     </ConnectionCtx.Provider>

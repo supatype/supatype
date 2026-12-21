@@ -4,6 +4,7 @@ import { useStudioClient } from "../StudioCore.js"
 import { studioAuthHeaders } from "../lib/studio-auth-headers.js"
 import { Button, Card, CodeBlock, Input, LoadingSettingsCard, SavedNotice, TextLink } from "../components/ui.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
+import { NoModelsState } from "../components/NoModelsPlaceholder.js"
 import { cn } from "../lib/utils.js"
 import { useRoleRefusalText } from "../components/RoleGate.js"
 import { proxyFailure } from "../lib/role-refusal.js"
@@ -247,10 +248,7 @@ export function RestApiSettings(): React.ReactElement {
           </p>
         </div>
         {config.models.length === 0 ? (
-          <div className="px-4 py-10 text-center">
-            <p className="text-sm text-muted-foreground">No models defined yet.</p>
-            <p className="text-xs text-muted-foreground mt-1">Run <code className="font-mono">supatype push</code> to expose your schema.</p>
-          </div>
+          <NoModelsState surface="rest-api" />
         ) : (
           <div className="divide-y divide-border">
             {config.models.map((model) => (

@@ -4,6 +4,7 @@ import { useStudioClient } from "../StudioCore.js"
 import { studioAuthHeaders } from "../lib/studio-auth-headers.js"
 import { Button, Card, CodeBlock, Input, LoadingSettingsCard, SavedNotice, Switch } from "../components/ui.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
+import { NoModelsState } from "../components/NoModelsPlaceholder.js"
 import { cn } from "../lib/utils.js"
 import { useRoleRefusalText } from "../components/RoleGate.js"
 import { proxyFailure } from "../lib/role-refusal.js"
@@ -180,11 +181,8 @@ export function GraphQLSettings(): React.ReactElement {
           </p>
         </div>
         {config.models.length === 0 ? (
-          <div className="px-4 py-6 text-center border-b border-border">
-            <p className="text-sm text-muted-foreground">No models defined yet.</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Run <code className="font-mono">supatype push</code> to generate GraphQL types.
-            </p>
+          <div className="border-b border-border">
+            <NoModelsState surface="graphql" />
           </div>
         ) : (
           <div className="divide-y divide-border">
