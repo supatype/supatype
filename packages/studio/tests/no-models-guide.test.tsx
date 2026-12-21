@@ -6,6 +6,7 @@ import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { LocaleContext } from "../src/hooks/useLocale.js"
 import { NoModelsGuideContext } from "../src/hooks/useNoModelsGuide.js"
+import type { NoModelsGuideProps } from "../src/types.js"
 import { Dashboard } from "../src/views/Dashboard.js"
 import { act, isolateEachTest, mount, settle, testClient, testConfig, testModel, type Mounted } from "./support.js"
 
@@ -23,7 +24,7 @@ const LOCALE = { currentLocale: "en", setLocale: () => undefined, locales: [], d
 
 function Providers({ config, guide, children }: {
   config: ReturnType<typeof testConfig>
-  guide?: React.ComponentType<{ surface: string }>
+  guide?: React.ComponentType<NoModelsGuideProps>
   children: React.ReactElement
 }): React.ReactElement {
   return (
@@ -58,7 +59,7 @@ describe("the Dashboard of a project with no models", () => {
 
   it("renders the host guide with the dashboard surface instead of the built-in cards", async () => {
     const seen: string[] = []
-    function Guide({ surface }: { surface: string }): React.ReactElement {
+    function Guide({ surface }: NoModelsGuideProps): React.ReactElement {
       seen.push(surface)
       return <p data-guide={surface}>Push your schema to create models</p>
     }
