@@ -45,6 +45,9 @@ cleanup() {
 trap cleanup EXIT
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
+# Reads all of a log before matching. Under pipefail, `logs | grep -q` fails when grep quits on the match
+# and the log writer is then killed by SIGPIPE, which failed the v0.25.0 release run on a log that matched.
+log_has() { local out; out="$("$1")"; grep -qE "$2" <<<"$out"; }
 
 # Docker needs a host path its daemon understands. Under Git Bash / MSYS, `mktemp -d` gives
 # `/tmp/tmp.XXXX`, which the Windows daemon cannot resolve, and the failure surfaces later as a
@@ -257,7 +260,8 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-docker logs "$CONTAINER" 2>&1 | grep -qE "[0-9]+ handler\(s\)" \
+container_logs() { docker logs "$CONTAINER" 2>&1; }
+log_has container_logs "[0-9]+ handler\(s\)" \
   || fail "worker did not start: $(docker logs "$CONTAINER" 2>&1 | tail -3)"
 fi
 
@@ -297,7 +301,7 @@ echo "  ✓ previous() forwards the signature it was called with"
 worker_logs() {
   if [ "$USE_DOCKER" = "1" ]; then docker logs "$CONTAINER" 2>&1; else cat "$WORK/worker.log"; fi
 }
-worker_logs | grep -q "\[after\] posts insert rows=1" \
+log_has worker_logs "\[after\] posts insert rows=1" \
   || fail "the afterChange handler did not run"
 echo "  ✓ afterChange ran inside the worker"
 
@@ -386,10 +390,10 @@ else
 fi
 
 for _ in $(seq 1 30); do
-  logs2 | grep -qE "[0-9]+ handler\(s\)" && break
+  log_has logs2 "[0-9]+ handler\(s\)" && break
   sleep 1
 done
-logs2 | grep -qE "[0-9]+ handler\(s\)" \
+log_has logs2 "[0-9]+ handler\(s\)" \
   || fail "the worker refused to start without a hooks directory: $(logs2 | tail -3)"
 curl -fsS -o /dev/null -X POST "http://localhost:${PORT2}/granted-fn" \
   -H "content-type: application/json" -d '{}' \
@@ -431,10 +435,10 @@ else
 fi
 
 for _ in $(seq 1 30); do
-  logs3 | grep -qE "[0-9]+ handler\(s\)" && break
+  log_has logs3 "[0-9]+ handler\(s\)" && break
   sleep 1
 done
-logs3 | grep -qE "[0-9]+ handler\(s\)" \
+log_has logs3 "[0-9]+ handler\(s\)" \
   || fail "a per-hook worker did not start: $(logs3 | tail -3)"
 
 # And it answers on the namespaced route, which is the only one the API server calls.
@@ -478,10 +482,10 @@ else
 fi
 
 for _ in $(seq 1 30); do
-  logs4 | grep -qE "[0-9]+ handler\(s\)" && break
+  log_has logs4 "[0-9]+ handler\(s\)" && break
   sleep 1
 done
-logs4 | grep -qE "[0-9]+ handler\(s\)" \
+log_has logs4 "[0-9]+ handler\(s\)" \
   || fail "a worker pinned to a hook refused to start beside a functions root: $(logs4 | tail -3)"
 BOTH_ROOTS="$(curl -s -X POST "http://localhost:${PORT4}/hooks/privileged" \
   -H "content-type: application/json" -d '{}')"
