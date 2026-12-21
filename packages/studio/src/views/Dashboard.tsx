@@ -21,6 +21,7 @@ import { firstModelWithCreatedAt, hasCreatedAt } from "../lib/model-created-at.j
 import { useSizeReadout, type SizeFigure } from "../lib/size-source.js"
 import { RoleGate } from "../components/RoleGate.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
+import { TopicsHealthCard } from "./topics/HealthCard.js"
 
 // ─── Response bodies ──────────────────────────────────────────────────────────
 
@@ -207,6 +208,7 @@ export function Dashboard(): React.ReactElement {
               onToggle={toggleBlock}
             />
           ))}
+          <TopicsHealthCard />
         </div>
       )}
     </div>
