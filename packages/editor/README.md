@@ -45,6 +45,12 @@ function BodyField(): React.ReactElement {
 | `parts` | The pieces the editor's chrome is drawn with (see [Your own parts](#your-own-parts)). |
 | `theme` | The classes Lexical puts on the content (see [Your own theme](#your-own-theme)). |
 
+### The slash menu
+
+Type `/` at the start of a line or after a space and a menu of blocks opens: headings 1 to 3,
+bullet list, numbered list and quote. Typing after the `/` filters it, the arrow keys move through
+it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
+
 ### A document the editor cannot show
 
 A `RichText` column holds whatever JSON was written to it, and an API client can write a node type

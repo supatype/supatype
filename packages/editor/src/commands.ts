@@ -1,0 +1,77 @@
+import { $createParagraphNode, type LexicalEditor } from "lexical"
+import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text"
+import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list"
+import { setSelectedBlocks } from "./blocks.js"
+
+/**
+ * Something the slash menu and a block's "turn into" list can do: insert a block or turn the
+ * current one into another kind. `keywords` are matched as well as the label when the menu filters.
+ */
+export interface EditorCommand {
+  key: string
+  label: string
+  /** A short glyph shown beside the label. */
+  glyph: string
+  keywords: readonly string[]
+  run: (editor: LexicalEditor) => void
+}
+
+const heading = (level: 1 | 2 | 3): EditorCommand => ({
+  key: `h${level}`,
+  label: `Heading ${level}`,
+  glyph: `H${level}`,
+  keywords: ["heading", "title", `h${level}`],
+  run: (editor) => { setSelectedBlocks(editor, () => $createHeadingNode(`h${level}`)) },
+})
+
+export const PARAGRAPH_COMMAND: EditorCommand = {
+  key: "paragraph",
+  label: "Paragraph",
+  glyph: "¶",
+  keywords: ["text", "paragraph", "plain"],
+  run: (editor) => { setSelectedBlocks(editor, () => $createParagraphNode()) },
+}
+
+export const BULLET_LIST_COMMAND: EditorCommand = {
+  key: "bullet-list",
+  label: "Bullet list",
+  glyph: "•",
+  keywords: ["list", "bullet", "unordered", "ul"],
+  run: (editor) => { editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined) },
+}
+
+export const NUMBERED_LIST_COMMAND: EditorCommand = {
+  key: "numbered-list",
+  label: "Numbered list",
+  glyph: "1.",
+  keywords: ["list", "numbered", "ordered", "ol"],
+  run: (editor) => { editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined) },
+}
+
+export const QUOTE_COMMAND: EditorCommand = {
+  key: "quote",
+  label: "Quote",
+  glyph: "❝",
+  keywords: ["quote", "blockquote", "citation"],
+  run: (editor) => { setSelectedBlocks(editor, () => $createQuoteNode()) },
+}
+
+export const HEADING_COMMANDS: readonly EditorCommand[] = [heading(1), heading(2), heading(3)]
+
+/** The commands that change the kind of the current block, in the order menus list them. */
+export const BLOCK_KIND_COMMANDS: readonly EditorCommand[] = [
+  PARAGRAPH_COMMAND, ...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND,
+]
+
+/** True when `command`'s label or a keyword starts a word that begins with `query`, case ignored. */
+export function matchesQuery(command: EditorCommand, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (q === "") return true
+  const words = [command.label, ...command.keywords].flatMap((text) => text.toLowerCase().split(/\s+/))
+  return words.some((word) => word.startsWith(q)) || command.label.toLowerCase().includes(q)
+}
+
+/** What the slash menu lists, in order. */
+export function slashCommands(): EditorCommand[] {
+  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND]
+}

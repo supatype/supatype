@@ -1,0 +1,95 @@
+import React, { useCallback, useMemo, useState } from "react"
+import { createPortal } from "react-dom"
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
+import {
+  LexicalTypeaheadMenuPlugin,
+  MenuOption,
+  useBasicTypeaheadTriggerMatch,
+  type MenuRenderFn,
+} from "@lexical/react/LexicalTypeaheadMenuPlugin"
+import type { TextNode } from "lexical"
+import { matchesQuery, type EditorCommand } from "../commands.js"
+import { useEditorParts } from "../parts.js"
+
+/** One entry of the slash menu. */
+class SlashOption extends MenuOption {
+  readonly command: EditorCommand
+
+  constructor(command: EditorCommand) {
+    super(command.key)
+    this.command = command
+  }
+}
+
+/** The id of an entry, so the editing area can name the highlighted one to a screen reader. */
+const optionId = (key: string): string => `su-richtext-slash-${key}`
+
+function SlashMenu({ options, selectedIndex, select, highlight }: {
+  options: readonly SlashOption[]
+  selectedIndex: number | null
+  select: (option: SlashOption) => void
+  highlight: (index: number) => void
+}): React.ReactElement {
+  const { Menu, MenuItem } = useEditorParts()
+  return (
+    <div className="su-richtext-slash">
+      <Menu role="listbox" aria-label="Insert a block">
+        {options.map((option, index) => (
+          <MenuItem
+            key={option.key}
+            id={optionId(option.key)}
+            role="option"
+            selected={selectedIndex === index}
+            onClick={() => { select(option) }}
+            onMouseEnter={() => { highlight(index) }}
+          >
+            <span aria-hidden="true" className="su-richtext-menu-glyph">{option.command.glyph}</span>
+            <span>{option.command.label}</span>
+          </MenuItem>
+        ))}
+      </Menu>
+    </div>
+  )
+}
+
+/**
+ * The slash menu: "/" at the start of a block or after a space opens a list of blocks to insert,
+ * filtered by what is typed after it. Up and down move through it, Enter or Tab picks, Escape
+ * closes, and picking replaces the typed "/query" with the block.
+ */
+export function SlashMenuPlugin({ commands }: { commands: readonly EditorCommand[] }): React.ReactElement {
+  const [editor] = useLexicalComposerContext()
+  const [query, setQuery] = useState<string | null>(null)
+  const triggerFn = useBasicTypeaheadTriggerMatch("/", { minLength: 0 })
+  const options = useMemo(
+    () => commands.filter((command) => matchesQuery(command, query ?? "")).map((command) => new SlashOption(command)),
+    [commands, query],
+  )
+
+  const onSelectOption = useCallback((option: SlashOption, typed: TextNode | null, closeMenu: () => void) => {
+    editor.update(() => {
+      typed?.remove()
+      option.command.run(editor)
+    })
+    closeMenu()
+  }, [editor])
+
+  const renderMenu: MenuRenderFn<SlashOption> = (anchor, { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }) => {
+    if (anchor.current === null || options.length === 0) return null
+    return createPortal(
+      <SlashMenu options={options} selectedIndex={selectedIndex} select={selectOptionAndCleanUp} highlight={setHighlightedIndex} />,
+      anchor.current,
+    )
+  }
+
+  return (
+    <LexicalTypeaheadMenuPlugin<SlashOption>
+      onQueryChange={setQuery}
+      onSelectOption={onSelectOption}
+      triggerFn={triggerFn}
+      options={options}
+      menuRenderFn={renderMenu}
+      anchorClassName="su-richtext-slash-anchor"
+    />
+  )
+}

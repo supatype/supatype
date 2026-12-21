@@ -17,6 +17,8 @@ import { defaultEditorParts, EditorPartsProvider, useEditorParts, type EditorPar
 import { EditablePlugin } from "./plugins/EditablePlugin.js"
 import { InitialStatePlugin } from "./plugins/InitialStatePlugin.js"
 import { ToolbarPlugin, TOOL_GROUPS } from "./plugins/ToolbarPlugin.js"
+import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
+import { slashCommands } from "./commands.js"
 
 export interface RichTextEditorProps {
   /**
@@ -110,6 +112,7 @@ export function RichTextEditor({
     onChange(editorState.toJSON())
   }, [onChange])
   const { unreadable, onUnreadable } = useUnreadable(documentKey)
+  const slash = useMemo(() => slashCommands(), [])
   const canEdit = editable && !unreadable
   const { Frame, Notice } = merged
 
@@ -122,6 +125,7 @@ export function RichTextEditor({
           <EditablePlugin editable={canEdit} />
           <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
           <EditableText id={contentEditableId} label={label ?? placeholder} className={contentClassName} placeholder={placeholder} />
+          {canEdit && <SlashMenuPlugin commands={slash} />}
           <HistoryPlugin />
           <ListPlugin />
           <LinkPlugin />

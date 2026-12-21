@@ -40,3 +40,31 @@ export async function settle() {
 }
 
 export { act }
+
+// jsdom lays nothing out, so a range has no box. The typeahead menu asks for one to place itself.
+const zeroRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON() { return this } })
+dom.window.Range.prototype.getBoundingClientRect = zeroRect
+dom.window.Range.prototype.getClientRects = () => []
+dom.window.HTMLElement.prototype.scrollIntoView = () => {}
+
+/**
+ * Replace the first paragraph's text with `text` and put the caret at its end, as typing it would.
+ * The editor is focused first, so Lexical mirrors the selection into the page.
+ */
+export async function typeInEditor(editor, text) {
+  const lexical = await import("lexical")
+  await act(async () => {
+    editor.focus()
+    editor.update(() => {
+      const root = lexical.$getRoot()
+      root.clear()
+      const node = lexical.$createTextNode(text)
+      root.append(lexical.$createParagraphNode().append(node))
+      node.select(text.length, text.length)
+    })
+  })
+  await settle()
+}
+
+/** jsdom has no ResizeObserver; the typeahead menu watches its anchor with one. */
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }

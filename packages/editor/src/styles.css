@@ -262,3 +262,18 @@
   background: var(--su-rt-toolbar-bg);
   color: var(--su-rt-accent);
 }
+
+/* The slash menu opens just below the line being typed on. */
+.su-richtext-slash {
+  position: relative;
+  z-index: 50;
+  margin-top: 1.6em;
+}
+
+.su-richtext-menu-glyph {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 1.75rem;
+  font-weight: 600;
+  color: var(--su-rt-muted);
+}
