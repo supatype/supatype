@@ -341,6 +341,7 @@ export function PostTitles() {
 <tr><td><code>onSuccess</code></td><td>Called after every save that went through, with <code>{ mode, changed, sent, values, record }</code>. <code>changed</code> is true when the record was written and false when an existing record had nothing to save, in which case nothing was sent. <code>record</code> is the saved row when <code>returnRecord</code> is on, else null.</td></tr>
 <tr><td><code>onFailure</code></td><td>Called when a save did not happen, with <code>{ message, fieldErrors, error }</code>.</td></tr>
 <tr><td><code>children</code></td><td>A layout of your own, made of <code>AutoInput</code> and <code>AutoSubmit</code>.</td></tr>
+<tr><td><code>imageBucket</code></td><td>The storage bucket a rich text field's images are uploaded to and picked from. Without it, a rich text field offers no Image.</td></tr>
 <tr><td><code>className</code>, <code>classNames</code></td><td>Class names for the outer element and the parts inside.</td></tr>
 </tbody></table></div>
 
@@ -531,11 +532,11 @@ export function MyScreen() {
 <tr><td>JSON, as well</td><td><code>@codemirror/lang-json</code></td></tr>
 <tr><td>SQL code, as well</td><td><code>@codemirror/lang-sql</code></td></tr>
 <tr><td>XML and HTML code, and the XML input, as well</td><td><code>@codemirror/lang-xml</code></td></tr>
-<tr><td>Rich text input</td><td><code>lexical</code>, <code>@lexical/react</code>, <code>@lexical/rich-text</code>, <code>@lexical/list</code>, <code>@lexical/link</code> and <code>@lexical/selection</code></td></tr>
+<tr><td>Rich text input</td><td><code>lexical</code>, <code>@lexical/react</code>, <code>@lexical/rich-text</code>, <code>@lexical/list</code>, <code>@lexical/link</code>, <code>@lexical/selection</code>, <code>@lexical/markdown</code>, <code>@lexical/code-core</code> and <code>@lexical/table</code></td></tr>
 </tbody></table></div>
 <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="pr">$</span> npm install codemirror @codemirror/state @codemirror/lang-json @codemirror/lang-sql @codemirror/lang-xml
-<span class="pr">$</span> npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection</pre></div>
+<span class="pr">$</span> npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection @lexical/markdown @lexical/code-core @lexical/table</pre></div>
 <p>Second, import <code>editors</code> from <code>@supatype/react/auto/editors</code> and pass it to <code>AutoPartsProvider</code>. It is the only import that reaches the editor packages, so an app that never writes it never needs them:</p>
 <div class="cb"><div class="cb-bar"><span>src/main.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>import { AutoForm, AutoPartsProvider } from "@supatype/react/auto"

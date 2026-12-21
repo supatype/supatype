@@ -104,6 +104,7 @@ the stack and a `host.docker.internal` that resolves on a Linux runner, the same
 | | |
 |---|---|
 | Primitives | `UUID`, `Slug`, `RichText`, `Markdown`, `Currency`, `Decimal`, `Int`, `DateOnly`, `Timestamp`, `Duration`, `Email`, `URL`, `PhoneNumber`, `Color`, `JSON<T>`, `GeoPoint`, `Vector`, `Button` |
+| Rich text | `Localized<RichText>`: the first talk's abstract holds a paragraph, an image, a table, a code block and an embed in English and French, each language its own document. The talk page renders it with `RichText` and rebuilds the image's address from its bucket and path. Upload a picture to `speaker-headshots` at `talks/schemas-en.png` (and `-fr`) in Studio to see it |
 | Modifiers | `Optional`, `Unique`, `Indexed`, `Searchable`, `MaxLength`, `MaxItems`, `Between`, `ComputedFrom` |
 | Localization | `LocaleConfig<["en","fr"],"en">`, `Localized`, `NotLocalized` |
 | Blocks | `Block` / `Blocks`: a closed vocabulary of page sections, not a rich-text column, each stored as `{ type, data }` |

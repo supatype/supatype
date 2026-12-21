@@ -277,6 +277,7 @@ export function PostTitles() {
 | `onSuccess` | Called after every save that went through, with `{ mode, changed, sent, values, record }`. `changed` is true when the record was written and false when an existing record had nothing to save, in which case nothing was sent. `record` is the saved row when `returnRecord` is on, else null. |
 | `onFailure` | Called when a save did not happen, with `{ message, fieldErrors, error }`. |
 | `children` | A layout of your own, made of `AutoInput` and `AutoSubmit`. |
+| `imageBucket` | The storage bucket a rich text field's images are uploaded to and picked from. Without it, a rich text field offers no Image. |
 | `className`, `classNames` | Class names for the outer element and the parts inside. |
 
 <h3 id="layout">Custom layout</h3>
@@ -513,11 +514,11 @@ To switch them on, do two things. First, install the packages for the inputs you
 | JSON, as well | `@codemirror/lang-json` |
 | SQL code, as well | `@codemirror/lang-sql` |
 | XML and HTML code, and the XML input, as well | `@codemirror/lang-xml` |
-| Rich text input | `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`, `@lexical/link` and `@lexical/selection` |
+| Rich text input | `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`, `@lexical/link`, `@lexical/selection`, `@lexical/markdown`, `@lexical/code-core` and `@lexical/table` |
 
 ```sh
 $ npm install codemirror @codemirror/state @codemirror/lang-json @codemirror/lang-sql @codemirror/lang-xml
-$ npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection
+$ npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection @lexical/markdown @lexical/code-core @lexical/table
 ```
 
 Second, import `editors` from `@supatype/react/auto/editors` and pass it to `AutoPartsProvider`. It is the only import that reaches the editor packages, so an app that never writes it never needs them:

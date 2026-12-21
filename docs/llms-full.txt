@@ -1144,6 +1144,8 @@ const { data } = await supatype.from("player").increment({ points: 5 }).eq("id",
 
 A `RichText` field takes a plain string on write.
 
+It also takes a Lexical document, the JSON the editor saves. Besides text, headings, lists, quotes, links, code blocks, tables and dividers, a document may hold an image, `{ "type": "image", "version": 1, "src", "altText", "bucket", "path", "width"?, "height"? }`, where `src` is the stored file's public address and never a `data:` URL, and an embed, `{ "type": "embed", "version": 1, "url", "provider" }`, where `provider` is `youtube`, `vimeo` or `codesandbox`.
+
 Some owner columns can be left out. A `SupatypeAuthUserId` field that the `create` rule names in `Owner<>`, and that has no default of its own, defaults to the caller. A relation's key, such as `author_id`, is not filled in, so send it.
 
 #### Write a row and its child rows
@@ -1545,6 +1547,27 @@ This is the unsaved form state. To show the last saved draft instead, use `useQu
 #### RichText
 
 `RichText` renders a saved rich text field as React elements. Text is rendered as text, never as HTML, and links keep only a safe `href`. It works in Server Components and Client Components. Props are `content`, `className`, and `as` to choose the wrapper: `div` (the default), `article`, `section`, `aside` or `main`. A `null` content renders nothing.
+
+It renders every block the editor writes: headings, lists, quotes, code blocks, tables, dividers, images and embeds. An image loads only from an `http`, `https` or relative address, and lazily. An embed is framed from the provider's own embed address, built from the saved link, and never adds a script. An embed from a site you do not allow is a plain link.
+
+| Prop | What it does |
+| --- | --- |
+| `locale`, `fallbackLocale` | For a `Localized<RichText>` value: the language to render, and the one to use when that language has no document. |
+| `resolveImage` | Gives each image's address from its stored file, `{ src, bucket, path }`. Use it for a private bucket, with a signed URL. Return `undefined` to keep the saved address. |
+| `embedProviders` | The sites an embed may be framed from: `youtube`, `vimeo` and `codesandbox` by default. |
+
+`src/PostBody.tsx`:
+
+```tsx
+import { RichText } from "@supatype/react"
+import type { SerializedEditorState } from "@supatype/types/lexical"
+
+export function PostBody({ body }: { body: Record<string, SerializedEditorState> }) {
+  return <RichText content={body} locale="de" fallbackLocale="en" embedProviders={["youtube"]} as="article" />
+}
+```
+
+`renderRichText` from `@supatype/common` takes the same options and returns an HTML string, for a page that is not React.
 
 ### Vue
 
@@ -2138,6 +2161,7 @@ export function PostTitles() {
 | `onSuccess` | Called after every save that went through, with `{ mode, changed, sent, values, record }`. `changed` is true when the record was written and false when an existing record had nothing to save, in which case nothing was sent. `record` is the saved row when `returnRecord` is on, else null. |
 | `onFailure` | Called when a save did not happen, with `{ message, fieldErrors, error }`. |
 | `children` | A layout of your own, made of `AutoInput` and `AutoSubmit`. |
+| `imageBucket` | The storage bucket a rich text field's images are uploaded to and picked from. Without it, a rich text field offers no Image. |
 | `className`, `classNames` | Class names for the outer element and the parts inside. |
 
 #### Custom layout
@@ -2392,11 +2416,11 @@ To switch them on, do two things. First, install the packages for the inputs you
 | JSON, as well | `@codemirror/lang-json` |
 | SQL code, as well | `@codemirror/lang-sql` |
 | XML and HTML code, and the XML input, as well | `@codemirror/lang-xml` |
-| Rich text input | `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`, `@lexical/link` and `@lexical/selection` |
+| Rich text input | `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`, `@lexical/link`, `@lexical/selection`, `@lexical/markdown`, `@lexical/code-core` and `@lexical/table` |
 
 ```sh
 $ npm install codemirror @codemirror/state @codemirror/lang-json @codemirror/lang-sql @codemirror/lang-xml
-$ npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection
+$ npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection @lexical/markdown @lexical/code-core @lexical/table
 ```
 
 Second, import `editors` from `@supatype/react/auto/editors` and pass it to `AutoPartsProvider`. It is the only import that reaches the editor packages, so an app that never writes it never needs them:
@@ -5601,7 +5625,26 @@ When the cache service refuses a request, the Cache tab shows the reason the ser
 
 ### Rich text and blocks
 
-A `RichText` field opens a rich text editor with a toolbar for bold, italic, underline, strikethrough, headings 1 to 3, paragraphs, bullet lists and numbered lists. The field stores a Lexical document.
+A `RichText` field opens a rich text editor. The toolbar has bold, italic, underline, strikethrough, headings 1 to 3, paragraphs, bullet lists and numbered lists. The field stores a Lexical document.
+
+Type `/` at the start of a line, or after a space, for a menu of blocks: headings, lists, quote, code block, table, image, embed and divider. Typing after the `/` filters the menu, and the arrow keys and Enter pick from it. Markdown shortcuts work as you type: `# ` to `### ` for headings, `- ` or `1. ` for a list, `> ` for a quote, three backticks for a code block and `---` for a divider.
+
+- **Code block:** the toolbar shows its language while the caret is in it, and pressing that sets it.
+- **Table:** starts as three by three with a header row. While the caret is in a cell, the toolbar adds a row below, adds a column to the right, or deletes the row or column.
+- **Image:** upload one, or pick one already in the bucket. It goes in the bucket `admin.richText.imageBucket` names, `images` when it names none, in a folder named after the field. Alt text is required, and the toolbar's **Alt** button changes it. The document keeps the stored file (`bucket` and `path`) and its public address, never the image itself.
+- **Embed:** takes a link to a page on YouTube, Vimeo or CodeSandbox. The editor shows the link, not the video, and your site frames it. `admin.richText.embeds` narrows the sites, and an empty list takes Embed out of the menu.
+
+`supatype.config.ts`:
+
+```ts
+admin: {
+  richText: { imageBucket: "media", embeds: ["youtube", "vimeo"] },
+},
+```
+
+Each block has a handle beside it while you edit. Drag it to move the block, or press it for the block's menu: **Move up**, **Move down**, **Duplicate**, **Delete** and **Turn into** another kind. The toolbar's **Block actions** button opens the same menu for the block the caret is in, so the keyboard reaches it too.
+
+In a `Localized<RichText>` field each language is its own document, so an image's alt text, a table's cells and an embed are set per language. A language with no document yet shows the default language's words as its placeholder.
 
 A `Blocks<T>` field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. See [Slugs, rich text and blocks](https://www.supatype.com/docs/schema.html#content) for how they are declared and stored.
 
@@ -8357,6 +8400,15 @@ The pins come from `release/images.json` in the repository, and the page is gene
 ### There is no 0.4, 0.5 or 0.6
 
 The CLI went from 0.3.6 straight to 0.7.0, on npm and as git tags. Nothing is missing from the [changelog](https://www.supatype.com/changelog.html): those versions were never released.
+
+### The rich text editor moves to `@supatype/editor`
+
+The Lexical rich text editor is its own package now, `@supatype/editor`. Studio and AutoForm use it, and saved documents open and save exactly as before.
+
+- In your own app, import `RichTextEditor` from `@supatype/editor` and its stylesheet from `@supatype/editor/styles.css`. `@supatype/ui/rich-text` and the helpers in `@supatype/ui` still work for now, and are marked deprecated.
+- The editor gains a slash menu, Markdown shortcuts, code blocks, tables, images, embeds, dividers and a handle to move each block. Three more Lexical packages come with them: `@lexical/markdown`, `@lexical/code-core` and `@lexical/table`. Install them wherever you install the other Lexical packages, for AutoForm's rich text input too. The console names them if one is missing.
+- `RichText` in `@supatype/react` and `renderRichText` in `@supatype/common` render the new blocks, and take `locale`, `fallbackLocale`, `resolveImage` and `embedProviders`.
+- Studio puts rich text images in the `images` bucket unless `admin.richText.imageBucket` names another, and allows embeds from YouTube, Vimeo and CodeSandbox unless `admin.richText.embeds` names fewer.
 
 ### Check what you run
 

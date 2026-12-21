@@ -22,6 +22,7 @@ Guide for working with Supatype projects. If unsure about a command or flag, run
 | Frontend, client, React hooks + auth components | [references/frontend.md](references/frontend.md) |
 | SAML single sign-on (`auth.sso.saml`, `supatype sso`, `signInWithSSO`, `SSOForm`) | [references/cli.md](references/cli.md#single-sign-on-saml), full guide https://www.supatype.com/docs/sso.html |
 | Production frontend builds (`supatype build`, Vercel, Netlify, CI) | [references/frontend.md](references/frontend.md#production-builds) |
+| Rich text: the editor (`@supatype/editor`), rendering with `RichText`, image and embed node JSON | [references/frontend.md](references/frontend.md#rich-text-editor) |
 | REST GET caching (client + server) | [references/caching.md](references/caching.md) |
 | Self-host production | [references/self-host.md](references/self-host.md) |
 

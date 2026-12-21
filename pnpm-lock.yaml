@@ -87,10 +87,16 @@ importers:
 
   examples/blog:
     dependencies:
+      '@lexical/code-core':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@lexical/link':
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/list':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/markdown':
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/react':
@@ -102,12 +108,18 @@ importers:
       '@lexical/selection':
         specifier: ^0.43.0
         version: 0.43.0
+      '@lexical/table':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@supatype/cli':
         specifier: workspace:*
         version: link:../../packages/cli
       '@supatype/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@supatype/editor':
+        specifier: workspace:*
+        version: link:../../packages/editor
       '@supatype/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -120,9 +132,6 @@ importers:
       '@supatype/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@supatype/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       lexical:
         specifier: ^0.43.0
         version: 0.43.0
@@ -515,10 +524,16 @@ importers:
 
   examples/supabucks:
     dependencies:
+      '@lexical/code-core':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@lexical/link':
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/list':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/markdown':
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/react':
@@ -530,18 +545,21 @@ importers:
       '@lexical/selection':
         specifier: ^0.43.0
         version: 0.43.0
+      '@lexical/table':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@supatype/cli':
         specifier: workspace:*
         version: link:../../packages/cli
       '@supatype/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@supatype/editor':
+        specifier: workspace:*
+        version: link:../../packages/editor
       '@supatype/types':
         specifier: workspace:*
         version: link:../../packages/types
-      '@supatype/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       lexical:
         specifier: ^0.43.0
         version: 0.43.0

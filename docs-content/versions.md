@@ -33,6 +33,15 @@ The pins come from `release/images.json` in the repository, and the page is gene
 
 The CLI went from 0.3.6 straight to 0.7.0, on npm and as git tags. Nothing is missing from the [changelog](/changelog.html): those versions were never released.
 
+<h2 id="editor">The rich text editor moves to <code>@supatype/editor</code></h2>
+
+The Lexical rich text editor is its own package now, `@supatype/editor`. Studio and AutoForm use it, and saved documents open and save exactly as before.
+
+- In your own app, import `RichTextEditor` from `@supatype/editor` and its stylesheet from `@supatype/editor/styles.css`. `@supatype/ui/rich-text` and the helpers in `@supatype/ui` still work for now, and are marked deprecated.
+- The editor gains a slash menu, Markdown shortcuts, code blocks, tables, images, embeds, dividers and a handle to move each block. Three more Lexical packages come with them: `@lexical/markdown`, `@lexical/code-core` and `@lexical/table`. Install them wherever you install the other Lexical packages, for AutoForm's rich text input too. The console names them if one is missing.
+- `RichText` in `@supatype/react` and `renderRichText` in `@supatype/common` render the new blocks, and take `locale`, `fallbackLocale`, `resolveImage` and `embedProviders`.
+- Studio puts rich text images in the `images` bucket unless `admin.richText.imageBucket` names another, and allows embeds from YouTube, Vimeo and CodeSandbox unless `admin.richText.embeds` names fewer.
+
 <h2 id="check">Check what you run</h2>
 
 `supatype --version` prints the CLI version. A self-hosted stack pins the images in its rendered compose file; `supatype self-host compose up -d` renders it again after an upgrade.

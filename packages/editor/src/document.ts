@@ -4,6 +4,8 @@
 
 import type { SerializedEditorState, SerializedLexicalNode } from "@supatype/types/lexical"
 
+export type { SerializedEditorState, SerializedLexicalNode }
+
 /** Lexical-compatible empty document (one empty paragraph). */
 export function emptyRichTextDocument(): SerializedEditorState {
   return stringToRichTextDocument("")
@@ -83,10 +85,17 @@ function collectText(node: SerializedLexicalNode): string {
   return out
 }
 
-/** True when the editor has no visible text (whitespace-only counts as empty). */
+/** Blocks that show something without any text of their own: a picture, a frame, a rule. */
+const CONTENT_WITHOUT_TEXT: ReadonlySet<string> = new Set(["image", "embed", "horizontalrule"])
+
+/**
+ * True when the document shows nothing: no visible text (whitespace-only counts as empty) and no
+ * image, embed or divider. A required rich text field holding only an image is filled in.
+ */
 export function richTextIsEmpty(state: SerializedEditorState | null | undefined): boolean {
   if (state === null || state === undefined) return true
-  return collectText(state.root).trim() === ""
+  if (collectText(state.root).trim() !== "") return false
+  return ![...nodeTypesOf(state)].some((type) => CONTENT_WITHOUT_TEXT.has(type))
 }
 
 function collectTypes(node: unknown, into: Set<string>): void {
