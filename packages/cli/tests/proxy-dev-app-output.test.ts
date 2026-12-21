@@ -43,9 +43,12 @@ afterEach(async () => {
   manager = null
   endDevSession()
   vi.restoreAllMocks()
-  // Retried: on Windows the app's directory stays locked for a moment after its process tree dies.
-  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
-})
+  // Retried for up to 10 seconds: on Windows the app's directory stays locked after its tree is stopped.
+  // A stop that lands while `npm run start` is still starting its next node can miss that node, since
+  // `taskkill /T` follows parent links, and the missed npm holds the directory until it exits. Two
+  // seconds was not enough for that on a loaded runner (main CI, 2026-12-21: EBUSY on rmdir).
+  rmSync(dir, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 })
+}, 30_000)
 
 /** Starts `source` as a proxy-mode project's `start` script, in a fresh project directory. */
 function startApp(source: string, supervision: SupervisionOptions = {}): void {
