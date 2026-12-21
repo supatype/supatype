@@ -71,6 +71,7 @@ import { EdgeFunctions } from "./views/EdgeFunctions.js"
 import { ScheduledJobs } from "./views/ScheduledJobs.js"
 import { Webhooks } from "./views/Webhooks.js"
 import { Hooks } from "./views/Hooks.js"
+import { Topics } from "./views/Topics.js"
 import { PluginsMarketplace } from "./views/PluginsMarketplace.js"
 
 // Database sub-pages
@@ -234,6 +235,8 @@ const FUNCTIONS: RoleRequirement = { needs: "administer", activity: "manage func
 const SCHEDULED_JOBS: RoleRequirement = { needs: "administer", activity: "manage scheduled jobs" }
 const WEBHOOKS: RoleRequirement = { needs: "administer", activity: "manage webhooks" }
 const REALTIME: RoleRequirement = { needs: "realtimeInspect", activity: "use the Realtime Inspector" }
+/** Topics are read through the SQL proxy, so they are for the roles the SQL editor is. */
+const TOPICS: RoleRequirement = { needs: "sqlEditor", activity: "browse topics" }
 const LOGS: RoleRequirement = { needs: "viewLogs", activity: "view logs" }
 const STATIC_SITE: RoleRequirement = { needs: "administer", activity: "see the static site" }
 
@@ -595,6 +598,10 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="realtime/settings" element={<ComingSoon title="Realtime Settings" description="Realtime settings are coming in a later release." />} />
               <Route path="realtime/metrics"  element={<ComingSoon title="Realtime Metrics" description="Connection, throughput and latency charts are coming in a later release." />} />
               <Route path="realtime/:tab"     element={gated(REALTIME, <RealtimeInspector demoMode={demoMode ?? false} />)} />
+              <Route path="topics"         element={gated(TOPICS, <Topics page="overview" />)} />
+              <Route path="topics/events"  element={gated(TOPICS, <Topics page="events" />)} />
+              <Route path="topics/groups"  element={gated(TOPICS, <Topics page="groups" />)} />
+              <Route path="topics/connect" element={<Navigate to="/topics" replace />} />
               <Route path="plugins"        element={<PluginsMarketplace />} />
               <Route path="webhooks"       element={gated(WEBHOOKS, <Webhooks />)} />
               <Route path="jobs"           element={gated(SCHEDULED_JOBS, <ScheduledJobs />)} />

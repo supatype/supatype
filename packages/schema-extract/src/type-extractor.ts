@@ -46,6 +46,7 @@ import {
   scalar,
   type BlockDefinitionAst,
   type ExtractedChannelAst,
+  type ExtractedTopicAst,
   type ExtractedSchemaAstV2,
   type ExtractedStorageBucketAst,
   type FieldAnnotations,
@@ -69,6 +70,7 @@ import {
   parsePayloadRule,
   refuseChannelOnlyNodes,
 } from "./channel-extractor.js"
+import { assertTopicsAreDistinct, collectTopics } from "./topic-extractor.js"
 import { fieldWriteWiderThanReadWarnings } from "./field-rule-warnings.js"
 import { jsonTypeArgText } from "./json-type-text.js"
 import { callerOwnedIds } from "./owner-default.js"
@@ -265,6 +267,7 @@ export function extractSchemaAstFromSources(
 
   resolveRelationColumns(models)
   const channels = extractChannels(sourceFiles, resolveCtx)
+  const topics = extractTopics(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
   assertToolPrefixesAreUnique({ models })
   assertWebhookNamesAreUnique({ models })
@@ -294,6 +297,7 @@ export function extractSchemaAstFromSources(
   return emitSchema(models, {
     ...(storageBuckets !== undefined && storageBuckets.length > 0 && { storageBuckets }),
     channels,
+    topics,
     mcpTools: mcpTools.tools,
     mcpSqlTools: mcpTools.sql,
     warnings: [...warnings, ...fieldWriteWiderThanReadWarnings(models), ...channelWarnings(channels)],
@@ -314,6 +318,15 @@ function extractChannels(
   )
   assertChannelsDoNotOverlap(channels)
   return channels
+}
+
+/** Every `Topic<>` in the schema, refused if two become one table. */
+function extractTopics(sourceFiles: readonly ts.SourceFile[], resolveCtx: ResolveContext): ExtractedTopicAst[] {
+  const topics = sourceFiles.flatMap((sourceFile) =>
+    collectTopics(sourceFile, (node) => parseAccessRule(node, sourceFile, resolveCtx)),
+  )
+  assertTopicsAreDistinct(topics)
+  return topics
 }
 
 /** `Param<>`, `Event<>` and `Payload<>` mean something only in a channel's rules. */

@@ -24,6 +24,7 @@ import { useApiQuery } from "../hooks/useApiQuery.js"
 import { EmptyState } from "../components/EmptyState.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { ERD_MINIMAP } from "../lib/erd-minimap.js"
+import { TopicsSchemaCard } from "./topics/SchemaCard.js"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -557,10 +558,13 @@ export function SchemaView(): React.ReactElement {
 
   if (tables.length === 0) {
     return (
-      <EmptyState
-        title="No tables found"
-        description="Push your schema to see it here."
-      />
+      <>
+        <TopicsSchemaCard />
+        <EmptyState
+          title="No tables found"
+          description="Push your schema to see it here."
+        />
+      </>
     )
   }
 
@@ -594,6 +598,8 @@ export function SchemaView(): React.ReactElement {
           </Button>
         </div>
       </div>
+
+      <TopicsSchemaCard />
 
       {/* Content */}
       {viewMode === "erd" ? (

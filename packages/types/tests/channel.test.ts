@@ -92,3 +92,11 @@ describe("Payload checks", () => {
     expectTypeOf<{ kind: "required" }>().toExtend<PayloadCheck>()
   })
 })
+
+describe("Channel reserved names", () => {
+  it("refuses a pattern under supatype:topic:, which carries topic wake-ups", () => {
+    // @ts-expect-error the prefix belongs to topics
+    type Bad = Channel<"supatype:topic:orders", { access: { join: LoggedIn } }>
+    void expectTypeOf<Bad>()
+  })
+})

@@ -177,6 +177,38 @@ export class PostgrestError extends SupatypeCodedError {
 nameErrors(PostgrestError, "PostgrestError")
 
 /**
+ * A topic operation the caller is not allowed: SQLSTATE 42501 from `publish`, `claim` or `read`.
+ * The caller's token fails the topic's rule, the group is not declared, or the lease has gone.
+ */
+export class TopicPermissionError extends PostgrestError {
+  constructor(message: string, status?: number, details?: string | null, hint?: string | null) {
+    super(message, "42501", status, details, hint)
+  }
+}
+nameErrors(TopicPermissionError, "TopicPermissionError")
+
+/** The code of a consumer group another reader holds. */
+export const TOPIC_GROUP_BUSY = "TOPIC_GROUP_BUSY"
+
+/**
+ * A consumer group that is already being read: another reader holds its lease, or Kafka members are
+ * live in it (SQLSTATE `PT409`). Try again once that reader stops or its lease runs out.
+ */
+export class TopicGroupBusyError extends SupatypeCodedError {
+  constructor(message: string, status: number = 409) {
+    super(message, TOPIC_GROUP_BUSY, status)
+  }
+}
+nameErrors(TopicGroupBusyError, "TopicGroupBusyError")
+
+/** A topic call's error as the typed error it is: permission refused, group busy, or unchanged. */
+export function topicErrorFrom(error: SupatypeError): SupatypeError {
+  if (error.code === "42501") return new TopicPermissionError(error.message, error.status, error.details, error.hint)
+  if (error.code === "PT409") return new TopicGroupBusyError(error.message, error.status)
+  return error
+}
+
+/**
  * Storage service errors (upload/download failures).
  */
 export class StorageError extends SupatypeCodedError {

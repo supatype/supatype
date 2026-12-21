@@ -1178,6 +1178,13 @@ type NoExtraParams<TPattern extends string, TConfig extends { params?: unknown }
   params?: { readonly [K in Exclude<keyof NonNullable<TConfig["params"]>, ChannelParamNames<TPattern>>]: never }
 }
 
+/** The channel names topics own: a declared channel pattern may not start with it. */
+export type ReservedChannelPrefix = "supatype:topic:"
+
+/** Makes a pattern under the reserved prefix a type error, by asking for an `access` no rule can be. */
+type NotReserved<TPattern extends string> =
+  TPattern extends `${ReservedChannelPrefix}${string}` ? { access: never } : unknown
+
 /**
  * Declares a realtime channel. Export `type LotChannel = Channel<"lot:{id}", { ... }>`.
  *
@@ -1204,8 +1211,94 @@ type NoExtraParams<TPattern extends string, TConfig extends { params?: unknown }
  */
 export type Channel<
   TPattern extends string,
-  TConfig extends ChannelConfig<TPattern> & NoExtraParams<TPattern, TConfig>,
+  TConfig extends ChannelConfig<TPattern> & NoExtraParams<TPattern, TConfig> & NotReserved<TPattern>,
 > = Primitive<`Channel:${TPattern}`, { pattern: TPattern; config: TConfig }>
+
+// ─── Topics ──────────────────────────────────────────────────────────────────
+//
+// A topic is a durable, ordered, replayable event log in the project's own Postgres. It is declared
+// the way a channel is: an exported type alias that only `@supatype/cli` reads.
+
+/**
+ * A rule one topic operation or consumer group can take: `Public`, `Private`, `LoggedIn`,
+ * `Role<...>`, and `Any`, `All` and `Not` over those.
+ *
+ * Never a row-bound rule (`Owner`, `Rows`, `In`, a comparison, `MemberOf`): a topic has no row to
+ * bind to, and the check runs inside a `SECURITY DEFINER` function where a row subquery would skip
+ * row security. `Private` means the service role only.
+ */
+export type TopicRule =
+  | Public
+  | Private
+  | LoggedIn
+  | Role<string>
+  | Access<"Any", TopicAnyShape>
+  | Access<"All", TopicAllShape>
+  | Access<"Not", TopicNotShape>
+
+// The composed rules name `TopicRule` through interfaces, which TypeScript resolves lazily; an alias
+// would be circular. They are the shapes `Any`, `All` and `Not` build, so those types fit them.
+interface TopicAnyShape {
+  readonly kind: "Any"
+  readonly rules: readonly TopicRule[]
+}
+interface TopicAllShape {
+  readonly kind: "All"
+  readonly rules: readonly TopicRule[]
+}
+interface TopicNotShape {
+  readonly kind: "Not"
+  readonly rule: TopicRule
+}
+
+/** How hard a stamped event is made to survive a crash, from `pg_topics`. */
+export type TopicDurability = "relaxed" | "durable" | "replicated"
+
+/** What a topic's `publish` and `subscribe` take. An operation left out is denied to all but the service role. */
+export type TopicAccess = {
+  publish?: TopicRule
+  subscribe?: TopicRule
+}
+
+/** Second generic on {@link Topic}. */
+export type TopicConfig<TEvent extends object = Record<string, unknown>> = {
+  /** The shape of one event. Field types: string, number, boolean, UUID, Timestamp, string literal unions, nested objects and arrays of these. */
+  event: TEvent
+  /** A top-level field of the event whose value keeps events in publish order. */
+  key?: keyof TEvent & string
+  /** Parallel ordered lanes, 1 to 1024. Default 4. Fixed at creation. */
+  bands?: number
+  /** How long events are kept, such as `"30 days"`. Default `"7 days"`. */
+  retention?: string
+  /** Default `"durable"`. */
+  durability?: TopicDurability
+  access?: TopicAccess
+  /** The consumer groups the API may use, each with the rule for who may use it. */
+  groups?: { readonly [group: string]: TopicRule }
+}
+
+/** Limits `key` to a field of the event, which `TopicConfig` alone cannot see from inside `Topic`. */
+type TopicKeyOf<TConfig extends { event: object }> = { key?: keyof TConfig["event"] & string }
+
+/**
+ * Declares a topic. Export `type OrderEvents = Topic<"order-events", { ... }>`.
+ *
+ * ```ts
+ * export type OrderEvents = Topic<"order-events", {
+ *   event: { orderId: UUID; status: "placed" | "paid" | "shipped"; total: number }
+ *   key: "orderId"
+ *   access: { publish: Any<[Private, Role<"api">]>; subscribe: Role<"worker"> }
+ *   groups: { fulfilment: Role<"worker"> }
+ * }>
+ * ```
+ *
+ * Then `client.topics.orderEvents.publish(event)` and `for await (const batch of
+ * client.topics.orderEvents.consume({ group: "fulfilment" }))`.
+ */
+export type Topic<
+  TName extends string,
+  TConfig extends TopicConfig & TopicKeyOf<TConfig>,
+> = Primitive<`Topic:${TName}`, { name: TName; config: TConfig }>
 type BoundOwnerForFields<TFields extends Record<string, unknown>> = Access<"Owner", {
   readonly kind: "Owner"
   readonly key: OwnerEligibleFieldKeys<TFields>

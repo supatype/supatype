@@ -27,6 +27,7 @@ import { ChannelEnforcer } from "./channel-enforcement.js"
 import { refusals, type ChannelGrant } from "./channel-access.js"
 import { refusal, type Refusal } from "./refusal-codes.js"
 import { sendChecksAdmit } from "./send-checks.js"
+import { PgTopicListener, channelOfStamp, STAMPED_EVENT, STAMPED_PAYLOAD, isTopicChannel, type TopicStampSource } from "./topic-nudge.js"
 import { isOutboxChange, outboxBroadcast } from "./outbox.js"
 import { DEFAULT_CHANNEL_RECHECK_SECONDS } from "./env.js"
 import { relationRefusal } from "./table-catalog.js"
@@ -56,6 +57,11 @@ export interface RealtimeServerDeps {
    * counts what it is asked and can be made to fail.
    */
   channelDb?: ChannelDatabase | undefined
+  /**
+   * Where `pg_topics_stamped` notifications come from. Defaults to a dedicated connection to the
+   * database running `LISTEN pg_topics_stamped`; a test gives one it drives by hand.
+   */
+  topicStamps?: TopicStampSource | undefined
   /** The inspector's message tap; one is created when not given. */
   tap?: Tap | undefined
   /**
@@ -177,6 +183,8 @@ export class RealtimeServer {
   private readonly guard: ChannelGuard
   /** Keeps what a socket holds in step with what it may hold: see {@link ChannelEnforcer}. */
   private readonly enforcer: ChannelEnforcer
+  /** Tells topic channels a topic was stamped, or null on a shared instance, which does not serve topics. */
+  private readonly topicStamps: TopicStampSource | null
 
   constructor(env: RealtimeEnv, deps: RealtimeServerDeps = {}) {
     this.env = env
@@ -194,6 +202,7 @@ export class RealtimeServer {
     const catalog = new ChannelCatalog(channelDb, env.channels, (message) => console.error(`[realtime] ${message}`))
     const log = (message: string): void => console.error(`[realtime] ${message}`)
     this.guard = new ChannelGuard(channelDb, catalog, env.multiTenant, log)
+    this.topicStamps = env.multiTenant ? null : (deps.topicStamps ?? PgTopicListener.forDatabase(env.databaseUrl, log))
     this.enforcer = new ChannelEnforcer(
       this.channels,
       this.guard,
@@ -271,6 +280,7 @@ export class RealtimeServer {
       if (!this.env.multiTenant) void this.enforcer.afterSchemaPush()
     })
     this.startChannelEnforcement()
+    this.topicStamps?.start((payload) => this.wakeTopic(payload))
 
     // Listen first, then connect. The old order awaited replication before binding the port, so a
     // database that was not up yet meant no health endpoint to ask and, since the rejection reached
@@ -365,6 +375,7 @@ export class RealtimeServer {
     }
     this.tokenExpiry.clear()
     this.enforcer.stop()
+    await this.topicStamps?.stop()
     await this.admin?.stop()
     await this.replication.stop()
     await this.rlsFilter.shutdown()
@@ -814,6 +825,17 @@ export class RealtimeServer {
     this.fanOutBroadcast(msg, sender.projectRef, senderClientId)
   }
 
+  /**
+   * Tell the members of a topic's channel that it was stamped. The payload is the database's
+   * `schema.topic`; one that names no topic of the topics schema is ignored. The nudge carries no
+   * event data, so who hears it is who joined, and joining was judged by the topic's own rule.
+   */
+  private wakeTopic(payload: string): void {
+    const channel = channelOfStamp(payload)
+    if (channel === null) return
+    this.fanOutBroadcast({ channel, event: STAMPED_EVENT, payload: { ...STAMPED_PAYLOAD } }, null, null)
+  }
+
   /** A broadcast from the Studio tester: every member hears it, since no socket sent it. */
   private studioBroadcast(input: BroadcastInput, projectRef: string | null): number {
     return this.fanOutBroadcast(input, projectRef, null)
@@ -916,6 +938,8 @@ export class RealtimeServer {
     if (this.env.multiTenant) return
     const broadcast = outboxBroadcast(change)
     if (broadcast === null) return
+    // Only the topic listener speaks on a topic channel, never a function in the database.
+    if (isTopicChannel(broadcast.channel)) return
     const holders = this.channels.getChannelClients(broadcast.channel, null)
     const grants = holders.map(({ client }) => client.subscriptions.get(broadcast.channel)?.access)
     if (!(await this.guard.mayDeliverFromDatabase(broadcast.channel, grants))) return
