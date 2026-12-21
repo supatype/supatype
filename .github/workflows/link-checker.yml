@@ -12,15 +12,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The site is the static docs/ folder that GitHub Pages serves as www.supatype.com, so
-      # there is nothing to build. --root-dir resolves its root-relative links ("/docs/",
-      # "/site.css") against that folder, and --index-files lets "/docs/#self-host" find its
-      # anchor in docs/docs/index.html.
+      # The site is the static docs/ folder, so there is nothing to build. --root-dir resolves its
+      # root-relative links ("/docs/", "/site.css") against that folder, and --index-files lets
+      # "/docs/#self-host" find its anchor in docs/docs/index.html.
+      #
+      # The folder holds only the top-level docs pages. The pages under a section
+      # (/docs/schema/fields.html, /docs/self-hosting/configuration.html and the rest) are built
+      # from docs-content/ by the cloud repository's docs site, which www.supatype.com serves, so
+      # --remap checks a link to one against the live page, anchor included, rather than reporting
+      # a missing file.
       #
       # The "Ask ChatGPT" and "Ask Claude" prompt links (chatgpt.com/?q= and claude.ai/new?q=,
       # on the home page today) are skipped on every page: both sites answer an automated request
       # with 403 Forbidden, though the links open fine in a browser. Any other link to either
-      # site is still requested, and may meet the same 403.
+      # site is still requested, and may meet the same 403. ico.org.uk's complaint page answers
+      # the checker the same way at times, so it is skipped too.
       - name: Check links
         uses: lycheeverse/lychee-action@v2
         with:
@@ -29,8 +35,10 @@ jobs:
             --root-dir "${{ github.workspace }}/docs"
             --index-files index.html
             --include-fragments
+            --remap "^file://.*/docs/docs/([a-z-]+/.+)$ https://www.supatype.com/docs/$1"
             --exclude "^https://chatgpt\.com/\?q="
             --exclude "^https://claude\.ai/new\?q="
+            --exclude "^https://ico\.org\.uk/make-a-complaint/"
             "docs/**/*.html"
           fail: true
           lycheeVersion: v0.24.2
