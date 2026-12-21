@@ -1,6 +1,6 @@
 import type { SupatypeProjectConfig } from "./project-config.js"
 import { isJsonObject } from "@supatype/shared"
-import { imageHostList } from "@supatype/types/lexical"
+import { normalizeRichText } from "./environment-settings.js"
 
 export const DEFAULT_STUDIO_ADMIN_ROLES = ["admin", "supatype_admin"] as const
 
@@ -22,7 +22,7 @@ export function studioAdminRoles(cfg: SupatypeProjectConfig): string[] {
 export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Record<string, unknown> {
   const base = isJsonObject(admin) ? admin : {}
   const livePreview = cfg.admin?.livePreview
-  const richText = richTextSettings(cfg)
+  const richText = normalizeRichText(cfg.admin?.richText ?? {})
   return {
     ...base,
     adminRoles: studioAdminRoles(cfg),
@@ -33,21 +33,4 @@ export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Reco
     ...(livePreview !== undefined && Object.keys(livePreview).length > 0 && { livePreview }),
     ...(richText !== undefined && { richText }),
   }
-}
-
-/**
- * `admin.richText` with an empty bucket name left out, or nothing when it says nothing. An empty
- * `embeds` list is kept: it says no provider is allowed, which is not the same as saying nothing.
- * `imageHosts` is written in lower case with blanks and repeats dropped, and left out when empty.
- */
-function richTextSettings(cfg: SupatypeProjectConfig): Record<string, unknown> | undefined {
-  const imageBucket = cfg.admin?.richText?.imageBucket?.trim()
-  const embeds = cfg.admin?.richText?.embeds
-  const imageHosts = imageHostList(cfg.admin?.richText?.imageHosts ?? [])
-  const settings = {
-    ...(imageBucket !== undefined && imageBucket !== "" && { imageBucket }),
-    ...(embeds !== undefined && { embeds: [...new Set(embeds)] }),
-    ...(imageHosts.length > 0 && { imageHosts }),
-  }
-  return Object.keys(settings).length > 0 ? settings : undefined
 }

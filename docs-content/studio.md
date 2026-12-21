@@ -107,6 +107,8 @@ admin: {
 },
 ```
 
+A push to Supatype Cloud sends these settings along with the schema, so Cloud's Studio offers the same bucket, embeds and image hosts. Studio on Cloud reads them from the production environment, and a value you take out of the config stops applying on the next push.
+
 Each block has a handle beside it while you edit. Drag it to move the block, or press it for the block's menu: **Move up**, **Move down**, **Duplicate**, **Delete** and **Turn into** another kind. The toolbar's **Block actions** button opens the same menu for the block the caret is in, so the keyboard reaches it too.
 
 In a `Localized<RichText>` field each language is its own document, so an image's alt text, a table's cells and an embed and its caption are set per language. A language with no document yet shows the default language's words as its placeholder.

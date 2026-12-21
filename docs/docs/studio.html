@@ -188,6 +188,7 @@
     imageHosts: [<span class="s">"images.unsplash.com"</span>],
   },
 },</pre></div>
+    <p>A push to Supatype Cloud sends these settings along with the schema, so Cloud's Studio offers the same bucket, embeds and image hosts. Studio on Cloud reads them from the production environment, and a value you take out of the config stops applying on the next push.</p>
     <p>Each block has a handle beside it while you edit. Drag it to move the block, or press it for the block's menu: <strong>Move up</strong>, <strong>Move down</strong>, <strong>Duplicate</strong>, <strong>Delete</strong> and <strong>Turn into</strong> another kind. The toolbar's <strong>Block actions</strong> button opens the same menu for the block the caret is in, so the keyboard reaches it too.</p>
     <p>In a <code>Localized&lt;RichText&gt;</code> field each language is its own document, so an image's alt text, a table's cells and an embed and its caption are set per language. A language with no document yet shows the default language's words as its placeholder.</p>
     <p>A <code>Blocks&lt;T&gt;</code> field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. See <a href="/docs/schema.html#content">Slugs, rich text and blocks</a> for how they are declared and stored.</p>
