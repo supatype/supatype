@@ -52,6 +52,16 @@ function SlashMenu({ options, selectedIndex, select, highlight }: {
   )
 }
 
+/** Draws the menu at the typeahead's anchor, or nothing when no entry matches. */
+const slashMenuRenderer = (options: readonly SlashOption[]): MenuRenderFn<SlashOption> =>
+  (anchor, { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }) => {
+    if (anchor.current === null || options.length === 0) return null
+    return createPortal(
+      <SlashMenu options={options} selectedIndex={selectedIndex} select={selectOptionAndCleanUp} highlight={setHighlightedIndex} />,
+      anchor.current,
+    )
+  }
+
 /**
  * The slash menu: "/" at the start of a block or after a space opens a list of blocks to insert,
  * filtered by what is typed after it. Up and down move through it, Enter or Tab picks, Escape
@@ -74,21 +84,13 @@ export function SlashMenuPlugin({ commands }: { commands: readonly EditorCommand
     closeMenu()
   }, [editor])
 
-  const renderMenu: MenuRenderFn<SlashOption> = (anchor, { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }) => {
-    if (anchor.current === null || options.length === 0) return null
-    return createPortal(
-      <SlashMenu options={options} selectedIndex={selectedIndex} select={selectOptionAndCleanUp} highlight={setHighlightedIndex} />,
-      anchor.current,
-    )
-  }
-
   return (
     <LexicalTypeaheadMenuPlugin<SlashOption>
       onQueryChange={setQuery}
       onSelectOption={onSelectOption}
       triggerFn={triggerFn}
       options={options}
-      menuRenderFn={renderMenu}
+      menuRenderFn={slashMenuRenderer(options)}
       anchorClassName="su-richtext-slash-anchor"
     />
   )

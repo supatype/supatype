@@ -18,6 +18,13 @@ const sameBlock = (a: CodeBlockAtCaret | null, b: CodeBlockAtCaret | null): bool
 const readCodeBlock = (block: ElementNode | null): CodeBlockAtCaret | null =>
   $isCodeNode(block) ? { key: block.getKey(), language: block.getLanguage() ?? "" } : null
 
+/** Sets the language of the code block with `key`; an empty one makes it plain text. */
+function $setCodeLanguage(key: NodeKey, language: string): void {
+  const node = $getNodeByKey(key)
+  const trimmed = language.trim()
+  if ($isCodeNode(node)) node.setLanguage(trimmed === "" ? null : trimmed)
+}
+
 /**
  * A toolbar button shown while the caret is in a code block. It names the block's language and
  * opens a dialog to change it. The language is saved on the node's `language` field, which the
@@ -31,11 +38,7 @@ export function CodeLanguageTool(): React.ReactElement | null {
   if (block === null) return null
 
   const save = (language: string): void => {
-    const trimmed = language.trim()
-    editor.update(() => {
-      const node = $getNodeByKey(block.key)
-      if ($isCodeNode(node)) node.setLanguage(trimmed === "" ? null : trimmed)
-    })
+    editor.update(() => { $setCodeLanguage(block.key, language) })
     setDraft(null)
   }
 
