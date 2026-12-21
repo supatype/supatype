@@ -142,18 +142,24 @@ storage host to that list or pass `resolveImage`.
 
 ### Embeds
 
-Embed asks for a link and inserts it once the link is a page on an allowed provider: YouTube,
-Vimeo or CodeSandbox. It is saved as the link and the provider, and nothing else:
+Embed asks for a link and an optional caption, and inserts them once the link is a page on an
+allowed provider: YouTube, Vimeo or CodeSandbox. It is saved as the link, the provider and the
+caption, which is left out when there is none:
 
 ```json
-{ "type": "embed", "version": 1, "url": "https://www.youtube.com/watch?v=M7lc1UVf-VE", "provider": "youtube" }
+{ "type": "embed", "version": 1, "url": "https://www.youtube.com/watch?v=M7lc1UVf-VE", "provider": "youtube", "caption": "The launch talk" }
 ```
+
+The caption is plain text. While an embed is selected the toolbar has a Caption button to change it;
+saving it blank removes it. In a `Localized<RichText>` field each language has its own caption.
 
 The editor shows an embed as the provider's name and the link. It never frames the page, so
 nothing from another site runs while a record is edited. `<RichText>` from `@supatype/react` and
 `renderRichText` from `@supatype/common` frame it, on an address they build from the link on the
 provider's own embed host, never the saved one. Pass them `embedProviders` to allow fewer; an embed
-from a provider left out prints as a plain link. No third-party script is ever added.
+from a provider left out prints as a plain link. No third-party script is ever added. An embed with
+a caption prints in a `<figure class="su-embed-figure">` with the caption in a `<figcaption>`;
+one without prints as before.
 
 ```tsx
 <RichTextEditor value={doc} onChange={save} embedProviders={["youtube", "vimeo"]} />

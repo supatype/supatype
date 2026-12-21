@@ -72,7 +72,7 @@ export interface RichTextImage {
 export type RichTextTag =
   | "p" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "ul" | "ol" | "li" | "a" | "br"
   | "hr" | "pre" | "code" | "strong" | "em" | "s" | "u" | "sub" | "sup" | "mark" | "span" | "input"
-  | "table" | "thead" | "tbody" | "tr" | "th" | "td" | "figure" | "img" | "div" | "iframe"
+  | "table" | "thead" | "tbody" | "tr" | "th" | "td" | "figure" | "figcaption" | "img" | "div" | "iframe"
 
 export interface RichTextStyle {
   textAlign?: string
@@ -411,10 +411,21 @@ function embedLink(url: string | undefined): RichTextChild[] {
 }
 
 /**
+ * An embed and its caption in a figure, or the embed alone when the caption is blank. A caption is
+ * never printed without the embed it describes.
+ */
+function embed(node: RichTextNode, context: WalkContext): RichTextChild[] {
+  const body = embedBody(node, context)
+  const caption = stringField(node, "caption")?.trim() ?? ""
+  if (body.length === 0 || caption === "") return body
+  return [element("figure", { class: "su-embed-figure" }, [...body, element("figcaption", {}, [caption])])]
+}
+
+/**
  * An embed: a frame on the provider's own embed host when the provider is allowed and the address is
  * one of its pages, and a plain link otherwise. The frame's address is built, never the saved one.
  */
-function embed(node: RichTextNode, context: WalkContext): RichTextChild[] {
+function embedBody(node: RichTextNode, context: WalkContext): RichTextChild[] {
   const url = stringField(node, "url")
   const provider = stringField(node, "provider") ?? ""
   const allowed = context.options.embedProviders ?? EMBED_PROVIDERS

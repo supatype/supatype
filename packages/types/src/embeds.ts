@@ -10,12 +10,16 @@ export const EMBED_PROVIDERS = ["youtube", "vimeo", "codesandbox"] as const
 
 export type EmbedProvider = (typeof EMBED_PROVIDERS)[number]
 
-/** A saved embed: the pasted address and the provider it is on. */
+/**
+ * A saved embed: the pasted address, the provider it is on, and an optional caption. The caption is
+ * plain text, left out when there is none, and belongs to the document's locale like any other words.
+ */
 export interface SerializedEmbedNode {
   type: "embed"
   version: 1
   url: string
   provider: string
+  caption?: string
   [key: string]: unknown
 }
 

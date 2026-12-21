@@ -79,3 +79,62 @@ test("a saved embed from a provider the editor does not know is shown and kept",
   assert.deepEqual(saved, [], "loading is not an edit")
   await unmount()
 })
+
+const { $createNodeSelection, $getRoot, $setSelection } = await import("lexical")
+const youtubeEmbed = (extra = {}) => ({ type: "embed", version: 1, url: "https://youtu.be/M7lc1UVf-VE", provider: "youtube", ...extra })
+const docOf = (...children) => ({ root: { type: "root", version: 1, format: "", indent: 0, direction: null, children } })
+const toolButton = (host, label) => host.querySelector(`[role=toolbar] button[aria-label='${label}']`)
+
+test("an embed is inserted with the caption typed in the dialog", async () => {
+  const saved = []
+  const { host, unmount } = await mount({ onChange: (json) => saved.push(json) })
+  await openEmbedDialog(lexicalOf(host))
+  await type(document.querySelector("#su-richtext-embed-url"), "https://youtu.be/M7lc1UVf-VE")
+  await type(document.querySelector("#su-richtext-embed-caption"), "  The launch talk  ")
+  await click(button(dialog(), "Insert"))
+  assert.deepEqual(savedEmbeds(saved), [youtubeEmbed({ caption: "The launch talk" })])
+  assert.match(host.querySelector("[role=figure]")?.textContent ?? "", /The launch talk/)
+  await unmount()
+})
+
+/** Selects the document's first block on its own, as a click on an embed does. */
+async function selectFirst(host) {
+  const editor = lexicalOf(host)
+  await act(async () => {
+    editor.focus()
+    editor.update(() => {
+      const selection = $createNodeSelection()
+      selection.add($getRoot().getFirstChild().getKey())
+      $setSelection(selection)
+    })
+  })
+  await settle()
+}
+
+test("a selected embed's caption is changed and cleared from the toolbar", async () => {
+  const saved = []
+  const { host, unmount } = await mount({ value: docOf(youtubeEmbed()), onChange: (json) => saved.push(json) })
+  assert.equal(toolButton(host, "Caption"), null, "no Caption button until an embed is selected")
+  await selectFirst(host)
+  await click(toolButton(host, "Caption"))
+  await type(document.querySelector("#su-richtext-embed-caption-edit"), "A short talk")
+  await click(button(dialog(), "Save"))
+  assert.deepEqual(savedEmbeds(saved), [youtubeEmbed({ caption: "A short talk" })])
+  await selectFirst(host)
+  await click(toolButton(host, "Caption"))
+  assert.equal(document.querySelector("#su-richtext-embed-caption-edit").value, "A short talk")
+  await type(document.querySelector("#su-richtext-embed-caption-edit"), "   ")
+  await click(button(dialog(), "Save"))
+  assert.deepEqual(savedEmbeds(saved), [youtubeEmbed()], "a blank caption is removed, not saved empty")
+  await unmount()
+})
+
+test("a saved caption is shown and kept, and loading it is not an edit", async () => {
+  const saved = []
+  const { host, unmount } = await mount({ value: docOf(youtubeEmbed({ caption: "Kept" })), onChange: (json) => saved.push(json) })
+  assert.match(host.querySelector("[role=figure]")?.textContent ?? "", /Kept/)
+  assert.deepEqual(saved, [])
+  const editor = lexicalOf(host)
+  assert.deepEqual(editor.getEditorState().toJSON().root.children, [youtubeEmbed({ caption: "Kept" })])
+  await unmount()
+})

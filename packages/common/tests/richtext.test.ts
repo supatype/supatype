@@ -134,6 +134,41 @@ describe("renderRichText embeds", () => {
   })
 })
 
+describe("renderRichText embed captions", () => {
+  const youtube = "https://www.youtube.com/watch?v=M7lc1UVf-VE"
+  const captioned = (url: string, provider: string, caption: unknown): SerializedLexicalNode =>
+    ({ type: "embed", version: 1, url, provider, caption })
+  const plain = (url: string, provider: string): string => renderRichText([{ type: "embed", version: 1, url, provider }])
+
+  it("puts the frame and its caption in a figure, the caption as text", () => {
+    const html = renderRichText([captioned(youtube, "youtube", " Watch <this> & that ")])
+    expect(html).toBe(`<figure class="su-embed-figure">${plain(youtube, "youtube")}<figcaption>Watch &lt;this&gt; &amp; that</figcaption></figure>`)
+  })
+
+  it("keeps the caption under the plain link an embed falls back to", () => {
+    const url = "https://example.com/talk"
+    expect(renderRichText([captioned(url, "slideshare", "The talk")])).toBe(`<figure class="su-embed-figure">${plain(url, "slideshare")}<figcaption>The talk</figcaption></figure>`)
+  })
+
+  it("prints an embed as before when its caption is blank or not text", () => {
+    expect(plain(youtube, "youtube")).not.toContain("<figure")
+    for (const caption of ["", "   ", 42, null, undefined]) {
+      expect(renderRichText([captioned(youtube, "youtube", caption)])).toBe(plain(youtube, "youtube"))
+    }
+  })
+
+  it("prints no caption on its own when the embed itself prints nothing", () => {
+    expect(renderRichText([captioned("javascript:alert(1)", "youtube", "Click me")])).toBe("")
+  })
+
+  it("takes each locale's caption from that locale's document", () => {
+    const doc = (caption: string) => ({ root: { type: "root", version: 1, children: [captioned(youtube, "youtube", caption)] } })
+    const value = { en: doc("A talk"), de: doc("Ein Vortrag") }
+    expect(renderRichText(value, { locale: "de" })).toContain("<figcaption>Ein Vortrag</figcaption>")
+    expect(renderRichText(value, { locale: "fr", fallbackLocale: "en" })).toContain("<figcaption>A talk</figcaption>")
+  })
+})
+
 describe("pickLocale", () => {
   const en = { root: { type: "root", version: 1, children: [] } }
 

@@ -278,6 +278,13 @@
   outline-offset: 2px;
 }
 
+/* An embed's caption, under its link. */
+.su-rt-embed-caption {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  font-style: italic;
+}
+
 /* The divider Lexical has selected, by its own theme class. */
 .su-rt-hr-selected {
   outline: 2px solid var(--su-rt-accent);

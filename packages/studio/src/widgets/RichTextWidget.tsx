@@ -40,6 +40,7 @@ const EDITOR_THEME: EditorThemeClasses = {
   imageSelected: "outline outline-2 outline-offset-2 outline-primary",
   embed: "my-2 rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere] [&>strong]:text-foreground",
   embedSelected: "outline outline-2 outline-offset-2 outline-primary",
+  embedCaption: "mt-1 text-xs italic",
 }
 
 /** The editor drawn with Studio's own primitives, so it reads as part of Studio. */

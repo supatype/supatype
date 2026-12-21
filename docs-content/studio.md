@@ -95,7 +95,7 @@ Type `/` at the start of a line, or after a space, for a menu of blocks: heading
 - **Code block:** the toolbar shows its language while the caret is in it, and pressing that sets it.
 - **Table:** starts as three by three with a header row. While the caret is in a cell, the toolbar adds a row below, adds a column to the right, or deletes the row or column.
 - **Image:** upload one, or pick one already in the bucket. It goes in the bucket `admin.richText.imageBucket` names, `images` when it names none, in a folder named after the field. Alt text is required, and the toolbar's **Alt** button changes it. The document keeps the stored file (`bucket` and `path`) and its public address, never the image itself. To let editors link an image from another site, such as Unsplash, list the site in `admin.richText.imageHosts`. The dialog then takes an `https` link to an image on one of those sites. An address that starts `//` is never taken.
-- **Embed:** takes a link to a page on YouTube, Vimeo or CodeSandbox. The editor shows the link, not the video, and your site frames it. `admin.richText.embeds` narrows the sites, and an empty list takes Embed out of the menu.
+- **Embed:** takes a link to a page on YouTube, Vimeo or CodeSandbox. The editor shows the link, not the video, and your site frames it. An embed can have a caption, typed when it is inserted or changed with the toolbar's Caption button while it is selected. `admin.richText.embeds` narrows the sites, and an empty list takes Embed out of the menu.
 
 ```ts title="supatype.config.ts"
 admin: {
@@ -109,7 +109,7 @@ admin: {
 
 Each block has a handle beside it while you edit. Drag it to move the block, or press it for the block's menu: **Move up**, **Move down**, **Duplicate**, **Delete** and **Turn into** another kind. The toolbar's **Block actions** button opens the same menu for the block the caret is in, so the keyboard reaches it too.
 
-In a `Localized<RichText>` field each language is its own document, so an image's alt text, a table's cells and an embed are set per language. A language with no document yet shows the default language's words as its placeholder.
+In a `Localized<RichText>` field each language is its own document, so an image's alt text, a table's cells and an embed and its caption are set per language. A language with no document yet shows the default language's words as its placeholder.
 
 A `Blocks<T>` field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. See [Slugs, rich text and blocks](/docs/schema.html#content) for how they are declared and stored.
 

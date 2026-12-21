@@ -155,7 +155,7 @@ This is the unsaved form state. To show the last saved draft instead, use `useQu
 
 `RichText` renders a saved rich text field as React elements. Text is rendered as text, never as HTML, and links keep only a safe `href`. It works in Server Components and Client Components. Props are `content`, `className`, and `as` to choose the wrapper: `div` (the default), `article`, `section`, `aside` or `main`. A `null` content renders nothing.
 
-It renders every block the editor writes: headings, lists, quotes, code blocks, tables, dividers, images and embeds. An image loads only from an `http`, `https` or relative address, and lazily. An address that starts `//` points at another site and is left out. An embed is framed from the provider's own embed address, built from the saved link, and never adds a script. An embed from a site you do not allow is a plain link.
+It renders every block the editor writes: headings, lists, quotes, code blocks, tables, dividers, images and embeds. An image loads only from an `http`, `https` or relative address, and lazily. An address that starts `//` points at another site and is left out. An embed is framed from the provider's own embed address, built from the saved link, and never adds a script. An embed from a site you do not allow is a plain link. An embed with a caption is wrapped in a `<figure>` with the caption as its `<figcaption>`.
 
 | Prop | What it does |
 | --- | --- |

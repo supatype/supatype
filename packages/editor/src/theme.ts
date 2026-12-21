@@ -31,6 +31,7 @@ export const EDITOR_THEME = {
   imageSelected: "su-rt-image-selected",
   embed: "su-rt-embed",
   embedSelected: "su-rt-embed-selected",
+  embedCaption: "su-rt-embed-caption",
 } satisfies EditorThemeClasses
 
 export type { EditorThemeClasses }

@@ -25,7 +25,7 @@ import { TableTools } from "./plugins/TableToolsPlugin.js"
 import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
 import { insertCommands, slashCommands, type EditorCommand, type InsertOptions } from "./commands.js"
 import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
-import { EmbedPlugin } from "./plugins/EmbedPlugin.js"
+import { EmbedPlugin, EmbedTools } from "./plugins/EmbedPlugin.js"
 import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
 import { BlockHandlePlugin } from "./plugins/BlockHandlePlugin.js"
 import type { EditorImages } from "./images.js"
@@ -153,6 +153,7 @@ function EditorToolbar({ inserts }: { inserts: readonly EditorCommand[] }): Reac
       <CodeLanguageTool />
       <TableTools />
       <ImageTools />
+      <EmbedTools />
       <BlockTool />
     </ToolbarPlugin>
   )
