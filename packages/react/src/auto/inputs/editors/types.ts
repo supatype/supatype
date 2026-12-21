@@ -45,4 +45,8 @@ export interface RichTextEditorProps {
   className?: string | undefined
   /** Added to each toolbar button. */
   buttonClassName?: string | undefined
+  /** The bucket images are uploaded to and picked from. Without it the editor offers no image. */
+  imageBucket?: string | undefined
+  /** The folder in the bucket uploads go in: the field's name, as an image field uses. */
+  imageDirectory?: string | undefined
 }

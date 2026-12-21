@@ -6,6 +6,9 @@ export { RichTextEditor, UNREADABLE_NOTICE } from "./RichTextEditor.js"
 export type { RichTextEditorProps } from "./RichTextEditor.js"
 export { EDITOR_NODES, EDITOR_NODE_TYPES } from "./nodes.js"
 export { EDITOR_THEME, type EditorThemeClasses } from "./theme.js"
+export { isSafeImageSrc, type EditorImageAsset, type EditorImages, type ImagePickerProps } from "./images.js"
+export { $createImageNode, $isImageNode, ImageNode, type ImagePayload, type SerializedImageNode } from "./nodes/ImageNode.js"
+export { OPEN_IMAGE_DIALOG_COMMAND } from "./image-command.js"
 export {
   defaultEditorParts,
   type ActionButtonProps,

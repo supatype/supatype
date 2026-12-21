@@ -217,6 +217,23 @@
   outline-offset: -2px;
 }
 
+/* An image: a block of its own, never wider than the text. */
+.su-rt-image-block {
+  margin: 0 0 0.5rem;
+}
+
+.su-rt-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--su-rt-radius);
+}
+
+.su-rt-image-selected {
+  outline: 2px solid var(--su-rt-accent);
+  outline-offset: 2px;
+}
+
 /* The divider Lexical has selected, by its own theme class. */
 .su-rt-hr-selected {
   outline: 2px solid var(--su-rt-accent);

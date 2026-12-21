@@ -14,13 +14,14 @@ export function studioAdminRoles(cfg: SupatypeProjectConfig): string[] {
  * Merge the project's own settings into engine admin-config JSON for Studio and supatype-server.
  *
  * The engine derives everything it can from the schema. These cannot be derived from it: which
- * JWT roles may open Studio, the project's name, and where the project's front end renders each
- * model. All are facts about a deployment rather than about a shape, so they live in
+ * JWT roles may open Studio, the project's name, where the project's front end renders each
+ * model, and the bucket rich text images go in. All are facts about a deployment rather than about a shape, so they live in
  * `supatype.config.ts` and are folded in here, at the one place the file is written.
  */
 export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Record<string, unknown> {
   const base = isJsonObject(admin) ? admin : {}
   const livePreview = cfg.admin?.livePreview
+  const richText = richTextSettings(cfg)
   return {
     ...base,
     adminRoles: studioAdminRoles(cfg),
@@ -29,5 +30,13 @@ export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Reco
     // Omitted rather than written empty: Studio treats an absent entry as "this project has not
     // said", which is what drives the message asking for it.
     ...(livePreview !== undefined && Object.keys(livePreview).length > 0 && { livePreview }),
+    ...(richText !== undefined && { richText }),
   }
+}
+
+/** `admin.richText` with its empty settings left out, or nothing when it says nothing. */
+function richTextSettings(cfg: SupatypeProjectConfig): Record<string, unknown> | undefined {
+  const imageBucket = cfg.admin?.richText?.imageBucket?.trim()
+  const settings = { ...(imageBucket !== undefined && imageBucket !== "" && { imageBucket }) }
+  return Object.keys(settings).length > 0 ? settings : undefined
 }

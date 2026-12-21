@@ -13,7 +13,7 @@ import { LOCALIZED_CASES, RENDER_CASES } from "../../common/tests/richtext-cases
 type Rendered = ReactTestRendererJSON | string
 
 const ESCAPES: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
-const VOID_TAGS: ReadonlySet<string> = new Set(["br", "hr", "input"])
+const VOID_TAGS: ReadonlySet<string> = new Set(["br", "hr", "input", "img"])
 const PROP_NAMES: Readonly<Record<string, string>> = { className: "class", defaultChecked: "checked", colSpan: "colspan", rowSpan: "rowspan" }
 
 function escapeHtml(text: string): string {
@@ -58,6 +58,14 @@ describe("RichText renders a Localized<RichText> value in the locale asked for",
   it.each(LOCALIZED_CASES)("$name", ({ content, locale, fallbackLocale, html }) => {
     const rendered = wrapper(<RichText content={content} locale={locale} {...(fallbackLocale !== undefined && { fallbackLocale })} />)
     expect((rendered.children ?? []).map(toHtml).join("")).toBe(html)
+  })
+})
+
+describe("RichText images", () => {
+  it("loads each image from the address resolveImage gives", () => {
+    const content = [{ type: "image", version: 1, src: "https://x.test/a.png", altText: "A", bucket: "b", path: "a.png" }]
+    const rendered = wrapper(<RichText content={content} resolveImage={({ path }) => `https://x.test/signed/${path ?? ""}`} />)
+    expect((rendered.children ?? []).map(toHtml).join("")).toBe('<figure><img src="https://x.test/signed/a.png" alt="A" loading="lazy" /></figure>')
   })
 })
 

@@ -8,6 +8,7 @@ import { AutoInput } from "./AutoInput.js"
 import { AutoSubmit } from "./AutoSubmit.js"
 import { AutoVersionFields } from "./AutoVersionFields.js"
 import { ChildRowsContext } from "./child-form-context.js"
+import { RichTextImageBucketContext } from "../inputs/editors/context.js"
 import { FormControlContext, FormStateContext, type AutoFormClassNames, type FormControl, type FormState } from "./form-context.js"
 import { defaultFields, fieldNamed, type FormValues } from "./record-shape.js"
 import type { SaveFailure, SaveSuccess, ValidateRecord } from "./save-record.js"
@@ -49,6 +50,12 @@ export interface AutoFormProps {
   expectedVersion?: string | number | undefined
   /** A layout of your own, made of `AutoInput` and `AutoSubmit`. Replaces the fields and the button. */
   children?: React.ReactNode
+  /**
+   * The storage bucket a rich text field uploads images to and picks them from, under the field's
+   * name. The person filling the form must be allowed to write to it. Without it a rich text field
+   * offers no image, and the images a document already holds still show.
+   */
+  imageBucket?: string | undefined
   /** The form's outermost element. */
   className?: string | undefined
   classNames?: AutoFormClassNames | undefined
@@ -153,12 +160,14 @@ export function AutoForm(props: AutoFormProps): React.ReactElement {
     <FormControlContext.Provider value={control}>
       <FormStateContext.Provider value={state}>
         <ChildRowsContext.Provider value={form.childRows}>
+        <RichTextImageBucketContext.Provider value={props.imageBucket}>
         <form className={className} onSubmit={form.handleSubmit} noValidate>
           {heading !== null && <Text as="div" className={classNames.title}>{heading}</Text>}
           {form.message !== null && <FieldError as="div" className={classNames.message}>{form.message}</FieldError>}
           <RecordStatusText form={form} className={classNames.status} />
           {form.status === "ready" && (children ?? <FieldList fields={chosenFields(form.model, include, exclude)} classNames={classNames} versionFields={props.versionFields === true} />)}
         </form>
+        </RichTextImageBucketContext.Provider>
         </ChildRowsContext.Provider>
       </FormStateContext.Provider>
     </FormControlContext.Provider>

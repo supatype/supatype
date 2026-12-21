@@ -561,6 +561,21 @@ export interface SupatypeProjectConfig {
      * ```
      */
     livePreview?: Record<string, { url?: string; urlPattern?: string }>
+    /**
+     * How Studio's rich text editor handles images and embeds.
+     *
+     * `imageBucket` is the storage bucket an image put into a `RichText` field is uploaded to, and
+     * the one its picker browses. It defaults to `images`, the bucket an image field uses when it
+     * names none. Give a public bucket, or pass `resolveImage` to `<RichText>` on the page to
+     * sign each image's address.
+     *
+     * ```ts
+     * admin: { richText: { imageBucket: "media" } }
+     * ```
+     */
+    richText?: {
+      imageBucket?: string
+    }
   }
   /**
    * Studio's sign-in. Studio offers every OAuth provider the project has enabled; name some to

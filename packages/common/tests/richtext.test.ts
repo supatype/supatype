@@ -42,6 +42,31 @@ describe("renderRichText tables written by another client", () => {
   })
 })
 
+describe("renderRichText images", () => {
+  const image = (fields: Record<string, unknown>): SerializedLexicalNode => ({ type: "image", version: 1, ...fields })
+
+  it("leaves out an image whose address is a data URL, a script or another scheme", () => {
+    for (const src of ["data:image/png;base64,AAAA", "javascript:alert(1)", " JaVa\tScRiPt:alert(1)", "file:///etc/passwd", ""]) {
+      expect(renderRichText([image({ src, altText: "x" })])).toBe("")
+    }
+  })
+
+  it("keeps an image on a path of the page's own site, with empty alt text when it has none", () => {
+    expect(renderRichText([image({ src: "/img/a.png" })])).toBe('<figure><img src="/img/a.png" alt="" loading="lazy" /></figure>')
+  })
+
+  it("loads the image from the address resolveImage gives for its storage object", () => {
+    const html = renderRichText([image({ src: "https://x.test/public/a.png", altText: "A", bucket: "private", path: "a.png" })], {
+      resolveImage: ({ bucket, path }) => (bucket === "private" ? `https://x.test/signed/${path ?? ""}?token=t` : undefined),
+    })
+    expect(html).toBe('<figure><img src="https://x.test/signed/a.png?token=t" alt="A" loading="lazy" /></figure>')
+  })
+
+  it("refuses an unsafe address from resolveImage too", () => {
+    expect(renderRichText([image({ src: "https://x.test/a.png" })], { resolveImage: () => "data:image/png;base64,AAAA" })).toBe("")
+  })
+})
+
 describe("pickLocale", () => {
   const en = { root: { type: "root", version: 1, children: [] } }
 

@@ -1,6 +1,19 @@
-import React, { useCallback } from "react"
-import { RichTextEditor, type EditorParts, type EditorThemeClasses, type SerializedEditorState } from "@supatype/editor"
+import React, { useCallback, useContext, useMemo } from "react"
+import type { SupatypeClient } from "@supatype/client"
+import {
+  RichTextEditor,
+  type EditorImageAsset,
+  type EditorImages,
+  type EditorParts,
+  type EditorThemeClasses,
+  type SerializedEditorState,
+} from "@supatype/editor"
 import type { WidgetProps } from "./FieldWidget.js"
+import { AdminClientContext } from "../hooks/useAdminClient.js"
+import { AdminConfigContext } from "../hooks/useAdminConfig.js"
+import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
+import { BucketPickerModal } from "./ImageWidget.js"
+import { uploadToBucket } from "./use-field-upload.js"
 import { Button, Card, IconButton, Input, ListButton, Modal, Popover } from "../components/ui.js"
 import { cn } from "../lib/utils.js"
 
@@ -22,6 +35,9 @@ const EDITOR_THEME: EditorThemeClasses = {
   tableCell: "min-w-16 border border-border px-2 py-1 align-top text-left [&>p]:my-0",
   tableCellHeader: "bg-muted font-semibold",
   tableCellSelected: "outline outline-2 -outline-offset-2 outline-primary",
+  imageBlock: "my-2",
+  image: "block h-auto max-w-full rounded-md",
+  imageSelected: "outline outline-2 outline-offset-2 outline-primary",
 }
 
 /** The editor drawn with Studio's own primitives, so it reads as part of Studio. */
@@ -49,8 +65,34 @@ const STUDIO_PARTS: Partial<EditorParts> = {
 }
 
 /** A `RichText` field: the shared editor, drawn with Studio's parts and type scale. */
+/** The bucket rich text images go in when `admin.richText.imageBucket` names none: the image field's own default. */
+export const DEFAULT_RICH_TEXT_IMAGE_BUCKET = "images"
+
+function assetOf(client: SupatypeClient, ref: StorageRef): EditorImageAsset {
+  return { src: storagePublicUrl(client, ref), bucket: ref.bucket, path: ref.path }
+}
+
+/**
+ * The editor's images: uploaded the way an image field uploads, into the project's rich text bucket
+ * under the field's name, and picked with the image field's own bucket picker. None without a client.
+ */
+function useEditorImages(field: string): EditorImages | undefined {
+  const client = useContext(AdminClientContext)
+  const bucket = useContext(AdminConfigContext)?.richText?.imageBucket ?? DEFAULT_RICH_TEXT_IMAGE_BUCKET
+  return useMemo(() => {
+    if (client === null) return undefined
+    return {
+      upload: async (file: File) => assetOf(client, await uploadToBucket(client, { field, bucket }, file)),
+      Picker: ({ onPick, onClose }) => (
+        <BucketPickerModal bucket={bucket} onSelect={(ref) => { onPick(assetOf(client, ref)) }} onClose={onClose} />
+      ),
+    }
+  }, [client, bucket, field])
+}
+
 export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder }: WidgetProps): React.ReactElement {
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
+  const images = useEditorImages(config.name)
   return (
     <RichTextEditor
       value={value}
@@ -63,6 +105,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       contentClassName={cn("min-h-40 px-3 py-2.5 text-[0.9rem] leading-relaxed text-foreground outline-none", readOnly && "cursor-default bg-secondary")}
       parts={STUDIO_PARTS}
       theme={EDITOR_THEME}
+      {...(images !== undefined && { images })}
     />
   )
 }

@@ -23,7 +23,9 @@ import { ToolbarPlugin, TOOL_GROUPS } from "./plugins/ToolbarPlugin.js"
 import { CodeLanguageTool } from "./plugins/CodeLanguagePlugin.js"
 import { TableTools } from "./plugins/TableToolsPlugin.js"
 import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
-import { slashCommands } from "./commands.js"
+import { slashCommands, type EditorCommand } from "./commands.js"
+import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
+import type { EditorImages } from "./images.js"
 import { MARKDOWN_SHORTCUTS } from "./markdown.js"
 
 export interface RichTextEditorProps {
@@ -50,6 +52,11 @@ export interface RichTextEditorProps {
   parts?: Partial<EditorParts> | undefined
   /** The classes Lexical puts on the content. Defaults to the `su-rt-*` classes of the package stylesheet. */
   theme?: EditorThemeClasses | undefined
+  /**
+   * Where images come from: an upload and a picker over stored images. Without it the slash menu
+   * offers no Image, and a document's images still show and are kept.
+   */
+  images?: EditorImages | undefined
 }
 
 /** The editable text and its placeholder, in the surface part. */
@@ -92,6 +99,37 @@ function useUnreadable(documentKey: string): { unreadable: boolean; onUnreadable
   return { unreadable: unreadableKey === documentKey, onUnreadable }
 }
 
+/** The toolbar: the fixed groups, then the tools that show for the block or image at the caret. */
+function EditorToolbar(): React.ReactElement {
+  return (
+    <ToolbarPlugin groups={TOOL_GROUPS}>
+      <CodeLanguageTool />
+      <TableTools />
+      <ImageTools />
+    </ToolbarPlugin>
+  )
+}
+
+/** Every plugin behind the editing area. The slash menu, shortcuts and image dialog only while editing. */
+function EditorPlugins({ canEdit, slash, images }: {
+  canEdit: boolean
+  slash: readonly EditorCommand[]
+  images: EditorImages | undefined
+}): React.ReactElement {
+  return (
+    <>
+      {canEdit && <SlashMenuPlugin commands={slash} />}
+      <HistoryPlugin />
+      <ListPlugin />
+      <LinkPlugin />
+      <HorizontalRulePlugin />
+      <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasNestedTables={false} />
+      {canEdit && <MarkdownShortcutPlugin transformers={[...MARKDOWN_SHORTCUTS]} />}
+      {canEdit && images !== undefined && <ImagePlugin images={images} />}
+    </>
+  )
+}
+
 /**
  * The Lexical editor for a `RichText` field. It reads and writes the `SerializedEditorState` JSON a
  * Supatype schema stores.
@@ -112,6 +150,7 @@ export function RichTextEditor({
   contentClassName = "su-richtext-editable",
   parts,
   theme = EDITOR_THEME,
+  images,
 }: RichTextEditorProps): React.ReactElement {
   const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
   const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
@@ -119,7 +158,7 @@ export function RichTextEditor({
     onChange(editorState.toJSON())
   }, [onChange])
   const { unreadable, onUnreadable } = useUnreadable(documentKey)
-  const slash = useMemo(() => slashCommands(), [])
+  const slash = useMemo(() => slashCommands({ images: images !== undefined }), [images])
   const canEdit = editable && !unreadable
   const { Frame, Notice } = merged
 
@@ -127,23 +166,12 @@ export function RichTextEditor({
     <EditorPartsProvider parts={merged}>
       <Frame className={className} editable={canEdit}>
         <LexicalComposer key={documentKey} initialConfig={initialConfig}>
-          {canEdit && (
-            <ToolbarPlugin groups={TOOL_GROUPS}>
-              <CodeLanguageTool />
-              <TableTools />
-            </ToolbarPlugin>
-          )}
+          {canEdit && <EditorToolbar />}
           {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
           <EditablePlugin editable={canEdit} />
           <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
           <EditableText id={contentEditableId} label={label ?? placeholder} className={contentClassName} placeholder={placeholder} />
-          {canEdit && <SlashMenuPlugin commands={slash} />}
-          <HistoryPlugin />
-          <ListPlugin />
-          <LinkPlugin />
-          <HorizontalRulePlugin />
-          <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasNestedTables={false} />
-          {canEdit && <MarkdownShortcutPlugin transformers={[...MARKDOWN_SHORTCUTS]} />}
+          <EditorPlugins canEdit={canEdit} slash={slash} images={images} />
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         </LexicalComposer>
       </Frame>

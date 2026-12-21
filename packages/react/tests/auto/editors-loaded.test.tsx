@@ -2,12 +2,14 @@
 import React from "react"
 import { beforeAll, describe, expect, it } from "vitest"
 import { $getRoot, $isTextNode, type LexicalEditor } from "lexical"
+import { OPEN_IMAGE_DIALOG_COMMAND } from "@supatype/editor"
+import { RichTextImageBucketContext } from "../../src/auto/inputs/editors/context.js"
 import { editors } from "../../src/auto/editors.js"
 import { CodeInput } from "../../src/auto/inputs/CodeInput.js"
 import { JsonInput } from "../../src/auto/inputs/JsonInput.js"
 import { RichTextInput } from "../../src/auto/inputs/RichTextInput.js"
 import { XmlInput } from "../../src/auto/inputs/XmlInput.js"
-import { act, button, click, elementOf, inputProps, isolateEachTest, partOf, settle, showInput, testField, editorsLoaded } from "./support.js"
+import { act, button, choose, click, elementOf, inputProps, isolateEachTest, partOf, settle, showInput, testField, type, editorsLoaded } from "./support.js"
 
 /** With CodeMirror and Lexical installed, the code, JSON, XML and rich text inputs load them on first use and edit with them. */
 
@@ -18,6 +20,17 @@ beforeAll(() => {
   Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] })
   Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() })
 })
+
+/** Whether `value` is a Lexical editor: what Lexical keeps on the element it edits. */
+function isEditor(value: unknown): value is LexicalEditor {
+  return typeof value === "object" && value !== null && "update" in value && "dispatchCommand" in value
+}
+
+function editorOf(container: HTMLElement): LexicalEditor {
+  const editor: unknown = Reflect.get(elementOf(container, "[contenteditable]", HTMLElement), "__lexicalEditor")
+  if (!isEditor(editor)) throw new Error("no Lexical editor")
+  return editor
+}
 
 const SAVED = { root: { type: "root", version: 1, direction: null, format: "", indent: 0, children: [{ type: "paragraph", version: 1, direction: null, format: "", indent: 0, textFormat: 0, textStyle: "", children: [{ type: "text", version: 1, text: "Saved words", detail: 0, format: 0, mode: "normal", style: "" }] }] } }
 
@@ -49,17 +62,6 @@ describe("the code editors, once loaded", () => {
 
 describe("the rich text input, once Lexical is loaded", () => {
   const CONFIG = testField({ name: "abstract", widget: "richtext" })
-
-  /** Whether `value` is a Lexical editor: what Lexical keeps on the element it edits. */
-  function isEditor(value: unknown): value is LexicalEditor {
-    return typeof value === "object" && value !== null && "update" in value && "dispatchCommand" in value
-  }
-
-  function editorOf(container: HTMLElement): LexicalEditor {
-    const editor: unknown = Reflect.get(elementOf(container, "[contenteditable]", HTMLElement), "__lexicalEditor")
-    if (!isEditor(editor)) throw new Error("no Lexical editor")
-    return editor
-  }
 
   it("shows the saved text in a named toolbar of buttons", async () => {
     const { container } = await showInput(<RichTextInput {...inputProps(CONFIG, SAVED)} />, { editors })
@@ -102,5 +104,38 @@ describe("the rich text input, once Lexical is loaded", () => {
     await editorsLoaded()
     expect(container.querySelector("[role=toolbar]")).toBeNull()
     expect(container.querySelector("[contenteditable]")?.getAttribute("contenteditable")).toBe("false")
+  })
+})
+
+describe("an image in an AutoForm rich text field", () => {
+  const CONFIG = testField({ name: "abstract", widget: "richtext" })
+
+  it("is uploaded into the form's imageBucket under the field's name, as the signed-in person", async () => {
+    const p = inputProps(CONFIG, SAVED)
+    const ui = <RichTextImageBucketContext.Provider value="media"><RichTextInput {...p} /></RichTextImageBucketContext.Provider>
+    const { container, sent } = await showInput(ui, { editors })
+    await editorsLoaded()
+    await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    const dialog = elementOf(document.body, "[role=dialog]", HTMLElement)
+    await choose(elementOf(dialog, "input[type=file]", HTMLInputElement), [new File(["x"], "door.jpg", { type: "image/jpeg" })])
+    const upload = sent.find((r) => r.method === "POST" && r.url.pathname.includes("/storage/v1/object/"))
+    expect(upload?.url.pathname).toMatch(/\/storage\/v1\/object\/media\/abstract\/\d+-door\.jpg$/)
+    expect(upload?.authorization).toMatch(/^Bearer /)
+    await type(elementOf(dialog, "#su-richtext-image-alt", HTMLInputElement), "A red door")
+    await click(button(dialog, "Insert"))
+    await settle()
+    const saved = JSON.stringify(p.onChange.mock.lastCall?.[0])
+    expect(saved).toContain('"type":"image"')
+    expect(saved).toContain('"bucket":"media"')
+    expect(saved).toContain('"altText":"A red door"')
+  })
+
+  it("offers no image when the form names no bucket", async () => {
+    const { container } = await showInput(<RichTextInput {...inputProps(CONFIG, SAVED)} />, { editors })
+    await editorsLoaded()
+    await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    expect(document.body.querySelector("[role=dialog]")).toBeNull()
   })
 })

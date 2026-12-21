@@ -26,6 +26,9 @@ export const EDITOR_THEME = {
   tableCellHeader: "su-rt-th",
   tableSelection: "su-rt-table-selection",
   tableCellSelected: "su-rt-cell-selected",
+  imageBlock: "su-rt-image-block",
+  image: "su-rt-image",
+  imageSelected: "su-rt-image-selected",
 } satisfies EditorThemeClasses
 
 export type { EditorThemeClasses }

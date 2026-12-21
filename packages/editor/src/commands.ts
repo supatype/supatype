@@ -5,6 +5,7 @@ import { INSERT_HORIZONTAL_RULE_COMMAND } from "@lexical/react/LexicalHorizontal
 import { $createCodeNode } from "@lexical/code-core"
 import { $isTableNode, INSERT_TABLE_COMMAND } from "@lexical/table"
 import { $blockAtCaret, setSelectedBlocks } from "./blocks.js"
+import { OPEN_IMAGE_DIALOG_COMMAND } from "./image-command.js"
 
 /**
  * Something the slash menu and a block's "turn into" list can do: insert a block or turn the
@@ -87,6 +88,14 @@ export const TABLE_COMMAND: EditorCommand = {
   },
 }
 
+export const IMAGE_COMMAND: EditorCommand = {
+  key: "image",
+  label: "Image",
+  glyph: "▣",
+  keywords: ["image", "picture", "photo", "img"],
+  run: (editor) => { editor.dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) },
+}
+
 export const DIVIDER_COMMAND: EditorCommand = {
   key: "divider",
   label: "Divider",
@@ -110,7 +119,10 @@ export function matchesQuery(command: EditorCommand, query: string): boolean {
   return words.some((word) => word.startsWith(q)) || command.label.toLowerCase().includes(q)
 }
 
-/** What the slash menu lists, in order. */
-export function slashCommands(): EditorCommand[] {
-  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, CODE_BLOCK_COMMAND, TABLE_COMMAND, DIVIDER_COMMAND]
+/** What the slash menu lists, in order. Image only when the editor was given somewhere to get images. */
+export function slashCommands({ images }: { images: boolean }): EditorCommand[] {
+  return [
+    ...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, CODE_BLOCK_COMMAND, TABLE_COMMAND,
+    ...(images ? [IMAGE_COMMAND] : []), DIVIDER_COMMAND,
+  ]
 }

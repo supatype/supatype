@@ -33,6 +33,19 @@ describe("the project's own name", () => {
   })
 })
 
+describe("the rich text image bucket", () => {
+  it("is written into the admin config Studio reads", () => {
+    const merged = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { imageBucket: "media" } } })
+    expect(merged["richText"]).toEqual({ imageBucket: "media" })
+  })
+
+  it("is left out when the project names none or names an empty one", () => {
+    expect(withAdminRoles({ models: [] }, baseConfig)).not.toHaveProperty("richText")
+    const blank = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { imageBucket: "  " } } })
+    expect(blank).not.toHaveProperty("richText")
+  })
+})
+
 describe("where the project says its models render", () => {
   const livePreview = {
     Post: { url: "https://example.com", urlPattern: "https://example.com/preview/{slug}" },

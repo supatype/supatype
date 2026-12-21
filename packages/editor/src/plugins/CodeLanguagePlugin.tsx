@@ -5,6 +5,7 @@ import { $isCodeNode } from "@lexical/code-core"
 import { useEditorParts } from "../parts.js"
 import { useAtCaret } from "./caret.js"
 import { keepSelection } from "./ToolbarPlugin.js"
+import { TextFieldDialog } from "./TextFieldDialog.js"
 
 interface CodeBlockAtCaret {
   key: NodeKey
@@ -16,32 +17,6 @@ const sameBlock = (a: CodeBlockAtCaret | null, b: CodeBlockAtCaret | null): bool
 
 const readCodeBlock = (block: ElementNode | null): CodeBlockAtCaret | null =>
   $isCodeNode(block) ? { key: block.getKey(), language: block.getLanguage() ?? "" } : null
-
-interface CodeLanguageDialogProps {
-  language: string
-  onChange: (language: string) => void
-  onSave: () => void
-  onClose: () => void
-}
-
-/** The dialog that changes a code block's language. */
-function CodeLanguageDialog({ language, onChange, onSave, onClose }: CodeLanguageDialogProps): React.ReactElement {
-  const { Dialog, TextInput, ActionButton } = useEditorParts()
-  return (
-    <Dialog label="Code language" onClose={onClose}>
-      <TextInput
-        id="su-richtext-code-language"
-        aria-label="Language"
-        placeholder="typescript"
-        value={language}
-        onChange={(event) => { onChange(event.target.value) }}
-        autoFocus
-      />
-      <ActionButton variant="secondary" onClick={onClose}>Cancel</ActionButton>
-      <ActionButton variant="primary" onClick={onSave}>Save</ActionButton>
-    </Dialog>
-  )
-}
 
 /**
  * A toolbar button shown while the caret is in a code block. It names the block's language and
@@ -71,7 +46,16 @@ export function CodeLanguageTool(): React.ReactElement | null {
         {block.language === "" ? "Plain text" : block.language}
       </ToolButton>
       {draft !== null && (
-        <CodeLanguageDialog language={draft} onChange={setDraft} onSave={() => { save(draft) }} onClose={() => { setDraft(null) }} />
+        <TextFieldDialog
+          label="Code language"
+          inputId="su-richtext-code-language"
+          inputLabel="Language"
+          placeholder="typescript"
+          value={draft}
+          onChange={setDraft}
+          onSave={() => { save(draft) }}
+          onClose={() => { setDraft(null) }}
+        />
       )}
     </>
   )

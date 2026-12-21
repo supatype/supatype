@@ -76,6 +76,13 @@ describe("what crosses the CLI to Studio boundary", () => {
     expect(out.livePreview).toEqual({ Post: { urlPattern: "/preview/{slug}" } })
   })
 
+  it("carries the rich text image bucket through, and leaves it absent when the file names none", () => {
+    expect(normalizeAdminConfig({ ...base, richText: { imageBucket: "media" } }).richText).toEqual({ imageBucket: "media" })
+    expect(normalizeAdminConfig({ ...base, richText: { imageBucket: "" } }).richText).toBeUndefined()
+    expect(normalizeAdminConfig({ ...base, richText: "media" }).richText).toBeUndefined()
+    expect(normalizeAdminConfig(base).richText).toBeUndefined()
+  })
+
   it("carries the project name and the site URL through to the General settings", () => {
     const out = normalizeAdminConfig({ ...base, projectName: "acme", siteUrl: "https://acme.example.com" })
     expect(out.projectName).toBe("acme")

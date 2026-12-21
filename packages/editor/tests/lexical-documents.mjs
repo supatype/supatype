@@ -15,6 +15,7 @@ import { $createAutoLinkNode, $createLinkNode } from "@lexical/link"
 import { $createHorizontalRuleNode, HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode"
 import { $createCodeNode } from "@lexical/code-core"
 import { $createTableCellNode, $createTableNode, $createTableRowNode, TableCellHeaderStates } from "@lexical/table"
+import { $createImageNode } from "../dist/index.js"
 
 function text(value, ...formats) {
   const node = $createTextNode(value)
@@ -33,6 +34,12 @@ function list(type, items, start = 1) {
     node.append($createListItemNode(checked).append(...children))
   })
   return node
+}
+
+/** An image stored in the `images` bucket at `path`, as the editor saves one. */
+function image(path, altText) {
+  const src = `https://project.example.com/storage/v1/object/public/images/${path}`
+  return $createImageNode({ src, altText, bucket: "images", path, width: 1200, height: 800 })
 }
 
 /** A table of `rows`, each a list of cell texts; the first row is a header row. */
@@ -146,6 +153,14 @@ export const LOCALIZED_BUILDERS = {
         paragraph(text("Sag hallo:")),
         $createCodeNode("typescript").append(text("const gruss = \"<hallo>\""), $createLineBreakNode(), text("log(gruss)")),
       )
+    },
+  },
+  image: {
+    en: () => {
+      $getRoot().append(paragraph(text("Our shop:")), image("shop/front-en.jpg", "The shop front, with the door open"))
+    },
+    de: () => {
+      $getRoot().append(paragraph(text("Unser Laden:")), image("shop/front-de.jpg", "Die Ladenfront mit offener Tür"))
     },
   },
   table: {

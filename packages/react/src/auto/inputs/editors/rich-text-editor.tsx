@@ -1,6 +1,17 @@
-import React, { useCallback, useMemo } from "react"
-import { RichTextEditor as Editor, type EditorParts, type EditorThemeClasses, type SerializedEditorState } from "@supatype/editor"
+import React, { useCallback, useContext, useMemo } from "react"
+import {
+  RichTextEditor as Editor,
+  type EditorImageAsset,
+  type EditorImages,
+  type EditorParts,
+  type EditorThemeClasses,
+  type SerializedEditorState,
+} from "@supatype/editor"
+import { SupatypeContext } from "../../../context.js"
 import { cn, useAutoParts, type AutoParts } from "../../parts.js"
+import { BucketPickerModal } from "../BucketPicker.js"
+import { uploadToBucket } from "../hooks/use-field-upload.js"
+import type { StorageHolder, StorageRef } from "../../lib/storage-ref.js"
 import type { RichTextEditorProps } from "./types.js"
 
 /**
@@ -24,6 +35,9 @@ const EDITOR_THEME: EditorThemeClasses = {
   tableCell: "min-w-16 border px-2 py-1 align-top text-left [&>p]:my-0",
   tableCellHeader: "font-semibold",
   tableCellSelected: "outline outline-2 -outline-offset-2 outline-current",
+  imageBlock: "my-2",
+  image: "block h-auto max-w-full rounded",
+  imageSelected: "outline outline-2 outline-offset-2 outline-current",
 }
 
 /** The editor's chrome from the auto parts, so an app that swaps a part sees it in the editor too. */
@@ -51,10 +65,34 @@ function editorParts(parts: AutoParts, buttonClassName: string | undefined): Par
   }
 }
 
-export function RichTextEditor({ id, label, value, onChange, readOnly, placeholder, className, buttonClassName }: RichTextEditorProps): React.ReactElement {
+function assetOf(client: StorageHolder, ref: StorageRef): EditorImageAsset {
+  return { src: client.storage.from(ref.bucket).getPublicUrl(ref.path).data.publicUrl, bucket: ref.bucket, path: ref.path }
+}
+
+/**
+ * The editor's images: uploaded the way an image field uploads, into `bucket` under the field's
+ * name, as the signed-in person, and picked with the image field's bucket picker. None without a
+ * bucket or a client.
+ */
+function useEditorImages(bucket: string | undefined, directory: string): EditorImages | undefined {
+  const client = useContext(SupatypeContext)
+  return useMemo(() => {
+    if (client === null || bucket === undefined) return undefined
+    return {
+      upload: async (file: File) => assetOf(client, await uploadToBucket(client, { directory, bucket }, file)),
+      Picker: ({ onPick, onClose }) => (
+        <BucketPickerModal bucket={bucket} onSelect={(ref) => { onPick(assetOf(client, ref)) }} onClose={onClose} />
+      ),
+    }
+  }, [client, bucket, directory])
+}
+
+export function RichTextEditor(props: RichTextEditorProps): React.ReactElement {
+  const { id, label, value, onChange, readOnly, placeholder, className, buttonClassName, imageBucket, imageDirectory } = props
   const autoParts = useAutoParts()
   const parts = useMemo(() => editorParts(autoParts, buttonClassName), [autoParts, buttonClassName])
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
+  const images = useEditorImages(imageBucket, imageDirectory ?? "")
   return (
     <Editor
       value={value}
@@ -68,6 +106,7 @@ export function RichTextEditor({ id, label, value, onChange, readOnly, placehold
       contentClassName={cn("min-h-40 px-3 py-2.5 text-[0.9rem] leading-relaxed outline-none", readOnly && "cursor-default")}
       parts={parts}
       theme={EDITOR_THEME}
+      {...(images !== undefined && { images })}
     />
   )
 }

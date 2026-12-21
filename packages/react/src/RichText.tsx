@@ -5,6 +5,7 @@ import {
   type RichTextChild,
   type LocalizedRichTextContent,
   type RichTextContent,
+  type RichTextOptions,
 } from "@supatype/common/richtext"
 
 export interface RichTextProps {
@@ -17,6 +18,11 @@ export interface RichTextProps {
   locale?: string
   /** The locale to render instead when `locale` has no document yet: usually the default locale. */
   fallbackLocale?: string
+  /**
+   * The address to load each image from, for a bucket that is not public: given the image's
+   * storage object, return a signed URL. Return undefined to keep the image's own `src`.
+   */
+  resolveImage?: RichTextOptions["resolveImage"]
   /** Optional CSS class applied to the wrapper element. */
   className?: string
   /** Wrapper element tag. Defaults to `"div"`. */
@@ -50,8 +56,8 @@ function toReactNode(child: RichTextChild, index: number): ReactNode {
  * renderer uses, so both print the same thing. Text becomes React text children, never HTML, and
  * links only keep a safe href. Works in both Server Components and Client Components.
  */
-export function RichText({ content, locale, fallbackLocale, className, as: Tag = "div" }: RichTextProps): ReactElement | null {
+export function RichText({ content, locale, fallbackLocale, resolveImage, className, as: Tag = "div" }: RichTextProps): ReactElement | null {
   if (content === null || content === undefined) return null
-  const tree = richTextTree(content, { locale, fallbackLocale })
+  const tree = richTextTree(content, { locale, fallbackLocale, resolveImage })
   return <Tag {...(className !== undefined && { className })}>{tree.map(toReactNode)}</Tag>
 }

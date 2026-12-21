@@ -239,6 +239,90 @@
       }
     }
   },
+  "image": {
+    "en": {
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "Our shop:",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "direction": null,
+            "format": "",
+            "indent": 0,
+            "type": "paragraph",
+            "version": 1,
+            "textFormat": 0,
+            "textStyle": ""
+          },
+          {
+            "type": "image",
+            "version": 1,
+            "src": "https://project.example.com/storage/v1/object/public/images/shop/front-en.jpg",
+            "altText": "The shop front, with the door open",
+            "bucket": "images",
+            "path": "shop/front-en.jpg",
+            "width": 1200,
+            "height": 800
+          }
+        ],
+        "direction": null,
+        "format": "",
+        "indent": 0,
+        "type": "root",
+        "version": 1
+      }
+    },
+    "de": {
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "Unser Laden:",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "direction": null,
+            "format": "",
+            "indent": 0,
+            "type": "paragraph",
+            "version": 1,
+            "textFormat": 0,
+            "textStyle": ""
+          },
+          {
+            "type": "image",
+            "version": 1,
+            "src": "https://project.example.com/storage/v1/object/public/images/shop/front-de.jpg",
+            "altText": "Die Ladenfront mit offener Tür",
+            "bucket": "images",
+            "path": "shop/front-de.jpg",
+            "width": 1200,
+            "height": 800
+          }
+        ],
+        "direction": null,
+        "format": "",
+        "indent": 0,
+        "type": "root",
+        "version": 1
+      }
+    }
+  },
   "table": {
     "en": {
       "root": {

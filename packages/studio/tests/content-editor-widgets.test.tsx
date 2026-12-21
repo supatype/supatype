@@ -3,6 +3,7 @@ import React from "react"
 import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi, type Mock } from "vitest"
 import { $getRoot, $isTextNode, type LexicalEditor } from "lexical"
+import { OPEN_IMAGE_DIALOG_COMMAND } from "@supatype/editor"
 import type { FieldConfig } from "../src/config.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
@@ -51,11 +52,11 @@ function stubServer(): Sent[] {
 }
 
 /** `ui` mounted with the config and client a widget reads, and the requests it sends. */
-async function show(ui: React.ReactElement): Promise<{ container: HTMLElement; sent: Sent[] }> {
+async function show(ui: React.ReactElement, config = CONFIG): Promise<{ container: HTMLElement; sent: Sent[] }> {
   const sent = stubServer()
   const { container } = await mount(
     <MemoryRouter>
-      <AdminConfigContext.Provider value={CONFIG}>
+      <AdminConfigContext.Provider value={config}>
         <AdminClientContext.Provider value={CLIENT}>{ui}</AdminClientContext.Provider>
       </AdminConfigContext.Provider>
     </MemoryRouter>,
@@ -322,6 +323,37 @@ describe("the rich text toolbar", () => {
     await settle()
     await click(button(container, "Bold"))
     expect(JSON.stringify(p.onChange.mock.lastCall?.[0])).toContain('"format":1')
+  })
+})
+
+describe("an image in rich text", () => {
+  it("is uploaded into admin.richText.imageBucket under the field's name and saved as that object", async () => {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container, sent } = await show(<RichTextWidget {...p} />, { ...CONFIG, richText: { imageBucket: "media" } })
+    const editor = editorOf(container)
+    await act(() => { editor.update(() => { $getRoot().selectEnd() }) })
+    await act(() => { editor.dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    const dialog = elementOf(document.body, "[role=dialog]", HTMLElement)
+    await choose(elementOf(dialog, "input[type=file]", HTMLInputElement), [new File(["x"], "door.jpg", { type: "image/jpeg" })])
+    expect(uploads(sent).map((r) => new URL(r.url).pathname)).toEqual([expect.stringMatching(/\/storage\/v1\/object\/media\/bio\/\d+-door\.jpg$/)])
+    await type(elementOf(dialog, "#su-richtext-image-alt", HTMLInputElement), "A red door")
+    await click(button(dialog, "Insert"))
+    await settle()
+    const saved = JSON.stringify(p.onChange.mock.lastCall?.[0])
+    expect(saved).toContain('"type":"image"')
+    expect(saved).toContain('"bucket":"media"')
+    expect(saved).toMatch(/"src":"[^"]*\/storage\/v1\/object\/public\/media\/bio\/\d+-door\.jpg"/)
+    expect(saved).toContain('"altText":"A red door"')
+  })
+
+  it("is picked from the bucket images when the project names none", async () => {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container } = await show(<RichTextWidget {...p} />)
+    await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    await click(button(elementOf(document.body, "[role=dialog]", HTMLElement), "Choose a stored image"))
+    expect(document.body.querySelector("[role=dialog]")?.getAttribute("aria-label")).toBe("Pick an image from images")
   })
 })
 

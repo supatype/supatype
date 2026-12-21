@@ -15,6 +15,12 @@ export interface AutoEditors {
 
 export const AutoEditorsContext = React.createContext<AutoEditors | undefined>(undefined)
 
+/**
+ * The storage bucket rich text images go in, from `AutoForm`'s `imageBucket`. Undefined offers no
+ * image: a form only uploads where the app said it may.
+ */
+export const RichTextImageBucketContext = React.createContext<string | undefined>(undefined)
+
 /** The editors the app passed to the provider above this point, or undefined when it passed none. */
 export function useAutoEditors(): AutoEditors | undefined {
   return React.useContext(AutoEditorsContext)

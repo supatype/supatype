@@ -5,6 +5,7 @@ import {
   type FieldValidation,
   type GlobalConfig,
   type LivePreviewConfig,
+  type RichTextAdminConfig,
   type LocaleConfigAdmin,
   type ModelConfig,
   type ModelIndex,
@@ -308,6 +309,12 @@ function normalizeLivePreview(raw: unknown): Record<string, LivePreviewConfig> |
   return out
 }
 
+function normalizeRichText(raw: unknown): RichTextAdminConfig | undefined {
+  if (!isJsonObject(raw)) return undefined
+  const imageBucket = nonEmptyString(raw["imageBucket"])
+  return imageBucket === undefined ? undefined : { imageBucket }
+}
+
 function normalizeAdminRoles(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined
   return raw.filter((role): role is string => typeof role === "string" && role.length > 0)
@@ -320,6 +327,7 @@ export function normalizeAdminConfig(raw: unknown): AdminConfig {
   const globals = objectsIn(r["globals"]).map(normalizeGlobal)
   const locale = normalizeLocale(r["localization"])
   const livePreview = normalizeLivePreview(r["livePreview"])
+  const richText = normalizeRichText(r["richText"])
   const adminRoles = normalizeAdminRoles(r["adminRoles"])
   const projectName = nonEmptyString(r["projectName"])
   const siteUrl = nonEmptyString(r["siteUrl"])
@@ -333,6 +341,7 @@ export function normalizeAdminConfig(raw: unknown): AdminConfig {
     ...(projectName !== undefined && { projectName }),
     ...(siteUrl !== undefined && { siteUrl }),
     ...(livePreview !== undefined && Object.keys(livePreview).length > 0 && { livePreview }),
+    ...(richText !== undefined && { richText }),
   }
 }
 

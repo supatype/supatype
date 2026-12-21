@@ -206,6 +206,10 @@ const TABLE_HTML = (paragraph: string, head: readonly string[], rows: readonly (
   `<p>${paragraph}</p><table><thead><tr>${cellsHtml("th", head)}</tr></thead>` +
   `<tbody>${rows.map((row) => `<tr>${cellsHtml("td", row)}</tr>`).join("")}</tbody></table>`
 
+const IMAGE_HTML = (paragraph: string, path: string, alt: string): string =>
+  `<p>${paragraph}</p><figure><img src="https://project.example.com/storage/v1/object/public/images/${path}" ` +
+  `alt="${alt}" width="1200" height="800" loading="lazy" /></figure>`
+
 /** Each node the editor gains, rendered from a `Localized<RichText>` value. */
 export const LOCALIZED_CASES: LocalizedRenderCase[] = [
   ...localizedCases("divider", {
@@ -213,6 +217,10 @@ export const LOCALIZED_CASES: LocalizedRenderCase[] = [
     de: "<p>Über der Linie</p><hr /><p>Unter der Linie</p>",
   }),
   ...localizedCases("code", { en: CODE_HTML("Say hello:", "greeting", "hello"), de: CODE_HTML("Sag hallo:", "gruss", "hallo") }),
+  ...localizedCases("image", {
+    en: IMAGE_HTML("Our shop:", "shop/front-en.jpg", "The shop front, with the door open"),
+    de: IMAGE_HTML("Unser Laden:", "shop/front-de.jpg", "Die Ladenfront mit offener Tür"),
+  }),
   ...localizedCases("table", {
     en: TABLE_HTML("Opening hours:", ["Day", "Hours"], [["Monday", "9 to 5"], ["Saturday", "&lt;closed&gt;"]]),
     de: TABLE_HTML("Öffnungszeiten:", ["Tag", "Zeiten"], [["Montag", "9 bis 17"], ["Samstag", "&lt;geschlossen&gt;"]]),

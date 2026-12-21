@@ -33,12 +33,26 @@ export interface RichTextOptions {
   locale?: string | undefined
   /** The locale to render instead when `locale` has no document yet: usually the default locale. */
   fallbackLocale?: string | undefined
+  /**
+   * The address to load an image from. An image node keeps its storage object (`bucket`, `path`)
+   * and its public URL (`src`); a page whose bucket is private returns a signed URL here. Return
+   * undefined to keep `src`. Whatever comes back must be http, https or a path, or the image is
+   * left out.
+   */
+  resolveImage?: ((image: RichTextImage) => string | undefined) | undefined
+}
+
+/** An image node's address and the storage object it is. */
+export interface RichTextImage {
+  src: string
+  bucket?: string
+  path?: string
 }
 
 export type RichTextTag =
   | "p" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "ul" | "ol" | "li" | "a" | "br"
   | "hr" | "pre" | "code" | "strong" | "em" | "s" | "u" | "sub" | "sup" | "mark" | "span" | "input"
-  | "table" | "thead" | "tbody" | "tr" | "th" | "td"
+  | "table" | "thead" | "tbody" | "tr" | "th" | "td" | "figure" | "img"
 
 export interface RichTextStyle {
   textAlign?: string
@@ -61,6 +75,11 @@ export interface RichTextAttributes {
   disabled?: boolean
   colspan?: number
   rowspan?: number
+  src?: string
+  alt?: string
+  width?: number
+  height?: number
+  loading?: "lazy"
   style?: RichTextStyle
 }
 
@@ -77,11 +96,11 @@ type ListType = SerializedListNode["listType"]
 interface WalkContext {
   inCode: boolean
   listType: ListType | null
+  options: RichTextOptions
 }
 
 type NodeRenderer = (node: RichTextNode, context: WalkContext) => RichTextChild[]
 
-const TOP: WalkContext = { inCode: false, listType: null }
 
 /** Text format bits, innermost wrapper first. */
 const FORMAT_TAGS: ReadonlyArray<readonly [bit: number, tag: RichTextTag]> = [
@@ -98,6 +117,7 @@ const HEADING_TAGS: ReadonlySet<string> = new Set<HeadingTag>(["h1", "h2", "h3",
 const ALIGNMENTS: ReadonlySet<string> = new Set<ElementFormat>(["left", "start", "center", "right", "end", "justify"])
 const LIST_TYPES: ReadonlySet<string> = new Set<ListType>(["bullet", "number", "check"])
 const SAFE_PROTOCOLS: ReadonlySet<string> = new Set(["http", "https", "mailto", "tel", "sms"])
+const IMAGE_PROTOCOLS: ReadonlySet<string> = new Set(["http", "https"])
 const LINK_TARGETS: ReadonlySet<string> = new Set(["_blank", "_self", "_parent", "_top"])
 
 function isNode(value: unknown): value is RichTextNode {
@@ -205,12 +225,25 @@ function listItem(node: RichTextNode, context: WalkContext): RichTextChild[] {
  * a URL with no scheme is relative and stays.
  */
 export function safeHref(url: string | undefined): string | undefined {
+  return urlWithSchemeIn(url, SAFE_PROTOCOLS)
+}
+
+/** `url` as a browser reads it, when it is relative or its scheme is in `allowed`. */
+function urlWithSchemeIn(url: string | undefined, allowed: ReadonlySet<string>): string | undefined {
   if (url === undefined) return undefined
   const normalized = url.replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, "")
   if (normalized === "") return undefined
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(normalized)?.[1]
-  if (scheme !== undefined && !SAFE_PROTOCOLS.has(scheme.toLowerCase())) return undefined
+  if (scheme !== undefined && !allowed.has(scheme.toLowerCase())) return undefined
   return normalized
+}
+
+/**
+ * The address an image may load from: http, https or a path. A data URL is refused, so a document
+ * never carries an image inside itself, and so is every other scheme.
+ */
+export function safeImageSrc(url: string | undefined): string | undefined {
+  return urlWithSchemeIn(url, IMAGE_PROTOCOLS)
 }
 
 function relFor(rel: string | undefined, target: string | undefined): string | undefined {
@@ -239,10 +272,10 @@ function link(node: RichTextNode, context: WalkContext): RichTextChild[] {
   return [element("a", attributes, children)]
 }
 
-function codeBlock(node: RichTextNode): RichTextChild[] {
+function codeBlock(node: RichTextNode, context: WalkContext): RichTextChild[] {
   const language = stringField(node, "language")
   const attributes: RichTextAttributes = language !== undefined && language !== "" ? { class: `language-${language}` } : {}
-  const children = walkChildren(node, { inCode: true, listType: null })
+  const children = walkChildren(node, { ...context, inCode: true, listType: null })
   return [element("pre", {}, [element("code", attributes, children)])]
 }
 
@@ -285,6 +318,36 @@ function table(node: RichTextNode, context: WalkContext): RichTextChild[] {
   return [element("table", {}, [...head, ...(bodyRows.length > 0 ? [element("tbody", {}, bodyRows)] : [])])]
 }
 
+function positiveInteger(node: RichTextNode, key: string): number | undefined {
+  const value = integerField(node, key)
+  return value !== undefined && value > 0 ? value : undefined
+}
+
+/** An image node's own address, or the one `options.resolveImage` gives for its storage object. */
+function imageSrc(node: RichTextNode, options: RichTextOptions): string | undefined {
+  const src = stringField(node, "src") ?? ""
+  const bucket = stringField(node, "bucket")
+  const path = stringField(node, "path")
+  const resolved = options.resolveImage?.({ src, ...(bucket !== undefined && { bucket }), ...(path !== undefined && { path }) })
+  return safeImageSrc(resolved ?? src)
+}
+
+/** An image, in a `<figure>` of its own. Left out when its address is not one a page may load. */
+function image(node: RichTextNode, context: WalkContext): RichTextChild[] {
+  const src = imageSrc(node, context.options)
+  if (src === undefined) return []
+  const width = positiveInteger(node, "width")
+  const height = positiveInteger(node, "height")
+  const attributes: RichTextAttributes = {
+    src,
+    alt: stringField(node, "altText") ?? "",
+    ...(width !== undefined && { width }),
+    ...(height !== undefined && { height }),
+    loading: "lazy",
+  }
+  return [element("figure", {}, [element("img", attributes)])]
+}
+
 function unknownNode(node: RichTextNode, context: WalkContext): RichTextChild[] {
   if (typeof node["text"] === "string") return textRun(node, context)
   return walkChildren(node, context)
@@ -306,6 +369,7 @@ const RENDERERS: ReadonlyMap<string, NodeRenderer> = new Map<string, NodeRendere
   ["linebreak", (_node, context) => [context.inCode ? "\n" : element("br")]],
   ["horizontalrule", () => [element("hr")]],
   ["table", table],
+  ["image", image],
 ])
 
 function walk(node: RichTextNode, context: WalkContext): RichTextChild[] {
@@ -349,5 +413,6 @@ function topLevelNodes(content: unknown): readonly unknown[] {
  */
 export function richTextTree(content: unknown, options: RichTextOptions = {}): RichTextChild[] {
   const picked = pickLocale(content, options.locale, options.fallbackLocale)
-  return topLevelNodes(picked).flatMap((node) => (isNode(node) ? walk(node, TOP) : []))
+  const top: WalkContext = { inCode: false, listType: null, options }
+  return topLevelNodes(picked).flatMap((node) => (isNode(node) ? walk(node, top) : []))
 }

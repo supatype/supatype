@@ -8,6 +8,7 @@ export {
   richTextTree,
   type LocalizedRichTextContent,
   type RichTextContent,
+  type RichTextImage,
   type RichTextNode,
   type RichTextOptions,
 } from "./richtext.js"

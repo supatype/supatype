@@ -231,6 +231,12 @@ export interface LivePreviewConfig {
   urlPattern?: string
 }
 
+/** The rich text editor's project settings. */
+export interface RichTextAdminConfig {
+  /** The bucket images in rich text are uploaded to and picked from. Absent means `images`. */
+  imageBucket?: string
+}
+
 export interface AdminConfig {
   models: ModelConfig[]
   globals: GlobalConfig[]
@@ -238,6 +244,8 @@ export interface AdminConfig {
   locale?: LocaleConfigAdmin
   branding?: BrandingConfig
   livePreview?: Record<string, LivePreviewConfig>
+  /** `admin.richText` from `supatype.config.ts`: how the rich text editor handles images. */
+  richText?: RichTextAdminConfig
   dashboard?: DashboardConfig
   /** Current org tier: used to enforce dashboard view limits. */
   tier?: Tier

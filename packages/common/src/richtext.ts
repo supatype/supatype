@@ -11,18 +11,20 @@ export {
   pickLocale,
   richTextTree,
   safeHref,
+  safeImageSrc,
   type RichTextAttributes,
   type RichTextChild,
   type LocalizedRichTextContent,
   type RichTextContent,
   type RichTextElement,
+  type RichTextImage,
   type RichTextNode,
   type RichTextOptions,
   type RichTextStyle,
   type RichTextTag,
 } from "./richtext-tree.js"
 
-const VOID_TAGS: ReadonlySet<string> = new Set(["br", "hr", "input"])
+const VOID_TAGS: ReadonlySet<string> = new Set(["br", "hr", "input", "img"])
 
 const ESCAPES: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
 
@@ -51,6 +53,11 @@ const ATTRIBUTE_NAMES: Readonly<Record<keyof RichTextAttributes, true>> = {
   disabled: true,
   colspan: true,
   rowspan: true,
+  src: true,
+  alt: true,
+  width: true,
+  height: true,
+  loading: true,
   style: true,
 }
 

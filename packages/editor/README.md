@@ -44,12 +44,13 @@ function BodyField(): React.ReactElement {
 | `contentClassName` | Classes on the editing area, in place of `su-richtext-editable`. |
 | `parts` | The pieces the editor's chrome is drawn with (see [Your own parts](#your-own-parts)). |
 | `theme` | The classes Lexical puts on the content (see [Your own theme](#your-own-theme)). |
+| `images` | Where images come from: `upload(file)` and a `Picker` (see [Images](#images)). |
 
 ### The slash menu
 
 Type `/` at the start of a line or after a space and a menu of blocks opens: headings 1 to 3,
-bullet list, numbered list, quote, code block, table and divider. Typing after the `/` filters
-it, the arrow keys move through it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
+bullet list, numbered list, quote, code block, table, image (when the editor is given `images`)
+and divider. Typing after the `/` filters it, the arrow keys move through it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
 
 ### Markdown shortcuts
 
@@ -72,6 +73,42 @@ The slash menu's Table inserts three rows of three with a header row, and the ca
 first cell. While the caret is in a table the toolbar adds a row below, adds a column to the right,
 and deletes the row or column the caret is in. Cells are never merged. The renderers print the
 first row as `<thead>` when it holds header cells.
+
+### Images
+
+An image is saved as an `image` node holding its storage object and its public URL:
+
+```json
+{ "type": "image", "version": 1, "src": "https://…/storage/v1/object/public/images/bio/door.jpg",
+  "altText": "A red door", "bucket": "images", "path": "bio/door.jpg", "width": 1200, "height": 800 }
+```
+
+The editor never stores an image inside the document: there is no data URL, and an address that
+is not http, https or a path is refused. Alt text is required, and as each locale of a
+`Localized<RichText>` field is a document of its own, each locale has its own. The toolbar's Alt
+button changes it while the image is selected.
+
+Pass `images` to say where images come from. Studio and AutoForm pass their own; your app can too:
+
+```tsx
+<RichTextEditor
+  value={body}
+  onChange={setBody}
+  images={{
+    upload: async (file) => {
+      const path = `posts/${Date.now()}-${file.name}`
+      const { error } = await client.storage.from("images").upload(path, file)
+      if (error) throw new Error(error.message)
+      const src = client.storage.from("images").getPublicUrl(path).data.publicUrl
+      return { src, bucket: "images", path }
+    },
+  }}
+/>
+```
+
+`Picker` is a component given `onPick(asset)` and `onClose()`, for choosing an image already
+stored. Without `images` the slash menu has no Image, and a document's images still show and are
+kept. `OPEN_IMAGE_DIALOG_COMMAND` opens the insert dialog from a button of your own.
 
 ### A document the editor cannot show
 
