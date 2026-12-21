@@ -47,6 +47,11 @@ export function eventsHref(topic: Pick<TopicSummary, "schema" | "table">): strin
   return `/topics/events?topic=${encodeURIComponent(`${topic.schema}.${topic.table}`)}`
 }
 
+/** The address of one topic's sync errors. */
+export function syncErrorsHref(topic: Pick<TopicSummary, "schema" | "table">): string {
+  return `/topics/sync-errors?topic=${encodeURIComponent(`${topic.schema}.${topic.table}`)}`
+}
+
 /**
  * What a Topics page shows while its read is in flight, when it fails, and when pg_topics is not
  * installed; `children` gets the data once there is some. `empty` says the data holds no topics.
