@@ -114,7 +114,9 @@ function previewTags(html, url, file) {
   ].map(([key, name, value]) => `  <meta ${key}="${name}" content="${value}" />\n`).join("")
 }
 
-const feedLink = `  <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="${site}/changelog.xml" />\n`
+// The live site hides its changelog page and sends /changelog to the GitHub release notes
+// (cloud apps/www/redirects.mjs), and serves no changelog.xml, so the feed is those release notes.
+const feedLink = `  <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="https://github.com/supatype/supatype/releases.atom" />\n`
 
 // The preview and feed tags go straight after the llms.txt alternate link every page carries.
 function withHead(html, url, file) {
