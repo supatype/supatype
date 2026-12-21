@@ -126,5 +126,5 @@ Read this before you choose a topic for a job.
 - No Kafka Connect, Schema Registry or Kafka Streams, which need compacted topics.
 - No scheduled or delayed delivery, and no retries with backoff. Use something else for webhooks and email.
 - One reader per consumer group. A group's speed is the speed of one consumer. Splitting a group's bands across readers is not offered.
-- Values are JSON up to 1 MiB, and a key is up to 40 characters.
+- A key is text of 40 characters or fewer.
 - One primary does all the writes. More machines do not raise the publish rate.

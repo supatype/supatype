@@ -180,7 +180,7 @@ SELECT * FROM topic.health();</pre></div>
       <li>A restart of PostgreSQL makes every consumer group rebalance once.</li>
     </ul>
     <h2 id="use-it">Use it on its own</h2>
-    <p>Not in the supatype/postgres image yet. Build it from source in the supatype/postgres repository. Its README covers the install.</p>
+    <p>The supatype/postgres image has it from release 20.4.1 (images 17-20.4.1 and 18-20.4.1), preloaded and idle until you name a database. To use it on your own PostgreSQL, build it from source in the supatype/postgres repository. Its README covers the install.</p>
     <div class="cb"><div class="cb-bar"><span>postgresql.conf</span><button type="button" class="cb-copy">Copy</button></div>
 <pre># Add pg_topics to your existing shared_preload_libraries list.
 shared_preload_libraries = 'pg_topics'

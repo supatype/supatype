@@ -4087,7 +4087,7 @@ Read this before you choose a topic for a job.
 - No Kafka Connect, Schema Registry or Kafka Streams, which need compacted topics.
 - No scheduled or delayed delivery, and no retries with backoff. Use something else for webhooks and email.
 - One reader per consumer group. A group's speed is the speed of one consumer. Splitting a group's bands across readers is not offered.
-- Values are JSON up to 1 MiB, and a key is up to 40 characters.
+- A key is text of 40 characters or fewer.
 - One primary does all the writes. More machines do not raise the publish rate.
 
 ## Functions
@@ -8036,7 +8036,7 @@ SELECT * FROM topic.health();
 
 ### Use it on its own
 
-Not in the supatype/postgres image yet. Build it from source in the supatype/postgres repository. Its README covers the install.
+The supatype/postgres image has it from release 20.4.1 (images 17-20.4.1 and 18-20.4.1), preloaded and idle until you name a database. To use it on your own PostgreSQL, build it from source in the supatype/postgres repository. Its README covers the install.
 
 `postgresql.conf`:
 
