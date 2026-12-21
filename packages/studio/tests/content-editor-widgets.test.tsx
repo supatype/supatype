@@ -375,6 +375,26 @@ describe("an embed in rich text", () => {
   })
 })
 
+describe("an image linked in rich text", () => {
+  it("offers a link box for the sites admin.richText.imageHosts approves", async () => {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container } = await show(<RichTextWidget {...p} />, { ...CONFIG, richText: { imageHosts: ["images.unsplash.com"] } })
+    await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    const dialog = elementOf(document.body, "[role=dialog]", HTMLElement)
+    expect(dialog.textContent).toContain("paste a link to one on images.unsplash.com.")
+    expect(dialog.querySelector("#su-richtext-image-link")).not.toBeNull()
+  })
+
+  it("offers no link box when the project approves no site", async () => {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container } = await show(<RichTextWidget {...p} />)
+    await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    expect(elementOf(document.body, "[role=dialog]", HTMLElement).querySelector("#su-richtext-image-link")).toBeNull()
+  })
+})
+
 describe("the relation picker", () => {
   const THING = testField({ name: "thing", label: "Thing", widget: "relation", options: { target: "things", displayField: "name" } })
 

@@ -94,12 +94,16 @@ Type `/` at the start of a line, or after a space, for a menu of blocks: heading
 
 - **Code block:** the toolbar shows its language while the caret is in it, and pressing that sets it.
 - **Table:** starts as three by three with a header row. While the caret is in a cell, the toolbar adds a row below, adds a column to the right, or deletes the row or column.
-- **Image:** upload one, or pick one already in the bucket. It goes in the bucket `admin.richText.imageBucket` names, `images` when it names none, in a folder named after the field. Alt text is required, and the toolbar's **Alt** button changes it. The document keeps the stored file (`bucket` and `path`) and its public address, never the image itself.
+- **Image:** upload one, or pick one already in the bucket. It goes in the bucket `admin.richText.imageBucket` names, `images` when it names none, in a folder named after the field. Alt text is required, and the toolbar's **Alt** button changes it. The document keeps the stored file (`bucket` and `path`) and its public address, never the image itself. To let editors link an image from another site, such as Unsplash, list the site in `admin.richText.imageHosts`. The dialog then takes an `https` link to an image on one of those sites. An address that starts `//` is never taken.
 - **Embed:** takes a link to a page on YouTube, Vimeo or CodeSandbox. The editor shows the link, not the video, and your site frames it. `admin.richText.embeds` narrows the sites, and an empty list takes Embed out of the menu.
 
 ```ts title="supatype.config.ts"
 admin: {
-  richText: { imageBucket: "media", embeds: ["youtube", "vimeo"] },
+  richText: {
+    imageBucket: "media",
+    embeds: ["youtube", "vimeo"],
+    imageHosts: ["images.unsplash.com"],
+  },
 },
 ```
 

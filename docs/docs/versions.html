@@ -147,8 +147,8 @@
     <ul>
       <li>In your own app, import <code>RichTextEditor</code> from <code>@supatype/editor</code> and its stylesheet from <code>@supatype/editor/styles.css</code>. <code>@supatype/ui/rich-text</code> and the helpers in <code>@supatype/ui</code> still work for now, and are marked deprecated.</li>
       <li>The editor gains a slash menu, Markdown shortcuts, code blocks, tables, images, embeds, dividers and a handle to move each block. Three more Lexical packages come with them: <code>@lexical/markdown</code>, <code>@lexical/code-core</code> and <code>@lexical/table</code>. Install them wherever you install the other Lexical packages, for AutoForm's rich text input too. The console names them if one is missing.</li>
-      <li><code>RichText</code> in <code>@supatype/react</code> and <code>renderRichText</code> in <code>@supatype/common</code> render the new blocks, and take <code>locale</code>, <code>fallbackLocale</code>, <code>resolveImage</code> and <code>embedProviders</code>.</li>
-      <li>Studio puts rich text images in the <code>images</code> bucket unless <code>admin.richText.imageBucket</code> names another, and allows embeds from YouTube, Vimeo and CodeSandbox unless <code>admin.richText.embeds</code> names fewer.</li>
+      <li><code>RichText</code> in <code>@supatype/react</code> and <code>renderRichText</code> in <code>@supatype/common</code> render the new blocks, and take <code>locale</code>, <code>fallbackLocale</code>, <code>resolveImage</code>, <code>embedProviders</code> and <code>imageHosts</code>.</li>
+      <li>Studio puts rich text images in the <code>images</code> bucket unless <code>admin.richText.imageBucket</code> names another, and allows embeds from YouTube, Vimeo and CodeSandbox unless <code>admin.richText.embeds</code> names fewer. <code>admin.richText.imageHosts</code> lets editors link images from sites you approve, such as Unsplash.</li>
     </ul>
 
     <h2 id="check">Check what you run</h2>

@@ -95,7 +95,9 @@ function useEditorImages(field: string): EditorImages | undefined {
 export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder }: WidgetProps): React.ReactElement {
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
   const images = useEditorImages(config.name)
-  const embedProviders = useContext(AdminConfigContext)?.richText?.embeds
+  const richText = useContext(AdminConfigContext)?.richText
+  const embedProviders = richText?.embeds
+  const imageHosts = richText?.imageHosts
   return (
     <RichTextEditor
       value={value}
@@ -110,6 +112,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       theme={EDITOR_THEME}
       {...(images !== undefined && { images })}
       {...(embedProviders !== undefined && { embedProviders })}
+      {...(imageHosts !== undefined && { imageHosts })}
     />
   )
 }

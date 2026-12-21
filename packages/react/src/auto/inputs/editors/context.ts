@@ -21,6 +21,12 @@ export const AutoEditorsContext = React.createContext<AutoEditors | undefined>(u
  */
 export const RichTextImageBucketContext = React.createContext<string | undefined>(undefined)
 
+/**
+ * The other sites a rich text image may be linked from, from `AutoForm`'s `imageHosts`. Undefined
+ * offers no link box.
+ */
+export const RichTextImageHostsContext = React.createContext<readonly string[] | undefined>(undefined)
+
 /** The editors the app passed to the provider above this point, or undefined when it passed none. */
 export function useAutoEditors(): AutoEditors | undefined {
   return React.useContext(AutoEditorsContext)

@@ -51,6 +51,12 @@ describe("the rich text image bucket", () => {
     const none = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { embeds: [] } } })
     expect(none["richText"]).toEqual({ embeds: [] })
   })
+
+  it("carries the image hosts in lower case without blanks or repeats, and leaves out an empty list", () => {
+    const hosts = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { imageHosts: ["Images.Unsplash.com ", "images.unsplash.com", " "] } } })
+    expect(hosts["richText"]).toEqual({ imageHosts: ["images.unsplash.com"] })
+    expect(withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { imageHosts: [] } } })).not.toHaveProperty("richText")
+  })
 })
 
 describe("where the project says its models render", () => {

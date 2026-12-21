@@ -46,7 +46,7 @@ describe("renderRichText images", () => {
   const image = (fields: Record<string, unknown>): SerializedLexicalNode => ({ type: "image", version: 1, ...fields })
 
   it("leaves out an image whose address is a data URL, a script or another scheme", () => {
-    for (const src of ["data:image/png;base64,AAAA", "javascript:alert(1)", " JaVa\tScRiPt:alert(1)", "file:///etc/passwd", ""]) {
+    for (const src of ["data:image/png;base64,AAAA", "javascript:alert(1)", " JaVa\tScRiPt:alert(1)", "file:///etc/passwd", "", "//other.test/a.png", "/\\other.test/a.png"]) {
       expect(renderRichText([image({ src, altText: "x" })])).toBe("")
     }
   })
@@ -57,13 +57,36 @@ describe("renderRichText images", () => {
 
   it("loads the image from the address resolveImage gives for its storage object", () => {
     const html = renderRichText([image({ src: "https://x.test/public/a.png", altText: "A", bucket: "private", path: "a.png" })], {
-      resolveImage: ({ bucket, path }) => (bucket === "private" ? `https://x.test/signed/${path ?? ""}?token=t` : undefined),
+      resolveImage: ({ bucket, path }) => (bucket === "private" ? `https://x.test/signed/${path}?token=t` : undefined),
     })
     expect(html).toBe('<figure><img src="https://x.test/signed/a.png?token=t" alt="A" loading="lazy" /></figure>')
   })
 
   it("refuses an unsafe address from resolveImage too", () => {
-    expect(renderRichText([image({ src: "https://x.test/a.png" })], { resolveImage: () => "data:image/png;base64,AAAA" })).toBe("")
+    const stored = image({ src: "https://x.test/a.png", bucket: "b", path: "a.png" })
+    expect(renderRichText([stored], { resolveImage: () => "data:image/png;base64,AAAA" })).toBe("")
+  })
+
+  it("keeps an image linked from a listed host and leaves out one from any other", () => {
+    const hosts = { imageHosts: ["images.unsplash.com"] }
+    const linked = image({ src: "https://images.unsplash.com/photo-1.jpg", altText: "A", bucket: "", path: "" })
+    expect(renderRichText([linked], hosts)).toBe('<figure><img src="https://images.unsplash.com/photo-1.jpg" alt="A" loading="lazy" /></figure>')
+    expect(renderRichText([image({ src: "https://evil.test/photo-1.jpg", bucket: "", path: "" })], hosts)).toBe("")
+  })
+
+  it("holds a stored image's saved address to the list, unless resolveImage gives its address", () => {
+    const stored = image({ src: "https://project.test/storage/a.png", bucket: "b", path: "a.png" })
+    const hosts = ["images.unsplash.com"]
+    expect(renderRichText([stored], { imageHosts: hosts })).toBe("")
+    const resolved = renderRichText([stored], { imageHosts: hosts, resolveImage: ({ path }) => `https://project.test/signed/${path}` })
+    expect(resolved).toBe('<figure><img src="https://project.test/signed/a.png" alt="" loading="lazy" /></figure>')
+  })
+
+  it("asks resolveImage only about an image from storage", () => {
+    const asked: string[] = []
+    const resolveImage = ({ src }: { src: string }): undefined => { asked.push(src); return undefined }
+    renderRichText([image({ src: "https://images.unsplash.com/a.jpg", bucket: "", path: "" }), image({ src: "/b/a.png", bucket: "b", path: "a.png" })], { resolveImage })
+    expect(asked).toEqual(["/b/a.png"])
   })
 })
 

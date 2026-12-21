@@ -46,6 +46,7 @@ function BodyField(): React.ReactElement {
 | `theme` | The classes Lexical puts on the content (see [Your own theme](#your-own-theme)). |
 | `images` | Where images come from: `upload(file)` and a `Picker` (see [Images](#images)). |
 | `embedProviders` | The sites an embed may come from. Defaults to `["youtube", "vimeo", "codesandbox"]` (see [Embeds](#embeds)). |
+| `imageHosts` | Other sites an image may be linked from, such as `images.unsplash.com`. Empty by default (see [Images](#images)). |
 
 ### The slash menu
 
@@ -123,6 +124,15 @@ Pass `images` to say where images come from. Studio and AutoForm pass their own;
 `Picker` is a component given `onPick(asset)` and `onClose()`, for choosing an image already
 stored. Without `images` the slash menu has no Image, and a document's images still show and are
 kept. `OPEN_IMAGE_DIALOG_COMMAND` opens the insert dialog from a button of your own.
+
+To let people link an image from another site, list the site in `imageHosts`. The dialog then has a
+link box that takes an https address on one of those sites. A linked image is saved with an empty
+`bucket` and `path`. An address that starts `//` is refused everywhere. Pass the same list as
+`imageHosts` to `RichText` on the page to leave out images from any other site.
+
+```tsx
+<RichTextEditor value={body} onChange={setBody} imageHosts={["images.unsplash.com"]} />
+```
 
 ### Embeds
 

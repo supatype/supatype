@@ -239,6 +239,8 @@ export interface RichTextAdminConfig {
   imageBucket?: string
   /** The sites an embed may come from. Absent means every one Supatype frames; empty means none. */
   embeds?: EmbedProvider[]
+  /** The other sites an image may be linked from, such as `images.unsplash.com`. Absent means none. */
+  imageHosts?: string[]
 }
 
 export interface AdminConfig {

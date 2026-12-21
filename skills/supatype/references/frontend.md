@@ -650,16 +650,19 @@ import { emptyRichTextDocument, type SerializedEditorState } from "@supatype/edi
 `value` is read once, on mount; change `documentKey` to load another document, and pass
 `editable={false}` to render read only. `/` opens a menu of blocks: headings, lists, quote, code
 block, table, image, embed and divider. Image appears only when you pass `images` (`upload(file)`
-returning `{ src, bucket, path }`, and/or a `Picker`); `embedProviders` limits embeds to some of
+returning `{ src, bucket, path }`, and/or a `Picker`) or `imageHosts` (sites an image may be
+linked from, such as `images.unsplash.com`); `embedProviders` limits embeds to some of
 `youtube`, `vimeo` and `codesandbox`.
 
 Render a saved document with `RichText` from `@supatype/react` (or `renderRichText` from
 `@supatype/common` for an HTML string). Both take `locale` and `fallbackLocale` for a
-`Localized<RichText>` value, `resolveImage` to sign a private image's address, and
-`embedProviders`. Saved nodes an agent may write:
+`Localized<RichText>` value, `resolveImage` to sign a private image's address,
+`embedProviders`, and `imageHosts` to leave out images from unlisted sites. Saved nodes an agent
+may write:
 
 - image: `{ "type": "image", "version": 1, "src", "altText", "bucket", "path", "width"?, "height"? }`.
-  `src` is the stored file's public URL, never a `data:` URL.
+  `src` is the stored file's public URL, never a `data:` URL. A linked image has `bucket` and
+  `path` set to `""` and an https `src` on an approved site.
 - embed: `{ "type": "embed", "version": 1, "url", "provider" }`, provider `youtube`, `vimeo` or
   `codesandbox`. Renderers build the frame URL themselves; any other provider prints as a link.
 

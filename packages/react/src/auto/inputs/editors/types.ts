@@ -49,4 +49,6 @@ export interface RichTextEditorProps {
   imageBucket?: string | undefined
   /** The folder in the bucket uploads go in: the field's name, as an image field uses. */
   imageDirectory?: string | undefined
+  /** The other sites an image may be linked from. Without them the editor offers no image link. */
+  imageHosts?: readonly string[] | undefined
 }

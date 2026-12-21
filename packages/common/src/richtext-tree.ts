@@ -13,6 +13,7 @@ import {
   EMBED_PROVIDERS,
   embedFrameUrl,
   isEmbedProvider,
+  safeImageSrc,
   type ElementFormat,
   type EmbedProvider,
   type SerializedEditorState,
@@ -39,12 +40,20 @@ export interface RichTextOptions {
   /** The locale to render instead when `locale` has no document yet: usually the default locale. */
   fallbackLocale?: string | undefined
   /**
-   * The address to load an image from. An image node keeps its storage object (`bucket`, `path`)
-   * and its public URL (`src`); a page whose bucket is private returns a signed URL here. Return
-   * undefined to keep `src`. Whatever comes back must be http, https or a path, or the image is
-   * left out.
+   * The address to load a stored image from. An image from storage keeps its storage object
+   * (`bucket`, `path`) and its public URL (`src`); a page whose bucket is private returns a
+   * signed URL here. Return undefined to keep `src`. Whatever comes back must be http, https or a
+   * path, or the image is left out. An image linked from another site has no storage object and is
+   * not passed here.
    */
   resolveImage?: ((image: RichTextImage) => string | undefined) | undefined
+  /**
+   * The other sites an image may load from, such as `images.unsplash.com`. When given, a saved
+   * image address on any other site is left out, the image's own public URL included, so list your
+   * storage host too or give its address through `resolveImage`. Without it any http or https site
+   * is allowed.
+   */
+  imageHosts?: readonly string[] | undefined
   /**
    * The providers an embed may be framed from: `youtube`, `vimeo`, `codesandbox`. Defaults to all
    * three. An embed from any other provider, or one this list leaves out, prints as a plain link.
@@ -52,11 +61,11 @@ export interface RichTextOptions {
   embedProviders?: readonly string[] | undefined
 }
 
-/** An image node's address and the storage object it is. */
+/** A stored image's saved address and the storage object it is. */
 export interface RichTextImage {
   src: string
-  bucket?: string
-  path?: string
+  bucket: string
+  path: string
 }
 
 export type RichTextTag =
@@ -255,13 +264,7 @@ function urlWithSchemeIn(url: string | undefined, allowed: ReadonlySet<string>):
   return normalized
 }
 
-/**
- * The address an image may load from: http, https or a path. A data URL is refused, so a document
- * never carries an image inside itself, and so is every other scheme.
- */
-export function safeImageSrc(url: string | undefined): string | undefined {
-  return urlWithSchemeIn(url, WEB_PROTOCOLS)
-}
+export { safeImageSrc }
 
 function relFor(rel: string | undefined, target: string | undefined): string | undefined {
   const tokens = (rel ?? "").split(/\s+/).filter((token) => token !== "")
@@ -339,13 +342,16 @@ function positiveInteger(node: RichTextNode, key: string): number | undefined {
   return value !== undefined && value > 0 ? value : undefined
 }
 
-/** An image node's own address, or the one `options.resolveImage` gives for its storage object. */
+/**
+ * The address `options.resolveImage` gives for a stored image, which the page's own code chose, or
+ * else the image's saved address, held to `options.imageHosts`.
+ */
 function imageSrc(node: RichTextNode, options: RichTextOptions): string | undefined {
   const src = stringField(node, "src") ?? ""
-  const bucket = stringField(node, "bucket")
-  const path = stringField(node, "path")
-  const resolved = options.resolveImage?.({ src, ...(bucket !== undefined && { bucket }), ...(path !== undefined && { path }) })
-  return safeImageSrc(resolved ?? src)
+  const bucket = stringField(node, "bucket") ?? ""
+  const path = stringField(node, "path") ?? ""
+  const resolved = bucket !== "" && path !== "" ? options.resolveImage?.({ src, bucket, path }) : undefined
+  return resolved !== undefined ? safeImageSrc(resolved) : safeImageSrc(src, options.imageHosts)
 }
 
 /** An image, in a `<figure>` of its own. Left out when its address is not one a page may load. */

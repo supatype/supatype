@@ -90,7 +90,7 @@ function useEditorImages(bucket: string | undefined, directory: string): EditorI
 }
 
 export function RichTextEditor(props: RichTextEditorProps): React.ReactElement {
-  const { id, label, value, onChange, readOnly, placeholder, className, buttonClassName, imageBucket, imageDirectory } = props
+  const { id, label, value, onChange, readOnly, placeholder, className, buttonClassName, imageBucket, imageDirectory, imageHosts } = props
   const autoParts = useAutoParts()
   const parts = useMemo(() => editorParts(autoParts, buttonClassName), [autoParts, buttonClassName])
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
@@ -109,6 +109,7 @@ export function RichTextEditor(props: RichTextEditorProps): React.ReactElement {
       parts={parts}
       theme={EDITOR_THEME}
       {...(images !== undefined && { images })}
+      {...(imageHosts !== undefined && { imageHosts })}
     />
   )
 }

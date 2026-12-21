@@ -574,13 +574,19 @@ export interface SupatypeProjectConfig {
      * defaults to all three. An empty list takes Embed out of the editor. Pass the same list as
      * `embedProviders` to `<RichText>` on the page, which prints any other embed as a plain link.
      *
+     * `imageHosts` lists other sites an image may be linked from, such as `images.unsplash.com`.
+     * Each adds a link box to the image dialog that takes an https address on one of them. It
+     * defaults to none. Pass the same list as `imageHosts` to `<RichText>` on the page to leave out
+     * images from any other site.
+     *
      * ```ts
-     * admin: { richText: { imageBucket: "media", embeds: ["youtube"] } }
+     * admin: { richText: { imageBucket: "media", embeds: ["youtube"], imageHosts: ["images.unsplash.com"] } }
      * ```
      */
     richText?: {
       imageBucket?: string
       embeds?: EmbedProvider[]
+      imageHosts?: string[]
     }
   }
   /**

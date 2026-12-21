@@ -5,12 +5,12 @@ import { EMBED_PROVIDER_NAMES, embedProviderOf, type EmbedProvider } from "@supa
 import { $insertBlockNode } from "../blocks.js"
 import { OPEN_EMBED_DIALOG_COMMAND } from "../dialog-commands.js"
 import { $createEmbedNode } from "../nodes/EmbedNode.js"
+import { orList } from "../words.js"
 import { TextFieldDialog } from "./TextFieldDialog.js"
 
 /** The providers as a reader says them: "YouTube, Vimeo or CodeSandbox". */
 function providerList(providers: readonly EmbedProvider[]): string {
-  const names = providers.map((provider) => EMBED_PROVIDER_NAMES[provider])
-  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1] ?? ""}`
+  return orList(providers.map((provider) => EMBED_PROVIDER_NAMES[provider]))
 }
 
 /** Asks for a link and inserts it as an embed, once the link is on a provider the editor allows. */

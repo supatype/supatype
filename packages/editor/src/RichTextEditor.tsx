@@ -65,13 +65,21 @@ export interface RichTextEditorProps {
    * CodeSandbox. An empty list takes Embed out of the slash menu; saved embeds still show and are kept.
    */
   embedProviders?: readonly EmbedProvider[] | undefined
+  /**
+   * The other sites an image may be linked from, such as `images.unsplash.com`. Each adds a link box
+   * to the image dialog that takes an https address on one of them. Empty by default: no linking.
+   */
+  imageHosts?: readonly string[] | undefined
 }
 
-/** What the editor can insert beyond text: images from somewhere, embeds from these providers. */
+/** What the editor can insert beyond text: images from storage or approved sites, and embeds. */
 interface EditorMedia {
   images: EditorImages | undefined
+  imageHosts: readonly string[]
   embedProviders: readonly EmbedProvider[]
 }
+
+const NO_IMAGE_HOSTS: readonly string[] = []
 
 /** The editing area's id, accessible name, classes and placeholder. */
 interface EditableTextProps {
@@ -148,7 +156,7 @@ function EditorToolbar(): React.ReactElement {
  * Every plugin behind the editing area. The slash menu, shortcuts, insert dialogs, block handle and
  * block menu only while editing; the handle and menu once the box they sit in is mounted.
  */
-function EditorPlugins({ canEdit, slash, media: { images, embedProviders }, anchor }: {
+function EditorPlugins({ canEdit, slash, media: { images, imageHosts, embedProviders }, anchor }: {
   canEdit: boolean
   slash: readonly EditorCommand[]
   media: EditorMedia
@@ -163,7 +171,7 @@ function EditorPlugins({ canEdit, slash, media: { images, embedProviders }, anch
       <HorizontalRulePlugin />
       <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasNestedTables={false} />
       {canEdit && <MarkdownShortcutPlugin transformers={SHORTCUT_TRANSFORMERS} />}
-      {canEdit && images !== undefined && <ImagePlugin images={images} />}
+      {canEdit && (images !== undefined || imageHosts.length > 0) && <ImagePlugin images={images} hosts={imageHosts} />}
       {canEdit && embedProviders.length > 0 && <EmbedPlugin providers={embedProviders} />}
       {canEdit && anchor !== null && <BlockHandlePlugin anchor={anchor} />}
       {canEdit && anchor !== null && <BlockMenuPlugin anchor={anchor} />}
@@ -193,6 +201,7 @@ export function RichTextEditor({
   theme = EDITOR_THEME,
   images,
   embedProviders = EMBED_PROVIDERS,
+  imageHosts = NO_IMAGE_HOSTS,
 }: RichTextEditorProps): React.ReactElement {
   const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
   const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
@@ -200,7 +209,8 @@ export function RichTextEditor({
     onChange(editorState.toJSON())
   }, [onChange])
   const { unreadable, onUnreadable } = useUnreadable(documentKey)
-  const slash = useMemo(() => slashCommands({ images: images !== undefined, embeds: embedProviders.length > 0 }), [images, embedProviders])
+  const canImage = images !== undefined || imageHosts.length > 0
+  const slash = useMemo(() => slashCommands({ images: canImage, embeds: embedProviders.length > 0 }), [canImage, embedProviders])
   const canEdit = editable && !unreadable
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const { Frame, Notice } = merged
@@ -214,7 +224,7 @@ export function RichTextEditor({
           <EditablePlugin editable={canEdit} />
           <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
           <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} />
-          <EditorPlugins canEdit={canEdit} slash={slash} media={{ images, embedProviders }} anchor={anchor} />
+          <EditorPlugins canEdit={canEdit} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         </LexicalComposer>
       </Frame>

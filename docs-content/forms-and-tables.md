@@ -278,6 +278,7 @@ export function PostTitles() {
 | `onFailure` | Called when a save did not happen, with `{ message, fieldErrors, error }`. |
 | `children` | A layout of your own, made of `AutoInput` and `AutoSubmit`. |
 | `imageBucket` | The storage bucket a rich text field's images are uploaded to and picked from. Without it, a rich text field offers no Image. |
+| `imageHosts` | Other sites a rich text field may link an image from, such as `images.unsplash.com`. The image dialog then takes an `https` link to an image on one of them. |
 | `className`, `classNames` | Class names for the outer element and the parts inside. |
 
 <h3 id="layout">Custom layout</h3>

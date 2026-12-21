@@ -10,7 +10,9 @@ import {
 import { $insertBlockNode } from "../blocks.js"
 import { OPEN_IMAGE_DIALOG_COMMAND } from "../dialog-commands.js"
 import { useEditorParts } from "../parts.js"
+import { linkedImageSrc } from "@supatype/types/lexical"
 import { isSafeImageSrc, measureImage, type EditorImageAsset, type EditorImages } from "../images.js"
+import { orList } from "../words.js"
 import { $createImageNode, $imageNodeByKey, $isImageNode, type ImagePayload } from "../nodes/ImageNode.js"
 import { useSelectionValue } from "./caret.js"
 import { keepSelection } from "./ToolbarPlugin.js"
@@ -44,28 +46,59 @@ function insertMeasuredImage(editor: LexicalEditor, asset: EditorImageAsset, alt
 /** The stored image the dialog has, or why it has none: an upload in flight or refused. */
 type Chosen = { kind: "none" } | { kind: "uploading" } | { kind: "failed"; message: string } | { kind: "asset"; asset: EditorImageAsset }
 
-/** Choosing the image: an upload from this device, or one picked from storage. */
-function useImageChoice(images: EditorImages): { chosen: Chosen; upload: (file: File) => void; pick: (asset: EditorImageAsset) => void } {
+/** Where the dialog's images may come from: storage, and the other sites an image may be linked from. */
+interface ImageOrigins {
+  images: EditorImages | undefined
+  hosts: readonly string[]
+}
+
+/** A linked image as the dialog holds it: an address and no storage object. */
+function linkedChoice(url: string, hosts: readonly string[]): Chosen {
+  if (url.trim() === "") return { kind: "none" }
+  const src = linkedImageSrc(url, hosts)
+  return src === undefined
+    ? { kind: "failed", message: `Link an https image on ${orList(hosts)}.` }
+    : { kind: "asset", asset: { src, bucket: "", path: "" } }
+}
+
+/** Choosing the image: an upload from this device, one picked from storage, or a link. */
+function useImageChoice({ images, hosts }: ImageOrigins): {
+  chosen: Chosen
+  upload: (file: File) => void
+  pick: (asset: EditorImageAsset) => void
+  link: (url: string) => void
+} {
   const [chosen, setChosen] = useState<Chosen>({ kind: "none" })
   const accept = (asset: EditorImageAsset): void => {
     setChosen(isSafeImageSrc(asset.src) ? { kind: "asset", asset } : { kind: "failed", message: "That image's address is not one a page can load." })
   }
   const upload = (file: File): void => {
-    if (images.upload === undefined) return
+    if (images?.upload === undefined) return
     setChosen({ kind: "uploading" })
     images.upload(file).then(accept, (error: unknown) => {
       setChosen({ kind: "failed", message: error instanceof Error ? error.message : "The upload was refused." })
     })
   }
-  return { chosen, upload, pick: accept }
+  return { chosen, upload, pick: accept, link: (url) => { setChosen(linkedChoice(url, hosts)) } }
+}
+
+/** What the dialog offers, as a sentence: "Upload an image or choose one already stored." */
+function offerNote({ images, hosts }: ImageOrigins): string {
+  const offers = [
+    ...(images?.upload !== undefined ? ["upload an image"] : []),
+    ...(images?.Picker !== undefined ? ["choose one already stored"] : []),
+    ...(hosts.length > 0 ? [`paste a link to one on ${orList(hosts)}`] : []),
+  ]
+  const sentence = orList(offers)
+  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`
 }
 
 /** The words for where the dialog stands. */
-function choiceNote(chosen: Chosen): string {
+function choiceNote(chosen: Chosen, origins: ImageOrigins): string {
   if (chosen.kind === "uploading") return "Uploading…"
   if (chosen.kind === "failed") return chosen.message
-  if (chosen.kind === "asset") return `Image: ${chosen.asset.path}`
-  return "Upload an image or choose one already stored."
+  if (chosen.kind === "asset") return `Image: ${chosen.asset.path !== "" ? chosen.asset.path : chosen.asset.src}`
+  return offerNote(origins)
 }
 
 /** The dialog's source buttons: upload one, or open the picker. */
@@ -90,14 +123,24 @@ function ImageSources({ images, onFile, onBrowse }: { images: EditorImages; onFi
   )
 }
 
+/** The box an image link is pasted into, shown when some site is approved. */
+function ImageLink({ hosts, onLink }: { hosts: readonly string[]; onLink: (url: string) => void }): React.ReactElement | null {
+  const { TextInput } = useEditorParts()
+  const [url, setUrl] = useState("")
+  if (hosts.length === 0) return null
+  const change = (next: string): void => { setUrl(next); onLink(next) }
+  return <TextInput id="su-richtext-image-link" aria-label="Image link" placeholder={`https://${hosts[0] ?? ""}/...`} value={url} onChange={(event) => { change(event.target.value) }} />
+}
+
 /** Inserts an image: choose it, give it alt text, insert. Alt text is required. */
-function InsertImageDialog({ images, onClose }: { images: EditorImages; onClose: () => void }): React.ReactElement {
+function InsertImageDialog({ origins, onClose }: { origins: ImageOrigins; onClose: () => void }): React.ReactElement {
   const [editor] = useLexicalComposerContext()
   const { Dialog, TextInput, ActionButton, Notice } = useEditorParts()
-  const { chosen, upload, pick } = useImageChoice(images)
+  const { chosen, upload, pick, link } = useImageChoice(origins)
   const [altText, setAltText] = useState("")
   const [browsing, setBrowsing] = useState(false)
-  const Picker = images.Picker
+  const { images } = origins
+  const Picker = images?.Picker
   if (browsing && Picker !== undefined) return <Picker onPick={(asset) => { pick(asset); setBrowsing(false) }} onClose={() => { setBrowsing(false) }} />
   const ready = chosen.kind === "asset" && altText.trim() !== ""
   const insert = (): void => {
@@ -107,8 +150,9 @@ function InsertImageDialog({ images, onClose }: { images: EditorImages; onClose:
   }
   return (
     <Dialog label="Insert an image" onClose={onClose}>
-      <ImageSources images={images} onFile={upload} onBrowse={() => { setBrowsing(true) }} />
-      <Notice>{choiceNote(chosen)}</Notice>
+      {images !== undefined && <ImageSources images={images} onFile={upload} onBrowse={() => { setBrowsing(true) }} />}
+      <ImageLink hosts={origins.hosts} onLink={link} />
+      <Notice>{choiceNote(chosen, origins)}</Notice>
       <TextInput id="su-richtext-image-alt" aria-label="Alt text" placeholder="What the image shows" value={altText} onChange={(event) => { setAltText(event.target.value) }} />
       <ActionButton variant="secondary" onClick={onClose}>Cancel</ActionButton>
       <ActionButton variant="primary" disabled={!ready} onClick={insert}>Insert</ActionButton>
@@ -117,11 +161,11 @@ function InsertImageDialog({ images, onClose }: { images: EditorImages; onClose:
 }
 
 /** Listens for the slash menu's Image and shows the insert dialog. */
-export function ImagePlugin({ images }: { images: EditorImages }): React.ReactElement | null {
+export function ImagePlugin({ images, hosts }: ImageOrigins): React.ReactElement | null {
   const [editor] = useLexicalComposerContext()
   const [open, setOpen] = useState(false)
   useEffect(() => editor.registerCommand(OPEN_IMAGE_DIALOG_COMMAND, () => { setOpen(true); return true }, COMMAND_PRIORITY_EDITOR), [editor])
-  return open ? <InsertImageDialog images={images} onClose={() => { setOpen(false) }} /> : null
+  return open ? <InsertImageDialog origins={{ images, hosts }} onClose={() => { setOpen(false) }} /> : null
 }
 
 /** The image selected on its own, with its alt text, or null. */

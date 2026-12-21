@@ -150,3 +150,65 @@ test("an image picked with no size is measured and its size saved", async () => 
     globalThis.Image = RealImage
   }
 })
+
+/** Stands in for the browser's Image, loading every address at 300 by 200. */
+async function withSizedImages(run) {
+  const RealImage = globalThis.Image
+  globalThis.Image = class {
+    set src(_value) {
+      setTimeout(() => { this.naturalWidth = 300; this.naturalHeight = 200; this.onload?.() }, 0)
+    }
+  }
+  try {
+    await run()
+  } finally {
+    globalThis.Image = RealImage
+  }
+}
+
+const UNSPLASH = ["images.unsplash.com"]
+
+test("an editor with an approved site offers Image, and links an https image from it", async () => {
+  await withSizedImages(async () => {
+    const saved = []
+    const { host, unmount } = await mount({ onChange: (json) => saved.push(json), imageHosts: UNSPLASH })
+    await openImageDialog(lexicalOf(host))
+    assert.match(dialog().textContent, /Paste a link to one on images\.unsplash\.com\./)
+    assert.equal(button(dialog(), "Upload an image"), undefined, "no storage, so no upload")
+    await type(document.querySelector("#su-richtext-image-link"), " https://images.unsplash.com/photo-1.jpg ")
+    await type(document.querySelector("#su-richtext-image-alt"), "A mountain")
+    await click(button(dialog(), "Insert"))
+    await settle()
+    const src = "https://images.unsplash.com/photo-1.jpg"
+    assert.deepEqual(savedImages(saved), [{ type: "image", version: 1, src, altText: "A mountain", bucket: "", path: "", width: 300, height: 200 }])
+    await unmount()
+  })
+})
+
+test("a link to a site that is not approved, a // address or plain http is refused", async () => {
+  const { host, unmount } = await mount({ imageHosts: UNSPLASH })
+  await openImageDialog(lexicalOf(host))
+  await type(document.querySelector("#su-richtext-image-alt"), "Nope")
+  for (const url of ["https://evil.test/photo-1.jpg", "//images.unsplash.com/photo-1.jpg", "http://images.unsplash.com/photo-1.jpg"]) {
+    await type(document.querySelector("#su-richtext-image-link"), url)
+    assert.equal(button(dialog(), "Insert").disabled, true, url)
+    assert.match(dialog().textContent, /Link an https image on images\.unsplash\.com\./, url)
+  }
+  await unmount()
+})
+
+test("the dialog says every way in when storage and an approved site are both given", async () => {
+  const { host, unmount } = await mount({ images: { upload: async () => STORED, Picker: pickerOf(STORED) }, imageHosts: UNSPLASH })
+  await openImageDialog(lexicalOf(host))
+  assert.match(dialog().textContent, /Upload an image, choose one already stored or paste a link to one on images\.unsplash\.com\./)
+  await unmount()
+})
+
+test("a stored image whose address points at another site with // is refused", async () => {
+  const { host, unmount } = await mount({ images: { Picker: pickerOf({ ...STORED, src: "//other.test/a.jpg" }) } })
+  await openImageDialog(lexicalOf(host))
+  await click(button(dialog(), "Choose a stored image"))
+  await click(button(document.body, "Pick the stored image"))
+  assert.match(dialog().textContent, /not one a page can load/)
+  await unmount()
+})

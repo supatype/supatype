@@ -71,8 +71,15 @@ describe("RichText renders a Localized<RichText> value in the locale asked for",
 describe("RichText images", () => {
   it("loads each image from the address resolveImage gives", () => {
     const content = [{ type: "image", version: 1, src: "https://x.test/a.png", altText: "A", bucket: "b", path: "a.png" }]
-    const rendered = wrapper(<RichText content={content} resolveImage={({ path }) => `https://x.test/signed/${path ?? ""}`} />)
+    const rendered = wrapper(<RichText content={content} resolveImage={({ path }) => `https://x.test/signed/${path}`} />)
     expect((rendered.children ?? []).map(toHtml).join("")).toBe('<figure><img src="https://x.test/signed/a.png" alt="A" loading="lazy" /></figure>')
+  })
+
+  it("leaves out an image from a site imageHosts does not list", () => {
+    const linked = (src: string) => ({ type: "image", version: 1, src, altText: "A", bucket: "", path: "" })
+    const content = [linked("https://images.unsplash.com/a.jpg"), linked("https://evil.test/a.jpg")]
+    const rendered = wrapper(<RichText content={content} imageHosts={["images.unsplash.com"]} />)
+    expect((rendered.children ?? []).map(toHtml).join("")).toBe('<figure><img src="https://images.unsplash.com/a.jpg" alt="A" loading="lazy" /></figure>')
   })
 })
 

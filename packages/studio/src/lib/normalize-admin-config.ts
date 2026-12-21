@@ -1,4 +1,4 @@
-import { isEmbedProvider, type EmbedProvider } from "@supatype/types/lexical"
+import { imageHostList, isEmbedProvider, type EmbedProvider } from "@supatype/types/lexical"
 import {
   WIDGET_TYPES,
   type AdminConfig,
@@ -317,9 +317,12 @@ function normalizeRichText(raw: unknown): RichTextAdminConfig | undefined {
   const imageBucket = nonEmptyString(raw["imageBucket"])
   const rawEmbeds = raw["embeds"]
   const embeds = Array.isArray(rawEmbeds) ? rawEmbeds.filter(isProvider) : undefined
+  const rawHosts = raw["imageHosts"]
+  const imageHosts = Array.isArray(rawHosts) ? imageHostList(rawHosts) : []
   const settings: RichTextAdminConfig = {
     ...(imageBucket !== undefined && { imageBucket }),
     ...(embeds !== undefined && { embeds }),
+    ...(imageHosts.length > 0 && { imageHosts }),
   }
   return Object.keys(settings).length > 0 ? settings : undefined
 }

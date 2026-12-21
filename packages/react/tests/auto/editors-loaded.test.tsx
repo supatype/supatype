@@ -3,7 +3,7 @@ import React from "react"
 import { beforeAll, describe, expect, it } from "vitest"
 import { $getRoot, $isTextNode, type LexicalEditor } from "lexical"
 import { OPEN_IMAGE_DIALOG_COMMAND } from "@supatype/editor"
-import { RichTextImageBucketContext } from "../../src/auto/inputs/editors/context.js"
+import { RichTextImageBucketContext, RichTextImageHostsContext } from "../../src/auto/inputs/editors/context.js"
 import { editors } from "../../src/auto/editors.js"
 import { CodeInput } from "../../src/auto/inputs/CodeInput.js"
 import { JsonInput } from "../../src/auto/inputs/JsonInput.js"
@@ -137,5 +137,16 @@ describe("an image in an AutoForm rich text field", () => {
     await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
     await settle()
     expect(document.body.querySelector("[role=dialog]")).toBeNull()
+  })
+
+  it("offers an image link, and no upload, when the form names only imageHosts", async () => {
+    const ui = <RichTextImageHostsContext.Provider value={["images.unsplash.com"]}><RichTextInput {...inputProps(CONFIG, SAVED)} /></RichTextImageHostsContext.Provider>
+    const { container } = await showInput(ui, { editors })
+    await editorsLoaded()
+    await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    const dialog = elementOf(document.body, "[role=dialog]", HTMLElement)
+    expect(dialog.querySelector("#su-richtext-image-link")).not.toBeNull()
+    expect(dialog.querySelector("input[type=file]")).toBeNull()
   })
 })

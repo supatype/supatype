@@ -1,4 +1,5 @@
 import type React from "react"
+import { safeImageSrc } from "@supatype/types/lexical"
 
 /**
  * A stored image: the address a page loads it from, and the storage object it is. `bucket` and
@@ -32,18 +33,11 @@ export interface EditorImages {
 
 /**
  * True for an address an image may be loaded from: http, https, or a path on the page's own site.
- * A data URL, `javascript:` and every other scheme are refused, so a document cannot carry an image
- * inside itself or a script in its source.
+ * A data URL, `javascript:`, every other scheme and a `//other.site` address are refused. The rule
+ * is `safeImageSrc` from `@supatype/types/lexical`, the one the renderers use.
  */
 export function isSafeImageSrc(src: string): boolean {
-  const trimmed = src.trim()
-  if (trimmed === "") return false
-  // Browsers ignore control characters and spaces inside a scheme, so "java\tscript:" is javascript.
-  const compact = [...trimmed].filter((char) => char.charCodeAt(0) > 0x20).join("")
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(compact)
-  if (scheme === null) return !compact.startsWith("//")
-  const name = scheme[1]?.toLowerCase()
-  return name === "http" || name === "https"
+  return safeImageSrc(src) !== undefined
 }
 
 /** The image's own width and height, read by loading it, or nothing when it does not load in time. */

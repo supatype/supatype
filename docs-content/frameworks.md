@@ -155,12 +155,13 @@ This is the unsaved form state. To show the last saved draft instead, use `useQu
 
 `RichText` renders a saved rich text field as React elements. Text is rendered as text, never as HTML, and links keep only a safe `href`. It works in Server Components and Client Components. Props are `content`, `className`, and `as` to choose the wrapper: `div` (the default), `article`, `section`, `aside` or `main`. A `null` content renders nothing.
 
-It renders every block the editor writes: headings, lists, quotes, code blocks, tables, dividers, images and embeds. An image loads only from an `http`, `https` or relative address, and lazily. An embed is framed from the provider's own embed address, built from the saved link, and never adds a script. An embed from a site you do not allow is a plain link.
+It renders every block the editor writes: headings, lists, quotes, code blocks, tables, dividers, images and embeds. An image loads only from an `http`, `https` or relative address, and lazily. An address that starts `//` points at another site and is left out. An embed is framed from the provider's own embed address, built from the saved link, and never adds a script. An embed from a site you do not allow is a plain link.
 
 | Prop | What it does |
 | --- | --- |
 | `locale`, `fallbackLocale` | For a `Localized<RichText>` value: the language to render, and the one to use when that language has no document. |
-| `resolveImage` | Gives each image's address from its stored file, `{ src, bucket, path }`. Use it for a private bucket, with a signed URL. Return `undefined` to keep the saved address. |
+| `resolveImage` | Gives a stored image's address from its file, `{ src, bucket, path }`. Use it for a private bucket, with a signed URL. Return `undefined` to keep the saved address. An image linked from another site is not passed to it. |
+| `imageHosts` | The other sites an image may load from, such as `images.unsplash.com`. An image on any other site is left out, your storage's own address included, so list it too or give it through `resolveImage`. Without it, any `http` or `https` site is allowed. |
 | `embedProviders` | The sites an embed may be framed from: `youtube`, `vimeo` and `codesandbox` by default. |
 
 ```tsx title="src/PostBody.tsx"
