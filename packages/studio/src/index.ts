@@ -10,6 +10,8 @@ export type { SizeFigure, SizeReadout, SizeSource } from "./lib/size-source.js"
 export type {
   StudioCoreProps,
   StudioExtension,
+  NoModelsGuideProps,
+  NoModelsSurface,
   RouteExtension,
   SidebarSection,
   StudioMode,

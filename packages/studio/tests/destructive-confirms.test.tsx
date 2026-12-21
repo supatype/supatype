@@ -13,7 +13,7 @@ import { RestCacheBrowser } from "../src/views/RestCacheBrowser.js"
 import { Settings } from "../src/views/Settings.js"
 import { renderBrowser } from "./data-browser-support.js"
 import { asking, press } from "./dialog-support.js"
-import { act, isolateEachTest, mount, settle, testClient, testConfig, type Mounted } from "./support.js"
+import { act, isolateEachTest, mount, settle, testClient, testConfig, testModel, type Mounted } from "./support.js"
 
 /**
  * Every Studio action that destroys something it cannot put back asks first, in Studio's own
@@ -37,7 +37,7 @@ interface Shown extends Mounted {
 isolateEachTest()
 
 /** Renders `ui` at `at` with the providers every view reads, answering requests with `answer`. */
-async function show(ui: React.ReactElement, answer: Answer, at = "/"): Promise<Shown> {
+async function show(ui: React.ReactElement, answer: Answer, at = "/", config = testConfig()): Promise<Shown> {
   const calls: Call[] = []
   vi.stubGlobal("confirm", () => { throw new Error("window.confirm was called") })
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -46,16 +46,16 @@ async function show(ui: React.ReactElement, answer: Answer, at = "/"): Promise<S
     calls.push({ url: decodeURIComponent(url), method })
     return answer(url, method)
   })
-  const view = await mount(<Providers at={at}>{ui}</Providers>)
+  const view = await mount(<Providers at={at} config={config}>{ui}</Providers>)
   await settle()
   return { ...view, calls }
 }
 
-function Providers({ at, children }: { at: string; children: React.ReactElement }): React.ReactElement {
+function Providers({ at, config, children }: { at: string; config: ReturnType<typeof testConfig>; children: React.ReactElement }): React.ReactElement {
   return (
     <MemoryRouter initialEntries={[at]}>
       <PlatformCtx.Provider value={{ platformUrl: undefined, projectRef: undefined }}>
-        <AdminConfigContext.Provider value={testConfig()}>
+        <AdminConfigContext.Provider value={config}>
           <AdminClientContext.Provider value={CLIENT}>
             <LocaleContext.Provider value={{ currentLocale: "en", setLocale: () => undefined, locales: [], defaultLocale: "en" }}>
               <Routes>
@@ -151,7 +151,8 @@ describe("the dashboard's saved views", () => {
   it("asks before it deletes one", async () => {
     const view = (id: string, name: string, isDefault: boolean) => ({ id, name, is_default: isDefault, layout: [], created_by: null, created_at: "2026-10-19T10:00:00Z", updated_at: "2026-10-19T10:00:00Z" })
     const answer: Answer = (url) => (url.includes("/dashboard_views") ? Response.json([view("v1", "Main", true), view("v2", "Ops", false)]) : Response.json([]))
-    const { calls } = await show(<Dashboard />, answer)
+    // The saved-view toolbar is part of the normal dashboard, which a project needs at least one model for.
+    const { calls } = await show(<Dashboard />, answer, "/", testConfig({ models: [testModel()] }))
     await expectAsksThen(calls, { trigger: "Delete", question: "Delete the Main view?", answer: "Delete view", write: { method: "DELETE", target: "/dashboard_views?id=eq.v1" } })
   })
 })

@@ -21,6 +21,7 @@ import { firstModelWithCreatedAt, hasCreatedAt } from "../lib/model-created-at.j
 import { useSizeReadout, type SizeFigure } from "../lib/size-source.js"
 import { RoleGate } from "../components/RoleGate.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
+import { NoModelsState } from "../components/NoModelsPlaceholder.js"
 import { TopicsHealthCard } from "./topics/HealthCard.js"
 
 // ─── Response bodies ──────────────────────────────────────────────────────────
@@ -30,12 +31,25 @@ const isUserListBody = isShape({ users: isArrayOf(isUnknown) })
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 
+/**
+ * The Dashboard route. A project with no models has no counts, users, storage, sign-ups or quick
+ * actions to show, so it gets the host's zero-model guide (or Studio's push fallback) instead of a
+ * grid of empty cards and failing reads. The content is a separate component so its hooks mount
+ * and unmount cleanly when the first push fills the config.
+ */
 export function Dashboard(): React.ReactElement {
+  const config = useAdminConfig()
+  if (config.models.length === 0) return <NoModelsState surface="dashboard" />
+  return <DashboardContent />
+}
+
+function DashboardContent(): React.ReactElement {
   // Rows here are read with the service role, so the elevated-access notice applies
   // to this view. See `useShowsProjectRows`.
   useShowsProjectRows()
 
   const config = useAdminConfig()
+  const canWrite = useContentWriteOffered()
   const client = useAdminClient()
   const tier = config.tier ?? "free"
 
@@ -82,6 +96,9 @@ export function Dashboard(): React.ReactElement {
 
   const safeDraftLayout = normalizeLayout(draftLayout, config.models)
   const visibleBlocks = editMode ? safeDraftLayout : safeDraftLayout.filter((b) => b.visible)
+  // A viewer with no globals has nothing to put in Quick Actions; an empty card is just noise.
+  const hasQuickActions = config.globals.length > 0 || (canWrite && config.models.length > 0)
+  const blocks = visibleBlocks.filter((b) => b.type !== "quick-actions" || hasQuickActions)
   const limit = DASHBOARD_VIEW_LIMITS[tier]
   const limitLabel = limit === -1 ? "Unlimited" : String(limit)
 
@@ -200,7 +217,7 @@ export function Dashboard(): React.ReactElement {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {(editMode ? safeDraftLayout : visibleBlocks).map((block, index) => (
+          {blocks.map((block, index) => (
             <DashboardBlockCard
               key={`${block.id}-${index}`}
               block={block}
@@ -471,6 +488,7 @@ export function QuickActionsBlock(): React.ReactElement {
   // Creating a record is a change; a viewer is offered the globals to read and nothing to create.
   // Every model: stopping at the first four left the rest (a fifth model, Comment) out with no way to tell.
   const creatable = useContentWriteOffered() ? config.models : []
+  if (config.globals.length === 0 && creatable.length === 0) return <></>
 
   return (
     <div className="p-5">

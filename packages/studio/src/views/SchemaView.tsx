@@ -21,8 +21,8 @@ import { isJsonObject } from "../lib/json.js"
 import { Badge, Button, Card, Input, ListButton, Table, Th, Td } from "../components/ui.js"
 import { useProjectProxy, type SchemaTable } from "../hooks/useProjectProxy.js"
 import { useApiQuery } from "../hooks/useApiQuery.js"
-import { EmptyState } from "../components/EmptyState.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
+import { NoModelsState } from "../components/NoModelsPlaceholder.js"
 import { ERD_MINIMAP } from "../lib/erd-minimap.js"
 import { TopicsSchemaCard } from "./topics/SchemaCard.js"
 
@@ -560,10 +560,7 @@ export function SchemaView(): React.ReactElement {
     return (
       <>
         <TopicsSchemaCard />
-        <EmptyState
-          title="No tables found"
-          description="Push your schema to see it here."
-        />
+        <NoModelsState surface="schema" />
       </>
     )
   }

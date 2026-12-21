@@ -25,6 +25,13 @@ export interface RouteExtension {
   element: React.ReactElement
 }
 
+/** Where Studio would otherwise show its built-in "No models defined yet" placeholder. */
+export type NoModelsSurface = "dashboard" | "models" | "rest-api" | "graphql" | "schema"
+
+export interface NoModelsGuideProps {
+  surface: NoModelsSurface
+}
+
 export interface StudioExtension {
   /** Additional routes to register inside the studio layout. */
   routes?: RouteExtension[]
@@ -36,6 +43,12 @@ export interface StudioExtension {
   topBarItems?: React.ComponentType[]
   /** Context providers that wrap the entire studio. Rendered outermost-first. */
   providers?: React.ComponentType<{ children: React.ReactNode }>[]
+  /**
+   * A host's guide for a project with no models yet, shown in place of the Dashboard, the Models
+   * overview, API empty cards and the schema empty state. Cloud uses it to print the exact CLI
+   * commands for its project; without one Studio keeps its built-in "push your schema" text.
+   */
+  noModelsGuide?: React.ComponentType<NoModelsGuideProps>
 }
 
 export interface StudioCoreProps {
