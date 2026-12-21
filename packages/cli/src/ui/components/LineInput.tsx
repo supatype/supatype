@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { Text, useInput, type Key } from "ink"
 
 /** A one-line field's text and where the cursor is in it. */
@@ -64,8 +64,15 @@ export function LineInput({ value, onChange, onSubmit, mask }: LineInputProps): 
     setCursor((at) => Math.min(at, value.length))
   }, [value])
 
+  // Ink binds a new key handler only after a redraw. Keys typed faster than that reached a handler
+  // still holding the last drawn value, so each one overwrote the one before it and 18700 came
+  // out as 1700. Every key now edits this line, which it updates at once, not the drawn one.
+  const line = useRef<LineState>({ value, cursor })
+  if (line.current.value !== value) line.current = { value, cursor: Math.min(line.current.cursor, value.length) }
+
   useInput((input, key) => {
-    const next = editLine({ value, cursor }, input, key)
+    const next = editLine(line.current, input, key)
+    line.current = { value: next.value, cursor: next.cursor }
     setCursor(next.cursor)
     if (next.value !== value) onChange(next.value)
     if (next.submit) onSubmit(next.value)
