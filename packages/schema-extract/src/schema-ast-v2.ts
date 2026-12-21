@@ -357,6 +357,39 @@ export interface ExtractedChannelAst {
   }
 }
 
+/** How hard `pg_topics` works to keep an acknowledged event. */
+export type TopicDurabilityKind = "relaxed" | "durable" | "replicated"
+
+/** The types an event field takes in slice 1, as the engine's `TopicEventType` reads them. */
+export type TopicEventTypeAst =
+  | { kind: "string" | "number" | "boolean" | "uuid" | "timestamp" }
+  | { kind: "literals"; values: string[] }
+  | { kind: "object"; fields: TopicFieldAst[] }
+  | { kind: "array"; items: TopicEventTypeAst }
+
+export interface TopicFieldAst {
+  name: string
+  type: TopicEventTypeAst
+  optional: boolean
+}
+
+/**
+ * One `Topic<>` declaration, as the engine's `TopicAst` reads it. What the declaration leaves out
+ * is left out here, for the engine to default (4 bands, 7 days, durable). An operation with no rule
+ * is denied to every caller but the service role.
+ */
+export interface ExtractedTopicAst {
+  /** As declared (`order-events`); its snake case form names the queue table. */
+  name: string
+  event: TopicFieldAst[]
+  key?: string
+  bands?: number
+  retention?: string
+  durability?: TopicDurabilityKind
+  access: { publish?: Record<string, unknown>; subscribe?: Record<string, unknown> }
+  groups: Record<string, Record<string, unknown>>
+}
+
 /**
  * What a topic no `Channel<>` matches may carry: `open` leaves broadcast and presence as they were,
  * `declared` refuses them. From `realtime.channels` in `supatype.config.ts`.
@@ -381,6 +414,8 @@ export interface ExtractedSchemaAstV2 {
   storageBuckets?: ExtractedStorageBucketAst[]
   /** Declared realtime channels, in declaration order. Absent when the schema declares none. */
   channels?: ExtractedChannelAst[]
+  /** Declared topics, in declaration order. Absent when the schema declares none. */
+  topics?: ExtractedTopicAst[]
   /**
    * Every custom app MCP tool (`McpTool<>`), as the route manifest carries it. Read by the manifest,
    * the handler types and the reports; the engine ignores the key.
@@ -691,6 +726,7 @@ export function emitSchema(
   extras?: {
     storageBuckets?: ExtractedSchemaAstV2["storageBuckets"]
     channels?: ExtractedChannelAst[]
+    topics?: ExtractedTopicAst[]
     mcpTools?: ManifestMcpTool[]
     mcpSqlTools?: EngineMcpToolAst[]
     warnings?: string[]
@@ -704,6 +740,7 @@ export function emitSchema(
     ...(extras?.storageBuckets !== undefined &&
       extras.storageBuckets.length > 0 && { storageBuckets: extras.storageBuckets }),
     ...(extras?.channels !== undefined && extras.channels.length > 0 && { channels: extras.channels }),
+    ...(extras?.topics !== undefined && extras.topics.length > 0 && { topics: extras.topics }),
     ...(extras?.mcpTools !== undefined && extras.mcpTools.length > 0 && { mcpTools: extras.mcpTools }),
     ...(extras?.mcpSqlTools !== undefined && extras.mcpSqlTools.length > 0 && { mcp_tools: extras.mcpSqlTools }),
     ...(extras?.warnings !== undefined && extras.warnings.length > 0 && { warnings: extras.warnings }),

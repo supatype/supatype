@@ -73,6 +73,7 @@ import {
 import { fieldMaskingTierFromProject, type FieldMaskingTier } from "./field-masking-tier.js"
 import { readRecordedTier } from "./recorded-field-masking-tier.js"
 import { projectHasVersionedModels } from "./model-versioning.js"
+import { projectHasTopics } from "./project-topics.js"
 import { POSTGREST_IMAGE } from "./postgrest-release.js"
 import { postgrestHookActorEnv } from "./hook-actor.js"
 import {
@@ -780,6 +781,12 @@ export interface SelfHostComposeOptions {
    */
   drafts?: boolean
   /**
+   * Whether the schema declares any topic, which puts the generated `topics` schema on the exposed
+   * list. Resolved like `drafts`: a caller that has loaded the schema can say; left unset,
+   * `writeSelfHostCompose` reads the project's schema itself.
+   */
+  topics?: boolean
+  /**
    * The host file holding the keyspace password, when the project names one with
    * SUPATYPE_KEYSPACE_PASSWORD_FILE: read, checked and made absolute by `writeSelfHostCompose`.
    * Unset, the db and the server are given SUPATYPE_KEYSPACE_PASSWORD from .env.
@@ -938,6 +945,7 @@ ${mounts.functionsDir}
   const postgrestSchemas = postgrestSchemaEnv(config, {
     ...(options?.fieldMaskingTier !== undefined && { tier: options.fieldMaskingTier }),
     drafts: options?.drafts === true,
+    topics: options?.topics === true,
   })
   const ownerUrl = ownerDatabaseUrl(config)
   // the auth driver wants the `postgres://` spelling; an external URL is used as given.
@@ -1929,6 +1937,7 @@ export function writeSelfHostCompose(
     ...(tier !== undefined && { fieldMaskingTier: tier }),
     ...(keyspacePasswordFile !== undefined && { keyspacePasswordFile }),
     drafts: resolveDrafts(cwd, config, options),
+    topics: options?.topics ?? projectHasTopics(cwd, config),
     ...(serverUser !== undefined && { serverUser }),
     functionsDatabase:
       options?.functionsDatabase ?? namesComposeDatabase(readEnvValue(cwd, "SUPATYPE_FUNCTIONS_DB_URL", "")),

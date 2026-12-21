@@ -184,6 +184,7 @@ describe("refusing a bad Channel", () => {
   it("refuses reserved prefixes", () => {
     expect(refusal(`export type C = Channel<"realtime:x", { access: { join: LoggedIn } }>`)).toContain("reserved")
     expect(refusal(`export type C = Channel<"_supatype_x", { access: { join: LoggedIn } }>`)).toContain("reserved")
+    expect(refusal(`export type C = Channel<"supatype:topic:orders", { access: { join: LoggedIn } }>`)).toContain("reserved")
   })
 
   it("refuses a wildcard that is not the final segment", () => {

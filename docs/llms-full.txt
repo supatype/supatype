@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.25.0 (released 2026-12-21). Engine v0.16.0, server v2.28.0, Postgres 18-20.3.0, Deno 2.9.8.
+Docs version: Supatype 0.25.0 (released 2026-12-21). Engine v0.17.0, server v2.28.0, Postgres 18-20.4.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -7840,7 +7840,7 @@ Source: https://www.supatype.com/postgres/pg-topics.html
 
 Kafka topics, with no broker to run. pg_topics turns a Postgres table into a Kafka topic. Stock Kafka clients produce and consume on a port the extension opens, and SQL can do the same work inside your own transaction.
 
-> **SOURCE ONLY:** Not in the supatype/postgres image yet. Build it from source in the supatype/postgres repository.
+> **IN THE IMAGE:** The supatype/postgres image loads pg_topics and turns it on for the project database. The Kafka port stays closed until a later release.
 
 ### Why pg_topics
 
@@ -7930,6 +7930,62 @@ pg_topics.advertised_host = 'kafka.example.internal'
 ### With Supatype
 
 Every Supatype project runs on this image, with migrations, access rules, an API, a typed client and Studio generated from your TypeScript types. [Run it locally](https://www.supatype.com/docs/#local-dev) in a few commands. The full reference is the extension's [README](https://github.com/supatype/postgres/blob/develop/extensions/pg_topics/README.md).
+
+#### Declare a topic
+
+A topic is a type in your schema, like a model or a channel. `supatype push` creates the queue table, a check that rejects an event that does not match, and the `topics.*` functions that guard it, all in a `topics` schema that the API serves as functions only. The queue tables get no API grants.
+
+`schema/index.ts`:
+
+```ts
+export type OrderEvents = Topic<"order-events", {
+  event: {
+    orderId: UUID
+    status: "placed" | "paid" | "shipped" | "cancelled"
+    total: number
+    note?: string
+  }
+  key: "orderId"            // optional: events with one key stay in publish order
+  bands: 4                  // optional, 1 to 1024, default 4, fixed at creation
+  retention: "30 days"      // optional, default "7 days"
+  durability: "durable"     // optional: relaxed, durable or replicated
+  access: {
+    publish: Any<[Private, Role<"api">]>
+    subscribe: Role<"worker">
+  }
+  groups: {
+    fulfilment: Role<"worker">
+  }
+}>
+```
+
+Rules are `Public`, `Private`, `LoggedIn`, `Role<...>` and `Any`, `All` and `Not` over those. A rule that needs a row, such as `Owner` or `Rows`, is a type error: a topic has no row. `Private` means the service role only, and an operation you leave out is denied to everyone else. A consumer group must be declared to be used from the API.
+
+Event fields can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push.
+
+#### Publish and consume
+
+`worker.ts`:
+
+```ts
+// Typed from the declaration after "supatype generate".
+const { error } = await client.topics.orderEvents.publish({
+  orderId, status: "placed", total: 10,
+})
+
+for await (const batch of client.topics.orderEvents.consume({ group: "fulfilment" })) {
+  for (const event of batch.events) await handle(event)
+  await batch.commit()
+}
+```
+
+A publish runs in its own request, or in your SQL transaction when you call `topics.publish` from a function or hook, and a rolled back transaction leaves no event. An event that breaks the declaration fails the publish and writes nothing.
+
+`consume` takes a lease on the group, reads, and gives you a batch. The group moves forward only when you call `batch.commit()`, so delivery is at least once: a batch you did not commit is delivered again, and a restart resumes after the last commit. It keeps the lease while it runs and gives it up when you `break`, return or throw. When there is nothing to read it waits for a wake-up from the realtime service, and when the socket is down it polls with a wait that doubles from one second to thirty. The wake-up carries no data, so a missed one costs latency and never an event.
+
+> **THE CEILING:** One reader per consumer group at a time: a second reader gets a group busy error. That reader works through the topic in order, one batch at a time, so a group's speed is the speed of one consumer. Splitting a group's bands across several readers, and Kafka clients on the Supatype port, come in later releases. Plan for tens of thousands of events a second at most, not hundreds of thousands.
+
+A caller who fails the topic's subscribe rule, or names a group that is not declared, gets a permission error (`TopicPermissionError`, SQLSTATE 42501) and no events. A busy group raises `TopicGroupBusyError`.
 
 ## pg_guard
 
@@ -8347,9 +8403,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 | Component | Version | What it is |
 | --- | --- | --- |
 | CLI and npm packages | `0.25.0` | The latest release, 2026-12-21. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.16.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Schema engine | `v0.17.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.28.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
-| Postgres | `18-20.3.0` | The database image, with its extensions (`supatype/postgres`) |
+| Postgres | `18-20.4.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
 The pins come from `release/images.json` in the repository, and the page is generated from it, so it is out of date only between a pin changing and the next site sync.
