@@ -12,9 +12,9 @@ import assert from "node:assert/strict"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { editorPackage, lexicalOf, mount, pkgDir, settle } from "./dom.mjs"
-import { buildLexicalDocuments } from "./lexical-documents.mjs"
+import { buildLexicalDocuments, buildLocalizedDocuments } from "./lexical-documents.mjs"
 
-const FIXTURE_PATH = join(pkgDir, "../common/tests/fixtures/lexical-documents.json")
+const FIXTURE_DIR = join(pkgDir, "../common/tests/fixtures")
 
 /** `document` as the mounted editor holds it after loading it, or as built when the editor cannot read it. */
 async function asTheEditorSavesIt(document) {
@@ -26,11 +26,26 @@ async function asTheEditorSavesIt(document) {
   return JSON.parse(JSON.stringify(locked ? document : held))
 }
 
+/** Compare `built` with the committed fixture file, or rewrite the file when regenerating. */
+function assertMatchesFixture(file, built) {
+  const path = join(FIXTURE_DIR, file)
+  if (process.env["WRITE_LEXICAL_FIXTURES"] === "1") writeFileSync(path, `${JSON.stringify(built, null, 2)}\n`)
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), built)
+}
+
 test("the renderer fixtures are what the editor saves", async () => {
   const built = {}
   for (const [name, document] of Object.entries(buildLexicalDocuments(editorPackage.EDITOR_NODES))) {
     built[name] = await asTheEditorSavesIt(document)
   }
-  if (process.env["WRITE_LEXICAL_FIXTURES"] === "1") writeFileSync(FIXTURE_PATH, `${JSON.stringify(built, null, 2)}\n`)
-  assert.deepEqual(JSON.parse(readFileSync(FIXTURE_PATH, "utf8")), built)
+  assertMatchesFixture("lexical-documents.json", built)
+})
+
+test("the localized renderer fixtures are what the editor saves in each locale", async () => {
+  const built = {}
+  for (const [name, locales] of Object.entries(buildLocalizedDocuments(editorPackage.EDITOR_NODES))) {
+    built[name] = {}
+    for (const [locale, document] of Object.entries(locales)) built[name][locale] = await asTheEditorSavesIt(document)
+  }
+  assertMatchesFixture("lexical-localized.json", built)
 })

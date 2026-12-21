@@ -21,6 +21,20 @@ export type RichTextNode = SerializedLexicalNode
 /** Anything a `RichText` column holds: the editor state, its root node, or a list of nodes. */
 export type RichTextContent = SerializedEditorState | RichTextNode | readonly RichTextNode[] | null | undefined
 
+/** A `Localized<RichText>` column: one document per locale, keyed by locale. */
+export type LocalizedRichTextContent = Readonly<Record<string, RichTextContent>>
+
+/** How to render a document. */
+export interface RichTextOptions {
+  /**
+   * The locale to render when the content is a `Localized<RichText>` locale map. Each locale holds a
+   * document of its own, with its own images, tables and embeds.
+   */
+  locale?: string | undefined
+  /** The locale to render instead when `locale` has no document yet: usually the default locale. */
+  fallbackLocale?: string | undefined
+}
+
 export type RichTextTag =
   | "p" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "ul" | "ol" | "li" | "a" | "br"
   | "hr" | "pre" | "code" | "strong" | "em" | "s" | "u" | "sub" | "sup" | "mark" | "span" | "input"
@@ -256,6 +270,27 @@ function walk(node: RichTextNode, context: WalkContext): RichTextChild[] {
   return (RENDERERS.get(node.type) ?? unknownNode)(node, context)
 }
 
+/** A locale map: an object that is neither a document, a node nor a list of nodes. */
+function isLocaleMap(content: unknown): content is Readonly<Record<string, unknown>> {
+  return typeof content === "object" && content !== null && !Array.isArray(content) && !("root" in content) && !("type" in content)
+}
+
+function hasDocument(value: unknown): boolean {
+  return value !== null && value !== undefined && value !== ""
+}
+
+/**
+ * The document to render for `locale`: the locale's own when it has one, otherwise the fallback
+ * locale's. Content that is not a locale map is returned as it is, so one call serves a localized
+ * column and a plain one alike.
+ */
+export function pickLocale(content: unknown, locale: string | undefined, fallbackLocale?: string | undefined): unknown {
+  if (locale === undefined || !isLocaleMap(content)) return content
+  const own = content[locale]
+  if (hasDocument(own)) return own
+  return fallbackLocale === undefined ? null : (content[fallbackLocale] ?? null)
+}
+
 function topLevelNodes(content: unknown): readonly unknown[] {
   if (typeof content !== "object" || content === null) return []
   if (Array.isArray(content)) return content
@@ -267,8 +302,10 @@ function topLevelNodes(content: unknown): readonly unknown[] {
  * Walk a saved document into the element tree every renderer prints.
  *
  * Takes any value, not only a `RichTextContent`: a column holds whatever was written to it, and
- * anything that is not a document prints as nothing.
+ * anything that is not a document prints as nothing. For a `Localized<RichText>` column pass
+ * `options.locale`, and `options.fallbackLocale` for a locale with no document yet.
  */
-export function richTextTree(content: unknown): RichTextChild[] {
-  return topLevelNodes(content).flatMap((node) => (isNode(node) ? walk(node, TOP) : []))
+export function richTextTree(content: unknown, options: RichTextOptions = {}): RichTextChild[] {
+  const picked = pickLocale(content, options.locale, options.fallbackLocale)
+  return topLevelNodes(picked).flatMap((node) => (isNode(node) ? walk(node, TOP) : []))
 }

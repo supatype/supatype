@@ -1,6 +1,7 @@
 import { $createParagraphNode, type LexicalEditor } from "lexical"
 import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text"
 import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list"
+import { INSERT_HORIZONTAL_RULE_COMMAND } from "@lexical/react/LexicalHorizontalRuleNode"
 import { setSelectedBlocks } from "./blocks.js"
 
 /**
@@ -56,6 +57,14 @@ export const QUOTE_COMMAND: EditorCommand = {
   run: (editor) => { setSelectedBlocks(editor, () => $createQuoteNode()) },
 }
 
+export const DIVIDER_COMMAND: EditorCommand = {
+  key: "divider",
+  label: "Divider",
+  glyph: "─",
+  keywords: ["divider", "rule", "line", "separator", "hr"],
+  run: (editor) => { editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined) },
+}
+
 export const HEADING_COMMANDS: readonly EditorCommand[] = [heading(1), heading(2), heading(3)]
 
 /** The commands that change the kind of the current block, in the order menus list them. */
@@ -73,5 +82,5 @@ export function matchesQuery(command: EditorCommand, query: string): boolean {
 
 /** What the slash menu lists, in order. */
 export function slashCommands(): EditorCommand[] {
-  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND]
+  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, DIVIDER_COMMAND]
 }

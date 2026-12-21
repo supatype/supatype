@@ -15,6 +15,8 @@ const EDITOR_THEME: EditorThemeClasses = {
   link: "cursor-pointer text-primary underline",
   paragraph: "my-1",
   quote: "my-1 border-l-2 border-border pl-3 text-muted-foreground",
+  hr: "my-3 border-0 border-t-2 border-border",
+  hrSelected: "outline outline-2 outline-primary",
 }
 
 /** The editor drawn with Studio's own primitives, so it reads as part of Studio. */

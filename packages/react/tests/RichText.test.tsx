@@ -8,7 +8,7 @@ import React from "react"
 import { describe, expect, it } from "vitest"
 import { create, type ReactTestRendererJSON } from "react-test-renderer"
 import { RichText } from "../src/RichText.js"
-import { RENDER_CASES } from "../../common/tests/richtext-cases.js"
+import { LOCALIZED_CASES, RENDER_CASES } from "../../common/tests/richtext-cases.js"
 
 type Rendered = ReactTestRendererJSON | string
 
@@ -50,6 +50,13 @@ function wrapper(element: React.ReactElement): ReactTestRendererJSON {
 describe("RichText renders what Lexical saves", () => {
   it.each(RENDER_CASES)("$name", ({ content, html }) => {
     const rendered = wrapper(<RichText content={content} />)
+    expect((rendered.children ?? []).map(toHtml).join("")).toBe(html)
+  })
+})
+
+describe("RichText renders a Localized<RichText> value in the locale asked for", () => {
+  it.each(LOCALIZED_CASES)("$name", ({ content, locale, fallbackLocale, html }) => {
+    const rendered = wrapper(<RichText content={content} locale={locale} {...(fallbackLocale !== undefined && { fallbackLocale })} />)
     expect((rendered.children ?? []).map(toHtml).join("")).toBe(html)
   })
 })

@@ -10,6 +10,8 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
 import { ListPlugin } from "@lexical/react/LexicalListPlugin"
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin"
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary"
+import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin"
+import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin"
 import type { EditorState, EditorThemeClasses } from "lexical"
 import { EDITOR_NODES } from "./nodes.js"
 import { EDITOR_THEME } from "./theme.js"
@@ -19,6 +21,7 @@ import { InitialStatePlugin } from "./plugins/InitialStatePlugin.js"
 import { ToolbarPlugin, TOOL_GROUPS } from "./plugins/ToolbarPlugin.js"
 import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
 import { slashCommands } from "./commands.js"
+import { MARKDOWN_SHORTCUTS } from "./markdown.js"
 
 export interface RichTextEditorProps {
   /**
@@ -91,7 +94,7 @@ function useUnreadable(documentKey: string): { unreadable: boolean; onUnreadable
  * Supatype schema stores.
  *
  * Peer dependencies: `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`,
- * `@lexical/link`, `@lexical/selection`.
+ * `@lexical/link`, `@lexical/selection`, `@lexical/markdown`.
  */
 export function RichTextEditor({
   value,
@@ -129,6 +132,8 @@ export function RichTextEditor({
           <HistoryPlugin />
           <ListPlugin />
           <LinkPlugin />
+          <HorizontalRulePlugin />
+          {canEdit && <MarkdownShortcutPlugin transformers={[...MARKDOWN_SHORTCUTS]} />}
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         </LexicalComposer>
       </Frame>

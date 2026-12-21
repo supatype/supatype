@@ -3,12 +3,20 @@ import {
   richTextTree,
   type RichTextAttributes,
   type RichTextChild,
+  type LocalizedRichTextContent,
   type RichTextContent,
 } from "@supatype/common/richtext"
 
 export interface RichTextProps {
-  /** A saved Lexical document: the editor state (`{ root }`), its root node, a list of nodes, or null. */
-  content: RichTextContent
+  /**
+   * A saved Lexical document: the editor state (`{ root }`), its root node, a list of nodes, or null.
+   * A `Localized<RichText>` value (one document per locale) needs `locale`.
+   */
+  content: RichTextContent | LocalizedRichTextContent
+  /** The locale to render when `content` is a `Localized<RichText>` value. */
+  locale?: string
+  /** The locale to render instead when `locale` has no document yet: usually the default locale. */
+  fallbackLocale?: string
   /** Optional CSS class applied to the wrapper element. */
   className?: string
   /** Wrapper element tag. Defaults to `"div"`. */
@@ -38,7 +46,8 @@ function toReactNode(child: RichTextChild, index: number): ReactNode {
  * renderer uses, so both print the same thing. Text becomes React text children, never HTML, and
  * links only keep a safe href. Works in both Server Components and Client Components.
  */
-export function RichText({ content, className, as: Tag = "div" }: RichTextProps): ReactElement | null {
+export function RichText({ content, locale, fallbackLocale, className, as: Tag = "div" }: RichTextProps): ReactElement | null {
   if (content === null || content === undefined) return null
-  return <Tag {...(className !== undefined && { className })}>{richTextTree(content).map(toReactNode)}</Tag>
+  const tree = richTextTree(content, { locale, fallbackLocale })
+  return <Tag {...(className !== undefined && { className })}>{tree.map(toReactNode)}</Tag>
 }

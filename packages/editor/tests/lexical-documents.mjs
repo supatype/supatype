@@ -109,23 +109,49 @@ export const BUILDERS = {
 }
 
 /**
+ * `Localized<RichText>` values: one document per locale, each built inside an editor update. Each
+ * node the editor gains is tested here under two locales, so a renderer handed a locale map is held
+ * to rendering the right locale's document and falling back when a locale has none.
+ */
+export const LOCALIZED_BUILDERS = {
+  divider: {
+    en: () => {
+      $getRoot().append(paragraph(text("Above the line")), $createHorizontalRuleNode(), paragraph(text("Below the line")))
+    },
+    de: () => {
+      $getRoot().append(paragraph(text("Über der Linie")), $createHorizontalRuleNode(), paragraph(text("Unter der Linie")))
+    },
+  },
+}
+
+function buildOne(nodes, name, build) {
+  const editor = createEditor({
+    namespace: `fixture-${name}`,
+    nodes: [...new Set([...nodes, HorizontalRuleNode])],
+    onError: (error) => {
+      throw error
+    },
+  })
+  registerList(editor)
+  editor.update(build, { discrete: true })
+  return editor.getEditorState().toJSON()
+}
+
+/**
  * Every fixture, built with `nodes` (the editor's node set) and the list transforms the editor's
  * list plugin runs, so a list carries the text format the editor gives it. A node class a builder
  * needs that is not in `nodes` is added, so a fixture can hold a node the editor does not know yet.
  */
 export function buildLexicalDocuments(nodes) {
-  const out = {}
-  for (const [name, build] of Object.entries(BUILDERS)) {
-    const editor = createEditor({
-      namespace: `fixture-${name}`,
-      nodes: [...new Set([...nodes, HorizontalRuleNode])],
-      onError: (error) => {
-        throw error
-      },
-    })
-    registerList(editor)
-    editor.update(build, { discrete: true })
-    out[name] = editor.getEditorState().toJSON()
-  }
-  return out
+  return Object.fromEntries(Object.entries(BUILDERS).map(([name, build]) => [name, buildOne(nodes, name, build)]))
+}
+
+/** Every localized fixture: a map of locale to document, built like `buildLexicalDocuments`. */
+export function buildLocalizedDocuments(nodes) {
+  return Object.fromEntries(
+    Object.entries(LOCALIZED_BUILDERS).map(([name, locales]) => [
+      name,
+      Object.fromEntries(Object.entries(locales).map(([locale, build]) => [locale, buildOne(nodes, `${name}-${locale}`, build)])),
+    ]),
+  )
 }

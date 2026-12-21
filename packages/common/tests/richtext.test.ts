@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { SerializedLexicalNode } from "@supatype/types/lexical"
-import { renderRichText, safeHref } from "../src/richtext.js"
-import { RENDER_CASES } from "./richtext-cases.js"
+import { pickLocale, renderRichText, safeHref } from "../src/richtext.js"
+import { LOCALIZED_CASES, RENDER_CASES } from "./richtext-cases.js"
 
 function paragraph(children: SerializedLexicalNode[]): SerializedLexicalNode {
   return { type: "paragraph", version: 1, format: "", indent: 0, direction: null, children }
@@ -14,6 +14,34 @@ function text(value: string): SerializedLexicalNode {
 describe("renderRichText renders what Lexical saves", () => {
   it.each(RENDER_CASES)("$name", ({ content, html }) => {
     expect(renderRichText(content)).toBe(html)
+  })
+})
+
+describe("renderRichText renders a Localized<RichText> value in the locale asked for", () => {
+  it.each(LOCALIZED_CASES)("$name", ({ content, locale, fallbackLocale, html }) => {
+    expect(renderRichText(content, { locale, ...(fallbackLocale !== undefined && { fallbackLocale }) })).toBe(html)
+  })
+})
+
+describe("pickLocale", () => {
+  const en = { root: { type: "root", version: 1, children: [] } }
+
+  it("falls back when the locale's document is null, missing or an empty string", () => {
+    expect(pickLocale({ en, de: null }, "de", "en")).toBe(en)
+    expect(pickLocale({ en }, "de", "en")).toBe(en)
+    expect(pickLocale({ en, de: "" }, "de", "en")).toBe(en)
+  })
+
+  it("leaves a document, a node and a list of nodes alone, whatever the locale", () => {
+    expect(pickLocale(en, "de", "en")).toBe(en)
+    expect(pickLocale(en.root, "de")).toBe(en.root)
+    const nodes = [en.root]
+    expect(pickLocale(nodes, "de")).toBe(nodes)
+  })
+
+  it("leaves a locale map alone when no locale is asked for", () => {
+    const map = { en }
+    expect(pickLocale(map, undefined)).toBe(map)
   })
 })
 

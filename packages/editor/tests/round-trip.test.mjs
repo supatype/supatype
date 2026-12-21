@@ -9,14 +9,22 @@ import { editorPackage, lexicalOf, mount, pkgDir, settle } from "./dom.mjs"
 
 const FIXTURE_DIR = join(pkgDir, "../common/tests/fixtures")
 
-/** Every fixture, each a saved document, named by its file and key. */
-const fixtures = ["lexical-documents.json", "lexical-code-block.json"].flatMap((file) => {
-  const documents = JSON.parse(readFileSync(join(FIXTURE_DIR, file), "utf8"))
-  return Object.entries(documents).map(([key, document]) => ({ name: `${file} ${key}`, document }))
-})
+function readFixture(file) {
+  return Object.entries(JSON.parse(readFileSync(join(FIXTURE_DIR, file), "utf8")))
+}
+
+/** Every fixture, each a saved document, named by its file, key and, for a localized one, locale. */
+const fixtures = [
+  ...["lexical-documents.json", "lexical-code-block.json"].flatMap((file) =>
+    readFixture(file).map(([key, document]) => ({ name: `${file} ${key}`, document })),
+  ),
+  ...readFixture("lexical-localized.json").flatMap(([key, locales]) =>
+    Object.entries(locales).map(([locale, document]) => ({ name: `lexical-localized.json ${key} ${locale}`, document })),
+  ),
+]
 
 /** Fixtures holding a node type the editor does not register yet. */
-const NOT_READABLE_YET = new Set(["lexical-documents.json horizontalRule", "lexical-code-block.json codeBlock"])
+const NOT_READABLE_YET = new Set(["lexical-code-block.json codeBlock"])
 
 /** Mount the editor on `document` and report what it holds and whether it said anything changed. */
 async function load(document) {

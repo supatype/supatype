@@ -738,6 +738,9 @@ importers:
       '@lexical/list':
         specifier: ^0.43.0
         version: 0.43.0
+      '@lexical/markdown':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@lexical/react':
         specifier: ^0.43.0
         version: 0.43.0(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(yjs@13.6.30)
@@ -915,6 +918,9 @@ importers:
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/list':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/markdown':
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/react':
@@ -1452,6 +1458,9 @@ importers:
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/list':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/markdown':
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/react':

@@ -10,7 +10,7 @@ storage format is Lexical's own; nothing about it is specific to this package.
 ## Install
 
 ```bash
-npm install @supatype/editor lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection
+npm install @supatype/editor lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection @lexical/markdown
 ```
 
 React 18 or 19 and the Lexical packages are peer dependencies. The Lexical ones are optional so that
@@ -48,8 +48,15 @@ function BodyField(): React.ReactElement {
 ### The slash menu
 
 Type `/` at the start of a line or after a space and a menu of blocks opens: headings 1 to 3,
-bullet list, numbered list and quote. Typing after the `/` filters it, the arrow keys move through
+bullet list, numbered list, quote and divider. Typing after the `/` filters it, the arrow keys move through
 it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
+
+### Markdown shortcuts
+
+Markdown typed at the start of a line turns into the block as you type: `# ` to `###### ` for a
+heading, `> ` for a quote, `- ` or `* ` for a bullet list, `1. ` for a numbered list and `---`
+then a space for a divider. Inline, `**bold**`, `*italic*`, `~~struck~~` and `` `code` `` format
+the words between the marks. The shortcuts are off in a read-only editor.
 
 ### A document the editor cannot show
 

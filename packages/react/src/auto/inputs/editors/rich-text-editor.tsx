@@ -17,6 +17,8 @@ const EDITOR_THEME: EditorThemeClasses = {
   link: "cursor-pointer underline",
   paragraph: "my-1",
   quote: "my-1 border-l-2 pl-3 opacity-80",
+  hr: "my-3 border-0 border-t-2",
+  hrSelected: "outline outline-2 outline-current",
 }
 
 /** The editor's chrome from the auto parts, so an app that swaps a part sees it in the editor too. */

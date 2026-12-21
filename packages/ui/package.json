@@ -36,6 +36,7 @@
   "peerDependencies": {
     "@lexical/link": "^0.43.0",
     "@lexical/list": "^0.43.0",
+    "@lexical/markdown": "^0.43.0",
     "@lexical/react": "^0.43.0",
     "@lexical/rich-text": "^0.43.0",
     "@lexical/selection": "^0.43.0",
@@ -48,6 +49,9 @@
       "optional": true
     },
     "@lexical/list": {
+      "optional": true
+    },
+    "@lexical/markdown": {
       "optional": true
     },
     "@lexical/react": {

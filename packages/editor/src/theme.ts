@@ -18,6 +18,8 @@ export const EDITOR_THEME = {
   link: "su-rt-link",
   paragraph: "su-rt-p",
   quote: "su-rt-quote",
+  hr: "su-rt-hr",
+  hrSelected: "su-rt-hr-selected",
 } satisfies EditorThemeClasses
 
 export type { EditorThemeClasses }

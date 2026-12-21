@@ -161,6 +161,17 @@
   color: var(--su-rt-muted);
 }
 
+.su-rt-hr {
+  margin: 0.75rem 0;
+  border: 0;
+  border-top: calc(var(--su-rt-border-width) * 2) solid var(--su-rt-border);
+}
+
+/* The divider Lexical has selected, by its own theme class. */
+.su-rt-hr-selected {
+  outline: 2px solid var(--su-rt-accent);
+}
+
 .su-rt-link {
   color: var(--su-rt-accent);
   text-decoration: underline;

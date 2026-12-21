@@ -2,7 +2,15 @@ export { platformClient, getPlatformUser, type PlatformUser } from "./auth.js"
 export { config, type AppEnvironment } from "./config.js"
 export { analytics } from "./analytics.js"
 export { contentClient } from "./content.js"
-export { renderRichText, richTextTree, type RichTextContent, type RichTextNode } from "./richtext.js"
+export {
+  pickLocale,
+  renderRichText,
+  richTextTree,
+  type LocalizedRichTextContent,
+  type RichTextContent,
+  type RichTextNode,
+  type RichTextOptions,
+} from "./richtext.js"
 export {
   MODEL_FIELD_WIDGETS,
   readModelDetails,

@@ -151,3 +151,51 @@ export const RENDER_CASES: RenderCase[] = [
       '<p><a href="https://example.com/&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;">attribute breakout</a></p>',
   },
 ]
+
+/** A `Localized<RichText>` value: one saved document per locale. */
+type LocalizedDocument = Record<string, SerializedEditorState>
+
+function loadLocalized(name: string): Record<string, LocalizedDocument> {
+  const raw = JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"))
+  if (!isObject(raw)) throw new Error(`${name} is not a map of localized documents`)
+  return Object.fromEntries(
+    Object.entries(raw).map(([key, locales]) => {
+      if (!isObject(locales)) throw new Error(`${key} is not a map of locales`)
+      return [key, Object.fromEntries(Object.entries(locales).map(([locale, value]) => [locale, asEditorState(value, `${key} ${locale}`)]))]
+    }),
+  )
+}
+
+const localized = loadLocalized("lexical-localized.json")
+
+function localizedDoc(name: string): LocalizedDocument {
+  const found = localized[name]
+  if (found === undefined) throw new Error(`no localized fixture named ${name}`)
+  return found
+}
+
+export interface LocalizedRenderCase {
+  name: string
+  content: LocalizedDocument
+  locale: string
+  fallbackLocale?: string
+  html: string
+}
+
+/**
+ * Each node the editor gains, rendered from a `Localized<RichText>` value: in each of its two
+ * locales, in a third locale that falls back to the default, and in that third locale with no
+ * fallback, which renders nothing rather than another locale's words.
+ */
+export const LOCALIZED_CASES: LocalizedRenderCase[] = [
+  { name: "divider in en", content: localizedDoc("divider"), locale: "en", html: "<p>Above the line</p><hr /><p>Below the line</p>" },
+  { name: "divider in de", content: localizedDoc("divider"), locale: "de", html: "<p>Über der Linie</p><hr /><p>Unter der Linie</p>" },
+  {
+    name: "divider in fr falls back to en",
+    content: localizedDoc("divider"),
+    locale: "fr",
+    fallbackLocale: "en",
+    html: "<p>Above the line</p><hr /><p>Below the line</p>",
+  },
+  { name: "divider in fr with no fallback", content: localizedDoc("divider"), locale: "fr", html: "" },
+]

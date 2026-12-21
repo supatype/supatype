@@ -1,10 +1,11 @@
 // A jsdom window for the tests that mount the built editor, and a way to mount it.
+import { readdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { JSDOM } from "jsdom"
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true })
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "MutationObserver", "getComputedStyle", "KeyboardEvent", "InputEvent", "Event"]) {
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "MutationObserver", "getComputedStyle", "KeyboardEvent", "InputEvent", "Event", "Text", "DocumentFragment"]) {
   Object.defineProperty(globalThis, key, { value: key === "window" ? dom.window : dom.window[key], configurable: true })
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -13,6 +14,23 @@ const { act, createElement } = await import("react")
 const { createRoot } = await import("react-dom/client")
 
 export const pkgDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+
+/**
+ * Every Lexical module the built editor imports, loaded one at a time. Lexical's Node entry points
+ * pick their dev or prod build with a top-level await, and Node 22 can leave a module graph with many
+ * of those unsettled when it loads them all at once from one import, so the editor is loaded after.
+ */
+async function preloadLexical() {
+  const specifiers = new Set()
+  for (const file of readdirSync(join(pkgDir, "dist"), { recursive: true })) {
+    if (!String(file).endsWith(".js")) continue
+    const source = readFileSync(join(pkgDir, "dist", String(file)), "utf8")
+    for (const [, specifier] of source.matchAll(/from "((?:@lexical\/[^"]+)|lexical)"/g)) specifiers.add(specifier)
+  }
+  for (const specifier of [...specifiers].sort()) await import(specifier)
+}
+
+await preloadLexical()
 
 /** The built editor package. */
 export const editorPackage = await import(pathToFileURL(join(pkgDir, "dist/index.js")).href)

@@ -5,16 +5,19 @@
  * prints that tree, escaping every text run and attribute value.
  */
 
-import { richTextTree, type RichTextAttributes, type RichTextChild, type RichTextContent, type RichTextStyle } from "./richtext-tree.js"
+import { richTextTree, type RichTextAttributes, type RichTextChild, type RichTextOptions, type RichTextStyle } from "./richtext-tree.js"
 
 export {
+  pickLocale,
   richTextTree,
   safeHref,
   type RichTextAttributes,
   type RichTextChild,
+  type LocalizedRichTextContent,
   type RichTextContent,
   type RichTextElement,
   type RichTextNode,
+  type RichTextOptions,
   type RichTextStyle,
   type RichTextTag,
 } from "./richtext-tree.js"
@@ -75,8 +78,10 @@ function printChild(child: RichTextChild): string {
 
 /**
  * Print a saved Lexical document (the editor state, its root node, or a list of nodes) as HTML.
- * Null, undefined and anything else that is not a document print as an empty string.
+ * Null, undefined and anything else that is not a document print as an empty string. For a
+ * `Localized<RichText>` column, `options.locale` picks the document and `options.fallbackLocale`
+ * stands in for a locale with none yet.
  */
-export function renderRichText(content: unknown): string {
-  return richTextTree(content).map(printChild).join("")
+export function renderRichText(content: unknown, options: RichTextOptions = {}): string {
+  return richTextTree(content, options).map(printChild).join("")
 }
