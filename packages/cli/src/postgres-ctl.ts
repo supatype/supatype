@@ -295,6 +295,15 @@ export function nativeKeyspaceLibraryPresent(pgBinDir: string | null | undefined
 }
 
 /**
+ * Whether the native install carries pg_topics, which runs a schema's Topics. The Linux and macOS
+ * archives build it; the Windows one cannot (pgrx has no Windows target), and an archive from
+ * before it was bundled has none either.
+ */
+export function nativeTopicsLibraryPresent(pgBinDir: string | null | undefined): boolean {
+  return nativeLibraryPresent(pgBinDir, "pg_topics")
+}
+
+/**
  * What supatype-server is told about GraphQL for a native Postgres install: switched off when the
  * install has no pg_graphql, which no native archive carries (it is a pgrx extension, built only
  * into the supatype/postgres image). The server then answers `/graphql/v1` with 501
@@ -406,6 +415,9 @@ export function pgServerSettingPairs(opts: PgSettingsOptions): [string, string][
   if (libs.includes("pg_keyspace")) pairs.push(...keyspaceSettings(opts))
   if (libs.includes("pg_cron")) pairs.push(...databaseSetting("cron.database_name", opts), ["cron.use_background_workers", "on"])
   if (libs.includes("pg_net")) pairs.push(...databaseSetting("pg_net.database_name", opts), ["pg_net.batch_size", "200"])
+  // pg_topics stays idle until pg_topics.databases names a database, so a schema's Topics need the
+  // project's here, as the image's entrypoint sets POSTGRES_DB. No Kafka listener in dev: port 0.
+  if (libs.includes("pg_topics")) pairs.push(...databaseSetting("pg_topics.databases", opts), ["pg_topics.port", "0"])
   // PostgreSQL 18 starts with output_plugin_libraries limited to its built-in plugins, so
   // realtime's wal2json slot is refused with "library \"wal2json\" may not be used as an output
   // plugin" until it is listed. The Docker image sets this in config/postgresql.conf; native dev
@@ -427,6 +439,7 @@ const PRELOAD_ORDER = [
   "pg_net",
   "plan_filter",
   "safeupdate",
+  "pg_topics",
   "supatype_mask",
 ] as const
 
