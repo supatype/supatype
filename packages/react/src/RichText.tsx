@@ -23,6 +23,11 @@ export interface RichTextProps {
    * storage object, return a signed URL. Return undefined to keep the image's own `src`.
    */
   resolveImage?: RichTextOptions["resolveImage"]
+  /**
+   * The providers an embed may be framed from. Defaults to youtube, vimeo and codesandbox. An embed
+   * from a provider left out prints as a plain link.
+   */
+  embedProviders?: readonly string[]
   /** Optional CSS class applied to the wrapper element. */
   className?: string
   /** Wrapper element tag. Defaults to `"div"`. */
@@ -35,6 +40,8 @@ const REACT_NAMES: Readonly<Record<string, string>> = {
   checked: "defaultChecked",
   colspan: "colSpan",
   rowspan: "rowSpan",
+  allowfullscreen: "allowFullScreen",
+  referrerpolicy: "referrerPolicy",
 }
 
 /** The walker's attributes as React props, in the order the walker set them. */
@@ -56,8 +63,9 @@ function toReactNode(child: RichTextChild, index: number): ReactNode {
  * renderer uses, so both print the same thing. Text becomes React text children, never HTML, and
  * links only keep a safe href. Works in both Server Components and Client Components.
  */
-export function RichText({ content, locale, fallbackLocale, resolveImage, className, as: Tag = "div" }: RichTextProps): ReactElement | null {
+export function RichText(props: RichTextProps): ReactElement | null {
+  const { content, locale, fallbackLocale, resolveImage, embedProviders, className, as: Tag = "div" } = props
   if (content === null || content === undefined) return null
-  const tree = richTextTree(content, { locale, fallbackLocale, resolveImage })
+  const tree = richTextTree(content, { locale, fallbackLocale, resolveImage, embedProviders })
   return <Tag {...(className !== undefined && { className })}>{tree.map(toReactNode)}</Tag>
 }

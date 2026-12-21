@@ -15,7 +15,7 @@ import { $createAutoLinkNode, $createLinkNode } from "@lexical/link"
 import { $createHorizontalRuleNode, HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode"
 import { $createCodeNode } from "@lexical/code-core"
 import { $createTableCellNode, $createTableNode, $createTableRowNode, TableCellHeaderStates } from "@lexical/table"
-import { $createImageNode } from "../dist/index.js"
+import { $createEmbedNode, $createImageNode } from "../dist/index.js"
 
 function text(value, ...formats) {
   const node = $createTextNode(value)
@@ -169,6 +169,14 @@ export const LOCALIZED_BUILDERS = {
     },
     de: () => {
       $getRoot().append(paragraph(text("Öffnungszeiten:")), table([["Tag", "Zeiten"], ["Montag", "9 bis 17"], ["Samstag", "<geschlossen>"]]))
+    },
+  },
+  embed: {
+    en: () => {
+      $getRoot().append(paragraph(text("Watch the tour:")), $createEmbedNode({ url: "https://www.youtube.com/watch?v=M7lc1UVf-VE", provider: "youtube" }))
+    },
+    de: () => {
+      $getRoot().append(paragraph(text("Die Führung ansehen:")), $createEmbedNode({ url: "https://vimeo.com/76979871", provider: "vimeo" }))
     },
   },
 }

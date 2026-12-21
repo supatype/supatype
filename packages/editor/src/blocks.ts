@@ -1,4 +1,15 @@
-import { $getSelection, $isRangeSelection, $isRootNode, type ElementNode, type LexicalEditor } from "lexical"
+import {
+  $createParagraphNode,
+  $getRoot,
+  $getSelection,
+  $insertNodes,
+  $isElementNode,
+  $isRangeSelection,
+  $isRootNode,
+  type ElementNode,
+  type LexicalEditor,
+  type LexicalNode,
+} from "lexical"
 import { $setBlocksType } from "@lexical/selection"
 
 /**
@@ -10,6 +21,17 @@ export function $blockAtCaret(): ElementNode | null {
   if (!$isRangeSelection(selection)) return null
   const anchor = selection.anchor.getNode()
   return $isRootNode(anchor) ? null : anchor.getTopLevelElement()
+}
+
+/**
+ * Puts a block node where the caret is, or at the end when the editor has no selection, and the
+ * caret in the line after it, adding one when the block is last so there is somewhere to keep writing.
+ */
+export function $insertBlockNode(node: LexicalNode): void {
+  if ($getSelection() === null) $getRoot().append(node)
+  else $insertNodes([node])
+  const next = node.getNextSibling() ?? node.insertAfter($createParagraphNode())
+  if ($isElementNode(next)) next.selectStart()
 }
 
 /** Turns the blocks the selection touches into the block `create` makes. */

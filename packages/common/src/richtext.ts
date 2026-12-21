@@ -58,6 +58,10 @@ const ATTRIBUTE_NAMES: Readonly<Record<keyof RichTextAttributes, true>> = {
   width: true,
   height: true,
   loading: true,
+  allow: true,
+  allowfullscreen: true,
+  sandbox: true,
+  referrerpolicy: true,
   style: true,
 }
 

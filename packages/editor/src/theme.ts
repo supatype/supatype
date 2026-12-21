@@ -29,6 +29,8 @@ export const EDITOR_THEME = {
   imageBlock: "su-rt-image-block",
   image: "su-rt-image",
   imageSelected: "su-rt-image-selected",
+  embed: "su-rt-embed",
+  embedSelected: "su-rt-embed-selected",
 } satisfies EditorThemeClasses
 
 export type { EditorThemeClasses }

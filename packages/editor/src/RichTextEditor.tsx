@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useCallback, useMemo, useState } from "react"
-import type { SerializedEditorState } from "@supatype/types/lexical"
+import { EMBED_PROVIDERS, type EmbedProvider, type SerializedEditorState } from "@supatype/types/lexical"
 import { LexicalComposer, type InitialConfigType } from "@lexical/react/LexicalComposer"
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
 import { ContentEditable } from "@lexical/react/LexicalContentEditable"
@@ -25,6 +25,7 @@ import { TableTools } from "./plugins/TableToolsPlugin.js"
 import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
 import { slashCommands, type EditorCommand } from "./commands.js"
 import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
+import { EmbedPlugin } from "./plugins/EmbedPlugin.js"
 import type { EditorImages } from "./images.js"
 import { MARKDOWN_SHORTCUTS } from "./markdown.js"
 
@@ -57,6 +58,17 @@ export interface RichTextEditorProps {
    * offers no Image, and a document's images still show and are kept.
    */
   images?: EditorImages | undefined
+  /**
+   * The sites an embed may come from. Defaults to every one Supatype frames: YouTube, Vimeo and
+   * CodeSandbox. An empty list takes Embed out of the slash menu; saved embeds still show and are kept.
+   */
+  embedProviders?: readonly EmbedProvider[] | undefined
+}
+
+/** What the editor can insert beyond text: images from somewhere, embeds from these providers. */
+interface EditorMedia {
+  images: EditorImages | undefined
+  embedProviders: readonly EmbedProvider[]
 }
 
 /** The editable text and its placeholder, in the surface part. */
@@ -110,11 +122,11 @@ function EditorToolbar(): React.ReactElement {
   )
 }
 
-/** Every plugin behind the editing area. The slash menu, shortcuts and image dialog only while editing. */
-function EditorPlugins({ canEdit, slash, images }: {
+/** Every plugin behind the editing area. The slash menu, shortcuts and insert dialogs only while editing. */
+function EditorPlugins({ canEdit, slash, media: { images, embedProviders } }: {
   canEdit: boolean
   slash: readonly EditorCommand[]
-  images: EditorImages | undefined
+  media: EditorMedia
 }): React.ReactElement {
   return (
     <>
@@ -126,6 +138,7 @@ function EditorPlugins({ canEdit, slash, images }: {
       <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasNestedTables={false} />
       {canEdit && <MarkdownShortcutPlugin transformers={[...MARKDOWN_SHORTCUTS]} />}
       {canEdit && images !== undefined && <ImagePlugin images={images} />}
+      {canEdit && embedProviders.length > 0 && <EmbedPlugin providers={embedProviders} />}
     </>
   )
 }
@@ -151,6 +164,7 @@ export function RichTextEditor({
   parts,
   theme = EDITOR_THEME,
   images,
+  embedProviders = EMBED_PROVIDERS,
 }: RichTextEditorProps): React.ReactElement {
   const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
   const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
@@ -158,7 +172,8 @@ export function RichTextEditor({
     onChange(editorState.toJSON())
   }, [onChange])
   const { unreadable, onUnreadable } = useUnreadable(documentKey)
-  const slash = useMemo(() => slashCommands({ images: images !== undefined }), [images])
+  const media = useMemo<EditorMedia>(() => ({ images, embedProviders }), [images, embedProviders])
+  const slash = useMemo(() => slashCommands({ images: images !== undefined, embeds: embedProviders.length > 0 }), [images, embedProviders])
   const canEdit = editable && !unreadable
   const { Frame, Notice } = merged
 
@@ -171,7 +186,7 @@ export function RichTextEditor({
           <EditablePlugin editable={canEdit} />
           <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
           <EditableText id={contentEditableId} label={label ?? placeholder} className={contentClassName} placeholder={placeholder} />
-          <EditorPlugins canEdit={canEdit} slash={slash} images={images} />
+          <EditorPlugins canEdit={canEdit} slash={slash} media={media} />
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         </LexicalComposer>
       </Frame>

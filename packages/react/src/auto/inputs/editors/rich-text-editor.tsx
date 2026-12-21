@@ -38,6 +38,8 @@ const EDITOR_THEME: EditorThemeClasses = {
   imageBlock: "my-2",
   image: "block h-auto max-w-full rounded",
   imageSelected: "outline outline-2 outline-offset-2 outline-current",
+  embed: "my-2 rounded border px-3 py-2 text-sm opacity-80 [overflow-wrap:anywhere]",
+  embedSelected: "outline outline-2 outline-offset-2 outline-current",
 }
 
 /** The editor's chrome from the auto parts, so an app that swaps a part sees it in the editor too. */

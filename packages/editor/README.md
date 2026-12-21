@@ -45,12 +45,13 @@ function BodyField(): React.ReactElement {
 | `parts` | The pieces the editor's chrome is drawn with (see [Your own parts](#your-own-parts)). |
 | `theme` | The classes Lexical puts on the content (see [Your own theme](#your-own-theme)). |
 | `images` | Where images come from: `upload(file)` and a `Picker` (see [Images](#images)). |
+| `embedProviders` | The sites an embed may come from. Defaults to `["youtube", "vimeo", "codesandbox"]` (see [Embeds](#embeds)). |
 
 ### The slash menu
 
 Type `/` at the start of a line or after a space and a menu of blocks opens: headings 1 to 3,
-bullet list, numbered list, quote, code block, table, image (when the editor is given `images`)
-and divider. Typing after the `/` filters it, the arrow keys move through it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
+bullet list, numbered list, quote, code block, table, image (when the editor is given `images`),
+embed (when at least one provider is allowed) and divider. Typing after the `/` filters it, the arrow keys move through it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
 
 ### Markdown shortcuts
 
@@ -109,6 +110,28 @@ Pass `images` to say where images come from. Studio and AutoForm pass their own;
 `Picker` is a component given `onPick(asset)` and `onClose()`, for choosing an image already
 stored. Without `images` the slash menu has no Image, and a document's images still show and are
 kept. `OPEN_IMAGE_DIALOG_COMMAND` opens the insert dialog from a button of your own.
+
+### Embeds
+
+Embed asks for a link and inserts it once the link is a page on an allowed provider: YouTube,
+Vimeo or CodeSandbox. It is saved as the link and the provider, and nothing else:
+
+```json
+{ "type": "embed", "version": 1, "url": "https://www.youtube.com/watch?v=M7lc1UVf-VE", "provider": "youtube" }
+```
+
+The editor shows an embed as the provider's name and the link. It never frames the page, so
+nothing from another site runs while a record is edited. `<RichText>` from `@supatype/react` and
+`renderRichText` from `@supatype/common` frame it, on an address they build from the link on the
+provider's own embed host, never the saved one. Pass them `embedProviders` to allow fewer; an embed
+from a provider left out prints as a plain link. No third-party script is ever added.
+
+```tsx
+<RichTextEditor value={doc} onChange={save} embedProviders={["youtube", "vimeo"]} />
+```
+
+An empty list takes Embed out of the slash menu. `OPEN_EMBED_DIALOG_COMMAND` opens the insert
+dialog from a button of your own.
 
 ### A document the editor cannot show
 

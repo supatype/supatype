@@ -38,6 +38,8 @@ const EDITOR_THEME: EditorThemeClasses = {
   imageBlock: "my-2",
   image: "block h-auto max-w-full rounded-md",
   imageSelected: "outline outline-2 outline-offset-2 outline-primary",
+  embed: "my-2 rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere] [&>strong]:text-foreground",
+  embedSelected: "outline outline-2 outline-offset-2 outline-primary",
 }
 
 /** The editor drawn with Studio's own primitives, so it reads as part of Studio. */
@@ -93,6 +95,7 @@ function useEditorImages(field: string): EditorImages | undefined {
 export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder }: WidgetProps): React.ReactElement {
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
   const images = useEditorImages(config.name)
+  const embedProviders = useContext(AdminConfigContext)?.richText?.embeds
   return (
     <RichTextEditor
       value={value}
@@ -106,6 +109,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       parts={STUDIO_PARTS}
       theme={EDITOR_THEME}
       {...(images !== undefined && { images })}
+      {...(embedProviders !== undefined && { embedProviders })}
     />
   )
 }

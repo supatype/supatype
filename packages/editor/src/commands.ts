@@ -5,7 +5,7 @@ import { INSERT_HORIZONTAL_RULE_COMMAND } from "@lexical/react/LexicalHorizontal
 import { $createCodeNode } from "@lexical/code-core"
 import { $isTableNode, INSERT_TABLE_COMMAND } from "@lexical/table"
 import { $blockAtCaret, setSelectedBlocks } from "./blocks.js"
-import { OPEN_IMAGE_DIALOG_COMMAND } from "./image-command.js"
+import { OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
 
 /**
  * Something the slash menu and a block's "turn into" list can do: insert a block or turn the
@@ -96,6 +96,14 @@ export const IMAGE_COMMAND: EditorCommand = {
   run: (editor) => { editor.dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) },
 }
 
+export const EMBED_COMMAND: EditorCommand = {
+  key: "embed",
+  label: "Embed",
+  glyph: "▶",
+  keywords: ["embed", "video", "youtube", "vimeo", "codesandbox", "sandbox"],
+  run: (editor) => { editor.dispatchCommand(OPEN_EMBED_DIALOG_COMMAND, undefined) },
+}
+
 export const DIVIDER_COMMAND: EditorCommand = {
   key: "divider",
   label: "Divider",
@@ -119,10 +127,13 @@ export function matchesQuery(command: EditorCommand, query: string): boolean {
   return words.some((word) => word.startsWith(q)) || command.label.toLowerCase().includes(q)
 }
 
-/** What the slash menu lists, in order. Image only when the editor was given somewhere to get images. */
-export function slashCommands({ images }: { images: boolean }): EditorCommand[] {
+/**
+ * What the slash menu lists, in order. Image only when the editor was given somewhere to get images,
+ * and Embed only when at least one provider is allowed.
+ */
+export function slashCommands({ images, embeds }: { images: boolean; embeds: boolean }): EditorCommand[] {
   return [
     ...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, CODE_BLOCK_COMMAND, TABLE_COMMAND,
-    ...(images ? [IMAGE_COMMAND] : []), DIVIDER_COMMAND,
+    ...(images ? [IMAGE_COMMAND] : []), ...(embeds ? [EMBED_COMMAND] : []), DIVIDER_COMMAND,
   ]
 }

@@ -67,6 +67,34 @@ describe("renderRichText images", () => {
   })
 })
 
+describe("renderRichText embeds", () => {
+  const embed = (url: unknown, provider: unknown): SerializedLexicalNode => ({ type: "embed", version: 1, url, provider })
+  const link = (url: string): string => `<p><a href="${url}" rel="noopener noreferrer">${url}</a></p>`
+
+  it("frames the provider's own embed page, built from the link rather than printed as saved", () => {
+    const html = renderRichText([embed("https://codesandbox.io/p/sandbox/abc-123?file=/x", "codesandbox")])
+    expect(html).toContain('<iframe src="https://codesandbox.io/embed/abc-123" title="CodeSandbox embed"')
+    expect(html).toContain('sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"')
+    expect(html).not.toContain("<script")
+  })
+
+  it("prints a plain link when the provider is left out of embedProviders", () => {
+    const url = "https://www.youtube.com/watch?v=M7lc1UVf-VE"
+    expect(renderRichText([embed(url, "youtube")], { embedProviders: ["vimeo"] })).toBe(link(url))
+  })
+
+  it("prints a plain link for a provider it does not know, or a link not on the provider's site", () => {
+    expect(renderRichText([embed("https://example.com/talk", "slideshare")])).toBe(link("https://example.com/talk"))
+    expect(renderRichText([embed("https://evil.example/watch?v=M7lc1UVf-VE", "youtube")])).toBe(link("https://evil.example/watch?v=M7lc1UVf-VE"))
+  })
+
+  it("prints nothing for a link that is not a web page", () => {
+    for (const url of ["javascript:alert(1)", "/watch?v=M7lc1UVf-VE", "", 42]) {
+      expect(renderRichText([embed(url, "youtube")])).toBe("")
+    }
+  })
+})
+
 describe("pickLocale", () => {
   const en = { root: { type: "root", version: 1, children: [] } }
 

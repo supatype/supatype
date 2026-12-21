@@ -44,6 +44,13 @@ describe("the rich text image bucket", () => {
     const blank = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { imageBucket: "  " } } })
     expect(blank).not.toHaveProperty("richText")
   })
+
+  it("carries the allowed embed providers, keeping an empty list, which allows none", () => {
+    const only = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { embeds: ["vimeo", "vimeo"] } } })
+    expect(only["richText"]).toEqual({ embeds: ["vimeo"] })
+    const none = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { embeds: [] } } })
+    expect(none["richText"]).toEqual({ embeds: [] })
+  })
 })
 
 describe("where the project says its models render", () => {

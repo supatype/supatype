@@ -1,9 +1,7 @@
-import React, { useEffect } from "react"
+import React from "react"
 import {
   $applyNodeReplacement,
   $getNodeByKey,
-  CLICK_COMMAND,
-  COMMAND_PRIORITY_LOW,
   DecoratorNode,
   type EditorConfig,
   type LexicalNode,
@@ -11,9 +9,8 @@ import {
   type SerializedLexicalNode,
   type Spread,
 } from "lexical"
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
-import { useLexicalNodeSelection } from "@lexical/react/useLexicalNodeSelection"
 import { isSafeImageSrc, type EditorImageAsset } from "../images.js"
+import { joinClasses, themeClass, useClickToSelect } from "./block-view.js"
 
 /**
  * A saved image: the asset reference (`bucket`, `path`), its public URL (`src`), the words that
@@ -47,12 +44,6 @@ function readSize(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined
 }
 
-/** A class the theme names under `key`, or nothing. */
-function themeClass(config: EditorConfig, key: "image" | "imageSelected" | "imageBlock"): string | undefined {
-  const value: unknown = config.theme[key]
-  return typeof value === "string" && value !== "" ? value : undefined
-}
-
 /** The image as the editor shows it: the picture, outlined while selected; clicking selects it. */
 function ImageView({ nodeKey, image, className, selectedClassName }: {
   nodeKey: NodeKey
@@ -60,17 +51,9 @@ function ImageView({ nodeKey, image, className, selectedClassName }: {
   className: string | undefined
   selectedClassName: string | undefined
 }): React.ReactElement {
-  const [editor] = useLexicalComposerContext()
-  const [selected, setSelected, clearSelection] = useLexicalNodeSelection(nodeKey)
+  const selected = useClickToSelect(nodeKey)
   const { src, altText, width, height } = image
-  useEffect(() => editor.registerCommand(CLICK_COMMAND, (event) => {
-    const element = editor.getElementByKey(nodeKey)
-    if (element === null || !(event.target instanceof Node) || !element.contains(event.target)) return false
-    if (!event.shiftKey) clearSelection()
-    setSelected(true)
-    return true
-  }, COMMAND_PRIORITY_LOW), [clearSelection, editor, nodeKey, setSelected])
-  const classes = [className, selected ? selectedClassName : undefined].filter((c) => c !== undefined && c !== "").join(" ")
+  const classes = joinClasses(className, selected ? selectedClassName : undefined)
   if (!isSafeImageSrc(src)) return <span className={classes} role="img" aria-label={altText}>Image not shown: its address is not allowed.</span>
   return (
     <img

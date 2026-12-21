@@ -8,7 +8,9 @@ export { EDITOR_NODES, EDITOR_NODE_TYPES } from "./nodes.js"
 export { EDITOR_THEME, type EditorThemeClasses } from "./theme.js"
 export { isSafeImageSrc, type EditorImageAsset, type EditorImages, type ImagePickerProps } from "./images.js"
 export { $createImageNode, $isImageNode, ImageNode, type ImagePayload, type SerializedImageNode } from "./nodes/ImageNode.js"
-export { OPEN_IMAGE_DIALOG_COMMAND } from "./image-command.js"
+export { $createEmbedNode, $isEmbedNode, EmbedNode, type EmbedPayload } from "./nodes/EmbedNode.js"
+export { OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
+export { EMBED_PROVIDERS, type EmbedProvider, type SerializedEmbedNode } from "@supatype/types/lexical"
 export {
   defaultEditorParts,
   type ActionButtonProps,

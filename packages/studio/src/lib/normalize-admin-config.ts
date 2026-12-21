@@ -1,3 +1,4 @@
+import { isEmbedProvider, type EmbedProvider } from "@supatype/types/lexical"
 import {
   WIDGET_TYPES,
   type AdminConfig,
@@ -309,10 +310,18 @@ function normalizeLivePreview(raw: unknown): Record<string, LivePreviewConfig> |
   return out
 }
 
+const isProvider = (value: unknown): value is EmbedProvider => typeof value === "string" && isEmbedProvider(value)
+
 function normalizeRichText(raw: unknown): RichTextAdminConfig | undefined {
   if (!isJsonObject(raw)) return undefined
   const imageBucket = nonEmptyString(raw["imageBucket"])
-  return imageBucket === undefined ? undefined : { imageBucket }
+  const rawEmbeds = raw["embeds"]
+  const embeds = Array.isArray(rawEmbeds) ? rawEmbeds.filter(isProvider) : undefined
+  const settings: RichTextAdminConfig = {
+    ...(imageBucket !== undefined && { imageBucket }),
+    ...(embeds !== undefined && { embeds }),
+  }
+  return Object.keys(settings).length > 0 ? settings : undefined
 }
 
 function normalizeAdminRoles(raw: unknown): string[] | undefined {

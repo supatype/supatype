@@ -83,6 +83,13 @@ describe("what crosses the CLI to Studio boundary", () => {
     expect(normalizeAdminConfig(base).richText).toBeUndefined()
   })
 
+  it("carries the allowed embed providers through, keeping an empty list and dropping unknown names", () => {
+    const embeds = (raw: unknown): unknown => normalizeAdminConfig({ ...base, richText: { embeds: raw } }).richText
+    expect(embeds(["vimeo", "myspace", 7])).toEqual({ embeds: ["vimeo"] })
+    expect(embeds([])).toEqual({ embeds: [] })
+    expect(embeds("youtube")).toBeUndefined()
+  })
+
   it("carries the project name and the site URL through to the General settings", () => {
     const out = normalizeAdminConfig({ ...base, projectName: "acme", siteUrl: "https://acme.example.com" })
     expect(out.projectName).toBe("acme")

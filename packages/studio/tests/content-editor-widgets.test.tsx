@@ -3,7 +3,7 @@ import React from "react"
 import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi, type Mock } from "vitest"
 import { $getRoot, $isTextNode, type LexicalEditor } from "lexical"
-import { OPEN_IMAGE_DIALOG_COMMAND } from "@supatype/editor"
+import { OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "@supatype/editor"
 import type { FieldConfig } from "../src/config.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
@@ -354,6 +354,24 @@ describe("an image in rich text", () => {
     await settle()
     await click(button(elementOf(document.body, "[role=dialog]", HTMLElement), "Choose a stored image"))
     expect(document.body.querySelector("[role=dialog]")?.getAttribute("aria-label")).toBe("Pick an image from images")
+  })
+})
+
+describe("an embed in rich text", () => {
+  async function embedNotice(config = CONFIG): Promise<string> {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container } = await show(<RichTextWidget {...p} />, config)
+    await act(() => { editorOf(container).dispatchCommand(OPEN_EMBED_DIALOG_COMMAND, undefined) })
+    await settle()
+    return elementOf(document.body, "[role=dialog]", HTMLElement).textContent ?? ""
+  }
+
+  it("takes a link from any provider Supatype frames when the project names none", async () => {
+    expect(await embedNotice()).toContain("Paste a link to a page on YouTube, Vimeo or CodeSandbox.")
+  })
+
+  it("takes a link only from the providers admin.richText.embeds allows", async () => {
+    expect(await embedNotice({ ...CONFIG, richText: { embeds: ["vimeo"] } })).toContain("Paste a link to a page on Vimeo.")
   })
 })
 

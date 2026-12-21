@@ -1,17 +1,14 @@
 import React, { useEffect, useRef, useState } from "react"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import {
-  $createParagraphNode,
-  $getRoot,
   $getSelection,
-  $insertNodes,
-  $isElementNode,
   $isNodeSelection,
   COMMAND_PRIORITY_EDITOR,
   type LexicalEditor,
   type NodeKey,
 } from "lexical"
-import { OPEN_IMAGE_DIALOG_COMMAND } from "../image-command.js"
+import { $insertBlockNode } from "../blocks.js"
+import { OPEN_IMAGE_DIALOG_COMMAND } from "../dialog-commands.js"
 import { useEditorParts } from "../parts.js"
 import { isSafeImageSrc, measureImage, type EditorImageAsset, type EditorImages } from "../images.js"
 import { $createImageNode, $imageNodeByKey, $isImageNode, type ImagePayload } from "../nodes/ImageNode.js"
@@ -19,19 +16,12 @@ import { useSelectionValue } from "./caret.js"
 import { keepSelection } from "./ToolbarPlugin.js"
 import { TextFieldDialog } from "./TextFieldDialog.js"
 
-/**
- * Puts the image where the caret is, or at the end when the editor has no selection, and the caret
- * in the line after it, adding one when the image is last so there is somewhere to keep writing.
- * Returns the new node's key.
- */
+/** Inserts the image as a block, at once, and returns the new node's key. */
 function insertImage(editor: LexicalEditor, payload: ImagePayload): NodeKey {
   let key = ""
   editor.update(() => {
     const node = $createImageNode(payload)
-    if ($getSelection() === null) $getRoot().append(node)
-    else $insertNodes([node])
-    const next = node.getNextSibling() ?? node.insertAfter($createParagraphNode())
-    if ($isElementNode(next)) next.selectStart()
+    $insertBlockNode(node)
     key = node.getKey()
   }, { discrete: true })
   return key

@@ -210,6 +210,12 @@ const IMAGE_HTML = (paragraph: string, path: string, alt: string): string =>
   `<p>${paragraph}</p><figure><img src="https://project.example.com/storage/v1/object/public/images/${path}" ` +
   `alt="${alt}" width="1200" height="800" loading="lazy" /></figure>`
 
+const FRAME_STYLE = "aspect-ratio:16 / 9;width:100%;border:0"
+
+const EMBED_HTML = (paragraph: string, provider: string, src: string, allow: string): string =>
+  `<p>${paragraph}</p><div class="su-embed su-embed-${provider.toLowerCase()}"><iframe src="${src}" title="${provider} embed" ` +
+  `loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="${allow}" allowfullscreen style="${FRAME_STYLE}"></iframe></div>`
+
 /** Each node the editor gains, rendered from a `Localized<RichText>` value. */
 export const LOCALIZED_CASES: LocalizedRenderCase[] = [
   ...localizedCases("divider", {
@@ -224,5 +230,10 @@ export const LOCALIZED_CASES: LocalizedRenderCase[] = [
   ...localizedCases("table", {
     en: TABLE_HTML("Opening hours:", ["Day", "Hours"], [["Monday", "9 to 5"], ["Saturday", "&lt;closed&gt;"]]),
     de: TABLE_HTML("Öffnungszeiten:", ["Tag", "Zeiten"], [["Montag", "9 bis 17"], ["Samstag", "&lt;geschlossen&gt;"]]),
+  }),
+  ...localizedCases("embed", {
+    en: EMBED_HTML("Watch the tour:", "YouTube", "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE",
+      "accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"),
+    de: EMBED_HTML("Die Führung ansehen:", "Vimeo", "https://player.vimeo.com/video/76979871", "fullscreen; picture-in-picture"),
   }),
 ]

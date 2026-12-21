@@ -75,3 +75,13 @@ export interface SerializedCodeNode extends SerializedElementNode {
   type: "code"
   language?: string | null
 }
+
+export {
+  EMBED_PROVIDER_NAMES,
+  EMBED_PROVIDERS,
+  embedFrameUrl,
+  embedProviderOf,
+  isEmbedProvider,
+  type EmbedProvider,
+  type SerializedEmbedNode,
+} from "./embeds.js"

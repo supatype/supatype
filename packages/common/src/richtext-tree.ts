@@ -8,12 +8,17 @@
  * this walker does not know still shows its words rather than vanishing.
  */
 
-import type {
-  ElementFormat,
-  SerializedEditorState,
-  SerializedHeadingNode,
-  SerializedLexicalNode,
-  SerializedListNode,
+import {
+  EMBED_PROVIDER_NAMES,
+  EMBED_PROVIDERS,
+  embedFrameUrl,
+  isEmbedProvider,
+  type ElementFormat,
+  type EmbedProvider,
+  type SerializedEditorState,
+  type SerializedHeadingNode,
+  type SerializedLexicalNode,
+  type SerializedListNode,
 } from "@supatype/types/lexical"
 
 export type RichTextNode = SerializedLexicalNode
@@ -40,6 +45,11 @@ export interface RichTextOptions {
    * left out.
    */
   resolveImage?: ((image: RichTextImage) => string | undefined) | undefined
+  /**
+   * The providers an embed may be framed from: `youtube`, `vimeo`, `codesandbox`. Defaults to all
+   * three. An embed from any other provider, or one this list leaves out, prints as a plain link.
+   */
+  embedProviders?: readonly string[] | undefined
 }
 
 /** An image node's address and the storage object it is. */
@@ -52,13 +62,17 @@ export interface RichTextImage {
 export type RichTextTag =
   | "p" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "ul" | "ol" | "li" | "a" | "br"
   | "hr" | "pre" | "code" | "strong" | "em" | "s" | "u" | "sub" | "sup" | "mark" | "span" | "input"
-  | "table" | "thead" | "tbody" | "tr" | "th" | "td" | "figure" | "img"
+  | "table" | "thead" | "tbody" | "tr" | "th" | "td" | "figure" | "img" | "div" | "iframe"
 
 export interface RichTextStyle {
   textAlign?: string
   paddingInlineStart?: string
   textTransform?: string
   listStyleType?: string
+  aspectRatio?: string
+  width?: string
+  height?: string
+  border?: string
 }
 
 export interface RichTextAttributes {
@@ -80,6 +94,10 @@ export interface RichTextAttributes {
   width?: number
   height?: number
   loading?: "lazy"
+  allow?: string
+  allowfullscreen?: boolean
+  sandbox?: string
+  referrerpolicy?: string
   style?: RichTextStyle
 }
 
@@ -117,7 +135,7 @@ const HEADING_TAGS: ReadonlySet<string> = new Set<HeadingTag>(["h1", "h2", "h3",
 const ALIGNMENTS: ReadonlySet<string> = new Set<ElementFormat>(["left", "start", "center", "right", "end", "justify"])
 const LIST_TYPES: ReadonlySet<string> = new Set<ListType>(["bullet", "number", "check"])
 const SAFE_PROTOCOLS: ReadonlySet<string> = new Set(["http", "https", "mailto", "tel", "sms"])
-const IMAGE_PROTOCOLS: ReadonlySet<string> = new Set(["http", "https"])
+const WEB_PROTOCOLS: ReadonlySet<string> = new Set(["http", "https"])
 const LINK_TARGETS: ReadonlySet<string> = new Set(["_blank", "_self", "_parent", "_top"])
 
 function isNode(value: unknown): value is RichTextNode {
@@ -243,7 +261,7 @@ function urlWithSchemeIn(url: string | undefined, allowed: ReadonlySet<string>):
  * never carries an image inside itself, and so is every other scheme.
  */
 export function safeImageSrc(url: string | undefined): string | undefined {
-  return urlWithSchemeIn(url, IMAGE_PROTOCOLS)
+  return urlWithSchemeIn(url, WEB_PROTOCOLS)
 }
 
 function relFor(rel: string | undefined, target: string | undefined): string | undefined {
@@ -348,6 +366,51 @@ function image(node: RichTextNode, context: WalkContext): RichTextChild[] {
   return [element("figure", {}, [element("img", attributes)])]
 }
 
+/** How each provider's frame is drawn: its size, and what it may do. */
+const FRAME_ATTRIBUTES: Readonly<Record<EmbedProvider, RichTextAttributes>> = {
+  youtube: {
+    allow: "accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture",
+    allowfullscreen: true,
+    style: { aspectRatio: "16 / 9", width: "100%", border: "0" },
+  },
+  vimeo: {
+    allow: "fullscreen; picture-in-picture",
+    allowfullscreen: true,
+    style: { aspectRatio: "16 / 9", width: "100%", border: "0" },
+  },
+  codesandbox: {
+    sandbox: "allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts",
+    style: { width: "100%", height: "500px", border: "0" },
+  },
+}
+
+/** An embed's address as a plain link, or nothing when the address is not a web page. */
+function embedLink(url: string | undefined): RichTextChild[] {
+  const href = urlWithSchemeIn(url, WEB_PROTOCOLS)
+  if (href === undefined || !/^https?:/i.test(href)) return []
+  return [element("p", {}, [element("a", { href, rel: "noopener noreferrer" }, [href])])]
+}
+
+/**
+ * An embed: a frame on the provider's own embed host when the provider is allowed and the address is
+ * one of its pages, and a plain link otherwise. The frame's address is built, never the saved one.
+ */
+function embed(node: RichTextNode, context: WalkContext): RichTextChild[] {
+  const url = stringField(node, "url")
+  const provider = stringField(node, "provider") ?? ""
+  const allowed = context.options.embedProviders ?? EMBED_PROVIDERS
+  const src = url !== undefined && allowed.includes(provider) ? embedFrameUrl(url, provider) : undefined
+  if (src === undefined || !isEmbedProvider(provider)) return embedLink(url)
+  const frame = element("iframe", {
+    src,
+    title: `${EMBED_PROVIDER_NAMES[provider]} embed`,
+    loading: "lazy",
+    referrerpolicy: "strict-origin-when-cross-origin",
+    ...FRAME_ATTRIBUTES[provider],
+  })
+  return [element("div", { class: `su-embed su-embed-${provider}` }, [frame])]
+}
+
 function unknownNode(node: RichTextNode, context: WalkContext): RichTextChild[] {
   if (typeof node["text"] === "string") return textRun(node, context)
   return walkChildren(node, context)
@@ -370,6 +433,7 @@ const RENDERERS: ReadonlyMap<string, NodeRenderer> = new Map<string, NodeRendere
   ["horizontalrule", () => [element("hr")]],
   ["table", table],
   ["image", image],
+  ["embed", embed],
 ])
 
 function walk(node: RichTextNode, context: WalkContext): RichTextChild[] {

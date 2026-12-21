@@ -34,9 +34,16 @@ export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Reco
   }
 }
 
-/** `admin.richText` with its empty settings left out, or nothing when it says nothing. */
+/**
+ * `admin.richText` with an empty bucket name left out, or nothing when it says nothing. An empty
+ * `embeds` list is kept: it says no provider is allowed, which is not the same as saying nothing.
+ */
 function richTextSettings(cfg: SupatypeProjectConfig): Record<string, unknown> | undefined {
   const imageBucket = cfg.admin?.richText?.imageBucket?.trim()
-  const settings = { ...(imageBucket !== undefined && imageBucket !== "" && { imageBucket }) }
+  const embeds = cfg.admin?.richText?.embeds
+  const settings = {
+    ...(imageBucket !== undefined && imageBucket !== "" && { imageBucket }),
+    ...(embeds !== undefined && { embeds: [...new Set(embeds)] }),
+  }
   return Object.keys(settings).length > 0 ? settings : undefined
 }

@@ -2,6 +2,7 @@
  * The shape of `supatype.config.ts`. Lives here so the CLI and the Cloud compile image read one
  * definition of what a project config may hold.
  */
+import type { EmbedProvider } from "@supatype/types/lexical"
 import type { RealtimeChannelMode } from "./schema-ast-v2.js"
 import type { StudioRole } from "./studio-roles.js"
 import type { PublicEnvDeclaration, AuthGroupSettings } from "@supatype/types"
@@ -569,12 +570,17 @@ export interface SupatypeProjectConfig {
      * names none. Give a public bucket, or pass `resolveImage` to `<RichText>` on the page to
      * sign each image's address.
      *
+     * `embeds` lists the sites an embed may come from: `youtube`, `vimeo`, `codesandbox`. It
+     * defaults to all three. An empty list takes Embed out of the editor. Pass the same list as
+     * `embedProviders` to `<RichText>` on the page, which prints any other embed as a plain link.
+     *
      * ```ts
-     * admin: { richText: { imageBucket: "media" } }
+     * admin: { richText: { imageBucket: "media", embeds: ["youtube"] } }
      * ```
      */
     richText?: {
       imageBucket?: string
+      embeds?: EmbedProvider[]
     }
   }
   /**
