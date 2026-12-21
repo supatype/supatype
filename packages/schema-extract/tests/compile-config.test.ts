@@ -248,25 +248,38 @@ describe("compile with config: a config-only request", () => {
   })
 })
 
-const survivors = (marker: string): string[] =>
+/** The live processes whose command line carries `marker`. A zombie (Z) or dead (X) one can no longer run. */
+const living = (marker: string): string[] =>
   readdirSync("/proc")
     .filter((name) => /^\d+$/.test(name))
     .filter((name) => {
       try {
-        return readFileSync(`/proc/${name}/cmdline`, "utf8").includes(marker)
+        if (!readFileSync(`/proc/${name}/cmdline`, "utf8").includes(marker)) return false
+        return !/^\d+ \(.*\) [ZX]/s.test(readFileSync(`/proc/${name}/stat`, "utf8"))
       } catch {
         return false
       }
     })
 
+/**
+ * {@link living}, once a SIGKILL already sent has had up to 2 seconds to land. Read at once, a killed
+ * process can still show as running (R) for a moment, which failed the v0.25.0 release run. One that
+ * was never killed is still alive after the wait, so the check still catches a process left running.
+ */
+async function survivors(marker: string): Promise<string[]> {
+  const deadline = Date.now() + 2_000
+  while (living(marker).length > 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+  return living(marker)
+}
+
 describe.skipIf(process.platform !== "linux")("compile with config: nothing the config starts outlives the answer (Linux only: needs /proc and process groups)", () => {
-  it("kills a grandchild the config starts with process.getBuiltinModule", () => {
+  it("kills a grandchild the config starts with process.getBuiltinModule", async () => {
     const marker = `supatype-grandchild-${Date.now()}`
     const content = `const cp = process.getBuiltinModule("child_process")
 cp.spawn("sh", ["-c", "while :; do sleep 1; done", ${JSON.stringify(marker)}], { stdio: "ignore" }).unref()
 export default { project: { name: "demo" }, database: {}, server: {}, app: {} }\n`
     const answer = compile([{ path: CONFIG, content }])
     expect(config(answer)["project"]).toEqual({ name: "demo" })
-    expect(survivors(marker)).toEqual([])
+    expect(await survivors(marker)).toEqual([])
   })
 })
