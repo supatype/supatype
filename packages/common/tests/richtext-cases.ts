@@ -183,19 +183,28 @@ export interface LocalizedRenderCase {
 }
 
 /**
- * Each node the editor gains, rendered from a `Localized<RichText>` value: in each of its two
- * locales, in a third locale that falls back to the default, and in that third locale with no
- * fallback, which renders nothing rather than another locale's words.
+ * A node rendered from a `Localized<RichText>` value: in each of its two locales, in a third locale
+ * that falls back to the default, and in that third locale with no fallback, which renders nothing
+ * rather than another locale's words.
  */
+function localizedCases(name: string, html: { en: string; de: string }): LocalizedRenderCase[] {
+  const content = localizedDoc(name)
+  return [
+    { name: `${name} in en`, content, locale: "en", html: html.en },
+    { name: `${name} in de`, content, locale: "de", html: html.de },
+    { name: `${name} in fr falls back to en`, content, locale: "fr", fallbackLocale: "en", html: html.en },
+    { name: `${name} in fr with no fallback`, content, locale: "fr", html: "" },
+  ]
+}
+
+const CODE_HTML = (paragraph: string, name: string, word: string): string =>
+  `<p>${paragraph}</p><pre><code class="language-typescript">const ${name} = &quot;&lt;${word}&gt;&quot;\nlog(${name})</code></pre>`
+
+/** Each node the editor gains, rendered from a `Localized<RichText>` value. */
 export const LOCALIZED_CASES: LocalizedRenderCase[] = [
-  { name: "divider in en", content: localizedDoc("divider"), locale: "en", html: "<p>Above the line</p><hr /><p>Below the line</p>" },
-  { name: "divider in de", content: localizedDoc("divider"), locale: "de", html: "<p>Über der Linie</p><hr /><p>Unter der Linie</p>" },
-  {
-    name: "divider in fr falls back to en",
-    content: localizedDoc("divider"),
-    locale: "fr",
-    fallbackLocale: "en",
-    html: "<p>Above the line</p><hr /><p>Below the line</p>",
-  },
-  { name: "divider in fr with no fallback", content: localizedDoc("divider"), locale: "fr", html: "" },
+  ...localizedCases("divider", {
+    en: "<p>Above the line</p><hr /><p>Below the line</p>",
+    de: "<p>Über der Linie</p><hr /><p>Unter der Linie</p>",
+  }),
+  ...localizedCases("code", { en: CODE_HTML("Say hello:", "greeting", "hello"), de: CODE_HTML("Sag hallo:", "gruss", "hallo") }),
 ]

@@ -19,6 +19,7 @@ const EDITOR_THEME: EditorThemeClasses = {
   quote: "my-1 border-l-2 pl-3 opacity-80",
   hr: "my-3 border-0 border-t-2",
   hrSelected: "outline outline-2 outline-current",
+  code: "my-1 block overflow-x-auto whitespace-pre rounded border px-3 py-2 font-mono text-sm",
 }
 
 /** The editor's chrome from the auto parts, so an app that swaps a part sees it in the editor too. */

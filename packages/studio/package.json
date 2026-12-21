@@ -40,6 +40,7 @@
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.41.1",
     "@dagrejs/dagre": "^3.0.0",
+    "@lexical/code-core": "^0.43.0",
     "@lexical/history": "^0.43.0",
     "@lexical/link": "^0.43.0",
     "@lexical/list": "^0.43.0",

@@ -19,6 +19,7 @@ import { defaultEditorParts, EditorPartsProvider, useEditorParts, type EditorPar
 import { EditablePlugin } from "./plugins/EditablePlugin.js"
 import { InitialStatePlugin } from "./plugins/InitialStatePlugin.js"
 import { ToolbarPlugin, TOOL_GROUPS } from "./plugins/ToolbarPlugin.js"
+import { CodeLanguageTool } from "./plugins/CodeLanguagePlugin.js"
 import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
 import { slashCommands } from "./commands.js"
 import { MARKDOWN_SHORTCUTS } from "./markdown.js"
@@ -94,7 +95,7 @@ function useUnreadable(documentKey: string): { unreadable: boolean; onUnreadable
  * Supatype schema stores.
  *
  * Peer dependencies: `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`,
- * `@lexical/link`, `@lexical/selection`, `@lexical/markdown`.
+ * `@lexical/link`, `@lexical/selection`, `@lexical/markdown`, `@lexical/code-core`.
  */
 export function RichTextEditor({
   value,
@@ -123,7 +124,11 @@ export function RichTextEditor({
     <EditorPartsProvider parts={merged}>
       <Frame className={className} editable={canEdit}>
         <LexicalComposer key={documentKey} initialConfig={initialConfig}>
-          {canEdit && <ToolbarPlugin groups={TOOL_GROUPS} />}
+          {canEdit && (
+            <ToolbarPlugin groups={TOOL_GROUPS}>
+              <CodeLanguageTool />
+            </ToolbarPlugin>
+          )}
           {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
           <EditablePlugin editable={canEdit} />
           <InitialStatePlugin value={value} onUnreadable={onUnreadable} />

@@ -20,6 +20,7 @@ export const EDITOR_THEME = {
   quote: "su-rt-quote",
   hr: "su-rt-hr",
   hrSelected: "su-rt-hr-selected",
+  code: "su-rt-code",
 } satisfies EditorThemeClasses
 
 export type { EditorThemeClasses }

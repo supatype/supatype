@@ -10,7 +10,7 @@ export default defineConfig({
   root: ".",
   // @supatype/react, @supatype/ui and @supatype/editor are built against their own React and
   // Lexical; one copy of each must serve all, or a Lexical hook runs against a second React.
-  resolve: { dedupe: ["react", "react-dom", "react/jsx-runtime", "lexical", "@lexical/react", "@lexical/rich-text", "@lexical/list", "@lexical/link", "@lexical/selection", "@lexical/markdown", "@lexical/utils"] },
+  resolve: { dedupe: ["react", "react-dom", "react/jsx-runtime", "lexical", "@lexical/react", "@lexical/rich-text", "@lexical/list", "@lexical/link", "@lexical/selection", "@lexical/markdown", "@lexical/code-core", "@lexical/utils"] },
   // Lexical reaches the tests through @supatype/editor, which has its own copy bound to its own
   // React. Run it through Vite, so the dedupe above gives it this package's React too.
   test: { server: { deps: { inline: [/[\\/]@lexical[\\/]/, /[\\/]lexical[\\/]/] } } },

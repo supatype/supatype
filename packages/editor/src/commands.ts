@@ -2,6 +2,7 @@ import { $createParagraphNode, type LexicalEditor } from "lexical"
 import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text"
 import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list"
 import { INSERT_HORIZONTAL_RULE_COMMAND } from "@lexical/react/LexicalHorizontalRuleNode"
+import { $createCodeNode } from "@lexical/code-core"
 import { setSelectedBlocks } from "./blocks.js"
 
 /**
@@ -57,6 +58,14 @@ export const QUOTE_COMMAND: EditorCommand = {
   run: (editor) => { setSelectedBlocks(editor, () => $createQuoteNode()) },
 }
 
+export const CODE_BLOCK_COMMAND: EditorCommand = {
+  key: "code",
+  label: "Code block",
+  glyph: "</>",
+  keywords: ["code", "snippet", "pre", "source"],
+  run: (editor) => { setSelectedBlocks(editor, () => $createCodeNode()) },
+}
+
 export const DIVIDER_COMMAND: EditorCommand = {
   key: "divider",
   label: "Divider",
@@ -69,7 +78,7 @@ export const HEADING_COMMANDS: readonly EditorCommand[] = [heading(1), heading(2
 
 /** The commands that change the kind of the current block, in the order menus list them. */
 export const BLOCK_KIND_COMMANDS: readonly EditorCommand[] = [
-  PARAGRAPH_COMMAND, ...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND,
+  PARAGRAPH_COMMAND, ...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, CODE_BLOCK_COMMAND,
 ]
 
 /** True when `command`'s label or a keyword starts a word that begins with `query`, case ignored. */
@@ -82,5 +91,5 @@ export function matchesQuery(command: EditorCommand, query: string): boolean {
 
 /** What the slash menu lists, in order. */
 export function slashCommands(): EditorCommand[] {
-  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, DIVIDER_COMMAND]
+  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, CODE_BLOCK_COMMAND, DIVIDER_COMMAND]
 }

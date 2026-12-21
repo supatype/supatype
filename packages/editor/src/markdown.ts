@@ -2,6 +2,7 @@ import type { ElementNode, LexicalNode } from "lexical"
 import {
   BOLD_ITALIC_STAR,
   BOLD_STAR,
+  CODE,
   HEADING,
   INLINE_CODE,
   ITALIC_STAR,
@@ -30,10 +31,11 @@ export const DIVIDER: ElementTransformer = {
 
 /**
  * The markdown a writer can type to format as they go: `# ` to `###### ` for headings, `> ` for a
- * quote, `- ` or `* ` and `1. ` for lists, `---` for a divider, and `**bold**`, `*italic*`,
- * `~~struck~~` and `` `code` `` inline.
+ * quote, `- ` or `* ` and `1. ` for lists, three backticks and an optional language then a space
+ * for a code block, `---` for a divider, and `**bold**`, `*italic*`, `~~struck~~` and `` `code` ``
+ * inline.
  */
 export const MARKDOWN_SHORTCUTS: readonly Transformer[] = [
-  HEADING, QUOTE, UNORDERED_LIST, ORDERED_LIST, DIVIDER,
+  HEADING, QUOTE, UNORDERED_LIST, ORDERED_LIST, CODE, DIVIDER,
   BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH, INLINE_CODE,
 ]

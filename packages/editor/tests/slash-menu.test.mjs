@@ -18,7 +18,7 @@ test("\"/\" opens the menu of blocks and typing filters it", async () => {
   const { host, unmount } = await mount({})
   const editor = lexicalOf(host)
   await typeInEditor(editor, "/")
-  assert.deepEqual(menuEntries(), ["H1Heading 1", "H2Heading 2", "H3Heading 3", "•Bullet list", "1.Numbered list", "❝Quote", "─Divider"])
+  assert.deepEqual(menuEntries(), ["H1Heading 1", "H2Heading 2", "H3Heading 3", "•Bullet list", "1.Numbered list", "❝Quote", "</>Code block", "─Divider"])
   await typeInEditor(editor, "/num")
   assert.deepEqual(menuEntries(), ["1.Numbered list"])
   await unmount()

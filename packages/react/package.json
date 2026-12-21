@@ -43,6 +43,7 @@
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/state": "^6.6.0",
+    "@lexical/code-core": "^0.43.0",
     "@lexical/link": "^0.43.0",
     "@lexical/list": "^0.43.0",
     "@lexical/markdown": "^0.43.0",
@@ -58,6 +59,7 @@
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/state": "^6.6.0",
+    "@lexical/code-core": "^0.43.0",
     "@lexical/link": "^0.43.0",
     "@lexical/list": "^0.43.0",
     "@lexical/markdown": "^0.43.0",
@@ -89,6 +91,9 @@
       "optional": true
     },
     "@codemirror/state": {
+      "optional": true
+    },
+    "@lexical/code-core": {
       "optional": true
     },
     "@lexical/link": {

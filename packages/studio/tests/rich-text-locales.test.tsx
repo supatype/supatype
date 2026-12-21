@@ -14,15 +14,39 @@ import { testField } from "./support.js"
  * its placeholder, so a translator sees what they are translating.
  */
 
-const LOCALIZED: unknown = JSON.parse(
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../common/tests/fixtures/lexical-localized.json"), "utf8"),
-)
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
 
-function dividerValue(): Record<string, unknown> {
-  if (typeof LOCALIZED !== "object" || LOCALIZED === null || !("divider" in LOCALIZED)) throw new Error("no divider fixture")
-  const divider = LOCALIZED.divider
-  if (typeof divider !== "object" || divider === null) throw new Error("divider fixture is not a locale map")
-  return { ...divider }
+/** Every localized fixture the editor wrote: a node's name, then one document per locale. */
+const LOCALIZED: Record<string, Record<string, unknown>> = (() => {
+  const raw: unknown = JSON.parse(
+    readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../common/tests/fixtures/lexical-localized.json"), "utf8"),
+  )
+  if (!isObject(raw)) throw new Error("lexical-localized.json is not a map of fixtures")
+  return Object.fromEntries(Object.entries(raw).map(([name, locales]) => {
+    if (!isObject(locales)) throw new Error(`${name} is not a locale map`)
+    return [name, locales]
+  }))
+})()
+
+/** The first words of a saved document, found by walking its nodes. */
+function firstText(node: unknown): string | undefined {
+  if (!isObject(node)) return undefined
+  if (typeof node["text"] === "string") return node["text"]
+  const children = isObject(node["root"]) ? node["root"]["children"] : node["children"]
+  if (!Array.isArray(children)) return undefined
+  for (const child of children) {
+    const found = firstText(child)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
+function wordsIn(name: string, locale: string): string {
+  const words = firstText(LOCALIZED[name]?.[locale])
+  if (words === undefined) throw new Error(`${name} has no ${locale} words`)
+  return words
 }
 
 const FIELD = testField({ name: "bio", widget: "richtext", localized: true })
@@ -42,12 +66,12 @@ afterEach(() => {
   container.remove()
 })
 
-async function showIn(currentLocale: string, onChange = vi.fn()): Promise<void> {
+async function showIn(name: string, currentLocale: string, onChange = vi.fn()): Promise<void> {
   await act(async () => {
     root.render(
       <EditFormFieldList
         fields={[FIELD]}
-        values={{ bio: dividerValue() }}
+        values={{ bio: LOCALIZED[name] }}
         onChange={onChange}
         keyColumns={[]}
         currentLocale={currentLocale}
@@ -64,19 +88,23 @@ async function showIn(currentLocale: string, onChange = vi.fn()): Promise<void> 
   }
 }
 
-describe("a localized rich text field", () => {
-  it("shows the document of the locale being edited, divider included", async () => {
+describe.each(Object.keys(LOCALIZED))("a localized rich text field with the %s fixture", (name) => {
+  it("shows the document of the locale being edited and reports no edit", async () => {
     const onChange = vi.fn()
-    await showIn("de", onChange)
-    expect(container.textContent).toContain("Über der Linie")
-    expect(container.textContent).not.toContain("Above the line")
-    expect(container.querySelector("hr")).not.toBeNull()
+    await showIn(name, "de", onChange)
+    expect(container.querySelector("[role=status]")).toBeNull()
+    expect(container.textContent).toContain(wordsIn(name, "de"))
+    expect(container.textContent).not.toContain(wordsIn(name, "en"))
     expect(onChange).not.toHaveBeenCalled()
   })
 
   it("shows the default locale's words as the placeholder of a locale with no document", async () => {
-    await showIn("fr")
-    expect(container.querySelector("hr")).toBeNull()
-    expect(container.textContent).toContain("Above the line")
+    await showIn(name, "fr")
+    expect(container.textContent).toContain(wordsIn(name, "en"))
   })
+})
+
+it("shows the divider itself, not only the words round it", async () => {
+  await showIn("divider", "de")
+  expect(container.querySelector("hr")).not.toBeNull()
 })

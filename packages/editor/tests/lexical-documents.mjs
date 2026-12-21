@@ -13,6 +13,7 @@ import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text"
 import { $createListItemNode, $createListNode, registerList } from "@lexical/list"
 import { $createAutoLinkNode, $createLinkNode } from "@lexical/link"
 import { $createHorizontalRuleNode, HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode"
+import { $createCodeNode } from "@lexical/code-core"
 
 function text(value, ...formats) {
   const node = $createTextNode(value)
@@ -120,6 +121,20 @@ export const LOCALIZED_BUILDERS = {
     },
     de: () => {
       $getRoot().append(paragraph(text("Über der Linie")), $createHorizontalRuleNode(), paragraph(text("Unter der Linie")))
+    },
+  },
+  code: {
+    en: () => {
+      $getRoot().append(
+        paragraph(text("Say hello:")),
+        $createCodeNode("typescript").append(text("const greeting = \"<hello>\""), $createLineBreakNode(), text("log(greeting)")),
+      )
+    },
+    de: () => {
+      $getRoot().append(
+        paragraph(text("Sag hallo:")),
+        $createCodeNode("typescript").append(text("const gruss = \"<hallo>\""), $createLineBreakNode(), text("log(gruss)")),
+      )
     },
   },
 }

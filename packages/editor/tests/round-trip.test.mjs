@@ -23,8 +23,13 @@ const fixtures = [
   ),
 ]
 
-/** Fixtures holding a node type the editor does not register yet. */
-const NOT_READABLE_YET = new Set(["lexical-code-block.json codeBlock"])
+/** A document an API client could write: a node type no editor registers. */
+const UNKNOWN_NODE = {
+  root: {
+    type: "root", version: 1, direction: null, format: "", indent: 0,
+    children: [{ type: "made-up-callout", version: 1, direction: null, format: "", indent: 0, children: [] }],
+  },
+}
 
 /** Mount the editor on `document` and report what it holds and whether it said anything changed. */
 async function load(document) {
@@ -38,7 +43,7 @@ async function load(document) {
   return { saved, editable, notice, changes }
 }
 
-for (const { name, document } of fixtures.filter((f) => !NOT_READABLE_YET.has(f.name))) {
+for (const { name, document } of fixtures) {
   test(`${name} comes back byte-identical`, async () => {
     const { saved, changes } = await load(document)
     assert.equal(saved, JSON.stringify(document))
@@ -46,11 +51,9 @@ for (const { name, document } of fixtures.filter((f) => !NOT_READABLE_YET.has(f.
   })
 }
 
-for (const { name, document } of fixtures.filter((f) => NOT_READABLE_YET.has(f.name))) {
-  test(`${name} holds a node the editor cannot show, so it is locked and never saved over`, async () => {
-    const { editable, notice, changes } = await load(document)
-    assert.equal(editable, "false")
-    assert.equal(notice, editorPackage.UNREADABLE_NOTICE)
-    assert.deepEqual(changes, [])
-  })
-}
+test("a document holding a node the editor cannot show is locked and never saved over", async () => {
+  const { editable, notice, changes } = await load(UNKNOWN_NODE)
+  assert.equal(editable, "false")
+  assert.equal(notice, editorPackage.UNREADABLE_NOTICE)
+  assert.deepEqual(changes, [])
+})

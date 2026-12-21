@@ -732,6 +732,9 @@ importers:
         specifier: workspace:*
         version: link:../types
     devDependencies:
+      '@lexical/code-core':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@lexical/link':
         specifier: ^0.43.0
         version: 0.43.0
@@ -914,6 +917,9 @@ importers:
       '@codemirror/state':
         specifier: ^6.6.0
         version: 6.6.0
+      '@lexical/code-core':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@lexical/link':
         specifier: ^0.43.0
         version: 0.43.0
@@ -1309,6 +1315,9 @@ importers:
       '@dagrejs/dagre':
         specifier: ^3.0.0
         version: 3.0.0
+      '@lexical/code-core':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@lexical/history':
         specifier: ^0.43.0
         version: 0.43.0
@@ -1454,6 +1463,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@lexical/code-core':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@lexical/link':
         specifier: ^0.43.0
         version: 0.43.0

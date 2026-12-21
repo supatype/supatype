@@ -167,6 +167,21 @@
   border-top: calc(var(--su-rt-border-width) * 2) solid var(--su-rt-border);
 }
 
+/* A code block. Lexical puts the language on it as data-language. */
+.su-rt-code {
+  display: block;
+  margin: 0 0 0.5rem;
+  padding: var(--su-rt-pad-y) var(--su-rt-pad-x);
+  border: var(--su-rt-border-width) solid var(--su-rt-border);
+  border-radius: var(--su-rt-radius);
+  background: var(--su-rt-toolbar-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 2;
+}
+
 /* The divider Lexical has selected, by its own theme class. */
 .su-rt-hr-selected {
   outline: 2px solid var(--su-rt-accent);

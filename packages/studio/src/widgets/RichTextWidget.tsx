@@ -17,6 +17,7 @@ const EDITOR_THEME: EditorThemeClasses = {
   quote: "my-1 border-l-2 border-border pl-3 text-muted-foreground",
   hr: "my-3 border-0 border-t-2 border-border",
   hrSelected: "outline outline-2 outline-primary",
+  code: "my-1 block overflow-x-auto whitespace-pre rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm",
 }
 
 /** The editor drawn with Studio's own primitives, so it reads as part of Studio. */

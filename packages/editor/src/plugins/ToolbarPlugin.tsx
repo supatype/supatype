@@ -24,7 +24,8 @@ export const TOOL_GROUPS: readonly (readonly Tool[])[] = [
 /** Keeps the selection in the text when a toolbar button is pressed. */
 const keepSelection = (event: React.MouseEvent<HTMLButtonElement>): void => { event.preventDefault() }
 
-export function ToolbarPlugin({ groups }: { groups: readonly (readonly Tool[])[] }): React.ReactElement {
+/** The toolbar: `groups` of buttons, then `children`, the tools that come and go with the caret. */
+export function ToolbarPlugin({ groups, children }: { groups: readonly (readonly Tool[])[]; children?: React.ReactNode }): React.ReactElement {
   const [editor] = useLexicalComposerContext()
   const { Toolbar, ToolbarDivider, ToolButton } = useEditorParts()
   return (
@@ -37,6 +38,7 @@ export function ToolbarPlugin({ groups }: { groups: readonly (readonly Tool[])[]
           ))}
         </React.Fragment>
       ))}
+      {children}
     </Toolbar>
   )
 }
