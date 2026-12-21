@@ -14,6 +14,7 @@ import { $createListItemNode, $createListNode, registerList } from "@lexical/lis
 import { $createAutoLinkNode, $createLinkNode } from "@lexical/link"
 import { $createHorizontalRuleNode, HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode"
 import { $createCodeNode } from "@lexical/code-core"
+import { $createTableCellNode, $createTableNode, $createTableRowNode, TableCellHeaderStates } from "@lexical/table"
 
 function text(value, ...formats) {
   const node = $createTextNode(value)
@@ -30,6 +31,16 @@ function list(type, items, start = 1) {
   items.forEach((children, index) => {
     const checked = type === "check" ? index % 2 === 0 : undefined
     node.append($createListItemNode(checked).append(...children))
+  })
+  return node
+}
+
+/** A table of `rows`, each a list of cell texts; the first row is a header row. */
+function table(rows) {
+  const node = $createTableNode()
+  rows.forEach((cells, index) => {
+    const header = index === 0 ? TableCellHeaderStates.ROW : TableCellHeaderStates.NO_STATUS
+    node.append($createTableRowNode().append(...cells.map((cell) => $createTableCellNode(header).append(paragraph(text(cell))))))
   })
   return node
 }
@@ -135,6 +146,14 @@ export const LOCALIZED_BUILDERS = {
         paragraph(text("Sag hallo:")),
         $createCodeNode("typescript").append(text("const gruss = \"<hallo>\""), $createLineBreakNode(), text("log(gruss)")),
       )
+    },
+  },
+  table: {
+    en: () => {
+      $getRoot().append(paragraph(text("Opening hours:")), table([["Day", "Hours"], ["Monday", "9 to 5"], ["Saturday", "<closed>"]]))
+    },
+    de: () => {
+      $getRoot().append(paragraph(text("Öffnungszeiten:")), table([["Tag", "Zeiten"], ["Montag", "9 bis 17"], ["Samstag", "<geschlossen>"]]))
     },
   },
 }

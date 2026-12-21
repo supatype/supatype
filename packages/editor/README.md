@@ -10,7 +10,7 @@ storage format is Lexical's own; nothing about it is specific to this package.
 ## Install
 
 ```bash
-npm install @supatype/editor lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection @lexical/markdown @lexical/code-core
+npm install @supatype/editor lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection @lexical/markdown @lexical/code-core @lexical/table
 ```
 
 React 18 or 19 and the Lexical packages are peer dependencies. The Lexical ones are optional so that
@@ -48,8 +48,8 @@ function BodyField(): React.ReactElement {
 ### The slash menu
 
 Type `/` at the start of a line or after a space and a menu of blocks opens: headings 1 to 3,
-bullet list, numbered list, quote, code block and divider. Typing after the `/` filters it, the
-arrow keys move through it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
+bullet list, numbered list, quote, code block, table and divider. Typing after the `/` filters
+it, the arrow keys move through it, Enter or Tab picks, and Escape closes it. Picking replaces what was typed with the block.
 
 ### Markdown shortcuts
 
@@ -65,6 +65,13 @@ A code block saves its language in the node's `language` field. While the caret 
 toolbar shows the language; press it to change it. The renderers print the block as
 `<pre><code class="language-ts">`, so a highlighter such as Prism or Shiki can colour it on the
 page. The editor does not colour code itself.
+
+### Tables
+
+The slash menu's Table inserts three rows of three with a header row, and the caret goes into the
+first cell. While the caret is in a table the toolbar adds a row below, adds a column to the right,
+and deletes the row or column the caret is in. Cells are never merged. The renderers print the
+first row as `<thead>` when it holds header cells.
 
 ### A document the editor cannot show
 

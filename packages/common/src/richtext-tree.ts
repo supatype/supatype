@@ -38,6 +38,7 @@ export interface RichTextOptions {
 export type RichTextTag =
   | "p" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "ul" | "ol" | "li" | "a" | "br"
   | "hr" | "pre" | "code" | "strong" | "em" | "s" | "u" | "sub" | "sup" | "mark" | "span" | "input"
+  | "table" | "thead" | "tbody" | "tr" | "th" | "td"
 
 export interface RichTextStyle {
   textAlign?: string
@@ -58,6 +59,8 @@ export interface RichTextAttributes {
   type?: "checkbox"
   checked?: boolean
   disabled?: boolean
+  colspan?: number
+  rowspan?: number
   style?: RichTextStyle
 }
 
@@ -244,6 +247,44 @@ function codeBlock(node: RichTextNode): RichTextChild[] {
 }
 
 /** A node type this walker does not know: its words, so nothing written is lost. */
+/** A cell Lexical marked as a header, of its row, its column or both. */
+function isHeaderCell(cell: unknown): boolean {
+  return isNode(cell) && (integerField(cell, "headerState") ?? 0) > 0
+}
+
+function nodesIn(node: RichTextNode): RichTextNode[] {
+  const children: unknown = node.children
+  return Array.isArray(children) ? children.filter(isNode) : []
+}
+
+/** A span over more than one row or column, when a document written elsewhere has one. */
+function spanAttributes(cell: RichTextNode): RichTextAttributes {
+  const colspan = integerField(cell, "colSpan")
+  const rowspan = integerField(cell, "rowSpan")
+  return { ...(colspan !== undefined && colspan > 1 && { colspan }), ...(rowspan !== undefined && rowspan > 1 && { rowspan }) }
+}
+
+function tableRow(row: RichTextNode, context: WalkContext, allHeaders: boolean): RichTextElement {
+  const cells = nodesIn(row).map((cell) =>
+    element(allHeaders || isHeaderCell(cell) ? "th" : "td", spanAttributes(cell), walkChildren(cell, context)),
+  )
+  return element("tr", {}, cells)
+}
+
+/**
+ * A table. A first row whose cells include a header cell becomes the `<thead>`; any other header
+ * cell is a `<th>` in the body. The editor does not merge cells, but a span written by another
+ * client is kept.
+ */
+function table(node: RichTextNode, context: WalkContext): RichTextChild[] {
+  const rows = nodesIn(node).filter((row) => row.type === "tablerow")
+  const first = rows[0]
+  const headed = first !== undefined && nodesIn(first).some(isHeaderCell)
+  const head = headed ? [element("thead", {}, [tableRow(first, context, true)])] : []
+  const bodyRows = (headed ? rows.slice(1) : rows).map((row) => tableRow(row, context, false))
+  return [element("table", {}, [...head, ...(bodyRows.length > 0 ? [element("tbody", {}, bodyRows)] : [])])]
+}
+
 function unknownNode(node: RichTextNode, context: WalkContext): RichTextChild[] {
   if (typeof node["text"] === "string") return textRun(node, context)
   return walkChildren(node, context)
@@ -264,6 +305,7 @@ const RENDERERS: ReadonlyMap<string, NodeRenderer> = new Map<string, NodeRendere
   ["code-highlight", textRun],
   ["linebreak", (_node, context) => [context.inCode ? "\n" : element("br")]],
   ["horizontalrule", () => [element("hr")]],
+  ["table", table],
 ])
 
 function walk(node: RichTextNode, context: WalkContext): RichTextChild[] {

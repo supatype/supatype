@@ -28,7 +28,7 @@
   "scripts": {
     "build": "tsc --project tsconfig.json && node scripts/copy-css.mjs",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "test": "node --test tests/package.test.mjs tests/document.test.mjs tests/rich-text-editor.test.mjs tests/round-trip.test.mjs tests/fixtures.test.mjs tests/slash-menu.test.mjs tests/divider.test.mjs tests/code-block.test.mjs",
+    "test": "node --test tests/package.test.mjs tests/document.test.mjs tests/rich-text-editor.test.mjs tests/round-trip.test.mjs tests/fixtures.test.mjs tests/slash-menu.test.mjs tests/divider.test.mjs tests/code-block.test.mjs tests/table.test.mjs",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "peerDependencies": {
@@ -39,6 +39,7 @@
     "@lexical/react": "^0.43.0",
     "@lexical/rich-text": "^0.43.0",
     "@lexical/selection": "^0.43.0",
+    "@lexical/table": "^0.43.0",
     "lexical": "^0.43.0",
     "react": "^18.0.0 || ^19.0.0",
     "react-dom": "^18.0.0 || ^19.0.0"
@@ -65,6 +66,9 @@
     "@lexical/selection": {
       "optional": true
     },
+    "@lexical/table": {
+      "optional": true
+    },
     "lexical": {
       "optional": true
     }
@@ -80,6 +84,7 @@
     "@lexical/react": "^0.43.0",
     "@lexical/rich-text": "^0.43.0",
     "@lexical/selection": "^0.43.0",
+    "@lexical/table": "^0.43.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "jsdom": "^30.1.1",

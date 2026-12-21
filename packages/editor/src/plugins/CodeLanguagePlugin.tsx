@@ -1,17 +1,10 @@
-import React, { useEffect, useState } from "react"
+import React, { useState } from "react"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
-import { $getNodeByKey, $getSelection, $isRangeSelection, $isRootNode, type NodeKey } from "lexical"
-import { $isCodeNode, type CodeNode } from "@lexical/code-core"
+import { $getNodeByKey, type ElementNode, type NodeKey } from "lexical"
+import { $isCodeNode } from "@lexical/code-core"
 import { useEditorParts } from "../parts.js"
-
-/** The code block the caret is in, or null. */
-function $codeBlockAtSelection(): CodeNode | null {
-  const selection = $getSelection()
-  if (!$isRangeSelection(selection)) return null
-  const anchor = selection.anchor.getNode()
-  const block = $isRootNode(anchor) ? null : anchor.getTopLevelElement()
-  return $isCodeNode(block) ? block : null
-}
+import { useAtCaret } from "./caret.js"
+import { keepSelection } from "./ToolbarPlugin.js"
 
 interface CodeBlockAtCaret {
   key: NodeKey
@@ -21,22 +14,8 @@ interface CodeBlockAtCaret {
 const sameBlock = (a: CodeBlockAtCaret | null, b: CodeBlockAtCaret | null): boolean =>
   a === b || (a !== null && b !== null && a.key === b.key && a.language === b.language)
 
-/** The code block the caret is in, kept up to date as the selection and the document change. */
-function useCodeBlockAtCaret(): CodeBlockAtCaret | null {
-  const [editor] = useLexicalComposerContext()
-  const [block, setBlock] = useState<CodeBlockAtCaret | null>(null)
-  useEffect(() => editor.registerUpdateListener(({ editorState }) => {
-    const next = editorState.read(() => {
-      const code = $codeBlockAtSelection()
-      return code === null ? null : { key: code.getKey(), language: code.getLanguage() ?? "" }
-    })
-    setBlock((current) => (sameBlock(current, next) ? current : next))
-  }), [editor])
-  return block
-}
-
-/** Keeps the selection in the text when the toolbar button is pressed. */
-const keepSelection = (event: React.MouseEvent<HTMLButtonElement>): void => { event.preventDefault() }
+const readCodeBlock = (block: ElementNode | null): CodeBlockAtCaret | null =>
+  $isCodeNode(block) ? { key: block.getKey(), language: block.getLanguage() ?? "" } : null
 
 interface CodeLanguageDialogProps {
   language: string
@@ -72,7 +51,7 @@ function CodeLanguageDialog({ language, onChange, onSave, onClose }: CodeLanguag
 export function CodeLanguageTool(): React.ReactElement | null {
   const [editor] = useLexicalComposerContext()
   const { ToolbarDivider, ToolButton } = useEditorParts()
-  const block = useCodeBlockAtCaret()
+  const block = useAtCaret(readCodeBlock, sameBlock)
   const [draft, setDraft] = useState<string | null>(null)
   if (block === null) return null
 

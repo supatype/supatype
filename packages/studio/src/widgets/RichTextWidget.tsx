@@ -18,6 +18,10 @@ const EDITOR_THEME: EditorThemeClasses = {
   hr: "my-3 border-0 border-t-2 border-border",
   hrSelected: "outline outline-2 outline-primary",
   code: "my-1 block overflow-x-auto whitespace-pre rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm",
+  table: "my-2 table-fixed border-collapse",
+  tableCell: "min-w-16 border border-border px-2 py-1 align-top text-left [&>p]:my-0",
+  tableCellHeader: "bg-muted font-semibold",
+  tableCellSelected: "outline outline-2 -outline-offset-2 outline-primary",
 }
 
 /** The editor drawn with Studio's own primitives, so it reads as part of Studio. */

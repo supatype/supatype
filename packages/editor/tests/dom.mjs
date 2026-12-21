@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { JSDOM } from "jsdom"
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true })
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "MutationObserver", "getComputedStyle", "KeyboardEvent", "InputEvent", "Event", "Text", "DocumentFragment"]) {
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "MutationObserver", "getComputedStyle", "KeyboardEvent", "InputEvent", "Event", "Text", "DocumentFragment", "AbortController", "AbortSignal"]) {
   Object.defineProperty(globalThis, key, { value: key === "window" ? dom.window : dom.window[key], configurable: true })
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true

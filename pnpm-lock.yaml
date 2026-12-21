@@ -753,6 +753,9 @@ importers:
       '@lexical/selection':
         specifier: ^0.43.0
         version: 0.43.0
+      '@lexical/table':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@types/react':
         specifier: ^19
         version: 19.2.14
@@ -936,6 +939,9 @@ importers:
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/selection':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/table':
         specifier: ^0.43.0
         version: 0.43.0
       '@types/node':
@@ -1339,6 +1345,9 @@ importers:
       '@lexical/selection':
         specifier: ^0.43.0
         version: 0.43.0
+      '@lexical/table':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@lexical/utils':
         specifier: ^0.43.0
         version: 0.43.0
@@ -1482,6 +1491,9 @@ importers:
         specifier: ^0.43.0
         version: 0.43.0
       '@lexical/selection':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/table':
         specifier: ^0.43.0
         version: 0.43.0
       '@supatype/editor':

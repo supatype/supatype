@@ -41,6 +41,7 @@
     "@lexical/react": "^0.43.0",
     "@lexical/rich-text": "^0.43.0",
     "@lexical/selection": "^0.43.0",
+    "@lexical/table": "^0.43.0",
     "lexical": "^0.43.0",
     "react": "^18.0.0 || ^19.0.0",
     "react-dom": "^18.0.0 || ^19.0.0"
@@ -65,6 +66,9 @@
       "optional": true
     },
     "@lexical/selection": {
+      "optional": true
+    },
+    "@lexical/table": {
       "optional": true
     },
     "lexical": {

@@ -5,7 +5,7 @@
  */
 export const FEATURE_PACKAGES = {
   codemirror: ["codemirror", "@codemirror/state"],
-  lexical: ["lexical", "@lexical/react", "@lexical/rich-text", "@lexical/list", "@lexical/link", "@lexical/selection", "@lexical/code-core", "@lexical/markdown"],
+  lexical: ["lexical", "@lexical/react", "@lexical/rich-text", "@lexical/list", "@lexical/link", "@lexical/selection", "@lexical/code-core", "@lexical/markdown", "@lexical/table"],
   json: ["@codemirror/lang-json"],
   sql: ["@codemirror/lang-sql"],
   xml: ["@codemirror/lang-xml"],

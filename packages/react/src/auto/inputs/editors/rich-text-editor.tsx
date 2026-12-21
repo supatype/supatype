@@ -20,6 +20,10 @@ const EDITOR_THEME: EditorThemeClasses = {
   hr: "my-3 border-0 border-t-2",
   hrSelected: "outline outline-2 outline-current",
   code: "my-1 block overflow-x-auto whitespace-pre rounded border px-3 py-2 font-mono text-sm",
+  table: "my-2 table-fixed border-collapse",
+  tableCell: "min-w-16 border px-2 py-1 align-top text-left [&>p]:my-0",
+  tableCellHeader: "font-semibold",
+  tableCellSelected: "outline outline-2 -outline-offset-2 outline-current",
 }
 
 /** The editor's chrome from the auto parts, so an app that swaps a part sees it in the editor too. */

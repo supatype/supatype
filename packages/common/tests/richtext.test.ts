@@ -23,6 +23,25 @@ describe("renderRichText renders a Localized<RichText> value in the locale asked
   })
 })
 
+describe("renderRichText tables written by another client", () => {
+  const cell = (words: string, extra: Record<string, unknown> = {}): SerializedLexicalNode =>
+    ({ type: "tablecell", version: 1, headerState: 0, colSpan: 1, children: [paragraph([text(words)])], ...extra })
+  const row = (cells: SerializedLexicalNode[]): SerializedLexicalNode => ({ type: "tablerow", version: 1, children: cells })
+  const table = (rows: SerializedLexicalNode[]): SerializedLexicalNode => ({ type: "table", version: 1, children: rows })
+
+  it("keeps a merged cell's span and prints a column header cell in the body as th", () => {
+    const html = renderRichText(table([
+      row([cell("Wide", { colSpan: 2 })]),
+      row([cell("Side", { headerState: 2 }), cell("Tall", { rowSpan: 3 })]),
+    ]))
+    expect(html).toBe('<table><tbody><tr><td colspan="2"><p>Wide</p></td></tr><tr><th><p>Side</p></th><td rowspan="3"><p>Tall</p></td></tr></tbody></table>')
+  })
+
+  it("prints the words of a row found outside a table, and no table markup", () => {
+    expect(renderRichText([row([cell("Stray")])])).toBe("<p>Stray</p>")
+  })
+})
+
 describe("pickLocale", () => {
   const en = { root: { type: "root", version: 1, children: [] } }
 

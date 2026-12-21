@@ -182,6 +182,41 @@
   tab-size: 2;
 }
 
+/* A table. Lexical marks header cells with su-rt-th as well as su-rt-td. */
+.su-rt-table {
+  margin: 0 0 0.5rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.su-rt-td {
+  min-width: 4rem;
+  padding: 0.25rem 0.5rem;
+  border: var(--su-rt-border-width) solid var(--su-rt-border);
+  vertical-align: top;
+  text-align: start;
+}
+
+.su-rt-td > .su-rt-p {
+  margin: 0;
+}
+
+.su-rt-th {
+  background: var(--su-rt-toolbar-bg);
+  font-weight: 600;
+}
+
+/* A table with cells selected: the outline below marks them, so the text highlight is hidden. */
+.su-rt-table-selection *::selection {
+  background-color: transparent;
+}
+
+/* Cells Lexical has selected by dragging across them. */
+.su-rt-cell-selected {
+  outline: 2px solid var(--su-rt-accent);
+  outline-offset: -2px;
+}
+
 /* The divider Lexical has selected, by its own theme class. */
 .su-rt-hr-selected {
   outline: 2px solid var(--su-rt-accent);

@@ -12,6 +12,7 @@ import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin"
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary"
 import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin"
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin"
+import { TablePlugin } from "@lexical/react/LexicalTablePlugin"
 import type { EditorState, EditorThemeClasses } from "lexical"
 import { EDITOR_NODES } from "./nodes.js"
 import { EDITOR_THEME } from "./theme.js"
@@ -20,6 +21,7 @@ import { EditablePlugin } from "./plugins/EditablePlugin.js"
 import { InitialStatePlugin } from "./plugins/InitialStatePlugin.js"
 import { ToolbarPlugin, TOOL_GROUPS } from "./plugins/ToolbarPlugin.js"
 import { CodeLanguageTool } from "./plugins/CodeLanguagePlugin.js"
+import { TableTools } from "./plugins/TableToolsPlugin.js"
 import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
 import { slashCommands } from "./commands.js"
 import { MARKDOWN_SHORTCUTS } from "./markdown.js"
@@ -95,7 +97,8 @@ function useUnreadable(documentKey: string): { unreadable: boolean; onUnreadable
  * Supatype schema stores.
  *
  * Peer dependencies: `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`,
- * `@lexical/link`, `@lexical/selection`, `@lexical/markdown`, `@lexical/code-core`.
+ * `@lexical/link`, `@lexical/selection`, `@lexical/markdown`, `@lexical/code-core`,
+ * `@lexical/table`.
  */
 export function RichTextEditor({
   value,
@@ -127,6 +130,7 @@ export function RichTextEditor({
           {canEdit && (
             <ToolbarPlugin groups={TOOL_GROUPS}>
               <CodeLanguageTool />
+              <TableTools />
             </ToolbarPlugin>
           )}
           {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
@@ -138,6 +142,7 @@ export function RichTextEditor({
           <ListPlugin />
           <LinkPlugin />
           <HorizontalRulePlugin />
+          <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasNestedTables={false} />
           {canEdit && <MarkdownShortcutPlugin transformers={[...MARKDOWN_SHORTCUTS]} />}
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         </LexicalComposer>

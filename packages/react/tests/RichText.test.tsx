@@ -14,7 +14,7 @@ type Rendered = ReactTestRendererJSON | string
 
 const ESCAPES: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
 const VOID_TAGS: ReadonlySet<string> = new Set(["br", "hr", "input"])
-const PROP_NAMES: Readonly<Record<string, string>> = { className: "class", defaultChecked: "checked" }
+const PROP_NAMES: Readonly<Record<string, string>> = { className: "class", defaultChecked: "checked", colSpan: "colspan", rowSpan: "rowspan" }
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char)

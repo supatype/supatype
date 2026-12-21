@@ -21,6 +21,11 @@ export const EDITOR_THEME = {
   hr: "su-rt-hr",
   hrSelected: "su-rt-hr-selected",
   code: "su-rt-code",
+  table: "su-rt-table",
+  tableCell: "su-rt-td",
+  tableCellHeader: "su-rt-th",
+  tableSelection: "su-rt-table-selection",
+  tableCellSelected: "su-rt-cell-selected",
 } satisfies EditorThemeClasses
 
 export type { EditorThemeClasses }

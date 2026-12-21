@@ -1,9 +1,10 @@
-import { $createParagraphNode, type LexicalEditor } from "lexical"
+import { $createParagraphNode, $isElementNode, $isParagraphNode, type LexicalEditor } from "lexical"
 import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text"
 import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list"
 import { INSERT_HORIZONTAL_RULE_COMMAND } from "@lexical/react/LexicalHorizontalRuleNode"
 import { $createCodeNode } from "@lexical/code-core"
-import { setSelectedBlocks } from "./blocks.js"
+import { $isTableNode, INSERT_TABLE_COMMAND } from "@lexical/table"
+import { $blockAtCaret, setSelectedBlocks } from "./blocks.js"
 
 /**
  * Something the slash menu and a block's "turn into" list can do: insert a block or turn the
@@ -66,6 +67,26 @@ export const CODE_BLOCK_COMMAND: EditorCommand = {
   run: (editor) => { setSelectedBlocks(editor, () => $createCodeNode()) },
 }
 
+export const TABLE_COMMAND: EditorCommand = {
+  key: "table",
+  label: "Table",
+  glyph: "▦",
+  keywords: ["table", "grid", "rows", "columns"],
+  run: (editor) => {
+    editor.update(() => {
+      const line = $blockAtCaret()
+      editor.dispatchCommand(INSERT_TABLE_COMMAND, { rows: "3", columns: "3", includeHeaders: { rows: true, columns: false } })
+      const table = [line?.getNextSibling(), $blockAtCaret()?.getPreviousSibling()].find($isTableNode)
+      if (table === undefined) return
+      // The table takes the place of an empty line it was typed on, and the caret goes into its first
+      // cell rather than the line Lexical leaves after it.
+      if ($isParagraphNode(line) && line.isEmpty() && line.getNextSibling() === table) line.remove()
+      const firstCell = table.getFirstDescendant()
+      if ($isElementNode(firstCell)) firstCell.selectStart()
+    })
+  },
+}
+
 export const DIVIDER_COMMAND: EditorCommand = {
   key: "divider",
   label: "Divider",
@@ -91,5 +112,5 @@ export function matchesQuery(command: EditorCommand, query: string): boolean {
 
 /** What the slash menu lists, in order. */
 export function slashCommands(): EditorCommand[] {
-  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, CODE_BLOCK_COMMAND, DIVIDER_COMMAND]
+  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, QUOTE_COMMAND, CODE_BLOCK_COMMAND, TABLE_COMMAND, DIVIDER_COMMAND]
 }

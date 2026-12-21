@@ -4,6 +4,7 @@ import { ListItemNode, ListNode } from "@lexical/list"
 import { AutoLinkNode, LinkNode } from "@lexical/link"
 import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode"
 import { CodeHighlightNode, CodeNode } from "@lexical/code-core"
+import { TableCellNode, TableNode, TableRowNode } from "@lexical/table"
 
 /**
  * Every node class the editor registers: everything a saved document can hold beyond Lexical's own
@@ -12,7 +13,7 @@ import { CodeHighlightNode, CodeNode } from "@lexical/code-core"
  */
 export const EDITOR_NODES: readonly Klass<LexicalNode>[] = [
   HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, AutoLinkNode, HorizontalRuleNode, CodeNode,
-  CodeHighlightNode,
+  CodeHighlightNode, TableNode, TableRowNode, TableCellNode,
 ]
 
 /** Lexical's own node types, which every editor has. */

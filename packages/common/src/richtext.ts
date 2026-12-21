@@ -49,6 +49,8 @@ const ATTRIBUTE_NAMES: Readonly<Record<keyof RichTextAttributes, true>> = {
   type: true,
   checked: true,
   disabled: true,
+  colspan: true,
+  rowspan: true,
   style: true,
 }
 

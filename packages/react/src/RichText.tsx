@@ -23,14 +23,18 @@ export interface RichTextProps {
   as?: "div" | "article" | "section" | "aside" | "main"
 }
 
-/** React's names for the two attributes that differ from HTML, in the order the walker set them. */
+/** React's names for the attributes whose name differs from HTML's. */
+const REACT_NAMES: Readonly<Record<string, string>> = {
+  class: "className",
+  checked: "defaultChecked",
+  colspan: "colSpan",
+  rowspan: "rowSpan",
+}
+
+/** The walker's attributes as React props, in the order the walker set them. */
 function reactProps(attributes: RichTextAttributes, key: number): Record<string, unknown> {
   const props: Record<string, unknown> = { key }
-  for (const [name, value] of Object.entries(attributes)) {
-    if (name === "class") props["className"] = value
-    else if (name === "checked") props["defaultChecked"] = value
-    else props[name] = value
-  }
+  for (const [name, value] of Object.entries(attributes)) props[REACT_NAMES[name] ?? name] = value
   return props
 }
 
