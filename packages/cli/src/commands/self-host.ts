@@ -41,7 +41,6 @@ import { warnIfHandWrittenUrlSilent } from "../database-url-owner.js"
 import { warnMissingStackSettings, warnSpaIndexMissing } from "../stack-setting-warnings.js"
 import { file, error, info, plain, warn } from "../ui/messages.js"
 import { kafkaStackLines } from "../kafka-tls.js"
-import { projectHasTopics } from "../project-topics.js"
 import { confirm } from "../ui/confirm.js"
 import { isInteractive } from "../ui/interactive.js"
 import { withSpinner } from "../ui/progress.js"
@@ -121,7 +120,7 @@ export function registerSelfHost(program: Command): void {
       if (opts.detach === true) {
         await provisionAfterUp(cwd, config, project, renderOptions.devLocal)
         // The compose file opened the Kafka port on 127.0.0.1 for a declared topic.
-        if (projectHasTopics(cwd, config)) for (const line of kafkaStackLines(config, cwd)) plain(line)
+        for (const line of kafkaStackLines(config, cwd)) plain(line)
         // Unless provisioning already said the stack is not serving, with the same log lines.
         if (process.exitCode !== 1) await refuseFailingServices(project, ESSENTIAL_SERVICES, 0)
       }

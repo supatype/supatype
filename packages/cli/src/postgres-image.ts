@@ -46,6 +46,13 @@ export const KEYSPACE_TOGGLE_SINCE = "17.2.9"
  */
 export const KEYSPACE_AUTH_SINCE = "17.2.13"
 
+/**
+ * The first supatype/postgres release whose entrypoint opens pg_topics' Kafka listener from
+ * SUPATYPE_TOPICS_PORT and whose pg_hba.conf asks loopback for a password, which the listener needs
+ * to log anyone in. An older image writes pg_topics.port = 0 whatever it is given.
+ */
+export const KAFKA_LISTENER_SINCE = "20.5.0"
+
 /** Where a tag was found: on this machine, in the registry, in neither, or the check could not run. */
 export type TagPresence = "local" | "published" | "missing" | "unknown"
 
@@ -94,6 +101,19 @@ function postgresVersionIsSince(version: string | null, since: string): boolean 
  */
 export function archiveHasKeyspaceAuth(version: string | null): boolean {
   return postgresVersionIsSince(version, KEYSPACE_AUTH_SINCE)
+}
+
+/**
+ * Whether an image can open the Kafka listener. False only for one known to be too old: a release
+ * tag before {@link KAFKA_LISTENER_SINCE}, or any legacy `X.Y.Z` tag. A floating tag, a local build
+ * or another repository's image is given the settings, and an image that does not know them
+ * ignores them. Unlike the keyspace, nothing is lost by assuming yes: the settings only open a port.
+ */
+export function imageServesKafka(ref: string): boolean {
+  const tag = ref.includes(":") ? ref.slice(ref.lastIndexOf(":") + 1) : "latest"
+  if (EXACT.test(tag)) return false
+  const product = PRODUCT_EXACT.exec(tag)
+  return product === null || compareVersions(product[2] ?? "", KAFKA_LISTENER_SINCE) >= 0
 }
 
 /** What a supatype/postgres tag can do with the keyspace. */

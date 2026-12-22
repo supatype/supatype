@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { composeHostPath } from "../src/compose-host-path.js"
-import { imageServesKafka, kafkaStackLines, kafkaTlsPaths } from "../src/kafka-tls.js"
-import { setPostgresTagCheck } from "../src/postgres-image.js"
+import { kafkaStackLines, kafkaTlsPaths } from "../src/kafka-tls.js"
+import { imageServesKafka, setPostgresTagCheck } from "../src/postgres-image.js"
 import type { SupatypeProjectConfig } from "../src/project-config.js"
 import { renderSelfHostCompose, selfHostComposePaths, writeSelfHostCompose } from "../src/self-host-compose.js"
 
@@ -104,22 +104,48 @@ describe("compose without a Kafka port", () => {
 })
 
 describe("imageServesKafka", () => {
-  const cwd = process.cwd()
+  it("is false only for an image known to be older than the listener", () => {
+    expect(imageServesKafka("supatype/postgres:18-20.4.1")).toBe(false)
+    expect(imageServesKafka("supatype/postgres:17.2.13")).toBe(false)
+    expect(imageServesKafka("supatype/postgres:18-20.5.0")).toBe(true)
+    expect(imageServesKafka("supatype/postgres:17-21.0.0")).toBe(true)
+    expect(imageServesKafka("supatype/postgres:17-latest")).toBe(true)
+    expect(imageServesKafka("supatype/postgres:topics-dev")).toBe(true)
+  })
+})
+
+describe("kafkaStackLines", () => {
   const withImage = (image: string): SupatypeProjectConfig => project({ database: { provider: "docker", image } })
 
-  it("is false only for an image known to be older than the listener", () => {
-    expect(imageServesKafka(withImage("supatype/postgres:18-20.4.1"), cwd)).toBe(false)
-    expect(imageServesKafka(withImage("supatype/postgres:17.2.13"), cwd)).toBe(false)
-    expect(imageServesKafka(withImage("supatype/postgres:18-20.5.0"), cwd)).toBe(true)
-    expect(imageServesKafka(withImage("supatype/postgres:17-21.0.0"), cwd)).toBe(true)
-    expect(imageServesKafka(withImage("supatype/postgres:17-latest"), cwd)).toBe(true)
-    expect(imageServesKafka(withImage("supatype/postgres:topics-dev"), cwd)).toBe(true)
+  /** A project whose schema declares a Topic, which is what turns the port on. */
+  function topicProject(): string {
+    const cwd = projectDir()
+    mkdirSync(join(cwd, "schema"))
+    writeFileSync(
+      join(cwd, "schema", "index.ts"),
+      [
+        `import type { Model, UUID, Topic, Public } from "@supatype/types"`,
+        `export type Order = Model<{ id: UUID }, { access: { read: Public } }>`,
+        `export type T = Topic<"audit", { event: { actor: string } }>`,
+        "",
+      ].join("\n"),
+      "utf8",
+    )
+    return cwd
+  }
+
+  it("says how to connect when the image listens", () => {
+    expect(kafkaStackLines(withImage("supatype/postgres:17-latest"), topicProject()).join("\n")).toContain("bootstrap localhost:9092")
   })
 
   it("says why there is no port rather than how to connect to one", () => {
-    expect(kafkaStackLines(withImage("supatype/postgres:18-20.4.1"), cwd).join("\n")).toContain("has no Kafka listener")
-    expect(kafkaStackLines(withImage("supatype/postgres:17-latest"), cwd).join("\n")).toContain("bootstrap localhost:9092")
-    expect(kafkaStackLines(project({ database: { provider: "docker", external: { url: "postgres://u:p@db.example.com/x" } } }), cwd)).toEqual([])
+    expect(kafkaStackLines(withImage("supatype/postgres:18-20.4.1"), topicProject()).join("\n")).toContain("has no Kafka listener")
+  })
+
+  it("says nothing without a topic or for an external database", () => {
+    expect(kafkaStackLines(withImage("supatype/postgres:17-latest"), projectDir())).toEqual([])
+    const external = project({ database: { provider: "docker", external: { url: "postgres://u:p@db.example.com/x" } } })
+    expect(kafkaStackLines(external, topicProject())).toEqual([])
   })
 })
 

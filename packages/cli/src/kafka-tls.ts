@@ -12,21 +12,16 @@
  * not apply to it.
  */
 import { createPrivateKey, createPublicKey, generateKeyPairSync, X509Certificate, type KeyObject } from "node:crypto"
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { isIPv4 } from "node:net"
 import { join, resolve } from "node:path"
-import { compareVersions } from "./engine-floor.js"
-import { readEnvFile } from "./env-file.js"
-import { postgresImageFor } from "./postgres-image.js"
+import { readComposeEnvInt } from "./env-file.js"
+import { imageServesKafka, KAFKA_LISTENER_SINCE, postgresImageFor } from "./postgres-image.js"
+import { projectHasTopics } from "./project-topics.js"
 import { usesExternalDatabase, type SupatypeProjectConfig } from "./project-config.js"
-import { postgresReleaseVersion, RELEASE_IMAGES } from "./release-images.js"
+import { writeOwnerOnlyFile } from "./service-role-key-file.js"
+import { RELEASE_IMAGES } from "./release-images.js"
 import { issueCertificate } from "./x509-der.js"
-
-/**
- * The first supatype/postgres release whose entrypoint opens the Kafka listener from
- * SUPATYPE_TOPICS_PORT and whose pg_hba.conf asks loopback for a password, which the listener
- * needs to log anyone in. An older image writes pg_topics.port = 0 whatever it is given.
- */
-export const KAFKA_LISTENER_SINCE = "20.5.0"
 
 /** The port clients connect to, and the listener's port inside the container: they must be equal. */
 export const KAFKA_PORT_ENV = "SUPATYPE_KAFKA_PORT"
@@ -34,7 +29,7 @@ export const DEFAULT_KAFKA_PORT = 9092
 /** The host name the listener advertises, which clients reconnect to and the certificate names. */
 export const KAFKA_ADVERTISED_HOST = "localhost"
 /** The names the server certificate covers. */
-export const KAFKA_SERVER_HOSTS: readonly string[] = [KAFKA_ADVERTISED_HOST, "127.0.0.1"]
+const KAFKA_SERVER_HOSTS: readonly string[] = [KAFKA_ADVERTISED_HOST, "127.0.0.1"]
 /** Where the db container reads the listener's certificate pair. */
 export const KAFKA_TLS_CONTAINER_DIR = "/etc/supatype/kafka"
 
@@ -90,7 +85,7 @@ interface LoadedCa extends KeyPair {
  */
 export function ensureKafkaTls(cwd: string, projectName: string, now: Date = new Date()): KafkaTlsResult {
   const paths = kafkaTlsPaths(cwd)
-  mkdirSync(paths.dir, { recursive: true })
+  mkdirSync(paths.dir, { recursive: true, mode: 0o700 })
   let ca = loadCa(paths, now)
   const newCa = ca === undefined
   if (ca === undefined) ca = writeCa(paths, projectName, now)
@@ -129,7 +124,7 @@ function serverCertStillGood(paths: KafkaTlsPaths, ca: LoadedCa, now: Date): boo
 }
 
 function coversHost(cert: X509Certificate, host: string): boolean {
-  return /^\d+\.\d+\.\d+\.\d+$/.test(host) ? cert.checkIP(host) !== undefined : cert.checkHost(host) !== undefined
+  return isIPv4(host) ? cert.checkIP(host) !== undefined : cert.checkHost(host) !== undefined
 }
 
 function expiresAfter(cert: X509Certificate, now: Date, days: number): boolean {
@@ -176,29 +171,17 @@ function writeServerCert(paths: KafkaTlsPaths, ca: LoadedCa, now: Date): void {
 
 /** A private key as PKCS#8 PEM, readable by this user alone where the file system can say so. */
 function writeSecret(path: string, key: KeyObject): void {
-  writeFileSync(path, key.export({ type: "pkcs8", format: "pem" }), { encoding: "utf8", mode: 0o600 })
-  chmodSync(path, 0o600)
+  writeOwnerOnlyFile(path, key.export({ type: "pkcs8", format: "pem" }).toString())
 }
 
-/** The Kafka port from the shell over `.env`, else the default. Anything but a port reads as the default. */
+/** The Kafka port as compose resolves it (the shell over `.env`), else the default. */
 export function kafkaPort(cwd: string, shell: NodeJS.ProcessEnv = process.env): number {
-  const raw = (shell[KAFKA_PORT_ENV] ?? readEnvFile(cwd)[KAFKA_PORT_ENV] ?? "").trim()
-  const port = Number(raw)
-  return raw !== "" && Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_KAFKA_PORT
+  return readComposeEnvInt(cwd, KAFKA_PORT_ENV, shell) ?? DEFAULT_KAFKA_PORT
 }
 
-/**
- * Whether the Postgres image this stack runs can open the Kafka listener. False only for an image
- * known to be too old: a release tag before {@link KAFKA_LISTENER_SINCE}, or a legacy `X.Y.Z` tag.
- * A floating tag, a local build or another repository's image is given the settings; an image that
- * does not know them ignores them.
- */
-export function imageServesKafka(config: SupatypeProjectConfig, cwd: string): boolean {
-  const ref = postgresImageFor(config, cwd).ref ?? RELEASE_IMAGES.postgres
-  const tag = ref.slice(ref.lastIndexOf(":") + 1)
-  if (/^v?\d+\.\d+\.\d+$/.test(tag)) return false
-  if (!/^\d+-\d+\.\d+\.\d+$/.test(tag)) return true
-  return compareVersions(postgresReleaseVersion(tag), KAFKA_LISTENER_SINCE) >= 0
+/** Whether the Postgres image this stack runs, in `cwd`'s environment, can open the Kafka listener. */
+function stackImageServesKafka(config: SupatypeProjectConfig, cwd: string): boolean {
+  return imageServesKafka(postgresImageFor(config, cwd).ref ?? RELEASE_IMAGES.postgres)
 }
 
 /**
@@ -206,22 +189,17 @@ export function imageServesKafka(config: SupatypeProjectConfig, cwd: string): bo
  * runs its own database, and that database's image can listen.
  */
 export function composeOpensKafka(config: SupatypeProjectConfig, cwd: string, topics: boolean): boolean {
-  return topics && !usesExternalDatabase(config) && imageServesKafka(config, cwd)
-}
-
-/** Whether the project's Kafka certificate files are all there. */
-export function hasKafkaTls(cwd: string): boolean {
-  const paths = kafkaTlsPaths(cwd)
-  return [paths.caCert, paths.serverCert, paths.serverKey].every((path) => existsSync(path))
+  return topics && !usesExternalDatabase(config) && stackImageServesKafka(config, cwd)
 }
 
 /**
- * What a stack whose schema declares a topic says about its Kafka port: how to connect, or why
- * there is none. Nothing for an external database, which is not this stack's to open.
+ * What `dev` and `self-host up` say about the Kafka port: how to connect, or why there is none.
+ * Nothing when the schema declares no topic, or for an external database, which is not this
+ * stack's to open.
  */
 export function kafkaStackLines(config: SupatypeProjectConfig, cwd: string): string[] {
-  if (usesExternalDatabase(config)) return []
-  if (!imageServesKafka(config, cwd)) {
+  if (usesExternalDatabase(config) || !projectHasTopics(cwd, config)) return []
+  if (!stackImageServesKafka(config, cwd)) {
     return [`Kafka: this Postgres image has no Kafka listener; supatype/postgres ${KAFKA_LISTENER_SINCE} or later opens one.`]
   }
   return kafkaConnectLines(cwd, kafkaPort(cwd))

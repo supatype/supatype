@@ -8,6 +8,7 @@
  * identifiers, and for a server its names and `serverAuth`.
  */
 import { createHash, randomBytes, sign, type KeyObject } from "node:crypto"
+import { isIPv4 } from "node:net"
 
 /** One DER element: tag, length, content. */
 function tlv(tag: number, content: Buffer): Buffer {
@@ -106,15 +107,14 @@ function ecPoint(publicKey: KeyObject): Buffer {
 }
 
 /** RFC 5280 4.2.1.2 method 1: SHA-1 of the subject public key's bits. */
-export function keyIdentifier(publicKey: KeyObject): Buffer {
+function keyIdentifier(publicKey: KeyObject): Buffer {
   return createHash("sha1").update(ecPoint(publicKey)).digest()
 }
 
 /** A host name or an IPv4 address, as a subjectAltName entry. */
 function generalName(host: string): Buffer {
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
-  if (ipv4 === null) return tlv(0x82, Buffer.from(host, "ascii"))
-  return tlv(0x87, Buffer.from(ipv4.slice(1).map(Number)))
+  if (!isIPv4(host)) return tlv(0x82, Buffer.from(host, "ascii"))
+  return tlv(0x87, Buffer.from(host.split(".").map(Number)))
 }
 
 export interface CertificateRequest {
