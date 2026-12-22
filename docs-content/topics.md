@@ -75,6 +75,8 @@ A topic takes `publish` and `subscribe` rules, and a rule for each consumer grou
 
 `Private` means the service role only. An operation you leave out is denied to everyone else. A consumer group must be declared to be used from the API.
 
+These rules guard the API. A Kafka client is judged by Postgres permissions instead. See [Kafka clients](#kafka).
+
 <h2 id="publish">Publish</h2>
 
 ```ts title="api.ts"
@@ -118,16 +120,27 @@ Studio lists topics beside models and has a Topics item in the left bar. It has 
 
 In local development on Docker and in self-hosting, a schema that declares a topic opens a Kafka port, so a Kafka client can connect to it. Nothing is opened for a schema with no topic.
 
-- It needs the `supatype/postgres` image at 20.5.0 or later. On an older image the CLI prints that no Kafka listener is available and opens nothing.
+- It needs the `supatype/postgres` image at 20.5.0 or later. On an older image the CLI prints that no Kafka listener is available and opens nothing. Clients built on librdkafka older than 2.11.1, such as most `kcat` builds, need 20.5.1 or later.
 - The port is published on 127.0.0.1 only, so it is reachable from your machine and nowhere else. `SUPATYPE_PUBLISH_ADDRESS` does not widen it.
 - The port is 9092 by default. Set `SUPATYPE_KAFKA_PORT` in your shell or `.env` to use another, for a second project or a Kafka already on 9092.
 - It speaks TLS only. The CLI makes a certificate authority for the project in `.supatype/kafka/`, next to your other local secrets, and signs the listener's certificate with it. Point your client at `.supatype/kafka/ca.crt`. The server certificate covers `localhost` and `127.0.0.1`, so connect to `localhost`.
-- You log in with SASL mechanism `PLAIN`. The username is a Postgres role and the password is that role's password. On a fresh project, `POSTGRES_USER` and `POSTGRES_PASSWORD` from `.env` work. The Kafka topic name is `topics.<topic>_q`.
+- You log in with SASL mechanism `PLAIN`. The username is a Postgres role and the password is that role's password. On a fresh project, `POSTGRES_USER` and `POSTGRES_PASSWORD` from `.env` work. The Kafka topic name is `topics.<topic>_q`, with dashes turned into underscores: `order-events` is `topics.order_events_q`.
 - `supatype dev` and `supatype self-host up` print the bootstrap address, the CA path and the login hint once the stack is up.
 
 For example, with `kcat`, listing the topic's metadata:
 
-`kcat -L -b localhost:9092 \ -X security.protocol=SASL_SSL \ -X sasl.mechanism=PLAIN \ -X sasl.username="$POSTGRES_USER" \ -X sasl.password="$POSTGRES_PASSWORD" \ -X ssl.ca.location=.supatype/kafka/ca.crt` Native `supatype dev` has no Kafka port. It runs topics on Linux and macOS, so `client.topics` and SQL work, but pg_topics there does not listen for Kafka clients. Use Docker for a Kafka client. A project that uses an external database gets no Kafka port either.
+```sh
+$ kcat -L -b localhost:9092 \
+  -X security.protocol=SASL_SSL \
+  -X sasl.mechanism=PLAIN \
+  -X sasl.username="$POSTGRES_USER" \
+  -X sasl.password="$POSTGRES_PASSWORD" \
+  -X ssl.ca.location=.supatype/kafka/ca.crt
+```
+
+A Kafka client can read and write. Over Kafka, Postgres permissions decide who may do what, not the topic's `publish` and `subscribe` rules, which apply to the API only. The role that owns the topic, the one `supatype push` runs as, can read and write. Another role needs a grant. The event shape check still applies, so an event that does not match is refused with an invalid record error. A topic Supatype manages cannot be deleted, given more partitions or reconfigured over Kafka. Change it in your schema and push.
+
+Native `supatype dev` has no Kafka port. It runs topics on Linux and macOS, so `client.topics` and SQL work, but pg_topics there does not listen for Kafka clients. Use Docker for a Kafka client. A project that uses an external database gets no Kafka port either.
 
 On Supatype Cloud, Kafka clients are coming.
 
