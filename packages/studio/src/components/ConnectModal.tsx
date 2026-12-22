@@ -1,13 +1,16 @@
 import React, { useState } from "react"
 import { cn } from "../lib/utils.js"
 import { SlidePanel } from "./SlidePanel.js"
-import { Badge, Button, Select, Tabs, type TabItem } from "./ui.js"
+import { Badge, Button, Select, Tabs, TextLink, type TabItem } from "./ui.js"
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard.js"
 import { ConnectionStringPanel } from "./database/ConnectionStringPanel.js"
+import { NoModelsState } from "./NoModelsPlaceholder.js"
 import { IconCheck, IconCopy } from "./icons.js"
 import { useConnection } from "../hooks/useConnection.js"
+import { useAdminConfig } from "../hooks/useAdminConfig.js"
 import { resolveConnection, type ResolvedConnection } from "../lib/resolve-connection.js"
 import { mcpAddresses, mcpSnippets } from "../lib/mcp-addresses.js"
+import type { AdminConfig, ModelConfig } from "../config.js"
 
 type Tab = "sdk" | "direct" | "mcp" | "app-mcp"
 type Framework = "nextjs" | "react" | "vue" | "svelte" | "solid" | "vanilla"
@@ -27,6 +30,58 @@ function isSSR(v: NextVariant): boolean {
 /** A value as a single-quoted JS string. */
 function quoted(value: string): string {
   return `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`
+}
+
+const MCP_DOCS_URL = "https://supatype.com/docs/mcp.html"
+const CLI_DOCS_URL = "https://supatype.com/docs/cli.html"
+
+/** The real table and columns a usage snippet should show for this project's config. */
+export interface SampleQuery {
+  table: string
+  primaryKey: string
+  field: string
+  select: string
+}
+
+function readableFieldOf(model: ModelConfig): string {
+  const names = model.fields.map(field => field.name)
+  if (names.includes("title")) return "title"
+  if (names.includes("name")) return "name"
+  const listed = model.listColumns.find(column => column !== model.primaryKey) ?? model.listColumns[0]
+  if (listed !== undefined) return listed
+  const first = names.find(name => name !== model.primaryKey)
+  if (first !== undefined) return first
+  return model.primaryKey
+}
+
+/**
+ * Picks the table and readable column the Connect snippets show. Built from the project's real
+ * config so a first integration does not copy a `posts` query into a project that has no posts.
+ */
+export function sampleQueryOf(config: AdminConfig): SampleQuery | null {
+  const model = config.models[0]
+  if (model === undefined) return null
+  const field = readableFieldOf(model)
+  const select = field === model.primaryKey ? model.primaryKey : `${model.primaryKey}, ${field}`
+  return { table: model.tableName, primaryKey: model.primaryKey, field, select }
+}
+
+function isIdentifier(value: string): boolean {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(value)
+}
+
+function memberOf(row: string, key: string): string {
+  return isIdentifier(key) ? `${row}.${key}` : `${row}[${quoted(key)}]`
+}
+
+function typeKey(key: string): string {
+  return isIdentifier(key) ? key : quoted(key)
+}
+
+function inlineRowType(sample: SampleQuery): string {
+  const fields = [`${typeKey(sample.primaryKey)}: string`]
+  if (sample.field !== sample.primaryKey) fields.push(`${typeKey(sample.field)}: string`)
+  return `{ ${fields.join("; ")} }`
 }
 
 interface ConnectModalProps {
@@ -81,22 +136,17 @@ function Step({ n, title, children, last }: { n: number; title: string; children
  * A tab carries at most one badge, because they share the one slot above the label.
  *
  * Everything that differs between the two kinds lives here rather than in the render, so adding a
- * third is an entry in this table and not another branch in a ternary.
- *
- * `onlyWhenActive` is the difference that matters: "Recommended" is reassurance, so it is shown to
- * someone already on that tab and faded out otherwise. "Soon" has to be legible from the
- * unselected state, since its whole job is to say the tab holds nothing to follow yet.
+ * third is an entry in this table and not another branch in a ternary. Badges stay fully visible on
+ * every tab so "Recommended" can be read before choosing a tab.
  */
 const TAB_BADGES = {
   recommended: {
     label: "Recommended",
-    className: "text-primary bg-primary/15 border-primary/30 transition-opacity",
-    onlyWhenActive: true,
+    className: "text-primary-foreground bg-primary border-primary",
   },
   soon: {
     label: "Soon",
     className: "bg-secondary text-muted-foreground",
-    onlyWhenActive: false,
   },
 } as const
 
@@ -165,8 +215,8 @@ function getClientFile(fw: Framework, variant: NextVariant, conn: ResolvedConnec
     return {
       filename: "utils/supatype-server.ts",
       code: `import { createServerClient } from '@supatype/ssr'
+import type { AugmentedDatabase } from '@supatype/client'
 import { cookies } from 'next/headers'
-import type { Database } from './types/supatype'
 
 // For Server Components, which cannot write cookies. Without setAll the client never refreshes
 // the session: a refresh would spend the browser's refresh token and the browser would never get
@@ -174,7 +224,7 @@ import type { Database } from './types/supatype'
 // cookieStore.set(name, value, options ?? {}).
 export async function createSupatypeClient() {
   const cookieStore = await cookies()
-  return createServerClient<Database>(
+  return createServerClient<AugmentedDatabase>(
     process.env.SUPATYPE_URL!,
     process.env.SUPATYPE_ANON_KEY!,
     {
@@ -192,11 +242,11 @@ export async function createSupatypeClient() {
     return {
       filename: "utils/supatype-server.ts",
       code: `import { createServerClient } from '@supatype/ssr'
-import type { Database } from './types/supatype'
+import type { AugmentedDatabase } from '@supatype/client'
 import type { IncomingMessage, ServerResponse } from 'http'
 
 export function createSupatypeClient(req: IncomingMessage, res: ServerResponse) {
-  return createServerClient<Database>(
+  return createServerClient<AugmentedDatabase>(
     process.env.SUPATYPE_URL!,
     process.env.SUPATYPE_ANON_KEY!,
     {
@@ -307,7 +357,17 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   return null
 }
 
-function getUsageSnippet(fw: Framework, variant: NextVariant, conn: ResolvedConnection): { filename: string; code: string } {
+function getUsageSnippet(
+  fw: Framework,
+  variant: NextVariant,
+  conn: ResolvedConnection,
+  sample: SampleQuery,
+): { filename: string; code: string } {
+  const table = quoted(sample.table)
+  const select = quoted(sample.select)
+  const id = memberOf("row", sample.primaryKey)
+  const value = memberOf("row", sample.field)
+
   if (fw === "nextjs" && variant === "app-router") {
     return {
       filename: "app/page.tsx",
@@ -315,15 +375,12 @@ function getUsageSnippet(fw: Framework, variant: NextVariant, conn: ResolvedConn
 import { useQuery } from '@supatype/react'
 
 export default function Page() {
-  const { data, loading } = useQuery('posts', {
-    order: [{ field: 'created_at', direction: 'desc' }],
-    limit: 10,
-  })
+  const { data, loading } = useQuery(${table}, { select: ${select}, limit: 10 })
 
   if (loading) return <p>Loading…</p>
   return (
     <ul>
-      {data?.map(post => <li key={post.id}>{post.title}</li>)}
+      {data?.map(row => <li key={${id}}>{${value}}</li>)}
     </ul>
   )
 }`,
@@ -338,14 +395,13 @@ export default function Page() {
 export default async function Page() {
   const supatype = await createSupatypeClient()
   const { data } = await supatype
-    .from('posts')
-    .select()
-    .order('created_at', { ascending: false })
+    .from(${table})
+    .select(${select})
     .limit(10)
 
   return (
     <ul>
-      {data?.map(post => <li key={post.id}>{post.title}</li>)}
+      {data?.map(row => <li key={${id}}>{${value}}</li>)}
     </ul>
   )
 }`,
@@ -357,11 +413,11 @@ export default async function Page() {
       code: `import { useQuery } from '@supatype/react'
 
 export default function Home() {
-  const { data, loading } = useQuery('posts')
+  const { data, loading } = useQuery(${table}, { select: ${select} })
   if (loading) return <p>Loading…</p>
   return (
     <ul>
-      {data?.map(post => <li key={post.id}>{post.title}</li>)}
+      {data?.map(row => <li key={${id}}>{${value}}</li>)}
     </ul>
   )
 }`,
@@ -373,20 +429,20 @@ export default function Home() {
       code: `import { createSupatypeClient } from '../utils/supatype-server'
 import type { GetServerSideProps, InferGetServerSidePropsType } from 'next'
 
-type Post = { id: string; title: string }
+type Row = ${inlineRowType(sample)}
 
-export const getServerSideProps: GetServerSideProps<{ posts: Post[] }> = async ({ req, res }) => {
+export const getServerSideProps: GetServerSideProps<{ items: Row[] }> = async ({ req, res }) => {
   const supatype = createSupatypeClient(req, res)
-  const { data } = await supatype.from('posts').select()
-  return { props: { posts: data ?? [] } }
+  const { data } = await supatype.from(${table}).select(${select})
+  return { props: { items: data ?? [] } }
 }
 
 export default function Home({
-  posts,
+  items,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) {
   return (
     <ul>
-      {posts.map(post => <li key={post.id}>{post.title}</li>)}
+      {items.map(row => <li key={${id}}>{${value}}</li>)}
     </ul>
   )
 }`,
@@ -394,15 +450,15 @@ export default function Home({
   }
   if (fw === "react") {
     return {
-      filename: "src/Posts.tsx",
+      filename: "src/Items.tsx",
       code: `import { useQuery } from '@supatype/react'
 
-export function Posts() {
-  const { data, loading } = useQuery('posts')
+export function Items() {
+  const { data, loading } = useQuery(${table}, { select: ${select} })
   if (loading) return <p>Loading…</p>
   return (
     <ul>
-      {data?.map(post => <li key={post.id}>{post.title}</li>)}
+      {data?.map(row => <li key={${id}}>{${value}}</li>)}
     </ul>
   )
 }`,
@@ -410,21 +466,21 @@ export function Posts() {
   }
   if (fw === "vue") {
     return {
-      filename: "src/Posts.vue",
+      filename: "src/Items.vue",
       code: `<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { supatype } from '@/utils/supatype'
 
-const posts = ref<Array<{ id: string; title: string }>>([])
+const items = ref<Array<${inlineRowType(sample)}>>([])
 onMounted(async () => {
-  const { data } = await supatype.from('posts').select()
-  if (data) posts.value = data
+  const { data } = await supatype.from(${table}).select(${select})
+  if (data) items.value = data
 })
 </script>
 
 <template>
   <ul>
-    <li v-for="post in posts" :key="post.id">{{ post.title }}</li>
+    <li v-for="row in items" :key="${id}">{{${value}}}</li>
   </ul>
 </template>`,
     }
@@ -434,35 +490,35 @@ onMounted(async () => {
       filename: "src/routes/+page.svelte",
       code: `<script lang="ts">
   import { supatype } from '$lib/supatype'
-  let posts: Array<{ id: string; title: string }> = []
+  let items: Array<${inlineRowType(sample)}> = []
   async function load() {
-    const { data } = await supatype.from('posts').select()
-    if (data) posts = data
+    const { data } = await supatype.from(${table}).select(${select})
+    if (data) items = data
   }
   load()
 </script>
 
 <ul>
-  {#each posts as post}
-    <li>{post.title}</li>
+  {#each items as row}
+    <li>{${value}}</li>
   {/each}
 </ul>`,
     }
   }
   if (fw === "solid") {
     return {
-      filename: "src/Posts.tsx",
+      filename: "src/Items.tsx",
       code: `import { createResource, For } from 'solid-js'
 import { supatype } from './utils/supatype'
 
-export function Posts() {
-  const [posts] = createResource(async () => {
-    const { data } = await supatype.from('posts').select()
+export function Items() {
+  const [items] = createResource(async () => {
+    const { data } = await supatype.from(${table}).select(${select})
     return data ?? []
   })
   return (
     <ul>
-      <For each={posts()}>{post => <li>{post.title}</li>}</For>
+      <For each={items()}>{row => <li>{${value}}</li>}</For>
     </ul>
   )
 }`,
@@ -477,7 +533,7 @@ const supatype = createClient({
   anonKey: ${quoted(conn.anonKey)},
 })
 
-const { data } = await supatype.from('posts').select()
+const { data } = await supatype.from(${table}).select(${select})
 console.log(data)`,
   }
 }
@@ -504,21 +560,84 @@ ${useHooks ? "Wrap the app in <SupatypeProvider client={supatype}> from @supatyp
 
 // ── Tab content panels ────────────────────────────────────────────────────────
 
+function DocsLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <TextLink href={href} target="_blank" rel="noreferrer" className="font-medium">
+      {children}
+    </TextLink>
+  )
+}
+
+function StudioMcpHint({ onOpenMcp }: { onOpenMcp: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/20 px-3 py-2.5">
+      <span className="text-xs text-muted-foreground">
+        Prefer your agent? Studio MCP can write and push models for you.{" "}
+        <DocsLink href={MCP_DOCS_URL}>MCP docs</DocsLink>
+      </span>
+      <Button type="button" size="xs" variant="ghost" className="shrink-0" onClick={onOpenMcp}>
+        Open Studio MCP
+      </Button>
+    </div>
+  )
+}
+
+function PushNote() {
+  return (
+    <div className="rounded-lg border border-border bg-secondary/20 px-3 py-2.5 text-xs text-muted-foreground">
+      <span className="text-foreground font-medium">supatype push</span> writes{" "}
+      <code className="font-mono">supatype/generated/client</code> and the generated types. Run it again
+      after schema changes. <DocsLink href={CLI_DOCS_URL}>CLI docs</DocsLink>
+    </div>
+  )
+}
+
+function ZeroModelSdkContent({ onOpenMcp }: { onOpenMcp: () => void }) {
+  return (
+    <div className="space-y-4">
+      <NoModelsState surface="connect" />
+      <div className="rounded-lg border border-border bg-secondary/20 px-3 py-2.5 space-y-2">
+        <p className="text-sm font-medium text-foreground">Let Studio MCP set up your first model</p>
+        <p className="text-xs text-muted-foreground">
+          Studio MCP can write your schema and run <code className="font-mono">supatype push</code> for
+          you. <DocsLink href={MCP_DOCS_URL}>MCP docs</DocsLink>
+        </p>
+        <Button type="button" size="sm" variant="primary" onClick={onOpenMcp}>
+          Open Studio MCP
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 interface SdkContentProps {
   connection: ResolvedConnection
+  config: AdminConfig
   framework: Framework
   setFramework: (f: Framework) => void
   variant: NextVariant
   setVariant: (v: NextVariant) => void
+  onOpenMcp: () => void
 }
 
-function SdkContent({ connection, framework, setFramework, variant, setVariant }: SdkContentProps) {
+function SdkContent({
+  connection,
+  config,
+  framework,
+  setFramework,
+  variant,
+  setVariant,
+  onOpenMcp,
+}: SdkContentProps) {
+  const sample = sampleQueryOf(config)
+  if (sample === null) return <ZeroModelSdkContent onOpenMcp={onOpenMcp} />
+
   const ssr         = framework === "nextjs" && isSSR(variant)
   const useHooks    = (framework === "nextjs" || framework === "react") && !ssr
   const installCmd  = `npm install @supatype/client${ssr ? " @supatype/ssr" : useHooks ? " @supatype/react" : ""}`
   const { filename: clientFilename, code: clientFileCode } = getClientFile(framework, variant, connection)
   const providerSetup = getProviderSetup(framework, variant)
-  const usage         = getUsageSnippet(framework, variant, connection)
+  const usage         = getUsageSnippet(framework, variant, connection, sample)
   const lastStep      = providerSetup ? 5 : 4
 
   return (
@@ -555,11 +674,15 @@ function SdkContent({ connection, framework, setFramework, variant, setVariant }
         )}
       </div>
 
+      <StudioMcpHint onOpenMcp={onOpenMcp} />
+
       {/* Agent prompt */}
       <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/20 px-3 py-2.5">
         <span className="text-xs font-medium text-foreground">Give your agent everything it needs</span>
         <CopyButton text={getAgentPrompt(framework, variant, connection)} label="Copy prompt" />
       </div>
+
+      <PushNote />
 
       {/* Steps */}
       <div className="pt-1">
@@ -638,7 +761,8 @@ function StudioMcpContent({ connection }: { connection: ResolvedConnection }) {
       <McpSnippets name="myproject" url={mcpAddresses(connection.url).studio} />
       <div className="rounded-lg border border-border bg-secondary/20 px-3 py-2.5 text-xs text-muted-foreground">
         <span className="text-foreground font-medium">myproject</span> is a name you choose. For the people
-        who use your app, see the <span className="text-primary font-medium">Your users</span> tab.
+        who use your app, see the <span className="text-primary font-medium">Your users</span> tab.{" "}
+        <DocsLink href={MCP_DOCS_URL}>MCP docs</DocsLink>
       </div>
     </div>
   )
@@ -675,7 +799,6 @@ function connectTab(t: (typeof TABS)[number], active: boolean): TabItem<Tab> {
             className={cn(
               "absolute -top-2 left-1/2 -translate-x-1/2 text-[9px] font-semibold px-1.5 py-px whitespace-nowrap",
               badge.className,
-              badge.onlyWhenActive && !active && "opacity-0",
             )}
           >
             {badge.label}
@@ -696,6 +819,7 @@ export function ConnectModal({ open, onClose }: ConnectModalProps): React.ReactE
   const [framework, setFramework] = useState<Framework>("nextjs")
   const [variant, setVariant]     = useState<NextVariant>("app-router")
   const connection = resolveConnection(useConnection())
+  const config = useAdminConfig()
 
   return (
     <SlidePanel
@@ -711,7 +835,17 @@ export function ConnectModal({ open, onClose }: ConnectModalProps): React.ReactE
       </div>
 
       {/* Content */}
-      {tab === "sdk"    && <SdkContent connection={connection} framework={framework} setFramework={setFramework} variant={variant} setVariant={setVariant} />}
+      {tab === "sdk"    && (
+        <SdkContent
+          connection={connection}
+          config={config}
+          framework={framework}
+          setFramework={setFramework}
+          variant={variant}
+          setVariant={setVariant}
+          onOpenMcp={() => setTab("mcp")}
+        />
+      )}
       {tab === "direct" && <DirectContent />}
       {tab === "mcp"    && <StudioMcpContent connection={connection} />}
       {tab === "app-mcp" && <AppMcpContent connection={connection} />}

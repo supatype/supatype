@@ -162,12 +162,12 @@ describe("CLI binary (requires built dist/)", () => {
     expect(stdout).not.toContain("--output-dir")
   })
 
-  it("push, deploy and dev --help show --overwrite-drift", () => {
-    for (const command of ["push", "deploy", "dev"]) {
-      const { stdout, exitCode } = runCli([command, "--help"])
-      expect(exitCode).toBe(0)
-      expect(stdout).toContain("--overwrite-drift")
-    }
+  // One spawn per test: each CLI start can take several seconds on a loaded machine, and three
+  // of them in one test shared a single test timeout and ran past it under a parallel suite.
+  it.each(["push", "deploy", "dev"])("%s --help shows --overwrite-drift", (command) => {
+    const { stdout, exitCode } = runCli([command, "--help"])
+    expect(exitCode).toBe(0)
+    expect(stdout).toContain("--overwrite-drift")
   })
 
   it("push --help shows --run-hooks", () => {
@@ -176,8 +176,11 @@ describe("CLI binary (requires built dist/)", () => {
     expect(stdout).toContain("--run-hooks")
   })
 
-  it("push --help shows --dry-run and diff --help shows --sql", () => {
+  it("push --help shows --dry-run", () => {
     expect(runCli(["push", "--help"]).stdout).toContain("--dry-run")
+  })
+
+  it("diff --help shows --sql", () => {
     expect(runCli(["diff", "--help"]).stdout).toContain("--sql")
   })
 

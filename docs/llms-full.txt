@@ -336,9 +336,9 @@ Set `API_EXTERNAL_URL` and `SITE_URL` in `.env` to `https://example.com`: values
 
 > **RATHER NOT RUN IT YOURSELF?:** Supatype Cloud runs the same stack for you, in open beta. [Start free](https://www.supatype.com/#cloud), or [book a call](https://www.supatype.com/#contact) about self-hosting with support.
 
-### Deploy changes
+### Push your schema
 
-Local and self-hosted environments read the same committed config. What differs between machines lives in files you do not commit.
+Schema changes are pushed with `supatype push`. Local and self-hosted environments read the same committed config. What differs between machines lives in files you do not commit.
 
 #### Which file holds what
 
@@ -3977,6 +3977,134 @@ To set these from `supatype.config.ts` rather than the environment, use `realtim
 - Each private channel a socket holds costs one query at join, one more every re-check interval, and a batch a second while a table its rules read is changing.
 - Subscriptions live in the service's memory. A restart drops every socket, and clients reconnect and join again.
 
+## Topics
+
+Source: https://www.supatype.com/docs/topics.html
+
+A topic is a durable, ordered event log that lives in your project's own Postgres. It is built for up to about 2,400 publishes a second, one per transaction, which is the most its author measured on one machine, and that rate is shared with everything else your database does. It is not for firehose workloads.
+
+Pre-1.0: APIs and config may change between releases.
+
+### What a topic gives you
+
+- An event log in your database, in your backups, under your roles. You can query it with SQL.
+- Events for one key stay in the order they were published.
+- Consumer groups. Each group keeps its own position and reads the whole log on its own.
+- A typed `publish` and `consume` on the client, and a Topics view in Studio.
+
+A topic is the extension [pg_topics](https://www.supatype.com/postgres/pg-topics.html) behind a type in your schema. That page covers the extension on its own. This page covers topics in a Supatype project.
+
+### The ceiling
+
+These are the extension author's numbers, from one AMD 5900X. We have not measured them ourselves.
+
+| Path | Rate |
+| --- | --- |
+| SQL publish, one per transaction, 8 clients, durable | 2,400 transactions a second |
+| Stamper, which gives events their offsets, one per database | 70,000 to 100,000 rows a second |
+
+One primary does all the writes. Standbys give failover and history reads only. A publish through the client is one HTTP request that runs one transaction, so expect the first row to be an upper bound, not a promise. Past that rate, use a message system built for it.
+
+Topics are not for internal plumbing either. Webhook retries and email sending need scheduled delivery and backoff, and a topic has no "deliver later".
+
+### Declare a topic
+
+A topic is a type in your schema, like a model or a channel. `supatype push` creates the queue table, a check that rejects an event that does not match, and the generated functions that guard it. They live in a `topics` schema that the API serves as functions only. The queue tables get no API grants.
+
+`schema/index.ts`:
+
+```ts
+import type { Any, Private, Role, Topic, UUID } from "@supatype/types"
+
+export type OrderEvents = Topic<"order-events", {
+  event: {
+    orderId: UUID
+    status: "placed" | "paid" | "shipped" | "cancelled"
+    total: number
+    note?: string
+  }
+  key: "orderId"            // optional: events with one key stay in publish order
+  bands: 4                  // optional, 1 to 1024, default 4, fixed at creation
+  retention: "30 days"      // optional, default "7 days"
+  durability: "durable"     // optional: relaxed, durable or replicated
+  access: {
+    publish: Any<[Private, Role<"api">]>
+    subscribe: Role<"worker">
+  }
+  groups: {
+    fulfilment: Role<"worker">
+  }
+}>
+```
+
+An event field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push. `key` must name a top-level `string` or `UUID` field of the event.
+
+Pushing creates the topic. Removing the declaration, or changing `bands` or `key`, drops the topic and recreates it, and the log is lost. Push warns about this and asks for consent first. `retention` and `durability` change in place.
+
+### Who may publish and read
+
+A topic takes `publish` and `subscribe` rules, and a rule for each consumer group. The rules are `Public`, `Private`, `LoggedIn`, `Role<...>` and `Any`, `All` and `Not` over those. A rule that needs a row, such as `Owner` or `Rows`, is a type error, because a topic has no row.
+
+`Private` means the service role only. An operation you leave out is denied to everyone else. A consumer group must be declared to be used from the API.
+
+### Publish
+
+`api.ts`:
+
+```ts
+// Typed from the declaration after "supatype generate".
+const { error } = await client.topics.orderEvents.publish({
+  orderId, status: "placed", total: 10,
+})
+```
+
+The property name is the topic name in camel case, so `order-events` is `orderEvents`. `publish` returns `{ error }` and does not throw. An event that breaks the declaration fails the publish and writes nothing. The shape check is a SQL `CHECK` on the queue table, so it holds for SQL publishers too. A caller the publish rule does not admit gets a `TopicPermissionError`.
+
+A publish runs in its own request. Called from SQL in a function or hook, it joins your transaction, and a rolled back transaction leaves no event.
+
+### Consume
+
+`worker.ts`:
+
+```ts
+for await (const batch of client.topics.orderEvents.consume({ group: "fulfilment" })) {
+  for (const event of batch.events) await handle(event)
+  await batch.commit()
+}
+```
+
+`consume` takes a lease on the group, reads, and gives you a batch. The group moves forward only when you call `batch.commit()`, so delivery is at least once. A batch you did not commit is delivered again, and a restart resumes after the last commit. Make your handler safe to run twice on the same event.
+
+A new group starts at the oldest event. The lease lasts 30 seconds and the client renews it while it runs.
+
+It keeps the lease while it runs and gives it up when you `break`, return or throw. Pass `batchSize` to cap the events in a batch, and an `AbortSignal` as `signal` to end the loop, even while it waits.
+
+When there is nothing to read, it waits for a wake-up from the [realtime service](https://www.supatype.com/docs/realtime.html). When the socket is down it polls, with a wait that doubles from one second to thirty. The wake-up carries no data, so a missed one costs latency and never an event. Joining the wake-up channel runs the same subscribe rule, so a caller the rule refuses gets no wake-ups.
+
+#### Errors
+
+- `TopicPermissionError` (SQLSTATE 42501): the caller fails the topic's rule, or `group` is not declared. No events are returned.
+- `TopicGroupBusyError`: another reader holds the group's lease. A group has one reader at a time.
+
+### In Studio
+
+Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view is shown greyed out, with "Kafka clients are coming soon". The `topics` schema shows in the database pages and the SQL runner. See [Studio](https://www.supatype.com/docs/studio.html).
+
+### What topics do not do
+
+Read this before you choose a topic for a job.
+
+- No Kafka port. The extension can speak the Kafka protocol, but the listener is off in local development and in self-hosting, and there is no connect panel. Use `client.topics` or SQL.
+- No state tables. A typed table holding the latest event per key is not offered.
+- No Kafka transactions and no exactly once. Delivery is at least once.
+- No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.
+- No adding bands after the topic is created. Choose `bands` up front.
+- No Kafka Connect, Schema Registry or Kafka Streams, which need compacted topics.
+- No scheduled or delayed delivery, and no retries with backoff. Use something else for webhooks and email.
+- One reader per consumer group. A group's speed is the speed of one consumer. Splitting a group's bands across readers is not offered.
+- A key is text of 40 characters or fewer.
+- One primary does all the writes. More machines do not raise the publish rate.
+
 ## Functions
 
 Source: https://www.supatype.com/docs/functions.html
@@ -7215,7 +7343,7 @@ This writes `server.mode`, `server.domain` and `server.tls` to `supatype.config.
 $ supatype dev
 ```
 
-Optionally proxy to Vite from a gitignored `supatype.local.config.ts` while production stays `static`. See [Deploy changes](https://www.supatype.com/docs/#deploy-changes).
+Optionally proxy to Vite from a gitignored `supatype.local.config.ts` while production stays `static`. See [Push your schema](https://www.supatype.com/docs/#push-your-schema).
 
 ```sh
 $ git init
@@ -7927,7 +8055,7 @@ SELECT * FROM topic.health();
 
 |  | a Kafka cluster | pg_topics |
 | --- | --- | --- |
-| What you run | A broker cluster beside your database, with its own backups, patching and monitoring. | Your PostgreSQL 17 server. There is no broker to run, back up or patch. |
+| What you run | A broker cluster beside your database, with its own backups, patching and monitoring. | Your PostgreSQL 17 or 18 server. There is no broker to run, back up or patch. |
 | Publish with a database write | Needs an outbox table, or a second write that can fail on its own. | topic.publish joins your transaction. A ROLLBACK removes the record. |
 | Access control | Its own users and ACLs, kept apart from the database's. | Postgres roles and grants. A Kafka client logs in as a role. |
 | Reading history | Consume the log, or copy it into a database first. | Every topic is a table that SQL can query, on the primary or a standby. |
@@ -7938,7 +8066,7 @@ SELECT * FROM topic.health();
 
 ### What it does not do
 
-- PostgreSQL 17 only. Other versions are not built or tested.
+- PostgreSQL 17 and 18. Other versions are not built or tested in CI.
 - A record value must be valid JSON, and a key must be UTF-8 text of 40 characters or fewer.
 - A topic name is schema.table_q, and clients must use the full name. A producer aimed at orders gets TOPIC_AUTHORIZATION_FAILED.
 - No Kafka transactions or exactly once. A transactional.id gets TRANSACTIONAL_ID_AUTHORIZATION_FAILED.
@@ -7954,7 +8082,7 @@ SELECT * FROM topic.health();
 
 ### Use it on its own
 
-Not in the supatype/postgres image yet. Build it from source in the supatype/postgres repository. Its README covers the install.
+The supatype/postgres image has it from release 20.4.1 (images 17-20.4.1 and 18-20.4.1), preloaded and idle until you name a database. To use it on your own PostgreSQL, build it from source in the supatype/postgres repository. Its README covers the install.
 
 `postgresql.conf`:
 

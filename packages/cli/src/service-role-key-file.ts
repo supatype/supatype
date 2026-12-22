@@ -25,10 +25,15 @@ export function devServiceRoleKeyPath(cwd: string): string {
  * `.gitignore`.
  */
 export function writeServiceRoleKeyFile(keyPath: string, serviceRoleKey: string): void {
-  mkdirSync(dirname(keyPath), { recursive: true, mode: 0o700 })
-  writeFileSync(keyPath, serviceRoleKey, { encoding: "utf8", mode: 0o600 })
+  writeOwnerOnlyFile(keyPath, serviceRoleKey)
+}
+
+/** Writes `content` to `path`, readable by its owner only where the platform has such permissions. */
+export function writeOwnerOnlyFile(path: string, content: string): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  writeFileSync(path, content, { encoding: "utf8", mode: 0o600 })
   // The mode above applies only to a file it creates; one left by an earlier run keeps its own.
-  chmodSync(keyPath, 0o600)
+  chmodSync(path, 0o600)
 }
 
 /**

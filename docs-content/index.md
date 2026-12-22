@@ -223,9 +223,9 @@ Set `API_EXTERNAL_URL` and `SITE_URL` in `.env` to `https://example.com`: values
 Supatype Cloud runs the same stack for you, in open beta. [Start free](/#cloud), or [book a call](/#contact) about self-hosting with support.
 :::
 
-<h2 id="deploy-changes">Deploy changes</h2>
+<h2 id="push-your-schema">Push your schema</h2>
 
-Local and self-hosted environments read the same committed config. What differs between machines lives in files you do not commit.
+Schema changes are pushed with `supatype push`. Local and self-hosted environments read the same committed config. What differs between machines lives in files you do not commit.
 
 ### Which file holds what
 
