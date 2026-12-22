@@ -22,6 +22,7 @@ import {
 } from "@supatype/shared"
 import { objectAt } from "./ast-read.js"
 import { childrenLines } from "./augmentation-children.js"
+import { topicLines } from "./augmentation-topics.js"
 import type { ChannelParamAst, ChannelParamKind, ExtractedChannelAst } from "./schema-ast-v2.js"
 import { columnFieldsOf } from "./engine-columns.js"
 import { keepsDrafts } from "./model-versioning.js"
@@ -96,6 +97,7 @@ export function generateClientAugmentation(ast: unknown): string {
     "  }",
     ...childrenLines(ast),
     ...channelLines(ast),
+    ...topicLines(ast),
     "}",
     "",
     "export {}",
