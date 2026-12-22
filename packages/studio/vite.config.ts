@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import { resolve } from "path"
@@ -10,6 +11,12 @@ export default defineConfig({
   // @supatype/react and @supatype/ui are built against their own React; one copy must serve all.
   resolve: { dedupe: ["react", "react-dom", "react/jsx-runtime"] },
   base: process.env.VITE_BASE_PATH ?? "/",
+  test: {
+    // The 5s default is too tight for the paging tests (auth users, storage list, realtime clients):
+    // each takes about 1s alone, but 5s to 7s when the full suite runs on half the cores, and they
+    // failed as timeouts there. 30s matches the CLI, schema-extract and storage packages.
+    testTimeout: 30_000,
+  },
   build: isLibBuild
     ? {
         // Library build: consumable package for cloud studio / other hosts
