@@ -15,6 +15,7 @@
     "keys": "supatype keys --write",
     "generate": "supatype generate",
     "seed": "supatype seed --local",
+    "worker": "tsx --env-file-if-exists=.env worker.ts",
     "verify": "tsx --env-file-if-exists=.env verify.ts",
     "doctor": "supatype doctor",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p functions/tsconfig.json --noEmit && tsc -p hooks/tsconfig.json --noEmit"

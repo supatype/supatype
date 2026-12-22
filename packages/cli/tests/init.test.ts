@@ -189,6 +189,14 @@ describe("scaffold()", () => {
     expect(content).toContain("access:")
   })
 
+  it("schema/index.ts carries a commented-out Topic example that stays inert", () => {
+    scaffold(tmpRoot, defaultScaffoldOptions("my-app"))
+    const content = readFileSync(join(tmpRoot, "schema/index.ts"), "utf8")
+    expect(content).toContain('// export type OrderEvents = Topic<"order-events", {')
+    expect(content).toContain("client.topics.orderEvents")
+    expect(content).not.toMatch(/^export type OrderEvents/m)
+  })
+
   it(".gitignore excludes .env, node_modules, and engine binary", () => {
     scaffold(tmpRoot, defaultScaffoldOptions("my-app"))
     const content = readFileSync(join(tmpRoot, ".gitignore"), "utf8")

@@ -22,7 +22,16 @@ export function TicketScreen({ userId }: { userId: string }): React.ReactElement
   const issue = useFunction<{ reference?: string; error?: string }>("issue-ticket")
 
   async function claim(): Promise<void> {
-    await issue.invoke({})
+    const { data: issued } = await issue.invoke({})
+    // One event per claim on the `ticket-claimed` topic. A failed publish does not undo the claim,
+    // so it is logged rather than shown as a failed ticket.
+    if (issued?.reference !== undefined) {
+      const { error: publishError } = await supatype.topics.ticketClaimed.publish({
+        attendeeId: userId,
+        reference: issued.reference,
+      })
+      if (publishError) console.error("ticket-claimed was not published", publishError.message)
+    }
     await refetch()
   }
 
