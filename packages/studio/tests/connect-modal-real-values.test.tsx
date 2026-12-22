@@ -4,8 +4,9 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ConnectModal } from "../src/components/ConnectModal.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { ConnectionCtx, type ProjectConnection } from "../src/hooks/useConnection.js"
-import { testClient } from "./support.js"
+import { testClient, testConfig, testField, testModel } from "./support.js"
 
 /**
  * The Connect panel printed `your-project-url` and `your-anon-key` in the env file. A new Cloud
@@ -15,6 +16,7 @@ import { testClient } from "./support.js"
  */
 
 const CLIENT = testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })
+const CONFIG = testConfig({ models: [testModel({ fields: [testField({ name: "title" })] })] })
 const REAL: ProjectConnection = { apiUrl: "https://kxv4m2np.supatype.io", anonKey: "anon.real.jwt" }
 const SERVICE_KEY = "service.role.secret"
 
@@ -40,9 +42,11 @@ function openPanel(connection?: ProjectConnection): void {
   act(() => {
     root.render(
       <AdminClientContext.Provider value={CLIENT}>
-        <ConnectionCtx.Provider value={connection}>
-          <ConnectModal open onClose={() => undefined} />
-        </ConnectionCtx.Provider>
+        <AdminConfigContext.Provider value={CONFIG}>
+          <ConnectionCtx.Provider value={connection}>
+            <ConnectModal open onClose={() => undefined} />
+          </ConnectionCtx.Provider>
+        </AdminConfigContext.Provider>
       </AdminClientContext.Provider>,
     )
   })
