@@ -23,6 +23,7 @@ Guide for working with Supatype projects. If unsure about a command or flag, run
 | SAML single sign-on (`auth.sso.saml`, `supatype sso`, `signInWithSSO`, `SSOForm`) | [references/cli.md](references/cli.md#single-sign-on-saml), full guide https://www.supatype.com/docs/sso.html |
 | Production frontend builds (`supatype build`, Vercel, Netlify, CI) | [references/frontend.md](references/frontend.md#production-builds) |
 | REST GET caching (client + server) | [references/caching.md](references/caching.md) |
+| Topics: durable event log, `client.topics.publish` and `consume`, ceiling, not supported | [references/topics.md](references/topics.md), full page https://www.supatype.com/docs/topics.html |
 | Self-host production | [references/self-host.md](references/self-host.md) |
 
 ## Prerequisites

@@ -372,6 +372,16 @@ console.log(publicUrl, signed?.signedUrl)</pre></div>
 sub.unsubscribe()</pre></div>
     <p>Each change reaches only subscribers allowed to read that row. <code>event</code> is <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code> or <code>*</code>. For broadcast and presence, use <code>supatype.realtime.channel(name)</code>.</p>
 
+    <h2 id="topics">Topics</h2>
+    <div class="cb"><div class="cb-bar"><span>typescript</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">await</span> supatype.topics.orderEvents.publish({ orderId, status: <span class="s">"placed"</span>, total: 10 })
+
+<span class="k">for await</span> (<span class="k">const</span> batch <span class="k">of</span> supatype.topics.orderEvents.consume({ group: <span class="s">"fulfilment"</span> })) {
+  <span class="k">for</span> (<span class="k">const</span> event <span class="k">of</span> batch.events) <span class="k">await</span> handle(event)
+  <span class="k">await</span> batch.commit()
+}</pre></div>
+    <p>A topic is a durable, ordered event log you declare in the schema with <code>Topic&lt;&gt;</code>. <code>publish</code> returns <code>{ error }</code>. <code>consume</code> reads as a consumer group and delivers each batch at least once until you call <code>batch.commit()</code>. See <a href="/docs/topics.html">Topics</a> for the declaration, access rules and limits.</p>
+
     <h2 id="functions">Functions</h2>
     <div class="cb"><div class="cb-bar"><span>typescript</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">const</span> { data: reply, error: fnError } = <span class="k">await</span> supatype.functions.invoke(<span class="s">"hello"</span>, { body: { name: <span class="s">"Alex"</span> } })
@@ -455,6 +465,7 @@ console.log(first?.author.name, first?.body.root.children?.[0])</pre></div>
     <a href="#auth">Auth</a>
     <a href="#storage">Storage</a>
     <a href="#realtime">Realtime</a>
+    <a href="#topics">Topics</a>
     <a href="#functions">Functions</a>
     <a href="#graphql">GraphQL</a>
     <a href="#errors">Errors</a>

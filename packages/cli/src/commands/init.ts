@@ -1562,6 +1562,20 @@ export type SiteSettings = Model<{
     update: Role<"admin">
   }
 }>
+
+// Optional: a topic is a durable, ordered event log in your project database. Uncomment it, add
+// Any, Private and Topic to the import above, run supatype push, then publish and consume with
+// client.topics.orderEvents. See https://www.supatype.com/docs/topics.html
+//
+// export type OrderEvents = Topic<"order-events", {
+//   event: { orderId: UUID, status: "placed" | "paid" | "shipped", total: number }
+//   key: "orderId"
+//   access: {
+//     publish: Any<[Private, Role<"api">]>
+//     subscribe: Role<"worker">
+//   }
+//   groups: { fulfilment: Role<"worker"> }
+// }>
 `
 }
 

@@ -861,6 +861,10 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 
 `--yes` does not override hand-edited access rules. Only `--overwrite-drift` does. Objects that Supatype did not create are never dropped or taken over.
 
+### Topics
+
+A model is a table. A `Topic<>` is a different kind of declaration: a durable, ordered event log in your project's own Postgres, with the event's shape, its `publish` and `subscribe` rules and its consumer groups declared in the type. Declare it in `schema/index.ts` beside your models, and use it from the client with `client.topics`. See [Topics](https://www.supatype.com/docs/topics.html) for the declaration, the access rules and what a topic does not do.
+
 ### Server logic in a Postgres function
 
 The schema declares tables and [access rules](https://www.supatype.com/docs/schema.html#access). It has no place for your own SQL, so logic that must run as one step in the database, such as checking a price and raising it in one transaction, is a Postgres function that you create yourself and call with `supatype.rpc()`. "No raw SQL" means the access rules are typed, not that the database is closed to you.
@@ -1298,6 +1302,21 @@ sub.unsubscribe()
 ```
 
 Each change reaches only subscribers allowed to read that row. `event` is `INSERT`, `UPDATE`, `DELETE` or `*`. For broadcast and presence, use `supatype.realtime.channel(name)`.
+
+### Topics
+
+`typescript`:
+
+```ts
+await supatype.topics.orderEvents.publish({ orderId, status: "placed", total: 10 })
+
+for await (const batch of supatype.topics.orderEvents.consume({ group: "fulfilment" })) {
+  for (const event of batch.events) await handle(event)
+  await batch.commit()
+}
+```
+
+A topic is a durable, ordered event log you declare in the schema with `Topic<>`. `publish` returns `{ error }`. `consume` reads as a consumer group and delivers each batch at least once until you call `batch.commit()`. See [Topics](https://www.supatype.com/docs/topics.html) for the declaration, access rules and limits.
 
 ### Functions
 

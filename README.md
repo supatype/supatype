@@ -66,7 +66,7 @@ Every package consumes the same generated types; nothing in your app introspects
 |---------|------------|
 | [`@supatype/cli`](packages/cli) | The `supatype` CLI: init, dev, diff, push, generate, pull, rename, migrate, self-host, functions |
 | [`@supatype/types`](packages/types) | Type primitives for schemas: `Model<…>`, field types, relations, access rules, `Bucket<…>` |
-| [`@supatype/client`](packages/client) | Typed client: REST, auth, storage, realtime |
+| [`@supatype/client`](packages/client) | Typed client: REST, auth, storage, realtime, topics |
 | [`@supatype/react`](packages/react) | React hooks: `useQuery`, `useMutation`, `useAuth`, `SupatypeProvider` |
 | [`@supatype/react-auth`](packages/react-auth) | Pre-built auth UI for React |
 | [`@supatype/react-native`](packages/react-native) | React Native client, secure session storage, PKCE OAuth deep links |

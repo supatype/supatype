@@ -469,6 +469,9 @@
     </table></div>
     <p><code>--yes</code> does not override hand-edited access rules. Only <code>--overwrite-drift</code> does. Objects that Supatype did not create are never dropped or taken over.</p>
 
+    <h2 id="topics">Topics</h2>
+    <p>A model is a table. A <code>Topic&lt;&gt;</code> is a different kind of declaration: a durable, ordered event log in your project's own Postgres, with the event's shape, its <code>publish</code> and <code>subscribe</code> rules and its consumer groups declared in the type. Declare it in <code>schema/index.ts</code> beside your models, and use it from the client with <code>client.topics</code>. See <a href="/docs/topics.html">Topics</a> for the declaration, the access rules and what a topic does not do.</p>
+
     <h2 id="server-logic">Server logic in a Postgres function</h2>
     <p>The schema declares tables and <a href="#access">access rules</a>. It has no place for your own SQL, so logic that must run as one step in the database, such as checking a price and raising it in one transaction, is a Postgres function that you create yourself and call with <code>supatype.rpc()</code>. "No raw SQL" means the access rules are typed, not that the database is closed to you.</p>
     <div class="cb"><div class="cb-bar"><span>place_bid.sql</span><button type="button" class="cb-copy">Copy</button></div>
@@ -551,6 +554,7 @@ $$;
     <a href="#buckets">Storage buckets</a>
     <a href="#renames">Renames</a>
     <a href="#push">What a push refuses</a>
+    <a href="#topics">Topics</a>
     <a href="#server-logic">Server logic in a function</a>
     <a href="#schedule">Run a function on a schedule</a>
   </nav>

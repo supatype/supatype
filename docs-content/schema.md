@@ -426,6 +426,10 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 
 `--yes` does not override hand-edited access rules. Only `--overwrite-drift` does. Objects that Supatype did not create are never dropped or taken over.
 
+<h2 id="topics">Topics</h2>
+
+A model is a table. A `Topic<>` is a different kind of declaration: a durable, ordered event log in your project's own Postgres, with the event's shape, its `publish` and `subscribe` rules and its consumer groups declared in the type. Declare it in `schema/index.ts` beside your models, and use it from the client with `client.topics`. See [Topics](/docs/topics.html) for the declaration, the access rules and what a topic does not do.
+
 <h2 id="server-logic">Server logic in a Postgres function</h2>
 
 The schema declares tables and [access rules](#access). It has no place for your own SQL, so logic that must run as one step in the database, such as checking a price and raising it in one transaction, is a Postgres function that you create yourself and call with `supatype.rpc()`. "No raw SQL" means the access rules are typed, not that the database is closed to you.
