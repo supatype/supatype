@@ -10,7 +10,7 @@ never called still counts here: proving an example *runs* is what the live-stack
 |---|---:|---:|---|
 | `@supatype/types` | 193 | 63 | 130 not imported |
 | `@supatype/client` | 80 | 5 | 75 not imported |
-| `@supatype/react` | 22 | 9 | 13 not imported |
+| `@supatype/react` | 23 | 9 | 14 not imported |
 | `@supatype/ssr` | 1 | 0 | 1 not imported |
 | `@supatype/server` | 7 | 0 | 7 not imported |
 | `@supatype/react-auth` | 10 | 8 | 2 not imported |
@@ -31,7 +31,7 @@ either deserves an example or deserves saying why not.
 
 **`@supatype/client`**: `ChannelActionRefusal`, `ChannelActionRefusalCode`, `ChannelName`, `ChannelStatusCallback`, `ChannelSubscription`, `ChildChanges`, `ChildInsert`, `ChildKey`, `ChildRowRef`, `ChildUpdate`, `CreatedMcpKey`, `CurrentVersion`, `DeclaredTopic`, `DeclaredTopics`, `Delta`, `ExactDeltas`, `FieldChange`, `IncrementDeltas`, `McpKey`, `McpKeysApi`, `McpScope`, `NestedChildren`, `NestedCreate`, `NestedResponse`, `NestedTable`, `NestedUpdate`, `OAuthApi`, `OAuthAuthorization`, `OAuthAuthorizationLookup`, `OAuthClientInfo`, `OAuthGrant`, `RealtimeConnectionListener`, `RealtimeConnectionState`, `RemovedObject`, `SelectRow`, `Session`, `SignInWithSSOCredentials`, `SignOutScope`, `StorageFolder`, `StorageObject`, `StorageReference`, `SupatypeBuckets`, `SupatypeChannels`, `SupatypeChildren`, `SupatypeFunctions`, `SupatypeModels`, `SupatypeTopics`, `TableRelationship`, `TableSubscription`, `TableUpdate`, `TopicBatch`, `TopicHandle`, `TopicsApi`, `VersionBump`, `VersionChildChanges`, `VersionDetail`, `VersionDiff`, `VersionRef`, `VersionSummary`, `VersionsResponse`, `childRowAt`, `createGraphqlRunner`, `fieldKindsAreRegistered`, `forgetRegisteredDraftModels`, `forgetRegisteredFieldKinds`, `forgetRegisteredHookedTables`, `forgetRegisteredModelKeys`, `onIdentityChange`, `publicEnv`, `readGraphqlSchema`, `registerDraftModels`, `registerFieldKinds`, `registerHookedTables`, `registerModelKeys`, `ssoDomain`
 
-**`@supatype/react`**: `ConnectedApps`, `ConnectedAppsApi`, `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `StudioOrigins`, `SupatypeContext`, `describeScopes`, `redirectHost`, `useChannel`, `useMcpConsentAuth`, `useRealtimeConnection`
+**`@supatype/react`**: `ConnectedApps`, `ConnectedAppsApi`, `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `StudioOrigins`, `SupatypeContext`, `describeScopes`, `localized`, `redirectHost`, `useChannel`, `useMcpConsentAuth`, `useRealtimeConnection`
 
 **`@supatype/ssr`**: `CookieToSet`
 
