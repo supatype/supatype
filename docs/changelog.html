@@ -153,8 +153,8 @@
       <li><strong>What topics do not do.</strong> No Kafka port in this release, no state tables, no transactions or exactly once, no compaction, no adding bands later, no Kafka Connect, Schema Registry or Kafka Streams, no scheduled or delayed delivery, one reader per consumer group, keys of 40 characters or fewer, and one primary for all writes.</li>
     </ul>
 
-    <h2 id="next-release">Next release</h2>
-    <p class="pre-release">Not released yet</p>
+    <h2 id="v0-11-0">0.11.0</h2>
+    <p class="pre-release">29 November 2026</p>
     <ul>
       <li><strong>MCP servers.</strong> <code>supatype mcp</code> starts a developer MCP server over stdio, so a coding agent can read the schema, diff, push, generate types, read status and logs, and search the docs. A destructive push, or a push to a linked <code>production</code> environment, is refused unless the call passes <code>confirmDestructive: true</code>.</li>
       <li><strong>Project MCP.</strong> A self-hosted stack serves an MCP endpoint at <code>/mcp</code> on its API URL. An agent signs in with a Studio login and approves in the browser, then works with records, drafts and publishing using that person's Studio role. See <a href="/docs/mcp.html">MCP servers</a>.</li>
