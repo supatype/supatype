@@ -31,7 +31,7 @@ type Page = TableRow<"page">
  * editor's actions back.
  */
 export function LivePage({ initial, apiUrl, locale }: { initial: Page | null; apiUrl: string; locale: string }): React.ReactElement {
-  const live = useLivePreview<Page | null>({ initialData: initial, model: "page", studioOrigin: apiUrl })
+  const live = useLivePreview<Page | null>({ initialData: initial, model: "Page", studioOrigin: apiUrl })
   return (
     <>
       <StudioBridge studioOrigin={apiUrl} />
