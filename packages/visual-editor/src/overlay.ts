@@ -1,5 +1,6 @@
 import type { BlockPath } from "@supatype/client/bindings"
-import { planOverlay, type AddPlan, type BarPlan, type Box, type OverlayPlan, type OverlayView } from "./overlay-plan.js"
+import type { Point } from "./drag.js"
+import { planOverlay, type AddPlan, type BarPlan, type Box, type DragView, type OverlayPlan, type OverlayView } from "./overlay-plan.js"
 
 /** What the chrome asks the page to do. The bridge turns each into a message for Studio. */
 export interface OverlayActions {
@@ -7,14 +8,14 @@ export interface OverlayActions {
   duplicate(field: string, path: BlockPath): void
   remove(field: string, path: BlockPath): void
   add(field: string, at: BlockPath): void
-  /** The person pressed a block's handle: hold the chrome still, or redrawing it would cancel the drag. */
-  dragStart(field: string, path: BlockPath): void
-  /** The press or the drag is over: let the chrome follow the pointer again. */
-  dragEnd(): void
+  /** The person pressed a block's handle at `at`: a drag may follow. */
+  dragStart(field: string, path: BlockPath, at: Point): void
 }
 
 export interface Overlay {
   render(view: OverlayView): void
+  /** Draw the block being dragged, or clear it with null. */
+  drawDrag(view: DragView | null): void
   /** The element holding the chrome, so the editor can tell its own events from the page's. */
   host: HTMLElement
   destroy(): void
@@ -30,16 +31,24 @@ const CSS = `
 button{all:unset;box-sizing:border-box;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:3px;cursor:pointer;color:#fff}
 button:hover,button:focus-visible{background:#4338ca;outline:2px solid #fff}
 button[disabled]{opacity:.4;cursor:default}
-.handle{cursor:grab;-webkit-user-drag:element}
+.handle{cursor:grab;touch-action:none}
+.handle:active{cursor:grabbing}
+.source{position:fixed;box-sizing:border-box;border:2px dashed #6366f1;background:rgba(99,102,241,.12)}
+.line{position:fixed;background:#4f46e5;border-radius:2px;box-shadow:0 0 0 2px #fff}
+.ghost{position:fixed;padding:6px 10px;background:#4f46e5;color:#fff;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.3);white-space:nowrap}
 .add{position:fixed;transform:translate(-50%,-50%);padding:0 8px;background:#fff;color:#4f46e5;border:1px solid #4f46e5;border-radius:11px;pointer-events:auto;white-space:nowrap}
 .add:hover,.add:focus-visible{background:#eef2ff}
 `
 
-function place(element: HTMLElement, box: Box): void {
+/** A `div` of `className` covering `box`. */
+function boxElement(className: string, box: Box): HTMLElement {
+  const element = document.createElement("div")
+  element.className = className
   element.style.left = `${box.left}px`
   element.style.top = `${box.top}px`
   element.style.width = `${box.width}px`
   element.style.height = `${box.height}px`
+  return element
 }
 
 function button(label: string, glyph: string, onClick: () => void, className = ""): HTMLButtonElement {
@@ -56,15 +65,23 @@ function button(label: string, glyph: string, onClick: () => void, className = "
   return element
 }
 
+/** Keep the pointer's events coming to `element` while it is held, even once it leaves the handle. Not every pointer can be captured. */
+function capture(element: HTMLElement, pointerId: number): void {
+  try {
+    element.setPointerCapture(pointerId)
+  } catch {
+    // A pointer the browser no longer tracks: the page still sees its moves, so the drag goes on without it.
+  }
+}
+
 function dragHandle(field: string, path: BlockPath, actions: OverlayActions): HTMLButtonElement {
   const handle = button("Drag to reorder", "\u283F", () => undefined, "handle")
-  handle.draggable = true
-  handle.addEventListener("pointerdown", () => actions.dragStart(field, path))
-  handle.addEventListener("dragstart", (event) => {
-    event.dataTransfer?.setData("text/plain", `${field}:${path.join(",")}`)
-    actions.dragStart(field, path)
+  handle.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    capture(handle, event.pointerId)
+    actions.dragStart(field, path, { x: event.clientX, y: event.clientY })
   })
-  for (const done of ["pointerup", "dragend"]) handle.addEventListener(done, () => actions.dragEnd())
   return handle
 }
 
@@ -98,17 +115,21 @@ function paintAdd(add: AddPlan, actions: OverlayActions): HTMLElement {
 }
 
 function paint(plan: OverlayPlan, actions: OverlayActions): HTMLElement[] {
-  const outlines = plan.outlines.map(({ box, selected }) => {
-    const element = document.createElement("div")
-    element.className = selected ? "outline selected" : "outline"
-    place(element, box)
-    return element
-  })
+  const outlines = plan.outlines.map(({ box, selected }) => boxElement(selected ? "outline selected" : "outline", box))
   return [
     ...outlines,
     ...(plan.bar === null ? [] : [paintBar(plan.bar, actions)]),
     ...plan.adds.map((add) => paintAdd(add, actions)),
   ]
+}
+
+function paintDrag(view: DragView): HTMLElement[] {
+  const ghost = document.createElement("div")
+  ghost.className = "ghost"
+  ghost.textContent = view.label
+  ghost.style.left = `${view.x + 12}px`
+  ghost.style.top = `${view.y + 12}px`
+  return [boxElement("source", view.source), ...(view.line === null ? [] : [boxElement("line", view.line)]), ghost]
 }
 
 function styleSheet(shadow: ShadowRoot): void {
@@ -132,7 +153,9 @@ export function createOverlay(actions: OverlayActions): Overlay {
   styleSheet(shadow)
   const layer = document.createElement("div")
   layer.className = "layer"
-  shadow.append(layer)
+  const dragLayer = document.createElement("div")
+  dragLayer.className = "layer"
+  shadow.append(layer, dragLayer)
   document.body.append(host)
   let drawn = ""
   return {
@@ -143,6 +166,10 @@ export function createOverlay(actions: OverlayActions): Overlay {
       if (key === drawn) return
       drawn = key
       layer.replaceChildren(...paint(plan, actions))
+    },
+    drawDrag(view) {
+      layer.style.visibility = view === null ? "" : "hidden"
+      dragLayer.replaceChildren(...(view === null ? [] : paintDrag(view)))
     },
     destroy: () => host.remove(),
   }

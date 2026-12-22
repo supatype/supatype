@@ -38,7 +38,16 @@ export interface OverlayPlan {
   adds: AddPlan[]
 }
 
-function boxOf(element: Element): Box {
+/** A block being dragged: its name on a card at the pointer, where it came from, and the gap it would drop into. */
+export interface DragView {
+  label: string
+  x: number
+  y: number
+  source: Box
+  line: Box | null
+}
+
+export function boxOf(element: Element): Box {
   const { left, top, width, height } = rectOf(element)
   return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) }
 }
