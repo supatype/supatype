@@ -368,7 +368,18 @@ export type ProseBlock = Block<"prose", { body: RichText }>
 
 Each entry is stored as `{ "type": "hero", "data": { "heading": "Hi" } }`. A renderer switches on `type` and reads `data`. Rich text inside a block is not converted from a string, so write the full document there.
 
-A third argument, `{ label, icon }`, sets how Studio shows the block, such as `Block<"hero", { heading: string }, { label: "Hero banner" }>`. Both are optional.
+A third argument, `{ label, icon, preview }`, sets how Studio shows the block, such as `Block<"hero", { heading: string }, { label: "Hero banner" }>`. All three are optional. It is schema configuration only: it is not stored on an entry, so the entry's optional `meta` is a plain object you may use for your own data.
+
+`preview` names which of the block's own fields Studio shows on its card, so a page of ten blocks is not ten identical rows reading "Hero":
+
+```ts title="schema/index.ts"
+export type BannerBlock = Block<"banner", { heading: string; tagline: string; image: Optional<ImageAsset<Covers>> }, {
+  label: "Hero banner"
+  preview: { title: "heading"; subtitle: "tagline"; media: "image" }
+}>
+```
+
+`title` and `subtitle` name a text field (a localized one is shown in the language the editor is working in, falling back to the default language). `media` names an image field. Each is a field name, so a name that is not a field of the block is a type error, and `supatype push` refuses it with the line. An unknown key inside `preview` is refused the same way.
 
 Before 0.7.0 a block's fields sat beside `type`. `supatype push` moves entries stored that way under `data`, and `supatype diff` shows how many are pending. Push before anyone opens those records in Studio. See [Upgrading](/docs/#upgrading).
 

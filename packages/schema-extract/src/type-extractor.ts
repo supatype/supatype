@@ -45,6 +45,7 @@ import {
   isFieldKind,
   scalar,
   type BlockDefinitionAst,
+  type BlockPreviewAst,
   type ExtractedChannelAst,
   type ExtractedTopicAst,
   type ExtractedSchemaAstV2,
@@ -1890,6 +1891,68 @@ function notABlock(name: string): Error {
   )
 }
 
+function isBlockPreviewKey(key: string | null): key is keyof BlockPreviewAst {
+  return key === "title" || key === "subtitle" || key === "media"
+}
+
+/** `file:line` of `node`, for an error that names the schema's own text. */
+function sourceLocation(node: ts.Node, sourceFile: ts.SourceFile): string {
+  const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
+  return `${sourceFile.fileName}:${line + 1}`
+}
+
+/**
+ * The `preview` of a block's third argument: `{ title?, subtitle?, media? }`, each a string literal
+ * naming one of the block's own fields. A key it does not know, or a name that is no field of the
+ * block, is refused here, with the line, rather than dropped or left for the engine to refuse.
+ */
+function readBlockPreview(
+  node: ts.TypeNode,
+  block: { name: string; fields: Record<string, FieldAstV2>; sourceFile: ts.SourceFile },
+): BlockPreviewAst {
+  const at = sourceLocation(node, block.sourceFile)
+  if (!ts.isTypeLiteralNode(node)) {
+    throw new Error(`Block "${block.name}" (${at}): preview is \`{ title?, subtitle?, media? }\`.`)
+  }
+  const preview: BlockPreviewAst = {}
+  for (const member of node.members) {
+    const property = ts.isPropertySignature(member) ? member : null
+    const key = property === null ? null : getPropertyName(property.name)
+    const where = sourceLocation(member, block.sourceFile)
+    if (!isBlockPreviewKey(key)) {
+      throw new Error(`Block "${block.name}" (${where}): preview takes title, subtitle and media, not "${key ?? member.getText(block.sourceFile)}".`)
+    }
+    const field = literalStringType(property?.type)
+    if (field === null || block.fields[field] === undefined) {
+      throw new Error(`Block "${block.name}" (${where}): preview.${key} must name one of the block's fields (${Object.keys(block.fields).join(", ")}).`)
+    }
+    preview[key] = field
+  }
+  return preview
+}
+
+/** The third argument of `Block<>`: its `label`, `icon` and `preview`; any other key is ignored. */
+function readBlockMeta(
+  metaArg: ts.TypeNode | undefined,
+  block: { name: string; fields: Record<string, FieldAstV2>; sourceFile: ts.SourceFile },
+): { label?: string; icon?: string; preview?: BlockPreviewAst } {
+  const meta: { label?: string; icon?: string; preview?: BlockPreviewAst } = {}
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return meta
+  for (const m of metaArg.members) {
+    if (!ts.isPropertySignature(m) || !m.type) continue
+    const key = getPropertyName(m.name)
+    if (key === "preview") {
+      meta.preview = readBlockPreview(m.type, block)
+      continue
+    }
+    const value = literalStringType(m.type)
+    if (!value) continue
+    if (key === "label") meta.label = value
+    if (key === "icon") meta.icon = value
+  }
+  return meta
+}
+
 function parseInlineBlockDefinition(
   ref: ts.TypeReferenceNode,
   sourceFile: ts.SourceFile,
@@ -1920,24 +1983,13 @@ function parseInlineBlockDefinition(
     )
   }
 
-  let label: string | undefined
-  let icon: string | undefined
-  if (metaArg && ts.isTypeLiteralNode(metaArg)) {
-    for (const m of metaArg.members) {
-      if (!ts.isPropertySignature(m) || !m.type) continue
-      const key = getPropertyName(m.name)
-      if (!key) continue
-      const value = literalStringType(m.type)
-      if (!value) continue
-      if (key === "label") label = value
-      if (key === "icon") icon = value
-    }
-  }
+  const { label, icon, preview } = readBlockMeta(metaArg, { name, fields, sourceFile })
 
   return {
     name,
     ...(label !== undefined && { label }),
     ...(icon !== undefined && { icon }),
+    ...(preview !== undefined && { preview }),
     // A block has no access rule of its own, so none of its uuid keys is the caller's.
     fields: withUuidKeyDefaults(fields, undefined),
   }

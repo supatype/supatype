@@ -99,6 +99,8 @@ export interface BlockTypeConfig {
   name: string
   label: string
   icon?: string
+  /** Which of the block's own fields its card shows, by field name. */
+  preview?: { title?: string; subtitle?: string; media?: string }
   fields: FieldConfig[]
 }
 

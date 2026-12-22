@@ -90,7 +90,7 @@ When the cache service refuses a request, the Cache tab shows the reason the ser
 
 A `RichText` field opens a rich text editor with a toolbar for bold, italic, underline, strikethrough, headings 1 to 3, paragraphs, bullet lists and numbered lists. The field stores a Lexical document.
 
-A `Blocks<T>` field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. See [Slugs, rich text and blocks](/docs/schema.html#content) for how they are declared and stored.
+A `Blocks<T>` field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. A block's card shows its type's label and icon. When the block's type names a `preview` in the schema, the card shows that block's own title and subtitle instead, with a small thumbnail of its image, and the type as a badge. A title that is empty falls back to the type's label, and a localized title that is missing in the language you are editing shows the default language's text, dimmed. See [Slugs, rich text and blocks](/docs/schema.html#content) for how they are declared and stored.
 
 To render a rich text field in React, pass the stored value to `RichText` from `@supatype/react`:
 

@@ -422,7 +422,14 @@
 <pre><span class="k">export</span> <span class="k">type</span> <span class="t">HeroBlock</span> = <span class="t">Block</span>&lt;<span class="s">"hero"</span>, { heading: string; image: <span class="t">Optional</span>&lt;<span class="t">ImageAsset</span>&lt;<span class="t">Covers</span>&gt;&gt; }&gt;
 <span class="k">export</span> <span class="k">type</span> <span class="t">ProseBlock</span> = <span class="t">Block</span>&lt;<span class="s">"prose"</span>, { body: <span class="t">RichText</span> }&gt;</pre></div>
     <p>Each entry is stored as <code>{ "type": "hero", "data": { "heading": "Hi" } }</code>. A renderer switches on <code>type</code> and reads <code>data</code>. Rich text inside a block is not converted from a string, so write the full document there.</p>
-    <p>A third argument, <code>{ label, icon }</code>, sets how Studio shows the block, such as <code>Block&lt;"hero", { heading: string }, { label: "Hero banner" }&gt;</code>. Both are optional.</p>
+    <p>A third argument, <code>{ label, icon, preview }</code>, sets how Studio shows the block, such as <code>Block&lt;"hero", { heading: string }, { label: "Hero banner" }&gt;</code>. All three are optional. It is schema configuration only: it is not stored on an entry, so the entry's optional <code>meta</code> is a plain object you may use for your own data.</p>
+    <p><code>preview</code> names which of the block's own fields Studio shows on its card, so a page of ten blocks is not ten identical rows reading "Hero":</p>
+    <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">export type</span> <span class="t">BannerBlock</span> = <span class="t">Block</span>&lt;<span class="s">"banner"</span>, { heading: string; tagline: string; image: <span class="t">Optional</span>&lt;<span class="t">ImageAsset</span>&lt;<span class="t">Covers</span>&gt;&gt; }, {
+  label: <span class="s">"Hero banner"</span>
+  preview: { title: <span class="s">"heading"</span>; subtitle: <span class="s">"tagline"</span>; media: <span class="s">"image"</span> }
+}&gt;</pre></div>
+    <p><code>title</code> and <code>subtitle</code> name a text field (a localized one is shown in the language the editor is working in, falling back to the default language). <code>media</code> names an image field. Each is a field name, so a name that is not a field of the block is a type error, and <code>supatype push</code> refuses it with the line. An unknown key inside <code>preview</code> is refused the same way.</p>
     <p>Before 0.7.0 a block's fields sat beside <code>type</code>. <code>supatype push</code> moves entries stored that way under <code>data</code>, and <code>supatype diff</code> shows how many are pending. Push before anyone opens those records in Studio. See <a href="/docs/#upgrading">Upgrading</a>.</p>
 
     <h2 id="buckets">Storage buckets</h2>
