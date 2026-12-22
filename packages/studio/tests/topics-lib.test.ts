@@ -6,6 +6,8 @@ import {
   eventConditions,
   eventsSql,
   formatDuration,
+  healthProblems,
+  mapHealth,
   mapPartition,
   topicKey,
 } from "../src/lib/topics.js"
@@ -64,5 +66,20 @@ describe("groups", () => {
 describe("durations", () => {
   it.each([[0, "0s"], [90, "1m 30s"], [3720, "1h 2m"], [93_784, "1d 2h"]])("%d seconds reads %s", (seconds, text) => {
     expect(formatDuration(seconds)).toBe(text)
+  })
+})
+
+describe("sync stall", () => {
+  const base = { schema_name: "topics", topic: "a_q", listener_bound: true, duplicate: false, syncrep_waiting: false, headroom_seconds: "172800", ok: true }
+
+  it("reads the three stall columns when the extension reports them", () => {
+    const stalled = mapHealth({ ...base, ok: false, sync_stalled_since: "2026-12-21 09:00:00+00", sync_stalled_at_offset: "42", sync_stalled_error: "lock timeout" })
+    expect(stalled.stall).toEqual({ since: "2026-12-21 09:00:00+00", atOffset: 42, error: "lock timeout" })
+    expect(healthProblems(stalled)).toEqual(["Sync stalled at offset 42 since 2026-12-21 09:00:00+00: lock timeout"])
+  })
+
+  it("has no stall when the columns are null or absent", () => {
+    expect(mapHealth({ ...base, sync_stalled_since: null, sync_stalled_at_offset: null, sync_stalled_error: null }).stall).toBeNull()
+    expect(mapHealth(base).stall).toBeNull()
   })
 })

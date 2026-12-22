@@ -2,7 +2,7 @@ import React from "react"
 import { Badge, Notice, PageHeader, TableCard, Td, TextLink, Th } from "../../components/ui.js"
 import { useTopicOverview, type TopicOverview, type TopicRow } from "../../hooks/useTopics.js"
 import { formatDuration, formatRate, healthProblems, publishPerMinute } from "../../lib/topics.js"
-import { TopicsBoundary, eventsHref, topicLabel } from "./shared.js"
+import { TopicsBoundary, eventsHref, syncErrorsHref, topicLabel } from "./shared.js"
 
 function HealthCell({ topic }: { topic: TopicRow }): React.ReactElement {
   if (topic.health === null) return <Td><Badge variant="outline">unknown</Badge></Td>
@@ -13,6 +13,7 @@ function HealthCell({ topic }: { topic: TopicRow }): React.ReactElement {
       {problems.map((problem) => (
         <div key={problem} className="mt-1 text-xs text-muted-foreground">{problem}</div>
       ))}
+      {topic.health.stall !== null && <TextLink to={syncErrorsHref(topic)} className="mt-1 block text-xs">See sync errors</TextLink>}
     </Td>
   )
 }
