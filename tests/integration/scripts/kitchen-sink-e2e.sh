@@ -212,7 +212,8 @@ if (cd "$ROOT_DIR/tests/e2e" && npx playwright install --dry-run chromium >/dev/
   wait_until "$MAX_WAIT" "the marketing site on :${MARKETING_PORT}" marketing_ready \
     || fail "the marketing site never answered on :${MARKETING_PORT}"
   (cd "$ROOT_DIR/tests/e2e" && E2E_BASE_URL="$STUDIO_URL" STUDIO_E2E_EMAIL="$STUDIO_E2E_EMAIL" \
-    STUDIO_E2E_PASSWORD="$STUDIO_E2E_PASSWORD" npx playwright test specs/kitchen-sink-canvas.spec.ts) \
+    STUDIO_E2E_PASSWORD="$STUDIO_E2E_PASSWORD" SUPATYPE_ANON_KEY="$ANON_KEY" \
+    npx playwright test specs/kitchen-sink-canvas.spec.ts) \
     || fail "Studio's canvas browser test did not pass"
   echo "  ok   a block moved on the page changes the form"
   stop_pid_bounded "$MARKETING_PID"

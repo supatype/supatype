@@ -18,11 +18,27 @@ import { signInToStudio } from "../lib/studio-session.js"
 const EMAIL = process.env.STUDIO_E2E_EMAIL ?? "studio-e2e@example.com"
 const PASSWORD = process.env.STUDIO_E2E_PASSWORD ?? "StudioE2E123!"
 const SEEDED_ORDER = ["Hero", "Prose", "Speaker grid"]
+const ANON_KEY = process.env.SUPATYPE_ANON_KEY ?? ""
+
+/** The seeded `home` page's id, read the way any visitor reads a published page. */
+async function homePageId(page: Page): Promise<string> {
+  const response = await page.request.get("/rest/v1/page?slug=eq.home&select=id", { headers: { apikey: ANON_KEY } })
+  expect(response.ok(), `reading the home page answered ${response.status()}`).toBe(true)
+  const rows: unknown = await response.json()
+  const id = Array.isArray(rows) && rows.length === 1 ? idOf(rows[0]) : undefined
+  expect(id, `expected one home page, got ${JSON.stringify(rows)}`).toBeDefined()
+  return id ?? ""
+}
+
+function idOf(row: unknown): string | undefined {
+  if (typeof row !== "object" || row === null || !("id" in row)) return undefined
+  return typeof row.id === "string" ? row.id : undefined
+}
 
 async function openHomePage(page: Page): Promise<FrameLocator> {
   await signInToStudio(page, { email: EMAIL, password: PASSWORD })
-  await page.getByRole("link", { name: "Pages", exact: true }).first().click()
-  await page.getByRole("row").filter({ hasText: "home" }).first().click()
+  // Straight to the record: the sidebar's labels and the list's columns are not what is under test.
+  await page.goto(`/studio/models/page/${await homePageId(page)}`, { waitUntil: "domcontentloaded" })
   // The default for a saved record with blocks and a page to show: no switch pressed.
   await expect(page.getByRole("tab", { name: "Canvas", selected: true })).toBeVisible({ timeout: 30_000 })
   const frame = page.frameLocator('iframe[title="Page canvas"]')
