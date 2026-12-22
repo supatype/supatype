@@ -20,7 +20,7 @@ never called still counts here: proving an example *runs* is what the live-stack
 | `@supatype/svelte` | 18 | 5 | 13 not imported |
 | `@supatype/solid` | 15 | 6 | 9 not imported |
 | `@supatype/plugin-sdk` | 18 | 0 | no example: schema-side plugin registration needs a spike first |
-| `@supatype/visual-editor` | 5 | 0 | 5 not imported |
+| `@supatype/visual-editor` | 5 | 1 | 4 not imported |
 
 ## Names no example imports
 
@@ -50,5 +50,5 @@ either deserves an example or deserves saying why not.
 
 **`@supatype/plugin-sdk`**: `checkPluginApiVersion`, `clearPluginRegistry`, `defineComposite`, `defineProvider`, `defineWidget`, `detectConflicts`, `expandPluginComposites`, `generatePluginDocs`, `getFieldTypePlugin`, `getPluginFieldPgTypeMap`, `getPluginFieldTypeMap`, `getProviderPlugin`, `getRegisteredPlugins`, `isPluginDefinition`, `isSupatypePlugin`, `registerPlugin`, `sortByLoadOrder`, `validateProviders`
 
-**`@supatype/visual-editor`**: `Bridge`, `LiveData`, `StudioOrigins`, `createBridge`, `defineElements`
+**`@supatype/visual-editor`**: `Bridge`, `LiveData`, `StudioOrigins`, `defineElements`
 

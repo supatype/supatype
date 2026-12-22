@@ -11,8 +11,9 @@ import { addedBlock, blockEntriesOf, duplicatedBlocks, movedBlocks, removedBlock
 import { blockSummary, type BlockPreviewHint, type BlockSummary } from "../lib/block-preview.js"
 import { mapEngineFields } from "../lib/normalize-admin-config.js"
 import { FieldWidget as FieldWidgetComponent } from "./FieldWidget.js"
-import { Icon, IconArrowDown, IconArrowUp, IconCopy, IconSquare, IconTrash, hasIcon } from "../components/icons.js"
+import { IconArrowDown, IconArrowUp, IconCopy, IconTrash } from "../components/icons.js"
 import { Badge, Button, Card, DisclosureButton, IconButton } from "../components/ui.js"
+import { BlockIcon, BlockPicker } from "./BlockPicker.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useStoragePreview } from "./ImageWidget.js"
 import type { StorageRef } from "../lib/storage-ref.js"
@@ -29,7 +30,7 @@ function previewHintOf(raw: unknown): BlockPreviewHint | undefined {
 }
 
 /** The block types the engine lists under `options.blockTypes`, their fields read like any model's. */
-function blockTypesOf(options: Record<string, unknown> | undefined): BlockTypeConfig[] {
+export function blockTypesOf(options: Record<string, unknown> | undefined): BlockTypeConfig[] {
   const raw = options?.["blockTypes"]
   if (!Array.isArray(raw)) return []
   return raw.filter(isJsonObject).map((bt) => {
@@ -104,7 +105,7 @@ function blockCountText(validation: FieldConfig["validation"], count: number): s
 }
 
 /** The field's blocks in this locale, which one is open, and every edit, each handed to the form. */
-interface BlockEditor {
+export interface BlockEditor {
   blocks: BlockEntry[]
   blockTypes: BlockTypeConfig[]
   expandedIndex: number | null
@@ -124,7 +125,7 @@ function withField(block: BlockEntry, field: { name: string; config: FieldConfig
   return { ...block, data }
 }
 
-function useBlockEditor({ config, value, onChange, currentLocale = "en" }: WidgetProps): BlockEditor {
+export function useBlockEditor({ config, value, onChange, currentLocale = "en" }: WidgetProps): BlockEditor {
   const blocks = blockEntriesOf(getLocalizedEditValue(value, config.localized, currentLocale))
   const blockTypes = blockTypesOf(config.options)
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null)
@@ -155,7 +156,7 @@ function useBlockEditor({ config, value, onChange, currentLocale = "en" }: Widge
 }
 
 /** The fields of an open block's type, each in the editing locale. */
-function BlockFields({ index, editor, field }: {
+export function BlockFields({ index, editor, field }: {
   index: number
   editor: BlockEditor
   field: Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale">
@@ -209,30 +210,18 @@ function BlockCard({ index, editor, field }: {
   )
 }
 
-/** "+ Add block", which opens a button per block type; picking one adds it and closes the choice. */
+/** "+ Add block", which opens the block picker; picking a type adds it and closes the picker. */
 function AddBlock({ blockTypes, onAdd, count }: { blockTypes: BlockTypeConfig[]; onAdd: (typeName: string) => void; count: string | null }): React.ReactElement {
   const [showPicker, setShowPicker] = useState(false)
   return (
     <div className="mt-2 flex items-center justify-between gap-2">
-      {showPicker ? (
-        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <span className="text-xs text-muted-foreground">Add block:</span>
-          {blockTypes.map((bt) => (
-            <Button key={bt.name} type="button" onClick={() => { onAdd(bt.name); setShowPicker(false) }}>
-              <BlockIcon name={bt.icon} size={14} />
-              {bt.label}
-            </Button>
-          ))}
-          <Button type="button" onClick={() => { setShowPicker(false) }}>
-            Cancel
-          </Button>
-        </div>
-      ) : (
-        <Button type="button" size="md" onClick={() => { setShowPicker(true) }}>
-          + Add block
-        </Button>
-      )}
+      <Button type="button" size="md" onClick={() => { setShowPicker(true) }}>
+        + Add block
+      </Button>
       {count !== null && <BlockCount text={count} />}
+      {showPicker && (
+        <BlockPicker blockTypes={blockTypes} onPick={(name) => { onAdd(name); setShowPicker(false) }} onClose={() => { setShowPicker(false) }} />
+      )}
     </div>
   )
 }
@@ -247,15 +236,6 @@ export function BlocksWidget(props: WidgetProps): React.ReactElement {
       {!props.readOnly && <AddBlock blockTypes={editor.blockTypes} onAdd={editor.add} count={count} />}
     </div>
   )
-}
-
-/**
- * A block type's icon. One the schema names but Studio does not have draws a plain square, never
- * the name as text; a type with no icon draws nothing.
- */
-function BlockIcon({ name, size }: { name: string | undefined; size: number }): React.ReactElement | null {
-  if (name === undefined) return null
-  return hasIcon(name) ? <Icon name={name} size={size} /> : <IconSquare size={size} />
 }
 
 /** How many blocks there are against the field's bounds, on its own line rather than floated. */

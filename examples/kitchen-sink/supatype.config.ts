@@ -1,6 +1,15 @@
 import { defineConfig } from "@supatype/cli"
 
 /**
+ * Where the marketing site is served from, for Studio's canvas and live preview.
+ *
+ * Empty is the deployed shape: `pnpm mode:marketing` serves the site at the gateway's own origin,
+ * so a path is all Studio needs and there is no origin here to go stale. The browser test serves the
+ * site on its own port beside the stack, and names that origin here.
+ */
+const MARKETING_ORIGIN = process.env["KITCHEN_SINK_MARKETING_ORIGIN"] ?? ""
+
+/**
  * One project, two front ends.
  *
  * `app.mode` is a single value, the server serves one thing at `/`, so the two apps take turns
@@ -29,6 +38,13 @@ export default defineConfig({
   // it is the one public function here that is granted it. ping does not need it.
   functions: { serviceRole: ["issue-ticket"] },
   schema: { path: "schema/index.ts", pg_schema: "public" },
+  admin: {
+    // A page opens in Studio's canvas: its own route, framed, with the block handles drawn on it
+    // by `@supatype/visual-editor`. `{slug}` is filled from the record being edited.
+    livePreview: {
+      Page: { urlPattern: `${MARKETING_ORIGIN}/preview/{slug}` },
+    },
+  },
   output: {
     types: "supatype/generated/database.ts",
     client: "supatype/generated/index.d.ts",

@@ -6,7 +6,10 @@ import { useLocale } from "../hooks/useLocale.js"
 import { LivePreviewPane } from "../components/LivePreviewPane.js"
 import { PublishBar } from "../components/PublishBar.js"
 import { SlidePanel } from "../components/SlidePanel.js"
-import { Button, DestructiveAnswers, Dialog, PageError } from "../components/ui.js"
+import { Button, DestructiveAnswers, Dialog, PageError, Tabs } from "../components/ui.js"
+import { CanvasView } from "./CanvasView.js"
+import { useEditViewMode, type EditViewMode } from "../hooks/useEditViewMode.js"
+import { blocksFieldsOf } from "../lib/canvas-actions.js"
 import { previewUrlFor } from "../lib/preview-url.js"
 import { appOrigin } from "../lib/membership-url.js"
 import type { FieldConfig, ModelConfig } from "../config.js"
@@ -288,6 +291,10 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
           localePrefix: config.livePreviewLocalePrefix,
         })
 
+  // The canvas is a view of this same form, so it needs a saved record, a page to show and a blocks field to edit on it.
+  const canvasAvailable = !isCreate && previewUrl !== "" && blocksFieldsOf(accessibleMainFields).length > 0
+  const [viewMode, setViewMode] = useEditViewMode(canvasAvailable)
+
   if (loading) {
     return <div className="st-edit-view st-edit-loading">Loading...</div>
   }
@@ -320,7 +327,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     ) : undefined
   return (
     <div className="st-edit-view">
-      <Header title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`} />
+      <Header title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`} {...(canvasAvailable && { actions: <ViewSwitch mode={viewMode} onChange={setViewMode} /> })} />
 
       {model.hasHooks && (
         <div className="st-hook-indicator">
@@ -365,8 +372,29 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
               onDelete: () => { setConfirmingDelete(true) },
             }),
         })}
+        {...(viewMode === "canvas" && {
+          canvas: (
+            <CanvasView
+              previewUrl={previewUrl}
+              model={model}
+              canWrite={canWrite}
+              form={{
+                fields: accessibleMainFields,
+                values,
+                onChange: handleChange,
+                keyColumns,
+                currentLocale,
+                defaultLocale,
+                recordSyncKey: recordId ?? "__create__",
+                slugFollowSource: false,
+                ...(Object.keys(fieldErrors).length > 0 && { fieldErrors }),
+                draftLinks: model.versions?.drafts === true,
+              }}
+            />
+          ),
+        })}
         previewAction={
-          livePreviewConfig !== undefined && previewUrl !== "" ? (
+          livePreviewConfig !== undefined && previewUrl !== "" && viewMode === "form" ? (
             <Button onClick={() => { setPreviewOpen(true) }}>
               Live preview
             </Button>
@@ -396,6 +424,17 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         </SlidePanel>
       )}
     </div>
+  )
+}
+
+/** Form or Canvas: the two ways to edit a record whose page can be shown. */
+function ViewSwitch({ mode, onChange }: { mode: EditViewMode; onChange: (mode: EditViewMode) => void }): React.ReactElement {
+  return (
+    <Tabs
+      tabs={{ label: "Editing view", look: "pill", size: "xs", items: [{ id: "form", label: "Form" }, { id: "canvas", label: "Canvas" }] }}
+      value={mode}
+      onChange={onChange}
+    />
   )
 }
 

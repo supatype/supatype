@@ -203,6 +203,45 @@ On a saved record, **Share a preview** makes a link for someone without an accou
 
 On the preview page, create a client with that code as `previewCode` and read the draft with `.draft()`. The code is the client's whole credential: it cannot be combined with `serviceRoleKey`. See [Drafts and publishing](/docs/client.html#drafts) in Client.
 
+<h2 id="canvas">Canvas</h2>
+
+The canvas shows a record as the page it belongs to, with a side panel for editing. It is a second view of the same record editor, not a separate screen: saving, drafts, publishing, unsaved changes and conflicts all work as they do in the form, because the form's values are the one copy and the page only paints what the form holds.
+
+### What opens it
+
+A saved record opens in the canvas when its model has at least one blocks field and `admin.livePreview` gives it a page. Otherwise it opens as the form, as before. The handles on the page need [the visual editor](/docs/visual-editing.html) loaded on it, as [below](#canvas-fallback). A create screen is always the form, since a record with no row has no page to show yet.
+
+The **Form** and **Canvas** switch above the record changes view, and the choice is in the address as `?view=canvas` or `?view=form`, the way `?locale=` is, so a link opens the same view. `?view=form` wins over the default.
+
+### Working on the page
+
+Your page is the main area and the side panel is beside it. Click a block on the page and the panel shows that block's fields, edited with the same widgets, rich text editor and language fallback as in the form. With nothing selected the panel shows the record's other fields. **Record fields** in the panel takes you back to them.
+
+When you point at a block, the page draws handles on it:
+
+- The arrows move it up or down, and dragging the handle moves it anywhere among its neighbours.
+- The copy button duplicates it, and the cross deletes it.
+- **Add block** opens a list of the field's block types, each with its icon and label. The block you pick is inserted where you clicked.
+
+Each of these changes the form. Nothing is saved until you save, the same as when you edit in the form, and the page repaints from the form's values. **Add block** in the form's blocks list opens the same list of block types.
+
+### Languages
+
+The language switcher in the top bar stays available. How a language is edited depends on how the blocks field is declared in the schema:
+
+- **One array, localized fields inside it** (`Blocks<T>` whose blocks have `Localized<>` fields): the page has one list of blocks for every language, and the panel edits the text of the language selected.
+- **One array per language** (`Localized<Blocks<T>>`): the canvas works on the array of the language selected. A language with no blocks yet shows an empty page and a disabled **Copy from default language** button, which arrives with a later release.
+
+If the preview pattern has `{locale}`, changing language works out the address again and the frame goes to that language's page.
+
+### Read-only users
+
+Someone who cannot edit the record sees the page, but Studio does not turn the editing handles on, and the panel shows every field read-only. The page cannot change the record for them.
+
+<h3 id="canvas-fallback">If the page does not answer</h3>
+
+A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds the canvas still shows the page with its live values, the side panel falls back to the same fields as the form, blocks list included, and a notice names two things to check: that the page loads the script described in [Visual editing](/docs/visual-editing.html), and that it sends a `Content-Security-Policy` header with `frame-ancestors` naming Studio's origin. If the page answers later, the notice goes away and the handles work.
+
 <h2 id="api">API docs</h2>
 
 **Settings &gt; API &gt; REST** opens the REST docs. They are built from your models plus the auth and storage endpoints. Each endpoint lists its parameters, an example body and response, and a curl example. Filter by category or table, or search.

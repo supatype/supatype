@@ -1,0 +1,345 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest"
+import React, { act, useState } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import {
+  blockAddMessage,
+  blockDeleteMessage,
+  blockDuplicateMessage,
+  blockMoveMessage,
+  blockSelectMessage,
+  editMessage,
+  livePreviewMessage,
+  readyMessage,
+  selectMessage,
+} from "@supatype/client/bindings"
+import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { blockEntriesOf } from "../src/lib/block-ops.js"
+import { readOnlyUnless } from "../src/lib/edit-field-layout.js"
+import { CanvasView } from "../src/views/CanvasView.js"
+import { button, findButton, testClient, testField, testModel } from "./support.js"
+
+/**
+ * The canvas's Studio end: the frame's messages become changes to the form's values through its
+ * own change handler, and nothing the frame did not send from its own window and origin counts.
+ */
+
+/** Spelled out, not read from the code under test: the wait is part of what is promised. */
+const THREE_SECONDS = 3000
+const PAGE = "https://app.example.com"
+const stranger = new EventTarget()
+const TITLE = testField({ name: "title", label: "Title" })
+const BLOCK_TYPES = [
+  { name: "hero", label: "Hero", icon: "megaphone", fields: [testField({ name: "heading", label: "Heading" })] },
+  { name: "prose", label: "Prose", icon: "text", fields: [testField({ name: "text", label: "Text" })] },
+]
+const BODY = testField({ name: "body", label: "Body", widget: "blocks", options: { blockTypes: BLOCK_TYPES } })
+const hero = { type: "hero", data: { heading: "Welcome" } }
+const prose = { type: "prose", data: { text: "Hello" } }
+const grid = { type: "hero", data: { heading: "Third" } }
+
+let root: Root | null = null
+let post: MockInstance<Window["postMessage"]>
+let current: Record<string, unknown> = {}
+let changes: Array<[string, unknown]> = []
+
+interface Setup {
+  values?: Record<string, unknown>
+  canWrite?: boolean
+  locale?: string
+  previewUrl?: string
+  field?: typeof BODY
+}
+
+function Harness({ setup }: { setup: Setup }): React.ReactElement {
+  const [values, setValues] = useState<Record<string, unknown>>(setup.values ?? { title: "Home", body: [hero, prose, grid] })
+  current = values
+  const onChange = (name: string, value: unknown): void => {
+    changes.push([name, value])
+    setValues((prev) => ({ ...prev, [name]: value }))
+  }
+  return (
+    <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000" })}>
+      <CanvasView
+        previewUrl={setup.previewUrl ?? `${PAGE}/home`}
+        model={testModel({ name: "Page", label: "Page" })}
+        canWrite={setup.canWrite ?? true}
+        form={{
+          fields: readOnlyUnless(setup.canWrite ?? true, [TITLE, setup.field ?? BODY]),
+          values,
+          onChange,
+          keyColumns: ["id"],
+          currentLocale: setup.locale ?? "en",
+          defaultLocale: "en",
+          recordSyncKey: "r1",
+          slugFollowSource: false,
+        }}
+      />
+    </AdminClientContext.Provider>
+  )
+}
+
+function render(setup: Setup = {}): void {
+  act(() => { root?.render(<Harness setup={setup} />) })
+}
+
+function arrive(data: unknown, origin = PAGE, source: unknown = window): void {
+  const event = Object.assign(new Event("message"), { data, origin, source })
+  act(() => { window.dispatchEvent(event) })
+}
+
+function sent(): unknown[] {
+  return post.mock.calls.map((call): unknown => call[0])
+}
+
+/** Each block of the form's body as `type:text`, in order. */
+function bodyTypes(): string[] {
+  return blockEntriesOf(current["body"]).map((b) => `${b.type}:${String(b.data["heading"] ?? b.data["text"] ?? "")}`)
+}
+
+const panel = (): HTMLElement => document.querySelector<HTMLElement>('[aria-label="Canvas panel"]')!
+
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  changes = []
+  post = vi.spyOn(window, "postMessage").mockImplementation(() => undefined)
+  vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue(window)
+  const container = document.createElement("div")
+  document.body.append(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root?.unmount())
+  root = null
+  document.body.replaceChildren()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe("the ready handshake", () => {
+  it("sends the record, then turns the page's edit chrome on", () => {
+    render()
+    post.mockClear()
+    arrive(readyMessage(["live", "blocks"]))
+    expect(sent()).toEqual([livePreviewMessage("Page", current, { locale: "en", defaultLocale: "en" }), editMessage(true)])
+    expect(post.mock.calls[1]?.[1]).toBe(PAGE)
+  })
+
+  it("never turns edit on for a reader", () => {
+    render({ canWrite: false })
+    post.mockClear()
+    arrive(readyMessage())
+    expect(sent()).toEqual([livePreviewMessage("Page", current, { locale: "en", defaultLocale: "en" })])
+  })
+
+  it("turns it on again when the frame navigates and says ready again", () => {
+    render()
+    arrive(readyMessage())
+    post.mockClear()
+    arrive(readyMessage())
+    expect(sent()).toContainEqual(editMessage(true))
+  })
+})
+
+describe("selecting", () => {
+  it("shows the clicked block's fields in the panel and tells the page", () => {
+    render()
+    arrive(readyMessage())
+    post.mockClear()
+    arrive(blockSelectMessage("body", [1]))
+    expect(panel().querySelector("h3")?.textContent).toBe("Prose")
+    expect(panel().querySelector<HTMLInputElement>("#field-text")?.value).toBe("Hello")
+    expect(panel().querySelector("#field-title")).toBeNull()
+    expect(sent()).toContainEqual(selectMessage("body", [1]))
+  })
+
+  it("edits the selected block through the form's change handler", () => {
+    render()
+    arrive(blockSelectMessage("body", [1]))
+    const input = panel().querySelector<HTMLInputElement>("#field-text")!
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "Changed")
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    expect(bodyTypes()).toEqual(["hero:Welcome", "prose:Changed", "hero:Third"])
+    expect(changes.at(-1)?.[0]).toBe("body")
+  })
+
+  it("goes back to the record's other fields, and tells the page nothing is selected", () => {
+    render()
+    arrive(readyMessage())
+    arrive(blockSelectMessage("body", [0]))
+    post.mockClear()
+    act(() => { button(panel(), "Record fields").click() })
+    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(sent()).toContainEqual(selectMessage("body", null))
+  })
+
+  it("shows only the non-block fields while nothing is selected", () => {
+    render()
+    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(panel().textContent).not.toContain("Add block")
+  })
+})
+
+describe("changes from the page", () => {
+  it("moves a block through the form and selects it where it landed", () => {
+    render()
+    arrive(blockMoveMessage("body", [2], [0]))
+    expect(bodyTypes()).toEqual(["hero:Third", "hero:Welcome", "prose:Hello"])
+    expect(panel().querySelector<HTMLInputElement>("#field-heading")?.value).toBe("Third")
+  })
+
+  it("duplicates a block", () => {
+    render()
+    arrive(blockDuplicateMessage("body", [1]))
+    expect(bodyTypes()).toEqual(["hero:Welcome", "prose:Hello", "prose:Hello", "hero:Third"])
+  })
+
+  it("deletes a block and leaves nothing selected", () => {
+    render()
+    arrive(blockSelectMessage("body", [0]))
+    arrive(blockDeleteMessage("body", [0]))
+    expect(bodyTypes()).toEqual(["prose:Hello", "hero:Third"])
+    expect(panel().querySelector("#field-title")).not.toBeNull()
+  })
+
+  it("adds through the picker, at the position the page gave", () => {
+    render()
+    arrive(blockAddMessage("body", [1]))
+    const dialog = document.querySelector('[data-ui="dialog"]')!
+    expect(dialog.getAttribute("aria-label")).toBe("Add block")
+    expect(Array.from(dialog.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Hero", "Prose", "Cancel"])
+    expect(changes).toEqual([])
+    act(() => { button(document.body, "Prose").click() })
+    expect(bodyTypes()).toEqual(["hero:Welcome", "prose:", "prose:Hello", "hero:Third"])
+    expect(document.querySelector('[data-ui="dialog"]')).toBeNull()
+    expect(panel().querySelector("#field-text")).not.toBeNull()
+  })
+
+  it("adds nothing when the picker is cancelled", () => {
+    render()
+    arrive(blockAddMessage("body", [1]))
+    act(() => { button(document.body, "Cancel").click() })
+    expect(changes).toEqual([])
+    expect(document.querySelector('[data-ui="dialog"]')).toBeNull()
+  })
+})
+
+describe("whom the canvas believes", () => {
+  it("ignores every message from another window, another origin or a malformed one", () => {
+    render()
+    arrive(blockMoveMessage("body", [2], [0]), PAGE, stranger)
+    arrive(blockMoveMessage("body", [2], [0]), PAGE, null)
+    arrive(blockMoveMessage("body", [2], [0]), "https://attacker.example", window)
+    arrive({ type: "supatype:block-move", v: 1, field: "body", from: [-1], to: [0] })
+    arrive(blockAddMessage("body", [0]), "https://attacker.example", window)
+    expect(changes).toEqual([])
+    expect(document.querySelector('[data-ui="dialog"]')).toBeNull()
+    post.mockClear()
+    arrive(readyMessage(), "https://attacker.example", window)
+    expect(sent()).toEqual([])
+  })
+
+  it("lets a reader select but refuses every write", () => {
+    render({ canWrite: false })
+    arrive(blockMoveMessage("body", [2], [0]))
+    arrive(blockDuplicateMessage("body", [0]))
+    arrive(blockDeleteMessage("body", [0]))
+    arrive(blockAddMessage("body", [0]))
+    expect(changes).toEqual([])
+    expect(document.querySelector('[data-ui="dialog"]')).toBeNull()
+  })
+
+  it("shows a reader every field, read only, since the page cannot select for them", () => {
+    render({ canWrite: false })
+    arrive(readyMessage())
+    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(findButton(panel(), "Delete Hero")).toBeUndefined()
+  })
+})
+
+describe("a page with no bridge", () => {
+  beforeEach(() => { vi.useFakeTimers() })
+
+  it("says nothing before three seconds, then names the docs page and the header", () => {
+    render()
+    act(() => { vi.advanceTimersByTime(THREE_SECONDS - 1) })
+    expect(panel().textContent).not.toContain("frame-ancestors")
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(panel().textContent).toContain("frame-ancestors")
+    expect(panel().querySelector("a")?.getAttribute("href")).toBe("https://supatype.com/docs/visual-editing.html")
+  })
+
+  it("then shows the existing blocks widget with the other fields", () => {
+    render()
+    act(() => { vi.advanceTimersByTime(THREE_SECONDS) })
+    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(findButton(panel(), "+ Add block")).toBeDefined()
+    expect(panel().querySelectorAll("[data-block-header]")).toHaveLength(3)
+  })
+
+  it("stays quiet when the page answers in time", () => {
+    render()
+    act(() => { vi.advanceTimersByTime(THREE_SECONDS - 100) })
+    arrive(readyMessage())
+    act(() => { vi.advanceTimersByTime(THREE_SECONDS * 2) })
+    expect(panel().textContent).not.toContain("frame-ancestors")
+  })
+
+  it("takes the notice away when a late page answers", () => {
+    render()
+    act(() => { vi.advanceTimersByTime(THREE_SECONDS) })
+    expect(panel().textContent).toContain("frame-ancestors")
+    arrive(readyMessage())
+    expect(panel().textContent).not.toContain("frame-ancestors")
+  })
+
+  it("waits again when the frame is pointed at another page", () => {
+    render()
+    arrive(readyMessage())
+    render({ previewUrl: `${PAGE}/de/home` })
+    act(() => { vi.advanceTimersByTime(THREE_SECONDS) })
+    expect(panel().textContent).toContain("frame-ancestors")
+    expect(document.querySelector("iframe")?.getAttribute("src")).toBe(`${PAGE}/de/home`)
+  })
+})
+
+describe("languages", () => {
+  it("edits the current language's text inside one shared array", () => {
+    const shared = {
+      title: "Home",
+      body: [{ type: "hero", data: { heading: { en: "Welcome", de: "Willkommen" } } }],
+    }
+    const localizedHeading = { ...BLOCK_TYPES[0]!, fields: [testField({ name: "heading", label: "Heading", localized: true })] }
+    const field = testField({ name: "body", widget: "blocks", options: { blockTypes: [localizedHeading] } })
+    render({ values: shared, locale: "de", field })
+    arrive(blockSelectMessage("body", [0]))
+    expect(panel().querySelector<HTMLInputElement>("#field-heading")?.value).toBe("Willkommen")
+  })
+
+  it("uses the current language's array when each language has its own, and leaves the others alone", () => {
+    const separate = testField({ name: "body", widget: "blocks", localized: true, options: { blockTypes: BLOCK_TYPES } })
+    render({ values: { title: "Home", body: { en: [hero, prose], de: [grid] } }, locale: "de", field: separate })
+    arrive(blockDuplicateMessage("body", [0]))
+    expect(current["body"]).toEqual({ en: [hero, prose], de: [grid, grid] })
+  })
+
+  it("shows an empty language's gap with a disabled copy action, not a button that does nothing", () => {
+    const separate = testField({ name: "body", widget: "blocks", localized: true, options: { blockTypes: BLOCK_TYPES } })
+    render({ values: { title: "Home", body: { en: [hero] } }, locale: "de", field: separate })
+    arrive(readyMessage())
+    const copy = button(panel(), "Copy from default language")
+    expect(copy.disabled).toBe(true)
+    expect(changes).toEqual([])
+  })
+
+  it("offers no copy action in the default language, nor with a shared array", () => {
+    const separate = testField({ name: "body", widget: "blocks", localized: true, options: { blockTypes: BLOCK_TYPES } })
+    render({ values: { title: "Home", body: { de: [grid] } }, locale: "en", field: separate })
+    expect(findButton(panel(), "Copy from default language")).toBeUndefined()
+    render({ values: { title: "Home", body: [] }, locale: "de" })
+    expect(findButton(panel(), "Copy from default language")).toBeUndefined()
+  })
+})

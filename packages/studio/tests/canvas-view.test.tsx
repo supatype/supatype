@@ -1,0 +1,173 @@
+// @vitest-environment jsdom
+import React, { act } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { MemoryRouter, useLocation } from "react-router-dom"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { blockMoveMessage } from "@supatype/client/bindings"
+import { EditView } from "../src/views/EditView.js"
+import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
+import { LocaleContext, type LocaleState } from "../src/hooks/useLocale.js"
+import type { AdminConfig, ModelConfig } from "../src/config.js"
+import { button, testClient, testConfig, testField, testModel } from "./support.js"
+
+/**
+ * A record whose model has a blocks field and a page to show opens as a canvas; the Form / Canvas
+ * switch and `?view=` choose between the two views of the same form.
+ */
+
+const BLOCK_TYPES = [
+  { name: "hero", label: "Hero", icon: "megaphone", fields: [testField({ name: "heading", label: "Heading" })] },
+  { name: "prose", label: "Prose", icon: "text", fields: [testField({ name: "text", label: "Text" })] },
+]
+const ID = "00000000-0000-4000-8000-000000000001"
+const idField = testField({ name: "id", widget: "uuid", readOnly: true })
+const titleField = testField({ name: "title", label: "Title" })
+const bodyField = testField({ name: "body", label: "Body", widget: "blocks", options: { blockTypes: BLOCK_TYPES } })
+const PAGE_MODEL = testModel({ name: "Page", label: "Page", labelPlural: "Pages", tableName: "page", fields: [idField, titleField, bodyField], listColumns: ["title"] })
+const PLAIN_MODEL = testModel({ name: "Note", label: "Note", labelPlural: "Notes", tableName: "note", fields: [idField, titleField], listColumns: ["title"] })
+const ROW = { id: ID, title: "Home", body: [{ type: "hero", data: { heading: "A" } }, { type: "prose", data: { text: "B" } }] }
+const PERMISSIONS = { read: true, write: true }
+
+const EN: LocaleState = { currentLocale: "en", defaultLocale: "en", locales: [{ code: "en", label: "English" }, { code: "de", label: "Deutsch" }], setLocale: () => {} }
+const DE: LocaleState = { ...EN, currentLocale: "de" }
+
+let container: HTMLDivElement
+let root: Root
+let search = ""
+
+function Probe(): null {
+  search = useLocation().search
+  return null
+}
+
+function serve(row: Record<string, unknown>): void {
+  vi.stubGlobal("fetch", async (input: string) => {
+    if (input.includes("/studio/session")) return Response.json({ mode: "studio", fields: {}, access: {} })
+    if (input.includes("/studio/auth/verify")) return Response.json({ role: "owner", seesDrafts: true, permissions: PERMISSIONS })
+    return Response.json(row)
+  })
+}
+
+interface Open {
+  model?: ModelConfig
+  /** Open the create screen: no record id. */
+  create?: boolean
+  url?: string
+  previewUrl?: string | null
+  locale?: LocaleState
+}
+
+function ui({ model = PAGE_MODEL, create = false, url = "/", previewUrl = "https://app.example.com/home", locale = EN }: Open): React.ReactElement {
+  const livePreview: AdminConfig["livePreview"] = previewUrl === null ? {} : { [model.name]: previewUrl.includes("{") ? { urlPattern: previewUrl } : { url: previewUrl } }
+  return (
+    <MemoryRouter initialEntries={[url]}>
+      <Probe />
+      <AdminConfigContext.Provider value={testConfig({ models: [model], livePreview })}>
+        <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })}>
+          <LocaleContext.Provider value={locale}>
+            <EditView model={model} {...(!create && { recordId: ID })} onNavigate={() => {}} />
+          </LocaleContext.Provider>
+        </AdminClientContext.Provider>
+      </AdminConfigContext.Provider>
+    </MemoryRouter>
+  )
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 8; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+}
+
+async function open(options: Open = {}): Promise<void> {
+  await act(async () => root.render(ui(options)))
+  await settle()
+}
+
+const frame = (): HTMLIFrameElement | null => container.querySelector<HTMLIFrameElement>('iframe[title="Page canvas"]')
+const tab = (name: string): HTMLButtonElement => container.querySelector<HTMLButtonElement>(`[role=tab][data-tab="${name}"]`)!
+const titleInput = (): HTMLInputElement | null => container.querySelector<HTMLInputElement>("#field-title")
+
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  container = document.createElement("div")
+  document.body.appendChild(container)
+  root = createRoot(container)
+  serve(ROW)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  vi.unstubAllGlobals()
+})
+
+describe("which view a record opens in", () => {
+  it("opens a saved record with a blocks field and a page in the canvas", async () => {
+    await open()
+    expect(frame()?.getAttribute("src")).toBe("https://app.example.com/home")
+    expect(tab("canvas").getAttribute("aria-selected")).toBe("true")
+    expect(container.querySelector("[data-block-header]")).toBeNull()
+  })
+
+  it("opens a model with no blocks field in the form, with no switch", async () => {
+    serve({ id: ID, title: "Note" })
+    await open({ model: PLAIN_MODEL })
+    expect(frame()).toBeNull()
+    expect(container.querySelector('[role=tablist]')).toBeNull()
+    expect(titleInput()?.value).toBe("Note")
+  })
+
+  it("opens in the form when no page is configured for the model", async () => {
+    await open({ previewUrl: null })
+    expect(frame()).toBeNull()
+    expect(container.querySelector('[role=tablist]')).toBeNull()
+    expect(titleInput()).not.toBeNull()
+  })
+
+  it("lets ?view=form win over the default", async () => {
+    await open({ url: "/?view=form" })
+    expect(frame()).toBeNull()
+    expect(tab("form").getAttribute("aria-selected")).toBe("true")
+    expect(container.querySelectorAll("[data-block-header]")).toHaveLength(2)
+  })
+
+  it("keeps a create screen in the form, whatever the URL says", async () => {
+    await open({ create: true, url: "/?view=canvas" })
+    expect(frame()).toBeNull()
+    expect(container.querySelector('[role=tablist]')).toBeNull()
+  })
+})
+
+describe("the Form / Canvas switch", () => {
+  it("writes the view into the URL beside the locale and swaps the view", async () => {
+    await open({ url: "/?locale=de", locale: DE })
+    await act(async () => tab("form").click())
+    expect(search).toContain("view=form")
+    expect(search).toContain("locale=de")
+    expect(frame()).toBeNull()
+    await act(async () => tab("canvas").click())
+    expect(search).toContain("view=canvas")
+    expect(frame()).not.toBeNull()
+  })
+
+  it("is the same form: what the page changed shows in the form, which saves it", async () => {
+    await open()
+    const page = frame()?.contentWindow
+    if (!page) throw new Error("no frame")
+    const event = Object.assign(new Event("message"), { data: blockMoveMessage("body", [0], [1]), origin: "https://app.example.com", source: page })
+    await act(async () => { window.dispatchEvent(event) })
+    expect(button(container, "Save")).toBeDefined()
+    await act(async () => tab("form").click())
+    const heads = Array.from(container.querySelectorAll("[data-block-type]")).map((el) => el.textContent)
+    expect(heads).toEqual(["Prose", "Hero"])
+  })
+})
+
+describe("languages", () => {
+  it("points the frame at the other language's page when the language changes", async () => {
+    await open({ previewUrl: "https://app.example.com/{locale}/home" })
+    expect(frame()?.getAttribute("src")).toBe("https://app.example.com/en/home")
+    await open({ previewUrl: "https://app.example.com/{locale}/home", locale: DE })
+    expect(frame()?.getAttribute("src")).toBe("https://app.example.com/de/home")
+  })
+})

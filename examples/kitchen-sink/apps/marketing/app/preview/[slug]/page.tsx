@@ -32,16 +32,9 @@ export default async function PreviewPage({
   const { slug } = await params
   const { preview: code } = await searchParams
 
+  // No code: nothing to read. Studio's canvas opens the page like this and sends the record itself.
   if (code === undefined || code === "") {
-    return (
-      <section>
-        <h1>This page needs a preview link</h1>
-        <p className="ks-muted">
-          Open the page in Studio and use <b>Share a preview</b>. With Live Preview enabled, the
-          editor also streams unsaved edits into this route as you type.
-        </p>
-      </section>
-    )
+    return <LivePage initial={null} apiUrl={url} locale={(await headers()).get("x-locale") ?? "en"} />
   }
 
   const supatype = createClient({ url, anonKey, previewCode: code })

@@ -1,5 +1,5 @@
 import React from "react"
-import { RichText } from "@supatype/react"
+import { RichText, blockProps, blocksProps } from "@supatype/react"
 import type { TableRow } from "@supatype/client"
 import { localized } from "@/lib/localized"
 
@@ -13,6 +13,10 @@ import { localized } from "@/lib/localized"
  * Each entry is `{ type, data }`, the block's fields under `data`, which is what Studio's editor
  * writes and what the generated row type says. The text fields are localized, so they hold every
  * language at once and the page picks one.
+ *
+ * Every block carries `blockProps` and the container `blocksProps`, which is all Studio's canvas
+ * needs to find them: the page marks the blocks in the order they are stored, and the visual editor
+ * draws the handles on whatever is marked.
  */
 type PageBlocks = TableRow<"page">["body"]
 type PageBlock = PageBlocks[number]
@@ -21,11 +25,13 @@ type BlockProps<T extends PageBlock["type"]> = { data: DataOf<T>; locale: string
 
 export function Blocks({ blocks, locale }: { blocks: PageBlocks; locale: string }): React.ReactElement {
   return (
-    <>
+    <div {...blocksProps("body")}>
       {blocks.map((block, index) => (
-        <BlockView key={index} block={block} locale={locale} />
+        <div key={index} {...blockProps("body", index, block.type)}>
+          <BlockView block={block} locale={locale} />
+        </div>
       ))}
-    </>
+    </div>
   )
 }
 

@@ -42,9 +42,25 @@ export function duplicatedBlocks(blocks: BlockEntry[], index: number): BlockEntr
   return next
 }
 
+/** `blocks` with an empty block of `typeName` inserted so it sits at index `at` (the end when `at` is past it). */
+export function insertedBlock(blocks: BlockEntry[], typeName: string, at: number): BlockEntry[] {
+  const next = [...blocks]
+  next.splice(Math.min(Math.max(at, 0), blocks.length), 0, { type: typeName, data: {} })
+  return next
+}
+
 /** `blocks` with an empty block of `typeName` added at the end. */
 export function addedBlock(blocks: BlockEntry[], typeName: string): BlockEntry[] {
-  return [...blocks, { type: typeName, data: {} }]
+  return insertedBlock(blocks, typeName, blocks.length)
+}
+
+/** `blocks` with the one at `from` taken out and put back at index `to`; null when either names no block or they are the same. */
+export function relocatedBlocks(blocks: BlockEntry[], from: number, to: number): BlockEntry[] | null {
+  const moving = blocks[from]
+  if (moving === undefined || from === to || to < 0 || to >= blocks.length) return null
+  const next = blocks.filter((_, i) => i !== from)
+  next.splice(to, 0, moving)
+  return next
 }
 
 /** `blocks` without the one at `index`. */

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from "react-router-dom"
 import React from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { PublishBar } from "../src/components/PublishBar.js"
@@ -337,7 +338,7 @@ describe("the edit view", () => {
       <AdminConfigContext.Provider value={testConfig({ models: [model] })}>
         <AdminClientContext.Provider value={CLIENT}>
           <LocaleContext.Provider value={LOCALE}>
-            <EditView model={model} recordId="r1" onNavigate={() => {}} />
+            <MemoryRouter><EditView model={model} recordId="r1" onNavigate={() => {}} /></MemoryRouter>
           </LocaleContext.Provider>
         </AdminClientContext.Provider>
       </AdminConfigContext.Provider>,
@@ -367,7 +368,7 @@ describe("the edit view", () => {
       <AdminConfigContext.Provider value={testConfig({ models: [MODEL] })}>
         <AdminClientContext.Provider value={CLIENT}>
           <LocaleContext.Provider value={LOCALE}>
-            <EditView model={MODEL} recordId="r1" onNavigate={(path) => { went.push(path) }} />
+            <MemoryRouter><EditView model={MODEL} recordId="r1" onNavigate={(path) => { went.push(path) }} /></MemoryRouter>
           </LocaleContext.Provider>
         </AdminClientContext.Provider>
       </AdminConfigContext.Provider>,

@@ -125,13 +125,9 @@
     <p class="intro">Mark the blocks on your own site, load one small script, and Studio can show your page, select a block on it, and reorder, duplicate, delete or add blocks from the page itself.</p>
     <p class="pre-release">Pre-1.0: APIs and config may change between releases.</p>
 
-    <div class="callout warn">
-      <span class="callout-label">THE CANVAS COMES LATER</span>
-      <p>This release ships the page side only: the markers, the script and the editing chrome. Studio's canvas, the screen that frames your site and turns the chrome on, arrives in a later release. Until then the script has no one to talk to except Studio's live preview pane, which sends live values but does not turn the chrome on.</p>
-    </div>
 
     <h2 id="how">How it works</h2>
-    <p>Your site runs inside a frame in Studio. The script on your page and Studio talk through <code>postMessage</code>:</p>
+    <p>Your site runs inside a frame in Studio's <a href="/docs/studio.html#canvas">Canvas</a>, the view of a record that shows its page beside the fields of the block you select. The script on your page and Studio talk through <code>postMessage</code>:</p>
     <ul>
       <li>The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a <code>supatype:live</code> event, <a href="#live">below</a>.</li>
       <li>When Studio turns editing on, the script draws an outline, a label and a toolbar over the block under the pointer, and an Add block button between blocks.</li>

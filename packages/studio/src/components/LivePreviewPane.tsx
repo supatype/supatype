@@ -1,12 +1,6 @@
-import React, { useRef, useEffect, useMemo } from "react"
-import {
-  livePreviewMessage,
-  localeMessage,
-  originOf,
-  parseBridgeMessage,
-  type BridgeLocale,
-  type BridgeMessage,
-} from "@supatype/client/bindings"
+import React, { useRef } from "react"
+import type { BridgeLocale } from "@supatype/client/bindings"
+import { useFrameBridge } from "../hooks/useFrameBridge.js"
 import type { ModelConfig } from "../config.js"
 import { ButtonLink, Card } from "./ui.js"
 
@@ -30,90 +24,9 @@ interface LivePreviewPaneProps {
   awaitingFirstSave: boolean
 }
 
-/**
- * True when `event` came from the framed page itself: the frame's own window, at the preview
- * page's origin. Both checks, as the page makes of Studio, so a message from another window or
- * another site is never believed whatever it says.
- */
-function isFromFrame(event: MessageEvent, frame: Window | null | undefined, targetOrigin: string | null): boolean {
-  return frame !== null && frame !== undefined && event.source === frame && event.origin === targetOrigin
-}
-
-/** The page's messages that need an answer. Only `ready` does today; the rest belong to the canvas. */
-function readyOf(data: unknown): BridgeMessage | null {
-  const message = parseBridgeMessage(data)
-  return message?.type === "supatype:ready" ? message : null
-}
-
-/** The origin the preview page loads from. Null when rendered on a server: no frame, and nothing to resolve against. */
-function usePreviewOrigin(previewUrl: string): string | null {
-  return useMemo(
-    () => (typeof window === "undefined" ? null : originOf(previewUrl, window.location.href)),
-    [previewUrl],
-  )
-}
-
-/** Post `message` to the frame at the preview page's origin, never "*"; nothing when there is no frame yet. */
-function useFramePost(
-  iframeRef: React.RefObject<HTMLIFrameElement | null>,
-  targetOrigin: string | null,
-): (message: BridgeMessage) => void {
-  return (message) => {
-    const target = iframeRef.current?.contentWindow
-    if (target && targetOrigin !== null) target.postMessage(message, targetOrigin)
-  }
-}
-
-/**
- * Keep the framed preview page in step with the form: its values and the language being edited.
- *
- * Addressed to the preview page's origin, not "*": the values are unsaved, and whatever else the
- * frame might hold by the time a message is sent (a redirect, a navigation) must not receive them.
- *
- * Sending on a change alone is not enough. The first send happens before the frame has loaded, to
- * a window still at about:blank, and the browser drops it; a frame that navigates starts empty
- * again. So the page says `ready` when it loads and the answer is the current values, in full.
- */
-function useFrameBridge(
-  iframeRef: React.RefObject<HTMLIFrameElement | null>,
-  previewUrl: string,
-  modelName: string,
-  values: Record<string, unknown>,
-  locale: BridgeLocale,
-): void {
-  const targetOrigin = usePreviewOrigin(previewUrl)
-  const post = useFramePost(iframeRef, targetOrigin)
-  const current = useRef({ modelName, values, locale })
-  current.current = { modelName, values, locale }
-  const sentLocale = useRef<string | null>(null)
-
-  const postValues = (): void => {
-    post(livePreviewMessage(current.current.modelName, current.current.values, current.current.locale))
-  }
-
-  useEffect(() => {
-    // A change of language says so first, then the values read in it.
-    const language = `${locale.locale}\n${locale.defaultLocale}`
-    if (sentLocale.current !== null && sentLocale.current !== language) {
-      post(localeMessage(locale.locale, locale.defaultLocale))
-    }
-    sentLocale.current = language
-    postValues()
-  }, [iframeRef, values, modelName, locale.locale, locale.defaultLocale, targetOrigin])
-
-  useEffect(() => {
-    const onMessage = (event: MessageEvent): void => {
-      if (!isFromFrame(event, iframeRef.current?.contentWindow, targetOrigin)) return
-      if (readyOf(event.data) !== null) postValues()
-    }
-    window.addEventListener("message", onMessage)
-    return () => { window.removeEventListener("message", onMessage) }
-  }, [iframeRef, targetOrigin])
-}
-
 export function LivePreviewPane({ previewUrl, values, model, locale, awaitingFirstSave }: LivePreviewPaneProps): React.ReactElement {
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  useFrameBridge(iframeRef, previewUrl, model.name, values, locale)
+  useFrameBridge({ ref: iframeRef, previewUrl }, { modelName: model.name, values, locale })
 
   if (awaitingFirstSave) {
     // No "Open in new tab" either: it would lead to the same page saying the same thing.

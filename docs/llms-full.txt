@@ -1886,11 +1886,9 @@ Mark the blocks on your own site, load one small script, and Studio can show you
 
 Pre-1.0: APIs and config may change between releases.
 
-> **THE CANVAS COMES LATER:** This release ships the page side only: the markers, the script and the editing chrome. Studio's canvas, the screen that frames your site and turns the chrome on, arrives in a later release. Until then the script has no one to talk to except Studio's live preview pane, which sends live values but does not turn the chrome on.
-
 ### How it works
 
-Your site runs inside a frame in Studio. The script on your page and Studio talk through `postMessage`:
+Your site runs inside a frame in Studio's [Canvas](https://www.supatype.com/docs/studio.html#canvas), the view of a record that shows its page beside the fields of the block you select. The script on your page and Studio talk through `postMessage`:
 
 - The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a `supatype:live` event, [below](https://www.supatype.com/docs/visual-editing.html#live).
 - When Studio turns editing on, the script draws an outline, a label and a toolbar over the block under the pointer, and an Add block button between blocks.
@@ -6073,6 +6071,45 @@ On Cloud, a push stores the admin config Cloud builds from your schema, which do
 On a saved record, **Share a preview** makes a link for someone without an account. Choose how long it lives: 15 minutes, 1 hour, 1 day or 7 days. The link is your preview URL with a `preview` query parameter. Studio lists the links it has made, and each can be revoked.
 
 On the preview page, create a client with that code as `previewCode` and read the draft with `.draft()`. The code is the client's whole credential: it cannot be combined with `serviceRoleKey`. See [Drafts and publishing](https://www.supatype.com/docs/client.html#drafts) in Client.
+
+### Canvas
+
+The canvas shows a record as the page it belongs to, with a side panel for editing. It is a second view of the same record editor, not a separate screen: saving, drafts, publishing, unsaved changes and conflicts all work as they do in the form, because the form's values are the one copy and the page only paints what the form holds.
+
+#### What opens it
+
+A saved record opens in the canvas when its model has at least one blocks field and `admin.livePreview` gives it a page. Otherwise it opens as the form, as before. The handles on the page need [the visual editor](https://www.supatype.com/docs/visual-editing.html) loaded on it, as [below](https://www.supatype.com/docs/studio.html#canvas-fallback). A create screen is always the form, since a record with no row has no page to show yet.
+
+The **Form** and **Canvas** switch above the record changes view, and the choice is in the address as `?view=canvas` or `?view=form`, the way `?locale=` is, so a link opens the same view. `?view=form` wins over the default.
+
+#### Working on the page
+
+Your page is the main area and the side panel is beside it. Click a block on the page and the panel shows that block's fields, edited with the same widgets, rich text editor and language fallback as in the form. With nothing selected the panel shows the record's other fields. **Record fields** in the panel takes you back to them.
+
+When you point at a block, the page draws handles on it:
+
+- The arrows move it up or down, and dragging the handle moves it anywhere among its neighbours.
+- The copy button duplicates it, and the cross deletes it.
+- **Add block** opens a list of the field's block types, each with its icon and label. The block you pick is inserted where you clicked.
+
+Each of these changes the form. Nothing is saved until you save, the same as when you edit in the form, and the page repaints from the form's values. **Add block** in the form's blocks list opens the same list of block types.
+
+#### Languages
+
+The language switcher in the top bar stays available. How a language is edited depends on how the blocks field is declared in the schema:
+
+- **One array, localized fields inside it** (`Blocks<T>` whose blocks have `Localized<>` fields): the page has one list of blocks for every language, and the panel edits the text of the language selected.
+- **One array per language** (`Localized<Blocks<T>>`): the canvas works on the array of the language selected. A language with no blocks yet shows an empty page and a disabled **Copy from default language** button, which arrives with a later release.
+
+If the preview pattern has `{locale}`, changing language works out the address again and the frame goes to that language's page.
+
+#### Read-only users
+
+Someone who cannot edit the record sees the page, but Studio does not turn the editing handles on, and the panel shows every field read-only. The page cannot change the record for them.
+
+#### If the page does not answer
+
+A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds the canvas still shows the page with its live values, the side panel falls back to the same fields as the form, blocks list included, and a notice names two things to check: that the page loads the script described in [Visual editing](https://www.supatype.com/docs/visual-editing.html), and that it sends a `Content-Security-Policy` header with `frame-ancestors` naming Studio's origin. If the page answers later, the notice goes away and the handles work.
 
 ### API docs
 

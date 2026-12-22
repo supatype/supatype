@@ -393,6 +393,9 @@ importers:
       '@supatype/types':
         specifier: workspace:*
         version: link:../../../../packages/types
+      '@supatype/visual-editor':
+        specifier: workspace:*
+        version: link:../../../../packages/visual-editor
       next:
         specifier: ^15.0.0
         version: 15.5.12(@playwright/test@1.62.1)(babel-plugin-react-compiler@1.0.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)

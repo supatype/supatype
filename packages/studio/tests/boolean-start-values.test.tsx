@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import React, { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -73,7 +74,7 @@ async function createTodo(title: string): Promise<void> {
       <AdminConfigContext.Provider value={testConfig({ models: [TODO] })}>
         <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })}>
           <LocaleContext.Provider value={LOCALE}>
-            <EditView model={TODO} onNavigate={() => {}} />
+            <MemoryRouter><EditView model={TODO} onNavigate={() => {}} /></MemoryRouter>
           </LocaleContext.Provider>
         </AdminClientContext.Provider>
       </AdminConfigContext.Provider>,

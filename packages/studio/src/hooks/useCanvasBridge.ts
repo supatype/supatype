@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from "react"
+import { editMessage, selectMessage, type BridgeLocale, type BridgeMessage } from "@supatype/client/bindings"
+import type { FieldConfig } from "../config.js"
+import { blocksIn, effectOf, insertEffect, type CanvasContext, type CanvasEffect, type CanvasSelection } from "../lib/canvas-actions.js"
+import { useFrameBridge, type PreviewFrame } from "./useFrameBridge.js"
+
+/** How long a page has to say `ready` before Studio concludes it has no bridge. */
+export const BRIDGE_WAIT_MS = 3000
+
+/** `waiting` until the page answers, `ready` once it has, `missing` when it never did in time. */
+export type PageStatus = "waiting" | "ready" | "missing"
+
+/** The record the canvas edits and the way back into the form. */
+export interface CanvasRecord {
+  modelName: string
+  values: Record<string, unknown>
+  locale: BridgeLocale
+  /** The form's own change handler: every page edit goes through it. */
+  onChange: (field: string, value: unknown) => void
+}
+
+export interface CanvasBridgeInput {
+  frame: PreviewFrame
+  record: CanvasRecord
+  /** The model's blocks fields, as the form shows them. */
+  fields: readonly FieldConfig[]
+  /** False for a reader: the page is not asked to draw handles, and its writes are refused. */
+  canWrite: boolean
+}
+
+/** A block the page asked to add: which field, and the index it should land at. */
+export interface PendingAdd {
+  field: string
+  at: number
+}
+
+export interface CanvasBridge {
+  status: PageStatus
+  /** The selected block, or null with none (or when the block it named is gone). */
+  selection: CanvasSelection | null
+  select: (selection: CanvasSelection | null) => void
+  pendingAdd: PendingAdd | null
+  /** Insert a block of this type where the page asked, through the form. */
+  pickBlock: (typeName: string) => void
+  cancelAdd: () => void
+}
+
+/** `selection` when its block still exists in the form, else null. */
+function liveSelection(selection: CanvasSelection | null, ctx: CanvasContext): CanvasSelection | null {
+  const field = ctx.fields.find((f) => f.name === selection?.field)
+  if (selection === null || field === undefined) return null
+  return blocksIn(ctx.values, field, ctx.locale)[selection.index] === undefined ? null : selection
+}
+
+/** Starts a timer whenever `key` changes while the page has not `answered`; `onTimeout` runs if it expires. */
+function useBridgeTimeout(key: string, answered: boolean, onTimeout: () => void): void {
+  const timeout = useRef(onTimeout)
+  timeout.current = onTimeout
+  useEffect(() => {
+    if (answered) return undefined
+    const timer = setTimeout(() => { timeout.current() }, BRIDGE_WAIT_MS)
+    return () => { clearTimeout(timer) }
+  }, [key, answered])
+}
+
+/** What the canvas has chosen and been asked, and how an effect of a page message is carried out. */
+interface CanvasState {
+  selection: CanvasSelection | null
+  setChosen: (selection: CanvasSelection | null) => void
+  pendingAdd: PendingAdd | null
+  run: (effect: CanvasEffect) => void
+  pickBlock: (typeName: string) => void
+  cancelAdd: () => void
+  /** The values, selection and change handler as of the latest render, for handlers that outlive one. */
+  latest: { current: { ctx: CanvasContext; selection: CanvasSelection | null; onChange: CanvasRecord["onChange"] } }
+}
+
+function useCanvasState(ctx: CanvasContext, onChange: CanvasRecord["onChange"]): CanvasState {
+  const [chosen, setChosen] = useState<CanvasSelection | null>(null)
+  const [pendingAdd, setPendingAdd] = useState<PendingAdd | null>(null)
+  const selection = liveSelection(chosen, ctx)
+  const latest = useRef({ ctx, selection, onChange })
+  latest.current = { ctx, selection, onChange }
+
+  const run = (effect: CanvasEffect): void => {
+    if (effect.kind === "select") setChosen(effect.selection)
+    else if (effect.kind === "add") setPendingAdd({ field: effect.field, at: effect.at })
+    else {
+      latest.current.onChange(effect.field, effect.value)
+      setChosen(effect.select === null ? null : { field: effect.field, index: effect.select })
+    }
+  }
+  const pickBlock = (typeName: string): void => {
+    const effect = pendingAdd === null ? null : insertEffect(ctx, pendingAdd, typeName)
+    setPendingAdd(null)
+    if (effect !== null) run(effect)
+  }
+  return { selection, setChosen, pendingAdd, run, pickBlock, cancelAdd: () => { setPendingAdd(null) }, latest }
+}
+
+/**
+ * Studio's end of the canvas: the frame's messages in, the form's changes out.
+ *
+ * The form holds the only copy of the record. A page message becomes a change to the form's value
+ * through its own handler (`record.onChange`), the form re-renders, and the page is sent the new
+ * record by the frame bridge. Nothing here keeps a second copy of the blocks.
+ */
+export function useCanvasBridge({ frame, record, fields, canWrite }: CanvasBridgeInput): CanvasBridge {
+  const [status, setStatus] = useState<PageStatus>("waiting")
+  const state = useCanvasState({ fields, values: record.values, locale: record.locale.locale, canWrite }, record.onChange)
+  const { selection, latest } = state
+  const sentField = useRef<string | null>(null)
+  const handler = useRef<(message: BridgeMessage) => void>(() => undefined)
+  const post = useFrameBridge(frame, { modelName: record.modelName, values: record.values, locale: record.locale }, (m) => { handler.current(m) })
+
+  const tellSelection = (): void => {
+    const field = latest.current.selection?.field ?? sentField.current
+    if (field !== null) post(selectMessage(field, latest.current.selection === null ? null : [latest.current.selection.index]))
+    sentField.current = latest.current.selection?.field ?? null
+  }
+  handler.current = (message) => {
+    if (message.type !== "supatype:ready") {
+      const effect = effectOf(message, latest.current.ctx)
+      if (effect !== null) state.run(effect)
+      return
+    }
+    setStatus("ready")
+    if (canWrite) post(editMessage(true))
+    tellSelection()
+  }
+
+  useBridgeTimeout(frame.previewUrl, status === "ready", () => { setStatus((now) => (now === "ready" ? now : "missing")) })
+  useEffect(() => { setStatus("waiting") }, [frame.previewUrl])
+  useEffect(() => { if (status === "ready") tellSelection() }, [selection?.field, selection?.index])
+
+  return { status, selection, select: state.setChosen, pendingAdd: state.pendingAdd, pickBlock: state.pickBlock, cancelAdd: state.cancelAdd }
+}
