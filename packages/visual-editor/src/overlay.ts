@@ -7,7 +7,9 @@ export interface OverlayActions {
   duplicate(field: string, path: BlockPath): void
   remove(field: string, path: BlockPath): void
   add(field: string, at: BlockPath): void
+  /** The person pressed a block's handle: hold the chrome still, or redrawing it would cancel the drag. */
   dragStart(field: string, path: BlockPath): void
+  /** The press or the drag is over: let the chrome follow the pointer again. */
   dragEnd(): void
 }
 
@@ -28,7 +30,7 @@ const CSS = `
 button{all:unset;box-sizing:border-box;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:3px;cursor:pointer;color:#fff}
 button:hover,button:focus-visible{background:#4338ca;outline:2px solid #fff}
 button[disabled]{opacity:.4;cursor:default}
-.handle{cursor:grab}
+.handle{cursor:grab;-webkit-user-drag:element}
 .add{position:fixed;transform:translate(-50%,-50%);padding:0 8px;background:#fff;color:#4f46e5;border:1px solid #4f46e5;border-radius:11px;pointer-events:auto;white-space:nowrap}
 .add:hover,.add:focus-visible{background:#eef2ff}
 `
@@ -57,11 +59,12 @@ function button(label: string, glyph: string, onClick: () => void, className = "
 function dragHandle(field: string, path: BlockPath, actions: OverlayActions): HTMLButtonElement {
   const handle = button("Drag to reorder", "\u283F", () => undefined, "handle")
   handle.draggable = true
+  handle.addEventListener("pointerdown", () => actions.dragStart(field, path))
   handle.addEventListener("dragstart", (event) => {
     event.dataTransfer?.setData("text/plain", `${field}:${path.join(",")}`)
     actions.dragStart(field, path)
   })
-  handle.addEventListener("dragend", () => actions.dragEnd())
+  for (const done of ["pointerup", "dragend"]) handle.addEventListener(done, () => actions.dragEnd())
   return handle
 }
 
