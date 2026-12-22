@@ -79,6 +79,7 @@
       <li><a href="/docs/sso.html">Single sign-on</a></li>
       <li><a href="/docs/storage.html">Storage</a></li>
       <li><a href="/docs/realtime.html">Realtime</a></li>
+      <li><a href="/docs/topics.html">Topics</a></li>
       <li><a href="/docs/functions.html">Functions</a></li>
       <li><a href="/docs/server-client.html">Server client</a></li>
       <li><a href="/docs/integrations.html">Integrations</a></li>
@@ -88,7 +89,7 @@
       <li><a href="/docs/mcp.html">MCP servers</a></li>
     </ul></div>
     <div><span class="label">OPERATE</span><ul>
-      <li><a href="/docs/#deploy-changes">Deploy changes</a></li>
+      <li><a href="/docs/#push-your-schema">Push your schema</a></li>
       <li><a href="/docs/deploying-your-frontend.html">Deploy your frontend</a></li>
       <li><a href="/docs/#upgrading">Upgrading Supatype</a></li>
       <li><a href="/docs/#production">Running in production</a></li>
@@ -267,8 +268,8 @@ kill <span class="s">"$DEV_PID"</span>; wait <span class="s">"$DEV_PID"</span></
 
     <div class="callout"><span class="callout-label">RATHER NOT RUN IT YOURSELF?</span><p>Supatype Cloud runs the same stack for you, in open beta. <a href="/#cloud">Start free</a>, or <a href="/#contact">book a call</a> about self-hosting with support.</p></div>
 
-    <h2 id="deploy-changes">Deploy changes</h2>
-    <p>Local and self-hosted environments read the same committed config. What differs between machines lives in files you do not commit.</p>
+    <h2 id="push-your-schema">Push your schema</h2>
+    <p>Schema changes are pushed with <code>supatype push</code>. Local and self-hosted environments read the same committed config. What differs between machines lives in files you do not commit.</p>
 
     <h3>Which file holds what</h3>
     <div class="tbl"><table>
@@ -369,7 +370,7 @@ kill <span class="s">"$DEV_PID"</span>; wait <span class="s">"$DEV_PID"</span></
     <span class="label">ON THIS PAGE</span>
     <a href="#local-dev">Local development</a>
     <a href="#self-host">Self-hosting</a>
-    <a href="#deploy-changes">Deploy changes</a>
+    <a href="#push-your-schema">Push your schema</a>
     <a href="#upgrading">Upgrading Supatype</a>
     <a href="#production">Running in production</a>
   </nav>

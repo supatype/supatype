@@ -75,13 +75,16 @@ export interface TopicSummary {
   /** Events the slowest group has yet to read; 0 with no group. */
   backlog: number
   groupCount: number
+  /** Whether the topic keeps a typed table in sync, and so has an error table. */
+  synced: boolean
 }
 
 export const OVERVIEW_SQL = `SELECT c.schema_name, c.topic, c.band_count,
   extract(epoch FROM c.retention_interval) AS retention_seconds,
   c.min_durability,
   coalesce(l.backlog, 0) AS backlog,
-  coalesce(l.group_count, 0) AS group_count
+  coalesce(l.group_count, 0) AS group_count,
+  c.sync_table IS NOT NULL AS synced
 FROM topic.topic_config c
 LEFT JOIN (
   SELECT schema_name, topic, max(total) AS backlog, count(*) AS group_count
@@ -104,6 +107,7 @@ export function mapSummary(row: Record<string, unknown>): TopicSummary {
     durability: str(row["min_durability"]),
     backlog: num(row["backlog"]) ?? 0,
     groupCount: num(row["group_count"]) ?? 0,
+    synced: flag(row["synced"]),
   }
 }
 
@@ -144,6 +148,13 @@ export function publishPerMinute(activity: TopicActivity): number {
 
 // --- Health ---
 
+/** A sync the worker cannot get past: since when, at which offset, and the error it keeps hitting. */
+export interface SyncStall {
+  since: string
+  atOffset: number | null
+  error: string
+}
+
 /** One row of `topic.health()`. */
 export interface TopicHealth {
   schema: string
@@ -153,15 +164,26 @@ export interface TopicHealth {
   listenerBound: boolean
   duplicate: boolean
   syncrepWaiting: boolean
+  /** Null when the sync runs, and on an extension that does not report stalls. */
+  stall: SyncStall | null
   ok: boolean
 }
 
-export const HEALTH_SQL = `SELECT schema_name, topic,
-  extract(epoch FROM backlog_age) AS backlog_age_seconds,
-  extract(epoch FROM partition_headroom) AS headroom_seconds,
-  listener_bound, duplicate, syncrep_waiting, ok
-FROM topic.health()
-ORDER BY schema_name, topic`
+/**
+ * `h.*` and not a column list: the stall columns are new, and naming them would fail the whole read
+ * on an extension that lacks them. `mapHealth` reads them when they are there.
+ */
+export const HEALTH_SQL = `SELECT h.*,
+  extract(epoch FROM h.backlog_age) AS backlog_age_seconds,
+  extract(epoch FROM h.partition_headroom) AS headroom_seconds
+FROM topic.health() h
+ORDER BY h.schema_name, h.topic`
+
+function mapStall(row: Record<string, unknown>): SyncStall | null {
+  const since = row["sync_stalled_since"]
+  if (since === null || since === undefined) return null
+  return { since: str(since), atOffset: num(row["sync_stalled_at_offset"]), error: str(row["sync_stalled_error"]) }
+}
 
 export function mapHealth(row: Record<string, unknown>): TopicHealth {
   return {
@@ -172,8 +194,14 @@ export function mapHealth(row: Record<string, unknown>): TopicHealth {
     listenerBound: flag(row["listener_bound"]),
     duplicate: flag(row["duplicate"]),
     syncrepWaiting: flag(row["syncrep_waiting"]),
+    stall: mapStall(row),
     ok: flag(row["ok"]),
   }
+}
+
+export function stallText({ since, atOffset, error }: SyncStall): string {
+  const where = atOffset === null ? "" : ` at offset ${atOffset}`
+  return `Sync stalled${where} since ${since}: ${error}`
 }
 
 /** Why a topic is not ok, in words; one line per failing check. */
@@ -183,6 +211,7 @@ export function healthProblems(health: TopicHealth): string[] {
   if (!health.listenerBound) problems.push("The stamper is not listening")
   if (health.duplicate) problems.push("Duplicate offsets found")
   if (health.syncrepWaiting) problems.push("Commits are waiting on synchronous replicas")
+  if (health.stall !== null) problems.push(stallText(health.stall))
   if ((health.headroomSeconds ?? 0) < 86_400) problems.push("Partition headroom is low")
   if (problems.length === 0) problems.push("Stamping is behind")
   return problems
@@ -190,6 +219,57 @@ export function healthProblems(health: TopicHealth): string[] {
 
 export function unhealthy(rows: readonly TopicHealth[]): TopicHealth[] {
   return rows.filter((row) => !row.ok)
+}
+
+// --- Sync errors ---
+
+export const SYNC_ERRORS_PAGE_SIZE = 25
+
+/** The error table pg_topics keeps beside a synced queue table: its name plus `e`. */
+function errorTable(topic: Pick<TopicSummary, "schema" | "table">): string {
+  return queueTable(topic.schema, `${topic.table}e`)
+}
+
+export function syncErrorCountSql(topic: Pick<TopicSummary, "schema" | "table">): string {
+  return `SELECT count(*) AS total FROM ${errorTable(topic)}`
+}
+
+export function syncErrorsSql(topic: Pick<TopicSummary, "schema" | "table">, page: number): string {
+  return `SELECT band, log_offset, key, value, error, failed_at FROM ${errorTable(topic)} ORDER BY failed_at DESC, band, log_offset LIMIT ${SYNC_ERRORS_PAGE_SIZE} OFFSET ${page * SYNC_ERRORS_PAGE_SIZE}`
+}
+
+/** pg_topics retries the 50 oldest failed records per call. */
+export function retryErrorsSql(topic: Pick<TopicSummary, "schema" | "table">): string {
+  return `SELECT retried, failed FROM topic.retry_errors(${literal(`${topic.schema}.${topic.table}`)})`
+}
+
+export interface SyncError {
+  band: number
+  offset: number
+  key: string | null
+  value: unknown
+  error: string
+  failedAt: string
+}
+
+export function mapSyncError(row: Record<string, unknown>): SyncError {
+  return {
+    band: num(row["band"]) ?? 0,
+    offset: num(row["log_offset"]) ?? 0,
+    key: row["key"] === null || row["key"] === undefined ? null : str(row["key"]),
+    value: jsonColumn(row["value"]),
+    error: str(row["error"]),
+    failedAt: str(row["failed_at"]),
+  }
+}
+
+export interface RetryOutcome {
+  retried: number
+  failed: number
+}
+
+export function mapRetry(row: Record<string, unknown> | undefined): RetryOutcome {
+  return { retried: num(row?.["retried"]) ?? 0, failed: num(row?.["failed"]) ?? 0 }
 }
 
 // --- Events ---

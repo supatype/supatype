@@ -104,6 +104,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
           { label: "Overview", href: "/topics" },
           { label: "Events",   href: "/topics/events" },
           { label: "Groups",   href: "/topics/groups" },
+          { label: "Sync errors", href: "/topics/sync-errors" },
         ],
       },
       {
