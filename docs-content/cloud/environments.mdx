@@ -3,7 +3,7 @@ title: Environments
 description: Manage production, staging, and preview environments for your Supatype Cloud project.
 ---
 
-Supatype Cloud supports multiple environments per project, and you create three by hand: `production`, `staging` and `preview`. A fourth kind, the PR preview, will be made only by GitHub once it ships (see [GitHub PR previews](/docs/cloud/github-previews.html)). Each environment is a **full stack of its own** (its own Postgres, PostgREST, storage, realtime, and `supatype-server` with in-process auth), the same shape as a self-hosted compose stack. Each environment has its own edge functions, deployed to it with `supatype functions deploy --env <name>`.
+Supatype Cloud supports multiple environments per project, and you create three by hand: `production`, `staging` and `preview`. A fourth kind, the PR preview, is made only by GitHub, one for each pull request (see [GitHub PR previews](/docs/cloud/github-previews.html)). Each environment is a **full stack of its own** (its own Postgres, PostgREST, storage, realtime, and `supatype-server` with in-process auth), the same shape as a self-hosted compose stack. Each environment has its own edge functions, deployed to it with `supatype functions deploy --env <name>`.
 
 Staging and preview get the Free plan's Postgres resources and are **paused after 24 hours without activity**. The next request to a paused environment starts it again. Pausing does not stop a preview's hourly cost (see [Preview](#preview)).
 
