@@ -1,0 +1,88 @@
+import type { BlockPath } from "@supatype/client/bindings"
+import { blockLabel, blockLocation, blocksOf, containerInsertion, rectOf, BLOCKS_SELECTOR } from "./markers.js"
+
+/** A rectangle in viewport pixels. */
+export interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** What the editor is pointing at: the block clicked, the block under the pointer, and the one the toolbar belongs to. */
+export interface OverlayView {
+  selected: Element | null
+  hovered: Element | null
+}
+
+export interface BarPlan {
+  box: Box
+  field: string
+  path: BlockPath
+  label: string
+  canUp: boolean
+  canDown: boolean
+}
+
+export interface AddPlan {
+  x: number
+  y: number
+  field: string
+  at: BlockPath
+}
+
+/** Everything the overlay will draw, as plain data so an unchanged frame is recognised and not redrawn. */
+export interface OverlayPlan {
+  outlines: { box: Box; selected: boolean }[]
+  bar: BarPlan | null
+  adds: AddPlan[]
+}
+
+function boxOf(element: Element): Box {
+  const { left, top, width, height } = rectOf(element)
+  return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) }
+}
+
+function barFor(block: Element): BarPlan | null {
+  const where = blockLocation(block)
+  if (where === null) return null
+  const container = block.parentElement?.closest(BLOCKS_SELECTOR) ?? null
+  const siblings = container === null ? [block] : blocksOf(container)
+  const index = where.path[where.path.length - 1] ?? 0
+  return {
+    box: boxOf(block),
+    field: where.field,
+    path: where.path,
+    label: blockLabel(block, where),
+    canUp: index > 0,
+    canDown: index < siblings.length - 1,
+  }
+}
+
+/** One "Add block" per gap in `container`: before each block, and after the last. */
+function addsFor(container: Element): AddPlan[] {
+  const blocks = blocksOf(container)
+  const gaps = blocks.map((block, index) => ({ index, box: boxOf(block), after: false }))
+  const last = blocks[blocks.length - 1]
+  if (last !== undefined) gaps.push({ index: blocks.length, box: boxOf(last), after: true })
+  return gaps.flatMap(({ index, box, after }) => {
+    const where = containerInsertion(container, index)
+    if (where === null) return []
+    return [{ x: box.left + box.width / 2, y: after ? box.top + box.height : box.top, field: where.field, at: where.path }]
+  })
+}
+
+/** The chrome for `view`: outlines for the selected and hovered blocks, a toolbar for the hovered one (else the selected), and the add points of its container. */
+export function planOverlay({ selected, hovered }: OverlayView): OverlayPlan {
+  const active = hovered ?? selected
+  const outlines = [
+    ...(selected !== null ? [{ box: boxOf(selected), selected: true }] : []),
+    ...(hovered !== null && hovered !== selected ? [{ box: boxOf(hovered), selected: false }] : []),
+  ]
+  const container = active?.parentElement?.closest(BLOCKS_SELECTOR) ?? null
+  return {
+    outlines,
+    bar: active === null ? null : barFor(active),
+    adds: container === null ? [] : addsFor(container),
+  }
+}

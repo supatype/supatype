@@ -289,3 +289,32 @@ export function originOf(url: string, base?: string): string | null {
     return null
   }
 }
+
+/** Where Supatype Cloud serves Studio, for every project on the managed domain. */
+export const CLOUD_STUDIO_ORIGIN = "https://studio.supatype.com"
+
+const CLOUD_PROJECT_DOMAIN = ".supatype.io"
+
+/** True when `clientUrl` is a Cloud project (`<ref>.supatype.io`), whose Studio is not at the client's own origin. */
+export function isCloudProjectUrl(clientUrl: string): boolean {
+  try {
+    const { hostname, protocol } = new URL(clientUrl)
+    return protocol === "https:" && hostname.endsWith(CLOUD_PROJECT_DOMAIN)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The data attributes a page marks its editable content with, which the page-side bridge reads.
+ * `blocks` goes on the container of a block field, `block` on each rendered block (its index in
+ * that container, so a container inside a block gives a multi-level path), `blockOf` optionally names
+ * the field on a block that has no marked container, `blockType` labels a block, and `field` marks a plain field.
+ */
+export const MARKER_ATTRIBUTES = {
+  blocks: "data-supatype-blocks",
+  block: "data-supatype-block",
+  blockOf: "data-supatype-block-of",
+  blockType: "data-supatype-block-type",
+  field: "data-supatype-field",
+} as const

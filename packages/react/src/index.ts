@@ -17,6 +17,8 @@ export { useLivePreview } from "./useLivePreview.js"
 export type { UseLivePreviewOptions, UseLivePreviewResult } from "./useLivePreview.js"
 export type { StudioOrigins } from "./live-preview-message.js"
 export { localized } from "./localized.js"
+export { blockProps, blocksProps } from "./blockProps.js"
+export type { BlockProps, BlocksProps } from "./blockProps.js"
 
 export { useFunction } from "./useFunction.js"
 export type { UseFunctionResult } from "./useFunction.js"

@@ -1557,6 +1557,8 @@ export function Headline({ post }: { post: { title: Record<string, string> } }) 
 
 This is the unsaved form state. To show the last saved draft instead, use `useQuery` with `draft: true`.
 
+To mark the blocks on a page so they can be selected and rearranged from Studio, spread `blocksProps(field)` on the container and `blockProps(field, index)` on each block. See [Visual editing](https://www.supatype.com/docs/visual-editing.html), which also covers the script tag that works with Vue, Svelte and Solid.
+
 #### RichText
 
 `RichText` renders a saved rich text field as React elements. Text is rendered as text, never as HTML, and links keep only a safe `href`. It works in Server Components and Client Components. Props are `content`, `className`, and `as` to choose the wrapper: `div` (the default), `article`, `section`, `aside` or `main`. A `null` content renders nothing.
@@ -1862,6 +1864,198 @@ What the cookie handling does and does not do:
 - The server client is built from `@supatype/client`, not your generated client file, so `update(..., { publish: true })` is not accepted on it.
 
 In development, `supatype dev`, `init` and `keys --write` write a local stack's `SUPATYPE_URL` and `SUPATYPE_ANON_KEY`, with the `NEXT_PUBLIC_` copies, to `.env.development.local`, which Next.js reads in development only, so the route answers in `next dev`. A value fixed into the build that way always wins over the route's.
+
+## Visual editing
+
+Source: https://www.supatype.com/docs/visual-editing.html
+
+Mark the blocks on your own site, load one small script, and Studio can show your page, select a block on it, and reorder, duplicate, delete or add blocks from the page itself.
+
+Pre-1.0: APIs and config may change between releases.
+
+> **THE CANVAS COMES LATER:** This release ships the page side only: the markers, the script and the editing chrome. Studio's canvas, the screen that frames your site and turns the chrome on, arrives in a later release. Until then the script has no one to talk to except Studio's live preview pane, which sends live values but does not turn the chrome on.
+
+### How it works
+
+Your site runs inside a frame in Studio. The script on your page and Studio talk through `postMessage`:
+
+- The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a `supatype:live` event, [below](https://www.supatype.com/docs/visual-editing.html#live).
+- When Studio turns editing on, the script draws an outline, a label and a toolbar over the block under the pointer, and an Add block button between blocks.
+- What the editor does there goes back to Studio as a message: select a block, move it, duplicate it, delete it, add one. Studio changes the form, and your page repaints from the live values.
+
+The script draws in its own Shadow root above your page, so your styles cannot reach it and it adds nothing to your layout. Outside a frame, it does nothing at all.
+
+### Mark your page
+
+Three data attributes are the whole contract:
+
+| Attribute | Goes on | Value |
+| --- | --- | --- |
+| `data-supatype-blocks` | The element that holds a block field's blocks | The field name, such as `sections` |
+| `data-supatype-block` | Each rendered block | Its position in that container, starting at 0 |
+| `data-supatype-field` | The element showing a plain field | The field name, such as `title` |
+
+A container inside a block gives a longer path. Block 0 inside block 2 of `sections` is the path `[2, 0]`, up to three levels deep. Studio addresses blocks by these paths. Two optional attributes help: `data-supatype-block-type` sets the label shown on a block (otherwise it reads "sections 1"), and `data-supatype-block-of` names the field on a block that has no marked container around it.
+
+#### React
+
+`blocksProps(field)` and `blockProps(field, index, type)` from `@supatype/react` return those attributes, typed, ready to spread:
+
+`src/Sections.tsx`:
+
+```tsx
+import { blockProps, blocksProps, useLivePreview } from "@supatype/react"
+
+interface Block { type: string }
+
+export function Sections({ page }: { page: { sections: Block[] } }) {
+  const { data } = useLivePreview({ initialData: page })
+  return (
+    <main {...blocksProps("sections")}>
+      {data.sections.map((block, i) => (
+        <section key={i} {...blockProps("sections", i, block.type)}>
+          {block.type}
+        </section>
+      ))}
+    </main>
+  )
+}
+```
+
+#### Plain HTML
+
+Write the attributes yourself, or use the three custom elements, which only set the same attributes on themselves and take no box of their own:
+
+`index.html`:
+
+```html
+<main data-supatype-blocks="sections">
+  <section data-supatype-block="0" data-supatype-block-type="Hero">
+    <h1 data-supatype-field="title">Welcome</h1>
+  </section>
+  <section data-supatype-block="1">...</section>
+</main>
+
+<!-- the same page with the custom elements -->
+<supatype-blocks field="sections">
+  <supatype-block index="0" type="Hero">
+    <h1><supatype-field field="title">Welcome</supatype-field></h1>
+  </supatype-block>
+</supatype-blocks>
+```
+
+#### A server template
+
+Any template language works, since the markers are only attributes. In a Go template, the loop index is the block index:
+
+`page.html`:
+
+```html
+<main data-supatype-blocks="sections">
+  {{ range $i, $block := .Sections }}
+    <section data-supatype-block="{{ $i }}" data-supatype-block-type="{{ $block.Type }}">
+      {{ template "block" $block }}
+    </section>
+  {{ end }}
+</main>
+```
+
+### Add the script
+
+Load `bridge.js` as an ordinary script and name your Studio:
+
+`index.html`:
+
+```html
+<script defer src="/bridge.js" data-studio-origin="https://studio.example.com"></script>
+```
+
+`data-studio-origin` is the origin Studio is served from, or several separated by spaces. The script believes a message only when it comes from the window framing your page and from one of those origins, so no other site can drive your page, and it never trusts whoever messages first.
+
+- Studio is served at `/studio/` on your API URL, so for a self-hosted project the origin is your API's origin.
+- For a Supatype Cloud project, Studio is at `https://studio.supatype.com`. Give `data-client-url` your project's URL (`https://<ref>.supatype.io`) and you can leave out `data-studio-origin`: a Cloud URL trusts that Studio by default. Naming an origin replaces the defaults.
+- With neither, the script trusts nothing, says so in the console, and stays idle.
+
+It must be a classic script, not `type="module"`, because it finds its settings on its own tag.
+
+> **NO CDN:** There is no hosted copy of `bridge.js`. Install `@supatype/visual-editor` from npm and serve `node_modules/@supatype/visual-editor/dist/bridge.js` from your own site, so the script on your pages comes from your origin. It is a single file with no dependencies, under 12 KB gzipped.
+
+To start it from your own bundle instead, call `createBridge`. It returns a handle you can `destroy`:
+
+`src/bridge.ts`:
+
+```ts
+import { createBridge } from "@supatype/visual-editor"
+
+const bridge = createBridge({
+  studioOrigin: "https://studio.example.com",
+  onLocale: ({ locale }) => console.log(locale),
+})
+// later: bridge.destroy()
+```
+
+Options are `studioOrigin` (a URL or a list), `clientUrl`, `onData` and `onLocale`. `createBridge` also registers the custom elements.
+
+### Live data on any stack
+
+Whatever your stack, each time Studio sends the values being edited the script dispatches a `supatype:live` event on `document`. It bubbles and is composed, and its `detail` is `{ model, data, locale, defaultLocale }`, with the language `null` until Studio says. Re-render from it however your framework does:
+
+`src/live.js`:
+
+```js
+document.addEventListener("supatype:live", (event) => {
+  const { model, data, locale } = event.detail
+  document.querySelector("[data-supatype-field=title]").textContent = data.title
+})
+```
+
+A React page can use `useLivePreview` instead, which does the same job. When the editing language changes, the event is sent again with the new language.
+
+### Let Studio frame your site
+
+Studio shows your site in a frame, and a browser shows a page in a frame only when the page allows it. Send a `Content-Security-Policy` header with `frame-ancestors` naming your Studio's origin, and do not send `X-Frame-Options: DENY` or `SAMEORIGIN`, which older browsers still obey. If the header is missing, the frame stays blank and Studio can only wait for the page to say it has loaded.
+
+`next.config.ts`:
+
+```ts
+const config = {
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self' https://studio.example.com" },
+        ],
+      },
+    ]
+  },
+}
+
+export default config
+```
+
+`nginx.conf`:
+
+```ini
+server {
+  # ...
+  add_header Content-Security-Policy "frame-ancestors 'self' https://studio.example.com" always;
+}
+```
+
+For Supatype Cloud, use `https://studio.supatype.com`. Name only Studio, since each origin you list may frame your site.
+
+### Drafts
+
+Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so the canvas does not need a session. To read the last saved draft, use a preview link, which carries its own access, as [Drafts and publishing](https://www.supatype.com/docs/client.html#drafts) describes.
+
+### Keyboard and screen readers
+
+The toolbar is made of real buttons: Drag to reorder, Move up, Move down, Duplicate block and Delete block, and each Add block button is one too, all with names a screen reader reads. The chrome sits at the end of the page, so Tab reaches it after your own content. Studio can also select a block for the editor, which brings its toolbar up.
+
+### Other frameworks
+
+Vue, Svelte and Solid have no live preview hook yet. The script tag and the data attributes work with all of them, and `supatype:live` carries the values. See [Frameworks: Live preview](https://www.supatype.com/docs/frameworks.html#live-preview).
 
 ## Forms and tables
 

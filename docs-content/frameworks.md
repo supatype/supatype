@@ -164,6 +164,8 @@ export function Headline({ post }: { post: { title: Record<string, string> } }) 
 
 This is the unsaved form state. To show the last saved draft instead, use `useQuery` with `draft: true`.
 
+To mark the blocks on a page so they can be selected and rearranged from Studio, spread `blocksProps(field)` on the container and `blockProps(field, index)` on each block. See [Visual editing](/docs/visual-editing.html), which also covers the script tag that works with Vue, Svelte and Solid.
+
 ### RichText
 
 `RichText` renders a saved rich text field as React elements. Text is rendered as text, never as HTML, and links keep only a safe `href`. It works in Server Components and Client Components. Props are `content`, `className`, and `as` to choose the wrapper: `div` (the default), `article`, `section`, `aside` or `main`. A `null` content renders nothing.

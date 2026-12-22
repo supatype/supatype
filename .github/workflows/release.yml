@@ -339,6 +339,7 @@ jobs:
             solid
             svelte
             vue
+            visual-editor
             cli
           )
           # npm refuses to publish a version twice, so a rerun after a partial publish would stop

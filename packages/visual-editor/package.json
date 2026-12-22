@@ -1,0 +1,34 @@
+{
+  "name": "@supatype/visual-editor",
+  "version": "0.7.0",
+  "license": "MIT",
+  "description": "Page-side bridge for editing a Supatype site in place: block markers, an edit overlay, and live data from Studio",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./bridge.js": "./dist/bridge.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.json && node scripts/build.mjs",
+    "typecheck": "tsc --project tests/tsconfig.json --noEmit",
+    "test": "vitest run --maxWorkers=50%",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "devDependencies": {
+    "@supatype/client": "workspace:*",
+    "@types/node": "^22",
+    "esbuild": "^0.25.12",
+    "jsdom": "^30.1.1",
+    "typescript": "^5",
+    "vitest": "^4.0.18"
+  }
+}

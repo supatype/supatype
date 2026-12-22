@@ -41,6 +41,7 @@ const npmPackages = [
   "solid",
   "svelte",
   "vue",
+  "visual-editor",
   "cli",
 ]
 

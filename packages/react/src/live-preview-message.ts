@@ -15,28 +15,13 @@
  * neither a client URL nor a setting, nothing is trusted: an unknown sender is never Studio, and a
  * page never trusts whoever messages it first.
  */
-import { originOf } from "@supatype/client/bindings"
+import { CLOUD_STUDIO_ORIGIN, isCloudProjectUrl, originOf } from "@supatype/client/bindings"
 
 /** One URL or origin, or several, that Studio may post previews from. */
 export type StudioOrigins = string | readonly string[]
 
 /** A space cannot appear in a URL, so it cannot split one. */
 const URL_SEPARATOR = " "
-
-/** Where Supatype Cloud serves Studio, for every project on the managed domain. */
-export const CLOUD_STUDIO_ORIGIN = "https://studio.supatype.com"
-
-const CLOUD_PROJECT_DOMAIN = ".supatype.io"
-
-/** True when `clientUrl` is a Cloud project, whose Studio is not at the client's own origin. */
-function isCloudProjectUrl(clientUrl: string): boolean {
-  try {
-    const { hostname, protocol } = new URL(clientUrl)
-    return protocol === "https:" && hostname.endsWith(CLOUD_PROJECT_DOMAIN)
-  } catch {
-    return false
-  }
-}
 
 /** The origins Studio is served from when the app names none: the client's, plus Cloud's for a Cloud project. */
 function defaultStudioUrls(clientUrl: string | undefined): string[] {

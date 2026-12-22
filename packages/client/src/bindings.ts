@@ -27,6 +27,8 @@ export type { MutationOperation, MutationOutcome, MutationRequest, MutationSelec
 export {
   BRIDGE_FEATURES,
   BRIDGE_VERSION,
+  CLOUD_STUDIO_ORIGIN,
+  MARKER_ATTRIBUTES,
   MAX_BLOCK_PATH_DEPTH,
   blockAddMessage,
   blockDeleteMessage,
@@ -35,6 +37,7 @@ export {
   blockSelectMessage,
   editMessage,
   fieldFocusMessage,
+  isCloudProjectUrl,
   livePreviewMessage,
   localeMessage,
   originOf,
