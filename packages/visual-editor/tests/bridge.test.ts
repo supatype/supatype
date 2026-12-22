@@ -153,40 +153,6 @@ describe("what the editor does on the page", () => {
     expect(sent(framed.posted)).toEqual([{ type: "supatype:block-select", v: 1, field: "sections", path: [0, 1] }])
   })
 
-  it("posts block-move from 2 to 0 when the handle of block 2 is dropped on block 0", () => {
-    hover(el('section[data-supatype-block="2"]'))
-    chromeButton("Drag to reorder").dispatchEvent(new Event("dragstart", { bubbles: true }))
-    el('section[data-supatype-block="0"]').dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }))
-    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-move", v: 1, field: "sections", from: [2], to: [0] }])
-  })
-
-  it("keeps the pressed handle on the page while the pointer moves over other blocks", () => {
-    hover(el('section[data-supatype-block="0"]'))
-    const handle = chromeButton("Drag to reorder")
-    handle.dispatchEvent(new Event("pointerdown", { bubbles: true }))
-    hover(el('section[data-supatype-block="2"]'))
-    expect(handle.isConnected).toBe(true)
-    handle.dispatchEvent(new Event("dragstart", { bubbles: true }))
-    el('section[data-supatype-block="2"]').dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }))
-    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-move", v: 1, field: "sections", from: [0], to: [2] }])
-  })
-
-  it("lets the chrome follow the pointer again once a press ends without a drag", () => {
-    hover(el('section[data-supatype-block="0"]'))
-    const handle = chromeButton("Drag to reorder")
-    handle.dispatchEvent(new Event("pointerdown", { bubbles: true }))
-    handle.dispatchEvent(new Event("pointerup", { bubbles: true }))
-    hover(el('section[data-supatype-block="2"]'))
-    expect(handle.isConnected).toBe(false)
-  })
-
-  it("does not move a block onto a block of another container", () => {
-    hover(el('section[data-supatype-block="2"]'))
-    chromeButton("Drag to reorder").dispatchEvent(new Event("dragstart", { bubbles: true }))
-    el("li[data-supatype-block='0']").dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }))
-    expect(sent(framed.posted)).toEqual([])
-  })
-
   it("posts a move for the up and down buttons, and disables them at the ends", () => {
     hover(el('section[data-supatype-block="1"]'))
     chromeButton("Move up").click()

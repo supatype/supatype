@@ -219,7 +219,7 @@ Your page is the main area and the side panel is beside it. Click a block on the
 
 When you point at a block, the page draws handles on it:
 
-- The arrows move it up or down, and dragging the handle moves it anywhere among its neighbours.
+- The arrows move it up or down, and dragging the handle moves it anywhere among its neighbours. While you drag, a card with the block's name follows the pointer and a line marks where it will land. Escape cancels the drag.
 - The copy button duplicates it, and the cross deletes it.
 - **Add block** opens a list of the field's block types, each with its icon and label. The block you pick is inserted where you clicked.
 

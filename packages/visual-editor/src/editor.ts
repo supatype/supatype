@@ -1,5 +1,6 @@
 import type { BlockPath } from "@supatype/client/bindings"
-import { blockAt, blockLocation, type BlockLocation } from "./markers.js"
+import { DragSession, type Point } from "./drag.js"
+import { blockAt, blockLocation, findBlock } from "./markers.js"
 import { createOverlay, type Overlay } from "./overlay.js"
 
 /** What the editor reports as the person works on the page. The bridge turns each into a message for Studio. */
@@ -11,16 +12,11 @@ export interface BlockActions {
   add(field: string, at: BlockPath): void
 }
 
-/** True when `path` and `other` are siblings: the same parent, so a move between them is a reorder. */
-function sameParent(path: BlockPath, other: BlockPath): boolean {
-  return path.length === other.length && path.slice(0, -1).join(",") === other.slice(0, -1).join(",")
-}
-
 /** The edit chrome over the page, and what the person does with it, from `start` until `destroy`. */
 export class Editor {
   private selected: Element | null = null
   private hovered: Element | null = null
-  private dragging: BlockLocation | null = null
+  private drag: DragSession | null = null
   private frame = 0
   private readonly overlay: Overlay
   private readonly observer = new MutationObserver(() => this.schedule())
@@ -28,14 +24,11 @@ export class Editor {
   constructor(private readonly actions: BlockActions) {
     this.overlay = createOverlay({
       ...actions,
-      dragStart: (field, path) => { this.dragging = { field, path } },
-      dragEnd: () => { this.dragging = null; this.refresh() },
+      dragStart: (field, path, at) => this.startDrag(field, path, at),
     })
     this.observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true })
     document.addEventListener("click", this.onClick, true)
     document.addEventListener("mouseover", this.onOver)
-    document.addEventListener("dragover", this.onDragOver)
-    document.addEventListener("drop", this.onDrop)
     window.addEventListener("scroll", this.onMoved, { capture: true, passive: true })
     window.addEventListener("resize", this.onMoved)
   }
@@ -50,17 +43,16 @@ export class Editor {
   refresh(): void {
     if (this.selected !== null && !this.selected.isConnected) this.selected = null
     if (this.hovered !== null && !this.hovered.isConnected) this.hovered = null
-    if (this.dragging === null) this.overlay.render({ selected: this.selected, hovered: this.hovered })
+    if (this.drag === null) this.overlay.render({ selected: this.selected, hovered: this.hovered })
   }
 
   /** Remove every listener and all the chrome. */
   destroy(): void {
+    this.drag?.cancel()
     this.observer.disconnect()
     cancelAnimationFrame(this.frame)
     document.removeEventListener("click", this.onClick, true)
     document.removeEventListener("mouseover", this.onOver)
-    document.removeEventListener("dragover", this.onDragOver)
-    document.removeEventListener("drop", this.onDrop)
     window.removeEventListener("scroll", this.onMoved, { capture: true })
     window.removeEventListener("resize", this.onMoved)
     this.overlay.destroy()
@@ -93,19 +85,19 @@ export class Editor {
     this.refresh()
   }
 
-  private readonly onDragOver = (event: DragEvent): void => {
-    if (this.dragging !== null) event.preventDefault()
-  }
-
-  private readonly onDrop = (event: DragEvent): void => {
-    const from = this.dragging
-    this.dragging = null
-    if (from === null) return
-    event.preventDefault()
-    const target = blockAt(event.target)
-    const to = target === null ? null : blockLocation(target)
-    if (to !== null && to.field === from.field && sameParent(from.path, to.path)) this.actions.move(from.field, from.path, to.path)
-    this.refresh()
+  /** Follow a press on a block's handle until it is let go. The rest of the chrome holds still meanwhile, so the handle keeps the pointer. */
+  private startDrag(field: string, path: BlockPath, at: Point): void {
+    const source = findBlock(field, path)
+    if (source === null) return
+    this.drag?.cancel()
+    this.drag = new DragSession(source, { field, path }, at, {
+      draw: (view) => this.overlay.drawDrag(view),
+      move: (blocks, from, to) => this.actions.move(blocks, from, to),
+      done: () => {
+        this.drag = null
+        this.refresh()
+      },
+    })
   }
 }
 
