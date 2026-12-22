@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react"
 import { useApiQuery, type ApiQueryResult } from "./useApiQuery.js"
 import { useProjectProxy, type ProjectProxy } from "./useProjectProxy.js"
 import { useStudioCapability } from "./useStudioCapability.js"
@@ -19,10 +20,17 @@ import {
   mapLease,
   mapMembership,
   mapPartition,
+  mapRetry,
   mapSummary,
+  mapSyncError,
   partitionsSql,
+  retryErrorsSql,
+  syncErrorCountSql,
+  syncErrorsSql,
   type EventQuery,
   type GroupRow,
+  type RetryOutcome,
+  type SyncError,
   type TopicActivity,
   type TopicEvent,
   type TopicHealth,
@@ -138,6 +146,57 @@ export function useTopicEvents(query: EventQuery | null): ApiQueryResult<TopicEv
   const proxy = useProjectProxy()
   // The query is rebuilt every render; its serialised form is its identity.
   return useApiQuery(async () => (query === null ? null : readEvents(proxy.sql, query)), [proxy, JSON.stringify(query)])
+}
+
+// --- Sync errors ---
+
+export interface SyncErrors {
+  errors: SyncError[]
+  total: number
+}
+
+export async function readSyncErrors(sql: Sql, topic: TopicSummary, page: number): Promise<SyncErrors> {
+  const [list, count] = await Promise.all([sql(syncErrorsSql(topic, page)), sql(syncErrorCountSql(topic))])
+  return { errors: list.rows.map(mapSyncError), total: Number(count.rows[0]?.["total"] ?? 0) }
+}
+
+/** One page of a synced topic's error table, newest failure first. */
+export function useSyncErrors(topic: TopicSummary, page: number): ApiQueryResult<SyncErrors> {
+  const proxy = useProjectProxy()
+  return useApiQuery(() => readSyncErrors(proxy.sql, topic, page), [proxy, topic.schema, topic.table, page])
+}
+
+export interface Retry {
+  /** Run `topic.retry_errors`; `onDone` runs after a call that went through. */
+  run: (onDone: () => void) => Promise<void>
+  busy: boolean
+  outcome: RetryOutcome | null
+  error: string | null
+}
+
+/**
+ * Retries one topic's failed records. The call is a SELECT through the SQL proxy, which the Topics
+ * pages already need (they are gated on the SQL editor), and `retry_errors` checks the caller owns
+ * the base table, so a refusal comes back as an error to show.
+ */
+export function useRetryErrors(topic: TopicSummary): Retry {
+  const proxy = useProjectProxy()
+  const [busy, setBusy] = useState(false)
+  const [outcome, setOutcome] = useState<RetryOutcome | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const run = useCallback(async (onDone: () => void): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try {
+      setOutcome(mapRetry((await proxy.sql(retryErrorsSql(topic))).rows[0]))
+      onDone()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The retry failed")
+    } finally {
+      setBusy(false)
+    }
+  }, [proxy, topic])
+  return { run, busy, outcome, error }
 }
 
 // --- Groups ---

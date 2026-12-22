@@ -26,7 +26,7 @@ export interface RouteExtension {
 }
 
 /** Where Studio would otherwise show its built-in "No models defined yet" placeholder. */
-export type NoModelsSurface = "dashboard" | "models" | "rest-api" | "graphql" | "schema"
+export type NoModelsSurface = "dashboard" | "models" | "rest-api" | "graphql" | "schema" | "connect"
 
 export interface NoModelsGuideProps {
   surface: NoModelsSurface

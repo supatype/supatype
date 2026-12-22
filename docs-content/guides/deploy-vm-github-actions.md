@@ -63,7 +63,7 @@ This writes `server.mode`, `server.domain` and `server.tls` to `supatype.config.
 $ supatype dev
 ```
 
-Optionally proxy to Vite from a gitignored `supatype.local.config.ts` while production stays `static`. See [Deploy changes](/docs/#deploy-changes).
+Optionally proxy to Vite from a gitignored `supatype.local.config.ts` while production stays `static`. See [Push your schema](/docs/#push-your-schema).
 
 ```sh
 $ git init

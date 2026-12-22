@@ -25,10 +25,10 @@ const sidebar = [
   ["GET STARTED", "Docs", [["Local development", "/docs/#local-dev"], ["Self-hosting", "/docs/#self-host"]]],
   ["BUILD", "Docs", [
     ["Schema", "/docs/schema.html"], ["Client", "/docs/client.html"], ["Frameworks", "/docs/frameworks.html"], ["Visual editing", "/docs/visual-editing.html"], ["Forms and tables", "/docs/forms-and-tables.html"], ["Auth", "/docs/auth.html"],
-    ["Single sign-on", "/docs/sso.html"], ["Storage", "/docs/storage.html"], ["Realtime", "/docs/realtime.html"], ["Functions", "/docs/functions.html"], ["Server client", "/docs/server-client.html"],
+    ["Single sign-on", "/docs/sso.html"], ["Storage", "/docs/storage.html"], ["Realtime", "/docs/realtime.html"], ["Topics", "/docs/topics.html"], ["Functions", "/docs/functions.html"], ["Server client", "/docs/server-client.html"],
     ["Integrations", "/docs/integrations.html"], ["Seeding", "/docs/seeding.html"], ["Studio", "/docs/studio.html"], ["Studio roles", "/docs/studio-roles.html"], ["MCP servers", "/docs/mcp.html"],
   ]],
-  ["OPERATE", "Docs", [["Deploy changes", "/docs/#deploy-changes"], ["Deploy your frontend", "/docs/deploying-your-frontend.html"], ["Upgrading Supatype", "/docs/#upgrading"], ["Running in production", "/docs/#production"]]],
+  ["OPERATE", "Docs", [["Push your schema", "/docs/#push-your-schema"], ["Deploy your frontend", "/docs/deploying-your-frontend.html"], ["Upgrading Supatype", "/docs/#upgrading"], ["Running in production", "/docs/#production"]]],
   ["GUIDES", "Guides", [
     ["VM + GitHub Actions", "/deploy-vm-github-actions.html"],
     ["Coming from Supabase", "/from-supabase.html"], ["Coming from Prisma", "/from-prisma.html"],

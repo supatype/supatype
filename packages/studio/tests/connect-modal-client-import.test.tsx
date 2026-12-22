@@ -4,7 +4,8 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ConnectModal } from "../src/components/ConnectModal.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
-import { testClient } from "./support.js"
+import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
+import { testClient, testConfig, testField, testModel } from "./support.js"
 
 /**
  * The Connect panel showed `createClient<Database>` from `@supatype/client`. That client does not
@@ -13,6 +14,7 @@ import { testClient } from "./support.js"
  */
 
 const CLIENT = testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })
+const CONFIG = testConfig({ models: [testModel({ fields: [testField({ name: "title" })] })] })
 
 let container: HTMLDivElement
 let root: Root
@@ -35,7 +37,9 @@ function openPanel(): void {
   act(() => {
     root.render(
       <AdminClientContext.Provider value={CLIENT}>
-        <ConnectModal open onClose={() => undefined} />
+        <AdminConfigContext.Provider value={CONFIG}>
+          <ConnectModal open onClose={() => undefined} />
+        </AdminConfigContext.Provider>
       </AdminClientContext.Provider>,
     )
   })
