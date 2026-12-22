@@ -6,9 +6,10 @@
 import { setTimeout as sleep } from "node:timers/promises"
 import { spawnSync, type SpawnSyncOptions } from "node:child_process"
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { tmpdir, userInfo } from "node:os"
 import { dirname, join, resolve as resolvePath } from "node:path"
 import { pidAlive } from "./parent-watch.js"
+import { ensureSuperuserPeerLogin } from "./native-peer-login.js"
 
 export interface PgOptions {
   /** Absolute path to the directory containing pg_ctl, initdb, psql, etc. */
@@ -521,6 +522,8 @@ export function start(opts: PgOptions): void {
     ...(resolved.pgMajor !== undefined && { pgMajor: resolved.pgMajor }),
     ...(resolved.database !== undefined && { database: resolved.database }),
   })
+  // Read by the server as it starts, so no reload: pg_topics' partition worker logs in this way.
+  ensureSuperuserPeerLogin(opts.dataDir, userInfo().username)
   runPgCtlStart(opts, args, logPath)
 }
 
