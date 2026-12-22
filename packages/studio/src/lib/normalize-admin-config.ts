@@ -12,6 +12,8 @@ import {
   type ModelVersionsConfig,
   type NavGroup,
   type NavItem,
+  type PatternBlockConfig,
+  type PatternConfig,
 } from "../config.js"
 import { isModelConstraint } from "./evaluate-constraint.js"
 import { humanize, modelLabels } from "@supatype/shared/model-labels"
@@ -321,6 +323,40 @@ function normalizeLocalePrefix(raw: unknown): LivePreviewLocalePrefix | undefine
   return entries.length > 0 ? Object.fromEntries(entries) : undefined
 }
 
+/** One pattern block, or undefined when it names no type or carries no object of fields. */
+function normalizePatternBlock(raw: unknown): PatternBlockConfig | undefined {
+  if (!isJsonObject(raw)) return undefined
+  const type = nonEmptyString(raw["type"])
+  const data = raw["data"]
+  return type !== undefined && isJsonObject(data) ? { type, data } : undefined
+}
+
+/** One pattern, or undefined when it has no name, no label or no usable block. */
+function normalizePattern(raw: Record<string, unknown>): PatternConfig | undefined {
+  const name = nonEmptyString(raw["name"])
+  const label = nonEmptyString(raw["label"])
+  const description = nonEmptyString(raw["description"])
+  const fields = raw["fields"]
+  const blocks = Array.isArray(raw["blocks"]) ? raw["blocks"].map(normalizePatternBlock).filter((b) => b !== undefined) : []
+  if (name === undefined || label === undefined || blocks.length === 0) return undefined
+  return {
+    name,
+    label,
+    ...(description !== undefined && { description }),
+    ...(isStringArray(fields) && { fields }),
+    blocks,
+  }
+}
+
+/**
+ * The patterns the project declared, each rebuilt rather than trusted. A pattern with nothing to
+ * insert would put an entry in the picker that does nothing, so it is dropped here.
+ */
+function normalizePatterns(raw: unknown): PatternConfig[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  return objectsIn(raw).map(normalizePattern).filter((p) => p !== undefined)
+}
+
 function normalizeAdminRoles(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined
   return raw.filter((role): role is string => typeof role === "string" && role.length > 0)
@@ -334,6 +370,7 @@ export function normalizeAdminConfig(raw: unknown): AdminConfig {
   const locale = normalizeLocale(r["localization"])
   const livePreview = normalizeLivePreview(r["livePreview"])
   const livePreviewLocalePrefix = normalizeLocalePrefix(r["livePreviewLocalePrefix"])
+  const patterns = normalizePatterns(r["patterns"])
   const adminRoles = normalizeAdminRoles(r["adminRoles"])
   const projectName = nonEmptyString(r["projectName"])
   const siteUrl = nonEmptyString(r["siteUrl"])
@@ -348,6 +385,7 @@ export function normalizeAdminConfig(raw: unknown): AdminConfig {
     ...(siteUrl !== undefined && { siteUrl }),
     ...(livePreview !== undefined && Object.keys(livePreview).length > 0 && { livePreview }),
     ...(livePreviewLocalePrefix !== undefined && { livePreviewLocalePrefix }),
+    ...(patterns !== undefined && patterns.length > 0 && { patterns }),
   }
 }
 

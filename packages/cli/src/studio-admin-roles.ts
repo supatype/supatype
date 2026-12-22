@@ -22,6 +22,7 @@ export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Reco
   const base = isJsonObject(admin) ? admin : {}
   const livePreview = cfg.admin?.livePreview
   const localePrefix = cfg.admin?.livePreviewLocalePrefix
+  const patterns = cfg.admin?.patterns
   return {
     ...base,
     adminRoles: studioAdminRoles(cfg),
@@ -33,5 +34,7 @@ export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Reco
     // How `{locale}` in a preview pattern is written. Only meaningful beside `livePreview`, but
     // folded whenever it is set so Studio sees what the project said.
     ...(localePrefix !== undefined && { livePreviewLocalePrefix: localePrefix }),
+    // Patterns for the block picker. Omitted when none are declared, so Studio shows no group.
+    ...(patterns !== undefined && patterns.length > 0 && { patterns }),
   }
 }

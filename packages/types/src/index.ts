@@ -2264,3 +2264,5 @@ export {
   functionSecretNameProblem,
   isFunctionSecretName,
 } from "./function-secret-name.js"
+
+export * from "./pattern.js"

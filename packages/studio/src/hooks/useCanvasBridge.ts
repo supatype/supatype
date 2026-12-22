@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import { editMessage, selectMessage, type BridgeLocale, type BridgeMessage } from "@supatype/client/bindings"
-import type { FieldConfig } from "../config.js"
-import { blocksIn, effectOf, insertEffect, type CanvasContext, type CanvasEffect, type CanvasSelection } from "../lib/canvas-actions.js"
+import type { FieldConfig, PatternConfig } from "../config.js"
+import { seedPattern } from "../lib/block-patterns.js"
+import { blockTypesOf } from "../widgets/BlocksWidget.js"
+import { blocksIn, effectOf, insertEffect, insertEntriesEffect, type CanvasContext, type CanvasEffect, type CanvasSelection } from "../lib/canvas-actions.js"
 import { useFrameBridge, type PreviewFrame } from "./useFrameBridge.js"
 
 /** How long a page has to say `ready` before Studio concludes it has no bridge. */
@@ -42,6 +44,8 @@ export interface CanvasBridge {
   pendingAdd: PendingAdd | null
   /** Insert a block of this type where the page asked, through the form. */
   pickBlock: (typeName: string) => void
+  /** Insert a pattern's blocks where the page asked, seeded for the default language. */
+  pickPattern: (pattern: PatternConfig) => void
   cancelAdd: () => void
 }
 
@@ -70,12 +74,13 @@ interface CanvasState {
   pendingAdd: PendingAdd | null
   run: (effect: CanvasEffect) => void
   pickBlock: (typeName: string) => void
+  pickPattern: (pattern: PatternConfig) => void
   cancelAdd: () => void
   /** The values, selection and change handler as of the latest render, for handlers that outlive one. */
   latest: { current: { ctx: CanvasContext; selection: CanvasSelection | null; onChange: CanvasRecord["onChange"] } }
 }
 
-function useCanvasState(ctx: CanvasContext, onChange: CanvasRecord["onChange"]): CanvasState {
+function useCanvasState(ctx: CanvasContext, defaultLocale: string, onChange: CanvasRecord["onChange"]): CanvasState {
   const [chosen, setChosen] = useState<CanvasSelection | null>(null)
   const [pendingAdd, setPendingAdd] = useState<PendingAdd | null>(null)
   const selection = liveSelection(chosen, ctx)
@@ -95,7 +100,14 @@ function useCanvasState(ctx: CanvasContext, onChange: CanvasRecord["onChange"]):
     setPendingAdd(null)
     if (effect !== null) run(effect)
   }
-  return { selection, setChosen, pendingAdd, run, pickBlock, cancelAdd: () => { setPendingAdd(null) }, latest }
+  const pickPattern = (pattern: PatternConfig): void => {
+    const blockTypes = blockTypesOf(ctx.fields.find((f) => f.name === pendingAdd?.field)?.options)
+    const entries = seedPattern(pattern, blockTypes, defaultLocale)
+    const effect = pendingAdd === null ? null : insertEntriesEffect(ctx, pendingAdd, entries)
+    setPendingAdd(null)
+    if (effect !== null) run(effect)
+  }
+  return { selection, setChosen, pendingAdd, run, pickBlock, pickPattern, cancelAdd: () => { setPendingAdd(null) }, latest }
 }
 
 /**
@@ -107,7 +119,7 @@ function useCanvasState(ctx: CanvasContext, onChange: CanvasRecord["onChange"]):
  */
 export function useCanvasBridge({ frame, record, fields, canWrite }: CanvasBridgeInput): CanvasBridge {
   const [status, setStatus] = useState<PageStatus>("waiting")
-  const state = useCanvasState({ fields, values: record.values, locale: record.locale.locale, canWrite }, record.onChange)
+  const state = useCanvasState({ fields, values: record.values, locale: record.locale.locale, canWrite }, record.locale.defaultLocale, record.onChange)
   const { selection, latest } = state
   const sentField = useRef<string | null>(null)
   const handler = useRef<(message: BridgeMessage) => void>(() => undefined)
@@ -133,5 +145,5 @@ export function useCanvasBridge({ frame, record, fields, canWrite }: CanvasBridg
   useEffect(() => { setStatus("waiting") }, [frame.previewUrl])
   useEffect(() => { if (status === "ready") tellSelection() }, [selection?.field, selection?.index])
 
-  return { status, selection, select: state.setChosen, pendingAdd: state.pendingAdd, pickBlock: state.pickBlock, cancelAdd: state.cancelAdd }
+  return { status, selection, select: state.setChosen, pendingAdd: state.pendingAdd, pickBlock: state.pickBlock, pickPattern: state.pickPattern, cancelAdd: state.cancelAdd }
 }

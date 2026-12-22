@@ -576,6 +576,28 @@ export interface SupatypeProjectConfig {
      * field named `locale` still gets the language here: `{locale}` is never read from the record.
      */
     livePreviewLocalePrefix?: "always" | "as-needed" | Record<string, string>
+    /**
+     * Named runs of blocks an editor can insert from the block picker in one step. Declare them
+     * with `definePattern` from `@supatype/types`, which checks each block's fields against the
+     * field's block types:
+     *
+     * ```ts
+     * admin: { patterns: [definePattern<Page["body"]>({ name: "landing", label: "Landing page", blocks: [...] })] }
+     * ```
+     *
+     * `fields` lists the `"Model.field"` blocks fields a pattern is offered on; left out, it is
+     * offered on every blocks field whose block types include all of the pattern's. Plain text in a
+     * translated field fills the default language only and the others fall back; a map of language
+     * to text is used as given. `supatype push` refuses a pattern naming a block type, a field or
+     * a target that does not exist.
+     */
+    patterns?: Array<{
+      name: string
+      label: string
+      description?: string
+      fields?: string[]
+      blocks: Array<{ type: string; data: Record<string, unknown> }>
+    }>
   }
   /**
    * Studio's sign-in. Studio offers every OAuth provider the project has enabled; name some to

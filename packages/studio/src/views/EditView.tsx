@@ -8,6 +8,7 @@ import { PublishBar } from "../components/PublishBar.js"
 import { SlidePanel } from "../components/SlidePanel.js"
 import { Button, DestructiveAnswers, Dialog, PageError, Tabs } from "../components/ui.js"
 import { CanvasView } from "./CanvasView.js"
+import { PatternModelContext } from "../hooks/usePatterns.js"
 import { useEditViewMode, type EditViewMode } from "../hooks/useEditViewMode.js"
 import { blocksFieldsOf } from "../lib/canvas-actions.js"
 import { previewUrlFor } from "../lib/preview-url.js"
@@ -345,62 +346,64 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         <DeleteQuestion title={title} act={() => { void handleDelete() }} onClose={() => { setConfirmingDelete(false) }} />
       )}
 
-      <EditFormLayout
-        {...(publishing !== undefined && { publishing })}
-        mainFields={accessibleMainFields}
-        metaFields={accessibleMetaFields}
-        values={values}
-        onChange={handleChange}
-        keyColumns={keyColumns}
-        currentLocale={currentLocale}
-        defaultLocale={defaultLocale}
-        recordSyncKey={recordId ?? "__create__"}
-        slugFollowSource={recordId === undefined}
-        saving={saving}
-        savedAt={savedNoticeAt}
-        {...(canWrite && { onSave: () => { void handleSave() } })}
-        isCreate={isCreate}
-        keyEntered={keyEntered}
-        {...(Object.keys(fieldErrors).length > 0 && { fieldErrors })}
-        draftLinks={model.versions?.drafts === true}
-        {...(!isCreate && canWrite && {
-          onDuplicate: () => { void handleDuplicate() },
-          // Two layers: the table-level verdict withdraws the control where it is settled, and
-          // the per-record affordance answers where it is not.
-          ...(isOperationOffered(fieldAccess, model.tableName, "delete") &&
-            recordAccess.deletable !== false && {
-              onDelete: () => { setConfirmingDelete(true) },
-            }),
-        })}
-        {...(viewMode === "canvas" && {
-          canvas: (
-            <CanvasView
-              previewUrl={previewUrl}
-              model={model}
-              canWrite={canWrite}
-              form={{
-                fields: accessibleMainFields,
-                values,
-                onChange: handleChange,
-                keyColumns,
-                currentLocale,
-                defaultLocale,
-                recordSyncKey: recordId ?? "__create__",
-                slugFollowSource: false,
-                ...(Object.keys(fieldErrors).length > 0 && { fieldErrors }),
-                draftLinks: model.versions?.drafts === true,
-              }}
-            />
-          ),
-        })}
-        previewAction={
-          livePreviewConfig !== undefined && previewUrl !== "" && viewMode === "form" ? (
-            <Button onClick={() => { setPreviewOpen(true) }}>
-              Live preview
-            </Button>
-          ) : undefined
-        }
-      />
+      <PatternModelContext.Provider value={model.name}>
+        <EditFormLayout
+          {...(publishing !== undefined && { publishing })}
+          mainFields={accessibleMainFields}
+          metaFields={accessibleMetaFields}
+          values={values}
+          onChange={handleChange}
+          keyColumns={keyColumns}
+          currentLocale={currentLocale}
+          defaultLocale={defaultLocale}
+          recordSyncKey={recordId ?? "__create__"}
+          slugFollowSource={recordId === undefined}
+          saving={saving}
+          savedAt={savedNoticeAt}
+          {...(canWrite && { onSave: () => { void handleSave() } })}
+          isCreate={isCreate}
+          keyEntered={keyEntered}
+          {...(Object.keys(fieldErrors).length > 0 && { fieldErrors })}
+          draftLinks={model.versions?.drafts === true}
+          {...(!isCreate && canWrite && {
+            onDuplicate: () => { void handleDuplicate() },
+            // Two layers: the table-level verdict withdraws the control where it is settled, and
+            // the per-record affordance answers where it is not.
+            ...(isOperationOffered(fieldAccess, model.tableName, "delete") &&
+              recordAccess.deletable !== false && {
+                onDelete: () => { setConfirmingDelete(true) },
+              }),
+          })}
+          {...(viewMode === "canvas" && {
+            canvas: (
+              <CanvasView
+                previewUrl={previewUrl}
+                model={model}
+                canWrite={canWrite}
+                form={{
+                  fields: accessibleMainFields,
+                  values,
+                  onChange: handleChange,
+                  keyColumns,
+                  currentLocale,
+                  defaultLocale,
+                  recordSyncKey: recordId ?? "__create__",
+                  slugFollowSource: false,
+                  ...(Object.keys(fieldErrors).length > 0 && { fieldErrors }),
+                  draftLinks: model.versions?.drafts === true,
+                }}
+              />
+            ),
+          })}
+          previewAction={
+            livePreviewConfig !== undefined && previewUrl !== "" && viewMode === "form" ? (
+              <Button onClick={() => { setPreviewOpen(true) }}>
+                Live preview
+              </Button>
+            ) : undefined
+          }
+        />
+      </PatternModelContext.Provider>
 
       {/*
         The preview is a slide-over rather than a second column. It costs the form half its width

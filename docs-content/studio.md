@@ -221,7 +221,7 @@ When you point at a block, the page draws handles on it:
 
 - The arrows move it up or down, and dragging the handle moves it anywhere among its neighbours.
 - The copy button duplicates it, and the cross deletes it.
-- **Add block** opens a list of the field's block types, each with its icon and label. The block you pick is inserted where you clicked.
+- **Add block** opens a list of the field's block types, each with its icon and label, and any [patterns](#patterns) the field is offered. What you pick is inserted where you clicked.
 
 Each of these changes the form. Nothing is saved until you save, the same as when you edit in the form, and the page repaints from the form's values. **Add block** in the form's blocks list opens the same list of block types.
 
@@ -241,6 +241,59 @@ Someone who cannot edit the record sees the page, but Studio does not turn the e
 <h3 id="canvas-fallback">If the page does not answer</h3>
 
 A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds the canvas still shows the page with its live values, the side panel falls back to the same fields as the form, blocks list included, and a notice names two things to check: that the page loads the script described in [Visual editing](/docs/visual-editing.html), and that it sends a `Content-Security-Policy` header with `frame-ancestors` naming Studio's origin. If the page answers later, the notice goes away and the handles work.
+
+<h2 id="patterns">Patterns</h2>
+
+A pattern is a named run of blocks an editor inserts in one step, such as a hero, an introduction and a speaker grid. Patterns are declared in `supatype.config.ts` under `admin.patterns`. `definePattern` from `@supatype/types` checks each block against the field's block types, so a block type the field does not allow, or a field the block does not declare, is a type error in your editor:
+
+```ts title="supatype.config.ts"
+import { defineConfig } from "@supatype/cli"
+import { definePattern, type Block, type Blocks, type Localized } from "@supatype/types"
+
+// The block types of Page.body, as declared in the schema
+type HeroBlock = Block<"hero", { heading: Localized<string> }>
+type SpeakerGridBlock = Block<"speakerGrid", { heading: string; limit: number }>
+type PageBody = Blocks<HeroBlock | SpeakerGridBlock>
+
+export default defineConfig({
+  project: { name: "events" },
+  database: { provider: "docker" },
+  server: { mode: "dev" },
+  app: { mode: "none" },
+  admin: {
+    patterns: [
+      definePattern<PageBody>({
+        name: "talk-landing",
+        label: "Talk landing",
+        description: "A hero, an introduction and the speaker grid",
+        fields: ["Page.body"],
+        blocks: [
+          { type: "hero", data: { heading: "Join us in Lisbon" } },
+          { type: "speakerGrid", data: { heading: "Speakers", limit: 12 } },
+        ],
+      }),
+    ],
+  },
+})
+```
+
+### Where a pattern is offered
+
+`fields` lists the blocks fields a pattern is offered on, each written `"Model.field"`. Leave it out and the pattern is offered on every blocks field whose block types include all of the pattern's. `label` and `description` are what the editor reads. `name` must be unique across the project.
+
+`supatype push` refuses a pattern that repeats another's name, has no blocks, names a block type the target field does not allow, gives a block a field it does not declare, or targets something that is not a blocks field (or a model or field that does not exist). The message names the pattern and the problem.
+
+### Inserting a pattern
+
+In the picker that **Add block** opens, from the form or the canvas, patterns are listed under **Patterns** below the block types. Choosing one inserts its blocks as copies, at the end of the list in the form and where you clicked on the canvas. Nothing is saved until you save, and editing the inserted blocks never changes the pattern.
+
+### Languages
+
+Plain text in a translated field fills the project's default language only. The other languages fall back to it as they do for any field nobody has translated, so Studio never makes untranslated text look translated. To fill other languages, give the field a map: `heading: { en: "Welcome", de: "Willkommen" }`. A map is used as written, and Studio writes no language the map does not name. A rich text field takes one document for the default language, or a map of language to document.
+
+For a blocks field with one array per language (`Localized<Blocks<T>>`), the pattern's blocks go into the array of the language being edited, with their values as written.
+
+On Cloud, a push stores the admin config Cloud builds from your schema, which does not include `admin.patterns` today, so Cloud's Studio does not offer patterns yet.
 
 <h2 id="api">API docs</h2>
 

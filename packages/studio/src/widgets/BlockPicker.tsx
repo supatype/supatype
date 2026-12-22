@@ -1,5 +1,5 @@
 import React from "react"
-import type { BlockTypeConfig } from "../config.js"
+import type { BlockTypeConfig, PatternConfig } from "../config.js"
 import { Icon, IconSquare, hasIcon } from "../components/icons.js"
 import { Button, Dialog } from "../components/ui.js"
 
@@ -17,8 +17,10 @@ export function BlockIcon({ name, size }: { name: string | undefined; size: numb
  * icon and label. The blocks widget opens it from "Add block", and the canvas opens it when the
  * page asks for a block at a position.
  */
-export function BlockPicker({ blockTypes, onPick, onClose }: {
+export function BlockPicker({ blockTypes, patterns, onPick, onClose }: {
   blockTypes: readonly BlockTypeConfig[]
+  /** The patterns this field is offered; the group is left out when there are none. */
+  patterns?: PatternChoice
   onPick: (typeName: string) => void
   onClose: () => void
 }): React.ReactElement {
@@ -32,6 +34,28 @@ export function BlockPicker({ blockTypes, onPick, onClose }: {
           </Button>
         ))}
       </div>
+      {patterns !== undefined && patterns.available.length > 0 && <PatternGroup patterns={patterns} />}
     </Dialog>
+  )
+}
+
+/** The patterns on offer and what choosing one does. */
+export interface PatternChoice {
+  available: readonly PatternConfig[]
+  onPick: (pattern: PatternConfig) => void
+}
+
+/** The "Patterns" group: each pattern by its label, with its description beneath when it has one. */
+function PatternGroup({ patterns }: { patterns: PatternChoice }): React.ReactElement {
+  return (
+    <div className="mt-4 flex flex-col gap-2" role="group" aria-label="Patterns">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Patterns</h3>
+      {patterns.available.map((pattern) => (
+        <Button key={pattern.name} type="button" className="h-auto w-full flex-col items-start py-2" onClick={() => { patterns.onPick(pattern) }}>
+          {pattern.label}
+          {pattern.description !== undefined && <span className="text-xs font-normal text-muted-foreground">{pattern.description}</span>}
+        </Button>
+      ))}
+    </div>
   )
 }

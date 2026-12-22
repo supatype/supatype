@@ -1,13 +1,15 @@
 import React, { useState } from "react"
 import type { WidgetProps } from "./FieldWidget.js"
-import type { BlockTypeConfig, FieldConfig } from "../config.js"
+import type { BlockTypeConfig, FieldConfig, PatternConfig } from "../config.js"
 import {
   getLocalizedEditValue,
   getLocalizedFallbackPlaceholder,
   setLocalizedFieldValue,
 } from "../lib/localized-field.js"
 import { isJsonObject } from "../lib/json.js"
-import { addedBlock, blockEntriesOf, duplicatedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
+import { addedBlock, blockEntriesOf, duplicatedBlocks, insertedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
+import { seedPattern } from "../lib/block-patterns.js"
+import { usePatternsFor } from "../hooks/usePatterns.js"
 import { blockSummary, type BlockPreviewHint, type BlockSummary } from "../lib/block-preview.js"
 import { mapEngineFields } from "../lib/normalize-admin-config.js"
 import { FieldWidget as FieldWidgetComponent } from "./FieldWidget.js"
@@ -108,9 +110,13 @@ function blockCountText(validation: FieldConfig["validation"], count: number): s
 export interface BlockEditor {
   blocks: BlockEntry[]
   blockTypes: BlockTypeConfig[]
+  /** The patterns this field is offered, as the project declared them. */
+  patterns: PatternConfig[]
   expandedIndex: number | null
   setExpandedIndex: (index: number | null) => void
   add: (typeName: string) => void
+  /** Adds a pattern's blocks at the end, seeded for the default language. */
+  addPattern: (pattern: PatternConfig) => void
   remove: (index: number) => void
   update: (index: number, fieldName: string, fieldValue: unknown) => void
   move: (index: number, direction: -1 | 1) => void
@@ -125,9 +131,10 @@ function withField(block: BlockEntry, field: { name: string; config: FieldConfig
   return { ...block, data }
 }
 
-export function useBlockEditor({ config, value, onChange, currentLocale = "en" }: WidgetProps): BlockEditor {
+export function useBlockEditor({ config, value, onChange, currentLocale = "en", defaultLocale = "en" }: WidgetProps): BlockEditor {
   const blocks = blockEntriesOf(getLocalizedEditValue(value, config.localized, currentLocale))
   const blockTypes = blockTypesOf(config.options)
+  const patterns = usePatternsFor()(config.name, blockTypes)
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null)
   const commit = (next: BlockEntry[]): void => { onChange(setLocalizedFieldValue(value, config.localized, currentLocale, next)) }
   /** Commits `next` when there is one, then opens the block at `open`. */
@@ -142,9 +149,14 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en" }
   return {
     blocks,
     blockTypes,
+    patterns,
     expandedIndex,
     setExpandedIndex,
     add: (typeName) => { commitOpening(addedBlock(blocks, typeName), blocks.length) },
+    addPattern: (pattern) => {
+      const entries = seedPattern(pattern, blockTypes, defaultLocale)
+      commitOpening(insertedBlocks(blocks, entries, blocks.length), blocks.length)
+    },
     remove: (index) => { commit(removedBlock(blocks, index)); if (expandedIndex === index) setExpandedIndex(null) },
     update: (index, name, fieldValue) => {
       const field = { name, config: fieldOf(index, name), locale: currentLocale }
@@ -211,7 +223,7 @@ function BlockCard({ index, editor, field }: {
 }
 
 /** "+ Add block", which opens the block picker; picking a type adds it and closes the picker. */
-function AddBlock({ blockTypes, onAdd, count }: { blockTypes: BlockTypeConfig[]; onAdd: (typeName: string) => void; count: string | null }): React.ReactElement {
+function AddBlock({ editor, count }: { editor: BlockEditor; count: string | null }): React.ReactElement {
   const [showPicker, setShowPicker] = useState(false)
   return (
     <div className="mt-2 flex items-center justify-between gap-2">
@@ -220,7 +232,12 @@ function AddBlock({ blockTypes, onAdd, count }: { blockTypes: BlockTypeConfig[];
       </Button>
       {count !== null && <BlockCount text={count} />}
       {showPicker && (
-        <BlockPicker blockTypes={blockTypes} onPick={(name) => { onAdd(name); setShowPicker(false) }} onClose={() => { setShowPicker(false) }} />
+        <BlockPicker
+          blockTypes={editor.blockTypes}
+          patterns={{ available: editor.patterns, onPick: (pattern) => { editor.addPattern(pattern); setShowPicker(false) } }}
+          onPick={(name) => { editor.add(name); setShowPicker(false) }}
+          onClose={() => { setShowPicker(false) }}
+        />
       )}
     </div>
   )
@@ -233,7 +250,7 @@ export function BlocksWidget(props: WidgetProps): React.ReactElement {
     <div>
       {props.readOnly && count !== null && <BlockCount text={count} />}
       {editor.blocks.map((block, index) => <BlockCard key={`${block.type}-${index}`} index={index} editor={editor} field={props} />)}
-      {!props.readOnly && <AddBlock blockTypes={editor.blockTypes} onAdd={editor.add} count={count} />}
+      {!props.readOnly && <AddBlock editor={editor} count={count} />}
     </div>
   )
 }

@@ -1,4 +1,6 @@
 import { defineConfig } from "@supatype/cli"
+import { definePattern } from "@supatype/types"
+import type { Page } from "./schema/index.js"
 
 /**
  * Where the marketing site is served from, for Studio's canvas and live preview.
@@ -44,6 +46,21 @@ export default defineConfig({
     livePreview: {
       Page: { urlPattern: `${MARKETING_ORIGIN}/preview/{slug}` },
     },
+    // A run of blocks the block picker inserts in one step. Plain text in a translated field fills
+    // the default language only; `definePattern` checks each block against `Page["body"]`.
+    patterns: [
+      definePattern<Page["body"]>({
+        name: "talk-landing",
+        label: "Talk landing",
+        description: "A hero, an introduction and the speaker grid",
+        fields: ["Page.body"],
+        blocks: [
+          { type: "hero", data: { heading: "Join us in Lisbon" } },
+          { type: "prose", data: { body: "Two days of talks about building on Postgres." } },
+          { type: "speakerGrid", data: { heading: "Speakers", limit: 12 } },
+        ],
+      }),
+    ],
   },
   output: {
     types: "supatype/generated/database.ts",

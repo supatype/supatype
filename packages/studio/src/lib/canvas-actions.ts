@@ -3,7 +3,7 @@ import type { FieldConfig } from "../config.js"
 import {
   blockEntriesOf,
   duplicatedBlocks,
-  insertedBlock,
+  insertedBlocks,
   relocatedBlocks,
   removedBlock,
   type BlockEntry,
@@ -125,8 +125,12 @@ export function effectOf(message: BridgeMessage, ctx: CanvasContext): CanvasEffe
 
 /** The value `field` holds after a block of `typeName` is inserted at `at`, and where it landed. */
 export function insertEffect(ctx: CanvasContext, add: { field: string; at: number }, typeName: string): CanvasEffect | null {
+  return insertEntriesEffect(ctx, add, [{ type: typeName, data: {} }])
+}
+
+/** The value `field` holds after `entries` are inserted from `at`, with the first of them selected. */
+export function insertEntriesEffect(ctx: CanvasContext, add: { field: string; at: number }, entries: readonly BlockEntry[]): CanvasEffect | null {
   const target = targetOf(ctx, add.field)
-  if (target === null) return null
-  const next = insertedBlock(target.blocks, typeName, add.at)
-  return changeTo(ctx, target, next, Math.min(add.at, target.blocks.length))
+  if (target === null || entries.length === 0) return null
+  return changeTo(ctx, target, insertedBlocks(target.blocks, entries, add.at), Math.min(add.at, target.blocks.length))
 }

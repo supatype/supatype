@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { HOOK_FILES_FEATURE, HOOK_KEEP_FEATURE } from "@supatype/shared"
 import { projectConfig } from "./support/project-config.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 
 const sent = vi.hoisted(() => ({ bodies: [] as unknown[], refuse: 0, answer: {} as Record<string, unknown>, features: [] as string[] }))
 vi.mock("../src/target-client.js", async (importOriginal) => {
@@ -223,6 +224,42 @@ describe("the push preflight for timed jobs", () => {
 
   it("does not take a hook of that name for the edge function", () => {
     expect(preflight(project("hooks"))[0]).toBe("A timed job in `schedules` calls a function that does not exist.")
+  })
+})
+
+describe("the push preflight for patterns", () => {
+  const body = { kind: "blocks", blocks: [{ name: "hero", fields: { heading: { kind: "text" } } }] }
+  const schema: ExtractedSchemaAstV2 = {
+    astVersion: 2,
+    models: [{ name: "Page", fields: { body }, options: {}, annotations: { db: { tableName: "page", indexes: [] }, platform: { access: {} } } }],
+  }
+
+  function preflight(blockType: string): string[] {
+    const stopped: string[] = []
+    const fail = ((message: string, hints: string[]) => {
+      stopped.push(message, ...hints)
+      throw new Error("stopped")
+    }) as Parameters<typeof assertPushPreflight>[3]
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    const patterns = [{ name: "landing", label: "Landing", blocks: [{ type: blockType, data: {} }] }]
+    try {
+      assertPushPreflight(cwd, projectConfig({ admin: { patterns } }), schema, fail)
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== "stopped") throw err
+    }
+    return stopped
+  }
+
+  it("lets a pattern of blocks the schema has through", () => {
+    expect(preflight("hero")).toEqual([])
+  })
+
+  it("stops a pattern naming a block type the schema does not have, naming the pattern", () => {
+    expect(preflight("gallery")).toEqual([
+      "admin.patterns names a block type, field or target the schema does not have.",
+      'Pattern "landing": block type "gallery" is not declared by any blocks field.',
+    ])
   })
 })
 

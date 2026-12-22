@@ -44,8 +44,13 @@ export function duplicatedBlocks(blocks: BlockEntry[], index: number): BlockEntr
 
 /** `blocks` with an empty block of `typeName` inserted so it sits at index `at` (the end when `at` is past it). */
 export function insertedBlock(blocks: BlockEntry[], typeName: string, at: number): BlockEntry[] {
+  return insertedBlocks(blocks, [{ type: typeName, data: {} }], at)
+}
+
+/** `blocks` with `entries` inserted so the first sits at index `at` (the end when `at` is past it). */
+export function insertedBlocks(blocks: BlockEntry[], entries: readonly BlockEntry[], at: number): BlockEntry[] {
   const next = [...blocks]
-  next.splice(Math.min(Math.max(at, 0), blocks.length), 0, { type: typeName, data: {} })
+  next.splice(Math.min(Math.max(at, 0), blocks.length), 0, ...entries)
   return next
 }
 

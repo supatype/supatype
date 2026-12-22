@@ -268,7 +268,7 @@
     <ul>
       <li>The arrows move it up or down, and dragging the handle moves it anywhere among its neighbours.</li>
       <li>The copy button duplicates it, and the cross deletes it.</li>
-      <li><strong>Add block</strong> opens a list of the field's block types, each with its icon and label. The block you pick is inserted where you clicked.</li>
+      <li><strong>Add block</strong> opens a list of the field's block types, each with its icon and label, and any <a href="#patterns">patterns</a> the field is offered. What you pick is inserted where you clicked.</li>
     </ul>
     <p>Each of these changes the form. Nothing is saved until you save, the same as when you edit in the form, and the page repaints from the form's values. <strong>Add block</strong> in the form's blocks list opens the same list of block types.</p>
     <h3>Languages</h3>
@@ -282,6 +282,47 @@
     <p>Someone who cannot edit the record sees the page, but Studio does not turn the editing handles on, and the panel shows every field read-only. The page cannot change the record for them.</p>
     <h3 id="canvas-fallback">If the page does not answer</h3>
     <p>A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds the canvas still shows the page with its live values, the side panel falls back to the same fields as the form, blocks list included, and a notice names two things to check: that the page loads the script described in <a href="/docs/visual-editing.html">Visual editing</a>, and that it sends a <code>Content-Security-Policy</code> header with <code>frame-ancestors</code> naming Studio's origin. If the page answers later, the notice goes away and the handles work.</p>
+
+    <h2 id="patterns">Patterns</h2>
+    <p>A pattern is a named run of blocks an editor inserts in one step, such as a hero, an introduction and a speaker grid. Patterns are declared in <code>supatype.config.ts</code> under <code>admin.patterns</code>. <code>definePattern</code> from <code>@supatype/types</code> checks each block against the field's block types, so a block type the field does not allow, or a field the block does not declare, is a type error in your editor:</p>
+    <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineConfig } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+<span class="k">import</span> { definePattern, <span class="k">type</span> Block, <span class="k">type</span> Blocks, <span class="k">type</span> Localized } <span class="k">from</span> <span class="s">"@supatype/types"</span>
+
+<span class="c">// The block types of Page.body, as declared in the schema</span>
+<span class="k">type</span> <span class="t">HeroBlock</span> = <span class="t">Block</span>&lt;<span class="s">"hero"</span>, { heading: <span class="t">Localized</span>&lt;string&gt; }&gt;
+<span class="k">type</span> <span class="t">SpeakerGridBlock</span> = <span class="t">Block</span>&lt;<span class="s">"speakerGrid"</span>, { heading: string; limit: number }&gt;
+<span class="k">type</span> <span class="t">PageBody</span> = <span class="t">Blocks</span>&lt;<span class="t">HeroBlock</span> | <span class="t">SpeakerGridBlock</span>&gt;
+
+<span class="k">export default</span> defineConfig({
+  project: { name: <span class="s">"events"</span> },
+  database: { provider: <span class="s">"docker"</span> },
+  server: { mode: <span class="s">"dev"</span> },
+  app: { mode: <span class="s">"none"</span> },
+  admin: {
+    patterns: [
+      definePattern&lt;<span class="t">PageBody</span>&gt;({
+        name: <span class="s">"talk-landing"</span>,
+        label: <span class="s">"Talk landing"</span>,
+        description: <span class="s">"A hero, an introduction and the speaker grid"</span>,
+        fields: [<span class="s">"Page.body"</span>],
+        blocks: [
+          { type: <span class="s">"hero"</span>, data: { heading: <span class="s">"Join us in Lisbon"</span> } },
+          { type: <span class="s">"speakerGrid"</span>, data: { heading: <span class="s">"Speakers"</span>, limit: 12 } },
+        ],
+      }),
+    ],
+  },
+})</pre></div>
+    <h3>Where a pattern is offered</h3>
+    <p><code>fields</code> lists the blocks fields a pattern is offered on, each written <code>"Model.field"</code>. Leave it out and the pattern is offered on every blocks field whose block types include all of the pattern's. <code>label</code> and <code>description</code> are what the editor reads. <code>name</code> must be unique across the project.</p>
+    <p><code>supatype push</code> refuses a pattern that repeats another's name, has no blocks, names a block type the target field does not allow, gives a block a field it does not declare, or targets something that is not a blocks field (or a model or field that does not exist). The message names the pattern and the problem.</p>
+    <h3>Inserting a pattern</h3>
+    <p>In the picker that <strong>Add block</strong> opens, from the form or the canvas, patterns are listed under <strong>Patterns</strong> below the block types. Choosing one inserts its blocks as copies, at the end of the list in the form and where you clicked on the canvas. Nothing is saved until you save, and editing the inserted blocks never changes the pattern.</p>
+    <h3>Languages</h3>
+    <p>Plain text in a translated field fills the project's default language only. The other languages fall back to it as they do for any field nobody has translated, so Studio never makes untranslated text look translated. To fill other languages, give the field a map: <code>heading: { en: "Welcome", de: "Willkommen" }</code>. A map is used as written, and Studio writes no language the map does not name. A rich text field takes one document for the default language, or a map of language to document.</p>
+    <p>For a blocks field with one array per language (<code>Localized&lt;Blocks&lt;T&gt;&gt;</code>), the pattern's blocks go into the array of the language being edited, with their values as written.</p>
+    <p>On Cloud, a push stores the admin config Cloud builds from your schema, which does not include <code>admin.patterns</code> today, so Cloud's Studio does not offer patterns yet.</p>
 
     <h2 id="api">API docs</h2>
     <p><strong>Settings &gt; API &gt; REST</strong> opens the REST docs. They are built from your models plus the auth and storage endpoints. Each endpoint lists its parameters, an example body and response, and a curl example. Filter by category or table, or search.</p>
@@ -359,6 +400,7 @@
     <a href="#versions">Version history</a>
     <a href="#preview">Live preview and preview links</a>
     <a href="#canvas">Canvas</a>
+    <a href="#patterns">Patterns</a>
     <a href="#api">API docs</a>
     <a href="#graphql">GraphQL explorer</a>
     <a href="#sql">SQL runner</a>

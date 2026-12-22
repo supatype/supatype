@@ -3,6 +3,7 @@ import type { FieldConfig, ModelConfig } from "../config.js"
 import { EditFormFieldList, type EditFormFieldListProps } from "../components/EditFormFieldList.js"
 import { Button, Card, Notice, TextLink } from "../components/ui.js"
 import { useCanvasBridge, type CanvasBridge } from "../hooks/useCanvasBridge.js"
+import { usePatternsFor } from "../hooks/usePatterns.js"
 import { blocksFieldsOf, blocksIn } from "../lib/canvas-actions.js"
 import { BlockPicker } from "../widgets/BlockPicker.js"
 import { BlockFields, blockTypesOf, useBlockEditor } from "../widgets/BlocksWidget.js"
@@ -36,13 +37,21 @@ export function CanvasView({ previewUrl, model, canWrite, form }: CanvasViewProp
     canWrite,
   })
   const adding = blocksFields.find((f) => f.name === bridge.pendingAdd?.field)
+  const patternsFor = usePatternsFor(model.name)
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <Card className="overflow-hidden">
         <iframe ref={iframeRef} src={previewUrl} className="block h-[70vh] w-full border-0" title="Page canvas" sandbox="allow-scripts allow-same-origin" />
       </Card>
       <CanvasPanel bridge={bridge} form={form} blocksFields={blocksFields} readOnly={!canWrite} />
-      {adding !== undefined && <BlockPicker blockTypes={blockTypesOf(adding.options)} onPick={bridge.pickBlock} onClose={bridge.cancelAdd} />}
+      {adding !== undefined && (
+        <BlockPicker
+          blockTypes={blockTypesOf(adding.options)}
+          patterns={{ available: patternsFor(adding.name, blockTypesOf(adding.options)), onPick: bridge.pickPattern }}
+          onPick={bridge.pickBlock}
+          onClose={bridge.cancelAdd}
+        />
+      )}
     </div>
   )
 }

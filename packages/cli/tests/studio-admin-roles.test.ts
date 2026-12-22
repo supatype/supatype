@@ -26,6 +26,20 @@ describe("studioAdminRoles", () => {
   })
 })
 
+describe("the block patterns the project declares", () => {
+  const patterns = [{ name: "landing", label: "Landing", blocks: [{ type: "hero", data: { heading: "Hi" } }] }]
+
+  it("carries them through to the admin config Studio reads", () => {
+    const merged = withAdminRoles({ models: [] }, { ...baseConfig, admin: { patterns } })
+    expect(merged["patterns"]).toEqual(patterns)
+  })
+
+  it("says nothing when there are none, or an empty list", () => {
+    expect(withAdminRoles({ models: [] }, baseConfig)).not.toHaveProperty("patterns")
+    expect(withAdminRoles({ models: [] }, { ...baseConfig, admin: { patterns: [] } })).not.toHaveProperty("patterns")
+  })
+})
+
 describe("the project's own name", () => {
   it("is written into the admin config so Studio can show the real name, not a branding label", () => {
     const merged = withAdminRoles({ models: [] }, { ...baseConfig, project: { name: "acme" } })

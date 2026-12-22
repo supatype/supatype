@@ -241,6 +241,25 @@ export interface LivePreviewConfig {
  */
 export type LivePreviewLocalePrefix = "always" | "as-needed" | Record<string, string>
 
+/** One block of a pattern: its type and its fields, plain text or a language map for a translated one. */
+export interface PatternBlockConfig {
+  type: string
+  data: Record<string, unknown>
+}
+
+/**
+ * A run of blocks an editor can insert from the block picker (`admin.patterns` in
+ * `supatype.config.ts`). `fields` lists the `"Model.field"` blocks fields it is offered on; absent
+ * means every blocks field whose block types include all of the pattern's.
+ */
+export interface PatternConfig {
+  name: string
+  label: string
+  description?: string
+  fields?: string[]
+  blocks: PatternBlockConfig[]
+}
+
 export interface AdminConfig {
   models: ModelConfig[]
   globals: GlobalConfig[]
@@ -250,6 +269,8 @@ export interface AdminConfig {
   livePreview?: Record<string, LivePreviewConfig>
   /** The site-wide prefix rule for `{locale}` in a preview `urlPattern`; absent means `"always"`. */
   livePreviewLocalePrefix?: LivePreviewLocalePrefix
+  /** Runs of blocks the block picker offers, from `admin.patterns`. */
+  patterns?: PatternConfig[]
   dashboard?: DashboardConfig
   /** Current org tier: used to enforce dashboard view limits. */
   tier?: Tier
