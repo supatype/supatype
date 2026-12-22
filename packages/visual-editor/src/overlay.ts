@@ -1,6 +1,6 @@
 import type { BlockPath } from "@supatype/client/bindings"
 import type { Point } from "./drag.js"
-import { planOverlay, type AddPlan, type BarPlan, type Box, type DragView, type OverlayPlan, type OverlayView } from "./overlay-plan.js"
+import { planOverlay, type AddPlan, type BarPlan, type Box, type DragView, type OverlayPlan, type OverlayView, type TagPlan } from "./overlay-plan.js"
 
 /** What the chrome asks the page to do. The bridge turns each into a message for Studio. */
 export interface OverlayActions {
@@ -25,7 +25,8 @@ const CSS = `
 :host{all:initial}
 .layer{position:fixed;inset:0;pointer-events:none;font:12px/1 system-ui,sans-serif}
 .outline{position:fixed;box-sizing:border-box;border:1px dashed #6366f1}
-.outline.selected{border:2px solid #6366f1}
+.outline.selected{border:2px solid #6366f1;background:rgba(99,102,241,.08)}
+.tag{position:fixed;transform:translateX(-100%);padding:4px 8px;background:#6366f1;color:#fff;border-radius:4px 4px 0 0;white-space:nowrap}
 .bar{position:fixed;display:flex;align-items:center;gap:2px;padding:2px;background:#4f46e5;color:#fff;border-radius:4px;pointer-events:auto}
 .label{padding:0 6px;white-space:nowrap}
 button{all:unset;box-sizing:border-box;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:3px;cursor:pointer;color:#fff}
@@ -107,6 +108,15 @@ function paintBar(bar: BarPlan, actions: OverlayActions): HTMLElement {
   return root
 }
 
+function paintTag(tag: TagPlan): HTMLElement {
+  const element = document.createElement("div")
+  element.className = "tag"
+  element.textContent = tag.label
+  element.style.left = `${tag.right}px`
+  element.style.top = `${Math.max(tag.top - 20, 0)}px`
+  return element
+}
+
 function paintAdd(add: AddPlan, actions: OverlayActions): HTMLElement {
   const element = button("Add block here", "+ Add block", () => actions.add(add.field, add.at), "add")
   element.style.left = `${add.x}px`
@@ -118,6 +128,7 @@ function paint(plan: OverlayPlan, actions: OverlayActions): HTMLElement[] {
   const outlines = plan.outlines.map(({ box, selected }) => boxElement(selected ? "outline selected" : "outline", box))
   return [
     ...outlines,
+    ...(plan.tag === null ? [] : [paintTag(plan.tag)]),
     ...(plan.bar === null ? [] : [paintBar(plan.bar, actions)]),
     ...plan.adds.map((add) => paintAdd(add, actions)),
   ]

@@ -133,6 +133,18 @@ describe("edit mode", () => {
     deliver(selectMessage("sections", null), framed.studio)
     expect(overlayRoot()?.querySelectorAll(".outline.selected")).toHaveLength(0)
   })
+
+  it("tags the block being edited with its name, and keeps the tag while another block is hovered", () => {
+    deliver(editMessage(true), framed.studio)
+    hover(el('section[data-supatype-block="1"]'))
+    expect(overlayRoot()?.querySelector(".tag")).toBeNull()
+    deliver(selectMessage("sections", [0]), framed.studio)
+    expect(overlayRoot()?.querySelector(".tag")?.textContent).toBe("Editing: Hero")
+    hover(el('section[data-supatype-block="2"]'))
+    expect(overlayRoot()?.querySelector(".tag")?.textContent).toBe("Editing: Hero")
+    deliver(selectMessage("sections", null), framed.studio)
+    expect(overlayRoot()?.querySelector(".tag")).toBeNull()
+  })
 })
 
 describe("what the editor does on the page", () => {

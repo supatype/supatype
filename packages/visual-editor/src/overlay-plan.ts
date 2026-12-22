@@ -24,6 +24,13 @@ export interface BarPlan {
   canDown: boolean
 }
 
+/** The name tag on the block being edited, pinned to its top right corner. */
+export interface TagPlan {
+  right: number
+  top: number
+  label: string
+}
+
 export interface AddPlan {
   x: number
   y: number
@@ -35,6 +42,7 @@ export interface AddPlan {
 export interface OverlayPlan {
   outlines: { box: Box; selected: boolean }[]
   bar: BarPlan | null
+  tag: TagPlan | null
   adds: AddPlan[]
 }
 
@@ -68,6 +76,13 @@ function barFor(block: Element): BarPlan | null {
   }
 }
 
+function tagFor(block: Element): TagPlan | null {
+  const where = blockLocation(block)
+  if (where === null) return null
+  const box = boxOf(block)
+  return { right: box.left + box.width, top: box.top, label: `Editing: ${blockLabel(block, where)}` }
+}
+
 /** One "Add block" per gap in `container`: before each block, and after the last. */
 function addsFor(container: Element): AddPlan[] {
   const blocks = blocksOf(container)
@@ -81,7 +96,7 @@ function addsFor(container: Element): AddPlan[] {
   })
 }
 
-/** The chrome for `view`: outlines for the selected and hovered blocks, a toolbar for the hovered one (else the selected), and the add points of its container. */
+/** The chrome for `view`: outlines for the selected and hovered blocks, a name tag on the selected one, a toolbar for the hovered one (else the selected), and the add points of its container. */
 export function planOverlay({ selected, hovered }: OverlayView): OverlayPlan {
   const active = hovered ?? selected
   const outlines = [
@@ -92,6 +107,7 @@ export function planOverlay({ selected, hovered }: OverlayView): OverlayPlan {
   return {
     outlines,
     bar: active === null ? null : barFor(active),
+    tag: selected === null ? null : tagFor(selected),
     adds: container === null ? [] : addsFor(container),
   }
 }
