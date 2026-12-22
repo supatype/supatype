@@ -4,8 +4,9 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ConnectModal } from "../src/components/ConnectModal.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { ConnectionCtx } from "../src/hooks/useConnection.js"
-import { testClient } from "./support.js"
+import { testClient, testConfig } from "./support.js"
 
 /**
  * The Connect panel's two MCP tabs. A project runs two MCP servers that must not be confused: the
@@ -16,6 +17,7 @@ import { testClient } from "./support.js"
  */
 
 const CLIENT = testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })
+const CONFIG = testConfig()
 const API = "https://api.acme.com"
 
 let container: HTMLDivElement
@@ -41,9 +43,11 @@ function openPanel(): void {
   act(() => {
     root.render(
       <AdminClientContext.Provider value={CLIENT}>
-        <ConnectionCtx.Provider value={{ apiUrl: API, anonKey: "anon" }}>
-          <ConnectModal open onClose={() => undefined} />
-        </ConnectionCtx.Provider>
+        <AdminConfigContext.Provider value={CONFIG}>
+          <ConnectionCtx.Provider value={{ apiUrl: API, anonKey: "anon" }}>
+            <ConnectModal open onClose={() => undefined} />
+          </ConnectionCtx.Provider>
+        </AdminConfigContext.Provider>
       </AdminClientContext.Provider>,
     )
   })
@@ -112,10 +116,14 @@ describe("the Your users tab", () => {
 })
 
 describe("the tab tiles", () => {
-  it("fades the Recommended badge out when you are on another tab", () => {
+  it("keeps the Recommended badge visible and opaque on every tab", () => {
     openPanel()
+    const badge = tab("SDK").querySelector("[data-ui='badge']")
+    expect(badge?.textContent).toBe("Recommended")
+    expect(badge?.className.split(/\s+/).some((c) => /^(bg|text|border|ring|opacity)-.+\/\d+$/.test(c))).toBe(false)
+    expect(tab("SDK").querySelector(".opacity-0")).toBeNull()
     act(() => tab("Studio MCP").click())
-    expect(tab("SDK").querySelector(".opacity-0")).not.toBeNull()
-    expect(tab("Studio MCP").querySelector(".opacity-0")).toBeNull()
+    expect(tab("SDK").querySelector("[data-ui='badge']")?.textContent).toBe("Recommended")
+    expect(tab("SDK").querySelector(".opacity-0")).toBeNull()
   })
 })

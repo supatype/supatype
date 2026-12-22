@@ -599,6 +599,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="topics"         element={gated(TOPICS, <Topics page="overview" />)} />
               <Route path="topics/events"  element={gated(TOPICS, <Topics page="events" />)} />
               <Route path="topics/groups"  element={gated(TOPICS, <Topics page="groups" />)} />
+              <Route path="topics/sync-errors" element={gated(TOPICS, <Topics page="sync-errors" />)} />
               <Route path="topics/connect" element={<Navigate to="/topics" replace />} />
               <Route path="plugins"        element={<PluginsMarketplace />} />
               <Route path="webhooks"       element={gated(WEBHOOKS, <Webhooks />)} />

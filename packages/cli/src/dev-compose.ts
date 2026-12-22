@@ -122,6 +122,7 @@ import { provisionBucketsFromAst, unprovisionedBuckets, warnBucketsLeft } from "
 import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { ensureFirstAdminOrWarn, ensureFirstAdminUserForProject } from "./commands/admin.js"
 import { demoDataHint, publishDevReady } from "./dev-ready-panel.js"
+import { kafkaStackLines } from "./kafka-tls.js"
 import { pushInitialSchema, settleInitialPush, type InitialPushOutcome, type InitialPushSteps } from "./dev-initial-push.js"
 import { offerAdoption, targetAdoptionSteps, type AdoptionSteps } from "./adopt-walkthrough.js"
 import { resetDevDatabase } from "./dev-db-reset.js"
@@ -2030,6 +2031,9 @@ export async function runDevCompose(cwd: string, config: SupatypeProjectConfig, 
   const hints: string[] = []
   const demoData = demoDataHint(cwd)
   if (demoData !== undefined) hints.push(demoData)
+  // The compose file opened the Kafka port for a declared topic (writeSelfHostCompose), so say how
+  // to reach it: no client can guess the CA path or that the login is a Postgres role.
+  hints.push(...kafkaStackLines(config, cwd))
 
   publishDevReady({
     cwd,

@@ -140,7 +140,9 @@ describe("the Connect panel's Direct tab", () => {
     await act(async () =>
       root.render(
         <AdminClientContext.Provider value={CLIENT}>
-          <ConnectModal open onClose={() => undefined} />
+          <AdminConfigContext.Provider value={testConfig()}>
+            <ConnectModal open onClose={() => undefined} />
+          </AdminConfigContext.Provider>
         </AdminClientContext.Provider>,
       ),
     )
