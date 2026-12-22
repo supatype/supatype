@@ -409,15 +409,25 @@ export function pgSettingArg(name: string, value: string, platform: NodeJS.Platf
 /** {@link pgServerSettings} as name and value pairs, in the order they are given. */
 export function pgServerSettingPairs(opts: PgSettingsOptions): [string, string][] {
   const libs = preloadedLibraries(opts)
-  // Room for pg_cron's and pg_net's background workers beside Postgres's own, as the image has.
-  const pairs: [string, string][] = [["wal_level", "logical"], ["max_worker_processes", "16"]]
+  // Room for the background workers of pg_cron, pg_net and pg_topics (five per database) beside
+  // Postgres's own: 24, as the image has.
+  const pairs: [string, string][] = [["wal_level", "logical"], ["max_worker_processes", "24"]]
   if (libs.length > 0) pairs.push(["shared_preload_libraries", libs.join(",")])
   if (libs.includes("pg_keyspace")) pairs.push(...keyspaceSettings(opts))
   if (libs.includes("pg_cron")) pairs.push(...databaseSetting("cron.database_name", opts), ["cron.use_background_workers", "on"])
   if (libs.includes("pg_net")) pairs.push(...databaseSetting("pg_net.database_name", opts), ["pg_net.batch_size", "200"])
   // pg_topics stays idle until pg_topics.databases names a database, so a schema's Topics need the
   // project's here, as the image's entrypoint sets POSTGRES_DB. No Kafka listener in dev: port 0.
-  if (libs.includes("pg_topics")) pairs.push(...databaseSetting("pg_topics.databases", opts), ["pg_topics.port", "0"])
+  // One local server has no standby to fail over to, so it is fenced, as the image defaults: without
+  // it a durable topic, the default, is refused with "min_durability durable needs
+  // pg_topics.failover_is_fenced = on".
+  if (libs.includes("pg_topics")) {
+    pairs.push(
+      ...databaseSetting("pg_topics.databases", opts),
+      ["pg_topics.port", "0"],
+      ["pg_topics.failover_is_fenced", "on"],
+    )
+  }
   // PostgreSQL 18 starts with output_plugin_libraries limited to its built-in plugins, so
   // realtime's wal2json slot is refused with "library \"wal2json\" may not be used as an output
   // plugin" until it is listed. The Docker image sets this in config/postgresql.conf; native dev

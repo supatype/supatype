@@ -52,6 +52,9 @@ describe("the native cluster's own settings", () => {
     expect(kept).toContain("shared_preload_libraries = 'pg_cron,safeupdate,pg_topics,supatype_mask'")
     expect(kept).toContain("pg_topics.databases = 'acme'")
     expect(kept).toContain("pg_topics.port = '0'")
+    // One local server has no standby to fail over to, so durable topics, the default, are allowed.
+    expect(kept).toContain("pg_topics.failover_is_fenced = 'on'")
+    expect(kept).toContain("max_worker_processes = '24'")
   })
 
   it("leaves pg_topics out when the archive does not carry it, as on Windows", () => {
