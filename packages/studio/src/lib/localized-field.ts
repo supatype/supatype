@@ -57,7 +57,7 @@ function isEmptyLocalizedValue(value: unknown): boolean {
   return false
 }
 
-function lexicalPlainText(n: unknown): string {
+export function lexicalPlainText(n: unknown): string {
   if (!isJsonObject(n)) return ""
   if (n["type"] === "text" && typeof n["text"] === "string") return n["text"]
   const children = n["children"]

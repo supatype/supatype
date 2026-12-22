@@ -7,28 +7,25 @@ import {
   setLocalizedFieldValue,
 } from "../lib/localized-field.js"
 import { isJsonObject } from "../lib/json.js"
+import { addedBlock, blockEntriesOf, duplicatedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
+import { blockSummary, type BlockPreviewHint, type BlockSummary } from "../lib/block-preview.js"
 import { mapEngineFields } from "../lib/normalize-admin-config.js"
 import { FieldWidget as FieldWidgetComponent } from "./FieldWidget.js"
 import { Icon, IconArrowDown, IconArrowUp, IconCopy, IconSquare, IconTrash, hasIcon } from "../components/icons.js"
-import { Button, Card, DisclosureButton, IconButton } from "../components/ui.js"
+import { Badge, Button, Card, DisclosureButton, IconButton } from "../components/ui.js"
+import { useAdminClient } from "../hooks/useAdminClient.js"
+import { useStoragePreview } from "./ImageWidget.js"
+import type { StorageRef } from "../lib/storage-ref.js"
 
-interface BlockEntry {
-  type: string
-  data: Record<string, unknown>
-  /** Whatever else a stored block carries, kept as it is when the block is edited. */
-  [key: string]: unknown
-}
-
-/** A stored block, with `type` and `data` read defensively; anything that is not an object is no block. */
-function toBlockEntry(raw: unknown): BlockEntry | null {
-  if (!isJsonObject(raw)) return null
-  const { type, data } = raw
-  return { ...raw, type: typeof type === "string" ? type : "", data: isJsonObject(data) ? data : {} }
-}
-
-function blockEntriesOf(value: unknown): BlockEntry[] {
-  if (!Array.isArray(value)) return []
-  return value.map(toBlockEntry).filter((entry): entry is BlockEntry => entry !== null)
+/** The hint on a block type: the field names it shows, each only when it is a non-empty string. */
+function previewHintOf(raw: unknown): BlockPreviewHint | undefined {
+  if (!isJsonObject(raw)) return undefined
+  const hint: BlockPreviewHint = {}
+  for (const key of ["title", "subtitle", "media"] as const) {
+    const name = raw[key]
+    if (typeof name === "string" && name !== "") hint[key] = name
+  }
+  return Object.keys(hint).length > 0 ? hint : undefined
 }
 
 /** The block types the engine lists under `options.blockTypes`, their fields read like any model's. */
@@ -38,10 +35,12 @@ function blockTypesOf(options: Record<string, unknown> | undefined): BlockTypeCo
   return raw.filter(isJsonObject).map((bt) => {
     const name = String(bt["name"] ?? "")
     const icon = bt["icon"]
+    const preview = previewHintOf(bt["preview"])
     return {
       name,
       label: typeof bt["label"] === "string" ? bt["label"] : name,
       ...(typeof icon === "string" && { icon }),
+      ...(preview !== undefined && { preview }),
       fields: mapEngineFields(bt["fields"]),
     }
   })
@@ -88,27 +87,6 @@ function applyBlockSubFieldChange(
       value,
     ),
   }
-}
-
-/** `blocks` with the one at `index` swapped with its neighbour, or null when there is none that way. */
-function movedBlocks(blocks: BlockEntry[], index: number, direction: -1 | 1): BlockEntry[] | null {
-  const target = index + direction
-  if (target < 0 || target >= blocks.length) return null
-  const next = [...blocks]
-  const temp = next[index]!
-  next[index] = next[target]!
-  next[target] = temp
-  return next
-}
-
-/** `blocks` with a deep copy of the one at `index` inserted after it, or null when there is none. */
-function duplicatedBlocks(blocks: BlockEntry[], index: number): BlockEntry[] | null {
-  const source = blocks[index]
-  const copy = source === undefined ? null : toBlockEntry(JSON.parse(JSON.stringify(source)))
-  if (copy === null) return null
-  const next = [...blocks]
-  next.splice(index + 1, 0, copy)
-  return next
 }
 
 /**
@@ -165,8 +143,8 @@ function useBlockEditor({ config, value, onChange, currentLocale = "en" }: Widge
     blockTypes,
     expandedIndex,
     setExpandedIndex,
-    add: (typeName) => { commitOpening([...blocks, { type: typeName, data: {} }], blocks.length) },
-    remove: (index) => { commit(blocks.filter((_, i) => i !== index)); if (expandedIndex === index) setExpandedIndex(null) },
+    add: (typeName) => { commitOpening(addedBlock(blocks, typeName), blocks.length) },
+    remove: (index) => { commit(removedBlock(blocks, index)); if (expandedIndex === index) setExpandedIndex(null) },
     update: (index, name, fieldValue) => {
       const field = { name, config: fieldOf(index, name), locale: currentLocale }
       commit(blocks.map((block, i) => (i === index ? withField(block, field, fieldValue) : block)))
@@ -213,10 +191,12 @@ function BlockCard({ index, editor, field }: {
   const block = editor.blocks[index]!
   const blockType = editor.blockTypes.find((bt) => bt.name === block.type)
   const isExpanded = editor.expandedIndex === index
+  const { currentLocale = "en", defaultLocale = "en" } = field
+  const summary = blockType?.preview === undefined ? null : blockSummary(block, blockType, currentLocale, defaultLocale)
   return (
     <Card className="mb-2 overflow-hidden rounded-lg bg-transparent">
       <BlockHeader
-        block={{ label: blockType?.label ?? block.type, ...(blockType?.icon !== undefined && { icon: blockType.icon }), index, count: editor.blocks.length }}
+        block={{ label: blockType?.label ?? block.type, ...(blockType?.icon !== undefined && { icon: blockType.icon }), summary, index, count: editor.blocks.length }}
         disclosure={{ open: isExpanded, onToggle: () => { editor.setExpandedIndex(isExpanded ? null : index) } }}
         actions={field.readOnly ? null : {
           move: (direction) => { editor.move(index, direction) },
@@ -293,6 +273,8 @@ interface BlockActions {
 interface BlockPlace {
   label: string
   icon?: string
+  /** What the type's preview hint reads from the block; null for a type with no hint. */
+  summary: BlockSummary | null
   index: number
   count: number
 }
@@ -306,14 +288,11 @@ function BlockHeader({ block, disclosure, actions }: {
   disclosure: { open: boolean; onToggle: () => void }
   actions: BlockActions | null
 }): React.ReactElement {
-  const { label, icon } = block
+  const { label } = block
   return (
     <div data-block-header className="flex w-full items-center justify-between bg-secondary pr-3 text-[0.85rem] text-foreground">
       <DisclosureButton open={disclosure.open} className="flex-1 px-3 py-2 font-medium" onClick={disclosure.onToggle}>
-        <span data-block-type className="inline-flex items-center gap-2">
-          <BlockIcon name={icon} size={16} />
-          {label}
-        </span>
+        <BlockHeading block={block} />
       </DisclosureButton>
       {actions !== null && (
         <div className="flex items-center gap-0.5">
@@ -325,6 +304,35 @@ function BlockHeader({ block, disclosure, actions }: {
       )}
     </div>
   )
+}
+
+/** The type's icon and label: the whole heading with no hint, a badge beside the title with one. */
+function BlockHeading({ block }: { block: BlockPlace }): React.ReactElement {
+  const { label, icon, summary } = block
+  const type = (
+    <span data-block-type className="inline-flex items-center gap-2">
+      <BlockIcon name={icon} size={summary === null ? 16 : 12} />
+      {label}
+    </span>
+  )
+  if (summary === null) return type
+  const dim = summary.fallback ? "opacity-60" : ""
+  return (
+    <>
+      {summary.media !== undefined && <BlockThumb media={summary.media} />}
+      <span className={`flex min-w-0 flex-1 flex-col ${dim}`}>
+        <span data-block-title className="truncate">{summary.title ?? label}</span>
+        {summary.subtitle !== undefined && <span data-block-subtitle className="truncate text-xs font-normal text-muted-foreground">{summary.subtitle}</span>}
+      </span>
+      <Badge variant="outline" className="shrink-0 font-normal">{type}</Badge>
+    </>
+  )
+}
+
+/** The block's image, small, from the same source the image field's own preview reads. */
+function BlockThumb({ media }: { media: StorageRef }): React.ReactElement {
+  const url = useStoragePreview(useAdminClient(), media)
+  return <img data-block-thumb src={url ?? undefined} alt="" className="h-8 w-8 shrink-0 rounded border border-border object-cover" />
 }
 
 function BlockButton({ name, children, danger = false, ...props }: {

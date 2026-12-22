@@ -222,7 +222,7 @@ function BucketPickerModal({ bucket, onSelect, onClose }: {
  * Where an image in storage can be shown from: the object downloaded into a blob URL, so a private
  * bucket previews too, or its public URL when the download is refused. Null for no image.
  */
-function useStoragePreview(client: SupatypeClient, ref: StorageRef | null): string | null {
+export function useStoragePreview(client: SupatypeClient, ref: StorageRef | null): string | null {
   const [blob, setBlob] = useState<string | null>(null)
   const bucket = ref?.bucket
   const path = ref?.path

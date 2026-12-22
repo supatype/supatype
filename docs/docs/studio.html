@@ -173,7 +173,7 @@
 
     <h2 id="rich-text">Rich text and blocks</h2>
     <p>A <code>RichText</code> field opens a rich text editor with a toolbar for bold, italic, underline, strikethrough, headings 1 to 3, paragraphs, bullet lists and numbered lists. The field stores a Lexical document.</p>
-    <p>A <code>Blocks&lt;T&gt;</code> field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. See <a href="/docs/schema.html#content">Slugs, rich text and blocks</a> for how they are declared and stored.</p>
+    <p>A <code>Blocks&lt;T&gt;</code> field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. A block's card shows its type's label and icon. When the block's type names a <code>preview</code> in the schema, the card shows that block's own title and subtitle instead, with a small thumbnail of its image, and the type as a badge. A title that is empty falls back to the type's label, and a localized title that is missing in the language you are editing shows the default language's text, dimmed. See <a href="/docs/schema.html#content">Slugs, rich text and blocks</a> for how they are declared and stored.</p>
     <p>To render a rich text field in React, pass the stored value to <code>RichText</code> from <code>@supatype/react</code>:</p>
     <div class="cb"><div class="cb-bar"><span>src/PostBody.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">import</span> { <span class="t">RichText</span> } <span class="k">from</span> <span class="s">"@supatype/react"</span>

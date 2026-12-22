@@ -289,10 +289,18 @@ export type FieldAstV2 = {
   annotations?: FieldAnnotations
 } & Record<string, unknown>
 
+/** Which of a block's own fields its card in Studio shows: a text field or two, and an image field. */
+export interface BlockPreviewAst {
+  title?: string
+  subtitle?: string
+  media?: string
+}
+
 export interface BlockDefinitionAst {
   name: string
   label?: string
   icon?: string
+  preview?: BlockPreviewAst
   fields: Record<string, FieldAstV2>
 }
 

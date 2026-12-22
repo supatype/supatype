@@ -286,6 +286,17 @@ export type Localized<T> = Modifier<"Localized", Record<string, T>>
 /** Opt out of {@link LocalizedModel} auto-localization for a copy-like field. */
 export type NotLocalized<T> = Modifier<"NotLocalized", T>
 /**
+ * Which of a block's own fields Studio shows on the block's card: `title` and `subtitle` name a
+ * text field, `media` an image field. Each is a field name, so a typo is a type error.
+ */
+export type BlockPreview<TFields> = {
+  title?: keyof TFields & string
+  subtitle?: keyof TFields & string
+  media?: keyof TFields & string
+}
+/** The third argument of {@link Block}: the label and icon of its card, and what the card previews. */
+export type BlockMeta<TFields> = { label?: string; icon?: string; preview?: BlockPreview<TFields> }
+/**
  * One kind of entry in a {@link Blocks} field: `TName` is stored under `type` and the fields under
  * `data`, `{ "type": "hero", "data": { "heading": { "en": "Hi" } } }`, which is what Studio's block
  * editor writes. The fields read as a model's row does, so `Localized<string>` is the locale map and
@@ -294,8 +305,9 @@ export type NotLocalized<T> = Modifier<"NotLocalized", T>
 export type Block<
   TName extends string = string,
   TFields extends Record<string, unknown> = Record<string, unknown>,
-  TMeta extends { label?: string; icon?: string } = {},
-> = Primitive<`Block:${TName}`, { type: TName; data: SpreadOptionalModelFields<TFields>; meta?: TMeta }>
+  // Schema configuration, read by the extractor. It is not stored on an entry.
+  _TMeta extends BlockMeta<TFields> = {},
+> = Primitive<`Block:${TName}`, { type: TName; data: SpreadOptionalModelFields<TFields>; meta?: Record<string, unknown> }>
 export type Blocks<TBlock extends Block = Block> = Primitive<"Blocks", TBlock[]>
 
 /**
