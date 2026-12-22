@@ -38,7 +38,7 @@ function idOf(row: unknown): string | undefined {
 async function openHomePage(page: Page): Promise<FrameLocator> {
   await signInToStudio(page, { email: EMAIL, password: PASSWORD })
   // Straight to the record: the sidebar's labels and the list's columns are not what is under test.
-  await page.goto(`/studio/models/page/${await homePageId(page)}`, { waitUntil: "domcontentloaded" })
+  await page.goto(`/studio/models/Page/${await homePageId(page)}`, { waitUntil: "domcontentloaded" })
   // The default for a saved record with blocks and a page to show: no switch pressed.
   await expect(page.getByRole("tab", { name: "Canvas", selected: true })).toBeVisible({ timeout: 30_000 })
   const frame = page.frameLocator('iframe[title="Page canvas"]')
