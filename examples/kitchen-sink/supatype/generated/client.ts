@@ -384,6 +384,13 @@ declare module "@supatype/client" {
       Relationships: []
     }
   }
+  interface SupatypeTopics {
+    ticketClaimed: {
+      name: "ticket_claimed"
+      event: { attendeeId: string; reference: string }
+      groups: "desk"
+    }
+  }
 }
 
 // Columns holding values a JSON parser would round: bigInt, decimal and money. Registered at

@@ -34,21 +34,9 @@ const client = createClient({
   serviceRoleKey: envKey(["SUPATYPE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"], "SERVICE_ROLE_KEY"),
 })
 
-/** What the app publishes, checked rather than assumed: an event is `unknown` until it is. */
-function isClaim(event: unknown): event is { attendeeId: string; reference: string } {
-  return (
-    typeof event === "object" &&
-    event !== null &&
-    "attendeeId" in event &&
-    typeof event.attendeeId === "string" &&
-    "reference" in event &&
-    typeof event.reference === "string"
-  )
-}
-
+// Events are typed from the TicketClaimed declaration by `supatype generate`.
 for await (const batch of client.topics.ticketClaimed.consume({ group: "desk" })) {
   for (const event of batch.events) {
-    if (!isClaim(event)) continue
     console.log(`ticket ${event.reference} claimed by ${event.attendeeId}`)
   }
   await batch.commit()

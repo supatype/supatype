@@ -374,6 +374,13 @@ declare module "@supatype/client" {
       Relationships: []
     }
   }
+  interface SupatypeTopics {
+    ticketClaimed: {
+      name: "ticket_claimed"
+      event: { attendeeId: string; reference: string }
+      groups: "desk"
+    }
+  }
 }
 
 export {}
