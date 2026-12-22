@@ -561,6 +561,21 @@ export interface SupatypeProjectConfig {
      * ```
      */
     livePreview?: Record<string, { url?: string; urlPattern?: string }>
+    /**
+     * How `{locale}` in a `livePreview` `urlPattern` is written into the address, once for the
+     * whole site, as next-intl's `localePrefix` does:
+     *
+     * - `"always"` (the default): every language is written as its code, `/en/blog/x`, `/de/blog/x`.
+     * - `"as-needed"`: the default language has no prefix, `/blog/x`, and the others do, `/de/blog/x`.
+     * - A map from language code to the text written for it, for sites whose prefixes are not the
+     *   codes: `{ en: "", de: "deutsch", pt: "pt-br" }`. A language left out is written as its code.
+     *
+     * An empty prefix leaves no gap: `/{locale}/blog/x` becomes `/blog/x`, not `//blog/x`.
+     *
+     * `urlPattern: "/{locale}/blog/{slug}"` previews each language at its own address. A model with a
+     * field named `locale` still gets the language here: `{locale}` is never read from the record.
+     */
+    livePreviewLocalePrefix?: "always" | "as-needed" | Record<string, string>
   }
   /**
    * Studio's sign-in. Studio offers every OAuth provider the project has enabled; name some to

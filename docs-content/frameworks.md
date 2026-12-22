@@ -116,7 +116,7 @@ For anything `filter` cannot say, such as ranges or embeds with conditions, use 
 
 `useAuth()` returns `user`, `session`, `loading`, `error`, `signUp`, `signIn` (email and password), `signInWithOAuth`, `signInWithOtp` and `signOut`, and re-renders when the session changes. For anything else, such as MFA or a password reset, call `useSupatype().auth`. See [Auth](/docs/auth.html).
 
-### Live preview
+<h3 id="live-preview">Live preview</h3>
 
 Studio can show your app in a pane beside the edit form and stream the unsaved values into it as the editor types. Tell Studio where a record's page lives in `supatype.config.ts`:
 
@@ -147,7 +147,20 @@ export function PostPreview({ post }: { post: TableRow<"post"> }) {
 }
 ```
 
-A message is applied only when it comes from the window framing the page, at a Studio origin. By default that is the origin of the provider's client URL, since Studio is served at `/studio/` on your API. If Studio is served somewhere else, or the page has no provider, pass `studioOrigin` with one URL or a list. Messages from any other origin are ignored with a console warning. `model` limits the hook to messages for one model.
+A message is applied only when it comes from the window framing the page, at a Studio origin. By default that is the origin of the provider's client URL, since Studio is served at `/studio/` on your API, and for a Cloud project (`<ref>.supatype.io`) also `https://studio.supatype.com`. If Studio is served somewhere else, or the page has no provider, pass `studioOrigin` with one URL or a list; naming any origin replaces the defaults. Messages from any other origin are ignored with a console warning. `model` limits the hook to messages for one model. When the page is framed, the hook tells Studio it has loaded and Studio answers with the current values, so data arrives before the first keystroke.
+
+The result also has `locale` and `defaultLocale`: the language the editor is looking at in Studio and the one a missing translation falls back to. Both are `null` until Studio says. A localised field arrives as a map of languages, the same shape the API returns (the `Accept-Language` header does not flatten rows), so pick the language with `localized`:
+
+```tsx title="src/PostPreview.tsx"
+import { useLivePreview, localized } from "@supatype/react"
+
+export function Headline({ post }: { post: { title: Record<string, string> } }) {
+  const { data, locale, defaultLocale } = useLivePreview({ initialData: post })
+  return <h1>{localized(data.title, locale, defaultLocale)}</h1>
+}
+```
+
+`localized(value, locale, defaultLocale)` returns the text for `locale`, else for `defaultLocale`, and `undefined` when neither has any. Empty text counts as missing. Vue, Svelte and Solid have no live preview hook yet.
 
 This is the unsaved form state. To show the last saved draft instead, use `useQuery` with `draft: true`.
 

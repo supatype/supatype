@@ -207,7 +207,7 @@
 <p><code>useFunction(name)</code> returns <code>invoke</code>, <code>data</code>, <code>error</code> and <code>loading</code>. <code>invoke(body, { method, headers })</code> calls <code>supatype.functions.invoke</code>. See <a href="/docs/functions.html#call">Functions: Call a function</a>.</p>
 <p><code>useAuth()</code> returns <code>user</code>, <code>session</code>, <code>loading</code>, <code>error</code>, <code>signUp</code>, <code>signIn</code> (email and password), <code>signInWithOAuth</code>, <code>signInWithOtp</code> and <code>signOut</code>, and re-renders when the session changes. For anything else, such as MFA or a password reset, call <code>useSupatype().auth</code>. See <a href="/docs/auth.html">Auth</a>.</p>
 
-<h3>Live preview</h3>
+<h3 id="live-preview">Live preview</h3>
 <p>Studio can show your app in a pane beside the edit form and stream the unsaved values into it as the editor types. Tell Studio where a record's page lives in <code>supatype.config.ts</code>:</p>
 <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">export default</span> defineConfig({
@@ -230,7 +230,16 @@
     &lt;/article&gt;
   )
 }</pre></div>
-<p>A message is applied only when it comes from the window framing the page, at a Studio origin. By default that is the origin of the provider's client URL, since Studio is served at <code>/studio/</code> on your API. If Studio is served somewhere else, or the page has no provider, pass <code>studioOrigin</code> with one URL or a list. Messages from any other origin are ignored with a console warning. <code>model</code> limits the hook to messages for one model.</p>
+<p>A message is applied only when it comes from the window framing the page, at a Studio origin. By default that is the origin of the provider's client URL, since Studio is served at <code>/studio/</code> on your API, and for a Cloud project (<code>&lt;ref&gt;.supatype.io</code>) also <code>https://studio.supatype.com</code>. If Studio is served somewhere else, or the page has no provider, pass <code>studioOrigin</code> with one URL or a list; naming any origin replaces the defaults. Messages from any other origin are ignored with a console warning. <code>model</code> limits the hook to messages for one model. When the page is framed, the hook tells Studio it has loaded and Studio answers with the current values, so data arrives before the first keystroke.</p>
+<p>The result also has <code>locale</code> and <code>defaultLocale</code>: the language the editor is looking at in Studio and the one a missing translation falls back to. Both are <code>null</code> until Studio says. A localised field arrives as a map of languages, the same shape the API returns (the <code>Accept-Language</code> header does not flatten rows), so pick the language with <code>localized</code>:</p>
+<div class="cb"><div class="cb-bar"><span>src/PostPreview.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { useLivePreview, localized } <span class="k">from</span> <span class="s">"@supatype/react"</span>
+
+<span class="k">export function</span> <span class="t">Headline</span>({ post }: { post: { title: <span class="t">Record</span>&lt;<span class="t">string</span>, <span class="t">string</span>&gt; } }) {
+  <span class="k">const</span> { data, locale, defaultLocale } = useLivePreview({ initialData: post })
+  <span class="k">return</span> &lt;h1&gt;{localized(data.title, locale, defaultLocale)}&lt;/h1&gt;
+}</pre></div>
+<p><code>localized(value, locale, defaultLocale)</code> returns the text for <code>locale</code>, else for <code>defaultLocale</code>, and <code>undefined</code> when neither has any. Empty text counts as missing. Vue, Svelte and Solid have no live preview hook yet.</p>
 <p>This is the unsaved form state. To show the last saved draft instead, use <code>useQuery</code> with <code>draft: true</code>.</p>
 
 <h3>RichText</h3>

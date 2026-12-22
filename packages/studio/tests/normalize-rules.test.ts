@@ -115,5 +115,21 @@ describe("what crosses the CLI to Studio boundary", () => {
 
   it("says nothing when the project configured nothing", () => {
     expect(normalizeAdminConfig(base).livePreview).toBeUndefined()
+    expect(normalizeAdminConfig(base).livePreviewLocalePrefix).toBeUndefined()
+  })
+
+  it("carries the locale prefix rule through, in each of its three shapes", () => {
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: "as-needed" }).livePreviewLocalePrefix).toBe("as-needed")
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: "always" }).livePreviewLocalePrefix).toBe("always")
+    expect(
+      normalizeAdminConfig({ ...base, livePreviewLocalePrefix: { en: "", de: "deutsch" } }).livePreviewLocalePrefix,
+    ).toEqual({ en: "", de: "deutsch" })
+  })
+
+  it("drops a locale prefix rule it does not recognise, and map entries that are not text", () => {
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: "sometimes" }).livePreviewLocalePrefix).toBeUndefined()
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: 3 }).livePreviewLocalePrefix).toBeUndefined()
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: { en: 1 } }).livePreviewLocalePrefix).toBeUndefined()
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: { en: "", de: 2 } }).livePreviewLocalePrefix).toEqual({ en: "" })
   })
 })

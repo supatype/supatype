@@ -281,7 +281,12 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const previewUrl =
     livePreviewConfig === undefined
       ? ""
-      : previewUrlFor(livePreviewConfig, values, appOrigin(client.url))
+      : previewUrlFor(livePreviewConfig, values, {
+          origin: appOrigin(client.url),
+          locale: currentLocale,
+          defaultLocale,
+          localePrefix: config.livePreviewLocalePrefix,
+        })
 
   if (loading) {
     return <div className="st-edit-view st-edit-loading">Loading...</div>
@@ -385,6 +390,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
             previewUrl={previewUrl}
             values={values}
             model={model}
+            locale={{ locale: currentLocale, defaultLocale }}
             awaitingFirstSave={awaitingFirstSave}
           />
         </SlidePanel>

@@ -25,6 +25,7 @@ describe("LivePreviewPane", () => {
         previewUrl={previewUrl}
         values={{}}
         model={model()}
+        locale={{ locale: "en", defaultLocale: "en" }}
         awaitingFirstSave={true}
       />,
     )
@@ -43,6 +44,7 @@ describe("LivePreviewPane", () => {
         previewUrl={previewUrl}
         values={{}}
         model={model()}
+        locale={{ locale: "en", defaultLocale: "en" }}
         awaitingFirstSave={false}
       />,
     )

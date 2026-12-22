@@ -5,6 +5,7 @@ import {
   type FieldValidation,
   type GlobalConfig,
   type LivePreviewConfig,
+  type LivePreviewLocalePrefix,
   type LocaleConfigAdmin,
   type ModelConfig,
   type ModelIndex,
@@ -308,6 +309,18 @@ function normalizeLivePreview(raw: unknown): Record<string, LivePreviewConfig> |
   return out
 }
 
+/**
+ * The site-wide prefix rule for `{locale}` in a preview pattern: `"always"`, `"as-needed"`, or a map
+ * of language code to the text written for it. Anything else is dropped, so Studio falls back to
+ * `"always"` rather than writing something nobody configured.
+ */
+function normalizeLocalePrefix(raw: unknown): LivePreviewLocalePrefix | undefined {
+  if (raw === "always" || raw === "as-needed") return raw
+  if (!isJsonObject(raw)) return undefined
+  const entries = Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === "string")
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+}
+
 function normalizeAdminRoles(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined
   return raw.filter((role): role is string => typeof role === "string" && role.length > 0)
@@ -320,6 +333,7 @@ export function normalizeAdminConfig(raw: unknown): AdminConfig {
   const globals = objectsIn(r["globals"]).map(normalizeGlobal)
   const locale = normalizeLocale(r["localization"])
   const livePreview = normalizeLivePreview(r["livePreview"])
+  const livePreviewLocalePrefix = normalizeLocalePrefix(r["livePreviewLocalePrefix"])
   const adminRoles = normalizeAdminRoles(r["adminRoles"])
   const projectName = nonEmptyString(r["projectName"])
   const siteUrl = nonEmptyString(r["siteUrl"])
@@ -333,6 +347,7 @@ export function normalizeAdminConfig(raw: unknown): AdminConfig {
     ...(projectName !== undefined && { projectName }),
     ...(siteUrl !== undefined && { siteUrl }),
     ...(livePreview !== undefined && Object.keys(livePreview).length > 0 && { livePreview }),
+    ...(livePreviewLocalePrefix !== undefined && { livePreviewLocalePrefix }),
   }
 }
 

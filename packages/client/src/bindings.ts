@@ -24,8 +24,42 @@ export { reportThrown } from "./thrown-error.js"
 export { latestRowsReader, withPage } from "./latest-rows.js"
 export type { RowsReadOptions, RowsView } from "./latest-rows.js"
 export type { MutationOperation, MutationOutcome, MutationRequest, MutationSelect } from "./mutation-request.js"
-export { livePreviewMessage, previewMessageOf, originOf } from "./live-preview.js"
-export type { LivePreviewMessage } from "./live-preview.js"
+export {
+  BRIDGE_FEATURES,
+  BRIDGE_VERSION,
+  MAX_BLOCK_PATH_DEPTH,
+  blockAddMessage,
+  blockDeleteMessage,
+  blockDuplicateMessage,
+  blockMoveMessage,
+  blockSelectMessage,
+  editMessage,
+  fieldFocusMessage,
+  livePreviewMessage,
+  localeMessage,
+  originOf,
+  parseBridgeMessage,
+  previewMessageOf,
+  readyMessage,
+  selectMessage,
+} from "./bridge-protocol.js"
+export type {
+  BlockAddMessage,
+  BlockDeleteMessage,
+  BlockDuplicateMessage,
+  BlockMoveMessage,
+  BlockPath,
+  BlockSelectMessage,
+  BridgeFeature,
+  BridgeLocale,
+  BridgeMessage,
+  EditMessage,
+  FieldFocusMessage,
+  LivePreviewMessage,
+  LocaleMessage,
+  ReadyMessage,
+  SelectMessage,
+} from "./bridge-protocol.js"
 export {
   CONSENT_TEXT,
   READ_SCOPE,

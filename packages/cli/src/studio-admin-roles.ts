@@ -21,6 +21,7 @@ export function studioAdminRoles(cfg: SupatypeProjectConfig): string[] {
 export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Record<string, unknown> {
   const base = isJsonObject(admin) ? admin : {}
   const livePreview = cfg.admin?.livePreview
+  const localePrefix = cfg.admin?.livePreviewLocalePrefix
   return {
     ...base,
     adminRoles: studioAdminRoles(cfg),
@@ -29,5 +30,8 @@ export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Reco
     // Omitted rather than written empty: Studio treats an absent entry as "this project has not
     // said", which is what drives the message asking for it.
     ...(livePreview !== undefined && Object.keys(livePreview).length > 0 && { livePreview }),
+    // How `{locale}` in a preview pattern is written. Only meaningful beside `livePreview`, but
+    // folded whenever it is set so Studio sees what the project said.
+    ...(localePrefix !== undefined && { livePreviewLocalePrefix: localePrefix }),
   }
 }

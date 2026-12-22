@@ -227,9 +227,17 @@ export interface LivePreviewConfig {
    * Path or URL with {field} placeholders, e.g. "/blog/{slug}".
    *
    * A path is resolved against the origin Studio is served from; an absolute URL is used as given.
+   * `{locale}` is the language being edited (see `AdminConfig.livePreviewLocalePrefix`), and a
+   * localised field named in a placeholder is read in that language, falling back to the default.
    */
   urlPattern?: string
 }
+
+/**
+ * How `{locale}` in a preview `urlPattern` is written: `"always"` writes the language code,
+ * `"as-needed"` leaves the default language bare, and a map gives each language its own text.
+ */
+export type LivePreviewLocalePrefix = "always" | "as-needed" | Record<string, string>
 
 export interface AdminConfig {
   models: ModelConfig[]
@@ -238,6 +246,8 @@ export interface AdminConfig {
   locale?: LocaleConfigAdmin
   branding?: BrandingConfig
   livePreview?: Record<string, LivePreviewConfig>
+  /** The site-wide prefix rule for `{locale}` in a preview `urlPattern`; absent means `"always"`. */
+  livePreviewLocalePrefix?: LivePreviewLocalePrefix
   dashboard?: DashboardConfig
   /** Current org tier: used to enforce dashboard view limits. */
   tier?: Tier

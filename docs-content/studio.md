@@ -166,7 +166,36 @@ export function PostPreview({ post }: { post: { title: string } }) {
 }
 ```
 
-`model` is the schema's model name, as in `admin.livePreview`. The hook only accepts messages from the window that frames the page, at Studio's origin. By default that is the origin of the client in `SupatypeProvider`. If Studio is served somewhere else, pass `studioOrigin`.
+`model` is the schema's model name, as in `admin.livePreview`. The hook only accepts messages from the window that frames the page, at Studio's origin. By default that is the origin of the client in `SupatypeProvider`, plus `https://studio.supatype.com` when the client URL is a Cloud project (`<ref>.supatype.io`). If Studio is served somewhere else, pass `studioOrigin`. A page never trusts a parent just because it sent the first message.
+
+### When the page gets its data
+
+The page tells Studio it has loaded and Studio answers with the current values, so the page has data before the first keystroke and again after the frame navigates. `useLivePreview` does this for you. A page without the hook sends `supatype:ready` to `window.parent` at Studio's origin when it loads, and reads the `supatype:live-preview` message that comes back. Every message carries `v: 1`, and the message types and their parsers are exported from `@supatype/client/bindings`. Studio listens for these only from its own preview frame, at the preview page's origin.
+
+### Languages
+
+The preview follows the language selected in Studio. Each live message carries the form's values, so a localised field arrives as a map such as `{ en: "Hello", de: "Hallo" }`, together with `locale` and `defaultLocale`. Changing language in Studio sends `supatype:locale` and then a fresh `supatype:live-preview`. See [Frameworks](/docs/frameworks.html#live-preview) for reading them with `useLivePreview` and `localized`.
+
+A pattern can use `{locale}` for the language being edited. When the language changes the preview URL is worked out again and the frame navigates:
+
+```ts title="supatype.config.ts"
+admin: {
+  livePreview: {
+    Post: { urlPattern: "/{locale}/blog/{slug}" },
+  },
+  livePreviewLocalePrefix: "as-needed",
+},
+```
+
+`livePreviewLocalePrefix` is one rule for the whole site and says how `{locale}` is written:
+
+- `"always"` (the default) writes the language code: `/en/blog/x`, `/de/blog/x`.
+- `"as-needed"` leaves the default language without a prefix: `/blog/x`, and `/de/blog/x` for the others.
+- A map gives each language its own text, for sites whose prefixes are not the codes: `{ en: "", de: "deutsch" }`. A language left out is written as its code.
+
+An empty prefix leaves no gap, so `/{locale}/blog/x` is `/blog/x` and never `//blog/x`. A localised field used in a pattern, such as a localised `slug` in `/blog/{slug}`, is read in the language being edited and falls back to the default language. If the model has a field named `locale`, `{locale}` still means the language, and `supatype push` warns you. Push also warns about a placeholder that names no field of the model, and about `{locale}` in a project with no locales. The same address is used for Share a preview.
+
+On Cloud, a push stores the admin config Cloud builds from your schema, which does not include `admin.livePreview` or `livePreviewLocalePrefix` today, so Cloud's Studio does not show these settings yet.
 
 ### Share a preview
 

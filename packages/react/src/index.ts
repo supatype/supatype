@@ -16,6 +16,7 @@ export type { UseSubscriptionOptions, UseSubscriptionResult, SubscriptionStatus 
 export { useLivePreview } from "./useLivePreview.js"
 export type { UseLivePreviewOptions, UseLivePreviewResult } from "./useLivePreview.js"
 export type { StudioOrigins } from "./live-preview-message.js"
+export { localized } from "./localized.js"
 
 export { useFunction } from "./useFunction.js"
 export type { UseFunctionResult } from "./useFunction.js"

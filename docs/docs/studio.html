@@ -230,7 +230,27 @@
   <span class="k">const</span> { data, isPreview } = useLivePreview({ initialData: post, model: <span class="s">"Post"</span> })
   <span class="k">return</span> &lt;h1&gt;{data.title}{isPreview &amp;&amp; <span class="s">" (preview)"</span>}&lt;/h1&gt;
 }</pre></div>
-    <p><code>model</code> is the schema's model name, as in <code>admin.livePreview</code>. The hook only accepts messages from the window that frames the page, at Studio's origin. By default that is the origin of the client in <code>SupatypeProvider</code>. If Studio is served somewhere else, pass <code>studioOrigin</code>.</p>
+    <p><code>model</code> is the schema's model name, as in <code>admin.livePreview</code>. The hook only accepts messages from the window that frames the page, at Studio's origin. By default that is the origin of the client in <code>SupatypeProvider</code>, plus <code>https://studio.supatype.com</code> when the client URL is a Cloud project (<code>&lt;ref&gt;.supatype.io</code>). If Studio is served somewhere else, pass <code>studioOrigin</code>. A page never trusts a parent just because it sent the first message.</p>
+    <h3>When the page gets its data</h3>
+    <p>The page tells Studio it has loaded and Studio answers with the current values, so the page has data before the first keystroke and again after the frame navigates. <code>useLivePreview</code> does this for you. A page without the hook sends <code>supatype:ready</code> to <code>window.parent</code> at Studio's origin when it loads, and reads the <code>supatype:live-preview</code> message that comes back. Every message carries <code>v: 1</code>, and the message types and their parsers are exported from <code>@supatype/client/bindings</code>. Studio listens for these only from its own preview frame, at the preview page's origin.</p>
+    <h3>Languages</h3>
+    <p>The preview follows the language selected in Studio. Each live message carries the form's values, so a localised field arrives as a map such as <code>{ en: "Hello", de: "Hallo" }</code>, together with <code>locale</code> and <code>defaultLocale</code>. Changing language in Studio sends <code>supatype:locale</code> and then a fresh <code>supatype:live-preview</code>. See <a href="/docs/frameworks.html#live-preview">Frameworks</a> for reading them with <code>useLivePreview</code> and <code>localized</code>.</p>
+    <p>A pattern can use <code>{locale}</code> for the language being edited. When the language changes the preview URL is worked out again and the frame navigates:</p>
+    <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>admin: {
+  livePreview: {
+    <span class="t">Post</span>: { urlPattern: <span class="s">"/{locale}/blog/{slug}"</span> },
+  },
+  livePreviewLocalePrefix: <span class="s">"as-needed"</span>,
+},</pre></div>
+    <p><code>livePreviewLocalePrefix</code> is one rule for the whole site and says how <code>{locale}</code> is written:</p>
+    <ul>
+      <li><code>"always"</code> (the default) writes the language code: <code>/en/blog/x</code>, <code>/de/blog/x</code>.</li>
+      <li><code>"as-needed"</code> leaves the default language without a prefix: <code>/blog/x</code>, and <code>/de/blog/x</code> for the others.</li>
+      <li>A map gives each language its own text, for sites whose prefixes are not the codes: <code>{ en: "", de: "deutsch" }</code>. A language left out is written as its code.</li>
+    </ul>
+    <p>An empty prefix leaves no gap, so <code>/{locale}/blog/x</code> is <code>/blog/x</code> and never <code>//blog/x</code>. A localised field used in a pattern, such as a localised <code>slug</code> in <code>/blog/{slug}</code>, is read in the language being edited and falls back to the default language. If the model has a field named <code>locale</code>, <code>{locale}</code> still means the language, and <code>supatype push</code> warns you. Push also warns about a placeholder that names no field of the model, and about <code>{locale}</code> in a project with no locales. The same address is used for Share a preview.</p>
+    <p>On Cloud, a push stores the admin config Cloud builds from your schema, which does not include <code>admin.livePreview</code> or <code>livePreviewLocalePrefix</code> today, so Cloud's Studio does not show these settings yet.</p>
     <h3>Share a preview</h3>
     <p>On a saved record, <strong>Share a preview</strong> makes a link for someone without an account. Choose how long it lives: 15 minutes, 1 hour, 1 day or 7 days. The link is your preview URL with a <code>preview</code> query parameter. Studio lists the links it has made, and each can be revoked.</p>
     <p>On the preview page, create a client with that code as <code>previewCode</code> and read the draft with <code>.draft()</code>. The code is the client's whole credential: it cannot be combined with <code>serviceRoleKey</code>. See <a href="/docs/client.html#drafts">Drafts and publishing</a> in Client.</p>

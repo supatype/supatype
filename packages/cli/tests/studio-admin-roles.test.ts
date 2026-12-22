@@ -56,6 +56,17 @@ describe("where the project says its models render", () => {
     expect(empty).not.toHaveProperty("livePreview")
   })
 
+  it("carries the locale prefix rule through, in each of its shapes", () => {
+    for (const livePreviewLocalePrefix of ["always", "as-needed", { en: "", de: "deutsch" }] as const) {
+      const merged = withAdminRoles({ models: [] }, { ...baseConfig, admin: { livePreview, livePreviewLocalePrefix } })
+      expect(merged["livePreviewLocalePrefix"]).toEqual(livePreviewLocalePrefix)
+    }
+  })
+
+  it("writes no prefix rule when the project set none", () => {
+    expect(withAdminRoles({ models: [] }, { ...baseConfig, admin: { livePreview } })).not.toHaveProperty("livePreviewLocalePrefix")
+  })
+
   it("keeps the roles alongside it, since one merge writes both", () => {
     const merged = withAdminRoles(
       { models: [] },

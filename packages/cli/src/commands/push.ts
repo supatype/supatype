@@ -39,6 +39,7 @@ import { ensureEngine, engineRequest, type DiffResult } from "../engine-client.j
 import { assertEngineSupportsSchema } from "../engine-floor.js"
 import {
   modelsWithUnresolvablePreview,
+  previewPlaceholderWarnings,
   unresolvablePreviewMessage,
 } from "../preview-config-check.js"
 import { hasEngineOverride, pinnedVersion } from "../binary-cache.js"
@@ -1161,6 +1162,7 @@ export function assertPushPreflight(cwd: string, config: SupatypeProjectConfig, 
   const maps = assertIntegrationsValid(cwd, config, ast, fail)
   assertEngineSupportsSchema(ast, pinnedVersion("engine", config))
   assertPreviewAddressesResolve(config, fail)
+  for (const warning of previewPlaceholderWarnings(config, ast)) warn(warning)
   return maps
 }
 

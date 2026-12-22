@@ -1,0 +1,291 @@
+import { isArrayOf, isJsonObject, isOneOf, isShape, isString, nullable, optional, type Guard } from "./json.js"
+
+/**
+ * The bridge protocol: every message Studio and a framed preview page exchange. One copy, so the
+ * sender and the receivers cannot drift apart without either side noticing.
+ *
+ * Every message is `{ type: "supatype:<name>", v: 1, ...payload }`. `type` keeps the lower-case
+ * style `supatype:live-preview` shipped with, so pages already deployed keep working; `v` lets a
+ * later change be negotiated. A block is addressed by its index path from the field (`[2]`, or
+ * `[2, 0]` for a block nested in block 2), at most three levels deep.
+ */
+
+/** The protocol version every message carries. */
+export const BRIDGE_VERSION = 1
+
+/** The deepest block path a message may carry. */
+export const MAX_BLOCK_PATH_DEPTH = 3
+
+/** What a page can do, as it tells Studio in `ready`. */
+export const BRIDGE_FEATURES = ["live", "blocks", "fields"] as const
+export type BridgeFeature = (typeof BRIDGE_FEATURES)[number]
+
+/** Index path to a block within a field: non-negative integers, one per level of nesting. */
+export type BlockPath = number[]
+
+/** Studio to page: the model being edited, its unsaved values, and the language being edited. */
+export interface LivePreviewMessage {
+  type: "supatype:live-preview"
+  v: typeof BRIDGE_VERSION
+  model: string
+  data: Record<string, unknown>
+  /** The language Studio is editing in. Absent from messages sent by an older Studio. */
+  locale?: string
+  defaultLocale?: string
+}
+
+/** Studio to page: the editing language changed. */
+export interface LocaleMessage {
+  type: "supatype:locale"
+  v: typeof BRIDGE_VERSION
+  locale: string
+  defaultLocale: string
+}
+
+/** Page to Studio: the page has loaded and wants the current values. */
+export interface ReadyMessage {
+  type: "supatype:ready"
+  v: typeof BRIDGE_VERSION
+  features: BridgeFeature[]
+}
+
+/** Studio to page: turn on-page editing chrome on or off. */
+export interface EditMessage {
+  type: "supatype:edit"
+  v: typeof BRIDGE_VERSION
+  on: boolean
+}
+
+/** Studio to page: the block selected in Studio's panel, or null for none. */
+export interface SelectMessage {
+  type: "supatype:select"
+  v: typeof BRIDGE_VERSION
+  field: string
+  path: BlockPath | null
+}
+
+/** Page to Studio: the editor clicked a block. */
+export interface BlockSelectMessage {
+  type: "supatype:block-select"
+  v: typeof BRIDGE_VERSION
+  field: string
+  path: BlockPath
+}
+
+/** Page to Studio: the editor dragged a block to a new position. */
+export interface BlockMoveMessage {
+  type: "supatype:block-move"
+  v: typeof BRIDGE_VERSION
+  field: string
+  from: BlockPath
+  to: BlockPath
+}
+
+/** Page to Studio: duplicate the block at `path`. */
+export interface BlockDuplicateMessage {
+  type: "supatype:block-duplicate"
+  v: typeof BRIDGE_VERSION
+  field: string
+  path: BlockPath
+}
+
+/** Page to Studio: delete the block at `path`. */
+export interface BlockDeleteMessage {
+  type: "supatype:block-delete"
+  v: typeof BRIDGE_VERSION
+  field: string
+  path: BlockPath
+}
+
+/** Page to Studio: add a block at the insert position `at`. */
+export interface BlockAddMessage {
+  type: "supatype:block-add"
+  v: typeof BRIDGE_VERSION
+  field: string
+  at: BlockPath
+}
+
+/** Page to Studio: focus a field, or a part of one (reserved for inline field editing). */
+export interface FieldFocusMessage {
+  type: "supatype:field-focus"
+  v: typeof BRIDGE_VERSION
+  field: string
+  path?: BlockPath
+  sub?: string
+}
+
+export type BridgeMessage =
+  | LivePreviewMessage
+  | LocaleMessage
+  | ReadyMessage
+  | EditMessage
+  | SelectMessage
+  | BlockSelectMessage
+  | BlockMoveMessage
+  | BlockDuplicateMessage
+  | BlockDeleteMessage
+  | BlockAddMessage
+  | FieldFocusMessage
+
+/** The language Studio is editing in, and the one a missing translation falls back to. */
+export interface BridgeLocale {
+  locale: string
+  defaultLocale: string
+}
+
+const LIVE_PREVIEW_MESSAGE = "supatype:live-preview"
+
+/** The message Studio posts for `model`'s unsaved `data`, with the editing language when known. */
+export function livePreviewMessage(
+  model: string,
+  data: Record<string, unknown>,
+  locale?: BridgeLocale,
+): LivePreviewMessage {
+  return { type: LIVE_PREVIEW_MESSAGE, v: BRIDGE_VERSION, model, data, ...locale }
+}
+
+export function localeMessage(locale: string, defaultLocale: string): LocaleMessage {
+  return { type: "supatype:locale", v: BRIDGE_VERSION, locale, defaultLocale }
+}
+
+export function readyMessage(features: readonly BridgeFeature[] = ["live"]): ReadyMessage {
+  return { type: "supatype:ready", v: BRIDGE_VERSION, features: [...features] }
+}
+
+export function editMessage(on: boolean): EditMessage {
+  return { type: "supatype:edit", v: BRIDGE_VERSION, on }
+}
+
+export function selectMessage(field: string, path: BlockPath | null): SelectMessage {
+  return { type: "supatype:select", v: BRIDGE_VERSION, field, path }
+}
+
+export function blockSelectMessage(field: string, path: BlockPath): BlockSelectMessage {
+  return { type: "supatype:block-select", v: BRIDGE_VERSION, field, path }
+}
+
+export function blockMoveMessage(field: string, from: BlockPath, to: BlockPath): BlockMoveMessage {
+  return { type: "supatype:block-move", v: BRIDGE_VERSION, field, from, to }
+}
+
+export function blockDuplicateMessage(field: string, path: BlockPath): BlockDuplicateMessage {
+  return { type: "supatype:block-duplicate", v: BRIDGE_VERSION, field, path }
+}
+
+export function blockDeleteMessage(field: string, path: BlockPath): BlockDeleteMessage {
+  return { type: "supatype:block-delete", v: BRIDGE_VERSION, field, path }
+}
+
+export function blockAddMessage(field: string, at: BlockPath): BlockAddMessage {
+  return { type: "supatype:block-add", v: BRIDGE_VERSION, field, at }
+}
+
+export function fieldFocusMessage(field: string, target: { path?: BlockPath; sub?: string } = {}): FieldFocusMessage {
+  const { path, sub } = target
+  return {
+    type: "supatype:field-focus",
+    v: BRIDGE_VERSION,
+    field,
+    ...(path !== undefined && { path }),
+    ...(sub !== undefined && { sub }),
+  }
+}
+
+function isIndex(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+}
+
+/** One to three non-negative integers. */
+const isBlockPath: Guard<BlockPath> = (value): value is BlockPath =>
+  isArrayOf(isIndex)(value) && value.length >= 1 && value.length <= MAX_BLOCK_PATH_DEPTH
+
+const isName: Guard<string> = (value): value is string => isString(value) && value !== ""
+
+const isVersion = isOneOf([BRIDGE_VERSION])
+
+/** The guard for each message type: the one place that says what a valid message looks like. */
+const GUARDS: Record<BridgeMessage["type"], Guard<BridgeMessage>> = {
+  "supatype:live-preview": isShape({
+    type: isOneOf([LIVE_PREVIEW_MESSAGE]),
+    v: isVersion,
+    model: isName,
+    data: isJsonObject,
+    locale: optional(isName),
+    defaultLocale: optional(isName),
+  }),
+  "supatype:locale": isShape({ type: isOneOf(["supatype:locale"]), v: isVersion, locale: isName, defaultLocale: isName }),
+  "supatype:ready": isShape({
+    type: isOneOf(["supatype:ready"]),
+    v: isVersion,
+    features: isArrayOf(isOneOf(BRIDGE_FEATURES)),
+  }),
+  "supatype:edit": isShape({
+    type: isOneOf(["supatype:edit"]),
+    v: isVersion,
+    on: (value): value is boolean => typeof value === "boolean",
+  }),
+  "supatype:select": isShape({
+    type: isOneOf(["supatype:select"]),
+    v: isVersion,
+    field: isName,
+    path: nullable(isBlockPath),
+  }),
+  "supatype:block-select": isShape({ type: isOneOf(["supatype:block-select"]), v: isVersion, field: isName, path: isBlockPath }),
+  "supatype:block-move": isShape({
+    type: isOneOf(["supatype:block-move"]),
+    v: isVersion,
+    field: isName,
+    from: isBlockPath,
+    to: isBlockPath,
+  }),
+  "supatype:block-duplicate": isShape({ type: isOneOf(["supatype:block-duplicate"]), v: isVersion, field: isName, path: isBlockPath }),
+  "supatype:block-delete": isShape({ type: isOneOf(["supatype:block-delete"]), v: isVersion, field: isName, path: isBlockPath }),
+  "supatype:block-add": isShape({ type: isOneOf(["supatype:block-add"]), v: isVersion, field: isName, at: isBlockPath }),
+  "supatype:field-focus": isShape({
+    type: isOneOf(["supatype:field-focus"]),
+    v: isVersion,
+    field: isName,
+    path: optional(isBlockPath),
+    sub: optional(isName),
+  }),
+}
+
+function isMessageType(value: unknown): value is BridgeMessage["type"] {
+  return typeof value === "string" && Object.hasOwn(GUARDS, value)
+}
+
+/** The message `value` is, when every field of it is valid; null for anything else. */
+export function parseBridgeMessage(value: unknown): BridgeMessage | null {
+  if (!isJsonObject(value) || !isMessageType(value["type"])) return null
+  const guard = GUARDS[value["type"]]
+  return guard(value) ? value : null
+}
+
+/**
+ * The model, data and language a live preview message carries, when it is one at all.
+ *
+ * Lenient on purpose: an older Studio sends no `v` and no locale, and a page already deployed must
+ * keep working with it. The fields are `unknown` for the caller to narrow, as before.
+ */
+export function previewMessageOf(
+  value: unknown,
+): { model: unknown; data: unknown; locale: string | null; defaultLocale: string | null } | null {
+  if (!isJsonObject(value) || value["type"] !== LIVE_PREVIEW_MESSAGE) return null
+  const { locale, defaultLocale } = value
+  return {
+    model: value["model"],
+    data: value["data"],
+    locale: isName(locale) ? locale : null,
+    defaultLocale: isName(defaultLocale) ? defaultLocale : null,
+  }
+}
+
+/** The origin `url` loads from, resolved against `base` when given; null when it names none. */
+export function originOf(url: string, base?: string): string | null {
+  try {
+    const { origin } = new URL(url, base)
+    return origin === "null" ? null : origin
+  } catch {
+    return null
+  }
+}

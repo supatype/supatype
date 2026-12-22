@@ -26,7 +26,7 @@ function renderPane(previewUrl: string): MockInstance<Window["postMessage"]> {
   root = createRoot(container)
   act(() => {
     root?.render(
-      <LivePreviewPane previewUrl={previewUrl} values={{ title: "Draft" }} model={testModel({ name: "Post" })} awaitingFirstSave={false} />,
+      <LivePreviewPane previewUrl={previewUrl} values={{ title: "Draft" }} model={testModel({ name: "Post" })} locale={{ locale: "en", defaultLocale: "en" }} awaitingFirstSave={false} />,
     )
   })
   return post
