@@ -57,16 +57,31 @@ function isEmptyLocalizedValue(value: unknown): boolean {
   return false
 }
 
+/** Nodes that sit inside a line of text; any other node with children is a block of its own. */
+const INLINE_NODES = new Set(["text", "link", "autolink", "linebreak"])
+
+/** The words of a Lexical document or node, with a space between blocks and for a line break. */
 export function lexicalPlainText(n: unknown): string {
   if (!isJsonObject(n)) return ""
   if (n["type"] === "text" && typeof n["text"] === "string") return n["text"]
+  if (n["type"] === "linebreak") return " "
   const children = n["children"]
-  if (Array.isArray(children)) {
-    return children.map(lexicalPlainText).join("")
-  }
+  if (Array.isArray(children)) return childrenText(children)
   const root = n["root"]
   if (root) return lexicalPlainText(root)
   return ""
+}
+
+/** Inline children run together as written; block children are separated by one space. */
+function childrenText(children: unknown[]): string {
+  let out = ""
+  for (const child of children) {
+    const text = lexicalPlainText(child)
+    const inline = !isJsonObject(child) || INLINE_NODES.has(String(child["type"]))
+    if (inline || out === "" || text === "") out += text
+    else out += ` ${text}`
+  }
+  return out
 }
 
 function valueToPlaceholderText(value: unknown): string {
