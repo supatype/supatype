@@ -74,6 +74,15 @@ import { fieldMaskingTierFromProject, type FieldMaskingTier } from "./field-mask
 import { readRecordedTier } from "./recorded-field-masking-tier.js"
 import { projectHasVersionedModels } from "./model-versioning.js"
 import { projectHasTopics } from "./project-topics.js"
+import {
+  composeOpensKafka,
+  DEFAULT_KAFKA_PORT,
+  ensureKafkaTls,
+  KAFKA_ADVERTISED_HOST,
+  KAFKA_PORT_ENV,
+  KAFKA_TLS_CONTAINER_DIR,
+  kafkaTlsPaths,
+} from "./kafka-tls.js"
 import { POSTGREST_IMAGE } from "./postgrest-release.js"
 import { postgrestHookActorEnv } from "./hook-actor.js"
 import {
@@ -336,10 +345,48 @@ export function publishesDbToHost(config: SupatypeProjectConfig): boolean {
 }
 
 /** The `db` service's `ports:` block, from the definition host-side commands read the port from. */
-function composeDbPortsBlock(devLocal: boolean): string {
+function composeDbPortsBlock(devLocal: boolean, kafka: boolean): string {
   const { envKey, defaultPort, bindAddress } = composeDbPublish(devLocal)
   return `    ports:
       - "${bindAddress}\${${envKey}:-${defaultPort}}:5432"
+${kafka ? kafkaPortLine() : ""}`
+}
+
+/** The Kafka port as compose interpolates it: one value for both sides (see {@link kafkaPortLine}). */
+const KAFKA_PORT = `\${${KAFKA_PORT_ENV}:-${DEFAULT_KAFKA_PORT}}`
+
+/**
+ * The Kafka listener's port mapping. On 127.0.0.1 in dev and self-host alike, and not behind
+ * SUPATYPE_PUBLISH_ADDRESS: the port is for clients on this machine only.
+ *
+ * The same number on both sides, because the listener tells clients to reconnect to
+ * `localhost:<its own port>`, so a host port that differed from it would be one clients reach once
+ * and are then sent away from. Overridable for a second project, or a Kafka already on 9092.
+ */
+function kafkaPortLine(): string {
+  return `      - "127.0.0.1:${KAFKA_PORT}:${KAFKA_PORT}"
+`
+}
+
+/**
+ * The db service's environment for the Kafka listener: the image's entrypoint turns it on from
+ * these, with the certificate pair {@link kafkaTlsMounts} puts in the container.
+ */
+function kafkaDbEnv(): string {
+  return `      # The schema declares a Topic, so pg_topics' Kafka listener is on: TLS only, SASL PLAIN as a
+      # Postgres role and its password. The CLI's local CA in .supatype/kafka signed the certificate.
+      SUPATYPE_TOPICS_PORT: "${KAFKA_PORT}"
+      SUPATYPE_TOPICS_ADVERTISED_HOST: ${KAFKA_ADVERTISED_HOST}
+      SUPATYPE_TOPICS_TLS_CERT_FILE: ${KAFKA_TLS_CONTAINER_DIR}/server.crt
+      SUPATYPE_TOPICS_TLS_KEY_FILE: ${KAFKA_TLS_CONTAINER_DIR}/server.key
+`
+}
+
+/** The listener's certificate and key, read-only. Never the CA's key, which stays on the host. */
+function kafkaTlsMounts(cwd: string): string {
+  const paths = kafkaTlsPaths(cwd)
+  return `${bindMount(paths.serverCert, `${KAFKA_TLS_CONTAINER_DIR}/server.crt`, true)}
+${bindMount(paths.serverKey, `${KAFKA_TLS_CONTAINER_DIR}/server.key`, true)}
 `
 }
 
@@ -1023,7 +1070,9 @@ ${SERVICE_DEFAULTS}
   //
   // This exposes nothing new: the dev port below is bound to `127.0.0.1`, so it is reachable from
   // this machine and from nowhere else.
-  const dbPorts = publishesDbToHost(config) ? composeDbPortsBlock(devLocal) : ""
+  // A topic opens the Kafka port; with an external database there is no listener of ours to open.
+  const kafka = composeOpensKafka(config, cwd, options?.topics === true)
+  const dbPorts = publishesDbToHost(config) ? composeDbPortsBlock(devLocal, kafka) : ""
   // Host ports, every one of them overridable.
   //
   // Kong's has been `${SUPATYPE_KONG_PORT:-18473}` for as long as `supatype dev` has picked a free
@@ -1310,9 +1359,9 @@ ${functionsDb ? networksClause(["default", FUNCTIONS_DB_NETWORK]) : ""}    envir
       # restarted onto the data directory initdb had left, and the image then skipped first-time
       # setup: Postgres ran with no project database.
       PGCTLTIMEOUT: "600"
-${keyspaceDbEnv}${dbPorts}${keyspaceExpose}    volumes:
+${keyspaceDbEnv}${kafka ? kafkaDbEnv() : ""}${dbPorts}${keyspaceExpose}    volumes:
       - ${DB_VOLUME_KEY}:/var/lib/postgresql/data
-${keyspaceMount}    healthcheck:
+${keyspaceMount}${kafka ? kafkaTlsMounts(cwd) : ""}    healthcheck:
       # -h 127.0.0.1 forces TCP. Without it \`pg_isready\` uses the Unix socket, which the
       # entrypoint's temporary init server is already listening on while TCP is still refused,
       # so the container reported healthy, \`depends_on: service_healthy\` released, and every
@@ -1957,6 +2006,8 @@ export function writeSelfHostCompose(
   if (keyspacePasswordRequired(config) && keyspacePasswordFile === undefined) ensureKeyspacePassword(cwd)
   // The SAML signing key too, once SAML is on: the file requires it, and it must never change.
   ensureSamlPrivateKey(cwd, config)
+  // The Kafka listener's certificate, once a topic is declared: the file mounts it.
+  if (composeOpensKafka(config, cwd, resolved.topics === true)) ensureKafkaTls(cwd, config.project.name)
   // No hooks/ here: the worker mounts the whole project and treats a missing root as nothing to
   // serve. The functions directory is made below, for the server's bind; it stays empty, and an
   // empty one is not scaffolded into (refreshFunctionsContext), so a project with no functions
