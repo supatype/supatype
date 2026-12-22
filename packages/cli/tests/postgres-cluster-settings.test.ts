@@ -44,6 +44,25 @@ describe("the native cluster's own settings", () => {
     expect(readFileSync(join(dataDir, "postgresql.conf"), "utf8")).toContain("include_if_exists = 'supatype.conf'")
   })
 
+  it("preloads pg_topics in the image's place and runs it in the project's database, with no listener", () => {
+    const { dataDir, pgBinDir } = cluster(["pg_cron.so", "safeupdate.so", "pg_topics.so", "supatype_mask.so"])
+    writeClusterSettings({ dataDir, pgBinDir, database: "acme" })
+
+    const kept = readFileSync(join(dataDir, "supatype.conf"), "utf8")
+    expect(kept).toContain("shared_preload_libraries = 'pg_cron,safeupdate,pg_topics,supatype_mask'")
+    expect(kept).toContain("pg_topics.databases = 'acme'")
+    expect(kept).toContain("pg_topics.port = '0'")
+    // One local server has no standby to fail over to, so durable topics, the default, are allowed.
+    expect(kept).toContain("pg_topics.failover_is_fenced = 'on'")
+    expect(kept).toContain("max_worker_processes = '24'")
+  })
+
+  it("leaves pg_topics out when the archive does not carry it, as on Windows", () => {
+    const { dataDir, pgBinDir } = cluster(["pg_cron.so", "supatype_mask.so"])
+    writeClusterSettings({ dataDir, pgBinDir, database: "acme" })
+    expect(readFileSync(join(dataDir, "supatype.conf"), "utf8")).not.toContain("pg_topics")
+  })
+
   it("includes them once, however many starts", () => {
     const { dataDir, pgBinDir } = cluster([])
     for (let start = 0; start < 3; start++) writeClusterSettings({ dataDir, pgBinDir })

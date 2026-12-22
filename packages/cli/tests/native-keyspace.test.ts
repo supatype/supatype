@@ -87,14 +87,14 @@ describe("the options pg_ctl hands the server", () => {
 
   it("preloads nothing an archive does not carry", () => {
     expect(pgServerOptions(opts(install([]), { keyspacePort: 6379 }))).toBe(
-      "-p 55432 -c wal_level=logical -c max_worker_processes=16",
+      "-p 55432 -c wal_level=logical -c max_worker_processes=24",
     )
   })
 
   it("preloads the mask alone, as it did before the keyspace existed", () => {
     const o = pgServerOptions(opts(install(["supatype_mask.so"]), { keyspacePort: 6379 }))
     expect(o).toBe(
-      "-p 55432 -c wal_level=logical -c max_worker_processes=16 -c shared_preload_libraries=supatype_mask",
+      "-p 55432 -c wal_level=logical -c max_worker_processes=24 -c shared_preload_libraries=supatype_mask",
     )
   })
 
@@ -123,7 +123,7 @@ describe("the options pg_ctl hands the server", () => {
   it("serves no keyspace without a port, even with the library present", () => {
     const o = pgServerOptions(opts(install(["pg_keyspace.so", "supatype_mask.so"])))
     expect(o).toBe(
-      "-p 55432 -c wal_level=logical -c max_worker_processes=16 -c shared_preload_libraries=supatype_mask",
+      "-p 55432 -c wal_level=logical -c max_worker_processes=24 -c shared_preload_libraries=supatype_mask",
     )
   })
 
@@ -154,7 +154,7 @@ describe("the options pg_ctl hands the server", () => {
   })
 
   it("leaves room for the background workers, as the image does", () => {
-    expect(pgServerOptions(opts(install([])))).toContain("-c max_worker_processes=16")
+    expect(pgServerOptions(opts(install([])))).toContain("-c max_worker_processes=24")
   })
 
   // PostgreSQL 18 only lets an output plugin create a slot when output_plugin_libraries names it.
