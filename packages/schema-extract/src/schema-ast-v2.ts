@@ -450,6 +450,13 @@ export interface ExtractedSchemaAstV2 {
     previewMaxProjectTtl: number
     previewAllowProjectScope: boolean
   }
+  /**
+   * Studio settings from `supatype.config.ts`: admin roles, the project name, where each model
+   * renders. Not schema, and never part of the stored schema snapshot: the engine adds them to the
+   * admin config a push stores, which is the copy the API server serves to Studio. Attached by
+   * `withStudioSettings`.
+   */
+  studio?: Record<string, unknown>
 }
 
 /**

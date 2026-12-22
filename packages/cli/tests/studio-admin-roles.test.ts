@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_STUDIO_ADMIN_ROLES, studioAdminRoles, withAdminRoles } from "../src/studio-admin-roles.js"
+import { withPublishing } from "../src/model-versioning.js"
 import type { SupatypeProjectConfig } from "../src/project-config.js"
+import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 
 const baseConfig: SupatypeProjectConfig = {
   project: { name: "acme" },
@@ -62,5 +64,25 @@ describe("where the project says its models render", () => {
       { ...baseConfig, admin: { roles: ["ops"], livePreview } },
     )
     expect(merged).toEqual({ models: [], adminRoles: ["ops"], projectName: "acme", livePreview })
+  })
+})
+
+describe("the settings a push sends beside the schema", () => {
+  const AST: ExtractedSchemaAstV2 = { astVersion: 2, models: [] }
+  const livePreview = { Page: { urlPattern: "https://example.com/{slug}" } }
+
+  it("carries the same Studio settings the file gets, so the stored copy matches it", () => {
+    // The API server serves Studio the admin config a push stored. Settings that reach only the
+    // file never reach Studio, which then asks for a livePreview the project already set.
+    const config = { ...baseConfig, admin: { roles: ["ops"], livePreview } }
+    const ast = withPublishing(AST, config)
+    expect(ast.studio).toEqual({ adminRoles: ["ops"], projectName: "acme", livePreview })
+    const { models: _models, ...fileSettings } = withAdminRoles({ models: [] }, config)
+    expect(ast.studio).toEqual(fileSettings)
+  })
+
+  it("leaves the schema itself untouched", () => {
+    const { studio: _studio, ...rest } = withPublishing(AST, baseConfig)
+    expect(rest).toEqual(AST)
   })
 })
