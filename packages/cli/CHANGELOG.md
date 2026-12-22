@@ -3,6 +3,70 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.29.0 (2026-12-22)
+
+Ships with schema engine v0.17.0, server v2.28.0 and Postgres 18-20.5.0.
+
+### Features
+
+* **topics:** a schema that declares a topic opens a Kafka port in Docker `dev` and in `self-host up`. It is on 127.0.0.1 only, on 9092 unless `SUPATYPE_KAFKA_PORT` says otherwise, speaks TLS with SASL `PLAIN` (a Postgres role and its password), and needs `supatype/postgres` 20.5.0 or later. The CLI keeps a local CA in `.supatype/kafka/`, and a client trusts `ca.crt`. `dev` and `self-host up` print the bootstrap address, the CA path and the login hint. Nothing is opened for a schema with no topic or for an external database. Kafka clients on Supatype Cloud are coming.
+* **dev:** topics work in native `supatype dev` on Linux and macOS, with no Kafka port. On Windows, native dev refuses a schema with a topic before it pushes and points at Docker, because pg_topics cannot be built for Windows. The CLI pins Postgres 18-20.5.0, which bundles pg_topics 0.1.3 in the Linux and macOS archives.
+* **init, examples, docs:** `supatype init` includes a commented-out `Topic<>` example, the kitchen-sink example publishes and consumes a topic, and the README, the schema and client docs pages and the agent skill cover topics.
+* **docs:** the Cloud MCP server is described, and the Claude Code plugin uses it.
+
+### Bug Fixes
+
+* **generate:** `supatype generate` emits `SupatypeTopics`, so `client.topics.<name>` has typed events and accepts only declared consumer groups. Nothing is emitted when no topic is declared.
+
+## 0.28.0 (2026-12-22)
+
+Ships with schema engine v0.17.0, server v2.28.0 and Postgres 18-20.4.1.
+
+### Features
+
+* **docs:** a Topics page with the ceiling and what topics do not do.
+* **studio:** the topics sync errors page can retry, and a stalled sync shows on the topics overview and the dashboard.
+
+### Bug Fixes
+
+* **studio:** Connect snippets are model-aware.
+* **cli:** every key typed faster than a prompt redraws is kept.
+* **docs:** the link checker passes against the docs the live site serves.
+
+## 0.27.0 (2026-12-21)
+
+Ships with schema engine v0.17.0, server v2.28.0 and Postgres 18-20.4.1.
+
+### Features
+
+* **studio:** a host that embeds Studio can supply its own zero-model guide.
+
+## 0.26.0 (2026-12-21)
+
+Ships with schema engine v0.17.0, server v2.28.0 and Postgres 18-20.4.1.
+
+### Features
+
+* **topics:** declare a `Topic<>` in the schema, a durable ordered event log in the project's database. `client.topics` publishes and consumes it, with consumer groups that keep their own position and a realtime wake-up that carries no data, so a missed one costs latency and never an event.
+* **studio:** a Topics section with an Overview, an Events view and a Groups view, a dashboard health card, and topics in the schema view.
+
+### What topics do not do
+
+* No Kafka port. The extension can speak the Kafka protocol, but the listener is off in local development and in self-hosting, and there is no connect panel. Use `client.topics` or SQL. (0.29.0 opens a Kafka port in Docker development and self-hosting.)
+* No state tables. A typed table holding the latest event per key is not offered.
+* No Kafka transactions and no exactly once. Delivery is at least once.
+* No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.
+* No adding bands after the topic is created. Choose `bands` up front.
+* No Kafka Connect, Schema Registry or Kafka Streams, which need compacted topics.
+* No scheduled or delayed delivery, and no retries with backoff. Use something else for webhooks and email.
+* One reader per consumer group. A group's speed is the speed of one consumer. Splitting a group's bands across readers is not offered.
+* A key is text of 40 characters or fewer.
+* One primary does all the writes. More machines do not raise the publish rate.
+
+### Bug Fixes
+
+* **release-train:** the engine's own-container tests run on the train's Postgres.
+
 ## 0.25.0 (2026-12-21)
 
 Ships with schema engine v0.16.0, server v2.28.0 and Postgres 18-20.3.0.

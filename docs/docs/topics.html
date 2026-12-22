@@ -205,10 +205,37 @@ const { error } = await client.topics.orderEvents.publish({
     <h2 id="studio">In Studio</h2>
     <p>Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view is shown greyed out, with "Kafka clients are coming soon". The <code>topics</code> schema shows in the database pages and the SQL runner. See <a href="/docs/studio.html">Studio</a>.</p>
 
+    <h2 id="kafka">Kafka clients</h2>
+    <p>In local development on Docker and in self-hosting, a schema that declares a topic opens a Kafka port, so a Kafka client can connect to it. Nothing is opened for a schema with no topic.</p>
+    <ul>
+      <li>It needs the <code>supatype/postgres</code> image at 20.5.0 or later. On an older image the CLI prints that no Kafka listener is available and opens nothing.</li>
+      <li>The port is published on 127.0.0.1 only, so it is reachable from your machine and nowhere else. <code>SUPATYPE_PUBLISH_ADDRESS</code> does not widen it.</li>
+      <li>The port is 9092 by default. Set <code>SUPATYPE_KAFKA_PORT</code> in your shell or <code>.env</code> to use another, for a second project or a Kafka already on 9092.</li>
+      <li>It speaks TLS only. The CLI makes a certificate authority for the project in <code>.supatype/kafka/</code>, next to your other local secrets, and signs the listener's certificate with it. Point your client at <code>.supatype/kafka/ca.crt</code>. The server certificate covers <code>localhost</code> and <code>127.0.0.1</code>, so connect to <code>localhost</code>.</li>
+      <li>You log in with SASL mechanism <code>PLAIN</code>. The username is a Postgres role and the password is that role's password. On a fresh project, <code>POSTGRES_USER</code> and <code>POSTGRES_PASSWORD</code> from <code>.env</code> work. The Kafka topic name is <code>topics.&lt;topic&gt;_q</code>.</li>
+      <li><code>supatype dev</code> and <code>supatype self-host up</code> print the bootstrap address, the CA path and the login hint once the stack is up.</li>
+    </ul>
+    <p>For example, with <code>kcat</code>, listing the topic's metadata:</p>
+    <pre><code>kcat -L -b localhost:9092 \
+  -X security.protocol=SASL_SSL \
+  -X sasl.mechanism=PLAIN \
+  -X sasl.username="$POSTGRES_USER" \
+  -X sasl.password="$POSTGRES_PASSWORD" \
+  -X ssl.ca.location=.supatype/kafka/ca.crt</code></pre>
+    <p>Native <code>supatype dev</code> has no Kafka port. It runs topics on Linux and macOS, so <code>client.topics</code> and SQL work, but pg_topics there does not listen for Kafka clients. Use Docker for a Kafka client. A project that uses an external database gets no Kafka port either.</p>
+    <p>On Supatype Cloud, Kafka clients are coming.</p>
+
+    <h2 id="where">Where topics run</h2>
+    <ul>
+      <li>Docker development and self-hosting: topics, <code>client.topics</code> and the Kafka port.</li>
+      <li>Native <code>supatype dev</code> on Linux and macOS: topics and <code>client.topics</code>, with no Kafka port.</li>
+      <li>Native <code>supatype dev</code> on Windows: not available, because pg_topics cannot be built for Windows. The CLI refuses a schema with a topic before it pushes and says: "This schema declares N topics, and this platform's native Postgres has no pg_topics: it cannot be built for Windows. Run dev on Docker instead: set database: { provider: "docker" } in supatype.config.ts."</li>
+    </ul>
+
     <h2 id="not-supported">What topics do not do</h2>
     <p>Read this before you choose a topic for a job.</p>
     <ul>
-      <li>No Kafka port. The extension can speak the Kafka protocol, but the listener is off in local development and in self-hosting, and there is no connect panel. Use <code>client.topics</code> or SQL.</li>
+      <li>No Kafka port on Supatype Cloud yet, and none in native <code>supatype dev</code>. Kafka clients on Cloud are coming. Use <code>client.topics</code> or SQL there.</li>
       <li>No state tables. A typed table holding the latest event per key is not offered.</li>
       <li>No Kafka transactions and no exactly once. Delivery is at least once.</li>
       <li>No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.</li>

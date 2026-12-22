@@ -114,11 +114,34 @@ When there is nothing to read, it waits for a wake-up from the [realtime service
 
 Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view is shown greyed out, with "Kafka clients are coming soon". The `topics` schema shows in the database pages and the SQL runner. See [Studio](/docs/studio.html).
 
+<h2 id="kafka">Kafka clients</h2>
+
+In local development on Docker and in self-hosting, a schema that declares a topic opens a Kafka port, so a Kafka client can connect to it. Nothing is opened for a schema with no topic.
+
+- It needs the `supatype/postgres` image at 20.5.0 or later. On an older image the CLI prints that no Kafka listener is available and opens nothing.
+- The port is published on 127.0.0.1 only, so it is reachable from your machine and nowhere else. `SUPATYPE_PUBLISH_ADDRESS` does not widen it.
+- The port is 9092 by default. Set `SUPATYPE_KAFKA_PORT` in your shell or `.env` to use another, for a second project or a Kafka already on 9092.
+- It speaks TLS only. The CLI makes a certificate authority for the project in `.supatype/kafka/`, next to your other local secrets, and signs the listener's certificate with it. Point your client at `.supatype/kafka/ca.crt`. The server certificate covers `localhost` and `127.0.0.1`, so connect to `localhost`.
+- You log in with SASL mechanism `PLAIN`. The username is a Postgres role and the password is that role's password. On a fresh project, `POSTGRES_USER` and `POSTGRES_PASSWORD` from `.env` work. The Kafka topic name is `topics.<topic>_q`.
+- `supatype dev` and `supatype self-host up` print the bootstrap address, the CA path and the login hint once the stack is up.
+
+For example, with `kcat`, listing the topic's metadata:
+
+`kcat -L -b localhost:9092 \ -X security.protocol=SASL_SSL \ -X sasl.mechanism=PLAIN \ -X sasl.username="$POSTGRES_USER" \ -X sasl.password="$POSTGRES_PASSWORD" \ -X ssl.ca.location=.supatype/kafka/ca.crt` Native `supatype dev` has no Kafka port. It runs topics on Linux and macOS, so `client.topics` and SQL work, but pg_topics there does not listen for Kafka clients. Use Docker for a Kafka client. A project that uses an external database gets no Kafka port either.
+
+On Supatype Cloud, Kafka clients are coming.
+
+<h2 id="where">Where topics run</h2>
+
+- Docker development and self-hosting: topics, `client.topics` and the Kafka port.
+- Native `supatype dev` on Linux and macOS: topics and `client.topics`, with no Kafka port.
+- Native `supatype dev` on Windows: not available, because pg_topics cannot be built for Windows. The CLI refuses a schema with a topic before it pushes and says: "This schema declares N topics, and this platform's native Postgres has no pg_topics: it cannot be built for Windows. Run dev on Docker instead: set database: { provider: "docker" } in supatype.config.ts."
+
 <h2 id="not-supported">What topics do not do</h2>
 
 Read this before you choose a topic for a job.
 
-- No Kafka port. The extension can speak the Kafka protocol, but the listener is off in local development and in self-hosting, and there is no connect panel. Use `client.topics` or SQL.
+- No Kafka port on Supatype Cloud yet, and none in native `supatype dev`. Kafka clients on Cloud are coming. Use `client.topics` or SQL there.
 - No state tables. A typed table holding the latest event per key is not offered.
 - No Kafka transactions and no exactly once. Delivery is at least once.
 - No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.
