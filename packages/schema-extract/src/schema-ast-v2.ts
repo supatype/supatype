@@ -287,6 +287,8 @@ export interface ParsedField {
 export type FieldAstV2 = {
   kind: string
   annotations?: FieldAnnotations
+  /** The union a `blocks` field, a nested one, or a rich text field with blocks allows. */
+  blocks?: BlockDefinitionAst[]
 } & Record<string, unknown>
 
 /** Which of a block's own fields its card in Studio shows: a text field or two, and an image field. */
@@ -579,6 +581,9 @@ export function emitBlockNestedField(field: FieldAstV2): FieldAstV2 {
   if (field.plugin !== undefined) wire.plugin = field.plugin
   if (field.fieldType !== undefined) wire.fieldType = field.fieldType
   if (field.tsType !== undefined) wire.tsType = field.tsType
+  // A nested `Blocks<>` and a rich text with blocks keep their union. The inner blocks arrive in
+  // wire form already (emitField wrote them), so they pass through as they are.
+  if (field.blocks !== undefined) wire.blocks = field.blocks
 
   return wire
 }

@@ -25,6 +25,15 @@ export interface SerializedSupatypeBlockNode<T extends BlockEntry = BlockEntry> 
   block: T
 }
 
+/**
+ * A rich text document whose field allows the blocks `T`: what `RichText<Hero | Quote>` stores. The
+ * root's children are the usual Lexical nodes and, anywhere among them, `supatype-block` nodes
+ * wrapping an entry of the field's union.
+ */
+export interface SerializedBlockEditorState<T extends BlockEntry = BlockEntry> {
+  root: SerializedLexicalNode & { children: Array<SerializedLexicalNode | SerializedSupatypeBlockNode<T>> }
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 

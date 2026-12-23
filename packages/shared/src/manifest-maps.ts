@@ -106,7 +106,15 @@ export interface ManifestMcpField {
   enum: string[] | null
   /** The developer's description of the field, else null. */
   description: string | null
+  /** `richText` or `blocks`, the two kinds whose value is a document or a list of entries; absent for any other. */
+  kind?: ManifestMcpFieldKind
+  /** The names of the blocks the field allows, in schema order. Absent unless the field is `blocks` or a `richText` that names blocks. */
+  blocks?: string[]
 }
+
+/** The field kinds the app MCP describes beyond their Postgres type. */
+export const MCP_FIELD_KINDS = ["richText", "blocks"] as const
+export type ManifestMcpFieldKind = (typeof MCP_FIELD_KINDS)[number]
 
 /** What a parent's tools may do to the children of one relation, in the order they are listed. */
 export const CHILD_OPERATIONS = ["create", "update", "delete"] as const
@@ -447,6 +455,8 @@ export const isMcpField = isShape({
   required: isBoolean,
   enum: nullable(isArrayOf(isString)),
   description: nullable(isString),
+  kind: optional(isOneOf(MCP_FIELD_KINDS)),
+  blocks: optional(isArrayOf(isString)),
 })
 
 const isMcpModel = isShape({

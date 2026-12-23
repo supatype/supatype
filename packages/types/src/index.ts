@@ -1,3 +1,4 @@
+import type { BlockEntry, SerializedBlockEditorState } from "./block-node.js"
 import type { SerializedEditorState } from "./lexical.js"
 import type { ErasureDecl, SourceDecl } from "./integrations.js"
 
@@ -152,11 +153,25 @@ export type Button = Primitive<"Button", ButtonValue>
  * - `RichText<"Your sentence">`: plain-text default (sugar)
  * - `Default<RichText, "Your sentence">`: same, composes with modifiers
  * - Lexical document: pass a JSON string literal or use `Default<RichText, '{"root":…}'>`
+ *
+ * Blocks: a `Block<>` union as the argument names the blocks the editor offers, and the document
+ * may carry them as `supatype-block` nodes (`RichText<Hero | Quote>`). A string literal and a block
+ * union tell themselves apart by type; a field that wants both writes `Default<RichText<Hero>, "text">`.
  */
-export type RichText<D extends string = never> = Primitive<
-  [D] extends [never] ? "RichText" : `RichText:${D}`,
-  SerializedEditorState | string
+export type RichText<T extends string | Block = never> = Primitive<
+  [T] extends [never] ? "RichText" : [T] extends [string] ? `RichText:${T}` : "RichText",
+  [T] extends [never] ? SerializedEditorState | string : RichTextValue<T>
 >
+
+/** What a rich text field with default `T`, or with the blocks `T`, stores. */
+type RichTextValue<T> = [T] extends [string]
+  ? SerializedEditorState | string
+  : [T] extends [BlockEntry]
+    ? SerializedBlockEditorState<T> | string
+    : SerializedEditorState | string
+
+/** Any rich text field, whatever it names: no argument, a default, or a block union. */
+type AnyRichText = Tagged<SerializedEditorState | string, "primitive:RichText" | `primitive:RichText:${string}`>
 
 /** Visibility / S3 coupling for a storage bucket (`storage.buckets` + optional `PutBucketPolicy`). */
 export type BucketAccessMode = "public" | "private" | "custom"
@@ -1436,8 +1451,8 @@ type ApplyAutoLocalizedField<V> =
         : { readonly __modifier: TName; readonly __inner: ApplyAutoLocalizedField<TInner> }
     : V extends string
           ? Localized<string>
-          : V extends RichText
-            ? Localized<RichText>
+          : V extends AnyRichText
+            ? Localized<V>
             : V extends Markdown
               ? Localized<Markdown>
               : V extends Button

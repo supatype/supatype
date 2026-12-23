@@ -93,5 +93,6 @@ export {
   SUPATYPE_BLOCK_NODE_TYPE,
   isSupatypeBlockNode,
   type BlockEntry,
+  type SerializedBlockEditorState,
   type SerializedSupatypeBlockNode,
 } from "./block-node.js"
