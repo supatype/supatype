@@ -84,8 +84,10 @@ export interface RichTextEditorProps {
    * card opens nothing. The editor imports no admin: the host supplies the fields.
    */
   renderBlockFields?: RenderBlockFields | undefined
-  /** The language a block card shows a localised preview value in, falling back to the first one with text. */
+  /** The language a block card shows a localised preview value in. */
   locale?: string | undefined
+  /** The project's default language: a card falls back to it when its value has no text in `locale`. */
+  defaultLocale?: string | undefined
 }
 
 /** What the editor can insert beyond text: images from storage or approved sites, and embeds. */
@@ -231,6 +233,7 @@ export function RichTextEditor({
   blockTypes,
   renderBlockFields,
   locale,
+  defaultLocale,
 }: RichTextEditorProps): React.ReactElement {
   const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
   const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
@@ -243,7 +246,7 @@ export function RichTextEditor({
     embeds: embedProviders.length > 0,
     ...(blockTypes !== undefined && { blockTypes }),
   })
-  const blockSettings = useMemo(() => ({ blockTypes, renderBlockFields, locale }), [blockTypes, renderBlockFields, locale])
+  const blockSettings = useMemo(() => ({ blockTypes, renderBlockFields, locale, defaultLocale }), [blockTypes, renderBlockFields, locale, defaultLocale])
   const canEdit = editable && !unreadable
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const { Frame, Notice } = merged

@@ -112,10 +112,6 @@ describe("a path naming a field the block type does not have", () => {
     }
   })
 
-  it("is refused when the top step names another field than the message", () => {
-    expect(effectOf(blockSelectMessage("body", blockPathOf("elsewhere", 0)), ctx())).toBeNull()
-  })
-
   it("refuses a move from one blocks field into the other", () => {
     expect(effectOf(blockMoveMessage("body", left(0), right(1)), ctx())).toBeNull()
     expect(effectOf(blockMoveMessage("body", right(1), left(0)), ctx())).toBeNull()

@@ -1,4 +1,4 @@
-import React, { useContext, useState } from "react"
+import React, { useContext, useMemo, useState } from "react"
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
 import { LocaleContext } from "../hooks/useLocale.js"
 import {
@@ -10,16 +10,29 @@ import {
   summaryKind,
   type BlockChange,
   type BlockLine,
-  type ReadLocale,
 } from "../lib/value-summary.js"
+import type { LocalePair } from "../lib/localized-field.js"
 import { blockEntriesOf } from "../lib/block-ops.js"
 import { blockTypesOf } from "../widgets/BlocksWidget.js"
 import { Badge, TextLink } from "./ui.js"
 
 /** The language a summary is read in: the one being edited, or English where no locale provider wraps the view. */
-function useReadLocale(): ReadLocale {
+function useReadLocale(): LocalePair {
   const locale = useContext(LocaleContext)
-  return { current: locale?.currentLocale ?? "en", default: locale?.defaultLocale ?? "en" }
+  const current = locale?.currentLocale ?? "en"
+  const fallback = locale?.defaultLocale ?? "en"
+  return useMemo(() => ({ current, default: fallback }), [current, fallback])
+}
+
+/** `summary` with a link beneath it that swaps it for `raw` and back. */
+function SummaryToggle({ summary, raw }: { summary: React.ReactNode; raw: React.ReactNode }): React.ReactElement {
+  const [showRaw, setShowRaw] = useState(false)
+  return (
+    <div>
+      {showRaw ? raw : summary}
+      <TextLink className="mt-1 text-[0.7rem]" onClick={() => { setShowRaw((on) => !on) }}>{showRaw ? "Summary" : "JSON"}</TextLink>
+    </div>
+  )
 }
 
 /** A block as a chip: its type's label, and its title when its preview hint finds one. */
@@ -55,7 +68,7 @@ function RichTextSummary({ text, blocks }: { text: string; blocks: BlockLine[] }
 }
 
 /** The summary of a rich text or blocks value, or null when `value` is neither. */
-function summaryOf(value: unknown, field: FieldConfig | undefined, locale: ReadLocale): React.ReactElement | null {
+function summaryOf(value: unknown, field: FieldConfig | undefined, locale: LocalePair): React.ReactElement | null {
   const readable = readableValue(value, field, locale)
   const types = blockTypesOf(field?.options)
   const kind = summaryKind(readable, field)
@@ -70,15 +83,8 @@ function summaryOf(value: unknown, field: FieldConfig | undefined, locale: ReadL
  */
 export function ValueSummary({ value, field, raw }: { value: unknown; field?: FieldConfig; raw: React.ReactNode }): React.ReactElement {
   const locale = useReadLocale()
-  const [showRaw, setShowRaw] = useState(false)
-  const summary = summaryOf(value, field, locale)
-  if (summary === null) return <>{raw}</>
-  return (
-    <div>
-      {showRaw ? raw : summary}
-      <TextLink className="mt-1 text-[0.7rem]" onClick={() => { setShowRaw((on) => !on) }}>{showRaw ? "Summary" : "JSON"}</TextLink>
-    </div>
-  )
+  const summary = useMemo(() => summaryOf(value, field, locale), [value, field, locale])
+  return summary === null ? <>{raw}</> : <SummaryToggle summary={summary} raw={raw} />
 }
 
 const STATUS_BADGE: Record<BlockChange["status"], { label: string; variant: "green" | "red" | "yellow" | "blue" | "outline" }> = {
@@ -115,8 +121,8 @@ function BlockChanges({ changes }: { changes: BlockChange[] }): React.ReactEleme
 
 /**
  * Two versions of a rich text or blocks field compared: the words that changed and the blocks
- * added, removed, moved or edited, with the raw JSON of each side one click away. Null when the
- * field is neither a document nor a list, `raw` is shown alone.
+ * added, removed, moved or edited, with the raw JSON of each side one click away. When the values
+ * are not documents or lists to compare, `raw` is shown alone.
  */
 export function ValueDiff({ before, after, field, raw }: {
   before: unknown
@@ -125,23 +131,21 @@ export function ValueDiff({ before, after, field, raw }: {
   raw: React.ReactNode
 }): React.ReactElement {
   const locale = useReadLocale()
-  const [showRaw, setShowRaw] = useState(false)
-  const types: BlockTypeConfig[] = blockTypesOf(field.options)
-  const [from, to] = [readableValue(before, field, locale), readableValue(after, field, locale)]
-  if (JSON.stringify(from) === JSON.stringify(to)) return <span className="text-xs text-muted-foreground">No change</span>
-  const body = field.widget === "blocks"
-    ? <BlockChanges changes={diffBlocks(blockEntriesOf(from), blockEntriesOf(to), types, locale)} />
-    : richTextChanges(from, to, { types, locale })
-  if (body === null) return <>{raw}</>
-  return (
-    <div>
-      {showRaw ? raw : body}
-      <TextLink className="mt-1 text-[0.7rem]" onClick={() => { setShowRaw((on) => !on) }}>{showRaw ? "Summary" : "JSON"}</TextLink>
-    </div>
-  )
+  const diff = useMemo(() => diffOf({ before, after }, field, locale), [before, after, field, locale])
+  if (diff === "same") return <span className="text-xs text-muted-foreground">No change</span>
+  return diff === null ? <>{raw}</> : <SummaryToggle summary={diff} raw={raw} />
 }
 
-function richTextChanges(before: unknown, after: unknown, read: { types: BlockTypeConfig[]; locale: ReadLocale }): React.ReactElement | null {
+/** The comparison of two values of `field`: "same" when they read alike, null when there is nothing to compare. */
+function diffOf(sides: { before: unknown; after: unknown }, field: FieldConfig, locale: LocalePair): React.ReactElement | "same" | null {
+  const types: BlockTypeConfig[] = blockTypesOf(field.options)
+  const [from, to] = [readableValue(sides.before, field, locale), readableValue(sides.after, field, locale)]
+  if (JSON.stringify(from) === JSON.stringify(to)) return "same"
+  if (field.widget === "blocks") return <BlockChanges changes={diffBlocks(blockEntriesOf(from), blockEntriesOf(to), types, locale)} />
+  return richTextChanges(from, to, { types, locale })
+}
+
+function richTextChanges(before: unknown, after: unknown, read: { types: BlockTypeConfig[]; locale: LocalePair }): React.ReactElement | null {
   const change = diffRichText(before, after, read.types, read.locale)
   if (change === null) return null
   return (

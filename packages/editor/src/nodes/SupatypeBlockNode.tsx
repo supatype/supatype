@@ -11,26 +11,28 @@ import {
 } from "lexical"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable"
-import { isSupatypeBlockNode, SUPATYPE_BLOCK_NODE_TYPE, type BlockEntry, type SerializedSupatypeBlockNode } from "@supatype/types/lexical"
-import { blockCardText } from "../block-preview.js"
+import { isSupatypeBlockNode, SUPATYPE_BLOCK_NODE_TYPE, toBlockEntry, type BlockEntry, type SerializedSupatypeBlockNode } from "@supatype/types/lexical"
+import { blockCardText, type BlockCardText } from "../block-preview.js"
 import { useBlockConfig } from "../block-config.js"
 import { useEditorParts } from "../parts.js"
 import { joinClasses, themeClass, useClickToSelect } from "./block-view.js"
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
+/** What a card says for a node that is not a readable block. */
+const UNREADABLE_CARD: BlockCardText = {
+  label: "Unreadable",
+  glyph: "!",
+  icon: undefined,
+  title: "",
+  subtitle: "This block could not be read and is kept exactly as it was saved.",
+}
 
 /**
- * The entry a saved node holds. A well formed one is kept as it is, unknown data keys included. Saved
- * JSON is untrusted, so a malformed one is read as an entry with what it has rather than dropped.
+ * The entry a saved node holds, for showing it. A well formed one is kept as it is, unknown data keys
+ * included. Saved JSON is untrusted: a malformed one is read with what it has, only to be drawn.
  */
 function readBlock(json: SerializedSupatypeBlockNode): BlockEntry {
   if (isSupatypeBlockNode(json)) return json.block
-  const raw: unknown = Reflect.get(json, "block")
-  const fields = isRecord(raw) ? raw : {}
-  const type = fields["type"]
-  const data = fields["data"]
-  return { type: typeof type === "string" ? type : "", data: isRecord(data) ? data : {} }
+  return toBlockEntry(Reflect.get(json, "block")) ?? { type: "", data: {} }
 }
 
 /** The classes a card is drawn with. */
@@ -73,9 +75,11 @@ function useOpenOnEnter(nodeKey: NodeKey, selected: boolean, canOpen: boolean): 
  * its preview names. With a fields form and while editing, pressing it (or Enter on it) opens the
  * form in a popover anchored to the card. A kind the editor was not told about is still a labelled card.
  */
-function BlockCard({ nodeKey, block, classes: { className, selectedClassName, titleClassName } }: {
+function BlockCard({ nodeKey, block, unreadable, classes: { className, selectedClassName, titleClassName } }: {
   nodeKey: NodeKey
   block: BlockEntry
+  /** True when the node saved something that is not a readable block: it is drawn as such and kept untouched. */
+  unreadable: boolean
   classes: BlockCardClasses
 }): React.ReactElement {
   const selected = useClickToSelect(nodeKey)
@@ -83,8 +87,8 @@ function BlockCard({ nodeKey, block, classes: { className, selectedClassName, ti
   const { blockTypes, renderBlockFields, locale, openKey, setOpenKey } = useBlockConfig()
   const { BlockIcon } = useEditorParts()
   const [card, setCard] = useState<HTMLDivElement | null>(null)
-  const text = blockCardText(block, blockTypes, locale)
-  const canOpen = editable && renderBlockFields !== undefined
+  const text = unreadable ? UNREADABLE_CARD : blockCardText(block, blockTypes, locale)
+  const canOpen = editable && renderBlockFields !== undefined && !unreadable
   useOpenOnEnter(nodeKey, selected, canOpen)
   const classes = joinClasses(className, selected ? selectedClassName : undefined)
   return (
@@ -109,22 +113,26 @@ function BlockCard({ nodeKey, block, classes: { className, selectedClassName, ti
  */
 export class SupatypeBlockNode extends DecoratorNode<React.ReactElement> {
   __block: BlockEntry
+  /** The saved node as it was found, when it is not a readable block; saved back unchanged. */
+  __unreadable: SerializedSupatypeBlockNode | null
 
   static getType(): string {
     return SUPATYPE_BLOCK_NODE_TYPE
   }
 
   static clone(node: SupatypeBlockNode): SupatypeBlockNode {
-    return new SupatypeBlockNode(node.__block, node.__key)
+    return new SupatypeBlockNode(node.__block, node.__unreadable, node.__key)
   }
 
+  /** A node that is not a readable block keeps its saved JSON, so saving the document does not rewrite it. */
   static importJSON(json: SerializedSupatypeBlockNode): SupatypeBlockNode {
-    return $createSupatypeBlockNode(readBlock(json))
+    return $createSupatypeBlockNode(readBlock(json), isSupatypeBlockNode(json) ? null : json)
   }
 
-  constructor(block: BlockEntry, key?: NodeKey) {
+  constructor(block: BlockEntry, unreadable: SerializedSupatypeBlockNode | null = null, key?: NodeKey) {
     super(key)
     this.__block = block
+    this.__unreadable = unreadable
   }
 
   /** The entry the node holds. */
@@ -134,11 +142,13 @@ export class SupatypeBlockNode extends DecoratorNode<React.ReactElement> {
 
   /** Replaces the whole entry. The entry given is kept as it is, so keys the editor does not know survive. */
   setBlock(block: BlockEntry): void {
-    this.getWritable().__block = block
+    const writable = this.getWritable()
+    writable.__block = block
+    writable.__unreadable = null
   }
 
   exportJSON(): SerializedSupatypeBlockNode {
-    return { type: SUPATYPE_BLOCK_NODE_TYPE, version: 1, block: this.getBlock() }
+    return this.getLatest().__unreadable ?? { type: SUPATYPE_BLOCK_NODE_TYPE, version: 1, block: this.getBlock() }
   }
 
   createDOM(): HTMLElement {
@@ -158,6 +168,7 @@ export class SupatypeBlockNode extends DecoratorNode<React.ReactElement> {
       <BlockCard
         nodeKey={this.getKey()}
         block={this.getBlock()}
+        unreadable={this.getLatest().__unreadable !== null}
         classes={{
           className: themeClass(config, "block"),
           selectedClassName: themeClass(config, "blockSelected"),
@@ -168,9 +179,9 @@ export class SupatypeBlockNode extends DecoratorNode<React.ReactElement> {
   }
 }
 
-/** A new block node holding `block`. */
-export function $createSupatypeBlockNode(block: BlockEntry): SupatypeBlockNode {
-  return $applyNodeReplacement(new SupatypeBlockNode(block))
+/** A new block node holding `block`; `unreadable` is the saved JSON of a node that was no block, kept as it was. */
+export function $createSupatypeBlockNode(block: BlockEntry, unreadable: SerializedSupatypeBlockNode | null = null): SupatypeBlockNode {
+  return $applyNodeReplacement(new SupatypeBlockNode(block, unreadable))
 }
 
 export function $isSupatypeBlockNode(node: LexicalNode | null | undefined): node is SupatypeBlockNode {

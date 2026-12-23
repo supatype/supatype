@@ -123,17 +123,13 @@ describe("add", () => {
     expect(low.select).toEqual(np(1, 1, 1))
   })
 
-  it("offers no block type that holds blocks at depth 3", () => {
+  it("offers every type of the list the add lands in, at any depth", () => {
     const at2 = addableTypes(ctx(), { field: "body", at: np(1, 1, 0) }).map((t) => t.name)
-    expect(at2).toEqual(["note"])
+    expect(at2).toEqual(["note", "deep"])
     const at1 = addableTypes(ctx(), { field: "body", at: np(0) }).map((t) => t.name)
     expect(at1).toEqual(["hero", "columns"])
     const at2b = addableTypes(ctx(), { field: "body", at: np(1, 0) }).map((t) => t.name)
     expect(at2b).toEqual(["card", "tabs"])
-  })
-
-  it("refuses to insert a type holding blocks at depth 3", () => {
-    expect(insertEffect(ctx(), { field: "body", at: np(1, 1, 0) }, "deep")).toBeNull()
   })
 })
 

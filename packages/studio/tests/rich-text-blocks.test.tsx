@@ -16,6 +16,7 @@ interface SeenProps {
   blockTypes?: readonly EditorBlockType[]
   renderBlockFields?: RenderBlockFields
   locale?: string
+  defaultLocale?: string
   parts?: Partial<EditorParts>
 }
 
@@ -43,11 +44,15 @@ const BLOCK_TYPES = [
   },
 ]
 
+/** The same block as the engine describes it inside a `Localized<RichText>`: every field `localized: false` (D4). */
+const PLAIN_BLOCK_TYPES = BLOCK_TYPES.map((bt) => ({ ...bt, fields: bt.fields.map((f) => ({ ...f, localized: false })) }))
+
 const HERO: BlockEntry = { type: "hero", data: { heading: { en: "Hi", de: "Hallo" }, kicker: "News" } }
 
 async function mountField(over: { localized: boolean; locale?: string }): Promise<{ onChange: ReturnType<typeof vi.fn> }> {
   const onChange = vi.fn()
-  const config = testField({ name: "body", widget: "richtext", localized: over.localized, options: { blockTypes: BLOCK_TYPES } })
+  const blockTypes = over.localized ? PLAIN_BLOCK_TYPES : BLOCK_TYPES
+  const config = testField({ name: "body", widget: "richtext", localized: over.localized, options: { blockTypes } })
   await mount(
     <RichTextWidget config={config} value={null} onChange={onChange} readOnly={false} currentLocale={over.locale ?? "de"} defaultLocale="en" />,
   )
@@ -67,6 +72,7 @@ describe("RichTextWidget blocks", () => {
   it("passes the field's block types and the current locale to the editor", async () => {
     await mountField({ localized: false })
     expect(seen.props?.locale).toBe("de")
+    expect(seen.props?.defaultLocale).toBe("en")
     expect(seen.props?.blockTypes).toEqual([{ name: "hero", label: "Hero", icon: "megaphone", preview: { title: "heading" } }])
   })
 
@@ -99,7 +105,7 @@ describe("RichTextWidget blocks", () => {
     expect(input?.placeholder).toBe("Hi")
   })
 
-  it("writes plain values in a Localized rich text field", async () => {
+  it("writes plain values in a Localized rich text field, whose block fields the engine marks not localised", async () => {
     await mountField({ localized: true, locale: "de" })
     const { container, written } = await openBlock({ type: "hero", data: { heading: "Hallo" } })
     await typeIntoField(container, "heading", "Hallo Welt")
@@ -160,11 +166,9 @@ describe("RichTextWidget blocks count as a level", () => {
     )
   }
 
-  it("offers a block that holds blocks below the last level, and not at it", async () => {
+  it("offers every block type of the field", async () => {
     await mountAt(1)
     expect(seen.props?.blockTypes?.map((bt) => bt.name)).toEqual(["hero", "columns"])
-    await mountAt(2)
-    expect(seen.props?.blockTypes?.map((bt) => bt.name)).toEqual(["hero"])
   })
 
   it("draws a block's fields one level below the editor", async () => {

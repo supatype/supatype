@@ -1,13 +1,5 @@
 import type { FieldConfig } from "../config.js"
-import { isJsonObject } from "./json.js"
-import { getLocalizedEditValue, setLocalizedFieldValue } from "./localized-field.js"
-import { isEmptyRichText } from "./rich-text-summary.js"
-
-/** The language being edited and the one the project writes first. */
-export interface LocalePair {
-  current: string
-  default: string
-}
+import { getLocalizedEditValue, isEmptyLocalizedValue, setLocalizedFieldValue, type LocalePair } from "./localized-field.js"
 
 /** What copying the default language does to one set of values. */
 export interface LocaleCopy {
@@ -17,15 +9,6 @@ export interface LocaleCopy {
   overwrites: string[]
   /** How many fields the copy changes. */
   changed: number
-}
-
-/** True when a field's value in one language says nothing: nothing, blank text, no items, an empty document. */
-export function isEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return true
-  if (typeof value === "string") return value.trim() === ""
-  if (Array.isArray(value)) return value.length === 0
-  if (isJsonObject(value)) return Object.keys(value).length === 0 || isEmptyRichText(value)
-  return false
 }
 
 /** True when the copy may offer itself: more than one language, and one that is not the default is being edited. */
@@ -55,10 +38,10 @@ export function copyDefaultLocale(fields: readonly FieldConfig[], data: Record<s
   for (const field of fields.filter(isCopyable)) {
     const source = getLocalizedEditValue(data[field.name], true, pair.default)
     const existing = getLocalizedEditValue(data[field.name], true, pair.current)
-    if (isEmptyValue(source) || JSON.stringify(source) === JSON.stringify(existing)) continue
+    if (isEmptyLocalizedValue(source) || JSON.stringify(source) === JSON.stringify(existing)) continue
     next[field.name] = setLocalizedFieldValue(data[field.name], true, pair.current, cloneValue(source))
     changed += 1
-    if (!isEmptyValue(existing)) overwrites.push(field.label)
+    if (!isEmptyLocalizedValue(existing)) overwrites.push(field.label)
   }
   return { data: next, overwrites, changed }
 }

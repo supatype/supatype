@@ -1,17 +1,28 @@
+import { isRecord } from "@supatype/types/lexical"
 import type { BlockEntry, EditorBlockType } from "./block-types.js"
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
+/** The languages a card reads a localised value in: the one being edited, then the project's default. */
+export interface PreviewLocale {
+  current?: string | undefined
+  default?: string | undefined
+}
+
+const textIn = (map: Record<string, unknown>, locale: string | undefined): string => {
+  const entry = locale === undefined ? undefined : map[locale]
+  return typeof entry === "string" ? entry.trim() : ""
+}
 
 /**
  * The text a block field shows on a card: the string itself, or for a localised value
- * (`{ en: "Hello" }`) the entry for `locale` when it has text, else the first entry with any.
+ * (`{ en: "Hello" }`) the entry for the current language when it has text, else the default
+ * language's, as Studio's own block cards read it. When the host names neither language, the first
+ * entry with any text.
  */
-export function previewText(value: unknown, locale?: string): string {
+export function previewText(value: unknown, locale: PreviewLocale = {}): string {
   if (typeof value === "string") return value.trim()
   if (!isRecord(value)) return ""
-  const wanted = locale === undefined ? undefined : value[locale]
-  if (typeof wanted === "string" && wanted.trim() !== "") return wanted.trim()
+  const own = textIn(value, locale.current) || textIn(value, locale.default)
+  if (own !== "" || locale.current !== undefined || locale.default !== undefined) return own
   const first = Object.values(value).find((entry): entry is string => typeof entry === "string" && entry.trim() !== "")
   return first === undefined ? "" : first.trim()
 }
@@ -27,31 +38,21 @@ export interface BlockCardText {
 }
 
 /** The glyph drawn when a block kind names no short icon. */
-export const DEFAULT_BLOCK_GLYPH = "▤"
+const DEFAULT_BLOCK_GLYPH = "▤"
 
 /** `icon` when it is a glyph or emoji of at most two characters, else the default. */
 export function glyphOfIcon(icon: string | undefined): string {
   return icon !== undefined && icon !== "" && [...icon].length <= 2 ? icon : DEFAULT_BLOCK_GLYPH
 }
 
-/** The glyph a block kind is drawn with by default. */
-export function blockGlyph(type: EditorBlockType | undefined): string {
-  return glyphOfIcon(type?.icon)
-}
-
-/** The kind's icon name when it names one, for a host's own icon part. */
-export function blockIconName(type: EditorBlockType | undefined): string | undefined {
-  return type?.icon !== undefined && type.icon !== "" ? type.icon : undefined
-}
-
 /** The card text for `block`. A kind the editor was not told about is labelled with its type name. */
-export function blockCardText(block: BlockEntry, types: readonly EditorBlockType[], locale?: string): BlockCardText {
+export function blockCardText(block: BlockEntry, types: readonly EditorBlockType[], locale: PreviewLocale = {}): BlockCardText {
   const type = types.find((candidate) => candidate.name === block.type)
   const field = (name: string | undefined): string => (name === undefined ? "" : previewText(block.data[name], locale))
   return {
     label: type?.label ?? block.type,
-    glyph: blockGlyph(type),
-    icon: blockIconName(type),
+    glyph: glyphOfIcon(type?.icon),
+    icon: type?.icon !== undefined && type.icon !== "" ? type.icon : undefined,
     title: field(type?.preview?.title),
     subtitle: field(type?.preview?.subtitle),
   }

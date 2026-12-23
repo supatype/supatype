@@ -576,6 +576,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
   // describes, which starts in key order.
   const tableModel = modelForTable(useContext(AdminConfigContext)?.models ?? [], selectedTable)
   const defaultSort = tableModel?.defaultSort
+  const fieldsByName = useMemo(() => new Map((tableModel?.fields ?? []).map((f) => [f.name, f])), [tableModel])
   // Joined, so the table list reloading after a write does not count as a new key and refetch.
   const keyNames = tableKeyColumns(currentTable?.columns ?? []).join(",")
   const tableKnown = currentTable !== undefined
@@ -1007,7 +1008,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
                               <CellValue
                                 value={row[col.name]}
                                 column={col}
-                                field={tableModel?.fields.find((f) => f.name === col.name)}
+                                field={fieldsByName.get(col.name)}
                                 onRelationClick={handleRelationClick}
                               />
                             </DraftMarked>

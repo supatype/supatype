@@ -3,16 +3,16 @@ import type { WidgetProps } from "./FieldWidget.js"
 import type { BlockTypeConfig, FieldConfig, PatternConfig } from "../config.js"
 import { getLocalizedEditValue, setLocalizedFieldValue } from "../lib/localized-field.js"
 import { isJsonObject } from "../lib/json.js"
-import { addedBlock, blockEntriesOf, duplicatedBlocks, insertedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
+import { addedBlock, blockEntriesOf, blockTypeNamed, duplicatedBlocks, insertedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
 import { seedPattern } from "../lib/block-patterns.js"
 import { usePatternsFor } from "../hooks/usePatterns.js"
-import { offeredBlockTypes } from "../lib/block-tree.js"
 import { BlockDepthContext } from "./block-depth.js"
 import { blockSummary, type BlockPreviewHint, type BlockSummary } from "../lib/block-preview.js"
 import { mapEngineFields } from "../lib/normalize-admin-config.js"
 import { BlockFieldList, blockWithField } from "./BlockFieldList.js"
 import { IconArrowDown, IconArrowUp, IconCopy, IconTrash } from "../components/icons.js"
 import { Badge, Button, Card, DisclosureButton, IconButton } from "../components/ui.js"
+import { cn } from "../lib/utils.js"
 import { CopyDefaultLocale } from "../components/CopyDefaultLocale.js"
 import { BlockIcon, BlockPicker } from "./BlockPicker.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
@@ -68,8 +68,6 @@ export interface BlockEditor {
   blockTypes: BlockTypeConfig[]
   /** How many levels deep this list is: 1 for a top-level blocks field. */
   depth: number
-  /** The types the add menu offers: all of them, bar those that would nest past the depth limit. */
-  addableTypes: BlockTypeConfig[]
   /** The patterns this field is offered, as the project declared them. */
   patterns: PatternConfig[]
   expandedIndex: number | null
@@ -87,11 +85,11 @@ export interface BlockEditor {
 
 /** `depth` is where this list sits when the caller knows (the canvas does); otherwise one below the widget it is drawn in. */
 export function useBlockEditor({ config, value, onChange, currentLocale = "en", defaultLocale = "en" }: WidgetProps, depthOverride?: number): BlockEditor {
-  const depth = depthOverride ?? useContext(BlockDepthContext) + 1
+  const inherited = useContext(BlockDepthContext) + 1
+  const depth = depthOverride ?? inherited
   const blocks = blockEntriesOf(getLocalizedEditValue(value, config.localized, currentLocale))
   const blockTypes = blockTypesOf(config.options)
-  const addableTypes = offeredBlockTypes(blockTypes, depth)
-  const patterns = usePatternsFor()(config.name, addableTypes)
+  const patterns = usePatternsFor()(config.name, blockTypes)
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null)
   const commit = (next: BlockEntry[]): void => { onChange(setLocalizedFieldValue(value, config.localized, currentLocale, next)) }
   /** Commits `next` when there is one, then opens the block at `open`. */
@@ -101,13 +99,12 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en", 
     setExpandedIndex(open)
   }
   const fieldOf = (index: number, name: string): FieldConfig | undefined =>
-    blockTypes.find((bt) => bt.name === blocks[index]?.type)?.fields.find((f) => f.name === name)
+    blockTypeNamed(blockTypes, blocks[index]?.type)?.fields.find((f) => f.name === name)
 
   return {
     blocks,
     blockTypes,
     depth,
-    addableTypes,
     patterns,
     expandedIndex,
     setExpandedIndex,
@@ -134,7 +131,7 @@ export function BlockFields({ index, editor, field }: {
   field: Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale">
 }): React.ReactElement | null {
   const block = editor.blocks[index]
-  const blockType = editor.blockTypes.find((bt) => bt.name === block?.type)
+  const blockType = blockTypeNamed(editor.blockTypes, block?.type)
   if (block === undefined || blockType === undefined) return null
   return (
     <BlockDepthContext.Provider value={editor.depth}>
@@ -153,7 +150,7 @@ function BlockCard({ index, editor, field }: {
   field: Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale">
 }): React.ReactElement {
   const block = editor.blocks[index]!
-  const blockType = editor.blockTypes.find((bt) => bt.name === block.type)
+  const blockType = blockTypeNamed(editor.blockTypes, block.type)
   const isExpanded = editor.expandedIndex === index
   const { currentLocale = "en", defaultLocale = "en" } = field
   const summary = blockType?.preview === undefined ? null : blockSummary(block, blockType, currentLocale, defaultLocale)
@@ -184,7 +181,7 @@ function AddBlock({ editor, count }: { editor: BlockEditor; count: string | null
       {count !== null && <BlockCount text={count} />}
       {showPicker && (
         <BlockPicker
-          blockTypes={editor.addableTypes}
+          blockTypes={editor.blockTypes}
           patterns={{ available: editor.patterns, onPick: (pattern) => { editor.addPattern(pattern); setShowPicker(false) } }}
           onPick={(name) => { editor.add(name); setShowPicker(false) }}
           onClose={() => { setShowPicker(false) }}
@@ -265,7 +262,7 @@ function BlockHeading({ block }: { block: BlockPlace }): React.ReactElement {
       {label}
     </span>
   )
-  const depth = block.depth > 1 ? <Badge data-block-depth variant="outline" className="ml-2 shrink-0 font-normal">Level {block.depth}</Badge> : null
+  const depth = <LevelBadge depth={block.depth} className="ml-2" />
   if (summary === null) return <>{type}{depth}</>
   const dim = summary.fallback ? "opacity-60" : ""
   return (
@@ -279,6 +276,12 @@ function BlockHeading({ block }: { block: BlockPlace }): React.ReactElement {
       {depth}
     </>
   )
+}
+
+/** "Level 2", beside a block that sits in a list nested inside another block's; nothing at the top level. */
+export function LevelBadge({ depth, className }: { depth: number; className?: string }): React.ReactElement | null {
+  if (depth <= 1) return null
+  return <Badge data-block-depth variant="outline" className={cn("shrink-0 font-normal", className)}>Level {depth}</Badge>
 }
 
 /** The block's image, small, from the same source the image field's own preview reads. */

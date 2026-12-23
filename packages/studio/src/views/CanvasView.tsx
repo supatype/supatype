@@ -1,16 +1,16 @@
 import React, { useRef } from "react"
-import type { BlockPath } from "@supatype/client/bindings"
+import { lastIndex, type BlockPath } from "@supatype/client/bindings"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { EditFormFieldList, type EditFormFieldListProps } from "../components/EditFormFieldList.js"
-import { Badge, Card, Notice, TextLink } from "../components/ui.js"
+import { Card, Notice, TextLink } from "../components/ui.js"
 import { useCanvasBridge, type CanvasBridge } from "../hooks/useCanvasBridge.js"
 import { usePatternsFor } from "../hooks/usePatterns.js"
 import { CopyDefaultLocale } from "../components/CopyDefaultLocale.js"
-import { listBinding } from "../lib/block-tree.js"
+import { blockTypeNamed } from "../lib/block-ops.js"
+import { listBinding, type ListBinding } from "../lib/block-tree.js"
 import { addableTypes, blocksFieldsOf } from "../lib/canvas-actions.js"
-import { changedFieldNames } from "../lib/copy-default-locale.js"
 import { BlockPicker } from "../widgets/BlockPicker.js"
-import { BlockFields, useBlockEditor } from "../widgets/BlocksWidget.js"
+import { BlockFields, LevelBadge, useBlockEditor } from "../widgets/BlocksWidget.js"
 
 const VISUAL_EDITING_DOCS = "https://supatype.com/docs/visual-editing.html"
 
@@ -103,12 +103,9 @@ function MissingBridge(): React.ReactElement {
 
 /** The record's localised fields, copied from the default language in one step; absent when there is nothing to copy. */
 function CopyRecord({ form }: { form: CanvasForm }): React.ReactElement {
-  const onCopy = (data: Record<string, unknown>): void => {
-    for (const name of changedFieldNames(form.values, data)) form.onChange(name, data[name])
-  }
   return (
     <div className="mb-3 flex justify-end">
-      <CopyDefaultLocale what="this record" target={{ fields: form.fields, data: form.values, onCopy }} />
+      <CopyDefaultLocale what="this record" target={{ fields: form.fields, data: form.values, onChange: form.onChange }} />
     </div>
   )
 }
@@ -122,16 +119,17 @@ function SelectedBlock({ field, path, form, onBack }: {
 }): React.ReactElement | null {
   const binding = listBinding(field, form.values[field.name], path, form.currentLocale)
   if (binding === null) return null
-  return <SelectedBlockFields binding={{ ...binding, field, path }} form={form} onBack={onBack} />
+  return <SelectedBlockFields field={field} path={path} binding={binding} form={form} onBack={onBack} />
 }
 
-function SelectedBlockFields({ binding, form, onBack }: {
-  binding: NonNullable<ReturnType<typeof listBinding>> & { field: FieldConfig; path: BlockPath }
+function SelectedBlockFields({ field, path, binding, form, onBack }: {
+  field: FieldConfig
+  path: BlockPath
+  binding: ListBinding
   form: CanvasForm
   onBack: () => void
 }): React.ReactElement {
-  const { field, path } = binding
-  const index = path[path.length - 1]?.index ?? 0
+  const index = lastIndex(path)
   const editor = useBlockEditor({
     config: binding.config,
     value: binding.value,
@@ -141,12 +139,12 @@ function SelectedBlockFields({ binding, form, onBack }: {
     defaultLocale: form.defaultLocale,
   }, path.length)
   const block = editor.blocks[index]
-  const label = editor.blockTypes.find((bt) => bt.name === block?.type)?.label ?? block?.type ?? ""
+  const label = blockTypeNamed(editor.blockTypes, block?.type)?.label ?? block?.type ?? ""
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-foreground">{label}</h3>
-        {path.length > 1 && <Badge variant="outline" className="font-normal">Level {path.length}</Badge>}
+        <LevelBadge depth={path.length} />
         <TextLink onClick={onBack}>Record fields</TextLink>
       </div>
       <BlockFields

@@ -49,7 +49,8 @@ function BodyField(): React.ReactElement {
 | `imageHosts` | Other sites an image may be linked from, such as `images.unsplash.com`. Empty by default (see [Images](#images)). |
 | `blockTypes` | The kinds of block a document may hold: `{ name, label, icon?, preview? }` each. One slash entry per kind (see [Blocks](#blocks)). |
 | `renderBlockFields` | `(block, onChange) => ReactNode`: the form for a block's fields, shown in a popover on its card (see [Blocks](#blocks)). |
-| `locale` | The language a block card's localised preview text is shown in. Falls back to the first language with text. |
+| `locale` | The language a block card's localised preview text is shown in. |
+| `defaultLocale` | The project's default language, which a card falls back to when its value has no text in `locale`. With neither set, the first language with text is shown. |
 
 ### The slash menu
 
@@ -219,7 +220,7 @@ type RenderBlockFields = (block: BlockEntry, onChange: (next: BlockEntry) => voi
   is a glyph or emoji of at most two characters, and a default mark for anything longer.
 - `preview` names fields of the block, as the `Blocks` preview hint does. The card shows the `title`
   and `subtitle` fields' text. A localised value (`{ "en": "Hi", "de": "Hallo" }`) shows the entry for
-  `locale`, or the first non-empty one. `media` is read by hosts that draw their own cards; the editor's
+  `locale`, else the one for `defaultLocale`, or the first non-empty one when neither is set. `media` is read by hosts that draw their own cards; the editor's
   card shows text only.
 - `renderBlockFields` is how a host supplies the fields: the editor imports no admin. Pressing a card,
   or Enter on a selected one, opens the returned form in a popover anchored to the card, and
@@ -280,7 +281,7 @@ Studio and AutoForm draw it with theirs. Any part left out stays the plain defau
 | `Menu` | `role` (`listbox`, `menu`), `aria-label`, `children` |
 | `MenuItem` | `role` (`option`, `menuitem`), `selected`, `onClick`, `onMouseEnter`, `id`, `children` |
 | `BlockIcon` | `name`: a block kind's icon, on its card and its slash entry. The default draws a glyph of at most two characters, else a default mark. A host that maps icon names to its own icons renders those and falls back to the exported `DefaultBlockIcon` for a name it does not know |
-| `Popover` | `label`, `anchor` (the block's card), `onClose`, `children`: not modal; must render `role="dialog"`, and call `onClose` on Escape and on a press outside it and `anchor` (the exported `useDismissOnOutsidePress(ref, anchor, onClose)` does the second) |
+| `Popover` | `label`, `anchor` (the block's card), `onClose`, `children`: not modal; must render `role="dialog"`, and call `onClose` on Escape and on a press outside it and `anchor` (the exported `useOutsidePress(ref, close, anchor)` does the second, and `AnchoredPopover` does the whole of it: it places the panel, handles both dismissals and takes a `Shell` component that draws the box, so a host supplies only its look) |
 
 ### Your own theme
 

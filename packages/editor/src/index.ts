@@ -16,7 +16,9 @@ export { EMBED_PROVIDERS, type EmbedProvider, type SerializedEmbedNode } from "@
 export {
   DefaultBlockIcon,
   defaultEditorParts,
-  useDismissOnOutsidePress,
+  AnchoredPopover,
+  useOutsidePress,
+  type PopoverShellProps,
   type BlockIconProps,
   type ActionButtonProps,
   type DialogProps,

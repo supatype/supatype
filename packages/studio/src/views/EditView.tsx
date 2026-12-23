@@ -36,7 +36,6 @@ import { linkValuesOf } from "../lib/junction-links.js"
 import { useJunctionLinks } from "../hooks/useJunctionLinks.js"
 import { sameValue } from "../lib/changedFields.js"
 import { CopyDefaultLocale } from "../components/CopyDefaultLocale.js"
-import { changedFieldNames } from "../lib/copy-default-locale.js"
 import { useRefusal } from "../hooks/useRefusal.js"
 import { emptyRequiredFields } from "../lib/incomplete-draft.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
@@ -175,11 +174,6 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     setDirty(true)
     setValues((prev) => ({ ...prev, [fieldName]: value }))
   }, [])
-
-  /** The copy from the default language, written as the form's own changes so it saves as a draft like any edit. */
-  const copyDefault = (data: Record<string, unknown>): void => {
-    for (const name of changedFieldNames(values, data)) handleChange(name, data[name])
-  }
 
   /**
    * After a write reached the record: a new one opens as itself, an existing one re-reads what
@@ -342,7 +336,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         {...((canvasAvailable || copyOffered) && {
           actions: (
             <>
-              {copyOffered && <CopyDefaultLocale what="this record" target={{ fields: accessibleMainFields, data: values, onCopy: copyDefault }} size="md" />}
+              {copyOffered && <CopyDefaultLocale what="this record" target={{ fields: accessibleMainFields, data: values, onChange: handleChange }} size="md" />}
               {canvasAvailable && <ViewSwitch mode={viewMode} onChange={setViewMode} />}
             </>
           ),

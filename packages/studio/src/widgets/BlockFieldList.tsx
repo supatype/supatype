@@ -24,11 +24,6 @@ export function blockWithField<T extends BlockShape>(
   return { ...block, data: { ...block.data, [name]: stored } }
 }
 
-/** `blockType` with every field stored as a plain value: a block in a document that is already one language. */
-export function plainBlockType(blockType: BlockTypeConfig): BlockTypeConfig {
-  return { ...blockType, fields: blockType.fields.map((f) => ({ ...f, localized: false })) }
-}
-
 /**
  * The fields of one block's type, each in the editing locale: a localised sub-field shows the
  * current locale's value with the default's as its placeholder. `onField` gets the field's name and

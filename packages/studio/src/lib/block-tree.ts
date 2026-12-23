@@ -1,11 +1,8 @@
 import { MAX_BLOCK_PATH_DEPTH, type BlockPath } from "@supatype/client/bindings"
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
 import { blockTypesOf } from "../widgets/BlocksWidget.js"
-import { blockEntriesOf, type BlockEntry } from "./block-ops.js"
+import { blockEntriesOf, blockTypeNamed, type BlockEntry } from "./block-ops.js"
 import { getLocalizedEditValue, setLocalizedFieldValue } from "./localized-field.js"
-
-/** The deepest block path the bridge carries: a block in a list nested three levels down. */
-export const MAX_BLOCK_DEPTH = MAX_BLOCK_PATH_DEPTH
 
 /** One list of blocks, with the block types it may hold. */
 export interface BlockLevel {
@@ -18,19 +15,9 @@ export function nestedBlocksField(type: BlockTypeConfig | undefined, name: strin
   return type?.fields.find((f) => f.widget === "blocks" && f.hidden !== true && f.name === name)
 }
 
-/** True when `type` holds a blocks field, so adding it opens one more level. */
-export function holdsBlocks(type: BlockTypeConfig): boolean {
-  return type.fields.some((f) => f.widget === "blocks" && f.hidden !== true)
-}
-
-/** The block types a list at `depth` (1 is the top) may offer: none that would open a level past the limit. */
-export function offeredBlockTypes(blockTypes: BlockTypeConfig[], depth: number): BlockTypeConfig[] {
-  return depth >= MAX_BLOCK_DEPTH ? blockTypes.filter((bt) => !holdsBlocks(bt)) : blockTypes
-}
-
 /** The list the children of `block` live in, in its blocks field `name`, or null when its type has no such field. */
 function childLevel(block: BlockEntry, level: BlockLevel, step: { name: string; locale: string }): { field: FieldConfig; level: BlockLevel } | null {
-  const field = nestedBlocksField(level.blockTypes.find((bt) => bt.name === block.type), step.name)
+  const field = nestedBlocksField(blockTypeNamed(level.blockTypes, block.type), step.name)
   if (field === undefined) return null
   const blocks = blockEntriesOf(getLocalizedEditValue(block.data[field.name], field.localized, step.locale))
   return { field, level: { blocks, blockTypes: blockTypesOf(field.options) } }
@@ -42,7 +29,7 @@ function childLevel(block: BlockEntry, level: BlockLevel, step: { name: string; 
  * names the blocks field of the block the step before it picked.
  */
 export function levelAt(root: BlockLevel, path: BlockPath, locale: string): BlockLevel | null {
-  if (path.length > MAX_BLOCK_DEPTH) return null
+  if (path.length > MAX_BLOCK_PATH_DEPTH) return null
   let level = root
   for (const [depth, outer] of path.slice(0, -1).entries()) {
     const block = level.blocks[outer.index]
@@ -60,7 +47,7 @@ export function editLevel(
   where: { path: BlockPath; locale: string },
   edit: (blocks: BlockEntry[], blockTypes: BlockTypeConfig[]) => BlockEntry[] | null,
 ): BlockEntry[] | null {
-  if (where.path.length > MAX_BLOCK_DEPTH) return null
+  if (where.path.length > MAX_BLOCK_PATH_DEPTH) return null
   const [head, inner] = where.path
   if (inner === undefined) return edit(root.blocks, root.blockTypes)
   const block = root.blocks[head?.index ?? -1]
@@ -92,7 +79,7 @@ export function listBinding(field: FieldConfig, value: unknown, path: BlockPath,
   if (inner === undefined) return { config: field, value, set: (next) => next }
   const blocks = blockEntriesOf(getLocalizedEditValue(value, field.localized, locale))
   const block = blocks[head?.index ?? -1]
-  const sub = nestedBlocksField(blockTypesOf(field.options).find((bt) => bt.name === block?.type), inner.field)
+  const sub = nestedBlocksField(blockTypeNamed(blockTypesOf(field.options), block?.type), inner.field)
   if (block === undefined || sub === undefined) return null
   const bound = listBinding(sub, block.data[sub.name], path.slice(1), locale)
   if (bound === null) return null

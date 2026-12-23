@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { editMessage, selectMessage, type BlockPath, type BridgeLocale, type BridgeMessage } from "@supatype/client/bindings"
+import { editMessage, pathKey, selectMessage, type BlockPath, type BridgeLocale, type BridgeMessage } from "@supatype/client/bindings"
 import type { FieldConfig, PatternConfig } from "../config.js"
 import { seedPattern } from "../lib/block-patterns.js"
 import { blockAtPath } from "../lib/block-tree.js"
@@ -145,7 +145,7 @@ export function useCanvasBridge({ frame, record, fields, canWrite }: CanvasBridg
 
   useBridgeTimeout(frame.previewUrl, status === "ready", () => { setStatus((now) => (now === "ready" ? now : "missing")) })
   useEffect(() => { setStatus("waiting") }, [frame.previewUrl])
-  useEffect(() => { if (status === "ready") tellSelection() }, [selection?.field, JSON.stringify(selection?.path ?? null)])
+  useEffect(() => { if (status === "ready") tellSelection() }, [selection?.field, selection === null ? "" : pathKey(selection.path)])
 
   return { status, selection, select: state.setChosen, pendingAdd: state.pendingAdd, pickBlock: state.pickBlock, pickPattern: state.pickPattern, cancelAdd: state.cancelAdd }
 }

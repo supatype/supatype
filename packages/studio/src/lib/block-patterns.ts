@@ -1,5 +1,5 @@
 import type { BlockTypeConfig, PatternConfig } from "../config.js"
-import type { BlockEntry } from "./block-ops.js"
+import { blockTypeNamed, type BlockEntry } from "./block-ops.js"
 import { isJsonObject } from "./json.js"
 import { setLocalizedFieldValue } from "./localized-field.js"
 
@@ -53,7 +53,7 @@ function seededData(data: Record<string, unknown>, type: BlockTypeConfig | undef
 export function seedPattern(pattern: PatternConfig, blockTypes: readonly BlockTypeConfig[], defaultLocale: string): BlockEntry[] {
   return pattern.blocks.map((block) => {
     const copy = structuredClone(block.data)
-    const type = blockTypes.find((bt) => bt.name === block.type)
+    const type = blockTypeNamed(blockTypes, block.type)
     return { type: block.type, data: seededData(copy, type, defaultLocale) }
   })
 }

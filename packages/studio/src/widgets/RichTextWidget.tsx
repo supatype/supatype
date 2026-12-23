@@ -1,16 +1,16 @@
-import React, { useCallback, useContext, useMemo, useRef } from "react"
-import { createPortal } from "react-dom"
+import React, { useCallback, useContext, useMemo } from "react"
 import type { SupatypeClient } from "@supatype/client"
 import {
+  AnchoredPopover,
   DefaultBlockIcon,
   RichTextEditor,
-  useDismissOnOutsidePress,
   type EditorImageAsset,
   type EditorImages,
   type EditorBlockType,
   type BlockIconProps,
   type EditorParts,
   type PopoverProps,
+  type PopoverShellProps,
   type RenderBlockFields,
   type EditorThemeClasses,
   type SerializedEditorState,
@@ -20,9 +20,9 @@ import { AdminClientContext } from "../hooks/useAdminClient.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
 import { BucketPickerModal } from "./ImageWidget.js"
-import { BlockFieldList, blockWithField, plainBlockType } from "./BlockFieldList.js"
+import { BlockFieldList, blockWithField } from "./BlockFieldList.js"
 import { BlockDepthContext } from "./block-depth.js"
-import { offeredBlockTypes } from "../lib/block-tree.js"
+import { blockTypeNamed } from "../lib/block-ops.js"
 import { blockTypesOf } from "./BlocksWidget.js"
 import { Icon, hasIcon } from "../components/icons.js"
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
@@ -61,24 +61,14 @@ function StudioBlockIcon({ name }: BlockIconProps): React.ReactElement {
   return hasIcon(name) ? <Icon name={name} size={14} /> : <DefaultBlockIcon name={name} />
 }
 
+/** The box a block's fields open in: Studio's popover look. The editor places it and dismisses it. */
+function BlockPopoverShell({ children, ...props }: PopoverShellProps): React.ReactElement {
+  return <Popover {...props} className="fixed right-auto top-auto z-50 max-h-[70vh] w-[min(28rem,90vw)] overflow-y-auto">{children}</Popover>
+}
+
 /** The panel a block's fields open in: Studio's popover, fixed under the block's card and dismissed like a dialog. */
-function BlockPopover({ label, anchor, onClose, children }: PopoverProps): React.ReactElement {
-  const ref = useRef<HTMLDivElement>(null)
-  useDismissOnOutsidePress(ref, anchor, onClose)
-  const box = anchor.getBoundingClientRect()
-  return createPortal(
-    <div ref={ref} onKeyDown={(e) => { if (e.key === "Escape") onClose() }}>
-      <Popover
-        role="dialog"
-        aria-label={label}
-        className="fixed right-auto top-auto z-50 max-h-[70vh] w-[min(28rem,90vw)] overflow-y-auto"
-        style={{ top: box.bottom + 8, left: Math.max(8, box.left) }}
-      >
-        {children}
-      </Popover>
-    </div>,
-    document.body,
-  )
+function BlockPopover(props: PopoverProps): React.ReactElement {
+  return <AnchoredPopover {...props} Shell={BlockPopoverShell} />
 }
 
 /** The editor drawn with Studio's own primitives, so it reads as part of Studio. */
@@ -144,18 +134,18 @@ function editorBlockTypes(blockTypes: readonly BlockTypeConfig[]): EditorBlockTy
 
 /**
  * Draws a block's fields in the popover with the field list BlocksWidget uses. A localised field is
- * edited for the current locale, unless the document is itself one locale's (`plain`), where block
- * fields are plain values (D4). The fields sit one level of blocks below the editor, at `depth`.
+ * edited for the current locale. In a document that is itself one locale's, the engine marks the
+ * block fields `localized: false`, so they are plain values (D4). The fields sit one level of
+ * blocks below the editor, at `depth`.
  */
 function useBlockFieldsRenderer(
   blockTypes: readonly BlockTypeConfig[],
-  field: { plain: boolean; readOnly: boolean; currentLocale: string; defaultLocale: string; depth: number },
+  field: { readOnly: boolean; currentLocale: string; defaultLocale: string; depth: number },
 ): RenderBlockFields {
-  const { plain, readOnly, currentLocale, defaultLocale, depth } = field
+  const { readOnly, currentLocale, defaultLocale, depth } = field
   return useCallback((block, onChange) => {
-    const found = blockTypes.find((bt) => bt.name === block.type)
-    if (found === undefined) return null
-    const blockType = plain ? plainBlockType(found) : found
+    const blockType = blockTypeNamed(blockTypes, block.type)
+    if (blockType === undefined) return null
     const configOf = (name: string): FieldConfig | undefined => blockType.fields.find((f) => f.name === name)
     return (
       <BlockDepthContext.Provider value={depth}>
@@ -167,7 +157,7 @@ function useBlockFieldsRenderer(
         />
       </BlockDepthContext.Provider>
     )
-  }, [blockTypes, plain, readOnly, currentLocale, defaultLocale, depth])
+  }, [blockTypes, readOnly, currentLocale, defaultLocale, depth])
 }
 
 /** A `RichText` field: the shared editor, drawn with Studio's parts and type scale. */
@@ -180,8 +170,8 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
   const blockTypes = useMemo(() => blockTypesOf(config.options), [config.options])
   // A rich text field with blocks is one level of blocks, as a blocks field is (D5).
   const depth = useContext(BlockDepthContext) + 1
-  const renderBlockFields = useBlockFieldsRenderer(blockTypes, { plain: config.localized, readOnly, currentLocale, defaultLocale, depth })
-  const editorTypes = useMemo(() => editorBlockTypes(offeredBlockTypes([...blockTypes], depth)), [blockTypes, depth])
+  const renderBlockFields = useBlockFieldsRenderer(blockTypes, { readOnly, currentLocale, defaultLocale, depth })
+  const editorTypes = useMemo(() => editorBlockTypes(blockTypes), [blockTypes])
   return (
     <RichTextEditor
       value={value}
@@ -197,7 +187,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       {...(images !== undefined && { images })}
       {...(embedProviders !== undefined && { embedProviders })}
       {...(imageHosts !== undefined && { imageHosts })}
-      {...(blockTypes.length > 0 && { blockTypes: editorTypes, renderBlockFields, locale: currentLocale })}
+      {...(blockTypes.length > 0 && { blockTypes: editorTypes, renderBlockFields, locale: currentLocale, defaultLocale })}
     />
   )
 }

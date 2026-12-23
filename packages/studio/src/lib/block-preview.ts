@@ -1,7 +1,7 @@
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
 import type { BlockEntry } from "./block-ops.js"
 import { isJsonObject } from "./json.js"
-import { getLocalizedEditValue, lexicalPlainText } from "./localized-field.js"
+import { getLocalizedEditValue, isEmptyLocalizedValue, lexicalPlainText } from "./localized-field.js"
 import { parseStorageRef, type StorageRef } from "./storage-ref.js"
 
 /** Which of a block type's own fields its card shows, as the engine lists them under `blockTypes`. */
@@ -22,10 +22,6 @@ export interface BlockSummary {
 
 /** Rich text and Markdown are cut to this many characters of plain text. */
 const LONG_TEXT_CHARS = 80
-
-function isEmpty(value: unknown): boolean {
-  return value === null || value === undefined || (typeof value === "string" && value.trim() === "")
-}
 
 /** Markdown with its markers taken out, so a heading reads as words. */
 function markdownText(source: string): string {
@@ -54,10 +50,10 @@ function valueIn(
 ): { value: unknown; fallback: boolean } {
   const raw = block.data[field.name]
   const own = getLocalizedEditValue(raw, field.localized, locales.current)
-  if (!field.localized || !isEmpty(own) || !isJsonObject(raw)) return { value: own, fallback: false }
+  if (!field.localized || !isEmptyLocalizedValue(own) || !isJsonObject(raw)) return { value: own, fallback: false }
   // Not `getLocalizedFieldValue`: it keeps an empty string in the current locale, and that is no value here.
   const inherited = getLocalizedEditValue(raw, true, locales.fallback)
-  return { value: inherited, fallback: !isEmpty(inherited) }
+  return { value: inherited, fallback: !isEmptyLocalizedValue(inherited) }
 }
 
 /**

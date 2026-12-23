@@ -7,7 +7,7 @@ import { $isTableNode, INSERT_TABLE_COMMAND } from "@lexical/table"
 import { $blockAtCaret, $insertBlockNode, setSelectedBlocks } from "./blocks.js"
 import { EMBED_PROVIDERS } from "@supatype/types/lexical"
 import { OPEN_BLOCK_POPOVER_COMMAND, OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
-import { blockGlyph, blockIconName } from "./block-preview.js"
+import { glyphOfIcon } from "./block-preview.js"
 import type { EditorBlockType } from "./block-types.js"
 import { $createSupatypeBlockNode } from "./nodes/SupatypeBlockNode.js"
 
@@ -164,11 +164,11 @@ export const BLOCKS_GROUP = "Blocks"
  * to open (a host that gave no fields form has none, so nothing opens).
  */
 export function blockCommand(type: EditorBlockType): EditorCommand {
-  const icon = blockIconName(type)
+  const icon = type.icon !== undefined && type.icon !== "" ? type.icon : undefined
   return {
     key: `block-${type.name}`,
     label: type.label,
-    glyph: blockGlyph(type),
+    glyph: glyphOfIcon(type.icon),
     ...(icon !== undefined && { icon }),
     keywords: ["block", type.name],
     group: BLOCKS_GROUP,

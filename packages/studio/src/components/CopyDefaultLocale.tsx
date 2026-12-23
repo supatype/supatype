@@ -1,15 +1,30 @@
 import React, { useContext, useState } from "react"
 import type { FieldConfig } from "../config.js"
 import { LocaleContext } from "../hooks/useLocale.js"
-import { canCopyDefault, copyDefaultLocale, type LocaleCopy } from "../lib/copy-default-locale.js"
+import { canCopyDefault, changedFieldNames, copyDefaultLocale, type LocaleCopy } from "../lib/copy-default-locale.js"
 import { Button, Dialog, DestructiveAnswers } from "./ui.js"
 
+/**
+ * Where the copy goes. A form takes it as the form's own changes, `onChange` called once for each
+ * field the copy changes. A target that must write every value in one step (a block, whose fields are
+ * one entry) takes `onCopy`, called once with all the values. Nothing is written until either is.
+ */
+export type CopyWrite =
+  | { onChange: (name: string, value: unknown) => void; onCopy?: never }
+  | { onCopy: (data: Record<string, unknown>) => void; onChange?: never }
+
 /** The values whose localised fields are copied, and where the copy goes. */
-export interface CopyTarget {
+export type CopyTarget = CopyWrite & {
   fields: readonly FieldConfig[]
   data: Record<string, unknown>
-  /** Called with the values the copy produced. Nothing is written until it is. */
-  onCopy: (data: Record<string, unknown>) => void
+}
+
+function writeCopy(target: CopyTarget, data: Record<string, unknown>): void {
+  if (target.onCopy !== undefined) {
+    target.onCopy(data)
+    return
+  }
+  for (const name of changedFieldNames(target.data, data)) target.onChange(name, data[name])
 }
 
 /** What the person is asked before a copy replaces something. */
@@ -37,13 +52,13 @@ export function CopyDefaultLocale({ target, what, size = "xs" }: { target: CopyT
   if (copy.changed === 0 && asking === null) return null
   const run = (): void => {
     if (copy.overwrites.length > 0) setAsking(copy)
-    else target.onCopy(copy.data)
+    else writeCopy(target, copy.data)
   }
   return (
     <>
       <Button type="button" size={size} onClick={run}>Copy from default language</Button>
       {asking !== null && (
-        <OverwriteQuestion copy={asking} what={what} onAnswer={() => { target.onCopy(asking.data) }} onClose={() => { setAsking(null) }} />
+        <OverwriteQuestion copy={asking} what={what} onAnswer={() => { writeCopy(target, asking.data) }} onClose={() => { setAsking(null) }} />
       )}
     </>
   )

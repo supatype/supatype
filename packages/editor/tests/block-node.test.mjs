@@ -75,3 +75,37 @@ test("a localised preview value shows the first language with text, not the last
   assert.doesNotMatch(text, /Zweite/)
   await unmount()
 })
+
+test("a node that is not a readable block is saved back exactly as it was found and drawn as unreadable", async () => {
+  const broken = [
+    { type: "supatype-block", version: 1, block: { type: "", data: {} } },
+    { type: "supatype-block", version: 1, block: { type: "hero", data: [1, 2] }, extra: "kept" },
+    { type: "supatype-block", version: 1 },
+  ]
+  for (const node of broken) {
+    const value = docOf(node)
+    const { host, unmount } = await mount({ value, blockTypes: [HERO_TYPE] })
+    await settle()
+    assert.deepEqual(lexicalOf(host).getEditorState().toJSON().root.children, [node])
+    assert.ok(card(host, "Unreadable"), "an unreadable card is drawn")
+    await unmount()
+  }
+})
+
+test("an unreadable block opens no fields form, so it is never rewritten from a guess", async () => {
+  const value = docOf({ type: "supatype-block", version: 1, block: { type: "hero", data: "no" } })
+  const { host, unmount } = await mount({ value, blockTypes: [HERO_TYPE], renderBlockFields: () => "form" })
+  await settle()
+  assert.equal(card(host, "Unreadable")?.getAttribute("role"), "group")
+  await unmount()
+})
+
+test("a card falls back to the default language when the current one has no text", async () => {
+  const value = docOf(blockNode("hero", { heading: { en: "Welcome", de: "", fr: "Bonjour" } }))
+  const { host, unmount } = await mount({ value, blockTypes: [HERO_TYPE], locale: "de", defaultLocale: "en" })
+  await settle()
+  const text = card(host, "Hero banner")?.textContent ?? ""
+  assert.match(text, /Welcome/)
+  assert.doesNotMatch(text, /Bonjour/, "the default language, not the first with text")
+  await unmount()
+})

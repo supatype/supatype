@@ -184,37 +184,53 @@ function MenuItem({ selected, children, ...props }: MenuItemProps): React.ReactE
 const POPOVER_GAP = 8
 
 /**
- * Closes on a press outside both `ref` and `anchor`: the dismissal a `Popover` part owes the editor
- * besides Escape. For a host drawing its own popover.
+ * Calls `close` on a press outside `ref`, and outside `anchor` too when one is given: the dismissal a
+ * `Popover` or a menu owes the editor besides Escape. For a host drawing its own.
  */
-export function useDismissOnOutsidePress(ref: React.RefObject<HTMLElement | null>, anchor: HTMLElement, onClose: () => void): void {
+export function useOutsidePress(ref: React.RefObject<HTMLElement | null>, close: () => void, anchor?: HTMLElement): void {
   React.useEffect(() => {
     const onDown = (event: MouseEvent): void => {
       const target = event.target
-      if (target instanceof Node && ref.current?.contains(target) !== true && !anchor.contains(target)) onClose()
+      if (target instanceof Node && ref.current?.contains(target) !== true && anchor?.contains(target) !== true) close()
     }
     document.addEventListener("mousedown", onDown)
     return () => { document.removeEventListener("mousedown", onDown) }
-  }, [ref, anchor, onClose])
+  }, [ref, close, anchor])
 }
 
-function Popover({ label, anchor, onClose, children }: PopoverProps): React.ReactElement {
+/** What a popover's box is given: its role and name, and where it sits on the window. */
+export interface PopoverShellProps {
+  role: "dialog"
+  "aria-label": string
+  style: React.CSSProperties
+  children: React.ReactNode
+}
+
+function DefaultPopoverShell({ children, ...props }: PopoverShellProps): React.ReactElement {
+  return <div className="su-richtext-popover" {...props}>{children}</div>
+}
+
+/**
+ * A `Popover` part's behaviour: fixed under `anchor` on the window, closed on Escape and on a press
+ * outside it and `anchor`. `Shell` draws the box, so a host supplies only its look.
+ */
+export function AnchoredPopover({ label, anchor, onClose, children, Shell = DefaultPopoverShell }: PopoverProps & {
+  Shell?: React.ComponentType<PopoverShellProps>
+}): React.ReactElement {
   const ref = React.useRef<HTMLDivElement>(null)
-  useDismissOnOutsidePress(ref, anchor, onClose)
+  useOutsidePress(ref, onClose, anchor)
   const box = anchor.getBoundingClientRect()
+  const style: React.CSSProperties = { position: "fixed", zIndex: 50, top: box.bottom + POPOVER_GAP, left: Math.max(POPOVER_GAP, box.left) }
   return createPortal(
-    <div
-      ref={ref}
-      className="su-richtext-popover"
-      role="dialog"
-      aria-label={label}
-      style={{ position: "fixed", zIndex: 50, top: box.bottom + POPOVER_GAP, left: Math.max(POPOVER_GAP, box.left) }}
-      onKeyDown={(e) => { if (e.key === "Escape") onClose() }}
-    >
-      {children}
+    <div ref={ref} onKeyDown={(e) => { if (e.key === "Escape") onClose() }}>
+      <Shell role="dialog" aria-label={label} style={style}>{children}</Shell>
     </div>,
     document.body,
   )
+}
+
+function Popover(props: PopoverProps): React.ReactElement {
+  return <AnchoredPopover {...props} />
 }
 
 /** The default icon: a glyph or emoji of at most two characters, else the default mark. */

@@ -1,15 +1,10 @@
+import { toBlockEntry } from "@supatype/types/lexical"
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
-import { blockEntriesOf, type BlockEntry } from "./block-ops.js"
+import { blockEntriesOf, blockTypeNamed, type BlockEntry } from "./block-ops.js"
 import { blockSummary } from "./block-preview.js"
 import { isJsonObject } from "./json.js"
-import { getLocalizedFieldValue, lexicalPlainText } from "./localized-field.js"
-import { richTextBlocks, summariseRichText } from "./rich-text-summary.js"
-
-/** The language being read and the project's default, for a value that is localised. */
-export interface ReadLocale {
-  current: string
-  default: string
-}
+import { getLocalizedFieldValue, lexicalPlainText, type LocalePair } from "./localized-field.js"
+import { readRichText } from "./rich-text-summary.js"
 
 /** The kinds of stored value that read better as a summary than as JSON. */
 export type SummaryKind = "richtext" | "blocks"
@@ -22,44 +17,49 @@ export interface BlockLine {
 }
 
 /** A rich text document as its words and the blocks inside it. */
-export interface RichTextView {
+interface RichTextView {
   text: string
   blocks: BlockLine[]
 }
 
+/** True for a block as it was stored: a type name and an object of fields, not ones `toBlockEntry` had to fill in. */
+function isStoredBlock(raw: unknown): boolean {
+  return isJsonObject(raw) && typeof raw["type"] === "string" && toBlockEntry(raw)?.data === raw["data"]
+}
+
 function isBlockArray(value: unknown): boolean {
-  return Array.isArray(value) && value.length > 0 && value.every((v) => isJsonObject(v) && typeof v["type"] === "string" && isJsonObject(v["data"]))
+  return Array.isArray(value) && value.length > 0 && value.every(isStoredBlock)
 }
 
 /** The kind `value` is, by what the field says it is when known and by its shape when not; null for anything else. */
 export function summaryKind(value: unknown, field?: FieldConfig): SummaryKind | null {
-  if (summariseRichText(value) !== null && field?.widget !== "blocks") return "richtext"
+  if (readRichText(value) !== null && field?.widget !== "blocks") return "richtext"
   if (isBlockArray(value) && field?.widget !== "richtext") return "blocks"
   return null
 }
 
 /** The value `field` holds in the language being read, falling back to the default language's. */
-export function readableValue(raw: unknown, field: FieldConfig | undefined, locale: ReadLocale): unknown {
+export function readableValue(raw: unknown, field: FieldConfig | undefined, locale: LocalePair): unknown {
   return getLocalizedFieldValue(raw, field?.localized === true, locale.current, locale.default)
 }
 
 /** `entry` as a line, its title read from the preview hint on its type. */
-export function blockLine(entry: BlockEntry, types: readonly BlockTypeConfig[], locale: ReadLocale): BlockLine {
-  const type = types.find((bt) => bt.name === entry.type)
+function blockLine(entry: BlockEntry, types: readonly BlockTypeConfig[], locale: LocalePair): BlockLine {
+  const type = blockTypeNamed(types, entry.type)
   const title = blockSummary(entry, type, locale.current, locale.default).title ?? null
   return { type: entry.type, label: type?.label ?? entry.type, title }
 }
 
 /** The lines of a stored blocks value, in order. */
-export function blockLines(value: unknown, types: readonly BlockTypeConfig[], locale: ReadLocale): BlockLine[] {
+export function blockLines(value: unknown, types: readonly BlockTypeConfig[], locale: LocalePair): BlockLine[] {
   return blockEntriesOf(value).map((entry) => blockLine(entry, types, locale))
 }
 
 /** A stored rich text document as its words and one line per block; null for any other value. */
-export function richTextView(value: unknown, types: readonly BlockTypeConfig[], locale: ReadLocale): RichTextView | null {
-  const summary = summariseRichText(value)
-  if (summary === null) return null
-  return { text: summary.text, blocks: richTextBlocks(value).map((entry) => blockLine(entry, types, locale)) }
+export function richTextView(value: unknown, types: readonly BlockTypeConfig[], locale: LocalePair): RichTextView | null {
+  const reading = readRichText(value)
+  if (reading === null) return null
+  return { text: reading.text, blocks: reading.blocks.map((entry) => blockLine(entry, types, locale)) }
 }
 
 /** What changed in one field of a block, both sides as text. */
@@ -78,10 +78,10 @@ export type BlockChange =
   | { status: "changed"; block: BlockLine; from: number; to: number; fields: FieldTextChange[] }
 
 /** The text a value shows in a comparison: its words for text and rich text, a dash for none, JSON cut short for the rest. */
-export function textOfValue(value: unknown): string {
+function textOfValue(value: unknown): string {
   if (value === null || value === undefined) return "-"
   if (typeof value === "string") return value
-  if (isJsonObject(value) && summariseRichText(value) !== null) return lexicalPlainText(value)
+  if (readRichText(value) !== null) return lexicalPlainText(value)
   return JSON.stringify(value).slice(0, 120)
 }
 
@@ -119,7 +119,7 @@ function fieldChanges(from: BlockEntry, to: BlockEntry, type: BlockTypeConfig | 
 }
 
 /** What became of each block of `after`, then each of `before` that is gone: unchanged, moved, edited in place, added or removed. */
-export function diffBlocks(before: readonly BlockEntry[], after: readonly BlockEntry[], types: readonly BlockTypeConfig[], locale: ReadLocale): BlockChange[] {
+export function diffBlocks(before: readonly BlockEntry[], after: readonly BlockEntry[], types: readonly BlockTypeConfig[], locale: LocalePair): BlockChange[] {
   const beforeKeys = before.map(keyOf)
   const afterKeys = after.map(keyOf)
   const kept = new Map(commonPairs(beforeKeys, afterKeys).map(([b, a]) => [a, b]))
@@ -136,7 +136,7 @@ export function diffBlocks(before: readonly BlockEntry[], after: readonly BlockE
     const edited = pairEdited(a)
     if (edited < 0) { changes.push({ status: "added", block: line(entry), to: a }); return }
     used.add(edited)
-    const type = types.find((bt) => bt.name === entry.type)
+    const type = blockTypeNamed(types, entry.type)
     changes.push({ status: "changed", block: line(entry), from: edited, to: a, fields: fieldChanges(before[edited]!, entry, type) })
   })
   before.forEach((entry, b) => { if (!used.has(b)) changes.push({ status: "removed", block: line(entry), from: b }) })
@@ -150,12 +150,12 @@ export interface RichTextChange {
 }
 
 /** Two stored rich text documents compared; null when either is not one (an empty side, as no document, counts as one with nothing). */
-export function diffRichText(before: unknown, after: unknown, types: readonly BlockTypeConfig[], locale: ReadLocale): RichTextChange | null {
-  const from = before === null || before === undefined ? null : summariseRichText(before)
-  const to = after === null || after === undefined ? null : summariseRichText(after)
+export function diffRichText(before: unknown, after: unknown, types: readonly BlockTypeConfig[], locale: LocalePair): RichTextChange | null {
+  const from = before === null || before === undefined ? null : readRichText(before)
+  const to = after === null || after === undefined ? null : readRichText(after)
   if ((from === null && before != null) || (to === null && after != null)) return null
   const fromText = from?.text ?? ""
   const toText = to?.text ?? ""
-  const blocks = diffBlocks(richTextBlocks(before), richTextBlocks(after), types, locale)
+  const blocks = diffBlocks(from?.blocks ?? [], to?.blocks ?? [], types, locale)
   return { text: fromText === toText ? null : { from: fromText, to: toText }, blocks }
 }

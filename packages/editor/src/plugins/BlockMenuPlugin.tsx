@@ -23,7 +23,7 @@ import {
 } from "../block-actions.js"
 import { BLOCK_KIND_COMMANDS } from "../commands.js"
 import { OPEN_BLOCK_MENU_COMMAND } from "../dialog-commands.js"
-import { useEditorParts } from "../parts.js"
+import { useEditorParts, useOutsidePress } from "../parts.js"
 import { keepSelection } from "./ToolbarPlugin.js"
 
 /** One entry of a block's menu. */
@@ -150,17 +150,6 @@ function useMenuKeys(count: number, pick: (index: number) => void, close: () => 
   return { active, setActive, onKeyDown }
 }
 
-/** Closes the menu on a press anywhere outside `ref`. */
-function useCloseOnOutsidePress(ref: React.RefObject<HTMLElement | null>, close: () => void): void {
-  useEffect(() => {
-    const onDown = (event: MouseEvent): void => {
-      if (event.target instanceof Node && ref.current?.contains(event.target) !== true) close()
-    }
-    document.addEventListener("mousedown", onDown)
-    return () => { document.removeEventListener("mousedown", onDown) }
-  }, [ref, close])
-}
-
 /**
  * Closes the menu when the page scrolls or the window is resized, since it is placed on the window
  * and would no longer sit beside its block. Scrolling the menu's own list keeps it open.
@@ -196,7 +185,7 @@ function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTM
     editor.focus()
   }
   const { active, setActive, onKeyDown } = useMenuKeys(items.length, pick, () => { onClose(); editor.focus() })
-  useCloseOnOutsidePress(ref, onClose)
+  useOutsidePress(ref, onClose)
   useCloseOnMove(ref, onClose)
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
   return createPortal(

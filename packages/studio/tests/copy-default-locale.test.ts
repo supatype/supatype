@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { canCopyDefault, changedFieldNames, copyDefaultLocale, isEmptyValue } from "../src/lib/copy-default-locale.js"
+import { canCopyDefault, changedFieldNames, copyDefaultLocale } from "../src/lib/copy-default-locale.js"
+import { isEmptyLocalizedValue } from "../src/lib/localized-field.js"
 import { testField } from "./support.js"
 
 const PAIR = { current: "de", default: "en" }
@@ -54,7 +55,36 @@ describe("copyDefaultLocale", () => {
   })
 })
 
-describe("canCopyDefault and isEmptyValue", () => {
+const docOf = (...children: unknown[]): unknown => ({ root: { type: "root", version: 1, children } })
+const EMPTY_PARAGRAPH = { type: "paragraph", version: 1, children: [] }
+const TEXT_DOC = docOf({ type: "paragraph", version: 1, children: [{ type: "text", version: 1, text: "Hello" }] })
+
+describe("what counts as empty", () => {
+  it("reads a document with only an image, an embed, a divider or a block as having content", () => {
+    for (const node of [
+      { type: "image", version: 1, src: "/a.png" },
+      { type: "embed", version: 1, provider: "youtube", url: "https://youtu.be/x" },
+      { type: "horizontalrule", version: 1 },
+      { type: "supatype-block", version: 1, block: { type: "hero", data: {} } },
+    ]) expect(isEmptyLocalizedValue(docOf(node)), node.type).toBe(false)
+  })
+
+  it("reads no document, or one of empty paragraphs, as empty", () => {
+    expect(isEmptyLocalizedValue(docOf(EMPTY_PARAGRAPH))).toBe(true)
+    expect(isEmptyLocalizedValue(docOf())).toBe(true)
+    expect(isEmptyLocalizedValue({})).toBe(true)
+    expect(isEmptyLocalizedValue(null)).toBe(true)
+  })
+
+  it("asks before a copy replaces an image-only document, as it does any other content", () => {
+    const imageOnly = docOf({ type: "image", version: 1, src: "/a.png" })
+    const copy = copyDefaultLocale([BODY], { body: { en: TEXT_DOC, de: imageOnly } }, PAIR)
+    expect(copy.overwrites).toEqual(["Body"])
+    expect(copyDefaultLocale([BODY], { body: { en: imageOnly, de: docOf(EMPTY_PARAGRAPH) } }, PAIR).changed).toBe(1)
+  })
+})
+
+describe("canCopyDefault", () => {
   it("offers the copy only with several languages and a non-default one being edited", () => {
     expect(canCopyDefault([1, 2], PAIR)).toBe(true)
     expect(canCopyDefault([1, 2], { current: "en", default: "en" })).toBe(false)
@@ -62,8 +92,8 @@ describe("canCopyDefault and isEmptyValue", () => {
   })
 
   it("counts zero and false as values", () => {
-    expect(isEmptyValue(0)).toBe(false)
-    expect(isEmptyValue(false)).toBe(false)
+    expect(isEmptyLocalizedValue(0)).toBe(false)
+    expect(isEmptyLocalizedValue(false)).toBe(false)
   })
 
   it("lists the fields a copy changed", () => {

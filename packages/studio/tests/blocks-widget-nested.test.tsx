@@ -82,7 +82,7 @@ describe("nested BlocksWidget", () => {
     expect(Array.from(dialog.querySelectorAll("button")).map((b) => b.textContent).filter((t) => t !== "Cancel")).toEqual(["Card", "Tabs"])
   })
 
-  it("offers no block type that holds blocks at depth 3", async () => {
+  it("offers every type of the list at depth 3 too: the engine refuses a deeper schema at push", async () => {
     const container = await render()
     await open(container, "Columns")
     await open(container, "Tabs")
@@ -90,7 +90,7 @@ describe("nested BlocksWidget", () => {
     await act(() => { adds[0]!.click() })
     const dialog = document.querySelector('[data-ui="dialog"]')!
     const offered = Array.from(dialog.querySelectorAll("button")).map((b) => b.textContent).filter((t) => t !== "Cancel")
-    expect(offered).toEqual(["Note"])
+    expect(offered).toEqual(["Note", "Deep"])
     await act(() => { button(dialog as HTMLElement, "Cancel").click() })
   })
 

@@ -1,18 +1,14 @@
-import { isJsonObject } from "./json.js"
+import { toBlockEntry, type BlockEntry as StoredBlockEntry } from "@supatype/types/lexical"
 
 /** One stored block: its type and its fields, and whatever else the entry carries. */
-export interface BlockEntry {
-  type: string
-  data: Record<string, unknown>
+export interface BlockEntry extends StoredBlockEntry {
   /** Whatever else a stored block carries, kept as it is when the block is edited. */
   [key: string]: unknown
 }
 
-/** A stored block, with `type` and `data` read defensively; anything that is not an object is no block. */
-export function toBlockEntry(raw: unknown): BlockEntry | null {
-  if (!isJsonObject(raw)) return null
-  const { type, data } = raw
-  return { ...raw, type: typeof type === "string" ? type : "", data: isJsonObject(data) ? data : {} }
+/** The block type named `name` among `types`, or undefined when there is none. */
+export function blockTypeNamed<T extends { name: string }>(types: readonly T[], name: string | undefined): T | undefined {
+  return types.find((type) => type.name === name)
 }
 
 /** The blocks a stored value holds; anything in it that is not an object is left out. */
