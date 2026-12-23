@@ -411,6 +411,53 @@ console.log(first?.author.name, first?.body.root.children?.[0])</pre></div>
     </div>
     <p>Using another GraphQL client? <code>readGraphqlSchema</code> reads the <code>data</code> of an introspection answer to <code>GRAPHQL_SCHEMA_QUERY</code>, and <code>decodeGraphqlJsonFields(query, data, schema)</code> decodes an answer the same way. Read the schema again when it returns <code>schemaIsStale: true</code>.</p>
 
+    <h2 id="rich-text">Rich text with blocks</h2>
+    <p>A field declared <code>RichText&lt;Hero | Quote&gt;</code> comes back as a Lexical document in which a block is a node of its own, a direct child of <code>root</code>:</p>
+    <div class="cb"><div class="cb-bar"><span>block.json</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>{ "type": "supatype-block", "version": 1, "block": { "type": "hero", "data": { "heading": { "en": "Hi", "de": "Hallo" } } } }</pre></div>
+    <p><code>block</code> is the entry a <code>Blocks&lt;T&gt;</code> column holds: its name in <code>type</code> and its fields in <code>data</code>. A block may hold blocks of its own under <code>data</code>, as arrays of the same entries (<code>"cells": [{ "type": "quote", "data": { ... } }]</code>), or a rich text document with blocks. A <code>Localized&lt;&gt;</code> field inside a block is a map of language to value, <code>{ "en": "Hi", "de": "Hallo" }</code>, in a document that serves every language. In a <code>Localized&lt;RichText&lt;T&gt;&gt;</code> field the document is already one language, so a block's field there is a plain value. <code>@supatype/types/lexical</code> exports <code>isSupatypeBlockNode</code>, <code>SerializedSupatypeBlockNode</code> and <code>BlockEntry</code> for code that walks a document.</p>
+    <p>To draw it, pass <code>RichText</code> a <code>blocks</code> map from block name to component. Each component gets <code>block</code>, the entry as stored, and <code>data</code>, its fields with every language map resolved:</p>
+    <div class="cb"><div class="cb-bar"><span>src/ArticleBody.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { <span class="t">RichText</span>, <span class="k">type</span> <span class="t">RichTextBlockProps</span> } <span class="k">from</span> <span class="s">"@supatype/react"</span>
+<span class="k">import type</span> { <span class="t">TableRow</span> } <span class="k">from</span> <span class="s">"@supatype/client"</span>
+
+<span class="k">function</span> <span class="t">Hero</span>({ data }: <span class="t">RichTextBlockProps</span>) {
+  <span class="k">return</span> &lt;<span class="t">h2</span>&gt;{<span class="t">String</span>(data.heading)}&lt;/<span class="t">h2</span>&gt;
+}
+
+<span class="k">export function</span> <span class="t">ArticleBody</span>({ post, locale }: { post: <span class="t">TableRow</span>&lt;<span class="s">"post"</span>&gt;; locale: string }) {
+  <span class="k">return</span> (
+    &lt;<span class="t">RichText</span>
+      content={post.body}
+      locale={locale}
+      fallbackLocale=<span class="s">"en"</span>
+      locales={[<span class="s">"en"</span>, <span class="s">"de"</span>]}
+      blocks={{ hero: <span class="t">Hero</span> }}
+    /&gt;
+  )
+}</pre></div>
+    <ul>
+      <li><code>locales</code> lists the language codes your project declares. A value inside a block is a language map when it is an object whose keys are all in that list, and <code>data</code> then holds the value for <code>locale</code>, or for <code>fallbackLocale</code> when that language is empty. This reaches into nested blocks too. Without <code>locale</code> and <code>locales</code> nothing is resolved and <code>data</code> is the saved fields. <code>block.data</code> always keeps the maps.</li>
+      <li>A block with no component in <code>blocks</code> prints a placeholder, a <code>div</code> reading <code>Block: hero</code> with <code>data-supatype-block-type="hero"</code>, so a missing component is visible on the page. A block with no fields is hidden from screen readers. Pass a component for every block name the field allows.</li>
+      <li>The component draws nested blocks itself. A <code>columns</code> block's <code>data.cells</code> is an array of entries, and the component maps it, usually by calling the same lookup of components again. A nested rich text field is drawn with another <code>RichText</code> given the same <code>blocks</code>.</li>
+      <li>A node that is not a well formed block, with no <code>type</code> or no <code>data</code> object, is skipped like any other node the renderer does not know.</li>
+      <li>The string renderer in <code>@supatype/common/richtext</code> has no components to call, so it prints every block as that placeholder.</li>
+    </ul>
+    <p>In React Native, import <code>RichText</code> and <code>RichTextBlockProps</code> from <code>@supatype/react-native/rich-text</code>. It takes the same <code>blocks</code>, <code>locale</code>, <code>fallbackLocale</code> and <code>locales</code>, and a component returns native views:</p>
+    <div class="cb"><div class="cb-bar"><span>src/ArticleBody.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="c">// docs:no-check (react-native is not installed where the docs samples are checked)</span>
+<span class="k">import</span> { <span class="t">Text</span> } <span class="k">from</span> <span class="s">"react-native"</span>
+<span class="k">import</span> { <span class="t">RichText</span>, <span class="k">type</span> <span class="t">RichTextBlockProps</span>, <span class="k">type</span> <span class="t">RichTextContent</span> } <span class="k">from</span> <span class="s">"@supatype/react-native/rich-text"</span>
+
+<span class="k">function</span> <span class="t">Hero</span>({ data }: <span class="t">RichTextBlockProps</span>) {
+  <span class="k">return</span> &lt;<span class="t">Text</span>&gt;{<span class="t">String</span>(data.heading)}&lt;/<span class="t">Text</span>&gt;
+}
+
+<span class="k">export function</span> <span class="t">ArticleBody</span>({ body }: { body: <span class="t">RichTextContent</span> }) {
+  <span class="k">return</span> &lt;<span class="t">RichText</span> content={body} locale=<span class="s">"de"</span> fallbackLocale=<span class="s">"en"</span> locales={[<span class="s">"en"</span>, <span class="s">"de"</span>]} blocks={{ hero: <span class="t">Hero</span> }} /&gt;
+}</pre></div>
+    <p>An unmapped block prints a labelled box in the native renderer (<code>testID</code> <code>supatype-block-hero</code>, style key <code>blockPlaceholder</code>). A block inside a paragraph never occurs, since blocks are children of the document.</p>
+
     <h2 id="errors">Errors</h2>
     <p>Queries, <code>rpc</code>, <code>functions.invoke</code>, auth and most storage calls return <code>{ data, error }</code>. Check <code>error</code> before using <code>data</code>.</p>
     <p><code>error</code> is a <code>SupatypeError</code>, an <code>Error</code> with <code>message</code> and, when known, <code>code</code>, <code>status</code>, <code>details</code> and <code>hint</code>, so <code>error instanceof SupatypeError</code> holds and <code>String(error)</code> reads <code>SupatypeError: &lt;message&gt;</code>. Its own fields are only those, so spreading it or turning it into JSON gives exactly them. A failure in transit is the SDK error the client threw, such as a <code>NetworkError</code> (<code>error instanceof NetworkError</code>); those are <code>SupatypeCodedError</code>s, which always carry a <code>code</code> and a <code>helpUrl</code>. When a field validator refused the write, <code>field</code> names the column, so you can mark that input.</p>
@@ -459,6 +506,7 @@ console.log(first?.author.name, first?.body.root.children?.[0])</pre></div>
     <a href="#realtime">Realtime</a>
     <a href="#functions">Functions</a>
     <a href="#graphql">GraphQL</a>
+    <a href="#rich-text">Rich text with blocks</a>
     <a href="#errors">Errors</a>
     <a href="#timeouts-and-retries">Timeouts and retries</a>
   </nav>

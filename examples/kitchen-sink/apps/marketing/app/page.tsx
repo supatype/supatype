@@ -1,7 +1,7 @@
 import React from "react"
 import { createClient } from "@/lib/supatype-server"
 import { headers } from "next/headers"
-import { Blocks } from "./blocks"
+import { Article, Blocks } from "./blocks"
 import { localized } from "@/lib/localized"
 
 /**
@@ -43,6 +43,7 @@ export default async function HomePage(): Promise<React.ReactElement> {
       <h1>{localized(page.title, locale) ?? ""}</h1>
       {page.summary !== null && <p className="ks-lede">{page.summary}</p>}
       <Blocks blocks={page.body} locale={locale} />
+      <Article content={page.article} locale={locale} />
     </article>
   )
 }

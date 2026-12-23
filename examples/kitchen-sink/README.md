@@ -107,7 +107,8 @@ the stack and a `host.docker.internal` that resolves on a Linux runner, the same
 | Rich text | `Localized<RichText>`: the first talk's abstract holds a paragraph, an image, a table, a code block and an embed in English and French, each language its own document. The talk page renders it with `RichText` and rebuilds the image's address from its bucket and path. Upload a picture to `speaker-headshots` at `talks/schemas-en.png` (and `-fr`) in Studio to see it |
 | Modifiers | `Optional`, `Unique`, `Indexed`, `Searchable`, `MaxLength`, `MaxItems`, `Between`, `ComputedFrom` |
 | Localization | `LocaleConfig<["en","fr"],"en">`, `Localized`, `NotLocalized` |
-| Blocks | `Block` / `Blocks`: a closed vocabulary of page sections, not a rich-text column, each stored as `{ type, data }` |
+| Blocks | `Block` / `Blocks`: a closed vocabulary of page sections, not a rich-text column, each stored as `{ type, data }`. The `columns` block holds a `Blocks<>` field of its own, so a quote or callout sits one level down |
+| Blocks in rich text | `Page.article` is `RichText<CalloutBlock \| QuoteBlock>`: a document with a callout and a quote between its paragraphs, each a `supatype-block` node. The marketing site draws them with `<RichText blocks={...} locales={...} />`; the callout's text is localized, so the one document serves both languages |
 | Buckets | public (headshots), private (ticket PDFs), custom + role (sponsor artwork) |
 | Access | `Public`, `LoggedIn`, `Owner`, `OwnerFrom`, `Role`, and `Lte<"published_at", Now>` as the read rule |
 | Constraints | `Lte<"starts_at","ends_at">` on `Talk` and `Gte<Length<"body">, Literal<2>>` on `ChatMessage`, plus a composite index |

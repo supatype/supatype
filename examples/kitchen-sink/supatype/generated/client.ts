@@ -44,7 +44,8 @@ declare module "@supatype/client" {
         title: { [locale: string]: string }
         slug: string
         summary: string | null
-        body: ({ type: "hero"; data: { heading: { [locale: string]: string }; subheading?: { [locale: string]: string }; cta?: Button } } | { type: "prose"; data: { body: { [locale: string]: RichText } } } | { type: "speakerGrid"; data: { heading?: { [locale: string]: string }; limit: number } })[]
+        body: ({ type: "hero"; data: { heading: { [locale: string]: string }; subheading?: { [locale: string]: string }; cta?: Button } } | { type: "prose"; data: { body: { [locale: string]: RichText } } } | { type: "speakerGrid"; data: { heading?: { [locale: string]: string }; limit: number } } | { type: "columns"; data: { cells: ({ type: "callout"; data: { tone: "info" | "warning"; text: { [locale: string]: string } } } | { type: "quote"; data: { quote: { [locale: string]: string }; attribution?: string } } | { type: "prose"; data: { body: { [locale: string]: RichText } } })[] } })[]
+        article: RichText | null
         published_at: string | null
         created_at: string
         updated_at: string
@@ -54,7 +55,8 @@ declare module "@supatype/client" {
         title: { [locale: string]: string }
         slug?: string
         summary?: string | null
-        body: ({ type: "hero"; data: { heading: { [locale: string]: string }; subheading?: { [locale: string]: string }; cta?: Button } } | { type: "prose"; data: { body: { [locale: string]: RichText } } } | { type: "speakerGrid"; data: { heading?: { [locale: string]: string }; limit: number } })[]
+        body: ({ type: "hero"; data: { heading: { [locale: string]: string }; subheading?: { [locale: string]: string }; cta?: Button } } | { type: "prose"; data: { body: { [locale: string]: RichText } } } | { type: "speakerGrid"; data: { heading?: { [locale: string]: string }; limit: number } } | { type: "columns"; data: { cells: ({ type: "callout"; data: { tone: "info" | "warning"; text: { [locale: string]: string } } } | { type: "quote"; data: { quote: { [locale: string]: string }; attribution?: string } } | { type: "prose"; data: { body: { [locale: string]: RichText } } })[] } })[]
+        article?: RichText | string | null
         published_at?: string | null
         created_at?: string
         updated_at?: string
@@ -64,7 +66,8 @@ declare module "@supatype/client" {
         title?: { [locale: string]: string }
         slug?: string
         summary?: string | null
-        body?: ({ type: "hero"; data: { heading: { [locale: string]: string }; subheading?: { [locale: string]: string }; cta?: Button } } | { type: "prose"; data: { body: { [locale: string]: RichText } } } | { type: "speakerGrid"; data: { heading?: { [locale: string]: string }; limit: number } })[]
+        body?: ({ type: "hero"; data: { heading: { [locale: string]: string }; subheading?: { [locale: string]: string }; cta?: Button } } | { type: "prose"; data: { body: { [locale: string]: RichText } } } | { type: "speakerGrid"; data: { heading?: { [locale: string]: string }; limit: number } } | { type: "columns"; data: { cells: ({ type: "callout"; data: { tone: "info" | "warning"; text: { [locale: string]: string } } } | { type: "quote"; data: { quote: { [locale: string]: string }; attribution?: string } } | { type: "prose"; data: { body: { [locale: string]: RichText } } })[] } })[]
+        article?: RichText | string | null
         published_at?: string | null
         created_at?: string
         updated_at?: string

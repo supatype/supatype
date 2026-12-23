@@ -2,7 +2,7 @@
 
 import React from "react"
 import { useLivePreview } from "@supatype/react"
-import { Blocks } from "../../blocks"
+import { Article, Blocks } from "../../blocks"
 import { StudioBridge } from "../../studio-bridge"
 import { localized } from "@/lib/localized"
 import type { TableRow } from "@supatype/client"
@@ -64,6 +64,7 @@ function PageView({ page, isPreview, locale }: { page: Page; isPreview: boolean;
       <h1>{localized(page.title, locale) ?? "Untitled"}</h1>
       {page.summary !== null && <p className="ks-lede">{page.summary}</p>}
       <Blocks blocks={page.body} locale={locale} />
+      <Article content={page.article} locale={locale} />
     </article>
   )
 }

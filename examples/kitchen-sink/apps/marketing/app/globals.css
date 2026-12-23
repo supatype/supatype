@@ -17,6 +17,11 @@ h1 { font-size: 30px; line-height: 1.2; }
 .ks-cta { display: inline-block; margin-top: 8px; border: 1px solid var(--accent); color: var(--accent); border-radius: 8px; padding: 6px 14px; text-decoration: none; font-family: ui-sans-serif, system-ui, sans-serif; }
 .ks-prose { margin: 20px 0; }
 .ks-grid { margin: 24px 0; }
+.ks-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 24px 0; }
+.ks-callout { border: 1px solid var(--accent); border-radius: 8px; padding: 10px 14px; margin: 16px 0; }
+.ks-callout--warning { border-color: var(--error); }
+.ks-quote { border-left: 3px solid var(--line); margin: 16px 0; padding-left: 16px; color: var(--muted); }
+.ks-quote footer { font-size: 14px; }
 .ks-talks { list-style: none; padding: 0; }
 .ks-talks li { border-bottom: 1px solid var(--line); padding: 12px 0; }
 .ks-talks h2 { font-size: 19px; margin: 0 0 4px; }

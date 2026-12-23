@@ -190,12 +190,41 @@ export const models = {
                     "sortable": false
                   }
                 ]
+              },
+              {
+                "name": "columns",
+                "label": "Columns",
+                "icon": "columns",
+                "fields": [
+                  {
+                    "name": "cells",
+                    "label": "Cells",
+                    "widget": "blocks",
+                    "required": false,
+                    "readOnly": false,
+                    "localized": false,
+                    "showInList": false,
+                    "filterable": false,
+                    "sortable": false
+                  }
+                ]
               }
             ]
           },
           "validation": {
             "maxItems": 20
           }
+        },
+        {
+          "name": "article",
+          "label": "Article",
+          "widget": "richtext",
+          "required": false,
+          "readOnly": false,
+          "localized": false,
+          "showInList": false,
+          "filterable": false,
+          "sortable": false
         },
         {
           "name": "published_at",

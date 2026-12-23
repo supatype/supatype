@@ -37,7 +37,8 @@ export type Database = {
           title: LocalizedValue<string>
           slug: string
           summary: string | null
-          body: ({ type: "hero"; data: { heading: LocalizedValue<string>; subheading?: LocalizedValue<string>; cta?: Button } } | { type: "prose"; data: { body: LocalizedValue<RichText> } } | { type: "speakerGrid"; data: { heading?: LocalizedValue<string>; limit: number } })[]
+          body: ({ type: "hero"; data: { heading: LocalizedValue<string>; subheading?: LocalizedValue<string>; cta?: Button } } | { type: "prose"; data: { body: LocalizedValue<RichText> } } | { type: "speakerGrid"; data: { heading?: LocalizedValue<string>; limit: number } } | { type: "columns"; data: { cells: ({ type: "callout"; data: { tone: "info" | "warning"; text: LocalizedValue<string> } } | { type: "quote"; data: { quote: LocalizedValue<string>; attribution?: string } } | { type: "prose"; data: { body: LocalizedValue<RichText> } })[] } })[]
+          article: RichText | null
           published_at: string | null
           created_at: string
           updated_at: string
@@ -47,7 +48,8 @@ export type Database = {
           title: LocalizedValue<string>
           slug?: string
           summary?: string | null
-          body: ({ type: "hero"; data: { heading: LocalizedValue<string>; subheading?: LocalizedValue<string>; cta?: Button } } | { type: "prose"; data: { body: LocalizedValue<RichText> } } | { type: "speakerGrid"; data: { heading?: LocalizedValue<string>; limit: number } })[]
+          body: ({ type: "hero"; data: { heading: LocalizedValue<string>; subheading?: LocalizedValue<string>; cta?: Button } } | { type: "prose"; data: { body: LocalizedValue<RichText> } } | { type: "speakerGrid"; data: { heading?: LocalizedValue<string>; limit: number } } | { type: "columns"; data: { cells: ({ type: "callout"; data: { tone: "info" | "warning"; text: LocalizedValue<string> } } | { type: "quote"; data: { quote: LocalizedValue<string>; attribution?: string } } | { type: "prose"; data: { body: LocalizedValue<RichText> } })[] } })[]
+          article?: RichText | string | null
           published_at?: string | null
           created_at?: string
           updated_at?: string
@@ -57,7 +59,8 @@ export type Database = {
           title?: LocalizedValue<string>
           slug?: string
           summary?: string | null
-          body?: ({ type: "hero"; data: { heading: LocalizedValue<string>; subheading?: LocalizedValue<string>; cta?: Button } } | { type: "prose"; data: { body: LocalizedValue<RichText> } } | { type: "speakerGrid"; data: { heading?: LocalizedValue<string>; limit: number } })[]
+          body?: ({ type: "hero"; data: { heading: LocalizedValue<string>; subheading?: LocalizedValue<string>; cta?: Button } } | { type: "prose"; data: { body: LocalizedValue<RichText> } } | { type: "speakerGrid"; data: { heading?: LocalizedValue<string>; limit: number } } | { type: "columns"; data: { cells: ({ type: "callout"; data: { tone: "info" | "warning"; text: LocalizedValue<string> } } | { type: "quote"; data: { quote: LocalizedValue<string>; attribution?: string } } | { type: "prose"; data: { body: LocalizedValue<RichText> } })[] } })[]
+          article?: RichText | string | null
           published_at?: string | null
           created_at?: string
           updated_at?: string
