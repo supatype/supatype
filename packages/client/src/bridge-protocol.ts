@@ -1,4 +1,4 @@
-import { isArrayOf, isJsonObject, isOneOf, isShape, isString, nullable, optional, type Guard } from "./json.js"
+import { isArrayOf, isJsonObject, isNumber, isOneOf, isShape, isString, nullable, optional, type Guard } from "./json.js"
 
 /**
  * The bridge protocol: every message Studio and a framed preview page exchange. One copy, so the
@@ -10,6 +10,11 @@ import { isArrayOf, isJsonObject, isOneOf, isShape, isString, nullable, optional
  * at most three deep. Each step names the blocks field its list lives in and the block's index in it:
  * `[{ field: "sections", index: 2 }, { field: "cells", index: 0 }]` is block 0 of the `cells` field of
  * block 2 of `sections`. A block type with two blocks fields is told apart by the name, not by guessing.
+ *
+ * A block inside a rich text document has no list index, so its step is `{ field, node }`: `node` is
+ * the index of the block node among the document root's children. `[{ field: "body", node: 3 }]` is the
+ * block at root child 3 of the rich text field `body`. That step can only start a path, since nothing
+ * a rich text block holds is itself a rich text document level.
  */
 
 /** The protocol version every message carries. */
@@ -19,13 +24,37 @@ export const BRIDGE_VERSION = 1
 export const MAX_BLOCK_PATH_DEPTH = 3
 
 /** What a page can do, as it tells Studio in `ready`. */
-export const BRIDGE_FEATURES = ["live", "blocks", "fields"] as const
+export const BRIDGE_FEATURES = ["live", "blocks", "fields", "text", "richtext"] as const
 export type BridgeFeature = (typeof BRIDGE_FEATURES)[number]
 
 /** One level of a block path: the blocks field the list lives in, and the block's index in that list. */
-export interface BlockStep {
+export interface IndexStep {
   field: string
   index: number
+}
+
+/** A block in a rich text document: the rich text field, and the block node's index among the document root's children. */
+export interface NodeStep {
+  field: string
+  node: number
+}
+
+/** One level of a block path: a block in a blocks list, or a block node in a rich text document. */
+export type BlockStep = IndexStep | NodeStep
+
+/** True when `step` addresses a block node in a rich text document. */
+export function isNodeStep(step: BlockStep): step is NodeStep {
+  return "node" in step
+}
+
+/** Where `step` sits among its siblings: its list index, or its node index among the document's children. */
+export function stepIndex(step: BlockStep): number {
+  return isNodeStep(step) ? step.node : step.index
+}
+
+/** `step` moved to `index` among the same siblings, keeping its kind. */
+function stepAt(step: BlockStep, index: number): BlockStep {
+  return isNodeStep(step) ? { field: step.field, node: index } : { field: step.field, index }
 }
 
 /**
@@ -41,18 +70,19 @@ export function blockPathOf(field: string, index: number, ...nested: BlockStep[]
 
 /** The index of the block `path` ends at within its list; 0 for an empty path. */
 export function lastIndex(path: readonly BlockStep[]): number {
-  return path[path.length - 1]?.index ?? 0
+  const last = path[path.length - 1]
+  return last === undefined ? 0 : stepIndex(last)
 }
 
 /** One string for a path, equal for equal paths: for comparing paths and for keying on them. */
 export function pathKey(path: readonly BlockStep[]): string {
-  return path.map((step) => `${step.field}:${step.index}`).join("/")
+  return path.map((step) => (isNodeStep(step) ? `${step.field}#${step.node}` : `${step.field}:${step.index}`)).join("/")
 }
 
 /** `path` with its last step moved to `index` of the same list: where a sibling of that block sits. */
 export function siblingPath(path: BlockPath, index: number): BlockPath {
   const last = path[path.length - 1]
-  return last === undefined ? path : [...path.slice(0, -1), { field: last.field, index }]
+  return last === undefined ? path : [...path.slice(0, -1), stepAt(last, index)]
 }
 
 /** Studio to page: the model being edited, its unsaved values, and the language being edited. */
@@ -146,6 +176,33 @@ export interface FieldFocusMessage {
   sub?: string
 }
 
+/**
+ * Page to Studio: the person typed into a marked field. `field` is the model field, `path` the block
+ * when the field lives in a block, `sub` the block's own field name. `value` is the new value: a string
+ * for plain text, a JSON object (a saved Lexical document) for rich text.
+ */
+export interface FieldInputMessage {
+  type: "supatype:field-input"
+  v: typeof BRIDGE_VERSION
+  field: string
+  path?: BlockPath
+  sub?: string
+  value: string | Record<string, unknown>
+}
+
+/**
+ * Page to Studio: the person pressed a plus at insert position `at`. `x` and `y` are viewport pixels in
+ * the page's frame, so Studio can open its block picker there.
+ */
+export interface InsertAtMessage {
+  type: "supatype:insert-at"
+  v: typeof BRIDGE_VERSION
+  field: string
+  at: BlockPath
+  x: number
+  y: number
+}
+
 export type BridgeMessage =
   | LivePreviewMessage
   | LocaleMessage
@@ -158,6 +215,8 @@ export type BridgeMessage =
   | BlockDeleteMessage
   | BlockAddMessage
   | FieldFocusMessage
+  | FieldInputMessage
+  | InsertAtMessage
 
 /** The language Studio is editing in, and the one a missing translation falls back to. */
 export interface BridgeLocale {
@@ -223,17 +282,49 @@ export function fieldFocusMessage(field: string, target: { path?: BlockPath; sub
   }
 }
 
+export function fieldInputMessage(
+  field: string,
+  value: string | Record<string, unknown>,
+  target: { path?: BlockPath; sub?: string } = {},
+): FieldInputMessage {
+  const { path, sub } = target
+  return {
+    type: "supatype:field-input",
+    v: BRIDGE_VERSION,
+    field,
+    ...(path !== undefined && { path }),
+    ...(sub !== undefined && { sub }),
+    value,
+  }
+}
+
+export function insertAtMessage(field: string, at: BlockPath, x: number, y: number): InsertAtMessage {
+  return { type: "supatype:insert-at", v: BRIDGE_VERSION, field, at, x, y }
+}
+
 function isIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
 }
 
 const isName: Guard<string> = (value): value is string => isString(value) && value !== ""
 
-const isBlockStep: Guard<BlockStep> = isShape({ field: isName, index: isIndex })
+const isIndexStep: Guard<IndexStep> = isShape({ field: isName, index: isIndex })
+const isNodeStepShape: Guard<NodeStep> = isShape({ field: isName, node: isIndex })
+const isBlockStep: Guard<BlockStep> = (value): value is BlockStep => isIndexStep(value) || isNodeStepShape(value)
 
-/** One to three steps, each naming a field and a non-negative index. */
+/** One to three steps, each naming a field and a non-negative index; a node step only as the first. */
 const isBlockPath: Guard<BlockPath> = (value): value is BlockPath =>
-  isArrayOf(isBlockStep)(value) && value.length >= 1 && value.length <= MAX_BLOCK_PATH_DEPTH
+  isArrayOf(isBlockStep)(value) &&
+  value.length >= 1 &&
+  value.length <= MAX_BLOCK_PATH_DEPTH &&
+  value.slice(1).every((step) => !isNodeStep(step))
+
+/** A finite number: a pixel coordinate that is not NaN or infinite. */
+const isCoordinate: Guard<number> = (value): value is number => isNumber(value) && Number.isFinite(value)
+
+/** A field's new value: plain text, or a saved rich text document. */
+const isInputValue: Guard<string | Record<string, unknown>> = (value): value is string | Record<string, unknown> =>
+  isString(value) || isJsonObject(value)
 
 const isVersion = isOneOf([BRIDGE_VERSION])
 
@@ -282,6 +373,22 @@ const GUARDS: Record<BridgeMessage["type"], Guard<BridgeMessage>> = {
     path: optional(isBlockPath),
     sub: optional(isName),
   }),
+  "supatype:field-input": isShape({
+    type: isOneOf(["supatype:field-input"]),
+    v: isVersion,
+    field: isName,
+    path: optional(isBlockPath),
+    sub: optional(isName),
+    value: isInputValue,
+  }),
+  "supatype:insert-at": isShape({
+    type: isOneOf(["supatype:insert-at"]),
+    v: isVersion,
+    field: isName,
+    at: isBlockPath,
+    x: isCoordinate,
+    y: isCoordinate,
+  }),
 }
 
 function isMessageType(value: unknown): value is BridgeMessage["type"] {
@@ -300,8 +407,10 @@ function pathsOf(message: BridgeMessage): BlockPath[] {
     case "supatype:block-move":
       return [message.from, message.to]
     case "supatype:block-add":
+    case "supatype:insert-at":
       return [message.at]
     case "supatype:field-focus":
+    case "supatype:field-input":
       return message.path === undefined ? [] : [message.path]
     default:
       return []
@@ -369,11 +478,14 @@ export function isCloudProjectUrl(clientUrl: string): boolean {
  * `blocks` goes on the container of a block field, `block` on each rendered block (its index in
  * that container, so a container inside a block gives a multi-level path), `blockOf` optionally names
  * the field on a block that has no marked container, `blockType` labels a block, and `field` marks a plain field.
+ * `node` goes on a block rendered inside a rich text document, holding the block node's index among
+ * the document root's children; the block's rich text field is named by the nearest `field` marker.
  */
 export const MARKER_ATTRIBUTES = {
   blocks: "data-supatype-blocks",
   block: "data-supatype-block",
   blockOf: "data-supatype-block-of",
   blockType: "data-supatype-block-type",
+  node: "data-supatype-node",
   field: "data-supatype-field",
 } as const
