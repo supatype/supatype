@@ -2,6 +2,11 @@ import type { BlockPath } from "@supatype/client/bindings"
 import { DragSession, type Point } from "./drag.js"
 import { blockAt, blockLocation, findBlock } from "./markers.js"
 import { createOverlay, type Overlay } from "./overlay.js"
+import type { OverlayView } from "./overlay-plan.js"
+import { TextEditing, type TextInput } from "./text.js"
+
+/** Text the page shows inside rich text is edited by the rich text module, which marks it with this. */
+const EDITING = "[data-supatype-editing]"
 
 /** What the editor reports as the person works on the page. The bridge turns each into a message for Studio. */
 export interface BlockActions {
@@ -10,15 +15,20 @@ export interface BlockActions {
   duplicate(field: string, path: BlockPath): void
   remove(field: string, path: BlockPath): void
   add(field: string, at: BlockPath): void
+  /** The person typed `text` into a plain text field on the page. */
+  input: TextInput
 }
 
 /** The edit chrome over the page, and what the person does with it, from `start` until `destroy`. */
 export class Editor {
   private selected: Element | null = null
   private hovered: Element | null = null
+  private hoveredText: Element | null = null
+  private focusedText: Element | null = null
   private drag: DragSession | null = null
   private frame = 0
   private readonly overlay: Overlay
+  private readonly text: TextEditing
   private readonly observer = new MutationObserver(() => this.schedule())
 
   constructor(private readonly actions: BlockActions) {
@@ -26,9 +36,12 @@ export class Editor {
       ...actions,
       dragStart: (field, path, at) => this.startDrag(field, path, at),
     })
+    this.text = new TextEditing(actions.input)
     this.observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true })
     document.addEventListener("click", this.onClick, true)
     document.addEventListener("mouseover", this.onOver)
+    document.addEventListener("focusin", this.onFocus)
+    document.addEventListener("focusout", this.onFocus)
     window.addEventListener("scroll", this.onMoved, { capture: true, passive: true })
     window.addEventListener("resize", this.onMoved)
   }
@@ -43,23 +56,31 @@ export class Editor {
   refresh(): void {
     if (this.selected !== null && !this.selected.isConnected) this.selected = null
     if (this.hovered !== null && !this.hovered.isConnected) this.hovered = null
-    if (this.drag === null) this.overlay.render({ selected: this.selected, hovered: this.hovered })
+    if (this.hoveredText !== null && !this.hoveredText.isConnected) this.hoveredText = null
+    if (this.drag === null) this.overlay.render(this.view())
   }
 
-  /** Remove every listener and all the chrome. */
+  private view(): OverlayView {
+    return { selected: this.selected, hovered: this.hovered, hoveredText: this.hoveredText, focusedText: this.focusedText }
+  }
+
+  /** Remove every listener and all the chrome, and give the text fields back as they were. */
   destroy(): void {
     this.drag?.cancel()
+    this.text.destroy()
     this.observer.disconnect()
     cancelAnimationFrame(this.frame)
     document.removeEventListener("click", this.onClick, true)
     document.removeEventListener("mouseover", this.onOver)
+    document.removeEventListener("focusin", this.onFocus)
+    document.removeEventListener("focusout", this.onFocus)
     window.removeEventListener("scroll", this.onMoved, { capture: true })
     window.removeEventListener("resize", this.onMoved)
     this.overlay.destroy()
   }
 
   private schedule(): void {
-    if (this.frame === 0) this.frame = requestAnimationFrame(() => { this.frame = 0; this.refresh() })
+    if (this.frame === 0) this.frame = requestAnimationFrame(() => { this.frame = 0; this.text.sync(); this.refresh() })
   }
 
   private readonly onMoved = (): void => this.schedule()
@@ -69,11 +90,23 @@ export class Editor {
     return event.target === this.overlay.host
   }
 
+  /** An event inside rich text: the rich text module owns it, so it is neither a block click nor a hover. */
+  private richEvent(event: Event): boolean {
+    return event.target instanceof Element && event.target.closest(EDITING) !== null
+  }
+
+  /** A click into a text field being typed in: the caret must land, and only a link around it still needs stopping. */
+  private typingClick(event: MouseEvent): boolean {
+    const field = this.text.fieldAt(event.target)
+    return field !== null && field.closest("a") === null
+  }
+
   private readonly onClick = (event: MouseEvent): void => {
-    const block = this.ownEvent(event) ? null : blockAt(event.target)
+    if (this.ownEvent(event) || this.richEvent(event)) return
+    const block = blockAt(event.target)
     const where = block === null ? null : blockLocation(block)
     if (block === null || where === null) return
-    event.preventDefault()
+    if (!this.typingClick(event)) event.preventDefault()
     this.selected = block
     this.refresh()
     this.actions.select(where.field, where.path)
@@ -81,7 +114,14 @@ export class Editor {
 
   private readonly onOver = (event: MouseEvent): void => {
     if (this.ownEvent(event)) return
-    this.hovered = blockAt(event.target)
+    const rich = this.richEvent(event)
+    this.hovered = rich ? null : blockAt(event.target)
+    this.hoveredText = rich ? null : this.text.fieldAt(event.target)
+    this.refresh()
+  }
+
+  private readonly onFocus = (event: FocusEvent): void => {
+    this.focusedText = event.type === "focusin" ? this.text.fieldAt(event.target) : null
     this.refresh()
   }
 

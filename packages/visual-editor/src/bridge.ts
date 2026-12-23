@@ -3,6 +3,7 @@ import {
   blockDeleteMessage,
   blockDuplicateMessage,
   blockMoveMessage,
+  fieldInputMessage,
   blockSelectMessage,
   parseBridgeMessage,
   previewMessageOf,
@@ -14,7 +15,7 @@ import { defineElements } from "./elements.js"
 import { startEditor, type BlockActions, type Editor } from "./editor.js"
 
 /** What this page build can do, as it tells Studio in `ready`: a feature is added here once its editing is built, not before. */
-const PAGE_FEATURES: readonly BridgeFeature[] = ["live", "blocks", "fields"]
+const PAGE_FEATURES: readonly BridgeFeature[] = ["live", "blocks", "fields", "text"]
 import { findBlock } from "./markers.js"
 import { trustedOrigins, type StudioOrigins } from "./origins.js"
 
@@ -103,6 +104,7 @@ function blockActionsFor(send: (message: BridgeMessage) => void): BlockActions {
     duplicate: (field, path) => send(blockDuplicateMessage(field, path)),
     remove: (field, path) => send(blockDeleteMessage(field, path)),
     add: (field, at) => send(blockAddMessage(field, at)),
+    input: (field, text, target) => send(fieldInputMessage(field, text, target)),
   }
 }
 
