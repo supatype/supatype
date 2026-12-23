@@ -216,6 +216,13 @@ if (cd "$ROOT_DIR/tests/e2e" && npx playwright install --dry-run chromium >/dev/
     npx playwright test specs/kitchen-sink-canvas.spec.ts) \
     || fail "Studio's canvas browser test did not pass"
   echo "  ok   a block moved on the page changes the form"
+  # Blocks inside a rich text field: the seeded article's callout and quote, and one added from the
+  # slash menu. Needs the same Studio admin; the marketing site is not involved.
+  (cd "$ROOT_DIR/tests/e2e" && E2E_BASE_URL="$STUDIO_URL" STUDIO_E2E_EMAIL="$STUDIO_E2E_EMAIL" \
+    STUDIO_E2E_PASSWORD="$STUDIO_E2E_PASSWORD" SUPATYPE_ANON_KEY="$ANON_KEY" \
+    npx playwright test specs/kitchen-sink-rich-text-blocks.spec.ts) \
+    || fail "Studio's rich text blocks browser test did not pass"
+  echo "  ok   a block in a rich text field shows as a card and is added from the slash menu"
   stop_pid_bounded "$MARKETING_PID"
   MARKETING_PID=""
 else
