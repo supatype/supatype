@@ -114,7 +114,7 @@ describe("the page", () => {
     const { container } = await open(PAGE)
     const page = container.querySelector("form")
     const side = container.querySelector("aside")
-    expect(page?.querySelector("[data-block-type]")).not.toBeNull()
+    expect(page?.querySelector("[data-block-frame]")).not.toBeNull()
     expect(page?.querySelector('label[for="field-body"]')?.textContent).toBe("Body")
     expect(page?.querySelector('label[for="field-notes"]')?.textContent).toBe("Notes")
     expect(page?.querySelector("#field-summary")).toBeNull()
@@ -131,7 +131,6 @@ describe("the page", () => {
     await settle(8)
     expect(writes.map((w) => w.method)).toEqual(["PATCH"])
     expect(JSON.parse(writes[0]?.body ?? "{}")).toMatchObject({ title: "Welcome" })
-
   })
 })
 
