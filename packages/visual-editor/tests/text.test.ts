@@ -152,6 +152,7 @@ describe("an echo arriving while the person types", () => {
   async function typeThreeLetters(): Promise<void> {
     start()
     const heading = el("h1")
+    if (!(heading instanceof HTMLElement)) throw new Error("h1 is not an HTML element")
     heading.setAttribute("tabindex", "0")
     heading.focus()
     for (const typed of ["A", "AB", "ABC"]) {
