@@ -9,6 +9,8 @@ import {
   blockSelectMessage,
   editMessage,
   fieldFocusMessage,
+  fieldInputMessage,
+  insertAtMessage,
   lastIndex,
   livePreviewMessage,
   localeMessage,
@@ -17,6 +19,8 @@ import {
   previewMessageOf,
   readyMessage,
   selectMessage,
+  siblingPath,
+  stepIndex,
 } from "../src/bindings.js"
 
 // One definition of every message Studio and a framed page exchange. A constructor's output must
@@ -37,6 +41,12 @@ const everyMessage = [
   blockAddMessage("body", blockPathOf("body", 4)),
   fieldFocusMessage("title"),
   fieldFocusMessage("body", { path: blockPathOf("body", 1), sub: "caption" }),
+  fieldInputMessage("title", "Hello"),
+  fieldInputMessage("body", { root: { children: [] } }),
+  fieldInputMessage("body", "caption text", { path: blockPathOf("body", 1), sub: "caption" }),
+  insertAtMessage("body", blockPathOf("body", 2), 120, 48.5),
+  selectMessage("body", [{ field: "body", node: 3 }]),
+  blockAddMessage("body", [{ field: "body", node: 0 }]),
 ]
 
 describe("the message catalogue", () => {
@@ -176,5 +186,86 @@ describe("lastIndex and pathKey", () => {
     expect(pathKey(three)).toBe(pathKey(blockPathOf("body", 0, { field: "cells", index: 1 }, { field: "items", index: 2 })))
     expect(pathKey(three)).not.toBe(pathKey(blockPathOf("body", 0, { field: "cells", index: 1 }, { field: "other", index: 2 })))
     expect(pathKey(three)).not.toBe(pathKey(blockPathOf("body", 0, { field: "cells", index: 1 })))
+  })
+})
+
+const nodeStep = { field: "body", node: 3 }
+const withNode = (extra: Record<string, unknown>) => ({ ...fieldInputMessage("body", "x"), ...extra })
+
+describe("field-input", () => {
+  it("carries path and sub only when given", () => {
+    expect(fieldInputMessage("title", "Hi")).not.toHaveProperty("path")
+    expect(fieldInputMessage("title", "Hi")).not.toHaveProperty("sub")
+  })
+
+  it("refuses a missing field, a missing value and a value that is neither text nor an object", () => {
+    const { field: _field, ...noField } = fieldInputMessage("title", "Hi")
+    const { value: _value, ...noValue } = fieldInputMessage("title", "Hi")
+    for (const bad of [noField, noValue, withNode({ value: 4 }), withNode({ value: null }), withNode({ value: ["a"] }), withNode({ field: "" })]) {
+      expect(parseBridgeMessage(bad)).toBeNull()
+    }
+  })
+
+  it("refuses a path that does not start in its field, and a bad sub", () => {
+    expect(parseBridgeMessage(withNode({ path: blockPathOf("other", 0) }))).toBeNull()
+    expect(parseBridgeMessage(withNode({ path: blockPathOf("body", 0), sub: "" }))).toBeNull()
+  })
+})
+
+describe("insert-at", () => {
+  it("round trips with its coordinates", () => {
+    expect(parseBridgeMessage(insertAtMessage("body", blockPathOf("body", 1), 10, 20))).toMatchObject({ x: 10, y: 20 })
+  })
+
+  it("refuses NaN, infinite, missing and non-number coordinates", () => {
+    const ok = insertAtMessage("body", blockPathOf("body", 1), 1, 2)
+    for (const bad of [{ x: NaN }, { y: Infinity }, { x: -Infinity }, { x: "1" }, { y: null }, { x: undefined }]) {
+      expect(parseBridgeMessage({ ...ok, ...bad })).toBeNull()
+    }
+  })
+
+  it("refuses a missing field, a missing position and a position outside the field", () => {
+    const ok = insertAtMessage("body", blockPathOf("body", 1), 1, 2)
+    expect(parseBridgeMessage({ ...ok, field: "" })).toBeNull()
+    expect(parseBridgeMessage({ ...ok, at: undefined })).toBeNull()
+    expect(parseBridgeMessage({ ...ok, at: blockPathOf("other", 1) })).toBeNull()
+  })
+})
+
+describe("the text and richtext features", () => {
+  it("are accepted in ready, and an unknown feature still is not", () => {
+    expect(parseBridgeMessage(readyMessage(["live", "text", "richtext"]))).not.toBeNull()
+    expect(parseBridgeMessage({ ...readyMessage(), features: ["live", "sparkles"] })).toBeNull()
+  })
+})
+
+describe("a node step", () => {
+  it("addresses a block in a rich text document and is accepted as the first step", () => {
+    expect(parseBridgeMessage(blockSelectMessage("body", [nodeStep]))).not.toBeNull()
+    expect(parseBridgeMessage(blockSelectMessage("body", [nodeStep, { field: "cells", index: 0 }]))).not.toBeNull()
+  })
+
+  it("is refused anywhere but first", () => {
+    expect(parseBridgeMessage(blockSelectMessage("body", [{ field: "body", index: 0 }, { field: "cells", node: 1 }]))).toBeNull()
+    expect(parseBridgeMessage(blockSelectMessage("body", [nodeStep, { field: "cells", node: 1 }]))).toBeNull()
+  })
+
+  it("is refused with a bad node, or with neither an index nor a node", () => {
+    for (const bad of [{ field: "body", node: -1 }, { field: "body", node: 1.5 }, { field: "body", node: "1" }, { field: "body" }]) {
+      expect(parseBridgeMessage({ ...blockSelectMessage("body", [nodeStep]), path: [bad] })).toBeNull()
+    }
+  })
+
+  it("must still start in the own field of the message", () => {
+    expect(parseBridgeMessage(blockSelectMessage("body", [{ field: "other", node: 1 }]))).toBeNull()
+  })
+
+  it("is read by lastIndex, stepIndex, pathKey and siblingPath as a position among siblings of its own kind", () => {
+    expect(lastIndex([nodeStep])).toBe(3)
+    expect(stepIndex(nodeStep)).toBe(3)
+    expect(pathKey([nodeStep])).toBe("body#3")
+    expect(pathKey([nodeStep])).not.toBe(pathKey([{ field: "body", index: 3 }]))
+    expect(siblingPath([nodeStep], 5)).toEqual([{ field: "body", node: 5 }])
+    expect(siblingPath([{ field: "body", index: 3 }], 5)).toEqual([{ field: "body", index: 5 }])
   })
 })

@@ -1,4 +1,4 @@
-import { lastIndex, siblingPath, type BlockPath, type BridgeMessage } from "@supatype/client/bindings"
+import { isNodeStep, lastIndex, siblingPath, type BlockPath, type BlockStep, type BridgeMessage } from "@supatype/client/bindings"
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
 import { blockTypesOf } from "../widgets/BlocksWidget.js"
 import {
@@ -57,9 +57,15 @@ export function withBlocks(values: Record<string, unknown>, field: FieldConfig, 
   return setLocalizedFieldValue(values[field.name], field.localized, locale, next)
 }
 
+/** True when two steps point at the same block: the same kind of step and the same position. */
+function sameStep(a: BlockStep, b: BlockStep | undefined): boolean {
+  if (b === undefined) return false
+  return isNodeStep(a) ? isNodeStep(b) && a.node === b.node : !isNodeStep(b) && a.index === b.index
+}
+
 /** True when `a` and `b` are blocks of one list: the same steps down to the last, which names the same field. */
 function sameList(a: BlockPath, b: BlockPath): boolean {
-  return a.length === b.length && a.every((step, i) => step.field === b[i]?.field && (i === a.length - 1 || step.index === b[i]?.index))
+  return a.length === b.length && a.every((step, i) => step.field === b[i]?.field && (i === a.length - 1 || sameStep(step, b[i])))
 }
 
 interface Target {

@@ -1,4 +1,4 @@
-import { MAX_BLOCK_PATH_DEPTH, type BlockPath } from "@supatype/client/bindings"
+import { MAX_BLOCK_PATH_DEPTH, stepIndex, type BlockPath, type BlockStep } from "@supatype/client/bindings"
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
 import { blockTypesOf } from "../widgets/BlocksWidget.js"
 import { blockEntriesOf, blockTypeNamed, type BlockEntry } from "./block-ops.js"
@@ -32,7 +32,7 @@ export function levelAt(root: BlockLevel, path: BlockPath, locale: string): Bloc
   if (path.length > MAX_BLOCK_PATH_DEPTH) return null
   let level = root
   for (const [depth, outer] of path.slice(0, -1).entries()) {
-    const block = level.blocks[outer.index]
+    const block = level.blocks[stepIndex(outer)]
     const named = path[depth + 1]?.field
     const child = block === undefined || named === undefined ? null : childLevel(block, level, { name: named, locale })
     if (child === null) return null
@@ -50,19 +50,24 @@ export function editLevel(
   if (where.path.length > MAX_BLOCK_PATH_DEPTH) return null
   const [head, inner] = where.path
   if (inner === undefined) return edit(root.blocks, root.blockTypes)
-  const block = root.blocks[head?.index ?? -1]
+  const block = root.blocks[headIndex(head)]
   const child = block === undefined ? null : childLevel(block, root, { name: inner.field, locale: where.locale })
   const next = child === null ? null : editLevel(child.level, { path: where.path.slice(1), locale: where.locale }, edit)
   if (block === undefined || child === null || next === null) return null
   const data = { ...block.data, [child.field.name]: setLocalizedFieldValue(block.data[child.field.name], child.field.localized, where.locale, next) }
-  return root.blocks.map((b, i) => (i === head?.index ? { ...block, data } : b))
+  return root.blocks.map((b, i) => (i === headIndex(head) ? { ...block, data } : b))
+}
+
+/** The index a path step points at, or -1 when there is no step. */
+function headIndex(step: BlockStep | undefined): number {
+  return step === undefined ? -1 : stepIndex(step)
 }
 
 /** The block at `path`, or null when nothing is there. */
 export function blockAtPath(root: BlockLevel, path: BlockPath, locale: string): BlockEntry | null {
   const last = path[path.length - 1]
   if (last === undefined) return null
-  return levelAt(root, path, locale)?.blocks[last.index] ?? null
+  return levelAt(root, path, locale)?.blocks[stepIndex(last)] ?? null
 }
 
 /** The field a list of blocks is stored in, the raw value it holds, and how to write a new raw value back through the top field. */
@@ -78,14 +83,14 @@ export function listBinding(field: FieldConfig, value: unknown, path: BlockPath,
   const [head, inner] = path
   if (inner === undefined) return { config: field, value, set: (next) => next }
   const blocks = blockEntriesOf(getLocalizedEditValue(value, field.localized, locale))
-  const block = blocks[head?.index ?? -1]
+  const block = blocks[headIndex(head)]
   const sub = nestedBlocksField(blockTypeNamed(blockTypesOf(field.options), block?.type), inner.field)
   if (block === undefined || sub === undefined) return null
   const bound = listBinding(sub, block.data[sub.name], path.slice(1), locale)
   if (bound === null) return null
   const set = (next: unknown): unknown => {
     const data = { ...block.data, [sub.name]: bound.set(next) }
-    return setLocalizedFieldValue(value, field.localized, locale, blocks.map((b, i) => (i === head?.index ? { ...block, data } : b)))
+    return setLocalizedFieldValue(value, field.localized, locale, blocks.map((b, i) => (i === headIndex(head) ? { ...block, data } : b)))
   }
   return { ...bound, set }
 }
