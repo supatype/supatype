@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import {
@@ -7,9 +7,12 @@ import {
   useBasicTypeaheadTriggerMatch,
   type MenuRenderFn,
 } from "@lexical/react/LexicalTypeaheadMenuPlugin"
-import type { TextNode } from "lexical"
-import { matchesQuery, type EditorCommand } from "../commands.js"
+import type { LexicalEditor, TextNode } from "lexical"
+import { BLOCKS_GROUP, matchesQuery, type EditorCommand } from "../commands.js"
 import { useEditorParts } from "../parts.js"
+import { isShadowRoot, usePortalRoot, type PortalRoot } from "../portal-root.js"
+import { requestInsert, useInsertRequest } from "./insert-request.js"
+import { $selectedRootBlock } from "../block-actions.js"
 
 /** One entry of the slash menu. */
 class SlashOption extends MenuOption {
@@ -70,6 +73,31 @@ const slashMenuRenderer = (options: readonly SlashOption[]): MenuRenderFn<SlashO
     )
   }
 
+/** The entries a host that draws its own picker is told about: blocks, images and embeds. */
+const isPickerEntry = (command: EditorCommand): boolean => command.group === BLOCKS_GROUP || command.key === "image" || command.key === "embed"
+
+/**
+ * An element for the menu to open in. In a shadow root it is a div inside it, so the page's styles
+ * cannot reach the menu; elsewhere Lexical's default, the page body, is kept.
+ */
+function usePortalParent(root: PortalRoot): HTMLElement | undefined {
+  const [parent, setParent] = useState<HTMLElement | undefined>(undefined)
+  useEffect(() => {
+    if (!isShadowRoot(root)) return undefined
+    const made = document.createElement("div")
+    root.append(made)
+    setParent(made)
+    return () => { made.remove(); setParent(undefined) }
+  }, [root])
+  return parent
+}
+
+/** Hands an insert to the host: the caret's block (the typed "/query" is already gone) is where the pick goes. */
+function askHost(editor: LexicalEditor, handler: NonNullable<ReturnType<typeof useInsertRequest>>): void {
+  const key = editor.getEditorState().read(() => $selectedRootBlock()?.getKey() ?? null)
+  if (key !== null) requestInsert(editor, { key, place: "caret" }, handler)
+}
+
 /**
  * The slash menu: "/" at the start of a block or after a space opens a list of blocks to insert,
  * filtered by what is typed after it. Up and down move through it, Enter or Tab picks, Escape
@@ -79,18 +107,22 @@ export function SlashMenuPlugin({ commands }: { commands: readonly EditorCommand
   const [editor] = useLexicalComposerContext()
   const [query, setQuery] = useState<string | null>(null)
   const triggerFn = useBasicTypeaheadTriggerMatch("/", { minLength: 0 })
+  const host = useInsertRequest()
+  const parent = usePortalParent(usePortalRoot())
   const options = useMemo(
     () => commands.filter((command) => matchesQuery(command, query ?? "")).map((command) => new SlashOption(command)),
     [commands, query],
   )
 
   const onSelectOption = useCallback((option: SlashOption, typed: TextNode | null, closeMenu: () => void) => {
+    const toHost = host !== undefined && isPickerEntry(option.command)
     editor.update(() => {
       typed?.remove()
-      option.command.run(editor)
-    })
+      if (!toHost) option.command.run(editor)
+    }, toHost ? { discrete: true } : undefined)
+    if (toHost) askHost(editor, host)
     closeMenu()
-  }, [editor])
+  }, [editor, host])
 
   return (
     <LexicalTypeaheadMenuPlugin<SlashOption>
@@ -100,6 +132,7 @@ export function SlashMenuPlugin({ commands }: { commands: readonly EditorCommand
       options={options}
       menuRenderFn={slashMenuRenderer(options)}
       anchorClassName="su-richtext-slash-anchor"
+      {...(parent !== undefined && { parent })}
     />
   )
 }

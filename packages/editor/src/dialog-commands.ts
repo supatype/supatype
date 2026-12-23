@@ -18,6 +18,8 @@ export interface InsertMenuRequest {
   key: NodeKey
   place: "caret" | "after"
   group?: string
+  /** The button that asked, when the menu should open under it rather than beside the block. */
+  from?: HTMLElement
 }
 
 /** Opens the menu of things to insert at the caret. The toolbar, the empty line's plus and the appender send it. */

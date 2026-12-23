@@ -4,6 +4,9 @@
 
 export { RichTextEditor, UNREADABLE_NOTICE } from "./RichTextEditor.js"
 export type { EditorToolbar, EditorVariant, RichTextEditorProps } from "./RichTextEditor.js"
+export { PortalRootProvider, usePortalRoot, type PortalRoot } from "./portal-root.js"
+export { HoverBlockPlugin } from "./plugins/HoverBlockPlugin.js"
+export type { InsertRequestHandler } from "./plugins/insert-request.js"
 export { EDITOR_NODES, EDITOR_NODE_TYPES } from "./nodes.js"
 export { EDITOR_THEME, type EditorThemeClasses } from "./theme.js"
 export { isSafeImageSrc, type EditorImageAsset, type EditorImages, type ImagePickerProps } from "./images.js"
