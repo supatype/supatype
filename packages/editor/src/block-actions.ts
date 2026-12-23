@@ -72,3 +72,13 @@ export function $deleteBlock(node: LexicalNode): void {
   if ($isElementNode(target)) target.selectStart()
   else root.selectEnd()
 }
+
+/**
+ * Moves the block to position `index` among the document's top-level blocks, counted before it is
+ * taken out: `index` is where a drop line sat. One edit, so one undo puts it back.
+ */
+export function $moveBlockTo(node: LexicalNode, index: number): void {
+  const before = $getRoot().getChildAtIndex(index)
+  if (before === null) $getRoot().append(node)
+  else if (!before.is(node)) before.insertBefore(node)
+}

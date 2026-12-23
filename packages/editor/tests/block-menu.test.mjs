@@ -1,6 +1,6 @@
-// A block's menu and drag handle: move a block up or down, duplicate it, delete it, or turn it into
-// another kind. The menu opens from the handle beside the block under the pointer, and from the
-// toolbar's Block actions button for the block the caret is in, so the keyboard reaches it too.
+// A block's menu: move a block up or down, duplicate it, delete it, or turn it into another kind.
+// It opens from the block toolbar's More button and from the toolbar's Block actions button for the
+// block the caret is in, so the keyboard reaches it too.
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { act, lexicalOf, mount, settle } from "./dom.mjs"
@@ -114,17 +114,6 @@ test("a selected image can be moved but not turned into text", async () => {
   assert.deepEqual(entries(), ["Move down", "Duplicate", "Delete"])
   await pick("Move down")
   assert.deepEqual(saved.at(-1).root.children.map((node) => node.type), ["paragraph", "image"])
-  await unmount()
-})
-
-test("the drag handle is there while editing and gone when read only", async () => {
-  const { host, render, unmount } = await mount({ value: doc(para("one")) })
-  const handle = () => host.querySelector(".su-richtext-block-handle [draggable], [draggable] .su-richtext-block-handle")
-  assert.notEqual(host.querySelector(".su-richtext-block-handle"), null)
-  assert.notEqual(handle(), null, "the handle can be dragged")
-  await render({ value: doc(para("one")), editable: false })
-  await settle()
-  assert.equal(host.querySelector(".su-richtext-block-handle"), null)
   await unmount()
 })
 

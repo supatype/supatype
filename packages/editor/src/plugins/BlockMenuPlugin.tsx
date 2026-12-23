@@ -34,7 +34,7 @@ export interface BlockMenuItem {
 }
 
 /** An action on the block with `key`, as one undoable edit. */
-const onBlock = (action: (node: LexicalNode) => void) => (editor: LexicalEditor, key: NodeKey): void => {
+export const onBlock = (action: (node: LexicalNode) => void) => (editor: LexicalEditor, key: NodeKey): void => {
   editor.update(() => {
     const node = $getNodeByKey(key)
     if (node !== null) action(node)
@@ -75,6 +75,11 @@ const turnInto = (command: (typeof BLOCK_KIND_COMMANDS)[number]): BlockMenuItem 
   },
 })
 
+/** The "turn into" entries for a block of kind `kind`: every kind it is not. A block that has no kind (a table) is offered none. */
+export function turnIntoItems(kind: string | null): BlockMenuItem[] {
+  return kind === null ? [] : BLOCK_KIND_COMMANDS.filter((command) => command.key !== kind).map(turnInto)
+}
+
 /** What the menu offers for the block with `key`: only moves it can make, and only kinds it is not. */
 function blockMenuItems(editor: LexicalEditor, key: NodeKey): BlockMenuItem[] {
   return editor.getEditorState().read(() => {
@@ -86,14 +91,14 @@ function blockMenuItems(editor: LexicalEditor, key: NodeKey): BlockMenuItem[] {
       ...(node.getNextSibling() !== null ? [{ key: "down", label: "Move down", run: onBlock($moveBlockDown) }] : []),
       { key: "duplicate", label: "Duplicate", run: onBlock($duplicateBlock) },
       { key: "delete", label: "Delete", run: onBlock($deleteBlock) },
-      ...(kind === null ? [] : BLOCK_KIND_COMMANDS.filter((command) => command.key !== kind).map(turnInto)),
+      ...turnIntoItems(kind),
     ]
   })
 }
 
 /** The space kept between the menu and the window's edge, in pixels. */
 const WINDOW_GAP = 8
-/** How far right of the editor's left edge the menu opens, clear of the drag handle, in pixels. */
+/** How far right of the editor's left edge the menu opens, in pixels. */
 const MENU_INSET = 28
 
 /** Where the menu sits on the window: its top and left edges, in pixels. */
@@ -197,7 +202,7 @@ export function FloatingMenu({ nodeKey, anchor, label, items, onClose }: Floatin
   useCloseOnMove(ref, onClose)
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
   return createPortal(
-    <div ref={ref} className="su-richtext-block-menu" style={{ position: "fixed", left, top, zIndex: 50 }} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div ref={ref} data-su-richtext-chrome="" className="su-richtext-block-menu" style={{ position: "fixed", left, top, zIndex: 50 }} tabIndex={-1} onKeyDown={onKeyDown}>
       <Menu role="menu" aria-label={label}>
         {items.map((item, index) => (
           <MenuItem key={item.key} role="menuitem" selected={index === active} onClick={() => { pick(index) }} onMouseEnter={() => { setActive(index) }}>
@@ -217,7 +222,7 @@ function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTM
   return <FloatingMenu nodeKey={nodeKey} anchor={anchor} label="Block actions" items={items} onClose={onClose} />
 }
 
-/** Shows a block's menu when the drag handle or the toolbar's Block button asks for it. */
+/** Shows a block's menu when the block toolbar or the formatting toolbar's Block button asks for it. */
 export function BlockMenuPlugin({ anchor }: { anchor: HTMLElement }): React.ReactElement | null {
   const [editor] = useLexicalComposerContext()
   const [open, setOpen] = useState<NodeKey | null>(null)

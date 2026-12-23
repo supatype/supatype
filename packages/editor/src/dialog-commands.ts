@@ -20,7 +20,7 @@ export interface InsertMenuRequest {
   group?: string
 }
 
-/** Opens the menu of things to insert at the caret. The toolbar and the handle's plus button send it. */
+/** Opens the menu of things to insert at the caret. The toolbar, the empty line's plus and the appender send it. */
 export const OPEN_INSERT_MENU_COMMAND = createCommand<InsertMenuRequest>("SUPATYPE_OPEN_INSERT_MENU")
 
 /** Opens the fields popover of the block node with this key, when the editor was given a form for blocks. */

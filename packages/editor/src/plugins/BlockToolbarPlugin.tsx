@@ -1,0 +1,121 @@
+import React, { useState } from "react"
+import { createPortal } from "react-dom"
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
+import { $moveBlockDown, $moveBlockUp } from "../block-actions.js"
+import { OPEN_BLOCK_MENU_COMMAND } from "../dialog-commands.js"
+import { useEditorParts } from "../parts.js"
+import { FloatingMenu, onBlock, turnIntoItems } from "./BlockMenuPlugin.js"
+import { useBlockTarget, type BlockTarget } from "./block-target.js"
+import { keepSelection } from "./ToolbarPlugin.js"
+import { CHROME_ATTRIBUTE, useEditorFocused } from "./useEditorFocused.js"
+import { useBlockBox, type BlockBox } from "./useBlockBox.js"
+import { useBlockDrag, type BlockDrag } from "./useBlockDrag.js"
+
+/** The gap between the bar and its block, and the bar's assumed height, for a block at the window's top edge. */
+const BAR_GAP = 6
+const BAR_HEIGHT = 40
+
+/** The block's kind, glyph first. For a text kind, pressing it lists the kinds to turn the block into. */
+function KindButton({ target, onPress }: { target: BlockTarget; onPress: () => void }): React.ReactElement {
+  const { ToolButton, BlockIcon } = useEditorParts()
+  const turnable = target.kind !== null
+  return (
+    <ToolButton label={turnable ? `${target.label}, change block type` : target.label} onMouseDown={keepSelection} onClick={onPress} disabled={!turnable}>
+      <span aria-hidden="true">{target.icon === undefined ? target.glyph : <BlockIcon name={target.icon} />}</span> {target.label}
+    </ToolButton>
+  )
+}
+
+/** Move up and Move down, each off when the block has nowhere to go. */
+function MoveButtons({ target }: { target: BlockTarget }): React.ReactElement {
+  const [editor] = useLexicalComposerContext()
+  const { ToolButton } = useEditorParts()
+  return (
+    <>
+      <ToolButton label="Move up" onMouseDown={keepSelection} onClick={() => { onBlock($moveBlockUp)(editor, target.key) }} disabled={!target.canMoveUp}>↑</ToolButton>
+      <ToolButton label="Move down" onMouseDown={keepSelection} onClick={() => { onBlock($moveBlockDown)(editor, target.key) }} disabled={!target.canMoveDown}>↓</ToolButton>
+    </>
+  )
+}
+
+/** The bar's buttons: kind, grip, moves and the block's menu, plus the kind list while it is open. */
+function BarButtons({ target, drag, anchor }: { target: BlockTarget; drag: BlockDrag; anchor: HTMLElement }): React.ReactElement {
+  const [editor] = useLexicalComposerContext()
+  const { DragHandle, ToolButton, ToolbarDivider } = useEditorParts()
+  const [turning, setTurning] = useState(false)
+  return (
+    <>
+      <KindButton target={target} onPress={() => { setTurning(true) }} />
+      <ToolbarDivider />
+      <DragHandle label="Drag to move block" onDragStart={(event) => { drag.start(event, target.key) }} onDragEnd={drag.end}>⠿</DragHandle>
+      <MoveButtons target={target} />
+      <ToolButton label="More block actions" onMouseDown={keepSelection} onClick={() => { editor.dispatchCommand(OPEN_BLOCK_MENU_COMMAND, target.key) }}>⋮</ToolButton>
+      {turning && <FloatingMenu nodeKey={target.key} anchor={anchor} label="Turn into" items={turnIntoItems(target.kind)} onClose={() => { setTurning(false) }} />}
+    </>
+  )
+}
+
+/**
+ * A press in the bar keeps the text selection, except on the grip: a browser starts no drag from a
+ * press whose default was prevented.
+ */
+function keepSelectionExceptGrip(event: React.MouseEvent<HTMLElement>): void {
+  if (event.target instanceof Element && event.target.closest("[draggable='true']") !== null) return
+  keepSelection(event)
+}
+
+/** Where the bar is fixed for a block at `box`: its bottom edge just above the block, kept on the window. */
+function barStyle(box: BlockBox): React.CSSProperties {
+  return {
+    position: "fixed",
+    top: Math.max(box.top - BAR_GAP, BAR_HEIGHT),
+    left: Math.max(box.left, BAR_GAP),
+    transform: "translateY(-100%)",
+    zIndex: 40,
+  }
+}
+
+/** The bar over its block, portaled to the page so no frame of the host can cut it off. Nothing while the block is off screen. */
+function PlacedBar({ target, drag, anchor }: { target: BlockTarget; drag: BlockDrag; anchor: HTMLElement }): React.ReactElement | null {
+  const { FloatingToolbar } = useEditorParts()
+  const box = useBlockBox(target.key)
+  if (box === null || box.bottom < 0 || box.top > window.innerHeight) return null
+  return createPortal(
+    <div {...{ [CHROME_ATTRIBUTE]: "" }} style={barStyle(box)} onMouseDown={keepSelectionExceptGrip}>
+      <FloatingToolbar aria-label="Block">
+        <BarButtons target={target} drag={drag} anchor={anchor} />
+      </FloatingToolbar>
+    </div>,
+    document.body,
+  )
+}
+
+/** The line that shows where a dragged block would land. */
+function DropLineView({ line }: { line: NonNullable<BlockDrag["line"]> }): React.ReactElement {
+  return createPortal(
+    <div
+      aria-hidden="true"
+      className="su-richtext-drop-line"
+      style={{ position: "fixed", top: line.top - 1, left: line.left, width: line.width, height: 2, background: "var(--su-rt-accent, #2563eb)", pointerEvents: "none", zIndex: 40 }}
+    />,
+    document.body,
+  )
+}
+
+/**
+ * The Gutenberg-style bar above the top-level block that holds the caret or is the selected node,
+ * shown while editing with the editor focused or a block node selected: the block's kind, a grip to
+ * drag it by, Move up and down, and its menu. It also draws the drop line while a block is dragged.
+ */
+export function BlockToolbarPlugin({ anchor }: { anchor: HTMLElement }): React.ReactElement {
+  const target = useBlockTarget()
+  const focused = useEditorFocused()
+  const drag = useBlockDrag(anchor)
+  const shown = target !== null && (focused || target.nodeSelected || drag.dragging)
+  return (
+    <>
+      {shown && <PlacedBar target={target} drag={drag} anchor={anchor} />}
+      {drag.line !== null && <DropLineView line={drag.line} />}
+    </>
+  )
+}

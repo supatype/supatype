@@ -1,6 +1,6 @@
 // Adding things without the slash: the toolbar's Insert block button lists the block kinds and puts
-// the one picked at the caret, and the handle's plus button lists everything the slash menu does and
-// puts the pick on a new line below the block beside it.
+// the one picked at the caret, and the inserters (the plus on an empty line and the appender) list everything the
+// slash menu does and put the pick at the caret or on a new line after the last block.
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { join } from "node:path"
@@ -27,7 +27,7 @@ async function pick(label) {
   await settle()
 }
 
-/** Asks for the insert menu beside block `index`, as the handle's plus button does. */
+/** Asks for the insert menu beside block `index`, as an inserter does. */
 async function plusAt(host, index) {
   const editor = lexicalOf(host)
   const key = editor.getEditorState().read(() => $getRoot().getChildAtIndex(index).getKey())

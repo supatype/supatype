@@ -22,7 +22,7 @@ export const TOOL_GROUPS: readonly (readonly Tool[])[] = [
 ]
 
 /** Keeps the selection in the text when a toolbar button is pressed. */
-export const keepSelection = (event: React.MouseEvent<HTMLButtonElement>): void => { event.preventDefault() }
+export const keepSelection = (event: React.MouseEvent<HTMLElement>): void => { event.preventDefault() }
 
 /** The toolbar: `groups` of buttons, then `children`, the tools that come and go with the caret. */
 export function ToolbarPlugin({ groups, children }: { groups: readonly (readonly Tool[])[]; children?: React.ReactNode }): React.ReactElement {

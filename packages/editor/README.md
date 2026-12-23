@@ -48,6 +48,8 @@ function BodyField(): React.ReactElement {
 | `embedProviders` | The sites an embed may come from. Defaults to `["youtube", "vimeo", "codesandbox"]` (see [Embeds](#embeds)). |
 | `imageHosts` | Other sites an image may be linked from, such as `images.unsplash.com`. Empty by default (see [Images](#images)). |
 | `blockTypes` | The kinds of block a document may hold: `{ name, label, icon?, preview? }` each. One slash entry per kind (see [Blocks](#blocks)). |
+| `renderBlock` | `({ block, selected, editable, onChange }) => ReactNode`: draws a block node's body in the document, in place of its card (see [Blocks](#blocks)). |
+| `onSelectBlock` | `(selected: { key, block, onChange } \| null) => void`: told which block node is selected; with it the fields popover never opens (see [Blocks](#blocks)). |
 | `renderBlockFields` | `(block, onChange) => ReactNode`: the form for a block's fields, shown in a popover on its card (see [Blocks](#blocks)). |
 | `locale` | The language a block card's localised preview text is shown in. |
 | `defaultLocale` | The project's default language, which a card falls back to when its value has no text in `locale`. With neither set, the first language with text is shown. |
@@ -63,18 +65,23 @@ image, embed and divider, with image and embed shown on the same terms.
 
 ### Moving and changing blocks
 
-While editing, a handle shows beside the block under the pointer. Drag it to move the block. Press
-it for the block's menu: Move up, Move down, Duplicate, Delete, and Turn into each kind the block is
-not (paragraph, heading 1 to 3, bullet list, numbered list, quote, code block). A table, image,
-embed or divider can be moved, copied and deleted, not turned into text. A Supatype block is the same. The toolbar's Block
-actions button opens the same menu for the block the caret is in, so it is reachable from the
-keyboard: the arrow keys move through it, Enter picks, and Escape closes it. Each change is one
-step of undo. The menu opens over the page, so a frame that hides what spills past its edge does
-not cut it off. It moves up to fit when the block is near the bottom of the window, and closes when
-the page scrolls or the window is resized.
+While editing, a small toolbar floats above the top-level block that holds the caret, or the selected
+block node. It shows the block's kind (for text kinds, press it to list Turn into paragraph, heading
+1 to 3, bullet list, numbered list, quote and code block), a grip, Move up, Move down and More. Drag
+the grip to move the block: a line shows where it will land, dropping moves it in one undo step, and
+Escape or letting go outside the editor changes nothing. More opens the block's menu: Move up, Move
+down, Duplicate, Delete, and Turn into each kind the block is not. A table, image, embed or divider
+can be moved, copied and deleted, not turned into text. A Supatype block is the same. The toolbar's
+Block actions button opens the same menu for the block the caret is in, so it is reachable from the
+keyboard: the arrow keys move through it, Enter picks, and Escape closes it. The menus open over the
+page, so a frame that hides what spills past its edge does not cut them off. A menu moves up to fit
+when the block is near the bottom of the window, and closes when the page scrolls or the window is
+resized.
 
-The handle sits in a gutter at the start of the text. The package stylesheet makes room for it;
-with a `contentClassName` of your own, leave about 2.25rem of inline start padding while editing.
+Adding blocks: an empty line that holds the caret shows a plus at its right end, "+ Add block" sits
+below the last block, and the toolbar's Insert block button and the slash menu work as before. The
+plus and the appender open the same list as the slash menu. There is no gutter: the text starts at the
+normal padding.
 
 ### Markdown shortcuts
 
@@ -226,6 +233,17 @@ type RenderBlockFields = (block: BlockEntry, onChange: (next: BlockEntry) => voi
   or Enter on a selected one, opens the returned form in a popover anchored to the card, and
   `onChange(next)` writes the whole entry back as one edit. Without it a card opens nothing. A
   read-only editor opens nothing either. Draw the popover yourself with the `Popover` part.
+- `renderBlock` draws the block's body in the document, inside a frame that carries the theme's
+  `block` and `blockSelected` classes. Pressing the frame selects the node, unless the press is on an
+  input, textarea, select, button or editable element in the body. Keys, text, paste and undo typed
+  in a field in the body belong to the field: they never reach the editor, so they cannot delete,
+  split or move the node. `onChange(next)` writes the whole entry back as one edit that leaves the
+  page's selection alone. With it the fields popover does not open.
+- `onSelectBlock` is called with `{ key, block, onChange }` when a block node becomes the selected
+  node, again when its entry changes, and with `null` when no block node is selected any more or the
+  editor goes away. A host that passes it shows the fields itself, in a sidebar. Enter on the node
+  calls it again, and a block inserted from the slash menu is selected and reported; the popover
+  never opens. A node that could not be read is not drawn by `renderBlock` and is not reported.
 - A block whose type is not in `blockTypes`, or any block when `blockTypes` is not given, still loads
   and shows a card labelled with its type name, and is saved back unchanged.
 - The block menu (Move up, Move down, Duplicate, Delete) works on a block. It has no Turn into.
@@ -280,6 +298,8 @@ Studio and AutoForm draw it with theirs. Any part left out stays the plain defau
 | `Dialog` | `label`, `onClose`, `children` |
 | `Menu` | `role` (`listbox`, `menu`), `aria-label`, `children` |
 | `MenuItem` | `role` (`option`, `menuitem`), `selected`, `onClick`, `onMouseEnter`, `id`, `children` |
+| `DragHandle` | `label`, `onDragStart`, `onDragEnd`, `children`: the grip on the block toolbar. It must render a `draggable` element, pass both drag handlers to it, show its own grab cursor (the default sets it inline, so no stylesheet can override it) and leave the default of a mouse down alone, since a browser starts no drag from a prevented press |
+| `FloatingToolbar` | `aria-label`, `children`: the small bar over a block. The editor fixes it on the window; the part draws the bar and must render `role="toolbar"` |
 | `BlockIcon` | `name`: a block kind's icon, on its card and its slash entry. The default draws a glyph of at most two characters, else a default mark. A host that maps icon names to its own icons renders those and falls back to the exported `DefaultBlockIcon` for a name it does not know |
 | `Popover` | `label`, `anchor` (the block's card), `onClose`, `children`: not modal; must render `role="dialog"`, and call `onClose` on Escape and on a press outside it and `anchor` (the exported `useOutsidePress(ref, close, anchor)` does the second, and `AnchoredPopover` does the whole of it: it places the panel, handles both dismissals and takes a `Shell` component that draws the box, so a host supplies only its look) |
 

@@ -89,32 +89,32 @@
   user-select: none;
 }
 
-/* While editing, the text starts after a gutter that holds each block's plus button and drag handle. */
-.su-richtext:not(.su-richtext-readonly) .su-richtext-editable {
-  padding-inline-start: calc(var(--su-rt-pad-x) + 3rem);
-}
+/* The block toolbar over the block that holds the caret, and the grip on it. */
 
-.su-richtext:not(.su-richtext-readonly) .su-richtext-placeholder {
-  left: calc(var(--su-rt-pad-x) + 3rem);
-}
-
-.su-richtext-block-handle button {
-  width: 1.5rem;
-  padding: 0.1rem 0;
+.su-richtext-block-toolbar button {
+  min-width: 1.75rem;
+  padding: 0.2rem 0.45rem;
+  font: inherit;
+  font-size: 0.85rem;
   border: 0;
   border-radius: calc(var(--su-rt-radius) * 2 / 3);
   background: transparent;
-  color: var(--su-rt-muted);
+  color: var(--su-rt-fg, inherit);
   cursor: pointer;
 }
 
-.su-richtext-block-grip button {
-  cursor: grab;
+.su-richtext-block-toolbar button:hover:not(:disabled) {
+  background: var(--su-rt-toolbar-bg);
+  color: var(--su-rt-accent);
 }
 
-.su-richtext-block-handle button:hover {
-  background: var(--su-rt-toolbar-bg);
-  color: var(--su-rt-fg);
+.su-richtext-block-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.su-richtext-block-toolbar .su-richtext-drag-handle {
+  cursor: grab;
 }
 
 /* Content nodes, named by the editor theme in RichTextEditor.tsx */

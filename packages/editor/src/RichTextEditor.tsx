@@ -27,8 +27,9 @@ import { insertCommands, slashCommands, type EditorCommand, type InsertOptions }
 import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
 import { EmbedPlugin, EmbedTools } from "./plugins/EmbedPlugin.js"
 import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
-import { BlockHandlePlugin } from "./plugins/BlockHandlePlugin.js"
+import { BlockToolbarPlugin } from "./plugins/BlockToolbarPlugin.js"
 import { BlockSelectionPlugin } from "./plugins/BlockSelectionPlugin.js"
+import { BlockAppender, EmptyLineInserter } from "./plugins/InserterPlugin.js"
 import { InsertBlockTool, InsertMenuPlugin } from "./plugins/InsertMenuPlugin.js"
 import type { EditorImages } from "./images.js"
 import { BlockConfigProvider } from "./block-config.js"
@@ -142,6 +143,7 @@ function EditableText({ text: { id, label, className, placeholder }, anchorRef, 
           placeholder={<Placeholder>{placeholder}</Placeholder>}
           ErrorBoundary={LexicalErrorBoundary}
         />
+        {appender && <BlockAppender />}
       </div>
     </Surface>
   )
@@ -221,7 +223,8 @@ function EditorPlugins({ canEdit, slash, media: { images, imageHosts, embedProvi
       {canEdit && (images !== undefined || imageHosts.length > 0) && <ImagePlugin images={images} hosts={imageHosts} />}
       {canEdit && embedProviders.length > 0 && <EmbedPlugin providers={embedProviders} />}
       <BlockSelectionPlugin />
-      {canEdit && anchor !== null && <BlockHandlePlugin anchor={anchor} />}
+      {canEdit && <EmptyLineInserter />}
+      {canEdit && anchor !== null && <BlockToolbarPlugin anchor={anchor} />}
       {canEdit && anchor !== null && <BlockMenuPlugin anchor={anchor} />}
       {canEdit && anchor !== null && <InsertMenuPlugin anchor={anchor} commands={slash} />}
     </>
@@ -286,7 +289,7 @@ export function RichTextEditor({
             {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
             <EditablePlugin editable={canEdit} />
             <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
-            <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} appender={false} />
+            <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} appender={canEdit} />
             <EditorPlugins canEdit={canEdit} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
             <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
           </BlockConfigProvider>

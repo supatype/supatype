@@ -91,6 +91,25 @@ export interface PopoverProps {
   children: React.ReactNode
 }
 
+/**
+ * The grip on a block's toolbar that the block is dragged by. It must render a draggable element
+ * (`draggable`), pass `onDragStart` and `onDragEnd` to it, and show a grab cursor itself: a cursor
+ * set by the host's button styles would hide that the grip drags. It must not
+ * stop the default of a mouse down: browsers start no drag from a press that was prevented.
+ */
+export interface DragHandleProps {
+  label: string
+  onDragStart: (event: React.DragEvent<HTMLElement>) => void
+  onDragEnd: (event: React.DragEvent<HTMLElement>) => void
+  children: React.ReactNode
+}
+
+/** The small bar over the block that holds the caret. The editor places it on the window; the part draws the bar and must render `role="toolbar"`. */
+export interface FloatingToolbarProps {
+  "aria-label": string
+  children: React.ReactNode
+}
+
 /** A block kind's icon, by the name the schema gives it. */
 export interface BlockIconProps {
   name: string
@@ -111,6 +130,10 @@ export interface EditorParts {
   Dialog: React.ComponentType<DialogProps>
   Menu: React.ComponentType<MenuProps>
   MenuItem: React.ComponentType<MenuItemProps>
+  /** The grip a block is dragged by, on the block toolbar. The default always shows a grab cursor. */
+  DragHandle: React.ComponentType<DragHandleProps>
+  /** The small bar that floats above the block holding the caret: its kind, grip, move and more. */
+  FloatingToolbar: React.ComponentType<FloatingToolbarProps>
   /** The panel a block's fields open in, anchored to its card. */
   Popover: React.ComponentType<PopoverProps>
   /** A block kind's icon on its card and slash entry. Draw a name you do not know with `DefaultBlockIcon`. */
@@ -136,6 +159,30 @@ function ToolbarDivider(): React.ReactElement {
 
 function ToolButton({ label, children, ...props }: ToolButtonProps): React.ReactElement {
   return <button type="button" title={label} aria-label={label} {...props}>{children}</button>
+}
+
+/** The grip. The cursor is inline so no stylesheet of the host can turn it into a pointer. */
+function DragHandle({ label, children, ...props }: DragHandleProps): React.ReactElement {
+  return (
+    <button type="button" draggable title={label} aria-label={label} className="su-richtext-drag-handle" style={{ cursor: "grab" }} {...props}>
+      {children}
+    </button>
+  )
+}
+
+const FLOATING_BAR_STYLE: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 2,
+  padding: 2,
+  borderRadius: 6,
+  border: "1px solid var(--su-rt-border, #e5e7eb)",
+  background: "var(--su-rt-bg, #ffffff)",
+  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.12)",
+}
+
+function FloatingToolbar({ children, ...props }: FloatingToolbarProps): React.ReactElement {
+  return <div className="su-richtext-block-toolbar" role="toolbar" style={FLOATING_BAR_STYLE} {...props}>{children}</div>
 }
 
 function Surface({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -252,6 +299,8 @@ export const defaultEditorParts: EditorParts = {
   Dialog,
   Menu,
   MenuItem,
+  DragHandle,
+  FloatingToolbar,
   Popover,
   BlockIcon: DefaultBlockIcon,
 }
