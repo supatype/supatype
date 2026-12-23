@@ -76,7 +76,8 @@ function roomAbove(box: BlockBox): boolean {
 
 /**
  * Where the bar is fixed for a block at `box`: its bottom edge just above the block when the gap
- * there holds it, else inside the block's top-right corner, so it never covers another block's text.
+ * there holds it, else inside the block's top-right corner, so it never covers another block's
+ * text. Either way it is at the block's right edge, clear of a toolbar the host draws at the left.
  * Kept on the window.
  */
 function barStyle(box: BlockBox): React.CSSProperties {
@@ -86,7 +87,7 @@ function barStyle(box: BlockBox): React.CSSProperties {
   return {
     position: "fixed",
     top: Math.max(box.top - BAR_GAP, BAR_HEIGHT),
-    left: Math.max(box.left, BAR_GAP),
+    right: Math.max(window.innerWidth - box.right, BAR_GAP),
     transform: "translateY(-100%)",
     zIndex: 40,
   }
