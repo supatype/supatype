@@ -9,9 +9,11 @@ import {
   blockSelectMessage,
   editMessage,
   fieldFocusMessage,
+  lastIndex,
   livePreviewMessage,
   localeMessage,
   parseBridgeMessage,
+  pathKey,
   previewMessageOf,
   readyMessage,
   selectMessage,
@@ -158,5 +160,21 @@ describe("previewMessageOf", () => {
   it("is null for any other message", () => {
     expect(previewMessageOf(readyMessage())).toBeNull()
     expect(previewMessageOf("x")).toBeNull()
+  })
+})
+
+describe("lastIndex and pathKey", () => {
+  const three = blockPathOf("body", 0, { field: "cells", index: 1 }, { field: "items", index: 2 })
+
+  it("lastIndex is the index of the block the path ends at, and 0 for no path", () => {
+    expect(lastIndex(three)).toBe(2)
+    expect(lastIndex(blockPathOf("body", 5))).toBe(5)
+    expect(lastIndex([])).toBe(0)
+  })
+
+  it("pathKey is one string per path, the same for equal paths and different for a different step", () => {
+    expect(pathKey(three)).toBe(pathKey(blockPathOf("body", 0, { field: "cells", index: 1 }, { field: "items", index: 2 })))
+    expect(pathKey(three)).not.toBe(pathKey(blockPathOf("body", 0, { field: "cells", index: 1 }, { field: "other", index: 2 })))
+    expect(pathKey(three)).not.toBe(pathKey(blockPathOf("body", 0, { field: "cells", index: 1 })))
   })
 })

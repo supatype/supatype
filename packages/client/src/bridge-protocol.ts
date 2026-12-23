@@ -39,6 +39,16 @@ export function blockPathOf(field: string, index: number, ...nested: BlockStep[]
   return [{ field, index }, ...nested]
 }
 
+/** The index of the block `path` ends at within its list; 0 for an empty path. */
+export function lastIndex(path: readonly BlockStep[]): number {
+  return path[path.length - 1]?.index ?? 0
+}
+
+/** One string for a path, equal for equal paths: for comparing paths and for keying on them. */
+export function pathKey(path: readonly BlockStep[]): string {
+  return path.map((step) => `${step.field}:${step.index}`).join("/")
+}
+
 /** `path` with its last step moved to `index` of the same list: where a sibling of that block sits. */
 export function siblingPath(path: BlockPath, index: number): BlockPath {
   const last = path[path.length - 1]

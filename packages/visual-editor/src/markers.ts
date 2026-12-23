@@ -1,4 +1,4 @@
-import { MARKER_ATTRIBUTES, MAX_BLOCK_PATH_DEPTH, type BlockPath, type BlockStep } from "@supatype/client/bindings"
+import { MARKER_ATTRIBUTES, MAX_BLOCK_PATH_DEPTH, lastIndex, pathKey, type BlockPath, type BlockStep } from "@supatype/client/bindings"
 
 /** The data attributes a page marks its content with. They are the whole contract; the custom elements only set them. */
 export const ATTR = MARKER_ATTRIBUTES
@@ -12,10 +12,14 @@ export interface BlockLocation {
   path: BlockPath
 }
 
-/** Where a container's blocks start: the name of its field, and the path of the block holding it (empty at the top). */
+/**
+ * Where a container's blocks start: the model's field they belong to, the path of the block holding
+ * the container (empty at the top), and the name of the container's own blocks field.
+ */
 interface ContainerLocation {
   field: string
   prefix: BlockPath
+  name: string
 }
 
 /** A non-empty marker value, or null. */
@@ -36,9 +40,9 @@ function nearest(from: Element | null, selector: string): Element | null {
 /** The location of `list`'s blocks: its own name from `name`, under the block that holds it (the `holder`) when it is nested. */
 function listLocation(name: string | null, holder: Element | null): ContainerLocation | null {
   if (name === null) return null
-  if (holder === null) return { field: name, prefix: [] }
+  if (holder === null) return { field: name, prefix: [], name }
   const outer = blockLocation(holder)
-  return outer === null ? null : { field: outer.field, prefix: [...outer.path] }
+  return outer === null ? null : { field: outer.field, prefix: [...outer.path], name }
 }
 
 /**
@@ -54,8 +58,8 @@ function ownerLocation(block: Element): ContainerLocation | null {
   return listLocation(nameOf(block, ATTR.blockOf), nearest(block.parentElement, BLOCK_SELECTOR))
 }
 
-function withStep(where: ContainerLocation, step: BlockStep): BlockLocation | null {
-  const path = [...where.prefix, step]
+function withIndex(where: ContainerLocation, index: number): BlockLocation | null {
+  const path = [...where.prefix, { field: where.name, index }]
   return path.length > MAX_BLOCK_PATH_DEPTH ? null : { field: path[0]?.field ?? where.field, path }
 }
 
@@ -65,15 +69,13 @@ export function blockLocation(block: Element): BlockLocation | null {
   if (index === null) return null
   const container = nearest(block.parentElement, BLOCKS_SELECTOR)
   const where = container !== null ? containerLocation(container) : ownerLocation(block)
-  const name = container !== null ? nameOf(container, ATTR.blocks) : nameOf(block, ATTR.blockOf)
-  return where === null || name === null ? null : withStep(where, { field: name, index })
+  return where === null ? null : withIndex(where, index)
 }
 
 /** Where a block at `index` of `container` would sit: the container's location with that step appended. */
 export function containerInsertion(container: Element, index: number): BlockLocation | null {
   const where = containerLocation(container)
-  const name = nameOf(container, ATTR.blocks)
-  return where === null || name === null ? null : withStep(where, { field: name, index })
+  return where === null ? null : withIndex(where, index)
 }
 
 /** The blocks that belong directly to `container`, in document order. */
@@ -86,10 +88,6 @@ export function blocksOf(container: Element): Element[] {
 /** The innermost block containing `node`, or null. */
 export function blockAt(node: EventTarget | null): Element | null {
   return node instanceof Element ? node.closest(BLOCK_SELECTOR) : null
-}
-
-function pathKey(path: readonly BlockStep[]): string {
-  return path.map((step) => `${step.field}:${step.index}`).join("/")
 }
 
 /** The block a Studio `select` names, or null when the page has none there. */
@@ -106,7 +104,7 @@ export function findBlock(field: string, path: readonly BlockStep[]): Element | 
 export function blockLabel(block: Element, where: BlockLocation): string {
   const type = block.getAttribute(ATTR.blockType)
   if (type !== null && type !== "") return type
-  return `${where.field} ${(where.path[where.path.length - 1]?.index ?? 0) + 1}`
+  return `${where.field} ${lastIndex(where.path) + 1}`
 }
 
 /**

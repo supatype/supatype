@@ -1,4 +1,4 @@
-import { siblingPath, type BlockPath } from "@supatype/client/bindings"
+import { lastIndex, siblingPath, type BlockPath } from "@supatype/client/bindings"
 import type { Point } from "./drag.js"
 import { planOverlay, type AddPlan, type BarPlan, type Box, type DragView, type OverlayPlan, type OverlayView, type TagPlan } from "./overlay-plan.js"
 
@@ -88,7 +88,7 @@ function dragHandle(field: string, path: BlockPath, actions: OverlayActions): HT
 
 function paintBar(bar: BarPlan, actions: OverlayActions): HTMLElement {
   const { field, path } = bar
-  const last = path[path.length - 1]?.index ?? 0
+  const last = lastIndex(path)
   const root = document.createElement("div")
   root.className = "bar"
   root.setAttribute("role", "toolbar")
