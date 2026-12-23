@@ -9,7 +9,9 @@ export { EDITOR_THEME, type EditorThemeClasses } from "./theme.js"
 export { isSafeImageSrc, type EditorImageAsset, type EditorImages, type ImagePickerProps } from "./images.js"
 export { $createImageNode, $isImageNode, ImageNode, type ImagePayload, type SerializedImageNode } from "./nodes/ImageNode.js"
 export { $createEmbedNode, $isEmbedNode, EmbedNode, type EmbedPayload } from "./nodes/EmbedNode.js"
-export { OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
+export { $createSupatypeBlockNode, $isSupatypeBlockNode, SupatypeBlockNode } from "./nodes/SupatypeBlockNode.js"
+export type { BlockEntry, EditorBlockPreview, EditorBlockType, RenderBlockFields } from "./block-types.js"
+export { OPEN_BLOCK_POPOVER_COMMAND, OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
 export { EMBED_PROVIDERS, type EmbedProvider, type SerializedEmbedNode } from "@supatype/types/lexical"
 export {
   defaultEditorParts,
@@ -19,9 +21,10 @@ export {
   type FrameProps,
   type MenuItemProps,
   type MenuProps,
+  type PopoverProps,
   type TextInputProps,
   type ToolbarProps,
   type ToolButtonProps,
 } from "./parts.js"
 export { emptyRichTextDocument, nodeTypesOf, normalizeRichTextDefault, richTextIsEmpty, stringToRichTextDocument } from "./document.js"
-export type { SerializedEditorState, SerializedLexicalNode } from "@supatype/types/lexical"
+export type { SerializedEditorState, SerializedLexicalNode, SerializedSupatypeBlockNode } from "@supatype/types/lexical"

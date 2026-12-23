@@ -47,6 +47,9 @@ function BodyField(): React.ReactElement {
 | `images` | Where images come from: `upload(file)` and a `Picker` (see [Images](#images)). |
 | `embedProviders` | The sites an embed may come from. Defaults to `["youtube", "vimeo", "codesandbox"]` (see [Embeds](#embeds)). |
 | `imageHosts` | Other sites an image may be linked from, such as `images.unsplash.com`. Empty by default (see [Images](#images)). |
+| `blockTypes` | The kinds of block a document may hold: `{ name, label, icon?, preview? }` each. One slash entry per kind (see [Blocks](#blocks)). |
+| `renderBlockFields` | `(block, onChange) => ReactNode`: the form for a block's fields, shown in a popover on its card (see [Blocks](#blocks)). |
+| `locale` | The language a block card's localised preview text is shown in. Falls back to the first language with text. |
 
 ### The slash menu
 
@@ -62,7 +65,7 @@ image, embed and divider, with image and embed shown on the same terms.
 While editing, a handle shows beside the block under the pointer. Drag it to move the block. Press
 it for the block's menu: Move up, Move down, Duplicate, Delete, and Turn into each kind the block is
 not (paragraph, heading 1 to 3, bullet list, numbered list, quote, code block). A table, image,
-embed or divider can be moved, copied and deleted, not turned into text. The toolbar's Block
+embed or divider can be moved, copied and deleted, not turned into text. A Supatype block is the same. The toolbar's Block
 actions button opens the same menu for the block the caret is in, so it is reachable from the
 keyboard: the arrow keys move through it, Enter picks, and Escape closes it. Each change is one
 step of undo. The menu opens over the page, so a frame that hides what spills past its edge does
@@ -168,6 +171,64 @@ one without prints as before.
 An empty list takes Embed out of the slash menu. `OPEN_EMBED_DIALOG_COMMAND` opens the insert
 dialog from a button of your own.
 
+### Blocks
+
+A `RichText` field can hold blocks of the kinds a `Blocks` field holds, each as a node of its own
+directly under the document root, like an image or an embed. It is saved as the same entry a
+`Blocks` column stores, wrapped in a node:
+
+```json
+{ "type": "supatype-block", "version": 1, "block": { "type": "hero", "data": { "heading": "Hi" } } }
+```
+
+The node keeps `data` exactly as it was saved, keys the editor does not know included. The shape is
+`SerializedSupatypeBlockNode` from `@supatype/types/lexical`, and `SupatypeBlockNode`,
+`$createSupatypeBlockNode` and `$isSupatypeBlockNode` are exported for code that edits the
+document.
+
+```tsx
+import { RichTextEditor, type EditorBlockType, type RenderBlockFields } from "@supatype/editor"
+
+const blockTypes: EditorBlockType[] = [
+  { name: "hero", label: "Hero banner", icon: "★", preview: { title: "heading", subtitle: "tagline" } },
+]
+
+const renderBlockFields: RenderBlockFields = (block, onChange) => (
+  <input
+    value={String(block.data["heading"] ?? "")}
+    onChange={(e) => { onChange({ ...block, data: { ...block.data, heading: e.target.value } }) }}
+  />
+)
+
+<RichTextEditor value={doc} onChange={save} blockTypes={blockTypes} renderBlockFields={renderBlockFields} />
+```
+
+```ts
+type EditorBlockType = {
+  name: string
+  label: string
+  icon?: string
+  preview?: { title?: string; subtitle?: string; media?: string }
+}
+type RenderBlockFields = (block: BlockEntry, onChange: (next: BlockEntry) => void) => ReactNode
+```
+
+- `blockTypes` adds one entry per kind, with its label and icon, under a "Blocks" heading in the slash
+  menu. Picking one inserts the block with `data: {}` and, when `renderBlockFields` is given, opens
+  its popover. `icon` is drawn when it is a glyph or emoji of at most two characters; anything longer
+  (an icon name) is not drawn, and a default glyph stands in.
+- `preview` names fields of the block, as the `Blocks` preview hint does. The card shows the `title`
+  and `subtitle` fields' text. A localised value (`{ "en": "Hi", "de": "Hallo" }`) shows the entry for
+  `locale`, or the first non-empty one. `media` is read by hosts that draw their own cards; the editor's
+  card shows text only.
+- `renderBlockFields` is how a host supplies the fields: the editor imports no admin. Pressing a card,
+  or Enter on a selected one, opens the returned form in a popover anchored to the card, and
+  `onChange(next)` writes the whole entry back as one edit. Without it a card opens nothing. A
+  read-only editor opens nothing either. Draw the popover yourself with the `Popover` part.
+- A block whose type is not in `blockTypes`, or any block when `blockTypes` is not given, still loads
+  and shows a card labelled with its type name, and is saved back unchanged.
+- The block menu (Move up, Move down, Duplicate, Delete) works on a block. It has no Turn into.
+
 ### A document the editor cannot show
 
 A `RichText` column holds whatever JSON was written to it, and an API client can write a node type
@@ -218,6 +279,7 @@ Studio and AutoForm draw it with theirs. Any part left out stays the plain defau
 | `Dialog` | `label`, `onClose`, `children` |
 | `Menu` | `role` (`listbox`, `menu`), `aria-label`, `children` |
 | `MenuItem` | `role` (`option`, `menuitem`), `selected`, `onClick`, `onMouseEnter`, `id`, `children` |
+| `Popover` | `label`, `anchor` (the block's card), `onClose`, `children`: not modal; must render `role="dialog"`, and call `onClose` on Escape and on a press outside it and `anchor` |
 
 ### Your own theme
 

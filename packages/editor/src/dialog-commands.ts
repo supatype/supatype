@@ -8,3 +8,6 @@ export const OPEN_EMBED_DIALOG_COMMAND = createCommand<void>("SUPATYPE_OPEN_EMBE
 
 /** Opens the menu of the block with this key: move, duplicate, delete, turn into. */
 export const OPEN_BLOCK_MENU_COMMAND = createCommand<NodeKey>("SUPATYPE_OPEN_BLOCK_MENU")
+
+/** Opens the fields popover of the block node with this key, when the editor was given a form for blocks. */
+export const OPEN_BLOCK_POPOVER_COMMAND = createCommand<NodeKey>("SUPATYPE_OPEN_BLOCK_POPOVER")

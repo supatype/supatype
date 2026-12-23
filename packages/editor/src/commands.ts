@@ -4,9 +4,12 @@ import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lex
 import { INSERT_HORIZONTAL_RULE_COMMAND } from "@lexical/react/LexicalHorizontalRuleNode"
 import { $createCodeNode } from "@lexical/code-core"
 import { $isTableNode, INSERT_TABLE_COMMAND } from "@lexical/table"
-import { $blockAtCaret, setSelectedBlocks } from "./blocks.js"
+import { $blockAtCaret, $insertBlockNode, setSelectedBlocks } from "./blocks.js"
 import { EMBED_PROVIDERS } from "@supatype/types/lexical"
-import { OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
+import { OPEN_BLOCK_POPOVER_COMMAND, OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
+import { blockGlyph } from "./block-preview.js"
+import type { EditorBlockType } from "./block-types.js"
+import { $createSupatypeBlockNode } from "./nodes/SupatypeBlockNode.js"
 
 /**
  * Something the slash menu and a block's "turn into" list can do: insert a block or turn the
@@ -18,6 +21,8 @@ export interface EditorCommand {
   /** A short glyph shown beside the label. */
   glyph: string
   keywords: readonly string[]
+  /** A heading the slash menu lists the command under, such as "Blocks". Commands with none come first. */
+  group?: string
   run: (editor: LexicalEditor) => void
 }
 
@@ -134,6 +139,8 @@ export interface InsertOptions {
   images: boolean
   /** At least one embed provider is allowed. */
   embeds: boolean
+  /** The block kinds the editor was given, one slash entry each. */
+  blockTypes?: readonly EditorBlockType[]
 }
 
 /**
@@ -147,7 +154,37 @@ export function insertCommands({ images, embeds }: InsertOptions): EditorCommand
   ]
 }
 
-/** What the slash menu lists, in order: the headings and lists, then the toolbar's insert group. */
+/** The group the slash menu lists block kinds under. */
+export const BLOCKS_GROUP = "Blocks"
+
+/**
+ * The slash entry that inserts a block of kind `type` with no data, and asks for its fields popover
+ * to open (a host that gave no fields form has none, so nothing opens).
+ */
+export function blockCommand(type: EditorBlockType): EditorCommand {
+  return {
+    key: `block-${type.name}`,
+    label: type.label,
+    glyph: blockGlyph(type),
+    keywords: ["block", type.name],
+    group: BLOCKS_GROUP,
+    run: (editor) => {
+      editor.update(() => {
+        const node = $createSupatypeBlockNode({ type: type.name, data: {} })
+        $insertBlockNode(node)
+        editor.dispatchCommand(OPEN_BLOCK_POPOVER_COMMAND, node.getKey())
+      })
+    },
+  }
+}
+
+/**
+ * What the slash menu lists, in order: the headings and lists, the toolbar's insert group, then one
+ * entry per block kind under "Blocks".
+ */
 export function slashCommands(options: InsertOptions): EditorCommand[] {
-  return [...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, ...insertCommands(options)]
+  return [
+    ...HEADING_COMMANDS, BULLET_LIST_COMMAND, NUMBERED_LIST_COMMAND, ...insertCommands(options),
+    ...(options.blockTypes ?? []).map(blockCommand),
+  ]
 }
