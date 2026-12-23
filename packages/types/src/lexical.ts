@@ -89,3 +89,9 @@ export {
 
 export { imageHostList, linkedImageSrc, safeImageSrc } from "./images.js"
 export { richTextHasContent } from "./content.js"
+export {
+  SUPATYPE_BLOCK_NODE_TYPE,
+  isSupatypeBlockNode,
+  type BlockEntry,
+  type SerializedSupatypeBlockNode,
+} from "./block-node.js"

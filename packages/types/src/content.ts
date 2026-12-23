@@ -1,11 +1,11 @@
 /**
  * Whether a saved rich text value shows anything. Text counts when it is more than whitespace, and
- * an image, an embed or a divider counts on its own. The editor's `richTextIsEmpty` and the
+ * an image, an embed, a divider or a block counts on its own. The editor's `richTextIsEmpty` and the
  * renderers' locale fallback both ask this, so "empty" means one thing everywhere.
  */
 
-/** Blocks that show something without any text of their own: a picture, a frame, a rule. */
-const CONTENT_WITHOUT_TEXT: ReadonlySet<string> = new Set(["image", "embed", "horizontalrule"])
+/** Nodes that show something without any text of their own: a picture, a frame, a rule, a block. */
+const CONTENT_WITHOUT_TEXT: ReadonlySet<string> = new Set(["image", "embed", "horizontalrule", "supatype-block"])
 
 function nodeHasContent(node: unknown): boolean {
   if (Array.isArray(node)) return node.some(nodeHasContent)
