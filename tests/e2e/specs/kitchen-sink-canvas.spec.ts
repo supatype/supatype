@@ -28,8 +28,8 @@ const CELLS = '[data-supatype-blocks="cells"] > [data-supatype-block]'
 async function openHomePage(page: Page): Promise<FrameLocator> {
   await signInToStudio(page, { email: EMAIL, password: PASSWORD })
   // Straight to the record: the sidebar's labels and the list's columns are not what is under test.
-  await page.goto(`/studio/models/Page/${await homePageId(page)}`, { waitUntil: "domcontentloaded" })
-  // The default for a saved record with blocks and a page to show: no switch pressed.
+  // A record with blocks opens in Galley by default, so the canvas is named in the address.
+  await page.goto(`/studio/models/Page/${await homePageId(page)}?view=canvas`, { waitUntil: "domcontentloaded" })
   await expect(page.getByRole("tab", { name: "Canvas", selected: true })).toBeVisible({ timeout: 30_000 })
   const frame = page.frameLocator('iframe[title="Page canvas"]')
   // The page paints the record Studio sent it, so a block on it is proof the handshake ran.
@@ -48,9 +48,9 @@ test("a block selected and moved on the page changes the form", async ({ page })
   const frame = await openHomePage(page)
   await expect(frame.locator(TOP_LEVEL)).toHaveCount(4)
 
-  // Selecting on the page opens that block's fields in the side panel.
+  // Selecting on the page opens that block's fields in the sidebar's Block tab.
   await frame.locator(TOP_LEVEL).first().click()
-  await expect(page.getByRole("region", { name: "Canvas panel" }).getByRole("heading", { name: "Hero" })).toBeVisible()
+  await expect(page.getByRole("complementary", { name: "Record metadata" }).getByRole("heading", { name: "Hero" })).toBeVisible()
 
   // The handle the page drew moves it. It is in the page's own overlay, which Playwright reaches
   // through the open shadow root.
@@ -64,10 +64,10 @@ test("a block nested in Columns moves within its own list and the form holds the
   const cells = frame.locator(CELLS)
   await expect(cells).toHaveCount(2)
 
-  // The first cell is the quote. Selecting it opens the nested block's own fields in the panel, with
+  // The first cell is the quote. Selecting it opens the nested block's own fields in the sidebar, with
   // a Level 2 badge, because the page marked it inside the Columns block and so gave it a path of two.
   await cells.first().click()
-  const panel = page.getByRole("region", { name: "Canvas panel" })
+  const panel = page.getByRole("complementary", { name: "Record metadata" })
   await expect(panel.getByRole("heading", { name: "Quote" })).toBeVisible()
   await expect(panel.getByText("Level 2")).toBeVisible()
 

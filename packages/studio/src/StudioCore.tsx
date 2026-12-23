@@ -6,6 +6,7 @@ import type { SidebarSection, StudioCoreProps, StudioExtension } from "./types.j
 import type { AdminConfig } from "./config.js"
 import { AdminConfigContext, useAdminConfig } from "./hooks/useAdminConfig.js"
 import { NoModelsGuideContext } from "./hooks/useNoModelsGuide.js"
+import { ImmersiveProvider, useIsImmersive } from "./hooks/useImmersive.js"
 import { NoModelsState } from "./components/NoModelsPlaceholder.js"
 import { ExtensionRoutesContext, routePathOf } from "./hooks/useExtensionRoutes.js"
 import { useMobileNav, type MobileNav } from "./hooks/useMobileNav.js"
@@ -153,10 +154,12 @@ function StudioNav({ config, extensions, mobileNav }: StudioNavProps): React.Rea
 
 /** The page itself, under the notices that describe it. */
 function StudioMain(): React.ReactElement {
+  // A full screen view (Galley) lays itself out to the window's edges, so the page's padding goes.
+  const immersive = useIsImmersive()
   return (
     <main
       id="studio-main"
-      className="flex-1 overflow-y-auto p-6 bg-[hsl(var(--canvas))]"
+      className={immersive ? "flex-1 overflow-y-auto bg-[hsl(var(--canvas))]" : "flex-1 overflow-y-auto p-6 bg-[hsl(var(--canvas))]"}
     >
       {/* Reading past RLS is legitimate but must never be silent: an empty table
           should never leave you guessing whether it means "no rows" or "no rows
@@ -177,10 +180,12 @@ function StudioMain(): React.ReactElement {
   )
 }
 
-function StudioLayout({ extensions, demoMode }: StudioLayoutProps): React.ReactElement {
+/** The shell: top bar, menus and page. A view that asks for the whole window (see `useImmersive`) drops all but the page. */
+function StudioShell({ extensions, demoMode }: StudioLayoutProps): React.ReactElement {
   const { pathname } = useLocation()
   const configCtx = React.useContext(AdminConfigContext)
   const mobileNav = useMobileNav()
+  const immersive = useIsImmersive()
   useDocumentTitle(configCtx, pathname, extensions?.sidebarSections)
 
   if (!configCtx) {
@@ -194,28 +199,40 @@ function StudioLayout({ extensions, demoMode }: StudioLayoutProps): React.ReactE
   return (
     <ElevatedNoticeProvider>
     <div className="flex flex-col h-screen bg-background overflow-hidden">
-      <TopBar
-        config={configCtx}
-        leftItems={extensions?.topBarLeftItems}
-        extraItems={extensions?.topBarItems}
-        hostSections={extensions?.sidebarSections}
-        demoMode={demoMode}
-        sidebar={{ open: mobileNav.open === "primary", onToggle: () => mobileNav.toggle("primary"), controls: PRIMARY_MENU_ID }}
-      />
+      {!immersive && (
+        <TopBar
+          config={configCtx}
+          leftItems={extensions?.topBarLeftItems}
+          extraItems={extensions?.topBarItems}
+          hostSections={extensions?.sidebarSections}
+          demoMode={demoMode}
+          sidebar={{ open: mobileNav.open === "primary", onToggle: () => mobileNav.toggle("primary"), controls: PRIMARY_MENU_ID }}
+        />
+      )}
       <div className="flex flex-1 overflow-hidden">
-        <StudioNav config={configCtx} extensions={extensions} mobileNav={mobileNav} />
+        {!immersive && <StudioNav config={configCtx} extensions={extensions} mobileNav={mobileNav} />}
         {/* Tier 3, the section item's own tabs, over the content */}
         <div className="flex flex-col flex-1 overflow-hidden">
-          <TertiaryNav
-            leading={hasSectionNav(pathname)
-              ? <SectionPanelToggle open={mobileNav.open === "section"} onToggle={() => mobileNav.toggle("section")} />
-              : undefined}
-          />
+          {!immersive && (
+            <TertiaryNav
+              leading={hasSectionNav(pathname)
+                ? <SectionPanelToggle open={mobileNav.open === "section"} onToggle={() => mobileNav.toggle("section")} />
+                : undefined}
+            />
+          )}
           <StudioMain />
         </div>
       </div>
     </div>
     </ElevatedNoticeProvider>
+  )
+}
+
+function StudioLayout(props: StudioLayoutProps): React.ReactElement {
+  return (
+    <ImmersiveProvider>
+      <StudioShell {...props} />
+    </ImmersiveProvider>
   )
 }
 

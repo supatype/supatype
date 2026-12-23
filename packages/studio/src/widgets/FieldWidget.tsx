@@ -48,8 +48,11 @@ export interface WidgetProps {
    * When false (loaded row), only the refresh control copies source → slug.
    */
   slugFollowSource?: boolean
-  /** Compact read-only styling for the metadata sidebar. */
-  variant?: "default" | "meta"
+  /**
+   * How the field is framed. `meta` is the compact read-only look of the metadata sidebar;
+   * `document` is a field set in Galley's page, with a small muted label above its editor.
+   */
+  variant?: "default" | "meta" | "document"
   /**
    * Why this field was refused, shown beneath the input.
    *
@@ -94,11 +97,12 @@ export function normalizeDerivedPreviewFieldConfig(config: FieldConfig): FieldCo
 }
 
 /** The field's name above it, starred when required and marked when translated. */
-function FieldLabel({ config, meta }: { config: FieldConfig; meta: boolean }): React.ReactElement {
+function FieldLabel({ config, variant }: { config: FieldConfig; variant: "default" | "meta" | "document" }): React.ReactElement {
+  const muted = variant !== "default"
   return (
     <label
       htmlFor={`field-${config.name}`}
-      className={cn("mb-1 block", meta ? "text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground" : "text-[0.8rem] font-semibold text-foreground")}
+      className={cn("mb-1 block", muted ? "text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground" : "text-[0.8rem] font-semibold text-foreground")}
     >
       {config.label}
       {config.required && <span className="text-destructive-text" aria-label="required"> *</span>}
@@ -118,14 +122,15 @@ function FieldLabel({ config, meta }: { config: FieldConfig; meta: boolean }): R
 export function FieldWidget(props: WidgetProps): React.ReactElement {
   const derived = normalizeDerivedPreviewFieldConfig(props.config)
   const config = { ...derived, widget: widgetFor(derived, props.value) }
-  const meta = (props.variant ?? "default") === "meta"
+  const variant = props.variant ?? "default"
+  const meta = variant === "meta"
   const invalid = props.error !== undefined
   const notes = props.draftLinks === true && isManyToMany(config)
   const noteId = `field-${config.name}-links-note`
 
   return (
     <div className={cn(invalid && "[&_[data-ui=input]]:border-destructive [&_[data-ui=textarea]]:border-destructive")}>
-      <FieldLabel config={config} meta={meta} />
+      <FieldLabel config={config} variant={variant} />
       <div
         className={meta ? "mb-3" : "mb-4"}
         {...(notes && { role: "group", "aria-label": config.label, "aria-describedby": noteId })}

@@ -13,7 +13,7 @@ import { isJsonObject } from "../src/lib/json.js"
 import { normalizeAdminConfig } from "../src/lib/normalize-admin-config.js"
 import { BlockPicker } from "../src/widgets/BlockPicker.js"
 import { BlocksWidget, blockTypesOf } from "../src/widgets/BlocksWidget.js"
-import { CanvasView } from "../src/views/CanvasView.js"
+import { CanvasWithSidebar } from "./support-canvas-sidebar.js"
 import { button, findButton, testClient, testConfig, testField, testModel } from "./support.js"
 
 /**
@@ -273,7 +273,7 @@ describe("inserting a pattern from the canvas", () => {
     return (
       <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000" })}>
         <AdminConfigContext.Provider value={testConfig({ patterns })}>
-          <CanvasView
+          <CanvasWithSidebar
             previewUrl={`${PAGE}/home`}
             model={testModel({ name: "Page", label: "Page" })}
             canWrite
@@ -307,7 +307,7 @@ describe("inserting a pattern from the canvas", () => {
     expect(types()).toEqual(["hero", "hero", "prose", "prose"])
     expect(blockEntriesOf(current["body"])[1]?.data["heading"]).toEqual({ en: "Welcome" })
     expect(document.querySelector('[data-ui="dialog"]')).toBeNull()
-    expect(document.querySelector('[aria-label="Canvas panel"] #field-heading')).not.toBeNull()
+    expect(document.querySelector('[aria-label="Record metadata"] #field-heading')).not.toBeNull()
   })
 
   it("offers only the patterns that apply to the field being added to", () => {

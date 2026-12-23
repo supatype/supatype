@@ -13,8 +13,8 @@ import { button, testClient, testConfig, testField, testModel } from "./support.
 import { np } from "./support-nested-blocks.js"
 
 /**
- * A record whose model has a blocks field and a page to show opens as a canvas; the Form / Canvas
- * switch and `?view=` choose between the two views of the same form.
+ * A record whose model has a blocks field and a page to show can be edited as a canvas, a view the
+ * Galley / Form / Canvas switch and `?view=canvas` choose; it opens in Galley by default.
  */
 
 const BLOCK_TYPES = [
@@ -103,8 +103,14 @@ afterEach(() => {
 })
 
 describe("which view a record opens in", () => {
-  it("opens a saved record with a blocks field and a page in the canvas", async () => {
+  it("opens a saved record with a blocks field in Galley", async () => {
     await open()
+    expect(tab("galley").getAttribute("aria-selected")).toBe("true")
+    expect(frame()).toBeNull()
+  })
+
+  it("opens the canvas when ?view=canvas names it", async () => {
+    await open({ url: "/?view=canvas" })
     expect(frame()?.getAttribute("src")).toBe("https://app.example.com/home")
     expect(tab("canvas").getAttribute("aria-selected")).toBe("true")
     expect(container.querySelector("[data-block-frame]")).toBeNull()
@@ -118,10 +124,11 @@ describe("which view a record opens in", () => {
     expect(titleInput()?.value).toBe("Note")
   })
 
-  it("opens in the form when no page is configured for the model", async () => {
-    await open({ previewUrl: null })
+  it("offers no canvas when no page is configured for the model", async () => {
+    await open({ previewUrl: null, url: "/?view=canvas" })
     expect(frame()).toBeNull()
-    expect(container.querySelector('[role=tablist]')).toBeNull()
+    expect(tab("canvas")).toBeNull()
+    expect(tab("galley").getAttribute("aria-selected")).toBe("true")
     expect(titleInput()).not.toBeNull()
   })
 
@@ -132,16 +139,17 @@ describe("which view a record opens in", () => {
     expect(container.querySelectorAll("[data-block-frame]")).toHaveLength(2)
   })
 
-  it("keeps a create screen in the form, whatever the URL says", async () => {
+  it("keeps a create screen out of the canvas, whatever the URL says", async () => {
     await open({ create: true, url: "/?view=canvas" })
     expect(frame()).toBeNull()
-    expect(container.querySelector('[role=tablist]')).toBeNull()
+    expect(tab("canvas")).toBeNull()
+    expect(tab("galley").getAttribute("aria-selected")).toBe("true")
   })
 })
 
-describe("the Form / Canvas switch", () => {
+describe("the Galley / Form / Canvas switch", () => {
   it("writes the view into the URL beside the locale and swaps the view", async () => {
-    await open({ url: "/?locale=de", locale: DE })
+    await open({ url: "/?locale=de&view=canvas", locale: DE })
     await act(async () => tab("form").click())
     expect(search).toContain("view=form")
     expect(search).toContain("locale=de")
@@ -152,7 +160,7 @@ describe("the Form / Canvas switch", () => {
   })
 
   it("is the same form: what the page changed shows in the form, which saves it", async () => {
-    await open()
+    await open({ url: "/?view=canvas" })
     const page = frame()?.contentWindow
     if (!page) throw new Error("no frame")
     const event = Object.assign(new Event("message"), { data: blockMoveMessage("body", np(0), np(1)), origin: "https://app.example.com", source: page })
@@ -166,9 +174,9 @@ describe("the Form / Canvas switch", () => {
 
 describe("languages", () => {
   it("points the frame at the other language's page when the language changes", async () => {
-    await open({ previewUrl: "https://app.example.com/{locale}/home" })
+    await open({ previewUrl: "https://app.example.com/{locale}/home", url: "/?view=canvas" })
     expect(frame()?.getAttribute("src")).toBe("https://app.example.com/en/home")
-    await open({ previewUrl: "https://app.example.com/{locale}/home", locale: DE })
+    await open({ previewUrl: "https://app.example.com/{locale}/home", locale: DE, url: "/?view=canvas" })
     expect(frame()?.getAttribute("src")).toBe("https://app.example.com/de/home")
   })
 })

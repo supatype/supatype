@@ -25,6 +25,8 @@ export interface EditFormLayoutProps {
   onDelete?: () => void
   /** The canvas, shown in place of the form: the record's page with a side panel. */
   canvas?: React.ReactNode
+  /** The record's own fields for the sidebar's Record tab, when the main column does not hold them (the canvas). */
+  recordFields?: React.ReactNode
   /** Opens the preview slide-over. Rendered in the sidebar, beside the record's other actions. */
   previewAction?: React.ReactNode
   /** Publishing controls, rendered at the top of the sidebar. */
@@ -54,6 +56,7 @@ export function EditFormLayout({
   onDuplicate,
   onDelete,
   previewAction,
+  recordFields,
   publishing,
   canvas,
   fieldErrors,
@@ -93,6 +96,7 @@ export function EditFormLayout({
         <EditFormSidebar
           publishing={publishing}
           previewAction={previewAction}
+          recordFields={recordFields}
           metaFields={metaFields}
           values={values}
           onChange={onChange}
