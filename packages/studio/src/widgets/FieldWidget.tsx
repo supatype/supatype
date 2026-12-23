@@ -102,7 +102,7 @@ function FieldLabel({ config, variant }: { config: FieldConfig; variant: "defaul
   return (
     <label
       htmlFor={`field-${config.name}`}
-      className={cn("mb-1 block", muted ? "text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground" : "text-[0.8rem] font-semibold text-foreground")}
+      className={cn(variant === "document" ? "sr-only" : "mb-1 block", muted ? "text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground" : "text-[0.8rem] font-semibold text-foreground")}
     >
       {config.label}
       {config.required && <span className="text-destructive-text" aria-label="required"> *</span>}

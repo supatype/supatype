@@ -53,6 +53,8 @@ function Sidebar({ resetKey }: { resetKey: string }): React.ReactElement {
         defaultLocale="en"
         recordSyncKey="r1"
         saving={false}
+        onDuplicate={() => undefined}
+        onDelete={() => undefined}
       />
     </InspectorScope>
   )
@@ -78,6 +80,17 @@ describe("the sidebar's Record and Block tabs", () => {
     inspect(null)
     expect(has('[role="tablist"]')).toBe(false)
     expect(has("#record-input")).toBe(true)
+  })
+
+  it("offers Duplicate and Delete only on the Record tab, so they never read as acting on the block", () => {
+    mount()
+    expect(container.textContent).toContain("Delete")
+    inspect(block())
+    expect(container.textContent).not.toContain("Duplicate")
+    expect(container.textContent).not.toContain("Delete")
+    act(() => { tab("record").click() })
+    expect(container.textContent).toContain("Duplicate")
+    expect(container.textContent).toContain("Delete")
   })
 
   it("lets the writer look at the Record tab while a block stays inspected", () => {

@@ -177,7 +177,7 @@ describe("inserting between blocks", () => {
   it("still adds at the end with + Add block", async () => {
     const onChange = vi.fn()
     const container = await show({ onChange })
-    await click(button(container, "+ Add block"))
+    await click(button(container, "Add block"))
     await act(() => { button(document.body, "Hero").click() })
     expect(types(onChange.mock.calls[0]?.[0])).toEqual(["hero", "prose", "hero", "hero"])
   })

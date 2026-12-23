@@ -65,6 +65,11 @@ function buttonSummary(button: ButtonFieldValue): string {
   return `${label} → ${href}`
 }
 
+/** A stored button value as the line the field shows for it: "Label → /link". */
+export function buttonValueSummary(value: unknown): string {
+  return buttonSummary(coerceButton(value))
+}
+
 function hasAdvancedValues(button: ButtonFieldValue): boolean {
   return (
     (button.ariaLabel?.trim().length ?? 0) > 0 ||

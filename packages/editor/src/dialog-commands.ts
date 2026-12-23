@@ -25,3 +25,6 @@ export const OPEN_INSERT_MENU_COMMAND = createCommand<InsertMenuRequest>("SUPATY
 
 /** Opens the fields popover of the block node with this key, when the editor was given a form for blocks. */
 export const OPEN_BLOCK_POPOVER_COMMAND = createCommand<NodeKey>("SUPATYPE_OPEN_BLOCK_POPOVER")
+
+/** Opens the dialog that sets, changes or removes the link on the selected text. The floating toolbar's Link sends it; the link dialog plugin answers. */
+export const OPEN_LINK_DIALOG_COMMAND = createCommand<void>("SUPATYPE_OPEN_LINK_DIALOG")

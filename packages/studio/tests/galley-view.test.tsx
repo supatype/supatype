@@ -122,6 +122,17 @@ describe("the page", () => {
     expect(side?.querySelector("#field-title")).toBeNull()
   })
 
+  it("reads as a page: the title is very large, the first field has no label, a later one has a quiet divider", async () => {
+    const { container } = await open(PAGE)
+    expect(container.querySelector("form #field-title")?.className).toContain("text-5xl")
+    const first = container.querySelector('[data-document-field="body"]')
+    const later = container.querySelector('[data-document-field="notes"]')
+    expect(first?.querySelector(":scope > [aria-hidden=true]")).toBeNull()
+    expect(first?.querySelector("label")?.className).toContain("sr-only")
+    expect(later?.querySelector(":scope > [aria-hidden=true]")?.textContent).toBe("Notes")
+    expect(later?.querySelector("label")?.className).toContain("sr-only")
+  })
+
   it("saves from the top bar through the same save as the form", async () => {
     const { container } = await open(PAGE)
     await typeIntoField(container, "title", "Welcome")

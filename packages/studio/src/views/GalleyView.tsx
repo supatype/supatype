@@ -91,7 +91,7 @@ interface GalleyDocumentProps {
 function GalleyDocument({ form, fields, onSave, children }: GalleyDocumentProps): React.ReactElement {
   return (
     <form
-      className="mx-auto w-full max-w-3xl px-6 py-12"
+      className="mx-auto w-full max-w-3xl px-6 pb-32 pt-16"
       onSubmit={(e) => {
         e.preventDefault()
         onSave?.()
@@ -99,10 +99,28 @@ function GalleyDocument({ form, fields, onSave, children }: GalleyDocumentProps)
     >
       {children}
       {fields.title !== undefined && <GalleyTitle field={fields.title} form={form} />}
-      <div className="mt-8 space-y-8">
-        <EditFormFieldList {...form} fields={fields.document} variant="document" />
+      <div className="mt-10">
+        {fields.document.map((field, i) => <DocumentField key={field.name} field={field} form={form} first={i === 0} />)}
       </div>
     </form>
+  )
+}
+
+/**
+ * One field of the page. The first has no label at all; a later one is set off by a quiet divider
+ * carrying its name in small muted text, so the page reads as one document, not as a form.
+ */
+function DocumentField({ field, form, first }: { field: FieldConfig; form: CanvasForm; first: boolean }): React.ReactElement {
+  return (
+    <section data-document-field={field.name} className={first ? undefined : "mt-16"}>
+      {!first && (
+        <div className="mb-6 flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+          <span className="shrink-0">{field.label}</span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+      )}
+      <EditFormFieldList {...form} fields={[field]} variant="document" />
+    </section>
   )
 }
 
@@ -121,7 +139,7 @@ function GalleyTitle({ field, form }: { field: FieldConfig; form: CanvasForm }):
         value={typeof value === "string" ? value : ""}
         readOnly={readOnly}
         placeholder={placeholder ?? "Add title"}
-        className="border-transparent bg-transparent px-0 py-2 text-4xl font-semibold tracking-tight placeholder:text-muted-foreground/50 focus:border-transparent focus:ring-0"
+        className="border-transparent bg-transparent px-0 py-2 text-5xl font-bold leading-[1.1] tracking-tight placeholder:text-muted-foreground/50 focus:border-transparent focus:ring-0"
         onChange={(e) => {
           form.onChange(field.name, setLocalizedFieldValue(values[field.name], field.localized, currentLocale, e.target.value || null))
         }}

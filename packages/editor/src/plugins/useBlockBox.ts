@@ -8,10 +8,12 @@ export interface BlockBox {
   bottom: number
   left: number
   right: number
+  /** Where the block drawn just above ends, or null when this is the first; the room a bar above this block has. */
+  above: number | null
 }
 
 const sameBox = (a: BlockBox | null, b: BlockBox | null): boolean =>
-  a === b || (a !== null && b !== null && a.top === b.top && a.bottom === b.bottom && a.left === b.left && a.right === b.right)
+  a === b || (a !== null && b !== null && a.top === b.top && a.bottom === b.bottom && a.left === b.left && a.right === b.right && a.above === b.above)
 
 /**
  * Where the block with `key` is on the window, or null when it is not drawn. Measured again when
@@ -26,7 +28,8 @@ export function useBlockBox(key: NodeKey | null): BlockBox | null {
     const measure = (): void => {
       const target = key === null ? null : editor.getElementByKey(key)
       const rect = target?.getBoundingClientRect()
-      const next = rect === undefined ? null : { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right }
+      const above = target?.previousElementSibling?.getBoundingClientRect().bottom ?? null
+      const next = rect === undefined ? null : { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, above }
       setBox((current) => (sameBox(current, next) ? current : next))
     }
     measure()

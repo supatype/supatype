@@ -56,7 +56,7 @@ describe("Add block in the blocks widget", () => {
     const container = await widget(() => {})
     expect(container.querySelector('[data-ui="dialog"]')).toBeNull()
     expect(findButton(container, "Prose")).toBeUndefined()
-    await act(() => { button(container, "+ Add block").click() })
+    await act(() => { button(container, "Add block").click() })
     expect(container.querySelector('[data-ui="dialog"]')).not.toBeNull()
     expect(container.textContent).not.toContain("Add block:")
   })
@@ -64,7 +64,7 @@ describe("Add block in the blocks widget", () => {
   it("adds the type picked at the end and closes the picker", async () => {
     const onChange = vi.fn()
     const container = await widget(onChange)
-    await act(() => { button(container, "+ Add block").click() })
+    await act(() => { button(container, "Add block").click() })
     await act(() => { button(container, "Prose").click() })
     expect(onChange).toHaveBeenCalledWith([{ type: "hero", data: {} }, { type: "prose", data: {} }])
     expect(container.querySelector('[data-ui="dialog"]')).toBeNull()
@@ -73,7 +73,7 @@ describe("Add block in the blocks widget", () => {
   it("adds nothing when the picker is cancelled", async () => {
     const onChange = vi.fn()
     const container = await widget(onChange)
-    await act(() => { button(container, "+ Add block").click() })
+    await act(() => { button(container, "Add block").click() })
     await act(() => { button(container, "Cancel").click() })
     expect(onChange).not.toHaveBeenCalled()
     expect(container.querySelector('[data-ui="dialog"]')).toBeNull()

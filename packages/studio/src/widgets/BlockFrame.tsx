@@ -3,7 +3,7 @@ import { blockTypeNamed } from "../lib/block-ops.js"
 import { IconArrowDown, IconArrowUp, IconCopy, IconGrip, IconTrash } from "../components/icons.js"
 import { Badge, IconButton } from "../components/ui.js"
 import { cn } from "../lib/utils.js"
-import { BlockDepthContext } from "./block-depth.js"
+import { BlockDepthContext, ParentSelectedContext } from "./block-depth.js"
 import { BlockBody } from "./BlockBody.js"
 import type { BlockList } from "./block-list.js"
 import { BlockIcon } from "./BlockPicker.js"
@@ -79,10 +79,13 @@ function FrameContent({ index, list }: { index: number; list: BlockList }): Reac
   if (block === undefined) return null
   if (blockType === undefined) return <p className="text-sm text-muted-foreground">Unknown block type: {block.type}</p>
   const onField = (name: string, value: unknown): void => { editor.update(index, name, value) }
+  const selected = editor.expandedIndex === index
   return (
     <BlockDepthContext.Provider value={editor.depth}>
-      <BlockBody source={{ blockType, block }} field={field} onField={onField} />
-      {editor.expandedIndex === index && list.inline && <div className="mt-3 border-t border-border"><BlockFields index={index} editor={editor} field={field} /></div>}
+      <ParentSelectedContext.Provider value={selected}>
+        <BlockBody source={{ blockType, block }} field={field} onField={onField} />
+      </ParentSelectedContext.Provider>
+      {selected && list.inline && <div className="mt-3 border-t border-border"><BlockFields index={index} editor={editor} field={field} /></div>}
     </BlockDepthContext.Provider>
   )
 }

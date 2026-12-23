@@ -3,7 +3,7 @@
 // helpers, which do not need Lexical, are also at "@supatype/editor/document".
 
 export { RichTextEditor, UNREADABLE_NOTICE } from "./RichTextEditor.js"
-export type { RichTextEditorProps } from "./RichTextEditor.js"
+export type { EditorToolbar, EditorVariant, RichTextEditorProps } from "./RichTextEditor.js"
 export { EDITOR_NODES, EDITOR_NODE_TYPES } from "./nodes.js"
 export { EDITOR_THEME, type EditorThemeClasses } from "./theme.js"
 export { isSafeImageSrc, type EditorImageAsset, type EditorImages, type ImagePickerProps } from "./images.js"

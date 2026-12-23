@@ -12,11 +12,12 @@ import { BlocksWidget } from "./BlocksWidget.js"
 import { BucketPickerModal, useStoragePreview } from "./ImageWidget.js"
 import { RichTextWidget } from "./RichTextWidget.js"
 import { normalizeDerivedPreviewFieldConfig, type WidgetProps } from "./FieldWidget.js"
+import { buttonValueSummary } from "./ButtonWidget.js"
 import { stringOption } from "./field-options.js"
 import type { BlockShape } from "./BlockFieldList.js"
 
 /** The editing language, and whether the block can be edited at all. */
-export type BodyContext = Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale">
+export type BodyContext = Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale" | "variant">
 
 /**
  * What BlockBody draws one block from: the block type that says which fields it has, and the block
@@ -43,6 +44,14 @@ interface FieldView {
 const BARE = "rounded-none border-transparent bg-transparent px-0 py-0.5 focus:border-transparent focus:ring-0"
 const HEADING = "text-2xl font-semibold leading-tight tracking-tight"
 const BODY_TEXT = "text-[0.95rem] leading-relaxed"
+/** The type scale of a page, for a block in Galley's document: large headings and body text that reads at length. */
+const DOCUMENT_HEADING = "text-4xl font-bold leading-[1.15] tracking-tight"
+const DOCUMENT_BODY_TEXT = "text-lg leading-[1.75]"
+
+/** The classes of a block's heading and of its running text, on the page's scale in a document. */
+function looks(view: FieldView): { heading: string; body: string } {
+  return view.context.variant === "document" ? { heading: DOCUMENT_HEADING, body: DOCUMENT_BODY_TEXT } : { heading: HEADING, body: BODY_TEXT }
+}
 
 const SHORT_TEXT = new Set<string>(["text", "email", "url", "uuid", "slug"])
 
@@ -70,13 +79,13 @@ function viewOf(config: FieldConfig, body: { source: BodySource; context: Requir
 /** The view as the props of the field widgets, for a field that is drawn by its own widget. */
 function widgetProps(view: FieldView): WidgetProps {
   const { currentLocale, defaultLocale, readOnly } = view.context
-  return { config: view.config, value: view.value, onChange: view.onValue, readOnly, currentLocale, defaultLocale, localePlaceholder: view.fallback }
+  return { config: view.config, value: view.value, onChange: view.onValue, readOnly, currentLocale, defaultLocale, variant: view.context.variant, localePlaceholder: view.fallback }
 }
 
 /** One line of text in place: a heading for the block's title field, running text for the rest. */
 function TextLine({ view, heading }: { view: FieldView; heading: boolean }): React.ReactElement | null {
   const text = typeof view.value === "string" ? view.value : ""
-  const look = heading ? HEADING : BODY_TEXT
+  const look = heading ? looks(view).heading : looks(view).body
   if (view.context.readOnly) return text === "" ? null : <p className={cn(look, "break-words")}>{text}</p>
   return (
     <Input
@@ -99,13 +108,14 @@ function TextArea({ view }: { view: FieldView }): React.ReactElement | null {
     box.style.height = "auto"
     if (box.scrollHeight > 0) box.style.height = `${box.scrollHeight}px`
   }, [text])
-  if (view.context.readOnly) return text === "" ? null : <p className={cn(BODY_TEXT, "whitespace-pre-wrap break-words")}>{text}</p>
+  const body = looks(view).body
+  if (view.context.readOnly) return text === "" ? null : <p className={cn(body, "whitespace-pre-wrap break-words")}>{text}</p>
   return (
     <Textarea
       ref={ref}
       face="prose"
       rows={1}
-      className={cn(BARE, BODY_TEXT, "resize-none overflow-hidden")}
+      className={cn(BARE, body, "resize-none overflow-hidden")}
       value={text}
       placeholder={view.fallback ?? view.config.label}
       aria-label={view.config.label}
@@ -136,12 +146,14 @@ function ImageField({ view }: { view: FieldView }): React.ReactElement | null {
   )
 }
 
-/** A value as a short line of text; an empty one reads "Not set". */
-function plainValue(value: unknown): string {
+/** A value as a short line of text; an empty one reads "Not set", and an object is summed up, never printed as JSON. */
+function plainValue(value: unknown, kind: string): string {
   if (value === null || value === undefined || value === "") return "Not set"
+  if (kind === "button") return buttonValueSummary(value)
   if (typeof value === "boolean") return value ? "Yes" : "No"
   if (typeof value === "string" || typeof value === "number") return String(value)
-  return JSON.stringify(value)
+  if (Array.isArray(value)) return value.length === 1 ? "1 item" : `${value.length} items`
+  return "Set"
 }
 
 /** A field that is not edited in place: its label and its value on one compact line. */
@@ -151,7 +163,7 @@ function ValueRow({ view }: { view: FieldView }): React.ReactElement {
   return (
     <div data-block-value className="flex items-baseline gap-2 text-xs">
       <span className="shrink-0 text-muted-foreground">{view.config.label}</span>
-      <span className="min-w-0 truncate text-foreground">{plainValue(shown)}</span>
+      <span className="min-w-0 truncate text-foreground">{plainValue(shown, widgetFor(view.config, shown))}</span>
     </div>
   )
 }
@@ -185,11 +197,11 @@ export interface BlockBodyProps {
  * BlockDepthContext of the list the block is in, as BlockFields does, so a nested list knows its level.
  */
 export function BlockBody({ source, field, onField }: BlockBodyProps): React.ReactElement {
-  const context = { readOnly: field.readOnly, currentLocale: field.currentLocale ?? "en", defaultLocale: field.defaultLocale ?? "en" }
+  const context = { readOnly: field.readOnly, currentLocale: field.currentLocale ?? "en", defaultLocale: field.defaultLocale ?? "en", variant: field.variant ?? "default" }
   const heading = headingFieldOf(source.blockType)
   if (source.blockType.fields.length === 0) return <p className="text-sm text-muted-foreground">{source.blockType.label}</p>
   return (
-    <div data-block-body className="flex flex-col gap-2">
+    <div data-block-body className={cn("flex flex-col", context.variant === "document" ? "gap-4" : "gap-2")}>
       {source.blockType.fields.map((raw) => {
         const config = normalizeDerivedPreviewFieldConfig(raw)
         return <BodyField key={`${config.name}-${context.currentLocale}`} view={viewOf(config, { source, context, onField })} heading={config.name === heading} />

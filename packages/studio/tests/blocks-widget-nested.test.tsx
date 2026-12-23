@@ -92,13 +92,15 @@ describe("nested BlocksWidget", () => {
 
   it("offers every type in a depth 1 and depth 2 add menu", async () => {
     const container = await render()
-    await act(() => { addBlockButtons(container)[1]?.click() })
+    await select(container, 1)
+    await act(() => { addBlockButtons(container)[0]?.click() })
     const dialog = document.querySelector('[data-ui="dialog"]')!
     expect(Array.from(dialog.querySelectorAll("button")).map((b) => b.textContent).filter((t) => t !== "Cancel")).toEqual(["Card", "Tabs"])
   })
 
   it("offers every type of the list at depth 3 too: the engine refuses a deeper schema at push", async () => {
     const container = await render()
+    await select(container, 4)
     await act(() => { addBlockButtons(container)[0]?.click() })
     const dialog = document.querySelector<HTMLElement>('[data-ui="dialog"]')!
     const offered = Array.from(dialog.querySelectorAll("button")).map((b) => b.textContent).filter((t) => t !== "Cancel")
@@ -115,5 +117,33 @@ describe("nested BlocksWidget", () => {
     expect(inputsLabelled(container, "title")[0]?.placeholder).toBe("Hello")
     await select(container, 1)
     expect(container.querySelector<HTMLInputElement>("#field-title")?.placeholder).toBe("Hello")
+  })
+})
+
+describe("the appenders of a nested document", () => {
+  const appenders = (container: HTMLElement, kind: "list" | "nested"): HTMLElement[] =>
+    Array.from(container.querySelectorAll<HTMLElement>(`[data-block-appender="${kind}"] button`))
+
+  it("draws the top list's appender as a quiet ghost row, not a boxed button", async () => {
+    const container = await render()
+    const [top] = appenders(container, "list")
+    expect(top?.textContent?.trim()).toBe("Add block")
+    expect(top?.className).toContain("text-muted-foreground")
+    expect(top?.className).not.toContain("bg-secondary")
+  })
+
+  it("shows a nested list's appender only while its parent block is selected", async () => {
+    const container = await render()
+    expect(appenders(container, "nested")).toHaveLength(0)
+    await select(container, 1)
+    expect(appenders(container, "nested")).toHaveLength(1)
+    await select(container, 0)
+    expect(appenders(container, "nested")).toHaveLength(0)
+  })
+
+  it("shows a nested list's appender when the list is empty", async () => {
+    const value = [{ type: "columns", data: { cells: [] } }]
+    const container = await render({ value })
+    expect(appenders(container, "nested")).toHaveLength(1)
   })
 })

@@ -209,14 +209,14 @@ function insertedHeading(value: unknown): unknown {
 describe("inserting a pattern from the blocks widget", () => {
   it("offers the patterns that apply to this field, and not another model's", () => {
     mountWidget(() => {})
-    act(() => { button(container, "+ Add block").click() })
+    act(() => { button(container, "Add block").click() })
     const group = document.querySelector('[aria-label="Patterns"]')!
     expect(Array.from(group.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Landing pageA hero and some text", "Pricing"])
   })
 
   it("shows no group when the project has no pattern for the field", () => {
     mountWidget(() => {}, { patterns: [elsewhere] })
-    act(() => { button(container, "+ Add block").click() })
+    act(() => { button(container, "Add block").click() })
     expect(document.querySelector('[aria-label="Patterns"]')).toBeNull()
     expect(findButton(document.body, "Prose")).toBeDefined()
   })
@@ -224,7 +224,7 @@ describe("inserting a pattern from the blocks widget", () => {
   it("adds the pattern's blocks after the existing ones, seeding the default language, and closes the picker", () => {
     const onChange = vi.fn()
     mountWidget(onChange)
-    act(() => { button(container, "+ Add block").click() })
+    act(() => { button(container, "Add block").click() })
     pick("Landing page")
     expect(onChange).toHaveBeenCalledWith([
       { type: "prose", data: { text: "Existing" } },
@@ -237,7 +237,7 @@ describe("inserting a pattern from the blocks widget", () => {
   it("writes no other language when a non-default language is being edited, unless the pattern gives a map", () => {
     const onChange = vi.fn()
     mountWidget(onChange, { currentLocale: "de" })
-    act(() => { button(container, "+ Add block").click() })
+    act(() => { button(container, "Add block").click() })
     pick("Landing page")
     const plain = insertedHeading(onChange.mock.calls[0]?.[0])
     expect(plain).toEqual({ en: "Welcome" })
@@ -245,7 +245,7 @@ describe("inserting a pattern from the blocks widget", () => {
 
     onChange.mockClear()
     mountWidget(onChange, { currentLocale: "de", patterns: [mapped] })
-    act(() => { button(container, "+ Add block").click() })
+    act(() => { button(container, "Add block").click() })
     pick("Mapped")
     expect(insertedHeading(onChange.mock.calls[0]?.[0])).toEqual({ en: "Welcome", de: "Willkommen" })
   })
@@ -253,7 +253,7 @@ describe("inserting a pattern from the blocks widget", () => {
   it("puts the blocks of a field with its own array per language into the current language's array", () => {
     const onChange = vi.fn()
     mountWidget(onChange, { field: LOCALIZED_BODY, value: { en: [{ type: "prose", data: { text: "EN" } }], de: [] }, currentLocale: "de" })
-    act(() => { button(container, "+ Add block").click() })
+    act(() => { button(container, "Add block").click() })
     pick("Landing page")
     expect(onChange).toHaveBeenCalledWith({
       en: [{ type: "prose", data: { text: "EN" } }],

@@ -181,3 +181,19 @@ describe("BlockBody read-only", () => {
     expect(container.textContent).toContain("Once")
   })
 })
+
+describe("BlockBody object values", () => {
+  const type: BlockTypeConfig = {
+    name: "hero",
+    label: "Hero",
+    fields: [testField({ name: "cta", label: "Cta", widget: "button" }), testField({ name: "meta", label: "Meta", widget: "json" })],
+  }
+
+  it("reads a button as its label and link, never as JSON", async () => {
+    const container = await show({ type, data: { cta: { href: "/talks", label: "See the talks", target: "_self" }, meta: { a: 1 } } })
+    const rows = Array.from(container.querySelectorAll("[data-block-value]")).map((row) => row.textContent)
+    expect(rows[0]).toBe("CtaSee the talks → /talks")
+    expect(rows[1]).toBe("MetaSet")
+    expect(container.textContent).not.toContain("{")
+  })
+})

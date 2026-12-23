@@ -112,6 +112,25 @@ const STUDIO_PARTS: Partial<EditorParts> = {
   ),
 }
 
+/**
+ * The editor as part of Galley's page: no frame, so the text reads as the page does. Its text
+ * formats are in the floating block bar, so there is no toolbar row to draw.
+ */
+const DOCUMENT_PARTS: Partial<EditorParts> = {
+  ...STUDIO_PARTS,
+  Frame: ({ children }) => <div>{children}</div>,
+  Placeholder: ({ children }) => <div className="pointer-events-none absolute left-3 top-2 select-none text-lg text-muted-foreground/60">{children}</div>,
+}
+
+/** The document's type scale: headings and paragraphs as a published page sets them. */
+const DOCUMENT_THEME: EditorThemeClasses = {
+  ...EDITOR_THEME,
+  heading: { h1: "mt-6 mb-2 text-4xl font-bold leading-tight tracking-tight", h2: "mt-5 mb-2 text-3xl font-bold leading-tight tracking-tight", h3: "mt-4 mb-1 text-2xl font-semibold leading-snug" },
+  paragraph: "my-3",
+  quote: "my-3 border-l-2 border-border pl-4 text-muted-foreground",
+  list: { ul: "my-3 list-disc pl-6", ol: "my-3 list-decimal pl-6", listitem: "my-1" },
+}
+
 /** The bucket rich text images go in when `admin.richText.imageBucket` names none: the image field's own default. */
 export const DEFAULT_RICH_TEXT_IMAGE_BUCKET = "images"
 
@@ -148,7 +167,8 @@ function editorBlockTypes(blockTypes: readonly BlockTypeConfig[]): EditorBlockTy
 }
 
 /** A `RichText` field: the shared editor, drawn with Studio's parts and type scale. */
-export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder, currentLocale = "en", defaultLocale = "en" }: WidgetProps): React.ReactElement {
+export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder, currentLocale = "en", defaultLocale = "en", variant = "default" }: WidgetProps): React.ReactElement {
+  const document = variant === "document"
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
   const images = useEditorImages(config.name)
   const richText = useContext(AdminConfigContext)?.richText
@@ -157,7 +177,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
   const blockTypes = useMemo(() => blockTypesOf(config.options), [config.options])
   // A rich text field with blocks is one level of blocks, as a blocks field is (D5).
   const depth = useContext(BlockDepthContext) + 1
-  const blockProps = useRichTextBlocks(config.name, blockTypes, { readOnly, currentLocale, defaultLocale, depth })
+  const blockProps = useRichTextBlocks(config.name, blockTypes, { readOnly, currentLocale, defaultLocale, depth, variant })
   const editorTypes = useMemo(() => editorBlockTypes(blockTypes), [blockTypes])
   return (
     <RichTextEditor
@@ -168,9 +188,10 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       contentEditableId={`field-${config.name}`}
       label={config.label}
       placeholder={localePlaceholder ?? "Write something…"}
-      contentClassName={cn("min-h-40 py-2.5 pr-3 text-[0.9rem] leading-relaxed text-foreground outline-none", "pl-3", readOnly && "cursor-default bg-secondary")}
-      parts={STUDIO_PARTS}
-      theme={EDITOR_THEME}
+      contentClassName={cn(document ? "min-h-24 py-2 text-lg leading-[1.75]" : "min-h-40 py-2.5 text-[0.9rem] leading-relaxed", "pl-3 pr-3 text-foreground outline-none", readOnly && "cursor-default bg-secondary")}
+      parts={document ? DOCUMENT_PARTS : STUDIO_PARTS}
+      theme={document ? DOCUMENT_THEME : EDITOR_THEME}
+      {...(document && { variant: "document", toolbar: "floating" })}
       {...(images !== undefined && { images })}
       {...(embedProviders !== undefined && { embedProviders })}
       {...(imageHosts !== undefined && { imageHosts })}

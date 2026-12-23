@@ -17,6 +17,7 @@ import { galleyOffered } from "../lib/galley-fields.js"
 import { useImmersive } from "../hooks/useImmersive.js"
 import type { EditFormSidebarProps } from "../components/EditFormSidebar.js"
 import { previewUrlFor } from "../lib/preview-url.js"
+import { recordTitleColumn } from "../lib/record-title.js"
 import { appOrigin } from "../lib/membership-url.js"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { useAdminConfig } from "../hooks/useAdminConfig.js"
@@ -525,7 +526,7 @@ function recordTitle(
   currentLocale: string,
   defaultLocale: string,
 ): string {
-  const column = model.listColumns[0]
+  const column = recordTitleColumn(model)
   const field = model.fields.find((f) => f.name === column)
   if (column === undefined || field === undefined) return `this ${model.label.toLowerCase()}`
   const value = getLocalizedFieldValue(values[column], field.localized, currentLocale, defaultLocale)

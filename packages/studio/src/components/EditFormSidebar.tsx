@@ -72,7 +72,7 @@ export function EditFormSidebar(props: EditFormSidebarProps): React.ReactElement
       ) : (
         <RecordPanel {...props} />
       )}
-      <SidebarActions {...props} />
+      <SidebarActions {...props} onBlock={inspected !== null && tab === "block"} />
     </aside>
   )
 }
@@ -120,7 +120,8 @@ function RecordPanel({ publishing, previewAction, recordFields, metaFields, valu
   )
 }
 
-function SidebarActions({ publishing, onSave, saving, savedAt = null, isCreate = false, onDuplicate, onDelete }: EditFormSidebarProps): React.ReactElement {
+/** Save, then Duplicate and Delete. Those two act on the record, so they are left off the Block tab, where they would read as acting on the block. */
+function SidebarActions({ publishing, onSave, saving, savedAt = null, isCreate = false, onDuplicate, onDelete, onBlock }: EditFormSidebarProps & { onBlock: boolean }): React.ReactElement {
   return (
     <div className="st-edit-sidebar-actions">
       {publishing === undefined && onSave !== undefined && (
@@ -129,12 +130,12 @@ function SidebarActions({ publishing, onSave, saving, savedAt = null, isCreate =
         </Button>
       )}
       {publishing === undefined && onSave !== undefined && <SavedNotice at={savedAt} />}
-      {!isCreate && onDuplicate && (
+      {!isCreate && !onBlock && onDuplicate && (
         <Button type="button" size="md" className={FULL_WIDTH} onClick={onDuplicate}>
           Duplicate
         </Button>
       )}
-      {!isCreate && onDelete && (
+      {!isCreate && !onBlock && onDelete && (
         <Button type="button" variant="destructive" size="md" className={FULL_WIDTH} onClick={onDelete}>
           Delete
         </Button>

@@ -30,11 +30,25 @@ import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
 import { BlockToolbarPlugin } from "./plugins/BlockToolbarPlugin.js"
 import { BlockSelectionPlugin } from "./plugins/BlockSelectionPlugin.js"
 import { BlockAppender, EmptyLineInserter } from "./plugins/InserterPlugin.js"
+import { LinkDialogPlugin } from "./plugins/TextFormatTools.js"
+import { useEditorFocused } from "./plugins/useEditorFocused.js"
 import { InsertBlockTool, InsertMenuPlugin } from "./plugins/InsertMenuPlugin.js"
 import type { EditorImages } from "./images.js"
 import { BlockConfigProvider } from "./block-config.js"
 import type { EditorBlockType, OnSelectBlock, RenderBlock, RenderBlockFields } from "./block-types.js"
 import { MARKDOWN_SHORTCUTS } from "./markdown.js"
+
+/**
+ * How the editor sits on its page. `boxed` is a field in a form: its "+ Add block" is always under
+ * the text. `document` is the editor as part of a page: "+ Add block" shows only while it has focus.
+ */
+export type EditorVariant = "boxed" | "document"
+
+/**
+ * Where the text formats live. `fixed` is a row of buttons above the text. `floating` has no such
+ * row: Bold, Italic, Link and a menu of the rest join the floating block bar, as in Gutenberg.
+ */
+export type EditorToolbar = "fixed" | "floating"
 
 export interface RichTextEditorProps {
   /**
@@ -58,6 +72,10 @@ export interface RichTextEditorProps {
   contentClassName?: string | undefined
   /** The pieces the chrome is drawn with. Any left out are the plain defaults. */
   parts?: Partial<EditorParts> | undefined
+  /** How the editor sits on its page. Defaults to `boxed`. */
+  variant?: EditorVariant | undefined
+  /** Where the text formats live. Defaults to `fixed`. */
+  toolbar?: EditorToolbar | undefined
   /** The classes Lexical puts on the content. Defaults to the `su-rt-*` classes of the package stylesheet. */
   theme?: EditorThemeClasses | undefined
   /**
@@ -132,9 +150,11 @@ interface EditableTextProps {
 function EditableText({ text: { id, label, className, placeholder }, anchorRef, appender }: {
   text: EditableTextProps
   anchorRef: (element: HTMLDivElement | null) => void
-  appender: boolean
+  /** Whether "+ Add block" is offered: `"focused"` only while the editor has focus. */
+  appender: boolean | "focused"
 }): React.ReactElement {
   const { Surface, Placeholder } = useEditorParts()
+  const focused = useEditorFocused()
   return (
     <Surface>
       <div ref={anchorRef} style={{ position: "relative" }}>
@@ -143,7 +163,7 @@ function EditableText({ text: { id, label, className, placeholder }, anchorRef, 
           placeholder={<Placeholder>{placeholder}</Placeholder>}
           ErrorBoundary={LexicalErrorBoundary}
         />
-        {appender && <BlockAppender />}
+        {appender !== false && (appender === true || focused) && <BlockAppender />}
       </div>
     </Surface>
   )
@@ -205,8 +225,10 @@ function EditorToolbar({ inserts, hasBlocks }: { inserts: readonly EditorCommand
  * Every plugin behind the editing area. The slash menu, shortcuts, insert dialogs, block toolbar,
  * inserters and block menu only while editing; those that sit in the box round the text once it is mounted.
  */
-function EditorPlugins({ canEdit, slash, media: { images, imageHosts, embedProviders }, anchor }: {
+function EditorPlugins({ canEdit, floating, slash, media: { images, imageHosts, embedProviders }, anchor }: {
   canEdit: boolean
+  /** Whether the text formats are in the floating block bar. */
+  floating: boolean
   slash: readonly EditorCommand[]
   media: EditorMedia
   anchor: HTMLElement | null
@@ -224,7 +246,8 @@ function EditorPlugins({ canEdit, slash, media: { images, imageHosts, embedProvi
       {canEdit && embedProviders.length > 0 && <EmbedPlugin providers={embedProviders} />}
       <BlockSelectionPlugin />
       {canEdit && <EmptyLineInserter />}
-      {canEdit && anchor !== null && <BlockToolbarPlugin anchor={anchor} />}
+      {canEdit && floating && <LinkDialogPlugin />}
+      {canEdit && anchor !== null && <BlockToolbarPlugin anchor={anchor} formatting={floating} />}
       {canEdit && anchor !== null && <BlockMenuPlugin anchor={anchor} />}
       {canEdit && anchor !== null && <InsertMenuPlugin anchor={anchor} commands={slash} />}
     </>
@@ -260,6 +283,8 @@ export function RichTextEditor({
   onSelectBlock,
   locale,
   defaultLocale,
+  variant = "boxed",
+  toolbar: toolbarMode = "fixed",
 }: RichTextEditorProps): React.ReactElement {
   const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
   const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
@@ -279,18 +304,19 @@ export function RichTextEditor({
   const canEdit = editable && !unreadable
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const { Frame, Notice } = merged
+  const toolbar = <EditorToolbar inserts={inserts} hasBlocks={(blockTypes?.length ?? 0) > 0} />
 
   return (
     <EditorPartsProvider parts={merged}>
       <Frame className={className} editable={canEdit}>
         <LexicalComposer key={documentKey} initialConfig={initialConfig}>
           <BlockConfigProvider settings={blockSettings}>
-            {canEdit && <EditorToolbar inserts={inserts} hasBlocks={(blockTypes?.length ?? 0) > 0} />}
+            {canEdit && toolbarMode === "fixed" && toolbar}
             {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
             <EditablePlugin editable={canEdit} />
             <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
-            <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} appender={canEdit} />
-            <EditorPlugins canEdit={canEdit} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
+            <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} appender={canEdit && (variant === "document" ? "focused" : true)} />
+            <EditorPlugins canEdit={canEdit} floating={toolbarMode === "floating"} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
             <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
           </BlockConfigProvider>
         </LexicalComposer>

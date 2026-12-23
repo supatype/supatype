@@ -281,7 +281,7 @@ describe("the blocks widget", () => {
     const { container } = await show(<BlocksWidget {...props(config, [{ type: "hero", data: {} }])} />)
     await act(() => { container.querySelector<HTMLElement>("[data-block-frame]")?.click() })
     expect(primitive(button(container, "Delete Hero"))).toBe("button")
-    expect(primitive(button(container, "+ Add block"))).toBe("button")
+    expect(primitive(button(container, "Add block"))).toBe("button")
   })
 })
 

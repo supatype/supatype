@@ -10,6 +10,7 @@ import { keepSelection } from "./ToolbarPlugin.js"
 import { CHROME_ATTRIBUTE, useEditorFocused } from "./useEditorFocused.js"
 import { useBlockBox, type BlockBox } from "./useBlockBox.js"
 import { useBlockDrag, type BlockDrag } from "./useBlockDrag.js"
+import { TextFormatTools } from "./TextFormatTools.js"
 
 /** The gap between the bar and its block, and the bar's assumed height, for a block at the window's top edge. */
 const BAR_GAP = 6
@@ -38,8 +39,8 @@ function MoveButtons({ target }: { target: BlockTarget }): React.ReactElement {
   )
 }
 
-/** The bar's buttons: kind, grip, moves and the block's menu, plus the kind list while it is open. */
-function BarButtons({ target, drag, anchor }: { target: BlockTarget; drag: BlockDrag; anchor: HTMLElement }): React.ReactElement {
+/** The bar's buttons: kind, grip, moves, the text formats when asked for, and the block's menu, plus the kind list while it is open. */
+function BarButtons({ target, drag, anchor, formatting }: { target: BlockTarget; drag: BlockDrag; anchor: HTMLElement; formatting: boolean }): React.ReactElement {
   const [editor] = useLexicalComposerContext()
   const { DragHandle, ToolButton, ToolbarDivider } = useEditorParts()
   const [turning, setTurning] = useState(false)
@@ -49,6 +50,7 @@ function BarButtons({ target, drag, anchor }: { target: BlockTarget; drag: Block
       <ToolbarDivider />
       <DragHandle label="Drag to move block" onDragStart={(event) => { drag.start(event, target.key) }} onDragEnd={drag.end}>⠿</DragHandle>
       <MoveButtons target={target} />
+      {formatting && target.kind !== null && !target.nodeSelected && <><ToolbarDivider /><TextFormatTools nodeKey={target.key} anchor={anchor} /><ToolbarDivider /></>}
       <ToolButton label="More block actions" onMouseDown={keepSelection} onClick={() => { editor.dispatchCommand(OPEN_BLOCK_MENU_COMMAND, target.key) }}>⋮</ToolButton>
       {turning && <FloatingMenu nodeKey={target.key} anchor={anchor} label="Turn into" items={turnIntoItems(target.kind)} onClose={() => { setTurning(false) }} />}
     </>
@@ -64,8 +66,23 @@ function keepSelectionExceptGrip(event: React.MouseEvent<HTMLElement>): void {
   keepSelection(event)
 }
 
-/** Where the bar is fixed for a block at `box`: its bottom edge just above the block, kept on the window. */
+/** How far inside a block's top-right corner a bar sits when there is no room above the block. */
+const BAR_INSET = 4
+
+/** Whether the gap above the block holds the bar, so that it covers none of the block above's text. */
+function roomAbove(box: BlockBox): boolean {
+  return box.above === null || box.top - BAR_GAP - BAR_HEIGHT >= box.above
+}
+
+/**
+ * Where the bar is fixed for a block at `box`: its bottom edge just above the block when the gap
+ * there holds it, else inside the block's top-right corner, so it never covers another block's text.
+ * Kept on the window.
+ */
 function barStyle(box: BlockBox): React.CSSProperties {
+  if (!roomAbove(box)) {
+    return { position: "fixed", top: Math.max(box.top + BAR_INSET, 0), right: Math.max(window.innerWidth - box.right + BAR_INSET, BAR_GAP), zIndex: 40 }
+  }
   return {
     position: "fixed",
     top: Math.max(box.top - BAR_GAP, BAR_HEIGHT),
@@ -76,14 +93,14 @@ function barStyle(box: BlockBox): React.CSSProperties {
 }
 
 /** The bar over its block, portaled to the page so no frame of the host can cut it off. Nothing while the block is off screen. */
-function PlacedBar({ target, drag, anchor }: { target: BlockTarget; drag: BlockDrag; anchor: HTMLElement }): React.ReactElement | null {
+function PlacedBar({ target, drag, anchor, formatting }: { target: BlockTarget; drag: BlockDrag; anchor: HTMLElement; formatting: boolean }): React.ReactElement | null {
   const { FloatingToolbar } = useEditorParts()
   const box = useBlockBox(target.key)
   if (box === null || box.bottom < 0 || box.top > window.innerHeight) return null
   return createPortal(
     <div {...{ [CHROME_ATTRIBUTE]: "" }} style={barStyle(box)} onMouseDown={keepSelectionExceptGrip}>
       <FloatingToolbar aria-label="Block">
-        <BarButtons target={target} drag={drag} anchor={anchor} />
+        <BarButtons target={target} drag={drag} anchor={anchor} formatting={formatting} />
       </FloatingToolbar>
     </div>,
     document.body,
@@ -107,14 +124,14 @@ function DropLineView({ line }: { line: NonNullable<BlockDrag["line"]> }): React
  * shown while editing with the editor focused or a block node selected: the block's kind, a grip to
  * drag it by, Move up and down, and its menu. It also draws the drop line while a block is dragged.
  */
-export function BlockToolbarPlugin({ anchor }: { anchor: HTMLElement }): React.ReactElement {
+export function BlockToolbarPlugin({ anchor, formatting }: { anchor: HTMLElement; formatting: boolean }): React.ReactElement {
   const target = useBlockTarget()
   const focused = useEditorFocused()
   const drag = useBlockDrag(anchor)
   const shown = target !== null && (focused || target.nodeSelected || drag.dragging)
   return (
     <>
-      {shown && <PlacedBar target={target} drag={drag} anchor={anchor} />}
+      {shown && <PlacedBar target={target} drag={drag} anchor={anchor} formatting={formatting} />}
       {drag.line !== null && <DropLineView line={drag.line} />}
     </>
   )

@@ -1,6 +1,7 @@
-import React, { useState } from "react"
+import React, { useContext, useState } from "react"
 import { Button, IconButton } from "../components/ui.js"
 import { IconPlus } from "../components/icons.js"
+import { ParentSelectedContext } from "./block-depth.js"
 import type { BlockList } from "./block-list.js"
 import { BlockPicker } from "./BlockPicker.js"
 
@@ -45,16 +46,35 @@ export function BlockInserter({ at, list }: { at: number; list: BlockList }): Re
   )
 }
 
-/** "+ Add block" under the last block, which opens the block picker to add one at the end. */
+/**
+ * Whether the list's appender shows. The top list always has one. A nested list has one only while
+ * its parent block is selected or one of its own blocks is, or when it is empty and so has nowhere
+ * else to add from.
+ */
+function useAppenderShown(list: BlockList): boolean {
+  const parentSelected = useContext(ParentSelectedContext)
+  const { depth, blocks, expandedIndex } = list.editor
+  return depth <= 1 || parentSelected || blocks.length === 0 || expandedIndex !== null
+}
+
+/**
+ * "Add block" after the last block, which opens the block picker to add one at the end: a quiet
+ * plus and muted words, as a page's default appender is, and smaller inside a block.
+ */
 export function BlockAppender({ list, count }: { list: BlockList; count: React.ReactNode }): React.ReactElement {
   const [open, setOpen] = useState(false)
+  const shown = useAppenderShown(list)
+  const nested = list.editor.depth > 1
   const at = list.editor.blocks.length
   return (
-    <div className="relative mt-2 flex items-center justify-between gap-2">
+    <div data-block-appender={nested ? "nested" : "list"} className="relative mt-1 flex items-center justify-between gap-2">
       {list.drag.slot === at && <DropLine className="-top-1" />}
-      <Button type="button" size="md" onClick={() => { setOpen(true) }}>
-        + Add block
-      </Button>
+      {shown && (
+        <Button type="button" variant="ghost" size={nested ? "xs" : "sm"} onClick={() => { setOpen(true) }}>
+          <IconPlus size={nested ? 12 : 14} />
+          Add block
+        </Button>
+      )}
       {count}
       {open && <InsertPicker list={list} at={at} onClose={() => { setOpen(false) }} />}
     </div>

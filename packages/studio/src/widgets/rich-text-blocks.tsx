@@ -5,11 +5,13 @@ import { blockTypeNamed } from "../lib/block-ops.js"
 import { useBlockInspector, useHasBlockInspector } from "../components/block-inspector.js"
 import { BlockFieldList, blockWithField } from "./BlockFieldList.js"
 import { BlockBody } from "./BlockBody.js"
-import { BlockDepthContext } from "./block-depth.js"
+import { BlockDepthContext, ParentSelectedContext } from "./block-depth.js"
 
 /** Where a rich text field's blocks are edited: its read-only flag, its languages and the level of blocks they sit at. */
 export interface RichTextBlockContext {
   readOnly: boolean
+  /** How the field is framed: a block in a `document` is drawn on the page's type scale. */
+  variant?: "default" | "meta" | "document"
   currentLocale: string
   defaultLocale: string
   depth: number
@@ -41,16 +43,18 @@ export function useBlockFieldsRenderer(blockTypes: readonly BlockTypeConfig[], c
 
 /** A block in the document drawn as it will read, with its text fields typed into in place, as a blocks field draws it. */
 export function useBlockBodyRenderer(blockTypes: readonly BlockTypeConfig[], context: RichTextBlockContext): RenderBlock {
-  const { readOnly, currentLocale, defaultLocale, depth } = context
-  return useCallback(({ block, editable, onChange }) => {
+  const { readOnly, currentLocale, defaultLocale, depth, variant } = context
+  return useCallback(({ block, selected, editable, onChange }) => {
     const blockType = blockTypeNamed(blockTypes, block.type)
     if (blockType === undefined) return null
     return (
       <BlockDepthContext.Provider value={depth}>
-        <BlockBody source={{ blockType, block }} field={{ readOnly: readOnly || !editable, currentLocale, defaultLocale }} onField={fieldWriter(blockType, block, currentLocale, onChange)} />
+        <ParentSelectedContext.Provider value={selected}>
+          <BlockBody source={{ blockType, block }} field={{ readOnly: readOnly || !editable, currentLocale, defaultLocale, ...(variant !== undefined && { variant }) }} onField={fieldWriter(blockType, block, currentLocale, onChange)} />
+        </ParentSelectedContext.Provider>
       </BlockDepthContext.Provider>
     )
-  }, [blockTypes, readOnly, currentLocale, defaultLocale, depth])
+  }, [blockTypes, readOnly, currentLocale, defaultLocale, depth, variant])
 }
 
 /**
