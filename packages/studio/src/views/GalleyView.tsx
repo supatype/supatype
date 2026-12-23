@@ -1,14 +1,17 @@
-import React from "react"
+import React, { useState } from "react"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { EditFormFieldList } from "../components/EditFormFieldList.js"
 import { EditFormSidebar, type EditFormSidebarProps } from "../components/EditFormSidebar.js"
-import { IconChevronRight } from "../components/icons.js"
+import { useBlockInspector } from "../components/block-inspector.js"
+import { IconChevronRight, IconLayout, IconPlus } from "../components/icons.js"
 import { LocaleSwitcher } from "../components/LocaleSwitcher.js"
-import { Button, Input, SavedNotice, TextLink } from "../components/ui.js"
+import { Badge, Button, IconButton, Input, SavedNotice, TextLink } from "../components/ui.js"
 import { getLocalizedFieldPlaceholder, getLocalizedFieldValue } from "../lib/edit-field-layout.js"
+import { cn } from "../lib/utils.js"
 import { splitGalleyFields } from "../lib/galley-fields.js"
 import { setLocalizedFieldValue } from "../lib/localized-field.js"
 import { FieldError } from "../widgets/field-parts.js"
+import { DocumentInserterContext, useDocumentInserterHost, type DocumentInserter } from "../widgets/document-inserter.js"
 import type { CanvasForm } from "./CanvasView.js"
 
 /** What the top bar holds beside the back link and the view switch. */
@@ -41,42 +44,91 @@ export interface GalleyViewProps {
  */
 export function GalleyView({ model, form, bar, notices, sidebar }: GalleyViewProps): React.ReactElement {
   const split = splitGalleyFields(model, form.fields)
-  const recordFields = split.record.length > 0 ? (
-    <div className="st-edit-sidebar-section">
-      <EditFormFieldList {...form} fields={split.record} />
-    </div>
-  ) : undefined
+  const [sidebarShown, setSidebarShown] = useState(true)
+  const inserter = useDocumentInserterHost()
+  const recordFields = split.record.length > 0 ? <EditFormFieldList {...form} fields={split.record} /> : undefined
   return (
-    <div className="flex min-h-full flex-col bg-background">
-      <GalleyTopBar model={model} bar={bar} hasPublishing={sidebar.publishing !== undefined} />
-      <div className="grid flex-1 grid-cols-1 items-start lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <GalleyDocument form={form} fields={split} onSave={bar.onSave}>{notices}</GalleyDocument>
-        <div className="p-4 lg:sticky lg:top-14">
-          <EditFormSidebar {...sidebar} recordFields={recordFields} />
+    <DocumentInserterContext.Provider value={inserter}>
+      <div className="flex min-h-full flex-col bg-background">
+        <GalleyTopBar page={{ model, title: titleOf(split.title, form) }} bar={bar} hasPublishing={sidebar.publishing !== undefined} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
+        <div className={cn("grid flex-1 grid-cols-1 items-start", sidebarShown && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
+          <div className="flex min-h-full min-w-0 flex-col">
+            <GalleyDocument form={form} fields={split} onSave={bar.onSave}>{notices}</GalleyDocument>
+            <GalleyPath model={model} />
+          </div>
+          {sidebarShown && (
+            <div className="p-4 lg:sticky lg:top-14">
+              <EditFormSidebar {...sidebar} recordFields={recordFields} />
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </DocumentInserterContext.Provider>
   )
 }
 
-function GalleyTopBar({ model, bar, hasPublishing }: { model: ModelConfig; bar: GalleyBar; hasPublishing: boolean }): React.ReactElement {
+/** The record's title in the editing language, or an empty string. */
+function titleOf(field: FieldConfig | undefined, form: CanvasForm): string {
+  if (field === undefined) return ""
+  const value = getLocalizedFieldValue(form.values, field, form.currentLocale, form.defaultLocale)
+  return typeof value === "string" ? value : ""
+}
+
+interface GalleyTopBarProps {
+  page: { model: ModelConfig; title: string }
+  bar: GalleyBar
+  hasPublishing: boolean
+  inserter: DocumentInserter
+  /** The record sidebar's visibility and how to flip it. */
+  panel: { shown: boolean; toggle: () => void }
+}
+
+/**
+ * The slim bar over the page: back and the "+" that adds a block where the writer is, the record's
+ * name in a quiet pill at the centre, and on the right the view switch, language, Save and the
+ * button that hides the sidebar. Undo and redo are not here: the form keeps no record-level history.
+ */
+function GalleyTopBar({ page, bar, hasPublishing, inserter, panel }: GalleyTopBarProps): React.ReactElement {
+  const { model, title } = page
   return (
-    <header className="sticky top-0 z-10 flex items-center gap-4 border-b border-border bg-background px-4 py-2">
-      <TextLink to={`/models/${model.name}`} tone="muted" className="shrink-0 text-sm">
-        <span className="rotate-180"><IconChevronRight /></span>
-        {model.labelPlural}
-      </TextLink>
-      <div className="min-w-0 flex-1">{bar.views}</div>
-      <LocaleSwitcher />
-      {bar.onSave !== undefined && (
-        <>
-          {!hasPublishing && <SavedNotice at={bar.savedAt} />}
-          <Button variant="primary" size="sm" disabled={bar.saving} onClick={bar.onSave}>
-            {bar.saving ? "Saving..." : bar.drafts ? "Save draft" : "Save"}
-          </Button>
-        </>
-      )}
+    <header className="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-border bg-background px-4 py-2">
+      <div className="flex min-w-0 items-center gap-3">
+        <TextLink to={`/models/${model.name}`} tone="muted" className="shrink-0 text-sm">
+          <span className="rotate-180"><IconChevronRight /></span>
+          {model.labelPlural}
+        </TextLink>
+        {bar.onSave !== undefined && (
+          <IconButton label="Add block" variant="primary" onMouseDown={(e) => { e.preventDefault() }} onClick={() => { inserter.open() }}><IconPlus size={14} /></IconButton>
+        )}
+        <div className="min-w-0">{bar.views}</div>
+      </div>
+      <Badge variant="outline" data-galley-title className="max-w-sm truncate px-3 py-1 text-xs font-normal text-muted-foreground">
+        {model.label} <span className="text-foreground">{title === "" ? "Untitled" : title}</span>
+      </Badge>
+      <div className="flex items-center justify-end gap-3">
+        <LocaleSwitcher />
+        {bar.onSave !== undefined && (
+          <>
+            {!hasPublishing && <SavedNotice at={bar.savedAt} />}
+            <Button variant="primary" size="sm" disabled={bar.saving} onClick={bar.onSave}>
+              {bar.saving ? "Saving..." : bar.drafts ? "Save draft" : "Save"}
+            </Button>
+          </>
+        )}
+        <IconButton label={panel.shown ? "Hide sidebar" : "Show sidebar"} aria-pressed={panel.shown} onClick={panel.toggle}><IconLayout size={14} /></IconButton>
+      </div>
     </header>
+  )
+}
+
+/** Where the writer is: the page and the path to the selected block, along the foot of the document. */
+function GalleyPath({ model }: { model: ModelConfig }): React.ReactElement {
+  const { inspected } = useBlockInspector()
+  const names = [model.label, ...(inspected?.path ?? [])]
+  return (
+    <nav data-galley-path aria-label="Where you are" className="sticky bottom-0 mt-auto border-t border-border bg-background px-6 py-2 text-xs text-muted-foreground">
+      {names.join(" / ")}
+    </nav>
   )
 }
 

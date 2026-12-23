@@ -29,7 +29,7 @@ import { EmbedPlugin, EmbedTools } from "./plugins/EmbedPlugin.js"
 import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
 import { BlockToolbarPlugin } from "./plugins/BlockToolbarPlugin.js"
 import { BlockSelectionPlugin } from "./plugins/BlockSelectionPlugin.js"
-import { BlockAppender, EmptyLineInserter } from "./plugins/InserterPlugin.js"
+import { BlockAppender, EmptyLineInserter, InserterReporter } from "./plugins/InserterPlugin.js"
 import { LinkDialogPlugin } from "./plugins/TextFormatTools.js"
 import { useEditorFocused } from "./plugins/useEditorFocused.js"
 import { InsertBlockTool, InsertMenuPlugin } from "./plugins/InsertMenuPlugin.js"
@@ -74,6 +74,11 @@ export interface RichTextEditorProps {
   parts?: Partial<EditorParts> | undefined
   /** How the editor sits on its page. Defaults to `boxed`. */
   variant?: EditorVariant | undefined
+  /**
+   * Told, while the editor has focus, how to open its insert menu (on a new line after the block
+   * that holds the caret), and null when focus leaves. For a host button that inserts into whichever editor is in use.
+   */
+  onInserter?: ((open: (() => void) | null) => void) | undefined
   /** Where the text formats live. Defaults to `fixed`. */
   toolbar?: EditorToolbar | undefined
   /** The classes Lexical puts on the content. Defaults to the `su-rt-*` classes of the package stylesheet. */
@@ -285,6 +290,7 @@ export function RichTextEditor({
   defaultLocale,
   variant = "boxed",
   toolbar: toolbarMode = "fixed",
+  onInserter,
 }: RichTextEditorProps): React.ReactElement {
   const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
   const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
@@ -317,6 +323,7 @@ export function RichTextEditor({
             <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
             <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} appender={canEdit && (variant === "document" ? "focused" : true)} />
             <EditorPlugins canEdit={canEdit} floating={toolbarMode === "floating"} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
+            {canEdit && onInserter !== undefined && <InserterReporter report={onInserter} />}
             <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
           </BlockConfigProvider>
         </LexicalComposer>

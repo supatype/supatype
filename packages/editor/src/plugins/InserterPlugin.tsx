@@ -1,4 +1,4 @@
-import React, { useCallback } from "react"
+import React, { useCallback, useEffect } from "react"
 import { createPortal } from "react-dom"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { $createParagraphNode, $getRoot, $getSelection, $isParagraphNode, $isRangeSelection, type LexicalEditor, type NodeKey } from "lexical"
@@ -66,4 +66,23 @@ export function BlockAppender(): React.ReactElement {
       <ToolButton label="Add block at the end" onMouseDown={keepSelection} onClick={open}>+ Add block</ToolButton>
     </div>
   )
+}
+
+/**
+ * Tells the host, while the editor has focus, how to open its insert menu, and null when focus
+ * leaves, so a button of the host's (a page's "+") can open the menu of whichever editor is being
+ * written in. The menu opens on a new line after the block that holds the caret.
+ */
+export function InserterReporter({ report }: { report: (open: (() => void) | null) => void }): null {
+  const [editor] = useLexicalComposerContext()
+  const focused = useEditorFocused()
+  useEffect(() => {
+    if (!focused) { report(null); return }
+    report(() => {
+      const key = editor.getEditorState().read(() => $selectedRootBlock()?.getKey() ?? null) ?? lastBlockKey(editor)
+      if (key !== null) editor.dispatchCommand(OPEN_INSERT_MENU_COMMAND, { key, place: "after" })
+    })
+    return () => { report(null) }
+  }, [editor, focused, report])
+  return null
 }

@@ -145,6 +145,34 @@ describe("the page", () => {
   })
 })
 
+describe("the top bar", () => {
+  it("adds a block from the + button, names the record in a pill and hides the sidebar", async () => {
+    const { container } = await open(PAGE)
+    const bar = container.querySelector("header")
+    if (bar === null) throw new Error("no top bar")
+    expect(bar.querySelector("[data-galley-title]")?.textContent).toContain("Home")
+    await act(async () => button(bar, "Add block").click())
+    expect(document.querySelector('[data-ui="dialog"]')?.getAttribute("aria-label")).toBe("Add block")
+    await act(async () => button(document.body, "Cancel").click())
+    expect(container.querySelector("aside")).not.toBeNull()
+    await act(async () => button(bar, "Hide sidebar").click())
+    expect(container.querySelector("aside")).toBeNull()
+    await act(async () => button(bar, "Show sidebar").click())
+    expect(container.querySelector("aside")).not.toBeNull()
+  })
+})
+
+describe("the path of the selected block", () => {
+  const crumbs = (c: ParentNode): string | undefined => c.querySelector("[data-galley-path]")?.textContent ?? undefined
+
+  it("names the page alone until a block is selected, then the page and the block", async () => {
+    const { container } = await open(PAGE)
+    expect(crumbs(container)).toBe("Page")
+    await act(async () => container.querySelector<HTMLElement>("[data-block-frame]")?.click())
+    expect(crumbs(container)).toBe("Page / Prose")
+  })
+})
+
 describe("Studio's own menu", () => {
   async function studio(): Promise<Mounted> {
     const view = await mount(

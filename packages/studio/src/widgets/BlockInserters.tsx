@@ -2,6 +2,7 @@ import React, { useContext, useState } from "react"
 import { Button, IconButton } from "../components/ui.js"
 import { IconPlus } from "../components/icons.js"
 import { ParentSelectedContext } from "./block-depth.js"
+import { useOfferInserter } from "./document-inserter.js"
 import type { BlockList } from "./block-list.js"
 import { BlockPicker } from "./BlockPicker.js"
 
@@ -65,6 +66,7 @@ export function BlockAppender({ list, count }: { list: BlockList; count: React.R
   const [open, setOpen] = useState(false)
   const shown = useAppenderShown(list)
   const nested = list.editor.depth > 1
+  useOfferInserter(nested ? null : () => { setOpen(true) })
   const at = list.editor.blocks.length
   return (
     <div data-block-appender={nested ? "nested" : "list"} className="relative mt-1 flex items-center justify-between gap-2">

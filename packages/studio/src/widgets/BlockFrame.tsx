@@ -1,10 +1,11 @@
-import React from "react"
+import React, { useContext } from "react"
 import { blockTypeNamed } from "../lib/block-ops.js"
 import { IconArrowDown, IconArrowUp, IconCopy, IconGrip, IconTrash } from "../components/icons.js"
 import { Badge, IconButton } from "../components/ui.js"
 import { cn } from "../lib/utils.js"
-import { BlockDepthContext, ParentSelectedContext } from "./block-depth.js"
+import { BlockDepthContext, BlockPathContext, ParentSelectedContext } from "./block-depth.js"
 import { BlockBody } from "./BlockBody.js"
+import { useStablePath } from "./block-path.js"
 import type { BlockList } from "./block-list.js"
 import { BlockIcon } from "./BlockPicker.js"
 import { BlockFields, type BlockEditor } from "./BlocksWidget.js"
@@ -80,10 +81,13 @@ function FrameContent({ index, list }: { index: number; list: BlockList }): Reac
   if (blockType === undefined) return <p className="text-sm text-muted-foreground">Unknown block type: {block.type}</p>
   const onField = (name: string, value: unknown): void => { editor.update(index, name, value) }
   const selected = editor.expandedIndex === index
+  const path = useStablePath([...useContext(BlockPathContext), blockType.label])
   return (
     <BlockDepthContext.Provider value={editor.depth}>
       <ParentSelectedContext.Provider value={selected}>
-        <BlockBody source={{ blockType, block }} field={field} onField={onField} />
+        <BlockPathContext.Provider value={path}>
+          <BlockBody source={{ blockType, block }} field={field} onField={onField} />
+        </BlockPathContext.Provider>
       </ParentSelectedContext.Provider>
       {selected && list.inline && <div className="mt-3 border-t border-border"><BlockFields index={index} editor={editor} field={field} /></div>}
     </BlockDepthContext.Provider>

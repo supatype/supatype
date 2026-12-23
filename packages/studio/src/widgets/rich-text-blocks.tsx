@@ -5,7 +5,7 @@ import { blockTypeNamed } from "../lib/block-ops.js"
 import { useBlockInspector, useHasBlockInspector } from "../components/block-inspector.js"
 import { BlockFieldList, blockWithField } from "./BlockFieldList.js"
 import { BlockBody } from "./BlockBody.js"
-import { BlockDepthContext, ParentSelectedContext } from "./block-depth.js"
+import { BlockDepthContext, BlockPathContext, ParentSelectedContext } from "./block-depth.js"
 
 /** Where a rich text field's blocks are edited: its read-only flag, its languages and the level of blocks they sit at. */
 export interface RichTextBlockContext {
@@ -15,6 +15,8 @@ export interface RichTextBlockContext {
   currentLocale: string
   defaultLocale: string
   depth: number
+  /** What the field sits in, outermost first, ending with the field's own label. */
+  path: readonly string[]
 }
 
 /**
@@ -43,18 +45,20 @@ export function useBlockFieldsRenderer(blockTypes: readonly BlockTypeConfig[], c
 
 /** A block in the document drawn as it will read, with its text fields typed into in place, as a blocks field draws it. */
 export function useBlockBodyRenderer(blockTypes: readonly BlockTypeConfig[], context: RichTextBlockContext): RenderBlock {
-  const { readOnly, currentLocale, defaultLocale, depth, variant } = context
+  const { readOnly, currentLocale, defaultLocale, depth, variant, path } = context
   return useCallback(({ block, selected, editable, onChange }) => {
     const blockType = blockTypeNamed(blockTypes, block.type)
     if (blockType === undefined) return null
     return (
       <BlockDepthContext.Provider value={depth}>
         <ParentSelectedContext.Provider value={selected}>
+          <BlockPathContext.Provider value={[...path, blockType.label]}>
           <BlockBody source={{ blockType, block }} field={{ readOnly: readOnly || !editable, currentLocale, defaultLocale, ...(variant !== undefined && { variant }) }} onField={fieldWriter(blockType, block, currentLocale, onChange)} />
+          </BlockPathContext.Provider>
         </ParentSelectedContext.Provider>
       </BlockDepthContext.Provider>
     )
-  }, [blockTypes, readOnly, currentLocale, defaultLocale, depth, variant])
+  }, [blockTypes, readOnly, currentLocale, defaultLocale, depth, variant, path])
 }
 
 /**
@@ -64,7 +68,7 @@ export function useBlockBodyRenderer(blockTypes: readonly BlockTypeConfig[], con
 export function useInspectSelectedBlock(field: string, blockTypes: readonly BlockTypeConfig[], context: RichTextBlockContext & { renderFields: RenderBlockFields }): OnSelectBlock {
   const { inspect } = useBlockInspector()
   const ours = useRef<string | null>(null)
-  const { depth, renderFields } = context
+  const { depth, renderFields, path } = context
   return useCallback((selected) => {
     if (selected === null) {
       if (ours.current !== null) inspect(null)
@@ -78,11 +82,13 @@ export function useInspectSelectedBlock(field: string, blockTypes: readonly Bloc
       id,
       label: blockType?.label ?? selected.block.type,
       ...(blockType?.icon !== undefined && { icon: blockType.icon }),
+      ...(blockType?.description !== undefined && { description: blockType.description }),
+      path: [...path, blockType?.label ?? selected.block.type],
       depth,
       fields: () => renderFields(selected.block, selected.onChange),
       onClose: () => { ours.current = null },
     })
-  }, [field, blockTypes, depth, renderFields, inspect])
+  }, [field, blockTypes, depth, renderFields, inspect, path])
 }
 
 /**

@@ -35,11 +35,13 @@ export function blockTypesOf(options: Record<string, unknown> | undefined): Bloc
   return raw.filter(isJsonObject).map((bt) => {
     const name = String(bt["name"] ?? "")
     const icon = bt["icon"]
+    const description = bt["description"]
     const preview = previewHintOf(bt["preview"])
     return {
       name,
       label: typeof bt["label"] === "string" ? bt["label"] : name,
       ...(typeof icon === "string" && { icon }),
+      ...(typeof description === "string" && description !== "" && { description }),
       ...(preview !== undefined && { preview }),
       fields: mapEngineFields(bt["fields"]),
     }

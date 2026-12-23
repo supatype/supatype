@@ -19,11 +19,13 @@ import { AdminClientContext } from "../hooks/useAdminClient.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
 import { BucketPickerModal } from "./ImageWidget.js"
-import { BlockDepthContext } from "./block-depth.js"
+import { BlockDepthContext, BlockPathContext } from "./block-depth.js"
 import { blockTypesOf } from "./BlocksWidget.js"
 import { Icon, hasIcon } from "../components/icons.js"
 import type { BlockTypeConfig } from "../config.js"
 import { useRichTextBlocks } from "./rich-text-blocks.js"
+import { useStablePath } from "./block-path.js"
+import { useDocumentInserter } from "./document-inserter.js"
 import { uploadToBucket } from "./use-field-upload.js"
 import { Button, Card, IconButton, Input, ListButton, Modal, Popover } from "../components/ui.js"
 import { cn } from "../lib/utils.js"
@@ -169,6 +171,7 @@ function editorBlockTypes(blockTypes: readonly BlockTypeConfig[]): EditorBlockTy
 /** A `RichText` field: the shared editor, drawn with Studio's parts and type scale. */
 export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder, currentLocale = "en", defaultLocale = "en", variant = "default" }: WidgetProps): React.ReactElement {
   const document = variant === "document"
+  const inserter = useDocumentInserter()
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
   const images = useEditorImages(config.name)
   const richText = useContext(AdminConfigContext)?.richText
@@ -177,7 +180,8 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
   const blockTypes = useMemo(() => blockTypesOf(config.options), [config.options])
   // A rich text field with blocks is one level of blocks, as a blocks field is (D5).
   const depth = useContext(BlockDepthContext) + 1
-  const blockProps = useRichTextBlocks(config.name, blockTypes, { readOnly, currentLocale, defaultLocale, depth, variant })
+  const path = useStablePath([...useContext(BlockPathContext), config.label])
+  const blockProps = useRichTextBlocks(config.name, blockTypes, { readOnly, currentLocale, defaultLocale, depth, variant, path })
   const editorTypes = useMemo(() => editorBlockTypes(blockTypes), [blockTypes])
   return (
     <RichTextEditor
@@ -192,6 +196,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       parts={document ? DOCUMENT_PARTS : STUDIO_PARTS}
       theme={document ? DOCUMENT_THEME : EDITOR_THEME}
       {...(document && { variant: "document", toolbar: "floating" })}
+      {...(document && inserter !== null && { onInserter: inserter.setFocused })}
       {...(images !== undefined && { images })}
       {...(embedProviders !== undefined && { embedProviders })}
       {...(imageHosts !== undefined && { imageHosts })}

@@ -101,6 +101,8 @@ export interface BlockTypeConfig {
   name: string
   label: string
   icon?: string
+  /** One line saying what the block is for, shown under its name in the sidebar's Block tab. */
+  description?: string
   /** Which of the block's own fields its card shows, by field name. */
   preview?: { title?: string; subtitle?: string; media?: string }
   fields: FieldConfig[]

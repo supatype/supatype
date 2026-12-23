@@ -115,3 +115,17 @@ test("the block toolbar sits in the gap above its block when there is room", asy
     await unmount()
   } finally { restore() }
 })
+
+test("the editor tells the host how to open its insert menu while it has focus", async () => {
+  const reports = []
+  const { host, unmount } = await mount({ value: doc(para("one")), onInserter: (open) => reports.push(open) })
+  await settle()
+  assert.equal(reports.at(-1) ?? null, null, "nothing to open before focus")
+  await focusBlock(host, 0)
+  const open = reports.at(-1)
+  assert.equal(typeof open, "function", "an opener once focused")
+  await act(async () => { open() })
+  await settle()
+  assert.ok(document.querySelector("[role=listbox], [role=menu]"), "the insert menu opens")
+  await unmount()
+})

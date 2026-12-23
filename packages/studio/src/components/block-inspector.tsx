@@ -9,6 +9,10 @@ export interface InspectedBlock {
   id: string
   label: string
   icon?: string
+  /** One line saying what the block is for, when its type has one. */
+  description?: string
+  /** What the block sits in, outermost first, ending with the block's own name: "Article", "Callout". The page itself is not in it. */
+  path?: readonly string[]
   /** How many levels deep the block sits: 1 for a block in a top-level list. */
   depth: number
   /** Draws the block's fields, each edited in the language being edited. */

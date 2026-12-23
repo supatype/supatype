@@ -10,4 +10,7 @@ export const BlockDepthContext = createContext(0)
  * Whether the block a list is drawn inside is selected. A nested list offers its appender only then
  * (or when it is empty), so an unselected block reads as the page does, with no buttons in it.
  */
+/** The names of the blocks (and rich text fields) the widget being drawn sits inside, outermost first. */
+export const BlockPathContext = createContext<readonly string[]>([])
+
 export const ParentSelectedContext = createContext(false)

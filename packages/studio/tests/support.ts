@@ -280,3 +280,9 @@ export async function typeIntoField(container: ParentNode, name: string, text: s
     box.dispatchEvent(new Event("input", { bubbles: true }))
   })
 }
+
+/** Opens the sidebar's "Record info" section, which starts closed, so the read only fields in it are drawn. */
+export async function openRecordInfo(container: ParentNode): Promise<void> {
+  const head = container.querySelector<HTMLButtonElement>('[data-sidebar-section="Record info"] [data-ui="disclosure-button"]')
+  if (head !== null && head.getAttribute("aria-expanded") === "false") await act(async () => { head.click() })
+}

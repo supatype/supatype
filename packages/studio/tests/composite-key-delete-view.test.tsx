@@ -7,7 +7,7 @@ import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { LocaleContext } from "../src/hooks/useLocale.js"
 import { recordIdOf } from "../src/lib/record-key.js"
-import { act, button, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel } from "./support.js"
+import { act, button, openRecordInfo, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel } from "./support.js"
 
 /** The record editor of a model keyed on two fields: what it deletes, and which key fields it locks. */
 
@@ -74,6 +74,7 @@ describe("editing a record of a model keyed on two fields", () => {
 
   it("locks every key field, not only the first", async () => {
     const { container } = await open()
+    await openRecordInfo(container)
     expect(input(container, "org")?.readOnly).toBe(true)
     expect(input(container, "seat")?.readOnly).toBe(true)
     expect(input(container, "role")?.readOnly).toBe(false)

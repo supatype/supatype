@@ -4,8 +4,9 @@ import { BlockIcon } from "../widgets/BlockPicker.js"
 import { LevelBadge } from "../widgets/BlocksWidget.js"
 import { useBlockInspector, type InspectedBlock } from "./block-inspector.js"
 import { EditFormFieldList } from "./EditFormFieldList.js"
-import { IconX } from "./icons.js"
-import { Button, IconButton, SavedNotice, Tabs } from "./ui.js"
+import { IconChevronDown, IconX } from "./icons.js"
+import { Button, DisclosureButton, IconButton, SavedNotice, Tabs } from "./ui.js"
+import { cn } from "../lib/utils.js"
 
 /** The sidebar's actions stack, each as wide as the sidebar. */
 const FULL_WIDTH = "w-full justify-center"
@@ -87,8 +88,23 @@ function BlockPanel({ block, onClose }: { block: InspectedBlock; onClose: () => 
         <LevelBadge depth={block.depth} />
         <IconButton label="Close block settings" onClick={onClose}><IconX size={14} /></IconButton>
       </div>
+      {block.description !== undefined && <p data-block-description className="-mt-1 mb-4 text-xs leading-relaxed text-muted-foreground">{block.description}</p>}
       {block.fields()}
     </div>
+  )
+}
+
+/** A group of the Record tab that opens and closes in place, so the tab reads as a few headings and not one long stack. */
+function SidebarSection({ title, open: initial = true, children }: { title: string; open?: boolean; children: React.ReactNode }): React.ReactElement {
+  const [open, setOpen] = useState(initial)
+  return (
+    <section data-sidebar-section={title} className="border-b border-border pb-2">
+      <DisclosureButton open={open} className="rounded-md px-1 py-1.5" onClick={() => { setOpen(!open) }}>
+        <span className="st-edit-sidebar-title flex-1">{title}</span>
+        <span className={cn("text-muted-foreground transition-transform", open && "rotate-180")}><IconChevronDown size={14} /></span>
+      </DisclosureButton>
+      {open && <div className="flex flex-col gap-3 pt-2">{children}</div>}
+    </section>
   )
 }
 
@@ -96,13 +112,10 @@ function RecordPanel({ publishing, previewAction, recordFields, metaFields, valu
   return (
     <>
       {publishing}
-      {previewAction !== undefined && (
-        <div className="st-edit-sidebar-section">{previewAction}</div>
-      )}
-      {recordFields}
+      {previewAction !== undefined && <SidebarSection title="Preview links">{previewAction}</SidebarSection>}
+      {recordFields !== undefined && <SidebarSection title="Fields">{recordFields}</SidebarSection>}
       {metaFields.length > 0 && (
-        <div className="st-edit-sidebar-section">
-          <h3 className="st-edit-sidebar-title">Record info</h3>
+        <SidebarSection title="Record info" open={false}>
           <EditFormFieldList
             fields={metaFields}
             values={values}
@@ -114,7 +127,7 @@ function RecordPanel({ publishing, previewAction, recordFields, metaFields, valu
             slugFollowSource={false}
             variant="meta"
           />
-        </div>
+        </SidebarSection>
       )}
     </>
   )

@@ -119,6 +119,25 @@ describe("the sidebar's Record and Block tabs", () => {
     expect(container.querySelector("[data-block-depth]")?.textContent).toBe("Level 2")
   })
 
+  it("says what the block is for under its name, when its type has a description", () => {
+    mount()
+    inspect(block())
+    expect(has("[data-block-description]")).toBe(false)
+    inspect(block({ id: "b2", description: "A big opening banner." }))
+    expect(container.querySelector("[data-block-description]")?.textContent).toBe("A big opening banner.")
+  })
+
+  it("groups the Record tab into sections that open and close in place", () => {
+    mount()
+    const head = container.querySelector<HTMLButtonElement>('[data-sidebar-section="Fields"] [data-ui="disclosure-button"]')
+    if (head === null) throw new Error("no Fields section")
+    expect(head.getAttribute("aria-expanded")).toBe("true")
+    expect(has("#record-input")).toBe(true)
+    act(() => head.click())
+    expect(head.getAttribute("aria-expanded")).toBe("false")
+    expect(has("#record-input")).toBe(false)
+  })
+
   it("closes through onClose, then clears the inspector", () => {
     const onClose = vi.fn()
     mount()
