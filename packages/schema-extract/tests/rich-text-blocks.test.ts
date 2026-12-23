@@ -80,6 +80,13 @@ export type Page = Model<{ id: UUID; body: RichText<Hero | Nope> }>`),
     ).toThrow(/RichText<\.\.\.> takes Block<\.\.\.> types.*"Nope" is not a Block/)
   })
 
+  it("words the refusal for the field type that held the name", () => {
+    const refusal = (field: string): unknown =>
+      (() => { try { fieldsOf(`${BLOCKS}\nexport type Page = Model<{ id: UUID; body: ${field} }>`) } catch (error) { return error instanceof Error ? error.message : error } return null })()
+    expect(refusal("Blocks<Hero | Nope>")).toMatch(/^Blocks<\.\.\.> takes Block<\.\.\.> types.*"Nope" is not a Block/)
+    expect(refusal("RichText<Hero | Nope>")).toMatch(/^RichText<\.\.\.> takes Block<\.\.\.> types.*"Nope" is not a Block/)
+  })
+
   it("refuses an alias that is not a block, and a non-type argument", () => {
     expect(() =>
       fieldsOf(`type Plain = { a: string }

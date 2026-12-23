@@ -1311,18 +1311,12 @@ function parseScalarType(
       case "RichText": {
         const defaultArg = typeNode.typeArguments?.[0]
         if (!defaultArg) return scalar("richText")
-        if (namesBlockUnion(defaultArg)) {
+        // `RichText<"Welcome">` is a default; `RichText<Hero | Quote>` and `RichText<Hero>` are blocks.
+        if (!ts.isLiteralTypeNode(defaultArg)) {
           return scalar("richText", {
             kernel: {
-              blocks: parseBlocksTypeDefinitions(
-                defaultArg,
-                sourceFile,
-                blockAliases,
-                bucketAliases,
-                bucketsById,
-                context,
-                resolveCtx,
-                "RichText",
+              blocks: namingOwner("RichText", () =>
+                parseBlocksTypeDefinitions(defaultArg, sourceFile, blockAliases, bucketAliases, bucketsById, context, resolveCtx),
               ),
             },
           })
@@ -1471,15 +1465,16 @@ function parseScalarType(
         return scalar("blocks", {
           kernel: {
             index: true,
-            blocks: parseBlocksTypeDefinitions(
-              typeNode.typeArguments?.[0],
-              sourceFile,
-              blockAliases,
-              bucketAliases,
-              bucketsById,
-              context,
-              resolveCtx,
-              "Blocks",
+            blocks: namingOwner("Blocks", () =>
+              parseBlocksTypeDefinitions(
+                typeNode.typeArguments?.[0],
+                sourceFile,
+                blockAliases,
+                bucketAliases,
+                bucketsById,
+                context,
+                resolveCtx,
+              ),
             ),
           },
         })
@@ -1907,25 +1902,36 @@ function parseBlocksTypeDefinitions(
   bucketsById: Map<string, ExtractedStorageBucketAst>,
   context: FieldParseContext = {},
   resolveCtx: ResolveContext,
-  owner: "Blocks" | "RichText" = "Blocks",
 ): BlockDefinitionAst[] {
   if (!blocksArg) return []
-  return blockMembers(blocksArg, sourceFile, resolveCtx, new Set(), owner).map(({ ref, name, file }) => {
+  return blockMembers(blocksArg, sourceFile, resolveCtx, new Set()).map(({ ref, name, file }) => {
     const block =
       name === "Block"
         ? parseInlineBlockDefinition(ref, file, blockAliases, bucketAliases, bucketsById, context, resolveCtx)
         : blockAliases.get(name)
-    if (!block) throw notABlock(name, owner)
+    if (!block) throw new NotABlockError(name)
     return block
   })
 }
 
-/**
- * Whether a `RichText<...>` argument names blocks rather than a default: anything but a literal.
- * `RichText<"Welcome">` is a default; `RichText<Hero | Quote>` and `RichText<Hero>` are blocks.
- */
-function namesBlockUnion(arg: ts.TypeNode): boolean {
-  return !ts.isLiteralTypeNode(arg)
+/** A name in a `Blocks<...>` or `RichText<...>` that is not a block. `namingOwner` words it for the field that held it. */
+class NotABlockError extends Error {
+  constructor(readonly blockName: string) {
+    super(`"${blockName}" is not a Block`)
+  }
+}
+
+/** Runs `parse`, wording a name it finds that is no block for `owner`, the field type being read. */
+function namingOwner<T>(owner: "Blocks" | "RichText", parse: () => T): T {
+  try {
+    return parse()
+  } catch (error) {
+    if (!(error instanceof NotABlockError)) throw error
+    throw new Error(
+      `${owner}<...> takes Block<...> types, or aliases of them; "${error.blockName}" is not a Block. ` +
+        `Declare it as Block<"name", { ...fields }>.`,
+    )
+  }
 }
 
 type BlockMember = { ref: ts.TypeReferenceNode; name: string; file: ts.SourceFile }
@@ -1941,19 +1947,18 @@ function blockMembers(
   file: ts.SourceFile,
   resolveCtx: ResolveContext,
   seen: Set<string>,
-  owner: "Blocks" | "RichText",
 ): BlockMember[] {
-  if (ts.isParenthesizedTypeNode(node)) return blockMembers(node.type, file, resolveCtx, seen, owner)
-  if (ts.isUnionTypeNode(node)) return node.types.flatMap((t) => blockMembers(t, file, resolveCtx, seen, owner))
-  if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) throw notABlock(node.getText(file), owner)
+  if (ts.isParenthesizedTypeNode(node)) return blockMembers(node.type, file, resolveCtx, seen)
+  if (ts.isUnionTypeNode(node)) return node.types.flatMap((t) => blockMembers(t, file, resolveCtx, seen))
+  if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) throw new NotABlockError(node.getText(file))
   const name = node.typeName.text
   const alias = resolveCtx.aliasRegistry.get(name)
   if (name === "Block" || (alias !== undefined && referenceName(alias.body) === "Block")) {
     return [{ ref: node, name, file }]
   }
-  if (alias === undefined || seen.has(name) || !namesBlocks(alias.body)) throw notABlock(name, owner)
+  if (alias === undefined || seen.has(name) || !namesBlocks(alias.body)) throw new NotABlockError(name)
   seen.add(name)
-  return blockMembers(alias.body, alias.sourceFile, resolveCtx, seen, owner)
+  return blockMembers(alias.body, alias.sourceFile, resolveCtx, seen)
 }
 
 /** The plain name a type reference uses, `HeroBlock` in `HeroBlock` or `Block` in `Block<...>`. */
@@ -1964,13 +1969,6 @@ function referenceName(node: ts.TypeNode): string | null {
 /** Whether an alias body can name blocks: a union, a reference, or either in parentheses. */
 function namesBlocks(node: ts.TypeNode): boolean {
   return ts.isUnionTypeNode(node) || ts.isParenthesizedTypeNode(node) || referenceName(node) !== null
-}
-
-function notABlock(name: string, owner: "Blocks" | "RichText"): Error {
-  return new Error(
-    `${owner}<...> takes Block<...> types, or aliases of them; "${name}" is not a Block. ` +
-      `Declare it as Block<"name", { ...fields }>.`,
-  )
 }
 
 function isBlockPreviewKey(key: string | null): key is keyof BlockPreviewAst {
