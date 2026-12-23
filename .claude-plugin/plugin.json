@@ -1,8 +1,14 @@
 {
   "name": "supatype",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Work with Supatype: schema, CLI, client integration, and self-host",
   "skills": "./skills",
+  "mcpServers": {
+    "supatype": {
+      "type": "http",
+      "url": "https://mcp.supatype.com/mcp"
+    }
+  },
   "author": {
     "name": "Supatype",
     "email": "hello@supatype.dev"

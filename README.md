@@ -66,7 +66,7 @@ Every package consumes the same generated types; nothing in your app introspects
 |---------|------------|
 | [`@supatype/cli`](packages/cli) | The `supatype` CLI: init, dev, diff, push, generate, pull, rename, migrate, self-host, functions |
 | [`@supatype/types`](packages/types) | Type primitives for schemas: `Model<…>`, field types, relations, access rules, `Bucket<…>` |
-| [`@supatype/client`](packages/client) | Typed client: REST, auth, storage, realtime |
+| [`@supatype/client`](packages/client) | Typed client: REST, auth, storage, realtime, topics |
 | [`@supatype/react`](packages/react) | React hooks: `useQuery`, `useMutation`, `useAuth`, `SupatypeProvider` |
 | [`@supatype/react-auth`](packages/react-auth) | Pre-built auth UI for React |
 | [`@supatype/react-native`](packages/react-native) | React Native client, secure session storage, PKCE OAuth deep links |
@@ -89,6 +89,37 @@ Services (shipped as images, not npm libraries): [`studio`](packages/studio) (ad
 ## Examples
 
 [`examples/`](examples/) has runnable projects. **Start with [`kitchen-sink`](examples/kitchen-sink/)** for a tour of nearly every feature, or [`blog`](examples/blog/) for something small to copy. The [examples index](examples/README.md) lists the rest (Expo auth, edge functions, realtime, validation, self-host).
+
+---
+
+## Supatype Cloud MCP server
+
+The hosted Supatype Cloud MCP server connects your AI agent to the projects in your Supatype Cloud organisations. It is a remote server at `https://mcp.supatype.com/mcp` (Streamable HTTP, OAuth sign-in), listed in the MCP Registry as `com.supatype/platform`. There is nothing to install.
+
+With it, an agent can:
+
+- list your organisations, projects and environments
+- read models and records, and create, update, delete, draft and publish records
+- plan and apply schema changes, deploy and roll back functions, and publish static sites, if you allow it when you sign in
+
+The agent acts with your Studio role. Schema, function and site changes to production wait for a person to approve them in Studio. The server cannot create, pause or delete projects, or change billing.
+
+**Connect Claude Code:**
+
+```bash
+claude mcp add --transport http supatype https://mcp.supatype.com/mcp
+```
+
+Then run `/mcp` in Claude Code and choose `supatype`. Your browser opens a Supatype page: sign in with your Cloud account, choose which organisations the agent can use and whether it is read only, then approve.
+
+**Who can use it:** anyone with a Supatype Cloud account that belongs to an organisation with a project. Cloud is in open beta, so there is no access request or approval step: [start free](https://www.supatype.com/#cloud), create a project, then connect your agent. The server does not work with self-hosted stacks.
+
+**Not the same as:**
+
+- the [CLI](packages/cli), which runs on your machine. Its `supatype mcp` command starts a separate, local MCP server for one project directory.
+- the [agent skill](#agent-skill), which gives a coding agent instructions for the Supatype schema and CLI. The skill itself does not connect to Cloud.
+
+Setup for other clients, the full tool list, permissions and limits are in the **[MCP guide](https://www.supatype.com/docs/mcp.html#platform)**.
 
 ---
 

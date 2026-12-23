@@ -5,7 +5,7 @@ This repo ships the **supatype** agent skill and the Supatype platform MCP as an
 - Skill source: `skills/supatype/`
 - Platform MCP: `mcp.json`, pointing at `https://mcp.supatype.com/mcp`
 - Cursor and Grok Build manifest: `.cursor-plugin/plugin.json`
-- Claude Code manifest: `.claude-plugin/plugin.json`
+- Claude Code manifest: `.claude-plugin/plugin.json`, which defines the platform MCP itself because Claude Code does not read `mcp.json`
 - Antigravity manifest: `.antigravity-plugin/plugin.json` (multi-provider layout, with `.antigravity-plugin/README.md` for the Marketplace detail view)
 - Antigravity native MCP config: `mcp_config.json` at the repo root, pointing at `https://mcp.supatype.com/mcp`
 - OpenAI ChatGPT and Codex plugin package source: `plugins/openai/` (ZIP that folder for upload at `https://platform.openai.com/plugins`)

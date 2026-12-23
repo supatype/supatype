@@ -52,6 +52,7 @@ import type {
   Owner,
   OwnerFrom,
   PhoneNumber,
+  Private,
   Public,
   RelatedTo,
   RichText,
@@ -61,6 +62,7 @@ import type {
   SupatypeAuthUser,
   SupatypeAuthUserId,
   Timestamp,
+  Topic,
   UUID,
   URL,
   Unique,
@@ -437,6 +439,30 @@ export type ChatMessage = Model<{
     create: LoggedIn
     update: OwnerFrom<"authUser">
     delete: OwnerFrom<"authUser">
+  }
+}>
+
+/**
+ * A durable, ordered log of tickets as they are claimed: a topic is a type in the schema, like a
+ * model, and lives in this project's own Postgres.
+ *
+ * The app publishes one event after a claim. `worker.ts` reads them through the consumer group
+ * `desk`, which keeps its own position, so a restart resumes after the last event it committed.
+ * Delivery is at least once, so the worker must be safe to run twice on the same event. Events
+ * for one attendee stay in the order they were published, because `attendeeId` is the key.
+ */
+export type TicketClaimed = Topic<"ticket-claimed", {
+  event: {
+    attendeeId: UUID
+    reference: string
+  }
+  key: "attendeeId"
+  access: {
+    publish: LoggedIn
+    subscribe: Private
+  }
+  groups: {
+    desk: Private
   }
 }>
 

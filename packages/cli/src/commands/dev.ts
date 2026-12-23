@@ -175,6 +175,7 @@ import {
   connectSucceeds,
   isPortInUse,
   portCheckCommand,
+  nativeTopicsLibraryPresent,
 } from "../postgres-ctl.js"
 import { claimPortLock, isPortLock, type PortClaimHeld, type PortLock } from "../native-port-lock.js"
 import { leftoverOwnPostgres, recordNativeDevPid, type NativeDevState } from "../native-leftover-postgres.js"
@@ -611,6 +612,7 @@ export function registerDev(program: Command): void {
       // The first push and every one the schema watch makes.
       const schemaPush: NativeSchemaPush = {
         cwd, engineBin, schemaPath, dbURL, adminConfigPath, storagePath: localStoragePath, skipFieldKinds, config, overwriteDrift,
+        topicsAvailable: nativeTopicsLibraryPresent(pgBinDir),
       }
       await showDevStep("Applying the schema")
       await runSchemaPush(schemaPush).catch(reportUnlessStopping(reportDevPushFailure))
@@ -1092,6 +1094,8 @@ export interface NativeSchemaPush {
   overwriteDrift?: boolean | undefined
   /** The storage service, once native dev runs it: declared buckets are created there too. */
   storageApi?: StorageApi | undefined
+  /** False when the native Postgres has no pg_topics (Windows), so a declared Topic is refused. */
+  topicsAvailable?: boolean | undefined
 }
 
 /** The storage service's address and the key that may create buckets in it. */
@@ -1105,6 +1109,7 @@ export async function runSchemaPush(push: NativeSchemaPush): Promise<void> {
   const { cwd, engineBin, schemaPath, dbURL, adminConfigPath, storagePath, skipFieldKinds, config, storageApi } = push
   const overwriteDrift = push.overwriteDrift ?? false
   const read = await readNativeSchema(cwd, schemaPath, config, skipFieldKinds)
+  if (push.topicsAvailable === false) assertNoTopics(read)
   const astJson = JSON.stringify(read)
   _lastReadAst = astJson
   // Skip only when this exact AST applied and nothing has failed since. Saving a failed schema
@@ -1123,6 +1128,20 @@ export async function runSchemaPush(push: NativeSchemaPush): Promise<void> {
   const ast = await applyNativeSchema(cwd, { ast: read, rebuild }, { dbURL, pgSchema: pgSchemaName, overwriteDrift })
   writeFileSync(astPath, JSON.stringify(ast))
   await writeNativeSchemaArtifacts({ cwd, engineBin, astPath, adminConfigPath, storagePath, storageApi }, ast, config)
+}
+
+/**
+ * Refuses a schema with a Topic when the native Postgres cannot run one. pg_topics is built with
+ * pgrx, which has no Windows target, so the Windows archive does not carry it, and the push would
+ * otherwise fail on a missing extension with nothing said about why.
+ */
+function assertNoTopics(ast: ExtractedSchemaAstV2): void {
+  const count = ast.topics?.length ?? 0
+  if (count === 0) return
+  throw new Error(
+    `This schema declares ${count} topic${count === 1 ? "" : "s"}, and this platform's native Postgres has no pg_topics: ` +
+      `it cannot be built for Windows. Run dev on Docker instead: set database: { provider: "docker" } in supatype.config.ts.`,
+  )
 }
 
 /** The schema on disk as native dev pushes it, saying which fields were stood in for by JSONB. */

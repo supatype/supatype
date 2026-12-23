@@ -115,6 +115,7 @@ the stack and a `host.docker.internal` that resolves on a Linux runner, the same
 | Publishing | `versions: { drafts, keep }` on `Page`, `Speaker` and `Talk` |
 | Caching | `cache: { enabled, maxTtl, public, rows }` on seven models, and deliberately absent on the eighth |
 | Singleton | `SiteSettings`, one row, edited in Studio |
+| Topics | `TicketClaimed`, a durable event log: the app publishes with `client.topics`, `worker.ts` consumes it as the `desk` group (`pnpm worker`) |
 
 The cache declaration is on the model because that is the only place both halves of the decision
 are visible at once. `public` shares one entry with every caller, so it is correct for `Talk`,

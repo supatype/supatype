@@ -342,6 +342,19 @@ sub.unsubscribe()
 
 Each change reaches only subscribers allowed to read that row. `event` is `INSERT`, `UPDATE`, `DELETE` or `*`. For broadcast and presence, use `supatype.realtime.channel(name)`.
 
+<h2 id="topics">Topics</h2>
+
+```ts
+await supatype.topics.orderEvents.publish({ orderId, status: "placed", total: 10 })
+
+for await (const batch of supatype.topics.orderEvents.consume({ group: "fulfilment" })) {
+  for (const event of batch.events) await handle(event)
+  await batch.commit()
+}
+```
+
+A topic is a durable, ordered event log you declare in the schema with `Topic<>`. `publish` returns `{ error }`. `consume` reads as a consumer group and delivers each batch at least once until you call `batch.commit()`. See [Topics](/docs/topics.html) for the declaration, access rules and limits.
+
 <h2 id="functions">Functions</h2>
 
 ```ts

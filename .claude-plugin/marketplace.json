@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "Supatype plugins for Claude Code",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "plugins": [
     {
       "name": "supatype",
       "source": "./",
       "description": "Work with Supatype: schema, CLI, client integration, and self-host",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "author": {
         "name": "Supatype"
       },
