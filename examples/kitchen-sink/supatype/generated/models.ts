@@ -194,7 +194,7 @@ export const models = {
               {
                 "name": "columns",
                 "label": "Columns",
-                "icon": "columns",
+                "icon": "layout",
                 "fields": [
                   {
                     "name": "cells",

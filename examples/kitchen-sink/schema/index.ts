@@ -154,7 +154,7 @@ export type QuoteBlock = Block<"quote", {
  */
 export type ColumnsBlock = Block<"columns", {
   cells: MaxItems<Blocks<CalloutBlock | QuoteBlock | ProseBlock>, 4>
-}, { label: "Columns"; icon: "columns" }>
+}, { label: "Columns"; icon: "layout" }>
 
 export type PageBlock = HeroBlock | ProseBlock | SpeakerGridBlock | ColumnsBlock
 
