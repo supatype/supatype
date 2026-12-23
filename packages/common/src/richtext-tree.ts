@@ -13,8 +13,11 @@ import {
   EMBED_PROVIDERS,
   embedFrameUrl,
   isEmbedProvider,
+  isSupatypeBlockNode,
   richTextHasContent,
   safeImageSrc,
+  SUPATYPE_BLOCK_NODE_TYPE,
+  type BlockEntry,
   type ElementFormat,
   type EmbedProvider,
   type SerializedEditorState,
@@ -60,6 +63,12 @@ export interface RichTextOptions {
    * three. An embed from any other provider, or one this list leaves out, prints as a plain link.
    */
   embedProviders?: readonly string[] | undefined
+  /**
+   * The locale codes the project declares. A value inside a block is localised when it is an object
+   * whose keys are all in this list; it is then read for `locale`, or `fallbackLocale` when `locale`
+   * has nothing. Without this list a block's fields are handed over as saved.
+   */
+  locales?: readonly string[] | undefined
 }
 
 /** A stored image's saved address and the storage object it is. */
@@ -109,6 +118,8 @@ export interface RichTextAttributes {
   sandbox?: string
   referrerpolicy?: string
   style?: RichTextStyle
+  "data-supatype-block-type"?: string
+  "aria-hidden"?: "true"
 }
 
 export interface RichTextElement {
@@ -117,7 +128,7 @@ export interface RichTextElement {
   children: RichTextChild[]
 }
 
-export type RichTextChild = RichTextElement | string
+export type RichTextChild = RichTextElement | RichTextBlockChild | string
 
 type ListType = SerializedListNode["listType"]
 
@@ -448,6 +459,98 @@ function unknownNode(node: RichTextNode, context: WalkContext): RichTextChild[] 
   return walkChildren(node, context)
 }
 
+/** A block stored in the document, with its fields resolved for the locale being rendered. */
+export interface RichTextBlockChild {
+  /** The entry as stored: localised fields still hold their `{ en, de }` maps. */
+  block: BlockEntry
+  /** The entry's fields for the rendered locale. Equal to `block.data` when no locale applies. */
+  data: Record<string, unknown>
+}
+
+/** What a renderer's component for a block type receives. */
+export interface RichTextBlockProps {
+  /** The entry as stored in the document. */
+  block: BlockEntry
+  /** Its fields with localised values resolved for the rendered locale, falling back to the default. */
+  data: Record<string, unknown>
+}
+
+/** The text a placeholder for a block with no component shows. */
+export function blockPlaceholderLabel(type: string): string {
+  return `Block: ${type}`
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+/** A localised value: an object with at least one key, every key a locale the project declares. */
+function isLocalisedMap(value: unknown, locales: ReadonlySet<string>): value is Record<string, unknown> {
+  if (!isRecord(value)) return false
+  const keys = Object.keys(value)
+  return keys.length > 0 && keys.every((key) => locales.has(key))
+}
+
+const isBlank = (value: unknown): boolean => value === undefined || value === null || value === ""
+
+/** The value to show for a locale map: the locale's own when it is not blank, else the fallback's. */
+function pickLocalised(map: Record<string, unknown>, locale: string, fallbackLocale: string | undefined): unknown {
+  const own = map[locale]
+  if (!isBlank(own)) return own
+  return fallbackLocale === undefined ? null : (map[fallbackLocale] ?? null)
+}
+
+function resolveValue(value: unknown, locale: string, options: RichTextOptions, locales: ReadonlySet<string>): unknown {
+  if (Array.isArray(value)) return value.map((item: unknown) => resolveValue(item, locale, options, locales))
+  if (isLocalisedMap(value, locales)) {
+    return resolveValue(pickLocalised(value, locale, options.fallbackLocale), locale, options, locales)
+  }
+  if (!isRecord(value)) return value
+  const out: Record<string, unknown> = {}
+  for (const [key, inner] of Object.entries(value)) out[key] = resolveValue(inner, locale, options, locales)
+  return out
+}
+
+/**
+ * A block's fields for `options.locale`: every localised value (an object whose keys are all in
+ * `options.locales`) becomes the locale's own value, or the `fallbackLocale`'s when it has none,
+ * at any depth, so a block nested in a block resolves too. Without a locale or a list of locales
+ * nothing is resolved: the walker never guesses which objects are locale maps.
+ */
+export function resolveBlockData(data: Record<string, unknown>, options: RichTextOptions): Record<string, unknown> {
+  const { locale, locales } = options
+  if (locale === undefined || locales === undefined || locales.length === 0) return data
+  const resolved = resolveValue(data, locale, options, new Set(locales))
+  return isRecord(resolved) ? resolved : data
+}
+
+/** A block node becomes a block child. A node that is not a well-formed block prints as an unknown node. */
+function blockNode(node: RichTextNode, context: WalkContext): RichTextChild[] {
+  if (!isSupatypeBlockNode(node)) return unknownNode(node, context)
+  return [{ block: node.block, data: resolveBlockData(node.block.data, context.options) }]
+}
+
+/** A block child, as against an element or a text run. */
+export function isBlockChild(child: RichTextChild): child is RichTextBlockChild {
+  return typeof child === "object" && "block" in child
+}
+
+/** An element child, as against a text run or a block. */
+export function isElementChild(child: RichTextChild): child is RichTextElement {
+  return typeof child === "object" && "tag" in child
+}
+
+/**
+ * The element a block with no component prints: a labelled box carrying the block's type. Empty
+ * data hides it from a screen reader, since it says nothing.
+ */
+export function blockPlaceholder(child: RichTextBlockChild): RichTextElement {
+  const attributes: RichTextAttributes = {
+    "data-supatype-block-type": child.block.type,
+    ...(Object.keys(child.data).length === 0 && { "aria-hidden": "true" }),
+  }
+  return element("div", attributes, [blockPlaceholderLabel(child.block.type)])
+}
+
 const RENDERERS: ReadonlyMap<string, NodeRenderer> = new Map<string, NodeRenderer>([
   ["root", walkChildren],
   ["paragraph", paragraph],
@@ -466,6 +569,7 @@ const RENDERERS: ReadonlyMap<string, NodeRenderer> = new Map<string, NodeRendere
   ["table", table],
   ["image", image],
   ["embed", embed],
+  [SUPATYPE_BLOCK_NODE_TYPE, blockNode],
 ])
 
 function walk(node: RichTextNode, context: WalkContext): RichTextChild[] {

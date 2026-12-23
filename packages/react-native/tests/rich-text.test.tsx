@@ -8,11 +8,11 @@
 import React from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { create, type ReactTestRendererJSON } from "react-test-renderer"
-import type { RichTextNode } from "@supatype/common/richtext"
+import type { RichTextContent, RichTextNode } from "@supatype/common/richtext"
 import { LOCALIZED_CASES, RENDER_CASES } from "../../common/tests/richtext-cases.js"
 
-import { Linking } from "react-native"
-import { RichText, defaultRichTextStyles } from "../src/rich-text.js"
+import { Linking, Text } from "react-native"
+import { RichText, defaultRichTextStyles, type RichTextBlockProps } from "../src/rich-text.js"
 
 const openURL = vi.mocked(Linking.openURL)
 
@@ -340,5 +340,39 @@ describe("package root", () => {
     await import("../src/rich-text.js")
     expect(loaded).toBe(true)
     vi.doUnmock("react-native")
+  })
+})
+
+describe("RichText blocks", () => {
+  const run = (words: string): RichTextNode => ({ type: "text", version: 1, text: words, format: 0, detail: 0, mode: "normal", style: "" })
+  const paragraph = (words: string): RichTextNode => ({ type: "paragraph", version: 1, format: "", indent: 0, direction: null, children: [run(words)] })
+  const block = (type: string, data: Record<string, unknown>): RichTextNode => ({ type: "supatype-block", version: 1, block: { type, data } })
+  const doc = (...children: RichTextNode[]): RichTextContent => ({ root: { type: "root", version: 1, children } })
+
+  function Hero({ block: entry, data }: RichTextBlockProps): React.ReactElement {
+    return <Text accessibilityLabel={entry.type}>{String(data["heading"])}</Text>
+  }
+
+  it("draws a mapped block with its component, given the block and its data", () => {
+    const tree = draw({ content: doc(block("hero", { heading: "Hi" })), blocks: { hero: Hero } })
+    expect(textOf(must(find(tree, (n) => prop(n, "accessibilityLabel") === "hero")[0]))).toBe("Hi")
+  })
+
+  it("prints a labelled placeholder for a block type nothing is mapped to", () => {
+    const tree = draw({ content: doc(block("hero", { heading: "Hi" })), blocks: { other: Hero } })
+    const placeholder = must(find(tree, (n) => prop(n, "testID") === "supatype-block-hero")[0])
+    expect(textOf(placeholder)).toBe("Block: hero")
+    expect(prop(placeholder, "accessibilityLabel")).toBe("Block: hero")
+  })
+
+  it("hands the component the fields for the locale, falling back to the default", () => {
+    const content = doc(block("hero", { heading: { en: "Hi", de: "" } }))
+    const tree = draw({ content, blocks: { hero: Hero }, locale: "de", fallbackLocale: "en", locales: ["en", "de"] })
+    expect(textOf(must(find(tree, (n) => prop(n, "accessibilityLabel") === "hero")[0]))).toBe("Hi")
+  })
+
+  it("keeps a block among paragraphs in document order", () => {
+    const tree = draw({ content: doc(paragraph("before"), block("hero", { heading: "Hi" }), paragraph("after")), blocks: { hero: Hero } })
+    expect((tree.children ?? []).map(textOf)).toEqual(["before", "Hi", "after"])
   })
 })

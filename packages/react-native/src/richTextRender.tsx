@@ -1,20 +1,33 @@
-import type { ReactElement, ReactNode } from "react"
+import type { ComponentType, ReactElement, ReactNode } from "react"
 import { Image, Linking, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
-import type { RichTextChild, RichTextElement } from "@supatype/common/richtext"
+import {
+  blockPlaceholderLabel,
+  isBlockChild,
+  isElementChild,
+  type RichTextBlockChild,
+  type RichTextBlockProps,
+  type RichTextChild,
+  type RichTextElement,
+} from "@supatype/common/richtext"
 import { embedPageUrl } from "@supatype/types/lexical"
 import { defaultRichTextStyles, type RichTextNativeStyles } from "./richTextStyles.js"
+
+/** The components that draw a block, by block type: `{ hero: Hero }`. */
+export type RichTextBlocks = { [type: string]: ComponentType<RichTextBlockProps> }
 
 /** What every element needs to know about where it is drawn. */
 export interface RenderContext {
   overrides: Partial<RichTextNativeStyles>
   /** True inside a table's header cell, so its words print bold. */
   header: boolean
+  /** The component for each block type; a type with none prints a placeholder. */
+  blocks?: RichTextBlocks | undefined
 }
 
 type TextKey = "paragraph" | "heading1" | "heading2" | "heading3" | "heading4" | "heading5" | "heading6"
   | "codeBlockText" | "inlineCode" | "listMarker" | "link" | "headerCellText" | "embedLink" | "figureCaption"
   | "bold" | "italic" | "underline" | "strikethrough" | "highlight" | "subscript" | "superscript"
-type ViewKey = "quote" | "codeBlock" | "list" | "listItem" | "table" | "tableRow" | "tableCell" | "headerCell" | "divider"
+type ViewKey = "blockPlaceholder" | "quote" | "codeBlock" | "list" | "listItem" | "table" | "tableRow" | "tableCell" | "headerCell" | "divider"
 
 const HEADING_KEYS: Readonly<Record<string, TextKey>> = {
   h1: "heading1", h2: "heading2", h3: "heading3", h4: "heading4", h5: "heading5", h6: "heading6",
@@ -57,7 +70,7 @@ async function openLink(href: string): Promise<void> {
 }
 
 function isElement(child: RichTextChild): child is RichTextElement {
-  return typeof child !== "string"
+  return isElementChild(child)
 }
 
 function renderInlineChildren(children: readonly RichTextChild[], context: RenderContext): ReactNode[] {
@@ -79,7 +92,8 @@ function renderLink(element: RichTextElement, key: number, context: RenderContex
 }
 
 function renderInline(child: RichTextChild, key: number, context: RenderContext): ReactNode {
-  if (!isElement(child)) return child
+  if (typeof child === "string") return child
+  if (isBlockChild(child)) return null
   if (child.tag === "br") return "\n"
   if (child.tag === "input") return null
   if (child.tag === "a") return renderLink(child, key, context)
@@ -110,6 +124,23 @@ function renderTextBlock(element: RichTextElement, key: number, context: RenderC
 }
 
 /**
+ * One block: its component when `blocks` maps the type, else a labelled placeholder. The place to
+ * add the visual editor's markers later: React Native has no DOM for them, so none are wired.
+ */
+function renderBlockChild(child: RichTextBlockChild, key: number, context: RenderContext): ReactNode {
+  const { type } = child.block
+  const blocks = context.blocks
+  const Component = blocks !== undefined && Object.hasOwn(blocks, type) ? blocks[type] : undefined
+  if (Component !== undefined) return <Component key={key} block={child.block} data={child.data} />
+  const label = blockPlaceholderLabel(type)
+  return (
+    <View key={key} testID={`supatype-block-${type}`} accessibilityLabel={label} style={viewStyle(context, "blockPlaceholder")}>
+      <Text style={textStyle(context, "paragraph")}>{label}</Text>
+    </View>
+  )
+}
+
+/**
  * Children that may mix words and blocks (a list item holds words and a nested list). A run of
  * words becomes one Text, since React Native only draws text inside a Text.
  */
@@ -122,7 +153,10 @@ export function renderMixed(children: readonly RichTextChild[], context: RenderC
     run = []
   }
   for (const child of children) {
-    if (!isElement(child) || INLINE_TAGS.has(child.tag)) run.push(child)
+    if (isBlockChild(child)) {
+      flush()
+      out.push(renderBlockChild(child, out.length, context))
+    } else if (!isElement(child) || INLINE_TAGS.has(child.tag)) run.push(child)
     else {
       flush()
       out.push(renderBlock(child, out.length, context))

@@ -32,6 +32,7 @@ declare module "react-native" {
     borderWidth?: number | undefined
     borderLeftWidth?: number | undefined
     borderColor?: string | undefined
+    borderStyle?: "solid" | "dotted" | "dashed" | undefined
     borderRadius?: number | undefined
     backgroundColor?: string | undefined
     height?: number | string | undefined
@@ -61,6 +62,7 @@ declare module "react-native" {
     style?: StyleProp<ViewStyle> | undefined
     children?: React.ReactNode | undefined
     accessibilityRole?: string | undefined
+    accessibilityLabel?: string | undefined
     testID?: string | undefined
   }
   export interface TextProps {
@@ -68,6 +70,7 @@ declare module "react-native" {
     children?: React.ReactNode | undefined
     onPress?: (() => void) | undefined
     accessibilityRole?: string | undefined
+    accessibilityLabel?: string | undefined
     testID?: string | undefined
   }
   export interface ImageProps {
