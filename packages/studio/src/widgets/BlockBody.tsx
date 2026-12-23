@@ -15,6 +15,7 @@ import { normalizeDerivedPreviewFieldConfig, type WidgetProps } from "./FieldWid
 import { buttonValueSummary } from "./ButtonWidget.js"
 import { stringOption } from "./field-options.js"
 import type { BlockShape } from "./BlockFieldList.js"
+import { SHORT_TEXT } from "./block-in-place.js"
 
 /** The editing language, and whether the block can be edited at all. */
 export type BodyContext = Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale" | "variant">
@@ -52,8 +53,6 @@ const DOCUMENT_BODY_TEXT = "text-lg leading-[1.75]"
 function looks(view: FieldView): { heading: string; body: string } {
   return view.context.variant === "document" ? { heading: DOCUMENT_HEADING, body: DOCUMENT_BODY_TEXT } : { heading: HEADING, body: BODY_TEXT }
 }
-
-const SHORT_TEXT = new Set<string>(["text", "email", "url", "uuid", "slug"])
 
 /** The field that reads as the block's heading: its preview title, else its first plain text field. */
 function headingFieldOf(blockType: BlockTypeConfig): string | undefined {

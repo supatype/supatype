@@ -41,6 +41,8 @@ export interface EditFormSidebarProps {
   isCreate?: boolean
   onDuplicate?: () => void
   onDelete?: () => void
+  /** Drawn as part of the page frame, with no card of its own: the host docks it and gives it the border and the scroll. */
+  docked?: boolean
 }
 
 /**
@@ -60,7 +62,7 @@ export function EditFormSidebar(props: EditFormSidebarProps): React.ReactElement
   const { inspected, inspect } = useBlockInspector()
   const [tab, setTab] = useSidebarTab(inspected?.id)
   return (
-    <aside className="st-edit-sidebar" aria-label="Record metadata">
+    <aside className={props.docked === true ? "flex flex-col gap-4 p-4" : "st-edit-sidebar"} aria-label="Record metadata">
       {inspected !== null && (
         <Tabs
           tabs={{ label: "Sidebar", size: "sm", items: [{ id: "record", label: "Record" }, { id: "block", label: "Block" }] }}
@@ -83,7 +85,7 @@ function BlockPanel({ block, onClose }: { block: InspectedBlock; onClose: () => 
   return (
     <div className="st-edit-sidebar-section" role="tabpanel" aria-label="Block">
       <div className="mb-3 flex items-center gap-2">
-        <BlockIcon name={block.icon} size={16} />
+        <BlockIcon name={block.icon} label={block.label} size={16} />
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{block.label}</h3>
         <LevelBadge depth={block.depth} />
         <IconButton label="Close block settings" onClick={onClose}><IconX size={14} /></IconButton>

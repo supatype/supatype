@@ -29,18 +29,21 @@ function fieldWriter(blockType: BlockTypeConfig, block: BlockEntry, locale: stri
   return (name: string, value: unknown): void => { onChange(blockWithField(block, { name, config: configOf(name), locale }, value)) }
 }
 
-/** The form of every field of a block: in the sidebar when there is one, in the popover when there is not. */
-export function useBlockFieldsRenderer(blockTypes: readonly BlockTypeConfig[], context: RichTextBlockContext): RenderBlockFields {
+/**
+ * The form of every field of a block: in the sidebar when there is one, in the popover when there is not.
+ * With `inPlace` the blocks are drawn as they read, so the form lists their settings only.
+ */
+export function useBlockFieldsRenderer(blockTypes: readonly BlockTypeConfig[], context: RichTextBlockContext, inPlace = false): RenderBlockFields {
   const { readOnly, currentLocale, defaultLocale, depth } = context
   return useCallback((block, onChange) => {
     const blockType = blockTypeNamed(blockTypes, block.type)
     if (blockType === undefined) return null
     return (
       <BlockDepthContext.Provider value={depth}>
-        <BlockFieldList block={block} blockType={blockType} field={{ readOnly, currentLocale, defaultLocale }} onField={fieldWriter(blockType, block, currentLocale, onChange)} />
+        <BlockFieldList block={block} blockType={blockType} field={{ readOnly, currentLocale, defaultLocale }} inPlace={inPlace} onField={fieldWriter(blockType, block, currentLocale, onChange)} />
       </BlockDepthContext.Provider>
     )
-  }, [blockTypes, readOnly, currentLocale, defaultLocale, depth])
+  }, [blockTypes, readOnly, currentLocale, defaultLocale, depth, inPlace])
 }
 
 /** A block in the document drawn as it will read, with its text fields typed into in place, as a blocks field draws it. */
@@ -101,7 +104,7 @@ export function useRichTextBlocks(field: string, blockTypes: readonly BlockTypeC
   onSelectBlock?: OnSelectBlock
 } {
   const hasSidebar = useHasBlockInspector()
-  const renderBlockFields = useBlockFieldsRenderer(blockTypes, context)
+  const renderBlockFields = useBlockFieldsRenderer(blockTypes, context, hasSidebar)
   const renderBlock = useBlockBodyRenderer(blockTypes, context)
   const onSelectBlock = useInspectSelectedBlock(field, blockTypes, { ...context, renderFields: renderBlockFields })
   return useMemo(

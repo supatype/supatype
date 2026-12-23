@@ -156,10 +156,12 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en", 
 }
 
 /** The fields of an open block's type, each in the editing locale. */
-export function BlockFields({ index, editor, field }: {
+export function BlockFields({ index, editor, field, inPlace = false }: {
   index: number
   editor: BlockEditor
   field: Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale">
+  /** The block's body is edited on the page, so the list holds its settings only. */
+  inPlace?: boolean
 }): React.ReactElement | null {
   const block = editor.blocks[index]
   const blockType = blockTypeNamed(editor.blockTypes, block?.type)
@@ -169,7 +171,7 @@ export function BlockFields({ index, editor, field }: {
       <div className="flex justify-end px-3 pt-2">
         <CopyDefaultLocale what="this block" target={{ fields: blockType.fields, data: block.data, onCopy: (data) => { editor.setData(index, data) } }} />
       </div>
-      <BlockFieldList block={block} blockType={blockType} field={field} onField={(name, val) => { editor.update(index, name, val) }} />
+      <BlockFieldList block={block} blockType={blockType} field={field} inPlace={inPlace} onField={(name, val) => { editor.update(index, name, val) }} />
     </BlockDepthContext.Provider>
   )
 }

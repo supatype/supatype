@@ -33,7 +33,7 @@ function publish(selection: Selection, live: React.RefObject<Live>): void {
     ...(description !== undefined && { description }),
     path: [...within, label],
     depth: live.current.editor.depth,
-    fields: () => React.createElement(BlockFields, { index, editor: live.current.editor, field: live.current.field }),
+    fields: () => React.createElement(BlockFields, { index, editor: live.current.editor, field: live.current.field, inPlace: true }),
     onClose: () => { live.current.editor.setExpandedIndex(null) },
   })
 }

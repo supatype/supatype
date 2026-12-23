@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import type { BlockEntry, EditorBlockType, EditorParts, OnSelectBlock, RenderBlock, RenderBlockFields } from "@supatype/editor"
+import type { BlockEntry, EditorBlockType, EditorParts, EditorThemeClasses, OnSelectBlock, RenderBlock, RenderBlockFields } from "@supatype/editor"
 import { BlockInspectorProvider, useBlockInspector, type InspectedBlock } from "../src/components/block-inspector.js"
 import { RichTextWidget } from "../src/widgets/RichTextWidget.js"
 import { isRecord } from "@supatype/types/lexical"
@@ -22,6 +22,7 @@ interface SeenProps {
   locale?: string
   defaultLocale?: string
   parts?: Partial<EditorParts>
+  theme?: EditorThemeClasses
 }
 
 const seen: { props: SeenProps | null } = { props: null }
@@ -131,12 +132,37 @@ describe("RichTextWidget block parts", () => {
     expect(view.container.querySelector("svg")).not.toBeNull()
   })
 
-  it("leaves a name Studio has no icon for to the editor's default mark", async () => {
+  it("draws a name Studio has no icon for as a letter in a small square, and a glyph as itself", async () => {
     await mountField({ localized: false })
     const BlockIcon = part("BlockIcon")
-    const view = await mount(<BlockIcon name="no-such-icon-name" />)
+    const view = await mount(<><BlockIcon name="no-such-icon-name" /><BlockIcon name="!" /></>)
     expect(view.container.querySelector("svg")).toBeNull()
-    expect(view.container.textContent).toBe("\u25A4")
+    expect(Array.from(view.container.querySelectorAll("[data-block-icon-fallback]")).map((m) => m.textContent)).toEqual(["N", "!"])
+  })
+
+  it("draws the appender as the quiet ghost row the blocks list uses", async () => {
+    await mountField({ localized: false })
+    const AppendButton = part("AppendButton")
+    const view = await mount(<AppendButton label="Add block at the end" onMouseDown={() => {}} onClick={() => {}}>+ Add block</AppendButton>)
+    const row = view.container.querySelector("button")
+    expect(row?.getAttribute("aria-label")).toBe("Add block at the end")
+    expect(row?.textContent).toBe("Add block")
+    expect(row?.querySelector("svg")).not.toBeNull()
+    expect(row?.className).not.toContain("font-semibold")
+  })
+
+  it("draws a block in a document as a borderless frame, as a blocks field does, and elsewhere as a card", async () => {
+    const config = testField({ name: "body", widget: "richtext", options: { blockTypes: BLOCK_TYPES } })
+    await mount(<RichTextWidget config={config} value={null} onChange={() => {}} readOnly={false} variant="document" />)
+    const themed = (key: "block" | "blockSelected"): string => {
+      const found: unknown = seen.props?.theme?.[key]
+      return typeof found === "string" ? found : ""
+    }
+    expect(themed("block")).toContain("border-transparent")
+    expect(themed("block")).not.toContain("bg-muted")
+    expect(themed("blockSelected")).toContain("border-primary")
+    await mountField({ localized: false })
+    expect(themed("block")).toContain("bg-muted")
   })
 
   it("closes the block popover on a press outside it and its anchor", async () => {

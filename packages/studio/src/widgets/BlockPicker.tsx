@@ -1,15 +1,26 @@
 import React from "react"
 import type { BlockTypeConfig, PatternConfig } from "../config.js"
-import { Icon, IconSquare, hasIcon } from "../components/icons.js"
+import { Icon, hasIcon } from "../components/icons.js"
 import { Button, Dialog } from "../components/ui.js"
 
+/** The mark for an icon Studio has no drawing for: a one or two character glyph as given ("!"), else the label's first letter. */
+function fallbackMark(name: string, label: string | undefined): string {
+  if (name.length <= 2) return name
+  return (label ?? name).charAt(0).toUpperCase()
+}
+
 /**
- * A block type's icon. One the schema names but Studio does not have draws a plain square, never
- * the name as text; a type with no icon draws nothing.
+ * A block type's icon. One the schema names but Studio does not have draws its glyph, or the first
+ * letter of the block's label, in a small rounded square, never an empty box; a type with no icon draws nothing.
  */
-export function BlockIcon({ name, size }: { name: string | undefined; size: number }): React.ReactElement | null {
+export function BlockIcon({ name, size, label }: { name: string | undefined; size: number; label?: string | undefined }): React.ReactElement | null {
   if (name === undefined) return null
-  return hasIcon(name) ? <Icon name={name} size={size} /> : <IconSquare size={size} />
+  if (hasIcon(name)) return <Icon name={name} size={size} />
+  return (
+    <span data-block-icon-fallback aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.7) }} className="inline-flex shrink-0 items-center justify-center rounded-[3px] border border-current font-semibold leading-none">
+      {fallbackMark(name, label)}
+    </span>
+  )
 }
 
 /**
@@ -29,7 +40,7 @@ export function BlockPicker({ blockTypes, patterns, onPick, onClose }: {
       <div className="flex flex-col gap-2">
         {blockTypes.map((bt) => (
           <Button key={bt.name} type="button" className="w-full justify-start" onClick={() => { onPick(bt.name) }}>
-            <BlockIcon name={bt.icon} size={14} />
+            <BlockIcon name={bt.icon} label={bt.label} size={14} />
             {bt.label}
           </Button>
         ))}

@@ -2,7 +2,6 @@ import React, { useCallback, useContext, useMemo } from "react"
 import type { SupatypeClient } from "@supatype/client"
 import {
   AnchoredPopover,
-  DefaultBlockIcon,
   RichTextEditor,
   type EditorImageAsset,
   type EditorImages,
@@ -21,7 +20,8 @@ import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
 import { BucketPickerModal } from "./ImageWidget.js"
 import { BlockDepthContext, BlockPathContext } from "./block-depth.js"
 import { blockTypesOf } from "./BlocksWidget.js"
-import { Icon, hasIcon } from "../components/icons.js"
+import { BlockIcon } from "./BlockPicker.js"
+import { IconPlus } from "../components/icons.js"
 import type { BlockTypeConfig } from "../config.js"
 import { useRichTextBlocks } from "./rich-text-blocks.js"
 import { useStablePath } from "./block-path.js"
@@ -66,7 +66,7 @@ const EDITOR_THEME: EditorThemeClasses = {
 
 /** A block type's icon: Studio's own for a name it knows, so a block reads as in BlocksWidget; the editor's otherwise. */
 function StudioBlockIcon({ name }: BlockIconProps): React.ReactElement {
-  return hasIcon(name) ? <Icon name={name} size={14} /> : <DefaultBlockIcon name={name} />
+  return <BlockIcon name={name} size={14} />
 }
 
 /** The box a block's fields open in: Studio's popover look. The editor places it and dismisses it. */
@@ -108,6 +108,10 @@ const STUDIO_PARTS: Partial<EditorParts> = {
     <div role="toolbar" className="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-0.5 shadow-xl" {...props}>{children}</div>
   ),
   BlockIcon: StudioBlockIcon,
+  // The same quiet ghost row the blocks list ends in, not the toolbar's small bold button.
+  AppendButton: ({ label, onMouseDown, onClick }) => (
+    <Button type="button" variant="ghost" size="sm" aria-label={label} onMouseDown={onMouseDown} onClick={onClick}><IconPlus size={14} />Add block</Button>
+  ),
   Menu: ({ children, ...props }) => <Popover className="static w-64 max-h-72 overflow-y-auto" {...props}>{children}</Popover>,
   MenuItem: ({ selected, children, ...props }) => (
     <ListButton selected={selected} tabIndex={-1} {...(props.role === "option" && { "aria-selected": selected })} {...props}>{children}</ListButton>
@@ -124,10 +128,15 @@ const DOCUMENT_PARTS: Partial<EditorParts> = {
   Placeholder: ({ children }) => <div className="pointer-events-none absolute left-3 top-2 select-none text-lg text-muted-foreground/60">{children}</div>,
 }
 
+/** A block in the document: borderless until hovered, outlined when selected, as a block in a blocks field is. */
+const BLOCK_FRAME = "relative my-2 rounded-md border border-transparent px-3 py-2 transition-colors hover:border-border"
+
 /** The document's type scale: headings and paragraphs as a published page sets them. */
 const DOCUMENT_THEME: EditorThemeClasses = {
   ...EDITOR_THEME,
   heading: { h1: "mt-6 mb-2 text-4xl font-bold leading-tight tracking-tight", h2: "mt-5 mb-2 text-3xl font-bold leading-tight tracking-tight", h3: "mt-4 mb-1 text-2xl font-semibold leading-snug" },
+  block: BLOCK_FRAME,
+  blockSelected: "!border-primary",
   paragraph: "my-3",
   quote: "my-3 border-l-2 border-border pl-4 text-muted-foreground",
   list: { ul: "my-3 list-disc pl-6", ol: "my-3 list-decimal pl-6", listitem: "my-1" },

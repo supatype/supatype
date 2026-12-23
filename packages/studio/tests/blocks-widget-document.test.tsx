@@ -75,6 +75,8 @@ describe("selecting a block", () => {
     const side = sidebarOf(container)
     expect(side.dataset["label"]).toBe("Prose")
     expect(side.dataset["depth"]).toBe("1")
+    expect(side.textContent).toContain("Edit this block's text on the page.")
+    await click(button(side, "All fields"))
     expect(side.querySelector<HTMLInputElement>("#field-text")?.value).toBe("Two")
   })
 
@@ -93,6 +95,7 @@ describe("selecting a block", () => {
     const onChange = vi.fn()
     const container = await show({ onChange })
     await click(frames(container)[1])
+    await click(button(sidebarOf(container), "All fields"))
     const box = sidebarOf(container).querySelector<HTMLInputElement>("#field-text")
     if (box === null) throw new Error("no field")
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
@@ -265,5 +268,40 @@ describe("a read-only list", () => {
     expect(container.textContent).not.toContain("Add block")
     expect(container.querySelector("[data-block-body] input")).toBeNull()
     expect(container.textContent).toContain("One")
+  })
+})
+
+describe("a block's toolbar while its text is typed", () => {
+  const ARTICLE = { name: "article", label: "Article", fields: [testField({ name: "story", label: "Story", widget: "richtext" })] }
+  const ARTICLES = testField({ name: "body", widget: "blocks", options: { blockTypes: [ARTICLE] } })
+  const toolbar = (c: HTMLElement): Element | null => c.querySelector("[data-block-toolbar]")
+
+  async function selectedArticle(): Promise<{ container: HTMLElement; editor: HTMLElement }> {
+    const list = <BlocksWidget config={ARTICLES} value={[{ type: "article", data: {} }]} onChange={() => {}} readOnly={false} />
+    const { container } = await mount(<BlockInspectorProvider>{list}</BlockInspectorProvider>)
+    await click(frames(container)[0])
+    const editor = container.querySelector<HTMLElement>("[contenteditable]")
+    if (editor === null) throw new Error("no rich text editor")
+    return { container, editor }
+  }
+
+  const focusChange = (el: HTMLElement, type: "focusin" | "focusout"): Promise<void> => act(() => { el.dispatchEvent(new FocusEvent(type, { bubbles: true })) })
+
+  it("hides the block's toolbar while the rich text has focus, keeping the outline", async () => {
+    const { container, editor } = await selectedArticle()
+    expect(toolbar(container)).not.toBeNull()
+    await focusChange(editor, "focusin")
+    expect(toolbar(container)).toBeNull()
+    expect(frames(container)[0]?.hasAttribute("data-selected")).toBe(true)
+  })
+
+  it("shows it again when the caret leaves the text or the frame is clicked", async () => {
+    const { container, editor } = await selectedArticle()
+    await focusChange(editor, "focusin")
+    await focusChange(editor, "focusout")
+    expect(toolbar(container)).not.toBeNull()
+    await focusChange(editor, "focusin")
+    await click(frames(container)[0])
+    expect(toolbar(container)).not.toBeNull()
   })
 })

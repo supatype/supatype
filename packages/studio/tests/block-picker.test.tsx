@@ -26,8 +26,20 @@ describe("BlockPicker", () => {
     const dialog = container.querySelector('[data-ui="dialog"]')!
     expect(dialog.getAttribute("aria-label")).toBe("Add block")
     const rows = Array.from(dialog.querySelectorAll("button")).filter((b) => b.textContent !== "Cancel")
-    expect(rows.map((b) => b.textContent)).toEqual(["Hero", "Prose", "Mystery", "Plain"])
-    expect(rows.map((b) => b.querySelector("svg") !== null)).toEqual([true, true, true, false])
+    expect(rows.map((b) => b.textContent)).toEqual(["Hero", "Prose", "MMystery", "Plain"])
+    expect(rows.map((b) => b.querySelector("svg") !== null)).toEqual([true, true, false, false])
+  })
+
+  it("draws an icon the set lacks as its glyph or the label's first letter in a small square, never an empty box", async () => {
+    const types = [
+      { name: "callout", label: "Callout", icon: "!", fields: [] },
+      { name: "quote", label: "Quote", icon: "\"", fields: [] },
+      { name: "mystery", label: "Mystery", icon: "not-an-icon", fields: [] },
+    ]
+    const { container } = await mount(<BlockPicker blockTypes={types} onPick={() => {}} onClose={() => {}} />)
+    const marks = Array.from(container.querySelectorAll("[data-block-icon-fallback]")).map((m) => m.textContent)
+    expect(marks).toEqual(["!", "\"", "M"])
+    expect(container.querySelector("svg")).toBeNull()
   })
 
   it("hands back the type picked, and Cancel closes without one", async () => {

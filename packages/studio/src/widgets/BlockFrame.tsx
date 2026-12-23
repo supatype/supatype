@@ -1,4 +1,4 @@
-import React, { useContext } from "react"
+import React, { useContext, useState } from "react"
 import { blockTypeNamed } from "../lib/block-ops.js"
 import { IconArrowDown, IconArrowUp, IconCopy, IconGrip, IconTrash } from "../components/icons.js"
 import { Badge, IconButton } from "../components/ui.js"
@@ -60,7 +60,7 @@ function BlockToolbar({ index, list }: { index: number; list: BlockList }): Reac
       onClick={(e) => { e.stopPropagation() }}
     >
       <span data-block-type className="inline-flex items-center gap-1.5 px-1.5 text-xs font-medium text-foreground">
-        <BlockIcon name={blockType?.icon} size={14} />
+        <BlockIcon name={blockType?.icon} label={blockType?.label} size={14} />
         {label}
       </span>
       <LevelBadge depth={editor.depth} />
@@ -94,6 +94,11 @@ function FrameContent({ index, list }: { index: number; list: BlockList }): Reac
   )
 }
 
+/** Whether `target` is the text of a rich text editor, which draws a floating toolbar of its own while it is focused. */
+function inRichText(target: EventTarget): boolean {
+  return target instanceof Element && target.closest("[contenteditable='true']") !== null
+}
+
 /**
  * One block in the document: no header, just the block as it reads inside a frame that shows a faint
  * outline on hover and a primary one when selected. Clicking it, or Enter on it, selects it; the
@@ -103,17 +108,20 @@ export function BlockFrame({ index, list }: { index: number; list: BlockList }):
   const { editor, field } = list
   const selected = editor.expandedIndex === index
   const select = (): void => { editor.setExpandedIndex(index) }
+  const [typing, setTyping] = useState(false)
   return (
     <div
       data-block-frame
       data-selected={selected || undefined}
       tabIndex={0}
       className={cn("relative rounded-md border px-3 py-2 outline-none transition-colors", selected ? "border-primary" : "border-transparent hover:border-border")}
-      onClick={(e) => { e.stopPropagation(); select() }}
+      onClick={(e) => { e.stopPropagation(); select(); if (!inRichText(e.target)) setTyping(false) }}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select() } }}
+      onFocus={(e) => { setTyping(inRichText(e.target)) }}
+      onBlur={() => { setTyping(false) }}
       {...list.drag.frame(index)}
     >
-      {selected && !field.readOnly && <BlockToolbar index={index} list={list} />}
+      {selected && !field.readOnly && !typing && <BlockToolbar index={index} list={list} />}
       <FrameContent index={index} list={list} />
     </div>
   )

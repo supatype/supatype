@@ -193,3 +193,23 @@ describe("Studio's own menu", () => {
     expect(menu()).not.toBeNull()
   })
 })
+
+describe("the docked sidebar", () => {
+  it("is part of the frame: a bordered column beside a document that scrolls on its own, with no card around the sidebar", async () => {
+    const { container } = await open(PAGE)
+    const dock = container.querySelector("[data-galley-sidebar]")
+    expect(dock?.className).toContain("border-l")
+    expect(dock?.className).toContain("overflow-y-auto")
+    expect(dock?.querySelector("aside")?.className).not.toContain("st-edit-sidebar")
+    expect(container.querySelector("[data-galley-document]")?.className).toContain("overflow-y-auto")
+  })
+})
+
+describe("the Studio menu button", () => {
+  it("is the first thing in the top bar and asks for the menu to slide in", async () => {
+    const { container } = await open(PAGE)
+    const first = container.querySelector("header button")
+    expect(first?.getAttribute("aria-label")).toBe("Open Studio menu")
+    expect(first?.querySelector("svg")).not.toBeNull()
+  })
+})

@@ -136,6 +136,8 @@ export interface EditorParts {
   FloatingToolbar: React.ComponentType<FloatingToolbarProps>
   /** The panel a block's fields open in, anchored to its card. */
   Popover: React.ComponentType<PopoverProps>
+  /** The "+ Add block" row under the last block. It takes a tool button's props; a host draws it as its own quiet appender. */
+  AppendButton: React.ComponentType<ToolButtonProps>
   /** A block kind's icon on its card and slash entry. Draw a name you do not know with `DefaultBlockIcon`. */
   BlockIcon: React.ComponentType<BlockIconProps>
 }
@@ -302,6 +304,7 @@ export const defaultEditorParts: EditorParts = {
   DragHandle,
   FloatingToolbar,
   Popover,
+  AppendButton: ToolButton,
   BlockIcon: DefaultBlockIcon,
 }
 

@@ -56,14 +56,14 @@ function lastBlockKey(editor: LexicalEditor): NodeKey | null {
  */
 export function BlockAppender(): React.ReactElement {
   const [editor] = useLexicalComposerContext()
-  const { ToolButton } = useEditorParts()
+  const { AppendButton } = useEditorParts()
   const open = useCallback(() => {
     const key = lastBlockKey(editor)
     if (key !== null) editor.dispatchCommand(OPEN_INSERT_MENU_COMMAND, { key, place: "after" })
   }, [editor])
   return (
     <div style={{ padding: "0 var(--su-rt-pad-x, 1rem) var(--su-rt-pad-y, 0.75rem)" }}>
-      <ToolButton label="Add block at the end" onMouseDown={keepSelection} onClick={open}>+ Add block</ToolButton>
+      <AppendButton label="Add block at the end" onMouseDown={keepSelection} onClick={open}>+ Add block</AppendButton>
     </div>
   )
 }

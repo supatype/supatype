@@ -7,6 +7,7 @@ import type { AdminConfig } from "./config.js"
 import { AdminConfigContext, useAdminConfig } from "./hooks/useAdminConfig.js"
 import { NoModelsGuideContext } from "./hooks/useNoModelsGuide.js"
 import { ImmersiveProvider, useIsImmersive } from "./hooks/useImmersive.js"
+import { ImmersiveMenu } from "./components/ImmersiveMenu.js"
 import { NoModelsState } from "./components/NoModelsPlaceholder.js"
 import { ExtensionRoutesContext, routePathOf } from "./hooks/useExtensionRoutes.js"
 import { useMobileNav, type MobileNav } from "./hooks/useMobileNav.js"
@@ -127,6 +128,19 @@ interface StudioNavProps {
 /** The phone-width primary menu's id, which the header's burger names as the menu it controls. */
 const PRIMARY_MENU_ID = "studio-primary-menu"
 
+/** What the main menu is drawn from: the config, the host's own sections, and the entries this user may not use. */
+function useSidebarProps(config: AdminConfig, extensions: StudioExtension | undefined): React.ComponentProps<typeof Sidebar> {
+  const capability = useStudioCapability()
+  const hasStaticSite = useOfferedStaticSiteHost() !== undefined
+  const hiddenNav = useMemo(() => hiddenNavItems(capability, hasStaticSite), [capability, hasStaticSite])
+  return { config, extraSections: extensions?.sidebarSections, hiddenItems: hiddenNav }
+}
+
+/** The main menu a full screen view slides in over itself: the one {@link StudioNav} docks, from the same props. */
+function ShellMenu({ config, extensions }: { config: AdminConfig; extensions: StudioExtension | undefined }): React.ReactElement {
+  return <ImmersiveMenu sidebar={useSidebarProps(config, extensions)} />
+}
+
 /**
  * Tiers 1 and 2: the primary icon sidebar and the section's own panel.
  *
@@ -134,10 +148,7 @@ const PRIMARY_MENU_ID = "studio-primary-menu"
  * {@link useMobileNav} keeps at most one of them open.
  */
 function StudioNav({ config, extensions, mobileNav }: StudioNavProps): React.ReactElement {
-  const capability = useStudioCapability()
-  const hasStaticSite = useOfferedStaticSiteHost() !== undefined
-  const hiddenNav = useMemo(() => hiddenNavItems(capability, hasStaticSite), [capability, hasStaticSite])
-  const sidebarProps = { config, extraSections: extensions?.sidebarSections, hiddenItems: hiddenNav }
+  const sidebarProps = useSidebarProps(config, extensions)
   return (
     <>
       <Sidebar {...sidebarProps} className="hidden md:flex" />
@@ -159,7 +170,7 @@ function StudioMain(): React.ReactElement {
   return (
     <main
       id="studio-main"
-      className={immersive ? "flex-1 overflow-y-auto bg-[hsl(var(--canvas))]" : "flex-1 overflow-y-auto p-6 bg-[hsl(var(--canvas))]"}
+      className={immersive ? "flex min-h-0 flex-1 flex-col overflow-hidden bg-[hsl(var(--canvas))]" : "flex-1 overflow-y-auto p-6 bg-[hsl(var(--canvas))]"}
     >
       {/* Reading past RLS is legitimate but must never be silent: an empty table
           should never leave you guessing whether it means "no rows" or "no rows
@@ -211,6 +222,7 @@ function StudioShell({ extensions, demoMode }: StudioLayoutProps): React.ReactEl
       )}
       <div className="flex flex-1 overflow-hidden">
         {!immersive && <StudioNav config={configCtx} extensions={extensions} mobileNav={mobileNav} />}
+        <ShellMenu config={configCtx} extensions={extensions} />
         {/* Tier 3, the section item's own tabs, over the content */}
         <div className="flex flex-col flex-1 overflow-hidden">
           {!immersive && (

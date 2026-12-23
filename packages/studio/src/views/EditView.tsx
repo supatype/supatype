@@ -394,7 +394,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     drafts: publishing !== undefined,
   }
   return (
-    <div className="st-edit-view">
+    <div className={galley ? "st-edit-view flex min-h-0 flex-1 flex-col" : "st-edit-view"}>
       {!galley && (
         <Header
           title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`}

@@ -93,3 +93,35 @@ test("the appender works on an empty document, and a read only editor has none",
   assert.equal(plus(), null)
   await unmount()
 })
+
+test("the appender is drawn by the AppendButton part, so a host can give it its own look", async () => {
+  const { createElement } = await import("react")
+  const { editorPackage } = await import("./dom.mjs")
+  const AppendButton = ({ label, onClick, children }) => createElement("button", { type: "button", "aria-label": label, "data-append-part": "", onClick }, children)
+  const parts = { ...editorPackage.defaultEditorParts, AppendButton }
+  const { host, unmount } = await mount({ value: doc(para("one")), parts })
+  await settle()
+  assert.ok(appender(host)?.hasAttribute("data-append-part"), "the part draws the appender")
+  await unmount()
+})
+
+const blockNode = (type, data) => ({ type: "supatype-block", version: 1, block: { type, data } })
+
+test("in a document ending with a block drawn by the host, the appender opens the insert menu with focus inside that block", async () => {
+  const { createElement } = await import("react")
+  const renderBlock = ({ block }) => createElement("input", { "aria-label": "Callout text", defaultValue: String(block.data.text ?? "") })
+  const value = doc(para("one"), blockNode("callout", { text: "hi" }))
+  const { host, unmount } = await mount({ value, variant: "document", toolbar: "floating", blockTypes: [{ name: "callout", label: "Callout" }], renderBlock })
+  await settle()
+  const input = host.querySelector("input[aria-label='Callout text']")
+  await act(async () => { input.focus() })
+  await settle()
+  assert.ok(appender(host), "the appender shows while focus is inside the block")
+  const down = new window.MouseEvent("mousedown", { bubbles: true, cancelable: true })
+  appender(host).dispatchEvent(down)
+  assert.equal(down.defaultPrevented, true)
+  await act(async () => { appender(host).click() })
+  await settle()
+  assert.ok(menu(), "the insert menu opens")
+  await unmount()
+})

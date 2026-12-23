@@ -5,9 +5,11 @@ import { EditFormSidebar, type EditFormSidebarProps } from "../components/EditFo
 import { useBlockInspector } from "../components/block-inspector.js"
 import { IconChevronRight, IconLayout, IconPlus } from "../components/icons.js"
 import { LocaleSwitcher } from "../components/LocaleSwitcher.js"
+import { FullAccessBadge } from "../components/ElevatedModeBanner.js"
+import { SupatypeIcon } from "../components/SupatypeLogo.js"
+import { useImmersiveMenu } from "../hooks/useImmersive.js"
 import { Badge, Button, IconButton, Input, SavedNotice, TextLink } from "../components/ui.js"
 import { getLocalizedFieldPlaceholder, getLocalizedFieldValue } from "../lib/edit-field-layout.js"
-import { cn } from "../lib/utils.js"
 import { splitGalleyFields } from "../lib/galley-fields.js"
 import { setLocalizedFieldValue } from "../lib/localized-field.js"
 import { FieldError } from "../widgets/field-parts.js"
@@ -49,16 +51,16 @@ export function GalleyView({ model, form, bar, notices, sidebar }: GalleyViewPro
   const recordFields = split.record.length > 0 ? <EditFormFieldList {...form} fields={split.record} /> : undefined
   return (
     <DocumentInserterContext.Provider value={inserter}>
-      <div className="flex min-h-full flex-col bg-background">
+      <div className="flex min-h-0 flex-1 flex-col bg-background">
         <GalleyTopBar page={{ model, title: titleOf(split.title, form) }} bar={bar} hasPublishing={sidebar.publishing !== undefined} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
-        <div className={cn("grid flex-1 grid-cols-1 items-start", sidebarShown && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
-          <div className="flex min-h-full min-w-0 flex-col">
+        <div className="flex min-h-0 flex-1">
+          <div data-galley-document className="flex min-w-0 flex-1 flex-col overflow-y-auto">
             <GalleyDocument form={form} fields={split} onSave={bar.onSave}>{notices}</GalleyDocument>
             <GalleyPath model={model} />
           </div>
           {sidebarShown && (
-            <div className="p-4 lg:sticky lg:top-14">
-              <EditFormSidebar {...sidebar} recordFields={recordFields} />
+            <div data-galley-sidebar className="w-80 shrink-0 overflow-y-auto border-l border-border bg-card">
+              <EditFormSidebar {...sidebar} docked recordFields={recordFields} />
             </div>
           )}
         </div>
@@ -91,8 +93,9 @@ interface GalleyTopBarProps {
 function GalleyTopBar({ page, bar, hasPublishing, inserter, panel }: GalleyTopBarProps): React.ReactElement {
   const { model, title } = page
   return (
-    <header className="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-border bg-background px-4 py-2">
+    <header className="z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-border bg-background px-4 py-2">
       <div className="flex min-w-0 items-center gap-3">
+        <MenuButton />
         <TextLink to={`/models/${model.name}`} tone="muted" className="shrink-0 text-sm">
           <span className="rotate-180"><IconChevronRight /></span>
           {model.labelPlural}
@@ -106,6 +109,7 @@ function GalleyTopBar({ page, bar, hasPublishing, inserter, panel }: GalleyTopBa
         {model.label} <span className="text-foreground">{title === "" ? "Untitled" : title}</span>
       </Badge>
       <div className="flex items-center justify-end gap-3">
+        <FullAccessBadge />
         <LocaleSwitcher />
         {bar.onSave !== undefined && (
           <>
@@ -118,6 +122,16 @@ function GalleyTopBar({ page, bar, hasPublishing, inserter, panel }: GalleyTopBa
         <IconButton label={panel.shown ? "Hide sidebar" : "Show sidebar"} aria-pressed={panel.shown} onClick={panel.toggle}><IconLayout size={14} /></IconButton>
       </div>
     </header>
+  )
+}
+
+/** The Supatype mark at the bar's left edge, which slides Studio's main menu in over the page, as Gutenberg's W button does. */
+function MenuButton(): React.ReactElement {
+  const { open, setOpen } = useImmersiveMenu()
+  return (
+    <IconButton label="Open Studio menu" aria-expanded={open} onClick={() => { setOpen(!open) }}>
+      <SupatypeIcon size={18} />
+    </IconButton>
   )
 }
 
