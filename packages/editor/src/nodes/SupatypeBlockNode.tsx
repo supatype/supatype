@@ -89,6 +89,25 @@ function useOnEnter(nodeKey: NodeKey, selected: boolean, onEnter: (() => void) |
   }, [editor, nodeKey, onEnter, selected])
 }
 
+/** What tells the host this block was chosen, or undefined when the host does not take selection or the block is unreadable. */
+function useTellHost(nodeKey: NodeKey, block: BlockEntry, unreadable: boolean): (() => void) | undefined {
+  const onChange = useBlockWriter(nodeKey)
+  const { onSelectBlock } = useBlockConfig()
+  return useMemo(() => (onSelectBlock === undefined || unreadable ? undefined : () => { onSelectBlock({ key: nodeKey, block, onChange }) }), [onSelectBlock, unreadable, nodeKey, block, onChange])
+}
+
+/** The card's icon, label, title and subtitle. */
+function CardText({ text, titleClassName }: { text: ReturnType<typeof blockCardText>; titleClassName?: string }): React.ReactElement {
+  const { BlockIcon } = useEditorParts()
+  return (
+    <>
+      <span aria-hidden="true">{text.icon === undefined ? text.glyph : <BlockIcon name={text.icon} />}</span> <strong>{text.label}</strong>
+      {text.title !== "" && <div {...(titleClassName !== undefined && { className: titleClassName })}>{text.title}</div>}
+      {text.subtitle !== "" && <div>{text.subtitle}</div>}
+    </>
+  )
+}
+
 /**
  * The block as the editor shows it: a card with its kind's label and icon and the title and subtitle
  * its preview names. With a fields form and while editing, pressing it (or Enter on it) opens the
@@ -105,13 +124,10 @@ function BlockCard({ nodeKey, block, unreadable, classes: { className, selectedC
   const selected = useClickToSelect(nodeKey)
   const editable = useLexicalEditable()
   const config = useBlockConfig()
-  const { BlockIcon } = useEditorParts()
   const [card, setCard] = useState<HTMLDivElement | null>(null)
-  const onChange = useBlockWriter(nodeKey)
   const text = unreadable ? UNREADABLE_CARD : blockCardText(block, config.blockTypes, config.locale)
   const canOpen = editable && usesPopover(config) && !unreadable
-  const { onSelectBlock } = config
-  const tellHost = useMemo(() => (onSelectBlock === undefined || unreadable ? undefined : () => { onSelectBlock({ key: nodeKey, block, onChange }) }), [onSelectBlock, unreadable, nodeKey, block, onChange])
+  const tellHost = useTellHost(nodeKey, block, unreadable)
   useOnEnter(nodeKey, selected, canOpen ? () => { config.setOpenKey(nodeKey) } : tellHost)
   const classes = joinClasses(className, selected ? selectedClassName : undefined)
   return (
@@ -122,9 +138,7 @@ function BlockCard({ nodeKey, block, unreadable, classes: { className, selectedC
       {...(canOpen && { tabIndex: 0, onClick: () => { config.setOpenKey(nodeKey) } })}
       {...(classes !== "" && { className: classes })}
     >
-      <span aria-hidden="true">{text.icon === undefined ? text.glyph : <BlockIcon name={text.icon} />}</span> <strong>{text.label}</strong>
-      {text.title !== "" && <div {...(titleClassName !== undefined && { className: titleClassName })}>{text.title}</div>}
-      {text.subtitle !== "" && <div>{text.subtitle}</div>}
+      <CardText text={text} {...(titleClassName !== undefined && { titleClassName })} />
       {canOpen && config.openKey === nodeKey && card !== null && <BlockFieldsPopover nodeKey={nodeKey} block={block} anchor={card} />}
     </div>
   )

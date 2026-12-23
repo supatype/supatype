@@ -32,6 +32,34 @@ function publish(selection: Selection, live: React.RefObject<Live>): void {
   })
 }
 
+/** The open block of a list and what to call it in the sidebar. */
+function selectedBlock(editor: BlockEditor): { index: number | null; label: string | undefined; icon: string | undefined } {
+  const index = editor.expandedIndex
+  const block = index === null ? undefined : editor.blocks[index]
+  const blockType = blockTypeNamed(editor.blockTypes, block?.type)
+  return { index, label: blockType?.label ?? block?.type, icon: blockType?.icon }
+}
+
+/** Keeps this list's own selection cleared when the sidebar stops showing it (closed, or another list took it). */
+function useDeselectWhenReplaced(sidebar: boolean, published: React.RefObject<string | null>, live: React.RefObject<Live>): void {
+  const inspected = useBlockInspector().inspected
+  useEffect(() => {
+    // Whatever the sidebar shows now is not what this list sent: it was closed, or another list took it.
+    if (sidebar && published.current !== null && inspected?.id !== published.current) live.current.editor.setExpandedIndex(null)
+  }, [sidebar, inspected, published, live])
+}
+
+/** Empties the sidebar when this list's block goes away, but only when the sidebar was showing it. */
+function useRetractOnDeselect(active: boolean, listId: string, published: React.RefObject<string | null>, live: React.RefObject<Live>): void {
+  useEffect(() => {
+    if (!active) return
+    return () => {
+      published.current = null
+      if (live.current.inspector.inspected?.id.startsWith(`${listId}/`) === true) live.current.inspector.inspect(null)
+    }
+  }, [active, listId, published, live])
+}
+
 /**
  * Sends the selected block of a list to the record sidebar, as Gutenberg's Block tab does, and keeps
  * the two in step: the sidebar's close deselects the block, another list's selection deselects this
@@ -46,11 +74,7 @@ export function useBlockInspection(list: { editor: BlockEditor; field: BodyConte
   const listId = useId()
   const live = useRef<Live>({ inspector, editor, field })
   const published = useRef<string | null>(null)
-  const index = editor.expandedIndex
-  const block = index === null ? undefined : editor.blocks[index]
-  const blockType = blockTypeNamed(editor.blockTypes, block?.type)
-  const [label, icon] = [blockType?.label ?? block?.type, blockType?.icon]
-  const selected = block !== undefined
+  const { index, label, icon } = selectedBlock(editor)
 
   useEffect(() => { live.current = { inspector, editor, field } })
   useEffect(() => {
@@ -58,16 +82,7 @@ export function useBlockInspection(list: { editor: BlockEditor; field: BodyConte
     published.current = `${listId}/${index}`
     publish({ listId, index, label, icon }, live)
   }, [sidebar, listId, index, label, icon, value, field.currentLocale, field.readOnly])
-  useEffect(() => {
-    // Whatever the sidebar shows now is not what this list sent: it was closed, or another list took it.
-    if (sidebar && published.current !== null && inspector.inspected?.id !== published.current) live.current.editor.setExpandedIndex(null)
-  }, [sidebar, inspector.inspected])
-  useEffect(() => {
-    if (!sidebar || !selected) return
-    return () => {
-      published.current = null
-      if (live.current.inspector.inspected?.id.startsWith(`${listId}/`) === true) live.current.inspector.inspect(null)
-    }
-  }, [sidebar, listId, selected])
+  useDeselectWhenReplaced(sidebar, published, live)
+  useRetractOnDeselect(sidebar && label !== undefined, listId, published, live)
   return sidebar
 }

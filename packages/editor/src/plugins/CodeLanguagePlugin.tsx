@@ -31,11 +31,15 @@ function $setCodeLanguage(key: NodeKey, language: string): void {
  * renderers print as a `language-*` class for a highlighter to pick up.
  */
 export function CodeLanguageTool(): React.ReactElement | null {
+  const block = useAtCaret(readCodeBlock, sameBlock)
+  return block === null ? null : <CodeLanguageControls block={block} />
+}
+
+/** The language button and its dialog for the code block at the caret. */
+function CodeLanguageControls({ block }: { block: CodeBlockAtCaret }): React.ReactElement {
   const [editor] = useLexicalComposerContext()
   const { ToolbarDivider, ToolButton } = useEditorParts()
-  const block = useAtCaret(readCodeBlock, sameBlock)
   const [draft, setDraft] = useState<string | null>(null)
-  if (block === null) return null
 
   const save = (language: string): void => {
     editor.update(() => { $setCodeLanguage(block.key, language) })

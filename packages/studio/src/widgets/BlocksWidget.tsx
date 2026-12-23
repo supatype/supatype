@@ -88,15 +88,20 @@ export interface BlockEditor {
   duplicate: (index: number) => void
 }
 
-/** `depth` is where this list sits when the caller knows (the canvas does); otherwise one below the widget it is drawn in. */
-export function useBlockEditor({ config, value, onChange, currentLocale = "en", defaultLocale = "en" }: WidgetProps, depthOverride?: number): BlockEditor {
-  const inherited = useContext(BlockDepthContext) + 1
-  const depth = depthOverride ?? inherited
-  const blocks = blockEntriesOf(getLocalizedEditValue(value, config.localized, currentLocale))
-  const blockTypes = blockTypesOf(config.options)
-  const patterns = usePatternsFor()(config.name, blockTypes)
-  const [expandedIndex, setExpandedIndex] = useState<number | null>(null)
-  const commit = (next: BlockEntry[]): void => { onChange(setLocalizedFieldValue(value, config.localized, currentLocale, next)) }
+/** What the edit operations read and write: the blocks, how a change reaches the form, and which block is open. */
+interface EditState {
+  blocks: BlockEntry[]
+  blockTypes: BlockTypeConfig[]
+  expandedIndex: number | null
+  setExpandedIndex: (index: number | null) => void
+  commit: (next: BlockEntry[]) => void
+  currentLocale: string
+  defaultLocale: string
+}
+
+/** The operations that add, move or copy blocks; each leaves the affected block open. */
+function placementOps(state: EditState): Pick<BlockEditor, "insert" | "insertPattern" | "add" | "addPattern" | "relocate" | "move" | "duplicate"> {
+  const { blocks, blockTypes, commit, setExpandedIndex, defaultLocale } = state
   /** Commits `next` when there is one, then opens the block at `open`. */
   const commitOpening = (next: BlockEntry[] | null, open: number): void => {
     if (next === null) return
@@ -107,21 +112,23 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en", 
   const insertPattern = (pattern: PatternConfig, at: number): void => {
     commitOpening(insertedBlocks(blocks, seedPattern(pattern, blockTypes, defaultLocale), at), Math.min(at, blocks.length))
   }
-  const fieldOf = (index: number, name: string): FieldConfig | undefined =>
-    blockTypeNamed(blockTypes, blocks[index]?.type)?.fields.find((f) => f.name === name)
-
   return {
-    blocks,
-    blockTypes,
-    depth,
-    patterns,
-    expandedIndex,
-    setExpandedIndex,
     insert,
     insertPattern,
     add: (typeName) => { insert(typeName, blocks.length) },
     addPattern: (pattern) => { insertPattern(pattern, blocks.length) },
     relocate: (from, slot) => { commitOpening(droppedBlocks(blocks, from, slot), droppedIndex(from, slot)) },
+    move: (index, direction) => { commitOpening(movedBlocks(blocks, index, direction), index + direction) },
+    duplicate: (index) => { commitOpening(duplicatedBlocks(blocks, index), index + 1) },
+  }
+}
+
+/** The operations that remove a block or change what a block holds. */
+function contentOps(state: EditState): Pick<BlockEditor, "remove" | "setData" | "update"> {
+  const { blocks, blockTypes, expandedIndex, setExpandedIndex, commit, currentLocale } = state
+  const fieldOf = (index: number, name: string): FieldConfig | undefined =>
+    blockTypeNamed(blockTypes, blocks[index]?.type)?.fields.find((f) => f.name === name)
+  return {
     remove: (index) => {
       commit(removedBlock(blocks, index))
       setExpandedIndex(expandedIndex === null || expandedIndex === index ? null : expandedIndex - (expandedIndex > index ? 1 : 0))
@@ -131,9 +138,19 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en", 
       const field = { name, config: fieldOf(index, name), locale: currentLocale }
       commit(blocks.map((block, i) => (i === index ? blockWithField(block, field, fieldValue) : block)))
     },
-    move: (index, direction) => { commitOpening(movedBlocks(blocks, index, direction), index + direction) },
-    duplicate: (index) => { commitOpening(duplicatedBlocks(blocks, index), index + 1) },
   }
+}
+
+/** `depth` is where this list sits when the caller knows (the canvas does); otherwise one below the widget it is drawn in. */
+export function useBlockEditor({ config, value, onChange, currentLocale = "en", defaultLocale = "en" }: WidgetProps, depthOverride?: number): BlockEditor {
+  const inherited = useContext(BlockDepthContext) + 1
+  const blocks = blockEntriesOf(getLocalizedEditValue(value, config.localized, currentLocale))
+  const blockTypes = blockTypesOf(config.options)
+  const patterns = usePatternsFor()(config.name, blockTypes)
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null)
+  const commit = (next: BlockEntry[]): void => { onChange(setLocalizedFieldValue(value, config.localized, currentLocale, next)) }
+  const state = { blocks, blockTypes, expandedIndex, setExpandedIndex, commit, currentLocale, defaultLocale }
+  return { blocks, blockTypes, depth: depthOverride ?? inherited, patterns, expandedIndex, setExpandedIndex, ...placementOps(state), ...contentOps(state) }
 }
 
 /** The fields of an open block's type, each in the editing locale. */

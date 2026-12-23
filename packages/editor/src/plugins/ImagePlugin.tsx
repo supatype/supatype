@@ -225,11 +225,15 @@ const sameImage = (a: { key: string; altText: string } | null, b: { key: string;
 
 /** A toolbar button shown while an image is selected, to change its alt text. */
 export function ImageTools(): React.ReactElement | null {
+  const image = useSelectionValue(readSelectedImage, sameImage)
+  return image === null ? null : <ImageAltControls image={image} />
+}
+
+/** The alt text button and its dialog for the selected image. */
+function ImageAltControls({ image }: { image: { key: string; altText: string } }): React.ReactElement {
   const [editor] = useLexicalComposerContext()
   const { ToolbarDivider, ToolButton } = useEditorParts()
-  const image = useSelectionValue(readSelectedImage, sameImage)
   const [draft, setDraft] = useState<string | null>(null)
-  if (image === null) return null
   const save = (): void => {
     const altText = (draft ?? "").trim()
     if (altText === "") return
