@@ -2,9 +2,11 @@ import type { ComponentType, ReactElement, ReactNode } from "react"
 import { Image, Linking, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import {
   blockPlaceholderLabel,
+  componentFor,
   isBlockChild,
   isElementChild,
   type RichTextBlockChild,
+  type RichTextBlockMap,
   type RichTextBlockProps,
   type RichTextChild,
   type RichTextElement,
@@ -13,7 +15,7 @@ import { embedPageUrl } from "@supatype/types/lexical"
 import { defaultRichTextStyles, type RichTextNativeStyles } from "./richTextStyles.js"
 
 /** The components that draw a block, by block type: `{ hero: Hero }`. */
-export type RichTextBlocks = { [type: string]: ComponentType<RichTextBlockProps> }
+export type RichTextBlocks = RichTextBlockMap<ComponentType<RichTextBlockProps>>
 
 /** What every element needs to know about where it is drawn. */
 export interface RenderContext {
@@ -67,10 +69,6 @@ async function openLink(href: string): Promise<void> {
   } catch {
     // No app handles this address (a tel: link on a tablet, say). The words stay readable.
   }
-}
-
-function isElement(child: RichTextChild): child is RichTextElement {
-  return isElementChild(child)
 }
 
 function renderInlineChildren(children: readonly RichTextChild[], context: RenderContext): ReactNode[] {
@@ -129,8 +127,7 @@ function renderTextBlock(element: RichTextElement, key: number, context: RenderC
  */
 function renderBlockChild(child: RichTextBlockChild, key: number, context: RenderContext): ReactNode {
   const { type } = child.block
-  const blocks = context.blocks
-  const Component = blocks !== undefined && Object.hasOwn(blocks, type) ? blocks[type] : undefined
+  const Component = componentFor(context.blocks, type)
   if (Component !== undefined) return <Component key={key} block={child.block} data={child.data} />
   const label = blockPlaceholderLabel(type)
   return (
@@ -156,7 +153,7 @@ export function renderMixed(children: readonly RichTextChild[], context: RenderC
     if (isBlockChild(child)) {
       flush()
       out.push(renderBlockChild(child, out.length, context))
-    } else if (!isElement(child) || INLINE_TAGS.has(child.tag)) run.push(child)
+    } else if (!isElementChild(child) || INLINE_TAGS.has(child.tag)) run.push(child)
     else {
       flush()
       out.push(renderBlock(child, out.length, context))
@@ -172,7 +169,7 @@ function renderQuote(element: RichTextElement, key: number, context: RenderConte
 
 /** The words of a code block: its code element's text, with the newlines the walker kept. */
 function plainText(children: readonly RichTextChild[]): string {
-  return children.map((child) => (isElement(child) ? plainText(child.children) : child)).join("")
+  return children.map((child) => (isElementChild(child) ? plainText(child.children) : child)).join("")
 }
 
 function renderCodeBlock(element: RichTextElement, key: number, context: RenderContext): ReactElement {
@@ -186,7 +183,7 @@ function renderCodeBlock(element: RichTextElement, key: number, context: RenderC
 /** The marker in front of a list item, or undefined for the item that only holds a nested list. */
 function markerFor(item: RichTextElement, ordered: boolean, number: number): string | undefined {
   if (item.attributes.style?.listStyleType === "none") return undefined
-  const checkbox = item.children.find((c): c is RichTextElement => isElement(c) && c.tag === "input")
+  const checkbox = item.children.find((c): c is RichTextElement => isElementChild(c) && c.tag === "input")
   if (checkbox !== undefined) return checkbox.attributes.checked === true ? "\u2611" : "\u2610"
   return ordered ? `${number}.` : "\u2022"
 }
@@ -203,7 +200,7 @@ function renderListItem(item: RichTextElement, marker: string | undefined, key: 
 function renderList(element: RichTextElement, key: number, context: RenderContext): ReactElement {
   const ordered = element.tag === "ol"
   let next = element.attributes.start ?? 1
-  const items = element.children.filter(isElement).map((item, index) => {
+  const items = element.children.filter(isElementChild).map((item, index) => {
     const number = item.attributes.value ?? next
     next = number + 1
     return renderListItem(item, markerFor(item, ordered, number), index, context)
@@ -222,12 +219,12 @@ function renderCell(cell: RichTextElement, key: number, context: RenderContext):
 }
 
 function renderTable(element: RichTextElement, key: number, context: RenderContext): ReactElement {
-  const rows = element.children.filter(isElement).flatMap((section) => section.children.filter(isElement))
+  const rows = element.children.filter(isElementChild).flatMap((section) => section.children.filter(isElementChild))
   return (
     <View key={key} style={viewStyle(context, "table")}>
       {rows.map((row, index) => (
         <View key={index} style={viewStyle(context, "tableRow")}>
-          {row.children.filter(isElement).map((cell, cellIndex) => renderCell(cell, cellIndex, context))}
+          {row.children.filter(isElementChild).map((cell, cellIndex) => renderCell(cell, cellIndex, context))}
         </View>
       ))}
     </View>

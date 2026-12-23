@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { SerializedLexicalNode } from "@supatype/types/lexical"
-import { isBlockChild, renderRichText, resolveBlockData, richTextTree, type RichTextOptions } from "../src/richtext.js"
+import { componentFor, isBlockChild, renderRichText, resolveBlockData, richTextTree, type RichTextOptions } from "../src/richtext.js"
 
 const LOCALES = ["en", "de"]
 const LOCALISED: RichTextOptions = { locale: "de", fallbackLocale: "en", locales: LOCALES }
@@ -83,5 +83,20 @@ describe("localised values inside block data", () => {
   it("resolves nothing without a locale", () => {
     const data = { heading: { en: "Hi", de: "Hallo" } }
     expect(resolveBlockData(data, { locales: LOCALES })).toBe(data)
+  })
+})
+
+describe("componentFor", () => {
+  const blocks = { hero: "Hero" }
+
+  it("finds the component the map holds for a type", () => {
+    expect(componentFor(blocks, "hero")).toBe("Hero")
+  })
+
+  it("finds nothing for an unmapped type, no map, or a name inherited from Object", () => {
+    expect(componentFor(blocks, "quote")).toBeUndefined()
+    expect(componentFor(undefined, "hero")).toBeUndefined()
+    expect(componentFor(blocks, "constructor")).toBeUndefined()
+    expect(componentFor(blocks, "toString")).toBeUndefined()
   })
 })

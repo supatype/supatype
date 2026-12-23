@@ -13,6 +13,7 @@ import {
   EMBED_PROVIDERS,
   embedFrameUrl,
   isEmbedProvider,
+  isRecord,
   isSupatypeBlockNode,
   richTextHasContent,
   safeImageSrc,
@@ -475,13 +476,18 @@ export interface RichTextBlockProps {
   data: Record<string, unknown>
 }
 
+/** The components that draw a block, by block type: `{ hero: Hero }`. `C` is a renderer's component type. */
+export type RichTextBlockMap<C> = { [type: string]: C }
+
+/** The component `blocks` maps `type` to. Only the map's own keys count, so `constructor` finds nothing. */
+export function componentFor<C>(blocks: RichTextBlockMap<C> | undefined, type: string): C | undefined {
+  return blocks !== undefined && Object.hasOwn(blocks, type) ? blocks[type] : undefined
+}
+
 /** The text a placeholder for a block with no component shows. */
 export function blockPlaceholderLabel(type: string): string {
   return `Block: ${type}`
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
 
 /** A localised value: an object with at least one key, every key a locale the project declares. */
 function isLocalisedMap(value: unknown, locales: ReadonlySet<string>): value is Record<string, unknown> {

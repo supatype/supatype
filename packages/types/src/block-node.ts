@@ -34,12 +34,23 @@ export interface SerializedBlockEditorState<T extends BlockEntry = BlockEntry> {
   root: SerializedLexicalNode & { children: Array<SerializedLexicalNode | SerializedSupatypeBlockNode<T>> }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+/** True for a plain object: not null, not an array. */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
+/**
+ * A stored block read defensively: every key it carries is kept, with `type` a string and `data` an
+ * object (empty when missing). Null for anything that is not an object.
+ */
+export function toBlockEntry(raw: unknown): (BlockEntry & Record<string, unknown>) | null {
+  if (!isRecord(raw)) return null
+  const { type, data } = raw
+  return { ...raw, type: typeof type === "string" ? type : "", data: isRecord(data) ? data : {} }
+}
+
 /** Whether a stored node is a block node with a named entry and an object of fields. */
-export function isSupatypeBlockNode(node: SerializedLexicalNode): node is SerializedSupatypeBlockNode {
-  if (node.type !== SUPATYPE_BLOCK_NODE_TYPE) return false
+export function isSupatypeBlockNode(node: unknown): node is SerializedSupatypeBlockNode {
+  if (!isRecord(node) || node["type"] !== SUPATYPE_BLOCK_NODE_TYPE) return false
   const block = node["block"]
   return isRecord(block) && typeof block["type"] === "string" && block["type"] !== "" && isRecord(block["data"])
 }

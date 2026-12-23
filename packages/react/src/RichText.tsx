@@ -1,10 +1,12 @@
 import { createElement, type ComponentType, type ReactElement, type ReactNode } from "react"
 import {
   blockPlaceholder,
+  componentFor,
   isBlockChild,
   richTextTree,
   type RichTextAttributes,
   type RichTextBlockChild,
+  type RichTextBlockMap,
   type RichTextBlockProps,
   type RichTextChild,
   type LocalizedRichTextContent,
@@ -13,7 +15,7 @@ import {
 } from "@supatype/common/richtext"
 
 /** The components that draw a block, by block type: `{ hero: Hero }`. */
-export type RichTextBlocks = { [type: string]: ComponentType<RichTextBlockProps> }
+export type RichTextBlocks = RichTextBlockMap<ComponentType<RichTextBlockProps>>
 
 export type { RichTextBlockProps }
 
@@ -59,7 +61,7 @@ function reactProps(attributes: RichTextAttributes, key: number): Record<string,
  * index of its own to mark yet.
  */
 function blockNode(child: RichTextBlockChild, index: number, blocks: RichTextBlocks | undefined): ReactNode {
-  const Component = blocks !== undefined && Object.hasOwn(blocks, child.block.type) ? blocks[child.block.type] : undefined
+  const Component = componentFor(blocks, child.block.type)
   if (Component === undefined) return toReactNode(blockPlaceholder(child), index, blocks)
   return <Component key={index} block={child.block} data={child.data} />
 }
