@@ -7,11 +7,15 @@ import { LivePreviewPane } from "../components/LivePreviewPane.js"
 import { PublishBar } from "../components/PublishBar.js"
 import { SlidePanel } from "../components/SlidePanel.js"
 import { Button, DestructiveAnswers, Dialog, PageError, Tabs } from "../components/ui.js"
+import { GalleyView, type GalleyBar } from "./GalleyView.js"
 import { CanvasRecordFields, CanvasView, type CanvasForm } from "./CanvasView.js"
 import { InspectorScope } from "../components/InspectorScope.js"
 import { PatternModelContext } from "../hooks/usePatterns.js"
-import { useEditViewMode, type EditViewMode } from "../hooks/useEditViewMode.js"
+import { useEditViewMode, type EditViewMode, type EditViewsOffered } from "../hooks/useEditViewMode.js"
 import { blocksFieldsOf } from "../lib/canvas-actions.js"
+import { galleyOffered } from "../lib/galley-fields.js"
+import { useImmersive } from "../hooks/useImmersive.js"
+import type { EditFormSidebarProps } from "../components/EditFormSidebar.js"
 import { previewUrlFor } from "../lib/preview-url.js"
 import { appOrigin } from "../lib/membership-url.js"
 import type { FieldConfig, ModelConfig } from "../config.js"
@@ -296,9 +300,13 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
 
   // The canvas is a view of this same form, so it needs a saved record, a page to show and a blocks field to edit on it.
   const canvasAvailable = !isCreate && previewUrl !== "" && blocksFieldsOf(accessibleMainFields).length > 0
-  const [viewMode, setViewMode] = useEditViewMode(canvasAvailable)
+  const galleyAvailable = galleyOffered(accessibleMainFields)
+  const [viewMode, setViewMode] = useEditViewMode({ galley: galleyAvailable, canvas: canvasAvailable })
+  const galley = viewMode === "galley"
+  // Galley takes the whole window: Studio's menus and page chrome go while it shows.
+  useImmersive(galley)
   // The canvas carries its own copy action in its side panel.
-  const copyOffered = canWrite && viewMode === "form"
+  const copyOffered = canWrite && viewMode !== "canvas"
 
   if (loading) {
     return <div className="st-edit-view st-edit-loading">Loading...</div>
@@ -342,27 +350,58 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     ...(Object.keys(fieldErrors).length > 0 && { fieldErrors }),
     draftLinks: model.versions?.drafts === true,
   }
-  return (
-    <div className="st-edit-view">
-      <Header
-        title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`}
-        {...((canvasAvailable || copyOffered) && {
-          actions: (
-            <>
-              {copyOffered && <CopyDefaultLocale what="this record" target={{ fields: accessibleMainFields, data: values, onChange: handleChange }} size="md" />}
-              {canvasAvailable && <ViewSwitch mode={viewMode} onChange={setViewMode} />}
-            </>
-          ),
-        })}
-      />
-
+  const switchOffered = galleyAvailable || canvasAvailable
+  const copyDefault = copyOffered && (
+    <CopyDefaultLocale what="this record" target={{ fields: accessibleMainFields, data: values, onChange: handleChange }} size="md" />
+  )
+  const viewSwitch = switchOffered && <ViewSwitch mode={viewMode} offered={{ galley: galleyAvailable, canvas: canvasAvailable }} onChange={setViewMode} />
+  const notices = (
+    <>
       {model.hasHooks && (
         <div className="st-hook-indicator">
           This {model.label.toLowerCase()} has custom logic that runs on save.
         </div>
       )}
-
       {error && <ErrorBanner message={error} details={refusal.details} />}
+    </>
+  )
+  const sidebarProps: Omit<EditFormSidebarProps, "recordFields"> = {
+    ...(publishing !== undefined && { publishing }),
+    ...(livePreviewConfig !== undefined && previewUrl !== "" && { previewAction: <Button onClick={() => { setPreviewOpen(true) }}>Live preview</Button> }),
+    metaFields: accessibleMetaFields,
+    values,
+    onChange: handleChange,
+    keyColumns,
+    currentLocale,
+    defaultLocale,
+    recordSyncKey: recordId ?? "__create__",
+    saving,
+    savedAt: savedNoticeAt,
+    isCreate,
+    ...(!isCreate && canWrite && {
+      onDuplicate: () => { void handleDuplicate() },
+      ...(isOperationOffered(fieldAccess, model.tableName, "delete") && recordAccess.deletable !== false && {
+        onDelete: () => { setConfirmingDelete(true) },
+      }),
+    }),
+  }
+  const galleyBar: GalleyBar = {
+    views: <div className="flex items-center gap-2">{viewSwitch}{copyDefault}</div>,
+    ...(canWrite && { onSave: () => { void handleSave() } }),
+    saving,
+    savedAt: savedNoticeAt,
+    drafts: publishing !== undefined,
+  }
+  return (
+    <div className="st-edit-view">
+      {!galley && (
+        <Header
+          title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`}
+          {...((switchOffered || copyOffered) && { actions: <>{copyDefault}{viewSwitch}</> })}
+        />
+      )}
+
+      {!galley && notices}
 
       {incomplete !== null && (
         <IncompleteDraftQuestion fields={incomplete} act={() => { void saveNow() }} onClose={() => { setIncomplete(null) }} />
@@ -374,6 +413,15 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
 
       <PatternModelContext.Provider value={model.name}>
        <InspectorScope resetKey={`${recordId ?? ""}|${currentLocale}|${viewMode}`}>
+        {galley ? (
+          <GalleyView
+            model={model}
+            form={{ ...canvasForm, fields: accessibleMainFields, slugFollowSource: isCreate, keyEditable: isCreate && keyEntered }}
+            bar={galleyBar}
+            notices={notices}
+            sidebar={sidebarProps}
+          />
+        ) : (
         <EditFormLayout
           {...(publishing !== undefined && { publishing })}
           mainFields={accessibleMainFields}
@@ -405,14 +453,9 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
             canvas: <CanvasView previewUrl={previewUrl} model={model} canWrite={canWrite} form={canvasForm} />,
             recordFields: <CanvasRecordFields form={canvasForm} canWrite={canWrite} />,
           })}
-          previewAction={
-            livePreviewConfig !== undefined && previewUrl !== "" && viewMode === "form" ? (
-              <Button onClick={() => { setPreviewOpen(true) }}>
-                Live preview
-              </Button>
-            ) : undefined
-          }
+          previewAction={viewMode !== "canvas" ? sidebarProps.previewAction : undefined}
         />
+        )}
        </InspectorScope>
       </PatternModelContext.Provider>
 
@@ -441,11 +484,13 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   )
 }
 
-/** Form or Canvas: the two ways to edit a record whose page can be shown. */
-function ViewSwitch({ mode, onChange }: { mode: EditViewMode; onChange: (mode: EditViewMode) => void }): React.ReactElement {
+/** Galley, Form and Canvas: the ways to edit a record, each shown when the record offers it. */
+function ViewSwitch({ mode, offered, onChange }: { mode: EditViewMode; offered: EditViewsOffered; onChange: (mode: EditViewMode) => void }): React.ReactElement {
+  const all: Array<{ id: EditViewMode; label: string }> = [{ id: "galley", label: "Galley" }, { id: "form", label: "Form" }, { id: "canvas", label: "Canvas" }]
+  const items = all.filter(({ id }) => id === "form" || offered[id])
   return (
     <Tabs
-      tabs={{ label: "Editing view", look: "pill", size: "xs", items: [{ id: "form", label: "Form" }, { id: "canvas", label: "Canvas" }] }}
+      tabs={{ label: "Editing view", look: "pill", size: "xs", items }}
       value={mode}
       onChange={onChange}
     />

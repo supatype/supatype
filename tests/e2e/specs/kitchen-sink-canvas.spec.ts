@@ -28,8 +28,8 @@ const CELLS = '[data-supatype-blocks="cells"] > [data-supatype-block]'
 async function openHomePage(page: Page): Promise<FrameLocator> {
   await signInToStudio(page, { email: EMAIL, password: PASSWORD })
   // Straight to the record: the sidebar's labels and the list's columns are not what is under test.
-  await page.goto(`/studio/models/Page/${await homePageId(page)}`, { waitUntil: "domcontentloaded" })
-  // The default for a saved record with blocks and a page to show: no switch pressed.
+  // A record with blocks opens in Galley by default, so the canvas is named in the address.
+  await page.goto(`/studio/models/Page/${await homePageId(page)}?view=canvas`, { waitUntil: "domcontentloaded" })
   await expect(page.getByRole("tab", { name: "Canvas", selected: true })).toBeVisible({ timeout: 30_000 })
   const frame = page.frameLocator('iframe[title="Page canvas"]')
   // The page paints the record Studio sent it, so a block on it is proof the handshake ran.

@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import React from "react"
+import { MemoryRouter, useLocation } from "react-router-dom"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { EditView } from "../src/views/EditView.js"
+import { StudioCore } from "../src/StudioCore.js"
+import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
+import { LocaleContext, type LocaleState } from "../src/hooks/useLocale.js"
+import type { ModelConfig } from "../src/config.js"
+import { act, button, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel, typeIntoField, type Mounted } from "./support.js"
+
+/**
+ * Galley is the full-screen editing view of a record with a blocks or rich text field: the title
+ * as a heading, those fields as the document, everything else in the sidebar's Record tab.
+ */
+
+isolateEachTest()
+
+const BLOCK_TYPES = [{ name: "prose", label: "Prose", icon: "text", fields: [testField({ name: "text", label: "Text" })] }]
+const ID = "00000000-0000-4000-8000-000000000001"
+const idField = testField({ name: "id", widget: "uuid", readOnly: true })
+const titleField = testField({ name: "title", label: "Title" })
+const summaryField = testField({ name: "summary", label: "Summary" })
+const bodyField = testField({ name: "body", label: "Body", widget: "blocks", options: { blockTypes: BLOCK_TYPES } })
+const noteField = testField({ name: "notes", label: "Notes", widget: "richtext" })
+const PAGE = testModel({ name: "page", label: "Page", labelPlural: "Pages", tableName: "page", fields: [idField, titleField, summaryField, bodyField, noteField], listColumns: ["title"] })
+const PLAIN = testModel({ name: "note", label: "Note", labelPlural: "Notes", tableName: "note", fields: [idField, titleField, summaryField], listColumns: ["title"] })
+const ROW = { id: ID, title: "Home", summary: "Hi", body: [{ type: "prose", data: { text: "B" } }], notes: null }
+const CLIENT = testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })
+const EN: LocaleState = { currentLocale: "en", defaultLocale: "en", locales: [{ code: "en", label: "English" }], setLocale: () => {} }
+
+let search = ""
+let writes: Array<{ method: string; body: string }> = []
+
+function Probe(): null {
+  search = useLocation().search
+  return null
+}
+
+beforeEach(() => {
+  writes = []
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+    if (input.includes("/studio/session")) return Response.json({ mode: "studio", fields: {}, access: {} })
+    if (input.includes("/studio/auth/verify")) return Response.json({ role: "owner", seesDrafts: true, permissions: { read: true, write: true } })
+    if (init?.method === "PATCH" || init?.method === "POST") writes.push({ method: init.method, body: String(init.body) })
+    return Response.json(ROW)
+  })
+})
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+async function open(model: ModelConfig, url = "/"): Promise<Mounted> {
+  const view = await mount(
+    <MemoryRouter initialEntries={[url]}>
+      <Probe />
+      <AdminConfigContext.Provider value={testConfig({ models: [model] })}>
+        <AdminClientContext.Provider value={CLIENT}>
+          <LocaleContext.Provider value={EN}>
+            <EditView model={model} recordId={ID} onNavigate={() => {}} />
+          </LocaleContext.Provider>
+        </AdminClientContext.Provider>
+      </AdminConfigContext.Provider>
+    </MemoryRouter>,
+  )
+  await settle(8)
+  return view
+}
+
+const tab = (c: ParentNode, name: string): HTMLButtonElement | null => c.querySelector<HTMLButtonElement>(`[role=tab][data-tab="${name}"]`)
+const selected = (c: ParentNode, name: string): boolean => tab(c, name)?.getAttribute("aria-selected") === "true"
+
+describe("which view a record opens in", () => {
+  it("opens a model with a blocks or rich text field in Galley, with Galley | Form tabs", async () => {
+    const { container } = await open(PAGE)
+    expect(selected(container, "galley")).toBe(true)
+    expect(tab(container, "form")).not.toBeNull()
+    expect(tab(container, "canvas")).toBeNull()
+    expect(container.querySelector("header [data-ui=tabs]")).not.toBeNull()
+  })
+
+  it("keeps a model with neither in the form, with no Galley tab", async () => {
+    const { container } = await open(PLAIN)
+    expect(tab(container, "galley")).toBeNull()
+    expect(container.querySelector("[role=tablist]")).toBeNull()
+    expect(container.querySelector<HTMLInputElement>("#field-title")?.value).toBe("Home")
+    expect(container.querySelector("header")).toBeNull()
+  })
+
+  it("switches between Galley and Form from the tabs", async () => {
+    const { container } = await open(PAGE)
+    await act(async () => tab(container, "form")?.click())
+    expect(search).toContain("view=form")
+    expect(selected(container, "form")).toBe(true)
+    expect(container.querySelector("header")).toBeNull()
+    await act(async () => tab(container, "galley")?.click())
+    expect(selected(container, "galley")).toBe(true)
+    expect(container.querySelector("header")).not.toBeNull()
+  })
+})
+
+describe("the page", () => {
+  it("edits the title through a heading input that says Add title when empty", async () => {
+    const { container } = await open(PAGE)
+    const title = container.querySelector<HTMLInputElement>("form #field-title")
+    expect(title?.value).toBe("Home")
+    await typeIntoField(container, "title", "Welcome")
+    expect(container.querySelector<HTMLInputElement>("form #field-title")?.value).toBe("Welcome")
+    await typeIntoField(container, "title", "")
+    expect(container.querySelector<HTMLInputElement>("form #field-title")?.placeholder).toBe("Add title")
+  })
+
+  it("holds the blocks and rich text fields in the document column, labelled, and the others in the Record tab", async () => {
+    const { container } = await open(PAGE)
+    const page = container.querySelector("form")
+    const side = container.querySelector("aside")
+    expect(page?.querySelector("[data-block-type]")).not.toBeNull()
+    expect(page?.querySelector('label[for="field-body"]')?.textContent).toBe("Body")
+    expect(page?.querySelector('label[for="field-notes"]')?.textContent).toBe("Notes")
+    expect(page?.querySelector("#field-summary")).toBeNull()
+    expect(side?.querySelector<HTMLInputElement>("#field-summary")?.value).toBe("Hi")
+    expect(side?.querySelector("#field-title")).toBeNull()
+  })
+
+  it("saves from the top bar through the same save as the form", async () => {
+    const { container } = await open(PAGE)
+    await typeIntoField(container, "title", "Welcome")
+    const bar = container.querySelector("header")
+    if (bar === null) throw new Error("no top bar")
+    await act(async () => button(bar, "Save").click())
+    await settle(8)
+    expect(writes.map((w) => w.method)).toEqual(["PATCH"])
+    expect(JSON.parse(writes[0]?.body ?? "{}")).toMatchObject({ title: "Welcome" })
+
+  })
+})
+
+describe("Studio's own menu", () => {
+  async function studio(): Promise<Mounted> {
+    const view = await mount(
+      <MemoryRouter initialEntries={[`/models/page/${ID}`]}>
+        <StudioCore config={testConfig({ models: [PAGE] })} client={CLIENT} />
+      </MemoryRouter>,
+    )
+    await settle(10)
+    return view
+  }
+  const menu = (): Element | null => document.querySelector("aside[aria-label='Studio navigation']")
+
+  it("is hidden while Galley shows and back once the editor leaves it", async () => {
+    const { container } = await studio()
+    expect(container.querySelector("header [data-ui=tabs]")).not.toBeNull()
+    expect(menu()).toBeNull()
+    await act(async () => tab(container, "form")?.click())
+    expect(menu()).not.toBeNull()
+  })
+})
