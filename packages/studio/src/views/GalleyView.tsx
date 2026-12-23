@@ -54,12 +54,12 @@ export function GalleyView({ model, form, bar, notices, sidebar }: GalleyViewPro
       <div className="flex min-h-0 flex-1 flex-col bg-background">
         <GalleyTopBar page={{ model, title: titleOf(split.title, form) }} bar={bar} hasPublishing={sidebar.publishing !== undefined} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
         <div className="flex min-h-0 flex-1">
-          <div data-galley-document className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          <div data-galley-document className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
             <GalleyDocument form={form} fields={split} onSave={bar.onSave}>{notices}</GalleyDocument>
             <GalleyPath model={model} />
           </div>
           {sidebarShown && (
-            <div data-galley-sidebar className="w-80 shrink-0 overflow-y-auto border-l border-border bg-card">
+            <div data-galley-sidebar className="relative w-80 shrink-0 overflow-y-auto border-l border-border bg-card">
               <EditFormSidebar {...sidebar} docked recordFields={recordFields} />
             </div>
           )}
