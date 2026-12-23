@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addedBlock, blockEntriesOf, duplicatedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../src/lib/block-ops.js"
+import { addedBlock, blockEntriesOf, droppedBlocks, droppedIndex, duplicatedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../src/lib/block-ops.js"
 
 const hero: BlockEntry = { type: "hero", data: { heading: "Hi" } }
 const prose: BlockEntry = { type: "prose", data: {} }
@@ -60,5 +60,27 @@ describe("blockEntriesOf", () => {
       { type: "", data: {} },
     ])
     expect(blockEntriesOf("nope")).toEqual([])
+  })
+})
+
+describe("droppedBlocks", () => {
+  it("puts a block dragged down into the gap below its target, which is one index earlier once it has left", () => {
+    expect(types(droppedBlocks(three, 0, 3))).toEqual(["prose", "grid", "hero"])
+    expect(types(droppedBlocks(three, 0, 2))).toEqual(["prose", "hero", "grid"])
+  })
+
+  it("puts a block dragged up into the gap at its index", () => {
+    expect(types(droppedBlocks(three, 2, 0))).toEqual(["grid", "hero", "prose"])
+    expect(types(droppedBlocks(three, 2, 1))).toEqual(["hero", "grid", "prose"])
+  })
+
+  it("gives null for the two gaps either side of the block, and for a block that is not there", () => {
+    expect(droppedBlocks(three, 1, 1)).toBeNull()
+    expect(droppedBlocks(three, 1, 2)).toBeNull()
+    expect(droppedBlocks(three, 5, 0)).toBeNull()
+  })
+
+  it("says where the block lands", () => {
+    expect([droppedIndex(0, 3), droppedIndex(0, 1), droppedIndex(2, 0), droppedIndex(2, 3)]).toEqual([2, 0, 0, 2])
   })
 })

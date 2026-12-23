@@ -68,3 +68,16 @@ export function relocatedBlocks(blocks: BlockEntry[], from: number, to: number):
 export function removedBlock(blocks: BlockEntry[], index: number): BlockEntry[] {
   return blocks.filter((_, i) => i !== index)
 }
+
+/** Where the block at `from` ends up when it is dropped into gap `slot` (see {@link droppedBlocks}). */
+export function droppedIndex(from: number, slot: number): number {
+  return slot > from ? slot - 1 : slot
+}
+
+/**
+ * `blocks` after the one at `from` is dropped into gap `slot`, where gap 0 is above the first block
+ * and gap `blocks.length` is below the last. Null when the drop leaves the order as it was.
+ */
+export function droppedBlocks(blocks: BlockEntry[], from: number, slot: number): BlockEntry[] | null {
+  return relocatedBlocks(blocks, from, droppedIndex(from, slot))
+}
