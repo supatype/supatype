@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import { Button, IconButton } from "../components/ui.js"
-import { IconPlus } from "./block-glyphs.js"
+import { IconPlus } from "../components/icons.js"
 import type { BlockList } from "./block-list.js"
 import { BlockPicker } from "./BlockPicker.js"
 
