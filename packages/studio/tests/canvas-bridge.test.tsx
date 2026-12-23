@@ -19,7 +19,7 @@ import { blockEntriesOf } from "../src/lib/block-ops.js"
 import { readOnlyUnless } from "../src/lib/edit-field-layout.js"
 import { CanvasView } from "../src/views/CanvasView.js"
 import { button, findButton, testClient, testField, testModel } from "./support.js"
-import { NESTED_BODY, nestedValue, np } from "./support-nested-blocks.js"
+import { NESTED_BODY, nestedValue, np, paneTexts } from "./support-nested-blocks.js"
 
 /**
  * The canvas's Studio end: the frame's messages become changes to the form's values through its
@@ -182,15 +182,13 @@ describe("selecting", () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "Changed")
       input.dispatchEvent(new Event("input", { bubbles: true }))
     })
-    const tabs = (blockEntriesOf(current["body"])[1]!.data["cells"] as ReturnType<typeof nestedValue>)[1]!
-    expect((tabs.data["panes"] as Array<{ data: { text: string } }>).map((p) => p.data.text)).toEqual(["one", "Changed"])
+    expect(paneTexts(current["body"])).toEqual(["one", "Changed"])
   })
 
   it("moves a nested block within its list and refuses a move to another list", () => {
     render({ values: { title: "Home", body: nestedValue() }, field: NESTED_BODY })
     arrive(blockMoveMessage("body", np(1, 1, 1), np(1, 1, 0)))
-    const tabs = (blockEntriesOf(current["body"])[1]!.data["cells"] as ReturnType<typeof nestedValue>)[1]!
-    expect((tabs.data["panes"] as Array<{ data: { text: string } }>).map((p) => p.data.text)).toEqual(["two", "one"])
+    expect(paneTexts(current["body"])).toEqual(["two", "one"])
     const before = changes.length
     arrive(blockMoveMessage("body", np(1, 1, 0), np(0)))
     expect(changes).toHaveLength(before)
@@ -372,12 +370,12 @@ describe("languages", () => {
     arrive(readyMessage())
     act(() => { button(panel(), "Copy from default language").click() })
     expect(current["body"]).toEqual({ en: [hero], de: [prose] })
-    const dialog = document.querySelector('[role="alertdialog"]')
+    const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]')
     expect(dialog?.textContent).toContain("body")
-    act(() => { button(dialog as HTMLElement, "Cancel").click() })
+    act(() => { button(dialog!, "Cancel").click() })
     expect(current["body"]).toEqual({ en: [hero], de: [prose] })
     act(() => { button(panel(), "Copy from default language").click() })
-    act(() => { button(document.querySelector('[role="alertdialog"]') as HTMLElement, "Replace").click() })
+    act(() => { button(document.querySelector<HTMLElement>('[role="alertdialog"]')!, "Replace").click() })
     expect(current["body"]).toEqual({ en: [hero], de: [hero] })
   })
 

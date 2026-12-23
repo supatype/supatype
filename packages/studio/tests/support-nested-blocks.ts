@@ -1,4 +1,5 @@
 import type { BlockPath } from "@supatype/client/bindings"
+import { blockEntriesOf, type BlockEntry } from "../src/lib/block-ops.js"
 import { testField } from "./support.js"
 import type { FieldConfig } from "../src/config.js"
 
@@ -28,8 +29,11 @@ const hero = { name: "hero", label: "Hero", fields: [testField({ name: "heading"
 
 export const NESTED_BODY: FieldConfig = testField({ name: "body", widget: "blocks", options: { blockTypes: [hero, columns] } })
 
-/** One page: a hero, then columns holding a card and tabs, whose panes hold two notes. */
-export function nestedValue(): Array<{ type: string; data: Record<string, unknown> }> {
+type NestedBlock = { type: string; data: Record<string, unknown> }
+
+/** The page of the nested fixture, with `extraPanes` after the two notes in the tabs. */
+function nestedPage(extraPanes: NestedBlock[]): NestedBlock[] {
+  const panes = [{ type: "note", data: { text: "one" } }, { type: "note", data: { text: "two" } }, ...extraPanes]
   return [
     { type: "hero", data: { heading: "Hi" } },
     {
@@ -37,19 +41,45 @@ export function nestedValue(): Array<{ type: string; data: Record<string, unknow
       data: {
         cells: [
           { type: "card", data: { title: "A" } },
-          { type: "tabs", data: { panes: [{ type: "note", data: { text: "one" } }, { type: "note", data: { text: "two" } }] } },
+          { type: "tabs", data: { panes } },
         ],
       },
     },
   ]
 }
 
+/** One page: a hero, then columns holding a card and tabs, whose panes hold two notes. */
+export function nestedValue(): NestedBlock[] {
+  return nestedPage([])
+}
+
 /** `nestedValue()` with a `deep` block in the tabs, holding a note: a block four levels down, which the engine refuses. */
-export function tooDeepValue(): ReturnType<typeof nestedValue> {
-  const value = nestedValue()
-  const tabs = (value[1]!.data["cells"] as typeof value)[1]!
-  ;(tabs.data["panes"] as typeof value).push({ type: "deep", data: { inner: [{ type: "note", data: { text: "four" } }, { type: "note", data: { text: "five" } }] } })
-  return value
+export function tooDeepValue(): NestedBlock[] {
+  const deepBlock = { type: "deep", data: { inner: [{ type: "note", data: { text: "four" } }, { type: "note", data: { text: "five" } }] } }
+  return nestedPage([deepBlock])
+}
+
+/** The blocks a value holds, or a thrown error when it is not a list of blocks. */
+export function blocksOf(value: unknown): BlockEntry[] {
+  const blocks = blockEntriesOf(value)
+  if (!Array.isArray(value) || blocks.length !== value.length) throw new Error(`expected a list of blocks, got ${JSON.stringify(value)}`)
+  return blocks
+}
+
+/** The blocks in `field` of `block`, or a thrown error when the block or the list is missing. */
+export function childrenOf(block: BlockEntry | undefined, field: string): BlockEntry[] {
+  if (block === undefined) throw new Error(`no block to read ${field} from`)
+  return blocksOf(block.data[field])
+}
+
+/** The panes of the tabs in a nested page: body[1].cells[1].panes. */
+export function panesOf(value: unknown): BlockEntry[] {
+  return childrenOf(childrenOf(blocksOf(value)[1], "cells")[1], "panes")
+}
+
+/** The text of each pane of the tabs in a nested page. */
+export function paneTexts(value: unknown): unknown[] {
+  return panesOf(value).map((pane) => pane.data["text"])
 }
 
 /** The blocks field each level of the nested fixture lives in, outermost first. */

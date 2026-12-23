@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { canCopyDefault, changedFieldNames, copyDefaultLocale } from "../src/lib/copy-default-locale.js"
 import { isEmptyLocalizedValue } from "../src/lib/localized-field.js"
+import { isRecord } from "@supatype/types/lexical"
 import { testField } from "./support.js"
 
 const PAIR = { current: "de", default: "en" }
@@ -43,9 +44,10 @@ describe("copyDefaultLocale", () => {
   it("copies a value that shares nothing with the source", () => {
     const blocks = [{ type: "hero", data: {} }]
     const copy = copyDefaultLocale([testField({ name: "body", localized: true, widget: "blocks" })], { body: { en: blocks } }, PAIR)
-    const next = copy.data["body"] as { en: unknown[]; de: unknown[] }
-    expect(next.de).toEqual(blocks)
-    expect(next.de).not.toBe(blocks)
+    const next = copy.data["body"]
+    if (!isRecord(next)) throw new Error("the copy did not write a localised value")
+    expect(next["de"]).toEqual(blocks)
+    expect(next["de"]).not.toBe(blocks)
   })
 
   it("does not touch the values it was given", () => {

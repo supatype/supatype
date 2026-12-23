@@ -3,6 +3,7 @@ import React from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { BlockEntry, EditorBlockType, EditorParts, RenderBlockFields } from "@supatype/editor"
 import { RichTextWidget } from "../src/widgets/RichTextWidget.js"
+import { isRecord } from "@supatype/types/lexical"
 import { BlockDepthContext } from "../src/widgets/block-depth.js"
 import { isolateEachTest, mount, testField, typeIntoField } from "./support.js"
 
@@ -175,8 +176,9 @@ describe("RichTextWidget blocks count as a level", () => {
     await mountAt(1)
     const render = seen.props?.renderBlockFields
     if (render === undefined) throw new Error("the widget passed no renderBlockFields")
-    const fields = render(HERO, () => {}) as React.ReactElement<{ value: number }>
+    const fields = render(HERO, () => {})
+    if (!React.isValidElement(fields)) throw new Error("renderBlockFields did not return an element")
     expect(fields.type).toBe(BlockDepthContext.Provider)
-    expect(fields.props.value).toBe(2)
+    expect(isRecord(fields.props) ? fields.props["value"] : undefined).toBe(2)
   })
 })

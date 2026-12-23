@@ -3,7 +3,7 @@ import type { BlockPath } from "@supatype/client/bindings"
 import { blockAddMessage, blockDeleteMessage, blockDuplicateMessage, blockMoveMessage, blockSelectMessage } from "@supatype/client/bindings"
 import { addableTypes, effectOf, insertEffect, type CanvasContext, type CanvasEffect } from "../src/lib/canvas-actions.js"
 import { listBinding } from "../src/lib/block-tree.js"
-import { NESTED_BODY, nestedValue, np, tooDeepValue } from "./support-nested-blocks.js"
+import { NESTED_BODY, blocksOf, childrenOf, nestedValue, np, paneTexts, tooDeepValue } from "./support-nested-blocks.js"
 
 function ctx(over: Partial<CanvasContext> = {}): CanvasContext {
   return { fields: [NESTED_BODY], values: { body: nestedValue() }, locale: "en", canWrite: true, ...over }
@@ -17,11 +17,10 @@ function changed(effect: CanvasEffect | null): { value: unknown; select: BlockPa
 
 const TOO_DEEP = (): CanvasContext => ctx({ values: { body: tooDeepValue() } })
 
-function texts(value: unknown): unknown[] {
-  const body = value as ReturnType<typeof nestedValue>
-  const tabs = (body[1]!.data["cells"] as ReturnType<typeof nestedValue>)[1]!
-  return (tabs.data["panes"] as Array<{ data: { text?: string } }>).map((p) => p.data.text)
-}
+const texts = paneTexts
+
+const cellsOf = (value: unknown): unknown[] => childrenOf(blocksOf(value)[1], "cells")
+const typesOf = (value: unknown): string[] => blocksOf(value).map((b) => b.type)
 
 describe("select", () => {
   it.each([[np(1)], [np(1, 0)], [np(1, 1, 1)]])("selects the block at %j", (path: BlockPath) => {
@@ -42,11 +41,10 @@ describe("select", () => {
 describe("move, only within one parent list", () => {
   it("moves at depth 1, 2 and 3", () => {
     const top = changed(effectOf(blockMoveMessage("body", np(1), np(0)), ctx()))
-    expect((top.value as Array<{ type: string }>).map((b) => b.type)).toEqual(["columns", "hero"])
+    expect(typesOf(top.value)).toEqual(["columns", "hero"])
     expect(top.select).toEqual(np(0))
     const mid = changed(effectOf(blockMoveMessage("body", np(1, 1), np(1, 0)), ctx()))
-    const cells = ((mid.value as ReturnType<typeof nestedValue>)[1]!.data["cells"] as Array<{ type: string }>).map((c) => c.type)
-    expect(cells).toEqual(["tabs", "card"])
+    expect(typesOf(cellsOf(mid.value))).toEqual(["tabs", "card"])
     expect(mid.select).toEqual(np(1, 0))
     const low = changed(effectOf(blockMoveMessage("body", np(1, 1, 1), np(1, 1, 0)), ctx()))
     expect(texts(low.value)).toEqual(["two", "one"])
@@ -67,10 +65,10 @@ describe("move, only within one parent list", () => {
 describe("duplicate", () => {
   it("copies after the block at depth 1, 2 and 3 and selects the copy", () => {
     const top = changed(effectOf(blockDuplicateMessage("body", np(0)), ctx()))
-    expect((top.value as unknown[]).length).toBe(3)
+    expect(blocksOf(top.value).length).toBe(3)
     expect(top.select).toEqual(np(1))
     const mid = changed(effectOf(blockDuplicateMessage("body", np(1, 0)), ctx()))
-    expect(((mid.value as ReturnType<typeof nestedValue>)[1]!.data["cells"] as unknown[]).length).toBe(3)
+    expect(cellsOf(mid.value).length).toBe(3)
     expect(mid.select).toEqual(np(1, 1))
     const low = changed(effectOf(blockDuplicateMessage("body", np(1, 1, 0)), ctx()))
     expect(texts(low.value)).toEqual(["one", "one", "two"])
@@ -84,9 +82,9 @@ describe("duplicate", () => {
 
 describe("delete", () => {
   it("removes the block at depth 1, 2 and 3 and selects nothing", () => {
-    expect((changed(effectOf(blockDeleteMessage("body", np(0)), ctx())).value as unknown[]).length).toBe(1)
+    expect(blocksOf(changed(effectOf(blockDeleteMessage("body", np(0)), ctx())).value).length).toBe(1)
     const mid = changed(effectOf(blockDeleteMessage("body", np(1, 0)), ctx()))
-    expect(((mid.value as ReturnType<typeof nestedValue>)[1]!.data["cells"] as unknown[]).length).toBe(1)
+    expect(cellsOf(mid.value).length).toBe(1)
     const low = changed(effectOf(blockDeleteMessage("body", np(1, 1, 1)), ctx()))
     expect(texts(low.value)).toEqual(["one"])
     expect(low.select).toBeNull()
@@ -99,7 +97,7 @@ describe("delete", () => {
 
   it("leaves a sibling and the other levels untouched", () => {
     const low = changed(effectOf(blockDeleteMessage("body", np(1, 1, 0)), ctx()))
-    expect((low.value as ReturnType<typeof nestedValue>)[0]).toEqual(nestedValue()[0])
+    expect(blocksOf(low.value)[0]).toEqual(nestedValue()[0])
     expect(texts(low.value)).toEqual(["two"])
   })
 })

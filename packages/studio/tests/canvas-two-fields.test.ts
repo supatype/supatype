@@ -11,6 +11,7 @@ import {
 import { listBinding } from "../src/lib/block-tree.js"
 import { addableTypes, effectOf, insertEffect, type CanvasContext, type CanvasEffect } from "../src/lib/canvas-actions.js"
 import { testField } from "./support.js"
+import { blocksOf } from "./support-nested-blocks.js"
 
 // One block type, `columns`, holds two blocks fields. Each takes different block types, so a path
 // that lands in the wrong one is told apart by what it finds, not just by luck of the indexes.
@@ -44,8 +45,8 @@ const right = (index: number): BlockPath => blockPathOf("body", 0, { field: "rig
 
 function lists(effect: CanvasEffect | null): { left: unknown[]; right: unknown[]; select: BlockPath | null } {
   if (effect === null || effect.kind !== "change") throw new Error(`expected a change, got ${JSON.stringify(effect)}`)
-  const data = (effect.value as ReturnType<typeof value>)[0]!.data
-  return { left: data["left"] as unknown[], right: data["right"] as unknown[], select: effect.select }
+  const data = blocksOf(effect.value)[0]!.data
+  return { left: blocksOf(data["left"]), right: blocksOf(data["right"]), select: effect.select }
 }
 
 describe("two blocks fields on one block type", () => {
@@ -89,7 +90,7 @@ describe("two blocks fields on one block type", () => {
     expect(listBinding(BODY, value(), right(0), "en")?.config.name).toBe("right")
     expect(listBinding(BODY, value(), left(0), "en")?.config.name).toBe("left")
     const written = listBinding(BODY, value(), right(0), "en")?.set([q("only")])
-    const data = (written as ReturnType<typeof value>)[0]!.data
+    const data = blocksOf(written)[0]!.data
     expect(data["right"]).toEqual([q("only")])
     expect(data["left"]).toEqual([n("l0"), n("l1")])
   })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { diffBlocks, diffRichText, richTextView, summaryKind, blockLines } from "../src/lib/value-summary.js"
+import { blockEntriesOf } from "../src/lib/block-ops.js"
 import { testField } from "./support.js"
 
 const LOCALE = { current: "en", default: "en" }
@@ -54,7 +55,7 @@ describe("blockLines and summaryKind", () => {
 
 describe("diffBlocks", () => {
   const statuses = (before: unknown[], after: unknown[]): string[] =>
-    diffBlocks(before as never, after as never, TYPES, LOCALE).map((c) => c.status)
+    diffBlocks(blockEntriesOf(before), blockEntriesOf(after), TYPES, LOCALE).map((c) => c.status)
 
   it("marks an added block", () => {
     expect(statuses([hero("A")], [hero("A"), prose("x")])).toEqual(["same", "added"])

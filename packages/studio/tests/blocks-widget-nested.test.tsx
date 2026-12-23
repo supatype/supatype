@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { BlocksWidget } from "../src/widgets/BlocksWidget.js"
 import { act, button, isolateEachTest, mount, testClient, testField, typeIntoField } from "./support.js"
-import { NESTED_BODY, nestedValue } from "./support-nested-blocks.js"
+import { NESTED_BODY, blocksOf, nestedValue, paneTexts } from "./support-nested-blocks.js"
 
 /**
  * A block's own blocks field renders a nested blocks widget with its own block types, to the depth
@@ -67,10 +67,9 @@ describe("nested BlocksWidget", () => {
     const notes = toggles(container).filter((t) => t.textContent?.startsWith("Note"))
     await act(() => { notes[0]!.click() })
     await typeIntoField(container, "text", "changed")
-    const written = onChange.mock.calls.at(-1)?.[0] as ReturnType<typeof nestedValue>
-    const panes = ((written[1]!.data["cells"] as ReturnType<typeof nestedValue>)[1]!.data["panes"]) as Array<{ data: { text: string } }>
-    expect(panes.map((p) => p.data.text)).toEqual(["changed", "two"])
-    expect(written[0]).toEqual(nestedValue()[0])
+    const written: unknown = onChange.mock.calls.at(-1)?.[0]
+    expect(paneTexts(written)).toEqual(["changed", "two"])
+    expect(blocksOf(written)[0]).toEqual(nestedValue()[0])
   })
 
   it("offers every type in a depth 1 and depth 2 add menu", async () => {
@@ -88,10 +87,10 @@ describe("nested BlocksWidget", () => {
     await open(container, "Tabs")
     const adds = Array.from(container.querySelectorAll("button")).filter((b) => b.textContent?.includes("Add block"))
     await act(() => { adds[0]!.click() })
-    const dialog = document.querySelector('[data-ui="dialog"]')!
+    const dialog = document.querySelector<HTMLElement>('[data-ui="dialog"]')!
     const offered = Array.from(dialog.querySelectorAll("button")).map((b) => b.textContent).filter((t) => t !== "Cancel")
     expect(offered).toEqual(["Note", "Deep"])
-    await act(() => { button(dialog as HTMLElement, "Cancel").click() })
+    await act(() => { button(dialog, "Cancel").click() })
   })
 
   it("keeps a nested localised sub-field's fallback to the default language", async () => {
