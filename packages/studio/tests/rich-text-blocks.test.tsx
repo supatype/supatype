@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import React from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import type { BlockEntry, EditorBlockType, EditorParts, RenderBlockFields } from "@supatype/editor"
+import type { BlockEntry, EditorBlockType, EditorParts, OnSelectBlock, RenderBlock, RenderBlockFields } from "@supatype/editor"
+import { BlockInspectorProvider, useBlockInspector, type InspectedBlock } from "../src/components/block-inspector.js"
 import { RichTextWidget } from "../src/widgets/RichTextWidget.js"
 import { isRecord } from "@supatype/types/lexical"
 import { BlockDepthContext } from "../src/widgets/block-depth.js"
-import { isolateEachTest, mount, testField, typeIntoField } from "./support.js"
+import { act, isolateEachTest, mount, testField, typeIntoField } from "./support.js"
 
 /**
  * The editor draws the document; Studio supplies the block kinds and the form for a block's fields.
@@ -16,6 +17,8 @@ import { isolateEachTest, mount, testField, typeIntoField } from "./support.js"
 interface SeenProps {
   blockTypes?: readonly EditorBlockType[]
   renderBlockFields?: RenderBlockFields
+  renderBlock?: RenderBlock
+  onSelectBlock?: OnSelectBlock
   locale?: string
   defaultLocale?: string
   parts?: Partial<EditorParts>
@@ -180,5 +183,62 @@ describe("RichTextWidget blocks count as a level", () => {
     if (!React.isValidElement(fields)) throw new Error("renderBlockFields did not return an element")
     expect(fields.type).toBe(BlockDepthContext.Provider)
     expect(isRecord(fields.props) ? fields.props["value"] : undefined).toBe(2)
+  })
+})
+
+describe("RichTextWidget blocks in a record editor with a sidebar", () => {
+  const shown: { block: InspectedBlock | null } = { block: null }
+
+  /** Reads what the sidebar would show, as the record sidebar does. */
+  function SidebarProbe(): null {
+    shown.block = useBlockInspector().inspected
+    return null
+  }
+
+  async function mountWithSidebar(): Promise<void> {
+    const config = testField({ name: "body", widget: "richtext", options: { blockTypes: BLOCK_TYPES } })
+    await mount(
+      <BlockInspectorProvider>
+        <RichTextWidget config={config} value={null} onChange={() => {}} readOnly={false} currentLocale="en" defaultLocale="en" />
+        <SidebarProbe />
+      </BlockInspectorProvider>,
+    )
+  }
+
+  beforeEach(() => { shown.block = null })
+
+  it("gives the editor no body or selection handler outside a record editor, so blocks stay cards with a popover", async () => {
+    await mountField({ localized: false })
+    expect(seen.props?.renderBlock).toBeUndefined()
+    expect(seen.props?.onSelectBlock).toBeUndefined()
+    expect(seen.props?.renderBlockFields).toBeDefined()
+  })
+
+  it("draws a block's body as it reads, its title typed into in place", async () => {
+    await mountWithSidebar()
+    const render = seen.props?.renderBlock
+    if (render === undefined) throw new Error("the widget passed no renderBlock")
+    const written: BlockEntry[] = []
+    const view = await mount(<div>{render({ block: HERO, selected: false, editable: true, onChange: (next) => { written.push(next) } })}</div>)
+    const heading = view.container.querySelector<HTMLInputElement>("input[aria-label='Heading']")
+    if (heading === null) throw new Error("no title input")
+    expect(heading.value).toBe("Hi")
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+    await act(async () => {
+      setter?.call(heading, "Hello")
+      heading.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    expect(written.at(-1)?.data["heading"]).toEqual({ en: "Hello", de: "Hallo" })
+  })
+
+  it("shows the selected block in the sidebar, and clears it when the selection leaves", async () => {
+    await mountWithSidebar()
+    const select = seen.props?.onSelectBlock
+    if (select === undefined) throw new Error("the widget passed no onSelectBlock")
+    await act(async () => { select({ key: "7", block: HERO, onChange: () => {} }) })
+    expect(shown.block?.label).toBe("Hero")
+    expect(shown.block?.id).toBe("body:7")
+    await act(async () => { select(null) })
+    expect(shown.block).toBeNull()
   })
 })

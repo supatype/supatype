@@ -11,7 +11,6 @@ import {
   type EditorParts,
   type PopoverProps,
   type PopoverShellProps,
-  type RenderBlockFields,
   type EditorThemeClasses,
   type SerializedEditorState,
 } from "@supatype/editor"
@@ -20,12 +19,11 @@ import { AdminClientContext } from "../hooks/useAdminClient.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
 import { BucketPickerModal } from "./ImageWidget.js"
-import { BlockFieldList, blockWithField } from "./BlockFieldList.js"
 import { BlockDepthContext } from "./block-depth.js"
-import { blockTypeNamed } from "../lib/block-ops.js"
 import { blockTypesOf } from "./BlocksWidget.js"
 import { Icon, hasIcon } from "../components/icons.js"
-import type { BlockTypeConfig, FieldConfig } from "../config.js"
+import type { BlockTypeConfig } from "../config.js"
+import { useRichTextBlocks } from "./rich-text-blocks.js"
 import { uploadToBucket } from "./use-field-upload.js"
 import { Button, Card, IconButton, Input, ListButton, Modal, Popover } from "../components/ui.js"
 import { cn } from "../lib/utils.js"
@@ -90,7 +88,7 @@ const STUDIO_PARTS: Partial<EditorParts> = {
     <IconButton label={label} className="w-auto min-w-7 px-1.5 text-xs font-semibold text-foreground" {...props}>{children}</IconButton>
   ),
   Surface: ({ children }) => <div className="relative">{children}</div>,
-  Placeholder: ({ children }) => <div className="pointer-events-none absolute left-16 top-2.5 select-none text-[0.9rem] text-muted-foreground">{children}</div>,
+  Placeholder: ({ children }) => <div className="pointer-events-none absolute left-3 top-2.5 select-none text-[0.9rem] text-muted-foreground">{children}</div>,
   Notice: ({ children }) => <div role="status" className="border-b border-border bg-secondary px-3 py-2 text-xs text-muted-foreground">{children}</div>,
   ActionButton: ({ variant, children, ...props }) => <Button type="button" variant={variant} {...props}>{children}</Button>,
   TextInput: (props) => <Input type="text" {...props} />,
@@ -98,6 +96,15 @@ const STUDIO_PARTS: Partial<EditorParts> = {
     <Modal label={label} onClose={onClose}><div className="flex flex-col gap-3 overflow-y-auto p-5">{children}</div></Modal>
   ),
   Popover: BlockPopover,
+  // The grip keeps its grab cursor inline: a press must stay unprevented, or Chromium starts no drag.
+  DragHandle: ({ label, onDragStart, onDragEnd, children }) => (
+    <span role="button" tabIndex={0} draggable aria-label={label} title={label} onDragStart={onDragStart} onDragEnd={onDragEnd} style={{ cursor: "grab" }} className="inline-flex h-7 min-w-7 items-center justify-center rounded-md px-1.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground">
+      {children}
+    </span>
+  ),
+  FloatingToolbar: ({ children, ...props }) => (
+    <div role="toolbar" className="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-0.5 shadow-xl" {...props}>{children}</div>
+  ),
   BlockIcon: StudioBlockIcon,
   Menu: ({ children, ...props }) => <Popover className="static w-64 max-h-72 overflow-y-auto" {...props}>{children}</Popover>,
   MenuItem: ({ selected, children, ...props }) => (
@@ -140,34 +147,6 @@ function editorBlockTypes(blockTypes: readonly BlockTypeConfig[]): EditorBlockTy
   }))
 }
 
-/**
- * Draws a block's fields in the popover with the field list BlocksWidget uses. A localised field is
- * edited for the current locale. In a document that is itself one locale's, the engine marks the
- * block fields `localized: false`, so they are plain values (D4). The fields sit one level of
- * blocks below the editor, at `depth`.
- */
-function useBlockFieldsRenderer(
-  blockTypes: readonly BlockTypeConfig[],
-  field: { readOnly: boolean; currentLocale: string; defaultLocale: string; depth: number },
-): RenderBlockFields {
-  const { readOnly, currentLocale, defaultLocale, depth } = field
-  return useCallback((block, onChange) => {
-    const blockType = blockTypeNamed(blockTypes, block.type)
-    if (blockType === undefined) return null
-    const configOf = (name: string): FieldConfig | undefined => blockType.fields.find((f) => f.name === name)
-    return (
-      <BlockDepthContext.Provider value={depth}>
-        <BlockFieldList
-          block={block}
-          blockType={blockType}
-          field={{ readOnly, currentLocale, defaultLocale }}
-          onField={(name, value) => { onChange(blockWithField(block, { name, config: configOf(name), locale: currentLocale }, value)) }}
-        />
-      </BlockDepthContext.Provider>
-    )
-  }, [blockTypes, readOnly, currentLocale, defaultLocale, depth])
-}
-
 /** A `RichText` field: the shared editor, drawn with Studio's parts and type scale. */
 export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder, currentLocale = "en", defaultLocale = "en" }: WidgetProps): React.ReactElement {
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
@@ -178,7 +157,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
   const blockTypes = useMemo(() => blockTypesOf(config.options), [config.options])
   // A rich text field with blocks is one level of blocks, as a blocks field is (D5).
   const depth = useContext(BlockDepthContext) + 1
-  const renderBlockFields = useBlockFieldsRenderer(blockTypes, { readOnly, currentLocale, defaultLocale, depth })
+  const blockProps = useRichTextBlocks(config.name, blockTypes, { readOnly, currentLocale, defaultLocale, depth })
   const editorTypes = useMemo(() => editorBlockTypes(blockTypes), [blockTypes])
   return (
     <RichTextEditor
@@ -189,13 +168,13 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       contentEditableId={`field-${config.name}`}
       label={config.label}
       placeholder={localePlaceholder ?? "Write something…"}
-      contentClassName={cn("min-h-40 py-2.5 pr-3 text-[0.9rem] leading-relaxed text-foreground outline-none", readOnly ? "cursor-default bg-secondary pl-3" : "pl-16")}
+      contentClassName={cn("min-h-40 py-2.5 pr-3 text-[0.9rem] leading-relaxed text-foreground outline-none", "pl-3", readOnly && "cursor-default bg-secondary")}
       parts={STUDIO_PARTS}
       theme={EDITOR_THEME}
       {...(images !== undefined && { images })}
       {...(embedProviders !== undefined && { embedProviders })}
       {...(imageHosts !== undefined && { imageHosts })}
-      {...(blockTypes.length > 0 && { blockTypes: editorTypes, renderBlockFields, locale: currentLocale, defaultLocale })}
+      {...(blockTypes.length > 0 && { blockTypes: editorTypes, ...blockProps, locale: currentLocale, defaultLocale })}
     />
   )
 }
