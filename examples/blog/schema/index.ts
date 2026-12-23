@@ -151,7 +151,6 @@ export type Comment = Model<{
   authorProfile: RelatedTo<User>
   body: string
   post: RelatedTo<Post>
-  created_at: Timestamp
 }, {
   access: {
     read: Public
