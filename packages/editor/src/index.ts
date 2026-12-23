@@ -10,7 +10,7 @@ export { isSafeImageSrc, type EditorImageAsset, type EditorImages, type ImagePic
 export { $createImageNode, $isImageNode, ImageNode, type ImagePayload, type SerializedImageNode } from "./nodes/ImageNode.js"
 export { $createEmbedNode, $isEmbedNode, EmbedNode, type EmbedPayload } from "./nodes/EmbedNode.js"
 export { $createSupatypeBlockNode, $isSupatypeBlockNode, SupatypeBlockNode } from "./nodes/SupatypeBlockNode.js"
-export type { BlockEntry, EditorBlockPreview, EditorBlockType, RenderBlockFields } from "./block-types.js"
+export type { BlockEntry, EditorBlockPreview, EditorBlockType, OnSelectBlock, RenderBlock, RenderBlockArgs, RenderBlockFields, SelectedBlockNode } from "./block-types.js"
 export { OPEN_BLOCK_POPOVER_COMMAND, OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
 export { EMBED_PROVIDERS, type EmbedProvider, type SerializedEmbedNode } from "@supatype/types/lexical"
 export {

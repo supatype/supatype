@@ -28,3 +28,34 @@ export interface EditorBlockType {
  * the whole next entry. The editor never imports an admin: this is how a host supplies its fields.
  */
 export type RenderBlockFields = (block: BlockEntry, onChange: (next: BlockEntry) => void) => ReactNode
+
+/** What a host draws a block node's body from. */
+export interface RenderBlockArgs {
+  block: BlockEntry
+  /** True while the block is the selected node. */
+  selected: boolean
+  /** False in a read-only editor: the body shows its values and edits none. */
+  editable: boolean
+  /** Call with the whole next entry, as a field typed into the body changes it. */
+  onChange: (next: BlockEntry) => void
+}
+
+/**
+ * Draws a block node's body in the document, as it will read, in place of the summary card. The
+ * editor draws the block's toolbar and selection around it.
+ */
+export type RenderBlock = (args: RenderBlockArgs) => ReactNode
+
+/** The block node that has just become the selected node. */
+export interface SelectedBlockNode {
+  /** The node's key: stable while the node lives. */
+  key: string
+  block: BlockEntry
+  onChange: (next: BlockEntry) => void
+}
+
+/**
+ * Told when a block node becomes the selected node, and with null when none is. A host that passes
+ * it shows the block's fields itself, in a sidebar, and the fields popover never opens.
+ */
+export type OnSelectBlock = (selected: SelectedBlockNode | null) => void
