@@ -12,21 +12,22 @@ export function studioAdminRoles(cfg: SupatypeProjectConfig): string[] {
 }
 
 /**
- * Merge the project's own settings into engine admin-config JSON for Studio and supatype-server.
+ * The project's Studio settings, as the admin config carries them.
  *
  * The engine derives everything it can from the schema. These cannot be derived from it: which
  * JWT roles may open Studio, the project's name, where the project's front end renders each
- * model, and the bucket rich text images go in. All are facts about a deployment rather than about a shape, so they live in
- * `supatype.config.ts` and are folded in here, at the one place the file is written.
+ * model, how preview addresses write the language, the block patterns, and the bucket rich text
+ * images go in. All are facts about a deployment rather than about a shape, so they live in
+ * `supatype.config.ts`. They reach Studio two ways, and both read them from here: folded into the
+ * admin-config file the CLI writes, and sent beside the schema so a push stores them in the copy
+ * of the admin config the API server serves.
  */
-export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Record<string, unknown> {
-  const base = isJsonObject(admin) ? admin : {}
+export function studioSettings(cfg: SupatypeProjectConfig): Record<string, unknown> {
   const livePreview = cfg.admin?.livePreview
   const localePrefix = cfg.admin?.livePreviewLocalePrefix
   const patterns = cfg.admin?.patterns
   const richText = normalizeRichText(cfg.admin?.richText ?? {})
   return {
-    ...base,
     adminRoles: studioAdminRoles(cfg),
     // The project's own name, so Studio's General tab shows it rather than a branding label.
     projectName: cfg.project.name,
@@ -40,4 +41,10 @@ export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Reco
     ...(patterns !== undefined && patterns.length > 0 && { patterns }),
     ...(richText !== undefined && { richText }),
   }
+}
+
+/** Engine admin-config JSON with the project's Studio settings merged in, for the file the CLI writes. */
+export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Record<string, unknown> {
+  const base = isJsonObject(admin) ? admin : {}
+  return { ...base, ...studioSettings(cfg) }
 }
