@@ -226,7 +226,7 @@ const { error } = await client.topics.orderEvents.publish({
   -X ssl.ca.location=.supatype/kafka/ca.crt</pre></div>
     <p>A Kafka client can read and write. Over Kafka, Postgres permissions decide who may do what, not the topic's <code>publish</code> and <code>subscribe</code> rules, which apply to the API only. The role that owns the topic, the one <code>supatype push</code> runs as, can read and write. Another role needs a grant. The event shape check still applies, so an event that does not match is refused with an invalid record error. A topic Supatype manages cannot be deleted, given more partitions or reconfigured over Kafka. Change it in your schema and push.</p>
     <p>Native <code>supatype dev</code> has no Kafka port. It runs topics on Linux and macOS, so <code>client.topics</code> and SQL work, but pg_topics there does not listen for Kafka clients. Use Docker for a Kafka client. A project that uses an external database gets no Kafka port either.</p>
-    <p>On Supatype Cloud, Kafka clients are coming.</p>
+    <p>On Supatype Cloud, Pro and above have a Kafka port. Connect to <code>kafka.supatype.io:9092</code> over TLS with SASL <code>PLAIN</code>. The username and password are the ones a direct database connection through <code>db.supatype.io</code> uses. The certificate is a public one, so no CA file is needed. On Cloud Free, topics work through <code>client.topics</code> and SQL, with no Kafka port.</p>
 
     <h2 id="where">Where topics run</h2>
     <ul>
@@ -238,7 +238,7 @@ const { error } = await client.topics.orderEvents.publish({
     <h2 id="not-supported">What topics do not do</h2>
     <p>Read this before you choose a topic for a job.</p>
     <ul>
-      <li>No Kafka port on Supatype Cloud yet, and none in native <code>supatype dev</code>. Kafka clients on Cloud are coming. Use <code>client.topics</code> or SQL there.</li>
+      <li>No Kafka port on Cloud Free, and none in native <code>supatype dev</code>. Use <code>client.topics</code> or SQL there.</li>
       <li>No state tables. A typed table holding the latest event per key is not offered.</li>
       <li>No Kafka transactions and no exactly once. Delivery is at least once.</li>
       <li>No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.</li>

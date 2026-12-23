@@ -3,20 +3,23 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
-## 0.29.0 (2026-12-22)
+## 0.29.0 (2026-12-23)
 
-Ships with schema engine v0.17.0, server v2.28.0 and Postgres 18-20.5.0.
+Ships with schema engine v0.17.1, server v2.28.0 and Postgres 18-20.5.1.
 
 ### Features
 
-* **topics:** a schema that declares a topic opens a Kafka port in Docker `dev` and in `self-host up`. It is on 127.0.0.1 only, on 9092 unless `SUPATYPE_KAFKA_PORT` says otherwise, speaks TLS with SASL `PLAIN` (a Postgres role and its password), and needs `supatype/postgres` 20.5.0 or later. The CLI keeps a local CA in `.supatype/kafka/`, and a client trusts `ca.crt`. `dev` and `self-host up` print the bootstrap address, the CA path and the login hint. Nothing is opened for a schema with no topic or for an external database. Kafka clients on Supatype Cloud are coming.
-* **dev:** topics work in native `supatype dev` on Linux and macOS, with no Kafka port. On Windows, native dev refuses a schema with a topic before it pushes and points at Docker, because pg_topics cannot be built for Windows. The CLI pins Postgres 18-20.5.0, which bundles pg_topics 0.1.3 in the Linux and macOS archives.
+* **topics:** a schema that declares a topic opens a Kafka port in Docker `dev` and in `self-host up`. It is on 127.0.0.1 only, on 9092 unless `SUPATYPE_KAFKA_PORT` says otherwise, speaks TLS with SASL `PLAIN` (a Postgres role and its password), and needs `supatype/postgres` 20.5.0 or later. The CLI keeps a local CA in `.supatype/kafka/`, and a client trusts `ca.crt`. `dev` and `self-host up` print the bootstrap address, the CA path and the login hint. Nothing is opened for a schema with no topic or for an external database.
+* **topics:** on Supatype Cloud, Pro and above have a Kafka port at `kafka.supatype.io:9092`, with the same username and password as a direct database connection through `db.supatype.io`.
+* **dev:** topics work in native `supatype dev` on Linux and macOS, with no Kafka port. On Windows, native dev refuses a schema with a topic before it pushes and points at Docker, because pg_topics cannot be built for Windows. The CLI pins Postgres 18-20.5.1, which bundles pg_topics 0.1.4 in the Linux and macOS archives.
 * **init, examples, docs:** `supatype init` includes a commented-out `Topic<>` example, the kitchen-sink example publishes and consumes a topic, and the README, the schema and client docs pages and the agent skill cover topics.
 * **docs:** the Cloud MCP server is described, and the Claude Code plugin uses it.
 
 ### Bug Fixes
 
 * **generate:** `supatype generate` emits `SupatypeTopics`, so `client.topics.<name>` has typed events and accepts only declared consumer groups. Nothing is emitted when no topic is declared.
+* **client:** a topic consumer renews its lease with `topics.hold` instead of claiming the group again. A renewal used to issue a new lease id, so a read or commit sent with the old one failed with "the lease ... is not held", most often on an idle consumer. Needs schema engine v0.17.1.
+* **topics:** Kafka clients built on librdkafka older than 2.11.1, such as most `kcat` builds, can log in (Postgres 20.5.1). A Kafka client can no longer delete, add partitions to or reconfigure a topic Supatype manages.
 
 ## 0.28.0 (2026-12-22)
 

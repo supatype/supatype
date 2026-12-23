@@ -124,11 +124,13 @@
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
     <h2 id="v0-29-0">0.29.0</h2>
-    <p class="pre-release">22 December 2026</p>
+    <p class="pre-release">23 December 2026</p>
     <ul>
-      <li><strong>A Kafka port for topics.</strong> In Docker <code>dev</code> and self-hosting, a schema with a topic opens a Kafka port on 127.0.0.1 (9092, or <code>SUPATYPE_KAFKA_PORT</code>), over TLS with SASL PLAIN, using a CA in <code>.supatype/kafka/</code>. It needs <code>supatype/postgres</code> 20.5.0 or later. Kafka clients on Cloud are coming.</li>
+      <li><strong>A Kafka port for topics.</strong> In Docker <code>dev</code> and self-hosting, a schema with a topic opens a Kafka port on 127.0.0.1 (9092, or <code>SUPATYPE_KAFKA_PORT</code>), over TLS with SASL PLAIN, using a CA in <code>.supatype/kafka/</code>. It needs <code>supatype/postgres</code> 20.5.0 or later.</li>
+      <li><strong>Kafka on Cloud.</strong> Pro and above connect at <code>kafka.supatype.io:9092</code>, with the same login as a direct database connection.</li>
       <li><strong>Topics in native dev</strong> on Linux and macOS, with no Kafka port. On Windows, native dev refuses a schema with a topic and points at Docker.</li>
       <li><strong>Typed topic events.</strong> <code>supatype generate</code> emits <code>SupatypeTopics</code>, so <code>client.topics</code> knows each topic's events and groups.</li>
+      <li>A topic consumer keeps its lease when it renews, so an idle consumer no longer stops with "the lease is not held". Older Kafka clients such as most <code>kcat</code> builds can log in, and a Kafka client can no longer change a topic Supatype manages.</li>
       <li><code>supatype init</code>, the kitchen-sink example, the README and the agent skill cover topics, and the Cloud MCP server is documented.</li>
     </ul>
 

@@ -5,14 +5,14 @@
   <link href="https://www.supatype.com/changelog.xml" rel="self" />
   <link href="https://www.supatype.com/changelog.html" />
   <id>https://www.supatype.com/changelog.html</id>
-  <updated>2026-12-22T23:00:00Z</updated>
+  <updated>2026-12-23T22:00:00Z</updated>
   <author><name>Supatype Ltd</name></author>
   <entry>
     <title>Supatype 0.29.0</title>
     <link href="https://www.supatype.com/changelog.html#v0-29-0" />
     <id>https://www.supatype.com/changelog.html#v0-29-0</id>
-    <updated>2026-12-22T23:00:00Z</updated>
-    <summary>A Kafka port for topics in Docker dev and self-hosting, topics in native dev on Linux and macOS, and typed topic events from supatype generate.</summary>
+    <updated>2026-12-23T22:00:00Z</updated>
+    <summary>A Kafka port for topics in Docker dev, self-hosting and Cloud Pro, topics in native dev on Linux and macOS, typed topic events, and a consumer that keeps its lease.</summary>
   </entry>
   <entry>
     <title>Supatype 0.28.0</title>
