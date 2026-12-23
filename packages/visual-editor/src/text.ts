@@ -58,6 +58,13 @@ function placeCaret(element: Element, offset: number): void {
   selection?.addRange(range)
 }
 
+/** Set `element`'s text in place. A site that rendered it holds its text node, so the node is kept and only its data changes. */
+function writeText(element: Element, text: string): void {
+  const only = element.childNodes.length === 1 ? element.firstChild : null
+  if (only instanceof Text) only.data = text
+  else element.textContent = text
+}
+
 /**
  * Turns the page's plain text fields into places to type, while editing is on, and tells `input`
  * what was typed: at most once per animation frame, plus once when the field loses focus.
@@ -67,6 +74,8 @@ export class TextEditing {
   private readonly original = new Map<Element, string | null>()
   private readonly pending = new Set<Element>()
   private readonly carets = new WeakMap<Element, number>()
+  /** Per field: the text the person last typed, and the texts sent that Studio has not echoed back yet. */
+  private readonly echoes = new WeakMap<Element, { typed: string; sent: string[] }>()
   private readonly watcher = new MutationObserver((records) => this.onChanged(records))
   private frame = 0
 
@@ -144,6 +153,7 @@ export class TextEditing {
     const field = this.fieldAt(event.target)
     if (field === null) return
     this.remember(field)
+    this.echoesOf(field).typed = field.textContent ?? ""
     this.pending.add(field)
     if (this.frame === 0) this.frame = requestAnimationFrame(() => this.flush())
   }
@@ -170,8 +180,37 @@ export class TextEditing {
   private onChanged(records: MutationRecord[]): void {
     const field = this.fieldAt(document.activeElement)
     if (field === null || !records.some((record) => field.contains(record.target))) return
+    this.filterEcho(field)
     const wanted = this.carets.get(field)
     if (wanted !== undefined && caretOffset(field) !== wanted) placeCaret(field, wanted)
+  }
+
+  private echoesOf(field: Element): { typed: string; sent: string[] } {
+    const known = this.echoes.get(field)
+    if (known !== undefined) return known
+    const fresh = { typed: field.textContent ?? "", sent: [] }
+    this.echoes.set(field, fresh)
+    return fresh
+  }
+
+  /**
+   * An echo equal to what is typed, or to a text this page sent, is Studio catching up: it is not a
+   * change. A stale one (an older send arriving after newer typing) would erase characters, so the
+   * typed text goes back. Anything else is a change from outside, and becomes the typed text.
+   */
+  private filterEcho(field: Element): void {
+    const state = this.echoesOf(field)
+    const now = field.textContent ?? ""
+    const at = state.sent.lastIndexOf(now)
+    if (at >= 0) state.sent.splice(0, at + 1)
+    if (now === state.typed) return
+    if (at >= 0) {
+      writeText(field, state.typed)
+      this.watcher.takeRecords()
+    } else {
+      state.sent = []
+      state.typed = now
+    }
   }
 
   private flush(): void {
@@ -185,6 +224,7 @@ export class TextEditing {
   private post(field: Element): void {
     const where = fieldLocation(field)
     if (where === null) return
+    this.echoesOf(field).sent.push(field.textContent ?? "")
     this.input(where.field, field.textContent ?? "", {
       ...(where.path !== undefined && { path: where.path }),
       ...(where.sub !== undefined && { sub: where.sub }),

@@ -86,3 +86,12 @@ test("the caret stays mid-text when typing in the middle with echoes arriving", 
   await expect(page.locator("#title")).toHaveText("H1234567890ello")
   expect((await caret(page)).offset).toBe(11)
 })
+
+test("echoes that arrive long after newer typing do not erase characters", async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => { window.stub.echoDelay = 250 })
+  await typeIntoEnd(page, "abcdefghijklmno", 40)
+  await page.waitForTimeout(500)
+  await expect(page.locator("#title")).toHaveText("Helloabcdefghijklmno")
+  expect(await caret(page)).toEqual({ offset: 20, length: 20, focused: true })
+})

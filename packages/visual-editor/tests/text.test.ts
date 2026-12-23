@@ -144,3 +144,47 @@ describe("without plaintext-only", () => {
     Reflect.deleteProperty(document, "execCommand")
   })
 })
+
+describe("an echo arriving while the person types", () => {
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
+  /** Type "A", "AB", "ABC" with a frame between, so "A" and "AB" are sent and "ABC" is still being typed. */
+  async function typeThreeLetters(): Promise<void> {
+    start()
+    const heading = el("h1")
+    heading.setAttribute("tabindex", "0")
+    heading.focus()
+    for (const typed of ["A", "AB", "ABC"]) {
+      type(heading, typed)
+      if (typed !== "ABC") await frame()
+    }
+    await settle()
+  }
+
+  it("puts back the typed text when an older send is echoed after newer typing", async () => {
+    await typeThreeLetters()
+    el("h1").textContent = "A"
+    await settle()
+    expect(el("h1").textContent).toBe("ABC")
+  })
+
+  it("accepts the echo of the text just sent, and forgets the older sends", async () => {
+    await typeThreeLetters()
+    await frame()
+    el("h1").textContent = "ABC"
+    await settle()
+    el("h1").textContent = "A"
+    await settle()
+    expect(el("h1").textContent).toBe("A")
+  })
+
+  it("takes a text that matches nothing sent as a change from outside", async () => {
+    await typeThreeLetters()
+    el("h1").textContent = "Somebody else"
+    await settle()
+    expect(el("h1").textContent).toBe("Somebody else")
+    el("h1").textContent = "A"
+    await settle()
+    expect(el("h1").textContent).toBe("A")
+  })
+})
