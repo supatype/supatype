@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import {
   $applyNodeReplacement,
   $getNodeByKey,
@@ -7,6 +7,7 @@ import {
   KEY_ENTER_COMMAND,
   SKIP_DOM_SELECTION_TAG,
   type EditorConfig,
+  type LexicalEditor,
   type LexicalNode,
   type NodeKey,
 } from "lexical"
@@ -14,9 +15,10 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable"
 import { isSupatypeBlockNode, SUPATYPE_BLOCK_NODE_TYPE, toBlockEntry, type BlockEntry, type SerializedSupatypeBlockNode } from "@supatype/types/lexical"
 import { blockCardText, type BlockCardText } from "../block-preview.js"
-import { useBlockConfig } from "../block-config.js"
+import { useBlockConfig, usesPopover } from "../block-config.js"
+import type { RenderBlock } from "../block-types.js"
 import { useEditorParts } from "../parts.js"
-import { joinClasses, themeClass, useClickToSelect } from "./block-view.js"
+import { joinClasses, themeClass, useClickToSelect, useShieldFromEditor } from "./block-view.js"
 
 /** What a card says for a node that is not a readable block. */
 const UNREADABLE_CARD: BlockCardText = {
@@ -44,6 +46,20 @@ interface BlockCardClasses {
 }
 
 /**
+ * Writes a block's next entry into its node. The edit leaves the page's selection alone: a form
+ * outside the document would otherwise lose its focus to the remembered caret (see {@link BlockFieldsPopover}).
+ */
+export function writeBlock(editor: LexicalEditor, nodeKey: NodeKey, next: BlockEntry): void {
+  editor.update(() => { $blockNodeByKey(nodeKey)?.setBlock(next) }, { tag: SKIP_DOM_SELECTION_TAG })
+}
+
+/** {@link writeBlock} for one node, as the `onChange` a form or a body is given. */
+function useBlockWriter(nodeKey: NodeKey): (next: BlockEntry) => void {
+  const [editor] = useLexicalComposerContext()
+  return useCallback((next: BlockEntry) => { writeBlock(editor, nodeKey, next) }, [editor, nodeKey])
+}
+
+/**
  * The popover with the host's fields form for the block, writing each change back to the node.
  *
  * The form sits outside the document. After each change Lexical would put its remembered caret
@@ -53,33 +69,31 @@ function BlockFieldsPopover({ nodeKey, block, anchor }: { nodeKey: NodeKey; bloc
   const [editor] = useLexicalComposerContext()
   const { Popover } = useEditorParts()
   const { renderBlockFields, blockTypes, locale, setOpenKey } = useBlockConfig()
-  const onChange = useCallback((next: BlockEntry) => {
-    editor.update(() => { $blockNodeByKey(nodeKey)?.setBlock(next) }, { tag: SKIP_DOM_SELECTION_TAG })
-  }, [editor, nodeKey])
+  const onChange = useBlockWriter(nodeKey)
   const onClose = useCallback(() => { setOpenKey(null); editor.focus() }, [editor, setOpenKey])
   if (renderBlockFields === undefined) return null
   const label = `${blockCardText(block, blockTypes, locale).label} fields`
   return <Popover label={label} anchor={anchor} onClose={onClose}>{renderBlockFields(block, onChange)}</Popover>
 }
 
-/** Opens the popover when Enter is pressed while the card is the selected node. */
-function useOpenOnEnter(nodeKey: NodeKey, selected: boolean, canOpen: boolean): void {
+/** Runs `onEnter` when Enter is pressed while the block node is the selected node. */
+function useOnEnter(nodeKey: NodeKey, selected: boolean, onEnter: (() => void) | undefined): void {
   const [editor] = useLexicalComposerContext()
-  const { setOpenKey } = useBlockConfig()
   useEffect(() => {
-    if (!selected || !canOpen) return undefined
+    if (!selected || onEnter === undefined) return undefined
     return editor.registerCommand(KEY_ENTER_COMMAND, (event) => {
       event?.preventDefault()
-      setOpenKey(nodeKey)
+      onEnter()
       return true
     }, COMMAND_PRIORITY_LOW)
-  }, [canOpen, editor, nodeKey, selected, setOpenKey])
+  }, [editor, nodeKey, onEnter, selected])
 }
 
 /**
  * The block as the editor shows it: a card with its kind's label and icon and the title and subtitle
  * its preview names. With a fields form and while editing, pressing it (or Enter on it) opens the
  * form in a popover anchored to the card. A kind the editor was not told about is still a labelled card.
+ * When the host takes selection (`onSelectBlock`), Enter tells it again instead of opening the popover.
  */
 function BlockCard({ nodeKey, block, unreadable, classes: { className, selectedClassName, titleClassName } }: {
   nodeKey: NodeKey
@@ -90,27 +104,68 @@ function BlockCard({ nodeKey, block, unreadable, classes: { className, selectedC
 }): React.ReactElement {
   const selected = useClickToSelect(nodeKey)
   const editable = useLexicalEditable()
-  const { blockTypes, renderBlockFields, locale, openKey, setOpenKey } = useBlockConfig()
+  const config = useBlockConfig()
   const { BlockIcon } = useEditorParts()
   const [card, setCard] = useState<HTMLDivElement | null>(null)
-  const text = unreadable ? UNREADABLE_CARD : blockCardText(block, blockTypes, locale)
-  const canOpen = editable && renderBlockFields !== undefined && !unreadable
-  useOpenOnEnter(nodeKey, selected, canOpen)
+  const onChange = useBlockWriter(nodeKey)
+  const text = unreadable ? UNREADABLE_CARD : blockCardText(block, config.blockTypes, config.locale)
+  const canOpen = editable && usesPopover(config) && !unreadable
+  const { onSelectBlock } = config
+  const tellHost = useMemo(() => (onSelectBlock === undefined || unreadable ? undefined : () => { onSelectBlock({ key: nodeKey, block, onChange }) }), [onSelectBlock, unreadable, nodeKey, block, onChange])
+  useOnEnter(nodeKey, selected, canOpen ? () => { config.setOpenKey(nodeKey) } : tellHost)
   const classes = joinClasses(className, selected ? selectedClassName : undefined)
   return (
     <div
       ref={setCard}
       role={canOpen ? "button" : "group"}
       aria-label={`${text.label} block`}
-      {...(canOpen && { tabIndex: 0, onClick: () => { setOpenKey(nodeKey) } })}
+      {...(canOpen && { tabIndex: 0, onClick: () => { config.setOpenKey(nodeKey) } })}
       {...(classes !== "" && { className: classes })}
     >
       <span aria-hidden="true">{text.icon === undefined ? text.glyph : <BlockIcon name={text.icon} />}</span> <strong>{text.label}</strong>
       {text.title !== "" && <div {...(titleClassName !== undefined && { className: titleClassName })}>{text.title}</div>}
       {text.subtitle !== "" && <div>{text.subtitle}</div>}
-      {canOpen && openKey === nodeKey && card !== null && <BlockFieldsPopover nodeKey={nodeKey} block={block} anchor={card} />}
+      {canOpen && config.openKey === nodeKey && card !== null && <BlockFieldsPopover nodeKey={nodeKey} block={block} anchor={card} />}
     </div>
   )
+}
+
+/**
+ * A block drawn by the host's own body: the frame carries the theme's block classes and is selected
+ * by a press that is not on a field. Keys and text typed into the body's fields stay with them.
+ */
+function BlockFrame({ nodeKey, block, render, classes: { className, selectedClassName } }: {
+  nodeKey: NodeKey
+  block: BlockEntry
+  render: RenderBlock
+  classes: BlockCardClasses
+}): React.ReactElement {
+  const selected = useClickToSelect(nodeKey)
+  const editable = useLexicalEditable()
+  const { blockTypes, locale, onSelectBlock } = useBlockConfig()
+  const [body, setBody] = useState<HTMLDivElement | null>(null)
+  const onChange = useBlockWriter(nodeKey)
+  useShieldFromEditor(body)
+  const tellHost = useMemo(() => (onSelectBlock === undefined ? undefined : () => { onSelectBlock({ key: nodeKey, block, onChange }) }), [onSelectBlock, nodeKey, block, onChange])
+  useOnEnter(nodeKey, selected, tellHost)
+  const classes = joinClasses(className, selected ? selectedClassName : undefined)
+  return (
+    <div role="group" aria-label={`${blockCardText(block, blockTypes, locale).label} block`} {...(classes !== "" && { className: classes })}>
+      <div ref={setBody}>{render({ block, selected, editable, onChange })}</div>
+    </div>
+  )
+}
+
+/** What a node draws: the host's body when it gave one and the node is a readable block, else the summary card. */
+function BlockView({ nodeKey, block, unreadable, classes }: {
+  nodeKey: NodeKey
+  block: BlockEntry
+  unreadable: boolean
+  classes: BlockCardClasses
+}): React.ReactElement {
+  const { renderBlock } = useBlockConfig()
+  if (renderBlock !== undefined && !unreadable) return <BlockFrame nodeKey={nodeKey} block={block} render={renderBlock} classes={classes} />
+  return <BlockCard nodeKey={nodeKey} block={block} unreadable={unreadable} classes={classes} />
 }
 
 /**
@@ -146,6 +201,11 @@ export class SupatypeBlockNode extends DecoratorNode<React.ReactElement> {
     return this.getLatest().__block
   }
 
+  /** True when the node saved something that is not a readable block: it is kept as it was and never rewritten. */
+  isUnreadable(): boolean {
+    return this.getLatest().__unreadable !== null
+  }
+
   /** Replaces the whole entry. The entry given is kept as it is, so keys the editor does not know survive. */
   setBlock(block: BlockEntry): void {
     const writable = this.getWritable()
@@ -171,7 +231,7 @@ export class SupatypeBlockNode extends DecoratorNode<React.ReactElement> {
 
   decorate(_editor: unknown, config: EditorConfig): React.ReactElement {
     return (
-      <BlockCard
+      <BlockView
         nodeKey={this.getKey()}
         block={this.getBlock()}
         unreadable={this.getLatest().__unreadable !== null}

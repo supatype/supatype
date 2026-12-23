@@ -28,10 +28,11 @@ import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
 import { EmbedPlugin, EmbedTools } from "./plugins/EmbedPlugin.js"
 import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
 import { BlockHandlePlugin } from "./plugins/BlockHandlePlugin.js"
+import { BlockSelectionPlugin } from "./plugins/BlockSelectionPlugin.js"
 import { InsertBlockTool, InsertMenuPlugin } from "./plugins/InsertMenuPlugin.js"
 import type { EditorImages } from "./images.js"
 import { BlockConfigProvider } from "./block-config.js"
-import type { EditorBlockType, RenderBlockFields } from "./block-types.js"
+import type { EditorBlockType, OnSelectBlock, RenderBlock, RenderBlockFields } from "./block-types.js"
 import { MARKDOWN_SHORTCUTS } from "./markdown.js"
 
 export interface RichTextEditorProps {
@@ -85,6 +86,21 @@ export interface RichTextEditorProps {
    * card opens nothing. The editor imports no admin: the host supplies the fields.
    */
   renderBlockFields?: RenderBlockFields | undefined
+  /**
+   * Draws a block node's body in the document, as it will read, in place of the summary card. The
+   * editor draws the block's toolbar and selection round it; `onChange` writes the whole next entry.
+   * Pressing the frame selects the node, unless the press is on a field inside the body, and keys
+   * typed in the body's fields never reach the editor. Without it, and without `onSelectBlock`, a
+   * block is a card that opens `renderBlockFields`.
+   */
+  renderBlock?: RenderBlock | undefined
+  /**
+   * Told when a block node becomes the selected node, again when its entry changes, and with null
+   * when none is selected any more. A host that passes it shows the block's fields itself, in a
+   * sidebar, and the fields popover never opens: Enter on the node and inserting a block from the
+   * slash menu tell the host instead.
+   */
+  onSelectBlock?: OnSelectBlock | undefined
   /** The language a block card shows a localised preview value in. */
   locale?: string | undefined
   /** The project's default language: a card falls back to it when its value has no text in `locale`. */
@@ -109,12 +125,13 @@ interface EditableTextProps {
 }
 
 /**
- * The editable text and its placeholder, in the surface part, inside the box the block handle and
- * a block's menu are placed in.
+ * The editable text and its placeholder, in the surface part, inside the box the block toolbar and
+ * a block's menu are placed in, with the appender (when editing) below the last block.
  */
-function EditableText({ text: { id, label, className, placeholder }, anchorRef }: {
+function EditableText({ text: { id, label, className, placeholder }, anchorRef, appender }: {
   text: EditableTextProps
   anchorRef: (element: HTMLDivElement | null) => void
+  appender: boolean
 }): React.ReactElement {
   const { Surface, Placeholder } = useEditorParts()
   return (
@@ -183,8 +200,8 @@ function EditorToolbar({ inserts, hasBlocks }: { inserts: readonly EditorCommand
 }
 
 /**
- * Every plugin behind the editing area. The slash menu, shortcuts, insert dialogs, block handle and
- * block menu only while editing; the handle and menu once the box they sit in is mounted.
+ * Every plugin behind the editing area. The slash menu, shortcuts, insert dialogs, block toolbar,
+ * inserters and block menu only while editing; those that sit in the box round the text once it is mounted.
  */
 function EditorPlugins({ canEdit, slash, media: { images, imageHosts, embedProviders }, anchor }: {
   canEdit: boolean
@@ -203,6 +220,7 @@ function EditorPlugins({ canEdit, slash, media: { images, imageHosts, embedProvi
       {canEdit && <MarkdownShortcutPlugin transformers={SHORTCUT_TRANSFORMERS} />}
       {canEdit && (images !== undefined || imageHosts.length > 0) && <ImagePlugin images={images} hosts={imageHosts} />}
       {canEdit && embedProviders.length > 0 && <EmbedPlugin providers={embedProviders} />}
+      <BlockSelectionPlugin />
       {canEdit && anchor !== null && <BlockHandlePlugin anchor={anchor} />}
       {canEdit && anchor !== null && <BlockMenuPlugin anchor={anchor} />}
       {canEdit && anchor !== null && <InsertMenuPlugin anchor={anchor} commands={slash} />}
@@ -235,6 +253,8 @@ export function RichTextEditor({
   imageHosts = NO_IMAGE_HOSTS,
   blockTypes,
   renderBlockFields,
+  renderBlock,
+  onSelectBlock,
   locale,
   defaultLocale,
 }: RichTextEditorProps): React.ReactElement {
@@ -249,7 +269,10 @@ export function RichTextEditor({
     embeds: embedProviders.length > 0,
     ...(blockTypes !== undefined && { blockTypes }),
   })
-  const blockSettings = useMemo(() => ({ blockTypes, renderBlockFields, locale, defaultLocale }), [blockTypes, renderBlockFields, locale, defaultLocale])
+  const blockSettings = useMemo(
+    () => ({ blockTypes, renderBlockFields, renderBlock, onSelectBlock, locale, defaultLocale }),
+    [blockTypes, renderBlockFields, renderBlock, onSelectBlock, locale, defaultLocale],
+  )
   const canEdit = editable && !unreadable
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const { Frame, Notice } = merged
@@ -263,7 +286,7 @@ export function RichTextEditor({
             {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
             <EditablePlugin editable={canEdit} />
             <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
-            <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} />
+            <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} appender={false} />
             <EditorPlugins canEdit={canEdit} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
             <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
           </BlockConfigProvider>
