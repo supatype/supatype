@@ -29,12 +29,18 @@ type Page = TableRow<"page">
  * `<StudioBridge>` is what makes this the canvas's page too: it answers Studio and draws the block
  * handles when Studio turns editing on. `useLivePreview` receives the values; the bridge sends the
  * editor's actions back.
+ *
+ * Studio runs on the project's own address locally, so that is the origin both trust by default. On
+ * Supatype Cloud, Studio has an address of its own: set `NEXT_PUBLIC_SUPATYPE_STUDIO_ORIGIN` to it.
  */
+const STUDIO_ORIGIN = process.env["NEXT_PUBLIC_SUPATYPE_STUDIO_ORIGIN"]
+
 export function LivePage({ initial, apiUrl, locale }: { initial: Page | null; apiUrl: string; locale: string }): React.ReactElement {
-  const live = useLivePreview<Page | null>({ initialData: initial, model: "Page", studioOrigin: apiUrl })
+  const studioOrigin = STUDIO_ORIGIN ?? apiUrl
+  const live = useLivePreview<Page | null>({ initialData: initial, model: "Page", studioOrigin })
   return (
     <>
-      <StudioBridge studioOrigin={apiUrl} />
+      <StudioBridge studioOrigin={studioOrigin} />
       {live.data === null ? <WaitingForRecord /> : <PageView page={live.data} isPreview={live.isPreview} locale={live.locale ?? locale} />}
     </>
   )
