@@ -11,7 +11,12 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./bridge.js": "./dist/bridge.js"
+    "./bridge.js": "./dist/bridge.js",
+    "./rich-text": {
+      "types": "./dist/rich-text/index.d.ts",
+      "import": "./dist/rich-text.js"
+    },
+    "./rich-text.js": "./dist/rich-text.js"
   },
   "files": [
     "dist",
@@ -24,10 +29,28 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "devDependencies": {
+    "@lexical/code-core": "^0.43.0",
+    "@lexical/html": "^0.43.0",
+    "@lexical/link": "^0.43.0",
+    "@lexical/list": "^0.43.0",
+    "@lexical/markdown": "^0.43.0",
+    "@lexical/react": "^0.43.0",
+    "@lexical/rich-text": "^0.43.0",
+    "@lexical/selection": "^0.43.0",
+    "@lexical/table": "^0.43.0",
+    "@lexical/utils": "^0.43.0",
     "@supatype/client": "workspace:*",
+    "@supatype/common": "workspace:*",
+    "@supatype/editor": "workspace:*",
+    "@supatype/types": "workspace:*",
     "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
     "esbuild": "^0.25.12",
     "jsdom": "^30.1.1",
+    "lexical": "^0.43.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "typescript": "^5",
     "vitest": "^4.0.18"
   }

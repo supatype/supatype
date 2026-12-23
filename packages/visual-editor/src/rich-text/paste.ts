@@ -1,0 +1,74 @@
+import { $generateNodesFromDOM } from "@lexical/html"
+import {
+  $getSelection,
+  $insertNodes,
+  COMMAND_PRIORITY_HIGH,
+  PASTE_COMMAND,
+  type LexicalEditor,
+} from "lexical"
+import { safeHref } from "@supatype/common/richtext"
+
+const ALLOWED: ReadonlySet<string> = new Set(["P", "H1", "H2", "H3", "UL", "OL", "LI", "BLOCKQUOTE", "STRONG", "B", "EM", "I", "U", "S", "CODE", "BR", "A"])
+
+/** Elements dropped with everything inside them, since their content is not text a person pasted. */
+const DROPPED: ReadonlySet<string> = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "TEMPLATE", "NOSCRIPT", "SVG", "MATH", "META", "LINK", "TITLE", "HEAD", "TEXTAREA", "SELECT", "FRAME", "FRAMESET", "NOFRAMES"])
+
+/** Elements that become a paragraph, so pasted text keeps its breaks. */
+const PARAGRAPHS: ReadonlySet<string> = new Set(["DIV", "SECTION", "ARTICLE", "H4", "H5", "H6", "PRE", "TR"])
+
+function cleanElement(source: Element, out: Document): Node {
+  const tag = PARAGRAPHS.has(source.tagName) ? "P" : source.tagName
+  const copy = out.createElement(tag)
+  if (tag === "A") {
+    const href = safeHref(source.getAttribute("href") ?? undefined)
+    if (href === undefined) return out.createDocumentFragment()
+    copy.setAttribute("href", href)
+  }
+  for (const child of source.childNodes) copy.append(cleanNode(child, out))
+  return copy
+}
+
+function cleanNode(node: Node, out: Document): Node {
+  if (node.nodeType === Node.TEXT_NODE) return out.createTextNode(node.textContent ?? "")
+  if (!(node instanceof Element) || DROPPED.has(node.tagName.toUpperCase())) return out.createDocumentFragment()
+  const keep = ALLOWED.has(node.tagName) || PARAGRAPHS.has(node.tagName)
+  if (keep) return cleanElement(node, out)
+  const fragment = out.createDocumentFragment()
+  for (const child of node.childNodes) fragment.append(cleanNode(child, out))
+  return fragment
+}
+
+/**
+ * The pasted HTML reduced to the allowlist, in a document that never runs scripts or loads anything.
+ * Anything else is unwrapped to its text; a link keeps only an `href` that is safe.
+ */
+export function sanitizePastedHtml(html: string): Document {
+  const source = new DOMParser().parseFromString(html, "text/html")
+  const clean = new DOMParser().parseFromString("<!doctype html><body></body>", "text/html")
+  for (const child of source.body.childNodes) clean.body.append(cleanNode(child, clean))
+  return clean
+}
+
+/** The HTML on the clipboard of a paste event, or "" when there is none. */
+function clipboardHtml(event: Event): string {
+  const data = "clipboardData" in event ? event.clipboardData : null
+  if (typeof data !== "object" || data === null || !("getData" in data) || typeof data.getData !== "function") return ""
+  const html: unknown = data.getData("text/html")
+  return typeof html === "string" ? html : ""
+}
+
+function handlePaste(editor: LexicalEditor, event: Event): boolean {
+  const html = clipboardHtml(event)
+  if (html === "") return false
+  event.preventDefault()
+  editor.update(() => {
+    if ($getSelection() === null) return
+    $insertNodes($generateNodesFromDOM(editor, sanitizePastedHtml(html)))
+  })
+  return true
+}
+
+/** Make pasted HTML go through the allowlist before the editor reads it. Plain text keeps the editor's own paste. */
+export function registerSafePaste(editor: LexicalEditor): () => void {
+  return editor.registerCommand(PASTE_COMMAND, (event) => handlePaste(editor, event), COMMAND_PRIORITY_HIGH)
+}

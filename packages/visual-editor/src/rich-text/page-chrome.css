@@ -1,0 +1,17 @@
+/* The editor's chrome as it sits on a customer's page. It lives in a shadow root, so the page's own
+   styles cannot reach it and these rules cannot reach the page. */
+:host {
+  all: initial;
+}
+
+.su-chrome-root {
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+}
+
+.su-chrome-root *,
+.su-chrome-root *::before,
+.su-chrome-root *::after {
+  box-sizing: border-box;
+}
