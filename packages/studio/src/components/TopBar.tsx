@@ -130,16 +130,22 @@ function HeaderContext({ leftItems }: { leftItems: React.ComponentType[] | undef
 /**
  * The current page, after the host's own segments (Studio / Main here, org / project / environment
  * on Cloud). It reads the same breadcrumb the tab title does, so a host adds nothing to get it.
- * Below `sm` it is dropped with Studio's own label: the side panel heading names the page there.
+ * It is dropped on narrower windows, where the side panel heading names the page; a host with its
+ * own header items needs more room, so its breadcrumb waits until xl.
  */
 function PageCrumbs(
-  { config, path, hostSections }: { config: AdminConfig | null; path: string; hostSections: readonly SidebarSection[] | undefined },
+  { config, path, hostSections, hasHostItems }: {
+    config: AdminConfig | null
+    path: string
+    hostSections: readonly SidebarSection[] | undefined
+    hasHostItems: boolean
+  },
 ): React.ReactElement | null {
   if (config === null) return null
   const crumbs = getPageBreadcrumbs(path, config, hostSections)
   if (crumbs.length === 1 && crumbs[0] === "Studio") return null
   return (
-    <nav aria-label="Current page" className="hidden sm:flex min-w-0 items-center gap-2">
+    <nav aria-label="Current page" className={cn(hasHostItems ? "hidden xl:flex" : "hidden lg:flex", "min-w-0 items-center gap-2")}>
       {crumbs.map((crumb, i) => (
         <React.Fragment key={`${i}-${crumb}`}>
           <Slash />
@@ -153,25 +159,25 @@ function PageCrumbs(
 }
 
 /**
- * Connect, Feedback and the docs. From `sm` up each sits in the header; below it they share one
- * overflow menu, so the header fits a 360px phone without cropping the account menu off its end.
+ * Connect, Feedback and the docs. From `md` up each sits in the header; below it they share one
+ * overflow menu, leaving room for a host's switcher and the locale picker at tablet widths too.
  */
 function HeaderLinks({ onConnect }: { onConnect: () => void }): React.ReactElement {
   return (
     <>
-      <Button type="button" onClick={onConnect} className="hidden sm:inline-flex h-7 px-2.5 shrink-0">
+      <Button type="button" onClick={onConnect} className="hidden md:inline-flex h-7 px-2.5 shrink-0">
         <PlugIcon />
         Connect
       </Button>
-      <TextLink tone="muted" href={FEEDBACK_URL} target="_blank" rel="noreferrer" className="hidden sm:inline-flex text-sm shrink-0">
+      <TextLink tone="muted" href={FEEDBACK_URL} target="_blank" rel="noreferrer" className="hidden md:inline-flex text-sm shrink-0">
         Feedback
       </TextLink>
-      <IconLink label="Documentation" href={DOCS_URL} target="_blank" rel="noreferrer" className="hidden sm:inline-flex rounded-full border border-border hover:bg-transparent hover:border-foreground/30">
+      <IconLink label="Documentation" href={DOCS_URL} target="_blank" rel="noreferrer" className="hidden md:inline-flex rounded-full border border-border hover:bg-transparent hover:border-foreground/30">
         <HelpIcon />
       </IconLink>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="More" className="sm:hidden"><MoreIcon /></Button>
+          <Button variant="ghost" size="icon" aria-label="More" className="md:hidden"><MoreIcon /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={onConnect}>Connect</DropdownMenuItem>
@@ -204,20 +210,21 @@ function SidebarBurger({ sidebar }: { sidebar: SidebarToggle }): React.ReactElem
 }
 
 /**
- * The centre jump-to search, hidden on the dashboard where it lives inline. Below `md` it is a
- * button opening a full-width sheet: inline, it was squeezed too narrow to read.
+ * The centre jump-to search, hidden on the dashboard where it lives inline. Below `lg` it is a
+ * button opening a full-width sheet: inline, it was squeezed too narrow to read beside the other
+ * header controls.
  */
 function HeaderSearch({ onDashboard }: { onDashboard: boolean }): React.ReactElement {
   return (
     <>
-      <div className="flex-1 flex items-center justify-center md:px-4">
+      <div className="flex-1 flex items-center justify-center lg:px-4">
         {!onDashboard && (
-          <div className="hidden md:block w-full max-w-md">
+          <div className="hidden lg:block w-full max-w-md">
             <JumpToSearch compact />
           </div>
         )}
       </div>
-      {!onDashboard && <JumpToSearchSheet className="md:hidden" />}
+      {!onDashboard && <JumpToSearchSheet className="lg:hidden" />}
     </>
   )
 }
@@ -233,7 +240,7 @@ export function TopBar({ config, leftItems, extraItems, demoMode, sidebar, hostS
         <SidebarBurger sidebar={sidebar} />
       </div>
       <HeaderContext leftItems={leftItems} />
-      <PageCrumbs config={config} path={pathname} hostSections={hostSections} />
+      <PageCrumbs config={config} path={pathname} hostSections={hostSections} hasHostItems={(leftItems?.length ?? 0) > 0} />
       {demoMode && (
         <Badge variant="outline" className="shrink-0 border-primary/40 text-primary">
           Demo

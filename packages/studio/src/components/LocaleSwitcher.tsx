@@ -15,7 +15,7 @@ export function LocaleSwitcher(): React.ReactElement | null {
   if (locales.length <= 1) return null
 
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="hidden sm:flex shrink-0 items-center gap-2">
       <label htmlFor="st-locale-select" className="sr-only sm:not-sr-only text-[0.8rem] text-muted-foreground">
         Locale:
       </label>
