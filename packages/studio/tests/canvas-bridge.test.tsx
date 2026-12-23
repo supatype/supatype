@@ -14,10 +14,12 @@ import {
   selectMessage,
 } from "@supatype/client/bindings"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { LocaleContext } from "../src/hooks/useLocale.js"
 import { blockEntriesOf } from "../src/lib/block-ops.js"
 import { readOnlyUnless } from "../src/lib/edit-field-layout.js"
 import { CanvasView } from "../src/views/CanvasView.js"
 import { button, findButton, testClient, testField, testModel } from "./support.js"
+import { NESTED_BODY, nestedValue } from "./support-nested-blocks.js"
 
 /**
  * The canvas's Studio end: the frame's messages become changes to the form's values through its
@@ -60,6 +62,7 @@ function Harness({ setup }: { setup: Setup }): React.ReactElement {
   }
   return (
     <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000" })}>
+     <LocaleContext.Provider value={{ currentLocale: setup.locale ?? "en", setLocale: () => undefined, locales: [{ code: "en", label: "English" }, { code: "de", label: "Deutsch" }], defaultLocale: "en" }}>
       <CanvasView
         previewUrl={setup.previewUrl ?? `${PAGE}/home`}
         model={testModel({ name: "Page", label: "Page" })}
@@ -75,6 +78,7 @@ function Harness({ setup }: { setup: Setup }): React.ReactElement {
           slugFollowSource: false,
         }}
       />
+     </LocaleContext.Provider>
     </AdminClientContext.Provider>
   )
 }
@@ -164,6 +168,32 @@ describe("selecting", () => {
     })
     expect(bodyTypes()).toEqual(["hero:Welcome", "prose:Changed", "hero:Third"])
     expect(changes.at(-1)?.[0]).toBe("body")
+  })
+
+  it("shows a nested block's fields and edits them through the form, at depth 3", () => {
+    render({ values: { title: "Home", body: nestedValue() }, field: NESTED_BODY })
+    arrive(readyMessage())
+    arrive(blockSelectMessage("body", [1, 1, 1]))
+    expect(sent()).toContainEqual(selectMessage("body", [1, 1, 1]))
+    const input = panel().querySelector<HTMLInputElement>("#field-text")!
+    expect(input.value).toBe("two")
+    expect(panel().textContent).toContain("Level 3")
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "Changed")
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    const tabs = (blockEntriesOf(current["body"])[1]!.data["cells"] as ReturnType<typeof nestedValue>)[1]!
+    expect((tabs.data["panes"] as Array<{ data: { text: string } }>).map((p) => p.data.text)).toEqual(["one", "Changed"])
+  })
+
+  it("moves a nested block within its list and refuses a move to another list", () => {
+    render({ values: { title: "Home", body: nestedValue() }, field: NESTED_BODY })
+    arrive(blockMoveMessage("body", [1, 1, 1], [1, 1, 0]))
+    const tabs = (blockEntriesOf(current["body"])[1]!.data["cells"] as ReturnType<typeof nestedValue>)[1]!
+    expect((tabs.data["panes"] as Array<{ data: { text: string } }>).map((p) => p.data.text)).toEqual(["two", "one"])
+    const before = changes.length
+    arrive(blockMoveMessage("body", [1, 1, 0], [0]))
+    expect(changes).toHaveLength(before)
   })
 
   it("goes back to the record's other fields, and tells the page nothing is selected", () => {
@@ -326,13 +356,29 @@ describe("languages", () => {
     expect(current["body"]).toEqual({ en: [hero, prose], de: [grid, grid] })
   })
 
-  it("shows an empty language's gap with a disabled copy action, not a button that does nothing", () => {
+  it("copies the default language's blocks into an empty language, as a change to the form", () => {
     const separate = testField({ name: "body", widget: "blocks", localized: true, options: { blockTypes: BLOCK_TYPES } })
     render({ values: { title: "Home", body: { en: [hero] } }, locale: "de", field: separate })
     arrive(readyMessage())
-    const copy = button(panel(), "Copy from default language")
-    expect(copy.disabled).toBe(true)
     expect(changes).toEqual([])
+    act(() => { button(panel(), "Copy from default language").click() })
+    expect(current["body"]).toEqual({ en: [hero], de: [hero] })
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+  })
+
+  it("asks before it replaces a language that already has blocks, and replaces only on the answer", () => {
+    const separate = testField({ name: "body", widget: "blocks", localized: true, options: { blockTypes: BLOCK_TYPES } })
+    render({ values: { title: "Home", body: { en: [hero], de: [prose] } }, locale: "de", field: separate })
+    arrive(readyMessage())
+    act(() => { button(panel(), "Copy from default language").click() })
+    expect(current["body"]).toEqual({ en: [hero], de: [prose] })
+    const dialog = document.querySelector('[role="alertdialog"]')
+    expect(dialog?.textContent).toContain("body")
+    act(() => { button(dialog as HTMLElement, "Cancel").click() })
+    expect(current["body"]).toEqual({ en: [hero], de: [prose] })
+    act(() => { button(panel(), "Copy from default language").click() })
+    act(() => { button(document.querySelector('[role="alertdialog"]') as HTMLElement, "Replace").click() })
+    expect(current["body"]).toEqual({ en: [hero], de: [hero] })
   })
 
   it("offers no copy action in the default language, nor with a shared array", () => {

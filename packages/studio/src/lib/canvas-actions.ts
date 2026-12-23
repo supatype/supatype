@@ -1,5 +1,6 @@
 import type { BridgeMessage } from "@supatype/client/bindings"
-import type { FieldConfig } from "../config.js"
+import type { BlockTypeConfig, FieldConfig } from "../config.js"
+import { blockTypesOf } from "../widgets/BlocksWidget.js"
 import {
   blockEntriesOf,
   duplicatedBlocks,
@@ -8,12 +9,13 @@ import {
   removedBlock,
   type BlockEntry,
 } from "./block-ops.js"
+import { blockAtPath, editLevel, holdsBlocks, levelAt, MAX_BLOCK_DEPTH, offeredBlockTypes, type BlockLevel } from "./block-tree.js"
 import { getLocalizedEditValue, setLocalizedFieldValue } from "./localized-field.js"
 
-/** The block selected in the canvas: the field it belongs to and its index in that field's array. */
+/** The block selected in the canvas: the field it belongs to and its index path from that field (one index per level). */
 export interface CanvasSelection {
   field: string
-  index: number
+  path: number[]
 }
 
 /** The form and editor a page message is applied against. */
@@ -26,13 +28,19 @@ export interface CanvasContext {
   canWrite: boolean
 }
 
+/** Where a block is to be inserted: the field and the index path the new block takes. */
+export interface CanvasInsertAt {
+  field: string
+  at: number[]
+}
+
 /** What a page message asks Studio to do. */
 export type CanvasEffect =
   | { kind: "select"; selection: CanvasSelection }
-  /** Set `field` to `value` through the form's change handler, then select `select` when it is a block. */
-  | { kind: "change"; field: string; value: unknown; select: number | null }
+  /** Set `field` to `value` through the form's change handler, then select the block at `select`. */
+  | { kind: "change"; field: string; value: unknown; select: number[] | null }
   /** Ask which block type to insert at `at`. */
-  | { kind: "add"; field: string; at: number }
+  | { kind: "add"; field: string; at: number[] }
 
 /** The fields among `fields` that hold blocks. */
 export function blocksFieldsOf(fields: readonly FieldConfig[]): FieldConfig[] {
@@ -49,44 +57,75 @@ export function withBlocks(values: Record<string, unknown>, field: FieldConfig, 
   return setLocalizedFieldValue(values[field.name], field.localized, locale, next)
 }
 
-/** The only level of nesting the canvas addresses: a path of one index. Deeper paths wait for nested blocks. */
-function topLevel(path: readonly number[]): number | null {
-  return path.length === 1 ? (path[0] ?? null) : null
+/** True for a path the bridge may carry: one to `MAX_BLOCK_DEPTH` whole, non-negative indexes. */
+export function isBlockPath(path: readonly number[]): boolean {
+  return path.length >= 1 && path.length <= MAX_BLOCK_DEPTH && path.every((i) => Number.isInteger(i) && i >= 0)
+}
+
+/** Everything but the last index of `path`: the path of the list the block sits in. */
+function parentOf(path: readonly number[]): number[] {
+  return path.slice(0, -1)
+}
+
+/** The index of the block within its list. */
+function indexOf(path: readonly number[]): number {
+  return path[path.length - 1] ?? 0
 }
 
 interface Target {
   field: FieldConfig
-  blocks: BlockEntry[]
+  root: BlockLevel
+  locale: string
 }
 
 function targetOf(ctx: CanvasContext, name: string): Target | null {
   const field = ctx.fields.find((f) => f.name === name)
-  return field === undefined ? null : { field, blocks: blocksIn(ctx.values, field, ctx.locale) }
+  if (field === undefined) return null
+  return { field, root: { blocks: blocksIn(ctx.values, field, ctx.locale), blockTypes: blockTypesOf(field.options) }, locale: ctx.locale }
 }
 
-function changeTo(ctx: CanvasContext, target: Target, next: BlockEntry[] | null, select: number | null): CanvasEffect | null {
+/** The change that sets the field to what `edit` makes of the list at `parent`, selecting `select`; null when `edit` refuses. */
+function changeAt(
+  ctx: CanvasContext,
+  target: Target,
+  edit: { parent: readonly number[]; apply: (blocks: BlockEntry[], types: BlockTypeConfig[]) => BlockEntry[] | null },
+  select: number[] | null,
+): CanvasEffect | null {
+  if (edit.parent.length >= MAX_BLOCK_DEPTH) return null
+  const next = editLevel(target.root, { parent: edit.parent, locale: target.locale }, edit.apply)
   if (next === null) return null
   return { kind: "change", field: target.field.name, value: withBlocks(ctx.values, target.field, ctx.locale, next), select }
 }
 
-function selectEffect(target: Target, index: number | null): CanvasEffect | null {
-  if (index === null || target.blocks[index] === undefined) return null
-  return { kind: "select", selection: { field: target.field.name, index } }
+function selectEffect(target: Target, path: readonly number[]): CanvasEffect | null {
+  if (!isBlockPath(path) || blockAtPath(target.root, path, target.locale) === null) return null
+  return { kind: "select", selection: { field: target.field.name, path: [...path] } }
 }
 
-function moveEffect(ctx: CanvasContext, target: Target, from: number | null, to: number | null): CanvasEffect | null {
-  if (from === null || to === null) return null
-  return changeTo(ctx, target, relocatedBlocks(target.blocks, from, to), to)
+function moveEffect(ctx: CanvasContext, target: Target, move: { from: readonly number[]; to: readonly number[] }): CanvasEffect | null {
+  const { from, to } = move
+  if (!isBlockPath(from) || !isBlockPath(to)) return null
+  const parent = parentOf(from)
+  // A block moves within the list it is in: a move to another parent would change its depth.
+  if (parent.length !== to.length - 1 || parent.some((index, i) => index !== to[i])) return null
+  return changeAt(ctx, target, { parent, apply: (blocks) => relocatedBlocks(blocks, indexOf(from), indexOf(to)) }, [...to])
 }
 
-function duplicateEffect(ctx: CanvasContext, target: Target, index: number | null): CanvasEffect | null {
-  if (index === null) return null
-  return changeTo(ctx, target, duplicatedBlocks(target.blocks, index), index + 1)
+function duplicateEffect(ctx: CanvasContext, target: Target, path: readonly number[]): CanvasEffect | null {
+  if (!isBlockPath(path)) return null
+  const parent = parentOf(path)
+  return changeAt(ctx, target, { parent, apply: (blocks) => duplicatedBlocks(blocks, indexOf(path)) }, [...parent, indexOf(path) + 1])
 }
 
-function deleteEffect(ctx: CanvasContext, target: Target, index: number | null): CanvasEffect | null {
-  if (index === null || target.blocks[index] === undefined) return null
-  return changeTo(ctx, target, removedBlock(target.blocks, index), null)
+function deleteEffect(ctx: CanvasContext, target: Target, path: readonly number[]): CanvasEffect | null {
+  if (!isBlockPath(path)) return null
+  const apply = (blocks: BlockEntry[]): BlockEntry[] | null => (blocks[indexOf(path)] === undefined ? null : removedBlock(blocks, indexOf(path)))
+  return changeAt(ctx, target, { parent: parentOf(path), apply }, null)
+}
+
+function addEffect(target: Target, at: readonly number[]): CanvasEffect | null {
+  if (!isBlockPath(at) || levelAt(target.root, parentOf(at), target.locale) === null) return null
+  return { kind: "add", field: target.field.name, at: [...at] }
 }
 
 /** The writes a page may ask for, which a reader's Studio refuses. */
@@ -99,22 +138,20 @@ const WRITES: ReadonlySet<BridgeMessage["type"]> = new Set([
 
 function applyToTarget(message: BridgeMessage, ctx: CanvasContext, target: Target): CanvasEffect | null {
   switch (message.type) {
-    case "supatype:block-select": return selectEffect(target, topLevel(message.path))
-    case "supatype:block-move": return moveEffect(ctx, target, topLevel(message.from), topLevel(message.to))
-    case "supatype:block-duplicate": return duplicateEffect(ctx, target, topLevel(message.path))
-    case "supatype:block-delete": return deleteEffect(ctx, target, topLevel(message.path))
-    case "supatype:block-add": {
-      const at = topLevel(message.at)
-      return at === null ? null : { kind: "add", field: target.field.name, at }
-    }
+    case "supatype:block-select": return selectEffect(target, message.path)
+    case "supatype:block-move": return moveEffect(ctx, target, { from: message.from, to: message.to })
+    case "supatype:block-duplicate": return duplicateEffect(ctx, target, message.path)
+    case "supatype:block-delete": return deleteEffect(ctx, target, message.path)
+    case "supatype:block-add": return addEffect(target, message.at)
     default: return null
   }
 }
 
 /**
  * What a page message asks of the form, or null when it asks nothing Studio can do: not a block
- * message, a field the model has no blocks in, a block that is not there, a nested path, or a write
- * from a reader's session. The array operations are `block-ops`', the same ones the form's widget uses.
+ * message, a field the model has no blocks in, a block that is not there, a path past the depth
+ * limit, a move to another list, or a write from a reader's session. The array operations are
+ * `block-ops`', the same ones the form's widget uses, applied to the list the path names.
  */
 export function effectOf(message: BridgeMessage, ctx: CanvasContext): CanvasEffect | null {
   if (!ctx.canWrite && WRITES.has(message.type)) return null
@@ -123,14 +160,37 @@ export function effectOf(message: BridgeMessage, ctx: CanvasContext): CanvasEffe
   return target === null ? null : applyToTarget(message, ctx, target)
 }
 
+/** The block types the list an add lands in may offer: none that would nest past the depth limit. */
+export function addableTypes(ctx: CanvasContext, add: CanvasInsertAt): BlockTypeConfig[] {
+  const target = targetOf(ctx, add.field)
+  const level = target === null ? null : levelAt(target.root, parentOf(add.at), target.locale)
+  return level === null ? [] : offeredBlockTypes(level.blockTypes, add.at.length)
+}
+
 /** The value `field` holds after a block of `typeName` is inserted at `at`, and where it landed. */
-export function insertEffect(ctx: CanvasContext, add: { field: string; at: number }, typeName: string): CanvasEffect | null {
+export function insertEffect(ctx: CanvasContext, add: CanvasInsertAt, typeName: string): CanvasEffect | null {
   return insertEntriesEffect(ctx, add, [{ type: typeName, data: {} }])
 }
 
 /** The value `field` holds after `entries` are inserted from `at`, with the first of them selected. */
-export function insertEntriesEffect(ctx: CanvasContext, add: { field: string; at: number }, entries: readonly BlockEntry[]): CanvasEffect | null {
+export function insertEntriesEffect(ctx: CanvasContext, add: CanvasInsertAt, entries: readonly BlockEntry[]): CanvasEffect | null {
   const target = targetOf(ctx, add.field)
-  if (target === null || entries.length === 0) return null
-  return changeTo(ctx, target, insertedBlocks(target.blocks, entries, add.at), Math.min(add.at, target.blocks.length))
+  if (target === null || entries.length === 0 || !isBlockPath(add.at)) return null
+  const parent = parentOf(add.at)
+  const apply = (blocks: BlockEntry[], types: BlockTypeConfig[]): BlockEntry[] | null => {
+    if (!fitsDepth(entries, types, add.at.length)) return null
+    return insertedBlocks(blocks, entries, indexOf(add.at))
+  }
+  const landed = (len: number): number => Math.min(indexOf(add.at), len)
+  const level = levelAt(target.root, parent, target.locale)
+  return level === null ? null : changeAt(ctx, target, { parent, apply }, [...parent, landed(level.blocks.length)])
+}
+
+/** True when every entry may sit at `depth`: at the limit, none may hold a blocks field of its own. */
+function fitsDepth(entries: readonly BlockEntry[], types: BlockTypeConfig[], depth: number): boolean {
+  if (depth < MAX_BLOCK_DEPTH) return true
+  return entries.every((entry) => {
+    const type = types.find((bt) => bt.name === entry.type)
+    return type === undefined || !holdsBlocks(type)
+  })
 }

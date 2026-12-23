@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useContext, useState } from "react"
 import type { WidgetProps } from "./FieldWidget.js"
 import type { BlockTypeConfig, FieldConfig, PatternConfig } from "../config.js"
 import {
@@ -10,11 +10,14 @@ import { isJsonObject } from "../lib/json.js"
 import { addedBlock, blockEntriesOf, duplicatedBlocks, insertedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
 import { seedPattern } from "../lib/block-patterns.js"
 import { usePatternsFor } from "../hooks/usePatterns.js"
+import { offeredBlockTypes } from "../lib/block-tree.js"
+import { BlockDepthContext } from "./block-depth.js"
 import { blockSummary, type BlockPreviewHint, type BlockSummary } from "../lib/block-preview.js"
 import { mapEngineFields } from "../lib/normalize-admin-config.js"
 import { FieldWidget as FieldWidgetComponent } from "./FieldWidget.js"
 import { IconArrowDown, IconArrowUp, IconCopy, IconTrash } from "../components/icons.js"
 import { Badge, Button, Card, DisclosureButton, IconButton } from "../components/ui.js"
+import { CopyDefaultLocale } from "../components/CopyDefaultLocale.js"
 import { BlockIcon, BlockPicker } from "./BlockPicker.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useStoragePreview } from "./ImageWidget.js"
@@ -110,6 +113,10 @@ function blockCountText(validation: FieldConfig["validation"], count: number): s
 export interface BlockEditor {
   blocks: BlockEntry[]
   blockTypes: BlockTypeConfig[]
+  /** How many levels deep this list is: 1 for a top-level blocks field. */
+  depth: number
+  /** The types the add menu offers: all of them, bar those that would nest past the depth limit. */
+  addableTypes: BlockTypeConfig[]
   /** The patterns this field is offered, as the project declared them. */
   patterns: PatternConfig[]
   expandedIndex: number | null
@@ -118,6 +125,8 @@ export interface BlockEditor {
   /** Adds a pattern's blocks at the end, seeded for the default language. */
   addPattern: (pattern: PatternConfig) => void
   remove: (index: number) => void
+  /** Replaces the fields of the block at `index` in one write. */
+  setData: (index: number, data: Record<string, unknown>) => void
   update: (index: number, fieldName: string, fieldValue: unknown) => void
   move: (index: number, direction: -1 | 1) => void
   duplicate: (index: number) => void
@@ -131,10 +140,13 @@ function withField(block: BlockEntry, field: { name: string; config: FieldConfig
   return { ...block, data }
 }
 
-export function useBlockEditor({ config, value, onChange, currentLocale = "en", defaultLocale = "en" }: WidgetProps): BlockEditor {
+/** `depth` is where this list sits when the caller knows (the canvas does); otherwise one below the widget it is drawn in. */
+export function useBlockEditor({ config, value, onChange, currentLocale = "en", defaultLocale = "en" }: WidgetProps, depthOverride?: number): BlockEditor {
+  const depth = depthOverride ?? useContext(BlockDepthContext) + 1
   const blocks = blockEntriesOf(getLocalizedEditValue(value, config.localized, currentLocale))
   const blockTypes = blockTypesOf(config.options)
-  const patterns = usePatternsFor()(config.name, blockTypes)
+  const addableTypes = offeredBlockTypes(blockTypes, depth)
+  const patterns = usePatternsFor()(config.name, addableTypes)
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null)
   const commit = (next: BlockEntry[]): void => { onChange(setLocalizedFieldValue(value, config.localized, currentLocale, next)) }
   /** Commits `next` when there is one, then opens the block at `open`. */
@@ -149,6 +161,8 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en", 
   return {
     blocks,
     blockTypes,
+    depth,
+    addableTypes,
     patterns,
     expandedIndex,
     setExpandedIndex,
@@ -158,6 +172,7 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en", 
       commitOpening(insertedBlocks(blocks, entries, blocks.length), blocks.length)
     },
     remove: (index) => { commit(removedBlock(blocks, index)); if (expandedIndex === index) setExpandedIndex(null) },
+    setData: (index, data) => { commit(blocks.map((block, i) => (i === index ? { ...block, data } : block))) },
     update: (index, name, fieldValue) => {
       const field = { name, config: fieldOf(index, name), locale: currentLocale }
       commit(blocks.map((block, i) => (i === index ? withField(block, field, fieldValue) : block)))
@@ -178,7 +193,11 @@ export function BlockFields({ index, editor, field }: {
   const blockType = editor.blockTypes.find((bt) => bt.name === block?.type)
   if (block === undefined || blockType === undefined) return null
   return (
+    <BlockDepthContext.Provider value={editor.depth}>
     <div className="p-3">
+      <div className="mb-2 flex justify-end">
+        <CopyDefaultLocale what="this block" target={{ fields: blockType.fields, data: block.data, onCopy: (data) => { editor.setData(index, data) } }} />
+      </div>
       {blockType.fields.map((fieldConfig) => (
         <FieldWidgetComponent
           key={`${fieldConfig.name}-${currentLocale}`}
@@ -192,6 +211,7 @@ export function BlockFields({ index, editor, field }: {
         />
       ))}
     </div>
+    </BlockDepthContext.Provider>
   )
 }
 
@@ -209,7 +229,7 @@ function BlockCard({ index, editor, field }: {
   return (
     <Card className="mb-2 overflow-hidden rounded-lg bg-transparent">
       <BlockHeader
-        block={{ label: blockType?.label ?? block.type, ...(blockType?.icon !== undefined && { icon: blockType.icon }), summary, index, count: editor.blocks.length }}
+        block={{ label: blockType?.label ?? block.type, ...(blockType?.icon !== undefined && { icon: blockType.icon }), summary, index, count: editor.blocks.length, depth: editor.depth }}
         disclosure={{ open: isExpanded, onToggle: () => { editor.setExpandedIndex(isExpanded ? null : index) } }}
         actions={field.readOnly ? null : {
           move: (direction) => { editor.move(index, direction) },
@@ -233,7 +253,7 @@ function AddBlock({ editor, count }: { editor: BlockEditor; count: string | null
       {count !== null && <BlockCount text={count} />}
       {showPicker && (
         <BlockPicker
-          blockTypes={editor.blockTypes}
+          blockTypes={editor.addableTypes}
           patterns={{ available: editor.patterns, onPick: (pattern) => { editor.addPattern(pattern); setShowPicker(false) } }}
           onPick={(name) => { editor.add(name); setShowPicker(false) }}
           onClose={() => { setShowPicker(false) }}
@@ -274,6 +294,8 @@ interface BlockPlace {
   summary: BlockSummary | null
   index: number
   count: number
+  /** How many levels deep the list is; shown beside the label from the second on. */
+  depth: number
 }
 
 /**
@@ -312,7 +334,8 @@ function BlockHeading({ block }: { block: BlockPlace }): React.ReactElement {
       {label}
     </span>
   )
-  if (summary === null) return type
+  const depth = block.depth > 1 ? <Badge data-block-depth variant="outline" className="ml-2 shrink-0 font-normal">Level {block.depth}</Badge> : null
+  if (summary === null) return <>{type}{depth}</>
   const dim = summary.fallback ? "opacity-60" : ""
   return (
     <>
@@ -322,6 +345,7 @@ function BlockHeading({ block }: { block: BlockPlace }): React.ReactElement {
         {summary.subtitle !== undefined && <span data-block-subtitle className="truncate text-xs font-normal text-muted-foreground">{summary.subtitle}</span>}
       </span>
       <Badge variant="outline" className="shrink-0 font-normal">{type}</Badge>
+      {depth}
     </>
   )
 }
