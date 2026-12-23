@@ -205,7 +205,11 @@ if (cd "$ROOT_DIR/tests/e2e" && npx playwright install --dry-run chromium >/dev/
   (cd "$EXAMPLE_DIR" && node "$CLI_BIN" admin create-user \
     --email "$STUDIO_E2E_EMAIL" --password "$STUDIO_E2E_PASSWORD" --role admin >/dev/null)
   STUDIO_URL="http://localhost:${KONG_PORT}"
+  # Every value the page reads is set here, the Studio origin included: a developer's own
+  # apps/marketing/.env.local pointing at a Cloud Studio would otherwise win, and the page would
+  # refuse this run's Studio.
   (cd "$EXAMPLE_DIR/apps/marketing" && NEXT_PUBLIC_SUPATYPE_URL="$STUDIO_URL" NEXT_PUBLIC_SUPATYPE_ANON_KEY="$ANON_KEY" \
+    NEXT_PUBLIC_SUPATYPE_STUDIO_ORIGIN="$STUDIO_URL" \
     exec node "$(node -p "require.resolve('next/dist/bin/next')")" dev -p "$MARKETING_PORT") &
   MARKETING_PID=$!
   marketing_ready() { http_ok "http://localhost:${MARKETING_PORT}/preview/home"; }
