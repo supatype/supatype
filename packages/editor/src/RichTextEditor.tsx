@@ -1,6 +1,7 @@
 "use client"
 
-import React, { useCallback, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { EMBED_PROVIDERS, type EmbedProvider, type SerializedEditorState } from "@supatype/types/lexical"
 import { LexicalComposer, type InitialConfigType } from "@lexical/react/LexicalComposer"
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
@@ -13,7 +14,7 @@ import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary"
 import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin"
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin"
 import { TablePlugin } from "@lexical/react/LexicalTablePlugin"
-import type { EditorState, EditorThemeClasses } from "lexical"
+import type { EditorState, EditorThemeClasses, LexicalEditor } from "lexical"
 import { EDITOR_NODES } from "./nodes.js"
 import { EDITOR_THEME } from "./theme.js"
 import { defaultEditorParts, EditorPartsProvider, useEditorParts, type EditorParts } from "./parts.js"
@@ -28,6 +29,10 @@ import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
 import { EmbedPlugin, EmbedTools } from "./plugins/EmbedPlugin.js"
 import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
 import { BlockToolbarPlugin } from "./plugins/BlockToolbarPlugin.js"
+import { ExternalRootPlugin } from "./plugins/ExternalRootPlugin.js"
+import { HoverBlockPlugin } from "./plugins/HoverBlockPlugin.js"
+import { InsertRequestProvider, type InsertRequestHandler } from "./plugins/insert-request.js"
+import { PortalRootProvider } from "./portal-root.js"
 import { BlockSelectionPlugin } from "./plugins/BlockSelectionPlugin.js"
 import { BlockAppender, EmptyLineInserter, InserterReporter } from "./plugins/InserterPlugin.js"
 import { LinkDialogPlugin } from "./plugins/TextFormatTools.js"
@@ -41,8 +46,10 @@ import { MARKDOWN_SHORTCUTS } from "./markdown.js"
 /**
  * How the editor sits on its page. `boxed` is a field in a form: its "+ Add block" is always under
  * the text. `document` is the editor as part of a page: "+ Add block" shows only while it has focus.
+ * `page` is the editor inside someone else's page: no frame, no surface and no appender, the text
+ * formats in the floating bar, and a hovered block shows its outline, grip and plus.
  */
-export type EditorVariant = "boxed" | "document"
+export type EditorVariant = "boxed" | "document" | "page"
 
 /**
  * Where the text formats live. `fixed` is a row of buttons above the text. `floating` has no such
@@ -125,6 +132,21 @@ export interface RichTextEditorProps {
    * slash menu tell the host instead.
    */
   onSelectBlock?: OnSelectBlock | undefined
+  /**
+   * An element that already exists, which the editor mounts on in place of the editing area it would
+   * render itself, so the text takes the page's own styles. The editor then draws its chrome only.
+   */
+  rootElement?: HTMLElement | undefined
+  /** Where bars, menus and popovers are drawn: a shadow root keeps a page's styles off them. Defaults to the page body. */
+  portalRoot?: ShadowRoot | HTMLElement | undefined
+  /** Given the Lexical editor once it is made, so a host can drive it. */
+  onEditor?: ((editor: LexicalEditor) => void) | undefined
+  /**
+   * Called in place of the editor's own insert menu, with the root index the new block goes at and
+   * the window point the menu would open at. The plus, an empty line's plus and the slash menu's
+   * Block, Image and Embed entries use it, so a host can draw one picker for every editor.
+   */
+  onInsertRequest?: InsertRequestHandler | undefined
   /** The language a block card shows a localised preview value in. */
   locale?: string | undefined
   /** The project's default language: a card falls back to it when its value has no text in `locale`. */
@@ -148,30 +170,54 @@ interface EditableTextProps {
   placeholder: string
 }
 
+/** The editing area: the editor's own content editable and placeholder, or the element it was told to mount on. */
+function EditingArea({ text: { id, label, className, placeholder }, rootElement }: { text: EditableTextProps; rootElement: HTMLElement | undefined }): React.ReactElement {
+  const { Placeholder } = useEditorParts()
+  return (
+    <RichTextPlugin
+      contentEditable={rootElement === undefined
+        ? <ContentEditable {...(id !== undefined && { id })} className={className} ariaLabel={label} />
+        : <ExternalRootPlugin rootElement={rootElement} />}
+      placeholder={rootElement === undefined ? <Placeholder>{placeholder}</Placeholder> : null}
+      ErrorBoundary={LexicalErrorBoundary}
+    />
+  )
+}
+
+/** How the editing area is drawn: where it mounts, and whether it sits in the surface part, with the appender. */
+interface EditableLayout {
+  rootElement: HTMLElement | undefined
+  /** Whether the surface part is drawn round the text. The page variant draws no box. */
+  surface: boolean
+  /** Whether "+ Add block" is offered: `"focused"` only while the editor has focus. */
+  appender: boolean | "focused"
+}
+
 /**
  * The editable text and its placeholder, in the surface part, inside the box the block toolbar and
  * a block's menu are placed in, with the appender (when editing) below the last block.
  */
-function EditableText({ text: { id, label, className, placeholder }, anchorRef, appender }: {
+function EditableText({ text, anchorRef, layout: { rootElement, surface, appender } }: {
   text: EditableTextProps
   anchorRef: (element: HTMLDivElement | null) => void
-  /** Whether "+ Add block" is offered: `"focused"` only while the editor has focus. */
-  appender: boolean | "focused"
+  layout: EditableLayout
 }): React.ReactElement {
-  const { Surface, Placeholder } = useEditorParts()
+  const { Surface } = useEditorParts()
   const focused = useEditorFocused()
-  return (
-    <Surface>
-      <div ref={anchorRef} style={{ position: "relative" }}>
-        <RichTextPlugin
-          contentEditable={<ContentEditable {...(id !== undefined && { id })} className={className} ariaLabel={label} />}
-          placeholder={<Placeholder>{placeholder}</Placeholder>}
-          ErrorBoundary={LexicalErrorBoundary}
-        />
-        {appender !== false && (appender === true || focused) && <BlockAppender />}
-      </div>
-    </Surface>
+  const area = (
+    <div ref={anchorRef} style={{ position: "relative" }}>
+      <EditingArea text={text} rootElement={rootElement} />
+      {appender !== false && (appender === true || focused) && <BlockAppender />}
+    </div>
   )
+  return surface ? <Surface>{area}</Surface> : area
+}
+
+/** Hands the Lexical editor to the host once, and again if the editor is replaced by a new document. */
+function EditorReporter({ report }: { report: (editor: LexicalEditor) => void }): null {
+  const [editor] = useLexicalComposerContext()
+  useEffect(() => { report(editor) }, [editor, report])
+  return null
 }
 
 /** The shortcuts as the plugin takes them, built once so it does not re-register on every render. */
@@ -230,8 +276,10 @@ function EditorToolbar({ inserts, hasBlocks }: { inserts: readonly EditorCommand
  * Every plugin behind the editing area. The slash menu, shortcuts, insert dialogs, block toolbar,
  * inserters and block menu only while editing; those that sit in the box round the text once it is mounted.
  */
-function EditorPlugins({ canEdit, floating, slash, media: { images, imageHosts, embedProviders }, anchor }: {
+function EditorPlugins({ canEdit, floating, hover, slash, media: { images, imageHosts, embedProviders }, anchor }: {
   canEdit: boolean
+  /** Whether a hovered block shows its outline, grip and plus. */
+  hover: boolean
   /** Whether the text formats are in the floating block bar. */
   floating: boolean
   slash: readonly EditorCommand[]
@@ -254,6 +302,7 @@ function EditorPlugins({ canEdit, floating, slash, media: { images, imageHosts, 
       {canEdit && floating && <LinkDialogPlugin />}
       {canEdit && anchor !== null && <BlockToolbarPlugin anchor={anchor} formatting={floating} />}
       {canEdit && anchor !== null && <BlockMenuPlugin anchor={anchor} />}
+      {canEdit && hover && anchor !== null && <HoverBlockPlugin anchor={anchor} />}
       {canEdit && anchor !== null && <InsertMenuPlugin anchor={anchor} commands={slash} />}
     </>
   )
@@ -291,6 +340,10 @@ export function RichTextEditor({
   variant = "boxed",
   toolbar: toolbarMode = "fixed",
   onInserter,
+  rootElement,
+  portalRoot,
+  onEditor,
+  onInsertRequest,
 }: RichTextEditorProps): React.ReactElement {
   const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
   const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
@@ -308,26 +361,34 @@ export function RichTextEditor({
     [blockTypes, renderBlockFields, renderBlock, onSelectBlock, locale, defaultLocale],
   )
   const canEdit = editable && !unreadable
-  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
+  const [wrapper, setAnchor] = useState<HTMLDivElement | null>(null)
+  const anchor = rootElement ?? wrapper
+  const page = variant === "page"
+  const floating = page || toolbarMode === "floating"
   const { Frame, Notice } = merged
   const toolbar = <EditorToolbar inserts={inserts} hasBlocks={(blockTypes?.length ?? 0) > 0} />
+  const layout: EditableLayout = { rootElement, surface: !page, appender: canEdit && !page && (variant === "document" ? "focused" : true) }
 
-  return (
-    <EditorPartsProvider parts={merged}>
-      <Frame className={className} editable={canEdit}>
+  const composer = (
         <LexicalComposer key={documentKey} initialConfig={initialConfig}>
           <BlockConfigProvider settings={blockSettings}>
-            {canEdit && toolbarMode === "fixed" && toolbar}
+            {canEdit && !floating && toolbar}
             {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
             <EditablePlugin editable={canEdit} />
             <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
-            <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} appender={canEdit && (variant === "document" ? "focused" : true)} />
-            <EditorPlugins canEdit={canEdit} floating={toolbarMode === "floating"} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
+            <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} layout={layout} />
+            <EditorPlugins canEdit={canEdit} floating={floating} hover={page} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
             {canEdit && onInserter !== undefined && <InserterReporter report={onInserter} />}
+            {onEditor !== undefined && <EditorReporter report={onEditor} />}
             <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
           </BlockConfigProvider>
         </LexicalComposer>
-      </Frame>
+  )
+  const framed = page ? composer : <Frame className={className} editable={canEdit}>{composer}</Frame>
+  const hosted = <InsertRequestProvider value={onInsertRequest}>{framed}</InsertRequestProvider>
+  return (
+    <EditorPartsProvider parts={merged}>
+      {portalRoot === undefined ? hosted : <PortalRootProvider root={portalRoot}>{hosted}</PortalRootProvider>}
     </EditorPartsProvider>
   )
 }

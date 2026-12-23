@@ -7,6 +7,7 @@ import { OPEN_INSERT_MENU_COMMAND, type InsertMenuRequest } from "../dialog-comm
 import { useEditorParts } from "../parts.js"
 import { FloatingMenu, type BlockMenuItem } from "./BlockMenuPlugin.js"
 import { keepSelection } from "./ToolbarPlugin.js"
+import { requestInsert, useInsertRequest } from "./insert-request.js"
 
 /**
  * Puts the caret on an empty line after the block with `key`, so what is picked goes there. An empty
@@ -35,7 +36,12 @@ function insertItem(command: EditorCommand, place: InsertMenuRequest["place"]): 
 export function InsertMenuPlugin({ anchor, commands }: { anchor: HTMLElement; commands: readonly EditorCommand[] }): React.ReactElement | null {
   const [editor] = useLexicalComposerContext()
   const [request, setRequest] = useState<InsertMenuRequest | null>(null)
-  useEffect(() => editor.registerCommand(OPEN_INSERT_MENU_COMMAND, (next) => { setRequest(next); return true }, COMMAND_PRIORITY_EDITOR), [editor])
+  const host = useInsertRequest()
+  useEffect(() => editor.registerCommand(OPEN_INSERT_MENU_COMMAND, (next) => {
+    if (host === undefined) setRequest(next)
+    else requestInsert(editor, next, host)
+    return true
+  }, COMMAND_PRIORITY_EDITOR), [editor, host])
   const close = useCallback(() => { setRequest(null) }, [])
   const items = useMemo(() => {
     if (request === null) return []
@@ -43,7 +49,7 @@ export function InsertMenuPlugin({ anchor, commands }: { anchor: HTMLElement; co
     return offered.map((command) => insertItem(command, request.place))
   }, [commands, request])
   if (request === null || items.length === 0) return null
-  return <FloatingMenu key={request.key} nodeKey={request.key} anchor={anchor} label="Insert" items={items} onClose={close} />
+  return <FloatingMenu key={request.key} nodeKey={request.key} anchor={anchor} label="Insert" items={items} onClose={close} below={request.from} />
 }
 
 /**

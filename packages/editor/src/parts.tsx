@@ -1,5 +1,6 @@
 import React from "react"
 import { createPortal } from "react-dom"
+import { usePortalRoot } from "./portal-root.js"
 import { glyphOfIcon } from "./block-preview.js"
 
 /**
@@ -239,8 +240,10 @@ const POPOVER_GAP = 8
 export function useOutsidePress(ref: React.RefObject<HTMLElement | null>, close: () => void, anchor?: HTMLElement): void {
   React.useEffect(() => {
     const onDown = (event: MouseEvent): void => {
-      const target = event.target
-      if (target instanceof Node && ref.current?.contains(target) !== true && anchor?.contains(target) !== true) close()
+      // The path, not the target: a press inside a shadow root is retargeted to its host at the document.
+      const path = event.composedPath()
+      const inside = (element: Element | null | undefined): boolean => element !== null && element !== undefined && path.includes(element)
+      if (!inside(ref.current) && !inside(anchor)) close()
     }
     document.addEventListener("mousedown", onDown)
     return () => { document.removeEventListener("mousedown", onDown) }
@@ -268,13 +271,14 @@ export function AnchoredPopover({ label, anchor, onClose, children, Shell = Defa
 }): React.ReactElement {
   const ref = React.useRef<HTMLDivElement>(null)
   useOutsidePress(ref, onClose, anchor)
+  const portalRoot = usePortalRoot()
   const box = anchor.getBoundingClientRect()
   const style: React.CSSProperties = { position: "fixed", zIndex: 50, top: box.bottom + POPOVER_GAP, left: Math.max(POPOVER_GAP, box.left) }
   return createPortal(
     <div ref={ref} onKeyDown={(e) => { if (e.key === "Escape") onClose() }}>
       <Shell role="dialog" aria-label={label} style={style}>{children}</Shell>
     </div>,
-    document.body,
+    portalRoot,
   )
 }
 
