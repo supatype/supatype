@@ -65,7 +65,7 @@ function barFor(block: Element): BarPlan | null {
   if (where === null) return null
   const container = block.parentElement?.closest(BLOCKS_SELECTOR) ?? null
   const siblings = container === null ? [block] : blocksOf(container)
-  const index = where.path[where.path.length - 1] ?? 0
+  const index = where.path[where.path.length - 1]?.index ?? 0
   return {
     box: boxOf(block),
     field: where.field,

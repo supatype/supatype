@@ -4,12 +4,14 @@ import {
   blockDeleteMessage,
   blockDuplicateMessage,
   blockMoveMessage,
+  blockPathOf,
   blockSelectMessage,
   readyMessage,
 } from "@supatype/client/bindings"
 import { insertedBlock, relocatedBlocks } from "../src/lib/block-ops.js"
 import { blocksFieldsOf, effectOf, insertEffect, type CanvasContext } from "../src/lib/canvas-actions.js"
 import { testField } from "./support.js"
+import { np } from "./support-nested-blocks.js"
 
 const hero = { type: "hero", data: { title: "Hello" } }
 const prose = { type: "prose", data: { text: "Body" } }
@@ -44,46 +46,46 @@ describe("relocatedBlocks and insertedBlock", () => {
 
 describe("effectOf, one shared array", () => {
   it("selects the block a page clicked", () => {
-    expect(effectOf(blockSelectMessage("body", [1]), ctx())).toEqual({ kind: "select", selection: { field: "body", path: [1] } })
+    expect(effectOf(blockSelectMessage("body", np(1)), ctx())).toEqual({ kind: "select", selection: { field: "body", path: np(1) } })
   })
 
   it("moves, selecting the block where it landed", () => {
-    expect(effectOf(blockMoveMessage("body", [2], [0]), ctx())).toEqual({ kind: "change", field: "body", value: [grid, hero, prose], select: [0] })
+    expect(effectOf(blockMoveMessage("body", np(2), np(0)), ctx())).toEqual({ kind: "change", field: "body", value: [grid, hero, prose], select: np(0) })
   })
 
   it("duplicates after the block and selects the copy", () => {
-    expect(effectOf(blockDuplicateMessage("body", [0]), ctx())).toEqual({ kind: "change", field: "body", value: [hero, hero, prose, grid], select: [1] })
+    expect(effectOf(blockDuplicateMessage("body", np(0)), ctx())).toEqual({ kind: "change", field: "body", value: [hero, hero, prose, grid], select: np(1) })
   })
 
   it("deletes and selects nothing", () => {
-    expect(effectOf(blockDeleteMessage("body", [1]), ctx())).toEqual({ kind: "change", field: "body", value: [hero, grid], select: null })
+    expect(effectOf(blockDeleteMessage("body", np(1)), ctx())).toEqual({ kind: "change", field: "body", value: [hero, grid], select: null })
   })
 
   it("asks for a type when a block is to be added", () => {
-    expect(effectOf(blockAddMessage("body", [1]), ctx())).toEqual({ kind: "add", field: "body", at: [1] })
-    expect(insertEffect(ctx(), { field: "body", at: [1] }, "prose")).toEqual({
+    expect(effectOf(blockAddMessage("body", np(1)), ctx())).toEqual({ kind: "add", field: "body", at: np(1) })
+    expect(insertEffect(ctx(), { field: "body", at: np(1) }, "prose")).toEqual({
       kind: "change",
       field: "body",
       value: [hero, { type: "prose", data: {} }, prose, grid],
-      select: [1],
+      select: np(1),
     })
   })
 
   it("answers nothing for a field the model has no blocks in, a missing block, a nested path or a non-block message", () => {
-    expect(effectOf(blockSelectMessage("other", [0]), ctx())).toBeNull()
-    expect(effectOf(blockSelectMessage("body", [9]), ctx())).toBeNull()
-    expect(effectOf(blockDeleteMessage("body", [9]), ctx())).toBeNull()
-    expect(effectOf(blockSelectMessage("body", [0, 1]), ctx())).toBeNull()
+    expect(effectOf(blockSelectMessage("other", np(0)), ctx())).toBeNull()
+    expect(effectOf(blockSelectMessage("body", np(9)), ctx())).toBeNull()
+    expect(effectOf(blockDeleteMessage("body", np(9)), ctx())).toBeNull()
+    expect(effectOf(blockSelectMessage("body", np(0, 1)), ctx())).toBeNull()
     expect(effectOf(readyMessage(), ctx())).toBeNull()
   })
 
   it("lets a reader select and refuses every write", () => {
     const reader = ctx({ canWrite: false })
-    expect(effectOf(blockSelectMessage("body", [1]), reader)).not.toBeNull()
-    expect(effectOf(blockMoveMessage("body", [2], [0]), reader)).toBeNull()
-    expect(effectOf(blockDuplicateMessage("body", [0]), reader)).toBeNull()
-    expect(effectOf(blockDeleteMessage("body", [0]), reader)).toBeNull()
-    expect(effectOf(blockAddMessage("body", [0]), reader)).toBeNull()
+    expect(effectOf(blockSelectMessage("body", np(1)), reader)).not.toBeNull()
+    expect(effectOf(blockMoveMessage("body", np(2), np(0)), reader)).toBeNull()
+    expect(effectOf(blockDuplicateMessage("body", np(0)), reader)).toBeNull()
+    expect(effectOf(blockDeleteMessage("body", np(0)), reader)).toBeNull()
+    expect(effectOf(blockAddMessage("body", np(0)), reader)).toBeNull()
   })
 })
 
@@ -91,18 +93,18 @@ describe("effectOf, a separate array per language", () => {
   const values = { body: { en: [hero, prose], de: [grid] } }
 
   it("works on the current language's array and leaves the others as they are", () => {
-    const effect = effectOf(blockDuplicateMessage("body", [0]), ctx({ fields: [SEPARATE], values, locale: "de" }))
-    expect(effect).toEqual({ kind: "change", field: "body", value: { en: [hero, prose], de: [grid, grid] }, select: [1] })
+    const effect = effectOf(blockDuplicateMessage("body", np(0)), ctx({ fields: [SEPARATE], values, locale: "de" }))
+    expect(effect).toEqual({ kind: "change", field: "body", value: { en: [hero, prose], de: [grid, grid] }, select: np(1) })
   })
 
   it("finds no block in a language whose array is empty", () => {
     const empty = ctx({ fields: [SEPARATE], values: { body: { en: [hero] } }, locale: "de" })
-    expect(effectOf(blockSelectMessage("body", [0]), empty)).toBeNull()
-    expect(insertEffect(empty, { field: "body", at: [0] }, "hero")).toEqual({
+    expect(effectOf(blockSelectMessage("body", np(0)), empty)).toBeNull()
+    expect(insertEffect(empty, { field: "body", at: np(0) }, "hero")).toEqual({
       kind: "change",
       field: "body",
       value: { en: [hero], de: [{ type: "hero", data: {} }] },
-      select: [0],
+      select: np(0),
     })
   })
 })

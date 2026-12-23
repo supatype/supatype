@@ -145,7 +145,17 @@
         <tr><td><code>data-supatype-field</code></td><td>The element showing a plain field</td><td>The field name, such as <code>title</code></td></tr>
       </tbody>
     </table></div>
-    <p>A container inside a block gives a longer path. Block 0 inside block 2 of <code>sections</code> is the path <code>[2, 0]</code>, up to three levels deep. Studio addresses blocks by these paths. Two optional attributes help: <code>data-supatype-block-type</code> sets the label shown on a block (otherwise it reads "sections 1"), and <code>data-supatype-block-of</code> names the field on a block that has no marked container around it.</p>
+    <p>A container inside a block gives a longer path, up to three levels deep, and every container names its own field. A block nested in another is marked the same way, with the nested field's own name: <code>data-supatype-blocks="cells"</code> around the blocks of a <code>cells</code> field. Studio addresses a block by one step per level, each naming the field and the position in it, such as block 0 of <code>cells</code> inside block 2 of <code>sections</code>. That is how a block type with two blocks fields, say <code>left</code> and <code>right</code>, tells the page which list a click was in. Two optional attributes help: <code>data-supatype-block-type</code> sets the label shown on a block (otherwise it reads "sections 1"), and <code>data-supatype-block-of</code> names the field on a block that has no marked container around it. For a nested block it names the nested field.</p>
+    <div class="cb"><div class="cb-bar"><span>page.html</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>&lt;section data-supatype-block="2"&gt;
+  &lt;div data-supatype-blocks="left"&gt;
+    &lt;p data-supatype-block="0"&gt;...&lt;/p&gt;
+  &lt;/div&gt;
+  &lt;div data-supatype-blocks="right"&gt;
+    &lt;p data-supatype-block="0"&gt;...&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/section&gt;</pre></div>
+    <p>In React, pass the nested field's name to <code>blocksProps("left")</code> and <code>blockProps("left", i, type)</code>. Both blocks above are index 0, and the messages the page sends tell them apart by <code>left</code> and <code>right</code>.</p>
 
     <h3 id="markers-react">React</h3>
     <p><code>blocksProps(field)</code> and <code>blockProps(field, index, type)</code> from <code>@supatype/react</code> return those attributes, typed, ready to spread:</p>

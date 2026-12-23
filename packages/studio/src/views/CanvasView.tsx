@@ -1,4 +1,5 @@
 import React, { useRef } from "react"
+import type { BlockPath } from "@supatype/client/bindings"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { EditFormFieldList, type EditFormFieldListProps } from "../components/EditFormFieldList.js"
 import { Badge, Card, Notice, TextLink } from "../components/ui.js"
@@ -115,22 +116,22 @@ function CopyRecord({ form }: { form: CanvasForm }): React.ReactElement {
 /** The fields of the block selected on the page (at any depth), edited in the language being edited. */
 function SelectedBlock({ field, path, form, onBack }: {
   field: FieldConfig
-  path: number[]
+  path: BlockPath
   form: CanvasForm
   onBack: () => void
 }): React.ReactElement | null {
-  const binding = listBinding(field, form.values[field.name], path.slice(0, -1), form.currentLocale)
+  const binding = listBinding(field, form.values[field.name], path, form.currentLocale)
   if (binding === null) return null
   return <SelectedBlockFields binding={{ ...binding, field, path }} form={form} onBack={onBack} />
 }
 
 function SelectedBlockFields({ binding, form, onBack }: {
-  binding: NonNullable<ReturnType<typeof listBinding>> & { field: FieldConfig; path: number[] }
+  binding: NonNullable<ReturnType<typeof listBinding>> & { field: FieldConfig; path: BlockPath }
   form: CanvasForm
   onBack: () => void
 }): React.ReactElement {
   const { field, path } = binding
-  const index = path[path.length - 1] ?? 0
+  const index = path[path.length - 1]?.index ?? 0
   const editor = useBlockEditor({
     config: binding.config,
     value: binding.value,

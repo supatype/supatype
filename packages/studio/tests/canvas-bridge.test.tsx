@@ -19,7 +19,7 @@ import { blockEntriesOf } from "../src/lib/block-ops.js"
 import { readOnlyUnless } from "../src/lib/edit-field-layout.js"
 import { CanvasView } from "../src/views/CanvasView.js"
 import { button, findButton, testClient, testField, testModel } from "./support.js"
-import { NESTED_BODY, nestedValue } from "./support-nested-blocks.js"
+import { NESTED_BODY, nestedValue, np } from "./support-nested-blocks.js"
 
 /**
  * The canvas's Studio end: the frame's messages become changes to the form's values through its
@@ -151,16 +151,16 @@ describe("selecting", () => {
     render()
     arrive(readyMessage())
     post.mockClear()
-    arrive(blockSelectMessage("body", [1]))
+    arrive(blockSelectMessage("body", np(1)))
     expect(panel().querySelector("h3")?.textContent).toBe("Prose")
     expect(panel().querySelector<HTMLInputElement>("#field-text")?.value).toBe("Hello")
     expect(panel().querySelector("#field-title")).toBeNull()
-    expect(sent()).toContainEqual(selectMessage("body", [1]))
+    expect(sent()).toContainEqual(selectMessage("body", np(1)))
   })
 
   it("edits the selected block through the form's change handler", () => {
     render()
-    arrive(blockSelectMessage("body", [1]))
+    arrive(blockSelectMessage("body", np(1)))
     const input = panel().querySelector<HTMLInputElement>("#field-text")!
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "Changed")
@@ -173,8 +173,8 @@ describe("selecting", () => {
   it("shows a nested block's fields and edits them through the form, at depth 3", () => {
     render({ values: { title: "Home", body: nestedValue() }, field: NESTED_BODY })
     arrive(readyMessage())
-    arrive(blockSelectMessage("body", [1, 1, 1]))
-    expect(sent()).toContainEqual(selectMessage("body", [1, 1, 1]))
+    arrive(blockSelectMessage("body", np(1, 1, 1)))
+    expect(sent()).toContainEqual(selectMessage("body", np(1, 1, 1)))
     const input = panel().querySelector<HTMLInputElement>("#field-text")!
     expect(input.value).toBe("two")
     expect(panel().textContent).toContain("Level 3")
@@ -188,18 +188,18 @@ describe("selecting", () => {
 
   it("moves a nested block within its list and refuses a move to another list", () => {
     render({ values: { title: "Home", body: nestedValue() }, field: NESTED_BODY })
-    arrive(blockMoveMessage("body", [1, 1, 1], [1, 1, 0]))
+    arrive(blockMoveMessage("body", np(1, 1, 1), np(1, 1, 0)))
     const tabs = (blockEntriesOf(current["body"])[1]!.data["cells"] as ReturnType<typeof nestedValue>)[1]!
     expect((tabs.data["panes"] as Array<{ data: { text: string } }>).map((p) => p.data.text)).toEqual(["two", "one"])
     const before = changes.length
-    arrive(blockMoveMessage("body", [1, 1, 0], [0]))
+    arrive(blockMoveMessage("body", np(1, 1, 0), np(0)))
     expect(changes).toHaveLength(before)
   })
 
   it("goes back to the record's other fields, and tells the page nothing is selected", () => {
     render()
     arrive(readyMessage())
-    arrive(blockSelectMessage("body", [0]))
+    arrive(blockSelectMessage("body", np(0)))
     post.mockClear()
     act(() => { button(panel(), "Record fields").click() })
     expect(panel().querySelector("#field-title")).not.toBeNull()
@@ -216,28 +216,28 @@ describe("selecting", () => {
 describe("changes from the page", () => {
   it("moves a block through the form and selects it where it landed", () => {
     render()
-    arrive(blockMoveMessage("body", [2], [0]))
+    arrive(blockMoveMessage("body", np(2), np(0)))
     expect(bodyTypes()).toEqual(["hero:Third", "hero:Welcome", "prose:Hello"])
     expect(panel().querySelector<HTMLInputElement>("#field-heading")?.value).toBe("Third")
   })
 
   it("duplicates a block", () => {
     render()
-    arrive(blockDuplicateMessage("body", [1]))
+    arrive(blockDuplicateMessage("body", np(1)))
     expect(bodyTypes()).toEqual(["hero:Welcome", "prose:Hello", "prose:Hello", "hero:Third"])
   })
 
   it("deletes a block and leaves nothing selected", () => {
     render()
-    arrive(blockSelectMessage("body", [0]))
-    arrive(blockDeleteMessage("body", [0]))
+    arrive(blockSelectMessage("body", np(0)))
+    arrive(blockDeleteMessage("body", np(0)))
     expect(bodyTypes()).toEqual(["prose:Hello", "hero:Third"])
     expect(panel().querySelector("#field-title")).not.toBeNull()
   })
 
   it("adds through the picker, at the position the page gave", () => {
     render()
-    arrive(blockAddMessage("body", [1]))
+    arrive(blockAddMessage("body", np(1)))
     const dialog = document.querySelector('[data-ui="dialog"]')!
     expect(dialog.getAttribute("aria-label")).toBe("Add block")
     expect(Array.from(dialog.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Hero", "Prose", "Cancel"])
@@ -250,7 +250,7 @@ describe("changes from the page", () => {
 
   it("adds nothing when the picker is cancelled", () => {
     render()
-    arrive(blockAddMessage("body", [1]))
+    arrive(blockAddMessage("body", np(1)))
     act(() => { button(document.body, "Cancel").click() })
     expect(changes).toEqual([])
     expect(document.querySelector('[data-ui="dialog"]')).toBeNull()
@@ -260,11 +260,11 @@ describe("changes from the page", () => {
 describe("whom the canvas believes", () => {
   it("ignores every message from another window, another origin or a malformed one", () => {
     render()
-    arrive(blockMoveMessage("body", [2], [0]), PAGE, stranger)
-    arrive(blockMoveMessage("body", [2], [0]), PAGE, null)
-    arrive(blockMoveMessage("body", [2], [0]), "https://attacker.example", window)
-    arrive({ type: "supatype:block-move", v: 1, field: "body", from: [-1], to: [0] })
-    arrive(blockAddMessage("body", [0]), "https://attacker.example", window)
+    arrive(blockMoveMessage("body", np(2), np(0)), PAGE, stranger)
+    arrive(blockMoveMessage("body", np(2), np(0)), PAGE, null)
+    arrive(blockMoveMessage("body", np(2), np(0)), "https://attacker.example", window)
+    arrive({ type: "supatype:block-move", v: 1, field: "body", from: [{ field: "body", index: -1 }], to: np(0) })
+    arrive(blockAddMessage("body", np(0)), "https://attacker.example", window)
     expect(changes).toEqual([])
     expect(document.querySelector('[data-ui="dialog"]')).toBeNull()
     post.mockClear()
@@ -274,10 +274,10 @@ describe("whom the canvas believes", () => {
 
   it("lets a reader select but refuses every write", () => {
     render({ canWrite: false })
-    arrive(blockMoveMessage("body", [2], [0]))
-    arrive(blockDuplicateMessage("body", [0]))
-    arrive(blockDeleteMessage("body", [0]))
-    arrive(blockAddMessage("body", [0]))
+    arrive(blockMoveMessage("body", np(2), np(0)))
+    arrive(blockDuplicateMessage("body", np(0)))
+    arrive(blockDeleteMessage("body", np(0)))
+    arrive(blockAddMessage("body", np(0)))
     expect(changes).toEqual([])
     expect(document.querySelector('[data-ui="dialog"]')).toBeNull()
   })
@@ -345,14 +345,14 @@ describe("languages", () => {
     const localizedHeading = { ...BLOCK_TYPES[0]!, fields: [testField({ name: "heading", label: "Heading", localized: true })] }
     const field = testField({ name: "body", widget: "blocks", options: { blockTypes: [localizedHeading] } })
     render({ values: shared, locale: "de", field })
-    arrive(blockSelectMessage("body", [0]))
+    arrive(blockSelectMessage("body", np(0)))
     expect(panel().querySelector<HTMLInputElement>("#field-heading")?.value).toBe("Willkommen")
   })
 
   it("uses the current language's array when each language has its own, and leaves the others alone", () => {
     const separate = testField({ name: "body", widget: "blocks", localized: true, options: { blockTypes: BLOCK_TYPES } })
     render({ values: { title: "Home", body: { en: [hero, prose], de: [grid] } }, locale: "de", field: separate })
-    arrive(blockDuplicateMessage("body", [0]))
+    arrive(blockDuplicateMessage("body", np(0)))
     expect(current["body"]).toEqual({ en: [hero, prose], de: [grid, grid] })
   })
 

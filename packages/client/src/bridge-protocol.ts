@@ -6,8 +6,10 @@ import { isArrayOf, isJsonObject, isOneOf, isShape, isString, nullable, optional
  *
  * Every message is `{ type: "supatype:<name>", v: 1, ...payload }`. `type` keeps the lower-case
  * style `supatype:live-preview` shipped with, so pages already deployed keep working; `v` lets a
- * later change be negotiated. A block is addressed by its index path from the field (`[2]`, or
- * `[2, 0]` for a block nested in block 2), at most three levels deep.
+ * later change be negotiated. A block is addressed by a path of steps from the field, one per level,
+ * at most three deep. Each step names the blocks field its list lives in and the block's index in it:
+ * `[{ field: "sections", index: 2 }, { field: "cells", index: 0 }]` is block 0 of the `cells` field of
+ * block 2 of `sections`. A block type with two blocks fields is told apart by the name, not by guessing.
  */
 
 /** The protocol version every message carries. */
@@ -20,8 +22,28 @@ export const MAX_BLOCK_PATH_DEPTH = 3
 export const BRIDGE_FEATURES = ["live", "blocks", "fields"] as const
 export type BridgeFeature = (typeof BRIDGE_FEATURES)[number]
 
-/** Index path to a block within a field: non-negative integers, one per level of nesting. */
-export type BlockPath = number[]
+/** One level of a block path: the blocks field the list lives in, and the block's index in that list. */
+export interface BlockStep {
+  field: string
+  index: number
+}
+
+/**
+ * Path to a block: one step per level of nesting. The first step's `field` is the model's own blocks
+ * field, the same as the `field` of the message that carries the path.
+ */
+export type BlockPath = BlockStep[]
+
+/** The path to block `index` of the model's `field`, then through each nested step. */
+export function blockPathOf(field: string, index: number, ...nested: BlockStep[]): BlockPath {
+  return [{ field, index }, ...nested]
+}
+
+/** `path` with its last step moved to `index` of the same list: where a sibling of that block sits. */
+export function siblingPath(path: BlockPath, index: number): BlockPath {
+  const last = path[path.length - 1]
+  return last === undefined ? path : [...path.slice(0, -1), { field: last.field, index }]
+}
 
 /** Studio to page: the model being edited, its unsaved values, and the language being edited. */
 export interface LivePreviewMessage {
@@ -195,11 +217,13 @@ function isIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
 }
 
-/** One to three non-negative integers. */
-const isBlockPath: Guard<BlockPath> = (value): value is BlockPath =>
-  isArrayOf(isIndex)(value) && value.length >= 1 && value.length <= MAX_BLOCK_PATH_DEPTH
-
 const isName: Guard<string> = (value): value is string => isString(value) && value !== ""
+
+const isBlockStep: Guard<BlockStep> = isShape({ field: isName, index: isIndex })
+
+/** One to three steps, each naming a field and a non-negative index. */
+const isBlockPath: Guard<BlockPath> = (value): value is BlockPath =>
+  isArrayOf(isBlockStep)(value) && value.length >= 1 && value.length <= MAX_BLOCK_PATH_DEPTH
 
 const isVersion = isOneOf([BRIDGE_VERSION])
 
@@ -254,11 +278,36 @@ function isMessageType(value: unknown): value is BridgeMessage["type"] {
   return typeof value === "string" && Object.hasOwn(GUARDS, value)
 }
 
+/** The paths a message carries, for checking them against its `field`. */
+function pathsOf(message: BridgeMessage): BlockPath[] {
+  switch (message.type) {
+    case "supatype:select":
+      return message.path === null ? [] : [message.path]
+    case "supatype:block-select":
+    case "supatype:block-duplicate":
+    case "supatype:block-delete":
+      return [message.path]
+    case "supatype:block-move":
+      return [message.from, message.to]
+    case "supatype:block-add":
+      return [message.at]
+    case "supatype:field-focus":
+      return message.path === undefined ? [] : [message.path]
+    default:
+      return []
+  }
+}
+
+/** True when every path in `message` starts in the message's own `field`. */
+function pathsStartInField(message: BridgeMessage): boolean {
+  return pathsOf(message).every((path) => "field" in message && path[0]?.field === message.field)
+}
+
 /** The message `value` is, when every field of it is valid; null for anything else. */
 export function parseBridgeMessage(value: unknown): BridgeMessage | null {
   if (!isJsonObject(value) || !isMessageType(value["type"])) return null
   const guard = GUARDS[value["type"]]
-  return guard(value) ? value : null
+  return guard(value) && pathsStartInField(value) ? value : null
 }
 
 /**

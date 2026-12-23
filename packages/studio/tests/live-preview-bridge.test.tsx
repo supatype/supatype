@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest"
 import React, { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { blockSelectMessage, livePreviewMessage, localeMessage, readyMessage } from "@supatype/client/bindings"
+import { blockPathOf, blockSelectMessage, livePreviewMessage, localeMessage, readyMessage } from "@supatype/client/bindings"
 import { LivePreviewPane } from "../src/components/LivePreviewPane.js"
 import { testModel } from "./support.js"
 
@@ -112,7 +112,7 @@ describe("the ready handshake", () => {
   it("ignores anything from the frame that is not a ready", () => {
     render(pane({ title: "Draft" }))
     post.mockClear()
-    arrive(blockSelectMessage("body", [0]), PAGE, window)
+    arrive(blockSelectMessage("body", blockPathOf("body", 0)), PAGE, window)
     arrive({ type: "supatype:ready", v: 7, features: [] }, PAGE, window)
     arrive("ready", PAGE, window)
     expect(sent()).toEqual([])

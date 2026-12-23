@@ -1,3 +1,4 @@
+import type { BlockPath } from "@supatype/client/bindings"
 import { testField } from "./support.js"
 import type { FieldConfig } from "../src/config.js"
 
@@ -49,4 +50,12 @@ export function tooDeepValue(): ReturnType<typeof nestedValue> {
   const tabs = (value[1]!.data["cells"] as typeof value)[1]!
   ;(tabs.data["panes"] as typeof value).push({ type: "deep", data: { inner: [{ type: "note", data: { text: "four" } }, { type: "note", data: { text: "five" } }] } })
   return value
+}
+
+/** The blocks field each level of the nested fixture lives in, outermost first. */
+const NESTED_FIELDS = ["body", "cells", "panes", "inner"] as const
+
+/** The path to a block of the nested fixture from its indexes: `np(1, 1, 0)` is body[1].cells[1].panes[0]. */
+export function np(...indexes: number[]): BlockPath {
+  return indexes.map((index, depth) => ({ field: NESTED_FIELDS[depth] ?? "inner", index }))
 }

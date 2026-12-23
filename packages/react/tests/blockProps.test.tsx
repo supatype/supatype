@@ -10,6 +10,11 @@ describe("blocksProps and blockProps", () => {
     expect(blockProps("sections", 2)).toEqual({ "data-supatype-block": "2", "data-supatype-block-of": "sections" })
   })
 
+  it("marks a nested block with the nested field's name, not its parent's", () => {
+    expect(blockProps("right", 1)).toEqual({ "data-supatype-block": "1", "data-supatype-block-of": "right" })
+    expect(blocksProps("right")).toEqual({ "data-supatype-blocks": "right" })
+  })
+
   it("adds the label only when given one, so no empty attribute is rendered", () => {
     expect(blockProps("sections", 0, "hero")).toEqual({
       "data-supatype-block": "0",

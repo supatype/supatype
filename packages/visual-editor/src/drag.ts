@@ -1,4 +1,4 @@
-import type { BlockPath } from "@supatype/client/bindings"
+import { siblingPath, type BlockPath } from "@supatype/client/bindings"
 import { blockLabel, blockLocation, blocksOf, rectOf, BLOCKS_SELECTOR, type BlockLocation } from "./markers.js"
 import { boxOf, type Box, type DragView } from "./overlay-plan.js"
 
@@ -69,10 +69,10 @@ export function dropAt(source: Element, at: Point): Drop | null {
   const rects = blocksOf(container).map(rectOf)
   const across = sideBySide(rects)
   const slot = rects.filter((rect) => isPast(rect, at, across)).length
-  const from = where.path[where.path.length - 1] ?? 0
+  const from = where.path[where.path.length - 1]?.index ?? 0
   const to = slot > from ? slot - 1 : slot
   const line = across ? lineAcross(rects[slot - 1], rects[slot]) : lineDown(rects[slot - 1], rects[slot])
-  return to === from || line === null ? null : { to: [...where.path.slice(0, -1), to], line }
+  return to === from || line === null ? null : { to: siblingPath(where.path, to), line }
 }
 
 /** How far to scroll this frame for a pointer at `y`: up near the top of the window, down near the bottom. */

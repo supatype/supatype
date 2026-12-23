@@ -1,4 +1,4 @@
-import type { BlockPath } from "@supatype/client/bindings"
+import { siblingPath, type BlockPath } from "@supatype/client/bindings"
 import type { Point } from "./drag.js"
 import { planOverlay, type AddPlan, type BarPlan, type Box, type DragView, type OverlayPlan, type OverlayView, type TagPlan } from "./overlay-plan.js"
 
@@ -88,7 +88,7 @@ function dragHandle(field: string, path: BlockPath, actions: OverlayActions): HT
 
 function paintBar(bar: BarPlan, actions: OverlayActions): HTMLElement {
   const { field, path } = bar
-  const last = path[path.length - 1] ?? 0
+  const last = path[path.length - 1]?.index ?? 0
   const root = document.createElement("div")
   root.className = "bar"
   root.setAttribute("role", "toolbar")
@@ -98,8 +98,8 @@ function paintBar(bar: BarPlan, actions: OverlayActions): HTMLElement {
   const label = document.createElement("span")
   label.className = "label"
   label.textContent = bar.label
-  const up = button("Move up", "\u2191", () => actions.move(field, path, [...path.slice(0, -1), last - 1]))
-  const down = button("Move down", "\u2193", () => actions.move(field, path, [...path.slice(0, -1), last + 1]))
+  const up = button("Move up", "\u2191", () => actions.move(field, path, siblingPath(path, last - 1)))
+  const down = button("Move down", "\u2193", () => actions.move(field, path, siblingPath(path, last + 1)))
   up.disabled = !bar.canUp
   down.disabled = !bar.canDown
   const copy = button("Duplicate block", "\u29C9", () => actions.duplicate(field, path))

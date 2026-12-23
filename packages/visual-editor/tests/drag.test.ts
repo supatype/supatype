@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { editMessage } from "@supatype/client/bindings"
+import { blockPathOf, editMessage } from "@supatype/client/bindings"
 import { createBridge, type Bridge } from "../src/bridge.js"
 import { STUDIO, chromeButton, deliver, el, frameThisPage, hover, overlayRoot, renderPage, sent, unframeThisPage, type Framed } from "./helpers.js"
 
@@ -59,14 +59,14 @@ describe("dragging a block by its handle", () => {
     press('section[data-supatype-block="0"]')
     moveTo(250, 260)
     release(250, 260)
-    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-move", v: 1, field: "sections", from: [0], to: [2] }])
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-move", v: 1, field: "sections", from: blockPathOf("sections", 0), to: blockPathOf("sections", 2) }])
   })
 
   it("moves the last block to the top when it is let go above the middle of the first", () => {
     press('section[data-supatype-block="2"]')
     moveTo(250, 30)
     release(250, 30)
-    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-move", v: 1, field: "sections", from: [2], to: [0] }])
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-move", v: 1, field: "sections", from: blockPathOf("sections", 2), to: blockPathOf("sections", 0) }])
   })
 
   it("shows the block's name at the pointer and a line in the gap it would drop into", async () => {
@@ -94,7 +94,7 @@ describe("dragging a block by its handle", () => {
     press("li[data-supatype-block='0']")
     moveTo(240, 20)
     release(240, 20)
-    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-move", v: 1, field: "sections", from: [0, 0], to: [0, 1] }])
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-move", v: 1, field: "sections", from: blockPathOf("sections", 0, { field: "items", index: 0 }), to: blockPathOf("sections", 0, { field: "items", index: 1 }) }])
   })
 
   it("moves nothing when the pointer is let go outside the block's own container", () => {

@@ -35,7 +35,20 @@ Three data attributes are the whole contract:
 | `data-supatype-block` | Each rendered block | Its position in that container, starting at 0 |
 | `data-supatype-field` | The element showing a plain field | The field name, such as `title` |
 
-A container inside a block gives a longer path. Block 0 inside block 2 of `sections` is the path `[2, 0]`, up to three levels deep. Studio addresses blocks by these paths. Two optional attributes help: `data-supatype-block-type` sets the label shown on a block (otherwise it reads "sections 1"), and `data-supatype-block-of` names the field on a block that has no marked container around it.
+A container inside a block gives a longer path, up to three levels deep, and every container names its own field. A block nested in another is marked the same way, with the nested field's own name: `data-supatype-blocks="cells"` around the blocks of a `cells` field. Studio addresses a block by one step per level, each naming the field and the position in it, such as block 0 of `cells` inside block 2 of `sections`. That is how a block type with two blocks fields, say `left` and `right`, tells the page which list a click was in. Two optional attributes help: `data-supatype-block-type` sets the label shown on a block (otherwise it reads "sections 1"), and `data-supatype-block-of` names the field on a block that has no marked container around it. For a nested block it names the nested field.
+
+```html title="page.html"
+<section data-supatype-block="2">
+  <div data-supatype-blocks="left">
+    <p data-supatype-block="0">...</p>
+  </div>
+  <div data-supatype-blocks="right">
+    <p data-supatype-block="0">...</p>
+  </div>
+</section>
+```
+
+In React, pass the nested field's name to `blocksProps("left")` and `blockProps("left", i, type)`. Both blocks above are index 0, and the messages the page sends tell them apart by `left` and `right`.
 
 <h3 id="markers-react">React</h3>
 
