@@ -48,9 +48,9 @@ test("a block selected and moved on the page changes the form", async ({ page })
   const frame = await openHomePage(page)
   await expect(frame.locator(TOP_LEVEL)).toHaveCount(4)
 
-  // Selecting on the page opens that block's fields in the side panel.
+  // Selecting on the page opens that block's fields in the sidebar's Block tab.
   await frame.locator(TOP_LEVEL).first().click()
-  await expect(page.getByRole("region", { name: "Canvas panel" }).getByRole("heading", { name: "Hero" })).toBeVisible()
+  await expect(page.getByRole("complementary", { name: "Record metadata" }).getByRole("heading", { name: "Hero" })).toBeVisible()
 
   // The handle the page drew moves it. It is in the page's own overlay, which Playwright reaches
   // through the open shadow root.
@@ -64,10 +64,10 @@ test("a block nested in Columns moves within its own list and the form holds the
   const cells = frame.locator(CELLS)
   await expect(cells).toHaveCount(2)
 
-  // The first cell is the quote. Selecting it opens the nested block's own fields in the panel, with
+  // The first cell is the quote. Selecting it opens the nested block's own fields in the sidebar, with
   // a Level 2 badge, because the page marked it inside the Columns block and so gave it a path of two.
   await cells.first().click()
-  const panel = page.getByRole("region", { name: "Canvas panel" })
+  const panel = page.getByRole("complementary", { name: "Record metadata" })
   await expect(panel.getByRole("heading", { name: "Quote" })).toBeVisible()
   await expect(panel.getByText("Level 2")).toBeVisible()
 

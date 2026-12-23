@@ -17,7 +17,7 @@ import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { LocaleContext } from "../src/hooks/useLocale.js"
 import { blockEntriesOf } from "../src/lib/block-ops.js"
 import { readOnlyUnless } from "../src/lib/edit-field-layout.js"
-import { CanvasView } from "../src/views/CanvasView.js"
+import { CanvasWithSidebar } from "./support-canvas-sidebar.js"
 import { button, findButton, testClient, testField, testModel } from "./support.js"
 import { NESTED_BODY, nestedValue, np, paneTexts } from "./support-nested-blocks.js"
 
@@ -63,7 +63,7 @@ function Harness({ setup }: { setup: Setup }): React.ReactElement {
   return (
     <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000" })}>
      <LocaleContext.Provider value={{ currentLocale: setup.locale ?? "en", setLocale: () => undefined, locales: [{ code: "en", label: "English" }, { code: "de", label: "Deutsch" }], defaultLocale: "en" }}>
-      <CanvasView
+      <CanvasWithSidebar
         previewUrl={setup.previewUrl ?? `${PAGE}/home`}
         model={testModel({ name: "Page", label: "Page" })}
         canWrite={setup.canWrite ?? true}
@@ -101,7 +101,8 @@ function bodyTypes(): string[] {
   return blockEntriesOf(current["body"]).map((b) => `${b.type}:${String(b.data["heading"] ?? b.data["text"] ?? "")}`)
 }
 
-const panel = (): HTMLElement => document.querySelector<HTMLElement>('[aria-label="Canvas panel"]')!
+/** The record sidebar, where the selected block's fields and the record's own fields are drawn. */
+const panel = (): HTMLElement => document.querySelector<HTMLElement>('[aria-label="Record metadata"]')!
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -194,12 +195,12 @@ describe("selecting", () => {
     expect(changes).toHaveLength(before)
   })
 
-  it("goes back to the record's other fields, and tells the page nothing is selected", () => {
+  it("closing the block goes back to the record's other fields, and tells the page nothing is selected", () => {
     render()
     arrive(readyMessage())
     arrive(blockSelectMessage("body", np(0)))
     post.mockClear()
-    act(() => { button(panel(), "Record fields").click() })
+    act(() => { button(panel(), "Close block settings").click() })
     expect(panel().querySelector("#field-title")).not.toBeNull()
     expect(sent()).toContainEqual(selectMessage("body", null))
   })
@@ -208,6 +209,57 @@ describe("selecting", () => {
     render()
     expect(panel().querySelector("#field-title")).not.toBeNull()
     expect(panel().textContent).not.toContain("Add block")
+  })
+})
+
+describe("the block inspector", () => {
+  const tabs = (): string[] => Array.from(panel().querySelectorAll('[role="tab"]')).map((t) => `${t.textContent}:${t.getAttribute("aria-selected")}`)
+
+  it("shows the record's own fields on the Record tab with no tabs while nothing is selected", () => {
+    render()
+    expect(tabs()).toEqual([])
+    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(panel().querySelector("#field-body")).toBeNull()
+  })
+
+  it("inspects the selected block: the Block tab opens, headed by the block's label", () => {
+    render()
+    arrive(blockSelectMessage("body", np(0)))
+    expect(tabs()).toEqual(["Record:false", "Block:true"])
+    expect(panel().querySelector("h3")?.textContent).toBe("Hero")
+    expect(panel().querySelector("#field-title")).toBeNull()
+    act(() => { button(panel(), "Record").click() })
+    expect(panel().querySelector("#field-title")).not.toBeNull()
+  })
+
+  it("inspects a nested block with its depth", () => {
+    render({ values: { title: "Home", body: nestedValue() }, field: NESTED_BODY })
+    arrive(blockSelectMessage("body", np(1, 1, 1)))
+    expect(panel().querySelector("[data-block-depth]")?.textContent).toBe("Level 3")
+  })
+
+  it("clears the inspector when the page deletes the selected block", () => {
+    render()
+    arrive(blockSelectMessage("body", np(0)))
+    arrive(blockDeleteMessage("body", np(0)))
+    expect(tabs()).toEqual([])
+  })
+
+  it("clears it, and tells the page, when the sidebar closes the block", () => {
+    render()
+    arrive(readyMessage())
+    arrive(blockSelectMessage("body", np(0)))
+    post.mockClear()
+    act(() => { button(panel(), "Close block settings").click() })
+    expect(tabs()).toEqual([])
+    expect(sent()).toContainEqual(selectMessage("body", null))
+  })
+
+  it("moves the inspector to another block picked on the page", () => {
+    render()
+    arrive(blockSelectMessage("body", np(0)))
+    arrive(blockSelectMessage("body", np(1)))
+    expect(panel().querySelector("h3")?.textContent).toBe("Prose")
   })
 })
 
@@ -294,18 +346,18 @@ describe("a page with no bridge", () => {
   it("says nothing before three seconds, then names the docs page and the header", () => {
     render()
     act(() => { vi.advanceTimersByTime(THREE_SECONDS - 1) })
-    expect(panel().textContent).not.toContain("frame-ancestors")
+    expect(document.body.textContent).not.toContain("frame-ancestors")
     act(() => { vi.advanceTimersByTime(1) })
-    expect(panel().textContent).toContain("frame-ancestors")
-    expect(panel().querySelector("a")?.getAttribute("href")).toBe("https://supatype.com/docs/visual-editing.html")
+    expect(document.body.textContent).toContain("frame-ancestors")
+    expect(document.body.querySelector("a")?.getAttribute("href")).toBe("https://supatype.com/docs/visual-editing.html")
   })
 
   it("then shows the existing blocks widget with the other fields", () => {
     render()
     act(() => { vi.advanceTimersByTime(THREE_SECONDS) })
     expect(panel().querySelector("#field-title")).not.toBeNull()
-    expect(findButton(panel(), "+ Add block")).toBeDefined()
-    expect(panel().querySelectorAll("[data-block-header]")).toHaveLength(3)
+    expect(findButton(document.body, "+ Add block")).toBeDefined()
+    expect(document.body.querySelectorAll("[data-block-header]")).toHaveLength(3)
   })
 
   it("stays quiet when the page answers in time", () => {
@@ -313,15 +365,15 @@ describe("a page with no bridge", () => {
     act(() => { vi.advanceTimersByTime(THREE_SECONDS - 100) })
     arrive(readyMessage())
     act(() => { vi.advanceTimersByTime(THREE_SECONDS * 2) })
-    expect(panel().textContent).not.toContain("frame-ancestors")
+    expect(document.body.textContent).not.toContain("frame-ancestors")
   })
 
   it("takes the notice away when a late page answers", () => {
     render()
     act(() => { vi.advanceTimersByTime(THREE_SECONDS) })
-    expect(panel().textContent).toContain("frame-ancestors")
+    expect(document.body.textContent).toContain("frame-ancestors")
     arrive(readyMessage())
-    expect(panel().textContent).not.toContain("frame-ancestors")
+    expect(document.body.textContent).not.toContain("frame-ancestors")
   })
 
   it("waits again when the frame is pointed at another page", () => {
@@ -329,7 +381,7 @@ describe("a page with no bridge", () => {
     arrive(readyMessage())
     render({ previewUrl: `${PAGE}/de/home` })
     act(() => { vi.advanceTimersByTime(THREE_SECONDS) })
-    expect(panel().textContent).toContain("frame-ancestors")
+    expect(document.body.textContent).toContain("frame-ancestors")
     expect(document.querySelector("iframe")?.getAttribute("src")).toBe(`${PAGE}/de/home`)
   })
 })

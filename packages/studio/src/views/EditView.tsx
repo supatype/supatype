@@ -7,7 +7,8 @@ import { LivePreviewPane } from "../components/LivePreviewPane.js"
 import { PublishBar } from "../components/PublishBar.js"
 import { SlidePanel } from "../components/SlidePanel.js"
 import { Button, DestructiveAnswers, Dialog, PageError, Tabs } from "../components/ui.js"
-import { CanvasView } from "./CanvasView.js"
+import { CanvasRecordFields, CanvasView, type CanvasForm } from "./CanvasView.js"
+import { InspectorScope } from "../components/InspectorScope.js"
 import { PatternModelContext } from "../hooks/usePatterns.js"
 import { useEditViewMode, type EditViewMode } from "../hooks/useEditViewMode.js"
 import { blocksFieldsOf } from "../lib/canvas-actions.js"
@@ -329,6 +330,18 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         onNavigate={onNavigate}
       />
     ) : undefined
+  const canvasForm: CanvasForm = {
+    fields: accessibleMainFields,
+    values,
+    onChange: handleChange,
+    keyColumns,
+    currentLocale,
+    defaultLocale,
+    recordSyncKey: recordId ?? "__create__",
+    slugFollowSource: false,
+    ...(Object.keys(fieldErrors).length > 0 && { fieldErrors }),
+    draftLinks: model.versions?.drafts === true,
+  }
   return (
     <div className="st-edit-view">
       <Header
@@ -360,6 +373,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
       )}
 
       <PatternModelContext.Provider value={model.name}>
+       <InspectorScope resetKey={`${recordId ?? ""}|${currentLocale}|${viewMode}`}>
         <EditFormLayout
           {...(publishing !== undefined && { publishing })}
           mainFields={accessibleMainFields}
@@ -388,25 +402,8 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
               }),
           })}
           {...(viewMode === "canvas" && {
-            canvas: (
-              <CanvasView
-                previewUrl={previewUrl}
-                model={model}
-                canWrite={canWrite}
-                form={{
-                  fields: accessibleMainFields,
-                  values,
-                  onChange: handleChange,
-                  keyColumns,
-                  currentLocale,
-                  defaultLocale,
-                  recordSyncKey: recordId ?? "__create__",
-                  slugFollowSource: false,
-                  ...(Object.keys(fieldErrors).length > 0 && { fieldErrors }),
-                  draftLinks: model.versions?.drafts === true,
-                }}
-              />
-            ),
+            canvas: <CanvasView previewUrl={previewUrl} model={model} canWrite={canWrite} form={canvasForm} />,
+            recordFields: <CanvasRecordFields form={canvasForm} canWrite={canWrite} />,
           })}
           previewAction={
             livePreviewConfig !== undefined && previewUrl !== "" && viewMode === "form" ? (
@@ -416,6 +413,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
             ) : undefined
           }
         />
+       </InspectorScope>
       </PatternModelContext.Provider>
 
       {/*

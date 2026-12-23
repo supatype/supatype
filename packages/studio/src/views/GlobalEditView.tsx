@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react"
 import { Header } from "../components/Header.js"
 import { EditFormLayout } from "../components/EditFormLayout.js"
+import { InspectorScope } from "../components/InspectorScope.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
 import type { GlobalConfig } from "../config.js"
@@ -125,6 +126,7 @@ export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): R
     <div className="st-global-edit">
       <Header title={globalConfig.label} />
       {problems.error && <ErrorBanner message={problems.error} details={problems.details} />}
+     <InspectorScope resetKey={`global|${currentLocale}`}>
       <EditFormLayout
         mainFields={readOnlyUnless(canWrite, split.mainFields)}
         metaFields={readOnlyUnless(canWrite, split.metaFields)}
@@ -142,6 +144,7 @@ export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): R
         keyEntered={keyEntered}
         fieldErrors={problems.fieldErrors}
       />
+     </InspectorScope>
     </div>
   )
 }

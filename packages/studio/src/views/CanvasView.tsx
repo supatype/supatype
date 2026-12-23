@@ -1,21 +1,23 @@
-import React, { useRef } from "react"
+import React, { useEffect, useRef } from "react"
 import { lastIndex, type BlockPath } from "@supatype/client/bindings"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { EditFormFieldList, type EditFormFieldListProps } from "../components/EditFormFieldList.js"
+import { useBlockInspector } from "../components/block-inspector.js"
 import { Card, Notice, TextLink } from "../components/ui.js"
 import { useCanvasBridge, type CanvasBridge } from "../hooks/useCanvasBridge.js"
 import { usePatternsFor } from "../hooks/usePatterns.js"
 import { CopyDefaultLocale } from "../components/CopyDefaultLocale.js"
-import { blockTypeNamed } from "../lib/block-ops.js"
+import { blockEntriesOf, blockTypeNamed } from "../lib/block-ops.js"
 import { listBinding, type ListBinding } from "../lib/block-tree.js"
 import { addableTypes, blocksFieldsOf } from "../lib/canvas-actions.js"
+import { getLocalizedEditValue } from "../lib/localized-field.js"
 import { BlockPicker } from "../widgets/BlockPicker.js"
-import { BlockFields, LevelBadge, useBlockEditor } from "../widgets/BlocksWidget.js"
+import { BlockFields, blockTypesOf, useBlockEditor } from "../widgets/BlocksWidget.js"
 
 const VISUAL_EDITING_DOCS = "https://supatype.com/docs/visual-editing.html"
 
 /** The form's own fields, values and change handler, handed over so the canvas edits the same record. */
-type CanvasForm = Omit<EditFormFieldListProps, "fields"> & { fields: FieldConfig[] }
+export type CanvasForm = Omit<EditFormFieldListProps, "fields"> & { fields: FieldConfig[] }
 
 export interface CanvasViewProps {
   /** Where this record renders, resolved by the edit view. */
@@ -27,9 +29,9 @@ export interface CanvasViewProps {
 }
 
 /**
- * The record editor as a page and a side panel: the page itself in a frame, and beside it the
- * fields of the block selected on it, or the record's other fields with nothing selected. Layout
- * only. The form's values are the one source of truth; the page paints what the form holds.
+ * The record editor as a page: the page itself in a frame filling the main column. The block
+ * selected on it is handed to the record sidebar's Block tab, which draws its fields. Layout only.
+ * The form's values are the one source of truth; the page paints what the form holds.
  */
 export function CanvasView({ previewUrl, model, canWrite, form }: CanvasViewProps): React.ReactElement {
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -40,96 +42,148 @@ export function CanvasView({ previewUrl, model, canWrite, form }: CanvasViewProp
     fields: blocksFields,
     canWrite,
   })
-  const adding = blocksFields.find((f) => f.name === bridge.pendingAdd?.field)
-  const patternsFor = usePatternsFor(model.name)
-  const addTypes = adding === undefined || bridge.pendingAdd === null
-    ? []
-    : addableTypes({ fields: blocksFields, values: form.values, locale: form.currentLocale, canWrite }, bridge.pendingAdd)
+  const bridged = bridge.status !== "missing" && canWrite
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid gap-4">
+      {bridge.status === "missing" && <MissingBridge />}
       <Card className="overflow-hidden">
         <iframe ref={iframeRef} src={previewUrl} className="block h-[70vh] w-full border-0" title="Page canvas" sandbox="allow-scripts allow-same-origin" />
       </Card>
-      <CanvasPanel bridge={bridge} form={form} blocksFields={blocksFields} readOnly={!canWrite} />
-      {adding !== undefined && (
-        <BlockPicker
-          blockTypes={addTypes}
-          patterns={{ available: patternsFor(adding.name, addTypes), onPick: bridge.pickPattern }}
-          onPick={bridge.pickBlock}
-          onClose={bridge.cancelAdd}
-        />
-      )}
+      {bridged ? <CanvasInspection bridge={bridge} form={form} blocksFields={blocksFields} /> : <PageBlockFields form={form} blocksFields={blocksFields} />}
+      <CanvasAdd bridge={bridge} model={model} form={form} canWrite={canWrite} blocksFields={blocksFields} />
     </div>
   )
 }
 
-/** What the side panel shows: a block's fields, the record's other fields, or (no bridge, or a reader) every field. */
-function CanvasPanel({ bridge, form, blocksFields, readOnly }: {
-  bridge: CanvasBridge
-  form: CanvasForm
-  blocksFields: FieldConfig[]
-  readOnly: boolean
-}): React.ReactElement {
-  const selected = blocksFields.find((f) => f.name === bridge.selection?.field)
-  const bridged = bridge.status !== "missing" && !readOnly
-  const others = form.fields.filter((f) => !blocksFields.includes(f))
+/** The blocks fields drawn in place, for a page that cannot be picked on (no bridge) or a reader. */
+function PageBlockFields({ form, blocksFields }: { form: CanvasForm; blocksFields: FieldConfig[] }): React.ReactElement | null {
+  if (blocksFields.length === 0) return null
   return (
-    <Card className="p-3" role="region" aria-label="Canvas panel">
-      {bridge.status === "missing" && <MissingBridge />}
-      {bridged && selected !== undefined && bridge.selection !== null ? (
-        <SelectedBlock field={selected} path={bridge.selection.path} form={form} onBack={() => { bridge.select(null) }} />
-      ) : (
-        <>
-          {bridged && <CopyRecord form={form} />}
-          <EditFormFieldList {...form} fields={bridged ? others : form.fields} />
-        </>
-      )}
+    <Card className="p-3">
+      <EditFormFieldList {...form} fields={blocksFields} />
     </Card>
+  )
+}
+
+/** The picker the page opens to add a block where it asked, or nothing while it has not. */
+function CanvasAdd({ bridge, model, form, canWrite, blocksFields }: {
+  bridge: CanvasBridge
+  model: ModelConfig
+  form: CanvasForm
+  canWrite: boolean
+  blocksFields: FieldConfig[]
+}): React.ReactElement | null {
+  const adding = blocksFields.find((f) => f.name === bridge.pendingAdd?.field)
+  const patternsFor = usePatternsFor(model.name)
+  if (adding === undefined || bridge.pendingAdd === null) return null
+  const addTypes = addableTypes({ fields: blocksFields, values: form.values, locale: form.currentLocale, canWrite }, bridge.pendingAdd)
+  return (
+    <BlockPicker
+      blockTypes={addTypes}
+      patterns={{ available: patternsFor(adding.name, addTypes), onPick: bridge.pickPattern }}
+      onPick={bridge.pickBlock}
+      onClose={bridge.cancelAdd}
+    />
   )
 }
 
 /** The one line a page without the bridge gets: what is missing, where it is explained, and the header that blocks framing. */
 function MissingBridge(): React.ReactElement {
   return (
-    <div className="mb-3">
-      <Notice>
-        This page does not answer Studio, so blocks cannot be picked on it. Add the visual editor (see{" "}
-        <TextLink href={VISUAL_EDITING_DOCS} target="_blank" rel="noopener noreferrer">Visual editing</TextLink>) and allow Studio in the
-        page&apos;s <code>frame-ancestors</code> header.
-      </Notice>
+    <Notice>
+      This page does not answer Studio, so blocks cannot be picked on it. Add the visual editor (see{" "}
+      <TextLink href={VISUAL_EDITING_DOCS} target="_blank" rel="noopener noreferrer">Visual editing</TextLink>) and allow Studio in the
+      page&apos;s <code>frame-ancestors</code> header.
+    </Notice>
+  )
+}
+
+/**
+ * The record's own fields for the sidebar's Record tab while editing on the canvas: everything
+ * but the blocks fields, which are edited on the page, and the copy-from-default-language control.
+ */
+export function CanvasRecordFields({ form, canWrite }: { form: CanvasForm; canWrite: boolean }): React.ReactElement {
+  const blocksFields = blocksFieldsOf(form.fields)
+  return (
+    <div className="st-edit-sidebar-section">
+      {canWrite && (
+        <div className="mb-3 flex justify-end">
+          <CopyDefaultLocale what="this record" target={{ fields: form.fields, data: form.values, onChange: form.onChange }} />
+        </div>
+      )}
+      <EditFormFieldList {...form} fields={form.fields.filter((f) => !blocksFields.includes(f))} />
     </div>
   )
 }
 
-/** The record's localised fields, copied from the default language in one step; absent when there is nothing to copy. */
-function CopyRecord({ form }: { form: CanvasForm }): React.ReactElement {
-  return (
-    <div className="mb-3 flex justify-end">
-      <CopyDefaultLocale what="this record" target={{ fields: form.fields, data: form.values, onChange: form.onChange }} />
-    </div>
-  )
+/** What the sidebar needs to know about the block selected on the page, read from the form. */
+interface PageBlock {
+  field: FieldConfig
+  path: BlockPath
+  id: string
+  label: string
+  icon: string | undefined
+}
+
+/** The selected block's type, or null when nothing is selected or its list has gone from the form. */
+function selectedPageBlock(bridge: CanvasBridge, form: CanvasForm, blocksFields: FieldConfig[]): PageBlock | null {
+  const field = blocksFields.find((f) => f.name === bridge.selection?.field)
+  if (field === undefined || bridge.selection === null) return null
+  const { path } = bridge.selection
+  const binding = listBinding(field, form.values[field.name], path, form.currentLocale)
+  if (binding === null) return null
+  const block = blockEntriesOf(getLocalizedEditValue(binding.value, binding.config.localized, form.currentLocale))[lastIndex(path)]
+  const type = blockTypeNamed(blockTypesOf(binding.config.options), block?.type)
+  return { field, path, id: `${field.name}:${JSON.stringify(path)}`, label: type?.label ?? block?.type ?? "", icon: type?.icon }
+}
+
+/**
+ * Offers the block selected on the page to the record sidebar, and withdraws it when the page
+ * deselects it. Draws nothing itself. The fields read the form as of the latest render, so the
+ * sidebar shows the block's current values without being offered again on every keystroke.
+ */
+function CanvasInspection({ bridge, form, blocksFields }: { bridge: CanvasBridge; form: CanvasForm; blocksFields: FieldConfig[] }): null {
+  const { inspect } = useBlockInspector()
+  const latest = useRef({ form, select: bridge.select })
+  latest.current = { form, select: bridge.select }
+  const block = selectedPageBlock(bridge, form, blocksFields)
+  const id = block?.id
+  const label = block?.label
+  const icon = block?.icon
+  useEffect(() => {
+    if (block === null || id === undefined || label === undefined) return undefined
+    inspect({
+      id,
+      label,
+      ...(icon !== undefined && { icon }),
+      depth: block.path.length,
+      fields: () => <SelectedBlockFields field={block.field} path={block.path} latest={latest} />,
+      onClose: () => { latest.current.select(null) },
+    })
+    return () => { inspect(null) }
+    // The block is rebuilt from the same selection on every render; its identity is its id.
+  }, [id, label, icon])
+  return null
 }
 
 /** The fields of the block selected on the page (at any depth), edited in the language being edited. */
-function SelectedBlock({ field, path, form, onBack }: {
+function SelectedBlockFields({ field, path, latest }: {
   field: FieldConfig
   path: BlockPath
-  form: CanvasForm
-  onBack: () => void
+  latest: { current: { form: CanvasForm } }
 }): React.ReactElement | null {
+  const { form } = latest.current
   const binding = listBinding(field, form.values[field.name], path, form.currentLocale)
   if (binding === null) return null
-  return <SelectedBlockFields field={field} path={path} binding={binding} form={form} onBack={onBack} />
+  return <BoundBlockFields field={field} path={path} binding={binding} form={form} />
 }
 
-function SelectedBlockFields({ field, path, binding, form, onBack }: {
+function BoundBlockFields({ field, path, binding, form }: {
   field: FieldConfig
   path: BlockPath
   binding: ListBinding
   form: CanvasForm
-  onBack: () => void
 }): React.ReactElement {
-  const index = lastIndex(path)
   const editor = useBlockEditor({
     config: binding.config,
     value: binding.value,
@@ -138,20 +192,11 @@ function SelectedBlockFields({ field, path, binding, form, onBack }: {
     currentLocale: form.currentLocale,
     defaultLocale: form.defaultLocale,
   }, path.length)
-  const block = editor.blocks[index]
-  const label = blockTypeNamed(editor.blockTypes, block?.type)?.label ?? block?.type ?? ""
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-foreground">{label}</h3>
-        <LevelBadge depth={path.length} />
-        <TextLink onClick={onBack}>Record fields</TextLink>
-      </div>
-      <BlockFields
-        index={index}
-        editor={editor}
-        field={{ readOnly: field.readOnly === true, currentLocale: form.currentLocale, defaultLocale: form.defaultLocale }}
-      />
-    </div>
+    <BlockFields
+      index={lastIndex(path)}
+      editor={editor}
+      field={{ readOnly: field.readOnly === true, currentLocale: form.currentLocale, defaultLocale: form.defaultLocale }}
+    />
   )
 }
