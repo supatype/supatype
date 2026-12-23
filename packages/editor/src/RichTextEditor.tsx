@@ -28,6 +28,7 @@ import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
 import { EmbedPlugin, EmbedTools } from "./plugins/EmbedPlugin.js"
 import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
 import { BlockHandlePlugin } from "./plugins/BlockHandlePlugin.js"
+import { InsertBlockTool, InsertMenuPlugin } from "./plugins/InsertMenuPlugin.js"
 import type { EditorImages } from "./images.js"
 import { BlockConfigProvider } from "./block-config.js"
 import type { EditorBlockType, RenderBlockFields } from "./block-types.js"
@@ -167,7 +168,7 @@ function useBlockLists({ images, embeds, blockTypes }: InsertOptions): { inserts
 }
 
 /** The toolbar: the fixed groups and the `inserts` group, then the tools that show for the block or image at the caret. */
-function EditorToolbar({ inserts }: { inserts: readonly EditorCommand[] }): React.ReactElement {
+function EditorToolbar({ inserts, hasBlocks }: { inserts: readonly EditorCommand[]; hasBlocks: boolean }): React.ReactElement {
   const groups = useMemo(() => [...TOOL_GROUPS, inserts], [inserts])
   return (
     <ToolbarPlugin groups={groups}>
@@ -175,6 +176,7 @@ function EditorToolbar({ inserts }: { inserts: readonly EditorCommand[] }): Reac
       <TableTools />
       <ImageTools />
       <EmbedTools />
+      {hasBlocks && <InsertBlockTool />}
       <BlockTool />
     </ToolbarPlugin>
   )
@@ -203,6 +205,7 @@ function EditorPlugins({ canEdit, slash, media: { images, imageHosts, embedProvi
       {canEdit && embedProviders.length > 0 && <EmbedPlugin providers={embedProviders} />}
       {canEdit && anchor !== null && <BlockHandlePlugin anchor={anchor} />}
       {canEdit && anchor !== null && <BlockMenuPlugin anchor={anchor} />}
+      {canEdit && anchor !== null && <InsertMenuPlugin anchor={anchor} commands={slash} />}
     </>
   )
 }
@@ -256,7 +259,7 @@ export function RichTextEditor({
       <Frame className={className} editable={canEdit}>
         <LexicalComposer key={documentKey} initialConfig={initialConfig}>
           <BlockConfigProvider settings={blockSettings}>
-            {canEdit && <EditorToolbar inserts={inserts} />}
+            {canEdit && <EditorToolbar inserts={inserts} hasBlocks={(blockTypes?.length ?? 0) > 0} />}
             {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
             <EditablePlugin editable={canEdit} />
             <InitialStatePlugin value={value} onUnreadable={onUnreadable} />

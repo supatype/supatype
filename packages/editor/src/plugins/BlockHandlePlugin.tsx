@@ -2,7 +2,7 @@ import React, { useCallback, useRef } from "react"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { DraggableBlockPlugin_EXPERIMENTAL as DraggableBlockPlugin } from "@lexical/react/LexicalDraggableBlockPlugin"
 import { $getNearestNodeFromDOMNode, type NodeKey } from "lexical"
-import { OPEN_BLOCK_MENU_COMMAND } from "../dialog-commands.js"
+import { OPEN_BLOCK_MENU_COMMAND, OPEN_INSERT_MENU_COMMAND } from "../dialog-commands.js"
 import { useEditorParts } from "../parts.js"
 
 /** The handle is placed by Lexical, which sets its display and position as the pointer moves. */
@@ -10,8 +10,9 @@ const HANDLE_STYLE: React.CSSProperties = { position: "absolute", top: 0, left: 
 const LINE_STYLE: React.CSSProperties = { position: "absolute", top: 0, left: 0, height: 4, opacity: 0, pointerEvents: "none", background: "currentColor" }
 
 /**
- * The handle beside the block under the pointer: drag it to move the block, or press it for the
- * block's menu. The same menu is on the toolbar for the block the caret is in.
+ * The handle beside the block under the pointer: plus to add something on a new line below it, and
+ * the grip to drag the block or press for its menu. The same menu is on the toolbar for the block
+ * the caret is in.
  */
 export function BlockHandlePlugin({ anchor }: { anchor: HTMLElement }): React.ReactElement {
   const [editor] = useLexicalComposerContext()
@@ -21,11 +22,18 @@ export function BlockHandlePlugin({ anchor }: { anchor: HTMLElement }): React.Re
   const blockRef = useRef<HTMLElement | null>(null)
   const isOnMenu = useCallback((element: HTMLElement) => handleRef.current?.contains(element) === true, [])
   const onElementChanged = useCallback((element: HTMLElement | null) => { blockRef.current = element }, [])
-  const openMenu = (): void => {
+  const hoveredKey = (): NodeKey | undefined => {
     const element = blockRef.current
-    if (element === null) return
-    const key = editor.getEditorState().read((): NodeKey | undefined => $getNearestNodeFromDOMNode(element)?.getKey())
+    if (element === null) return undefined
+    return editor.getEditorState().read((): NodeKey | undefined => $getNearestNodeFromDOMNode(element)?.getKey())
+  }
+  const openMenu = (): void => {
+    const key = hoveredKey()
     if (key !== undefined) editor.dispatchCommand(OPEN_BLOCK_MENU_COMMAND, key)
+  }
+  const openInsert = (): void => {
+    const key = hoveredKey()
+    if (key !== undefined) editor.dispatchCommand(OPEN_INSERT_MENU_COMMAND, { key, place: "after" })
   }
   return (
     <DraggableBlockPlugin
@@ -36,7 +44,10 @@ export function BlockHandlePlugin({ anchor }: { anchor: HTMLElement }): React.Re
       onElementChanged={onElementChanged}
       menuComponent={(
         <div ref={handleRef} className="su-richtext-block-handle" style={HANDLE_STYLE}>
-          <ToolButton label="Drag to move, or press for block actions" onMouseDown={() => undefined} onClick={openMenu}>⠿</ToolButton>
+          <ToolButton label="Add below" onMouseDown={() => undefined} onClick={openInsert}>+</ToolButton>
+          <span className="su-richtext-block-grip">
+            <ToolButton label="Drag to move, or press for block actions" onMouseDown={() => undefined} onClick={openMenu}>⠿</ToolButton>
+          </span>
         </div>
       )}
       targetLineComponent={<div ref={lineRef} className="su-richtext-drop-line" style={LINE_STYLE} />}

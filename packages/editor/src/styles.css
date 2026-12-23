@@ -89,13 +89,13 @@
   user-select: none;
 }
 
-/* While editing, the text starts after a gutter that holds each block's drag handle. */
+/* While editing, the text starts after a gutter that holds each block's plus button and drag handle. */
 .su-richtext:not(.su-richtext-readonly) .su-richtext-editable {
-  padding-inline-start: calc(var(--su-rt-pad-x) + 1.5rem);
+  padding-inline-start: calc(var(--su-rt-pad-x) + 3rem);
 }
 
 .su-richtext:not(.su-richtext-readonly) .su-richtext-placeholder {
-  left: calc(var(--su-rt-pad-x) + 1.5rem);
+  left: calc(var(--su-rt-pad-x) + 3rem);
 }
 
 .su-richtext-block-handle button {
@@ -105,6 +105,10 @@
   border-radius: calc(var(--su-rt-radius) * 2 / 3);
   background: transparent;
   color: var(--su-rt-muted);
+  cursor: pointer;
+}
+
+.su-richtext-block-grip button {
   cursor: grab;
 }
 

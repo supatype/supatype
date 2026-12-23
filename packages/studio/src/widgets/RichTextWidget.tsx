@@ -30,6 +30,11 @@ import { uploadToBucket } from "./use-field-upload.js"
 import { Button, Card, IconButton, Input, ListButton, Modal, Popover } from "../components/ui.js"
 import { cn } from "../lib/utils.js"
 
+/** A card in the document: an embed, or a block of a Blocks kind. */
+const CARD = "my-2 rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere] [&>strong]:text-foreground"
+/** The outline on whatever is selected as a whole: an image, an embed, a block. */
+const SELECTED = "outline outline-2 outline-offset-2 outline-primary"
+
 /**
  * The classes Lexical puts on what it renders. Utility classes, so the document's type scale lives
  * with the design system rather than in a stylesheet of its own.
@@ -50,10 +55,13 @@ const EDITOR_THEME: EditorThemeClasses = {
   tableCellSelected: "outline outline-2 -outline-offset-2 outline-primary",
   imageBlock: "my-2",
   image: "block h-auto max-w-full rounded-md",
-  imageSelected: "outline outline-2 outline-offset-2 outline-primary",
-  embed: "my-2 rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere] [&>strong]:text-foreground",
-  embedSelected: "outline outline-2 outline-offset-2 outline-primary",
+  imageSelected: SELECTED,
+  embed: CARD,
+  embedSelected: SELECTED,
   embedCaption: "mt-1 text-xs italic",
+  block: `${CARD} [&[role=button]]:cursor-pointer`,
+  blockSelected: SELECTED,
+  blockTitle: "mt-1 text-foreground",
 }
 
 /** A block type's icon: Studio's own for a name it knows, so a block reads as in BlocksWidget; the editor's otherwise. */
@@ -82,7 +90,7 @@ const STUDIO_PARTS: Partial<EditorParts> = {
     <IconButton label={label} className="w-auto min-w-7 px-1.5 text-xs font-semibold text-foreground" {...props}>{children}</IconButton>
   ),
   Surface: ({ children }) => <div className="relative">{children}</div>,
-  Placeholder: ({ children }) => <div className="pointer-events-none absolute left-9 top-2.5 select-none text-[0.9rem] text-muted-foreground">{children}</div>,
+  Placeholder: ({ children }) => <div className="pointer-events-none absolute left-16 top-2.5 select-none text-[0.9rem] text-muted-foreground">{children}</div>,
   Notice: ({ children }) => <div role="status" className="border-b border-border bg-secondary px-3 py-2 text-xs text-muted-foreground">{children}</div>,
   ActionButton: ({ variant, children, ...props }) => <Button type="button" variant={variant} {...props}>{children}</Button>,
   TextInput: (props) => <Input type="text" {...props} />,
@@ -181,7 +189,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       contentEditableId={`field-${config.name}`}
       label={config.label}
       placeholder={localePlaceholder ?? "Write something…"}
-      contentClassName={cn("min-h-40 py-2.5 pr-3 text-[0.9rem] leading-relaxed text-foreground outline-none", readOnly ? "cursor-default bg-secondary pl-3" : "pl-9")}
+      contentClassName={cn("min-h-40 py-2.5 pr-3 text-[0.9rem] leading-relaxed text-foreground outline-none", readOnly ? "cursor-default bg-secondary pl-3" : "pl-16")}
       parts={STUDIO_PARTS}
       theme={EDITOR_THEME}
       {...(images !== undefined && { images })}

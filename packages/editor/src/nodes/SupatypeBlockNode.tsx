@@ -5,6 +5,7 @@ import {
   COMMAND_PRIORITY_LOW,
   DecoratorNode,
   KEY_ENTER_COMMAND,
+  SKIP_DOM_SELECTION_TAG,
   type EditorConfig,
   type LexicalNode,
   type NodeKey,
@@ -42,13 +43,18 @@ interface BlockCardClasses {
   titleClassName: string | undefined
 }
 
-/** The popover with the host's fields form for the block, writing each change back to the node. */
+/**
+ * The popover with the host's fields form for the block, writing each change back to the node.
+ *
+ * The form sits outside the document. After each change Lexical would put its remembered caret
+ * back on the page, and the next key would land in the document. The change tells it not to.
+ */
 function BlockFieldsPopover({ nodeKey, block, anchor }: { nodeKey: NodeKey; block: BlockEntry; anchor: HTMLElement }): React.ReactElement | null {
   const [editor] = useLexicalComposerContext()
   const { Popover } = useEditorParts()
   const { renderBlockFields, blockTypes, locale, setOpenKey } = useBlockConfig()
   const onChange = useCallback((next: BlockEntry) => {
-    editor.update(() => { $blockNodeByKey(nodeKey)?.setBlock(next) })
+    editor.update(() => { $blockNodeByKey(nodeKey)?.setBlock(next) }, { tag: SKIP_DOM_SELECTION_TAG })
   }, [editor, nodeKey])
   const onClose = useCallback(() => { setOpenKey(null); editor.focus() }, [editor, setOpenKey])
   if (renderBlockFields === undefined) return null

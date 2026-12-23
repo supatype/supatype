@@ -9,5 +9,19 @@ export const OPEN_EMBED_DIALOG_COMMAND = createCommand<void>("SUPATYPE_OPEN_EMBE
 /** Opens the menu of the block with this key: move, duplicate, delete, turn into. */
 export const OPEN_BLOCK_MENU_COMMAND = createCommand<NodeKey>("SUPATYPE_OPEN_BLOCK_MENU")
 
+/**
+ * What the insert menu opens for. `key` is the block it opens beside. `place` says where the pick
+ * goes: at the caret, or on a new line after that block. `group` keeps only the commands under that
+ * heading, as the toolbar's Insert block button does with "Blocks".
+ */
+export interface InsertMenuRequest {
+  key: NodeKey
+  place: "caret" | "after"
+  group?: string
+}
+
+/** Opens the menu of things to insert at the caret. The toolbar and the handle's plus button send it. */
+export const OPEN_INSERT_MENU_COMMAND = createCommand<InsertMenuRequest>("SUPATYPE_OPEN_INSERT_MENU")
+
 /** Opens the fields popover of the block node with this key, when the editor was given a form for blocks. */
 export const OPEN_BLOCK_POPOVER_COMMAND = createCommand<NodeKey>("SUPATYPE_OPEN_BLOCK_POPOVER")

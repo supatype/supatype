@@ -26,8 +26,8 @@ import { OPEN_BLOCK_MENU_COMMAND } from "../dialog-commands.js"
 import { useEditorParts, useOutsidePress } from "../parts.js"
 import { keepSelection } from "./ToolbarPlugin.js"
 
-/** One entry of a block's menu. */
-interface BlockMenuItem {
+/** One entry of a floating menu: what it is called and what it does with the block it opened beside. */
+export interface BlockMenuItem {
   key: string
   label: string
   run: (editor: LexicalEditor, key: NodeKey) => void
@@ -168,14 +168,22 @@ function useCloseOnMove(ref: React.RefObject<HTMLElement | null>, close: () => v
   }, [ref, close])
 }
 
+/** A floating menu's entries, the block it opens beside and the name it is read out by. */
+export interface FloatingMenuProps {
+  nodeKey: NodeKey
+  anchor: HTMLElement
+  label: string
+  items: readonly BlockMenuItem[]
+  onClose: () => void
+}
+
 /**
- * A block's menu: move it, copy it, delete it, or turn it into another kind. It opens over the page,
+ * A menu beside a block: the block's own actions, or the things to insert. It opens over the page,
  * not inside the editor, so a frame that hides what spills over its edge cannot cut it off.
  */
-function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTMLElement; onClose: () => void }): React.ReactElement {
+export function FloatingMenu({ nodeKey, anchor, label, items, onClose }: FloatingMenuProps): React.ReactElement {
   const [editor] = useLexicalComposerContext()
   const { Menu, MenuItem } = useEditorParts()
-  const items = useMemo(() => blockMenuItems(editor, nodeKey), [editor, nodeKey])
   const ref = useRef<HTMLDivElement>(null)
   const { top, left } = useMenuPlace(nodeKey, anchor, ref)
   const pick = (index: number): void => {
@@ -190,7 +198,7 @@ function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTM
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
   return createPortal(
     <div ref={ref} className="su-richtext-block-menu" style={{ position: "fixed", left, top, zIndex: 50 }} tabIndex={-1} onKeyDown={onKeyDown}>
-      <Menu role="menu" aria-label="Block actions">
+      <Menu role="menu" aria-label={label}>
         {items.map((item, index) => (
           <MenuItem key={item.key} role="menuitem" selected={index === active} onClick={() => { pick(index) }} onMouseEnter={() => { setActive(index) }}>
             {item.label}
@@ -200,6 +208,13 @@ function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTM
     </div>,
     document.body,
   )
+}
+
+/** A block's menu: move it, copy it, delete it, or turn it into another kind. */
+function BlockMenu({ nodeKey, anchor, onClose }: { nodeKey: NodeKey; anchor: HTMLElement; onClose: () => void }): React.ReactElement {
+  const [editor] = useLexicalComposerContext()
+  const items = useMemo(() => blockMenuItems(editor, nodeKey), [editor, nodeKey])
+  return <FloatingMenu nodeKey={nodeKey} anchor={anchor} label="Block actions" items={items} onClose={onClose} />
 }
 
 /** Shows a block's menu when the drag handle or the toolbar's Block button asks for it. */

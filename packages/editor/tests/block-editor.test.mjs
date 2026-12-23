@@ -211,3 +211,24 @@ test("a kind with no icon does not call the BlockIcon part", async () => {
   assert.equal(host.querySelector("[data-icon]"), null)
   await unmount()
 })
+
+test("typing in the popover's form leaves the page's caret alone, so keys never land in the document", async () => {
+  const paragraph = { type: "paragraph", version: 1, format: "", indent: 0, direction: null, textFormat: 0, textStyle: "", children: [{ type: "text", version: 1, text: "Before", format: 0, style: "", mode: "normal", detail: 0 }] }
+  const value = docOf(paragraph, blockNode("hero", {}))
+  const { host, unmount } = await mount({ value, blockTypes: TYPES, renderBlockFields })
+  const editor = lexicalOf(host)
+  await settle()
+  await click(host.querySelector("[aria-label='Hero banner block']"))
+  // The caret Lexical still holds sits in the paragraph, and focus has moved into the form, which
+  // takes the page's selection with it.
+  await act(async () => {
+    editor.update(() => { $getRoot().getFirstChild().selectEnd() })
+  })
+  await settle()
+  window.getSelection().removeAllRanges()
+  await click(document.querySelector("#fill"))
+  const selection = window.getSelection()
+  const inDocument = selection.rangeCount > 0 && host.contains(selection.anchorNode)
+  assert.equal(inDocument, false, "the form's change did not move the page's caret back into the document")
+  await unmount()
+})
