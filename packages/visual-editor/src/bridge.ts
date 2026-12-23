@@ -1,5 +1,4 @@
 import {
-  BRIDGE_FEATURES,
   blockAddMessage,
   blockDeleteMessage,
   blockDuplicateMessage,
@@ -8,10 +7,14 @@ import {
   parseBridgeMessage,
   previewMessageOf,
   readyMessage,
+  type BridgeFeature,
   type BridgeMessage,
 } from "@supatype/client/bindings"
 import { defineElements } from "./elements.js"
 import { startEditor, type BlockActions, type Editor } from "./editor.js"
+
+/** What this page build can do, as it tells Studio in `ready`: a feature is added here once its editing is built, not before. */
+const PAGE_FEATURES: readonly BridgeFeature[] = ["live", "blocks", "fields"]
 import { findBlock } from "./markers.js"
 import { trustedOrigins, type StudioOrigins } from "./origins.js"
 
@@ -130,7 +133,7 @@ export function createBridge(options: BridgeOptions = {}): Bridge {
   }
 
   window.addEventListener("message", onMessage)
-  send(readyMessage(BRIDGE_FEATURES))
+  send(readyMessage(PAGE_FEATURES))
   return {
     destroy() {
       window.removeEventListener("message", onMessage)
