@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import type { EditorBlockType, RenderBlockFields, BlockEntry } from "@supatype/editor"
+import type { BlockEntry, EditorBlockType, EditorParts, RenderBlockFields } from "@supatype/editor"
 import { RichTextWidget } from "../src/widgets/RichTextWidget.js"
 import { isolateEachTest, mount, testField, typeIntoField } from "./support.js"
 
@@ -15,6 +15,7 @@ interface SeenProps {
   blockTypes?: readonly EditorBlockType[]
   renderBlockFields?: RenderBlockFields
   locale?: string
+  parts?: Partial<EditorParts>
 }
 
 const seen: { props: SeenProps | null } = { props: null }
@@ -65,7 +66,7 @@ describe("RichTextWidget blocks", () => {
   it("passes the field's block types and the current locale to the editor", async () => {
     await mountField({ localized: false })
     expect(seen.props?.locale).toBe("de")
-    expect(seen.props?.blockTypes).toEqual([{ name: "hero", label: "Hero", preview: { title: "heading" } }])
+    expect(seen.props?.blockTypes).toEqual([{ name: "hero", label: "Hero", icon: "megaphone", preview: { title: "heading" } }])
   })
 
   it("passes no block types for a field that has none", async () => {
@@ -102,5 +103,42 @@ describe("RichTextWidget blocks", () => {
     const { container, written } = await openBlock({ type: "hero", data: { heading: "Hallo" } })
     await typeIntoField(container, "heading", "Hallo Welt")
     expect(written.at(-1)?.data["heading"]).toBe("Hallo Welt")
+  })
+})
+
+function part<K extends keyof EditorParts>(name: K): EditorParts[K] {
+  const found = seen.props?.parts?.[name]
+  if (found === undefined) throw new Error(`the widget passed no ${name} part`)
+  return found as EditorParts[K]
+}
+
+describe("RichTextWidget block parts", () => {
+  it("draws a block icon with Studio's own icon for a name it knows", async () => {
+    await mountField({ localized: false })
+    const BlockIcon = part("BlockIcon")
+    const view = await mount(<BlockIcon name="megaphone" />)
+    expect(view.container.querySelector("svg")).not.toBeNull()
+  })
+
+  it("leaves a name Studio has no icon for to the editor's default mark", async () => {
+    await mountField({ localized: false })
+    const BlockIcon = part("BlockIcon")
+    const view = await mount(<BlockIcon name="no-such-icon-name" />)
+    expect(view.container.querySelector("svg")).toBeNull()
+    expect(view.container.textContent).toBe("\u25A4")
+  })
+
+  it("closes the block popover on a press outside it and its anchor", async () => {
+    await mountField({ localized: false })
+    const Popover = part("Popover")
+    const anchor = document.createElement("div")
+    document.body.appendChild(anchor)
+    const onClose = vi.fn()
+    await mount(<Popover label="Hero fields" anchor={anchor} onClose={onClose}>x</Popover>)
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    anchor.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    anchor.remove()
   })
 })

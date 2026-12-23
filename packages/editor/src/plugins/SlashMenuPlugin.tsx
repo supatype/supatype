@@ -36,7 +36,7 @@ function SlashMenu({ options, selectedIndex, select, highlight }: {
   select: (option: SlashOption) => void
   highlight: (index: number) => void
 }): React.ReactElement {
-  const { Menu, MenuItem } = useEditorParts()
+  const { Menu, MenuItem, BlockIcon } = useEditorParts()
   return (
     <div className="su-richtext-slash">
       <Menu role="listbox" aria-label="Insert a block">
@@ -50,7 +50,7 @@ function SlashMenu({ options, selectedIndex, select, highlight }: {
               onClick={() => { select(option) }}
               onMouseEnter={() => { highlight(index) }}
             >
-              <span aria-hidden="true" className="su-richtext-menu-glyph">{option.command.glyph}</span>
+              <span aria-hidden="true" className="su-richtext-menu-glyph">{option.command.icon === undefined ? option.command.glyph : <BlockIcon name={option.command.icon} />}</span>
               <span>{option.command.label}</span>
             </MenuItem>
           </React.Fragment>

@@ -81,6 +81,7 @@ function BlockCard({ nodeKey, block, classes: { className, selectedClassName, ti
   const selected = useClickToSelect(nodeKey)
   const editable = useLexicalEditable()
   const { blockTypes, renderBlockFields, locale, openKey, setOpenKey } = useBlockConfig()
+  const { BlockIcon } = useEditorParts()
   const [card, setCard] = useState<HTMLDivElement | null>(null)
   const text = blockCardText(block, blockTypes, locale)
   const canOpen = editable && renderBlockFields !== undefined
@@ -94,7 +95,7 @@ function BlockCard({ nodeKey, block, classes: { className, selectedClassName, ti
       {...(canOpen && { tabIndex: 0, onClick: () => { setOpenKey(nodeKey) } })}
       {...(classes !== "" && { className: classes })}
     >
-      <span aria-hidden="true">{text.glyph}</span> <strong>{text.label}</strong>
+      <span aria-hidden="true">{text.icon === undefined ? text.glyph : <BlockIcon name={text.icon} />}</span> <strong>{text.label}</strong>
       {text.title !== "" && <div {...(titleClassName !== undefined && { className: titleClassName })}>{text.title}</div>}
       {text.subtitle !== "" && <div>{text.subtitle}</div>}
       {canOpen && openKey === nodeKey && card !== null && <BlockFieldsPopover nodeKey={nodeKey} block={block} anchor={card} />}

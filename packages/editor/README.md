@@ -215,8 +215,8 @@ type RenderBlockFields = (block: BlockEntry, onChange: (next: BlockEntry) => voi
 
 - `blockTypes` adds one entry per kind, with its label and icon, under a "Blocks" heading in the slash
   menu. Picking one inserts the block with `data: {}` and, when `renderBlockFields` is given, opens
-  its popover. `icon` is drawn when it is a glyph or emoji of at most two characters; anything longer
-  (an icon name) is not drawn, and a default glyph stands in.
+  its popover. The icon is drawn by the `BlockIcon` part (see [Your own parts](#your-own-parts)); the default draws `icon` when it
+  is a glyph or emoji of at most two characters, and a default mark for anything longer.
 - `preview` names fields of the block, as the `Blocks` preview hint does. The card shows the `title`
   and `subtitle` fields' text. A localised value (`{ "en": "Hi", "de": "Hallo" }`) shows the entry for
   `locale`, or the first non-empty one. `media` is read by hosts that draw their own cards; the editor's
@@ -279,7 +279,8 @@ Studio and AutoForm draw it with theirs. Any part left out stays the plain defau
 | `Dialog` | `label`, `onClose`, `children` |
 | `Menu` | `role` (`listbox`, `menu`), `aria-label`, `children` |
 | `MenuItem` | `role` (`option`, `menuitem`), `selected`, `onClick`, `onMouseEnter`, `id`, `children` |
-| `Popover` | `label`, `anchor` (the block's card), `onClose`, `children`: not modal; must render `role="dialog"`, and call `onClose` on Escape and on a press outside it and `anchor` |
+| `BlockIcon` | `name`: a block kind's icon, on its card and its slash entry. The default draws a glyph of at most two characters, else a default mark. A host that maps icon names to its own icons renders those and falls back to the exported `DefaultBlockIcon` for a name it does not know |
+| `Popover` | `label`, `anchor` (the block's card), `onClose`, `children`: not modal; must render `role="dialog"`, and call `onClose` on Escape and on a press outside it and `anchor` (the exported `useDismissOnOutsidePress(ref, anchor, onClose)` does the second) |
 
 ### Your own theme
 

@@ -1,5 +1,6 @@
 import React from "react"
 import { createPortal } from "react-dom"
+import { glyphOfIcon } from "./block-preview.js"
 
 /**
  * The pieces the editor draws its chrome with: the frame, the toolbar and its buttons, menus and
@@ -90,6 +91,11 @@ export interface PopoverProps {
   children: React.ReactNode
 }
 
+/** A block kind's icon, by the name the schema gives it. */
+export interface BlockIconProps {
+  name: string
+}
+
 export interface EditorParts {
   Frame: React.ComponentType<FrameProps>
   Toolbar: React.ComponentType<ToolbarProps>
@@ -107,6 +113,8 @@ export interface EditorParts {
   MenuItem: React.ComponentType<MenuItemProps>
   /** The panel a block's fields open in, anchored to its card. */
   Popover: React.ComponentType<PopoverProps>
+  /** A block kind's icon on its card and slash entry. Draw a name you do not know with `DefaultBlockIcon`. */
+  BlockIcon: React.ComponentType<BlockIconProps>
 }
 
 /** Joins the class names that are set. */
@@ -175,8 +183,11 @@ function MenuItem({ selected, children, ...props }: MenuItemProps): React.ReactE
 /** The space kept between the popover and its anchor, and the window's left edge, in pixels. */
 const POPOVER_GAP = 8
 
-/** Closes on a press outside both `ref` and `anchor`. */
-function useDismissOnOutsidePress(ref: React.RefObject<HTMLElement | null>, anchor: HTMLElement, onClose: () => void): void {
+/**
+ * Closes on a press outside both `ref` and `anchor`: the dismissal a `Popover` part owes the editor
+ * besides Escape. For a host drawing its own popover.
+ */
+export function useDismissOnOutsidePress(ref: React.RefObject<HTMLElement | null>, anchor: HTMLElement, onClose: () => void): void {
   React.useEffect(() => {
     const onDown = (event: MouseEvent): void => {
       const target = event.target
@@ -206,6 +217,11 @@ function Popover({ label, anchor, onClose, children }: PopoverProps): React.Reac
   )
 }
 
+/** The default icon: a glyph or emoji of at most two characters, else the default mark. */
+export function DefaultBlockIcon({ name }: BlockIconProps): React.ReactElement {
+  return <>{glyphOfIcon(name)}</>
+}
+
 /** The parts an editor uses when its caller passes none: plain elements and the package stylesheet. */
 export const defaultEditorParts: EditorParts = {
   Frame,
@@ -221,6 +237,7 @@ export const defaultEditorParts: EditorParts = {
   Menu,
   MenuItem,
   Popover,
+  BlockIcon: DefaultBlockIcon,
 }
 
 const PartsContext = React.createContext<EditorParts>(defaultEditorParts)

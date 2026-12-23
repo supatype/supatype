@@ -1,11 +1,14 @@
-import React, { useCallback, useContext, useEffect, useMemo, useRef } from "react"
+import React, { useCallback, useContext, useMemo, useRef } from "react"
 import { createPortal } from "react-dom"
 import type { SupatypeClient } from "@supatype/client"
 import {
+  DefaultBlockIcon,
   RichTextEditor,
+  useDismissOnOutsidePress,
   type EditorImageAsset,
   type EditorImages,
   type EditorBlockType,
+  type BlockIconProps,
   type EditorParts,
   type PopoverProps,
   type RenderBlockFields,
@@ -19,7 +22,7 @@ import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
 import { BucketPickerModal } from "./ImageWidget.js"
 import { BlockFieldList, blockWithField, plainBlockType } from "./BlockFieldList.js"
 import { blockTypesOf } from "./BlocksWidget.js"
-import { hasIcon } from "../components/icons.js"
+import { Icon, hasIcon } from "../components/icons.js"
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
 import { uploadToBucket } from "./use-field-upload.js"
 import { Button, Card, IconButton, Input, ListButton, Modal, Popover } from "../components/ui.js"
@@ -51,22 +54,15 @@ const EDITOR_THEME: EditorThemeClasses = {
   embedCaption: "mt-1 text-xs italic",
 }
 
-/** Closes on Escape, and on a press outside both `ref` and `anchor`. */
-function useDismiss(ref: React.RefObject<HTMLElement | null>, anchor: HTMLElement, onClose: () => void): void {
-  useEffect(() => {
-    const onDown = (event: MouseEvent): void => {
-      const target = event.target
-      if (target instanceof Node && ref.current?.contains(target) !== true && !anchor.contains(target)) onClose()
-    }
-    document.addEventListener("mousedown", onDown)
-    return () => { document.removeEventListener("mousedown", onDown) }
-  }, [ref, anchor, onClose])
+/** A block type's icon: Studio's own for a name it knows, so a block reads as in BlocksWidget; the editor's otherwise. */
+function StudioBlockIcon({ name }: BlockIconProps): React.ReactElement {
+  return hasIcon(name) ? <Icon name={name} size={14} /> : <DefaultBlockIcon name={name} />
 }
 
 /** The panel a block's fields open in: Studio's popover, fixed under the block's card and dismissed like a dialog. */
 function BlockPopover({ label, anchor, onClose, children }: PopoverProps): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null)
-  useDismiss(ref, anchor, onClose)
+  useDismissOnOutsidePress(ref, anchor, onClose)
   const box = anchor.getBoundingClientRect()
   return createPortal(
     <div ref={ref} onKeyDown={(e) => { if (e.key === "Escape") onClose() }}>
@@ -102,6 +98,7 @@ const STUDIO_PARTS: Partial<EditorParts> = {
     <Modal label={label} onClose={onClose}><div className="flex flex-col gap-3 overflow-y-auto p-5">{children}</div></Modal>
   ),
   Popover: BlockPopover,
+  BlockIcon: StudioBlockIcon,
   Menu: ({ children, ...props }) => <Popover className="static w-64 max-h-72 overflow-y-auto" {...props}>{children}</Popover>,
   MenuItem: ({ selected, children, ...props }) => (
     <ListButton selected={selected} tabIndex={-1} {...(props.role === "option" && { "aria-selected": selected })} {...props}>{children}</ListButton>
@@ -133,15 +130,12 @@ function useEditorImages(field: string): EditorImages | undefined {
   }, [client, bucket, field])
 }
 
-/**
- * What the editor is told about a block type. Its icon is a short glyph the editor draws as text, so a
- * name Studio has an icon for is left out (BlocksWidget draws that icon; the editor cannot).
- */
+/** What the editor is told about a block type: its name, label, icon name (drawn by `StudioBlockIcon`) and preview hint. */
 function editorBlockTypes(blockTypes: readonly BlockTypeConfig[]): EditorBlockType[] {
   return blockTypes.map(({ name, label, icon, preview }) => ({
     name,
     label,
-    ...(icon !== undefined && !hasIcon(icon) && { icon }),
+    ...(icon !== undefined && { icon }),
     ...(preview !== undefined && { preview }),
   }))
 }

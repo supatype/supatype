@@ -3,7 +3,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createElement } from "react"
-import { act, lexicalOf, mount, settle, typeInEditor } from "./dom.mjs"
+import { act, editorPackage, lexicalOf, mount, settle, typeInEditor } from "./dom.mjs"
 
 const { $createNodeSelection, $getRoot, $setSelection, KEY_ENTER_COMMAND } = await import("lexical")
 
@@ -178,5 +178,36 @@ test("deleting a block node removes it and leaves an empty line", async () => {
   await pickItem("Delete")
   assert.deepEqual(savedBlocks(saved), [])
   assert.deepEqual(saved.at(-1).root.children.map((n) => n.type), ["paragraph"])
+  await unmount()
+})
+
+const NAMED = { name: "cta", label: "Call to action", icon: "megaphone" }
+const named = (name) => createElement("i", { "data-icon": name })
+const withParts = (BlockIcon) => ({ ...editorPackage.defaultEditorParts, BlockIcon })
+
+test("the default BlockIcon draws a long icon name as the default mark, and a short glyph as itself", async () => {
+  const value = docOf(blockNode("cta", {}), blockNode("hero", {}))
+  const { host, unmount } = await mount({ value, blockTypes: [NAMED, TYPES[0]] })
+  await settle()
+  assert.match(host.querySelector("[aria-label='Call to action block']")?.textContent ?? "", /▤/)
+  assert.match(host.querySelector("[aria-label='Hero banner block']")?.textContent ?? "", /★/)
+  await unmount()
+})
+
+test("a BlockIcon part draws the card's icon and the slash entry's, by name", async () => {
+  const value = docOf(blockNode("cta", {}))
+  const { host, unmount } = await mount({ value, blockTypes: [NAMED], parts: withParts(({ name }) => named(name)) })
+  await settle()
+  assert.equal(host.querySelector("[aria-label='Call to action block'] [data-icon]")?.getAttribute("data-icon"), "megaphone")
+  await typeInEditor(lexicalOf(host), "/")
+  assert.equal(document.querySelector("[role=listbox] [role=option] [data-icon]")?.getAttribute("data-icon"), "megaphone")
+  await unmount()
+})
+
+test("a kind with no icon does not call the BlockIcon part", async () => {
+  const value = docOf(blockNode("cta", {}))
+  const { host, unmount } = await mount({ value, blockTypes: [TYPES[1]], parts: withParts(({ name }) => named(name)) })
+  await settle()
+  assert.equal(host.querySelector("[data-icon]"), null)
   await unmount()
 })

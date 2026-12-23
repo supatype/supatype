@@ -7,7 +7,7 @@ import { $isTableNode, INSERT_TABLE_COMMAND } from "@lexical/table"
 import { $blockAtCaret, $insertBlockNode, setSelectedBlocks } from "./blocks.js"
 import { EMBED_PROVIDERS } from "@supatype/types/lexical"
 import { OPEN_BLOCK_POPOVER_COMMAND, OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
-import { blockGlyph } from "./block-preview.js"
+import { blockGlyph, blockIconName } from "./block-preview.js"
 import type { EditorBlockType } from "./block-types.js"
 import { $createSupatypeBlockNode } from "./nodes/SupatypeBlockNode.js"
 
@@ -20,6 +20,8 @@ export interface EditorCommand {
   label: string
   /** A short glyph shown beside the label. */
   glyph: string
+  /** A block kind's icon name, drawn by the `BlockIcon` part in place of `glyph`. */
+  icon?: string
   keywords: readonly string[]
   /** A heading the slash menu lists the command under, such as "Blocks". Commands with none come first. */
   group?: string
@@ -162,10 +164,12 @@ export const BLOCKS_GROUP = "Blocks"
  * to open (a host that gave no fields form has none, so nothing opens).
  */
 export function blockCommand(type: EditorBlockType): EditorCommand {
+  const icon = blockIconName(type)
   return {
     key: `block-${type.name}`,
     label: type.label,
     glyph: blockGlyph(type),
+    ...(icon !== undefined && { icon }),
     keywords: ["block", type.name],
     group: BLOCKS_GROUP,
     run: (editor) => {

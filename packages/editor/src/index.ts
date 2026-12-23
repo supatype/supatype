@@ -14,7 +14,10 @@ export type { BlockEntry, EditorBlockPreview, EditorBlockType, RenderBlockFields
 export { OPEN_BLOCK_POPOVER_COMMAND, OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "./dialog-commands.js"
 export { EMBED_PROVIDERS, type EmbedProvider, type SerializedEmbedNode } from "@supatype/types/lexical"
 export {
+  DefaultBlockIcon,
   defaultEditorParts,
+  useDismissOnOutsidePress,
+  type BlockIconProps,
   type ActionButtonProps,
   type DialogProps,
   type EditorParts,
