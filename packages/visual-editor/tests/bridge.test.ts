@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { blockPathOf, editMessage, livePreviewMessage, localeMessage, selectMessage } from "@supatype/client/bindings"
+import { blockPathOf, editMessage, fieldInputMessage, livePreviewMessage, localeMessage, selectMessage } from "@supatype/client/bindings"
 import { findBlock } from "../src/markers.js"
 import { createBridge, LIVE_EVENT, type Bridge } from "../src/bridge.js"
 import {
@@ -59,7 +59,7 @@ describe("ready", () => {
     start()
     expect(framed.posted).toHaveBeenCalledTimes(1)
     expect(framed.posted).toHaveBeenCalledWith(
-      { type: "supatype:ready", v: 1, features: ["live", "blocks", "fields"] },
+      { type: "supatype:ready", v: 1, features: ["live", "blocks", "fields", "text"] },
       STUDIO,
     )
   })
@@ -304,5 +304,61 @@ describe("live data", () => {
     start({ studioOrigin: STUDIO, onData })
     deliver(livePreviewMessage("Post", { title: "Hi" }), framed.studio, "https://evil.example.com")
     expect(onData).not.toHaveBeenCalled()
+  })
+})
+
+describe("typing on the page", () => {
+  const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+
+  beforeEach(() => {
+    document.body.innerHTML = `
+      <h1 data-supatype-field="title">Title</h1>
+      <section data-supatype-block="0" data-supatype-block-of="sections"><p data-supatype-field="copy">Copy</p><a href="/x"><span id="linked" data-supatype-field="cta">Go</span></a></section>
+      <div data-supatype-editing><section data-supatype-block="1" data-supatype-block-of="sections"><i id="inner">in rich text</i></section></div>`
+    start()
+    deliver(editMessage(true), framed.studio)
+  })
+
+  it("posts a field-input for a typed field, and none while editing is off", async () => {
+    el("h1").textContent = "New title"
+    el("h1").dispatchEvent(new Event("input", { bubbles: true }))
+    await nextFrame()
+    expect(sent(framed.posted)).toContainEqual(fieldInputMessage("title", "New title"))
+    deliver(editMessage(false), framed.studio)
+    expect(el("h1").hasAttribute("contenteditable")).toBe(false)
+  })
+
+  it("posts the block path and sub for text inside a block", async () => {
+    el("p").textContent = "Changed"
+    el("p").dispatchEvent(new Event("input", { bubbles: true }))
+    await nextFrame()
+    expect(sent(framed.posted)).toContainEqual(fieldInputMessage("sections", "Changed", { path: blockPathOf("sections", 0), sub: "copy" }))
+  })
+
+  it("draws no box at rest, a faint one on hover and a firm one on focus", () => {
+    expect(overlayRoot()?.querySelectorAll(".text")).toHaveLength(0)
+    hover(el("h1"))
+    expect(overlayRoot()?.querySelectorAll(".text:not(.focused)")).toHaveLength(1)
+    el("h1").dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
+    expect(overlayRoot()?.querySelectorAll(".text.focused")).toHaveLength(1)
+    el("h1").dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+    expect(overlayRoot()?.querySelectorAll(".text.focused")).toHaveLength(0)
+  })
+
+  it("selects the block on a click in its text without stopping the caret, and still stops a link around the text", () => {
+    const inBlock = click(el("p"))
+    expect(inBlock.defaultPrevented).toBe(false)
+    expect(sent(framed.posted)).toContainEqual(expect.objectContaining({ type: "supatype:block-select", field: "sections" }))
+    expect(click(el("#linked")).defaultPrevented).toBe(true)
+    const nonField = click(el('section[data-supatype-block="0"]'))
+    expect(nonField.defaultPrevented).toBe(true)
+  })
+
+  it("does not select, outline or edit anything inside an element the rich text module is editing", () => {
+    const before = sent(framed.posted).length
+    expect(click(el("#inner")).defaultPrevented).toBe(false)
+    hover(el("#inner"))
+    expect(sent(framed.posted)).toHaveLength(before)
+    expect(overlayRoot()?.querySelectorAll(".outline, .text")).toHaveLength(0)
   })
 })

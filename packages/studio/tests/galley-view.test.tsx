@@ -203,6 +203,16 @@ describe("the docked sidebar", () => {
     expect(dock?.querySelector("aside")?.className).not.toContain("st-edit-sidebar")
     expect(container.querySelector("[data-galley-document]")?.className).toContain("overflow-y-auto")
   })
+
+  // An absolutely placed child, such as a screen reader label, is laid out against its nearest
+  // positioned ancestor. A scrolling column that is not positioned lets it escape, and the page
+  // itself grows a third scroll bar.
+  it("keeps every absolutely placed child inside its own scrolling column", async () => {
+    const { container } = await open(PAGE)
+    for (const pane of ["[data-galley-document]", "[data-galley-sidebar]"]) {
+      expect(container.querySelector(pane)?.className.split(" ")).toContain("relative")
+    }
+  })
 })
 
 describe("the Studio menu button", () => {

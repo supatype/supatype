@@ -9,10 +9,15 @@ export interface Box {
   height: number
 }
 
-/** What the editor is pointing at: the block clicked, the block under the pointer, and the one the toolbar belongs to. */
+/**
+ * What the editor is pointing at: the block clicked, the block under the pointer, and the one the
+ * toolbar belongs to; and the text field under the pointer and the one being typed in.
+ */
 export interface OverlayView {
   selected: Element | null
   hovered: Element | null
+  hoveredText: Element | null
+  focusedText: Element | null
 }
 
 export interface BarPlan {
@@ -41,6 +46,8 @@ export interface AddPlan {
 /** Everything the overlay will draw, as plain data so an unchanged frame is recognised and not redrawn. */
 export interface OverlayPlan {
   outlines: { box: Box; selected: boolean }[]
+  /** Text fields to outline: faintly when hovered, firmly when focused. Nothing at rest. */
+  texts: { box: Box; focused: boolean }[]
   bar: BarPlan | null
   tag: TagPlan | null
   adds: AddPlan[]
@@ -96,8 +103,14 @@ function addsFor(container: Element): AddPlan[] {
   })
 }
 
+/** The outline for the text field being typed in, else the one under the pointer. */
+function textsFor(hovered: Element | null, focused: Element | null): OverlayPlan["texts"] {
+  if (focused !== null) return [{ box: boxOf(focused), focused: true }]
+  return hovered === null ? [] : [{ box: boxOf(hovered), focused: false }]
+}
+
 /** The chrome for `view`: outlines for the selected and hovered blocks, a name tag on the selected one, a toolbar for the hovered one (else the selected), and the add points of its container. */
-export function planOverlay({ selected, hovered }: OverlayView): OverlayPlan {
+export function planOverlay({ selected, hovered, hoveredText, focusedText }: OverlayView): OverlayPlan {
   const active = hovered ?? selected
   const outlines = [
     ...(selected !== null ? [{ box: boxOf(selected), selected: true }] : []),
@@ -106,6 +119,7 @@ export function planOverlay({ selected, hovered }: OverlayView): OverlayPlan {
   const container = active?.parentElement?.closest(BLOCKS_SELECTOR) ?? null
   return {
     outlines,
+    texts: textsFor(hoveredText, focusedText),
     bar: active === null ? null : barFor(active),
     tag: selected === null ? null : tagFor(selected),
     adds: container === null ? [] : addsFor(container),

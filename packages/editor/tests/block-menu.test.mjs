@@ -160,18 +160,65 @@ test("a menu opened near the bottom of the window moves up to fit", async () => 
   }
 })
 
-test("scrolling the page closes the menu, and scrolling the menu does not", async () => {
-  const { host, unmount } = await mount({ value: doc(para("one"), para("two")) })
-  await openMenuAt(host, 0)
-  await act(async () => { menu().dispatchEvent(new window.Event("scroll")) })
-  await settle()
-  assert.equal(menu() !== null, true, "scrolling the menu's own list keeps it open")
-  await act(async () => { window.dispatchEvent(new window.Event("scroll")) })
-  await settle()
-  assert.equal(menu() === null, true, "scrolling the page closes it")
-  await openMenuAt(host, 0)
-  await act(async () => { window.dispatchEvent(new window.Event("resize")) })
-  await settle()
-  assert.equal(menu() === null, true, "resizing the window closes it too")
-  await unmount()
+/** Makes every block's box the one `box()` returns, and the menu's 100 high, until `restore`. */
+function fakeRects(box) {
+  const original = window.HTMLElement.prototype.getBoundingClientRect
+  const rect = (top, height) => ({ x: 40, y: top, top, left: 40, right: 640, bottom: top + height, width: 600, height, toJSON() { return this } })
+  window.HTMLElement.prototype.getBoundingClientRect = function () {
+    return this.classList.contains("su-richtext-block-menu") ? rect(0, 100) : box(this, rect)
+  }
+  return () => { window.HTMLElement.prototype.getBoundingClientRect = original }
+}
+
+test("scrolling the page moves the menu with its block, and scrolling the menu changes nothing", async () => {
+  let blockTop = 100
+  const restore = fakeRects((el, rect) => rect(el.closest("[contenteditable]") === null ? 0 : blockTop, 20))
+  try {
+    const { host, unmount } = await mount({ value: doc(para("one"), para("two")) })
+    await openMenuAt(host, 0)
+    assert.equal(Number.parseFloat(menuBox().style.top), 100)
+    blockTop = 150
+    await act(async () => { menu().dispatchEvent(new window.Event("scroll")) })
+    await settle()
+    assert.equal(Number.parseFloat(menuBox().style.top), 100, "scrolling the menu's own list moves nothing")
+    await act(async () => { window.dispatchEvent(new window.Event("scroll")) })
+    await settle()
+    assert.equal(menu() !== null, true, "scrolling the page keeps it open")
+    assert.equal(Number.parseFloat(menuBox().style.top), 150, "and it follows its block")
+    await act(async () => { window.dispatchEvent(new window.Event("resize")) })
+    assert.equal(menu() !== null, true, "resizing keeps it open too")
+    await unmount()
+  } finally { restore() }
+})
+
+test("the menu closes when its block scrolls out of the window or goes", async () => {
+  let blockTop = 100
+  const restore = fakeRects((el, rect) => rect(el.closest("[contenteditable]") === null ? 0 : blockTop, 20))
+  try {
+    const { host, unmount } = await mount({ value: doc(para("one"), para("two")) })
+    await openMenuAt(host, 0)
+    blockTop = window.innerHeight + 500
+    await act(async () => { window.dispatchEvent(new window.Event("scroll")) })
+    await settle()
+    assert.equal(menu() === null, true, "a block fully out of the window closes it")
+    blockTop = 100
+    await openMenuAt(host, 0)
+    await act(async () => { lexicalOf(host).update(() => { $getRoot().getChildAtIndex(0).remove() }) })
+    await act(async () => { window.dispatchEvent(new window.Event("scroll")) })
+    await settle()
+    assert.equal(menu() === null, true, "a block that was removed closes it")
+    await unmount()
+  } finally { restore() }
+})
+
+test("the menu from the appender opens under the appender, not over the last block", async () => {
+  const restore = fakeRects((el, rect) => (el.querySelector("[aria-label='Add block at the end']") !== null ? rect(300, 40) : rect(100, 20)))
+  try {
+    const { host, unmount } = await mount({ value: doc(para("one")) })
+    await act(async () => { host.querySelector("[aria-label='Add block at the end']").click() })
+    await settle()
+    const top = Number.parseFloat(document.querySelector("[role=menu][aria-label='Insert']").parentElement.style.top)
+    assert.equal(top >= 340, true, `the menu starts at ${top}, above the appender's bottom edge at 340`)
+    await unmount()
+  } finally { restore() }
 })

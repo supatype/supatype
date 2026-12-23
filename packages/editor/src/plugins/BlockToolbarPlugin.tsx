@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { $moveBlockDown, $moveBlockUp } from "../block-actions.js"
 import { OPEN_BLOCK_MENU_COMMAND } from "../dialog-commands.js"
+import { usePortalRoot } from "../portal-root.js"
 import { useEditorParts } from "../parts.js"
 import { FloatingMenu, onBlock, turnIntoItems } from "./BlockMenuPlugin.js"
 import { useBlockTarget, type BlockTarget } from "./block-target.js"
@@ -97,6 +98,7 @@ function barStyle(box: BlockBox): React.CSSProperties {
 function PlacedBar({ target, drag, anchor, formatting }: { target: BlockTarget; drag: BlockDrag; anchor: HTMLElement; formatting: boolean }): React.ReactElement | null {
   const { FloatingToolbar } = useEditorParts()
   const box = useBlockBox(target.key)
+  const portalRoot = usePortalRoot()
   if (box === null || box.bottom < 0 || box.top > window.innerHeight) return null
   return createPortal(
     <div {...{ [CHROME_ATTRIBUTE]: "" }} style={barStyle(box)} onMouseDown={keepSelectionExceptGrip}>
@@ -104,19 +106,20 @@ function PlacedBar({ target, drag, anchor, formatting }: { target: BlockTarget; 
         <BarButtons target={target} drag={drag} anchor={anchor} formatting={formatting} />
       </FloatingToolbar>
     </div>,
-    document.body,
+    portalRoot,
   )
 }
 
 /** The line that shows where a dragged block would land. */
-function DropLineView({ line }: { line: NonNullable<BlockDrag["line"]> }): React.ReactElement {
+export function DropLineView({ line }: { line: NonNullable<BlockDrag["line"]> }): React.ReactElement {
+  const portalRoot = usePortalRoot()
   return createPortal(
     <div
       aria-hidden="true"
       className="su-richtext-drop-line"
       style={{ position: "fixed", top: line.top - 1, left: line.left, width: line.width, height: 2, background: "var(--su-rt-accent, #2563eb)", pointerEvents: "none", zIndex: 40 }}
     />,
-    document.body,
+    portalRoot,
   )
 }
 

@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect } from "react"
+import React, { useCallback, useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { $createParagraphNode, $getRoot, $getSelection, $isParagraphNode, $isRangeSelection, type LexicalEditor, type NodeKey } from "lexical"
 import { $selectedRootBlock } from "../block-actions.js"
 import { OPEN_INSERT_MENU_COMMAND } from "../dialog-commands.js"
+import { usePortalRoot } from "../portal-root.js"
 import { useEditorParts } from "../parts.js"
 import { keepSelection } from "./ToolbarPlugin.js"
 import { useSelectionValue } from "./caret.js"
@@ -34,13 +35,14 @@ export function EmptyLineInserter(): React.ReactElement | null {
   const key = useSelectionValue($emptyLineAtCaret, sameKey)
   const focused = useEditorFocused()
   const box = useBlockBox(key)
+  const portalRoot = usePortalRoot()
   if (key === null || !focused || box === null || box.bottom < 0 || box.top > window.innerHeight) return null
   const style: React.CSSProperties = { position: "fixed", top: box.top, left: Math.max(box.left, box.right - PLUS_SIZE - PLUS_INSET), zIndex: 30 }
   return createPortal(
     <div {...{ [CHROME_ATTRIBUTE]: "" }} style={style}>
       <ToolButton label="Add block" onMouseDown={keepSelection} onClick={() => { editor.dispatchCommand(OPEN_INSERT_MENU_COMMAND, { key, place: "caret" }) }}>+</ToolButton>
     </div>,
-    document.body,
+    portalRoot,
   )
 }
 
@@ -57,12 +59,14 @@ function lastBlockKey(editor: LexicalEditor): NodeKey | null {
 export function BlockAppender(): React.ReactElement {
   const [editor] = useLexicalComposerContext()
   const { AppendButton } = useEditorParts()
+  const row = useRef<HTMLDivElement>(null)
   const open = useCallback(() => {
     const key = lastBlockKey(editor)
-    if (key !== null) editor.dispatchCommand(OPEN_INSERT_MENU_COMMAND, { key, place: "after" })
+    if (key === null) return
+    editor.dispatchCommand(OPEN_INSERT_MENU_COMMAND, { key, place: "after", ...(row.current !== null && { from: row.current }) })
   }, [editor])
   return (
-    <div style={{ padding: "0 var(--su-rt-pad-x, 1rem) var(--su-rt-pad-y, 0.75rem)" }}>
+    <div ref={row} style={{ padding: "0 var(--su-rt-pad-x, 1rem) var(--su-rt-pad-y, 0.75rem)" }}>
       <AppendButton label="Add block at the end" onMouseDown={keepSelection} onClick={open}>+ Add block</AppendButton>
     </div>
   )

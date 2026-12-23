@@ -25,6 +25,8 @@ const CSS = `
 :host{all:initial}
 .layer{position:fixed;inset:0;pointer-events:none;font:12px/1 system-ui,sans-serif}
 .outline{position:fixed;box-sizing:border-box;border:1px dashed #6366f1}
+.text{position:fixed;box-sizing:border-box;border-radius:2px;border:1px solid rgba(99,102,241,.45)}
+.text.focused{border:2px solid #6366f1}
 .outline.selected{border:2px solid #6366f1;background:rgba(99,102,241,.08)}
 .tag{position:fixed;transform:translateX(-100%);padding:4px 8px;background:#6366f1;color:#fff;border-radius:4px 4px 0 0;white-space:nowrap}
 .bar{position:fixed;display:flex;align-items:center;gap:2px;padding:2px;background:#4f46e5;color:#fff;border-radius:4px;pointer-events:auto}
@@ -128,6 +130,7 @@ function paint(plan: OverlayPlan, actions: OverlayActions): HTMLElement[] {
   const outlines = plan.outlines.map(({ box, selected }) => boxElement(selected ? "outline selected" : "outline", box))
   return [
     ...outlines,
+    ...plan.texts.map(({ box, focused }) => boxElement(focused ? "text focused" : "text", box)),
     ...(plan.tag === null ? [] : [paintTag(plan.tag)]),
     ...(plan.bar === null ? [] : [paintBar(plan.bar, actions)]),
     ...plan.adds.map((add) => paintAdd(add, actions)),
