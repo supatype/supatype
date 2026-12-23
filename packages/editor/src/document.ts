@@ -1,4 +1,10 @@
-import type { SerializedEditorState, SerializedLexicalNode } from "@supatype/types/lexical"
+// @supatype/editor/document: what a saved RichText document is, without the editor. Nothing here
+// imports Lexical, so a server, a renderer or @supatype/ui's main entry can use it with no Lexical
+// installed.
+
+import { richTextHasContent, type SerializedEditorState, type SerializedLexicalNode } from "@supatype/types/lexical"
+
+export type { SerializedEditorState, SerializedLexicalNode }
 
 /** Lexical-compatible empty document (one empty paragraph). */
 export function emptyRichTextDocument(): SerializedEditorState {
@@ -69,18 +75,25 @@ export function normalizeRichTextDefault(
   return null
 }
 
-function collectText(node: SerializedLexicalNode): string {
-  let out = ""
-  if (typeof node.text === "string") out += node.text
-  const children = node.children
-  if (Array.isArray(children)) {
-    for (const c of children) out += collectText(c as SerializedLexicalNode)
-  }
-  return out
+/**
+ * True when the document shows nothing: no visible text (whitespace-only counts as empty) and no
+ * image, embed or divider. A required rich text field holding only an image is filled in. The rule
+ * is `richTextHasContent` from `@supatype/types/lexical`, the one the renderers use.
+ */
+export function richTextIsEmpty(state: SerializedEditorState | null | undefined): boolean {
+  return !richTextHasContent(state)
 }
 
-/** True when the editor has no visible text (whitespace-only counts as empty). */
-export function richTextIsEmpty(state: SerializedEditorState | null | undefined): boolean {
-  if (state === null || state === undefined) return true
-  return collectText(state.root).trim() === ""
+function collectTypes(node: unknown, into: Set<string>): void {
+  if (typeof node !== "object" || node === null) return
+  if ("type" in node && typeof node.type === "string") into.add(node.type)
+  const children: unknown = "children" in node ? node.children : undefined
+  if (Array.isArray(children)) for (const child of children) collectTypes(child, into)
+}
+
+/** Every node `type` a saved document holds, the root's included. */
+export function nodeTypesOf(state: SerializedEditorState): Set<string> {
+  const types = new Set<string>()
+  collectTypes(state.root, types)
+  return types
 }

@@ -16,7 +16,7 @@ import { fileSpec, packWorkspacePackage, run } from "./release-fixture.js"
  */
 
 /** `shared` is here because `common` imports from it: left out, npm installs the last release instead of this build. */
-const WORKSPACE_PACKAGES = ["shared", "types", "client", "common", "ui", "react"] as const
+const WORKSPACE_PACKAGES = ["shared", "types", "client", "common", "editor", "ui", "react"] as const
 
 /** Everything the app imports, as a plain consumer would write it. */
 const APP_SOURCE = `import { SupatypeProvider } from "@supatype/react"
@@ -251,7 +251,7 @@ function exportTargets(exports: Record<string, unknown>): string[] {
 }
 
 /** An import of an editor package, static or dynamic, in a published file. */
-const EDITOR_IMPORT = /(?:from\s*|import\s*\(\s*)["'](?:codemirror|@codemirror|lexical|@lexical)[/"']/
+const EDITOR_IMPORT = /(?:from\s*|import\s*\(\s*)["'](?:codemirror|@codemirror|lexical|@lexical|@supatype\/editor)[/"']/
 
 describe("the packed package", () => {
   const packageDir = (): string => join(current().dir, "node_modules", "@supatype", "react")

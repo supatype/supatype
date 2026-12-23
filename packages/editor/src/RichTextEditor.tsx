@@ -1,0 +1,239 @@
+"use client"
+
+import React, { useCallback, useMemo, useState } from "react"
+import { EMBED_PROVIDERS, type EmbedProvider, type SerializedEditorState } from "@supatype/types/lexical"
+import { LexicalComposer, type InitialConfigType } from "@lexical/react/LexicalComposer"
+import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
+import { ContentEditable } from "@lexical/react/LexicalContentEditable"
+import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin"
+import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
+import { ListPlugin } from "@lexical/react/LexicalListPlugin"
+import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin"
+import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary"
+import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin"
+import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin"
+import { TablePlugin } from "@lexical/react/LexicalTablePlugin"
+import type { EditorState, EditorThemeClasses } from "lexical"
+import { EDITOR_NODES } from "./nodes.js"
+import { EDITOR_THEME } from "./theme.js"
+import { defaultEditorParts, EditorPartsProvider, useEditorParts, type EditorParts } from "./parts.js"
+import { EditablePlugin } from "./plugins/EditablePlugin.js"
+import { InitialStatePlugin } from "./plugins/InitialStatePlugin.js"
+import { ToolbarPlugin, TOOL_GROUPS } from "./plugins/ToolbarPlugin.js"
+import { CodeLanguageTool } from "./plugins/CodeLanguagePlugin.js"
+import { TableTools } from "./plugins/TableToolsPlugin.js"
+import { SlashMenuPlugin } from "./plugins/SlashMenuPlugin.js"
+import { insertCommands, slashCommands, type EditorCommand, type InsertOptions } from "./commands.js"
+import { ImagePlugin, ImageTools } from "./plugins/ImagePlugin.js"
+import { EmbedPlugin, EmbedTools } from "./plugins/EmbedPlugin.js"
+import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
+import { BlockHandlePlugin } from "./plugins/BlockHandlePlugin.js"
+import type { EditorImages } from "./images.js"
+import { MARKDOWN_SHORTCUTS } from "./markdown.js"
+
+export interface RichTextEditorProps {
+  /**
+   * The saved document (Lexical JSON). Read on mount only; change `documentKey` to load another.
+   * Anything that is not a document, such as a column that was never written, starts empty.
+   */
+  value?: unknown
+  /** Called with the whole document after every edit. Loading `value` is not an edit. */
+  onChange: (json: SerializedEditorState) => void
+  placeholder?: string | undefined
+  /** Added to the frame round the toolbar and the text. */
+  className?: string | undefined
+  editable?: boolean | undefined
+  /** Change when switching documents so Lexical remounts with the new `value`. */
+  documentKey?: string | undefined
+  /** `id` on the editable surface (e.g. for `<label htmlFor>`). */
+  contentEditableId?: string | undefined
+  /** The accessible name of the editable surface. Defaults to the placeholder. */
+  label?: string | undefined
+  /** Classes on the editable surface, replacing `su-richtext-editable`. */
+  contentClassName?: string | undefined
+  /** The pieces the chrome is drawn with. Any left out are the plain defaults. */
+  parts?: Partial<EditorParts> | undefined
+  /** The classes Lexical puts on the content. Defaults to the `su-rt-*` classes of the package stylesheet. */
+  theme?: EditorThemeClasses | undefined
+  /**
+   * Where images come from: an upload and a picker over stored images. Without it the slash menu
+   * offers no Image, and a document's images still show and are kept.
+   */
+  images?: EditorImages | undefined
+  /**
+   * The sites an embed may come from. Defaults to every one Supatype frames: YouTube, Vimeo and
+   * CodeSandbox. An empty list takes Embed out of the slash menu; saved embeds still show and are kept.
+   */
+  embedProviders?: readonly EmbedProvider[] | undefined
+  /**
+   * The other sites an image may be linked from, such as `images.unsplash.com`. Each adds a link box
+   * to the image dialog that takes an https address on one of them. Empty by default: no linking.
+   */
+  imageHosts?: readonly string[] | undefined
+}
+
+/** What the editor can insert beyond text: images from storage or approved sites, and embeds. */
+interface EditorMedia {
+  images: EditorImages | undefined
+  imageHosts: readonly string[]
+  embedProviders: readonly EmbedProvider[]
+}
+
+const NO_IMAGE_HOSTS: readonly string[] = []
+
+/** The editing area's id, accessible name, classes and placeholder. */
+interface EditableTextProps {
+  id: string | undefined
+  label: string
+  className: string
+  placeholder: string
+}
+
+/**
+ * The editable text and its placeholder, in the surface part, inside the box the block handle and
+ * a block's menu are placed in.
+ */
+function EditableText({ text: { id, label, className, placeholder }, anchorRef }: {
+  text: EditableTextProps
+  anchorRef: (element: HTMLDivElement | null) => void
+}): React.ReactElement {
+  const { Surface, Placeholder } = useEditorParts()
+  return (
+    <Surface>
+      <div ref={anchorRef} style={{ position: "relative" }}>
+        <RichTextPlugin
+          contentEditable={<ContentEditable {...(id !== undefined && { id })} className={className} ariaLabel={label} />}
+          placeholder={<Placeholder>{placeholder}</Placeholder>}
+          ErrorBoundary={LexicalErrorBoundary}
+        />
+      </div>
+    </Surface>
+  )
+}
+
+/** The shortcuts as the plugin takes them, built once so it does not re-register on every render. */
+const SHORTCUT_TRANSFORMERS = [...MARKDOWN_SHORTCUTS]
+
+/** Said in place of a document the editor cannot read, which it will not save over. */
+export const UNREADABLE_NOTICE = "This document holds content this editor cannot show. It is not shown or editable here, so saving cannot lose it."
+
+function editorConfig(documentKey: string, editable: boolean, theme: EditorThemeClasses): InitialConfigType {
+  return {
+    namespace: `supatype-richtext-${documentKey}`,
+    theme,
+    nodes: [...EDITOR_NODES],
+    editable,
+    onError: (err: Error) => { console.error("[RichTextEditor]", err) },
+  }
+}
+
+/**
+ * Whether the document loaded as `documentKey` could not be read. Kept per key, so loading
+ * another document starts editable again.
+ */
+function useUnreadable(documentKey: string): { unreadable: boolean; onUnreadable: (reason: string) => void } {
+  const [unreadableKey, setUnreadableKey] = useState<string | null>(null)
+  const onUnreadable = useCallback((reason: string) => {
+    console.error("[RichTextEditor] the saved document could not be read, so it is not editable:", reason)
+    setUnreadableKey(documentKey)
+  }, [documentKey])
+  return { unreadable: unreadableKey === documentKey, onUnreadable }
+}
+
+/** The blocks the toolbar's insert group and the slash menu offer, for what the editor can insert. */
+function useBlockLists({ images, embeds }: InsertOptions): { inserts: EditorCommand[]; slash: EditorCommand[] } {
+  return useMemo(() => ({ inserts: insertCommands({ images, embeds }), slash: slashCommands({ images, embeds }) }), [images, embeds])
+}
+
+/** The toolbar: the fixed groups and the `inserts` group, then the tools that show for the block or image at the caret. */
+function EditorToolbar({ inserts }: { inserts: readonly EditorCommand[] }): React.ReactElement {
+  const groups = useMemo(() => [...TOOL_GROUPS, inserts], [inserts])
+  return (
+    <ToolbarPlugin groups={groups}>
+      <CodeLanguageTool />
+      <TableTools />
+      <ImageTools />
+      <EmbedTools />
+      <BlockTool />
+    </ToolbarPlugin>
+  )
+}
+
+/**
+ * Every plugin behind the editing area. The slash menu, shortcuts, insert dialogs, block handle and
+ * block menu only while editing; the handle and menu once the box they sit in is mounted.
+ */
+function EditorPlugins({ canEdit, slash, media: { images, imageHosts, embedProviders }, anchor }: {
+  canEdit: boolean
+  slash: readonly EditorCommand[]
+  media: EditorMedia
+  anchor: HTMLElement | null
+}): React.ReactElement {
+  return (
+    <>
+      {canEdit && <SlashMenuPlugin commands={slash} />}
+      <HistoryPlugin />
+      <ListPlugin />
+      <LinkPlugin />
+      <HorizontalRulePlugin />
+      <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasNestedTables={false} />
+      {canEdit && <MarkdownShortcutPlugin transformers={SHORTCUT_TRANSFORMERS} />}
+      {canEdit && (images !== undefined || imageHosts.length > 0) && <ImagePlugin images={images} hosts={imageHosts} />}
+      {canEdit && embedProviders.length > 0 && <EmbedPlugin providers={embedProviders} />}
+      {canEdit && anchor !== null && <BlockHandlePlugin anchor={anchor} />}
+      {canEdit && anchor !== null && <BlockMenuPlugin anchor={anchor} />}
+    </>
+  )
+}
+
+/**
+ * The Lexical editor for a `RichText` field. It reads and writes the `SerializedEditorState` JSON a
+ * Supatype schema stores.
+ *
+ * Peer dependencies: `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`,
+ * `@lexical/link`, `@lexical/selection`, `@lexical/markdown`, `@lexical/code-core`,
+ * `@lexical/table`.
+ */
+export function RichTextEditor({
+  value,
+  onChange,
+  placeholder = "Write something…",
+  className,
+  editable = true,
+  documentKey = "default",
+  contentEditableId,
+  label,
+  contentClassName = "su-richtext-editable",
+  parts,
+  theme = EDITOR_THEME,
+  images,
+  embedProviders = EMBED_PROVIDERS,
+  imageHosts = NO_IMAGE_HOSTS,
+}: RichTextEditorProps): React.ReactElement {
+  const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
+  const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
+  const handleChange = useCallback((editorState: EditorState) => {
+    onChange(editorState.toJSON())
+  }, [onChange])
+  const { unreadable, onUnreadable } = useUnreadable(documentKey)
+  const { inserts, slash } = useBlockLists({ images: images !== undefined || imageHosts.length > 0, embeds: embedProviders.length > 0 })
+  const canEdit = editable && !unreadable
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
+  const { Frame, Notice } = merged
+
+  return (
+    <EditorPartsProvider parts={merged}>
+      <Frame className={className} editable={canEdit}>
+        <LexicalComposer key={documentKey} initialConfig={initialConfig}>
+          {canEdit && <EditorToolbar inserts={inserts} />}
+          {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
+          <EditablePlugin editable={canEdit} />
+          <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
+          <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} />
+          <EditorPlugins canEdit={canEdit} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
+          <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
+        </LexicalComposer>
+      </Frame>
+    </EditorPartsProvider>
+  )
+}

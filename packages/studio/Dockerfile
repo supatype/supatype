@@ -7,10 +7,12 @@ ENV VITE_BASE_PATH=$VITE_BASE_PATH
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
 COPY packages/studio/ packages/studio/
 # Studio's workspace dependencies, transitively: @supatype/react (OAuth consent) pulls in common
-# and ui, and all of them pull in client and types (the auth provider names).
+# and ui, ui and Studio pull in the rich text editor, and all of them pull in client and types
+# (the auth provider names).
 COPY packages/client/ packages/client/
 COPY packages/types/ packages/types/
 COPY packages/common/ packages/common/
+COPY packages/editor/ packages/editor/
 COPY packages/ui/ packages/ui/
 COPY packages/react/ packages/react/
 # @supatype/shared: the model MCP docs tab imports its app tool statement. It is resolved from

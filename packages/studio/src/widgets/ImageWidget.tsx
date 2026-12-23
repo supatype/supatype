@@ -189,7 +189,7 @@ function PickerHeader({ place, outcome, loading }: { place: PickerPlace; outcome
  * the storage server, a page at a time with more on request. It read a fixed 200 and hid the rest
  * of a bigger folder.
  */
-function BucketPickerModal({ bucket, onSelect, onClose }: {
+export function BucketPickerModal({ bucket, onSelect, onClose }: {
   bucket: string
   onSelect: (ref: StorageRef) => void
   onClose: () => void

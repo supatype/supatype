@@ -10,6 +10,10 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./rich-text": {
+      "import": "./dist/rich-text.js",
+      "types": "./dist/rich-text.d.ts"
     }
   },
   "scripts": {
@@ -20,14 +24,24 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
-    "@supatype/client": "workspace:*"
+    "@supatype/client": "workspace:*",
+    "@supatype/common": "workspace:*",
+    "@supatype/types": "workspace:*"
   },
   "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.73",
     "expo-secure-store": ">=13",
     "expo-web-browser": ">=13",
     "@react-native-async-storage/async-storage": ">=1.23"
   },
   "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
     "expo-secure-store": {
       "optional": true
     },
@@ -40,6 +54,10 @@
   },
   "devDependencies": {
     "@types/node": "^22",
+    "@types/react": "^18",
+    "@types/react-test-renderer": "^18",
+    "react": "^18",
+    "react-test-renderer": "^18",
     "typescript": "^5",
     "vitest": "^4.0.18"
   },

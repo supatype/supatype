@@ -33,6 +33,13 @@ function anonKey(): string {
   return match[1]!.trim().replace(/^"|"$/g, "")
 }
 
+/** The `type` of each top-level block of a saved Lexical document, or none when it is not one. */
+function topLevelTypes(document: unknown): unknown[] {
+  const root = isRecord(document) ? document["root"] : undefined
+  const children = isRecord(root) ? root["children"] : undefined
+  return Array.isArray(children) ? children.map((node: unknown) => (isRecord(node) ? node["type"] : undefined)) : []
+}
+
 /** A JSON body whose keys can be read; anything else is checked as missing them. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -106,6 +113,21 @@ async function main(): Promise<void> {
     "an untranslated bio stays untranslated",
     `saw ${JSON.stringify(rune?.bio)}`,
   )
+
+  // The first talk's abstract holds every block the editor writes, in English and French. The
+  // normalising trigger leaves a document alone, so each block must come back as it was seeded.
+  const { data: richTalks, error: richTalkError } = await anon.from("talk").select("abstract").eq("slug", "schemas-that-refuse-bad-data")
+  if (richTalkError) throw new Error(`reading a talk as anon: ${richTalkError.message}`)
+  const row: unknown = richTalks?.[0]
+  const abstract = isRecord(row) && isRecord(row["abstract"]) ? row["abstract"] : {}
+  for (const locale of ["en", "fr"]) {
+    const blocks = topLevelTypes(abstract[locale])
+    check(
+      ["image", "table", "code", "embed"].every((type) => blocks.includes(type)),
+      `the ${locale} abstract keeps its image, table, code block and embed`,
+      `saw ${JSON.stringify(blocks)}`,
+    )
+  }
 
   const { data: sponsors, error: sponsorError } = await anon.from("sponsor").select()
   if (sponsorError) throw new Error(`reading sponsors as anon: ${sponsorError.message}`)

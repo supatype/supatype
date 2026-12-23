@@ -55,63 +55,31 @@ test("every exports target exists after build", () => {
   }
 })
 
-test("dist/styles.css carries the rich text editor rules", () => {
-  const css = readFileSync(join(pkgDir, "dist/styles.css"), "utf8")
-  for (const cls of [".su-richtext-toolbar", ".su-richtext-surface", ".su-richtext-placeholder", ".su-rt-link"]) {
-    assert.ok(css.includes(cls), `styles.css has no ${cls}`)
-  }
-})
-
-/** Every class name string in a nested editor theme object. */
-function themeClasses(node) {
-  if (typeof node === "string") return node.split(/\s+/)
-  return Object.values(node).flatMap(themeClasses)
-}
-
-async function editorTheme() {
-  const mod = await import(pathToFileURL(join(pkgDir, "dist/RichTextEditor.js")).href)
-  return mod.EDITOR_THEME
-}
-
-test("every editor theme class has a rule in styles.css", async () => {
-  const css = readFileSync(join(pkgDir, "dist/styles.css"), "utf8")
-  const unstyled = themeClasses(await editorTheme()).filter((cls) => !new RegExp(`\\.${cls}(?![\\w-])`).test(css))
-  assert.deepEqual(unstyled, [])
-})
-
-test("text that is underlined and struck through gets its own class", async () => {
-  // With both formats, Lexical puts both separate classes on the text, and both set
-  // text-decoration, so whichever rule comes later wins and only one line shows. A theme
-  // underlineStrikethrough class replaces the pair, so it can draw both lines.
-  const theme = await editorTheme()
-  assert.equal(typeof theme.text.underlineStrikethrough, "string")
-})
-
-test("a quote gets a theme class, styled from the --su-rt-* variables", async () => {
-  // QuoteNode is registered, so a pasted blockquote becomes one; without a theme class it rendered
-  // as a bare <blockquote> that no rule of the package reached.
-  const theme = await editorTheme()
-  assert.equal(typeof theme.quote, "string")
-  const css = readFileSync(join(pkgDir, "dist/styles.css"), "utf8")
-  const rule = css.match(new RegExp(`\\.${theme.quote}\\s*\\{([^}]*)\\}`))?.[1] ?? ""
-  assert.match(rule, /var\(--su-rt-/)
-})
-
 test("the main entry never reaches lexical", () => {
   const leaked = bareImports(join(pkgDir, "dist/index.js")).filter((s) => LEXICAL.test(s))
   assert.deepEqual(leaked, [])
 })
 
-test("the rich-text entry is where lexical lives", () => {
+test("the rich-text entry re-exports the editor from @supatype/editor", async () => {
+  // The editor moved to @supatype/editor; this entry stays so an app that imports it keeps working.
   const entry = join(pkgDir, "dist/rich-text.js")
-  assert.ok(existsSync(entry), "dist/rich-text.js missing")
-  assert.ok(bareImports(entry).some((s) => LEXICAL.test(s)), "rich-text entry does not import lexical")
+  assert.deepEqual(bareImports(entry), ["@supatype/editor"])
+  const mod = await import(pathToFileURL(entry).href)
+  const editor = await import("@supatype/editor")
+  assert.equal(mod.RichTextEditor, editor.RichTextEditor)
+})
+
+test("dist/styles.css is the editor's stylesheet, so the old import keeps working", () => {
+  const ours = readFileSync(join(pkgDir, "dist/styles.css"), "utf8")
+  const editors = readFileSync(fileURLToPath(import.meta.resolve("@supatype/editor/styles.css")), "utf8")
+  assert.equal(ours, editors)
 })
 
 test("the main entry loads", async () => {
   const mod = await import(pathToFileURL(join(pkgDir, "dist/index.js")).href)
   assert.notEqual(mod.Button, undefined)
-  assert.equal(typeof mod.emptyRichTextDocument, "function")
+  const document = await import("@supatype/editor/document")
+  assert.equal(mod.emptyRichTextDocument, document.emptyRichTextDocument)
   assert.equal(mod.RichTextEditor, undefined)
 })
 

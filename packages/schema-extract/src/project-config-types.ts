@@ -2,6 +2,7 @@
  * The shape of `supatype.config.ts`. Lives here so the CLI and the Cloud compile image read one
  * definition of what a project config may hold.
  */
+import type { EmbedProvider } from "@supatype/types/lexical"
 import type { RealtimeChannelMode } from "./schema-ast-v2.js"
 import type { StudioRole } from "./studio-roles.js"
 import type { PublicEnvDeclaration, AuthGroupSettings } from "@supatype/types"
@@ -598,6 +599,32 @@ export interface SupatypeProjectConfig {
       fields?: string[]
       blocks: Array<{ type: string; data: Record<string, unknown> }>
     }>
+    /**
+     * How Studio's rich text editor handles images and embeds.
+     *
+     * `imageBucket` is the storage bucket an image put into a `RichText` field is uploaded to, and
+     * the one its picker browses. It defaults to `images`, the bucket an image field uses when it
+     * names none. Give a public bucket, or pass `resolveImage` to `<RichText>` on the page to
+     * sign each image's address.
+     *
+     * `embeds` lists the sites an embed may come from: `youtube`, `vimeo`, `codesandbox`. It
+     * defaults to all three. An empty list takes Embed out of the editor. Pass the same list as
+     * `embedProviders` to `<RichText>` on the page, which prints any other embed as a plain link.
+     *
+     * `imageHosts` lists other sites an image may be linked from, such as `images.unsplash.com`.
+     * Each adds a link box to the image dialog that takes an https address on one of them. It
+     * defaults to none. `<RichText>` on the page takes `imageHosts` too and leaves out images from any
+     * other site, uploaded ones included, so add your storage host to that list or pass `resolveImage`.
+     *
+     * ```ts
+     * admin: { richText: { imageBucket: "media", embeds: ["youtube"], imageHosts: ["images.unsplash.com"] } }
+     * ```
+     */
+    richText?: {
+      imageBucket?: string
+      embeds?: EmbedProvider[]
+      imageHosts?: string[]
+    }
   }
   /**
    * Studio's sign-in. Studio offers every OAuth provider the project has enabled; name some to

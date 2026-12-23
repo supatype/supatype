@@ -35,6 +35,7 @@
   "dependencies": {
     "@supatype/client": "workspace:*",
     "@supatype/common": "workspace:*",
+    "@supatype/editor": "workspace:*",
     "@supatype/ui": "workspace:*"
   },
   "peerDependencies": {
@@ -42,11 +43,14 @@
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/state": "^6.6.0",
+    "@lexical/code-core": "^0.43.0",
     "@lexical/link": "^0.43.0",
     "@lexical/list": "^0.43.0",
+    "@lexical/markdown": "^0.43.0",
     "@lexical/react": "^0.43.0",
     "@lexical/rich-text": "^0.43.0",
     "@lexical/selection": "^0.43.0",
+    "@lexical/table": "^0.43.0",
     "codemirror": "^6.0.2",
     "lexical": "^0.43.0",
     "react": ">=18"
@@ -56,11 +60,14 @@
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/state": "^6.6.0",
+    "@lexical/code-core": "^0.43.0",
     "@lexical/link": "^0.43.0",
     "@lexical/list": "^0.43.0",
+    "@lexical/markdown": "^0.43.0",
     "@lexical/react": "^0.43.0",
     "@lexical/rich-text": "^0.43.0",
     "@lexical/selection": "^0.43.0",
+    "@lexical/table": "^0.43.0",
     "@types/node": "^22",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19",
@@ -88,10 +95,16 @@
     "@codemirror/state": {
       "optional": true
     },
+    "@lexical/code-core": {
+      "optional": true
+    },
     "@lexical/link": {
       "optional": true
     },
     "@lexical/list": {
+      "optional": true
+    },
+    "@lexical/markdown": {
       "optional": true
     },
     "@lexical/react": {
@@ -101,6 +114,9 @@
       "optional": true
     },
     "@lexical/selection": {
+      "optional": true
+    },
+    "@lexical/table": {
       "optional": true
     },
     "codemirror": {

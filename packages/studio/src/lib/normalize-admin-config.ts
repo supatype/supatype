@@ -1,3 +1,4 @@
+import { imageHostList, isEmbedProvider, type EmbedProvider } from "@supatype/types/lexical"
 import {
   WIDGET_TYPES,
   type AdminConfig,
@@ -6,6 +7,7 @@ import {
   type GlobalConfig,
   type LivePreviewConfig,
   type LivePreviewLocalePrefix,
+  type RichTextAdminConfig,
   type LocaleConfigAdmin,
   type ModelConfig,
   type ModelIndex,
@@ -357,6 +359,23 @@ function normalizePatterns(raw: unknown): PatternConfig[] | undefined {
   return objectsIn(raw).map(normalizePattern).filter((p) => p !== undefined)
 }
 
+const isProvider = (value: unknown): value is EmbedProvider => typeof value === "string" && isEmbedProvider(value)
+
+function normalizeRichText(raw: unknown): RichTextAdminConfig | undefined {
+  if (!isJsonObject(raw)) return undefined
+  const imageBucket = nonEmptyString(raw["imageBucket"])
+  const rawEmbeds = raw["embeds"]
+  const embeds = Array.isArray(rawEmbeds) ? rawEmbeds.filter(isProvider) : undefined
+  const rawHosts = raw["imageHosts"]
+  const imageHosts = Array.isArray(rawHosts) ? imageHostList(rawHosts) : []
+  const settings: RichTextAdminConfig = {
+    ...(imageBucket !== undefined && { imageBucket }),
+    ...(embeds !== undefined && { embeds }),
+    ...(imageHosts.length > 0 && { imageHosts }),
+  }
+  return Object.keys(settings).length > 0 ? settings : undefined
+}
+
 function normalizeAdminRoles(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined
   return raw.filter((role): role is string => typeof role === "string" && role.length > 0)
@@ -371,6 +390,7 @@ export function normalizeAdminConfig(raw: unknown): AdminConfig {
   const livePreview = normalizeLivePreview(r["livePreview"])
   const livePreviewLocalePrefix = normalizeLocalePrefix(r["livePreviewLocalePrefix"])
   const patterns = normalizePatterns(r["patterns"])
+  const richText = normalizeRichText(r["richText"])
   const adminRoles = normalizeAdminRoles(r["adminRoles"])
   const projectName = nonEmptyString(r["projectName"])
   const siteUrl = nonEmptyString(r["siteUrl"])
@@ -386,6 +406,7 @@ export function normalizeAdminConfig(raw: unknown): AdminConfig {
     ...(livePreview !== undefined && Object.keys(livePreview).length > 0 && { livePreview }),
     ...(livePreviewLocalePrefix !== undefined && { livePreviewLocalePrefix }),
     ...(patterns !== undefined && patterns.length > 0 && { patterns }),
+    ...(richText !== undefined && { richText }),
   }
 }
 

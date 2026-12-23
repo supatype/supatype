@@ -79,7 +79,25 @@ export { Skeleton } from "./Skeleton.js"
 
 export { ThemeProvider, useTheme } from "./ThemeProvider.js"
 
-// RichTextEditor lives at "@supatype/ui/rich-text" so this entry never imports lexical.
-// The helpers below only touch the serialized JSON shape, so they stay here.
-export { emptyRichTextDocument, normalizeRichTextDefault, richTextIsEmpty, stringToRichTextDocument } from "./richtext-utils.js"
-export type { SerializedEditorState, SerializedLexicalNode } from "@supatype/types/lexical"
+// The rich text document helpers moved to @supatype/editor. They are re-exported from its
+// Lexical-free "@supatype/editor/document" entry, so this entry still never imports Lexical.
+import {
+  emptyRichTextDocument as emptyDocument,
+  normalizeRichTextDefault as normalizeDefault,
+  richTextIsEmpty as isEmpty,
+  stringToRichTextDocument as documentOfString,
+} from "@supatype/editor/document"
+import type { SerializedEditorState as EditorState, SerializedLexicalNode as LexicalNode } from "@supatype/types/lexical"
+
+/** @deprecated Import `emptyRichTextDocument` from `@supatype/editor/document`. This re-export will be removed in a later minor version. */
+export const emptyRichTextDocument = emptyDocument
+/** @deprecated Import `normalizeRichTextDefault` from `@supatype/editor/document`. This re-export will be removed in a later minor version. */
+export const normalizeRichTextDefault = normalizeDefault
+/** @deprecated Import `richTextIsEmpty` from `@supatype/editor/document`. This re-export will be removed in a later minor version. */
+export const richTextIsEmpty = isEmpty
+/** @deprecated Import `stringToRichTextDocument` from `@supatype/editor/document`. This re-export will be removed in a later minor version. */
+export const stringToRichTextDocument = documentOfString
+/** @deprecated Import `SerializedEditorState` from `@supatype/editor/document`. This re-export will be removed in a later minor version. */
+export type SerializedEditorState = EditorState
+/** @deprecated Import `SerializedLexicalNode` from `@supatype/editor/document`. This re-export will be removed in a later minor version. */
+export type SerializedLexicalNode = LexicalNode

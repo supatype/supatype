@@ -172,8 +172,8 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .field input:focus, .field textarea:focus { border-color: var(--green); }
 .profile-editor-actions { display: flex; justify-content: flex-end; }
 
-/* Supatype RichTextEditor (@supatype/ui): its rules come from @supatype/ui/styles.css, imported in
-   main.tsx. This maps the editor's theme properties onto the Supabucks palette. */
+/* Supatype RichTextEditor (@supatype/editor): its rules come from @supatype/editor/styles.css,
+   imported in main.tsx. This maps the editor's theme properties onto the Supabucks palette. */
 :root {
   --su-rt-border: var(--line);
   --su-rt-border-width: 1.5px;

@@ -269,6 +269,7 @@ console.log(meta?.cacheStatus)  <span class="c">// "HIT", "MISS" or "BYPASS"</sp
       <li>The generated client must be current: it tells the client each table's primary key. After updating, run <code>supatype push</code> or <code>supatype generate</code>. Against an engine that predates <code>increment</code>, the error says to update and push.</li>
     </ul>
     <p>A <code>RichText</code> field takes a plain string on write.</p>
+    <p>It also takes a Lexical document, the JSON the editor saves. Besides text, headings, lists, quotes, links, code blocks, tables and dividers, a document may hold an image, <code>{ "type": "image", "version": 1, "src", "altText", "bucket", "path", "width"?, "height"? }</code>, where <code>src</code> is the stored file's public address and never a <code>data:</code> URL, and an embed, <code>{ "type": "embed", "version": 1, "url", "provider" }</code>, where <code>provider</code> is <code>youtube</code>, <code>vimeo</code> or <code>codesandbox</code>.</p>
     <p>Some owner columns can be left out. A <code>SupatypeAuthUserId</code> field that the <code>create</code> rule names in <code>Owner&lt;&gt;</code>, and that has no default of its own, defaults to the caller. A relation's key, such as <code>author_id</code>, is not filled in, so send it.</p>
 
     <h3 id="nested">Write a row and its child rows</h3>

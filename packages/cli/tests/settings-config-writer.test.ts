@@ -66,6 +66,23 @@ describe("the settings config writer", () => {
     expect(text).toContain("allow_project_scope: false,")
   })
 
+  it("writes deployed rich text settings under admin.richText", () => {
+    const parsed = parseDeployedSettings({ richText: { imageBucket: "media", embeds: ["youtube"], imageHosts: ["images.unsplash.com"] } }, "test")
+    const text = renderConfigSettings(CONFIG, settingsConfigEdits(parsed))
+    validTypeScript(text)
+    expect(text).toContain('imageBucket: "media"')
+    expect(text).toContain('embeds: ["youtube"]')
+    expect(text).toContain('imageHosts: ["images.unsplash.com"]')
+    expect(text).toMatch(/admin: \{\s*richText: \{/)
+  })
+
+  it("refuses a deployed rich text value of the wrong shape", () => {
+    expect(() => parseDeployedSettings({ richText: { embeds: ["flickr"] } }, "test")).toThrow("admin.richText.embeds")
+    expect(() => parseDeployedSettings({ richText: { imageBucket: "" } }, "test")).toThrow("admin.richText.imageBucket")
+    expect(() => parseDeployedSettings({ richText: { imageHosts: "a.com" } }, "test")).toThrow("admin.richText.imageHosts")
+    expect(() => parseDeployedSettings({ richText: { colour: "red" } }, "test")).toThrow("richText.colour")
+  })
+
   it("adds missing blocks without touching the rest of the file", () => {
     const minimal = `export default {\n  // keep me\n  project: { name: "acme" },\n}\n`
     const parsed = parseDeployedSettings({ appMcp: { enabled: true }, publishing: { draftVisibility: [] } }, "test")

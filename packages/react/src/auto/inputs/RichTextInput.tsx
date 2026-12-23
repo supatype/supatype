@@ -1,7 +1,7 @@
 import React from "react"
 import { type FieldInputProps, inputId } from "./contract.js"
 import { useAutoParts } from "../parts.js"
-import { useAutoEditors } from "./editors/context.js"
+import { RichTextImageBucketContext, RichTextImageHostsContext, useAutoEditors } from "./editors/context.js"
 import { useLoadedEditor } from "./editors/lazy.js"
 import { RICH_TEXT_NEEDS } from "./editors/needs.js"
 import type { RichTextEditorProps } from "./editors/types.js"
@@ -34,6 +34,8 @@ function PlainRichText({ id, label, value, onChange, readOnly, placeholder, clas
 export function RichTextInput(props: FieldInputProps): React.ReactElement {
   const { config, value, onChange, readOnly, localePlaceholder, className, classNames } = props
   const Editor = useLoadedEditor(useAutoEditors()?.richText, RICH_TEXT_NEEDS)
+  const imageBucket = React.useContext(RichTextImageBucketContext)
+  const imageHosts = React.useContext(RichTextImageHostsContext)
   const editorProps: RichTextEditorProps = {
     id: inputId(config),
     label: config.label,
@@ -43,6 +45,9 @@ export function RichTextInput(props: FieldInputProps): React.ReactElement {
     placeholder: localePlaceholder ?? "Write something…",
     className: classNames?.control,
     buttonClassName: classNames?.button,
+    imageBucket,
+    imageDirectory: config.name,
+    imageHosts,
   }
   return (
     <Root className={className}>

@@ -402,8 +402,8 @@ button:disabled {
   font-style: italic;
 }
 
-/* ─── @supatype/ui RichTextEditor (Lexical) ─────────────────────────── */
-/* The editor's rules come from @supatype/ui/styles.css (imported in layout.tsx); this maps its */
+/* ─── @supatype/editor RichTextEditor (Lexical) ─────────────────────── */
+/* The editor's rules come from @supatype/editor/styles.css (imported in layout.tsx); this maps its */
 /* theme properties onto the blog's palette, so they follow the dark scheme too. */
 
 :root {

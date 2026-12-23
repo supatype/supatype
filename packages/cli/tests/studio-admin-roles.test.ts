@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_STUDIO_ADMIN_ROLES, studioAdminRoles, withAdminRoles } from "../src/studio-admin-roles.js"
+import { normalizeRichText } from "../src/environment-settings.js"
 import type { SupatypeProjectConfig } from "../src/project-config.js"
 
 const baseConfig: SupatypeProjectConfig = {
@@ -44,6 +45,37 @@ describe("the project's own name", () => {
   it("is written into the admin config so Studio can show the real name, not a branding label", () => {
     const merged = withAdminRoles({ models: [] }, { ...baseConfig, project: { name: "acme" } })
     expect(merged["projectName"]).toBe("acme")
+  })
+})
+
+describe("the rich text image bucket", () => {
+  it("is written into the admin config Studio reads", () => {
+    const merged = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { imageBucket: "media" } } })
+    expect(merged["richText"]).toEqual({ imageBucket: "media" })
+  })
+
+  it("is left out when the project names none or names an empty one", () => {
+    expect(withAdminRoles({ models: [] }, baseConfig)).not.toHaveProperty("richText")
+    const blank = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { imageBucket: "  " } } })
+    expect(blank).not.toHaveProperty("richText")
+  })
+
+  it("carries the allowed embed providers, keeping an empty list, which allows none", () => {
+    const only = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { embeds: ["vimeo", "vimeo"] } } })
+    expect(only["richText"]).toEqual({ embeds: ["vimeo"] })
+    const none = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { embeds: [] } } })
+    expect(none["richText"]).toEqual({ embeds: [] })
+  })
+
+  it("leaves out an embed provider the editor does not know", () => {
+    const embeds: string[] = ["vimeo", "flickr"]
+    expect(normalizeRichText({ embeds })).toEqual({ embeds: ["vimeo"] })
+  })
+
+  it("carries the image hosts in lower case without blanks or repeats, and leaves out an empty list", () => {
+    const hosts = withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { imageHosts: ["Images.Unsplash.com ", "images.unsplash.com", " "] } } })
+    expect(hosts["richText"]).toEqual({ imageHosts: ["images.unsplash.com"] })
+    expect(withAdminRoles({ models: [] }, { ...baseConfig, admin: { richText: { imageHosts: [] } } })).not.toHaveProperty("richText")
   })
 })
 

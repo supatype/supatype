@@ -201,6 +201,8 @@ const { data } = await supatype.from("player").increment({ points: 5 }).eq("id",
 
 A `RichText` field takes a plain string on write.
 
+It also takes a Lexical document, the JSON the editor saves. Besides text, headings, lists, quotes, links, code blocks, tables and dividers, a document may hold an image, `{ "type": "image", "version": 1, "src", "altText", "bucket", "path", "width"?, "height"? }`, where `src` is the stored file's public address and never a `data:` URL, and an embed, `{ "type": "embed", "version": 1, "url", "provider" }`, where `provider` is `youtube`, `vimeo` or `codesandbox`.
+
 Some owner columns can be left out. A `SupatypeAuthUserId` field that the `create` rule names in `Owner<>`, and that has no default of its own, defaults to the caller. A relation's key, such as `author_id`, is not filled in, so send it.
 
 <h3 id="nested">Write a row and its child rows</h3>

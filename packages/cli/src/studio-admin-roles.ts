@@ -1,5 +1,6 @@
 import type { SupatypeProjectConfig } from "./project-config.js"
 import { isJsonObject } from "@supatype/shared"
+import { normalizeRichText } from "./environment-settings.js"
 
 export const DEFAULT_STUDIO_ADMIN_ROLES = ["admin", "supatype_admin"] as const
 
@@ -14,8 +15,8 @@ export function studioAdminRoles(cfg: SupatypeProjectConfig): string[] {
  * Merge the project's own settings into engine admin-config JSON for Studio and supatype-server.
  *
  * The engine derives everything it can from the schema. These cannot be derived from it: which
- * JWT roles may open Studio, the project's name, and where the project's front end renders each
- * model. All are facts about a deployment rather than about a shape, so they live in
+ * JWT roles may open Studio, the project's name, where the project's front end renders each
+ * model, and the bucket rich text images go in. All are facts about a deployment rather than about a shape, so they live in
  * `supatype.config.ts` and are folded in here, at the one place the file is written.
  */
 export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Record<string, unknown> {
@@ -23,6 +24,7 @@ export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Reco
   const livePreview = cfg.admin?.livePreview
   const localePrefix = cfg.admin?.livePreviewLocalePrefix
   const patterns = cfg.admin?.patterns
+  const richText = normalizeRichText(cfg.admin?.richText ?? {})
   return {
     ...base,
     adminRoles: studioAdminRoles(cfg),
@@ -36,5 +38,6 @@ export function withAdminRoles(admin: unknown, cfg: SupatypeProjectConfig): Reco
     ...(localePrefix !== undefined && { livePreviewLocalePrefix: localePrefix }),
     // Patterns for the block picker. Omitted when none are declared, so Studio shows no group.
     ...(patterns !== undefined && patterns.length > 0 && { patterns }),
+    ...(richText !== undefined && { richText }),
   }
 }

@@ -50,3 +50,15 @@ Register `redirectTo` in your auth server URI allowlist and set the Expo `scheme
 - `createNativeClient` injects `auth.storage` so sessions survive app restarts (no `localStorage`).
 - `openOAuth` defaults to `flowType: "pkce"`. Pass `flowType: "implicit"` only if you need hash-token redirects.
 - Pass `asyncStorage` instead of `secureStore` if you are not using Expo Secure Store.
+
+## Rich text
+
+`@supatype/react-native/rich-text` exports `RichText`, which draws a saved rich text field with `View`, `Text` and `Image`. It uses the same walker as the web component, so the same links, images and embeds are kept or left out. `react` and `react-native` are optional peers, and the package root never loads them.
+
+```tsx
+import { RichText } from "@supatype/react-native/rich-text"
+
+<RichText content={post.body} locale="de" fallbackLocale="en" styles={{ link: { color: "tomato" } }} />
+```
+
+Props: `content`, `locale`, `fallbackLocale`, `resolveImage`, `imageHosts`, `embedProviders`, `style` (the wrapping `View`) and `styles` (a style per kind of element, laid over `defaultRichTextStyles`). Links open with `Linking.openURL`. An embed is a tappable link that opens the video's own page, with its caption under it, since there is no frame to play it in.

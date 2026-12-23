@@ -81,6 +81,11 @@ export default async function TalkPage({
   // keeps one request on one language.
   const locale = (await headers()).get("x-locale") ?? "en"
   const abstract = localized(talk.abstract, locale)
+  // An image in the abstract is a stored file. Its address is built again from the bucket and
+  // path, so it follows the API's host rather than the one it was saved on.
+  const supatype = await createClient()
+  const resolveImage = ({ bucket, path }: { bucket?: string; path?: string }): string | undefined =>
+    bucket !== undefined && path !== undefined ? (supatype.storage.publicUrl({ bucket, path }) ?? undefined) : undefined
 
   return (
     <article>
@@ -99,7 +104,7 @@ export default async function TalkPage({
           rather than silently swapped.
         </p>
       ) : (
-        <RichText content={abstract} className="ks-prose" />
+        <RichText content={abstract} resolveImage={resolveImage} className="ks-prose" />
       )}
     </article>
   )

@@ -40,14 +40,84 @@ import type { SeedContext } from "@supatype/cli/seed"
  * trigger that turns a plain string into this; a field inside a block is not a column, so nothing
  * normalises it and the seed writes the document itself.
  */
-function paragraph(text: string): { root: Record<string, unknown> } {
-  const node = { type: "text", version: 1, text, format: 0, detail: 0, mode: "normal", style: "" }
+function paragraph(text: string): LexicalDocument {
+  return lexicalDocument(paragraphNode(text))
+}
+
+type LexicalNode = Record<string, unknown>
+type LexicalDocument = { root: LexicalNode }
+
+/** What every block node carries beside its type. */
+const BLOCK = { version: 1, direction: null, format: "", indent: 0 }
+
+function textNode(text: string): LexicalNode {
+  return { type: "text", version: 1, text, format: 0, detail: 0, mode: "normal", style: "" }
+}
+
+function paragraphNode(text: string): LexicalNode {
+  return { type: "paragraph", ...BLOCK, textFormat: 0, textStyle: "", children: [textNode(text)] }
+}
+
+function lexicalDocument(...children: LexicalNode[]): LexicalDocument {
+  return { root: { type: "root", ...BLOCK, children } }
+}
+
+/** A table whose first row is its header, as the editor's Table inserts one. */
+function tableNode(rows: readonly (readonly string[])[]): LexicalNode {
+  const cell = (text: string, header: boolean): LexicalNode => ({
+    type: "tablecell", ...BLOCK, backgroundColor: null, colSpan: 1, rowSpan: 1, headerState: header ? 1 : 0,
+    children: [paragraphNode(text)],
+  })
   return {
-    root: {
-      type: "root", version: 1, direction: null, format: "", indent: 0,
-      children: [{ type: "paragraph", version: 1, direction: null, format: "", indent: 0, children: [node] }],
-    },
+    type: "table", ...BLOCK,
+    children: rows.map((row, i) => ({ type: "tablerow", ...BLOCK, children: row.map((text) => cell(text, i === 0)) })),
   }
+}
+
+/** A code block: one text node per line, with a line break between them. */
+function codeNode(language: string, lines: readonly string[]): LexicalNode {
+  const children = lines.flatMap((line, i) => (i === 0 ? [textNode(line)] : [{ type: "linebreak", version: 1 }, textNode(line)]))
+  return { type: "code", ...BLOCK, language, children }
+}
+
+/**
+ * An image as the editor saves one: the stored file (`bucket`, `path`) and its public address,
+ * never the picture itself. The talk page builds the address again from the bucket and path. Upload
+ * any picture to `speaker-headshots` at `path` in Studio to see it there.
+ */
+function imageNode(path: string, altText: string): LexicalNode {
+  const src = `/storage/v1/object/public/speaker-headshots/${path}`
+  return { type: "image", version: 1, src, altText, bucket: "speaker-headshots", path, width: 1200, height: 675 }
+}
+
+/** An embed: the pasted link and its provider. The page frames it from the provider's own embed host. */
+function embedNode(url: string, provider: "youtube" | "vimeo" | "codesandbox"): LexicalNode {
+  return { type: "embed", version: 1, url, provider }
+}
+
+// The first talk's abstract holds every block the rich text editor writes, in both languages. Each
+// language is its own document, so the French one has its own alt text, table and video.
+const RICH_ABSTRACT = {
+  en: lexicalDocument(
+    paragraphNode("A schema that says no is cheaper than code that says sorry."),
+    imageNode("talks/schemas-en.png", "A schema diagram, with the rules each table enforces"),
+    tableNode([["Rule", "Where it runs"], ["Required", "The column"], ["Owner", "Row-level security"]]),
+    codeNode("typescript", ["export type Talk = Model<\"talk\", {", "  title: Localized<string>", "}>"]),
+    embedNode("https://www.youtube.com/watch?v=M7lc1UVf-VE", "youtube"),
+  ),
+  fr: lexicalDocument(
+    paragraphNode("Un schéma qui dit non coûte moins cher que du code qui s'excuse."),
+    imageNode("talks/schemas-fr.png", "Un schéma de base, avec les règles de chaque table"),
+    tableNode([["Règle", "Où elle s'applique"], ["Obligatoire", "La colonne"], ["Propriétaire", "La sécurité par ligne"]]),
+    codeNode("typescript", ["export type Talk = Model<\"talk\", {", "  title: Localized<string>", "}>"]),
+    embedNode("https://vimeo.com/76979871", "vimeo"),
+  ),
+}
+
+/** Each talk's abstract: the rich one for the first talk, a line of English for the rest. */
+function abstractOf(slug: string, roomName: string): unknown {
+  if (slug === "schemas-that-refuse-bad-data") return RICH_ABSTRACT
+  return { en: `A talk in the ${roomName.toLowerCase()}, and the abstract an editor would have written.` }
 }
 
 // Each block as Studio's editor stores it: the block's name under `type`, its fields under `data`,
@@ -231,7 +301,7 @@ export default async function seed({ db, log }: SeedContext): Promise<void> {
         at(day, hour),
         at(day, hour, minutes),
         JSON.stringify({ ms: minutes * 60_000 }),
-        JSON.stringify({ en: `A talk in the ${roomName.toLowerCase()}, and the abstract an editor would have written.` }),
+        JSON.stringify(abstractOf(slug, roomName)),
         published ? new Date().toISOString() : null,
       ],
     )
