@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react"
-import { editMessage, selectMessage, type BridgeLocale, type BridgeMessage } from "@supatype/client/bindings"
+import { editMessage, selectMessage, type BlockPath, type BridgeLocale, type BridgeMessage } from "@supatype/client/bindings"
 import type { FieldConfig, PatternConfig } from "../config.js"
 import { seedPattern } from "../lib/block-patterns.js"
+import { blockAtPath } from "../lib/block-tree.js"
+import { addableTypes, blocksIn, effectOf, insertEffect, insertEntriesEffect, type CanvasContext, type CanvasEffect, type CanvasSelection } from "../lib/canvas-actions.js"
 import { blockTypesOf } from "../widgets/BlocksWidget.js"
-import { blocksIn, effectOf, insertEffect, insertEntriesEffect, type CanvasContext, type CanvasEffect, type CanvasSelection } from "../lib/canvas-actions.js"
 import { useFrameBridge, type PreviewFrame } from "./useFrameBridge.js"
 
 /** How long a page has to say `ready` before Studio concludes it has no bridge. */
@@ -30,10 +31,10 @@ export interface CanvasBridgeInput {
   canWrite: boolean
 }
 
-/** A block the page asked to add: which field, and the index it should land at. */
+/** A block the page asked to add: which field, and the path it should land at. */
 export interface PendingAdd {
   field: string
-  at: number
+  at: BlockPath
 }
 
 export interface CanvasBridge {
@@ -53,7 +54,8 @@ export interface CanvasBridge {
 function liveSelection(selection: CanvasSelection | null, ctx: CanvasContext): CanvasSelection | null {
   const field = ctx.fields.find((f) => f.name === selection?.field)
   if (selection === null || field === undefined) return null
-  return blocksIn(ctx.values, field, ctx.locale)[selection.index] === undefined ? null : selection
+  const root = { blocks: blocksIn(ctx.values, field, ctx.locale), blockTypes: blockTypesOf(field.options) }
+  return blockAtPath(root, selection.path, ctx.locale) === null ? null : selection
 }
 
 /** Starts a timer whenever `key` changes while the page has not `answered`; `onTimeout` runs if it expires. */
@@ -92,7 +94,7 @@ function useCanvasState(ctx: CanvasContext, defaultLocale: string, onChange: Can
     else if (effect.kind === "add") setPendingAdd({ field: effect.field, at: effect.at })
     else {
       latest.current.onChange(effect.field, effect.value)
-      setChosen(effect.select === null ? null : { field: effect.field, index: effect.select })
+      setChosen(effect.select === null ? null : { field: effect.field, path: effect.select })
     }
   }
   const pickBlock = (typeName: string): void => {
@@ -101,7 +103,7 @@ function useCanvasState(ctx: CanvasContext, defaultLocale: string, onChange: Can
     if (effect !== null) run(effect)
   }
   const pickPattern = (pattern: PatternConfig): void => {
-    const blockTypes = blockTypesOf(ctx.fields.find((f) => f.name === pendingAdd?.field)?.options)
+    const blockTypes = pendingAdd === null ? [] : addableTypes(ctx, pendingAdd)
     const entries = seedPattern(pattern, blockTypes, defaultLocale)
     const effect = pendingAdd === null ? null : insertEntriesEffect(ctx, pendingAdd, entries)
     setPendingAdd(null)
@@ -127,7 +129,7 @@ export function useCanvasBridge({ frame, record, fields, canWrite }: CanvasBridg
 
   const tellSelection = (): void => {
     const field = latest.current.selection?.field ?? sentField.current
-    if (field !== null) post(selectMessage(field, latest.current.selection === null ? null : [latest.current.selection.index]))
+    if (field !== null) post(selectMessage(field, latest.current.selection?.path ?? null))
     sentField.current = latest.current.selection?.field ?? null
   }
   handler.current = (message) => {
@@ -143,7 +145,7 @@ export function useCanvasBridge({ frame, record, fields, canWrite }: CanvasBridg
 
   useBridgeTimeout(frame.previewUrl, status === "ready", () => { setStatus((now) => (now === "ready" ? now : "missing")) })
   useEffect(() => { setStatus("waiting") }, [frame.previewUrl])
-  useEffect(() => { if (status === "ready") tellSelection() }, [selection?.field, selection?.index])
+  useEffect(() => { if (status === "ready") tellSelection() }, [selection?.field, JSON.stringify(selection?.path ?? null)])
 
   return { status, selection, select: state.setChosen, pendingAdd: state.pendingAdd, pickBlock: state.pickBlock, pickPattern: state.pickPattern, cancelAdd: state.cancelAdd }
 }

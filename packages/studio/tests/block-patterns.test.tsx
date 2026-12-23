@@ -2,7 +2,7 @@
 import React, { act, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { blockAddMessage } from "@supatype/client/bindings"
+import { blockAddMessage, blockPathOf } from "@supatype/client/bindings"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { PatternModelContext } from "../src/hooks/usePatterns.js"
@@ -294,7 +294,7 @@ describe("inserting a pattern from the canvas", () => {
   }
 
   function pageAsks(at: number): void {
-    const event = Object.assign(new Event("message"), { data: blockAddMessage("body", [at]), origin: PAGE, source: window })
+    const event = Object.assign(new Event("message"), { data: blockAddMessage("body", blockPathOf("body", at)), origin: PAGE, source: window })
     act(() => { window.dispatchEvent(event) })
   }
 

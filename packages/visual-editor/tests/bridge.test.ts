@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { editMessage, livePreviewMessage, localeMessage, selectMessage } from "@supatype/client/bindings"
+import { blockPathOf, editMessage, livePreviewMessage, localeMessage, selectMessage } from "@supatype/client/bindings"
+import { findBlock } from "../src/markers.js"
 import { createBridge, LIVE_EVENT, type Bridge } from "../src/bridge.js"
 import {
   STUDIO,
@@ -128,7 +129,7 @@ describe("edit mode", () => {
 
   it("highlights the block Studio selects", () => {
     deliver(editMessage(true), framed.studio)
-    deliver(selectMessage("sections", [2]), framed.studio)
+    deliver(selectMessage("sections", blockPathOf("sections", 2)), framed.studio)
     expect(overlayRoot()?.querySelectorAll(".outline.selected")).toHaveLength(1)
     deliver(selectMessage("sections", null), framed.studio)
     expect(overlayRoot()?.querySelectorAll(".outline.selected")).toHaveLength(0)
@@ -138,7 +139,7 @@ describe("edit mode", () => {
     deliver(editMessage(true), framed.studio)
     hover(el('section[data-supatype-block="1"]'))
     expect(overlayRoot()?.querySelector(".tag")).toBeNull()
-    deliver(selectMessage("sections", [0]), framed.studio)
+    deliver(selectMessage("sections", blockPathOf("sections", 0)), framed.studio)
     expect(overlayRoot()?.querySelector(".tag")?.textContent).toBe("Editing: Hero")
     hover(el('section[data-supatype-block="2"]'))
     expect(overlayRoot()?.querySelector(".tag")?.textContent).toBe("Editing: Hero")
@@ -157,12 +158,12 @@ describe("what the editor does on the page", () => {
 
   it("posts block-select with the block's path when it is clicked", () => {
     click(el('section[data-supatype-block="1"]'))
-    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-select", v: 1, field: "sections", path: [1] }])
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-select", v: 1, field: "sections", path: blockPathOf("sections", 1) }])
   })
 
   it("gives a nested block a path through every container", () => {
     click(el("li[data-supatype-block='1']"))
-    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-select", v: 1, field: "sections", path: [0, 1] }])
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-select", v: 1, field: "sections", path: blockPathOf("sections", 0, { field: "items", index: 1 }) }])
   })
 
   it("posts a move for the up and down buttons, and disables them at the ends", () => {
@@ -170,8 +171,8 @@ describe("what the editor does on the page", () => {
     chromeButton("Move up").click()
     chromeButton("Move down").click()
     expect(sent(framed.posted)).toEqual([
-      { type: "supatype:block-move", v: 1, field: "sections", from: [1], to: [0] },
-      { type: "supatype:block-move", v: 1, field: "sections", from: [1], to: [2] },
+      { type: "supatype:block-move", v: 1, field: "sections", from: blockPathOf("sections", 1), to: blockPathOf("sections", 0) },
+      { type: "supatype:block-move", v: 1, field: "sections", from: blockPathOf("sections", 1), to: blockPathOf("sections", 2) },
     ])
     hover(el('section[data-supatype-block="2"]'))
     expect(chromeButton("Move down").disabled).toBe(true)
@@ -184,8 +185,8 @@ describe("what the editor does on the page", () => {
     chromeButton("Duplicate block").click()
     chromeButton("Delete block").click()
     expect(sent(framed.posted)).toEqual([
-      { type: "supatype:block-duplicate", v: 1, field: "sections", path: [2] },
-      { type: "supatype:block-delete", v: 1, field: "sections", path: [2] },
+      { type: "supatype:block-duplicate", v: 1, field: "sections", path: blockPathOf("sections", 2) },
+      { type: "supatype:block-delete", v: 1, field: "sections", path: blockPathOf("sections", 2) },
     ])
   })
 
@@ -196,8 +197,8 @@ describe("what the editor does on the page", () => {
     adds[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     adds[3]?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     expect(sent(framed.posted)).toEqual([
-      { type: "supatype:block-add", v: 1, field: "sections", at: [1] },
-      { type: "supatype:block-add", v: 1, field: "sections", at: [3] },
+      { type: "supatype:block-add", v: 1, field: "sections", at: blockPathOf("sections", 1) },
+      { type: "supatype:block-add", v: 1, field: "sections", at: blockPathOf("sections", 3) },
     ])
   })
 
@@ -206,6 +207,64 @@ describe("what the editor does on the page", () => {
     const buttons = [...(overlayRoot()?.querySelectorAll("button") ?? [])]
     expect(buttons.length).toBeGreaterThan(5)
     for (const button of buttons) expect(button.getAttribute("aria-label")).toBeTruthy()
+  })
+})
+
+describe("a block that holds two blocks fields", () => {
+  const left = (index: number): ReturnType<typeof blockPathOf> => blockPathOf("sections", 0, { field: "left", index })
+  const right = (index: number): ReturnType<typeof blockPathOf> => blockPathOf("sections", 0, { field: "right", index })
+
+  beforeEach(() => {
+    document.body.innerHTML = `
+      <main data-supatype-blocks="sections">
+        <section data-supatype-block="0">
+          <div data-supatype-blocks="left"><p data-supatype-block="0" id="l0">a</p><p data-supatype-block="1" id="l1">b</p></div>
+          <div data-supatype-blocks="right"><p data-supatype-block="0" id="r0">c</p><p data-supatype-block="1" id="r1">d</p></div>
+        </section>
+      </main>`
+    start()
+    deliver(editMessage(true), framed.studio)
+    framed.posted.mockClear()
+  })
+
+  it("names the field each nested block is in, so index 1 of left and of right differ", () => {
+    click(el("#l1"))
+    click(el("#r1"))
+    expect(sent(framed.posted)).toEqual([
+      { type: "supatype:block-select", v: 1, field: "sections", path: left(1) },
+      { type: "supatype:block-select", v: 1, field: "sections", path: right(1) },
+    ])
+  })
+
+  it("highlights the block of the field Studio names, not the same index in the other", () => {
+    deliver(selectMessage("sections", right(0)), framed.studio)
+    const outline = overlayRoot()?.querySelector(".outline.selected")
+    expect(outline).not.toBeNull()
+    expect(findBlock("sections", right(0))?.id).toBe("r0")
+    expect(findBlock("sections", left(0))?.id).toBe("l0")
+    expect(findBlock("sections", blockPathOf("sections", 0, { field: "middle", index: 0 }))).toBeNull()
+  })
+
+  it("posts a move inside the field the block is in", () => {
+    hover(el("#r0"))
+    chromeButton("Move down").click()
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-move", v: 1, field: "sections", from: right(0), to: right(1) }])
+  })
+
+  it("posts an add at a gap of the field it belongs to", () => {
+    hover(el("#r0"))
+    const adds = [...(overlayRoot()?.querySelectorAll("button.add") ?? [])]
+    adds[2]?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-add", v: 1, field: "sections", at: right(2) }])
+  })
+
+  it("reads the field from the block's own marker when no container is marked", () => {
+    document.body.innerHTML = `
+      <section data-supatype-block="0" data-supatype-block-of="sections">
+        <p data-supatype-block="3" data-supatype-block-of="right" id="bare">x</p>
+      </section>`
+    click(el("#bare"))
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-select", v: 1, field: "sections", path: right(3) }])
   })
 })
 

@@ -35,6 +35,8 @@ import { reportLinkFailures, reportRefusal } from "../lib/write-error.js"
 import { linkValuesOf } from "../lib/junction-links.js"
 import { useJunctionLinks } from "../hooks/useJunctionLinks.js"
 import { sameValue } from "../lib/changedFields.js"
+import { CopyDefaultLocale } from "../components/CopyDefaultLocale.js"
+import { changedFieldNames } from "../lib/copy-default-locale.js"
 import { useRefusal } from "../hooks/useRefusal.js"
 import { emptyRequiredFields } from "../lib/incomplete-draft.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
@@ -174,6 +176,11 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     setValues((prev) => ({ ...prev, [fieldName]: value }))
   }, [])
 
+  /** The copy from the default language, written as the form's own changes so it saves as a draft like any edit. */
+  const copyDefault = (data: Record<string, unknown>): void => {
+    for (const name of changedFieldNames(values, data)) handleChange(name, data[name])
+  }
+
   /**
    * After a write reached the record: a new one opens as itself, an existing one re-reads what
    * summarises it, and the form re-reads its values when the act changed them under it.
@@ -295,6 +302,8 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   // The canvas is a view of this same form, so it needs a saved record, a page to show and a blocks field to edit on it.
   const canvasAvailable = !isCreate && previewUrl !== "" && blocksFieldsOf(accessibleMainFields).length > 0
   const [viewMode, setViewMode] = useEditViewMode(canvasAvailable)
+  // The canvas carries its own copy action in its side panel.
+  const copyOffered = canWrite && viewMode === "form"
 
   if (loading) {
     return <div className="st-edit-view st-edit-loading">Loading...</div>
@@ -328,7 +337,17 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     ) : undefined
   return (
     <div className="st-edit-view">
-      <Header title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`} {...(canvasAvailable && { actions: <ViewSwitch mode={viewMode} onChange={setViewMode} /> })} />
+      <Header
+        title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`}
+        {...((canvasAvailable || copyOffered) && {
+          actions: (
+            <>
+              {copyOffered && <CopyDefaultLocale what="this record" target={{ fields: accessibleMainFields, data: values, onCopy: copyDefault }} size="md" />}
+              {canvasAvailable && <ViewSwitch mode={viewMode} onChange={setViewMode} />}
+            </>
+          ),
+        })}
+      />
 
       {model.hasHooks && (
         <div className="st-hook-indicator">

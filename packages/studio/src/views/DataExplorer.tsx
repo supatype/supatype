@@ -15,6 +15,7 @@ import { modelForTable } from "../lib/model-lookup.js"
 import { columnsKey, recordIdOf, whereAnyRecord, whereRecord } from "../lib/record-key.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { useListFreshness } from "../hooks/useListFreshness.js"
+import { ValueSummary } from "../components/ValueSummary.js"
 import { RefreshControls } from "../components/RefreshControls.js"
 import type { QueryBuilder } from "@supatype/client"
 import type { FieldConfig } from "../config.js"
@@ -417,10 +418,13 @@ function deleteRowQuestion(table: string): DestructiveQuestion {
 function CellValue({
   value,
   column,
+  field,
   onRelationClick,
 }: {
   value: unknown
   column: ColumnInfo
+  /** The model's field for this column, when a model describes the table. */
+  field: FieldConfig | undefined
   onRelationClick?: (table: string, id: string) => void
 }): React.ReactElement {
   if (value === null || value === undefined) {
@@ -445,7 +449,7 @@ function CellValue({
   if (column.is_foreign_key && column.references && typeof value === "string") {
     return <RelationCell id={value} references={column.references} onRelationClick={onRelationClick} />
   }
-  return <PlainCell value={value} column={column} />
+  return <PlainCell value={value} column={column} field={field} />
 }
 
 /** A foreign key: a link to the row it names in the table it references. */
@@ -463,14 +467,15 @@ function RelationCell({ id, references, onRelationClick }: {
 const ENUM_VARIANTS: Record<string, "green" | "yellow" | "red"> = { draft: "yellow", published: "green", archived: "red" }
 
 /** A value that is neither an image nor a foreign key, as its column's type reads. */
-function PlainCell({ value, column }: { value: unknown; column: ColumnInfo }): React.ReactElement {
+function PlainCell({ value, column, field }: { value: unknown; column: ColumnInfo; field: FieldConfig | undefined }): React.ReactElement {
   if (column.enum_values) return <Badge variant={ENUM_VARIANTS[String(value)] ?? "blue"}>{String(value)}</Badge>
   if (isJsonValue(value)) {
-    return (
+    const raw = (
       <div className="font-mono text-[0.7rem]">
         <JsonTreeNode data={value} />
       </div>
     )
+    return <ValueSummary value={value} {...(field !== undefined && { field })} raw={raw} />
   }
   if (column.type === "timestamptz" || column.type === "timestamp") {
     return <span className="text-[0.8rem] text-muted-foreground">{new Date(String(value)).toLocaleString()}</span>
@@ -1002,6 +1007,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
                               <CellValue
                                 value={row[col.name]}
                                 column={col}
+                                field={tableModel?.fields.find((f) => f.name === col.name)}
                                 onRelationClick={handleRelationClick}
                               />
                             </DraftMarked>

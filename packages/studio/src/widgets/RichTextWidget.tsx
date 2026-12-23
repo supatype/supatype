@@ -21,6 +21,8 @@ import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
 import { BucketPickerModal } from "./ImageWidget.js"
 import { BlockFieldList, blockWithField, plainBlockType } from "./BlockFieldList.js"
+import { BlockDepthContext } from "./block-depth.js"
+import { offeredBlockTypes } from "../lib/block-tree.js"
 import { blockTypesOf } from "./BlocksWidget.js"
 import { Icon, hasIcon } from "../components/icons.js"
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
@@ -143,27 +145,29 @@ function editorBlockTypes(blockTypes: readonly BlockTypeConfig[]): EditorBlockTy
 /**
  * Draws a block's fields in the popover with the field list BlocksWidget uses. A localised field is
  * edited for the current locale, unless the document is itself one locale's (`plain`), where block
- * fields are plain values (D4).
+ * fields are plain values (D4). The fields sit one level of blocks below the editor, at `depth`.
  */
 function useBlockFieldsRenderer(
   blockTypes: readonly BlockTypeConfig[],
-  field: { plain: boolean; readOnly: boolean; currentLocale: string; defaultLocale: string },
+  field: { plain: boolean; readOnly: boolean; currentLocale: string; defaultLocale: string; depth: number },
 ): RenderBlockFields {
-  const { plain, readOnly, currentLocale, defaultLocale } = field
+  const { plain, readOnly, currentLocale, defaultLocale, depth } = field
   return useCallback((block, onChange) => {
     const found = blockTypes.find((bt) => bt.name === block.type)
     if (found === undefined) return null
     const blockType = plain ? plainBlockType(found) : found
     const configOf = (name: string): FieldConfig | undefined => blockType.fields.find((f) => f.name === name)
     return (
-      <BlockFieldList
-        block={block}
-        blockType={blockType}
-        field={{ readOnly, currentLocale, defaultLocale }}
-        onField={(name, value) => { onChange(blockWithField(block, { name, config: configOf(name), locale: currentLocale }, value)) }}
-      />
+      <BlockDepthContext.Provider value={depth}>
+        <BlockFieldList
+          block={block}
+          blockType={blockType}
+          field={{ readOnly, currentLocale, defaultLocale }}
+          onField={(name, value) => { onChange(blockWithField(block, { name, config: configOf(name), locale: currentLocale }, value)) }}
+        />
+      </BlockDepthContext.Provider>
     )
-  }, [blockTypes, plain, readOnly, currentLocale, defaultLocale])
+  }, [blockTypes, plain, readOnly, currentLocale, defaultLocale, depth])
 }
 
 /** A `RichText` field: the shared editor, drawn with Studio's parts and type scale. */
@@ -174,8 +178,10 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
   const embedProviders = richText?.embeds
   const imageHosts = richText?.imageHosts
   const blockTypes = useMemo(() => blockTypesOf(config.options), [config.options])
-  const renderBlockFields = useBlockFieldsRenderer(blockTypes, { plain: config.localized, readOnly, currentLocale, defaultLocale })
-  const editorTypes = useMemo(() => editorBlockTypes(blockTypes), [blockTypes])
+  // A rich text field with blocks is one level of blocks, as a blocks field is (D5).
+  const depth = useContext(BlockDepthContext) + 1
+  const renderBlockFields = useBlockFieldsRenderer(blockTypes, { plain: config.localized, readOnly, currentLocale, defaultLocale, depth })
+  const editorTypes = useMemo(() => editorBlockTypes(offeredBlockTypes([...blockTypes], depth)), [blockTypes, depth])
   return (
     <RichTextEditor
       value={value}

@@ -34,6 +34,7 @@ export {
   blockDeleteMessage,
   blockDuplicateMessage,
   blockMoveMessage,
+  blockPathOf,
   blockSelectMessage,
   editMessage,
   fieldFocusMessage,
@@ -45,6 +46,7 @@ export {
   previewMessageOf,
   readyMessage,
   selectMessage,
+  siblingPath,
 } from "./bridge-protocol.js"
 export type {
   BlockAddMessage,
@@ -52,6 +54,7 @@ export type {
   BlockDuplicateMessage,
   BlockMoveMessage,
   BlockPath,
+  BlockStep,
   BlockSelectMessage,
   BridgeFeature,
   BridgeLocale,

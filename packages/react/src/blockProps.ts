@@ -13,13 +13,18 @@ export interface BlockProps {
 }
 
 /**
- * Mark the element that holds a block field's blocks, so the visual editor can find them.
+ * Mark the element that holds a block field's blocks, so the visual editor can find them. A list
+ * nested in a block is marked the same way with the nested field's own name, which is how the editor
+ * tells apart two blocks fields on one block type.
  *
  * @example
  * ```tsx
  * <main {...blocksProps("sections")}>
  *   {page.sections.map((block, i) => <Section key={i} block={block} index={i} />)}
  * </main>
+ * // inside a Columns block that has `left` and `right` blocks fields
+ * <div {...blocksProps("left")}>...</div>
+ * <div {...blocksProps("right")}>...</div>
  * ```
  */
 export function blocksProps(field: string): BlocksProps {
@@ -27,8 +32,8 @@ export function blocksProps(field: string): BlocksProps {
 }
 
 /**
- * Mark one rendered block: `index` is its position in the container, and a container inside a block
- * gives the path its own indexes. `type` is the label the editor shows on it.
+ * Mark one rendered block: `index` is its position in the list `field` names, and a block nested in
+ * another is marked with the nested field's name (`blockProps("left", i)`), so the path to it names the field at each level. `type` is the label the editor shows on it.
  *
  * @example
  * ```tsx

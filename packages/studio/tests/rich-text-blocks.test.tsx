@@ -3,6 +3,7 @@ import React from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { BlockEntry, EditorBlockType, EditorParts, RenderBlockFields } from "@supatype/editor"
 import { RichTextWidget } from "../src/widgets/RichTextWidget.js"
+import { BlockDepthContext } from "../src/widgets/block-depth.js"
 import { isolateEachTest, mount, testField, typeIntoField } from "./support.js"
 
 /**
@@ -140,5 +141,38 @@ describe("RichTextWidget block parts", () => {
     anchor.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))
     expect(onClose).toHaveBeenCalledTimes(1)
     anchor.remove()
+  })
+})
+
+describe("RichTextWidget blocks count as a level", () => {
+  const COLUMNS = {
+    name: "columns",
+    label: "Columns",
+    fields: [{ name: "cells", label: "Cells", widget: "blocks", required: false, localized: false, options: { blockTypes: BLOCK_TYPES } }],
+  }
+
+  async function mountAt(outerDepth: number): Promise<void> {
+    const config = testField({ name: "body", widget: "richtext", options: { blockTypes: [...BLOCK_TYPES, COLUMNS] } })
+    await mount(
+      <BlockDepthContext.Provider value={outerDepth}>
+        <RichTextWidget config={config} value={null} onChange={() => {}} readOnly={false} />
+      </BlockDepthContext.Provider>,
+    )
+  }
+
+  it("offers a block that holds blocks below the last level, and not at it", async () => {
+    await mountAt(1)
+    expect(seen.props?.blockTypes?.map((bt) => bt.name)).toEqual(["hero", "columns"])
+    await mountAt(2)
+    expect(seen.props?.blockTypes?.map((bt) => bt.name)).toEqual(["hero"])
+  })
+
+  it("draws a block's fields one level below the editor", async () => {
+    await mountAt(1)
+    const render = seen.props?.renderBlockFields
+    if (render === undefined) throw new Error("the widget passed no renderBlockFields")
+    const fields = render(HERO, () => {}) as React.ReactElement<{ value: number }>
+    expect(fields.type).toBe(BlockDepthContext.Provider)
+    expect(fields.props.value).toBe(2)
   })
 })

@@ -1,4 +1,4 @@
-import { MARKER_ATTRIBUTES, MAX_BLOCK_PATH_DEPTH, type BlockPath } from "@supatype/client/bindings"
+import { MARKER_ATTRIBUTES, MAX_BLOCK_PATH_DEPTH, type BlockPath, type BlockStep } from "@supatype/client/bindings"
 
 /** The data attributes a page marks its content with. They are the whole contract; the custom elements only set them. */
 export const ATTR = MARKER_ATTRIBUTES
@@ -6,16 +6,22 @@ export const ATTR = MARKER_ATTRIBUTES
 export const BLOCKS_SELECTOR = `[${ATTR.blocks}]`
 export const BLOCK_SELECTOR = `[${ATTR.block}]`
 
-/** Where a block sits: the field it belongs to and its index path from that field. */
+/** Where a block sits: the model's field it belongs to, and its path of named steps from that field. */
 export interface BlockLocation {
   field: string
   path: BlockPath
 }
 
-/** Where a container's blocks start: the field, and the path of the block holding the container (empty at the top). */
+/** Where a container's blocks start: the name of its field, and the path of the block holding it (empty at the top). */
 interface ContainerLocation {
   field: string
   prefix: BlockPath
+}
+
+/** A non-empty marker value, or null. */
+function nameOf(element: Element, attribute: string): string | null {
+  const value = element.getAttribute(attribute)
+  return value === null || value === "" ? null : value
 }
 
 function indexOf(block: Element): number | null {
@@ -27,34 +33,47 @@ function nearest(from: Element | null, selector: string): Element | null {
   return from?.closest(selector) ?? null
 }
 
-function containerLocation(container: Element): ContainerLocation | null {
-  const holder = nearest(container.parentElement, BLOCK_SELECTOR)
-  if (holder === null) {
-    const field = container.getAttribute(ATTR.blocks)
-    return field === null || field === "" ? null : { field, prefix: [] }
-  }
+/** The location of `list`'s blocks: its own name from `name`, under the block that holds it (the `holder`) when it is nested. */
+function listLocation(name: string | null, holder: Element | null): ContainerLocation | null {
+  if (name === null) return null
+  if (holder === null) return { field: name, prefix: [] }
   const outer = blockLocation(holder)
-  return outer === null ? null : { field: outer.field, prefix: outer.path }
+  return outer === null ? null : { field: outer.field, prefix: [...outer.path] }
 }
 
-/** The field and index path of `block`, or null when the markers do not add up to a valid path. */
+/**
+ * A container names its own field, so a nested container's name is the field of the block that holds
+ * it, and the path says which of a block's several blocks fields a block is in.
+ */
+function containerLocation(container: Element): ContainerLocation | null {
+  return listLocation(nameOf(container, ATTR.blocks), nearest(container.parentElement, BLOCK_SELECTOR))
+}
+
+/** The location of the list a block with no marked container sits in, named by its own `blockOf`. */
+function ownerLocation(block: Element): ContainerLocation | null {
+  return listLocation(nameOf(block, ATTR.blockOf), nearest(block.parentElement, BLOCK_SELECTOR))
+}
+
+function withStep(where: ContainerLocation, step: BlockStep): BlockLocation | null {
+  const path = [...where.prefix, step]
+  return path.length > MAX_BLOCK_PATH_DEPTH ? null : { field: path[0]?.field ?? where.field, path }
+}
+
+/** The field and named path of `block`, or null when the markers do not add up to a valid path. */
 export function blockLocation(block: Element): BlockLocation | null {
   const index = indexOf(block)
   if (index === null) return null
   const container = nearest(block.parentElement, BLOCKS_SELECTOR)
-  const of = block.getAttribute(ATTR.blockOf)
-  const where = container !== null ? containerLocation(container) : of !== null && of !== "" ? { field: of, prefix: [] } : null
-  if (where === null) return null
-  const path = [...where.prefix, index]
-  return path.length > MAX_BLOCK_PATH_DEPTH ? null : { field: where.field, path }
+  const where = container !== null ? containerLocation(container) : ownerLocation(block)
+  const name = container !== null ? nameOf(container, ATTR.blocks) : nameOf(block, ATTR.blockOf)
+  return where === null || name === null ? null : withStep(where, { field: name, index })
 }
 
-/** Where a block at `index` of `container` would sit: the container's location with `index` appended. */
+/** Where a block at `index` of `container` would sit: the container's location with that step appended. */
 export function containerInsertion(container: Element, index: number): BlockLocation | null {
   const where = containerLocation(container)
-  if (where === null) return null
-  const path = [...where.prefix, index]
-  return path.length > MAX_BLOCK_PATH_DEPTH ? null : { field: where.field, path }
+  const name = nameOf(container, ATTR.blocks)
+  return where === null || name === null ? null : withStep(where, { field: name, index })
 }
 
 /** The blocks that belong directly to `container`, in document order. */
@@ -69,12 +88,16 @@ export function blockAt(node: EventTarget | null): Element | null {
   return node instanceof Element ? node.closest(BLOCK_SELECTOR) : null
 }
 
+function pathKey(path: readonly BlockStep[]): string {
+  return path.map((step) => `${step.field}:${step.index}`).join("/")
+}
+
 /** The block a Studio `select` names, or null when the page has none there. */
-export function findBlock(field: string, path: readonly number[]): Element | null {
-  const wanted = path.join(",")
+export function findBlock(field: string, path: readonly BlockStep[]): Element | null {
+  const wanted = pathKey(path)
   for (const block of document.querySelectorAll(BLOCK_SELECTOR)) {
     const where = blockLocation(block)
-    if (where !== null && where.field === field && where.path.join(",") === wanted) return block
+    if (where !== null && where.field === field && pathKey(where.path) === wanted) return block
   }
   return null
 }
@@ -83,7 +106,7 @@ export function findBlock(field: string, path: readonly number[]): Element | nul
 export function blockLabel(block: Element, where: BlockLocation): string {
   const type = block.getAttribute(ATTR.blockType)
   if (type !== null && type !== "") return type
-  return `${where.field} ${(where.path[where.path.length - 1] ?? 0) + 1}`
+  return `${where.field} ${(where.path[where.path.length - 1]?.index ?? 0) + 1}`
 }
 
 /**

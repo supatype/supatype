@@ -10,6 +10,7 @@ import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { LocaleContext, type LocaleState } from "../src/hooks/useLocale.js"
 import type { AdminConfig, ModelConfig } from "../src/config.js"
 import { button, testClient, testConfig, testField, testModel } from "./support.js"
+import { np } from "./support-nested-blocks.js"
 
 /**
  * A record whose model has a blocks field and a page to show opens as a canvas; the Form / Canvas
@@ -154,7 +155,7 @@ describe("the Form / Canvas switch", () => {
     await open()
     const page = frame()?.contentWindow
     if (!page) throw new Error("no frame")
-    const event = Object.assign(new Event("message"), { data: blockMoveMessage("body", [0], [1]), origin: "https://app.example.com", source: page })
+    const event = Object.assign(new Event("message"), { data: blockMoveMessage("body", np(0), np(1)), origin: "https://app.example.com", source: page })
     await act(async () => { window.dispatchEvent(event) })
     expect(button(container, "Save")).toBeDefined()
     await act(async () => tab("form").click())

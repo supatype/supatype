@@ -5,6 +5,7 @@ import {
   blockDeleteMessage,
   blockDuplicateMessage,
   blockMoveMessage,
+  blockPathOf,
   blockSelectMessage,
   editMessage,
   fieldFocusMessage,
@@ -25,15 +26,15 @@ const everyMessage = [
   localeMessage("de", "en"),
   readyMessage(["live", "blocks"]),
   editMessage(true),
-  selectMessage("body", [2]),
+  selectMessage("body", blockPathOf("body", 2)),
   selectMessage("body", null),
-  blockSelectMessage("body", [2, 0]),
-  blockMoveMessage("body", [2], [0]),
-  blockDuplicateMessage("body", [1]),
-  blockDeleteMessage("body", [1, 0, 3]),
-  blockAddMessage("body", [4]),
+  blockSelectMessage("body", blockPathOf("body", 2, { field: "cells", index: 0 })),
+  blockMoveMessage("body", blockPathOf("body", 2), blockPathOf("body", 0)),
+  blockDuplicateMessage("body", blockPathOf("body", 1)),
+  blockDeleteMessage("body", blockPathOf("body", 1, { field: "cells", index: 0 }, { field: "items", index: 3 })),
+  blockAddMessage("body", blockPathOf("body", 4)),
   fieldFocusMessage("title"),
-  fieldFocusMessage("body", { path: [1], sub: "caption" }),
+  fieldFocusMessage("body", { path: blockPathOf("body", 1), sub: "caption" }),
 ]
 
 describe("the message catalogue", () => {
@@ -78,8 +79,8 @@ describe("refusing what is not a message", () => {
     ["live preview with array data", { type: "supatype:live-preview", v: 1, model: "Post", data: [] }],
     ["live preview with a numeric locale", { type: "supatype:live-preview", v: 1, model: "Post", data: {}, locale: 3 }],
     ["locale with no default", { type: "supatype:locale", v: 1, locale: "de" }],
-    ["an empty field name", { type: "supatype:block-select", v: 1, field: "", path: [0] }],
-    ["a missing field name", { type: "supatype:block-select", v: 1, path: [0] }],
+    ["an empty field name", { type: "supatype:block-select", v: 1, field: "", path: blockPathOf("", 0) }],
+    ["a missing field name", { type: "supatype:block-select", v: 1, path: blockPathOf("body", 0) }],
   ]
   it.each(malformed)("%s", (_name, value) => {
     expect(parseBridgeMessage(value)).toBeNull()
@@ -87,35 +88,58 @@ describe("refusing what is not a message", () => {
 
   const badPaths: Array<[string, unknown]> = [
     ["a string", "2"],
-    ["a string index", ["2"]],
-    ["a negative index", [-1]],
-    ["a fractional index", [1.5]],
-    ["NaN", [Number.NaN]],
-    ["Infinity", [Number.POSITIVE_INFINITY]],
+    ["a bare index, as the first protocol draft had it", [2]],
+    ["a string index", [{ field: "body", index: "2" }]],
+    ["a negative index", [{ field: "body", index: -1 }]],
+    ["a fractional index", [{ field: "body", index: 1.5 }]],
+    ["NaN", [{ field: "body", index: Number.NaN }]],
+    ["Infinity", [{ field: "body", index: Number.POSITIVE_INFINITY }]],
+    ["a step with no field", [{ index: 0 }]],
+    ["a step with an empty field", [{ field: "", index: 0 }]],
+    ["a nested step with no field", [{ field: "body", index: 0 }, { index: 1 }]],
     ["an empty path", []],
-    ["a path four deep", [0, 1, 2, 3]],
+    ["a path four deep", [0, 1, 2, 3].map((index) => ({ field: "body", index }))],
     ["a null where a path is required", null],
     ["an object", { 0: 1 }],
   ]
+  const top = blockPathOf("body", 0)
   it.each(badPaths)("a block path that is %s", (_name, path) => {
     expect(parseBridgeMessage({ type: "supatype:block-select", v: 1, field: "body", path })).toBeNull()
     expect(parseBridgeMessage({ type: "supatype:block-add", v: 1, field: "body", at: path })).toBeNull()
-    expect(parseBridgeMessage({ type: "supatype:block-move", v: 1, field: "body", from: path, to: [0] })).toBeNull()
-    expect(parseBridgeMessage({ type: "supatype:block-move", v: 1, field: "body", from: [0], to: path })).toBeNull()
+    expect(parseBridgeMessage({ type: "supatype:block-move", v: 1, field: "body", from: path, to: top })).toBeNull()
+    expect(parseBridgeMessage({ type: "supatype:block-move", v: 1, field: "body", from: top, to: path })).toBeNull()
   })
 
   it("accepts a path three deep and refuses four", () => {
-    expect(parseBridgeMessage(blockSelectMessage("body", [0, 1, 2]))).not.toBeNull()
-    expect(parseBridgeMessage({ ...blockSelectMessage("body", [0]), path: [0, 1, 2, 3] })).toBeNull()
+    const three = blockPathOf("body", 0, { field: "cells", index: 1 }, { field: "items", index: 2 })
+    expect(parseBridgeMessage(blockSelectMessage("body", three))).not.toBeNull()
+    expect(parseBridgeMessage({ ...blockSelectMessage("body", top), path: [...three, { field: "more", index: 3 }] })).toBeNull()
+  })
+
+  it("refuses a path that does not start in the message's own field", () => {
+    const other = blockPathOf("sidebar", 0)
+    expect(parseBridgeMessage({ ...blockSelectMessage("body", top), path: other })).toBeNull()
+    expect(parseBridgeMessage({ ...blockMoveMessage("body", top, top), to: other })).toBeNull()
+    expect(parseBridgeMessage({ ...blockAddMessage("body", top), at: other })).toBeNull()
+    expect(parseBridgeMessage({ ...selectMessage("body", top), path: other })).toBeNull()
+    expect(parseBridgeMessage({ ...fieldFocusMessage("body", { path: top }), path: other })).toBeNull()
   })
 
   it("lets select clear the selection with null but not block-select", () => {
     expect(parseBridgeMessage(selectMessage("body", null))).not.toBeNull()
-    expect(parseBridgeMessage({ ...blockSelectMessage("body", [0]), path: null })).toBeNull()
+    expect(parseBridgeMessage({ ...blockSelectMessage("body", top), path: null })).toBeNull()
+  })
+
+  it("keeps the two blocks fields of one block type apart by the name each step carries", () => {
+    const left = blockPathOf("body", 0, { field: "left", index: 1 })
+    const right = blockPathOf("body", 0, { field: "right", index: 1 })
+    expect(parseBridgeMessage(blockSelectMessage("body", left))).toEqual(blockSelectMessage("body", left))
+    expect(parseBridgeMessage(blockSelectMessage("body", right))).toEqual(blockSelectMessage("body", right))
+    expect(parseBridgeMessage(blockSelectMessage("body", left))).not.toEqual(blockSelectMessage("body", right))
   })
 
   it("refuses a field-focus with a bad optional path or sub", () => {
-    expect(parseBridgeMessage({ ...fieldFocusMessage("a"), path: [-1] })).toBeNull()
+    expect(parseBridgeMessage({ ...fieldFocusMessage("a"), path: [{ field: "a", index: -1 }] })).toBeNull()
     expect(parseBridgeMessage({ ...fieldFocusMessage("a"), sub: 4 })).toBeNull()
   })
 })

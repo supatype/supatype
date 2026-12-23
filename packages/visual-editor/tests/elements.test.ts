@@ -29,7 +29,7 @@ describe("custom elements", () => {
 
   it("resolve to the same location as the attributes", () => {
     document.body.innerHTML = '<supatype-blocks field="sections"><supatype-block index="3"></supatype-block></supatype-blocks>'
-    expect(blockLocation(el("supatype-block"))).toEqual({ field: "sections", path: [3] })
+    expect(blockLocation(el("supatype-block"))).toEqual({ field: "sections", path: [{ field: "sections", index: 3 }] })
   })
 
   it("follow a changed attribute and drop the data attribute when it is removed", () => {
