@@ -7,7 +7,8 @@ import { ErrorBanner } from "../components/ErrorBanner.js"
 import { Badge, Button, Card, Table, Td, Th } from "../components/ui.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
-import type { ModelConfig } from "../config.js"
+import type { FieldConfig, ModelConfig } from "../config.js"
+import { ValueDiff } from "../components/ValueSummary.js"
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
 import { AggregateVersionHistory } from "../components/AggregateVersionHistory.js"
 import { keepsAggregateVersions } from "../lib/aggregate-versions.js"
@@ -286,6 +287,9 @@ function VersionDiff({
             const mine = version.data[field.name]
             const theirs = against.data[field.name]
             const changed = JSON.stringify(mine) !== JSON.stringify(theirs)
+            if (field.widget === "blocks" || field.widget === "richtext") {
+              return <RichFieldRow key={field.name} field={field} sides={{ mine, theirs }} changed={changed} />
+            }
             return (
               <tr key={field.name} className={changed ? "bg-yellow-500/5" : undefined}>
                 <Td className="text-muted-foreground">{field.label}</Td>
@@ -297,6 +301,22 @@ function VersionDiff({
         </tbody>
       </Table>
     </Card>
+  )
+}
+
+/** A rich text or blocks field: one cell across both versions, summarising what changed, with the raw JSON one click away. */
+function RichFieldRow({ field, sides, changed }: { field: FieldConfig; sides: { mine: unknown; theirs: unknown }; changed: boolean }): React.ReactElement {
+  const raw = (
+    <div className="grid grid-cols-2 gap-2 font-mono text-xs">
+      <pre className="whitespace-pre-wrap break-all">{JSON.stringify(sides.mine, null, 2)}</pre>
+      <pre className="whitespace-pre-wrap break-all">{JSON.stringify(sides.theirs, null, 2)}</pre>
+    </div>
+  )
+  return (
+    <tr className={changed ? "bg-yellow-500/5" : undefined}>
+      <Td className="text-muted-foreground">{field.label}</Td>
+      <Td colSpan={2}><ValueDiff before={sides.mine} after={sides.theirs} field={field} raw={raw} /></Td>
+    </tr>
   )
 }
 
