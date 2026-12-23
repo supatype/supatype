@@ -141,6 +141,32 @@ const PROSE = {
 
 const SPEAKER_GRID = { type: "speakerGrid", data: { heading: { en: "Speaking" }, limit: 6 } }
 
+// A block nested in a block sits under the field's name in `data`, in the same shape as one in
+// `Page.body`. The callout's text is localized, so it holds both languages.
+const COLUMNS = {
+  type: "columns",
+  data: {
+    cells: [
+      { type: "quote", data: { quote: { en: "The database was right.", fr: "La base de données avait raison." }, attribution: "Ada Buckley" } },
+      { type: "callout", data: { tone: "warning", text: { en: "Bring a charger. Sockets are scarce.", fr: "Apportez un chargeur. Les prises sont rares." } } },
+    ],
+  },
+}
+
+/** A block in a rich text document: the entry a `Blocks` column holds, wrapped as the editor stores it. */
+function blockNode(type: string, data: Record<string, unknown>): LexicalNode {
+  return { type: "supatype-block", version: 1, block: { type, data } }
+}
+
+// `Page.article` is `RichText<CalloutBlock | QuoteBlock>`: one document for both languages, so the
+// callout's localized text is a language map and the paragraphs are written once.
+const ARTICLE = lexicalDocument(
+  paragraphNode("The programme runs over two days, with the schema clinic on the second."),
+  blockNode("callout", { tone: "info", text: { en: "Doors open at nine.", fr: "Ouverture des portes à neuf heures." } }),
+  paragraphNode("Lunch is provided on both days."),
+  blockNode("quote", { quote: { en: "Best conference food I have had near a database.", fr: "La meilleure cuisine de conférence que j'aie goûtée près d'une base." }, attribution: "A past attendee" }),
+)
+
 /** Both conference days, relative to today so the fixture never goes stale. */
 const DAY_ONE = new Date()
 const DAY_TWO = new Date(Date.now() + 24 * 60 * 60 * 1000)
@@ -240,13 +266,14 @@ export default async function seed({ db, log }: SeedContext): Promise<void> {
   // value, which is the right answer: a localized column with no locale key is unreadable by
   // anything that asks for a language. `summary` is not localized and stays text.
   db.$sql(
-    `INSERT INTO page (title, slug, summary, body, published_at)
-     VALUES ($1::jsonb, 'home', $2, $3::jsonb, NOW())
+    `INSERT INTO page (title, slug, summary, body, article, published_at)
+     VALUES ($1::jsonb, 'home', $2, $3::jsonb, $4::jsonb, NOW())
      ON CONFLICT (slug) DO NOTHING`,
     [
       JSON.stringify({ en: "Kitchen Sink Conference", fr: "La conférence évier de cuisine" }),
       "One schema, two front ends, every feature that ships.",
-      JSON.stringify([HERO, PROSE, SPEAKER_GRID]),
+      JSON.stringify([HERO, PROSE, SPEAKER_GRID, COLUMNS]),
+      JSON.stringify(ARTICLE),
     ],
   )
 

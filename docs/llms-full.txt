@@ -577,7 +577,7 @@ A detail row can share its parent's key: `id: PrimaryKey<RelatedTo<Entity>>` mak
 import type {
   Model, UUID, SupatypeAuthUserId, Timestamp, RichText, Slug, Unique, Optional, Int,
   RelatedTo, HasMany, ManyToMany, Owner, Role, LoggedIn, Public, Any, Lte, Now,
-  Bucket, BucketPublic, BucketLoggedIn, BucketOwner, ImageAsset, Block, Blocks, Default,
+  Bucket, BucketPublic, BucketLoggedIn, BucketOwner, ImageAsset, Block, Blocks, Default, Localized, MaxItems,
 } from "@supatype/types"
 
 export type Author = Model<{
@@ -817,6 +817,75 @@ export type BannerBlock = Block<"banner", { heading: string; tagline: string; im
 ```
 
 `title` and `subtitle` name a text field (a localized one is shown in the language the editor is working in, falling back to the default language). `media` names an image field. Each is a field name, so a name that is not a field of the block is a type error, and `supatype push` refuses it with the line. An unknown key inside `preview` is refused the same way.
+
+#### Blocks inside rich text
+
+`RichText<A | B>` lets an editor put those blocks between the paragraphs of a document, so a page can be a story with a callout in the middle of it instead of a column of sections. Name the blocks the way `Blocks<T>` does, as a union of `Block<>` types:
+
+`schema/index.ts`:
+
+```ts
+export type CalloutBlock = Block<"callout", { tone: "info" | "warning"; text: Localized<string> }, { label: "Callout" }>
+export type QuoteBlock = Block<"quote", { quote: string; attribution: Optional<string> }>
+
+export type Article = Model<{
+  id: UUID
+  body: RichText<CalloutBlock | QuoteBlock>
+}>
+```
+
+A string literal in that slot is still a default (`RichText<"Welcome">`), and a block type is blocks. A field that wants both writes `Default<RichText<CalloutBlock>, "text">`. A plain `RichText` allows no blocks.
+
+A block is stored as a node directly under the document's `root`, beside the paragraphs, images and embeds. The node wraps the same entry a `Blocks<T>` column holds, so a block reads the same in a column and in a document:
+
+`article.json`:
+
+```json
+{
+  "root": {
+    "type": "root", "version": 1, "direction": null, "format": "", "indent": 0,
+    "children": [
+      { "type": "paragraph", "version": 1, "children": [ ... ] },
+      { "type": "supatype-block", "version": 1,
+        "block": { "type": "callout", "data": { "tone": "info", "text": { "en": "Back up first", "fr": "Sauvegardez d'abord" } } } }
+    ]
+  }
+}
+```
+
+The block's name is `block.type` and its fields are `block.data`. A block is a block of the document, never part of a line: it cannot sit inside a paragraph. The database refuses a document that holds a block of another name, or a node with no `data` object. Values inside `data` are not checked, as they are not for `Blocks`.
+
+#### Blocks inside blocks
+
+A block's fields may include `Blocks<T>` or a `RichText` with blocks of its own. The nested entries are stored under `data`, under the field's name, in the same `{ type, data }` shape:
+
+`schema/index.ts`:
+
+```ts
+export type ColumnsBlock = Block<"columns", {
+  cells: MaxItems<Blocks<CalloutBlock | QuoteBlock | ProseBlock>, 4>
+}, { label: "Columns" }>
+```
+
+`article.json`:
+
+```json
+{ "type": "columns", "data": { "cells": [
+  { "type": "quote", "data": { "quote": "Ship it" } },
+  { "type": "callout", "data": { "tone": "warning", "text": { "en": "Mind the gap" } } }
+] } }
+```
+
+Nesting stops at three levels. Every `Blocks<>` field and every rich text field with blocks is one level. A page whose `body` is rich text with blocks (level 1) holding a `columns` block with `Blocks<>` (level 2) holding a block with a rich text field that allows blocks (level 3) is at the limit, and a block with another `Blocks<>` inside that one is refused when you push. Studio does not offer a block type that would open a fourth level.
+
+#### Languages inside blocks
+
+Which languages a block's `Localized<>` fields hold depends on whether the document or list around it is localised too:
+
+- **`RichText<T>` and `Blocks<T>`** are one document or list for every language. A `Localized<>` field of a block is stored as a map, `{ "en": "Back up first", "fr": "Sauvegardez d'abord" }`, wherever the block sits, and Studio edits the language that is selected, showing the default language where it has nothing yet.
+- **`Localized<RichText<T>>` and `Localized<Blocks<T>>`** are one document or list per language, so the language is already decided by where the block is. A `Localized<>` field inside such a block would be a language inside a language, and `supatype push` refuses it, naming the field's path. Declare the field plainly there, and it is stored as a plain value in each language's document. The same holds for a block nested in a localised list.
+
+`autoLocalize` does not make the fields of a block localised inside a localised document or list. `NotLocalized<>` works inside a block as it does on a model: it keeps a field out of automatic localisation.
 
 Before 0.7.0 a block's fields sat beside `type`. `supatype push` moves entries stored that way under `data`, and `supatype diff` shows how many are pending. Push before anyone opens those records in Studio. See [Upgrading](https://www.supatype.com/docs/#upgrading).
 
@@ -1369,6 +1438,69 @@ Relation fields use your schema's names. The side that holds the key takes the r
 > **CHANGED IN 0.7.0:** GraphQL used to name relations after the tables they join, such as `postCollection` for an author's posts. The next `supatype push` writes the schema's names, and a query that still uses an old name fails with `Unknown field`. A few ambiguous relations keep pg_graphql's own name.
 
 Using another GraphQL client? `readGraphqlSchema` reads the `data` of an introspection answer to `GRAPHQL_SCHEMA_QUERY`, and `decodeGraphqlJsonFields(query, data, schema)` decodes an answer the same way. Read the schema again when it returns `schemaIsStale: true`.
+
+### Rich text with blocks
+
+A field declared `RichText<Hero | Quote>` comes back as a Lexical document in which a block is a node of its own, a direct child of `root`:
+
+`block.json`:
+
+```json
+{ "type": "supatype-block", "version": 1, "block": { "type": "hero", "data": { "heading": { "en": "Hi", "de": "Hallo" } } } }
+```
+
+`block` is the entry a `Blocks<T>` column holds: its name in `type` and its fields in `data`. A block may hold blocks of its own under `data`, as arrays of the same entries (`"cells": [{ "type": "quote", "data": { ... } }]`), or a rich text document with blocks. A `Localized<>` field inside a block is a map of language to value, `{ "en": "Hi", "de": "Hallo" }`, in a document that serves every language. In a `Localized<RichText<T>>` field the document is already one language, so a block's field there is a plain value. `@supatype/types/lexical` exports `isSupatypeBlockNode`, `SerializedSupatypeBlockNode` and `BlockEntry` for code that walks a document.
+
+To draw it, pass `RichText` a `blocks` map from block name to component. Each component gets `block`, the entry as stored, and `data`, its fields with every language map resolved:
+
+`src/ArticleBody.tsx`:
+
+```tsx
+import { RichText, type RichTextBlockProps } from "@supatype/react"
+import type { TableRow } from "@supatype/client"
+
+function Hero({ data }: RichTextBlockProps) {
+  return <h2>{String(data.heading)}</h2>
+}
+
+export function ArticleBody({ post, locale }: { post: TableRow<"post">; locale: string }) {
+  return (
+    <RichText
+      content={post.body}
+      locale={locale}
+      fallbackLocale="en"
+      locales={["en", "de"]}
+      blocks={{ hero: Hero }}
+    />
+  )
+}
+```
+
+- `locales` lists the language codes your project declares. A value inside a block is a language map when it is an object whose keys are all in that list, and `data` then holds the value for `locale`, or for `fallbackLocale` when that language is empty. This reaches into nested blocks too. Without `locale` and `locales` nothing is resolved and `data` is the saved fields. `block.data` always keeps the maps.
+- A block with no component in `blocks` prints a placeholder, a `div` reading `Block: hero` with `data-supatype-block-type="hero"`, so a missing component is visible on the page. A block with no fields is hidden from screen readers. Pass a component for every block name the field allows.
+- The component draws nested blocks itself. A `columns` block's `data.cells` is an array of entries, and the component maps it, usually by calling the same lookup of components again. A nested rich text field is drawn with another `RichText` given the same `blocks`.
+- A node that is not a well formed block, with no `type` or no `data` object, is skipped like any other node the renderer does not know.
+- The string renderer in `@supatype/common/richtext` has no components to call, so it prints every block as that placeholder.
+
+In React Native, import `RichText` and `RichTextBlockProps` from `@supatype/react-native/rich-text`. It takes the same `blocks`, `locale`, `fallbackLocale` and `locales`, and a component returns native views:
+
+`src/ArticleBody.tsx`:
+
+```tsx
+// docs:no-check (react-native is not installed where the docs samples are checked)
+import { Text } from "react-native"
+import { RichText, type RichTextBlockProps, type RichTextContent } from "@supatype/react-native/rich-text"
+
+function Hero({ data }: RichTextBlockProps) {
+  return <Text>{String(data.heading)}</Text>
+}
+
+export function ArticleBody({ body }: { body: RichTextContent }) {
+  return <RichText content={body} locale="de" fallbackLocale="en" locales={["en", "de"]} blocks={{ hero: Hero }} />
+}
+```
+
+An unmapped block prints a labelled box in the native renderer (`testID` `supatype-block-hero`, style key `blockPlaceholder`). A block inside a paragraph never occurs, since blocks are children of the document.
 
 ### Errors
 
@@ -6024,6 +6156,33 @@ In a `Localized<RichText>` field each language is its own document, so an image'
 
 A `Blocks<T>` field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. A block's card shows its type's label and icon. When the block's type names a `preview` in the schema, the card shows that block's own title and subtitle instead, with a small thumbnail of its image, and the type as a badge. A title that is empty falls back to the type's label, and a localized title that is missing in the language you are editing shows the default language's text, dimmed. See [Slugs, rich text and blocks](https://www.supatype.com/docs/schema.html#content) for how they are declared and stored.
 
+#### Blocks in rich text
+
+A field declared `RichText<A | B>` puts a **Blocks** group in the editor's slash menu, one entry per block type with its icon and label. Type `/`, filter by name and press Enter to insert one. The editor puts a card in the document with the block's label, or its preview title and subtitle when the type names a `preview`, and opens the block's fields in a popover under the card.
+
+- The popover holds the same fields, widgets and language fallback as a block in a `Blocks<T>` field. Open it again by clicking the card, or by pressing Enter while the card is selected. Escape or a click outside closes it. Every change is part of the document, so it is saved, drafted and published with the rest.
+- The handle beside a card drags it to another place in the document, and the handle's menu has Move up, Move down, Duplicate and Delete. A block cannot be turned into a paragraph.
+- A block of a type the field no longer allows still shows, as a card named after its type, and is saved back unchanged.
+- A field that allows no blocks has no Blocks group.
+
+#### Blocks inside blocks
+
+A block whose type has a `Blocks<>` field shows its own list of blocks under its fields, with the same add, move, duplicate and delete buttons. From the second level on, a block's card has a **Level 2** or **Level 3** badge. Nesting stops at three levels: at the third, the add menu leaves out any block type that holds more blocks. See [Blocks inside blocks](https://www.supatype.com/docs/schema.html#nested-blocks) for what counts as a level.
+
+On the canvas a nested block is a block of its own. Mark the nested container and its blocks on your page with `blocksProps` and `blockProps`, inside the block that holds them. Select, move, duplicate, delete and add work on a nested block, and a block moves only within the list it is in. If a block type holds more than one `Blocks<>` field, the canvas acts on the first of them. Blocks inside a rich text field are edited in the form and not on the canvas.
+
+#### Copy from default language
+
+In a project with more than one language, a record open in a language other than the default shows **Copy from default language** in the top bar, and every block shows one of its own. It puts the default language's value in the language you are editing, for the record's localised fields, or for the localised fields of that one block. A field the default language leaves empty, or one that already matches, is left alone, and the button is not shown when there is nothing to copy.
+
+- It never runs by itself. If it would replace a value that is not empty, Studio first lists the fields it would replace and asks you to confirm.
+- It changes the form like any edit. It is a draft change, not published until you publish,.
+- The copy shares nothing with the default language's value, so editing one afterwards never edits the other.
+
+#### Rich text and blocks in the Data tab and history
+
+The Data tab and the version comparison show a rich text field as its words, followed by a chip for each block in it, and a blocks field as one line per block with the title its `preview` finds. **JSON** under the value shows the stored value, and **Summary** returns to the readable view. A version comparison lists each block as added, removed, moved or edited, and shows the text that changed in each field of an edited block.
+
 To render a rich text field in React, pass the stored value to `RichText` from `@supatype/react`:
 
 `src/PostBody.tsx`:
@@ -6036,6 +6195,8 @@ export function PostBody({ post }: { post: TableRow<"post"> }) {
   return <RichText content={post.body} as="article" />
 }
 ```
+
+A field with blocks takes a `blocks` map of components as well. See [Rich text with blocks](https://www.supatype.com/docs/client.html#rich-text) in Client.
 
 ### Media and files
 
@@ -6170,7 +6331,7 @@ Each of these changes the form. Nothing is saved until you save, the same as whe
 The language switcher in the top bar stays available. How a language is edited depends on how the blocks field is declared in the schema:
 
 - **One array, localized fields inside it** (`Blocks<T>` whose blocks have `Localized<>` fields): the page has one list of blocks for every language, and the panel edits the text of the language selected.
-- **One array per language** (`Localized<Blocks<T>>`): the canvas works on the array of the language selected. A language with no blocks yet shows an empty page and a disabled **Copy from default language** button, which arrives with a later release.
+- **One array per language** (`Localized<Blocks<T>>`): the canvas works on the array of the language selected. A language with no blocks yet shows an empty page. **Copy from default language** in the top bar fills it from the default language's blocks, as [below](https://www.supatype.com/docs/studio.html#copy-default-locale).
 
 If the preview pattern has `{locale}`, changing language works out the address again and the frame goes to that language's page.
 

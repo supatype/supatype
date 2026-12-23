@@ -146,7 +146,7 @@ A detail row can share its parent's key: `id: PrimaryKey<RelatedTo<Entity>>` mak
 import type {
   Model, UUID, SupatypeAuthUserId, Timestamp, RichText, Slug, Unique, Optional, Int,
   RelatedTo, HasMany, ManyToMany, Owner, Role, LoggedIn, Public, Any, Lte, Now,
-  Bucket, BucketPublic, BucketLoggedIn, BucketOwner, ImageAsset, Block, Blocks, Default,
+  Bucket, BucketPublic, BucketLoggedIn, BucketOwner, ImageAsset, Block, Blocks, Default, Localized, MaxItems,
 } from "@supatype/types"
 
 export type Author = Model<{
@@ -380,6 +380,67 @@ export type BannerBlock = Block<"banner", { heading: string; tagline: string; im
 ```
 
 `title` and `subtitle` name a text field (a localized one is shown in the language the editor is working in, falling back to the default language). `media` names an image field. Each is a field name, so a name that is not a field of the block is a type error, and `supatype push` refuses it with the line. An unknown key inside `preview` is refused the same way.
+
+<h3 id="richtext-blocks">Blocks inside rich text</h3>
+
+`RichText<A | B>` lets an editor put those blocks between the paragraphs of a document, so a page can be a story with a callout in the middle of it instead of a column of sections. Name the blocks the way `Blocks<T>` does, as a union of `Block<>` types:
+
+```ts title="schema/index.ts"
+export type CalloutBlock = Block<"callout", { tone: "info" | "warning"; text: Localized<string> }, { label: "Callout" }>
+export type QuoteBlock = Block<"quote", { quote: string; attribution: Optional<string> }>
+
+export type Article = Model<{
+  id: UUID
+  body: RichText<CalloutBlock | QuoteBlock>
+}>
+```
+
+A string literal in that slot is still a default (`RichText<"Welcome">`), and a block type is blocks. A field that wants both writes `Default<RichText<CalloutBlock>, "text">`. A plain `RichText` allows no blocks.
+
+A block is stored as a node directly under the document's `root`, beside the paragraphs, images and embeds. The node wraps the same entry a `Blocks<T>` column holds, so a block reads the same in a column and in a document:
+
+```json title="article.json"
+{
+  "root": {
+    "type": "root", "version": 1, "direction": null, "format": "", "indent": 0,
+    "children": [
+      { "type": "paragraph", "version": 1, "children": [ ... ] },
+      { "type": "supatype-block", "version": 1,
+        "block": { "type": "callout", "data": { "tone": "info", "text": { "en": "Back up first", "fr": "Sauvegardez d'abord" } } } }
+    ]
+  }
+}
+```
+
+The block's name is `block.type` and its fields are `block.data`. A block is a block of the document, never part of a line: it cannot sit inside a paragraph. The database refuses a document that holds a block of another name, or a node with no `data` object. Values inside `data` are not checked, as they are not for `Blocks`.
+
+<h3 id="nested-blocks">Blocks inside blocks</h3>
+
+A block's fields may include `Blocks<T>` or a `RichText` with blocks of its own. The nested entries are stored under `data`, under the field's name, in the same `{ type, data }` shape:
+
+```ts title="schema/index.ts"
+export type ColumnsBlock = Block<"columns", {
+  cells: MaxItems<Blocks<CalloutBlock | QuoteBlock | ProseBlock>, 4>
+}, { label: "Columns" }>
+```
+
+```json title="article.json"
+{ "type": "columns", "data": { "cells": [
+  { "type": "quote", "data": { "quote": "Ship it" } },
+  { "type": "callout", "data": { "tone": "warning", "text": { "en": "Mind the gap" } } }
+] } }
+```
+
+Nesting stops at three levels. Every `Blocks<>` field and every rich text field with blocks is one level. A page whose `body` is rich text with blocks (level 1) holding a `columns` block with `Blocks<>` (level 2) holding a block with a rich text field that allows blocks (level 3) is at the limit, and a block with another `Blocks<>` inside that one is refused when you push. Studio does not offer a block type that would open a fourth level.
+
+<h3 id="blocks-locales">Languages inside blocks</h3>
+
+Which languages a block's `Localized<>` fields hold depends on whether the document or list around it is localised too:
+
+- **`RichText<T>` and `Blocks<T>`** are one document or list for every language. A `Localized<>` field of a block is stored as a map, `{ "en": "Back up first", "fr": "Sauvegardez d'abord" }`, wherever the block sits, and Studio edits the language that is selected, showing the default language where it has nothing yet.
+- **`Localized<RichText<T>>` and `Localized<Blocks<T>>`** are one document or list per language, so the language is already decided by where the block is. A `Localized<>` field inside such a block would be a language inside a language, and `supatype push` refuses it, naming the field's path. Declare the field plainly there, and it is stored as a plain value in each language's document. The same holds for a block nested in a localised list.
+
+`autoLocalize` does not make the fields of a block localised inside a localised document or list. `NotLocalized<>` works inside a block as it does on a model: it keeps a field out of automatic localisation.
 
 Before 0.7.0 a block's fields sat beside `type`. `supatype push` moves entries stored that way under `data`, and `supatype diff` shows how many are pending. Push before anyone opens those records in Studio. See [Upgrading](/docs/#upgrading).
 

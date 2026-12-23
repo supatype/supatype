@@ -393,6 +393,63 @@ GraphQL used to name relations after the tables they join, such as `postCollecti
 
 Using another GraphQL client? `readGraphqlSchema` reads the `data` of an introspection answer to `GRAPHQL_SCHEMA_QUERY`, and `decodeGraphqlJsonFields(query, data, schema)` decodes an answer the same way. Read the schema again when it returns `schemaIsStale: true`.
 
+<h2 id="rich-text">Rich text with blocks</h2>
+
+A field declared `RichText<Hero | Quote>` comes back as a Lexical document in which a block is a node of its own, a direct child of `root`:
+
+```json title="block.json"
+{ "type": "supatype-block", "version": 1, "block": { "type": "hero", "data": { "heading": { "en": "Hi", "de": "Hallo" } } } }
+```
+
+`block` is the entry a `Blocks<T>` column holds: its name in `type` and its fields in `data`. A block may hold blocks of its own under `data`, as arrays of the same entries (`"cells": [{ "type": "quote", "data": { ... } }]`), or a rich text document with blocks. A `Localized<>` field inside a block is a map of language to value, `{ "en": "Hi", "de": "Hallo" }`, in a document that serves every language. In a `Localized<RichText<T>>` field the document is already one language, so a block's field there is a plain value. `@supatype/types/lexical` exports `isSupatypeBlockNode`, `SerializedSupatypeBlockNode` and `BlockEntry` for code that walks a document.
+
+To draw it, pass `RichText` a `blocks` map from block name to component. Each component gets `block`, the entry as stored, and `data`, its fields with every language map resolved:
+
+```tsx title="src/ArticleBody.tsx"
+import { RichText, type RichTextBlockProps } from "@supatype/react"
+import type { TableRow } from "@supatype/client"
+
+function Hero({ data }: RichTextBlockProps) {
+  return <h2>{String(data.heading)}</h2>
+}
+
+export function ArticleBody({ post, locale }: { post: TableRow<"post">; locale: string }) {
+  return (
+    <RichText
+      content={post.body}
+      locale={locale}
+      fallbackLocale="en"
+      locales={["en", "de"]}
+      blocks={{ hero: Hero }}
+    />
+  )
+}
+```
+
+- `locales` lists the language codes your project declares. A value inside a block is a language map when it is an object whose keys are all in that list, and `data` then holds the value for `locale`, or for `fallbackLocale` when that language is empty. This reaches into nested blocks too. Without `locale` and `locales` nothing is resolved and `data` is the saved fields. `block.data` always keeps the maps.
+- A block with no component in `blocks` prints a placeholder, a `div` reading `Block: hero` with `data-supatype-block-type="hero"`, so a missing component is visible on the page. A block with no fields is hidden from screen readers. Pass a component for every block name the field allows.
+- The component draws nested blocks itself. A `columns` block's `data.cells` is an array of entries, and the component maps it, usually by calling the same lookup of components again. A nested rich text field is drawn with another `RichText` given the same `blocks`.
+- A node that is not a well formed block, with no `type` or no `data` object, is skipped like any other node the renderer does not know.
+- The string renderer in `@supatype/common/richtext` has no components to call, so it prints every block as that placeholder.
+
+In React Native, import `RichText` and `RichTextBlockProps` from `@supatype/react-native/rich-text`. It takes the same `blocks`, `locale`, `fallbackLocale` and `locales`, and a component returns native views:
+
+```tsx title="src/ArticleBody.tsx"
+// docs:no-check (react-native is not installed where the docs samples are checked)
+import { Text } from "react-native"
+import { RichText, type RichTextBlockProps, type RichTextContent } from "@supatype/react-native/rich-text"
+
+function Hero({ data }: RichTextBlockProps) {
+  return <Text>{String(data.heading)}</Text>
+}
+
+export function ArticleBody({ body }: { body: RichTextContent }) {
+  return <RichText content={body} locale="de" fallbackLocale="en" locales={["en", "de"]} blocks={{ hero: Hero }} />
+}
+```
+
+An unmapped block prints a labelled box in the native renderer (`testID` `supatype-block-hero`, style key `blockPlaceholder`). A block inside a paragraph never occurs, since blocks are children of the document.
+
 <h2 id="errors">Errors</h2>
 
 Queries, `rpc`, `functions.invoke`, auth and most storage calls return `{ data, error }`. Check `error` before using `data`.

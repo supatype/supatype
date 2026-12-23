@@ -194,6 +194,26 @@
     <p>Each block has a handle beside it while you edit. Drag it to move the block, or press it for the block's menu: <strong>Move up</strong>, <strong>Move down</strong>, <strong>Duplicate</strong>, <strong>Delete</strong> and <strong>Turn into</strong> another kind. The toolbar's <strong>Block actions</strong> button opens the same menu for the block the caret is in, so the keyboard reaches it too.</p>
     <p>In a <code>Localized&lt;RichText&gt;</code> field each language is its own document, so an image's alt text, a table's cells and an embed and its caption are set per language. A language with no document yet shows the default language's words as its placeholder.</p>
     <p>A <code>Blocks&lt;T&gt;</code> field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. A block's card shows its type's label and icon. When the block's type names a <code>preview</code> in the schema, the card shows that block's own title and subtitle instead, with a small thumbnail of its image, and the type as a badge. A title that is empty falls back to the type's label, and a localized title that is missing in the language you are editing shows the default language's text, dimmed. See <a href="/docs/schema.html#content">Slugs, rich text and blocks</a> for how they are declared and stored.</p>
+    <h3 id="rich-text-blocks">Blocks in rich text</h3>
+    <p>A field declared <code>RichText&lt;A | B&gt;</code> puts a <strong>Blocks</strong> group in the editor's slash menu, one entry per block type with its icon and label. Type <code>/</code>, filter by name and press Enter to insert one. The editor puts a card in the document with the block's label, or its preview title and subtitle when the type names a <code>preview</code>, and opens the block's fields in a popover under the card.</p>
+    <ul>
+      <li>The popover holds the same fields, widgets and language fallback as a block in a <code>Blocks&lt;T&gt;</code> field. Open it again by clicking the card, or by pressing Enter while the card is selected. Escape or a click outside closes it. Every change is part of the document, so it is saved, drafted and published with the rest.</li>
+      <li>The handle beside a card drags it to another place in the document, and the handle's menu has Move up, Move down, Duplicate and Delete. A block cannot be turned into a paragraph.</li>
+      <li>A block of a type the field no longer allows still shows, as a card named after its type, and is saved back unchanged.</li>
+      <li>A field that allows no blocks has no Blocks group.</li>
+    </ul>
+    <h3 id="nested-blocks-studio">Blocks inside blocks</h3>
+    <p>A block whose type has a <code>Blocks&lt;&gt;</code> field shows its own list of blocks under its fields, with the same add, move, duplicate and delete buttons. From the second level on, a block's card has a <strong>Level 2</strong> or <strong>Level 3</strong> badge. Nesting stops at three levels: at the third, the add menu leaves out any block type that holds more blocks. See <a href="/docs/schema.html#nested-blocks">Blocks inside blocks</a> for what counts as a level.</p>
+    <p>On the canvas a nested block is a block of its own. Mark the nested container and its blocks on your page with <code>blocksProps</code> and <code>blockProps</code>, inside the block that holds them. Select, move, duplicate, delete and add work on a nested block, and a block moves only within the list it is in. If a block type holds more than one <code>Blocks&lt;&gt;</code> field, the canvas acts on the first of them. Blocks inside a rich text field are edited in the form and not on the canvas.</p>
+    <h3 id="copy-default-locale">Copy from default language</h3>
+    <p>In a project with more than one language, a record open in a language other than the default shows <strong>Copy from default language</strong> in the top bar, and every block shows one of its own. It puts the default language's value in the language you are editing, for the record's localised fields, or for the localised fields of that one block. A field the default language leaves empty, or one that already matches, is left alone, and the button is not shown when there is nothing to copy.</p>
+    <ul>
+      <li>It never runs by itself. If it would replace a value that is not empty, Studio first lists the fields it would replace and asks you to confirm.</li>
+      <li>It changes the form like any edit. It is a draft change, not published until you publish,.</li>
+      <li>The copy shares nothing with the default language's value, so editing one afterwards never edits the other.</li>
+    </ul>
+    <h3 id="blocks-in-data">Rich text and blocks in the Data tab and history</h3>
+    <p>The Data tab and the version comparison show a rich text field as its words, followed by a chip for each block in it, and a blocks field as one line per block with the title its <code>preview</code> finds. <strong>JSON</strong> under the value shows the stored value, and <strong>Summary</strong> returns to the readable view. A version comparison lists each block as added, removed, moved or edited, and shows the text that changed in each field of an edited block.</p>
     <p>To render a rich text field in React, pass the stored value to <code>RichText</code> from <code>@supatype/react</code>:</p>
     <div class="cb"><div class="cb-bar"><span>src/PostBody.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">import</span> { <span class="t">RichText</span> } <span class="k">from</span> <span class="s">"@supatype/react"</span>
@@ -202,6 +222,7 @@
 <span class="k">export function</span> <span class="t">PostBody</span>({ post }: { post: <span class="t">TableRow</span>&lt;<span class="s">"post"</span>&gt; }) {
   <span class="k">return</span> &lt;<span class="t">RichText</span> content={post.body} as=<span class="s">"article"</span> /&gt;
 }</pre></div>
+    <p>A field with blocks takes a <code>blocks</code> map of components as well. See <a href="/docs/client.html#rich-text">Rich text with blocks</a> in Client.</p>
 
     <h2 id="media">Media and files</h2>
     <p><strong>Media &amp; Storage</strong> lists your buckets. Each bucket has two tabs:</p>
@@ -293,7 +314,7 @@
     <p>The language switcher in the top bar stays available. How a language is edited depends on how the blocks field is declared in the schema:</p>
     <ul>
       <li><strong>One array, localized fields inside it</strong> (<code>Blocks&lt;T&gt;</code> whose blocks have <code>Localized&lt;&gt;</code> fields): the page has one list of blocks for every language, and the panel edits the text of the language selected.</li>
-      <li><strong>One array per language</strong> (<code>Localized&lt;Blocks&lt;T&gt;&gt;</code>): the canvas works on the array of the language selected. A language with no blocks yet shows an empty page and a disabled <strong>Copy from default language</strong> button, which arrives with a later release.</li>
+      <li><strong>One array per language</strong> (<code>Localized&lt;Blocks&lt;T&gt;&gt;</code>): the canvas works on the array of the language selected. A language with no blocks yet shows an empty page. <strong>Copy from default language</strong> in the top bar fills it from the default language's blocks, as <a href="#copy-default-locale">below</a>.</li>
     </ul>
     <p>If the preview pattern has <code>{locale}</code>, changing language works out the address again and the frame goes to that language's page.</p>
     <h3>Read-only users</h3>
