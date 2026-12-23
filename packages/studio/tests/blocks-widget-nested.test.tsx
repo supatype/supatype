@@ -3,7 +3,7 @@ import React from "react"
 import { describe, expect, it, vi } from "vitest"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { BlocksWidget } from "../src/widgets/BlocksWidget.js"
-import { act, button, isolateEachTest, mount, testClient, testField, typeIntoField } from "./support.js"
+import { act, button, isolateEachTest, mount, testClient, testField } from "./support.js"
 import { NESTED_BODY, blocksOf, nestedValue, paneTexts } from "./support-nested-blocks.js"
 
 /**
@@ -12,6 +12,12 @@ import { NESTED_BODY, blocksOf, nestedValue, paneTexts } from "./support-nested-
  */
 
 isolateEachTest()
+
+/** Types into a block's own inline input, as a person does. */
+async function typeInto(box: HTMLInputElement, text: string): Promise<void> {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+  await act(() => { setter?.call(box, text); box.dispatchEvent(new Event("input", { bubbles: true })) })
+}
 
 async function render(over: { value?: unknown; onChange?: (v: unknown) => void; locale?: string; config?: typeof NESTED_BODY } = {}): Promise<HTMLElement> {
   const ui = (
@@ -29,44 +35,56 @@ async function render(over: { value?: unknown; onChange?: (v: unknown) => void; 
   return (await mount(ui)).container
 }
 
-function toggles(container: HTMLElement): HTMLButtonElement[] {
-  return Array.from(container.querySelectorAll<HTMLButtonElement>('[data-ui="disclosure-button"]'))
+function frames(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>("[data-block-frame]"))
 }
 
-async function open(container: HTMLElement, label: string): Promise<void> {
-  const toggle = toggles(container).find((t) => t.textContent?.startsWith(label) === true && t.getAttribute("aria-expanded") === "false")
-  if (toggle === undefined) throw new Error(`no closed block ${label}`)
-  await act(() => { toggle.click() })
+/** Selects the frame at `index` in document order, which puts a block before the blocks inside it. */
+async function select(container: HTMLElement, index: number): Promise<HTMLElement> {
+  const frame = frames(container)[index]
+  if (frame === undefined) throw new Error(`no block ${index}`)
+  await act(() => { frame.click() })
+  return frame
 }
 
-const levelBadges = (container: HTMLElement): string[] =>
-  Array.from(container.querySelectorAll("[data-block-depth]")).map((b) => b.textContent ?? "")
+const inputsLabelled = (container: HTMLElement, label: string): HTMLInputElement[] =>
+  Array.from(container.querySelectorAll<HTMLInputElement>(`[aria-label="${label}"]`))
+
+const addBlockButtons = (container: HTMLElement): HTMLButtonElement[] =>
+  Array.from(container.querySelectorAll("button")).filter((b) => b.textContent?.includes("Add block"))
 
 describe("nested BlocksWidget", () => {
-  it("shows no depth on the top level, and the level on each nested card", async () => {
+  it("draws every level at once, each nested list inside the block that holds it", async () => {
     const container = await render()
-    expect(levelBadges(container)).toEqual([])
-    await open(container, "Columns")
-    expect(levelBadges(container)).toEqual(["Level 2", "Level 2"])
-    await open(container, "Tabs")
-    expect(levelBadges(container)).toEqual(["Level 2", "Level 2", "Level 3", "Level 3"])
+    expect(frames(container)).toHaveLength(6)
+    expect(inputsLabelled(container, "heading").map((i) => i.value)).toEqual(["Hi"])
+    expect(inputsLabelled(container, "title").map((i) => i.value)).toEqual(["A"])
+    expect(inputsLabelled(container, "text").map((i) => i.value)).toEqual(["one", "two"])
   })
 
-  it("renders the nested list with its own block types", async () => {
+  it("shows no depth on the top level, and the level on the toolbar of a nested block", async () => {
     const container = await render()
-    await open(container, "Columns")
-    const names = Array.from(container.querySelectorAll("[data-block-type]")).map((n) => n.textContent)
-    expect(names).toEqual(["Hero", "Columns", "Card", "Tabs"])
+    await select(container, 0)
+    expect(container.querySelector("[data-block-depth]")).toBeNull()
+    await select(container, 2)
+    expect(Array.from(container.querySelectorAll("[data-block-depth]")).map((b) => b.textContent)).toEqual(["Level 2"])
+    const deeper = await render()
+    await select(deeper, 4)
+    expect(Array.from(deeper.querySelectorAll("[data-block-depth]")).map((b) => b.textContent)).toEqual(["Level 3"])
+  })
+
+  it("selects the innermost block only, not the blocks around it", async () => {
+    const container = await render()
+    await select(container, 4)
+    expect(frames(container).map((f) => f.hasAttribute("data-selected"))).toEqual([false, false, false, false, true, false])
   })
 
   it("writes an edit at depth 3 back through the top field, leaving the rest as it was", async () => {
     const onChange = vi.fn()
     const container = await render({ onChange })
-    await open(container, "Columns")
-    await open(container, "Tabs")
-    const notes = toggles(container).filter((t) => t.textContent?.startsWith("Note"))
-    await act(() => { notes[0]!.click() })
-    await typeIntoField(container, "text", "changed")
+    const first = inputsLabelled(container, "text")[0]
+    if (first === undefined) throw new Error("no note")
+    await typeInto(first, "changed")
     const written: unknown = onChange.mock.calls.at(-1)?.[0]
     expect(paneTexts(written)).toEqual(["changed", "two"])
     expect(blocksOf(written)[0]).toEqual(nestedValue()[0])
@@ -74,19 +92,14 @@ describe("nested BlocksWidget", () => {
 
   it("offers every type in a depth 1 and depth 2 add menu", async () => {
     const container = await render()
-    await open(container, "Columns")
-    const adds = Array.from(container.querySelectorAll("button")).filter((b) => b.textContent?.includes("Add block"))
-    await act(() => { adds[0]!.click() })
+    await act(() => { addBlockButtons(container)[1]?.click() })
     const dialog = document.querySelector('[data-ui="dialog"]')!
     expect(Array.from(dialog.querySelectorAll("button")).map((b) => b.textContent).filter((t) => t !== "Cancel")).toEqual(["Card", "Tabs"])
   })
 
   it("offers every type of the list at depth 3 too: the engine refuses a deeper schema at push", async () => {
     const container = await render()
-    await open(container, "Columns")
-    await open(container, "Tabs")
-    const adds = Array.from(container.querySelectorAll("button")).filter((b) => b.textContent?.includes("Add block"))
-    await act(() => { adds[0]!.click() })
+    await act(() => { addBlockButtons(container)[0]?.click() })
     const dialog = document.querySelector<HTMLElement>('[data-ui="dialog"]')!
     const offered = Array.from(dialog.querySelectorAll("button")).map((b) => b.textContent).filter((t) => t !== "Cancel")
     expect(offered).toEqual(["Note", "Deep"])
@@ -99,8 +112,8 @@ describe("nested BlocksWidget", () => {
     const config = testField({ name: "body", widget: "blocks", options: { blockTypes: [columns] } })
     const value = [{ type: "columns", data: { cells: [{ type: "card", data: { title: { en: "Hello" } } }] } }]
     const container = await render({ config, value, locale: "de" })
-    await open(container, "Columns")
-    await open(container, "Card")
+    expect(inputsLabelled(container, "title")[0]?.placeholder).toBe("Hello")
+    await select(container, 1)
     expect(container.querySelector<HTMLInputElement>("#field-title")?.placeholder).toBe("Hello")
   })
 })

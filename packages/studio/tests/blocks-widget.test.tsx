@@ -3,13 +3,13 @@ import React from "react"
 import { describe, expect, it, vi } from "vitest"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { BlocksWidget } from "../src/widgets/BlocksWidget.js"
-import { act, isolateEachTest, mount, settle, testClient, testField } from "./support.js"
+import { act, button, isolateEachTest, mount, settle, testClient, testField } from "./support.js"
 
 /**
- * A block's header names its type with the schema's icon and label, and its actions are icon
- * buttons with names a screen reader says. It used to print the icon's name as text ("megaphone
- * Hero") and label the actions "D" and "X", and the block count floated beside the first block,
- * squeezing it narrower than the rest.
+ * The blocks field is one document: each block is a frame holding the block as it reads, with no
+ * header bar. The selected block carries a toolbar naming its type, with icon buttons whose names a
+ * screen reader says, and the block count sits on the row with Add block rather than floating beside
+ * the first block.
  */
 
 isolateEachTest()
@@ -31,35 +31,53 @@ async function renderBlocks(onChange: (value: unknown) => void = () => {}): Prom
   return (await mount(<BlocksWidget config={config} value={value} onChange={onChange} readOnly={false} />)).container
 }
 
-function headers(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>("[data-block-header]"))
+function frames(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>("[data-block-frame]"))
+}
+
+/** Selects the block at `index` the way a pointer does, and returns its frame. */
+async function select(container: HTMLElement, index: number): Promise<HTMLElement> {
+  const frame = frames(container)[index]
+  if (!frame) throw new Error("no block rendered")
+  await act(() => { frame.click() })
+  return frame
 }
 
 describe("BlocksWidget", () => {
-  it("draws each block type's icon and shows only its label as text", async () => {
-    const rows = headers(await renderBlocks())
-    expect(rows.map((row) => row.querySelector("[data-block-type]")?.textContent)).toEqual(["Hero", "Prose", "Speaker grid"])
-    for (const row of rows) expect(row.querySelector("[data-block-type] svg")).not.toBeNull()
+  it("draws each block as a frame with no header bar and no toolbar until it is selected", async () => {
+    const container = await renderBlocks()
+    expect(frames(container)).toHaveLength(3)
+    expect(container.querySelector("[data-block-header]")).toBeNull()
+    expect(container.querySelector("[data-block-toolbar]")).toBeNull()
+  })
+
+  it("shows the selected block's type with its icon in the toolbar, and only its label as text", async () => {
+    const container = await renderBlocks()
+    const frame = await select(container, 2)
+    const type = frame.querySelector("[data-block-toolbar] [data-block-type]")
+    expect(type?.textContent).toBe("Speaker grid")
+    expect(type?.querySelector("svg")).not.toBeNull()
+    expect(container.querySelectorAll("[data-block-toolbar]")).toHaveLength(1)
   })
 
   it("names every action for a screen reader and shows no letters for them", async () => {
-    const [first] = headers(await renderBlocks())
-    if (!first) throw new Error("no block rendered")
-    // Five buttons: the block's own (its type, which opens it) and the four icon-only actions.
-    const [toggle, ...actions] = Array.from(first.querySelectorAll("button"))
-    expect(toggle?.textContent).toBe("Hero")
+    const container = await renderBlocks()
+    const frame = await select(container, 0)
+    const actions = Array.from(frame.querySelectorAll("[data-block-toolbar] button"))
     expect(actions.map((b) => b.getAttribute("aria-label"))).toEqual(["Move Hero up", "Move Hero down", "Duplicate Hero", "Delete Hero"])
     for (const b of actions) expect(b.textContent?.trim()).toBe("")
   })
 
   // The header was a clickable row with no button, so a block could not be opened from the keyboard.
-  it("opens a block from a disclosure button, which Enter and Space reach", async () => {
-    const [first] = headers(await renderBlocks())
-    const toggle = first?.querySelector<HTMLButtonElement>('[data-ui="disclosure-button"]')
-    if (!toggle) throw new Error("no disclosure button")
-    expect(toggle.getAttribute("aria-expanded")).toBe("false")
-    await act(() => { toggle.click() })
-    expect(toggle.getAttribute("aria-expanded")).toBe("true")
+  it("selects a block from the keyboard with Enter or Space on its frame", async () => {
+    const container = await renderBlocks()
+    const [first, second] = frames(container)
+    expect(first?.getAttribute("tabindex")).toBe("0")
+    await act(() => { first?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })) })
+    expect(first?.hasAttribute("data-selected")).toBe(true)
+    await act(() => { second?.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })) })
+    expect(second?.hasAttribute("data-selected")).toBe(true)
+    expect(first?.hasAttribute("data-selected")).toBe(false)
   })
 
   it("puts the block count on the row with Add block, not beside the first block", async () => {
@@ -72,13 +90,20 @@ describe("BlocksWidget", () => {
 
   it("duplicates a block with its named button", async () => {
     const onChange = vi.fn()
-    const [first] = headers(await renderBlocks(onChange))
-    const duplicate = first?.querySelector<HTMLButtonElement>('button[aria-label="Duplicate Hero"]')
-    if (!duplicate) throw new Error("no duplicate button")
-    await act(() => { duplicate.click() })
+    const container = await renderBlocks(onChange)
+    await select(container, 0)
+    await act(() => { button(container, "Duplicate Hero").click() })
     const next: unknown = onChange.mock.calls[0]?.[0]
     const types = Array.isArray(next) ? next.map((b: unknown) => (typeof b === "object" && b !== null && "type" in b ? b.type : null)) : null
     expect(types).toEqual(["hero", "hero", "prose", "speakers"])
+  })
+
+  it("does not select the block again when its toolbar button is pressed", async () => {
+    const onChange = vi.fn()
+    const container = await renderBlocks(onChange)
+    await select(container, 1)
+    await act(() => { button(container, "Delete Prose").click() })
+    expect(onChange).toHaveBeenCalledWith([{ type: "hero", data: {} }, { type: "speakers", data: {} }])
   })
 })
 
@@ -113,45 +138,33 @@ async function renderCards(value: unknown[], locale = "en"): Promise<HTMLElement
   return container
 }
 
-const text = (root: ParentNode, selector: string): string | null => root.querySelector(selector)?.textContent ?? null
+const inputValue = (root: ParentNode, label: string): string | null => root.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)?.value ?? null
 
 describe("BlocksWidget preview hints", () => {
-  it("shows the hinted title and subtitle, with the type as a badge", async () => {
-    const [header] = headers(await renderCards([{ type: "hero", data: { heading: { en: "Launch" }, tagline: "Ship it" } }]))
-    expect(text(header!, "[data-block-title]")).toBe("Launch")
-    expect(text(header!, "[data-block-subtitle]")).toBe("Ship it")
-    expect(header?.querySelector("[data-ui=badge] [data-block-type]")?.textContent).toBe("Hero")
-    expect(header?.querySelector("[data-block-title]")?.closest("[class*=opacity]")).toBeNull()
+  it("draws the hinted title field as the block's heading and the other fields beneath it", async () => {
+    const container = await renderCards([{ type: "hero", data: { heading: { en: "Launch" }, tagline: "Ship it" } }])
+    expect(inputValue(container, "Heading")).toBe("Launch")
+    expect(container.querySelector<HTMLElement>('[aria-label="Heading"]')?.className).toContain("text-2xl")
+    expect(inputValue(container, "Tagline")).toBe("Ship it")
   })
 
-  it("leaves a type with no hint as it was: the label and icon only", async () => {
-    const [header] = headers(await renderCards([{ type: "prose", data: { body: "Words" } }]))
-    expect(header?.querySelector("[data-block-title]")).toBeNull()
-    expect(header?.querySelector("[data-ui=badge]")).toBeNull()
-    expect(header?.querySelector('[data-ui="disclosure-button"]')?.textContent).toBe("Prose")
+  it("leaves a type with no hint as plain text: its first text field is the heading", async () => {
+    const container = await renderCards([{ type: "prose", data: { body: "Words" } }])
+    expect(inputValue(container, "Body")).toBe("Words")
   })
 
-  it("falls back to the type's label while the hinted field is empty", async () => {
-    const [header] = headers(await renderCards([{ type: "hero", data: { heading: { en: "   " }, tagline: "" } }]))
-    expect(text(header!, "[data-block-title]")).toBe("Hero")
-    expect(header?.querySelector("[data-block-subtitle]")).toBeNull()
-  })
-
-  it("reads a localized title in the current locale, or the default's greyed", async () => {
+  it("reads a localized title in the current locale, or the default's as a placeholder", async () => {
     const block = { type: "hero", data: { heading: { en: "Launch", de: "Start" } } }
-    const own = headers(await renderCards([block], "de"))[0]
-    expect(text(own!, "[data-block-title]")).toBe("Start")
-    expect(own?.innerHTML).not.toContain("opacity-60")
-    const inherited = headers(await renderCards([{ type: "hero", data: { heading: { en: "Launch" } } }], "de"))[0]
-    expect(text(inherited!, "[data-block-title]")).toBe("Launch")
-    expect(inherited?.innerHTML).toContain("opacity-60")
+    expect(inputValue(await renderCards([block], "de"), "Heading")).toBe("Start")
+    const inherited = await renderCards([{ type: "hero", data: { heading: { en: "Launch" } } }], "de")
+    expect(inputValue(inherited, "Heading")).toBe("")
+    expect(inherited.querySelector<HTMLInputElement>('[aria-label="Heading"]')?.placeholder).toBe("Launch")
   })
 
-  it("shows the hinted image as a thumbnail", async () => {
+  it("shows the hinted image as the image itself", async () => {
     const picture = { bucket: "images", path: "hero.png" }
-    const [header] = headers(await renderCards([{ type: "hero", data: { picture } }]))
-    const thumb = header?.querySelector<HTMLImageElement>("img[data-block-thumb]")
-    expect(thumb?.getAttribute("src")).toContain("/storage/v1/object/public/images/hero.png")
-    expect(headers(await renderCards([{ type: "hero", data: {} }]))[0]?.querySelector("img")).toBeNull()
+    const container = await renderCards([{ type: "hero", data: { picture } }])
+    expect(container.querySelector<HTMLImageElement>("img")?.getAttribute("src")).toContain("/storage/v1/object/public/images/hero.png")
+    expect((await renderCards([{ type: "hero", data: {} }])).querySelector("img")).toBeNull()
   })
 })

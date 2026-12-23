@@ -305,7 +305,7 @@ describe("a page with no bridge", () => {
     act(() => { vi.advanceTimersByTime(THREE_SECONDS) })
     expect(panel().querySelector("#field-title")).not.toBeNull()
     expect(findButton(panel(), "+ Add block")).toBeDefined()
-    expect(panel().querySelectorAll("[data-block-header]")).toHaveLength(3)
+    expect(panel().querySelectorAll("[data-block-frame]")).toHaveLength(3)
   })
 
   it("stays quiet when the page answers in time", () => {
