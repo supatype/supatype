@@ -24,28 +24,36 @@ class SlashOption extends MenuOption {
 /** The id of an entry, so the editing area can name the highlighted one to a screen reader. */
 const optionId = (key: string): string => `su-richtext-slash-${key}`
 
+/** Whether the entry at `index` is the first of a group, so the menu draws the group's heading above it. */
+function startsGroup(options: readonly SlashOption[], index: number): boolean {
+  const group = options[index]?.command.group
+  return group !== undefined && options[index - 1]?.command.group !== group
+}
+
 function SlashMenu({ options, selectedIndex, select, highlight }: {
   options: readonly SlashOption[]
   selectedIndex: number | null
   select: (option: SlashOption) => void
   highlight: (index: number) => void
 }): React.ReactElement {
-  const { Menu, MenuItem } = useEditorParts()
+  const { Menu, MenuItem, BlockIcon } = useEditorParts()
   return (
     <div className="su-richtext-slash">
       <Menu role="listbox" aria-label="Insert a block">
         {options.map((option, index) => (
-          <MenuItem
-            key={option.key}
-            id={optionId(option.key)}
-            role="option"
-            selected={selectedIndex === index}
-            onClick={() => { select(option) }}
-            onMouseEnter={() => { highlight(index) }}
-          >
-            <span aria-hidden="true" className="su-richtext-menu-glyph">{option.command.glyph}</span>
-            <span>{option.command.label}</span>
-          </MenuItem>
+          <React.Fragment key={option.key}>
+            {startsGroup(options, index) && <div role="presentation" className="su-richtext-menu-group">{option.command.group}</div>}
+            <MenuItem
+              id={optionId(option.key)}
+              role="option"
+              selected={selectedIndex === index}
+              onClick={() => { select(option) }}
+              onMouseEnter={() => { highlight(index) }}
+            >
+              <span aria-hidden="true" className="su-richtext-menu-glyph">{option.command.icon === undefined ? option.command.glyph : <BlockIcon name={option.command.icon} />}</span>
+              <span>{option.command.label}</span>
+            </MenuItem>
+          </React.Fragment>
         ))}
       </Menu>
     </div>

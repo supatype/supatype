@@ -29,6 +29,8 @@ import { EmbedPlugin, EmbedTools } from "./plugins/EmbedPlugin.js"
 import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
 import { BlockHandlePlugin } from "./plugins/BlockHandlePlugin.js"
 import type { EditorImages } from "./images.js"
+import { BlockConfigProvider } from "./block-config.js"
+import type { EditorBlockType, RenderBlockFields } from "./block-types.js"
 import { MARKDOWN_SHORTCUTS } from "./markdown.js"
 
 export interface RichTextEditorProps {
@@ -70,6 +72,20 @@ export interface RichTextEditorProps {
    * to the image dialog that takes an https address on one of them. Empty by default: no linking.
    */
   imageHosts?: readonly string[] | undefined
+  /**
+   * The kinds of block a document may hold, from the field's `Blocks` definition. Each adds an entry
+   * to the slash menu under "Blocks". A block of a kind not listed, or any block when none is given,
+   * still loads and shows as a card labelled with its type name; it is never dropped.
+   */
+  blockTypes?: readonly EditorBlockType[] | undefined
+  /**
+   * Draws the form for a block's fields. Pressing a block's card, or Enter on it, opens it in a
+   * popover; `onChange` writes the whole next entry back into the document. Without it a block's
+   * card opens nothing. The editor imports no admin: the host supplies the fields.
+   */
+  renderBlockFields?: RenderBlockFields | undefined
+  /** The language a block card shows a localised preview value in, falling back to the first one with text. */
+  locale?: string | undefined
 }
 
 /** What the editor can insert beyond text: images from storage or approved sites, and embeds. */
@@ -141,8 +157,11 @@ function useUnreadable(documentKey: string): { unreadable: boolean; onUnreadable
 }
 
 /** The blocks the toolbar's insert group and the slash menu offer, for what the editor can insert. */
-function useBlockLists({ images, embeds }: InsertOptions): { inserts: EditorCommand[]; slash: EditorCommand[] } {
-  return useMemo(() => ({ inserts: insertCommands({ images, embeds }), slash: slashCommands({ images, embeds }) }), [images, embeds])
+function useBlockLists({ images, embeds, blockTypes }: InsertOptions): { inserts: EditorCommand[]; slash: EditorCommand[] } {
+  return useMemo(() => {
+    const options: InsertOptions = { images, embeds, ...(blockTypes !== undefined && { blockTypes }) }
+    return { inserts: insertCommands(options), slash: slashCommands(options) }
+  }, [images, embeds, blockTypes])
 }
 
 /** The toolbar: the fixed groups and the `inserts` group, then the tools that show for the block or image at the caret. */
@@ -209,6 +228,9 @@ export function RichTextEditor({
   images,
   embedProviders = EMBED_PROVIDERS,
   imageHosts = NO_IMAGE_HOSTS,
+  blockTypes,
+  renderBlockFields,
+  locale,
 }: RichTextEditorProps): React.ReactElement {
   const initialConfig = useMemo(() => editorConfig(documentKey, editable, theme), [documentKey, editable, theme])
   const merged = useMemo<EditorParts>(() => ({ ...defaultEditorParts, ...parts }), [parts])
@@ -216,7 +238,12 @@ export function RichTextEditor({
     onChange(editorState.toJSON())
   }, [onChange])
   const { unreadable, onUnreadable } = useUnreadable(documentKey)
-  const { inserts, slash } = useBlockLists({ images: images !== undefined || imageHosts.length > 0, embeds: embedProviders.length > 0 })
+  const { inserts, slash } = useBlockLists({
+    images: images !== undefined || imageHosts.length > 0,
+    embeds: embedProviders.length > 0,
+    ...(blockTypes !== undefined && { blockTypes }),
+  })
+  const blockSettings = useMemo(() => ({ blockTypes, renderBlockFields, locale }), [blockTypes, renderBlockFields, locale])
   const canEdit = editable && !unreadable
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const { Frame, Notice } = merged
@@ -225,13 +252,15 @@ export function RichTextEditor({
     <EditorPartsProvider parts={merged}>
       <Frame className={className} editable={canEdit}>
         <LexicalComposer key={documentKey} initialConfig={initialConfig}>
-          {canEdit && <EditorToolbar inserts={inserts} />}
-          {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
-          <EditablePlugin editable={canEdit} />
-          <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
-          <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} />
-          <EditorPlugins canEdit={canEdit} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
-          <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
+          <BlockConfigProvider settings={blockSettings}>
+            {canEdit && <EditorToolbar inserts={inserts} />}
+            {unreadable && <Notice>{UNREADABLE_NOTICE}</Notice>}
+            <EditablePlugin editable={canEdit} />
+            <InitialStatePlugin value={value} onUnreadable={onUnreadable} />
+            <EditableText text={{ id: contentEditableId, label: label ?? placeholder, className: contentClassName, placeholder }} anchorRef={setAnchor} />
+            <EditorPlugins canEdit={canEdit} slash={slash} media={{ images, imageHosts, embedProviders }} anchor={anchor} />
+            <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
+          </BlockConfigProvider>
         </LexicalComposer>
       </Frame>
     </EditorPartsProvider>

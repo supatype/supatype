@@ -1,18 +1,14 @@
 import React, { useState } from "react"
 import type { WidgetProps } from "./FieldWidget.js"
 import type { BlockTypeConfig, FieldConfig, PatternConfig } from "../config.js"
-import {
-  getLocalizedEditValue,
-  getLocalizedFallbackPlaceholder,
-  setLocalizedFieldValue,
-} from "../lib/localized-field.js"
+import { getLocalizedEditValue, setLocalizedFieldValue } from "../lib/localized-field.js"
 import { isJsonObject } from "../lib/json.js"
 import { addedBlock, blockEntriesOf, duplicatedBlocks, insertedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
 import { seedPattern } from "../lib/block-patterns.js"
 import { usePatternsFor } from "../hooks/usePatterns.js"
 import { blockSummary, type BlockPreviewHint, type BlockSummary } from "../lib/block-preview.js"
 import { mapEngineFields } from "../lib/normalize-admin-config.js"
-import { FieldWidget as FieldWidgetComponent } from "./FieldWidget.js"
+import { BlockFieldList, blockWithField } from "./BlockFieldList.js"
 import { IconArrowDown, IconArrowUp, IconCopy, IconTrash } from "../components/icons.js"
 import { Badge, Button, Card, DisclosureButton, IconButton } from "../components/ui.js"
 import { BlockIcon, BlockPicker } from "./BlockPicker.js"
@@ -49,49 +45,6 @@ export function blockTypesOf(options: Record<string, unknown> | undefined): Bloc
   })
 }
 
-function resolveBlockSubFieldValue(
-  blockData: Record<string, unknown>,
-  fieldConfig: FieldConfig,
-  currentLocale: string,
-): unknown {
-  return getLocalizedEditValue(
-    blockData[fieldConfig.name],
-    fieldConfig.localized,
-    currentLocale,
-  )
-}
-
-function resolveBlockSubFieldPlaceholder(
-  blockData: Record<string, unknown>,
-  fieldConfig: FieldConfig,
-  currentLocale: string,
-  defaultLocale: string,
-): string | undefined {
-  return getLocalizedFallbackPlaceholder(
-    blockData[fieldConfig.name],
-    fieldConfig.localized,
-    currentLocale,
-    defaultLocale,
-  )
-}
-
-function applyBlockSubFieldChange(
-  blockData: Record<string, unknown>,
-  fieldConfig: FieldConfig,
-  currentLocale: string,
-  value: unknown,
-): Record<string, unknown> {
-  return {
-    ...blockData,
-    [fieldConfig.name]: setLocalizedFieldValue(
-      blockData[fieldConfig.name],
-      fieldConfig.localized,
-      currentLocale,
-      value,
-    ),
-  }
-}
-
 /**
  * "3 blocks (at most 20)". An item count has no native input attribute to lean on, so the bound has
  * to be visible or the author only learns about it when the save is refused. Null with no bound.
@@ -123,14 +76,6 @@ export interface BlockEditor {
   duplicate: (index: number) => void
 }
 
-/** `block` with `fieldName` set to `fieldValue`, in the editing locale when its type declares the field. */
-function withField(block: BlockEntry, field: { name: string; config: FieldConfig | undefined; locale: string }, fieldValue: unknown): BlockEntry {
-  const data = field.config
-    ? applyBlockSubFieldChange(block.data, field.config, field.locale, fieldValue)
-    : { ...block.data, [field.name]: fieldValue }
-  return { ...block, data }
-}
-
 export function useBlockEditor({ config, value, onChange, currentLocale = "en", defaultLocale = "en" }: WidgetProps): BlockEditor {
   const blocks = blockEntriesOf(getLocalizedEditValue(value, config.localized, currentLocale))
   const blockTypes = blockTypesOf(config.options)
@@ -160,7 +105,7 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en", 
     remove: (index) => { commit(removedBlock(blocks, index)); if (expandedIndex === index) setExpandedIndex(null) },
     update: (index, name, fieldValue) => {
       const field = { name, config: fieldOf(index, name), locale: currentLocale }
-      commit(blocks.map((block, i) => (i === index ? withField(block, field, fieldValue) : block)))
+      commit(blocks.map((block, i) => (i === index ? blockWithField(block, field, fieldValue) : block)))
     },
     move: (index, direction) => { commitOpening(movedBlocks(blocks, index, direction), index + direction) },
     duplicate: (index) => { commitOpening(duplicatedBlocks(blocks, index), index + 1) },
@@ -173,26 +118,10 @@ export function BlockFields({ index, editor, field }: {
   editor: BlockEditor
   field: Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale">
 }): React.ReactElement | null {
-  const { readOnly, currentLocale = "en", defaultLocale = "en" } = field
   const block = editor.blocks[index]
   const blockType = editor.blockTypes.find((bt) => bt.name === block?.type)
   if (block === undefined || blockType === undefined) return null
-  return (
-    <div className="p-3">
-      {blockType.fields.map((fieldConfig) => (
-        <FieldWidgetComponent
-          key={`${fieldConfig.name}-${currentLocale}`}
-          config={fieldConfig}
-          value={resolveBlockSubFieldValue(block.data, fieldConfig, currentLocale)}
-          localePlaceholder={resolveBlockSubFieldPlaceholder(block.data, fieldConfig, currentLocale, defaultLocale)}
-          onChange={(val) => { editor.update(index, fieldConfig.name, val) }}
-          readOnly={readOnly}
-          currentLocale={currentLocale}
-          defaultLocale={defaultLocale}
-        />
-      ))}
-    </div>
-  )
+  return <BlockFieldList block={block} blockType={blockType} field={field} onField={(name, val) => { editor.update(index, name, val) }} />
 }
 
 /** One block: its header, and its fields while it is open. */

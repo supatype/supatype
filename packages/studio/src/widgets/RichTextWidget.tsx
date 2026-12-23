@@ -1,10 +1,17 @@
-import React, { useCallback, useContext, useMemo } from "react"
+import React, { useCallback, useContext, useMemo, useRef } from "react"
+import { createPortal } from "react-dom"
 import type { SupatypeClient } from "@supatype/client"
 import {
+  DefaultBlockIcon,
   RichTextEditor,
+  useDismissOnOutsidePress,
   type EditorImageAsset,
   type EditorImages,
+  type EditorBlockType,
+  type BlockIconProps,
   type EditorParts,
+  type PopoverProps,
+  type RenderBlockFields,
   type EditorThemeClasses,
   type SerializedEditorState,
 } from "@supatype/editor"
@@ -13,6 +20,10 @@ import { AdminClientContext } from "../hooks/useAdminClient.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
 import { BucketPickerModal } from "./ImageWidget.js"
+import { BlockFieldList, blockWithField, plainBlockType } from "./BlockFieldList.js"
+import { blockTypesOf } from "./BlocksWidget.js"
+import { Icon, hasIcon } from "../components/icons.js"
+import type { BlockTypeConfig, FieldConfig } from "../config.js"
 import { uploadToBucket } from "./use-field-upload.js"
 import { Button, Card, IconButton, Input, ListButton, Modal, Popover } from "../components/ui.js"
 import { cn } from "../lib/utils.js"
@@ -43,6 +54,31 @@ const EDITOR_THEME: EditorThemeClasses = {
   embedCaption: "mt-1 text-xs italic",
 }
 
+/** A block type's icon: Studio's own for a name it knows, so a block reads as in BlocksWidget; the editor's otherwise. */
+function StudioBlockIcon({ name }: BlockIconProps): React.ReactElement {
+  return hasIcon(name) ? <Icon name={name} size={14} /> : <DefaultBlockIcon name={name} />
+}
+
+/** The panel a block's fields open in: Studio's popover, fixed under the block's card and dismissed like a dialog. */
+function BlockPopover({ label, anchor, onClose, children }: PopoverProps): React.ReactElement {
+  const ref = useRef<HTMLDivElement>(null)
+  useDismissOnOutsidePress(ref, anchor, onClose)
+  const box = anchor.getBoundingClientRect()
+  return createPortal(
+    <div ref={ref} onKeyDown={(e) => { if (e.key === "Escape") onClose() }}>
+      <Popover
+        role="dialog"
+        aria-label={label}
+        className="fixed right-auto top-auto z-50 max-h-[70vh] w-[min(28rem,90vw)] overflow-y-auto"
+        style={{ top: box.bottom + 8, left: Math.max(8, box.left) }}
+      >
+        {children}
+      </Popover>
+    </div>,
+    document.body,
+  )
+}
+
 /** The editor drawn with Studio's own primitives, so it reads as part of Studio. */
 const STUDIO_PARTS: Partial<EditorParts> = {
   Frame: ({ children }) => <Card className="overflow-hidden rounded-md bg-background">{children}</Card>,
@@ -61,6 +97,8 @@ const STUDIO_PARTS: Partial<EditorParts> = {
   Dialog: ({ label, onClose, children }) => (
     <Modal label={label} onClose={onClose}><div className="flex flex-col gap-3 overflow-y-auto p-5">{children}</div></Modal>
   ),
+  Popover: BlockPopover,
+  BlockIcon: StudioBlockIcon,
   Menu: ({ children, ...props }) => <Popover className="static w-64 max-h-72 overflow-y-auto" {...props}>{children}</Popover>,
   MenuItem: ({ selected, children, ...props }) => (
     <ListButton selected={selected} tabIndex={-1} {...(props.role === "option" && { "aria-selected": selected })} {...props}>{children}</ListButton>
@@ -92,13 +130,52 @@ function useEditorImages(field: string): EditorImages | undefined {
   }, [client, bucket, field])
 }
 
+/** What the editor is told about a block type: its name, label, icon name (drawn by `StudioBlockIcon`) and preview hint. */
+function editorBlockTypes(blockTypes: readonly BlockTypeConfig[]): EditorBlockType[] {
+  return blockTypes.map(({ name, label, icon, preview }) => ({
+    name,
+    label,
+    ...(icon !== undefined && { icon }),
+    ...(preview !== undefined && { preview }),
+  }))
+}
+
+/**
+ * Draws a block's fields in the popover with the field list BlocksWidget uses. A localised field is
+ * edited for the current locale, unless the document is itself one locale's (`plain`), where block
+ * fields are plain values (D4).
+ */
+function useBlockFieldsRenderer(
+  blockTypes: readonly BlockTypeConfig[],
+  field: { plain: boolean; readOnly: boolean; currentLocale: string; defaultLocale: string },
+): RenderBlockFields {
+  const { plain, readOnly, currentLocale, defaultLocale } = field
+  return useCallback((block, onChange) => {
+    const found = blockTypes.find((bt) => bt.name === block.type)
+    if (found === undefined) return null
+    const blockType = plain ? plainBlockType(found) : found
+    const configOf = (name: string): FieldConfig | undefined => blockType.fields.find((f) => f.name === name)
+    return (
+      <BlockFieldList
+        block={block}
+        blockType={blockType}
+        field={{ readOnly, currentLocale, defaultLocale }}
+        onField={(name, value) => { onChange(blockWithField(block, { name, config: configOf(name), locale: currentLocale }, value)) }}
+      />
+    )
+  }, [blockTypes, plain, readOnly, currentLocale, defaultLocale])
+}
+
 /** A `RichText` field: the shared editor, drawn with Studio's parts and type scale. */
-export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder }: WidgetProps): React.ReactElement {
+export function RichTextWidget({ config, value, onChange, readOnly, localePlaceholder, currentLocale = "en", defaultLocale = "en" }: WidgetProps): React.ReactElement {
   const handleChange = useCallback((document: SerializedEditorState) => { onChange(document) }, [onChange])
   const images = useEditorImages(config.name)
   const richText = useContext(AdminConfigContext)?.richText
   const embedProviders = richText?.embeds
   const imageHosts = richText?.imageHosts
+  const blockTypes = useMemo(() => blockTypesOf(config.options), [config.options])
+  const renderBlockFields = useBlockFieldsRenderer(blockTypes, { plain: config.localized, readOnly, currentLocale, defaultLocale })
+  const editorTypes = useMemo(() => editorBlockTypes(blockTypes), [blockTypes])
   return (
     <RichTextEditor
       value={value}
@@ -114,6 +191,7 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       {...(images !== undefined && { images })}
       {...(embedProviders !== undefined && { embedProviders })}
       {...(imageHosts !== undefined && { imageHosts })}
+      {...(blockTypes.length > 0 && { blockTypes: editorTypes, renderBlockFields, locale: currentLocale })}
     />
   )
 }

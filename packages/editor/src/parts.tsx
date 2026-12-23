@@ -1,4 +1,6 @@
 import React from "react"
+import { createPortal } from "react-dom"
+import { glyphOfIcon } from "./block-preview.js"
 
 /**
  * The pieces the editor draws its chrome with: the frame, the toolbar and its buttons, menus and
@@ -77,6 +79,23 @@ export interface MenuItemProps {
   children: React.ReactNode
 }
 
+/**
+ * A panel anchored to an element, holding a block's fields. It must sit beside `anchor`, call
+ * `onClose` on Escape and on a press outside both it and `anchor`, and render `role="dialog"` with
+ * the `aria-label` it is given. It is not modal.
+ */
+export interface PopoverProps {
+  label: string
+  anchor: HTMLElement
+  onClose: () => void
+  children: React.ReactNode
+}
+
+/** A block kind's icon, by the name the schema gives it. */
+export interface BlockIconProps {
+  name: string
+}
+
 export interface EditorParts {
   Frame: React.ComponentType<FrameProps>
   Toolbar: React.ComponentType<ToolbarProps>
@@ -92,6 +111,10 @@ export interface EditorParts {
   Dialog: React.ComponentType<DialogProps>
   Menu: React.ComponentType<MenuProps>
   MenuItem: React.ComponentType<MenuItemProps>
+  /** The panel a block's fields open in, anchored to its card. */
+  Popover: React.ComponentType<PopoverProps>
+  /** A block kind's icon on its card and slash entry. Draw a name you do not know with `DefaultBlockIcon`. */
+  BlockIcon: React.ComponentType<BlockIconProps>
 }
 
 /** Joins the class names that are set. */
@@ -157,6 +180,48 @@ function MenuItem({ selected, children, ...props }: MenuItemProps): React.ReactE
   )
 }
 
+/** The space kept between the popover and its anchor, and the window's left edge, in pixels. */
+const POPOVER_GAP = 8
+
+/**
+ * Closes on a press outside both `ref` and `anchor`: the dismissal a `Popover` part owes the editor
+ * besides Escape. For a host drawing its own popover.
+ */
+export function useDismissOnOutsidePress(ref: React.RefObject<HTMLElement | null>, anchor: HTMLElement, onClose: () => void): void {
+  React.useEffect(() => {
+    const onDown = (event: MouseEvent): void => {
+      const target = event.target
+      if (target instanceof Node && ref.current?.contains(target) !== true && !anchor.contains(target)) onClose()
+    }
+    document.addEventListener("mousedown", onDown)
+    return () => { document.removeEventListener("mousedown", onDown) }
+  }, [ref, anchor, onClose])
+}
+
+function Popover({ label, anchor, onClose, children }: PopoverProps): React.ReactElement {
+  const ref = React.useRef<HTMLDivElement>(null)
+  useDismissOnOutsidePress(ref, anchor, onClose)
+  const box = anchor.getBoundingClientRect()
+  return createPortal(
+    <div
+      ref={ref}
+      className="su-richtext-popover"
+      role="dialog"
+      aria-label={label}
+      style={{ position: "fixed", zIndex: 50, top: box.bottom + POPOVER_GAP, left: Math.max(POPOVER_GAP, box.left) }}
+      onKeyDown={(e) => { if (e.key === "Escape") onClose() }}
+    >
+      {children}
+    </div>,
+    document.body,
+  )
+}
+
+/** The default icon: a glyph or emoji of at most two characters, else the default mark. */
+export function DefaultBlockIcon({ name }: BlockIconProps): React.ReactElement {
+  return <>{glyphOfIcon(name)}</>
+}
+
 /** The parts an editor uses when its caller passes none: plain elements and the package stylesheet. */
 export const defaultEditorParts: EditorParts = {
   Frame,
@@ -171,6 +236,8 @@ export const defaultEditorParts: EditorParts = {
   Dialog,
   Menu,
   MenuItem,
+  Popover,
+  BlockIcon: DefaultBlockIcon,
 }
 
 const PartsContext = React.createContext<EditorParts>(defaultEditorParts)

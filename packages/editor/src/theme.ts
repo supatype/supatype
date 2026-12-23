@@ -32,6 +32,9 @@ export const EDITOR_THEME = {
   embed: "su-rt-embed",
   embedSelected: "su-rt-embed-selected",
   embedCaption: "su-rt-embed-caption",
+  block: "su-rt-block",
+  blockSelected: "su-rt-block-selected",
+  blockTitle: "su-rt-block-title",
 } satisfies EditorThemeClasses
 
 export type { EditorThemeClasses }

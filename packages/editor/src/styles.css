@@ -285,6 +285,31 @@
   font-style: italic;
 }
 
+/* A block of a Supatype Blocks kind: its label, and the title and subtitle its preview names, as a card. */
+.su-rt-block {
+  margin: 0 0 0.5rem;
+  padding: var(--su-rt-pad-y) var(--su-rt-pad-x);
+  border: var(--su-rt-border-width) solid var(--su-rt-border);
+  border-radius: var(--su-rt-radius);
+  background: var(--su-rt-toolbar-bg);
+  color: var(--su-rt-muted);
+  overflow-wrap: anywhere;
+}
+
+.su-rt-block strong,
+.su-rt-block-title {
+  color: var(--su-rt-fg);
+}
+
+.su-rt-block[role="button"] {
+  cursor: pointer;
+}
+
+.su-rt-block-selected {
+  outline: 2px solid var(--su-rt-accent);
+  outline-offset: 2px;
+}
+
 /* The divider Lexical has selected, by its own theme class. */
 .su-rt-hr-selected {
   outline: 2px solid var(--su-rt-accent);
@@ -371,6 +396,27 @@
   border-radius: var(--su-rt-radius);
   background: var(--su-rt-bg);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+/* The panel a block's fields open in, anchored to its card. */
+.su-richtext-popover {
+  width: min(28rem, 90vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 1rem;
+  border: var(--su-rt-border-width) solid var(--su-rt-border);
+  border-radius: var(--su-rt-radius);
+  background: var(--su-rt-bg);
+  color: var(--su-rt-fg, inherit);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+/* A group heading in the slash menu, such as Blocks. */
+.su-richtext-menu-group {
+  padding: 0.35rem 0.6rem 0.15rem;
+  color: var(--su-rt-muted);
+  font-size: 0.75em;
+  text-transform: uppercase;
 }
 
 .su-richtext-menu-item {
