@@ -13,6 +13,8 @@ export interface InspectedBlock {
   depth: number
   /** Draws the block's fields, each edited in the language being edited. */
   fields: () => React.ReactNode
+  /** Called when the sidebar closes the block, so whoever selected it can let go of the selection too. */
+  onClose?: () => void
 }
 
 /** The block being inspected, and how a block asks to be, or stops being, the one shown. */
