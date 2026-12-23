@@ -276,10 +276,10 @@ describe("the button widget", () => {
 })
 
 describe("the blocks widget", () => {
-  it("draws each block as the shared card with shared icon buttons", async () => {
+  it("draws the selected block's toolbar from the shared icon buttons, and Add block from the shared button", async () => {
     const config = testField({ name: "body", widget: "blocks", options: { blockTypes: [{ name: "hero", label: "Hero", fields: [] }] } })
     const { container } = await show(<BlocksWidget {...props(config, [{ type: "hero", data: {} }])} />)
-    expect(container.querySelector("[data-block-header]")?.closest("[data-ui=card]")).not.toBeNull()
+    await act(() => { container.querySelector<HTMLElement>("[data-block-frame]")?.click() })
     expect(primitive(button(container, "Delete Hero"))).toBe("button")
     expect(primitive(button(container, "+ Add block"))).toBe("button")
   })

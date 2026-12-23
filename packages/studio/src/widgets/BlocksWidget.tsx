@@ -3,21 +3,19 @@ import type { WidgetProps } from "./FieldWidget.js"
 import type { BlockTypeConfig, FieldConfig, PatternConfig } from "../config.js"
 import { getLocalizedEditValue, setLocalizedFieldValue } from "../lib/localized-field.js"
 import { isJsonObject } from "../lib/json.js"
-import { addedBlock, blockEntriesOf, blockTypeNamed, duplicatedBlocks, insertedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
+import { blockEntriesOf, blockTypeNamed, droppedBlocks, droppedIndex, duplicatedBlocks, insertedBlock, insertedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
 import { seedPattern } from "../lib/block-patterns.js"
 import { usePatternsFor } from "../hooks/usePatterns.js"
 import { BlockDepthContext } from "./block-depth.js"
-import { blockSummary, type BlockPreviewHint, type BlockSummary } from "../lib/block-preview.js"
+import type { BlockPreviewHint } from "../lib/block-preview.js"
 import { mapEngineFields } from "../lib/normalize-admin-config.js"
 import { BlockFieldList, blockWithField } from "./BlockFieldList.js"
-import { IconArrowDown, IconArrowUp, IconCopy, IconTrash } from "../components/icons.js"
-import { Badge, Button, Card, DisclosureButton, IconButton } from "../components/ui.js"
-import { cn } from "../lib/utils.js"
 import { CopyDefaultLocale } from "../components/CopyDefaultLocale.js"
-import { BlockIcon, BlockPicker } from "./BlockPicker.js"
-import { useAdminClient } from "../hooks/useAdminClient.js"
-import { useStoragePreview } from "./ImageWidget.js"
-import type { StorageRef } from "../lib/storage-ref.js"
+import { BlockFrame } from "./BlockFrame.js"
+import { BlockAppender, BlockInserter } from "./BlockInserters.js"
+import { useBlockList } from "./block-list.js"
+
+export { LevelBadge } from "./BlockFrame.js"
 
 /** The hint on a block type: the field names it shows, each only when it is a non-empty string. */
 function previewHintOf(raw: unknown): BlockPreviewHint | undefined {
@@ -72,9 +70,16 @@ export interface BlockEditor {
   patterns: PatternConfig[]
   expandedIndex: number | null
   setExpandedIndex: (index: number | null) => void
+  /** Adds an empty block of `typeName` so it sits at index `at`, and selects it. */
+  insert: (typeName: string, at: number) => void
+  /** Adds a pattern's blocks from index `at`, seeded for the default language, and selects the first. */
+  insertPattern: (pattern: PatternConfig, at: number) => void
+  /** Adds an empty block of `typeName` at the end. */
   add: (typeName: string) => void
   /** Adds a pattern's blocks at the end, seeded for the default language. */
   addPattern: (pattern: PatternConfig) => void
+  /** Drops the block at `from` into gap `slot` (0 is above the first block), and keeps it selected. */
+  relocate: (from: number, slot: number) => void
   remove: (index: number) => void
   /** Replaces the fields of the block at `index` in one write. */
   setData: (index: number, data: Record<string, unknown>) => void
@@ -98,6 +103,10 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en", 
     commit(next)
     setExpandedIndex(open)
   }
+  const insert = (typeName: string, at: number): void => { commitOpening(insertedBlock(blocks, typeName, at), Math.min(at, blocks.length)) }
+  const insertPattern = (pattern: PatternConfig, at: number): void => {
+    commitOpening(insertedBlocks(blocks, seedPattern(pattern, blockTypes, defaultLocale), at), Math.min(at, blocks.length))
+  }
   const fieldOf = (index: number, name: string): FieldConfig | undefined =>
     blockTypeNamed(blockTypes, blocks[index]?.type)?.fields.find((f) => f.name === name)
 
@@ -108,12 +117,15 @@ export function useBlockEditor({ config, value, onChange, currentLocale = "en", 
     patterns,
     expandedIndex,
     setExpandedIndex,
-    add: (typeName) => { commitOpening(addedBlock(blocks, typeName), blocks.length) },
-    addPattern: (pattern) => {
-      const entries = seedPattern(pattern, blockTypes, defaultLocale)
-      commitOpening(insertedBlocks(blocks, entries, blocks.length), blocks.length)
+    insert,
+    insertPattern,
+    add: (typeName) => { insert(typeName, blocks.length) },
+    addPattern: (pattern) => { insertPattern(pattern, blocks.length) },
+    relocate: (from, slot) => { commitOpening(droppedBlocks(blocks, from, slot), droppedIndex(from, slot)) },
+    remove: (index) => {
+      commit(removedBlock(blocks, index))
+      setExpandedIndex(expandedIndex === null || expandedIndex === index ? null : expandedIndex - (expandedIndex > index ? 1 : 0))
     },
-    remove: (index) => { commit(removedBlock(blocks, index)); if (expandedIndex === index) setExpandedIndex(null) },
     setData: (index, data) => { commit(blocks.map((block, i) => (i === index ? { ...block, data } : block))) },
     update: (index, name, fieldValue) => {
       const field = { name, config: fieldOf(index, name), locale: currentLocale }
@@ -143,62 +155,20 @@ export function BlockFields({ index, editor, field }: {
   )
 }
 
-/** One block: its header, and its fields while it is open. */
-function BlockCard({ index, editor, field }: {
-  index: number
-  editor: BlockEditor
-  field: Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale">
-}): React.ReactElement {
-  const block = editor.blocks[index]!
-  const blockType = blockTypeNamed(editor.blockTypes, block.type)
-  const isExpanded = editor.expandedIndex === index
-  const { currentLocale = "en", defaultLocale = "en" } = field
-  const summary = blockType?.preview === undefined ? null : blockSummary(block, blockType, currentLocale, defaultLocale)
-  return (
-    <Card className="mb-2 overflow-hidden rounded-lg bg-transparent">
-      <BlockHeader
-        block={{ label: blockType?.label ?? block.type, ...(blockType?.icon !== undefined && { icon: blockType.icon }), summary, index, count: editor.blocks.length, depth: editor.depth }}
-        disclosure={{ open: isExpanded, onToggle: () => { editor.setExpandedIndex(isExpanded ? null : index) } }}
-        actions={field.readOnly ? null : {
-          move: (direction) => { editor.move(index, direction) },
-          duplicate: () => { editor.duplicate(index) },
-          remove: () => { editor.remove(index) },
-        }}
-      />
-      {isExpanded && <BlockFields index={index} editor={editor} field={field} />}
-    </Card>
-  )
-}
-
-/** "+ Add block", which opens the block picker; picking a type adds it and closes the picker. */
-function AddBlock({ editor, count }: { editor: BlockEditor; count: string | null }): React.ReactElement {
-  const [showPicker, setShowPicker] = useState(false)
-  return (
-    <div className="mt-2 flex items-center justify-between gap-2">
-      <Button type="button" size="md" onClick={() => { setShowPicker(true) }}>
-        + Add block
-      </Button>
-      {count !== null && <BlockCount text={count} />}
-      {showPicker && (
-        <BlockPicker
-          blockTypes={editor.blockTypes}
-          patterns={{ available: editor.patterns, onPick: (pattern) => { editor.addPattern(pattern); setShowPicker(false) } }}
-          onPick={(name) => { editor.add(name); setShowPicker(false) }}
-          onClose={() => { setShowPicker(false) }}
-        />
-      )}
-    </div>
-  )
-}
-
 export function BlocksWidget(props: WidgetProps): React.ReactElement {
-  const editor = useBlockEditor(props)
+  const list = useBlockList(props)
+  const { editor } = list
   const count = blockCountText(props.config.validation, editor.blocks.length)
   return (
-    <div>
+    <div data-block-list className="pt-2" onKeyDown={(e) => { if (e.key === "Escape" && editor.expandedIndex !== null) { e.stopPropagation(); editor.setExpandedIndex(null) } }} {...list.drag.list}>
       {props.readOnly && count !== null && <BlockCount text={count} />}
-      {editor.blocks.map((block, index) => <BlockCard key={`${block.type}-${index}`} index={index} editor={editor} field={props} />)}
-      {!props.readOnly && <AddBlock editor={editor} count={count} />}
+      {editor.blocks.map((block, index) => (
+        <React.Fragment key={`${block.type}-${index}`}>
+          {!props.readOnly && <BlockInserter at={index} list={list} />}
+          <BlockFrame index={index} list={list} />
+        </React.Fragment>
+      ))}
+      {!props.readOnly && <BlockAppender list={list} count={count !== null && <BlockCount text={count} />} />}
     </div>
   )
 }
@@ -206,98 +176,4 @@ export function BlocksWidget(props: WidgetProps): React.ReactElement {
 /** How many blocks there are against the field's bounds, on its own line rather than floated. */
 function BlockCount({ text }: { text: string }): React.ReactElement {
   return <span className="shrink-0 text-[0.7rem] text-muted-foreground">{text}</span>
-}
-
-interface BlockActions {
-  move: (direction: -1 | 1) => void
-  duplicate: () => void
-  remove: () => void
-}
-
-/** Which block a header heads: its type's label and icon, and where it sits among the blocks. */
-interface BlockPlace {
-  label: string
-  icon?: string
-  /** What the type's preview hint reads from the block; null for a type with no hint. */
-  summary: BlockSummary | null
-  index: number
-  count: number
-  /** How many levels deep the list is; shown beside the label from the second on. */
-  depth: number
-}
-
-/**
- * A block's row: a disclosure button naming its type, which opens and closes it from the pointer or
- * the keyboard, then icon buttons for its actions, named for a screen reader.
- */
-function BlockHeader({ block, disclosure, actions }: {
-  block: BlockPlace
-  disclosure: { open: boolean; onToggle: () => void }
-  actions: BlockActions | null
-}): React.ReactElement {
-  const { label } = block
-  return (
-    <div data-block-header className="flex w-full items-center justify-between bg-secondary pr-3 text-[0.85rem] text-foreground">
-      <DisclosureButton open={disclosure.open} className="flex-1 px-3 py-2 font-medium" onClick={disclosure.onToggle}>
-        <BlockHeading block={block} />
-      </DisclosureButton>
-      {actions !== null && (
-        <div className="flex items-center gap-0.5">
-          <BlockButton name={`Move ${label} up`} onClick={() => { actions.move(-1) }} disabled={block.index === 0}><IconArrowUp /></BlockButton>
-          <BlockButton name={`Move ${label} down`} onClick={() => { actions.move(1) }} disabled={block.index === block.count - 1}><IconArrowDown /></BlockButton>
-          <BlockButton name={`Duplicate ${label}`} onClick={actions.duplicate}><IconCopy size={14} /></BlockButton>
-          <BlockButton name={`Delete ${label}`} onClick={actions.remove} danger><IconTrash /></BlockButton>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** The type's icon and label: the whole heading with no hint, a badge beside the title with one. */
-function BlockHeading({ block }: { block: BlockPlace }): React.ReactElement {
-  const { label, icon, summary } = block
-  const type = (
-    <span data-block-type className="inline-flex items-center gap-2">
-      <BlockIcon name={icon} size={summary === null ? 16 : 12} />
-      {label}
-    </span>
-  )
-  const depth = <LevelBadge depth={block.depth} className="ml-2" />
-  if (summary === null) return <>{type}{depth}</>
-  const dim = summary.fallback ? "opacity-60" : ""
-  return (
-    <>
-      {summary.media !== undefined && <BlockThumb media={summary.media} />}
-      <span className={`flex min-w-0 flex-1 flex-col ${dim}`}>
-        <span data-block-title className="truncate">{summary.title ?? label}</span>
-        {summary.subtitle !== undefined && <span data-block-subtitle className="truncate text-xs font-normal text-muted-foreground">{summary.subtitle}</span>}
-      </span>
-      <Badge variant="outline" className="shrink-0 font-normal">{type}</Badge>
-      {depth}
-    </>
-  )
-}
-
-/** "Level 2", beside a block that sits in a list nested inside another block's; nothing at the top level. */
-export function LevelBadge({ depth, className }: { depth: number; className?: string }): React.ReactElement | null {
-  if (depth <= 1) return null
-  return <Badge data-block-depth variant="outline" className={cn("shrink-0 font-normal", className)}>Level {depth}</Badge>
-}
-
-/** The block's image, small, from the same source the image field's own preview reads. */
-function BlockThumb({ media }: { media: StorageRef }): React.ReactElement {
-  const url = useStoragePreview(useAdminClient(), media)
-  return <img data-block-thumb src={url ?? undefined} alt="" className="h-8 w-8 shrink-0 rounded border border-border object-cover" />
-}
-
-function BlockButton({ name, children, danger = false, ...props }: {
-  name: string
-  children: React.ReactNode
-  danger?: boolean
-} & Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "disabled">): React.ReactElement {
-  return (
-    <IconButton label={name} {...(danger && { className: "hover:text-destructive-text" })} {...props}>
-      {children}
-    </IconButton>
-  )
 }

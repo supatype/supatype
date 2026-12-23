@@ -1,0 +1,199 @@
+import React, { useLayoutEffect, useRef, useState } from "react"
+import type { BlockTypeConfig, FieldConfig } from "../config.js"
+import { getLocalizedEditValue, getLocalizedFieldValue, getLocalizedFallbackPlaceholder } from "../lib/localized-field.js"
+import { parseStorageRef } from "../lib/storage-ref.js"
+import { widgetFor } from "../lib/widget-input.js"
+import { WithheldValue } from "../components/WithheldValue.js"
+import { IconImage } from "../components/icons.js"
+import { Button, Input, Textarea } from "../components/ui.js"
+import { cn } from "../lib/utils.js"
+import { useAdminClient } from "../hooks/useAdminClient.js"
+import { BlocksWidget } from "./BlocksWidget.js"
+import { BucketPickerModal, useStoragePreview } from "./ImageWidget.js"
+import { RichTextWidget } from "./RichTextWidget.js"
+import { normalizeDerivedPreviewFieldConfig, type WidgetProps } from "./FieldWidget.js"
+import { stringOption } from "./field-options.js"
+import type { BlockShape } from "./BlockFieldList.js"
+
+/** The editing language, and whether the block can be edited at all. */
+export type BodyContext = Pick<WidgetProps, "readOnly" | "currentLocale" | "defaultLocale">
+
+/**
+ * What BlockBody draws one block from: the block type that says which fields it has, and the block
+ * holding their values.
+ */
+export interface BodySource {
+  blockType: BlockTypeConfig
+  block: BlockShape
+}
+
+/** One field of the block as its row draws it: the value in the editing language and how to change it. */
+interface FieldView {
+  config: FieldConfig
+  /** The stored value, with every language of a localised field. */
+  raw: unknown
+  value: unknown
+  /** The default language's text, shown while this language has none. */
+  fallback: string | undefined
+  context: Required<BodyContext>
+  onValue: (value: unknown) => void
+}
+
+/** Text that grows with its content, with no box around it, so a block reads as its page does. */
+const BARE = "rounded-none border-transparent bg-transparent px-0 py-0.5 focus:border-transparent focus:ring-0"
+const HEADING = "text-2xl font-semibold leading-tight tracking-tight"
+const BODY_TEXT = "text-[0.95rem] leading-relaxed"
+
+const SHORT_TEXT = new Set<string>(["text", "email", "url", "uuid", "slug"])
+
+/** The field that reads as the block's heading: its preview title, else its first plain text field. */
+function headingFieldOf(blockType: BlockTypeConfig): string | undefined {
+  const named = blockType.fields.find((f) => f.name === blockType.preview?.title && SHORT_TEXT.has(f.widget))
+  return (named ?? blockType.fields.find((f) => f.widget === "text"))?.name
+}
+
+function viewOf(config: FieldConfig, body: { source: BodySource; context: Required<BodyContext>; onField: BlockBodyProps["onField"] }): FieldView {
+  const { source, context, onField } = body
+  const raw = source.block.data[config.name]
+  const { currentLocale, defaultLocale } = context
+  const fallback = getLocalizedFallbackPlaceholder(raw, config.localized, currentLocale, defaultLocale)
+  return {
+    config,
+    raw,
+    value: getLocalizedEditValue(raw, config.localized, currentLocale),
+    fallback,
+    context,
+    onValue: (value) => { onField(config.name, value) },
+  }
+}
+
+/** The view as the props of the field widgets, for a field that is drawn by its own widget. */
+function widgetProps(view: FieldView): WidgetProps {
+  const { currentLocale, defaultLocale, readOnly } = view.context
+  return { config: view.config, value: view.value, onChange: view.onValue, readOnly, currentLocale, defaultLocale, localePlaceholder: view.fallback }
+}
+
+/** One line of text in place: a heading for the block's title field, running text for the rest. */
+function TextLine({ view, heading }: { view: FieldView; heading: boolean }): React.ReactElement | null {
+  const text = typeof view.value === "string" ? view.value : ""
+  const look = heading ? HEADING : BODY_TEXT
+  if (view.context.readOnly) return text === "" ? null : <p className={cn(look, "break-words")}>{text}</p>
+  return (
+    <Input
+      className={cn(BARE, look)}
+      value={text}
+      placeholder={view.fallback ?? view.config.label}
+      aria-label={view.config.label}
+      onChange={(e) => { view.onValue(e.target.value || null) }}
+    />
+  )
+}
+
+/** Long text in place, as tall as its words. */
+function TextArea({ view }: { view: FieldView }): React.ReactElement | null {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const text = typeof view.value === "string" ? view.value : ""
+  useLayoutEffect(() => {
+    const box = ref.current
+    if (box === null) return
+    box.style.height = "auto"
+    if (box.scrollHeight > 0) box.style.height = `${box.scrollHeight}px`
+  }, [text])
+  if (view.context.readOnly) return text === "" ? null : <p className={cn(BODY_TEXT, "whitespace-pre-wrap break-words")}>{text}</p>
+  return (
+    <Textarea
+      ref={ref}
+      face="prose"
+      rows={1}
+      className={cn(BARE, BODY_TEXT, "resize-none overflow-hidden")}
+      value={text}
+      placeholder={view.fallback ?? view.config.label}
+      aria-label={view.config.label}
+      onChange={(e) => { view.onValue(e.target.value || null) }}
+    />
+  )
+}
+
+/** The image itself, large; with none, a placeholder that opens the bucket picker. */
+function ImageField({ view }: { view: FieldView }): React.ReactElement | null {
+  const [picking, setPicking] = useState(false)
+  const bucket = stringOption(view.config, "bucket") ?? "images"
+  const { currentLocale, defaultLocale, readOnly } = view.context
+  const own = parseStorageRef(view.value, bucket)
+  const inherited = !own && view.config.localized && currentLocale !== defaultLocale
+  const ref = own ?? (inherited ? parseStorageRef(getLocalizedEditValue(view.raw, true, defaultLocale), bucket) : null)
+  const url = useStoragePreview(useAdminClient(), ref)
+  if (url !== null) return <img src={url} alt={view.config.label} className={cn("max-h-96 max-w-full rounded-md object-cover", !own && "opacity-60")} />
+  if (readOnly) return null
+  return (
+    <>
+      <Button type="button" className="h-24 w-full flex-col justify-center border-dashed text-muted-foreground" onClick={() => { setPicking(true) }}>
+        <IconImage size={20} />
+        Add image
+      </Button>
+      {picking && <BucketPickerModal bucket={bucket} onSelect={(picked) => { view.onValue(picked); setPicking(false) }} onClose={() => { setPicking(false) }} />}
+    </>
+  )
+}
+
+/** A value as a short line of text; an empty one reads "Not set". */
+function plainValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "Not set"
+  if (typeof value === "boolean") return value ? "Yes" : "No"
+  if (typeof value === "string" || typeof value === "number") return String(value)
+  return JSON.stringify(value)
+}
+
+/** A field that is not edited in place: its label and its value on one compact line. */
+function ValueRow({ view }: { view: FieldView }): React.ReactElement {
+  const { currentLocale, defaultLocale } = view.context
+  const shown = getLocalizedFieldValue(view.raw, view.config.localized, currentLocale, defaultLocale)
+  return (
+    <div data-block-value className="flex items-baseline gap-2 text-xs">
+      <span className="shrink-0 text-muted-foreground">{view.config.label}</span>
+      <span className="min-w-0 truncate text-foreground">{plainValue(shown)}</span>
+    </div>
+  )
+}
+
+/** One field, drawn by what kind of value it holds. */
+function BodyField({ view, heading }: { view: FieldView; heading: boolean }): React.ReactElement | null {
+  const { config } = view
+  if (config.withheld === true || config.withheld === "unknown") return <WithheldValue access={config.withheld === "unknown" ? "unknown" : "hidden"} />
+  const kind = widgetFor(config, view.value)
+  if (SHORT_TEXT.has(kind)) return <TextLine view={view} heading={heading} />
+  if (kind === "textarea") return <TextArea view={view} />
+  if (kind === "richtext") return <RichTextWidget {...widgetProps(view)} />
+  if (kind === "image") return <ImageField view={view} />
+  if (kind === "blocks") return <BlocksWidget {...widgetProps(view)} />
+  return <ValueRow view={view} />
+}
+
+export interface BlockBodyProps {
+  /** The block and the type that says which fields it has. */
+  source: BodySource
+  /** The language being edited and whether the block can be changed. */
+  field: BodyContext
+  /** Hears a field's name and its new value in the editing language; write it back with `blockWithField`. */
+  onField: (fieldName: string, value: unknown) => void
+}
+
+/**
+ * One block as it will read, from its field types, edited in place: the title as a heading, text as
+ * text, rich text as the editor, an image as the image, a nested list as a nested list. Anything
+ * else is a compact line of label and value, edited in the sidebar. Whoever draws it provides the
+ * BlockDepthContext of the list the block is in, as BlockFields does, so a nested list knows its level.
+ */
+export function BlockBody({ source, field, onField }: BlockBodyProps): React.ReactElement {
+  const context = { readOnly: field.readOnly, currentLocale: field.currentLocale ?? "en", defaultLocale: field.defaultLocale ?? "en" }
+  const heading = headingFieldOf(source.blockType)
+  if (source.blockType.fields.length === 0) return <p className="text-sm text-muted-foreground">{source.blockType.label}</p>
+  return (
+    <div data-block-body className="flex flex-col gap-2">
+      {source.blockType.fields.map((raw) => {
+        const config = normalizeDerivedPreviewFieldConfig(raw)
+        return <BodyField key={`${config.name}-${context.currentLocale}`} view={viewOf(config, { source, context, onField })} heading={config.name === heading} />
+      })}
+    </div>
+  )
+}

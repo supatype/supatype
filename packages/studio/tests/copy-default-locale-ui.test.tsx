@@ -77,7 +77,7 @@ describe("Copy from default language on a block", () => {
         </LocaleContext.Provider>
       </AdminClientContext.Provider>,
     )
-    await act(() => { view.container.querySelector<HTMLButtonElement>('[data-ui="disclosure-button"]')?.click() })
+    await act(() => { view.container.querySelector<HTMLElement>("[data-block-frame]")?.click() })
     await act(() => { button(view.container, COPY).click() })
     expect(onChange).toHaveBeenCalledWith([{ type: "hero", data: { heading: { en: "Hi", de: "Hi" }, slug: "x" } }])
   })

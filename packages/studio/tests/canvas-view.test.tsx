@@ -107,7 +107,7 @@ describe("which view a record opens in", () => {
     await open()
     expect(frame()?.getAttribute("src")).toBe("https://app.example.com/home")
     expect(tab("canvas").getAttribute("aria-selected")).toBe("true")
-    expect(container.querySelector("[data-block-header]")).toBeNull()
+    expect(container.querySelector("[data-block-frame]")).toBeNull()
   })
 
   it("opens a model with no blocks field in the form, with no switch", async () => {
@@ -129,7 +129,7 @@ describe("which view a record opens in", () => {
     await open({ url: "/?view=form" })
     expect(frame()).toBeNull()
     expect(tab("form").getAttribute("aria-selected")).toBe("true")
-    expect(container.querySelectorAll("[data-block-header]")).toHaveLength(2)
+    expect(container.querySelectorAll("[data-block-frame]")).toHaveLength(2)
   })
 
   it("keeps a create screen in the form, whatever the URL says", async () => {
@@ -159,8 +159,8 @@ describe("the Form / Canvas switch", () => {
     await act(async () => { window.dispatchEvent(event) })
     expect(button(container, "Save")).toBeDefined()
     await act(async () => tab("form").click())
-    const heads = Array.from(container.querySelectorAll("[data-block-type]")).map((el) => el.textContent)
-    expect(heads).toEqual(["Prose", "Hero"])
+    const texts = Array.from(container.querySelectorAll<HTMLInputElement>("[data-block-frame] input")).map((el) => el.value)
+    expect(texts).toEqual(["B", "A"])
   })
 })
 
