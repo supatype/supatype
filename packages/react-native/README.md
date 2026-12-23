@@ -61,4 +61,16 @@ import { RichText } from "@supatype/react-native/rich-text"
 <RichText content={post.body} locale="de" fallbackLocale="en" styles={{ link: { color: "tomato" } }} />
 ```
 
-Props: `content`, `locale`, `fallbackLocale`, `resolveImage`, `imageHosts`, `embedProviders`, `style` (the wrapping `View`) and `styles` (a style per kind of element, laid over `defaultRichTextStyles`). Links open with `Linking.openURL`. An embed is a tappable link that opens the video's own page, with its caption under it, since there is no frame to play it in.
+Props: `content`, `locale`, `fallbackLocale`, `locales`, `blocks`, `resolveImage`, `imageHosts`, `embedProviders`, `style` (the wrapping `View`) and `styles` (a style per kind of element, laid over `defaultRichTextStyles`). Links open with `Linking.openURL`. An embed is a tappable link that opens the video's own page, with its caption under it, since there is no frame to play it in.
+
+A rich text field with blocks stores each block as a `supatype-block` node. Map a block type to a component with `blocks`; it receives `block` (the entry as stored) and `data` (its fields, with localised `{ en, de }` values resolved for `locale`, falling back to `fallbackLocale`). Pass `locales`, the locale codes your project declares, for that resolution to run; without it `data` is the saved fields. A block with no component prints a labelled placeholder (`testID` `supatype-block-<type>`, style `blockPlaceholder`).
+
+```tsx
+import { RichText, type RichTextBlockProps } from "@supatype/react-native/rich-text"
+
+function Hero({ data }: RichTextBlockProps) {
+  return <Text>{String(data.heading)}</Text>
+}
+
+<RichText content={page.body} locale="de" fallbackLocale="en" locales={["en", "de"]} blocks={{ hero: Hero }} />
+```

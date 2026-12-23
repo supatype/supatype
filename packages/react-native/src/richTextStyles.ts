@@ -12,6 +12,8 @@ export interface RichTextNativeStyles {
   heading4: StyleProp<TextStyle>
   heading5: StyleProp<TextStyle>
   heading6: StyleProp<TextStyle>
+  /** The box for a block with no component mapped to its type. */
+  blockPlaceholder: StyleProp<ViewStyle>
   quote: StyleProp<ViewStyle>
   codeBlock: StyleProp<ViewStyle>
   codeBlockText: StyleProp<TextStyle>
@@ -55,6 +57,7 @@ export const defaultRichTextStyles: RichTextNativeStyles = {
   heading4: heading(HEADING_SIZES[3]),
   heading5: heading(HEADING_SIZES[4]),
   heading6: heading(HEADING_SIZES[5]),
+  blockPlaceholder: { borderWidth: 1, borderStyle: "dashed", borderColor: BORDER, borderRadius: 6, padding: 8, marginBottom: 10 },
   quote: { borderLeftWidth: 3, borderColor: BORDER, paddingLeft: 12, marginBottom: 10 },
   codeBlock: { backgroundColor: "#f4f4f5", borderRadius: 6, padding: 12, marginBottom: 10 },
   codeBlockText: { fontFamily: "Courier", fontSize: 14 },

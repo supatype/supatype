@@ -1,12 +1,21 @@
-import { createElement, type ReactElement, type ReactNode } from "react"
+import { createElement, type ComponentType, type ReactElement, type ReactNode } from "react"
 import {
+  blockPlaceholder,
+  isBlockChild,
   richTextTree,
   type RichTextAttributes,
+  type RichTextBlockChild,
+  type RichTextBlockProps,
   type RichTextChild,
   type LocalizedRichTextContent,
   type RichTextContent,
   type RichTextOptions,
 } from "@supatype/common/richtext"
+
+/** The components that draw a block, by block type: `{ hero: Hero }`. */
+export type RichTextBlocks = { [type: string]: ComponentType<RichTextBlockProps> }
+
+export type { RichTextBlockProps }
 
 /** The document to render, how to wrap it, and the renderer's options: locale, images, embeds. */
 export interface RichTextProps extends RichTextOptions {
@@ -19,6 +28,12 @@ export interface RichTextProps extends RichTextOptions {
   className?: string
   /** Wrapper element tag. Defaults to `"div"`. */
   as?: "div" | "article" | "section" | "aside" | "main"
+  /**
+   * The component for each block type a document holds, such as `{ hero: Hero }`. A component gets
+   * the block as stored and its fields for `locale`; list `locales` for localised fields to resolve.
+   * A block with no component prints a labelled placeholder carrying `data-supatype-block-type`.
+   */
+  blocks?: RichTextBlocks
 }
 
 /** React's names for the attributes whose name differs from HTML's. */
@@ -38,9 +53,21 @@ function reactProps(attributes: RichTextAttributes, key: number): Record<string,
   return props
 }
 
-function toReactNode(child: RichTextChild, index: number): ReactNode {
+/**
+ * One block: its component when `blocks` maps the type, else the placeholder. The place to add the
+ * visual editor's `data-supatype-block` markers later: a block in a document has no field and
+ * index of its own to mark yet.
+ */
+function blockNode(child: RichTextBlockChild, index: number, blocks: RichTextBlocks | undefined): ReactNode {
+  const Component = blocks !== undefined && Object.hasOwn(blocks, child.block.type) ? blocks[child.block.type] : undefined
+  if (Component === undefined) return toReactNode(blockPlaceholder(child), index, blocks)
+  return <Component key={index} block={child.block} data={child.data} />
+}
+
+function toReactNode(child: RichTextChild, index: number, blocks: RichTextBlocks | undefined): ReactNode {
   if (typeof child === "string") return child
-  return createElement(child.tag, reactProps(child.attributes, index), ...child.children.map(toReactNode))
+  if (isBlockChild(child)) return blockNode(child, index, blocks)
+  return createElement(child.tag, reactProps(child.attributes, index), ...child.children.map((c, i) => toReactNode(c, i, blocks)))
 }
 
 /**
@@ -51,8 +78,8 @@ function toReactNode(child: RichTextChild, index: number): ReactNode {
  * links only keep a safe href. Works in both Server Components and Client Components.
  */
 export function RichText(props: RichTextProps): ReactElement | null {
-  const { content, className, as: Tag = "div", ...options } = props
+  const { content, className, as: Tag = "div", blocks, ...options } = props
   if (content === null || content === undefined) return null
   const tree = richTextTree(content, options)
-  return <Tag {...(className !== undefined && { className })}>{tree.map(toReactNode)}</Tag>
+  return <Tag {...(className !== undefined && { className })}>{tree.map((child, index) => toReactNode(child, index, blocks))}</Tag>
 }

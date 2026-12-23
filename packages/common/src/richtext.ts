@@ -5,14 +5,21 @@
  * prints that tree, escaping every text run and attribute value.
  */
 
-import { richTextTree, type RichTextAttributes, type RichTextChild, type RichTextOptions, type RichTextStyle } from "./richtext-tree.js"
+import { blockPlaceholder, isBlockChild, richTextTree, type RichTextAttributes, type RichTextChild, type RichTextOptions, type RichTextStyle } from "./richtext-tree.js"
 
 export {
+  blockPlaceholder,
+  blockPlaceholderLabel,
+  isBlockChild,
+  isElementChild,
   pickLocale,
+  resolveBlockData,
   richTextTree,
   safeHref,
   safeImageSrc,
   type RichTextAttributes,
+  type RichTextBlockChild,
+  type RichTextBlockProps,
   type RichTextChild,
   type LocalizedRichTextContent,
   type RichTextContent,
@@ -63,6 +70,8 @@ const ATTRIBUTE_NAMES: Readonly<Record<keyof RichTextAttributes, true>> = {
   sandbox: true,
   referrerpolicy: true,
   style: true,
+  "data-supatype-block-type": true,
+  "aria-hidden": true,
 }
 
 function isAttributeName(name: string): name is keyof RichTextAttributes {
@@ -84,6 +93,8 @@ function attributeText(attributes: RichTextAttributes): string {
 
 function printChild(child: RichTextChild): string {
   if (typeof child === "string") return escapeHtml(child)
+  // This printer has no hook to render a block with, so every block prints as its placeholder.
+  if (isBlockChild(child)) return printChild(blockPlaceholder(child))
   const attributes = attributeText(child.attributes)
   if (VOID_TAGS.has(child.tag)) return `<${child.tag}${attributes} />`
   return `<${child.tag}${attributes}>${child.children.map(printChild).join("")}</${child.tag}>`

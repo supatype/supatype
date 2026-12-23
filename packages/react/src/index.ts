@@ -24,7 +24,7 @@ export { useFunction } from "./useFunction.js"
 export type { UseFunctionResult } from "./useFunction.js"
 
 export { RichText } from "./RichText.js"
-export type { RichTextProps } from "./RichText.js"
+export type { RichTextBlockProps, RichTextBlocks, RichTextProps } from "./RichText.js"
 
 export { useChannel } from "./useChannel.js"
 export type { UseChannelResult } from "./useChannel.js"
