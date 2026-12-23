@@ -205,7 +205,93 @@ export const models = {
                     "localized": false,
                     "showInList": false,
                     "filterable": false,
-                    "sortable": false
+                    "sortable": false,
+                    "options": {
+                      "blockTypes": [
+                        {
+                          "name": "callout",
+                          "label": "Callout",
+                          "icon": "!",
+                          "fields": [
+                            {
+                              "name": "tone",
+                              "label": "Tone",
+                              "widget": "select",
+                              "required": false,
+                              "readOnly": false,
+                              "localized": false,
+                              "showInList": false,
+                              "filterable": false,
+                              "sortable": false,
+                              "options": {
+                                "values": [
+                                  "info",
+                                  "warning"
+                                ]
+                              }
+                            },
+                            {
+                              "name": "text",
+                              "label": "Text",
+                              "widget": "text",
+                              "required": false,
+                              "readOnly": false,
+                              "localized": true,
+                              "showInList": false,
+                              "filterable": false,
+                              "sortable": false
+                            }
+                          ]
+                        },
+                        {
+                          "name": "quote",
+                          "label": "Quote",
+                          "icon": "\"",
+                          "fields": [
+                            {
+                              "name": "quote",
+                              "label": "Quote",
+                              "widget": "text",
+                              "required": false,
+                              "readOnly": false,
+                              "localized": true,
+                              "showInList": false,
+                              "filterable": false,
+                              "sortable": false
+                            },
+                            {
+                              "name": "attribution",
+                              "label": "Attribution",
+                              "widget": "text",
+                              "required": false,
+                              "readOnly": false,
+                              "localized": false,
+                              "showInList": false,
+                              "filterable": false,
+                              "sortable": false
+                            }
+                          ]
+                        },
+                        {
+                          "name": "prose",
+                          "label": "Prose",
+                          "icon": "text",
+                          "fields": [
+                            {
+                              "name": "body",
+                              "label": "Body",
+                              "widget": "richtext",
+                              "required": false,
+                              "readOnly": false,
+                              "localized": true,
+                              "showInList": false,
+                              "filterable": false,
+                              "sortable": false
+                            }
+                          ]
+                        }
+                      ]
+                    }
                   }
                 ]
               }
@@ -224,7 +310,75 @@ export const models = {
           "localized": false,
           "showInList": false,
           "filterable": false,
-          "sortable": false
+          "sortable": false,
+          "options": {
+            "blockTypes": [
+              {
+                "name": "callout",
+                "label": "Callout",
+                "icon": "!",
+                "fields": [
+                  {
+                    "name": "tone",
+                    "label": "Tone",
+                    "widget": "select",
+                    "required": false,
+                    "readOnly": false,
+                    "localized": false,
+                    "showInList": false,
+                    "filterable": false,
+                    "sortable": false,
+                    "options": {
+                      "values": [
+                        "info",
+                        "warning"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "text",
+                    "label": "Text",
+                    "widget": "text",
+                    "required": false,
+                    "readOnly": false,
+                    "localized": true,
+                    "showInList": false,
+                    "filterable": false,
+                    "sortable": false
+                  }
+                ]
+              },
+              {
+                "name": "quote",
+                "label": "Quote",
+                "icon": "\"",
+                "fields": [
+                  {
+                    "name": "quote",
+                    "label": "Quote",
+                    "widget": "text",
+                    "required": false,
+                    "readOnly": false,
+                    "localized": true,
+                    "showInList": false,
+                    "filterable": false,
+                    "sortable": false
+                  },
+                  {
+                    "name": "attribution",
+                    "label": "Attribution",
+                    "widget": "text",
+                    "required": false,
+                    "readOnly": false,
+                    "localized": false,
+                    "showInList": false,
+                    "filterable": false,
+                    "sortable": false
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "published_at",
