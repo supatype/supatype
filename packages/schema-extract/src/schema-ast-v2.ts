@@ -148,6 +148,8 @@ export interface FieldAnnotations {
 export interface KernelFieldFacts {
   required?: boolean
   primaryKey?: boolean
+  /** A block's field declared `NotLocalized<>`: the pass that localises a block's copy leaves it alone. Block fields only. */
+  notLocalized?: boolean
   /** A typed key declared to never change (`NaturalKey<T>`). Always with `primaryKey`. */
   naturalKey?: boolean
   default?: DefaultAst
@@ -561,6 +563,7 @@ export function emitBlockNestedField(field: FieldAstV2): FieldAstV2 {
 
   if (platform.readOnly) wire.readOnly = true
   if (field.primaryKey) wire.primaryKey = true
+  if (field.notLocalized === true) wire.notLocalized = true
   if (field.default !== undefined) wire.default = field.default
   if (field.from !== undefined) wire.from = field.from
   if (field.values !== undefined) wire.values = field.values
@@ -625,6 +628,7 @@ export function emitField(parsed: ParsedField): FieldAstV2 {
   if (kernel.required !== undefined) wire.required = kernel.required
   if (kernel.primaryKey) wire.primaryKey = true
   if (kernel.naturalKey) wire.naturalKey = true
+  if (kernel.notLocalized) wire.notLocalized = true
   if (kernel.default !== undefined) wire.default = kernel.default
   if (kernel.localized) wire.localized = true
   if (kernel.cardinality !== undefined) wire.cardinality = kernel.cardinality

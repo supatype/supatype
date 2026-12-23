@@ -32,6 +32,8 @@ function field(fields: Record<string, FieldAstV2>, name: string): FieldAstV2 {
 
 const names = (f: FieldAstV2 | undefined): string[] => (f?.blocks ?? []).map((b) => b.name)
 
+const localizedOf = (f: FieldAstV2 | undefined, name: string): unknown => f?.blocks?.[0]?.fields[name]?.localized
+
 const BLOCKS = `
 type Hero = Block<"hero", { heading: string }, { label: "Hero"; icon: "star" }>
 type Quote = Block<"quote", { text: string; by: Optional<string> }>
@@ -140,9 +142,6 @@ export type Page = Model<{ id: UUID; body: RichText<A> }>`),
 })
 
 describe("auto-localised blocks (D4)", () => {
-  const localizedOf = (f: FieldAstV2 | undefined, name: string): unknown =>
-    f?.blocks?.[0]?.fields[name]?.localized
-
   it("localises the copy of a block nested inside a block", () => {
     const f = fieldsOf(`
 type Cell = Block<"cell", { text: string; count: number }>
@@ -200,5 +199,35 @@ type Cell = Block<"cell", { text: string }>
 type Columns = Block<"columns", { cells: Blocks<Cell> }>
 export type Page = Model<{ id: UUID; sections: Blocks<Columns> }>`)
     expect(localizedOf(field(f, "sections").blocks?.[0]?.fields["cells"], "text")).toBe(false)
+  })
+})
+
+describe("NotLocalized inside a block", () => {
+  it("keeps a copy field of a block alias out of auto-localisation, at every depth", () => {
+    const f = fieldsOf(`
+type Cell = Block<"cell", { text: string; code: NotLocalized<string> }>
+type Columns = Block<"columns", { title: NotLocalized<string>; name: string; cells: Blocks<Cell> }>
+export type Page = LocalizedModel<{ id: UUID; sections: Blocks<Columns> }>`)
+    const columns = field(f, "sections").blocks?.[0]
+    expect(columns?.fields["title"]?.localized).toBeFalsy()
+    expect(columns?.fields["name"]?.localized).toBe(true)
+    const cell = columns?.fields["cells"]
+    expect(localizedOf(cell, "code")).toBeFalsy()
+    expect(cell?.blocks?.[0]?.fields["text"]?.localized).toBe(true)
+  })
+
+  it("does the same for a Block written in place", () => {
+    const f = fieldsOf(`
+export type Page = LocalizedModel<{ id: UUID; sections: Blocks<Block<"hero", { title: NotLocalized<string>; name: string }>> }>`)
+    const hero = field(f, "sections").blocks?.[0]
+    expect(hero?.fields["title"]?.localized).toBeFalsy()
+    expect(hero?.fields["name"]?.localized).toBe(true)
+  })
+
+  it("does not localise a Block written in place inside a localised document", () => {
+    const f = fieldsOf(`
+export type Page = LocalizedModel<{ id: UUID; body: RichText<Block<"hero", { name: string }>> }>`)
+    expect(field(f, "body").localized).toBe(true)
+    expect(localizedOf(field(f, "body"), "name")).toBeFalsy()
   })
 })

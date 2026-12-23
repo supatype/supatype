@@ -65,23 +65,7 @@ function fieldEntry(column: string, meta: Meta, facts: { restricted: boolean; ow
     required: isSuppliedOnInsert(meta, writable),
     enum: meta["kind"] === "enum" && Array.isArray(values) ? values.map(String) : null,
     description: facts.description ?? null,
-    ...blockFacts(meta),
   }
-}
-
-/**
- * What the app MCP says about a rich text or blocks field beyond its type: its kind, and the names of
- * the blocks it allows. Any other field says nothing, so a manifest without them reads as before.
- */
-function blockFacts(meta: Meta): Pick<ManifestMcpField, "kind" | "blocks"> {
-  const kind = meta["kind"]
-  if (kind !== "richText" && kind !== "blocks") return {}
-  const declared = Array.isArray(meta["blocks"]) ? meta["blocks"] : []
-  const names = declared.flatMap((block) => {
-    const name = objectAt(block)?.["name"]
-    return typeof name === "string" ? [name] : []
-  })
-  return { kind, ...(names.length > 0 && { blocks: names }) }
 }
 
 /** The exposed fields of a model as the manifest lists them, in schema order. */

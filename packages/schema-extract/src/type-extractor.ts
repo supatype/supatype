@@ -81,6 +81,8 @@ export type { ExtractedSchemaAstV2 as ExtractedSchemaAst, ExtractedStorageBucket
 
 interface FieldParseContext {
   autoLocalize?: boolean
+  /** The field is one of a block's own: a `NotLocalized<>` on it is kept on the wire for the pass that localises blocks. */
+  inBlock?: boolean
   /** The model being read, so a warning can name the field in full. */
   modelName?: string
   /** Where a field the extractor could only store as jsonb is reported. */
@@ -1075,7 +1077,16 @@ function parseFieldType(
     }
   }
 
-  return emitField(finalizeParsedField(parsed, flags, context))
+  return emitField(finalizeParsedField(markOptOut(parsed, flags, context), flags, context))
+}
+
+/**
+ * A block's fields are localised after they are emitted, by the pass that walks the whole union, so a
+ * `NotLocalized<>` has to travel with the field: the emitted form no longer says what was written.
+ */
+function markOptOut(parsed: ParsedField, flags: { notLocalized: boolean }, context: FieldParseContext): ParsedField {
+  if (!flags.notLocalized || context.inBlock !== true) return parsed
+  return { ...parsed, kernel: { ...parsed.kernel, notLocalized: true } }
 }
 
 /**
@@ -1181,7 +1192,7 @@ function localizeBlockField(field: FieldAstV2, nested: boolean): FieldAstV2 {
 }
 
 function localizeFieldWire(field: FieldAstV2, nested: boolean): FieldAstV2 {
-  if (field.localized === true) return field
+  if (field.localized === true || field.notLocalized === true) return field
   if (!shouldAutoLocalizeFieldKind(field.kind)) return field
   if (nested) return { ...field, localized: true, pgType: "JSONB" }
   const annotations: FieldAnnotations = field.annotations ?? {}
@@ -2049,7 +2060,8 @@ function parseInlineBlockDefinition(
       blockAliases,
       bucketAliases,
       bucketsById,
-      context,
+      // Never localised here: the pass over the whole union does it, and only where D4 allows.
+      { ...context, autoLocalize: false, inBlock: true },
       resolveCtx,
     )
   }
