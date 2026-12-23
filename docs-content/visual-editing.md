@@ -17,7 +17,7 @@ Pre-1.0: APIs and config may change between releases.
 
 <h2 id="how">How it works</h2>
 
-Your site runs inside a frame in Studio's [Canvas](/docs/studio.html#canvas), the view of a record that shows its page beside the fields of the block you select. The script on your page and Studio talk through `postMessage`:
+Your site runs inside a frame in Studio's [Canvas](/docs/studio.html#canvas), the view of a record that shows its page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through `postMessage`:
 
 - The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a `supatype:live` event, [below](#live).
 - When Studio turns editing on, the script draws an outline, a label and a toolbar over the block under the pointer, and an Add block button between blocks.

@@ -69,6 +69,14 @@ A singleton model (`singleton: true`) is listed under **Globals** and opens stra
 
 If the project has more than one locale, a language switcher appears in the top bar on content screens.
 
+<h3 id="galley">Galley</h3>
+
+A model with a blocks or rich text field opens its records in **Galley**, a full-screen editor. Studio's own menu is hidden so the page has the whole window. The record's title is a heading at the top, and the blocks and rich text fields sit below it in a centred document column, in schema order. The record's other fields are in the right sidebar's **Record** tab, with the publishing controls.
+
+The **Galley**, **Form** and **Canvas** tabs above the record change view. The choice is in the address as `?view=galley`, `?view=form` or `?view=canvas`, the way `?locale=` is, so a link opens the same view. A record opens in Galley when it can, in the canvas when it cannot and its model has a preview page, and otherwise in the form. A view the record does not offer is never shown, whatever the address says. All three are views of one record editor, so saving, drafts, publishing and unsaved changes work the same in each.
+
+Select a block, in a blocks field, in a rich text document or on the canvas, and its full fields open in the sidebar's **Block** tab. The tab works the same wherever the block was selected, and its close button deselects the block. **Record** takes you back to the record's fields.
+
 ### Model tabs
 
 Each model has tabs beside the editor:
@@ -109,18 +117,20 @@ admin: {
 
 A push to Supatype Cloud sends these settings along with the schema, so Cloud's Studio offers the same bucket, embeds and image hosts. Studio on Cloud reads them from the production environment, and a value you take out of the config stops applying on the next push.
 
-Each block has a handle beside it while you edit. Drag it to move the block, or press it for the block's menu: **Move up**, **Move down**, **Duplicate**, **Delete** and **Turn into** another kind. The toolbar's **Block actions** button opens the same menu for the block the caret is in, so the keyboard reaches it too.
+While you edit, a toolbar floats over the block that holds the caret. It shows the block's kind, and pressing that lists **Turn into** another kind. Beside it are a grip, **Move up**, **Move down** and **More**. Drag the grip to move the block, and a line shows where it will land. **More** opens **Move up**, **Move down**, **Duplicate**, **Delete** and **Turn into**. The editor toolbar's **Block actions** button opens the same menu for the block the caret is in, so the keyboard reaches it too. There is no handle in a gutter beside the text: the text starts at the normal padding.
+
+An empty line that holds the caret shows a plus, and **+ Add block** sits under the last block. Both open the same list as the `/` menu.
 
 In a `Localized<RichText>` field each language is its own document, so an image's alt text, a table's cells and an embed and its caption are set per language. A language with no document yet shows the default language's words as its placeholder.
 
-A `Blocks<T>` field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. A block's card shows its type's label and icon. When the block's type names a `preview` in the schema, the card shows that block's own title and subtitle instead, with a small thumbnail of its image, and the type as a badge. A title that is empty falls back to the type's label, and a localized title that is missing in the language you are editing shows the default language's text, dimmed. See [Slugs, rich text and blocks](/docs/schema.html#content) for how they are declared and stored.
+A `Blocks<T>` field is a list of sections. In Galley it is a document: each block is drawn as it reads, with its text fields typed in place. Selecting a block floats a toolbar over it with a grip to drag it, **Move up**, **Move down**, **Duplicate** and **Delete**. A plus between blocks adds one there, and **+ Add block** at the end adds one last. The block's other fields are in the sidebar's **Block** tab. In the form, an editor adds a block by type, fills in its fields, and can move or duplicate it, and a block's card shows its type's label and icon. When the block's type names a `preview` in the schema, the card shows that block's own title and subtitle instead, with a small thumbnail of its image, and the type as a badge. A title that is empty falls back to the type's label, and a localized title that is missing in the language you are editing shows the default language's text, dimmed. See [Slugs, rich text and blocks](/docs/schema.html#content) for how they are declared and stored.
 
 <h3 id="rich-text-blocks">Blocks in rich text</h3>
 
-A field declared `RichText<A | B>` puts a **Blocks** group in the editor's slash menu, one entry per block type with its icon and label. Type `/`, filter by name and press Enter to insert one. The editor puts a card in the document with the block's label, or its preview title and subtitle when the type names a `preview`, and opens the block's fields in a popover under the card.
+A field declared `RichText<A | B>` puts a **Blocks** group in the editor's slash menu, one entry per block type with its icon and label. Type `/`, filter by name and press Enter to insert one. The editor draws the block in the document as it reads, or as a card with the block's label, or its preview title and subtitle when the type names a `preview`, and opens the block's fields in a popover under the card.
 
 - The popover holds the same fields, widgets and language fallback as a block in a `Blocks<T>` field. Open it again by clicking the card, or by pressing Enter while the card is selected. Escape or a click outside closes it. Every change is part of the document, so it is saved, drafted and published with the rest.
-- The handle beside a card drags it to another place in the document, and the handle's menu has Move up, Move down, Duplicate and Delete. A block cannot be turned into a paragraph.
+- The toolbar that floats over the block drags it to another place in the document with its grip, and its More menu has Move up, Move down, Duplicate and Delete. A block cannot be turned into a paragraph.
 - A block of a type the field no longer allows still shows, as a card named after its type, and is saved back unchanged.
 - A field that allows no blocks has no Blocks group.
 
@@ -257,17 +267,17 @@ On the preview page, create a client with that code as `previewCode` and read th
 
 <h2 id="canvas">Canvas</h2>
 
-The canvas shows a record as the page it belongs to, with a side panel for editing. It is a second view of the same record editor, not a separate screen: saving, drafts, publishing, unsaved changes and conflicts all work as they do in the form, because the form's values are the one copy and the page only paints what the form holds.
+The canvas shows a record as the page it belongs to. The page fills the main column, and editing happens in the record sidebar. It is a second view of the same record editor, not a separate screen: saving, drafts, publishing, unsaved changes and conflicts all work as they do in the form, because the form's values are the one copy and the page only paints what the form holds.
 
 ### What opens it
 
-A saved record opens in the canvas when its model has at least one blocks field and `admin.livePreview` gives it a page. Otherwise it opens as the form, as before. The handles on the page need [the visual editor](/docs/visual-editing.html) loaded on it, as [below](#canvas-fallback). A create screen is always the form, since a record with no row has no page to show yet.
+A saved record can open in the canvas when its model has at least one blocks field and `admin.livePreview` gives it a page. A model with a blocks or rich text field opens in [Galley](#galley) first, and the canvas is its third tab. Otherwise a record opens as the form. The handles on the page need [the visual editor](/docs/visual-editing.html) loaded on it, as [below](#canvas-fallback). A create screen is always the form, since a record with no row has no page to show yet.
 
-The **Form** and **Canvas** switch above the record changes view, and the choice is in the address as `?view=canvas` or `?view=form`, the way `?locale=` is, so a link opens the same view. `?view=form` wins over the default.
+The **Galley**, **Form** and **Canvas** tabs above the record change view, and the choice is in the address as `?view=canvas`, the way `?locale=` is, so a link opens the same view. `?view=form` wins over the default.
 
 ### Working on the page
 
-Your page is the main area and the side panel is beside it. Click a block on the page and the panel shows that block's fields, edited with the same widgets, rich text editor and language fallback as in the form. With nothing selected the panel shows the record's other fields. **Record fields** in the panel takes you back to them.
+Your page is the main area, and the canvas has no side panel of its own. Click a block on the page and the sidebar's **Block** tab shows that block's fields, edited with the same widgets, rich text editor and language fallback as in the form. The record's fields are in the **Record** tab.
 
 When you point at a block, the page draws handles on it:
 
@@ -281,18 +291,18 @@ Each of these changes the form. Nothing is saved until you save, the same as whe
 
 The language switcher in the top bar stays available. How a language is edited depends on how the blocks field is declared in the schema:
 
-- **One array, localized fields inside it** (`Blocks<T>` whose blocks have `Localized<>` fields): the page has one list of blocks for every language, and the panel edits the text of the language selected.
+- **One array, localized fields inside it** (`Blocks<T>` whose blocks have `Localized<>` fields): the page has one list of blocks for every language, and the sidebar edits the text of the language selected.
 - **One array per language** (`Localized<Blocks<T>>`): the canvas works on the array of the language selected. A language with no blocks yet shows an empty page. **Copy from default language** in the top bar fills it from the default language's blocks, as [below](#copy-default-locale).
 
 If the preview pattern has `{locale}`, changing language works out the address again and the frame goes to that language's page.
 
 ### Read-only users
 
-Someone who cannot edit the record sees the page, but Studio does not turn the editing handles on, and the panel shows every field read-only. The page cannot change the record for them.
+Someone who cannot edit the record sees the page, but Studio does not turn the editing handles on, and the sidebar shows every field read-only. The page cannot change the record for them.
 
 <h3 id="canvas-fallback">If the page does not answer</h3>
 
-A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds the canvas still shows the page with its live values, the side panel falls back to the same fields as the form, blocks list included, and a notice names two things to check: that the page loads the script described in [Visual editing](/docs/visual-editing.html), and that it sends a `Content-Security-Policy` header with `frame-ancestors` naming Studio's origin. If the page answers later, the notice goes away and the handles work.
+A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds the canvas still shows the page with its live values, the sidebar's Record tab falls back to the same fields as the form, blocks list included, and a notice names two things to check: that the page loads the script described in [Visual editing](/docs/visual-editing.html), and that it sends a `Content-Security-Policy` header with `frame-ancestors` naming Studio's origin. If the page answers later, the notice goes away and the handles work.
 
 <h2 id="patterns">Patterns</h2>
 
