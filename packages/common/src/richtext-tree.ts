@@ -466,6 +466,8 @@ export interface RichTextBlockChild {
   block: BlockEntry
   /** The entry's fields for the rendered locale. Equal to `block.data` when no locale applies. */
   data: Record<string, unknown>
+  /** The block's index among the document root's children. Absent for a block nested deeper. */
+  node?: number
 }
 
 /** What a renderer's component for a block type receives. */
@@ -535,6 +537,17 @@ function blockNode(node: RichTextNode, context: WalkContext): RichTextChild[] {
   return [{ block: node.block, data: resolveBlockData(node.block.data, context.options) }]
 }
 
+/** The root's children, each block marked with its index among them: walkChildren flattens, so a block would lose it. */
+function rootChildren(node: RichTextNode, context: WalkContext): RichTextChild[] {
+  const children: unknown = node.children
+  if (!Array.isArray(children)) return []
+  return children.flatMap((child: unknown, index) => (isNode(child) ? walk(child, context).map((c) => markRootIndex(c, index)) : []))
+}
+
+function markRootIndex(child: RichTextChild, index: number): RichTextChild {
+  return isBlockChild(child) ? { ...child, node: index } : child
+}
+
 /** A block child, as against an element or a text run. */
 export function isBlockChild(child: RichTextChild): child is RichTextBlockChild {
   return typeof child === "object" && "block" in child
@@ -558,7 +571,7 @@ export function blockPlaceholder(child: RichTextBlockChild): RichTextElement {
 }
 
 const RENDERERS: ReadonlyMap<string, NodeRenderer> = new Map<string, NodeRenderer>([
-  ["root", walkChildren],
+  ["root", rootChildren],
   ["paragraph", paragraph],
   ["heading", heading],
   ["quote", (node, context) => [element("blockquote", blockAttributes(node), walkChildren(node, context))]],
