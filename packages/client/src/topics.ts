@@ -222,11 +222,15 @@ class Consumer {
     return lease
   }
 
+  /**
+   * Extend the lease this consumer holds, keeping its id. A second claim would take a new lease,
+   * and a read or commit already sent with the old id would then be refused as not held.
+   */
   private async renew(): Promise<void> {
     if (this.renewing || this.closed) return
     this.renewing = true
     try {
-      this.lease = await this.claim()
+      await this.call("hold", { ...this.base, lease: this.lease })
     } catch (e) {
       this.lost = e instanceof SupatypeError ? e : new SupatypeError({ message: "could not renew the lease" }, { cause: e })
       this.wakeup.poke()

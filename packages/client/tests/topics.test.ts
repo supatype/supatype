@@ -29,10 +29,12 @@ class FakeServer {
   readonly calls: Call[] = []
   readonly reads: Answer[] = []
   claim: Answer = { data: LEASE, error: null }
+  hold: Answer = { data: null, error: null }
 
   readonly rpc: TopicsRpc = async (fn, params, options) => {
     this.calls.push({ fn, params, schema: options?.schema })
     if (fn === "claim") return this.claim
+    if (fn === "hold") return this.hold
     if (fn === "read") return this.reads.shift() ?? { data: [], error: null }
     return { data: null, error: null }
   }
@@ -244,12 +246,44 @@ describe("consume", () => {
     expect(server.called("release")).toHaveLength(1)
   })
 
-  it("renews the lease while it waits", async () => {
+  it("renews the lease it holds while it waits, without claiming again", async () => {
     const { server, topic } = setup()
     const { stop } = running(topic)
     await vi.advanceTimersByTimeAsync(25_000)
-    expect(server.called("claim")).toHaveLength(3)
+    expect(server.called("claim")).toHaveLength(1)
+    expect(server.called("hold").map((c) => c.params)).toEqual([
+      { topic: "order_events", group_name: "fulfilment", lease: LEASE },
+      { topic: "order_events", group_name: "fulfilment", lease: LEASE },
+    ])
     await stop()
+  })
+
+  it("reads and commits with the claimed lease after a renewal", async () => {
+    const { server, topic } = setup()
+    const { next, stop } = running(topic)
+    await vi.advanceTimersByTimeAsync(10_500)
+    // A second claim would take a new lease, which a read already in flight does not carry.
+    server.claim = { data: "9f9e9d9c-0000-4000-8000-000000000000", error: null }
+    server.reads.push(answer([row(0, 0, "after renewal")]))
+    await vi.advanceTimersByTimeAsync(30_000)
+    const result = await next
+    await result.value?.commit()
+
+    expect(result.value?.events).toEqual(["after renewal"])
+    expect(server.called("read").every((c) => c.params["lease"] === LEASE)).toBe(true)
+    expect(server.called("commit")[0]?.params["lease"]).toBe(LEASE)
+    await stop()
+  })
+
+  it("ends with the renewal's error once the lease is lost", async () => {
+    const { server, topic } = setup()
+    server.hold = fail("PT409", "the lease on group fulfilment of topic order_events is not held")
+    const { next } = running(topic)
+    const settled = next.catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(10_500)
+
+    expect(await settled).toBeInstanceOf(TopicGroupBusyError)
+    expect(server.called("release")).toHaveLength(1)
   })
 
   it("stops waiting when its signal aborts, and releases", async () => {
