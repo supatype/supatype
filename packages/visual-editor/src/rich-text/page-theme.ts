@@ -1,5 +1,6 @@
 import type { EditorThemeClasses } from "@supatype/editor"
 import { RICHTEXT_ATTRIBUTES } from "./mount-contract.js"
+import { EMPTY_ATTRIBUTE, PLACEHOLDER_PROPERTY } from "./placeholder.js"
 
 /**
  * The classes Lexical puts on the text. The text is the site's own element, so the site's CSS styles
@@ -22,6 +23,7 @@ const EDITING = `[${RICHTEXT_ATTRIBUTES.editing}]`
 export const PAGE_THEME_CSS = `
 ${EDITING} { outline: none; cursor: text; }
 ${EDITING}:hover, ${EDITING}:focus-within { outline: 1px solid rgba(100, 116, 139, 0.35); outline-offset: 4px; }
+${EDITING}[${EMPTY_ATTRIBUTE}] > :first-child::before { content: var(${PLACEHOLDER_PROPERTY}); float: left; height: 0; opacity: 0.45; pointer-events: none; white-space: pre-line; }
 ${EDITING} .su-pg-underline { text-decoration: underline; }
 ${EDITING} .su-pg-strikethrough { text-decoration: line-through; }
 ${EDITING} .su-pg-underline-strikethrough { text-decoration: underline line-through; }

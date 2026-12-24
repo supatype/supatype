@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { createChromeHost } from "../src/rich-text/chrome-host.js"
 import { installPageTheme, PAGE_THEME_CSS } from "../src/rich-text/page-theme.js"
 import { swapAssets } from "../src/rich-text/assets.js"
-import { locateMount } from "../src/rich-text/locate.js"
+import { fieldLocation } from "../src/field-location.js"
 import { fakeContext } from "./rich-text-fixtures.js"
 
 afterEach(() => { document.body.innerHTML = ""; document.head.innerHTML = "" })
@@ -54,14 +54,14 @@ describe("swapAssets", () => {
   })
 })
 
-describe("locateMount", () => {
+describe("fieldLocation", () => {
   it("is the field for a top-level mount, and the block path and sub-field inside a block", () => {
     document.body.innerHTML = `
       <div data-supatype-richtext data-supatype-field="body" id="top"></div>
       <main data-supatype-blocks="sections"><section data-supatype-block="2"><div data-supatype-richtext data-supatype-field="text" id="in"></div></section></main>
       <div data-supatype-richtext id="bare"></div>`
-    expect(locateMount(document.getElementById("top") ?? document.body)).toEqual({ field: "body" })
-    expect(locateMount(document.getElementById("in") ?? document.body)).toEqual({ field: "sections", path: [{ field: "sections", index: 2 }], sub: "text" })
-    expect(locateMount(document.getElementById("bare") ?? document.body)).toBeNull()
+    expect(fieldLocation(document.getElementById("top") ?? document.body)).toEqual({ field: "body" })
+    expect(fieldLocation(document.getElementById("in") ?? document.body)).toEqual({ field: "sections", path: [{ field: "sections", index: 2 }], sub: "text" })
+    expect(fieldLocation(document.getElementById("bare") ?? document.body)).toBeNull()
   })
 })

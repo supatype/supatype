@@ -1,5 +1,5 @@
 import { fire, RICHTEXT_ATTRIBUTES, RICHTEXT_EVENTS } from "./mount-contract.js"
-import { locateMount, type FieldLocation } from "./locate.js"
+import { fieldLocation, type FieldLocation } from "../field-location.js"
 
 /** One mount being edited. */
 export interface MountHandle {
@@ -48,7 +48,7 @@ export class MountRegistry {
   }
 
   private claim(element: HTMLElement): void {
-    const loc = locateMount(element)
+    const loc = fieldLocation(element)
     if (loc === null) return
     const onReady = (): void => { entry.handle = this.begin(element, loc) }
     const entry: Claimed = { handle: null, cancel: () => element.removeEventListener(RICHTEXT_EVENTS.ready, onReady) }

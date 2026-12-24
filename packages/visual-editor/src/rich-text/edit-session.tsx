@@ -1,5 +1,6 @@
 import React from "react"
 import { createRoot, type Root } from "react-dom/client"
+import type { RenderBlock } from "@supatype/editor"
 import { blockSelectMessage, fieldInputMessage, insertAtMessage, type BlockPath } from "@supatype/client/bindings"
 import { emptyRichTextDocument, richTextIsEmpty } from "@supatype/editor"
 import type { SerializedEditorState } from "@supatype/editor/document"
@@ -9,12 +10,13 @@ import type { EditContext, LiveData } from "../edit-context.js"
 import { swapAssets } from "./assets.js"
 import { createChromeHost, type ChromeHost } from "./chrome-host.js"
 import { documentAt, placeholderText } from "./live-value.js"
-import type { FieldLocation } from "./locate.js"
+import type { FieldLocation } from "../field-location.js"
 import { RICHTEXT_ATTRIBUTES } from "./mount-contract.js"
 import type { MountHandle } from "./mounts.js"
 import { PageBlockSlot, type SlotHooks } from "./page-block-slot.js"
 import { PageRichText, type InsertPoint } from "./PageRichText.js"
 import { registerSafePaste } from "./paste.js"
+import { showPlaceholder } from "./placeholder.js"
 import { applyExternal, EchoFilter, Sender } from "./sync.js"
 
 const DEFAULT_PLACEHOLDER = "Write something…"
@@ -50,7 +52,8 @@ export class EditSession implements MountHandle {
   private readonly cleanups: Array<() => void> = []
   private echo = new EchoFilter()
   private editor: LexicalEditor | null = null
-  private unpaste: (() => void) | null = null
+  /** Lets go of what was registered on the current editor. */
+  private detach: (() => void) | null = null
   private locale: string | null = null
   private generation = 0
   private value: unknown = undefined
@@ -78,7 +81,7 @@ export class EditSession implements MountHandle {
   stop(): void {
     this.sender.flush()
     for (const cleanup of this.cleanups.splice(0)) cleanup()
-    this.unpaste?.()
+    this.detach?.()
     this.root.unmount()
     this.chrome.destroy()
     this.target.element.removeAttribute(RICHTEXT_ATTRIBUTES.editing)
@@ -112,6 +115,7 @@ export class EditSession implements MountHandle {
 
   private repaint(placeholder: string): void {
     this.placeholder = placeholder
+    this.attach()
     this.render()
   }
 
@@ -125,17 +129,28 @@ export class EditSession implements MountHandle {
     applyExternal(editor, incoming, document.activeElement === this.target.element)
   }
 
-  private onEditor(editor: LexicalEditor): void {
-    this.unpaste?.()
-    this.editor = editor
-    this.unpaste = registerSafePaste(editor)
+  /** Register on the current editor what the page needs of it: safe paste, and the placeholder of an empty mount. */
+  private attach(): void {
+    this.detach?.()
+    this.detach = null
+    if (this.editor === null) return
+    const unpaste = registerSafePaste(this.editor)
+    const unmark = showPlaceholder(this.target.element, this.editor, this.placeholder)
+    this.detach = () => { unpaste(); unmark() }
   }
 
-  private onChange(json: SerializedEditorState): void {
+  private readonly onEditor = (editor: LexicalEditor): void => {
+    this.editor = editor
+    this.attach()
+  }
+
+  private readonly onChange = (json: SerializedEditorState): void => {
     if (isRecord(json)) this.sender.queue(json)
   }
 
-  private onInsertRequest(index: number, at: InsertPoint): void {
+  private readonly renderBlock: RenderBlock = ({ block }) => <PageBlockSlot block={block} hooks={this.hooks} />
+
+  private readonly onInsertRequest = (index: number, at: InsertPoint): void => {
     const { ctx, loc } = this.target
     ctx.send(insertAtMessage(loc.field, nodePath(loc, index), at.x, at.y))
   }
@@ -144,14 +159,14 @@ export class EditSession implements MountHandle {
     this.root.render(
       <PageRichText
         element={this.target.element}
-        portalRoot={this.chrome.container}
+        portalRoot={this.chrome.portal}
         documentKey={String(this.generation)}
         value={this.value}
         placeholder={this.placeholder}
-        onChange={(json) => this.onChange(json)}
-        onEditor={(editor) => this.onEditor(editor)}
-        onInsertRequest={(index, at) => this.onInsertRequest(index, at)}
-        renderBlock={({ block }) => <PageBlockSlot block={block} hooks={this.hooks} />}
+        onChange={this.onChange}
+        onEditor={this.onEditor}
+        onInsertRequest={this.onInsertRequest}
+        renderBlock={this.renderBlock}
       />,
     )
   }

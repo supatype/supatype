@@ -2,16 +2,13 @@
    styles cannot reach it and these rules cannot reach the page. */
 :host {
   all: initial;
-}
-
-.su-chrome-root {
   font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
 }
 
-.su-chrome-root *,
-.su-chrome-root *::before,
-.su-chrome-root *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }

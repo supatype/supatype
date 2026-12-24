@@ -53,7 +53,7 @@ export function sanitizePastedHtml(html: string): Document {
 function clipboardHtml(event: Event): string {
   const data = "clipboardData" in event ? event.clipboardData : null
   if (typeof data !== "object" || data === null || !("getData" in data) || typeof data.getData !== "function") return ""
-  const html: unknown = data.getData("text/html")
+  const html: unknown = Reflect.apply(data.getData, data, ["text/html"])
   return typeof html === "string" ? html : ""
 }
 

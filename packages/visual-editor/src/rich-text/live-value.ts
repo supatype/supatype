@@ -2,7 +2,7 @@ import { isNodeStep } from "@supatype/client/bindings"
 import { pickLocale } from "@supatype/common/richtext"
 import { isRecord } from "@supatype/types/lexical"
 import type { LiveData } from "../edit-context.js"
-import type { FieldLocation } from "./locate.js"
+import type { FieldLocation } from "../field-location.js"
 
 /** True for a saved editor document: an object whose `root` is a Lexical root node. */
 export function isEditorDocument(value: unknown): value is Record<string, unknown> {

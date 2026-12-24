@@ -7,8 +7,10 @@ export const CHROME_TAG = "supatype-richtext-chrome"
 /** The editor's chrome container on a page: a shadow root the page's CSS cannot reach. */
 export interface ChromeHost {
   host: HTMLElement
-  /** Where the editor's React tree renders, and where its bars and menus are placed. */
+  /** Where the editor's React tree renders. */
   container: HTMLElement
+  /** Where its bars and menus are placed. The shadow root itself, so the editor knows the host element as its own. */
+  portal: ShadowRoot
   destroy(): void
 }
 
@@ -23,8 +25,7 @@ export function createChromeHost(): ChromeHost {
   const style = document.createElement("style")
   style.textContent = `${editorCss}\n${pageChromeCss}`
   const container = document.createElement("div")
-  container.className = "su-chrome-root"
   shadow.append(style, container)
   document.body.append(host)
-  return { host, container, destroy: () => host.remove() }
+  return { host, container, portal: shadow, destroy: () => host.remove() }
 }
