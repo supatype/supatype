@@ -88,7 +88,6 @@ export function useSubscription<TRow = Record<string, unknown>>(
     return () => {
       channel.unsubscribe()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, channelName, enabled, opts.event, opts.schema, opts.table, opts.filter])
 
   return result
