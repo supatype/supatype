@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.25.0 (released 2026-12-21). Engine v0.17.1, server v2.28.0, Postgres 18-20.5.0, Deno 2.9.8.
+Docs version: Supatype 0.29.0 (released 2026-12-23). Engine v0.17.1, server v2.28.0, Postgres 18-20.5.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -4051,6 +4051,8 @@ A topic takes `publish` and `subscribe` rules, and a rule for each consumer grou
 
 `Private` means the service role only. An operation you leave out is denied to everyone else. A consumer group must be declared to be used from the API.
 
+These rules guard the API. A Kafka client is judged by Postgres permissions instead. See [Kafka clients](https://www.supatype.com/docs/topics.html#kafka).
+
 ### Publish
 
 `api.ts`:
@@ -4094,11 +4096,45 @@ When there is nothing to read, it waits for a wake-up from the [realtime service
 
 Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view is shown greyed out, with "Kafka clients are coming soon". The `topics` schema shows in the database pages and the SQL runner. See [Studio](https://www.supatype.com/docs/studio.html).
 
+### Kafka clients
+
+In local development on Docker and in self-hosting, a schema that declares a topic opens a Kafka port, so a Kafka client can connect to it. Nothing is opened for a schema with no topic.
+
+- It needs the `supatype/postgres` image at 20.5.0 or later. On an older image the CLI prints that no Kafka listener is available and opens nothing. Clients built on librdkafka older than 2.11.1, such as most `kcat` builds, need 20.5.1 or later.
+- The port is published on 127.0.0.1 only, so it is reachable from your machine and nowhere else. `SUPATYPE_PUBLISH_ADDRESS` does not widen it.
+- The port is 9092 by default. Set `SUPATYPE_KAFKA_PORT` in your shell or `.env` to use another, for a second project or a Kafka already on 9092.
+- It speaks TLS only. The CLI makes a certificate authority for the project in `.supatype/kafka/`, next to your other local secrets, and signs the listener's certificate with it. Point your client at `.supatype/kafka/ca.crt`. The server certificate covers `localhost` and `127.0.0.1`, so connect to `localhost`.
+- You log in with SASL mechanism `PLAIN`. The username is a Postgres role and the password is that role's password. On a fresh project, `POSTGRES_USER` and `POSTGRES_PASSWORD` from `.env` work. The Kafka topic name is `topics.<topic>_q`, with dashes turned into underscores: `order-events` is `topics.order_events_q`.
+- `supatype dev` and `supatype self-host up` print the bootstrap address, the CA path and the login hint once the stack is up.
+
+For example, with `kcat`, listing the topic's metadata:
+
+```sh
+$ kcat -L -b localhost:9092 \
+  -X security.protocol=SASL_SSL \
+  -X sasl.mechanism=PLAIN \
+  -X sasl.username="$POSTGRES_USER" \
+  -X sasl.password="$POSTGRES_PASSWORD" \
+  -X ssl.ca.location=.supatype/kafka/ca.crt
+```
+
+A Kafka client can read and write. Over Kafka, Postgres permissions decide who may do what, not the topic's `publish` and `subscribe` rules, which apply to the API only. The role that owns the topic, the one `supatype push` runs as, can read and write. Another role needs a grant. The event shape check still applies, so an event that does not match is refused with an invalid record error. A topic Supatype manages cannot be deleted, given more partitions or reconfigured over Kafka. Change it in your schema and push.
+
+Native `supatype dev` has no Kafka port. It runs topics on Linux and macOS, so `client.topics` and SQL work, but pg_topics there does not listen for Kafka clients. Use Docker for a Kafka client. A project that uses an external database gets no Kafka port either.
+
+On Supatype Cloud, Pro and above have a Kafka port. Connect to `kafka.supatype.io:9092` over TLS with SASL `PLAIN`. The username and password are the ones a direct database connection through `db.supatype.io` uses. The certificate is a public one, so no CA file is needed. On Cloud Free, topics work through `client.topics` and SQL, with no Kafka port.
+
+### Where topics run
+
+- Docker development and self-hosting: topics, `client.topics` and the Kafka port.
+- Native `supatype dev` on Linux and macOS: topics and `client.topics`, with no Kafka port.
+- Native `supatype dev` on Windows: not available, because pg_topics cannot be built for Windows. The CLI refuses a schema with a topic before it pushes and says: "This schema declares N topics, and this platform's native Postgres has no pg_topics: it cannot be built for Windows. Run dev on Docker instead: set database: { provider: "docker" } in supatype.config.ts."
+
 ### What topics do not do
 
 Read this before you choose a topic for a job.
 
-- No Kafka port. The extension can speak the Kafka protocol, but the listener is off in local development and in self-hosting, and there is no connect panel. Use `client.topics` or SQL.
+- No Kafka port on Cloud Free, and none in native `supatype dev`. Use `client.topics` or SQL there.
 - No state tables. A typed table holding the latest event per key is not offered.
 - No Kafka transactions and no exactly once. Delivery is at least once.
 - No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.
@@ -8549,10 +8585,10 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.25.0` | The latest release, 2026-12-21. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.29.0` | The latest release, 2026-12-23. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.17.1` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.28.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
-| Postgres | `18-20.5.0` | The database image, with its extensions (`supatype/postgres`) |
+| Postgres | `18-20.5.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
 The pins come from `release/images.json` in the repository, and the page is generated from it, so it is out of date only between a pin changing and the next site sync.
@@ -8659,9 +8695,41 @@ Source: https://www.supatype.com/changelog.html
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
 
-### Next release
+### 0.29.0
 
-Not released yet
+23 December 2026
+
+- **A Kafka port for topics.** In Docker `dev` and self-hosting, a schema with a topic opens a Kafka port on 127.0.0.1 (9092, or `SUPATYPE_KAFKA_PORT`), over TLS with SASL PLAIN, using a CA in `.supatype/kafka/`. It needs `supatype/postgres` 20.5.0 or later.
+- **Kafka on Cloud.** Pro and above connect at `kafka.supatype.io:9092`, with the same login as a direct database connection.
+- **Topics in native dev** on Linux and macOS, with no Kafka port. On Windows, native dev refuses a schema with a topic and points at Docker.
+- **Typed topic events.** `supatype generate` emits `SupatypeTopics`, so `client.topics` knows each topic's events and groups.
+- A topic consumer keeps its lease when it renews, so an idle consumer no longer stops with "the lease is not held". Older Kafka clients such as most `kcat` builds can log in, and a Kafka client can no longer change a topic Supatype manages.
+- `supatype init`, the kitchen-sink example, the README and the agent skill cover topics, and the Cloud MCP server is documented.
+
+### 0.28.0
+
+22 December 2026
+
+- A Topics docs page with the ceiling and what topics do not do.
+- Studio shows topics sync errors with a retry, and a stalled sync on the topics overview and dashboard. Connect snippets are model-aware.
+- A prompt keeps every key typed faster than it redraws.
+
+### 0.27.0
+
+21 December 2026
+
+- A host that embeds Studio can supply its own zero-model guide.
+
+### 0.26.0
+
+21 December 2026
+
+- **Topics.** Declare a `Topic<>` in the schema and publish and consume it with `client.topics`, with consumer groups and a realtime wake-up. Studio has a Topics section, a dashboard card and topics in the schema view.
+- **What topics do not do.** No Kafka port in this release, no state tables, no transactions or exactly once, no compaction, no adding bands later, no Kafka Connect, Schema Registry or Kafka Streams, no scheduled or delayed delivery, one reader per consumer group, keys of 40 characters or fewer, and one primary for all writes.
+
+### 0.11.0
+
+29 November 2026
 
 - **MCP servers.** `supatype mcp` starts a developer MCP server over stdio, so a coding agent can read the schema, diff, push, generate types, read status and logs, and search the docs. A destructive push, or a push to a linked `production` environment, is refused unless the call passes `confirmDestructive: true`.
 - **Project MCP.** A self-hosted stack serves an MCP endpoint at `/mcp` on its API URL. An agent signs in with a Studio login and approves in the browser, then works with records, drafts and publishing using that person's Studio role. See [MCP servers](https://www.supatype.com/docs/mcp.html).
