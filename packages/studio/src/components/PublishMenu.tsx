@@ -23,6 +23,8 @@ interface SplitProps {
   title: string
   busy: boolean
   actions: PanelActions
+  /** How wide the joined pair is; by default it grows to fill its row. */
+  className?: string
   /** The question open on first render. For the suites, which render static markup. */
   initialDialog?: PublishDialog
 }
@@ -34,7 +36,7 @@ interface SplitProps {
  * screen. Publishing every language, Schedule and Discard share the menu, with the unpublish acts
  * last behind a separator because they take something off the live site.
  */
-export function PublishSplitButton({ panel, title, busy, actions, initialDialog = null }: SplitProps): React.ReactElement {
+export function PublishSplitButton({ panel, title, busy, actions, className = "grow basis-40", initialDialog = null }: SplitProps): React.ReactElement {
   const [dialog, setDialog] = useState<PublishDialog>(initialDialog)
   const close = (): void => { setDialog(null) }
   // One variant for both halves. With nothing to publish the pair steps back to secondary, so the
@@ -42,7 +44,7 @@ export function PublishSplitButton({ panel, title, busy, actions, initialDialog 
   const tone = panel.primary.disabled ? "secondary" : "primary"
   return (
     <>
-      <ButtonGroup split className="grow basis-40">
+      <ButtonGroup split className={className}>
         <Button
           variant={tone}
           // Nothing to publish greys the label, not the whole half: the menu beside it still works

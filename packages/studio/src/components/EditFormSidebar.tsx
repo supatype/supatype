@@ -49,7 +49,7 @@ export interface EditFormSidebarProps {
  * Which tab shows. It follows the inspected block: Block when one becomes inspected, Record when
  * none is. Between those moves the writer's own pick of a tab stands.
  */
-function useSidebarTab(inspectedId: string | undefined): [SidebarTab, (tab: SidebarTab) => void] {
+export function useSidebarTab(inspectedId: string | undefined): [SidebarTab, (tab: SidebarTab) => void] {
   const followed: SidebarTab = inspectedId === undefined ? "record" : "block"
   const [state, setState] = useState({ id: inspectedId, tab: followed })
   if (state.id !== inspectedId) setState({ id: inspectedId, tab: followed })
@@ -81,7 +81,7 @@ export function EditFormSidebar(props: EditFormSidebarProps): React.ReactElement
 }
 
 /** The inspected block: what it is, a way to let go of it, and its fields. */
-function BlockPanel({ block, onClose }: { block: InspectedBlock; onClose: () => void }): React.ReactElement {
+export function BlockPanel({ block, onClose, footer }: { block: InspectedBlock; onClose: () => void; footer?: React.ReactNode }): React.ReactElement {
   return (
     <div className="st-edit-sidebar-section" role="tabpanel" aria-label="Block">
       <div className="mb-3 flex items-center gap-2">
@@ -92,6 +92,7 @@ function BlockPanel({ block, onClose }: { block: InspectedBlock; onClose: () => 
       </div>
       {block.description !== undefined && <p data-block-description className="-mt-1 mb-4 text-xs leading-relaxed text-muted-foreground">{block.description}</p>}
       {block.fields()}
+      {footer}
     </div>
   )
 }

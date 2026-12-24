@@ -154,11 +154,14 @@ describe("the top bar", () => {
     await act(async () => button(bar, "Add block").click())
     expect(document.querySelector('[data-ui="dialog"]')?.getAttribute("aria-label")).toBe("Add block")
     await act(async () => button(document.body, "Cancel").click())
-    expect(container.querySelector("aside")).not.toBeNull()
+    const dock = (): boolean => container.querySelector("[data-galley-sidebar]")?.classList.contains("hidden") === false
+    expect(dock()).toBe(true)
     await act(async () => button(bar, "Hide sidebar").click())
-    expect(container.querySelector("aside")).toBeNull()
+    expect(dock()).toBe(false)
+    // Closed, not gone: a slug or derived field in it keeps following what is typed on the page.
+    expect(container.querySelector("aside #field-summary")).not.toBeNull()
     await act(async () => button(bar, "Show sidebar").click())
-    expect(container.querySelector("aside")).not.toBeNull()
+    expect(dock()).toBe(true)
   })
 })
 
@@ -253,7 +256,7 @@ describe("the top bar on a narrow window", () => {
   it("starts with the sidebar closed where it would cover the page", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 1023px)" }))
     const { container } = await open(PAGE)
-    expect(container.querySelector("[data-galley-sidebar]")).toBeNull()
+    expect(classesOf(container.querySelector("[data-galley-sidebar]"))).toContain("hidden")
     expect(button(container.querySelector("header") ?? container, "Show sidebar")).toBeTruthy()
   })
 })

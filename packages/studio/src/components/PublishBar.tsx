@@ -30,7 +30,7 @@ export interface PublishingRecord {
   previewUrl?: string | undefined
 }
 
-interface PublishBarProps {
+export interface PublishBarProps {
   record: PublishingRecord
   editor: RecordEditor
   /**
@@ -68,23 +68,23 @@ function usePublishingState(model: ModelConfig, recordId: string | undefined, co
   return state
 }
 
-/**
- * The record's publishing: its status at the top of the sidebar, Save draft beside Publish, and the
- * rarer acts (schedule, discard, unpublish) in the menu on the Publish button.
- *
- * A record has one state per locale underneath, because publishing merges a locale's keys into the
- * live row. One status badge stands for them all; language rows appear only when the languages
- * differ, which is the only time the badge cannot say it alone.
- */
-export function PublishBar({ record, editor, seesDrafts, onNavigate }: PublishBarProps): React.ReactElement | null {
+/** A record's publishing, derived once for whichever controls draw it. */
+export interface Publishing {
+  view: PanelView
+  actions: PanelActions
+  record: PublishingRecord
+  toHistory: () => void
+}
+
+/** The publishing of the record, or null for a model without drafts or a caller who cannot see them. */
+export function usePublishing({ record, editor, seesDrafts, onNavigate }: PublishBarProps): Publishing | null {
   const locale = useLocale()
   const codes = locale.locales.map((l) => l.code).join(",")
   const { model, recordId } = record
-  const state = usePublishingState(model, recordId, codes, editor.savedAt)
+  const offered = model.versions?.drafts === true && seesDrafts
+  const state = usePublishingState(model, offered ? recordId : undefined, codes, editor.savedAt)
   const actions = usePublishActions({ model, recordId, state }, editor)
-
-  if (model.versions === null || !model.versions.drafts || !seesDrafts) return null
-
+  if (!offered) return null
   const view: PanelView = {
     ...panelOf({ title: record.title, creating: recordId === undefined, dirty: editor.dirty, savedDraft: editor.draftSaved === true, state, locale }, localesFor(model, codes)),
     busy: actions.busy || editor.saving,
@@ -95,9 +95,25 @@ export function PublishBar({ record, editor, seesDrafts, onNavigate }: PublishBa
   const toHistory = (): void => {
     if (recordId !== undefined) onNavigate(recordVersionsHref(model, recordId))
   }
+  return { view, actions: { ...actions, saveDraft: editor.onSave, viewChanges: toHistory }, record, toHistory }
+}
+
+/**
+ * The record's publishing: its status at the top of the sidebar, Save draft beside Publish, and the
+ * rarer acts (schedule, discard, unpublish) in the menu on the Publish button.
+ *
+ * A record has one state per locale underneath, because publishing merges a locale's keys into the
+ * live row. One status badge stands for them all; language rows appear only when the languages
+ * differ, which is the only time the badge cannot say it alone.
+ */
+export function PublishBar(props: PublishBarProps): React.ReactElement | null {
+  const publishing = usePublishing(props)
+  if (publishing === null) return null
+  const { view, actions, record, toHistory } = publishing
+  const { recordId } = record
   return (
     <>
-      <PublishPanel view={view} actions={{ ...actions, saveDraft: editor.onSave, viewChanges: toHistory }} />
+      <PublishPanel view={view} actions={actions} />
       {recordId !== undefined && <PublishLinks record={{ ...record, recordId }} onHistory={toHistory} />}
     </>
   )
@@ -172,17 +188,24 @@ export function PublishPanel({ view, actions }: { view: PanelView; actions: Pane
       </div>
       <SavedNotice at={view.savedAt ?? null} />
       {view.error !== null && <div className="text-xs text-destructive-text" role="alert">{view.error}</div>}
-      {panel.note !== null && (
-        <p className="text-xs text-muted-foreground">
-          {panel.note}
-          {panel.viewChanges && (
-            <Button variant="ghost" size="xs" className="ml-1 inline-flex" onClick={actions.viewChanges}>
-              View changes
-            </Button>
-          )}
-        </p>
-      )}
+      <PanelNote view={view} onViewChanges={actions.viewChanges} />
     </section>
+  )
+}
+
+/** The line under the controls, with the way to compare a waiting edit when there is one. */
+export function PanelNote({ view, onViewChanges }: { view: PanelView; onViewChanges: () => void }): React.ReactElement | null {
+  const { panel } = view
+  if (panel.note === null) return null
+  return (
+    <p className="text-xs text-muted-foreground">
+      {panel.note}
+      {panel.viewChanges && (
+        <Button variant="ghost" size="xs" className="ml-1 inline-flex" onClick={onViewChanges}>
+          View changes
+        </Button>
+      )}
+    </p>
   )
 }
 
@@ -195,7 +218,7 @@ export const statusLabels: Record<RecordStatus, { label: string; variant: BadgeV
 }
 
 /** "Status [Published] [Changed]", and when it went or goes live. */
-function StatusLine({ panel }: { panel: PanelModel }): React.ReactElement {
+export function StatusLine({ panel }: { panel: PanelModel }): React.ReactElement {
   const status = statusLabels[panel.status]
   return (
     <div className="space-y-1">
@@ -218,7 +241,7 @@ function StatusLine({ panel }: { panel: PanelModel }): React.ReactElement {
 }
 
 /** One row per language, shown only when the languages are in different states. */
-function LocaleRows({ view, onPublish }: { view: PanelView; onPublish: (code: string) => void }): React.ReactElement {
+export function LocaleRows({ view, onPublish }: { view: PanelView; onPublish: (code: string) => void }): React.ReactElement {
   return (
     <div className="space-y-0.5">
       {view.locales.map(({ code, label, state }) => (
@@ -247,25 +270,30 @@ function PublishLinks({
   record: PublishingRecord & { recordId: string }
   onHistory: () => void
 }): React.ReactElement {
-  const recordKey = useMemo(() => keyObject(record.model, record.recordId) ?? undefined, [record.model, record.recordId])
-  // An id that does not fit a composite key names no record a link could cover, and a link by part of a key would cover another.
-  const shareable = !isComposite(record.model) || recordKey !== undefined
   return (
     <div className="st-edit-sidebar-section">
       <Button variant="ghost" size="sm" aria-label="Version history" onClick={onHistory}>
         <IconHistory />
         History
       </Button>
-      {shareable && (
-        <SharePreview
-          modelName={record.model.name}
-          modelTable={record.model.tableName}
-          recordId={record.recordId}
-          recordKey={recordKey}
-          previewUrl={record.previewUrl}
-        />
-      )}
+      <PublishShare record={record} />
     </div>
+  )
+}
+
+/** The share link for a draft of the record, when its id can name one. */
+export function PublishShare({ record }: { record: PublishingRecord & { recordId: string } }): React.ReactElement | null {
+  const recordKey = useMemo(() => keyObject(record.model, record.recordId) ?? undefined, [record.model, record.recordId])
+  // An id that does not fit a composite key names no record a link could cover, and a link by part of a key would cover another.
+  if (isComposite(record.model) && recordKey === undefined) return null
+  return (
+    <SharePreview
+      modelName={record.model.name}
+      modelTable={record.model.tableName}
+      recordId={record.recordId}
+      recordKey={recordKey}
+      previewUrl={record.previewUrl}
+    />
   )
 }
 

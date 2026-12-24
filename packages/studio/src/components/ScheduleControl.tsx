@@ -51,7 +51,7 @@ export function ScheduleControl({
   const valid = at !== null && !Number.isNaN(at.getTime()) && at.getTime() > Date.now()
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Input
         type="datetime-local"
         value={value}

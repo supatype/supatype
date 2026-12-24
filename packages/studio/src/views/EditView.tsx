@@ -4,7 +4,7 @@ import { EditFormLayout } from "../components/EditFormLayout.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
 import { LivePreviewPane } from "../components/LivePreviewPane.js"
-import { PublishBar } from "../components/PublishBar.js"
+import { PublishBar, type PublishBarProps } from "../components/PublishBar.js"
 import { SlidePanel } from "../components/SlidePanel.js"
 import { Button, DestructiveAnswers, Dialog, PageError, Select, Tabs } from "../components/ui.js"
 import { GalleyView, type GalleyBar } from "./GalleyView.js"
@@ -325,20 +325,13 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   // advice was to use a control that was not on the screen.
   const awaitingFirstSave = isCreate || recordId === undefined
   const title = recordTitle(model, values, currentLocale, defaultLocale)
-  const publishing =
-    canWrite && model.versions?.drafts === true && capability.seesDrafts ? (
-      <PublishBar
-        record={{
-          model,
-          recordId,
-          title,
-          ...(previewUrl !== "" && { previewUrl }),
-        }}
-        editor={{ dirty, saving, savedAt, savedNoticeAt, draftSaved, onSave: () => { void handleSave() }, persist: persistAndMark, onChanged }}
-        seesDrafts={capability.seesDrafts}
-        onNavigate={onNavigate}
-      />
-    ) : undefined
+  const publishProps: PublishBarProps = {
+    record: { model, recordId, title, ...(previewUrl !== "" && { previewUrl }) },
+    editor: { dirty, saving, savedAt, savedNoticeAt, draftSaved, onSave: () => { void handleSave() }, persist: persistAndMark, onChanged },
+    seesDrafts: canWrite && capability.seesDrafts,
+    onNavigate,
+  }
+  const publishing = publishProps.seesDrafts && model.versions?.drafts === true ? <PublishBar {...publishProps} /> : undefined
   const canvasForm: CanvasForm = {
     fields: accessibleMainFields,
     values,
@@ -387,11 +380,10 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     }),
   }
   const galleyBar: GalleyBar = {
-    views: <div className="flex items-center gap-2">{viewSwitch}{copyDefault}</div>,
+    views: viewSwitch,
     ...(canWrite && { onSave: () => { void handleSave() } }),
     saving,
     savedAt: savedNoticeAt,
-    drafts: publishing !== undefined,
   }
   return (
     <div className={galley ? "st-edit-view flex min-h-0 flex-1 flex-col" : "st-edit-view"}>
@@ -421,6 +413,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
             bar={galleyBar}
             notices={notices}
             sidebar={sidebarProps}
+            publishing={publishProps}
           />
         ) : (
         <EditFormLayout

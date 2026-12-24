@@ -1,17 +1,21 @@
 import React, { useState } from "react"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { EditFormFieldList } from "../components/EditFormFieldList.js"
-import { EditFormSidebar, type EditFormSidebarProps } from "../components/EditFormSidebar.js"
+import type { EditFormSidebarProps } from "../components/EditFormSidebar.js"
+import { ErrorBanner } from "../components/ErrorBanner.js"
+import { GalleyActions, type RecordActions } from "../components/GalleyActions.js"
+import { GalleySidebar } from "../components/GalleySidebar.js"
+import { usePublishing, type PublishBarProps, type Publishing } from "../components/PublishBar.js"
 import { useBlockInspector } from "../components/block-inspector.js"
 import { IconChevronRight, IconLayout, IconPlus } from "../components/icons.js"
-import { LocaleSwitcher } from "../components/LocaleSwitcher.js"
 import { FullAccessBadge } from "../components/ElevatedModeBanner.js"
 import { SupatypeIcon } from "../components/SupatypeLogo.js"
 import { useImmersiveMenu } from "../hooks/useImmersive.js"
-import { Badge, Button, IconButton, Input, SavedNotice, TextLink } from "../components/ui.js"
+import { Badge, IconButton, Input, TextLink } from "../components/ui.js"
 import { getLocalizedFieldPlaceholder, getLocalizedFieldValue } from "../lib/edit-field-layout.js"
 import { splitGalleyFields } from "../lib/galley-fields.js"
 import { setLocalizedFieldValue } from "../lib/localized-field.js"
+import { cn } from "../lib/utils.js"
 import { FieldError } from "../widgets/field-parts.js"
 import { DocumentInserterContext, useDocumentInserterHost, type DocumentInserter } from "../widgets/document-inserter.js"
 import type { CanvasForm } from "./CanvasView.js"
@@ -24,8 +28,6 @@ export interface GalleyBar {
   onSave?: (() => void) | undefined
   saving: boolean
   savedAt: number | null
-  /** Where Save is named "Save draft" because the sidebar's publishing panel sits beside it. */
-  drafts: boolean
 }
 
 export interface GalleyViewProps {
@@ -35,8 +37,10 @@ export interface GalleyViewProps {
   bar: GalleyBar
   /** Banners that describe the record (a hook note, a refused save), shown above the title. */
   notices?: React.ReactNode
-  /** The record sidebar's props. Its `recordFields` are made here, and its own Save is left to the top bar. */
-  sidebar: Omit<EditFormSidebarProps, "recordFields">
+  /** What the sidebar and the top bar's menu take from the record. */
+  sidebar: Pick<EditFormSidebarProps, "previewAction" | "metaFields" | "onDuplicate" | "onDelete">
+  /** What publishing needs; it draws nothing for a model without drafts. */
+  publishing: PublishBarProps
 }
 
 /**
@@ -44,29 +48,53 @@ export interface GalleyViewProps {
  * and rich text) in a centred column, and the record sidebar. Layout only: the edit view owns the
  * state, so save, drafts, publishing, locale and errors behave as they do in the form.
  */
-export function GalleyView({ model, form, bar, notices, sidebar }: GalleyViewProps): React.ReactElement {
+export function GalleyView({ model, form, bar, notices, sidebar, publishing: source }: GalleyViewProps): React.ReactElement {
   const split = splitGalleyFields(model, form.fields)
   const [sidebarShown, setSidebarShown] = useState(fitsDockedSidebar)
   const inserter = useDocumentInserterHost()
-  const recordFields = split.record.length > 0 ? <EditFormFieldList {...form} fields={split.record} /> : undefined
+  const publishing = usePublishing(source)
   return (
     <DocumentInserterContext.Provider value={inserter}>
       <div className="flex min-h-0 flex-1 flex-col bg-background">
-        <GalleyTopBar page={{ model, title: titleOf(split.title, form) }} bar={bar} hasPublishing={sidebar.publishing !== undefined} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
+        <GalleyTopBar page={{ model, title: titleOf(split.title, form) }} bar={bar} publishing={publishing} actions={sidebar} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
         <div className="relative flex min-h-0 flex-1">
           <div data-galley-document className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
-            <GalleyDocument form={form} fields={split} onSave={bar.onSave}>{notices}</GalleyDocument>
+            <GalleyDocument form={form} fields={split} onSave={bar.onSave}><PublishError publishing={publishing} />{notices}</GalleyDocument>
             <GalleyPath model={model} />
           </div>
-          {sidebarShown && (
-            <div data-galley-sidebar className="absolute inset-0 z-30 overflow-y-auto border-l border-border bg-card lg:relative lg:inset-auto lg:z-auto lg:w-80 lg:shrink-0">
-              <EditFormSidebar {...sidebar} docked recordFields={recordFields} />
-            </div>
-          )}
+          <GalleyDock shown={sidebarShown}>
+            <GalleySidebar
+              model={model.name}
+              form={form}
+              fields={split.record}
+              metaFields={sidebar.metaFields}
+              previewAction={sidebar.previewAction}
+              publishing={publishing}
+              canCopy={bar.onSave !== undefined}
+            />
+          </GalleyDock>
         </div>
       </div>
     </DocumentInserterContext.Provider>
   )
+}
+
+/**
+ * The sidebar's column, or below `lg` its sheet over the page. Closing it hides it and keeps it
+ * mounted, so a slug or derived field in it goes on following what is typed on the page.
+ */
+function GalleyDock({ shown, children }: { shown: boolean; children: React.ReactNode }): React.ReactElement {
+  return (
+    <div data-galley-sidebar className={cn("absolute inset-0 z-30 overflow-y-auto border-l border-border bg-card lg:relative lg:inset-auto lg:z-auto lg:w-80 lg:shrink-0", !shown && "hidden")}>
+      {children}
+    </div>
+  )
+}
+
+/** A publishing act that was refused, said above the page so it shows with the sidebar closed. */
+function PublishError({ publishing }: { publishing: Publishing | null }): React.ReactElement | null {
+  const message = publishing?.view.error ?? null
+  return message === null ? null : <ErrorBanner message={message} />
 }
 
 /** Below Tailwind's `lg` the sidebar lies over the page, so there it starts closed. */
@@ -84,7 +112,8 @@ function titleOf(field: FieldConfig | undefined, form: CanvasForm): string {
 interface GalleyTopBarProps {
   page: { model: ModelConfig; title: string }
   bar: GalleyBar
-  hasPublishing: boolean
+  publishing: Publishing | null
+  actions: RecordActions
   inserter: DocumentInserter
   /** The record sidebar's visibility and how to flip it. */
   panel: { shown: boolean; toggle: () => void }
@@ -92,13 +121,13 @@ interface GalleyTopBarProps {
 
 /**
  * The slim bar over the page: back and the "+" that adds a block where the writer is, the record's
- * name in a quiet pill at the centre, and on the right the view switch, language, Save and the
- * button that hides the sidebar. Undo and redo are not here: the form keeps no record-level history.
+ * name in a quiet pill at the centre, and on the right the status, save, publishing, the record's
+ * menu and the button that hides the sidebar. Undo and redo are not here: the form keeps no record-level history.
  */
-function GalleyTopBar({ page, bar, hasPublishing, inserter, panel }: GalleyTopBarProps): React.ReactElement {
+function GalleyTopBar({ page, bar, publishing, actions, inserter, panel }: GalleyTopBarProps): React.ReactElement {
   const { model, title } = page
   return (
-    <header className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-2 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-4">
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-2 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-4">
       <div className="flex min-w-0 items-center gap-1 md:gap-3">
         <MenuButton />
         <TextLink to={`/models/${model.name}`} tone="muted" className="shrink-0 text-sm">
@@ -113,17 +142,9 @@ function GalleyTopBar({ page, bar, hasPublishing, inserter, panel }: GalleyTopBa
       <Badge variant="outline" data-galley-title className="hidden max-w-sm truncate px-3 py-1 text-xs font-normal text-muted-foreground lg:inline-flex">
         {model.label} <span className="text-foreground">{title === "" ? "Untitled" : title}</span>
       </Badge>
-      <div className="ml-auto flex items-center justify-end gap-1 md:gap-3">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1 md:gap-2">
         <FullAccessBadge />
-        <LocaleSwitcher />
-        {bar.onSave !== undefined && (
-          <>
-            {!hasPublishing && <SavedNotice at={bar.savedAt} />}
-            <Button variant="primary" size="sm" disabled={bar.saving} onClick={bar.onSave}>
-              {bar.saving ? "Saving..." : bar.drafts ? "Save draft" : "Save"}
-            </Button>
-          </>
-        )}
+        <GalleyActions bar={bar} publishing={publishing} actions={actions} />
         <IconButton label={panel.shown ? "Hide sidebar" : "Show sidebar"} aria-pressed={panel.shown} onClick={panel.toggle}><IconLayout size={14} /></IconButton>
       </div>
     </header>
