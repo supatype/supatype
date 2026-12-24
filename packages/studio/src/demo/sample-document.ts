@@ -71,7 +71,7 @@ export const DEMO_MODEL: ModelConfig = {
   primaryKey: "id",
   fields: [
     field("title", "Title", "text", { required: true }),
-    field("slug", "Slug", "text"),
+    field("slug", "Slug", "slug", { options: { from: "title" } }),
     field("summary", "Summary", "textarea"),
     field("body", "Body", "blocks", { options: { blockTypes: DEMO_BLOCK_TYPES } }),
     field("footnote", "Footnote", "richtext"),
@@ -84,6 +84,12 @@ export const DEMO_MODEL: ModelConfig = {
   timestamps: false,
   hasHooks: false,
 }
+
+/** The record's bookkeeping fields, shown under "Record info". */
+export const DEMO_META_FIELDS: FieldConfig[] = [
+  field("created_at", "Created at", "datetime", { readOnly: true }),
+  field("updated_at", "Updated at", "datetime", { readOnly: true }),
+]
 
 export const DEMO_CONFIG: AdminConfig = { models: [DEMO_MODEL], globals: [], navigation: [] }
 
@@ -119,6 +125,8 @@ function sampleBlocks(): Block[] {
 export function sampleRecord(): Record<string, unknown> {
   return {
     title: "Say hello to Galley",
+    created_at: "2026-12-01T09:00:00Z",
+    updated_at: "2026-12-20T16:30:00Z",
     slug: "say-hello-to-galley",
     summary: "A full-screen editor for the pages in your Supatype project.",
     body: sampleBlocks(),

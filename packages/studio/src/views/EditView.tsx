@@ -7,7 +7,7 @@ import { LivePreviewPane } from "../components/LivePreviewPane.js"
 import { PublishBar, type PublishBarProps } from "../components/PublishBar.js"
 import { SlidePanel } from "../components/SlidePanel.js"
 import { Button, DestructiveAnswers, Dialog, PageError, Select, Tabs } from "../components/ui.js"
-import { GalleyView, type GalleyBar } from "./GalleyView.js"
+import { StudioGalleyView, type GalleyBar } from "./GalleyView.js"
 import { CanvasRecordFields, CanvasView, type CanvasForm } from "./CanvasView.js"
 import { InspectorScope } from "../components/InspectorScope.js"
 import { PatternModelContext } from "../hooks/usePatterns.js"
@@ -407,7 +407,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
       <PatternModelContext.Provider value={model.name}>
        <InspectorScope resetKey={`${recordId ?? ""}|${currentLocale}|${viewMode}`}>
         {galley ? (
-          <GalleyView
+          <StudioGalleyView
             model={model}
             form={{ ...canvasForm, fields: accessibleMainFields, slugFollowSource: isCreate, keyEditable: isCreate && keyEntered }}
             bar={galleyBar}

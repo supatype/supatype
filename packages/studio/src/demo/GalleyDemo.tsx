@@ -2,14 +2,17 @@ import React, { useCallback, useEffect, useRef, useState } from "react"
 import { MemoryRouter } from "react-router-dom"
 import { InspectorScope } from "../components/InspectorScope.js"
 import { Button, Card } from "../components/ui.js"
+import type { Publishing } from "../components/PublishBar.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { LocaleContext, type LocaleState } from "../hooks/useLocale.js"
 import { PatternModelContext } from "../hooks/usePatterns.js"
+import { describePanel } from "../lib/publish-panel.js"
+import { WHOLE_RECORD, type PublishingState } from "../lib/publishing.js"
 import { GalleyView, type GalleyBar } from "../views/GalleyView.js"
 import type { CanvasForm } from "../views/CanvasView.js"
-import { DEMO_CONFIG, DEMO_LOCALE, DEMO_MODEL, sampleRecord } from "./sample-document.js"
+import { DEMO_CONFIG, DEMO_LOCALE, DEMO_META_FIELDS, DEMO_MODEL, sampleRecord } from "./sample-document.js"
 
-/** What the demo says when Save or Publish is pressed: it is a demo, so nothing is written. */
+/** What the demo says when something would be written: it is a demo, so nothing is. */
 export const DEMO_SAVE_NOTICE = "This is a demo, so nothing was saved. Sign up to keep your work."
 
 const ENGLISH: LocaleState = { currentLocale: DEMO_LOCALE, defaultLocale: DEMO_LOCALE, locales: [{ code: DEMO_LOCALE, label: "English" }], setLocale: () => undefined }
@@ -68,15 +71,22 @@ function DemoStrip({ onReset, fullscreen }: StripProps): React.ReactElement {
   )
 }
 
-/** The sidebar's publishing section: the controls are there, and say what a demo does with them. */
-function DemoPublishing({ onPublish }: { onPublish: () => void }): React.ReactElement {
-  return (
-    <Card className="flex flex-col gap-3 p-4">
-      <h3 className="text-sm font-semibold">Publishing</h3>
-      <p className="text-xs text-muted-foreground">Draft</p>
-      <Button variant="primary" className="w-full justify-center" onClick={onPublish}>Publish</Button>
-    </Card>
-  )
+/** The sample record has never been published, which is what gives Publish something to do. */
+const NEVER_PUBLISHED: PublishingState = {
+  versions: [], newest: null, hasPendingDraft: false, locales: { [WHOLE_RECORD]: "absent" }, liveAt: {}, scheduledAt: {}, discardTo: null,
+}
+
+const DEMO_PANEL = describePanel({ locales: [WHOLE_RECORD], state: NEVER_PUBLISHED, dirty: false, creating: false, editing: null, labels: {} })
+
+/** The publishing Galley draws, held here instead of in a project: every act only calls `refuse`. */
+function demoPublishing(title: string, refuse: () => void): Publishing {
+  return {
+    view: { panel: DEMO_PANEL, title, locales: [], busy: false, saving: false, error: null },
+    actions: { publish: refuse, schedule: refuse, cancelSchedule: refuse, discard: refuse, unpublish: refuse, saveDraft: refuse, viewChanges: refuse },
+    record: { model: DEMO_MODEL, recordId: "demo", title },
+    toHistory: refuse,
+    share: <Button size="sm" onClick={refuse}>Share a preview</Button>,
+  }
 }
 
 /** The form Galley edits: the sample model's fields over the record held in state. */
@@ -97,15 +107,17 @@ function formFor(values: Record<string, unknown>, onChange: (name: string, value
 function DemoEditor({ say }: { say: (message: string) => void }): React.ReactElement {
   const [values, setValues] = useState(sampleRecord)
   const onChange = useCallback((name: string, value: unknown) => { setValues((prev) => ({ ...prev, [name]: value })) }, [])
-  const bar: GalleyBar = { views: null, onSave: () => { say(DEMO_SAVE_NOTICE) }, saving: false, savedAt: null, drafts: true }
-  const sidebar = { publishing: <DemoPublishing onPublish={() => { say(DEMO_SAVE_NOTICE) }} />, metaFields: [], values, onChange, keyColumns: [], currentLocale: DEMO_LOCALE, defaultLocale: DEMO_LOCALE, recordSyncKey: "demo", saving: false }
-  return <GalleyView model={DEMO_MODEL} form={formFor(values, onChange)} bar={bar} sidebar={sidebar} />
+  const refuse = (): void => { say(DEMO_SAVE_NOTICE) }
+  const bar: GalleyBar = { views: null, onSave: refuse, saving: false, savedAt: null }
+  const publishing = demoPublishing(String(values["title"] ?? ""), refuse)
+  const sidebar = { metaFields: DEMO_META_FIELDS, onDuplicate: refuse, onDelete: refuse }
+  return <GalleyView model={DEMO_MODEL} form={formFor(values, onChange)} bar={bar} sidebar={sidebar} publishing={publishing} />
 }
 
 /**
  * Galley on a sample page, in a box of its own: the real layout (title, blocks, rich text, Record
  * and Block sidebar, floating toolbars, inserters, drag) with no backend behind it. The record
- * lives in state, Reset puts the sample back, and Save and Publish only say this is a demo. It
+ * lives in state, Reset puts the sample back, and Save, Publish, Duplicate and Delete only say this is a demo. It
  * fills the height its parent gives it and never takes over the host page.
  */
 export function GalleyDemo(): React.ReactElement {

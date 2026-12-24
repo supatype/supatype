@@ -74,6 +74,8 @@ export interface Publishing {
   actions: PanelActions
   record: PublishingRecord
   toHistory: () => void
+  /** The controls that hand a draft to someone without an account; null until the record exists. */
+  share: React.ReactNode
 }
 
 /** The publishing of the record, or null for a model without drafts or a caller who cannot see them. */
@@ -95,7 +97,8 @@ export function usePublishing({ record, editor, seesDrafts, onNavigate }: Publis
   const toHistory = (): void => {
     if (recordId !== undefined) onNavigate(recordVersionsHref(model, recordId))
   }
-  return { view, actions: { ...actions, saveDraft: editor.onSave, viewChanges: toHistory }, record, toHistory }
+  const share = recordId === undefined ? null : <PublishShare record={{ ...record, recordId }} />
+  return { view, actions: { ...actions, saveDraft: editor.onSave, viewChanges: toHistory }, record, toHistory, share }
 }
 
 /**

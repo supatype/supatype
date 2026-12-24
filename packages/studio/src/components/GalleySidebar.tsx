@@ -7,7 +7,7 @@ import { BlockPanel, useSidebarTab } from "./EditFormSidebar.js"
 import { GalleySection, useOpenSections, type OpenSections } from "./GalleySections.js"
 import { GalleySummary, linkFieldOf } from "./GalleySummary.js"
 import { IconHistory } from "./icons.js"
-import { PublishShare, type Publishing } from "./PublishBar.js"
+import type { Publishing } from "./PublishBar.js"
 import { Button, Tabs } from "./ui.js"
 
 export interface GalleySidebarProps {
@@ -85,12 +85,12 @@ function RecordTab(props: GalleySidebarProps & { sections: OpenSections }): Reac
 }
 
 function PreviewSection({ previewAction, publishing, sections }: GalleySidebarProps & { sections: OpenSections }): React.ReactElement | null {
-  const recordId = publishing?.record.recordId
-  if (previewAction === undefined && recordId === undefined) return null
+  const share = publishing?.share ?? null
+  if (previewAction === undefined && share === null) return null
   return (
     <GalleySection title="Preview and sharing" sections={sections}>
       {previewAction}
-      {publishing !== null && recordId !== undefined && <PublishShare record={{ ...publishing.record, recordId }} />}
+      {share}
     </GalleySection>
   )
 }

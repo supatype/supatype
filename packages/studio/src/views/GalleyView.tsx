@@ -39,8 +39,13 @@ export interface GalleyViewProps {
   notices?: React.ReactNode
   /** What the sidebar and the top bar's menu take from the record. */
   sidebar: Pick<EditFormSidebarProps, "previewAction" | "metaFields" | "onDuplicate" | "onDelete">
-  /** What publishing needs; it draws nothing for a model without drafts. */
-  publishing: PublishBarProps
+  /** The record's publishing; null for a model without drafts, which draws no publishing controls. */
+  publishing: Publishing | null
+}
+
+/** Galley over a project: publishing is read from and written to it. */
+export function StudioGalleyView({ publishing, ...view }: Omit<GalleyViewProps, "publishing"> & { publishing: PublishBarProps }): React.ReactElement {
+  return <GalleyView {...view} publishing={usePublishing(publishing)} />
 }
 
 /**
@@ -48,11 +53,10 @@ export interface GalleyViewProps {
  * and rich text) in a centred column, and the record sidebar. Layout only: the edit view owns the
  * state, so save, drafts, publishing, locale and errors behave as they do in the form.
  */
-export function GalleyView({ model, form, bar, notices, sidebar, publishing: source }: GalleyViewProps): React.ReactElement {
+export function GalleyView({ model, form, bar, notices, sidebar, publishing }: GalleyViewProps): React.ReactElement {
   const split = splitGalleyFields(model, form.fields)
   const [sidebarShown, setSidebarShown] = useState(fitsDockedSidebar)
   const inserter = useDocumentInserterHost()
-  const publishing = usePublishing(source)
   return (
     <DocumentInserterContext.Provider value={inserter}>
       <div className="flex min-h-0 flex-1 flex-col bg-background">

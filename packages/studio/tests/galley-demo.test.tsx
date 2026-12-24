@@ -64,7 +64,7 @@ describe("the Galley demo", () => {
 
   it("opens the Block tab when a block is selected", async () => {
     const { container } = await open()
-    expect(tab(container, "block")).toBeNull()
+    expect(tab(container, "block")?.getAttribute("aria-selected")).toBe("false")
     await act(() => { frames(container)[0]?.click() })
     expect(tab(container, "block")?.getAttribute("aria-selected")).toBe("true")
   })
@@ -83,15 +83,49 @@ describe("the Galley demo", () => {
     await act(() => { frames(container)[0]?.click() })
     await act(() => { button(container, "Reset").click() })
     expect(titleOf(container)).toBe("Say hello to Galley")
-    expect(tab(container, "block")).toBeNull()
+    expect(tab(container, "block")?.getAttribute("aria-selected")).toBe("false")
   })
 
   it("says it is a demo on Save and on Publish, and still makes no request", async () => {
     const { container } = await open()
     await act(() => { button(container, "Save draft").click() })
-    expect(container.querySelector("[role=status]")?.textContent).toBe(DEMO_SAVE_NOTICE)
+    expect(container.querySelector("[role=status].absolute")?.textContent).toBe(DEMO_SAVE_NOTICE)
     await act(() => { button(container, "Publish").click() })
-    expect(container.querySelector("[role=status]")?.textContent).toBe(DEMO_SAVE_NOTICE)
+    expect(container.querySelector("[role=status].absolute")?.textContent).toBe(DEMO_SAVE_NOTICE)
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  const notice = (c: ParentNode): string | undefined => c.querySelector("[role=status].absolute")?.textContent ?? undefined
+
+  async function menuItem(c: ParentNode, trigger: string, label: string): Promise<void> {
+    await act(() => { button(c, trigger).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })) })
+    await settle()
+    const item = [...document.body.querySelectorAll<HTMLElement>("[role=menuitem]")].find((i) => i.textContent === label)
+    if (item === undefined) throw new Error(`no menu item "${label}"`)
+    await act(() => { item.click() })
+  }
+
+  it("shows the draft status in the top bar, the summary rows and the four closed sections", async () => {
+    const { container } = await open()
+    expect(container.querySelector("[data-galley-status]")?.textContent).toBe("Draft")
+    const rows = [...container.querySelectorAll("[data-summary-row]")].map((r) => r.getAttribute("data-summary-row"))
+    expect(rows).toEqual(["Status", "Published at", "Link"])
+    const sections = [...container.querySelectorAll("[data-sidebar-section]")]
+    expect(sections.map((s) => s.getAttribute("data-sidebar-section"))).toEqual(["Summary and fields", "Preview and sharing", "History", "Record info"])
+    expect(sections.map((s) => s.querySelector("button")?.getAttribute("aria-expanded"))).toEqual(["false", "false", "false", "false"])
+  })
+
+  it.each(["Duplicate", "Delete"])("says it is a demo on %s in the record menu", async (label) => {
+    const { container } = await open()
+    await menuItem(container, "More actions", label)
+    expect(notice(container)).toBe(DEMO_SAVE_NOTICE)
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  it.each(["Share a preview", "Version history"])("says it is a demo on %s", async (name) => {
+    const { container } = await open()
+    await act(() => { button(container, name).click() })
+    expect(notice(container)).toBe(DEMO_SAVE_NOTICE)
     expect(fetched).not.toHaveBeenCalled()
   })
 
