@@ -142,7 +142,7 @@ A Kafka client can read and write. Over Kafka, Postgres permissions decide who m
 
 Native `supatype dev` has no Kafka port. It runs topics on Linux and macOS, so `client.topics` and SQL work, but pg_topics there does not listen for Kafka clients. Use Docker for a Kafka client. A project that uses an external database gets no Kafka port either.
 
-On Supatype Cloud, Kafka clients are coming.
+On Supatype Cloud, Pro and above have a Kafka port. Connect to `kafka.supatype.io:9092` over TLS with SASL `PLAIN`. The username and password are the ones a direct database connection through `db.supatype.io` uses. The certificate is a public one, so no CA file is needed. On Cloud Free, topics work through `client.topics` and SQL, with no Kafka port.
 
 <h2 id="where">Where topics run</h2>
 
@@ -154,7 +154,7 @@ On Supatype Cloud, Kafka clients are coming.
 
 Read this before you choose a topic for a job.
 
-- No Kafka port on Supatype Cloud yet, and none in native `supatype dev`. Kafka clients on Cloud are coming. Use `client.topics` or SQL there.
+- No Kafka port on Cloud Free, and none in native `supatype dev`. Use `client.topics` or SQL there.
 - No state tables. A typed table holding the latest event per key is not offered.
 - No Kafka transactions and no exactly once. Delivery is at least once.
 - No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.
