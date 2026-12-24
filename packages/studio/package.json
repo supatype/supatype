@@ -16,6 +16,10 @@
       "import": "./src/logo.ts",
       "types": "./src/logo.ts"
     },
+    "./demo": {
+      "import": "./src/demo/index.ts",
+      "types": "./src/demo/index.ts"
+    },
     "./globals.css": "./src/globals.css",
     "./tailwind": "./tailwind.preset.ts"
   },
@@ -23,6 +27,7 @@
     "test": "vitest run --maxWorkers=50% tests/",
     "dev": "vite",
     "build": "vite build",
+    "build:demo": "vite build --config vite.demo.config.ts",
     "build:lib": "BUILD_MODE=lib vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tests/tsconfig.json --noEmit"
