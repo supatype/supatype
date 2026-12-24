@@ -85,8 +85,12 @@ async function readActivity(sql: Sql, summary: TopicSummary): Promise<TopicActiv
   }
 }
 
+async function readSummaries(sql: Sql): Promise<TopicSummary[]> {
+  return (await sql(OVERVIEW_SQL)).rows.map(mapSummary)
+}
+
 export async function readOverview(sql: Sql): Promise<TopicOverview> {
-  const summaries = (await sql(OVERVIEW_SQL)).rows.map(mapSummary)
+  const summaries = await readSummaries(sql)
   const [health, activities] = await Promise.all([readHealth(sql), Promise.all(summaries.map((s) => readActivity(sql, s)))])
   const topics = summaries.map((summary, i) => ({
     ...summary,
@@ -114,6 +118,12 @@ export function useTopicOverview(): ApiQueryResult<TopicOverview> {
 export function useTopicOverviewWhen(enabled: boolean): ApiQueryResult<TopicOverview | null> {
   const proxy = useProjectProxy()
   return useApiQuery(async () => (enabled ? readOverview(proxy.sql) : null), [proxy, enabled])
+}
+
+/** The declared topics alone, without the activity and health reads the overview adds. */
+export function useTopicList(): ApiQueryResult<TopicSummary[]> {
+  const proxy = useProjectProxy()
+  return useApiQuery(() => readSummaries(proxy.sql), [proxy])
 }
 
 // --- Health, for the dashboard ---

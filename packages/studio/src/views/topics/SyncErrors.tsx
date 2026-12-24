@@ -5,9 +5,7 @@ import { EmptyState } from "../../components/EmptyState.js"
 import { ErrorBanner } from "../../components/ErrorBanner.js"
 import { useRetryErrors, useSyncErrors, useTopicOverview, type Retry, type SyncErrors, type TopicRow } from "../../hooks/useTopics.js"
 import { SYNC_ERRORS_PAGE_SIZE, stallText, type SyncError, type TopicSummary } from "../../lib/topics.js"
-import { TopicsBoundary, topicLabel } from "./shared.js"
-
-const topicValue = (topic: Pick<TopicSummary, "schema" | "table">): string => `${topic.schema}.${topic.table}`
+import { TopicsBoundary, topicLabel, topicValue } from "./shared.js"
 
 function ErrorLine({ failure }: { failure: SyncError }): React.ReactElement {
   return (

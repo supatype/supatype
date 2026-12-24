@@ -91,6 +91,8 @@ export interface TopicsBackend {
   noSync?: boolean
   /** Schemas the metadata catalogue lists. */
   schemas?: string[]
+  /** What the database connection route answers; absent, it answers as every other unknown path does. */
+  connection?: Record<string, unknown>
   /** The SQL texts received, in order. */
   queries: string[]
   /** The schemas the introspect route was asked about, in order. */
@@ -112,6 +114,9 @@ export function stubTopicsBackend(backend: TopicsBackend): void {
         role: "developer", mode: "self", canElevate: false,
         permissions: { sqlEditor: true, schemaView: true, administer: true, realtimeInspect: true },
       })
+    }
+    if (path.endsWith("/admin/v1/database/connection") && backend.connection !== undefined) {
+      return Response.json(backend.connection)
     }
     if (path.endsWith("/metadata/introspect")) {
       const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : {}
