@@ -31,6 +31,7 @@ import { BlockMenuPlugin, BlockTool } from "./plugins/BlockMenuPlugin.js"
 import { BlockToolbarPlugin } from "./plugins/BlockToolbarPlugin.js"
 import { ExternalRootPlugin } from "./plugins/ExternalRootPlugin.js"
 import { HoverBlockPlugin } from "./plugins/HoverBlockPlugin.js"
+import { SyncSelectionPlugin } from "./plugins/SyncSelectionPlugin.js"
 import { InsertRequestProvider, type InsertRequestHandler } from "./plugins/insert-request.js"
 import { PortalRootProvider } from "./portal-root.js"
 import { BlockSelectionPlugin } from "./plugins/BlockSelectionPlugin.js"
@@ -288,6 +289,7 @@ function EditorPlugins({ canEdit, floating, hover, slash, media: { images, image
 }): React.ReactElement {
   return (
     <>
+      {canEdit && <SyncSelectionPlugin />}
       {canEdit && <SlashMenuPlugin commands={slash} />}
       <HistoryPlugin />
       <ListPlugin />

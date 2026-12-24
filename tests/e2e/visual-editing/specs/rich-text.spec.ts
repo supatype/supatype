@@ -136,8 +136,6 @@ test("typing in a block's rich text posts the block's path and sub-field", async
 test("sending the live data again does not move the caret", async ({ page }) => {
   const frame = await editing(page)
   await frame.locator(`${ARTICLE} p`).first().click()
-  // The editor takes the click's selection on a later tick; keys pressed within it are not a person's speed.
-  await page.waitForTimeout(200)
   await page.keyboard.press("Home")
   for (let i = 0; i < 5; i += 1) await page.keyboard.press("ArrowRight")
   await sendLive(page)
