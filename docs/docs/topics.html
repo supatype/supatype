@@ -204,7 +204,7 @@ const { error } = await client.topics.orderEvents.publish({
     </ul>
 
     <h2 id="studio">In Studio</h2>
-    <p>Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view is shown greyed out, with "Kafka clients are coming soon". The <code>topics</code> schema shows in the database pages and the SQL runner. See <a href="/docs/studio.html">Studio</a>.</p>
+    <p>Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view shows the Kafka address and login, with a <code>kcat</code> command, or says why there is no Kafka port. The <code>topics</code> schema shows in the database pages and the SQL runner. See <a href="/docs/studio.html">Studio</a>.</p>
 
     <h2 id="kafka">Kafka clients</h2>
     <p>In local development on Docker and in self-hosting, a schema that declares a topic opens a Kafka port, so a Kafka client can connect to it. Nothing is opened for a schema with no topic.</p>
