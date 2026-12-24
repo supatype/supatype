@@ -5,8 +5,12 @@ import { createOverlay, type Overlay } from "./overlay.js"
 import type { OverlayView } from "./overlay-plan.js"
 import { TextEditing, type TextInput } from "./text.js"
 
-/** Text the page shows inside rich text is edited by the rich text module, which marks it with this. */
+/**
+ * Text the page shows inside rich text is edited by the rich text module, which marks it with the
+ * first of these; its bars and grips sit in the element marked with the second.
+ */
 const EDITING = "[data-supatype-editing]"
+const RICH_CHROME = "[data-su-richtext-chrome]"
 
 /** What the editor reports as the person works on the page. The bridge turns each into a message for Studio. */
 export interface BlockActions {
@@ -25,6 +29,8 @@ export class Editor {
   private hovered: Element | null = null
   private hoveredText: Element | null = null
   private focusedText: Element | null = null
+  private hoveredRich = false
+  private focusedRich = false
   private drag: DragSession | null = null
   private frame = 0
   private readonly overlay: Overlay
@@ -61,7 +67,8 @@ export class Editor {
   }
 
   private view(): OverlayView {
-    return { selected: this.selected, hovered: this.hovered, hoveredText: this.hoveredText, focusedText: this.focusedText }
+    const quiet = this.hoveredRich || this.focusedRich
+    return { selected: this.selected, hovered: this.hovered, hoveredText: this.hoveredText, focusedText: this.focusedText, quiet }
   }
 
   /** Remove every listener and all the chrome, and give the text fields back as they were. */
@@ -90,9 +97,9 @@ export class Editor {
     return event.target === this.overlay.host
   }
 
-  /** An event inside rich text: the rich text module owns it, so it is neither a block click nor a hover. */
+  /** An event inside rich text or its chrome: the rich text module owns it, so it is neither a block click nor a hover. */
   private richEvent(event: Event): boolean {
-    return event.target instanceof Element && event.target.closest(EDITING) !== null
+    return event.target instanceof Element && event.target.closest(`${EDITING},${RICH_CHROME}`) !== null
   }
 
   /** A click into a text field being typed in: the caret must land, and only a link around it still needs stopping. */
@@ -115,6 +122,7 @@ export class Editor {
   private readonly onOver = (event: MouseEvent): void => {
     if (this.ownEvent(event)) return
     const rich = this.richEvent(event)
+    this.hoveredRich = rich
     this.hovered = rich ? null : blockAt(event.target)
     this.hoveredText = rich ? null : this.text.fieldAt(event.target)
     this.refresh()
@@ -122,6 +130,7 @@ export class Editor {
 
   private readonly onFocus = (event: FocusEvent): void => {
     this.focusedText = event.type === "focusin" ? this.text.fieldAt(event.target) : null
+    this.focusedRich = event.type === "focusin" && this.richEvent(event)
     this.refresh()
   }
 

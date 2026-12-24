@@ -19,10 +19,12 @@ export const PAGE_THEME = {
 
 const EDITING = `[${RICHTEXT_ATTRIBUTES.editing}]`
 
-/** The page-side rules: a faint outline on hover, the text decorations, and block frames that add no box of their own. */
+/**
+ * The page-side rules: the text decorations, and block frames that add no box of their own. No
+ * outline round the whole field: hovering outlines the one block under the pointer.
+ */
 export const PAGE_THEME_CSS = `
 ${EDITING} { outline: none; cursor: text; }
-${EDITING}:hover, ${EDITING}:focus-within { outline: 1px solid rgba(100, 116, 139, 0.35); outline-offset: 4px; }
 ${EDITING}[${EMPTY_ATTRIBUTE}] > :first-child::before { content: var(${PLACEHOLDER_PROPERTY}); float: left; height: 0; opacity: 0.45; pointer-events: none; white-space: pre-line; }
 ${EDITING} .su-pg-underline { text-decoration: underline; }
 ${EDITING} .su-pg-strikethrough { text-decoration: line-through; }

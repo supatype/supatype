@@ -21,26 +21,27 @@ export interface Overlay {
   destroy(): void
 }
 
+/** Supatype's purple for what is pointed at, and white surfaces with a quiet border for the chrome, as Galley's bars are. */
 const CSS = `
 :host{all:initial}
 .layer{position:fixed;inset:0;pointer-events:none;font:12px/1 system-ui,sans-serif}
-.outline{position:fixed;box-sizing:border-box;border:1px dashed #6366f1}
-.text{position:fixed;box-sizing:border-box;border-radius:2px;border:1px solid rgba(99,102,241,.45)}
-.text.focused{border:2px solid #6366f1}
-.outline.selected{border:2px solid #6366f1;background:rgba(99,102,241,.08)}
-.tag{position:fixed;transform:translateX(-100%);padding:4px 8px;background:#6366f1;color:#fff;border-radius:4px 4px 0 0;white-space:nowrap}
-.bar{position:fixed;display:flex;align-items:center;gap:2px;padding:2px;background:#4f46e5;color:#fff;border-radius:4px;pointer-events:auto}
-.label{padding:0 6px;white-space:nowrap}
-button{all:unset;box-sizing:border-box;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:3px;cursor:pointer;color:#fff}
-button:hover,button:focus-visible{background:#4338ca;outline:2px solid #fff}
+.outline{position:fixed;box-sizing:border-box;border:1px solid rgba(109,40,217,.45);border-radius:6px}
+.text{position:fixed;box-sizing:border-box;border-radius:4px;border:1px solid rgba(109,40,217,.45)}
+.text.focused{border:2px solid #6d28d9}
+.outline.selected{border:2px solid #6d28d9}
+.tag{position:fixed;transform:translateX(-100%);padding:4px 8px;background:#6d28d9;color:#fff;border-radius:6px 6px 0 0;white-space:nowrap}
+.bar{position:fixed;display:flex;align-items:center;gap:2px;padding:2px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.14);pointer-events:auto}
+.label{padding:0 8px;white-space:nowrap;font-weight:600}
+button{all:unset;box-sizing:border-box;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;color:#64748b}
+button:hover,button:focus-visible{background:#f1f5f9;color:#0f172a}
+button:focus-visible{outline:2px solid #6d28d9}
 button[disabled]{opacity:.4;cursor:default}
 .handle{cursor:grab;touch-action:none}
 .handle:active{cursor:grabbing}
-.source{position:fixed;box-sizing:border-box;border:2px dashed #6366f1;background:rgba(99,102,241,.12)}
-.line{position:fixed;background:#4f46e5;border-radius:2px;box-shadow:0 0 0 2px #fff}
-.ghost{position:fixed;padding:6px 10px;background:#4f46e5;color:#fff;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.3);white-space:nowrap}
-.add{position:fixed;transform:translate(-50%,-50%);padding:0 8px;background:#fff;color:#4f46e5;border:1px solid #4f46e5;border-radius:11px;pointer-events:auto;white-space:nowrap}
-.add:hover,.add:focus-visible{background:#eef2ff}
+.source{position:fixed;box-sizing:border-box;border:2px dashed #6d28d9;border-radius:6px;background:rgba(109,40,217,.08)}
+.line{position:fixed;background:#6d28d9;border-radius:2px;box-shadow:0 0 0 2px #fff}
+.ghost{position:fixed;padding:6px 10px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.18);white-space:nowrap}
+.add{position:fixed;transform:translate(-50%,-50%);height:24px;padding:0 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;box-shadow:0 1px 3px rgba(15,23,42,.12);pointer-events:auto;white-space:nowrap}
 `
 
 /** A `div` of `className` covering `box`. */

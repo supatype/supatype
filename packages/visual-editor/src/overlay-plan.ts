@@ -18,6 +18,8 @@ export interface OverlayView {
   hovered: Element | null
   hoveredText: Element | null
   focusedText: Element | null
+  /** The pointer or the caret is in rich text, which draws its own chrome: no outline here. */
+  quiet: boolean
 }
 
 export interface BarPlan {
@@ -103,23 +105,35 @@ function addsFor(container: Element): AddPlan[] {
   })
 }
 
-/** The outline for the text field being typed in, else the one under the pointer. */
-function textsFor(hovered: Element | null, focused: Element | null): OverlayPlan["texts"] {
-  if (focused !== null) return [{ box: boxOf(focused), focused: true }]
-  return hovered === null ? [] : [{ box: boxOf(hovered), focused: false }]
+/**
+ * The text field to outline: the one under the pointer, else the one being typed in, unless the
+ * pointer has moved to a block that does not hold it.
+ */
+function textTarget({ hovered, hoveredText, focusedText }: OverlayView): Element | null {
+  if (hoveredText !== null) return hoveredText
+  if (focusedText === null) return null
+  return hovered === null || hovered.contains(focusedText) ? focusedText : null
 }
 
-/** The chrome for `view`: outlines for the selected and hovered blocks, a name tag on the selected one, a toolbar for the hovered one (else the selected), and the add points of its container. */
-export function planOverlay({ selected, hovered, hoveredText, focusedText }: OverlayView): OverlayPlan {
+/**
+ * The one outline: the innermost thing pointed at or typed in, never a field and its block together.
+ * A field, else the hovered block, else the selected one.
+ */
+function outlineFor(view: OverlayView): Pick<OverlayPlan, "outlines" | "texts"> {
+  if (view.quiet) return { outlines: [], texts: [] }
+  const text = textTarget(view)
+  if (text !== null) return { outlines: [], texts: [{ box: boxOf(text), focused: text === view.focusedText }] }
+  const block = view.hovered ?? view.selected
+  return { outlines: block === null ? [] : [{ box: boxOf(block), selected: block === view.selected }], texts: [] }
+}
+
+/** The chrome for `view`: one outline, a name tag on the selected block, a toolbar for the hovered one (else the selected), and the add points of its container. */
+export function planOverlay(view: OverlayView): OverlayPlan {
+  const { selected, hovered } = view
   const active = hovered ?? selected
-  const outlines = [
-    ...(selected !== null ? [{ box: boxOf(selected), selected: true }] : []),
-    ...(hovered !== null && hovered !== selected ? [{ box: boxOf(hovered), selected: false }] : []),
-  ]
   const container = active?.parentElement?.closest(BLOCKS_SELECTOR) ?? null
   return {
-    outlines,
-    texts: textsFor(hoveredText, focusedText),
+    ...outlineFor(view),
     bar: active === null ? null : barFor(active),
     tag: selected === null ? null : tagFor(selected),
     adds: container === null ? [] : addsFor(container),
