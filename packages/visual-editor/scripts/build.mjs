@@ -23,7 +23,8 @@ const rawText = {
   },
 }
 
-await build({ ...shared, entryPoints: ["src/index.ts"], outfile: `${out}/index.js`, format: "esm", external: lazy })
+// Not minified: a site's own bundler does that, and it needs the comments on the loader's import().
+await build({ ...shared, minify: false, entryPoints: ["src/index.ts"], outfile: `${out}/index.js`, format: "esm", external: lazy })
 await build({ ...shared, entryPoints: ["src/auto.ts"], outfile: `${out}/bridge.js`, format: "iife", external: lazy })
 await build({
   ...shared,

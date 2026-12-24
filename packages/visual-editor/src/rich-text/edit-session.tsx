@@ -1,7 +1,7 @@
 import React from "react"
 import { createRoot, type Root } from "react-dom/client"
 import type { RenderBlock } from "@supatype/editor"
-import { blockSelectMessage, fieldInputMessage, insertAtMessage, type BlockPath } from "@supatype/client/bindings"
+import { blockSelectMessage, fieldInputMessage, insertAtMessage, RICHTEXT_ATTRIBUTES, type BlockPath } from "@supatype/client/bindings"
 import { emptyRichTextDocument, richTextIsEmpty } from "@supatype/editor"
 import type { SerializedEditorState } from "@supatype/editor/document"
 import { isRecord } from "@supatype/types/lexical"
@@ -11,7 +11,6 @@ import { swapAssets } from "./assets.js"
 import { createChromeHost, type ChromeHost } from "./chrome-host.js"
 import { documentAt, placeholderText } from "./live-value.js"
 import type { FieldLocation } from "../field-location.js"
-import { RICHTEXT_ATTRIBUTES } from "./mount-contract.js"
 import type { MountHandle } from "./mounts.js"
 import { PageBlockSlot, type SlotHooks } from "./page-block-slot.js"
 import { PageRichText, type InsertPoint } from "./PageRichText.js"
@@ -82,6 +81,8 @@ export class EditSession implements MountHandle {
     this.sender.flush()
     for (const cleanup of this.cleanups.splice(0)) cleanup()
     this.detach?.()
+    // The site takes the element back right after this, so the editor must have let go of it first.
+    this.editor?.setRootElement(null)
     this.root.unmount()
     this.chrome.destroy()
     this.target.element.removeAttribute(RICHTEXT_ATTRIBUTES.editing)

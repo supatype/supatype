@@ -1,4 +1,4 @@
-import { fire, RICHTEXT_ATTRIBUTES, RICHTEXT_EVENTS } from "./mount-contract.js"
+import { RICHTEXT_ATTRIBUTES, RICHTEXT_EVENTS, type SlotDetail, type SlotGoneDetail } from "@supatype/client/bindings"
 import { fieldLocation, type FieldLocation } from "../field-location.js"
 
 /** One mount being edited. */
@@ -16,6 +16,44 @@ interface Claimed {
 }
 
 const MOUNT_SELECTOR = `[${RICHTEXT_ATTRIBUTES.mount}]`
+
+/** The wait before asking again doubles from one frame up to a second, for about half a minute in all. */
+const FIRST_RETRY_MS = 16
+const MAX_RETRY_MS = 1000
+const MAX_CLAIMS = 40
+
+/** Dispatch `name` on `mount`, with `detail` when there is some. */
+export function fire(mount: Element, name: string, detail?: SlotDetail | SlotGoneDetail): void {
+  mount.dispatchEvent(new CustomEvent(name, { bubbles: false, ...(detail !== undefined && { detail }) }))
+}
+
+/**
+ * Claim `element` until the site answers. A claim sent before the site's component is listening,
+ * as happens while a server-rendered page is still hydrating, is simply lost. `onReady` runs once;
+ * the return value stops the asking.
+ */
+function claimUntilReady(element: HTMLElement, onReady: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let done = false
+  let asked = 0
+  let delay = FIRST_RETRY_MS
+  const cancel = (): void => {
+    done = true
+    clearTimeout(timer)
+    element.removeEventListener(RICHTEXT_EVENTS.ready, ready)
+  }
+  const ready = (): void => { cancel(); onReady() }
+  const ask = (): void => {
+    fire(element, RICHTEXT_EVENTS.claim)
+    asked += 1
+    if (done || asked >= MAX_CLAIMS) return
+    timer = setTimeout(ask, delay)
+    delay = Math.min(delay * 2, MAX_RETRY_MS)
+  }
+  element.addEventListener(RICHTEXT_EVENTS.ready, ready)
+  ask()
+  return cancel
+}
 
 /**
  * Finds the site's rich text mounts, now and as they appear, and hands each over: it asks the site
@@ -50,11 +88,9 @@ export class MountRegistry {
   private claim(element: HTMLElement): void {
     const loc = fieldLocation(element)
     if (loc === null) return
-    const onReady = (): void => { entry.handle = this.begin(element, loc) }
-    const entry: Claimed = { handle: null, cancel: () => element.removeEventListener(RICHTEXT_EVENTS.ready, onReady) }
-    element.addEventListener(RICHTEXT_EVENTS.ready, onReady, { once: true })
+    const entry: Claimed = { handle: null, cancel: () => undefined }
     this.claimed.set(element, entry)
-    fire(element, RICHTEXT_EVENTS.claim)
+    entry.cancel = claimUntilReady(element, () => { entry.handle = this.begin(element, loc) })
   }
 
   private release(element: HTMLElement): void {

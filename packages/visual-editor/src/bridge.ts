@@ -8,25 +8,22 @@ import {
   parseBridgeMessage,
   previewMessageOf,
   readyMessage,
+  type BlockPath,
   type BridgeFeature,
   type BridgeMessage,
 } from "@supatype/client/bindings"
 import { defineElements } from "./elements.js"
 import { startEditor, type BlockActions, type Editor } from "./editor.js"
-
-/** What this page build can do, as it tells Studio in `ready`: a feature is added here once its editing is built, not before. */
-const PAGE_FEATURES: readonly BridgeFeature[] = ["live", "blocks", "fields", "text"]
+import type { LiveData } from "./edit-context.js"
 import { findBlock } from "./markers.js"
 import { trustedOrigins, type StudioOrigins } from "./origins.js"
+import { PageContext } from "./page-context.js"
+import { attachRichText, type RichTextHook } from "./rich-text-loader.js"
 
-/** The record being edited, as Studio last sent it: the page re-renders from this. */
-export interface LiveData {
-  model: string
-  data: Record<string, unknown>
-  /** The language Studio is editing in; null until Studio says. */
-  locale: string | null
-  defaultLocale: string | null
-}
+/** What this page build can do, as it tells Studio in `ready`: a feature is added here once its editing is built, not before. */
+const PAGE_FEATURES: readonly BridgeFeature[] = ["live", "blocks", "fields", "text", "richtext"]
+
+export type { LiveData }
 
 export interface BridgeOptions {
   /** Where Studio is served, as a URL or origin, or a list of them. Only messages from these are believed. */
@@ -37,6 +34,8 @@ export interface BridgeOptions {
   onData?: (live: LiveData) => void
   /** Called when the editing language changes. */
   onLocale?: (language: { locale: string; defaultLocale: string }) => void
+  /** Where to import the rich text editor from, when it is not beside bridge.js or in the npm package. */
+  richTextUrl?: string
 }
 
 export interface Bridge {
@@ -55,12 +54,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** What a page does with each thing Studio sends: the live record, the editing language, and the edit chrome. */
 class Session {
   private editor: Editor | null = null
-  private last: LiveData | null = null
+  private readonly context: PageContext
+  private readonly richText: RichTextHook
 
   constructor(
     private readonly options: BridgeOptions,
     private readonly actions: BlockActions,
-  ) {}
+    send: (message: BridgeMessage) => void,
+  ) {
+    this.context = new PageContext(send)
+    this.richText = attachRichText(this.context, options.richTextUrl)
+  }
 
   /** Studio sent the record being edited, in the form `useLivePreview` also accepts. */
   live(data: unknown): boolean {
@@ -72,7 +76,7 @@ class Session {
 
   apply(message: BridgeMessage): void {
     if (message.type === "supatype:edit") this.edit(message.on)
-    else if (message.type === "supatype:select") this.editor?.setSelected(message.path === null ? null : findBlock(message.field, message.path))
+    else if (message.type === "supatype:select") this.select(message.field, message.path)
     else if (message.type === "supatype:locale") this.language(message.locale, message.defaultLocale)
   }
 
@@ -83,17 +87,24 @@ class Session {
   private edit(on: boolean): void {
     this.editor?.destroy()
     this.editor = on ? startEditor(this.actions) : null
+    this.richText.setEditing(on)
+  }
+
+  private select(field: string, path: BlockPath | null): void {
+    this.editor?.setSelected(path === null ? null : findBlock(field, path))
+    this.context.select(field, path)
   }
 
   private language(locale: string, defaultLocale: string): void {
     this.options.onLocale?.({ locale, defaultLocale })
-    if (this.last !== null) this.publish({ ...this.last, locale, defaultLocale })
+    const last = this.context.live()
+    if (last !== null) this.publish({ ...last, locale, defaultLocale })
   }
 
   private publish(live: LiveData): void {
-    this.last = live
     document.dispatchEvent(new CustomEvent(LIVE_EVENT, { bubbles: true, composed: true, detail: live }))
     this.options.onData?.(live)
+    this.context.publish(live)
   }
 }
 
@@ -125,7 +136,7 @@ export function createBridge(options: BridgeOptions = {}): Bridge {
   const send = (message: BridgeMessage): void => {
     for (const origin of peer === null ? trusted : [peer]) window.parent.postMessage(message, origin)
   }
-  const session = new Session(options, blockActionsFor(send))
+  const session = new Session(options, blockActionsFor(send), send)
   const onMessage = (event: MessageEvent): void => {
     if (event.source !== window.parent || !trusted.has(event.origin)) return
     peer = event.origin

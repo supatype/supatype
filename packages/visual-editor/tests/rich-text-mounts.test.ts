@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { MountRegistry, type MountHandle } from "../src/rich-text/mounts.js"
-import { RICHTEXT_EVENTS } from "../src/rich-text/mount-contract.js"
+import { RICHTEXT_EVENTS } from "@supatype/client/bindings"
 
 afterEach(() => { document.body.innerHTML = "" })
 
@@ -41,6 +41,42 @@ describe("MountRegistry", () => {
     registry.start()
     expect(begin).not.toHaveBeenCalled()
     registry.stop()
+  })
+
+  it("asks again until a site that was not yet listening answers, then stops asking", () => {
+    vi.useFakeTimers()
+    const element = mountElement()
+    document.body.append(element)
+    const begin = vi.fn(() => ({ stop: () => undefined }))
+    const registry = new MountRegistry(begin)
+    registry.start()
+    vi.advanceTimersByTime(200)
+    const log: string[] = []
+    answerClaims(element, log)
+    vi.advanceTimersByTime(5000)
+    expect(log).toEqual(["claim"])
+    expect(begin).toHaveBeenCalledTimes(1)
+    registry.stop()
+    vi.useRealTimers()
+  })
+
+  it("gives up asking a site that never answers, and stops asking when editing stops", () => {
+    vi.useFakeTimers()
+    const element = mountElement()
+    document.body.append(element)
+    const claimed = vi.fn()
+    element.addEventListener(RICHTEXT_EVENTS.claim, claimed)
+    const registry = new MountRegistry(() => ({ stop: () => undefined }))
+    registry.start()
+    vi.advanceTimersByTime(120_000)
+    expect(claimed).toHaveBeenCalledTimes(40)
+    registry.stop()
+    const second = new MountRegistry(() => ({ stop: () => undefined }))
+    second.start()
+    second.stop()
+    vi.advanceTimersByTime(120_000)
+    expect(claimed).toHaveBeenCalledTimes(41)
+    vi.useRealTimers()
   })
 
   it("claims a mount that appears later, and releases one that goes", async () => {

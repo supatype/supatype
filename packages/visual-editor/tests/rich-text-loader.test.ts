@@ -1,20 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest"
-import { attachRichText, richTextAddress } from "../src/rich-text-loader.js"
+import { attachRichText, richTextBeside } from "../src/rich-text-loader.js"
 import { fakeContext } from "./rich-text-fixtures.js"
 
-describe("richTextAddress", () => {
-  it("is the caller's address when one is given", () => {
-    expect(richTextAddress("https://cdn.example.com/rt.js", "https://site.test/bridge.js")).toBe("https://cdn.example.com/rt.js")
-  })
-
+describe("richTextBeside", () => {
   it("is rich-text.js next to the script tag's file", () => {
-    expect(richTextAddress(undefined, "https://site.test/assets/bridge.js")).toBe("https://site.test/assets/rich-text.js")
+    expect(richTextBeside("https://site.test/assets/bridge.js")).toBe("https://site.test/assets/rich-text.js")
   })
 
-  it("is null for a bridge that came from npm, which imports the package entry", () => {
-    expect(richTextAddress(undefined, null)).toBeNull()
-    expect(richTextAddress(undefined, "")).toBeNull()
+  it("is undefined for a script with no address", () => {
+    expect(richTextBeside("")).toBeUndefined()
   })
 })
 

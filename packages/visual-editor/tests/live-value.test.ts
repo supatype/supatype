@@ -10,14 +10,14 @@ describe("documentAt", () => {
 
   it("reads a rich text sub-field of a block, through the path", () => {
     const text = doc("in a block")
-    const data = { sections: [{ type: "a" }, { type: "b", body: text }] }
+    const data = { sections: [{ type: "a", data: {} }, { type: "b", data: { body: text } }] }
     const loc = { field: "sections", path: [{ field: "sections", index: 1 }], sub: "body" }
     expect(documentAt(live(data), loc)).toBe(text)
   })
 
   it("reads through a nested block list", () => {
     const text = doc("deep")
-    const data = { sections: [{ items: [{ body: text }] }] }
+    const data = { sections: [{ type: "a", data: { items: [{ type: "b", data: { body: text } }] } }] }
     const path = [{ field: "sections", index: 0 }, { field: "items", index: 0 }]
     expect(documentAt(live(data), { field: "sections", path, sub: "body" })).toBe(text)
   })
@@ -31,7 +31,7 @@ describe("documentAt", () => {
   it("is null for a missing field, a missing block, a node step in the middle, or anything that is not a document", () => {
     expect(documentAt(live({}), { field: "body" })).toBeNull()
     expect(documentAt(live({ sections: [] }), { field: "sections", path: [{ field: "sections", index: 3 }], sub: "body" })).toBeNull()
-    expect(documentAt(live({ sections: [{ body: doc("x") }] }), { field: "sections", path: [{ field: "sections", node: 0 }], sub: "body" })).toBeNull()
+    expect(documentAt(live({ sections: [{ type: "a", data: { body: doc("x") } }] }), { field: "sections", path: [{ field: "sections", node: 0 }], sub: "body" })).toBeNull()
     expect(documentAt(live({ body: "plain" }), { field: "body" })).toBeNull()
     expect(documentAt(live({ body: { root: { type: "paragraph" } } }), { field: "body" })).toBeNull()
   })

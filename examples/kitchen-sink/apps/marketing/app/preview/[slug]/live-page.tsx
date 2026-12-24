@@ -2,7 +2,8 @@
 
 import React from "react"
 import { useLivePreview } from "@supatype/react"
-import { Article, Blocks } from "../../blocks"
+import { Article } from "../../article"
+import { Blocks } from "../../blocks"
 import { StudioBridge } from "../../studio-bridge"
 import { localized } from "@/lib/localized"
 import type { TableRow } from "@supatype/client"

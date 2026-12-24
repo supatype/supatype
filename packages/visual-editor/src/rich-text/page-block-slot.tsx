@@ -1,7 +1,7 @@
 import React, { useId, useLayoutEffect, useRef } from "react"
-import { MARKER_ATTRIBUTES } from "@supatype/client/bindings"
+import { MARKER_ATTRIBUTES, RICHTEXT_EVENTS } from "@supatype/client/bindings"
 import type { BlockEntry } from "@supatype/editor"
-import { fire, RICHTEXT_EVENTS } from "./mount-contract.js"
+import { fire } from "./mounts.js"
 
 /** What a block's slot needs from the session that renders it. */
 export interface SlotHooks {

@@ -32,6 +32,12 @@ describe("rich-text.js", () => {
     expect(source).toMatch(/supatype-richtext-chrome/)
   })
 
+  it("is imported by the npm build in a way a site's bundler can follow", () => {
+    const source = readFileSync(join(out, "index.js"), "utf8")
+    expect(source).toContain('import("@supatype/visual-editor/rich-text")')
+    expect(source).toMatch(/import\(\s*\/\* webpackIgnore: true \*\//)
+  })
+
   it("is left out of bridge.js, which only loads it", () => {
     expect(readFileSync(join(out, "bridge.js"), "utf8")).not.toMatch(/supatype-richtext-chrome|lexical/i)
   })

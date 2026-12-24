@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
-import { createPortal } from "react-dom"
+import { createPortal, flushSync } from "react-dom"
 import { RICHTEXT_ATTRIBUTES, RICHTEXT_EVENTS, type SlotDetail } from "@supatype/client/bindings"
 import { resolveBlockData, richTextTree, type LocalizedRichTextContent, type RichTextContent, type RichTextOptions } from "@supatype/common/richtext"
 import { slotNode, toReactNode, type RichTextBlocks } from "./richtext-nodes.js"
@@ -49,6 +49,8 @@ function listen(el: HTMLElement, setClaimed: (claimed: boolean) => void, setSlot
     setSlots(() => new Map())
     setClaimed(false)
   }
+  // Committed at once, so a release that follows never finds React still owning the children.
+  const onClaim = (): void => flushSync(() => setClaimed(true))
   const onSlot = (event: Event): void => {
     const detail = slotDetailOf(event)
     if (detail !== null) setSlots((previous) => new Map(previous).set(detail.key, detail))
@@ -58,7 +60,7 @@ function listen(el: HTMLElement, setClaimed: (claimed: boolean) => void, setSlot
     if (key !== null) setSlots((previous) => new Map([...previous].filter(([k]) => k !== key)))
   }
   const listeners: ReadonlyArray<readonly [string, (event: Event) => void]> = [
-    [RICHTEXT_EVENTS.claim, () => setClaimed(true)],
+    [RICHTEXT_EVENTS.claim, onClaim],
     [RICHTEXT_EVENTS.release, onRelease],
     [RICHTEXT_EVENTS.slot, onSlot],
     [RICHTEXT_EVENTS.slotGone, onSlotGone],

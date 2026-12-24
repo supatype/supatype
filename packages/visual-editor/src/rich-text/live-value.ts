@@ -15,22 +15,22 @@ function stepInto(container: unknown, step: NonNullable<FieldLocation["path"]>[n
   return container[step.index]
 }
 
-/** The block `path` names, walking each step's list in the block that holds it. */
-function blockAt(data: Record<string, unknown>, path: NonNullable<FieldLocation["path"]>): unknown {
-  let current: unknown = data
+/** The fields of the block `path` names, walking each step's list in the block that holds it. A block is stored as `{ type, data }`. */
+function fieldsAt(data: Record<string, unknown>, path: NonNullable<FieldLocation["path"]>): Record<string, unknown> | null {
+  let fields = data
   for (const step of path) {
-    const list = isRecord(current) ? current[step.field] : undefined
-    current = stepInto(list, step)
+    const block = stepInto(fields[step.field], step)
+    if (!isRecord(block) || !isRecord(block["data"])) return null
+    fields = block["data"]
   }
-  return current
+  return fields
 }
 
 /** The stored value at `loc`, before any language is picked. */
 function storedAt(data: Record<string, unknown>, loc: FieldLocation): unknown {
   if (loc.path === undefined) return data[loc.field]
   if (loc.sub === undefined) return undefined
-  const block = blockAt(data, loc.path)
-  return isRecord(block) ? block[loc.sub] : undefined
+  return fieldsAt(data, loc.path)?.[loc.sub]
 }
 
 /**

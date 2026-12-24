@@ -3,7 +3,7 @@ import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { PageBlockSlot, rootChildIndex } from "../src/rich-text/page-block-slot.js"
-import { RICHTEXT_EVENTS, type SlotGoneDetail } from "../src/rich-text/mount-contract.js"
+import { RICHTEXT_EVENTS, type SlotGoneDetail } from "@supatype/client/bindings"
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
 afterEach(() => { document.body.innerHTML = "" })

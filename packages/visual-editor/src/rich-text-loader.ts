@@ -9,37 +9,34 @@ interface RichTextModule {
   startRichText(ctx: EditContext): RichTextHandle
 }
 
-/** The package entry the module is imported from when the bridge came from npm. */
-const NPM_ENTRY = "@supatype/visual-editor/rich-text"
-
-/**
- * Where this script was loaded from, read once when it runs: `document.currentScript` is only set
- * then. The rich text module is a sibling file of the script tag's bridge.js. Null when this code
- * came from npm and not from a script tag.
- */
-const SCRIPT_SRC: string | null = typeof document !== "undefined" && document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : null
-
 function isRichTextModule(value: unknown): value is RichTextModule {
   return typeof value === "object" && value !== null && "startRichText" in value && typeof value.startRichText === "function"
 }
 
-/** The address to import the module from: the caller's, else next to the script tag's file, else null for the npm entry. */
-export function richTextAddress(url?: string, scriptSrc: string | null = SCRIPT_SRC): string | null {
-  if (url !== undefined) return url
-  return scriptSrc === null || scriptSrc === "" ? null : new URL("rich-text.js", scriptSrc).href
+/**
+ * The module beside a script tag's bridge.js, or undefined when the tag has no address. Only the
+ * script-tag entry may ask: a site's bundler also runs this package from a classic script, one of
+ * its own chunks, which has no rich-text.js next to it.
+ */
+export function richTextBeside(scriptSrc: string): string | undefined {
+  return scriptSrc === "" ? undefined : new URL("rich-text.js", scriptSrc).href
 }
 
 let loaded: Promise<RichTextModule> | null = null
 
-async function importModule(address: string | null): Promise<RichTextModule> {
-  const module: unknown = await import(address ?? NPM_ENTRY)
+async function importModule(address: string | undefined): Promise<RichTextModule> {
+  // Two imports, not one of a computed name: a site's bundler has to see the package entry to include it,
+  // and must leave a script tag's address for the browser to fetch.
+  const module: unknown = address === undefined
+    ? await import("@supatype/visual-editor/rich-text")
+    : await import(/* webpackIgnore: true */ /* @vite-ignore */ address)
   if (!isRichTextModule(module)) throw new Error("the rich text module has no startRichText")
   return module
 }
 
 /** Load the rich text module once and start it on `ctx`. Called only when Studio turns editing on. */
 export async function loadRichText(ctx: EditContext, url?: string): Promise<RichTextHandle> {
-  loaded ??= importModule(richTextAddress(url)).catch((error: unknown) => {
+  loaded ??= importModule(url).catch((error: unknown) => {
     loaded = null
     throw error
   })

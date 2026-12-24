@@ -8,10 +8,15 @@ const root = resolve(here, "../../../..")
 const pnpm = resolve(root, "node_modules/.pnpm")
 const requireFromVisualEditor = createRequire(resolve(root, "packages/visual-editor/package.json"))
 
+function isEsbuild(value: unknown): value is typeof import("esbuild") {
+  return typeof value === "object" && value !== null && "build" in value
+}
+
 /** Bundle the stub page with the real text module and real React 19, so the caret is tested against the real thing. */
 async function bundle(): Promise<string> {
-  const { build } = requireFromVisualEditor("esbuild") as typeof import("esbuild")
-  const result = await build({
+  const esbuild: unknown = requireFromVisualEditor("esbuild")
+  if (!isEsbuild(esbuild)) throw new Error("esbuild did not load")
+  const result = await esbuild.build({
     entryPoints: [resolve(here, "../page/caret-page.ts")],
     bundle: true,
     write: false,
@@ -56,7 +61,11 @@ async function typeIntoEnd(page: Page, characters: string, delay: number): Promi
 test("editable text is plaintext-only in Chromium and has no box at rest", async ({ page }) => {
   await open(page)
   await expect(page.locator("#title")).toHaveAttribute("contenteditable", "plaintext-only")
-  expect(await page.evaluate(() => getComputedStyle(document.getElementById("title") as HTMLElement).outlineStyle)).toBe("none")
+  const outline = await page.evaluate(() => {
+    const title = document.getElementById("title")
+    return title === null ? "missing" : getComputedStyle(title).outlineStyle
+  })
+  expect(outline).toBe("none")
 })
 
 test("typing 20 characters with the echo arriving keeps the caret at the end", async ({ page }) => {

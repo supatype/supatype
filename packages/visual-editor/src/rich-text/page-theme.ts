@@ -1,5 +1,5 @@
 import type { EditorThemeClasses } from "@supatype/editor"
-import { RICHTEXT_ATTRIBUTES } from "./mount-contract.js"
+import { RICHTEXT_ATTRIBUTES } from "@supatype/client/bindings"
 import { EMPTY_ATTRIBUTE, PLACEHOLDER_PROPERTY } from "./placeholder.js"
 
 /**

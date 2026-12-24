@@ -1,7 +1,8 @@
 import React from "react"
-import { RichText, blockProps, blocksProps, type RichTextBlockProps, type RichTextBlocks } from "@supatype/react"
+import { RichText, blockProps, blocksProps } from "@supatype/react"
 import type { TableRow } from "@supatype/client"
 import { localized } from "@/lib/localized"
+import { Callout, Quote } from "./asides"
 
 /**
  * The block vocabulary, rendered.
@@ -22,9 +23,6 @@ type PageBlocks = TableRow<"page">["body"]
 type PageBlock = PageBlocks[number]
 type DataOf<T extends PageBlock["type"]> = Extract<PageBlock, { type: T }>["data"]
 type BlockProps<T extends PageBlock["type"]> = { data: DataOf<T>; locale: string }
-
-/** The languages the project declares, which tells `RichText` which values in a block are language maps. */
-const LOCALES = ["en", "fr"]
 
 export function Blocks({ blocks, locale }: { blocks: PageBlocks; locale: string }): React.ReactElement {
   return (
@@ -72,7 +70,7 @@ function Hero({ data, locale }: BlockProps<"hero">): React.ReactElement {
 }
 
 function Prose({ data, locale }: BlockProps<"prose">): React.ReactElement {
-  return <RichText content={localized(data.body, locale)} className="ks-prose" />
+  return <RichText field="body" content={localized(data.body, locale)} className="ks-prose" />
 }
 
 function SpeakerGrid({ data, locale }: BlockProps<"speakerGrid">): React.ReactElement {
@@ -114,42 +112,4 @@ function CellView({ cell, locale }: { cell: CellBlock; locale: string }): React.
     default:
       return <p className="ks-error">Unknown block type</p>
   }
-}
-
-function Callout({ tone, text }: { tone: "info" | "warning"; text: string | null }): React.ReactElement {
-  return <aside className={tone === "warning" ? "ks-callout ks-callout--warning" : "ks-callout"}>{text ?? ""}</aside>
-}
-
-function Quote({ quote, attribution }: { quote: string | null; attribution: string | null }): React.ReactElement {
-  return (
-    <blockquote className="ks-quote">
-      <p>{quote ?? ""}</p>
-      {attribution !== null && <footer>{attribution}</footer>}
-    </blockquote>
-  )
-}
-
-/** A field of a block in a document is whatever was stored, so say what is there rather than assume. */
-function textOf(data: RichTextBlockProps["data"], field: string): string | null {
-  const value = data[field]
-  return typeof value === "string" ? value : null
-}
-
-function CalloutInDocument({ data }: RichTextBlockProps): React.ReactElement {
-  return <Callout tone={data["tone"] === "warning" ? "warning" : "info"} text={textOf(data, "text")} />
-}
-
-function QuoteInDocument({ data }: RichTextBlockProps): React.ReactElement {
-  return <Quote quote={textOf(data, "quote")} attribution={textOf(data, "attribution")} />
-}
-
-/** The components for the blocks `Page.article` allows, by block name. */
-const ARTICLE_BLOCKS: RichTextBlocks = { callout: CalloutInDocument, quote: QuoteInDocument }
-
-/**
- * `Page.article`: rich text with callouts and quotes between its paragraphs. `locales` is what lets
- * `RichText` turn a callout's `{ en, fr }` text into the reader's language, falling back to English.
- */
-export function Article({ content, locale }: { content: TableRow<"page">["article"]; locale: string }): React.ReactElement | null {
-  return <RichText content={content} locale={locale} fallbackLocale="en" locales={LOCALES} blocks={ARTICLE_BLOCKS} className="ks-prose" />
 }

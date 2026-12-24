@@ -135,6 +135,16 @@ describe("RichText with field", () => {
     expect(el.innerHTML).toBe("<p>new</p>")
   })
 
+  it("keeps its static content when a release follows a claim before React would have committed", () => {
+    const host = mount(<RichText field="body" content={doc(paragraph("hi"))} />)
+    const el = field(host)
+    act(() => {
+      el.dispatchEvent(new CustomEvent(RICHTEXT_EVENTS.claim))
+      el.dispatchEvent(new CustomEvent(RICHTEXT_EVENTS.release))
+    })
+    expect(el.innerHTML).toBe("<p>hi</p>")
+  })
+
   it("keeps the same tag and class while claimed", () => {
     const host = mount(<RichText field="body" as="article" className="prose" content={doc(paragraph("hi"))} />)
     const el = field(host)

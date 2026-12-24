@@ -48,6 +48,15 @@ async function started(ctx: FakeContext, loc: FieldLocation = { field: "body" })
 }
 
 describe("EditSession", () => {
+  it("has detached the editor from the site's element by the time stop returns", async () => {
+    const { session, element } = await started(fakeContext(live({ body: doc("Hello") })))
+    const editor = headless(doc("Hello"))
+    latest().onEditor(editor)
+    editor.setRootElement(element)
+    act(() => session.stop())
+    expect(editor.getRootElement()).toBeNull()
+  })
+
   it("loads Studio's document in the editing language, with the default language's text as the placeholder", async () => {
     const ctx = fakeContext(live({ body: { en: doc("Hello"), fr: doc("") } }, "fr", "en"))
     await started(ctx)
@@ -57,7 +66,7 @@ describe("EditSession", () => {
   })
 
   it("sends one field-input per frame with the latest document, and none for a document Studio sent", async () => {
-    const ctx = fakeContext(live({ sections: [{ body: doc("a") }] }))
+    const ctx = fakeContext(live({ sections: [{ type: "text", data: { body: doc("a") } }] }))
     await started(ctx, { field: "sections", path: [{ field: "sections", index: 0 }], sub: "body" })
     latest().onChange(doc("ab"))
     latest().onChange(doc("abc"))
@@ -104,7 +113,7 @@ describe("EditSession", () => {
   })
 
   it("asks Studio for its block picker at the node position, and selects a block by its node step", async () => {
-    const ctx = fakeContext(live({ sections: [{ body: doc("a") }] }))
+    const ctx = fakeContext(live({ sections: [{ type: "text", data: { body: doc("a") } }] }))
     await started(ctx, { field: "sections", path: [{ field: "sections", index: 0 }], sub: "body" })
     latest().onInsertRequest(2, { x: 10, y: 20 })
     expect(ctx.sent[0]).toEqual({ type: "supatype:insert-at", v: 1, field: "sections", at: [{ field: "sections", index: 0 }, { field: "body", node: 2 }], x: 10, y: 20 })
