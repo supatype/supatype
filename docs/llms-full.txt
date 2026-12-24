@@ -84,7 +84,7 @@ Studio roles (https://www.supatype.com/docs/studio-roles.html):
 |-------------|-------------------------|
 | Supabase | Strong Postgres platform; types are introspected after the fact, RLS is hand-written SQL, and the Studio is a database console rather than a CMS |
 | Payload CMS | Strong CMS; you assemble auth, storage, realtime and the database yourself |
-| Prisma | Schema to types and migrations; you still write access rules and the API |
+| Prisma | Schema to types and migrations; Prisma 8 can hold row level security policies in the schema, with conditions written in SQL. You still write the API |
 | Convex / Firebase | Type-safe DX; not Postgres, no SQL |
 
 ## Public URLs
@@ -7701,7 +7701,7 @@ export async function copyFile(sourceUrl: string, path: string): Promise<void> {
 
 Source: https://www.supatype.com/from-prisma.html
 
-Prisma gives you tables, migrations and a typed client from one schema file. Supatype does the same from TypeScript types, then goes on to access rules, an API, an admin UI, auth and storage, which with Prisma you write yourself.
+Prisma gives you tables, migrations and a typed client from one schema file. Supatype does the same from TypeScript types, then adds access rules without SQL, an API, an admin UI, auth and storage.
 
 ### What maps to what
 
@@ -7814,7 +7814,7 @@ const { data: posts, error } = await supatype
   .eq("status", "published")
 ```
 
-The author's id is a sign-in user's id, so each author row belongs to a user. The `access` blocks are the part Prisma has no place for: they become Postgres row level security, so the same query returns only what the caller may see, whether it runs on your server or in the browser.
+The author's id is a sign-in user's id, so each author row belongs to a user. The `access` blocks become Postgres row level security, so the same query returns only what the caller may see, whether it runs on your server or in the browser. Prisma 7 has no place for these rules. Prisma 8 can declare row level security policies in its schema, with the conditions written in SQL, and leaves table grants to you.
 
 ### What Supatype adds
 
@@ -7845,13 +7845,14 @@ The first push refuses tables that exist and that Supatype did not create. In a 
 
 ### What does not carry over
 
-- **Other databases.** Supatype runs on Postgres 17 only. MySQL, SQLite, SQL Server and MongoDB projects need moving to Postgres first.
+- **Other databases.** Supatype runs on Postgres only. MySQL, SQLite, SQL Server and MongoDB projects need moving to Postgres first.
 - **Your migrations folder.** Supatype does not read `prisma/migrations`. It compares the schema with the database and plans the change itself.
-- **Nested writes and transactions.** The client writes one table per call and has no transaction API. Put a write that must touch several tables at once in a function.
-- **Raw queries.** There is no `$queryRaw`. Studio has a SQL runner for one-off queries.
+- **Nested writes on any relation.** `nested` writes a row and its child rows together, for the relations a model lists in `children`. See [Write a row and its child rows](https://www.supatype.com/docs/client.html#nested).
+- **Transactions from the browser client.** `@supatype/client` has no `$transaction`. On a server, `@supatype/server` has `db.transaction`. See [Transactions](https://www.supatype.com/docs/server-client.html#transactions).
+- **Raw queries.** `@supatype/client` has no `$queryRaw`. On a server, `tx.sql` in `@supatype/server` runs SQL inside a transaction. Studio has a SQL runner for one-off queries.
 - **Client extensions and middleware.** Logic that ran around every query belongs in access rules, model hooks or functions.
 
-> **PRISMA 8:** Prisma 8, in release candidates at the time of writing, replaces `schema.prisma` with `contract.prisma` and renames the migrate commands. The mapping above is to Prisma 7.
+> **PRISMA 8:** Prisma 8, released in December 2026, replaces `schema.prisma` with `contract.prisma` or `contract.ts` and renames the migrate commands. The mapping above is to Prisma 7.
 
 ## Postgres
 

@@ -11,7 +11,7 @@ head:
       content: "https://www.supatype.com/og/from-prisma.png"
 ---
 
-Prisma gives you tables, migrations and a typed client from one schema file. Supatype does the same from TypeScript types, then goes on to access rules, an API, an admin UI, auth and storage, which with Prisma you write yourself.
+Prisma gives you tables, migrations and a typed client from one schema file. Supatype does the same from TypeScript types, then adds access rules without SQL, an API, an admin UI, auth and storage.
 
 <h2 id="map">What maps to what</h2>
 
@@ -116,7 +116,7 @@ const { data: posts, error } = await supatype
   .eq("status", "published")
 ```
 
-The author's id is a sign-in user's id, so each author row belongs to a user. The `access` blocks are the part Prisma has no place for: they become Postgres row level security, so the same query returns only what the caller may see, whether it runs on your server or in the browser.
+The author's id is a sign-in user's id, so each author row belongs to a user. The `access` blocks become Postgres row level security, so the same query returns only what the caller may see, whether it runs on your server or in the browser. Prisma 7 has no place for these rules. Prisma 8 can declare row level security policies in its schema, with the conditions written in SQL, and leaves table grants to you.
 
 <h2 id="adds">What Supatype adds</h2>
 
@@ -147,12 +147,13 @@ The first push refuses tables that exist and that Supatype did not create. In a 
 
 <h2 id="not-carried">What does not carry over</h2>
 
-- **Other databases.** Supatype runs on Postgres 17 only. MySQL, SQLite, SQL Server and MongoDB projects need moving to Postgres first.
+- **Other databases.** Supatype runs on Postgres only. MySQL, SQLite, SQL Server and MongoDB projects need moving to Postgres first.
 - **Your migrations folder.** Supatype does not read `prisma/migrations`. It compares the schema with the database and plans the change itself.
-- **Nested writes and transactions.** The client writes one table per call and has no transaction API. Put a write that must touch several tables at once in a function.
-- **Raw queries.** There is no `$queryRaw`. Studio has a SQL runner for one-off queries.
+- **Nested writes on any relation.** `nested` writes a row and its child rows together, for the relations a model lists in `children`. See [Write a row and its child rows](/docs/client.html#nested).
+- **Transactions from the browser client.** `@supatype/client` has no `$transaction`. On a server, `@supatype/server` has `db.transaction`. See [Transactions](/docs/server-client.html#transactions).
+- **Raw queries.** `@supatype/client` has no `$queryRaw`. On a server, `tx.sql` in `@supatype/server` runs SQL inside a transaction. Studio has a SQL runner for one-off queries.
 - **Client extensions and middleware.** Logic that ran around every query belongs in access rules, model hooks or functions.
 
 :::note[Prisma 8]
-Prisma 8, in release candidates at the time of writing, replaces `schema.prisma` with `contract.prisma` and renames the migrate commands. The mapping above is to Prisma 7.
+Prisma 8, released in December 2026, replaces `schema.prisma` with `contract.prisma` or `contract.ts` and renames the migrate commands. The mapping above is to Prisma 7.
 :::
