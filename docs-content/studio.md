@@ -73,9 +73,11 @@ If the project has more than one locale, a language switcher appears in the top 
 
 A model with a blocks or rich text field opens its records in **Galley**, a full-screen editor. Studio's own menu is hidden so the page has the whole window. The record's title is a heading at the top, and the blocks and rich text fields sit below it in a centred document column, in schema order. The record's other fields are in the right sidebar's **Record** tab, with the publishing controls.
 
-The **Galley**, **Form** and **Canvas** tabs above the record change view. The choice is in the address as `?view=galley`, `?view=form` or `?view=canvas`, the way `?locale=` is, so a link opens the same view. A record opens in Galley when it can, in the canvas when it cannot and its model has a preview page, and otherwise in the form. A view the record does not offer is never shown, whatever the address says. All three are views of one record editor, so saving, drafts, publishing and unsaved changes work the same in each.
+When `admin.livePreview` gives the model a page, Galley shows [your own page](#page-mode) first, and a **Page** | **Blocks** switch in the top bar flips between it and the document described above. The choice is in the address as `?pane=page` or `?pane=blocks`, the way `?locale=` is. Without a preview page Galley shows the document only.
 
-Select a block, in a blocks field, in a rich text document or on the canvas, and its full fields open in the sidebar's **Block** tab. The tab works the same wherever the block was selected, and its close button deselects the block. **Record** takes you back to the record's fields.
+The **Galley** and **Form** tabs change view, kept as `?view=galley` or `?view=form`. A record opens in Galley when it can, and otherwise in the form. A view the record does not offer is never shown, whatever the address says, and an old `?view=canvas` link opens Galley on the page. Both are views of one record editor, so saving, drafts, publishing and unsaved changes work the same in each.
+
+Select a block, in a blocks field, in a rich text document or on your page, and its full fields open in the sidebar's **Block** tab. The tab works the same wherever the block was selected, and its close button deselects the block. **Record** takes you back to the record's fields.
 
 ### Model tabs
 
@@ -138,7 +140,7 @@ A field declared `RichText<A | B>` puts a **Blocks** group in the editor's slash
 
 A block whose type has a `Blocks<>` field shows its own list of blocks under its fields, with the same add, move, duplicate and delete buttons. From the second level on, a block's card has a **Level 2** or **Level 3** badge. Nesting stops at three levels: at the third, the add menu leaves out any block type that holds more blocks. See [Blocks inside blocks](/docs/schema.html#nested-blocks) for what counts as a level.
 
-On the canvas a nested block is a block of its own. Mark the nested container and its blocks on your page with `blocksProps` and `blockProps`, inside the block that holds them. Select, move, duplicate, delete and add work on a nested block, and a block moves only within the list it is in. Pass the nested field's own name to `blocksProps`, so a block type with two `Blocks<>` fields keeps them apart on the canvas. Blocks inside a rich text field are edited in the form and not on the canvas.
+In Galley's Page mode a nested block is a block of its own. Mark the nested container and its blocks on your page with `blocksProps` and `blockProps`, inside the block that holds them. Select, move, duplicate, delete and add work on a nested block, and a block moves only within the list it is in. Pass the nested field's own name to `blocksProps`, so a block type with two `Blocks<>` fields keeps them apart on the page. A block inside a rich text field can be selected on the page when the site renders that field with [`<RichText field>`](/docs/visual-editing.html#rich-text).
 
 <h3 id="copy-default-locale">Copy from default language</h3>
 
@@ -265,44 +267,43 @@ On a saved record, **Share a preview** makes a link for someone without an accou
 
 On the preview page, create a client with that code as `previewCode` and read the draft with `.draft()`. The code is the client's whole credential: it cannot be combined with `serviceRoleKey`. See [Drafts and publishing](/docs/client.html#drafts) in Client.
 
-<h2 id="canvas">Canvas</h2>
+<h2 id="page-mode">Galley on your page</h2>
 
-The canvas shows a record as the page it belongs to. The page fills the main column, and editing happens in the record sidebar. It is a second view of the same record editor, not a separate screen: saving, drafts, publishing, unsaved changes and conflicts all work as they do in the form, because the form's values are the one copy and the page only paints what the form holds.
+Page mode shows a record as the page it belongs to, and you edit it in place. It is the same record editor as the rest of Studio: saving, drafts, publishing, unsaved changes and conflicts all work as they do in the form, because the form's values are the one copy and the page only paints what the form holds.
 
 ### What opens it
 
-A saved record can open in the canvas when its model has at least one blocks field and `admin.livePreview` gives it a page. A model with a blocks or rich text field opens in [Galley](#galley) first, and the canvas is its third tab. Otherwise a record opens as the form. The handles on the page need [the visual editor](/docs/visual-editing.html) loaded on it, as [below](#canvas-fallback). A create screen is always the form, since a record with no row has no page to show yet.
-
-The **Galley**, **Form** and **Canvas** tabs above the record change view, and the choice is in the address as `?view=canvas`, the way `?locale=` is, so a link opens the same view. `?view=form` wins over the default.
+A saved record opens in Page mode when Galley offers it (the model has a blocks or rich text field) and `admin.livePreview` gives it a page. The handles on the page need [the visual editor](/docs/visual-editing.html) loaded on it, as [below](#page-fallback). A create screen shows the document, since a record with no row has no page yet.
 
 ### Working on the page
 
-Your page is the main area, and the canvas has no side panel of its own. Click a block on the page and the sidebar's **Block** tab shows that block's fields, edited with the same widgets, rich text editor and language fallback as in the form. The record's fields are in the **Record** tab.
+At rest the page reads as your site does. Point at something and one outline marks it: the text field or block under the pointer, never both.
 
-When you point at a block, the page draws handles on it:
-
-- The arrows move it up or down, and dragging the handle moves it anywhere among its neighbours. While you drag, a card with the block's name follows the pointer and a line marks where it will land. Escape cancels the drag.
+- Marked plain text, such as a title or a heading, is typed into directly. Rich text marked with `<RichText field>` is edited with the same editor Galley has, styled by your site's own CSS.
+- On a block, the arrows move it up or down, and dragging the handle moves it anywhere among its neighbours. While you drag, a card with the block's name follows the pointer and a line marks where it will land. Escape cancels the drag.
 - The copy button duplicates it, and the cross deletes it.
-- **Add block** opens a list of the field's block types, each with its icon and label, and any [patterns](#patterns) the field is offered. What you pick is inserted where you clicked.
+- The plus between blocks opens Studio's list of the field's block types, each with its icon and label, and any [patterns](#patterns) the field is offered. What you pick is inserted where you clicked.
 
-Each of these changes the form. Nothing is saved until you save, the same as when you edit in the form, and the page repaints from the form's values. **Add block** in the form's blocks list opens the same list of block types.
+Each of these changes the form. Nothing is saved until you save, and the page repaints from the form's values. The sidebar is the same as in the document: the selected block's fields in the **Block** tab, and the record's other fields, the title among them, in **Record**.
+
+An image in a private bucket shows on the page while you edit: Studio signs a link to it, good for one hour and renewed while the page is open. The link is only shown, never saved, and the page goes back to the stored address when editing stops.
 
 ### Languages
 
-The language switcher in the top bar stays available. How a language is edited depends on how the blocks field is declared in the schema:
+The language switcher stays available. How a language is edited depends on how the blocks field is declared in the schema:
 
-- **One array, localized fields inside it** (`Blocks<T>` whose blocks have `Localized<>` fields): the page has one list of blocks for every language, and the sidebar edits the text of the language selected.
-- **One array per language** (`Localized<Blocks<T>>`): the canvas works on the array of the language selected. A language with no blocks yet shows an empty page. **Copy from default language** in the top bar fills it from the default language's blocks, as [below](#copy-default-locale).
+- **One array, localized fields inside it** (`Blocks<T>` whose blocks have `Localized<>` fields): the page has one list of blocks for every language, and you edit the text of the language selected.
+- **One array per language** (`Localized<Blocks<T>>`): the page works on the array of the language selected. A language with no blocks yet shows an empty page. **Copy from default language** fills it from the default language's blocks, as [below](#copy-default-locale).
 
-If the preview pattern has `{locale}`, changing language works out the address again and the frame goes to that language's page.
+A rich text field with no text in the selected language starts empty, with the default language's text faded behind it. If the preview pattern has `{locale}`, changing language works out the address again and the frame goes to that language's page.
 
 ### Read-only users
 
 Someone who cannot edit the record sees the page, but Studio does not turn the editing handles on, and the sidebar shows every field read-only. The page cannot change the record for them.
 
-<h3 id="canvas-fallback">If the page does not answer</h3>
+<h3 id="page-fallback">If the page does not answer</h3>
 
-A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds the canvas still shows the page with its live values, the sidebar's Record tab falls back to the same fields as the form, blocks list included, and a notice names two things to check: that the page loads the script described in [Visual editing](/docs/visual-editing.html), and that it sends a `Content-Security-Policy` header with `frame-ancestors` naming Studio's origin. If the page answers later, the notice goes away and the handles work.
+A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds a notice says so and names two things to check: that the page loads the script described in [Visual editing](/docs/visual-editing.html), and that it sends a `Content-Security-Policy` header with `frame-ancestors` naming Studio's origin. Switch to **Blocks** to edit meanwhile. If the page answers later, the notice goes away and the handles work.
 
 <h2 id="patterns">Patterns</h2>
 
@@ -347,7 +348,7 @@ export default defineConfig({
 
 ### Inserting a pattern
 
-In the picker that **Add block** opens, from the form or the canvas, patterns are listed under **Patterns** below the block types. Choosing one inserts its blocks as copies, at the end of the list in the form and where you clicked on the canvas. Nothing is saved until you save, and editing the inserted blocks never changes the pattern.
+In the picker that **Add block** opens, from the form, the document or your page, patterns are listed under **Patterns** below the block types. Choosing one inserts its blocks as copies, at the end of the list in the form and where you clicked in Galley. Nothing is saved until you save, and editing the inserted blocks never changes the pattern.
 
 ### Languages
 

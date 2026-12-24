@@ -2083,11 +2083,11 @@ Pre-1.0: APIs and config may change between releases.
 
 ### How it works
 
-Your site runs inside a frame in Studio's [Canvas](https://www.supatype.com/docs/studio.html#canvas), the view of a record that shows its page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through `postMessage`:
+Your site runs inside a frame in [Galley's Page mode](https://www.supatype.com/docs/studio.html#page-mode), the record shown as its own page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through `postMessage`:
 
 - The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a `supatype:live` event, [below](https://www.supatype.com/docs/visual-editing.html#live).
-- When Studio turns editing on, the script draws an outline, a label and a toolbar over the block under the pointer, and an Add block button between blocks.
-- What the editor does there goes back to Studio as a message: select a block, move it, duplicate it, delete it, add one. Studio changes the form, and your page repaints from the live values.
+- When Studio turns editing on, the script outlines the block or text field under the pointer, shows a toolbar over a block and an Add block button between blocks, and lets you type into marked plain text.
+- What the editor does there goes back to Studio as a message: select a block, move it, duplicate it, delete it, add one, or type into a field. Studio changes the form, and your page repaints from the live values.
 
 The script draws in its own Shadow root above your page, so your styles cannot reach it and it adds nothing to your layout. Outside a frame, it does nothing at all.
 
@@ -2181,6 +2181,32 @@ Any template language works, since the markers are only attributes. In a Go temp
 </main>
 ```
 
+### Rich text on the page
+
+In React, give `<RichText>` the `field` it reads from, and its text is edited in place with Studio's editor, styled by your site's CSS:
+
+`app/article.tsx`:
+
+```tsx
+"use client"
+
+import { RichText } from "@supatype/react"
+
+function Callout() {
+  return <aside>Note</aside>
+}
+
+export function Article({ body }: { body: Parameters<typeof RichText>[0]["content"] }) {
+  return <RichText field="body" content={body} blocks={{ callout: Callout }} />
+}
+```
+
+Without `field` the output is the same as before and the page carries nothing for the editor. The components in `blocks` still draw the blocks inside the document, and clicking one selects it in Studio.
+
+> **NEXT.JS:** With both `blocks` and `field`, call `<RichText>` from a file marked `"use client"`. A field is edited by a client component, and a server component cannot pass it the functions in `blocks`.
+
+The editor is a second file, `rich-text.js`, about 200 KB gzipped. It is fetched only inside Studio's frame once editing is on, so your visitors never download it. With the script tag, serve `node_modules/@supatype/visual-editor/dist/rich-text.js` from the same folder as `bridge.js`. With `createBridge` in a bundled app, the bundler splits it out for you; `richTextUrl` points somewhere else if you serve it yourself.
+
 ### Add the script
 
 Load `bridge.js` as an ordinary script and name your Studio:
@@ -2199,7 +2225,7 @@ Load `bridge.js` as an ordinary script and name your Studio:
 
 It must be a classic script, not `type="module"`, because it finds its settings on its own tag.
 
-> **NO CDN:** There is no hosted copy of `bridge.js`. Install `@supatype/visual-editor` from npm and serve `node_modules/@supatype/visual-editor/dist/bridge.js` from your own site, so the script on your pages comes from your origin. It is a single file with no dependencies, under 12 KB gzipped.
+> **NO CDN:** There is no hosted copy of `bridge.js`. Install `@supatype/visual-editor` from npm and serve `node_modules/@supatype/visual-editor/dist/bridge.js` from your own site, so the script on your pages comes from your origin. It is a single file with no dependencies, under 12 KB gzipped. Serve `rich-text.js` from the same folder if your pages have [rich text](https://www.supatype.com/docs/visual-editing.html#rich-text).
 
 To start it from your own bundle instead, call `createBridge`. It returns a handle you can `destroy`:
 
@@ -2215,7 +2241,7 @@ const bridge = createBridge({
 // later: bridge.destroy()
 ```
 
-Options are `studioOrigin` (a URL or a list), `clientUrl`, `onData` and `onLocale`. `createBridge` also registers the custom elements.
+Options are `studioOrigin` (a URL or a list), `clientUrl`, `onData`, `onLocale` and `richTextUrl`. `createBridge` also registers the custom elements.
 
 ### Live data on any stack
 
@@ -2268,7 +2294,7 @@ For Supatype Cloud, use `https://studio.supatype.com`. Name only Studio, since e
 
 ### Drafts
 
-Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so the canvas does not need a session. To read the last saved draft, use a preview link, which carries its own access, as [Drafts and publishing](https://www.supatype.com/docs/client.html#drafts) describes.
+Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so Page mode does not need a session. An image in a private bucket is shown through a signed link Studio sends while editing, valid for one hour and renewed, and never saved into your content. To read the last saved draft, use a preview link, which carries its own access, as [Drafts and publishing](https://www.supatype.com/docs/client.html#drafts) describes.
 
 ### Keyboard and screen readers
 
@@ -6146,9 +6172,11 @@ If the project has more than one locale, a language switcher appears in the top 
 
 A model with a blocks or rich text field opens its records in **Galley**, a full-screen editor. Studio's own menu is hidden so the page has the whole window. The record's title is a heading at the top, and the blocks and rich text fields sit below it in a centred document column, in schema order. The record's other fields are in the right sidebar's **Record** tab, with the publishing controls.
 
-The **Galley**, **Form** and **Canvas** tabs above the record change view. The choice is in the address as `?view=galley`, `?view=form` or `?view=canvas`, the way `?locale=` is, so a link opens the same view. A record opens in Galley when it can, in the canvas when it cannot and its model has a preview page, and otherwise in the form. A view the record does not offer is never shown, whatever the address says. All three are views of one record editor, so saving, drafts, publishing and unsaved changes work the same in each.
+When `admin.livePreview` gives the model a page, Galley shows [your own page](https://www.supatype.com/docs/studio.html#page-mode) first, and a **Page** | **Blocks** switch in the top bar flips between it and the document described above. The choice is in the address as `?pane=page` or `?pane=blocks`, the way `?locale=` is. Without a preview page Galley shows the document only.
 
-Select a block, in a blocks field, in a rich text document or on the canvas, and its full fields open in the sidebar's **Block** tab. The tab works the same wherever the block was selected, and its close button deselects the block. **Record** takes you back to the record's fields.
+The **Galley** and **Form** tabs change view, kept as `?view=galley` or `?view=form`. A record opens in Galley when it can, and otherwise in the form. A view the record does not offer is never shown, whatever the address says, and an old `?view=canvas` link opens Galley on the page. Both are views of one record editor, so saving, drafts, publishing and unsaved changes work the same in each.
+
+Select a block, in a blocks field, in a rich text document or on your page, and its full fields open in the sidebar's **Block** tab. The tab works the same wherever the block was selected, and its close button deselects the block. **Record** takes you back to the record's fields.
 
 #### Model tabs
 
@@ -6213,7 +6241,7 @@ A field declared `RichText<A | B>` puts a **Blocks** group in the editor's slash
 
 A block whose type has a `Blocks<>` field shows its own list of blocks under its fields, with the same add, move, duplicate and delete buttons. From the second level on, a block's card has a **Level 2** or **Level 3** badge. Nesting stops at three levels: at the third, the add menu leaves out any block type that holds more blocks. See [Blocks inside blocks](https://www.supatype.com/docs/schema.html#nested-blocks) for what counts as a level.
 
-On the canvas a nested block is a block of its own. Mark the nested container and its blocks on your page with `blocksProps` and `blockProps`, inside the block that holds them. Select, move, duplicate, delete and add work on a nested block, and a block moves only within the list it is in. Pass the nested field's own name to `blocksProps`, so a block type with two `Blocks<>` fields keeps them apart on the canvas. Blocks inside a rich text field are edited in the form and not on the canvas.
+In Galley's Page mode a nested block is a block of its own. Mark the nested container and its blocks on your page with `blocksProps` and `blockProps`, inside the block that holds them. Select, move, duplicate, delete and add work on a nested block, and a block moves only within the list it is in. Pass the nested field's own name to `blocksProps`, so a block type with two `Blocks<>` fields keeps them apart on the page. A block inside a rich text field can be selected on the page when the site renders that field with [`<RichText field>`](https://www.supatype.com/docs/visual-editing.html#rich-text).
 
 #### Copy from default language
 
@@ -6348,36 +6376,35 @@ On a saved record, **Share a preview** makes a link for someone without an accou
 
 On the preview page, create a client with that code as `previewCode` and read the draft with `.draft()`. The code is the client's whole credential: it cannot be combined with `serviceRoleKey`. See [Drafts and publishing](https://www.supatype.com/docs/client.html#drafts) in Client.
 
-### Canvas
+### Galley on your page
 
-The canvas shows a record as the page it belongs to. The page fills the main column, and editing happens in the record sidebar. It is a second view of the same record editor, not a separate screen: saving, drafts, publishing, unsaved changes and conflicts all work as they do in the form, because the form's values are the one copy and the page only paints what the form holds.
+Page mode shows a record as the page it belongs to, and you edit it in place. It is the same record editor as the rest of Studio: saving, drafts, publishing, unsaved changes and conflicts all work as they do in the form, because the form's values are the one copy and the page only paints what the form holds.
 
 #### What opens it
 
-A saved record can open in the canvas when its model has at least one blocks field and `admin.livePreview` gives it a page. A model with a blocks or rich text field opens in [Galley](https://www.supatype.com/docs/studio.html#galley) first, and the canvas is its third tab. Otherwise a record opens as the form. The handles on the page need [the visual editor](https://www.supatype.com/docs/visual-editing.html) loaded on it, as [below](https://www.supatype.com/docs/studio.html#canvas-fallback). A create screen is always the form, since a record with no row has no page to show yet.
-
-The **Galley**, **Form** and **Canvas** tabs above the record change view, and the choice is in the address as `?view=canvas`, the way `?locale=` is, so a link opens the same view. `?view=form` wins over the default.
+A saved record opens in Page mode when Galley offers it (the model has a blocks or rich text field) and `admin.livePreview` gives it a page. The handles on the page need [the visual editor](https://www.supatype.com/docs/visual-editing.html) loaded on it, as [below](https://www.supatype.com/docs/studio.html#page-fallback). A create screen shows the document, since a record with no row has no page yet.
 
 #### Working on the page
 
-Your page is the main area, and the canvas has no side panel of its own. Click a block on the page and the sidebar's **Block** tab shows that block's fields, edited with the same widgets, rich text editor and language fallback as in the form. The record's fields are in the **Record** tab.
+At rest the page reads as your site does. Point at something and one outline marks it: the text field or block under the pointer, never both.
 
-When you point at a block, the page draws handles on it:
-
-- The arrows move it up or down, and dragging the handle moves it anywhere among its neighbours. While you drag, a card with the block's name follows the pointer and a line marks where it will land. Escape cancels the drag.
+- Marked plain text, such as a title or a heading, is typed into directly. Rich text marked with `<RichText field>` is edited with the same editor Galley has, styled by your site's own CSS.
+- On a block, the arrows move it up or down, and dragging the handle moves it anywhere among its neighbours. While you drag, a card with the block's name follows the pointer and a line marks where it will land. Escape cancels the drag.
 - The copy button duplicates it, and the cross deletes it.
-- **Add block** opens a list of the field's block types, each with its icon and label, and any [patterns](https://www.supatype.com/docs/studio.html#patterns) the field is offered. What you pick is inserted where you clicked.
+- The plus between blocks opens Studio's list of the field's block types, each with its icon and label, and any [patterns](https://www.supatype.com/docs/studio.html#patterns) the field is offered. What you pick is inserted where you clicked.
 
-Each of these changes the form. Nothing is saved until you save, the same as when you edit in the form, and the page repaints from the form's values. **Add block** in the form's blocks list opens the same list of block types.
+Each of these changes the form. Nothing is saved until you save, and the page repaints from the form's values. The sidebar is the same as in the document: the selected block's fields in the **Block** tab, and the record's other fields, the title among them, in **Record**.
+
+An image in a private bucket shows on the page while you edit: Studio signs a link to it, good for one hour and renewed while the page is open. The link is only shown, never saved, and the page goes back to the stored address when editing stops.
 
 #### Languages
 
-The language switcher in the top bar stays available. How a language is edited depends on how the blocks field is declared in the schema:
+The language switcher stays available. How a language is edited depends on how the blocks field is declared in the schema:
 
-- **One array, localized fields inside it** (`Blocks<T>` whose blocks have `Localized<>` fields): the page has one list of blocks for every language, and the sidebar edits the text of the language selected.
-- **One array per language** (`Localized<Blocks<T>>`): the canvas works on the array of the language selected. A language with no blocks yet shows an empty page. **Copy from default language** in the top bar fills it from the default language's blocks, as [below](https://www.supatype.com/docs/studio.html#copy-default-locale).
+- **One array, localized fields inside it** (`Blocks<T>` whose blocks have `Localized<>` fields): the page has one list of blocks for every language, and you edit the text of the language selected.
+- **One array per language** (`Localized<Blocks<T>>`): the page works on the array of the language selected. A language with no blocks yet shows an empty page. **Copy from default language** fills it from the default language's blocks, as [below](https://www.supatype.com/docs/studio.html#copy-default-locale).
 
-If the preview pattern has `{locale}`, changing language works out the address again and the frame goes to that language's page.
+A rich text field with no text in the selected language starts empty, with the default language's text faded behind it. If the preview pattern has `{locale}`, changing language works out the address again and the frame goes to that language's page.
 
 #### Read-only users
 
@@ -6385,7 +6412,7 @@ Someone who cannot edit the record sees the page, but Studio does not turn the e
 
 #### If the page does not answer
 
-A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds the canvas still shows the page with its live values, the sidebar's Record tab falls back to the same fields as the form, blocks list included, and a notice names two things to check: that the page loads the script described in [Visual editing](https://www.supatype.com/docs/visual-editing.html), and that it sends a `Content-Security-Policy` header with `frame-ancestors` naming Studio's origin. If the page answers later, the notice goes away and the handles work.
+A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds a notice says so and names two things to check: that the page loads the script described in [Visual editing](https://www.supatype.com/docs/visual-editing.html), and that it sends a `Content-Security-Policy` header with `frame-ancestors` naming Studio's origin. Switch to **Blocks** to edit meanwhile. If the page answers later, the notice goes away and the handles work.
 
 ### Patterns
 
@@ -6432,7 +6459,7 @@ export default defineConfig({
 
 #### Inserting a pattern
 
-In the picker that **Add block** opens, from the form or the canvas, patterns are listed under **Patterns** below the block types. Choosing one inserts its blocks as copies, at the end of the list in the form and where you clicked on the canvas. Nothing is saved until you save, and editing the inserted blocks never changes the pattern.
+In the picker that **Add block** opens, from the form, the document or your page, patterns are listed under **Patterns** below the block types. Choosing one inserts its blocks as copies, at the end of the list in the form and where you clicked in Galley. Nothing is saved until you save, and editing the inserted blocks never changes the pattern.
 
 #### Languages
 

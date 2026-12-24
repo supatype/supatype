@@ -127,11 +127,11 @@
 
 
     <h2 id="how">How it works</h2>
-    <p>Your site runs inside a frame in Studio's <a href="/docs/studio.html#canvas">Canvas</a>, the view of a record that shows its page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through <code>postMessage</code>:</p>
+    <p>Your site runs inside a frame in <a href="/docs/studio.html#page-mode">Galley's Page mode</a>, the record shown as its own page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through <code>postMessage</code>:</p>
     <ul>
       <li>The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a <code>supatype:live</code> event, <a href="#live">below</a>.</li>
-      <li>When Studio turns editing on, the script draws an outline, a label and a toolbar over the block under the pointer, and an Add block button between blocks.</li>
-      <li>What the editor does there goes back to Studio as a message: select a block, move it, duplicate it, delete it, add one. Studio changes the form, and your page repaints from the live values.</li>
+      <li>When Studio turns editing on, the script outlines the block or text field under the pointer, shows a toolbar over a block and an Add block button between blocks, and lets you type into marked plain text.</li>
+      <li>What the editor does there goes back to Studio as a message: select a block, move it, duplicate it, delete it, add one, or type into a field. Studio changes the form, and your page repaints from the live values.</li>
     </ul>
     <p>The script draws in its own Shadow root above your page, so your styles cannot reach it and it adds nothing to your layout. Outside a frame, it does nothing at all.</p>
 
@@ -205,6 +205,27 @@
   {{ end }}
 &lt;/main&gt;</pre></div>
 
+    <h2 id="rich-text">Rich text on the page</h2>
+    <p>In React, give <code>&lt;RichText&gt;</code> the <code>field</code> it reads from, and its text is edited in place with Studio's editor, styled by your site's CSS:</p>
+    <div class="cb"><div class="cb-bar"><span>app/article.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="s">"use client"</span>
+
+<span class="k">import</span> { RichText } <span class="k">from</span> <span class="s">"@supatype/react"</span>
+
+<span class="k">function</span> <span class="t">Callout</span>() {
+  <span class="k">return</span> &lt;aside&gt;Note&lt;/aside&gt;
+}
+
+<span class="k">export function</span> <span class="t">Article</span>({ body }: { body: <span class="t">Parameters</span>&lt;<span class="k">typeof</span> <span class="t">RichText</span>&gt;[0][<span class="s">"content"</span>] }) {
+  <span class="k">return</span> &lt;RichText field=<span class="s">"body"</span> content={body} blocks={{ callout: <span class="t">Callout</span> }} /&gt;
+}</pre></div>
+    <p>Without <code>field</code> the output is the same as before and the page carries nothing for the editor. The components in <code>blocks</code> still draw the blocks inside the document, and clicking one selects it in Studio.</p>
+    <div class="callout">
+      <span class="callout-label">NEXT.JS</span>
+      <p>With both <code>blocks</code> and <code>field</code>, call <code>&lt;RichText&gt;</code> from a file marked <code>"use client"</code>. A field is edited by a client component, and a server component cannot pass it the functions in <code>blocks</code>.</p>
+    </div>
+    <p>The editor is a second file, <code>rich-text.js</code>, about 200 KB gzipped. It is fetched only inside Studio's frame once editing is on, so your visitors never download it. With the script tag, serve <code>node_modules/@supatype/visual-editor/dist/rich-text.js</code> from the same folder as <code>bridge.js</code>. With <code>createBridge</code> in a bundled app, the bundler splits it out for you; <code>richTextUrl</code> points somewhere else if you serve it yourself.</p>
+
     <h2 id="script">Add the script</h2>
     <p>Load <code>bridge.js</code> as an ordinary script and name your Studio:</p>
     <div class="cb"><div class="cb-bar"><span>index.html</span><button type="button" class="cb-copy">Copy</button></div>
@@ -218,7 +239,7 @@
     <p>It must be a classic script, not <code>type="module"</code>, because it finds its settings on its own tag.</p>
     <div class="callout">
       <span class="callout-label">NO CDN</span>
-      <p>There is no hosted copy of <code>bridge.js</code>. Install <code>@supatype/visual-editor</code> from npm and serve <code>node_modules/@supatype/visual-editor/dist/bridge.js</code> from your own site, so the script on your pages comes from your origin. It is a single file with no dependencies, under 12 KB gzipped.</p>
+      <p>There is no hosted copy of <code>bridge.js</code>. Install <code>@supatype/visual-editor</code> from npm and serve <code>node_modules/@supatype/visual-editor/dist/bridge.js</code> from your own site, so the script on your pages comes from your origin. It is a single file with no dependencies, under 12 KB gzipped. Serve <code>rich-text.js</code> from the same folder if your pages have <a href="#rich-text">rich text</a>.</p>
     </div>
     <p>To start it from your own bundle instead, call <code>createBridge</code>. It returns a handle you can <code>destroy</code>:</p>
     <div class="cb"><div class="cb-bar"><span>src/bridge.ts</span><button type="button" class="cb-copy">Copy</button></div>
@@ -229,7 +250,7 @@
   onLocale: ({ locale }) =&gt; <span class="t">console</span>.log(locale),
 })
 <span class="c">// later: bridge.destroy()</span></pre></div>
-    <p>Options are <code>studioOrigin</code> (a URL or a list), <code>clientUrl</code>, <code>onData</code> and <code>onLocale</code>. <code>createBridge</code> also registers the custom elements.</p>
+    <p>Options are <code>studioOrigin</code> (a URL or a list), <code>clientUrl</code>, <code>onData</code>, <code>onLocale</code> and <code>richTextUrl</code>. <code>createBridge</code> also registers the custom elements.</p>
 
     <h2 id="live">Live data on any stack</h2>
     <p>Whatever your stack, each time Studio sends the values being edited the script dispatches a <code>supatype:live</code> event on <code>document</code>. It bubbles and is composed, and its <code>detail</code> is <code>{ model, data, locale, defaultLocale }</code>, with the language <code>null</code> until Studio says. Re-render from it however your framework does:</p>
@@ -265,7 +286,7 @@
     <p>For Supatype Cloud, use <code>https://studio.supatype.com</code>. Name only Studio, since each origin you list may frame your site.</p>
 
     <h2 id="drafts">Drafts</h2>
-    <p>Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so the canvas does not need a session. To read the last saved draft, use a preview link, which carries its own access, as <a href="/docs/client.html#drafts">Drafts and publishing</a> describes.</p>
+    <p>Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so Page mode does not need a session. An image in a private bucket is shown through a signed link Studio sends while editing, valid for one hour and renewed, and never saved into your content. To read the last saved draft, use a preview link, which carries its own access, as <a href="/docs/client.html#drafts">Drafts and publishing</a> describes.</p>
 
     <h2 id="access">Keyboard and screen readers</h2>
     <p>The toolbar is made of real buttons: Drag to reorder, Move up, Move down, Duplicate block and Delete block, and each Add block button is one too, all with names a screen reader reads. The chrome sits at the end of the page, so Tab reaches it after your own content. Studio can also select a block for the editor, which brings its toolbar up.</p>
@@ -283,6 +304,7 @@
     <span class="label">ON THIS PAGE</span>
     <a href="#how">How it works</a>
     <a href="#markers">Mark your page</a>
+    <a href="#rich-text">Rich text on the page</a>
     <a href="#script">Add the script</a>
     <a href="#live">Live data on any stack</a>
     <a href="#framing">Let Studio frame your site</a>

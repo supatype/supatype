@@ -17,11 +17,11 @@ Pre-1.0: APIs and config may change between releases.
 
 <h2 id="how">How it works</h2>
 
-Your site runs inside a frame in Studio's [Canvas](/docs/studio.html#canvas), the view of a record that shows its page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through `postMessage`:
+Your site runs inside a frame in [Galley's Page mode](/docs/studio.html#page-mode), the record shown as its own page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through `postMessage`:
 
 - The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a `supatype:live` event, [below](#live).
-- When Studio turns editing on, the script draws an outline, a label and a toolbar over the block under the pointer, and an Add block button between blocks.
-- What the editor does there goes back to Studio as a message: select a block, move it, duplicate it, delete it, add one. Studio changes the form, and your page repaints from the live values.
+- When Studio turns editing on, the script outlines the block or text field under the pointer, shows a toolbar over a block and an Add block button between blocks, and lets you type into marked plain text.
+- What the editor does there goes back to Studio as a message: select a block, move it, duplicate it, delete it, add one, or type into a field. Studio changes the form, and your page repaints from the live values.
 
 The script draws in its own Shadow root above your page, so your styles cannot reach it and it adds nothing to your layout. Outside a frame, it does nothing at all.
 
@@ -107,6 +107,32 @@ Any template language works, since the markers are only attributes. In a Go temp
 </main>
 ```
 
+<h2 id="rich-text">Rich text on the page</h2>
+
+In React, give `<RichText>` the `field` it reads from, and its text is edited in place with Studio's editor, styled by your site's CSS:
+
+```tsx title="app/article.tsx"
+"use client"
+
+import { RichText } from "@supatype/react"
+
+function Callout() {
+  return <aside>Note</aside>
+}
+
+export function Article({ body }: { body: Parameters<typeof RichText>[0]["content"] }) {
+  return <RichText field="body" content={body} blocks={{ callout: Callout }} />
+}
+```
+
+Without `field` the output is the same as before and the page carries nothing for the editor. The components in `blocks` still draw the blocks inside the document, and clicking one selects it in Studio.
+
+:::note[Next.js]
+With both `blocks` and `field`, call `<RichText>` from a file marked `"use client"`. A field is edited by a client component, and a server component cannot pass it the functions in `blocks`.
+:::
+
+The editor is a second file, `rich-text.js`, about 200 KB gzipped. It is fetched only inside Studio's frame once editing is on, so your visitors never download it. With the script tag, serve `node_modules/@supatype/visual-editor/dist/rich-text.js` from the same folder as `bridge.js`. With `createBridge` in a bundled app, the bundler splits it out for you; `richTextUrl` points somewhere else if you serve it yourself.
+
 <h2 id="script">Add the script</h2>
 
 Load `bridge.js` as an ordinary script and name your Studio:
@@ -124,7 +150,7 @@ Load `bridge.js` as an ordinary script and name your Studio:
 It must be a classic script, not `type="module"`, because it finds its settings on its own tag.
 
 :::note[No cdn]
-There is no hosted copy of `bridge.js`. Install `@supatype/visual-editor` from npm and serve `node_modules/@supatype/visual-editor/dist/bridge.js` from your own site, so the script on your pages comes from your origin. It is a single file with no dependencies, under 12 KB gzipped.
+There is no hosted copy of `bridge.js`. Install `@supatype/visual-editor` from npm and serve `node_modules/@supatype/visual-editor/dist/bridge.js` from your own site, so the script on your pages comes from your origin. It is a single file with no dependencies, under 12 KB gzipped. Serve `rich-text.js` from the same folder if your pages have [rich text](#rich-text).
 :::
 
 To start it from your own bundle instead, call `createBridge`. It returns a handle you can `destroy`:
@@ -139,7 +165,7 @@ const bridge = createBridge({
 // later: bridge.destroy()
 ```
 
-Options are `studioOrigin` (a URL or a list), `clientUrl`, `onData` and `onLocale`. `createBridge` also registers the custom elements.
+Options are `studioOrigin` (a URL or a list), `clientUrl`, `onData`, `onLocale` and `richTextUrl`. `createBridge` also registers the custom elements.
 
 <h2 id="live">Live data on any stack</h2>
 
@@ -186,7 +212,7 @@ For Supatype Cloud, use `https://studio.supatype.com`. Name only Studio, since e
 
 <h2 id="drafts">Drafts</h2>
 
-Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so the canvas does not need a session. To read the last saved draft, use a preview link, which carries its own access, as [Drafts and publishing](/docs/client.html#drafts) describes.
+Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so Page mode does not need a session. An image in a private bucket is shown through a signed link Studio sends while editing, valid for one hour and renewed, and never saved into your content. To read the last saved draft, use a preview link, which carries its own access, as [Drafts and publishing](/docs/client.html#drafts) describes.
 
 <h2 id="access">Keyboard and screen readers</h2>
 
