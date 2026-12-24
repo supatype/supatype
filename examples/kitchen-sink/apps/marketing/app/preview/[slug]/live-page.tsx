@@ -23,11 +23,11 @@ type Page = TableRow<"page">
  * Studio is served at `/studio/` on that URL. Without it, the hook trusts no sender and every
  * keystroke is ignored, rather than letting any page that frames this one repaint it.
  *
- * `initial` is null on a bare `/preview/<slug>`, which is how Studio's canvas opens the page: the
- * canvas has the record in its form and sends it all, so there is no draft to read and no preview
+ * `initial` is null on a bare `/preview/<slug>`, which is how Galley's Page mode opens the page: the
+ * editor has the record in its form and sends it all, so there is no draft to read and no preview
  * code to hold. Until that arrives the page says what it is waiting for.
  *
- * `<StudioBridge>` is what makes this the canvas's page too: it answers Studio and draws the block
+ * `<StudioBridge>` is what makes this the editor's page too: it answers Studio and draws the block
  * handles when Studio turns editing on. `useLivePreview` receives the values; the bridge sends the
  * editor's actions back.
  *

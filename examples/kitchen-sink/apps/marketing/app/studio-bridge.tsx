@@ -4,7 +4,7 @@ import { useEffect } from "react"
 import { createBridge } from "@supatype/visual-editor"
 
 /**
- * Lets Studio's canvas edit this page in place.
+ * Lets Studio's Galley edit this page in place.
  *
  * Studio frames the page, the bridge says `ready`, and when Studio turns editing on it draws the
  * handles on whatever `blocksProps` and `blockProps` marked in `blocks.tsx`. It does nothing

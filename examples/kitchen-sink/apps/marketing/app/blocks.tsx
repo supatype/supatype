@@ -15,7 +15,7 @@ import { Callout, Quote } from "./asides"
  * writes and what the generated row type says. The text fields are localized, so they hold every
  * language at once and the page picks one.
  *
- * Every block carries `blockProps` and the container `blocksProps`, which is all Studio's canvas
+ * Every block carries `blockProps` and the container `blocksProps`, which is all Galley's Page mode
  * needs to find them: the page marks the blocks in the order they are stored, and the visual editor
  * draws the handles on whatever is marked.
  */

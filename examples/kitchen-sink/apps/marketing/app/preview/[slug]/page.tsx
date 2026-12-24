@@ -32,7 +32,7 @@ export default async function PreviewPage({
   const { slug } = await params
   const { preview: code } = await searchParams
 
-  // No code: nothing to read. Studio's canvas opens the page like this and sends the record itself.
+  // No code: nothing to read. Galley's Page mode opens the page like this and sends the record itself.
   if (code === undefined || code === "") {
     return <LivePage initial={null} apiUrl={url} locale={(await headers()).get("x-locale") ?? "en"} />
   }

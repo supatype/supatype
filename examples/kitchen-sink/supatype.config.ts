@@ -3,7 +3,7 @@ import { definePattern } from "@supatype/types"
 import type { Page } from "./schema/index.js"
 
 /**
- * Where the marketing site is served from, for Studio's canvas and live preview.
+ * Where the marketing site is served from, for Galley's Page mode and live preview.
  *
  * Empty is the deployed shape: `pnpm mode:marketing` serves the site at the gateway's own origin,
  * so a path is all Studio needs and there is no origin here to go stale. The browser test serves the
@@ -41,7 +41,7 @@ export default defineConfig({
   functions: { serviceRole: ["issue-ticket"] },
   schema: { path: "schema/index.ts", pg_schema: "public" },
   admin: {
-    // A page opens in Studio's canvas: its own route, framed, with the block handles drawn on it
+    // A page opens in Galley's Page mode: its own route, framed, with the block handles drawn on it
     // by `@supatype/visual-editor`. `{slug}` is filled from the record being edited.
     livePreview: {
       Page: { urlPattern: `${MARKETING_ORIGIN}/preview/{slug}` },

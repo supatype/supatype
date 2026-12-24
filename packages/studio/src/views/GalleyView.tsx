@@ -71,18 +71,14 @@ export function GalleyView({ model, form, bar, notices, sidebar, publishing, pag
   const inserter = useDocumentInserterHost()
   const sitePage = page?.pane === "page" ? page : undefined
   const canWrite = bar.onSave !== undefined
-  const said = <><PublishError publishing={publishing} />{notices}</>
   return (
     <DocumentInserterContext.Provider value={inserter}>
       <div className="flex min-h-0 flex-1 flex-col bg-background">
         <GalleyTopBar page={{ model, title: titleOf(split.title, form), site: page }} bar={bar} publishing={publishing} actions={sidebar} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
         <div className="relative flex min-h-0 flex-1">
-          <div data-galley-document className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
-            {sitePage === undefined
-              ? <GalleyDocument form={form} fields={split} onSave={bar.onSave}>{said}</GalleyDocument>
-              : <>{said}<GalleyPage previewUrl={sitePage.previewUrl} model={model} canWrite={canWrite} form={form} /></>}
-            <GalleyPath model={model} />
-          </div>
+          <GalleyMain model={model} edit={{ form, fields: split, onSave: bar.onSave }} sitePage={sitePage}>
+            <PublishError publishing={publishing} />{notices}
+          </GalleyMain>
           <GalleyDock shown={sidebarShown}>
             <GalleySidebar
               model={model.name}
@@ -97,6 +93,24 @@ export function GalleyView({ model, form, bar, notices, sidebar, publishing, pag
         </div>
       </div>
     </DocumentInserterContext.Provider>
+  )
+}
+
+/** The main column: the site's own page when it is showing, else the document, with the writer's path along the foot. */
+function GalleyMain({ model, edit, sitePage, children }: {
+  model: ModelConfig
+  edit: Omit<GalleyDocumentProps, "children">
+  sitePage: GalleySitePage | undefined
+  /** What is said above either: a refused publish and the record's notices. */
+  children: React.ReactNode
+}): React.ReactElement {
+  return (
+    <div data-galley-document className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
+      {sitePage === undefined
+        ? <GalleyDocument {...edit}>{children}</GalleyDocument>
+        : <>{children}<GalleyPage previewUrl={sitePage.previewUrl} model={model} canWrite={edit.onSave !== undefined} form={edit.form} /></>}
+      <GalleyPath model={model} />
+    </div>
   )
 }
 
