@@ -10,7 +10,9 @@ import {
   type BlockEntry,
 } from "./block-ops.js"
 import { blockAtPath, editLevel, levelAt, type BlockLevel } from "./block-tree.js"
+import { inputChange, richSiteOf } from "./canvas-input.js"
 import { getLocalizedEditValue, setLocalizedFieldValue } from "./localized-field.js"
+import { blockNodeAt, nodeCount, withBlockNodesInserted } from "./richtext-doc-ops.js"
 
 /** The block selected in the canvas: the field it belongs to and its path from that field (one named step per level). */
 export interface CanvasSelection {
@@ -20,7 +22,7 @@ export interface CanvasSelection {
 
 /** The form and editor a page message is applied against. */
 export interface CanvasContext {
-  /** The model's blocks fields, as the form shows them. */
+  /** The model's fields, as the form shows them: blocks and rich text fields take block messages, text fields take typing. */
   fields: readonly FieldConfig[]
   values: Record<string, unknown>
   locale: string
@@ -37,10 +39,10 @@ export interface CanvasInsertAt {
 /** What a page message asks Studio to do. */
 export type CanvasEffect =
   | { kind: "select"; selection: CanvasSelection }
-  /** Set `field` to `value` through the form's change handler, then select the block at `select`. */
-  | { kind: "change"; field: string; value: unknown; select: BlockPath | null }
-  /** Ask which block type to insert at `at`. */
-  | { kind: "add"; field: string; at: BlockPath }
+  /** Set `field` to `value` through the form's change handler, then select the block at `select` ("keep" leaves the selection alone). */
+  | { kind: "change"; field: string; value: unknown; select: BlockPath | null | "keep" }
+  /** Ask which block type to insert at `at`, with the picker opened at `point` (viewport pixels in the page's frame) when the page gave one. */
+  | { kind: "add"; field: string; at: BlockPath; point?: { x: number; y: number } }
 
 /** The fields among `fields` that hold blocks. */
 export function blocksFieldsOf(fields: readonly FieldConfig[]): FieldConfig[] {
@@ -76,7 +78,7 @@ interface Target {
 
 function targetOf(ctx: CanvasContext, name: string): Target | null {
   const field = ctx.fields.find((f) => f.name === name)
-  if (field === undefined) return null
+  if (field === undefined || field.widget !== "blocks") return null
   return { field, root: { blocks: blocksIn(ctx.values, field, ctx.locale), blockTypes: blockTypesOf(field.options) }, locale: ctx.locale }
 }
 
@@ -113,9 +115,9 @@ function deleteEffect(ctx: CanvasContext, target: Target, path: BlockPath): Canv
   return changeAt(ctx, target, { path, apply }, null)
 }
 
-function addEffect(target: Target, at: BlockPath): CanvasEffect | null {
-  if (levelAt(target.root, at, target.locale) === null) return null
-  return { kind: "add", field: target.field.name, at: [...at] }
+function addEffect(target: Target, add: { at: BlockPath; point?: { x: number; y: number } }): CanvasEffect | null {
+  if (levelAt(target.root, add.at, target.locale) === null) return null
+  return { kind: "add", field: target.field.name, at: [...add.at], ...(add.point !== undefined && { point: add.point }) }
 }
 
 /** The writes a page may ask for, which a reader's Studio refuses. */
@@ -124,6 +126,8 @@ const WRITES: ReadonlySet<BridgeMessage["type"]> = new Set([
   "supatype:block-duplicate",
   "supatype:block-delete",
   "supatype:block-add",
+  "supatype:field-input",
+  "supatype:insert-at",
 ])
 
 function applyToTarget(message: BridgeMessage, ctx: CanvasContext, target: Target): CanvasEffect | null {
@@ -132,7 +136,8 @@ function applyToTarget(message: BridgeMessage, ctx: CanvasContext, target: Targe
     case "supatype:block-move": return moveEffect(ctx, target, { from: message.from, to: message.to })
     case "supatype:block-duplicate": return duplicateEffect(ctx, target, message.path)
     case "supatype:block-delete": return deleteEffect(ctx, target, message.path)
-    case "supatype:block-add": return addEffect(target, message.at)
+    case "supatype:block-add": return addEffect(target, { at: message.at })
+    case "supatype:insert-at": return addEffect(target, { at: message.at, point: { x: message.x, y: message.y } })
     default: return null
   }
 }
@@ -147,13 +152,66 @@ function applyToTarget(message: BridgeMessage, ctx: CanvasContext, target: Targe
  */
 export function effectOf(message: BridgeMessage, ctx: CanvasContext): CanvasEffect | null {
   if (!ctx.canWrite && WRITES.has(message.type)) return null
+  if (message.type === "supatype:field-input") return inputEffect(message, ctx)
   if (!("field" in message)) return null
+  const paths = pathsOf(message)
+  if (paths.some(endsInNode)) return richTextEffect(message, ctx)
   const target = targetOf(ctx, message.field)
-  return target === null ? null : applyToTarget(message, ctx, target)
+  return target === null || paths.some((p) => p.some(isNodeStep)) ? null : applyToTarget(message, ctx, target)
+}
+
+/** Every path a message carries. */
+function pathsOf(message: BridgeMessage): BlockPath[] {
+  if (message.type === "supatype:block-move") return [message.from, message.to]
+  if ("path" in message && message.path !== undefined && message.path !== null) return [message.path]
+  return "at" in message ? [message.at] : []
+}
+
+/** True when `path` names a block node of a rich text document, which is where a path to one ends. */
+function endsInNode(path: BlockPath): boolean {
+  const last = path[path.length - 1]
+  return last !== undefined && isNodeStep(last)
+}
+
+function inputEffect(message: Extract<BridgeMessage, { type: "supatype:field-input" }>, ctx: CanvasContext): CanvasEffect | null {
+  const change = inputChange(ctx, message)
+  return change === null ? null : { kind: "change", field: change.field, value: change.value, select: "keep" }
+}
+
+/** The rich text document a path ending in a node step is in, with the node it ends at; null when it leads nowhere. */
+function siteOf(ctx: CanvasContext, name: string, path: BlockPath): ReturnType<typeof richSiteOf> {
+  const field = ctx.fields.find((f) => f.name === name)
+  return field === undefined ? null : richSiteOf(ctx, field, path)
+}
+
+/** Selecting a block node of a rich text document, or adding one at a position among its nodes. Nothing else moves from the page. */
+function richTextEffect(message: BridgeMessage, ctx: CanvasContext): CanvasEffect | null {
+  if (message.type === "supatype:block-select") {
+    const site = siteOf(ctx, message.field, message.path)
+    return site !== null && blockNodeAt(site.doc, site.node) !== null ? { kind: "select", selection: { field: message.field, path: [...message.path] } } : null
+  }
+  if (message.type !== "supatype:block-add" && message.type !== "supatype:insert-at") return null
+  const site = siteOf(ctx, message.field, message.at)
+  if (site === null || site.node > nodeCount(site.doc)) return null
+  return { kind: "add", field: message.field, at: [...message.at], ...(message.type === "supatype:insert-at" && { point: { x: message.x, y: message.y } }) }
+}
+
+/** True when the block `selection` names is still in the form: a block of a blocks field, or a block node of a rich text document. */
+export function selectionLive(selection: CanvasSelection, ctx: CanvasContext): boolean {
+  if (endsInNode(selection.path)) {
+    const site = siteOf(ctx, selection.field, selection.path)
+    return site !== null && blockNodeAt(site.doc, site.node) !== null
+  }
+  const target = targetOf(ctx, selection.field)
+  return target !== null && blockAtPath(target.root, selection.path, target.locale) !== null
 }
 
 /** The block types the list an add lands in holds; none when the list is not there. */
 export function addableTypes(ctx: CanvasContext, add: CanvasInsertAt): BlockTypeConfig[] {
+  if (endsInNode(add.at)) {
+    const site = siteOf(ctx, add.field, add.at)
+    return site === null ? [] : blockTypesOf(site.config.options)
+  }
   const target = targetOf(ctx, add.field)
   const level = target === null ? null : levelAt(target.root, add.at, target.locale)
   return level === null ? [] : level.blockTypes
@@ -166,10 +224,19 @@ export function insertEffect(ctx: CanvasContext, add: CanvasInsertAt, typeName: 
 
 /** The value `field` holds after `entries` are inserted from `at`, with the first of them selected. */
 export function insertEntriesEffect(ctx: CanvasContext, add: CanvasInsertAt, entries: readonly BlockEntry[]): CanvasEffect | null {
+  if (endsInNode(add.at)) return insertIntoDocument(ctx, add, entries)
   const target = targetOf(ctx, add.field)
   if (target === null || entries.length === 0) return null
   const apply = (blocks: BlockEntry[]): BlockEntry[] => insertedBlocks(blocks, entries, lastIndex(add.at))
   const level = levelAt(target.root, add.at, target.locale)
   const landed = siblingPath(add.at, Math.min(lastIndex(add.at), level?.blocks.length ?? 0))
   return level === null ? null : changeAt(ctx, target, { path: add.at, apply }, landed)
+}
+
+/** The change that inserts `entries` as block nodes into the rich text document `add.at` ends in, at that node, selecting the first. */
+function insertIntoDocument(ctx: CanvasContext, add: CanvasInsertAt, entries: readonly BlockEntry[]): CanvasEffect | null {
+  const site = siteOf(ctx, add.field, add.at)
+  if (site === null || entries.length === 0 || site.node > nodeCount(site.doc)) return null
+  const value = site.write(withBlockNodesInserted(site.doc, entries, site.node))
+  return value === null ? null : { kind: "change", field: add.field, value, select: siblingPath(add.at, site.node) }
 }

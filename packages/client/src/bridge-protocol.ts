@@ -104,6 +104,17 @@ export interface LocaleMessage {
   defaultLocale: string
 }
 
+/**
+ * Studio to page: links the page may show a private image from while it is being edited. `urls` maps
+ * an image's stored address (what the saved value holds) to a signed link that lasts an hour. Studio
+ * renews them while the frame is open and never saves them.
+ */
+export interface AssetUrlsMessage {
+  type: "supatype:asset-urls"
+  v: typeof BRIDGE_VERSION
+  urls: Record<string, string>
+}
+
 /** Page to Studio: the page has loaded and wants the current values. */
 export interface ReadyMessage {
   type: "supatype:ready"
@@ -206,6 +217,7 @@ export interface InsertAtMessage {
 export type BridgeMessage =
   | LivePreviewMessage
   | LocaleMessage
+  | AssetUrlsMessage
   | ReadyMessage
   | EditMessage
   | SelectMessage
@@ -233,6 +245,10 @@ export function livePreviewMessage(
   locale?: BridgeLocale,
 ): LivePreviewMessage {
   return { type: LIVE_PREVIEW_MESSAGE, v: BRIDGE_VERSION, model, data, ...locale }
+}
+
+export function assetUrlsMessage(urls: Record<string, string>): AssetUrlsMessage {
+  return { type: "supatype:asset-urls", v: BRIDGE_VERSION, urls }
 }
 
 export function localeMessage(locale: string, defaultLocale: string): LocaleMessage {
@@ -312,12 +328,23 @@ const isIndexStep: Guard<IndexStep> = isShape({ field: isName, index: isIndex })
 const isNodeStepShape: Guard<NodeStep> = isShape({ field: isName, node: isIndex })
 const isBlockStep: Guard<BlockStep> = (value): value is BlockStep => isIndexStep(value) || isNodeStepShape(value)
 
-/** One to three steps, each naming a field and a non-negative index; a node step only as the first. */
+/**
+ * One to three steps, each naming a field and a non-negative index. At most one is a node step, and
+ * it is the first (a block in a rich text field's document, with blocks of its own below it) or the
+ * last (a block in the document of a rich text field that sits inside a block), never in between.
+ */
 const isBlockPath: Guard<BlockPath> = (value): value is BlockPath =>
   isArrayOf(isBlockStep)(value) &&
   value.length >= 1 &&
   value.length <= MAX_BLOCK_PATH_DEPTH &&
-  value.slice(1).every((step) => !isNodeStep(step))
+  nodeStepsAreEnds(value)
+
+/** True when no step of `path` but the first or the last is a node step, and only one is. */
+function nodeStepsAreEnds(path: BlockPath): boolean {
+  const nodes = path.filter(isNodeStep).length
+  const edge = isNodeStep(path[0] ?? { field: "", index: 0 }) || isNodeStep(path[path.length - 1] ?? { field: "", index: 0 })
+  return nodes === 0 || (nodes === 1 && edge)
+}
 
 /** A finite number: a pixel coordinate that is not NaN or infinite. */
 const isCoordinate: Guard<number> = (value): value is number => isNumber(value) && Number.isFinite(value)
@@ -327,6 +354,10 @@ const isInputValue: Guard<string | Record<string, unknown>> = (value): value is 
   isString(value) || isJsonObject(value)
 
 const isVersion = isOneOf([BRIDGE_VERSION])
+
+/** An object whose every value is a string. */
+const isStringMap: Guard<Record<string, string>> = (value): value is Record<string, string> =>
+  isJsonObject(value) && Object.values(value).every(isString)
 
 /** The guard for each message type: the one place that says what a valid message looks like. */
 const GUARDS: Record<BridgeMessage["type"], Guard<BridgeMessage>> = {
@@ -338,6 +369,7 @@ const GUARDS: Record<BridgeMessage["type"], Guard<BridgeMessage>> = {
     locale: optional(isName),
     defaultLocale: optional(isName),
   }),
+  "supatype:asset-urls": isShape({ type: isOneOf(["supatype:asset-urls"]), v: isVersion, urls: isStringMap }),
   "supatype:locale": isShape({ type: isOneOf(["supatype:locale"]), v: isVersion, locale: isName, defaultLocale: isName }),
   "supatype:ready": isShape({
     type: isOneOf(["supatype:ready"]),

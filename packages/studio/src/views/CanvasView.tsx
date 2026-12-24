@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react"
-import { lastIndex, type BlockPath } from "@supatype/client/bindings"
+import { isNodeStep, lastIndex, type BlockPath } from "@supatype/client/bindings"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { EditFormFieldList, type EditFormFieldListProps } from "../components/EditFormFieldList.js"
 import { useBlockInspector } from "../components/block-inspector.js"
@@ -10,9 +10,12 @@ import { CopyDefaultLocale } from "../components/CopyDefaultLocale.js"
 import { blockEntriesOf, blockTypeNamed } from "../lib/block-ops.js"
 import { listBinding, type ListBinding } from "../lib/block-tree.js"
 import { addableTypes, blocksFieldsOf } from "../lib/canvas-actions.js"
+import { locateBlock } from "../lib/canvas-input.js"
 import { getLocalizedEditValue } from "../lib/localized-field.js"
+import { isPageWrite } from "../lib/page-writes.js"
 import { BlockPicker } from "../widgets/BlockPicker.js"
 import { BlockFields, blockTypesOf, useBlockEditor } from "../widgets/BlocksWidget.js"
+import { useBlockFieldsRenderer } from "../widgets/rich-text-blocks.js"
 
 const VISUAL_EDITING_DOCS = "https://supatype.com/docs/visual-editing.html"
 
@@ -39,7 +42,7 @@ export function CanvasView({ previewUrl, model, canWrite, form }: CanvasViewProp
   const bridge = useCanvasBridge({
     frame: { ref: iframeRef, previewUrl },
     record: { modelName: model.name, values: form.values, locale: { locale: form.currentLocale, defaultLocale: form.defaultLocale }, onChange: form.onChange },
-    fields: blocksFields,
+    fields: form.fields,
     canWrite,
   })
   const bridged = bridge.status !== "missing" && canWrite
@@ -49,8 +52,8 @@ export function CanvasView({ previewUrl, model, canWrite, form }: CanvasViewProp
       <Card className="overflow-hidden">
         <iframe ref={iframeRef} src={previewUrl} className="block h-[70vh] w-full border-0" title="Page canvas" sandbox="allow-scripts allow-same-origin" />
       </Card>
-      {bridged ? <CanvasInspection bridge={bridge} form={form} blocksFields={blocksFields} /> : <PageBlockFields form={form} blocksFields={blocksFields} />}
-      <CanvasAdd bridge={bridge} model={model} form={form} canWrite={canWrite} blocksFields={blocksFields} />
+      {bridged ? <CanvasInspection bridge={bridge} form={form} /> : <PageBlockFields form={form} blocksFields={blocksFields} />}
+      <CanvasAdd bridge={bridge} model={model} form={form} canWrite={canWrite} />
     </div>
   )
 }
@@ -66,21 +69,21 @@ function PageBlockFields({ form, blocksFields }: { form: CanvasForm; blocksField
 }
 
 /** The picker the page opens to add a block where it asked, or nothing while it has not. */
-function CanvasAdd({ bridge, model, form, canWrite, blocksFields }: {
+function CanvasAdd({ bridge, model, form, canWrite }: {
   bridge: CanvasBridge
   model: ModelConfig
   form: CanvasForm
   canWrite: boolean
-  blocksFields: FieldConfig[]
 }): React.ReactElement | null {
-  const adding = blocksFields.find((f) => f.name === bridge.pendingAdd?.field)
+  const adding = form.fields.find((f) => f.name === bridge.pendingAdd?.field)
   const patternsFor = usePatternsFor(model.name)
   if (adding === undefined || bridge.pendingAdd === null) return null
-  const addTypes = addableTypes({ fields: blocksFields, values: form.values, locale: form.currentLocale, canWrite }, bridge.pendingAdd)
+  const addTypes = addableTypes({ fields: form.fields, values: form.values, locale: form.currentLocale, canWrite }, bridge.pendingAdd)
   return (
     <BlockPicker
       blockTypes={addTypes}
       patterns={{ available: patternsFor(adding.name, addTypes), onPick: bridge.pickPattern }}
+      {...(bridge.pendingAdd.anchor !== undefined && { anchor: bridge.pendingAdd.anchor })}
       onPick={bridge.pickBlock}
       onClose={bridge.cancelAdd}
     />
@@ -98,12 +101,26 @@ function MissingBridge(): React.ReactElement {
   )
 }
 
+/** Counts the rich text values the page has written into the form, to remount the editors that must show them. */
+function usePageRevision(form: CanvasForm): number {
+  const seen = useRef(new Map<string, unknown>())
+  const revision = useRef(0)
+  for (const { name } of form.fields.filter((f) => f.widget === "richtext")) {
+    const value = form.values[name]
+    if (seen.current.get(name) === value) continue
+    seen.current.set(name, value)
+    if (isPageWrite(value)) revision.current += 1
+  }
+  return revision.current
+}
+
 /**
  * The record's own fields for the sidebar's Record tab while editing on the canvas: everything
  * but the blocks fields, which are edited on the page, and the copy-from-default-language control.
  */
 export function CanvasRecordFields({ form, canWrite }: { form: CanvasForm; canWrite: boolean }): React.ReactElement {
   const blocksFields = blocksFieldsOf(form.fields)
+  const revision = usePageRevision(form)
   return (
     <div className="st-edit-sidebar-section">
       {canWrite && (
@@ -111,7 +128,7 @@ export function CanvasRecordFields({ form, canWrite }: { form: CanvasForm; canWr
           <CopyDefaultLocale what="this record" target={{ fields: form.fields, data: form.values, onChange: form.onChange }} />
         </div>
       )}
-      <EditFormFieldList {...form} fields={form.fields.filter((f) => !blocksFields.includes(f))} />
+      <EditFormFieldList key={revision} {...form} fields={form.fields.filter((f) => !blocksFields.includes(f))} />
     </div>
   )
 }
@@ -126,10 +143,11 @@ interface PageBlock {
 }
 
 /** The selected block's type, or null when nothing is selected or its list has gone from the form. */
-function selectedPageBlock(bridge: CanvasBridge, form: CanvasForm, blocksFields: FieldConfig[]): PageBlock | null {
-  const field = blocksFields.find((f) => f.name === bridge.selection?.field)
+function selectedPageBlock(bridge: CanvasBridge, form: CanvasForm): PageBlock | null {
+  const field = form.fields.find((f) => f.name === bridge.selection?.field)
   if (field === undefined || bridge.selection === null) return null
   const { path } = bridge.selection
+  if (path.some(isNodeStep)) return selectedNodeBlock(field, path, form)
   const binding = listBinding(field, form.values[field.name], path, form.currentLocale)
   if (binding === null) return null
   const block = blockEntriesOf(getLocalizedEditValue(binding.value, binding.config.localized, form.currentLocale))[lastIndex(path)]
@@ -137,16 +155,24 @@ function selectedPageBlock(bridge: CanvasBridge, form: CanvasForm, blocksFields:
   return { field, path, id: `${field.name}:${JSON.stringify(path)}`, label: type?.label ?? block?.type ?? "", icon: type?.icon }
 }
 
+/** The type of the block node selected in a rich text document, or null when the node has gone from the form. */
+function selectedNodeBlock(field: FieldConfig, path: BlockPath, form: CanvasForm): PageBlock | null {
+  const located = locateBlock({ fields: form.fields, values: form.values, locale: form.currentLocale }, field, path)
+  if (located === null) return null
+  const type = blockTypeNamed(located.blockTypes, located.entry.type)
+  return { field, path, id: `${field.name}:${JSON.stringify(path)}`, label: type?.label ?? located.entry.type, icon: type?.icon }
+}
+
 /**
  * Offers the block selected on the page to the record sidebar, and withdraws it when the page
  * deselects it. Draws nothing itself. The fields read the form as of the latest render, so the
  * sidebar shows the block's current values without being offered again on every keystroke.
  */
-function CanvasInspection({ bridge, form, blocksFields }: { bridge: CanvasBridge; form: CanvasForm; blocksFields: FieldConfig[] }): null {
+function CanvasInspection({ bridge, form }: { bridge: CanvasBridge; form: CanvasForm }): null {
   const { inspect } = useBlockInspector()
   const latest = useRef({ form, select: bridge.select })
   latest.current = { form, select: bridge.select }
-  const block = selectedPageBlock(bridge, form, blocksFields)
+  const block = selectedPageBlock(bridge, form)
   const id = block?.id
   const label = block?.label
   const icon = block?.icon
@@ -173,6 +199,7 @@ function SelectedBlockFields({ field, path, latest }: {
   latest: { current: { form: CanvasForm } }
 }): React.ReactElement | null {
   const { form } = latest.current
+  if (path.some(isNodeStep)) return <NodeBlockFields field={field} path={path} form={form} />
   const binding = listBinding(field, form.values[field.name], path, form.currentLocale)
   if (binding === null) return null
   return <BoundBlockFields field={field} path={path} binding={binding} form={form} />
@@ -199,4 +226,18 @@ function BoundBlockFields({ field, path, binding, form }: {
       field={{ readOnly: field.readOnly === true, currentLocale: form.currentLocale, defaultLocale: form.defaultLocale }}
     />
   )
+}
+
+/** The fields of a block node selected in a rich text document: its block type's form, written back into the document. */
+function NodeBlockFields({ field, path, form }: { field: FieldConfig; path: BlockPath; form: CanvasForm }): React.ReactElement | null {
+  const located = locateBlock({ fields: form.fields, values: form.values, locale: form.currentLocale }, field, path)
+  const render = useBlockFieldsRenderer(located?.blockTypes ?? [], {
+    readOnly: field.readOnly === true,
+    currentLocale: form.currentLocale,
+    defaultLocale: form.defaultLocale,
+    depth: path.length,
+    path: [field.label],
+  })
+  if (located === null) return null
+  return <>{render(located.entry, (next) => { form.onChange(field.name, located.replace({ ...next })) })}</>
 }

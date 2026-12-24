@@ -286,3 +286,9 @@ export async function openRecordInfo(container: ParentNode): Promise<void> {
   const head = container.querySelector<HTMLButtonElement>('[data-sidebar-section="Record info"] [data-ui="disclosure-button"]')
   if (head !== null && head.getAttribute("aria-expanded") === "false") await act(async () => { head.click() })
 }
+
+/** The nodes directly under a saved rich text document's root, read without trusting its shape. */
+export function rootChildrenOf(doc: unknown): unknown[] {
+  const root = typeof doc === "object" && doc !== null && "root" in doc ? doc.root : null
+  return typeof root === "object" && root !== null && "children" in root && Array.isArray(root.children) ? root.children : []
+}

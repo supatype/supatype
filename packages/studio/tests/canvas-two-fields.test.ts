@@ -43,7 +43,7 @@ function ctx(): CanvasContext {
 const left = (index: number): BlockPath => blockPathOf("body", 0, { field: "left", index })
 const right = (index: number): BlockPath => blockPathOf("body", 0, { field: "right", index })
 
-function lists(effect: CanvasEffect | null): { left: unknown[]; right: unknown[]; select: BlockPath | null } {
+function lists(effect: CanvasEffect | null): { left: unknown[]; right: unknown[]; select: BlockPath | null | "keep" } {
   if (effect === null || effect.kind !== "change") throw new Error(`expected a change, got ${JSON.stringify(effect)}`)
   const data = blocksOf(effect.value)[0]!.data
   return { left: blocksOf(data["left"]), right: blocksOf(data["right"]), select: effect.select }

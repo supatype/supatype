@@ -46,6 +46,7 @@ export {
   lastIndex,
   livePreviewMessage,
   localeMessage,
+  assetUrlsMessage,
   originOf,
   parseBridgeMessage,
   pathKey,
@@ -73,6 +74,7 @@ export type {
   NodeStep,
   LivePreviewMessage,
   LocaleMessage,
+  AssetUrlsMessage,
   ReadyMessage,
   SelectMessage,
 } from "./bridge-protocol.js"
