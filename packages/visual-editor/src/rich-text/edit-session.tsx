@@ -7,7 +7,6 @@ import type { SerializedEditorState } from "@supatype/editor/document"
 import { isRecord } from "@supatype/types/lexical"
 import type { LexicalEditor } from "lexical"
 import type { EditContext, LiveData } from "../edit-context.js"
-import { swapAssets } from "./assets.js"
 import { createChromeHost, type ChromeHost } from "./chrome-host.js"
 import { documentAt, placeholderText } from "./live-value.js"
 import type { FieldLocation } from "../field-location.js"
@@ -67,7 +66,6 @@ export class EditSession implements MountHandle {
     const { ctx, element } = this.target
     element.setAttribute(RICHTEXT_ATTRIBUTES.editing, "")
     this.cleanups.push(
-      swapAssets(element, ctx),
       ctx.onLive((live) => this.onLive(live)),
       listen(element, "focusout", () => this.sender.flush()),
       listen(element, "click", stopLinks, true),

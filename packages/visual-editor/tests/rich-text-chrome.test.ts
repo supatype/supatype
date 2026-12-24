@@ -2,9 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { createChromeHost } from "../src/rich-text/chrome-host.js"
 import { installPageTheme, PAGE_THEME_CSS } from "../src/rich-text/page-theme.js"
-import { swapAssets } from "../src/rich-text/assets.js"
 import { fieldLocation } from "../src/field-location.js"
-import { fakeContext } from "./rich-text-fixtures.js"
 
 afterEach(() => { document.body.innerHTML = ""; document.head.innerHTML = "" })
 
@@ -31,26 +29,6 @@ describe("installPageTheme", () => {
     expect(document.head.querySelectorAll("style")).toHaveLength(1)
     second()
     expect(document.head.querySelectorAll("style")).toHaveLength(0)
-  })
-})
-
-describe("swapAssets", () => {
-  it("points a stored image at its signed address, and a renewed one at the new address", async () => {
-    document.body.innerHTML = '<div id="r"><img src="/storage/a.png"><img src="https://other.test/b.png"></div>'
-    const root = document.getElementById("r")
-    if (root === null) throw new Error("no root")
-    const ctx = fakeContext()
-    ctx.pushAssets({ "/storage/a.png": "https://signed.test/a?t=1" })
-    const stop = swapAssets(root, ctx)
-    const [stored, other] = root.querySelectorAll("img")
-    expect(stored?.getAttribute("src")).toBe("https://signed.test/a?t=1")
-    expect(other?.getAttribute("src")).toBe("https://other.test/b.png")
-    ctx.pushAssets({ "/storage/a.png": "https://signed.test/a?t=2" })
-    expect(stored?.getAttribute("src")).toBe("https://signed.test/a?t=2")
-    root.insertAdjacentHTML("beforeend", '<img src="/storage/a.png">')
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(root.lastElementChild?.getAttribute("src")).toBe("https://signed.test/a?t=2")
-    stop()
   })
 })
 

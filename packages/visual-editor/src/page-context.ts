@@ -4,11 +4,11 @@ import type { EditContext, LiveData } from "./edit-context.js"
 type LiveListener = (live: LiveData) => void
 type SelectListener = (field: string, path: BlockPath | null) => void
 
-const NO_ASSET_URLS: ReadonlyMap<string, string> = new Map()
-
 /** The bridge's `EditContext`: it keeps the record Studio last sent and passes on what the bridge hears. */
 export class PageContext implements EditContext {
   private last: LiveData | null = null
+  private assets: ReadonlyMap<string, string> = new Map()
+  private readonly assetListeners = new Set<() => void>()
   private readonly liveListeners = new Set<LiveListener>()
   private readonly selectListeners = new Set<SelectListener>()
 
@@ -28,13 +28,19 @@ export class PageContext implements EditContext {
     return () => this.selectListeners.delete(cb)
   }
 
-  /** The protocol has no message for signed image addresses yet, so there are none to give. */
   assetUrls(): ReadonlyMap<string, string> {
-    return NO_ASSET_URLS
+    return this.assets
   }
 
-  onAssetUrls(): () => void {
-    return () => undefined
+  onAssetUrls(cb: () => void): () => void {
+    this.assetListeners.add(cb)
+    return () => this.assetListeners.delete(cb)
+  }
+
+  /** Studio's signed addresses for the record's private images, keyed by the address each is stored under. */
+  setAssetUrls(urls: Record<string, string>): void {
+    this.assets = new Map(Object.entries(urls))
+    for (const cb of this.assetListeners) cb()
   }
 
   publish(live: LiveData): void {

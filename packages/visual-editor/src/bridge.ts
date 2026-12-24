@@ -12,6 +12,7 @@ import {
   type BridgeFeature,
   type BridgeMessage,
 } from "@supatype/client/bindings"
+import { swapAssets } from "./assets.js"
 import { defineElements } from "./elements.js"
 import { startEditor, type BlockActions, type Editor } from "./editor.js"
 import type { LiveData } from "./edit-context.js"
@@ -54,6 +55,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** What a page does with each thing Studio sends: the live record, the editing language, and the edit chrome. */
 class Session {
   private editor: Editor | null = null
+  /** Stops swapping signed image addresses in, putting the stored ones back; null while not editing. */
+  private restoreImages: (() => void) | null = null
   private readonly context: PageContext
   private readonly richText: RichTextHook
 
@@ -78,6 +81,7 @@ class Session {
     if (message.type === "supatype:edit") this.edit(message.on)
     else if (message.type === "supatype:select") this.select(message.field, message.path)
     else if (message.type === "supatype:locale") this.language(message.locale, message.defaultLocale)
+    else if (message.type === "supatype:asset-urls") this.context.setAssetUrls(message.urls)
   }
 
   end(): void {
@@ -88,6 +92,8 @@ class Session {
     this.editor?.destroy()
     this.editor = on ? startEditor(this.actions) : null
     this.richText.setEditing(on)
+    this.restoreImages?.()
+    this.restoreImages = on ? swapAssets(document.body, this.context) : null
   }
 
   private select(field: string, path: BlockPath | null): void {
