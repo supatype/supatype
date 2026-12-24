@@ -21,10 +21,10 @@ describe("sanitizePastedHtml", () => {
     expect(clean('<a href="https://example.com/x" onclick="x()" target="_blank">go</a>')).toBe('<a href="https://example.com/x">go</a>')
   })
 
-  it("removes a link whose address is not safe, and its text with it", () => {
-    expect(clean('<a href="javascript:alert(1)">bad</a>')).toBe("")
-    expect(clean('<a href=" JaVaScRiPt:alert(1)">bad</a>')).toBe("")
-    expect(clean('<a href="data:text/html,x">bad</a>')).toBe("")
+  it("drops a link whose address is not safe, and keeps its text", () => {
+    expect(clean('<a href="javascript:alert(1)">bad</a>')).toBe("bad")
+    expect(clean('<a href=" JaVaScRiPt:alert(1)">bad</a>')).toBe("bad")
+    expect(clean('<a href="data:text/html,x"><b>bad</b></a>')).toBe("<b>bad</b>")
   })
 
   it("unwraps elements it does not allow, keeping their text, and turns a div into a paragraph", () => {
@@ -63,6 +63,7 @@ describe("registerSafePaste", () => {
     expect(event.defaultPrevented).toBe(true)
     expect(json).toContain("hello ")
     expect(json).toContain("bold")
+    expect(json).toContain("bad")
     expect(json).not.toMatch(/javascript|script|hit|image|onerror/)
   })
 

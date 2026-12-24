@@ -16,26 +16,23 @@ const DROPPED: ReadonlySet<string> = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJE
 /** Elements that become a paragraph, so pasted text keeps its breaks. */
 const PARAGRAPHS: ReadonlySet<string> = new Set(["DIV", "SECTION", "ARTICLE", "H4", "H5", "H6", "PRE", "TR"])
 
-function cleanElement(source: Element, out: Document): Node {
-  const tag = PARAGRAPHS.has(source.tagName) ? "P" : source.tagName
-  const copy = out.createElement(tag)
-  if (tag === "A") {
-    const href = safeHref(source.getAttribute("href") ?? undefined)
-    if (href === undefined) return out.createDocumentFragment()
-    copy.setAttribute("href", href)
-  }
-  for (const child of source.childNodes) copy.append(cleanNode(child, out))
-  return copy
+/** The tag a pasted element is kept as, or null when only what is inside it is kept: an unlisted element, or a link with no safe address. */
+function keptTag(source: Element): { tag: string; href?: string } | null {
+  if (PARAGRAPHS.has(source.tagName)) return { tag: "P" }
+  if (!ALLOWED.has(source.tagName)) return null
+  if (source.tagName !== "A") return { tag: source.tagName }
+  const href = safeHref(source.getAttribute("href") ?? undefined)
+  return href === undefined ? null : { tag: "A", href }
 }
 
 function cleanNode(node: Node, out: Document): Node {
   if (node.nodeType === Node.TEXT_NODE) return out.createTextNode(node.textContent ?? "")
   if (!(node instanceof Element) || DROPPED.has(node.tagName.toUpperCase())) return out.createDocumentFragment()
-  const keep = ALLOWED.has(node.tagName) || PARAGRAPHS.has(node.tagName)
-  if (keep) return cleanElement(node, out)
-  const fragment = out.createDocumentFragment()
-  for (const child of node.childNodes) fragment.append(cleanNode(child, out))
-  return fragment
+  const kept = keptTag(node)
+  const copy = kept === null ? out.createDocumentFragment() : out.createElement(kept.tag)
+  if (kept?.href !== undefined && copy instanceof Element) copy.setAttribute("href", kept.href)
+  for (const child of node.childNodes) copy.append(cleanNode(child, out))
+  return copy
 }
 
 /**
