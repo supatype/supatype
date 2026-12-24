@@ -52,12 +52,12 @@ In React, pass the nested field's name to `blocksProps("left")` and `blockProps(
 
 <h3 id="markers-react">React</h3>
 
-`blocksProps(field)` and `blockProps(field, index, type)` from `@supatype/react` return those attributes, typed, ready to spread:
+`blocksProps(field)`, `blockProps(field, index, type)` and `fieldProps(name)` from `@supatype/react` return those attributes, typed, ready to spread. Mark each plain text a block shows with `fieldProps` and the block's own field name, and a person can type in it on the page:
 
 ```tsx title="src/Sections.tsx"
-import { blockProps, blocksProps, useLivePreview } from "@supatype/react"
+import { blockProps, blocksProps, fieldProps, useLivePreview } from "@supatype/react"
 
-interface Block { type: string }
+interface Block { type: string; heading: string }
 
 export function Sections({ page }: { page: { sections: Block[] } }) {
   const { data } = useLivePreview({ initialData: page })
@@ -65,7 +65,7 @@ export function Sections({ page }: { page: { sections: Block[] } }) {
     <main {...blocksProps("sections")}>
       {data.sections.map((block, i) => (
         <section key={i} {...blockProps("sections", i, block.type)}>
-          {block.type}
+          <h2 {...fieldProps("heading")}>{block.heading}</h2>
         </section>
       ))}
     </main>

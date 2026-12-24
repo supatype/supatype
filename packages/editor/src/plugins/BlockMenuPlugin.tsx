@@ -118,10 +118,9 @@ function useMenuPlace(target: MenuTarget, ref: React.RefObject<HTMLElement | nul
     const block = editor.getElementByKey(key)
     const box = block?.getBoundingClientRect()
     if (block === null || box === undefined || !block.isConnected || box.bottom < 0 || box.top > window.innerHeight) { close(); return null }
-    const left = anchor.getBoundingClientRect().left + MENU_INSET
-    if (below === undefined) return { below: box.top, above: box.top, left }
+    if (below === undefined) return { below: box.top, above: box.top, left: anchor.getBoundingClientRect().left + MENU_INSET }
     const button = below.getBoundingClientRect()
-    return { below: button.bottom + BELOW_GAP, above: button.top - BELOW_GAP, left }
+    return { below: button.bottom + BELOW_GAP, above: button.top - BELOW_GAP, left: button.left }
   }, [editor, key, anchor, below, close])
   const find = useCallback(() => ref.current, [ref])
   return useFloatingPlace(find, edges)
@@ -157,7 +156,7 @@ function useMenuKeys(count: number, pick: (index: number) => void, close: () => 
 export interface FloatingMenuProps {
   nodeKey: NodeKey
   anchor: HTMLElement
-  /** A button the menu opens under, instead of beside the block: the appender's. */
+  /** A button the menu opens under, instead of beside the block: the appender's, or the toolbar's kind button. */
   below?: HTMLElement | undefined
   label: string
   items: readonly BlockMenuItem[]

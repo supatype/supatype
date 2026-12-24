@@ -1,5 +1,5 @@
 import React from "react"
-import { RichText, blockProps, blocksProps } from "@supatype/react"
+import { RichText, blockProps, blocksProps, fieldProps } from "@supatype/react"
 import type { TableRow } from "@supatype/client"
 import { localized } from "@/lib/localized"
 import { Callout, Quote } from "./asides"
@@ -62,8 +62,8 @@ function Hero({ data, locale }: BlockProps<"hero">): React.ReactElement {
   const subheading = localized(data.subheading, locale)
   return (
     <section className="ks-hero">
-      <h2>{localized(data.heading, locale) ?? "Untitled"}</h2>
-      {subheading !== null && <p className="ks-lede">{subheading}</p>}
+      <h2 {...fieldProps("heading")}>{localized(data.heading, locale) ?? "Untitled"}</h2>
+      {subheading !== null && <p className="ks-lede" {...fieldProps("subheading")}>{subheading}</p>}
       {data.cta !== undefined && <a className="ks-cta" href={data.cta.href}>{data.cta.label}</a>}
     </section>
   )
@@ -76,7 +76,7 @@ function Prose({ data, locale }: BlockProps<"prose">): React.ReactElement {
 function SpeakerGrid({ data, locale }: BlockProps<"speakerGrid">): React.ReactElement {
   return (
     <section className="ks-grid">
-      <h3>{localized(data.heading, locale) ?? "Speakers"}</h3>
+      <h3 {...fieldProps("heading")}>{localized(data.heading, locale) ?? "Speakers"}</h3>
       <p className="ks-muted">Showing up to {data.limit}, bounded by `Between&lt;Int, 3, 24&gt;` in the schema.</p>
     </section>
   )

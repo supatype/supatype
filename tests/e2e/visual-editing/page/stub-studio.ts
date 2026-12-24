@@ -9,11 +9,11 @@ export const paragraph = (words: string): Json => ({ type: "paragraph", version:
 export const block = (type: string, data: Json): Json => ({ type: "supatype-block", version: 1, block: { type, data } })
 export const doc = (...children: Json[]): Json => ({ root: { type: "root", version: 1, format: "", indent: 0, direction: null, children } })
 
-/** The record the stub Studio edits: a prose block with its own rich text, and an article with a callout in it. */
+/** The record the stub Studio edits: a prose block with its own rich text, a hero with plain text, and an article with a callout in it. */
 export const FIXTURE: Json = {
   title: { en: "Visual editing" },
   summary: "A page edited in place.",
-  body: [{ type: "prose", data: { body: { en: doc(paragraph("Prose inside a block.")) } } }],
+  body: [{ type: "prose", data: { body: { en: doc(paragraph("Prose inside a block.")) } } }, { type: "hero", data: { heading: { en: "Hero heading" }, subheading: { en: "Hero lede" } } }],
   article: doc(paragraph("Article opening line."), block("callout", { tone: "info", text: { en: "A callout the site draws" } }), paragraph("Closing paragraph.")),
 }
 

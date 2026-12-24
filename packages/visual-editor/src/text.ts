@@ -78,11 +78,14 @@ export class TextEditing {
   private readonly echoes = new WeakMap<Element, { typed: string; sent: string[] }>()
   private readonly watcher = new MutationObserver((records) => this.onChanged(records))
   private frame = 0
+  /** The field a keystroke is changing, from `beforeinput` until its `input`: its own change, not an echo. */
+  private typing: Element | null = null
 
   constructor(
     private readonly input: TextInput,
     private readonly plaintext: boolean = plaintextOnlySupported(),
   ) {
+    document.addEventListener("beforeinput", this.onBeforeInput, true)
     document.addEventListener("input", this.onInput, true)
     document.addEventListener("focusout", this.onBlur, true)
     document.addEventListener("selectionchange", this.onSelection)
@@ -118,6 +121,7 @@ export class TextEditing {
   destroy(): void {
     this.flush()
     cancelAnimationFrame(this.frame)
+    document.removeEventListener("beforeinput", this.onBeforeInput, true)
     document.removeEventListener("input", this.onInput, true)
     document.removeEventListener("focusout", this.onBlur, true)
     document.removeEventListener("selectionchange", this.onSelection)
@@ -149,7 +153,12 @@ export class TextEditing {
     for (const element of this.original.keys()) this.watcher.observe(element, { characterData: true, childList: true, subtree: true })
   }
 
+  private readonly onBeforeInput = (event: Event): void => {
+    this.typing = this.fieldAt(event.target)
+  }
+
   private readonly onInput = (event: Event): void => {
+    this.typing = null
     const field = this.fieldAt(event.target)
     if (field === null) return
     this.remember(field)
@@ -180,6 +189,8 @@ export class TextEditing {
   private onChanged(records: MutationRecord[]): void {
     const field = this.fieldAt(document.activeElement)
     if (field === null || !records.some((record) => field.contains(record.target))) return
+    // The browser can report a keystroke's change before its `input` event: the caret is already right.
+    if (field === this.typing) return
     this.filterEcho(field)
     const wanted = this.carets.get(field)
     if (wanted !== undefined && caretOffset(field) !== wanted) placeCaret(field, wanted)

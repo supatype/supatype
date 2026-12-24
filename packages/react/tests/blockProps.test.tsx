@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { blockProps, blocksProps } from "../src/index.js"
+import { blockProps, blocksProps, fieldProps } from "../src/index.js"
 
 describe("blocksProps and blockProps", () => {
   it("marks a container with its field", () => {
@@ -22,5 +22,11 @@ describe("blocksProps and blockProps", () => {
       "data-supatype-block-type": "hero",
     })
     expect("data-supatype-block-type" in blockProps("sections", 0)).toBe(false)
+  })
+})
+
+describe("fieldProps", () => {
+  it("marks a plain text field with its name", () => {
+    expect(fieldProps("heading")).toEqual({ "data-supatype-field": "heading" })
   })
 })

@@ -158,11 +158,11 @@
     <p>In React, pass the nested field's name to <code>blocksProps("left")</code> and <code>blockProps("left", i, type)</code>. Both blocks above are index 0, and the messages the page sends tell them apart by <code>left</code> and <code>right</code>.</p>
 
     <h3 id="markers-react">React</h3>
-    <p><code>blocksProps(field)</code> and <code>blockProps(field, index, type)</code> from <code>@supatype/react</code> return those attributes, typed, ready to spread:</p>
+    <p><code>blocksProps(field)</code>, <code>blockProps(field, index, type)</code> and <code>fieldProps(name)</code> from <code>@supatype/react</code> return those attributes, typed, ready to spread. Mark each plain text a block shows with <code>fieldProps</code> and the block's own field name, and a person can type in it on the page:</p>
     <div class="cb"><div class="cb-bar"><span>src/Sections.tsx</span><button type="button" class="cb-copy">Copy</button></div>
-<pre><span class="k">import</span> { blockProps, blocksProps, useLivePreview } <span class="k">from</span> <span class="s">"@supatype/react"</span>
+<pre><span class="k">import</span> { blockProps, blocksProps, fieldProps, useLivePreview } <span class="k">from</span> <span class="s">"@supatype/react"</span>
 
-<span class="k">interface</span> <span class="t">Block</span> { type: <span class="t">string</span> }
+<span class="k">interface</span> <span class="t">Block</span> { type: <span class="t">string</span>; heading: <span class="t">string</span> }
 
 <span class="k">export function</span> <span class="t">Sections</span>({ page }: { page: { sections: <span class="t">Block</span>[] } }) {
   <span class="k">const</span> { data } = useLivePreview({ initialData: page })
@@ -170,7 +170,7 @@
     &lt;main {...blocksProps(<span class="s">"sections"</span>)}&gt;
       {data.sections.map((block, i) =&gt; (
         &lt;section key={i} {...blockProps(<span class="s">"sections"</span>, i, block.type)}&gt;
-          {block.type}
+          &lt;h2 {...fieldProps(<span class="s">"heading"</span>)}&gt;{block.heading}&lt;/h2&gt;
         &lt;/section&gt;
       ))}
     &lt;/main&gt;

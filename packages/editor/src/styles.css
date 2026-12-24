@@ -6,10 +6,12 @@
  * The RichTextEditor (from "@supatype/ui/rich-text") renders plain su-richtext / su-rt-* classes,
  * styled here. Theme it by setting the --su-rt-* custom properties on :root or any ancestor.
  * The variable defaults sit in :where(:root), which has zero specificity, so setting a variable
- * anywhere wins. Overriding the rules themselves still needs this file imported first.
+ * anywhere wins. A shadow root has no :root, so :host gives the same defaults to the editor's
+ * chrome on a customer's page. Overriding the rules themselves still needs this file imported first.
  */
 
-:where(:root) {
+:where(:root),
+:host {
   --su-rt-muted: #6b7280;
   --su-rt-accent: #2563eb;
   --su-rt-border: #e5e7eb;

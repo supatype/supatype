@@ -133,6 +133,29 @@ test("typing in a block's rich text posts the block's path and sub-field", async
   expect(JSON.stringify((await sent(page, "supatype:field-input")).at(-1)?.value)).toContain("Prose inside a block.!")
 })
 
+test("typing in a block's plain text posts the block's path and sub-field", async ({ page }) => {
+  const frame = await editing(page)
+  const heading = frame.locator(".ks-hero h2")
+  await expect(heading).toHaveAttribute("contenteditable", "plaintext-only")
+  await heading.click()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" XY")
+  await expect.poll(async () => (await sent(page, "supatype:field-input")).at(-1)).toMatchObject({ field: "body", path: [{ field: "body", index: 1 }], sub: "heading", value: "Hero heading XY" })
+})
+
+test("the change block type menu opens under its button on a solid panel", async ({ page }) => {
+  const frame = await editing(page)
+  await caretToEnd(page, frame)
+  const kind = frame.locator(CHROME).getByRole("button", { name: /change block type/ })
+  await kind.click()
+  const menu = frame.locator(CHROME).getByRole("menu", { name: "Turn into" })
+  await expect(menu).toBeVisible()
+  expect(await menu.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)")
+  const [button, panel] = await Promise.all([kind.boundingBox(), menu.boundingBox()])
+  expect(panel?.y).toBeGreaterThanOrEqual((button?.y ?? 0) + (button?.height ?? 0))
+  expect(Math.abs((panel?.x ?? 0) - (button?.x ?? 0))).toBeLessThan(16)
+})
+
 test("sending the live data again does not move the caret", async ({ page }) => {
   const frame = await editing(page)
   await frame.locator(`${ARTICLE} p`).first().click()

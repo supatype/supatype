@@ -47,3 +47,24 @@ export function blockProps(field: string, index: number, type?: string): BlockPr
     ...(type !== undefined && { [MARKER_ATTRIBUTES.blockType]: type }),
   }
 }
+
+/** The attribute that marks an element showing one plain text field, to spread onto it. */
+export interface FieldProps {
+  "data-supatype-field": string
+}
+
+/**
+ * Mark the element that shows a plain text field, so a person can type in it on the page while
+ * Galley edits it. Inside a block, `name` is the block's own field: the block around it gives the rest
+ * of the path. The element should hold only that field's text.
+ *
+ * @example
+ * ```tsx
+ * <h1 {...fieldProps("title")}>{page.title}</h1>
+ * // inside a hero block
+ * <h2 {...fieldProps("heading")}>{block.data.heading}</h2>
+ * ```
+ */
+export function fieldProps(name: string): FieldProps {
+  return { [MARKER_ATTRIBUTES.field]: name }
+}

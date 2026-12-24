@@ -34,7 +34,7 @@ export interface ToolbarProps {
 export interface ToolButtonProps {
   label: string
   onMouseDown: (event: React.MouseEvent<HTMLButtonElement>) => void
-  onClick: () => void
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void
   disabled?: boolean | undefined
   children: React.ReactNode
 }

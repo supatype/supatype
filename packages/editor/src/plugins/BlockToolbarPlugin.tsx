@@ -18,11 +18,11 @@ const BAR_GAP = 6
 const BAR_HEIGHT = 40
 
 /** The block's kind, glyph first. For a text kind, pressing it lists the kinds to turn the block into. */
-function KindButton({ target, onPress }: { target: BlockTarget; onPress: () => void }): React.ReactElement {
+function KindButton({ target, onPress }: { target: BlockTarget; onPress: (button: HTMLElement) => void }): React.ReactElement {
   const { ToolButton, BlockIcon } = useEditorParts()
   const turnable = target.kind !== null
   return (
-    <ToolButton label={turnable ? `${target.label}, change block type` : target.label} onMouseDown={keepSelection} onClick={onPress} disabled={!turnable}>
+    <ToolButton label={turnable ? `${target.label}, change block type` : target.label} onMouseDown={keepSelection} onClick={(event) => { onPress(event.currentTarget) }} disabled={!turnable}>
       <span aria-hidden="true">{target.icon === undefined ? target.glyph : <BlockIcon name={target.icon} />}</span> {target.label}
     </ToolButton>
   )
@@ -40,20 +40,20 @@ function MoveButtons({ target }: { target: BlockTarget }): React.ReactElement {
   )
 }
 
-/** The bar's buttons: kind, grip, moves, the text formats when asked for, and the block's menu, plus the kind list while it is open. */
+/** The bar's buttons: kind, grip, moves, the text formats when asked for, and the block's menu, plus the kind list, open under the kind button. */
 function BarButtons({ target, drag, anchor, formatting }: { target: BlockTarget; drag: BlockDrag; anchor: HTMLElement; formatting: boolean }): React.ReactElement {
   const [editor] = useLexicalComposerContext()
   const { DragHandle, ToolButton, ToolbarDivider } = useEditorParts()
-  const [turning, setTurning] = useState(false)
+  const [turning, setTurning] = useState<HTMLElement | null>(null)
   return (
     <>
-      <KindButton target={target} onPress={() => { setTurning(true) }} />
+      <KindButton target={target} onPress={setTurning} />
       <ToolbarDivider />
       <DragHandle label="Drag to move block" onDragStart={(event) => { drag.start(event, target.key) }} onDragEnd={drag.end}>⠿</DragHandle>
       <MoveButtons target={target} />
       {formatting && target.kind !== null && !target.nodeSelected && <><ToolbarDivider /><TextFormatTools nodeKey={target.key} anchor={anchor} /><ToolbarDivider /></>}
       <ToolButton label="More block actions" onMouseDown={keepSelection} onClick={() => { editor.dispatchCommand(OPEN_BLOCK_MENU_COMMAND, target.key) }}>⋮</ToolButton>
-      {turning && <FloatingMenu nodeKey={target.key} anchor={anchor} label="Turn into" items={turnIntoItems(target.kind)} onClose={() => { setTurning(false) }} />}
+      {turning !== null && <FloatingMenu nodeKey={target.key} anchor={anchor} below={turning} label="Turn into" items={turnIntoItems(target.kind)} onClose={() => { setTurning(null) }} />}
     </>
   )
 }
