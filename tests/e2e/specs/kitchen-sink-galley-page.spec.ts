@@ -3,7 +3,7 @@ import { homePageId } from "../lib/kitchen-sink-home.js"
 import { signInToStudio } from "../lib/studio-session.js"
 
 /**
- * Studio's canvas, end to end: a page opens framed in Studio, a block is selected and moved on the
+ * Galley's Page mode, end to end: a page opens framed in Galley, a block is selected and moved on the
  * page itself, and the form Studio is editing holds the new order.
  *
  * Three parts talk to each other here and none of them can be faked without losing the point. The
@@ -28,10 +28,10 @@ const CELLS = '[data-supatype-blocks="cells"] > [data-supatype-block]'
 async function openHomePage(page: Page): Promise<FrameLocator> {
   await signInToStudio(page, { email: EMAIL, password: PASSWORD })
   // Straight to the record: the sidebar's labels and the list's columns are not what is under test.
-  // A record with blocks opens in Galley by default, so the canvas is named in the address.
-  await page.goto(`/studio/models/Page/${await homePageId(page)}?view=canvas`, { waitUntil: "domcontentloaded" })
-  await expect(page.getByRole("tab", { name: "Canvas", selected: true })).toBeVisible({ timeout: 30_000 })
-  const frame = page.frameLocator('iframe[title="Page canvas"]')
+  // A record with a preview link opens in Galley on its own page.
+  await page.goto(`/studio/models/Page/${await homePageId(page)}`, { waitUntil: "domcontentloaded" })
+  await expect(page.getByRole("tab", { name: "Page", selected: true })).toBeVisible({ timeout: 30_000 })
+  const frame = page.frameLocator('iframe[title="Your page"]')
   // The page paints the record Studio sent it, so a block on it is proof the handshake ran.
   await expect(frame.locator(TOP_LEVEL).first()).toBeVisible({ timeout: 60_000 })
   return frame

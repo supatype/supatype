@@ -4,7 +4,7 @@ import type { FieldConfig } from "../config.js"
 import { useLocale } from "../hooks/useLocale.js"
 import { getLocalizedFieldValue } from "../lib/edit-field-layout.js"
 import { cn, formatShortTimestamp } from "../lib/utils.js"
-import type { CanvasForm } from "../views/CanvasView.js"
+import type { RecordForm } from "./record-form.js"
 import { CopyDefaultLocale } from "./CopyDefaultLocale.js"
 import { EditFormFieldList } from "./EditFormFieldList.js"
 import { LocaleSwitcher } from "./LocaleSwitcher.js"
@@ -75,7 +75,7 @@ export function linkFieldOf(fields: readonly FieldConfig[]): FieldConfig | undef
   return fields.find((f) => f.widget === "slug" && f.hidden !== true) ?? fields.find((f) => f.widget === "url" && f.hidden !== true)
 }
 
-function LinkRow({ field, form }: { field: FieldConfig; form: CanvasForm }): React.ReactElement {
+function LinkRow({ field, form }: { field: FieldConfig; form: RecordForm }): React.ReactElement {
   const raw = getLocalizedFieldValue(form.values, field, form.currentLocale, form.defaultLocale)
   const text = typeof raw === "string" ? raw : ""
   const value = text === "" ? "Not set" : field.widget === "slug" && !text.startsWith("/") ? `/${text}` : text
@@ -86,7 +86,7 @@ function LinkRow({ field, form }: { field: FieldConfig; form: CanvasForm }): Rea
   )
 }
 
-function LanguageRow({ form, canCopy }: { form: CanvasForm; canCopy: boolean }): React.ReactElement | null {
+function LanguageRow({ form, canCopy }: { form: RecordForm; canCopy: boolean }): React.ReactElement | null {
   const { currentLocale, locales } = useLocale()
   if (locales.length <= 1) return null
   return (
@@ -99,7 +99,7 @@ function LanguageRow({ form, canCopy }: { form: CanvasForm; canCopy: boolean }):
 
 /** The rows at the top of the Record tab, always shown. */
 export function GalleySummary({ form, linkField, publishing, canCopy }: {
-  form: CanvasForm
+  form: RecordForm
   linkField: FieldConfig | undefined
   publishing: Publishing | null
   canCopy: boolean

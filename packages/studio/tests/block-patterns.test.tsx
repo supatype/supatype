@@ -3,6 +3,7 @@ import React, { act, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { blockAddMessage, blockPathOf } from "@supatype/client/bindings"
+import { LocaleContext } from "../src/hooks/useLocale.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { PatternModelContext } from "../src/hooks/usePatterns.js"
@@ -13,7 +14,7 @@ import { isJsonObject } from "../src/lib/json.js"
 import { normalizeAdminConfig } from "../src/lib/normalize-admin-config.js"
 import { BlockPicker } from "../src/widgets/BlockPicker.js"
 import { BlocksWidget, blockTypesOf } from "../src/widgets/BlocksWidget.js"
-import { CanvasWithSidebar } from "./support-canvas-sidebar.js"
+import { PageWithSidebar } from "./support-galley-page.js"
 import { button, findButton, testClient, testConfig, testField, testModel } from "./support.js"
 
 /**
@@ -262,7 +263,7 @@ describe("inserting a pattern from the blocks widget", () => {
   })
 })
 
-describe("inserting a pattern from the canvas", () => {
+describe("inserting a pattern from Page mode", () => {
   const hero = { type: "hero", data: { heading: { en: "A" } } }
   const prose = { type: "prose", data: { text: "B" } }
   let current: Record<string, unknown> = {}
@@ -273,7 +274,8 @@ describe("inserting a pattern from the canvas", () => {
     return (
       <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000" })}>
         <AdminConfigContext.Provider value={testConfig({ patterns })}>
-          <CanvasWithSidebar
+         <LocaleContext.Provider value={{ currentLocale: locale, defaultLocale: "en", locales: [{ code: "en", label: "English" }, { code: "de", label: "Deutsch" }], setLocale: () => undefined }}>
+          <PageWithSidebar
             previewUrl={`${PAGE}/home`}
             model={testModel({ name: "Page", label: "Page" })}
             canWrite
@@ -288,6 +290,7 @@ describe("inserting a pattern from the canvas", () => {
               slugFollowSource: false,
             }}
           />
+         </LocaleContext.Provider>
         </AdminConfigContext.Provider>
       </AdminClientContext.Provider>
     )

@@ -44,7 +44,7 @@ function Sidebar({ resetKey }: { resetKey: string }): React.ReactElement {
     <InspectorScope resetKey={resetKey}>
       <Asker />
       <EditFormSidebar
-        recordFields={<input id="record-input" />}
+        previewAction={<input id="record-input" />}
         metaFields={[]}
         values={{}}
         onChange={() => undefined}
@@ -129,8 +129,8 @@ describe("the sidebar's Record and Block tabs", () => {
 
   it("groups the Record tab into sections that open and close in place", () => {
     mount()
-    const head = container.querySelector<HTMLButtonElement>('[data-sidebar-section="Fields"] [data-ui="disclosure-button"]')
-    if (head === null) throw new Error("no Fields section")
+    const head = container.querySelector<HTMLButtonElement>('[data-sidebar-section="Preview links"] [data-ui="disclosure-button"]')
+    if (head === null) throw new Error("no Preview links section")
     expect(head.getAttribute("aria-expanded")).toBe("true")
     expect(has("#record-input")).toBe(true)
     act(() => head.click())

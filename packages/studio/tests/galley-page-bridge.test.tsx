@@ -17,12 +17,12 @@ import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { LocaleContext } from "../src/hooks/useLocale.js"
 import { blockEntriesOf } from "../src/lib/block-ops.js"
 import { readOnlyUnless } from "../src/lib/edit-field-layout.js"
-import { CanvasWithSidebar } from "./support-canvas-sidebar.js"
+import { PageWithSidebar } from "./support-galley-page.js"
 import { button, findButton, testClient, testField, testModel } from "./support.js"
 import { NESTED_BODY, nestedValue, np, paneTexts } from "./support-nested-blocks.js"
 
 /**
- * The canvas's Studio end: the frame's messages become changes to the form's values through its
+ * Page mode's Studio end: the frame's messages become changes to the form's values through its
  * own change handler, and nothing the frame did not send from its own window and origin counts.
  */
 
@@ -63,7 +63,7 @@ function Harness({ setup }: { setup: Setup }): React.ReactElement {
   return (
     <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000" })}>
      <LocaleContext.Provider value={{ currentLocale: setup.locale ?? "en", setLocale: () => undefined, locales: [{ code: "en", label: "English" }, { code: "de", label: "Deutsch" }], defaultLocale: "en" }}>
-      <CanvasWithSidebar
+      <PageWithSidebar
         previewUrl={setup.previewUrl ?? `${PAGE}/home`}
         model={testModel({ name: "Page", label: "Page" })}
         canWrite={setup.canWrite ?? true}
@@ -95,6 +95,9 @@ function arrive(data: unknown, origin = PAGE, source: unknown = window): void {
 function sent(): unknown[] {
   return post.mock.calls.map((call): unknown => call[0])
 }
+
+/** The record's title input while the Record tab is showing, else null: the tab is hidden, not unmounted, behind the Block tab. */
+const shownTitle = (): Element | null => panel().querySelector(":scope > div:not(.hidden) #field-title")
 
 /** Each block of the form's body as `type:text`, in order. */
 function bodyTypes(): string[] {
@@ -155,7 +158,7 @@ describe("selecting", () => {
     arrive(blockSelectMessage("body", np(1)))
     expect(panel().querySelector("h3")?.textContent).toBe("Prose")
     expect(panel().querySelector<HTMLInputElement>("#field-text")?.value).toBe("Hello")
-    expect(panel().querySelector("#field-title")).toBeNull()
+    expect(shownTitle()).toBeNull()
     expect(sent()).toContainEqual(selectMessage("body", np(1)))
   })
 
@@ -201,13 +204,13 @@ describe("selecting", () => {
     arrive(blockSelectMessage("body", np(0)))
     post.mockClear()
     act(() => { button(panel(), "Close block settings").click() })
-    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(shownTitle()).not.toBeNull()
     expect(sent()).toContainEqual(selectMessage("body", null))
   })
 
   it("shows only the non-block fields while nothing is selected", () => {
     render()
-    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(shownTitle()).not.toBeNull()
     expect(panel().textContent).not.toContain("Add block")
   })
 })
@@ -215,10 +218,10 @@ describe("selecting", () => {
 describe("the block inspector", () => {
   const tabs = (): string[] => Array.from(panel().querySelectorAll('[role="tab"]')).map((t) => `${t.textContent}:${t.getAttribute("aria-selected")}`)
 
-  it("shows the record's own fields on the Record tab with no tabs while nothing is selected", () => {
+  it("shows the record's own fields, the title among them, on the Record tab while nothing is selected", () => {
     render()
-    expect(tabs()).toEqual([])
-    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(tabs()).toEqual(["Record:true", "Block:false"])
+    expect(shownTitle()).not.toBeNull()
     expect(panel().querySelector("#field-body")).toBeNull()
   })
 
@@ -227,9 +230,9 @@ describe("the block inspector", () => {
     arrive(blockSelectMessage("body", np(0)))
     expect(tabs()).toEqual(["Record:false", "Block:true"])
     expect(panel().querySelector("h3")?.textContent).toBe("Hero")
-    expect(panel().querySelector("#field-title")).toBeNull()
+    expect(shownTitle()).toBeNull()
     act(() => { button(panel(), "Record").click() })
-    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(shownTitle()).not.toBeNull()
   })
 
   it("inspects a nested block with its depth", () => {
@@ -238,11 +241,21 @@ describe("the block inspector", () => {
     expect(panel().querySelector("[data-block-depth]")?.textContent).toBe("Level 3")
   })
 
+  it("names the way down to the selected block under the page", () => {
+    render({ values: { title: "Home", body: nestedValue() }, field: NESTED_BODY })
+    arrive(blockSelectMessage("body", np(1, 1, 1)))
+    const names = document.querySelector("[data-galley-path]")?.textContent?.split(" / ") ?? []
+    expect(names).toHaveLength(5)
+    expect(names.slice(0, 2)).toEqual(["Page", "body"])
+    expect(names.slice(2).every((name) => name !== "")).toBe(true)
+  })
+
   it("clears the inspector when the page deletes the selected block", () => {
     render()
     arrive(blockSelectMessage("body", np(0)))
     arrive(blockDeleteMessage("body", np(0)))
-    expect(tabs()).toEqual([])
+    expect(panel().querySelector("h3")).toBeNull()
+    expect(tabs()).toEqual(["Record:true", "Block:false"])
   })
 
   it("clears it, and tells the page, when the sidebar closes the block", () => {
@@ -251,7 +264,7 @@ describe("the block inspector", () => {
     arrive(blockSelectMessage("body", np(0)))
     post.mockClear()
     act(() => { button(panel(), "Close block settings").click() })
-    expect(tabs()).toEqual([])
+    expect(tabs()).toEqual(["Record:true", "Block:false"])
     expect(sent()).toContainEqual(selectMessage("body", null))
   })
 
@@ -307,7 +320,7 @@ describe("changes from the page", () => {
   })
 })
 
-describe("whom the canvas believes", () => {
+describe("whom Page mode believes", () => {
   it("ignores every message from another window, another origin or a malformed one", () => {
     render()
     arrive(blockMoveMessage("body", np(2), np(0)), PAGE, stranger)
@@ -332,10 +345,10 @@ describe("whom the canvas believes", () => {
     expect(document.querySelector('[data-ui="dialog"]')).toBeNull()
   })
 
-  it("shows a reader every field, read only, since the page cannot select for them", () => {
+  it("shows a reader the record's fields, read only", () => {
     render({ canWrite: false })
     arrive(readyMessage())
-    expect(panel().querySelector("#field-title")).not.toBeNull()
+    expect(panel().querySelector<HTMLInputElement>("#field-title")?.readOnly).toBe(true)
     expect(findButton(panel(), "Delete Hero")).toBeUndefined()
   })
 })
@@ -349,15 +362,15 @@ describe("a page with no bridge", () => {
     expect(document.body.textContent).not.toContain("frame-ancestors")
     act(() => { vi.advanceTimersByTime(1) })
     expect(document.body.textContent).toContain("frame-ancestors")
-    expect(document.body.querySelector("a")?.getAttribute("href")).toBe("https://supatype.com/docs/visual-editing.html")
+    expect(document.body.querySelector('a[href="https://supatype.com/docs/visual-editing.html"]')).not.toBeNull()
   })
 
-  it("then shows the existing blocks widget with the other fields", () => {
+  it("then points to Blocks, and keeps the record's other fields in the sidebar", () => {
     render()
     act(() => { vi.advanceTimersByTime(THREE_SECONDS) })
-    expect(panel().querySelector("#field-title")).not.toBeNull()
-    expect(findButton(document.body, "Add block")).toBeDefined()
-    expect(document.body.querySelectorAll("[data-block-frame]")).toHaveLength(3)
+    expect(document.body.textContent).toContain("Switch to Blocks")
+    expect(shownTitle()).not.toBeNull()
+    expect(document.body.querySelectorAll("[data-block-frame]")).toHaveLength(0)
   })
 
   it("stays quiet when the page answers in time", () => {

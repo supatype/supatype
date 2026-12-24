@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test"
 
 /**
  * The kitchen sink's seeded `home` page, found the way any visitor reads a published page. Two specs
- * open the same record, one on its canvas and one on its rich text, so the lookup lives here.
+ * open the same record, one on its page and one on its rich text, so the lookup lives here.
  */
 const ANON_KEY = process.env.SUPATYPE_ANON_KEY ?? ""
 

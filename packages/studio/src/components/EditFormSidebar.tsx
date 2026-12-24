@@ -24,8 +24,6 @@ export interface EditFormSidebarProps {
   publishing?: React.ReactNode
   /** Opens the preview slide-over, below the publishing status it previews the result of. */
   previewAction?: React.ReactNode
-  /** The record's own fields, drawn above the meta fields on the Record tab: what the main column does not hold. */
-  recordFields?: React.ReactNode
   metaFields: FieldConfig[]
   values: Record<string, unknown>
   onChange: (fieldName: string, value: unknown) => void
@@ -111,12 +109,11 @@ function SidebarSection({ title, open: initial = true, children }: { title: stri
   )
 }
 
-function RecordPanel({ publishing, previewAction, recordFields, metaFields, values, onChange, keyColumns, currentLocale, defaultLocale, recordSyncKey }: EditFormSidebarProps): React.ReactElement {
+function RecordPanel({ publishing, previewAction, metaFields, values, onChange, keyColumns, currentLocale, defaultLocale, recordSyncKey }: EditFormSidebarProps): React.ReactElement {
   return (
     <>
       {publishing}
       {previewAction !== undefined && <SidebarSection title="Preview links">{previewAction}</SidebarSection>}
-      {recordFields !== undefined && <SidebarSection title="Fields">{recordFields}</SidebarSection>}
       {metaFields.length > 0 && (
         <SidebarSection title="Record info" open={false}>
           <EditFormFieldList

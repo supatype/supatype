@@ -7,16 +7,18 @@ import { assetUrlsMessage, blockSelectMessage, fieldInputMessage, insertAtMessag
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { LocaleContext } from "../src/hooks/useLocale.js"
 import { RENEW_MS } from "../src/hooks/useAssetUrls.js"
-import { CanvasWithSidebar } from "./support-canvas-sidebar.js"
+import { PageWithSidebar } from "./support-galley-page.js"
 import { button, rootChildrenOf, testClient, testField, testModel } from "./support.js"
 
-/** The canvas edits rich text and text on the page: typing, selecting a block node, the plus, and private images. */
+/** Page mode edits rich text and text on the page: typing, selecting a block node, the plus, and private images. */
 
 const PAGE = "https://app.example.com"
 const CALLOUT = { name: "callout", label: "Callout", icon: "megaphone", fields: [testField({ name: "text", label: "Text" })] }
 const ARTICLE = testField({ name: "article", label: "Article", widget: "richtext", options: { blockTypes: [CALLOUT] } })
 const TITLE = testField({ name: "title", label: "Title" })
 const HERO = testField({ name: "hero", label: "Hero", widget: "image" })
+const NOTE = { name: "note", label: "Note", fields: [testField({ name: "body", label: "Body", widget: "richtext" })] }
+const SECTIONS = testField({ name: "sections", label: "Sections", widget: "blocks", options: { blockTypes: [NOTE] } })
 const paragraph = { type: "paragraph", version: 1, children: [] }
 const callout = { type: "supatype-block", version: 1, block: { type: "callout", data: { text: "Note" } } }
 const documentOf = (...children: unknown[]): Record<string, unknown> => ({ root: { type: "root", version: 1, children } })
@@ -36,11 +38,11 @@ function Harness({ canWrite, initial }: { canWrite: boolean; initial: Record<str
   return (
     <AdminClientContext.Provider value={client}>
       <LocaleContext.Provider value={{ currentLocale: "en", setLocale: () => undefined, locales: [{ code: "en", label: "English" }], defaultLocale: "en" }}>
-        <CanvasWithSidebar
+        <PageWithSidebar
           previewUrl={`${PAGE}/home`}
           model={testModel({ name: "Page", label: "Page" })}
           canWrite={canWrite}
-          form={{ fields: [TITLE, ARTICLE, HERO], values, onChange, keyColumns: ["id"], currentLocale: "en", defaultLocale: "en", recordSyncKey: "r1", slugFollowSource: false }}
+          form={{ fields: [TITLE, ARTICLE, HERO, SECTIONS], values, onChange, keyColumns: ["id"], currentLocale: "en", defaultLocale: "en", recordSyncKey: "r1", slugFollowSource: false }}
         />
       </LocaleContext.Provider>
     </AdminClientContext.Provider>
@@ -127,17 +129,19 @@ describe("typing on the page", () => {
   })
 })
 
-describe("the rich text editor on the Record tab", () => {
-  const editor = (): HTMLElement | null => document.querySelector<HTMLElement>('[aria-label="Record metadata"] #field-article')
+describe("the rich text editor in the Block tab", () => {
+  const editor = (): HTMLElement | null => document.querySelector<HTMLElement>('[aria-label="Record metadata"] [contenteditable]')
   const words = (text: string): Record<string, unknown> =>
     documentOf({ type: "paragraph", version: 1, children: [{ type: "text", version: 1, text, format: 0, style: "", mode: "normal", detail: 0 }] })
+  const tick = async (): Promise<void> => { await act(async () => { await Promise.resolve() }) }
 
-  it("shows what the page typed, so its next edit does not put the old text back", async () => {
-    render({ initial: { title: "Home", article: words("Before") } })
-    await act(async () => { await Promise.resolve() })
+  it("shows what the page typed into the selected block, so its next edit does not put the old text back", async () => {
+    render({ initial: { title: "Home", sections: [{ type: "note", data: { body: words("Before") } }] } })
+    arrive(blockSelectMessage("sections", [{ field: "sections", index: 0 }]))
+    await tick()
     expect(editor()?.textContent).toBe("Before")
-    arrive(fieldInputMessage("article", words("Typed on the page")))
-    await act(async () => { await Promise.resolve() })
+    arrive(fieldInputMessage("sections", words("Typed on the page"), { path: [{ field: "sections", index: 0 }], sub: "body" }))
+    await tick()
     expect(editor()?.textContent).toBe("Typed on the page")
   })
 })

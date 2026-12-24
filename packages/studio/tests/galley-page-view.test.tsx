@@ -13,8 +13,9 @@ import { button, testClient, testConfig, testField, testModel } from "./support.
 import { np } from "./support-nested-blocks.js"
 
 /**
- * A record whose model has a blocks field and a page to show can be edited as a canvas, a view the
- * Galley / Form / Canvas switch and `?view=canvas` choose; it opens in Galley by default.
+ * A record whose model has a preview link opens Galley on the site's own page, with a Page | Blocks
+ * switch kept as `?pane=`. Without one Galley shows the blocks only. An old `?view=canvas` link
+ * opens Galley on the page.
  */
 
 const BLOCK_TYPES = [
@@ -84,7 +85,7 @@ async function open(options: Open = {}): Promise<void> {
   await settle()
 }
 
-const frame = (): HTMLIFrameElement | null => container.querySelector<HTMLIFrameElement>('iframe[title="Page canvas"]')
+const frame = (): HTMLIFrameElement | null => container.querySelector<HTMLIFrameElement>('iframe[title="Your page"]')
 const tab = (name: string): HTMLButtonElement => container.querySelector<HTMLButtonElement>(`[role=tab][data-tab="${name}"]`)!
 const titleInput = (): HTMLInputElement | null => container.querySelector<HTMLInputElement>("#field-title")
 
@@ -102,18 +103,45 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("which view a record opens in", () => {
-  it("opens a saved record with a blocks field in Galley", async () => {
+const selected = (name: string): boolean => tab(name)?.getAttribute("aria-selected") === "true"
+const click = async (name: string): Promise<void> => { await act(async () => tab(name).click()) }
+const fromPage = async (data: unknown): Promise<void> => {
+  const source = frame()?.contentWindow
+  if (!source) throw new Error("no frame")
+  const event = Object.assign(new Event("message"), { data, origin: "https://app.example.com", source })
+  await act(async () => { window.dispatchEvent(event) })
+}
+const blockTexts = (): string[] => Array.from(container.querySelectorAll<HTMLInputElement>("[data-block-frame] input")).map((el) => el.value)
+
+describe("what a record opens in", () => {
+  it("opens a record with a preview link in Galley on the site's page", async () => {
     await open()
-    expect(tab("galley").getAttribute("aria-selected")).toBe("true")
-    expect(frame()).toBeNull()
+    expect(selected("galley")).toBe(true)
+    expect(selected("page")).toBe(true)
+    expect(frame()?.getAttribute("src")).toBe("https://app.example.com/home")
+    expect(container.querySelector("[data-block-frame]")).toBeNull()
   })
 
-  it("opens the canvas when ?view=canvas names it", async () => {
+  it("offers Galley and Form, and no canvas", async () => {
+    await open()
+    expect(tab("canvas")).toBeNull()
+    expect(tab("form")).not.toBeNull()
+  })
+
+  it("opens an old ?view=canvas link in Galley on the page", async () => {
     await open({ url: "/?view=canvas" })
-    expect(frame()?.getAttribute("src")).toBe("https://app.example.com/home")
-    expect(tab("canvas").getAttribute("aria-selected")).toBe("true")
-    expect(container.querySelector("[data-block-frame]")).toBeNull()
+    expect(selected("galley")).toBe(true)
+    expect(selected("page")).toBe(true)
+    expect(frame()).not.toBeNull()
+  })
+
+  it("shows the blocks only when no page is configured, with no Page | Blocks switch", async () => {
+    await open({ previewUrl: null, url: "/?view=canvas" })
+    expect(frame()).toBeNull()
+    expect(tab("page")).toBeNull()
+    expect(tab("blocks")).toBeNull()
+    expect(container.querySelectorAll("[data-block-frame]")).toHaveLength(2)
+    expect(titleInput()).not.toBeNull()
   })
 
   it("opens a model with no blocks field in the form, with no switch", async () => {
@@ -124,59 +152,57 @@ describe("which view a record opens in", () => {
     expect(titleInput()?.value).toBe("Note")
   })
 
-  it("offers no canvas when no page is configured for the model", async () => {
-    await open({ previewUrl: null, url: "/?view=canvas" })
-    expect(frame()).toBeNull()
-    expect(tab("canvas")).toBeNull()
-    expect(tab("galley").getAttribute("aria-selected")).toBe("true")
-    expect(titleInput()).not.toBeNull()
-  })
-
   it("lets ?view=form win over the default", async () => {
     await open({ url: "/?view=form" })
     expect(frame()).toBeNull()
-    expect(tab("form").getAttribute("aria-selected")).toBe("true")
+    expect(selected("form")).toBe(true)
     expect(container.querySelectorAll("[data-block-frame]")).toHaveLength(2)
   })
 
-  it("keeps a create screen out of the canvas, whatever the URL says", async () => {
-    await open({ create: true, url: "/?view=canvas" })
+  it("shows a create screen's blocks, whatever the URL says", async () => {
+    await open({ create: true, url: "/?view=canvas&pane=page" })
     expect(frame()).toBeNull()
-    expect(tab("canvas")).toBeNull()
-    expect(tab("galley").getAttribute("aria-selected")).toBe("true")
+    expect(tab("page")).toBeNull()
+    expect(selected("galley")).toBe(true)
   })
 })
 
-describe("the Galley / Form / Canvas switch", () => {
-  it("writes the view into the URL beside the locale and swaps the view", async () => {
-    await open({ url: "/?locale=de&view=canvas", locale: DE })
-    await act(async () => tab("form").click())
-    expect(search).toContain("view=form")
+describe("the Page | Blocks switch", () => {
+  it("writes the pane into the URL beside the locale and swaps what Galley shows", async () => {
+    await open({ url: "/?locale=de", locale: DE })
+    await click("blocks")
+    expect(search).toContain("pane=blocks")
     expect(search).toContain("locale=de")
     expect(frame()).toBeNull()
-    await act(async () => tab("canvas").click())
-    expect(search).toContain("view=canvas")
+    expect(container.querySelectorAll("[data-block-frame]")).toHaveLength(2)
+    await click("page")
+    expect(search).toContain("pane=page")
     expect(frame()).not.toBeNull()
   })
 
-  it("is the same form: what the page changed shows in the form, which saves it", async () => {
-    await open({ url: "/?view=canvas" })
-    const page = frame()?.contentWindow
-    if (!page) throw new Error("no frame")
-    const event = Object.assign(new Event("message"), { data: blockMoveMessage("body", np(0), np(1)), origin: "https://app.example.com", source: page })
-    await act(async () => { window.dispatchEvent(event) })
+  it("offers the top bar's plus for the blocks only: the page has its own", async () => {
+    await open()
+    expect(container.querySelector('header [aria-label="Add block"]')).toBeNull()
+    await click("blocks")
+    expect(container.querySelector('header [aria-label="Add block"]')).not.toBeNull()
+  })
+
+  it("is the same form: what the page changed shows in the blocks and the form", async () => {
+    await open()
+    await fromPage(blockMoveMessage("body", np(0), np(1)))
     expect(button(container, "Save")).toBeDefined()
-    await act(async () => tab("form").click())
-    const texts = Array.from(container.querySelectorAll<HTMLInputElement>("[data-block-frame] input")).map((el) => el.value)
-    expect(texts).toEqual(["B", "A"])
+    await click("blocks")
+    expect(blockTexts()).toEqual(["B", "A"])
+    await click("form")
+    expect(blockTexts()).toEqual(["B", "A"])
   })
 })
 
 describe("languages", () => {
   it("points the frame at the other language's page when the language changes", async () => {
-    await open({ previewUrl: "https://app.example.com/{locale}/home", url: "/?view=canvas" })
+    await open({ previewUrl: "https://app.example.com/{locale}/home" })
     expect(frame()?.getAttribute("src")).toBe("https://app.example.com/en/home")
-    await open({ previewUrl: "https://app.example.com/{locale}/home", locale: DE, url: "/?view=canvas" })
+    await open({ previewUrl: "https://app.example.com/{locale}/home", locale: DE })
     expect(frame()?.getAttribute("src")).toBe("https://app.example.com/de/home")
   })
 })

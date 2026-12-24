@@ -1,6 +1,6 @@
 import React from "react"
 import type { FieldConfig } from "../config.js"
-import type { CanvasForm } from "../views/CanvasView.js"
+import type { RecordForm } from "./record-form.js"
 import { useBlockInspector, type InspectedBlock } from "./block-inspector.js"
 import { EditFormFieldList } from "./EditFormFieldList.js"
 import { BlockPanel, useSidebarTab } from "./EditFormSidebar.js"
@@ -14,7 +14,7 @@ export interface GalleySidebarProps {
   /** The model's name, under which the open sections are remembered. */
   model: string
   /** The record's main fields, with the values and handlers the other views share. */
-  form: CanvasForm
+  form: RecordForm
   /** The main fields the page does not hold. */
   fields: FieldConfig[]
   metaFields: FieldConfig[]

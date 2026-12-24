@@ -9,7 +9,7 @@ import { PatternModelContext } from "../hooks/usePatterns.js"
 import { describePanel } from "../lib/publish-panel.js"
 import { WHOLE_RECORD, type PublishingState } from "../lib/publishing.js"
 import { GalleyView, type GalleyBar } from "../views/GalleyView.js"
-import type { CanvasForm } from "../views/CanvasView.js"
+import type { RecordForm } from "../components/record-form.js"
 import { DEMO_CONFIG, DEMO_LOCALE, DEMO_META_FIELDS, DEMO_MODEL, sampleRecord } from "./sample-document.js"
 
 /** What the demo says when something would be written: it is a demo, so nothing is. */
@@ -90,7 +90,7 @@ function demoPublishing(title: string, refuse: () => void): Publishing {
 }
 
 /** The form Galley edits: the sample model's fields over the record held in state. */
-function formFor(values: Record<string, unknown>, onChange: (name: string, value: unknown) => void): CanvasForm {
+function formFor(values: Record<string, unknown>, onChange: (name: string, value: unknown) => void): RecordForm {
   return {
     fields: DEMO_MODEL.fields,
     values,

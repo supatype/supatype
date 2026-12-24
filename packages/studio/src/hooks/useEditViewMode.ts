@@ -1,42 +1,39 @@
 import { useCallback } from "react"
 import { useSearchParams } from "react-router-dom"
 
-/** How a record is edited: as a full-screen document (Galley), as the form, or as its page with a side panel (the canvas). */
-export type EditViewMode = "galley" | "canvas" | "form"
+/** How a record is edited: as a full-screen document (Galley) or as the form. */
+export type EditViewMode = "galley" | "form"
 
-/** The views a record can be edited in. The form always can. */
-export interface EditViewsOffered {
-  galley: boolean
-  canvas: boolean
-}
+/** What Galley shows: the site's own page, edited in place, or the record's blocks as a document. */
+export type GalleyPane = "page" | "blocks"
 
 const VIEW_PARAM = "view"
+const PANE_PARAM = "pane"
 
-/**
- * The view a record opens in, kept in the URL as `?view=galley|canvas|form` the way `?locale=` is,
- * so a link opens the same view. A view named in the URL wins when the record offers it. Without
- * one a record opens in Galley if it has one, else in the canvas if it has one, else the form. A
- * view the record does not offer (no blocks or rich text field, no preview address, a create screen
- * for the canvas) is never shown, whatever the URL says.
- */
-export function useEditViewMode(offered: EditViewsOffered): [EditViewMode, (mode: EditViewMode) => void] {
+/** One choice kept in the URL the way `?locale=` is, so a link opens the same view. */
+function useUrlChoice(param: string): [string | null, (next: string) => void] {
   const [params, setParams] = useSearchParams()
-  const named = params.get(VIEW_PARAM)
-  const mode = pickMode(named, offered)
-  const setMode = useCallback(
-    (next: EditViewMode) => {
-      setParams((prev) => new URLSearchParams([...prev.entries()].filter(([key]) => key !== VIEW_PARAM).concat([[VIEW_PARAM, next]])), { replace: true })
+  const set = useCallback(
+    (next: string) => {
+      setParams((prev) => new URLSearchParams([...prev.entries()].filter(([key]) => key !== param).concat([[param, next]])), { replace: true })
     },
-    [setParams],
+    [param, setParams],
   )
-  return [mode, setMode]
+  return [params.get(param), set]
 }
 
-/** The view to show: the one named if offered, otherwise the first offered of Galley, canvas, form. */
-function pickMode(named: string | null, offered: EditViewsOffered): EditViewMode {
-  if (named === "form") return "form"
-  if (named === "galley" && offered.galley) return "galley"
-  if (named === "canvas" && offered.canvas) return "canvas"
-  if (offered.galley) return "galley"
-  return offered.canvas ? "canvas" : "form"
+/**
+ * The view a record opens in, kept as `?view=galley|form`. A record opens in Galley if it has one,
+ * else the form. A view the record does not offer is never shown, whatever the URL says, and a name
+ * Studio no longer has (an old `?view=canvas` link) opens what the record opens in by default.
+ */
+export function useEditViewMode(galleyOffered: boolean): [EditViewMode, (mode: EditViewMode) => void] {
+  const [named, setMode] = useUrlChoice(VIEW_PARAM)
+  return [named !== "form" && galleyOffered ? "galley" : "form", setMode]
+}
+
+/** Galley's pane, kept as `?pane=page|blocks`. The real page comes first; the caller shows blocks when there is none. */
+export function useGalleyPane(): [GalleyPane, (pane: GalleyPane) => void] {
+  const [named, setPane] = useUrlChoice(PANE_PARAM)
+  return [named === "blocks" ? "blocks" : "page", setPane]
 }
