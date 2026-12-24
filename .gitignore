@@ -46,6 +46,7 @@ supatype.local.config.mjs
 # dev runs Vite from source, so a committed copy is only ever stale: it shipped
 # an outdated client field name once already.
 packages/studio/dist-app/
+packages/studio/dist-demo/
 
 # The generated seed builder. `supatype generate` writes it, it needs no database and no
 # running stack, and the CLI puts this same line in every new project's .gitignore. An example

@@ -94,8 +94,17 @@ export function useFullAccessRole(): string | null {
   return role
 }
 
-/** "Full access" as a small badge, for a view with no room for the banner. */
+/**
+ * "Full access" as a small badge, for a view with no room for the banner. Nothing is said, and the
+ * server is not asked who is looking, until a view on screen has asked for the notice: a page that
+ * draws Galley with no Studio around it, such as the public demo, has no project client to ask.
+ */
 export function FullAccessBadge(): React.ReactElement | null {
+  const { active } = useContext(ElevatedNoticeContext)
+  return active ? <ActiveFullAccessBadge /> : null
+}
+
+function ActiveFullAccessBadge(): React.ReactElement | null {
   const role = useFullAccessRole()
   if (role === null) return null
   return (

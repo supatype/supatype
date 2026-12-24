@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import React, { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
-import { ElevatedModeBanner, ElevatedNoticeProvider, useShowsProjectRows } from "../src/components/ElevatedModeBanner.js"
+import { ElevatedModeBanner, ElevatedNoticeProvider, FullAccessBadge, useShowsProjectRows } from "../src/components/ElevatedModeBanner.js"
 import type { ActingMode } from "../src/lib/acting-mode.js"
 import { testClient } from "./support.js"
 
@@ -87,5 +87,17 @@ describe("the full-access notice", () => {
     window.localStorage.setItem(`supatype.studio.actingMode:${PROXY}`, "self")
     await render({ role: "admin", mode: "elevated", canElevate: true, permissions: READS })
     expect(verifyHeaders[0]?.has("X-Supatype-Acting-Mode")).toBe(false)
+  })
+})
+
+describe("the Full access badge outside Studio", () => {
+  // The Galley demo draws Galley with no Studio around it: no project client, no notice. The badge
+  // has nothing to say there and must not ask the server who is looking.
+  it("draws nothing and needs no project client when no view has asked for the notice", () => {
+    const host = document.createElement("div")
+    const badgeRoot = createRoot(host)
+    act(() => { badgeRoot.render(<FullAccessBadge />) })
+    expect(host.innerHTML).toBe("")
+    act(() => { badgeRoot.unmount() })
   })
 })
