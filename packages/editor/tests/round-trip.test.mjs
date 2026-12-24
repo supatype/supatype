@@ -57,3 +57,20 @@ test("a document holding a node the editor cannot show is locked and never saved
   assert.equal(notice, editorPackage.UNREADABLE_NOTICE)
   assert.deepEqual(changes, [])
 })
+
+for (const [name, value] of [["text, not a document", "# A heading in Markdown"], ["an object with no root", { en: "Hello" }], ["a root that is not an object", { root: "x" }]]) {
+  test(`a value that is ${name} is locked and never saved over, not opened empty`, async () => {
+    const { editable, notice, changes } = await load(value)
+    assert.equal(editable, "false")
+    assert.equal(notice, editorPackage.UNREADABLE_NOTICE)
+    assert.deepEqual(changes, [])
+  })
+}
+
+for (const [name, value] of [["missing", undefined], ["null", null], ["empty text", ""]]) {
+  test(`a value that is ${name} opens an empty document to type in`, async () => {
+    const { editable, notice } = await load(value)
+    assert.equal(editable, "true")
+    assert.equal(notice, null)
+  })
+}

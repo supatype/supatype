@@ -8,9 +8,14 @@ function isDocument(value: unknown): value is SerializedEditorState {
   return typeof value === "object" && value !== null && "root" in value && typeof value.root === "object" && value.root !== null
 }
 
-/** Why the editor cannot show `document` faithfully, or null when it can. */
-function unreadableReason(document: SerializedEditorState): string | null {
-  const unknown = [...nodeTypesOf(document)].filter((type) => !EDITOR_NODE_TYPES.has(type))
+/** A field with nothing in it yet: the editor opens an empty document. */
+function isEmpty(value: unknown): boolean {
+  return value === undefined || value === null || value === ""
+}
+
+/** Why the editor cannot show `value` faithfully, or null when it can. */
+function unreadableReason(value: SerializedEditorState): string | null {
+  const unknown = [...nodeTypesOf(value)].filter((type) => !EDITOR_NODE_TYPES.has(type))
   return unknown.length === 0 ? null : `it holds node types the editor does not register: ${unknown.join(", ")}`
 }
 
@@ -22,7 +27,9 @@ function unreadableReason(document: SerializedEditorState): string | null {
  * A document the editor cannot show faithfully, because it holds a node type the editor does not
  * register (an API client can write any JSON), is not loaded at all. Lexical drops everything from
  * the unknown node on and the editor used to save the rest over the original at the next
- * keystroke. Now `onUnreadable` hears why, and the editor refuses to edit it.
+ * keystroke. Now `onUnreadable` hears why, and the editor refuses to edit it. The same goes for a
+ * value that is not a document at all, such as Markdown text: it used to open as an empty editor,
+ * and the first keystroke saved that over it. Only an empty field opens empty.
  */
 export function InitialStatePlugin({ value, onUnreadable }: { value: unknown; onUnreadable: (reason: string) => void }): null {
   const [editor] = useLexicalComposerContext()
@@ -31,7 +38,11 @@ export function InitialStatePlugin({ value, onUnreadable }: { value: unknown; on
   useEffect(() => {
     if (loaded.current) return
     loaded.current = true
-    if (!isDocument(value)) return
+    if (isEmpty(value)) return
+    if (!isDocument(value)) {
+      onUnreadable("it is not a rich text document")
+      return
+    }
     const reason = unreadableReason(value)
     if (reason !== null) {
       onUnreadable(reason)
