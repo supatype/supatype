@@ -175,6 +175,13 @@ describe("the Block tab", () => {
     expect(container.querySelector("[data-block-description]")?.textContent).toBe("A passage.")
     expect(sectionToggle(container, "Advanced").getAttribute("aria-expanded")).toBe("false")
   })
+
+  it("draws one line under its last section, not a second for the panel", async () => {
+    const { container } = await open()
+    await click(part(container, '[role=tab][data-tab="block"]'))
+    await click(part(container, "[data-block-frame]"))
+    expect(part(container, '[role=tabpanel][aria-label="Block"]').className).not.toContain("st-edit-sidebar-section")
+  })
 })
 
 describe("the top bar", () => {

@@ -42,7 +42,8 @@ button[disabled]{opacity:.4;cursor:default}
 .source{position:fixed;box-sizing:border-box;border:2px dashed #6d28d9;border-radius:6px;background:rgba(109,40,217,.08)}
 .line{position:fixed;background:#6d28d9;border-radius:2px;box-shadow:0 0 0 2px #fff}
 .ghost{position:fixed;padding:6px 10px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.18);white-space:nowrap}
-.add{position:fixed;transform:translate(-50%,-50%);height:24px;padding:0 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;box-shadow:0 1px 3px rgba(15,23,42,.12);pointer-events:auto;white-space:nowrap}
+.add{position:fixed;transform:translate(-50%,-100%);height:24px;padding:0 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;box-shadow:0 1px 3px rgba(15,23,42,.12);pointer-events:auto;white-space:nowrap}
+.add.after{transform:translate(-50%,0)}
 `
 
 /** A `div` of `className` covering `box`. */
@@ -122,7 +123,8 @@ function paintTag(tag: TagPlan): HTMLElement {
 }
 
 function paintAdd(add: AddPlan, actions: OverlayActions): HTMLElement {
-  const element = button("Add block here", "+ Add block", () => actions.add(add.field, add.at), "add")
+  // Outside the block, flush with its edge, so the button never covers the block's content and the pointer reaches it without leaving the block.
+  const element = button("Add block here", "+ Add block", () => actions.add(add.field, add.at), add.after ? "add after" : "add")
   element.style.left = `${add.x}px`
   element.style.top = `${add.y}px`
   return element

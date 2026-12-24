@@ -43,6 +43,8 @@ export interface TagPlan {
 export interface AddPlan {
   x: number
   y: number
+  /** Which edge of the block the point sits on: its button hangs above a top edge and below a bottom one. */
+  after: boolean
   field: string
   at: BlockPath
 }
@@ -102,11 +104,10 @@ function addsFor(block: Element): AddPlan[] {
   const index = blocks.indexOf(block)
   if (index < 0) return []
   const box = boxOf(block)
-  const gaps = [{ index, box, after: false }, { index: index + 1, box, after: true }]
-  return gaps.flatMap(({ index, box, after }) => {
-    const where = containerInsertion(container, index)
+  return [false, true].flatMap((after) => {
+    const where = containerInsertion(container, after ? index + 1 : index)
     if (where === null) return []
-    return [{ x: box.left + box.width / 2, y: after ? box.top + box.height : box.top, field: where.field, at: where.path }]
+    return [{ x: box.left + box.width / 2, y: after ? box.top + box.height : box.top, after, field: where.field, at: where.path }]
   })
 }
 

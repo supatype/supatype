@@ -143,6 +143,18 @@ test("typing in a block's plain text posts the block's path and sub-field", asyn
   await expect.poll(async () => (await sent(page, "supatype:field-input")).at(-1)).toMatchObject({ field: "body", path: [{ field: "body", index: 1 }], sub: "heading", value: "Hero heading XY" })
 })
 
+test("a hovered block's Add block buttons sit above and below it, never over it", async ({ page }) => {
+  const frame = await editing(page)
+  const hero = frame.locator("[data-supatype-block]", { has: frame.locator(".ks-hero") }).first()
+  await hero.hover()
+  const adds = frame.locator("[data-supatype-overlay] button.add")
+  await expect(adds).toHaveCount(2)
+  const [block, above, below] = await Promise.all([hero.boundingBox(), adds.first().boundingBox(), adds.last().boundingBox()])
+  if (block === null || above === null || below === null) throw new Error("no boxes")
+  expect(above.y + above.height).toBeLessThanOrEqual(block.y + 1)
+  expect(below.y).toBeGreaterThanOrEqual(block.y + block.height - 1)
+})
+
 test("the change block type menu opens under its button on a solid panel", async ({ page }) => {
   const frame = await editing(page)
   await caretToEnd(page, frame)

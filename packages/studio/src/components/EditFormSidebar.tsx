@@ -81,7 +81,7 @@ export function EditFormSidebar(props: EditFormSidebarProps): React.ReactElement
 /** The inspected block: what it is, a way to let go of it, and its fields. */
 export function BlockPanel({ block, onClose, footer }: { block: InspectedBlock; onClose: () => void; footer?: React.ReactNode }): React.ReactElement {
   return (
-    <div className="st-edit-sidebar-section" role="tabpanel" aria-label="Block">
+    <div className="flex flex-col gap-3" role="tabpanel" aria-label="Block">
       <div className="mb-3 flex items-center gap-2">
         <BlockIcon name={block.icon} label={block.label} size={16} />
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{block.label}</h3>
