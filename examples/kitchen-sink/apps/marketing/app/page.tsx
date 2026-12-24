@@ -1,7 +1,8 @@
 import React from "react"
 import { createClient } from "@/lib/supatype-server"
 import { headers } from "next/headers"
-import { Article, Blocks } from "./blocks"
+import { Article } from "./article"
+import { Blocks } from "./blocks"
 import { localized } from "@/lib/localized"
 
 /**

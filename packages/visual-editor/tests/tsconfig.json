@@ -7,5 +7,5 @@
     "rootDir": "..",
     "types": ["node"]
   },
-  "include": ["../../../ts-reset.d.ts", "./**/*.ts", "../src/**/*.ts", "../scripts/*.mjs"]
+  "include": ["../../../ts-reset.d.ts", "./**/*.ts", "./**/*.tsx", "../src/**/*.ts", "../src/**/*.tsx", "../scripts/*.mjs"]
 }

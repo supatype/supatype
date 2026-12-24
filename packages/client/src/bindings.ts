@@ -107,3 +107,5 @@ export type {
   ListState,
 } from "./connected-apps.js"
 export type { ClientIdentity, ClientTrust, ConsentAnswer, ConsentController, ConsentControllerOptions, ConsentPhase } from "./mcp-consent.js"
+export { RICHTEXT_ATTRIBUTES, RICHTEXT_EVENTS } from "./richtext-mount.js"
+export type { SlotDetail, SlotGoneDetail } from "./richtext-mount.js"

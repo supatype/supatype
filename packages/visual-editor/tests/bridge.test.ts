@@ -59,7 +59,7 @@ describe("ready", () => {
     start()
     expect(framed.posted).toHaveBeenCalledTimes(1)
     expect(framed.posted).toHaveBeenCalledWith(
-      { type: "supatype:ready", v: 1, features: ["live", "blocks", "fields", "text"] },
+      { type: "supatype:ready", v: 1, features: ["live", "blocks", "fields", "text", "richtext"] },
       STUDIO,
     )
   })
