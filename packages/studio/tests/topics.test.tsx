@@ -62,14 +62,12 @@ describe("the section panel", () => {
     expect(panel?.textContent).toContain("Groups")
   })
 
-  it("greys out Connect with the note, and leaves the rest clickable", async () => {
+  it("offers Connect like the other pages, with nothing coming soon", async () => {
     const container = await studioAt("/topics")
-    const connect = Array.from(container.querySelectorAll('[aria-disabled="true"]')).find((el) => el.textContent === "Connect")
-    expect(connect?.getAttribute("title")).toBe("Kafka clients are coming soon")
-    const panel = connect?.closest("nav")
+    const panel = Array.from(container.querySelectorAll("nav")).find((n) => n.textContent?.includes("Connect"))
     const buttons = Array.from(panel?.querySelectorAll("button") ?? []).map((b) => b.textContent)
-    for (const label of ["Overview", "Events", "Groups"]) expect(buttons).toContain(label)
-    expect(buttons).not.toContain("Connect")
+    for (const label of ["Overview", "Events", "Groups", "Sync errors", "Connect"]) expect(buttons).toContain(label)
+    expect(panel?.textContent).not.toContain("Coming soon")
   })
 
   it("marks Events, not Overview, on the events page", async () => {

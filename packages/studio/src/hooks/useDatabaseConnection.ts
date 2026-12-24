@@ -13,16 +13,31 @@ export interface DbEndpoint {
   params?: string
 }
 
+/** The Kafka listener as the operator's own machine reaches it. The password is the user's database password. */
+export interface KafkaEndpoint {
+  host: string
+  port: number
+  securityProtocol: string
+  saslMechanism: string
+  user: string
+  /** The CA certificate a client must trust. Absent when the certificate is a public one. */
+  caFile?: string
+}
+
 /**
  * GET /admin/v1/database/connection: what the deployment declared about reaching its database.
  *
  * `direct` is null when the database is not published to the host, and `unavailable` says why.
  * `pooler` is null unless the deployment runs one; self-host ships none.
+ * `kafka` is null when there is no Kafka port, and `kafkaUnavailable` says why. An older server
+ * sends neither.
  */
 export interface DatabaseConnection {
   direct: DbEndpoint | null
   pooler: DbEndpoint | null
   unavailable?: string
+  kafka?: KafkaEndpoint | null
+  kafkaUnavailable?: string
 }
 
 const isDbEndpoint: Guard<DbEndpoint> = isShape({
@@ -33,14 +48,30 @@ const isDbEndpoint: Guard<DbEndpoint> = isShape({
   params: optional(isString),
 })
 
+const isKafkaEndpoint: Guard<KafkaEndpoint> = isShape({
+  host: isString,
+  port: isNumber,
+  securityProtocol: isString,
+  saslMechanism: isString,
+  user: isString,
+  caFile: optional(isString),
+})
+
 const isDatabaseConnection: Guard<DatabaseConnection> = isShape({
   direct: nullable(isDbEndpoint),
   pooler: nullable(isDbEndpoint),
   unavailable: optional(isString),
+  kafka: optional(nullable(isKafkaEndpoint)),
+  kafkaUnavailable: optional(isString),
 })
 
 /** Shown in a connection string where the password goes, until the person supplies their own. */
 export const PASSWORD_PLACEHOLDER = "[YOUR-PASSWORD]"
+
+/** `host:port`, with the brackets a bare IPv6 address needs to sit before a port. */
+export function hostAndPort(host: string, port: number): string {
+  return `${host.includes(":") ? `[${host}]` : host}:${port}`
+}
 
 /**
  * Percent-encodes one part of a connection URL. A generated password can hold `@`, `/` or `:`,
@@ -55,10 +86,8 @@ function encodeUrlPart(part: string): string {
 export function connectionString(endpoint: DbEndpoint, password?: string): string {
   const secret = password === undefined ? PASSWORD_PLACEHOLDER : encodeUrlPart(password)
   const query = endpoint.params ? `?${endpoint.params}` : ""
-  // The server sends a bare IPv6 address, which needs its brackets back to sit before a port.
-  const host = endpoint.host.includes(":") ? `[${endpoint.host}]` : endpoint.host
   const user = encodeUrlPart(endpoint.user)
-  return `postgresql://${user}:${secret}@${host}:${endpoint.port}/${encodeUrlPart(endpoint.database)}${query}`
+  return `postgresql://${user}:${secret}@${hostAndPort(endpoint.host, endpoint.port)}/${encodeUrlPart(endpoint.database)}${query}`
 }
 
 async function fetchConnection(url: string, headers: Record<string, string>): Promise<DatabaseConnection> {

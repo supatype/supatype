@@ -13,9 +13,7 @@ import {
   type TopicPartition,
   type TopicSummary,
 } from "../../lib/topics.js"
-import { TopicsBoundary, topicLabel } from "./shared.js"
-
-const topicValue = (topic: Pick<TopicSummary, "schema" | "table">): string => `${topic.schema}.${topic.table}`
+import { TopicsBoundary, topicLabel, topicValue } from "./shared.js"
 
 /** An event's value as indented JSON, whether the proxy decoded it or left it as text. */
 function asJson(value: unknown): string {

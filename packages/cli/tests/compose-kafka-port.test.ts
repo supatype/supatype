@@ -85,6 +85,42 @@ describe.each([
   })
 })
 
+describe.each([
+  ["dev", true],
+  ["self-host", false],
+])("%s server, for Studio's Connect page", (_label, devLocal) => {
+  const cwd = process.cwd()
+  const server = (topics: boolean): string =>
+    serviceBlock(renderSelfHostCompose(project(LISTENING_IMAGE), cwd, { devLocal, topics }), "server")
+
+  it("is told the Kafka address and the CA file as the host has them, when the port is open", () => {
+    const block = server(true)
+    expect(block).toContain(`      SUPATYPE_KAFKA_BOOTSTRAP: "localhost:${PORT}"\n`)
+    expect(block).toContain(`      SUPATYPE_KAFKA_CA_FILE: ${JSON.stringify(kafkaTlsPaths(cwd).caCert)}\n`)
+  })
+
+  it("is told of no Kafka port without a topic", () => {
+    expect(server(false)).not.toContain("SUPATYPE_KAFKA")
+  })
+})
+
+describe("a dollar in a folder name", () => {
+  const cwd = join(tmpdir(), "pay$day")
+  const config = project({ ...LISTENING_IMAGE, functions: { path: "fn$x" }, app: { mode: "static", static_dir: "out$y" } })
+  const compose = (): string[] => renderSelfHostCompose(config, cwd, { devLocal: false, topics: true }).split("\n")
+  const naming = (part: string): string[] => compose().filter((line) => line.includes(part))
+
+  it.each([
+    ["the host paths it mounts and the CA file", "pay$", "pay$$day"],
+    ["the functions folder inside the containers", "fn$", "fn$$x"],
+    ["the static folder inside the containers", "out$", "out$$y"],
+  ])("is not interpolated by compose in %s", (_what, part, written) => {
+    const lines = naming(part)
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) expect(line).toContain(written)
+  })
+})
+
 describe("compose without a Kafka port", () => {
   const cwd = process.cwd()
 

@@ -16,3 +16,8 @@ export function composeHostPath(path: string): string {
   const absolute = resolve(path)
   return sep === "\\" ? absolute.replace(/\\/g, "/") : absolute
 }
+
+/** Compose interpolates every string in the file, so a literal `$` is doubled to stay one. */
+export function composeLiteral(value: string): string {
+  return value.replaceAll("$", () => "$$")
+}

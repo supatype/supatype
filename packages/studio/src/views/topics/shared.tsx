@@ -42,14 +42,19 @@ export function topicLabel(topic: Pick<TopicSummary, "schema" | "table">): strin
   return topic.schema === TOPICS_SCHEMA ? name : `${topic.schema}.${name}`
 }
 
+/** A topic as `schema.table`: how a page's address names it, and its Kafka topic name. */
+export function topicValue(topic: Pick<TopicSummary, "schema" | "table">): string {
+  return `${topic.schema}.${topic.table}`
+}
+
 /** The address of one topic's events. */
 export function eventsHref(topic: Pick<TopicSummary, "schema" | "table">): string {
-  return `/topics/events?topic=${encodeURIComponent(`${topic.schema}.${topic.table}`)}`
+  return `/topics/events?topic=${encodeURIComponent(topicValue(topic))}`
 }
 
 /** The address of one topic's sync errors. */
 export function syncErrorsHref(topic: Pick<TopicSummary, "schema" | "table">): string {
-  return `/topics/sync-errors?topic=${encodeURIComponent(`${topic.schema}.${topic.table}`)}`
+  return `/topics/sync-errors?topic=${encodeURIComponent(topicValue(topic))}`
 }
 
 /**

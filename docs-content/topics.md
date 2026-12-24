@@ -114,7 +114,7 @@ When there is nothing to read, it waits for a wake-up from the [realtime service
 
 <h2 id="studio">In Studio</h2>
 
-Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view is shown greyed out, with "Kafka clients are coming soon". The `topics` schema shows in the database pages and the SQL runner. See [Studio](/docs/studio.html).
+Studio lists topics beside models and has a Topics item in the left bar. It has an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view shows the Kafka address and login, with a `kcat` command, or says why there is no Kafka port. The `topics` schema shows in the database pages and the SQL runner. See [Studio](/docs/studio.html).
 
 <h2 id="kafka">Kafka clients</h2>
 
