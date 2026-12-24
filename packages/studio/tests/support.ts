@@ -94,6 +94,7 @@ export function testProxy(over: Partial<ProjectProxy> = {}): ProjectProxy {
     studioExtension: unused("studioExtension"),
     studioRls: unused("studioRls"),
     studioPolicy: unused("studioPolicy"),
+    studioTopicRetry: unused("studioTopicRetry"),
     ...over,
   }
 }

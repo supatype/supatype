@@ -17,11 +17,13 @@ const WITH_MODEL = testConfig({ models: [testModel()] })
 
 isolateEachTest()
 
-async function studioAt(path: string, backend: TopicsBackend, config = testConfig()): Promise<HTMLElement> {
+const CLOUD = { platformUrl: "https://api.example.test/api/v1", projectRef: "abc123" }
+
+async function studioAt(path: string, backend: TopicsBackend, config = testConfig(), platform: Partial<typeof CLOUD> = {}): Promise<HTMLElement> {
   stubTopicsBackend(backend)
   const { container } = await mount(
     <MemoryRouter initialEntries={[path]}>
-      <StudioCore config={config} client={CLIENT} />
+      <StudioCore config={config} client={CLIENT} {...platform} />
     </MemoryRouter>,
   )
   await settle(8)
@@ -82,6 +84,25 @@ describe("retrying", () => {
     const text = mainText(container)
     expect(text).toContain("1 retried")
     expect(text).toContain("1 failed again")
+    expect(backend.retried).toEqual([])
+  })
+
+  // The SQL editor's login does not own the synced table on Cloud, so retry_errors refused it.
+  it("goes to Cloud's retry route on Cloud, never through the SQL editor", async () => {
+    const backend = newBackend()
+    const container = await studioAt(SYNC_ERRORS, backend, testConfig(), CLOUD)
+    await act(() => button(container, "Retry failed records").click())
+    await settle(8)
+    expect(backend.retried).toEqual(["topics.order_events_q"])
+    expect(backend.queries.some((q) => q.includes("retry_errors"))).toBe(false)
+    expect(mainText(container)).toContain("3 retried, 2 failed again")
+  })
+
+  it("shows why Cloud refused", async () => {
+    const container = await studioAt(SYNC_ERRORS, newBackend({ retryRefusal: "no base table with its sync key column" }), testConfig(), CLOUD)
+    await act(() => button(container, "Retry failed records").click())
+    await settle(8)
+    expect(mainText(container)).toContain("no base table with its sync key column")
   })
 })
 

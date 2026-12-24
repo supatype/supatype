@@ -238,9 +238,14 @@ export function syncErrorsSql(topic: Pick<TopicSummary, "schema" | "table">, pag
   return `SELECT band, log_offset, key, value, error, failed_at FROM ${errorTable(topic)} ORDER BY failed_at DESC, band, log_offset LIMIT ${SYNC_ERRORS_PAGE_SIZE} OFFSET ${page * SYNC_ERRORS_PAGE_SIZE}`
 }
 
+/** A topic as pg_topics' functions name it: its queue table, as `schema.table`. */
+export function topicName(topic: Pick<TopicSummary, "schema" | "table">): string {
+  return `${topic.schema}.${topic.table}`
+}
+
 /** pg_topics retries the 50 oldest failed records per call. */
 export function retryErrorsSql(topic: Pick<TopicSummary, "schema" | "table">): string {
-  return `SELECT retried, failed FROM topic.retry_errors(${literal(`${topic.schema}.${topic.table}`)})`
+  return `SELECT retried, failed FROM topic.retry_errors(${literal(topicName(topic))})`
 }
 
 export interface SyncError {
