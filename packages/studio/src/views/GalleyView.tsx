@@ -131,7 +131,7 @@ interface GalleyTopBarProps {
 function GalleyTopBar({ page, bar, publishing, actions, inserter, panel }: GalleyTopBarProps): React.ReactElement {
   const { model, title } = page
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-2 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-4">
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-2 py-2 lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] lg:gap-4 lg:whitespace-nowrap lg:px-4">
       <div className="flex min-w-0 items-center gap-1 md:gap-3">
         <MenuButton />
         <TextLink to={`/models/${model.name}`} tone="muted" className="shrink-0 text-sm">
@@ -143,10 +143,10 @@ function GalleyTopBar({ page, bar, publishing, actions, inserter, panel }: Galle
         )}
         <div className="min-w-0">{bar.views}</div>
       </div>
-      <Badge variant="outline" data-galley-title className="hidden max-w-sm truncate px-3 py-1 text-xs font-normal text-muted-foreground lg:inline-flex">
-        {model.label} <span className="text-foreground">{title === "" ? "Untitled" : title}</span>
+      <Badge variant="outline" data-galley-title className="hidden min-w-0 max-w-sm px-3 py-1 text-xs font-normal text-muted-foreground lg:inline-flex">
+        <span className="truncate">{model.label} <span className="text-foreground">{title === "" ? "Untitled" : title}</span></span>
       </Badge>
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-1 md:gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1 md:gap-2 lg:flex-nowrap">
         <FullAccessBadge />
         <GalleyActions bar={bar} publishing={publishing} actions={actions} />
         <IconButton label={panel.shown ? "Hide sidebar" : "Show sidebar"} aria-pressed={panel.shown} onClick={panel.toggle}><IconLayout size={14} /></IconButton>

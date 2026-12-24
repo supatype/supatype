@@ -18,7 +18,7 @@ export function GalleyActions({ bar, publishing, actions }: { bar: GalleyBar; pu
       {publishing !== null && <StatusBadge publishing={publishing} />}
       {bar.onSave !== undefined && <SaveButton bar={bar} onSave={bar.onSave} publishing={publishing} />}
       {publishing !== null && (
-        <PublishSplitButton panel={publishing.view.panel} title={publishing.view.title} busy={publishing.view.busy} actions={publishing.actions} className="grow-0 basis-auto" />
+        <PublishSplitButton panel={publishing.view.panel} title={publishing.view.title} busy={publishing.view.busy} actions={publishing.actions} className="grow-0 basis-auto" compact />
       )}
       <RecordMenu {...actions} />
     </>
