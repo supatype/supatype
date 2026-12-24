@@ -268,9 +268,13 @@ jobs:
           if [ -f src/.train-out/supatype-engine-linux-amd64 ]; then cp src/.train-out/supatype-engine-linux-amd64 out/; fi
           ls -la out
 
+      # train-build-*, not train-*: the suites download builds by this prefix, and train-* also
+      # matched the train-results-* artifacts sibling suites upload while they run. A results
+      # artifact listed as it was still being finalized failed the download with "No artifacts
+      # found for ID" (realtime-tier2 in the v0.29.0 release, 2026-12-24).
       - uses: actions/upload-artifact@v4
         with:
-          name: train-${{ matrix.component }}
+          name: train-build-${{ matrix.component }}
           path: out/
           retention-days: 2
           if-no-files-found: error
@@ -316,7 +320,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: train-*
+          pattern: train-build-*
           path: artifacts
           merge-multiple: true
 
