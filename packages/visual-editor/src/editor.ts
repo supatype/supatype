@@ -15,6 +15,8 @@ const RICH_CHROME = "[data-su-richtext-chrome]"
 /** What the editor reports as the person works on the page. The bridge turns each into a message for Studio. */
 export interface BlockActions {
   select(field: string, path: BlockPath): void
+  /** The person clicked the page outside every block. */
+  deselect(): void
   move(field: string, from: BlockPath, to: BlockPath): void
   duplicate(field: string, path: BlockPath): void
   remove(field: string, path: BlockPath): void
@@ -26,7 +28,7 @@ export interface BlockActions {
 /** The edit chrome over the page, and what the person does with it, from `start` until `destroy`. */
 export class Editor {
   private selected: Element | null = null
-  private hovered: Element | null = null
+  private pointed: Element | null = null
   private hoveredText: Element | null = null
   private focusedText: Element | null = null
   private hoveredRich = false
@@ -61,14 +63,14 @@ export class Editor {
   /** Draw the chrome again, now. A drag in progress keeps its chrome, or redrawing would cancel it. */
   refresh(): void {
     if (this.selected !== null && !this.selected.isConnected) this.selected = null
-    if (this.hovered !== null && !this.hovered.isConnected) this.hovered = null
+    if (this.pointed !== null && !this.pointed.isConnected) this.pointed = null
     if (this.hoveredText !== null && !this.hoveredText.isConnected) this.hoveredText = null
     if (this.drag === null) this.overlay.render(this.view())
   }
 
   private view(): OverlayView {
     const quiet = this.hoveredRich || this.focusedRich
-    return { selected: this.selected, hovered: this.hovered, hoveredText: this.hoveredText, focusedText: this.focusedText, quiet }
+    return { selected: this.selected, hovered: this.hoveredRich ? null : this.pointed, hoveredText: this.hoveredText, focusedText: this.focusedText, quiet, pointed: this.pointed }
   }
 
   /** Remove every listener and all the chrome, and give the text fields back as they were. */
@@ -112,18 +114,26 @@ export class Editor {
     if (this.ownEvent(event) || this.richEvent(event)) return
     const block = blockAt(event.target)
     const where = block === null ? null : blockLocation(block)
-    if (block === null || where === null) return
+    if (block === null || where === null) { this.clickedOutside(); return }
     if (!this.typingClick(event)) event.preventDefault()
     this.selected = block
     this.refresh()
     this.actions.select(where.field, where.path)
   }
 
+  /** A click on the page outside every block lets the selected one go, as clicking off a block does in Galley. */
+  private clickedOutside(): void {
+    if (this.selected === null) return
+    this.selected = null
+    this.refresh()
+    this.actions.deselect()
+  }
+
   private readonly onOver = (event: MouseEvent): void => {
     if (this.ownEvent(event)) return
     const rich = this.richEvent(event)
     this.hoveredRich = rich
-    this.hovered = rich ? null : blockAt(event.target)
+    this.pointed = blockAt(event.target)
     this.hoveredText = rich ? null : this.text.fieldAt(event.target)
     this.refresh()
   }

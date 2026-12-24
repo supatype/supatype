@@ -38,7 +38,8 @@ export interface CanvasInsertAt {
 
 /** What a page message asks Studio to do. */
 export type CanvasEffect =
-  | { kind: "select"; selection: CanvasSelection }
+  /** Select a block, or none with null. */
+  | { kind: "select"; selection: CanvasSelection | null }
   /** Set `field` to `value` through the form's change handler, then select the block at `select` ("keep" leaves the selection alone). */
   | { kind: "change"; field: string; value: unknown; select: BlockPath | null | "keep" }
   /** Ask which block type to insert at `at`, with the picker opened at `point` (viewport pixels in the page's frame) when the page gave one. */
@@ -152,6 +153,7 @@ function applyToTarget(message: BridgeMessage, ctx: CanvasContext, target: Targe
  */
 export function effectOf(message: BridgeMessage, ctx: CanvasContext): CanvasEffect | null {
   if (!ctx.canWrite && WRITES.has(message.type)) return null
+  if (message.type === "supatype:block-deselect") return { kind: "select", selection: null }
   if (message.type === "supatype:field-input") return inputEffect(message, ctx)
   if (!("field" in message)) return null
   const paths = pathsOf(message)

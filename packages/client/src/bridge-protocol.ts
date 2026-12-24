@@ -145,6 +145,12 @@ export interface BlockSelectMessage {
   path: BlockPath
 }
 
+/** Page to Studio: the editor clicked the page outside every block, so no block is selected. */
+export interface BlockDeselectMessage {
+  type: "supatype:block-deselect"
+  v: typeof BRIDGE_VERSION
+}
+
 /** Page to Studio: the editor dragged a block to a new position. */
 export interface BlockMoveMessage {
   type: "supatype:block-move"
@@ -222,6 +228,7 @@ export type BridgeMessage =
   | EditMessage
   | SelectMessage
   | BlockSelectMessage
+  | BlockDeselectMessage
   | BlockMoveMessage
   | BlockDuplicateMessage
   | BlockDeleteMessage
@@ -269,6 +276,10 @@ export function selectMessage(field: string, path: BlockPath | null): SelectMess
 
 export function blockSelectMessage(field: string, path: BlockPath): BlockSelectMessage {
   return { type: "supatype:block-select", v: BRIDGE_VERSION, field, path }
+}
+
+export function blockDeselectMessage(): BlockDeselectMessage {
+  return { type: "supatype:block-deselect", v: BRIDGE_VERSION }
 }
 
 export function blockMoveMessage(field: string, from: BlockPath, to: BlockPath): BlockMoveMessage {
@@ -388,6 +399,7 @@ const GUARDS: Record<BridgeMessage["type"], Guard<BridgeMessage>> = {
     path: nullable(isBlockPath),
   }),
   "supatype:block-select": isShape({ type: isOneOf(["supatype:block-select"]), v: isVersion, field: isName, path: isBlockPath }),
+  "supatype:block-deselect": isShape({ type: isOneOf(["supatype:block-deselect"]), v: isVersion }),
   "supatype:block-move": isShape({
     type: isOneOf(["supatype:block-move"]),
     v: isVersion,

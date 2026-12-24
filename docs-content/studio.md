@@ -73,9 +73,9 @@ If the project has more than one locale, a language switcher appears in the top 
 
 A model with a blocks or rich text field opens its records in **Galley**, a full-screen editor. Studio's own menu is hidden so the page has the whole window. The record's title is a heading at the top, and the blocks and rich text fields sit below it in a centred document column, in schema order. The record's other fields are in the right sidebar's **Record** tab, with the publishing controls.
 
-When `admin.livePreview` gives the model a page, Galley shows [your own page](#page-mode) first, and a **Page** | **Blocks** switch in the top bar flips between it and the document described above. The choice is in the address as `?pane=page` or `?pane=blocks`, the way `?locale=` is. Without a preview page Galley shows the document only.
+When `admin.livePreview` gives the model a page, Galley shows [your own page](#page-mode) first. The document described above is one choice away, as **Blocks**.
 
-The **Galley** and **Form** tabs change view, kept as `?view=galley` or `?view=form`. A record opens in Galley when it can, and otherwise in the form. A view the record does not offer is never shown, whatever the address says, and an old `?view=canvas` link opens Galley on the page. Both are views of one record editor, so saving, drafts, publishing and unsaved changes work the same in each.
+One switch in the top bar changes view: **Page** (your own page), **Blocks** (Galley's document) and **Form**. Without a preview page it offers **Blocks** and **Form**. The choice is in the address, the way `?locale=` is: `?view=galley` with `?pane=page` or `?pane=blocks`, or `?view=form`. A record opens in Galley when it can, and otherwise in the form. A view the record does not offer is never shown, whatever the address says, and an old `?view=canvas` link opens Galley on the page. All three are views of one record editor, so saving, drafts, publishing and unsaved changes work the same in each.
 
 Select a block, in a blocks field, in a rich text document or on your page, and its full fields open in the sidebar's **Block** tab. The tab works the same wherever the block was selected, and its close button deselects the block. **Record** takes you back to the record's fields.
 

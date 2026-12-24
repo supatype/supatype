@@ -190,16 +190,29 @@ describe("what the editor does on the page", () => {
     ])
   })
 
-  it("posts block-add at each gap, including after the last block", () => {
-    hover(el('section[data-supatype-block="1"]'))
+  it("posts block-add at the gaps either side of the hovered block, including after the last", () => {
+    hover(el('section[data-supatype-block="2"]'))
     const adds = [...(overlayRoot()?.querySelectorAll("button.add") ?? [])]
-    expect(adds).toHaveLength(4)
+    expect(adds).toHaveLength(2)
+    adds[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     adds[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    adds[3]?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     expect(sent(framed.posted)).toEqual([
-      { type: "supatype:block-add", v: 1, field: "sections", at: blockPathOf("sections", 1) },
+      { type: "supatype:block-add", v: 1, field: "sections", at: blockPathOf("sections", 2) },
       { type: "supatype:block-add", v: 1, field: "sections", at: blockPathOf("sections", 3) },
     ])
+  })
+
+  it("shows no add points until a block is hovered, even with one selected", () => {
+    click(el('section[data-supatype-block="1"]'))
+    expect(overlayRoot()?.querySelectorAll("button.add")).toHaveLength(0)
+  })
+
+  it("lets the selected block go and tells Studio when the page is clicked outside every block", () => {
+    click(el('section[data-supatype-block="1"]'))
+    framed.posted.mockClear()
+    click(el("main"))
+    expect(overlayRoot()?.querySelector(".outline.selected")).toBeNull()
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-deselect", v: 1 }])
   })
 
   it("gives every toolbar button an accessible name", () => {
@@ -254,8 +267,8 @@ describe("a block that holds two blocks fields", () => {
   it("posts an add at a gap of the field it belongs to", () => {
     hover(el("#r0"))
     const adds = [...(overlayRoot()?.querySelectorAll("button.add") ?? [])]
-    adds[2]?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-add", v: 1, field: "sections", at: right(2) }])
+    adds[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    expect(sent(framed.posted)).toEqual([{ type: "supatype:block-add", v: 1, field: "sections", at: right(1) }])
   })
 
   it("reads the field from the block's own marker when no container is marked", () => {

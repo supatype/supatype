@@ -156,6 +156,25 @@ test("the change block type menu opens under its button on a solid panel", async
   expect(Math.abs((panel?.x ?? 0) - (button?.x ?? 0))).toBeLessThan(16)
 })
 
+test("a menu opened from a block's rich text sits over the Add block buttons", async ({ page }) => {
+  const frame = await editing(page)
+  await frame.locator(`${PROSE} p`).click()
+  await frame.locator(CHROME).getByRole("button", { name: /change block type/ }).click()
+  const menu = frame.locator(CHROME).getByRole("menu", { name: "Turn into" })
+  await expect(menu).toBeVisible()
+  // The pointer back on the block brings its Add block buttons up while the menu stays open.
+  const prose = await frame.locator(`${PROSE} p`).boundingBox()
+  if (prose !== null) await page.mouse.move(prose.x + prose.width - 4, prose.y + prose.height / 2)
+  const add = frame.locator("[data-supatype-overlay] button.add").last()
+  await expect(add).toBeVisible()
+  const [box, panel] = await Promise.all([add.boundingBox(), menu.boundingBox()])
+  if (box === null || panel === null) throw new Error("no boxes")
+  const x = Math.max(box.x, panel.x) + 4
+  const y = Math.max(box.y, panel.y) + 4
+  expect(x < Math.min(box.x + box.width, panel.x + panel.width) && y < Math.min(box.y + box.height, panel.y + panel.height)).toBe(true)
+  expect(await frame.evaluate(([px, py]) => document.elementFromPoint(px ?? 0, py ?? 0)?.tagName.toLowerCase(), [x, y])).toBe(CHROME)
+})
+
 test("sending the live data again does not move the caret", async ({ page }) => {
   const frame = await editing(page)
   await frame.locator(`${ARTICLE} p`).first().click()

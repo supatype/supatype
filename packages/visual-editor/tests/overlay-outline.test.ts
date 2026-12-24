@@ -5,7 +5,7 @@ import { el, renderPage } from "./helpers.js"
 
 /** Hovering shows one outline only: the innermost block or field, never a field and its block together. */
 
-const NOTHING: OverlayView = { selected: null, hovered: null, hoveredText: null, focusedText: null, quiet: false }
+const NOTHING: OverlayView = { selected: null, hovered: null, hoveredText: null, focusedText: null, quiet: false, pointed: null }
 
 const outlines = (plan: OverlayPlan): number => plan.outlines.length + plan.texts.length
 const block = (): Element => el('section[data-supatype-block="1"]')

@@ -32,6 +32,15 @@ function tabState(): string[] {
 }
 
 describe("Tabs", () => {
+  // A list that scrolls sideways also scrolls down when a tab hangs past its edge: one pixel of
+  // negative margin drew a tiny vertical scroll bar beside Galley's Record | Block tabs.
+  it("keeps underline tabs inside their scrolling list, so it has nothing to scroll down to", async () => {
+    const { container } = await mount(<PickedTabs />)
+    const list = elementOf(container, "[role=tablist]", HTMLDivElement)
+    expect(list.className).toContain("overflow-x-auto")
+    for (const tab of list.querySelectorAll("[role=tab]")) expect(tab.className).not.toMatch(/(^| )-m[tby]?-/)
+  })
+
   it("is a named tablist whose selected tab alone is in the tab order", async () => {
     const { container } = await mount(<PickedTabs />)
     expect(container.querySelector('[role="tablist"]')?.getAttribute("aria-label")).toBe("Sections")

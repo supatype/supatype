@@ -4,6 +4,7 @@ import {
   assetUrlsMessage,
   blockAddMessage,
   blockDeleteMessage,
+  blockDeselectMessage,
   blockDuplicateMessage,
   blockMoveMessage,
   blockPathOf,
@@ -38,6 +39,7 @@ const everyMessage = [
   selectMessage("body", blockPathOf("body", 2)),
   selectMessage("body", null),
   blockSelectMessage("body", blockPathOf("body", 2, { field: "cells", index: 0 })),
+  blockDeselectMessage(),
   blockMoveMessage("body", blockPathOf("body", 2), blockPathOf("body", 0)),
   blockDuplicateMessage("body", blockPathOf("body", 1)),
   blockDeleteMessage("body", blockPathOf("body", 1, { field: "cells", index: 0 }, { field: "items", index: 3 })),
@@ -138,6 +140,10 @@ describe("refusing what is not a message", () => {
     expect(parseBridgeMessage({ ...blockAddMessage("body", top), at: other })).toBeNull()
     expect(parseBridgeMessage({ ...selectMessage("body", top), path: other })).toBeNull()
     expect(parseBridgeMessage({ ...fieldFocusMessage("body", { path: top }), path: other })).toBeNull()
+  })
+
+  it("refuses a deselect from another protocol version", () => {
+    expect(parseBridgeMessage({ type: "supatype:block-deselect", v: 2 })).toBeNull()
   })
 
   it("lets select clear the selection with null but not block-select", () => {

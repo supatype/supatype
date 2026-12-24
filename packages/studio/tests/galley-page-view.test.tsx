@@ -13,9 +13,9 @@ import { button, testClient, testConfig, testField, testModel } from "./support.
 import { np } from "./support-nested-blocks.js"
 
 /**
- * A record whose model has a preview link opens Galley on the site's own page, with a Page | Blocks
- * switch kept as `?pane=`. Without one Galley shows the blocks only. An old `?view=canvas` link
- * opens Galley on the page.
+ * A record whose model has a preview link opens Galley on the site's own page, with one
+ * Page | Blocks | Form switch kept as `?view=` and `?pane=`. Without one the switch is
+ * Blocks | Form. An old `?view=canvas` link opens Galley on the page.
  */
 
 const BLOCK_TYPES = [
@@ -104,6 +104,7 @@ afterEach(() => {
 })
 
 const selected = (name: string): boolean => tab(name)?.getAttribute("aria-selected") === "true"
+const switches = (): string[][] => Array.from(container.querySelectorAll("[role=tablist]:not([aria-label=Sidebar])"), (list) => Array.from(list.querySelectorAll("[role=tab]"), (t) => t.textContent ?? ""))
 const click = async (name: string): Promise<void> => { await act(async () => tab(name).click()) }
 const fromPage = async (data: unknown): Promise<void> => {
   const source = frame()?.contentWindow
@@ -116,30 +117,43 @@ const blockTexts = (): string[] => Array.from(container.querySelectorAll<HTMLInp
 describe("what a record opens in", () => {
   it("opens a record with a preview link in Galley on the site's page", async () => {
     await open()
-    expect(selected("galley")).toBe(true)
     expect(selected("page")).toBe(true)
     expect(frame()?.getAttribute("src")).toBe("https://app.example.com/home")
     expect(container.querySelector("[data-block-frame]")).toBeNull()
   })
 
-  it("offers Galley and Form, and no canvas", async () => {
+  it("offers one switch of three, Page, Blocks and Form, with a preview link", async () => {
     await open()
-    expect(tab("canvas")).toBeNull()
-    expect(tab("form")).not.toBeNull()
+    expect(switches()).toEqual([["Page", "Blocks", "Form"]])
+    await click("form")
+    expect(switches()).toEqual([["Page", "Blocks", "Form"]])
+  })
+
+  it("offers Blocks and Form without a preview link", async () => {
+    await open({ previewUrl: null })
+    expect(switches()).toEqual([["Blocks", "Form"]])
+    expect(selected("blocks")).toBe(true)
+    await click("form")
+    expect(switches()).toEqual([["Blocks", "Form"]])
+  })
+
+  it("keeps an old ?view=galley&pane=blocks link on the blocks", async () => {
+    await open({ url: "/?view=galley&pane=blocks" })
+    expect(selected("blocks")).toBe(true)
+    expect(frame()).toBeNull()
   })
 
   it("opens an old ?view=canvas link in Galley on the page", async () => {
     await open({ url: "/?view=canvas" })
-    expect(selected("galley")).toBe(true)
     expect(selected("page")).toBe(true)
     expect(frame()).not.toBeNull()
   })
 
-  it("shows the blocks only when no page is configured, with no Page | Blocks switch", async () => {
+  it("shows the blocks only when no page is configured, with no Page tab", async () => {
     await open({ previewUrl: null, url: "/?view=canvas" })
     expect(frame()).toBeNull()
     expect(tab("page")).toBeNull()
-    expect(tab("blocks")).toBeNull()
+    expect(selected("blocks")).toBe(true)
     expect(container.querySelectorAll("[data-block-frame]")).toHaveLength(2)
     expect(titleInput()).not.toBeNull()
   })
@@ -163,11 +177,24 @@ describe("what a record opens in", () => {
     await open({ create: true, url: "/?view=canvas&pane=page" })
     expect(frame()).toBeNull()
     expect(tab("page")).toBeNull()
-    expect(selected("galley")).toBe(true)
+    expect(selected("blocks")).toBe(true)
   })
 })
 
-describe("the Page | Blocks switch", () => {
+describe("the Page | Blocks | Form switch", () => {
+  it("goes from the form straight to either of Galley's panes", async () => {
+    await open({ url: "/?view=form" })
+    await click("blocks")
+    expect(search).toContain("view=galley")
+    expect(search).toContain("pane=blocks")
+    expect(selected("blocks")).toBe(true)
+    await click("form")
+    await click("page")
+    expect(search).toContain("view=galley")
+    expect(search).toContain("pane=page")
+    expect(frame()).not.toBeNull()
+  })
+
   it("writes the pane into the URL beside the locale and swaps what Galley shows", async () => {
     await open({ url: "/?locale=de", locale: DE })
     await click("blocks")

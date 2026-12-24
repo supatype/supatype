@@ -1,6 +1,7 @@
 import {
   blockAddMessage,
   blockDeleteMessage,
+  blockDeselectMessage,
   blockDuplicateMessage,
   blockMoveMessage,
   fieldInputMessage,
@@ -117,6 +118,7 @@ class Session {
 function blockActionsFor(send: (message: BridgeMessage) => void): BlockActions {
   return {
     select: (field, path) => send(blockSelectMessage(field, path)),
+    deselect: () => send(blockDeselectMessage()),
     move: (field, from, to) => send(blockMoveMessage(field, from, to)),
     duplicate: (field, path) => send(blockDuplicateMessage(field, path)),
     remove: (field, path) => send(blockDeleteMessage(field, path)),

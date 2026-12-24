@@ -1,5 +1,6 @@
 import editorCss from "@supatype/editor/styles.css?raw"
 import pageChromeCss from "./page-chrome.css?raw"
+import { RICH_TEXT_LAYER } from "../layers.js"
 
 /** The tag of the one element that holds all editor chrome on the page. */
 export const CHROME_TAG = "supatype-richtext-chrome"
@@ -21,6 +22,7 @@ export interface ChromeHost {
 export function createChromeHost(): ChromeHost {
   const host = document.createElement(CHROME_TAG)
   host.setAttribute("data-su-richtext-chrome", "")
+  host.style.cssText = `position:relative;z-index:${RICH_TEXT_LAYER}`
   const shadow = host.attachShadow({ mode: "open" })
   const style = document.createElement("style")
   style.textContent = `${editorCss}\n${pageChromeCss}`

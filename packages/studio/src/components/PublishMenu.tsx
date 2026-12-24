@@ -48,7 +48,7 @@ export function PublishSplitButton({ panel, title, busy, actions, className = "g
   const publish = (): void => { actions.publish(panel.language === null ? undefined : [panel.language.code]) }
   return (
     <>
-      <ButtonGroup split className={className}>
+      <ButtonGroup split={compact ? "fit" : true} className={className}>
         <MainButton tone={tone} disabled={busy || panel.primary.disabled} title={titleFor(panel, compact)} label={label} onClick={publish} />
         <PublishMenu panel={panel} tone={tone} busy={busy} onOpen={setDialog} actions={actions} {...(label !== panel.primary.label && { onPrimary: publish })} />
       </ButtonGroup>

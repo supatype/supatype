@@ -12,7 +12,7 @@ import { ModeSwitch } from "../components/ModeSwitch.js"
 import type { RecordForm } from "../components/record-form.js"
 import { InspectorScope } from "../components/InspectorScope.js"
 import { PatternModelContext } from "../hooks/usePatterns.js"
-import { useEditViewMode, useGalleyPane, type EditViewMode } from "../hooks/useEditViewMode.js"
+import { surfaceChoices, useEditSurface } from "../hooks/useEditViewMode.js"
 import { galleyOffered } from "../lib/galley-fields.js"
 import { useImmersive } from "../hooks/useImmersive.js"
 import type { EditFormSidebarProps } from "../components/EditFormSidebar.js"
@@ -299,14 +299,13 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
           localePrefix: config.livePreviewLocalePrefix,
         })
 
-  const galleyAvailable = galleyOffered(accessibleMainFields)
-  const [viewMode, setViewMode] = useEditViewMode(galleyAvailable)
-  const [pane, setPane] = useGalleyPane()
-  const galley = viewMode === "galley"
+  // Page mode needs a saved record and a preview link to it.
+  const offered = { galley: galleyOffered(accessibleMainFields), page: !isCreate && previewUrl !== "" }
+  const [surface, setSurface] = useEditSurface(offered)
+  const galley = surface !== "form"
   // Galley takes the whole window: Studio's menus and page chrome go while it shows.
   useImmersive(galley)
-  // Page mode needs a saved record and a preview link to it.
-  const sitePage = !isCreate && previewUrl !== "" ? { previewUrl, pane, onPane: setPane } : undefined
+  const sitePage = surface === "page" ? { previewUrl } : undefined
 
   if (loading) {
     return <div className="st-edit-view st-edit-loading">Loading...</div>
@@ -346,7 +345,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const copyDefault = canWrite && (
     <CopyDefaultLocale what="this record" target={{ fields: accessibleMainFields, data: values, onChange: handleChange }} size="md" />
   )
-  const viewSwitch = galleyAvailable && <ModeSwitch switcher={{ label: "Editing view", items: VIEWS }} value={viewMode} onChange={setViewMode} />
+  const viewSwitch = offered.galley && <ModeSwitch switcher={{ label: "Editing view", items: surfaceChoices(offered) }} value={surface} onChange={setSurface} />
   const notices = (
     <>
       {model.hasHooks && (
@@ -388,7 +387,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
       {!galley && (
         <Header
           title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`}
-          {...((galleyAvailable || canWrite) && { actions: <>{copyDefault}{viewSwitch}</> })}
+          {...((offered.galley || canWrite) && { actions: <>{copyDefault}{viewSwitch}</> })}
         />
       )}
 
@@ -403,7 +402,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
       )}
 
       <PatternModelContext.Provider value={model.name}>
-       <InspectorScope resetKey={`${recordId ?? ""}|${currentLocale}|${viewMode}|${pane}`}>
+       <InspectorScope resetKey={`${recordId ?? ""}|${currentLocale}|${surface}`}>
         {galley ? (
           <StudioGalleyView
             model={model}
@@ -472,9 +471,6 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     </div>
   )
 }
-
-/** The ways to edit a record that offers Galley. */
-const VIEWS: ReadonlyArray<{ id: EditViewMode; label: string }> = [{ id: "galley", label: "Galley" }, { id: "form", label: "Form" }]
 
 /** The question Delete asks, naming the record as Unpublish does. */
 function DeleteQuestion({ title, act, onClose }: { title: string; act: () => void; onClose: () => void }): React.ReactElement {

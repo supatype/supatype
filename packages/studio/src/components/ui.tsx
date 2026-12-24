@@ -204,7 +204,8 @@ export function IconLink({ label, variant = "ghost", className, children, ...pro
  * `split` is the action-and-caret shape: the last button is a fixed 2rem caret, and the first is
  * inset on the left by the caret's width, so its label centres on the whole control. Stacked under
  * a full-width button, the two labels then share one centre line; without the inset the action's
- * label sat left of it by half the caret.
+ * label sat left of it by half the caret. `split="fit"` is the same shape for a pair that only
+ * hugs its label, such as one in a top bar: no inset, so the label is centred in its own half.
  */
 export function ButtonGroup({
   className,
@@ -214,14 +215,15 @@ export function ButtonGroup({
 }: {
   className?: string
   children: React.ReactNode
-  split?: boolean
+  split?: boolean | "fit"
 } & Omit<React.HTMLAttributes<HTMLDivElement>, "className">): React.ReactElement {
   return (
     <div
       role="group"
       className={cn(
         "flex min-w-0 items-stretch [&>*]:rounded-none [&>*:first-child]:rounded-l-md [&>*:last-child]:rounded-r-md [&>*+*]:border-l-primary-foreground/30",
-        split && "[&>*:last-child]:w-8 [&>*:last-child]:shrink-0 [&>*:last-child]:justify-center [&>*:last-child]:px-0 [&>*:first-child]:pl-11",
+        split !== false && "[&>*:last-child]:w-8 [&>*:last-child]:shrink-0 [&>*:last-child]:justify-center [&>*:last-child]:px-0",
+        split === true && "[&>*:first-child]:pl-11",
         className,
       )}
       {...props}
@@ -390,8 +392,10 @@ export interface TabsSpec<T extends string> {
 
 const tabLooks = {
   underline: {
-    list: "flex min-w-0 overflow-x-auto border-b border-border",
-    tab: "-mb-px whitespace-nowrap border-b-2 px-3 py-2",
+    // The rule is an inset shadow, under the tabs' own edge: a tab pulled over a real border hung
+    // one pixel past the scrolling list, which drew a vertical scroll bar beside the tabs.
+    list: "flex min-w-0 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]",
+    tab: "whitespace-nowrap border-b-2 px-3 py-2",
     on: "border-primary text-foreground",
     off: "border-transparent text-muted-foreground hover:text-foreground",
   },

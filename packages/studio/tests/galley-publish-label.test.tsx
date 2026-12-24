@@ -55,6 +55,16 @@ describe("the compact Publish button", () => {
     expect(button(container, "Update").getAttribute("title")).toBe("Publish changes in English")
   })
 
+  it("centres the word in its own half, with no inset for the caret", async () => {
+    const { container } = await open(changed())
+    expect(button(container, "Update").parentElement?.className).not.toContain("[&>*:first-child]:pl-11")
+  })
+
+  it("keeps the inset on the full-width pair, which centres its label on the whole control", async () => {
+    const { container } = await mount(<PublishSplitButton panel={changed()} title="Home" busy={false} actions={actions()} />)
+    expect(button(container, "Publish changes in English").parentElement?.className).toContain("[&>*:first-child]:pl-11")
+  })
+
   it("offers the full wording in the menu, which publishes the language on screen", async () => {
     const { container, spies } = await open(changed())
     await act(() => { button(container, "More publishing actions").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })) })

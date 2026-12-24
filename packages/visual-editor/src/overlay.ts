@@ -1,5 +1,6 @@
 import { lastIndex, siblingPath, type BlockPath } from "@supatype/client/bindings"
 import type { Point } from "./drag.js"
+import { OVERLAY_LAYER } from "./layers.js"
 import { planOverlay, type AddPlan, type BarPlan, type Box, type DragView, type OverlayPlan, type OverlayView, type TagPlan } from "./overlay-plan.js"
 
 /** What the chrome asks the page to do. The bridge turns each into a message for Studio. */
@@ -163,7 +164,7 @@ function styleSheet(shadow: ShadowRoot): void {
 export function createOverlay(actions: OverlayActions): Overlay {
   const host = document.createElement("div")
   host.setAttribute("data-supatype-overlay", "")
-  host.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none"
+  host.style.cssText = `position:fixed;inset:0;z-index:${OVERLAY_LAYER};pointer-events:none`
   const shadow = host.attachShadow({ mode: "open" })
   styleSheet(shadow)
   const layer = document.createElement("div")

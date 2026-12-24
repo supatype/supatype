@@ -20,6 +20,8 @@ export interface OverlayView {
   focusedText: Element | null
   /** The pointer or the caret is in rich text, which draws its own chrome: no outline here. */
   quiet: boolean
+  /** The block under the pointer, rich text or not: the add points either side of it show. */
+  pointed: Element | null
 }
 
 export interface BarPlan {
@@ -92,12 +94,15 @@ function tagFor(block: Element): TagPlan | null {
   return { right: box.left + box.width, top: box.top, label: `Editing: ${blockLabel(block, where)}` }
 }
 
-/** One "Add block" per gap in `container`: before each block, and after the last. */
-function addsFor(container: Element): AddPlan[] {
+/** The two "Add block" points either side of `block` in its container: before it, and after it. None for a block in no marked container. */
+function addsFor(block: Element): AddPlan[] {
+  const container = block.parentElement?.closest(BLOCKS_SELECTOR) ?? null
+  if (container === null) return []
   const blocks = blocksOf(container)
-  const gaps = blocks.map((block, index) => ({ index, box: boxOf(block), after: false }))
-  const last = blocks[blocks.length - 1]
-  if (last !== undefined) gaps.push({ index: blocks.length, box: boxOf(last), after: true })
+  const index = blocks.indexOf(block)
+  if (index < 0) return []
+  const box = boxOf(block)
+  const gaps = [{ index, box, after: false }, { index: index + 1, box, after: true }]
   return gaps.flatMap(({ index, box, after }) => {
     const where = containerInsertion(container, index)
     if (where === null) return []
@@ -127,15 +132,14 @@ function outlineFor(view: OverlayView): Pick<OverlayPlan, "outlines" | "texts"> 
   return { outlines: block === null ? [] : [{ box: boxOf(block), selected: block === view.selected }], texts: [] }
 }
 
-/** The chrome for `view`: one outline, a name tag on the selected block, a toolbar for the hovered one (else the selected), and the add points of its container. */
+/** The chrome for `view`: one outline, a name tag on the selected block, a toolbar for the hovered one (else the selected), and add points only beside the block under the pointer. */
 export function planOverlay(view: OverlayView): OverlayPlan {
-  const { selected, hovered } = view
+  const { selected, hovered, pointed } = view
   const active = hovered ?? selected
-  const container = active?.parentElement?.closest(BLOCKS_SELECTOR) ?? null
   return {
     ...outlineFor(view),
     bar: active === null ? null : barFor(active),
     tag: selected === null ? null : tagFor(selected),
-    adds: container === null ? [] : addsFor(container),
+    adds: pointed === null ? [] : addsFor(pointed),
   }
 }

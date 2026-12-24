@@ -71,30 +71,30 @@ const tab = (c: ParentNode, name: string): HTMLButtonElement | null => c.querySe
 const selected = (c: ParentNode, name: string): boolean => tab(c, name)?.getAttribute("aria-selected") === "true"
 
 describe("which view a record opens in", () => {
-  it("opens a model with a blocks or rich text field in Galley, with Galley | Form tabs", async () => {
+  it("opens a model with a blocks or rich text field in Galley, with Blocks | Form tabs", async () => {
     const { container } = await open(PAGE)
-    expect(selected(container, "galley")).toBe(true)
+    expect(selected(container, "blocks")).toBe(true)
     expect(tab(container, "form")).not.toBeNull()
     expect(tab(container, "canvas")).toBeNull()
     expect(container.querySelector("header [data-ui=tabs]")).not.toBeNull()
   })
 
-  it("keeps a model with neither in the form, with no Galley tab", async () => {
+  it("keeps a model with neither in the form, with no Blocks tab", async () => {
     const { container } = await open(PLAIN)
-    expect(tab(container, "galley")).toBeNull()
+    expect(tab(container, "blocks")).toBeNull()
     expect(container.querySelector("[role=tablist]")).toBeNull()
     expect(container.querySelector<HTMLInputElement>("#field-title")?.value).toBe("Home")
     expect(container.querySelector("header")).toBeNull()
   })
 
-  it("switches between Galley and Form from the tabs", async () => {
+  it("switches between Blocks and Form from the tabs", async () => {
     const { container } = await open(PAGE)
     await act(async () => tab(container, "form")?.click())
     expect(search).toContain("view=form")
     expect(selected(container, "form")).toBe(true)
     expect(container.querySelector("header")).toBeNull()
-    await act(async () => tab(container, "galley")?.click())
-    expect(selected(container, "galley")).toBe(true)
+    await act(async () => tab(container, "blocks")?.click())
+    expect(selected(container, "blocks")).toBe(true)
     expect(container.querySelector("header")).not.toBeNull()
   })
 })

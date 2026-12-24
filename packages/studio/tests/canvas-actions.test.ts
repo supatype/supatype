@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   blockAddMessage,
   blockDeleteMessage,
+  blockDeselectMessage,
   blockDuplicateMessage,
   blockMoveMessage,
   blockPathOf,
@@ -47,6 +48,11 @@ describe("relocatedBlocks and insertedBlock", () => {
 describe("effectOf, one shared array", () => {
   it("selects the block a page clicked", () => {
     expect(effectOf(blockSelectMessage("body", np(1)), ctx())).toEqual({ kind: "select", selection: { field: "body", path: np(1) } })
+  })
+
+  it("selects nothing when the page was clicked outside every block, for a reader too", () => {
+    expect(effectOf(blockDeselectMessage(), ctx())).toEqual({ kind: "select", selection: null })
+    expect(effectOf(blockDeselectMessage(), ctx({ canWrite: false }))).toEqual({ kind: "select", selection: null })
   })
 
   it("moves, selecting the block where it landed", () => {
