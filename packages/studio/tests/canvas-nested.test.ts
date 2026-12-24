@@ -10,7 +10,7 @@ function ctx(over: Partial<CanvasContext> = {}): CanvasContext {
 }
 
 /** The value a `change` effect sets, at the path of blocks given as nested `data` keys. */
-function changed(effect: CanvasEffect | null): { value: unknown; select: BlockPath | null } {
+function changed(effect: CanvasEffect | null): { value: unknown; select: BlockPath | null | "keep" } {
   if (effect === null || effect.kind !== "change") throw new Error(`expected a change, got ${JSON.stringify(effect)}`)
   return { value: effect.value, select: effect.select }
 }

@@ -1,7 +1,7 @@
-import React from "react"
+import React, { useEffect } from "react"
 import type { BlockTypeConfig, PatternConfig } from "../config.js"
 import { Icon, hasIcon } from "../components/icons.js"
-import { Button, Dialog } from "../components/ui.js"
+import { Button, Card, Dialog } from "../components/ui.js"
 
 /** The mark for an icon Studio has no drawing for: a one or two character glyph as given ("!"), else the label's first letter. */
 function fallbackMark(name: string, label: string | undefined): string {
@@ -28,15 +28,17 @@ export function BlockIcon({ name, size, label }: { name: string | undefined; siz
  * icon and label. The blocks widget opens it from "Add block", and the canvas opens it when the
  * page asks for a block at a position.
  */
-export function BlockPicker({ blockTypes, patterns, onPick, onClose }: {
+export function BlockPicker({ blockTypes, patterns, anchor, onPick, onClose }: {
   blockTypes: readonly BlockTypeConfig[]
+  /** Where to open it, in viewport pixels, as a menu beside the page's plus; centred as a dialog when none. */
+  anchor?: { x: number; y: number }
   /** The patterns this field is offered; the group is left out when there are none. */
   patterns?: PatternChoice
   onPick: (typeName: string) => void
   onClose: () => void
 }): React.ReactElement {
-  return (
-    <Dialog title="Add block" actions={<Button type="button" onClick={onClose}>Cancel</Button>}>
+  const choices = (
+    <>
       <div className="flex flex-col gap-2">
         {blockTypes.map((bt) => (
           <Button key={bt.name} type="button" className="w-full justify-start" onClick={() => { onPick(bt.name) }}>
@@ -46,7 +48,35 @@ export function BlockPicker({ blockTypes, patterns, onPick, onClose }: {
         ))}
       </div>
       {patterns !== undefined && patterns.available.length > 0 && <PatternGroup patterns={patterns} />}
-    </Dialog>
+    </>
+  )
+  if (anchor !== undefined) return <AnchoredPicker anchor={anchor} onClose={onClose}>{choices}</AnchoredPicker>
+  return <Dialog title="Add block" actions={<Button type="button" onClick={onClose}>Cancel</Button>}>{choices}</Dialog>
+}
+
+/** The picker's size, so a menu opened near the right or bottom edge is moved to stay on screen. */
+const PICKER_WIDTH = 288
+const PICKER_MAX_HEIGHT = 384
+
+/**
+ * The picker as a menu at a point, over the page: a click anywhere outside it, or Escape, closes
+ * it. The page's frame is under it, and a click there never reaches Studio's own listeners, so a
+ * backdrop covers the whole window to catch it.
+ */
+function AnchoredPicker({ anchor, onClose, children }: { anchor: { x: number; y: number }; onClose: () => void; children: React.ReactNode }): React.ReactElement {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => { if (event.key === "Escape") onClose() }
+    document.addEventListener("keydown", onKey)
+    return () => { document.removeEventListener("keydown", onKey) }
+  }, [onClose])
+  const left = Math.max(8, Math.min(anchor.x, window.innerWidth - PICKER_WIDTH - 8))
+  const top = Math.max(8, Math.min(anchor.y, window.innerHeight - PICKER_MAX_HEIGHT - 8))
+  return (
+    <div className="fixed inset-0 z-50" data-ui="picker-backdrop" onMouseDown={onClose}>
+      <Card role="dialog" aria-label="Add block" className="absolute max-h-96 overflow-y-auto p-1.5 shadow-xl" style={{ left, top, width: PICKER_WIDTH }} onMouseDown={(event) => { event.stopPropagation() }}>
+        {children}
+      </Card>
+    </div>
   )
 }
 

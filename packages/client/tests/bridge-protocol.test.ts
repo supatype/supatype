@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   BRIDGE_VERSION,
+  assetUrlsMessage,
   blockAddMessage,
   blockDeleteMessage,
   blockDuplicateMessage,
@@ -30,6 +31,8 @@ const everyMessage = [
   livePreviewMessage("Post", { title: "Hi" }),
   livePreviewMessage("Post", { title: { en: "Hi" } }, { locale: "de", defaultLocale: "en" }),
   localeMessage("de", "en"),
+  assetUrlsMessage({ "https://cdn.example.com/private/a.png": "https://api.example.com/storage/v1/object/sign/private/a.png?token=t" }),
+  assetUrlsMessage({}),
   readyMessage(["live", "blocks"]),
   editMessage(true),
   selectMessage("body", blockPathOf("body", 2)),
@@ -239,15 +242,30 @@ describe("the text and richtext features", () => {
   })
 })
 
+describe("asset urls", () => {
+  it("are refused unless every value is a string", () => {
+    expect(parseBridgeMessage({ ...assetUrlsMessage({}), urls: { a: 1 } })).toBeNull()
+    expect(parseBridgeMessage({ ...assetUrlsMessage({}), urls: ["a"] })).toBeNull()
+    expect(parseBridgeMessage({ ...assetUrlsMessage({}), urls: "a" })).toBeNull()
+  })
+})
+
 describe("a node step", () => {
   it("addresses a block in a rich text document and is accepted as the first step", () => {
     expect(parseBridgeMessage(blockSelectMessage("body", [nodeStep]))).not.toBeNull()
     expect(parseBridgeMessage(blockSelectMessage("body", [nodeStep, { field: "cells", index: 0 }]))).not.toBeNull()
   })
 
-  it("is refused anywhere but first", () => {
-    expect(parseBridgeMessage(blockSelectMessage("body", [{ field: "body", index: 0 }, { field: "cells", node: 1 }]))).toBeNull()
+  it("is accepted as the last step: a rich text field inside a block", () => {
+    const inBlock = [{ field: "sections", index: 2 }, { field: "body", node: 3 }]
+    expect(parseBridgeMessage(blockSelectMessage("sections", inBlock))).not.toBeNull()
+    expect(parseBridgeMessage(blockAddMessage("sections", [{ field: "sections", index: 0 }, { field: "cells", index: 1 }, { field: "body", node: 0 }]))).not.toBeNull()
+  })
+
+  it("is refused in the middle, or twice, or past three steps", () => {
+    expect(parseBridgeMessage(blockSelectMessage("sections", [{ field: "sections", index: 0 }, { field: "body", node: 1 }, { field: "cells", index: 0 }]))).toBeNull()
     expect(parseBridgeMessage(blockSelectMessage("body", [nodeStep, { field: "cells", node: 1 }]))).toBeNull()
+    expect(parseBridgeMessage(blockSelectMessage("sections", [{ field: "sections", index: 0 }, { field: "a", index: 0 }, { field: "b", index: 0 }, { field: "body", node: 1 }]))).toBeNull()
   })
 
   it("is refused with a bad node, or with neither an index nor a node", () => {
