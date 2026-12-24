@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef } from "react"
 import { assetUrlsMessage, type BridgeMessage } from "@supatype/client/bindings"
 import type { SupatypeClient } from "@supatype/client"
 import { collectAssetRefs, type AssetRef } from "../lib/asset-refs.js"
-import { browserStorageUrl } from "../lib/storage-ref.js"
+import { browserStorageUrl, storagePublicUrl } from "../lib/storage-ref.js"
 import { AdminClientContext } from "./useAdminClient.js"
 
 /** How long a signed link lasts, and how much sooner than that Studio gets new ones while the frame is open. */
@@ -11,7 +11,7 @@ export const RENEW_MS = 50 * 60 * 1000
 
 /** The address a page knows an object by: the one saved with it, else its public address. */
 function keyOf(client: SupatypeClient, ref: AssetRef): string {
-  return ref.src ?? client.storage.from(ref.bucket).getPublicUrl(ref.path).data.publicUrl
+  return ref.src ?? storagePublicUrl(client, ref)
 }
 
 /** Each bucket's name and whether it is public. Rejects when they cannot be listed, so a failure is not remembered. */

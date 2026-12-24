@@ -224,6 +224,22 @@ describe("private images while editing", () => {
     expect(JSON.stringify(current)).not.toContain("token=")
   })
 
+  it("keys an image field by its public address on the gateway, never by Studio's own proxy", async () => {
+    client = testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })
+    vi.spyOn(client.storage, "listBuckets").mockResolvedValue({ data: [bucket("private", false)], error: null })
+    const from = client.storage.from.bind(client.storage)
+    vi.spyOn(client.storage, "from").mockImplementation((name: string) => {
+      const files = from(name)
+      vi.spyOn(files, "createSignedUrls").mockImplementation(signing)
+      vi.spyOn(files, "download").mockResolvedValue({ data: null, error: new SupatypeError({ message: "refused" }) })
+      return files
+    })
+    render({ initial: { title: "Home", article: documentOf(paragraph), hero: { bucket: "private", path: "a.png" } } })
+    arrive(readyMessage(["live"]))
+    await settle()
+    expect(sent()).toContainEqual(assetUrlsMessage({ "http://localhost:8000/storage/v1/object/public/private/a.png": SIGNED }))
+  })
+
   it("renews them before the hour is out", async () => {
     vi.useFakeTimers()
     render({ initial })
