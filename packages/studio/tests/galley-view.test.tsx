@@ -210,7 +210,8 @@ describe("the docked sidebar", () => {
   it("keeps every absolutely placed child inside its own scrolling column", async () => {
     const { container } = await open(PAGE)
     for (const pane of ["[data-galley-document]", "[data-galley-sidebar]"]) {
-      expect(container.querySelector(pane)?.className.split(" ")).toContain("relative")
+      const classes = container.querySelector(pane)?.className.split(" ") ?? []
+      expect(classes.some((c) => c === "relative" || c === "absolute"), pane).toBe(true)
     }
   })
 })
@@ -221,5 +222,38 @@ describe("the Studio menu button", () => {
     const first = container.querySelector("header button")
     expect(first?.getAttribute("aria-label")).toBe("Open Studio menu")
     expect(first?.querySelector("svg")).not.toBeNull()
+  })
+})
+
+describe("the top bar on a narrow window", () => {
+  const classesOf = (el: Element | null | undefined): string[] => el?.className.split(" ") ?? []
+
+  it("hides the record's name pill and the model's name, and offers the views as a select", async () => {
+    const { container } = await open(PAGE)
+    expect(classesOf(container.querySelector("[data-galley-title]"))).toEqual(expect.arrayContaining(["hidden", "lg:inline-flex"]))
+    expect(classesOf(container.querySelector("header a span:last-child"))).toContain("max-sm:sr-only")
+    const select = container.querySelector<HTMLSelectElement>('header select[aria-label="Editing view"]')
+    expect(classesOf(select)).toContain("md:hidden")
+    expect(classesOf(container.querySelector("header [data-ui=tabs]")?.parentElement)).toEqual(expect.arrayContaining(["hidden", "md:block"]))
+    await act(async () => {
+      if (select === null) return
+      select.value = "form"
+      select.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    expect(search).toContain("view=form")
+  })
+
+  it("lays the docked sidebar over the whole width below lg", async () => {
+    const { container } = await open(PAGE)
+    const dock = container.querySelector("[data-galley-sidebar]")
+    expect(classesOf(dock)).toEqual(expect.arrayContaining(["absolute", "inset-0", "lg:relative", "lg:w-80"]))
+    expect(classesOf(dock?.parentElement)).toContain("relative")
+  })
+
+  it("starts with the sidebar closed where it would cover the page", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 1023px)" }))
+    const { container } = await open(PAGE)
+    expect(container.querySelector("[data-galley-sidebar]")).toBeNull()
+    expect(button(container.querySelector("header") ?? container, "Show sidebar")).toBeTruthy()
   })
 })

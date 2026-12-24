@@ -46,20 +46,20 @@ export interface GalleyViewProps {
  */
 export function GalleyView({ model, form, bar, notices, sidebar }: GalleyViewProps): React.ReactElement {
   const split = splitGalleyFields(model, form.fields)
-  const [sidebarShown, setSidebarShown] = useState(true)
+  const [sidebarShown, setSidebarShown] = useState(fitsDockedSidebar)
   const inserter = useDocumentInserterHost()
   const recordFields = split.record.length > 0 ? <EditFormFieldList {...form} fields={split.record} /> : undefined
   return (
     <DocumentInserterContext.Provider value={inserter}>
       <div className="flex min-h-0 flex-1 flex-col bg-background">
         <GalleyTopBar page={{ model, title: titleOf(split.title, form) }} bar={bar} hasPublishing={sidebar.publishing !== undefined} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
-        <div className="flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1">
           <div data-galley-document className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
             <GalleyDocument form={form} fields={split} onSave={bar.onSave}>{notices}</GalleyDocument>
             <GalleyPath model={model} />
           </div>
           {sidebarShown && (
-            <div data-galley-sidebar className="relative w-80 shrink-0 overflow-y-auto border-l border-border bg-card">
+            <div data-galley-sidebar className="absolute inset-0 z-30 overflow-y-auto border-l border-border bg-card lg:relative lg:inset-auto lg:z-auto lg:w-80 lg:shrink-0">
               <EditFormSidebar {...sidebar} docked recordFields={recordFields} />
             </div>
           )}
@@ -67,6 +67,11 @@ export function GalleyView({ model, form, bar, notices, sidebar }: GalleyViewPro
       </div>
     </DocumentInserterContext.Provider>
   )
+}
+
+/** Below Tailwind's `lg` the sidebar lies over the page, so there it starts closed. */
+function fitsDockedSidebar(): boolean {
+  return typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 1023px)").matches
 }
 
 /** The record's title in the editing language, or an empty string. */
@@ -93,22 +98,22 @@ interface GalleyTopBarProps {
 function GalleyTopBar({ page, bar, hasPublishing, inserter, panel }: GalleyTopBarProps): React.ReactElement {
   const { model, title } = page
   return (
-    <header className="z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-border bg-background px-4 py-2">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-2 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-4">
+      <div className="flex min-w-0 items-center gap-1 md:gap-3">
         <MenuButton />
         <TextLink to={`/models/${model.name}`} tone="muted" className="shrink-0 text-sm">
           <span className="rotate-180"><IconChevronRight /></span>
-          {model.labelPlural}
+          <span className="max-sm:sr-only">{model.labelPlural}</span>
         </TextLink>
         {bar.onSave !== undefined && (
           <IconButton label="Add block" variant="primary" onMouseDown={(e) => { e.preventDefault() }} onClick={() => { inserter.open() }}><IconPlus size={14} /></IconButton>
         )}
         <div className="min-w-0">{bar.views}</div>
       </div>
-      <Badge variant="outline" data-galley-title className="max-w-sm truncate px-3 py-1 text-xs font-normal text-muted-foreground">
+      <Badge variant="outline" data-galley-title className="hidden max-w-sm truncate px-3 py-1 text-xs font-normal text-muted-foreground lg:inline-flex">
         {model.label} <span className="text-foreground">{title === "" ? "Untitled" : title}</span>
       </Badge>
-      <div className="flex items-center justify-end gap-3">
+      <div className="ml-auto flex items-center justify-end gap-1 md:gap-3">
         <FullAccessBadge />
         <LocaleSwitcher />
         {bar.onSave !== undefined && (

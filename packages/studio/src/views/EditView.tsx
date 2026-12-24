@@ -6,7 +6,7 @@ import { useLocale } from "../hooks/useLocale.js"
 import { LivePreviewPane } from "../components/LivePreviewPane.js"
 import { PublishBar } from "../components/PublishBar.js"
 import { SlidePanel } from "../components/SlidePanel.js"
-import { Button, DestructiveAnswers, Dialog, PageError, Tabs } from "../components/ui.js"
+import { Button, DestructiveAnswers, Dialog, PageError, Select, Tabs } from "../components/ui.js"
 import { GalleyView, type GalleyBar } from "./GalleyView.js"
 import { CanvasRecordFields, CanvasView, type CanvasForm } from "./CanvasView.js"
 import { InspectorScope } from "../components/InspectorScope.js"
@@ -489,12 +489,19 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
 function ViewSwitch({ mode, offered, onChange }: { mode: EditViewMode; offered: EditViewsOffered; onChange: (mode: EditViewMode) => void }): React.ReactElement {
   const all: Array<{ id: EditViewMode; label: string }> = [{ id: "galley", label: "Galley" }, { id: "form", label: "Form" }, { id: "canvas", label: "Canvas" }]
   const items = all.filter(({ id }) => id === "form" || offered[id])
+  const pick = (value: string): void => {
+    const picked = items.find(({ id }) => id === value)
+    if (picked !== undefined) onChange(picked.id)
+  }
   return (
-    <Tabs
-      tabs={{ label: "Editing view", look: "pill", size: "xs", items }}
-      value={mode}
-      onChange={onChange}
-    />
+    <>
+      <div className="hidden md:block">
+        <Tabs tabs={{ label: "Editing view", look: "pill", size: "xs", items }} value={mode} onChange={onChange} />
+      </div>
+      <Select aria-label="Editing view" className="px-2 py-1 text-xs md:hidden" value={mode} onChange={(e) => { pick(e.target.value) }}>
+        {items.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </Select>
+    </>
   )
 }
 
