@@ -55,6 +55,9 @@ function editorParts(parts: AutoParts, buttonClassName: string | undefined): Par
     ToolButton: ({ label, children, ...props }) => (
       <IconButton label={label} className={cn("w-auto min-w-7 px-1.5 text-xs font-semibold", buttonClassName)} {...props}>{children}</IconButton>
     ),
+    AppendButton: ({ label, children, ...props }) => (
+      <IconButton label={label} className={cn("w-auto px-1.5 text-xs", buttonClassName)} {...props}>{children}</IconButton>
+    ),
     Surface: ({ children }) => <div className="relative">{children}</div>,
     Placeholder: ({ children }) => <Text as="div" tone="muted" className="pointer-events-none absolute left-9 top-2.5 select-none text-[0.9rem]">{children}</Text>,
     Notice: ({ children }) => <Surface tone="raised" edge="bottom" role="status" className="px-3 py-2 text-xs">{children}</Surface>,

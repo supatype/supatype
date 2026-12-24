@@ -1,21 +1,16 @@
-import { createElement, type ComponentType, type ReactElement, type ReactNode } from "react"
+import type { ReactElement } from "react"
 import {
-  blockPlaceholder,
-  componentFor,
-  isBlockChild,
   richTextTree,
-  type RichTextAttributes,
-  type RichTextBlockChild,
-  type RichTextBlockMap,
   type RichTextBlockProps,
-  type RichTextChild,
   type LocalizedRichTextContent,
   type RichTextContent,
   type RichTextOptions,
 } from "@supatype/common/richtext"
 
-/** The components that draw a block, by block type: `{ hero: Hero }`. */
-export type RichTextBlocks = RichTextBlockMap<ComponentType<RichTextBlockProps>>
+import { RichTextField } from "./RichTextField.js"
+import { toReactNode, type RichTextBlocks } from "./richtext-nodes.js"
+
+export type { RichTextBlocks }
 
 export type { RichTextBlockProps }
 
@@ -36,40 +31,12 @@ export interface RichTextProps extends RichTextOptions {
    * A block with no component prints a labelled placeholder carrying `data-supatype-block-type`.
    */
   blocks?: RichTextBlocks
-}
-
-/** React's names for the attributes whose name differs from HTML's. */
-const REACT_NAMES: Readonly<Record<string, string>> = {
-  class: "className",
-  checked: "defaultChecked",
-  colspan: "colSpan",
-  rowspan: "rowSpan",
-  allowfullscreen: "allowFullScreen",
-  referrerpolicy: "referrerPolicy",
-}
-
-/** The walker's attributes as React props, in the order the walker set them. */
-function reactProps(attributes: RichTextAttributes, key: number): Record<string, unknown> {
-  const props: Record<string, unknown> = { key }
-  for (const [name, value] of Object.entries(attributes)) props[REACT_NAMES[name] ?? name] = value
-  return props
-}
-
-/**
- * One block: its component when `blocks` maps the type, else the placeholder. The place to add the
- * visual editor's `data-supatype-block` markers later: a block in a document has no field and
- * index of its own to mark yet.
- */
-function blockNode(child: RichTextBlockChild, index: number, blocks: RichTextBlocks | undefined): ReactNode {
-  const Component = componentFor(blocks, child.block.type)
-  if (Component === undefined) return toReactNode(blockPlaceholder(child), index, blocks)
-  return <Component key={index} block={child.block} data={child.data} />
-}
-
-function toReactNode(child: RichTextChild, index: number, blocks: RichTextBlocks | undefined): ReactNode {
-  if (typeof child === "string") return child
-  if (isBlockChild(child)) return blockNode(child, index, blocks)
-  return createElement(child.tag, reactProps(child.attributes, index), ...child.children.map((c, i) => toReactNode(c, i, blocks)))
+  /**
+   * The column this document is read from, such as `"body"`. Set it and the visual editor can edit
+   * the text in place on the page; the site's own components still draw its blocks. Without it the
+   * output is plain and the page carries nothing for the editor.
+   */
+  field?: string
 }
 
 /**
@@ -80,8 +47,10 @@ function toReactNode(child: RichTextChild, index: number, blocks: RichTextBlocks
  * links only keep a safe href. Works in both Server Components and Client Components.
  */
 export function RichText(props: RichTextProps): ReactElement | null {
-  const { content, className, as: Tag = "div", blocks, ...options } = props
+  const { content, className, as: Tag = "div", blocks, field, ...options } = props
+  if (field !== undefined) return <RichTextField {...options} content={content} className={className} as={Tag} blocks={blocks} field={field} />
   if (content === null || content === undefined) return null
   const tree = richTextTree(content, options)
-  return <Tag {...(className !== undefined && { className })}>{tree.map((child, index) => toReactNode(child, index, blocks))}</Tag>
+  const nodeOptions = { blocks, marked: false }
+  return <Tag {...(className !== undefined && { className })}>{tree.map((child, index) => toReactNode(child, index, nodeOptions))}</Tag>
 }

@@ -19,7 +19,21 @@ const doc = (...children: SerializedLexicalNode[]) => ({ root: { type: "root", v
 describe("richTextTree turns a block node into a block child", () => {
   it("carries the block type and its data", () => {
     const tree = richTextTree(doc(block("hero", { heading: "Hi" })))
-    expect(tree).toEqual([{ block: { type: "hero", data: { heading: "Hi" } }, data: { heading: "Hi" } }])
+    expect(tree).toEqual([{ block: { type: "hero", data: { heading: "Hi" } }, data: { heading: "Hi" }, node: 0 }])
+  })
+
+  it("marks a block with its index among the root's children, not among the walked output", () => {
+    const tree = richTextTree(doc(paragraph("a"), paragraph("b"), block("hero", {}), paragraph("c"), block("quote", {})))
+    expect(tree.filter(isBlockChild).map((c) => [c.block.type, c.node])).toEqual([["hero", 2], ["quote", 4]])
+  })
+
+  it("counts a malformed root child, which prints nothing, in the index", () => {
+    const tree = richTextTree(doc({ type: "supatype-block", version: 1 }, block("hero", {})))
+    expect(tree.filter(isBlockChild).map((c) => c.node)).toEqual([1])
+  })
+
+  it("leaves the HTML output unchanged by the marker", () => {
+    expect(renderRichText(doc(paragraph("a"), block("hero", { x: 1 })))).toBe('<p>a</p><div data-supatype-block-type="hero">Block: hero</div>')
   })
 
   it("keeps a block among paragraphs in document order", () => {
