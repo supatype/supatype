@@ -141,7 +141,7 @@ test("the menu opens over the page, so the editor's box cannot cut it off", asyn
   await unmount()
 })
 
-test("a menu opened near the bottom of the window moves up to fit", async () => {
+test("a menu opened near the bottom of the window flips above its block", async () => {
   const rect = (top, height) => ({ x: 40, y: top, top, left: 40, right: 640, bottom: top + height, width: 600, height, toJSON() { return this } })
   const original = window.HTMLElement.prototype.getBoundingClientRect
   window.HTMLElement.prototype.getBoundingClientRect = function () {
@@ -151,7 +151,7 @@ test("a menu opened near the bottom of the window moves up to fit", async () => 
     const { host, unmount } = await mount({ value: doc(para("one"), para("two")) })
     await openMenuAt(host, 1)
     const top = Number.parseFloat(menuBox().style.top)
-    assert.equal(top + 300 <= window.innerHeight, true, `the menu runs from ${top} to ${top + 300}, past the window's ${window.innerHeight}`)
+    assert.equal(top + 300, 700, `the menu runs from ${top} to ${top + 300}, not ending at its block's top edge`)
     assert.equal(Number.parseFloat(menuBox().style.left) > 40, true, "the menu sits right of the editor's left edge")
     await key("Escape")
     await unmount()

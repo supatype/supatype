@@ -2,6 +2,7 @@ import React from "react"
 import { createPortal } from "react-dom"
 import { usePortalRoot } from "./portal-root.js"
 import { glyphOfIcon } from "./block-preview.js"
+import { useFloatingPlace, type AnchorEdges } from "./floating.js"
 
 /**
  * The pieces the editor draws its chrome with: the frame, the toolbar and its buttons, menus and
@@ -230,7 +231,7 @@ function MenuItem({ selected, children, ...props }: MenuItemProps): React.ReactE
   )
 }
 
-/** The space kept between the popover and its anchor, and the window's left edge, in pixels. */
+/** The space kept between the popover and its anchor, in pixels. */
 const POPOVER_GAP = 8
 
 /**
@@ -262,8 +263,18 @@ function DefaultPopoverShell({ children, ...props }: PopoverShellProps): React.R
   return <div className="su-richtext-popover" {...props}>{children}</div>
 }
 
+/** Holds the box in `ref` under `anchor`, or over it when the window has no room below. */
+function usePopoverPlace(ref: React.RefObject<HTMLElement | null>, anchor: HTMLElement): React.CSSProperties {
+  const edges = React.useCallback((): AnchorEdges => {
+    const box = anchor.getBoundingClientRect()
+    return { below: box.bottom + POPOVER_GAP, above: box.top - POPOVER_GAP, left: box.left }
+  }, [anchor])
+  const find = React.useCallback(() => ref.current?.firstElementChild, [ref])
+  return useFloatingPlace(find, edges)
+}
+
 /**
- * A `Popover` part's behaviour: fixed under `anchor` on the window, closed on Escape and on a press
+ * A `Popover` part's behaviour: fixed beside `anchor` on the window, closed on Escape and on a press
  * outside it and `anchor`. `Shell` draws the box, so a host supplies only its look.
  */
 export function AnchoredPopover({ label, anchor, onClose, children, Shell = DefaultPopoverShell }: PopoverProps & {
@@ -272,8 +283,7 @@ export function AnchoredPopover({ label, anchor, onClose, children, Shell = Defa
   const ref = React.useRef<HTMLDivElement>(null)
   useOutsidePress(ref, onClose, anchor)
   const portalRoot = usePortalRoot()
-  const box = anchor.getBoundingClientRect()
-  const style: React.CSSProperties = { position: "fixed", zIndex: 50, top: box.bottom + POPOVER_GAP, left: Math.max(POPOVER_GAP, box.left) }
+  const style = usePopoverPlace(ref, anchor)
   return createPortal(
     <div ref={ref} onKeyDown={(e) => { if (e.key === "Escape") onClose() }}>
       <Shell role="dialog" aria-label={label} style={style}>{children}</Shell>

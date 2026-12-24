@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import {
@@ -23,6 +23,7 @@ import {
 } from "../block-actions.js"
 import { BLOCK_KIND_COMMANDS } from "../commands.js"
 import { OPEN_BLOCK_MENU_COMMAND } from "../dialog-commands.js"
+import { useFloatingPlace, type AnchorEdges } from "../floating.js"
 import { usePortalRoot } from "../portal-root.js"
 import { useEditorParts, useOutsidePress } from "../parts.js"
 import { keepSelection } from "./ToolbarPlugin.js"
@@ -97,56 +98,33 @@ function blockMenuItems(editor: LexicalEditor, key: NodeKey): BlockMenuItem[] {
   })
 }
 
-/** The space kept between the menu and the window's edge, in pixels. */
-const WINDOW_GAP = 8
 /** How far right of the editor's left edge the menu opens, in pixels. */
 const MENU_INSET = 28
 
-/** The gap between a button and the menu opened below it, in pixels. */
+/** The gap between a button and the menu opened below or over it, in pixels. */
 const BELOW_GAP = 4
 
 /** What a menu is placed by: the block it opens beside, the editor's edge, and a button to open under instead of beside the block. */
 interface MenuTarget { key: NodeKey; anchor: HTMLElement; below: HTMLElement | undefined }
 
-/** Where the menu sits on the window: its top and left edges, in pixels. */
-interface MenuPlace { top: number; left: number }
-
 /**
- * Where the menu opens on the window: level with the block, or moved up as far as it must go to end
- * above the window's bottom edge, but never past its top edge.
+ * Places the menu in `ref` level with the block with `key`, or ending at the block's top edge when
+ * the window has no room under it. A block that has gone or left the window closes the menu.
  */
-function menuPlace(blockTop: number, editorLeft: number, menuHeight: number): MenuPlace {
-  const highest = window.innerHeight - menuHeight - WINDOW_GAP
-  return { top: Math.max(WINDOW_GAP, Math.min(blockTop, highest)), left: editorLeft + MENU_INSET }
-}
-
-/**
- * Places the menu in `ref` beside the block with `key`, once it is drawn and its height is known.
- * Measured before the page is painted, so the menu never shows in the wrong place.
- */
-function useMenuPlace(target: MenuTarget, ref: React.RefObject<HTMLElement | null>, close: () => void): MenuPlace {
+function useMenuPlace(target: MenuTarget, ref: React.RefObject<HTMLElement | null>, close: () => void): React.CSSProperties {
   const [editor] = useLexicalComposerContext()
   const { key, anchor, below } = target
-  const [place, setPlace] = useState<MenuPlace>({ top: 0, left: 0 })
-  useLayoutEffect(() => {
-    const measure = (): void => {
-      const block = editor.getElementByKey(key)
-      const menu = ref.current
-      if (menu === null) return
-      const box = block?.getBoundingClientRect()
-      if (block === null || box === undefined || !block.isConnected || box.bottom < 0 || box.top > window.innerHeight) { close(); return }
-      const top = below === undefined ? box.top : below.getBoundingClientRect().bottom + BELOW_GAP
-      const next = menuPlace(top, anchor.getBoundingClientRect().left, menu.getBoundingClientRect().height)
-      setPlace((current) => (current.top === next.top && current.left === next.left ? current : next))
-    }
-    measure()
-    // Scrolling or resizing moves the menu with its block. Scrolling the menu's own list changes nothing.
-    const onScroll = (event: Event): void => { if (ref.current === null || !event.composedPath().includes(ref.current)) measure() }
-    window.addEventListener("scroll", onScroll, true)
-    window.addEventListener("resize", measure)
-    return () => { window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", measure) }
-  }, [editor, key, anchor, below, ref, close])
-  return place
+  const edges = useCallback((): AnchorEdges | null => {
+    const block = editor.getElementByKey(key)
+    const box = block?.getBoundingClientRect()
+    if (block === null || box === undefined || !block.isConnected || box.bottom < 0 || box.top > window.innerHeight) { close(); return null }
+    const left = anchor.getBoundingClientRect().left + MENU_INSET
+    if (below === undefined) return { below: box.top, above: box.top, left }
+    const button = below.getBoundingClientRect()
+    return { below: button.bottom + BELOW_GAP, above: button.top - BELOW_GAP, left }
+  }, [editor, key, anchor, below, close])
+  const find = useCallback(() => ref.current, [ref])
+  return useFloatingPlace(find, edges)
 }
 
 /** Where each movement key takes the highlight, in a menu of `count` items. */
@@ -194,7 +172,7 @@ export function FloatingMenu({ nodeKey, anchor, below, label, items, onClose }: 
   const [editor] = useLexicalComposerContext()
   const { Menu, MenuItem } = useEditorParts()
   const ref = useRef<HTMLDivElement>(null)
-  const { top, left } = useMenuPlace({ key: nodeKey, anchor, below }, ref, onClose)
+  const style = useMenuPlace({ key: nodeKey, anchor, below }, ref, onClose)
   const portalRoot = usePortalRoot()
   const pick = (index: number): void => {
     const item = items[index]
@@ -206,7 +184,7 @@ export function FloatingMenu({ nodeKey, anchor, below, label, items, onClose }: 
   useOutsidePress(ref, onClose)
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
   return createPortal(
-    <div ref={ref} data-su-richtext-chrome="" className="su-richtext-block-menu" style={{ position: "fixed", left, top, zIndex: 50 }} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div ref={ref} data-su-richtext-chrome="" className="su-richtext-block-menu" style={style} tabIndex={-1} onKeyDown={onKeyDown}>
       <Menu role="menu" aria-label={label}>
         {items.map((item, index) => (
           <MenuItem key={item.key} role="menuitem" selected={index === active} onClick={() => { pick(index) }} onMouseEnter={() => { setActive(index) }}>
