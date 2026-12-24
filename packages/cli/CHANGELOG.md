@@ -3,6 +3,19 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.30.0 (2026-12-24)
+
+Ships with schema engine v0.17.1, server v2.29.0 and Postgres 18-20.5.1.
+
+### Features
+
+* **studio:** Topics has a Connect page. It shows the Kafka bootstrap address, security protocol, SASL mechanism, username and CA file, each with a copy button, the project's Kafka topic names and a `kcat` command that reads one. With no Kafka port it says why: on Cloud Free the port is on Pro and above, and on self-host it says how to open one. Needs server v2.29.0.
+* **dev, self-host:** when the compose file publishes the Kafka port, the server is told the address (`SUPATYPE_KAFKA_BOOTSTRAP`) and the CA path (`SUPATYPE_KAFKA_CA_FILE`), so Studio can show them.
+
+### Bug Fixes
+
+* **dev, self-host:** a `$` in a project, functions or static folder path is no longer read by compose as a variable in the bind mounts.
+
 ## 0.29.0 (2026-12-23)
 
 Ships with schema engine v0.17.1, server v2.28.0 and Postgres 18-20.5.1.

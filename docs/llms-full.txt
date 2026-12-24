@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.29.0 (released 2026-12-23). Engine v0.17.1, server v2.29.0, Postgres 18-20.5.1, Deno 2.9.8.
+Docs version: Supatype 0.30.0 (released 2026-12-24). Engine v0.17.1, server v2.29.0, Postgres 18-20.5.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -8586,7 +8586,7 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.29.0` | The latest release, 2026-12-23. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.30.0` | The latest release, 2026-12-24. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.17.1` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.29.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.5.1` | The database image, with its extensions (`supatype/postgres`) |
@@ -8695,6 +8695,13 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://www.supatype.com/changelog.html
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.30.0
+
+24 December 2026
+
+- **A Topics Connect page in Studio.** It shows the Kafka address, login and CA file with copy buttons, the Kafka topic names and a `kcat` command. With no Kafka port it says why.
+- A `$` in a project folder path no longer breaks the compose file's bind mounts.
 
 ### 0.29.0
 
