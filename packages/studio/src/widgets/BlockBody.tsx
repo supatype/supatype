@@ -54,10 +54,32 @@ function looks(view: FieldView): { heading: string; body: string } {
   return view.context.variant === "document" ? { heading: DOCUMENT_HEADING, body: DOCUMENT_BODY_TEXT } : { heading: HEADING, body: BODY_TEXT }
 }
 
-/** The field that reads as the block's heading: its preview title, else its first plain text field. */
+/** The widgets whose text runs over lines: a short line after one of these is a byline or a caption. */
+const LONG_TEXT = new Set<string>(["textarea", "richtext"])
+
+/**
+ * The field that reads as the block's heading: its preview title, else its first plain text field,
+ * unless long text comes before it, as a quote comes before its author.
+ */
 function headingFieldOf(blockType: BlockTypeConfig): string | undefined {
   const named = blockType.fields.find((f) => f.name === blockType.preview?.title && SHORT_TEXT.has(f.widget))
-  return (named ?? blockType.fields.find((f) => f.widget === "text"))?.name
+  const first = blockType.fields.find((f) => f.widget === "text" || LONG_TEXT.has(f.widget))
+  return named?.name ?? (first?.widget === "text" ? first.name : undefined)
+}
+
+/** How one line of a block's text reads: its title, a name or caption under long text, or running text. */
+type LineRole = "heading" | "byline" | "body"
+
+function lineRole(blockType: BlockTypeConfig, config: FieldConfig): LineRole {
+  if (config.name === headingFieldOf(blockType)) return "heading"
+  const above = blockType.fields.slice(0, blockType.fields.findIndex((f) => f.name === config.name))
+  return config.widget === "text" && above.some((f) => LONG_TEXT.has(f.widget)) ? "byline" : "body"
+}
+
+/** The classes a line of text takes for its role. */
+function lineLook(view: FieldView, role: LineRole): string {
+  if (role === "byline") return "text-sm text-muted-foreground"
+  return role === "heading" ? looks(view).heading : looks(view).body
 }
 
 function viewOf(config: FieldConfig, body: { source: BodySource; context: Required<BodyContext>; onField: BlockBodyProps["onField"] }): FieldView {
@@ -81,10 +103,10 @@ function widgetProps(view: FieldView): WidgetProps {
   return { config: view.config, value: view.value, onChange: view.onValue, readOnly, currentLocale, defaultLocale, variant: view.context.variant, localePlaceholder: view.fallback }
 }
 
-/** One line of text in place: a heading for the block's title field, running text for the rest. */
-function TextLine({ view, heading }: { view: FieldView; heading: boolean }): React.ReactElement | null {
+/** One line of text in place: a heading for the block's title field, a byline or running text for the rest. */
+function TextLine({ view, role }: { view: FieldView; role: LineRole }): React.ReactElement | null {
   const text = typeof view.value === "string" ? view.value : ""
-  const look = heading ? looks(view).heading : looks(view).body
+  const look = lineLook(view, role)
   if (view.context.readOnly) return text === "" ? null : <p className={cn(look, "break-words")}>{text}</p>
   return (
     <Input
@@ -168,11 +190,11 @@ function ValueRow({ view }: { view: FieldView }): React.ReactElement {
 }
 
 /** One field, drawn by what kind of value it holds. */
-function BodyField({ view, heading }: { view: FieldView; heading: boolean }): React.ReactElement | null {
+function BodyField({ view, role }: { view: FieldView; role: LineRole }): React.ReactElement | null {
   const { config } = view
   if (config.withheld === true || config.withheld === "unknown") return <WithheldValue access={config.withheld === "unknown" ? "unknown" : "hidden"} />
   const kind = widgetFor(config, view.value)
-  if (SHORT_TEXT.has(kind)) return <TextLine view={view} heading={heading} />
+  if (SHORT_TEXT.has(kind)) return <TextLine view={view} role={role} />
   if (kind === "textarea") return <TextArea view={view} />
   if (kind === "richtext") return <RichTextWidget {...widgetProps(view)} />
   if (kind === "image") return <ImageField view={view} />
@@ -197,13 +219,12 @@ export interface BlockBodyProps {
  */
 export function BlockBody({ source, field, onField }: BlockBodyProps): React.ReactElement {
   const context = { readOnly: field.readOnly, currentLocale: field.currentLocale ?? "en", defaultLocale: field.defaultLocale ?? "en", variant: field.variant ?? "default" }
-  const heading = headingFieldOf(source.blockType)
   if (source.blockType.fields.length === 0) return <p className="text-sm text-muted-foreground">{source.blockType.label}</p>
   return (
     <div data-block-body className={cn("flex flex-col", context.variant === "document" ? "gap-4" : "gap-2")}>
       {source.blockType.fields.map((raw) => {
         const config = normalizeDerivedPreviewFieldConfig(raw)
-        return <BodyField key={`${config.name}-${context.currentLocale}`} view={viewOf(config, { source, context, onField })} heading={config.name === heading} />
+        return <BodyField key={`${config.name}-${context.currentLocale}`} view={viewOf(config, { source, context, onField })} role={lineRole(source.blockType, config)} />
       })}
     </div>
   )

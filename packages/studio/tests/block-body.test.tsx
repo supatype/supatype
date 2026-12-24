@@ -74,6 +74,15 @@ describe("BlockBody text", () => {
     expect(input(container, "Heading").className).not.toContain("text-2xl")
   })
 
+  it("draws the name under a quote as an attribution, not as a heading", async () => {
+    const quote = { name: "quote", label: "Quote", fields: [testField({ name: "quote", label: "Quote", widget: "textarea" }), testField({ name: "author", label: "Author" })] }
+    const container = await show({ type: quote, data: { quote: "It saves like a database.", author: "A writer" } })
+    const author = input(container, "Author")
+    expect(author.className).not.toContain("text-2xl")
+    expect(author.classList.contains("text-muted-foreground")).toBe(true)
+    expect(input(container, "Quote").classList.contains("text-muted-foreground")).toBe(false)
+  })
+
   it("hands an edit to onField with the field's name", async () => {
     const onField = vi.fn()
     const container = await show({ onField })
