@@ -150,3 +150,21 @@ test("hover chrome: nothing at rest, an outline, grip and plus on hover, all in 
 test("the package exports the portal root and the hover plugin", () => {
   for (const name of ["PortalRootProvider", "usePortalRoot", "HoverBlockPlugin"]) assert.equal(typeof editorPackage[name], "function", name)
 })
+
+test("the page's element can be typed into, follows editable, and is given back as it was", async () => {
+  const page = document.createElement("div")
+  document.body.append(page)
+  let editor = null
+  const { unmount } = await mount({ value: doc(para("one")), rootElement: page, variant: "page", onEditor: (made) => { editor = made } })
+  await settle()
+  assert.equal(page.getAttribute("contenteditable"), "true", "the browser will take typing")
+  assert.equal(page.getAttribute("role"), "textbox")
+  assert.equal(page.getAttribute("aria-multiline"), "true")
+  await act(async () => { editor.setEditable(false) })
+  assert.equal(page.getAttribute("contenteditable"), "false")
+  await unmount()
+  assert.equal(page.hasAttribute("contenteditable"), false)
+  assert.equal(page.hasAttribute("role"), false)
+  assert.equal(page.hasAttribute("aria-multiline"), false)
+  page.remove()
+})

@@ -1590,18 +1590,72 @@ importers:
 
   packages/visual-editor:
     devDependencies:
+      '@lexical/code-core':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/html':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/link':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/list':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/markdown':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/react':
+        specifier: ^0.43.0
+        version: 0.43.0(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(yjs@13.6.30)
+      '@lexical/rich-text':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/selection':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/table':
+        specifier: ^0.43.0
+        version: 0.43.0
+      '@lexical/utils':
+        specifier: ^0.43.0
+        version: 0.43.0
       '@supatype/client':
         specifier: workspace:*
         version: link:../client
+      '@supatype/common':
+        specifier: workspace:*
+        version: link:../common
+      '@supatype/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@supatype/types':
+        specifier: workspace:*
+        version: link:../types
       '@types/node':
         specifier: ^22
         version: 22.19.13
+      '@types/react':
+        specifier: ^19
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.14)
       esbuild:
         specifier: ^0.25.12
         version: 0.25.12
       jsdom:
         specifier: ^30.1.1
         version: 30.1.1(@noble/hashes@1.8.0)
+      lexical:
+        specifier: ^0.43.0
+        version: 0.43.0
+      react:
+        specifier: ^19.0.0
+        version: 19.1.0
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.1.0(react@19.1.0)
       typescript:
         specifier: ^5
         version: 5.9.3
