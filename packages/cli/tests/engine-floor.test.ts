@@ -7,9 +7,11 @@ import {
   ENGINE_MIN_FOR_CHANNELS,
   ENGINE_MIN_FOR_GENERATED_COLUMNS,
   ENGINE_MIN_FOR_MEMBER_OF,
+  ENGINE_MIN_FOR_NESTED_BLOCKS,
   ENGINE_MIN_FOR_RICHTEXT_TRIGGER,
   ENGINE_MIN_FOR_SEED,
   ENGINE_MIN_FOR_VERSIONS,
+  fieldsDeclaringNestedBlocks,
   fieldsGeneratedByTheDatabase,
   fieldsNeedingRichTextTrigger,
   modelsRequiringMemberOf,
@@ -241,6 +243,7 @@ describe("the floors themselves", () => {
     expect(ENGINE_MIN_FOR_VERSIONS).toBe("0.3.0")
     expect(ENGINE_MIN_FOR_RICHTEXT_TRIGGER).toBe("0.4.0")
     expect(ENGINE_MIN_FOR_SEED).toBe("0.4.0")
+    expect(ENGINE_MIN_FOR_NESTED_BLOCKS).toBe("0.18.0")
   })
 })
 
@@ -365,5 +368,53 @@ describe("the MemberOf floor", () => {
 
   it("names the engine release that introduced it", () => {
     expect(ENGINE_MIN_FOR_MEMBER_OF).toBe("0.14.0")
+  })
+})
+
+describe("the nested blocks floor", () => {
+  const holder = (name: string, fields: Record<string, FieldAstV2>) => ({ name, fields })
+  const text = field()
+  const flat = field({ kind: "blocks", blocks: [holder("hero", { heading: text })] })
+  const richWithBlocks = field({ kind: "richText", blocks: [holder("callout", { note: text })] })
+  const NESTED = schema([
+    model("Page", {
+      body: richWithBlocks,
+      sections: field({
+        kind: "blocks",
+        blocks: [holder("columns", { items: flat, aside: richWithBlocks, caption: RICH_TEXT })],
+      }),
+    }),
+  ])
+
+  it("names rich text declaring blocks and Blocks inside a block type, at any depth", () => {
+    expect(fieldsDeclaringNestedBlocks(NESTED)).toEqual([
+      "Page.body",
+      "Page.sections.columns.items",
+      "Page.sections.columns.aside",
+    ])
+  })
+
+  it("leaves a flat Blocks field and plain rich text alone", () => {
+    const ast = schema([model("Page", { sections: flat, body: RICH_TEXT })])
+    expect(fieldsDeclaringNestedBlocks(ast)).toEqual([])
+    expect(() => { assertEngineSupportsSchema(ast, "0.17.1") }).not.toThrow()
+  })
+
+  it("refuses them on an engine that would leave the column unchecked", () => {
+    try {
+      assertEngineSupportsSchema(NESTED, "0.17.1")
+      expect.unreachable("nested blocks on an older engine have to be refused")
+    } catch (err) {
+      const message = errorMessage(err)
+      expect(message).toContain("schema-engine 0.18.0 or newer")
+      expect(message).toContain("Page.body")
+      expect(message).toContain("no CHECK")
+    }
+  })
+
+  it("allows the release itself, unpinned and local", () => {
+    for (const pin of [ENGINE_MIN_FOR_NESTED_BLOCKS, undefined, "local"]) {
+      expect(() => { assertEngineSupportsSchema(NESTED, pin) }).not.toThrow()
+    }
   })
 })
