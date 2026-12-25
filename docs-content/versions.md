@@ -22,7 +22,7 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 | Component | Version | What it is |
 | --- | --- | --- |
 | CLI and npm packages | `0.30.0` | The latest release, 2026-12-24. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.17.1` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Schema engine | `v0.18.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.29.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.5.2` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
