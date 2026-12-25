@@ -213,6 +213,13 @@ export async function settle(turns = 4): Promise<void> {
   await advance(0, turns)
 }
 
+/** Clicks `target` and lets what that starts land, on the virtual clock. */
+export async function click(target: HTMLElement | null | undefined, turns?: number): Promise<void> {
+  if (target === null || target === undefined) throw new Error("nothing to click")
+  await act(() => { target.click() })
+  await settle(turns)
+}
+
 /** A view a test mounted: its own container on document.body and the root rendering into it. */
 export interface Mounted {
   container: HTMLElement

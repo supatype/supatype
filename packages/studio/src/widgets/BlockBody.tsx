@@ -1,7 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react"
 import type { BlockTypeConfig, FieldConfig } from "../config.js"
 import { getLocalizedEditValue, getLocalizedFieldValue, getLocalizedFallbackPlaceholder } from "../lib/localized-field.js"
-import { parseStorageRef } from "../lib/storage-ref.js"
 import { widgetFor } from "../lib/widget-input.js"
 import { WithheldValue } from "../components/WithheldValue.js"
 import { IconImage } from "../components/icons.js"
@@ -9,7 +8,7 @@ import { Button, Input, Textarea } from "../components/ui.js"
 import { cn } from "../lib/utils.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { BlocksWidget } from "./BlocksWidget.js"
-import { BucketPickerModal, useStoragePreview } from "./ImageWidget.js"
+import { BucketPickerModal, ImageControls, localeImageRefs, useStoragePreview } from "./ImageWidget.js"
 import { RichTextWidget } from "./RichTextWidget.js"
 import { normalizeDerivedPreviewFieldConfig, type WidgetProps } from "./FieldWidget.js"
 import { buttonValueSummary } from "./ButtonWidget.js"
@@ -145,23 +144,56 @@ function TextArea({ view }: { view: FieldView }): React.ReactElement | null {
   )
 }
 
-/** The image itself, large; with none, a placeholder that opens the bucket picker. */
+/** A picture as the block shows it: faded when it is the default language's. */
+interface Shown {
+  url: string
+  alt: string
+  faded: boolean
+}
+
+/** The picture, large, with whatever is laid over it. */
+function Picture({ shown, children }: { shown: Shown; children?: React.ReactNode }): React.ReactElement {
+  return (
+    <div className="group relative w-fit max-w-full">
+      <img src={shown.url} alt={shown.alt} className={cn("max-h-96 max-w-full rounded-md object-cover", shown.faded && "opacity-60")} />
+      {children}
+    </div>
+  )
+}
+
+/** Over the picture's corner, shown on hover and while anything in the frame has focus. */
+function ImageToolbar({ label, children }: { label: string; children: React.ReactNode }): React.ReactElement {
+  return (
+    <div role="toolbar" aria-label={`${label} tools`} className="absolute right-2 top-2 flex gap-1 rounded-md border border-border bg-card p-1 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      {children}
+    </div>
+  )
+}
+
+/** The image itself, large, with Replace and Remove; with none, a placeholder that opens the bucket picker. */
 function ImageField({ view }: { view: FieldView }): React.ReactElement | null {
   const [picking, setPicking] = useState(false)
   const bucket = stringOption(view.config, "bucket") ?? "images"
   const { currentLocale, defaultLocale, readOnly } = view.context
-  const own = parseStorageRef(view.value, bucket)
-  const inherited = !own && view.config.localized && currentLocale !== defaultLocale
-  const ref = own ?? (inherited ? parseStorageRef(getLocalizedEditValue(view.raw, true, defaultLocale), bucket) : null)
-  const url = useStoragePreview(useAdminClient(), ref)
-  if (url !== null) return <img src={url} alt={view.config.label} className={cn("max-h-96 max-w-full rounded-md object-cover", !own && "opacity-60")} />
-  if (readOnly) return null
+  const { own, fallback } = localeImageRefs({ value: view.raw, localized: view.config.localized, currentLocale, defaultLocale }, bucket)
+  const url = useStoragePreview(useAdminClient(), own ?? fallback)
+  const shown = url === null ? null : { url, alt: view.config.label, faded: !own }
+  if (readOnly) return shown === null ? null : <Picture shown={shown} />
+  const pick = (): void => { setPicking(true) }
   return (
     <>
-      <Button type="button" className="h-24 w-full flex-col justify-center border-dashed text-muted-foreground" onClick={() => { setPicking(true) }}>
-        <IconImage size={20} />
-        Add image
-      </Button>
+      {shown === null ? (
+        <Button type="button" className="h-24 w-full flex-col justify-center border-dashed text-muted-foreground" onClick={pick}>
+          <IconImage size={20} />
+          Add image
+        </Button>
+      ) : (
+        <Picture shown={shown}>
+          <ImageToolbar label={view.config.label}>
+            <ImageControls onReplace={pick} onRemove={own ? () => { view.onValue(null) } : undefined} />
+          </ImageToolbar>
+        </Picture>
+      )}
       {picking && <BucketPickerModal bucket={bucket} onSelect={(picked) => { view.onValue(picked); setPicking(false) }} onClose={() => { setPicking(false) }} />}
     </>
   )

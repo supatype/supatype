@@ -1,4 +1,5 @@
 import type { AdminConfig, BlockTypeConfig, FieldConfig, ModelConfig } from "../config.js"
+import { DEMO_BUCKET, SAMPLE_PICTURE } from "./pictures.js"
 
 /**
  * The sample record the Galley demo edits: the product page for Galley itself, so the page being read is the page being edited. It is plain data, so
@@ -49,9 +50,7 @@ const IMAGE: BlockTypeConfig = {
   label: "Image",
   icon: "image",
   description: "A picture with a caption.",
-  // The picture itself is in the block's data, not a field: a text field would be drawn as the
-  // block's heading, and the demo has no storage for an image field to read. The site draws it.
-  fields: [field("caption", "Caption", "textarea"), field("alt", "Alt text", "textarea")],
+  fields: [field("image", "Image", "image", { options: { bucket: DEMO_BUCKET } }), field("caption", "Caption", "textarea"), field("alt", "Alt text", "textarea")],
 }
 
 const COLUMNS: BlockTypeConfig = {
@@ -115,9 +114,6 @@ function doc(...children: unknown[]): unknown {
   return { root: { type: "root", version: 1, direction: null, format: "", indent: 0, children } }
 }
 
-/** The illustration, emitted as a file beside the demo so no storage or signed link is involved. */
-export const ILLUSTRATION = new URL("./assets/galley-editor.svg", import.meta.url).href
-
 function prose(...children: unknown[]): Block {
   return { type: "prose", data: { text: doc(...children) } }
 }
@@ -126,7 +122,7 @@ function openingBlocks(): Block[] {
   return [
     { type: "hero", data: { heading: "Write pages the way they read", subheading: "Galley is the block editor inside Supatype Studio. You arrange real blocks, and your site renders exactly those." } },
     prose(paragraph("Most editors make you fill in a form and hope the page comes out right. Galley puts the page in front of you: click a heading and type, drag a block to move it, press the plus to add another.")),
-    { type: "image", data: { src: ILLUSTRATION, alt: "The Galley editor: a page of blocks with a settings sidebar beside it", caption: "One page, its blocks, and the settings for whichever one you picked." } },
+    { type: "image", data: { image: { bucket: DEMO_BUCKET, path: SAMPLE_PICTURE }, alt: "The Galley editor: a page of blocks with a settings sidebar beside it", caption: "One page, its blocks, and the settings for whichever one you picked." } },
   ]
 }
 

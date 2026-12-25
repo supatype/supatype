@@ -1,5 +1,7 @@
-import { lastIndex, type BlockPath } from "@supatype/client/bindings"
+import { lastIndex, pathKey, type BlockPath } from "@supatype/client/bindings"
+import type { Point } from "./drag.js"
 import { blockLabel, blockLocation, blocksOf, containerInsertion, rectOf, BLOCKS_SELECTOR } from "./markers.js"
+import { planEnds, type EndPlan } from "./overlay-end.js"
 
 /** A rectangle in viewport pixels. */
 export interface Box {
@@ -22,6 +24,8 @@ export interface OverlayView {
   quiet: boolean
   /** The block under the pointer, rich text or not: the add points either side of it show. */
   pointed: Element | null
+  /** Where the pointer is in the viewport, null once it has left the page. */
+  pointer?: Point | null
 }
 
 export interface BarPlan {
@@ -38,6 +42,11 @@ export interface TagPlan {
   right: number
   top: number
   label: string
+}
+
+/** What the end line says of itself: where it is, and whether it asks for the default text block or a choice. */
+export interface EndLine extends Point {
+  default: boolean
 }
 
 export interface AddPlan {
@@ -57,6 +66,7 @@ export interface OverlayPlan {
   bar: BarPlan | null
   tag: TagPlan | null
   adds: AddPlan[]
+  ends: EndPlan[]
 }
 
 /** A block being dragged: its name on a card at the pointer, where it came from, and the gap it would drop into. */
@@ -133,14 +143,21 @@ function outlineFor(view: OverlayView): Pick<OverlayPlan, "outlines" | "texts"> 
   return { outlines: block === null ? [] : [{ box: boxOf(block), selected: block === view.selected }], texts: [] }
 }
 
-/** The chrome for `view`: one outline, a name tag on the selected block, a toolbar for the hovered one (else the selected), and add points only beside the block under the pointer. */
+/** An end line stands where the Add block button under the last block would, so that button gives way to it. */
+function notAtAnEnd(add: AddPlan, ends: readonly EndPlan[]): boolean {
+  return !ends.some((end) => !end.compact && end.field === add.field && pathKey(end.at) === pathKey(add.at))
+}
+
+/** The chrome for `view`: one outline, a name tag on the selected block, a toolbar for the hovered one (else the selected), and add points only beside the block under the pointer, and the line that ends a block list. */
 export function planOverlay(view: OverlayView): OverlayPlan {
   const { selected, hovered, pointed } = view
   const active = hovered ?? selected
+  const ends = planEnds(view.pointer)
   return {
     ...outlineFor(view),
     bar: active === null ? null : barFor(active),
     tag: selected === null ? null : tagFor(selected),
-    adds: pointed === null ? [] : addsFor(pointed),
+    adds: pointed === null ? [] : addsFor(pointed).filter((add) => notAtAnEnd(add, ends)),
+    ends,
   }
 }

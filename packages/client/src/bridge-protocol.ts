@@ -1,4 +1,4 @@
-import { isArrayOf, isJsonObject, isNumber, isOneOf, isShape, isString, nullable, optional, type Guard } from "./json.js"
+import { isArrayOf, isBoolean, isJsonObject, isNumber, isOneOf, isShape, isString, nullable, optional, type Guard } from "./json.js"
 
 /**
  * The bridge protocol: every message Studio and a framed preview page exchange. One copy, so the
@@ -209,7 +209,10 @@ export interface FieldInputMessage {
 
 /**
  * Page to Studio: the person pressed a plus at insert position `at`. `x` and `y` are viewport pixels in
- * the page's frame, so Studio can open its block picker there.
+ * the page's frame, so Studio can open its block picker there. With `default: true` (the line that
+ * ends a block list) Studio adds the list's default text block, the first type that is exactly one
+ * rich text field, and opens the picker only when the list has none. A Studio that predates the
+ * option ignores it and opens the picker.
  */
 export interface InsertAtMessage {
   type: "supatype:insert-at"
@@ -218,6 +221,7 @@ export interface InsertAtMessage {
   at: BlockPath
   x: number
   y: number
+  default?: boolean
 }
 
 export type BridgeMessage =
@@ -325,8 +329,14 @@ export function fieldInputMessage(
   }
 }
 
-export function insertAtMessage(field: string, at: BlockPath, x: number, y: number): InsertAtMessage {
-  return { type: "supatype:insert-at", v: BRIDGE_VERSION, field, at, x, y }
+export function insertAtMessage(
+  field: string,
+  at: BlockPath,
+  x: number,
+  y: number,
+  options: { default?: boolean } = {},
+): InsertAtMessage {
+  return { type: "supatype:insert-at", v: BRIDGE_VERSION, field, at, x, y, ...options }
 }
 
 function isIndex(value: unknown): value is number {
@@ -432,6 +442,7 @@ const GUARDS: Record<BridgeMessage["type"], Guard<BridgeMessage>> = {
     at: isBlockPath,
     x: isCoordinate,
     y: isCoordinate,
+    default: optional(isBoolean),
   }),
 }
 

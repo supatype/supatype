@@ -235,6 +235,8 @@ describe("insert-at", () => {
 
   it("refuses a missing field, a missing position and a position outside the field", () => {
     const ok = insertAtMessage("body", blockPathOf("body", 1), 1, 2)
+    expect(parseBridgeMessage({ ...ok, default: "yes" })).toBeNull()
+    expect(parseBridgeMessage(insertAtMessage("body", blockPathOf("body", 1), 1, 2, { default: true }))).toMatchObject({ default: true })
     expect(parseBridgeMessage({ ...ok, field: "" })).toBeNull()
     expect(parseBridgeMessage({ ...ok, at: undefined })).toBeNull()
     expect(parseBridgeMessage({ ...ok, at: blockPathOf("other", 1) })).toBeNull()

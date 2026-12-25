@@ -1,4 +1,5 @@
 import { toBlockEntry, type BlockEntry as StoredBlockEntry } from "@supatype/types/lexical"
+import type { BlockTypeConfig } from "../config.js"
 
 /** One stored block: its type and its fields, and whatever else the entry carries. */
 export interface BlockEntry extends StoredBlockEntry {
@@ -80,4 +81,9 @@ export function droppedIndex(from: number, slot: number): number {
  */
 export function droppedBlocks(blocks: BlockEntry[], from: number, slot: number): BlockEntry[] | null {
   return relocatedBlocks(blocks, from, droppedIndex(from, slot))
+}
+
+/** The type the line at the end of a list adds: the first that is nothing but one piece of rich text. */
+export function defaultTextType(blockTypes: readonly BlockTypeConfig[]): BlockTypeConfig | undefined {
+  return blockTypes.find((type) => type.fields.length === 1 && type.fields[0]?.widget === "richtext")
 }

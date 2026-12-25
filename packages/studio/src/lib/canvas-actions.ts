@@ -3,6 +3,7 @@ import type { BlockTypeConfig, FieldConfig } from "../config.js"
 import { blockTypesOf } from "../widgets/BlocksWidget.js"
 import {
   blockEntriesOf,
+  defaultTextType,
   duplicatedBlocks,
   insertedBlocks,
   relocatedBlocks,
@@ -121,6 +122,13 @@ function addEffect(target: Target, add: { at: BlockPath; point?: { x: number; y:
   return { kind: "add", field: target.field.name, at: [...add.at], ...(add.point !== undefined && { point: add.point }) }
 }
 
+/** The list's default text block when the message asks for it and the list has one, else the picker at the message's point. */
+function insertAtEffect(ctx: CanvasContext, target: Target, message: Extract<BridgeMessage, { type: "supatype:insert-at" }>): CanvasEffect | null {
+  const place = { field: target.field.name, at: message.at }
+  const type = message.default === true ? defaultTextType(addableTypes(ctx, place)) : undefined
+  return type === undefined ? addEffect(target, { at: message.at, point: { x: message.x, y: message.y } }) : insertEffect(ctx, place, type.name)
+}
+
 /** The writes a page may ask for, which a reader's Studio refuses. */
 const WRITES: ReadonlySet<BridgeMessage["type"]> = new Set([
   "supatype:block-move",
@@ -138,7 +146,7 @@ function applyToTarget(message: BridgeMessage, ctx: CanvasContext, target: Targe
     case "supatype:block-duplicate": return duplicateEffect(ctx, target, message.path)
     case "supatype:block-delete": return deleteEffect(ctx, target, message.path)
     case "supatype:block-add": return addEffect(target, { at: message.at })
-    case "supatype:insert-at": return addEffect(target, { at: message.at, point: { x: message.x, y: message.y } })
+    case "supatype:insert-at": return insertAtEffect(ctx, target, message)
     default: return null
   }
 }

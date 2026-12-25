@@ -40,7 +40,7 @@ function isPast(rect: DOMRect, at: Point, across: boolean): boolean {
   return at.y > rect.bottom || (at.y >= rect.top && at.x > rect.left + rect.width / 2)
 }
 
-function rounded(left: number, top: number, width: number, height: number): Box {
+export function rounded(left: number, top: number, width: number, height: number): Box {
   return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) }
 }
 

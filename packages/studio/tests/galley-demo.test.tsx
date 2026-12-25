@@ -1,28 +1,21 @@
 // @vitest-environment jsdom
 import React from "react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEMO_SAVE_NOTICE, GalleyDemo } from "../src/demo/index.js"
-import { act, button, isolateEachTest, mount, settle, typeIntoField, type Mounted } from "./support.js"
+import { act, button, click, isolateEachTest, mount, settle, typeIntoField, type Mounted } from "./support.js"
+import { outsideRequests, stubDemoFetch } from "./support-demo.js"
 
 /**
  * The Galley demo on the marketing site: the real editor over a sample page held in state, with no
- * backend. These tests hold it to that: no request leaves, edits land, a block opens the Block tab,
+ * backend. These tests hold it to that: nothing but the demo's own pictures is asked for, edits land, a block opens the Block tab,
  * Reset brings the sample back, and Save says it is a demo.
  */
 
 isolateEachTest()
 
-const fetched = vi.fn()
+let asked: string[] = []
 
-beforeEach(() => {
-  fetched.mockReset()
-  vi.stubGlobal("fetch", (...args: unknown[]) => {
-    fetched(...args)
-    return Promise.reject(new Error("the demo must not make a request"))
-  })
-})
-
-afterEach(() => { vi.unstubAllGlobals() })
+beforeEach(() => { asked = stubDemoFetch() })
 
 async function openDemo(): Promise<Mounted> {
   const view = await mount(<div style={{ height: 800 }}><GalleyDemo /></div>)
@@ -38,10 +31,7 @@ async function open(): Promise<Mounted> {
 }
 
 async function pick(c: ParentNode, surface: string): Promise<void> {
-  const choice = tab(c, surface)
-  if (choice === null) throw new Error(`no "${surface}" choice`)
-  await act(() => { choice.click() })
-  await settle(6)
+  await click(tab(c, surface), 6)
 }
 
 const pageFrame = (c: ParentNode): HTMLIFrameElement | null => c.querySelector<HTMLIFrameElement>("iframe[title='Your page']")
@@ -62,7 +52,7 @@ describe("the Galley demo", () => {
     expect(titleOf(container)).toBe("Say hello to Galley")
     expect(frames(container).length).toBeGreaterThan(3)
     expect(container.querySelector("aside")).not.toBeNull()
-    expect(fetched).not.toHaveBeenCalled()
+    expect(outsideRequests(asked)).toEqual([])
   })
 
   it("edits the title", async () => {
@@ -110,7 +100,7 @@ describe("the Galley demo", () => {
     expect([...(list?.querySelectorAll("[role=tab]") ?? [])].map((t) => t.textContent)).toEqual(["Page", "Blocks", "Form"])
     expect(tab(container, "page")?.getAttribute("aria-selected")).toBe("true")
     expect(pageFrame(container)?.getAttribute("src")).toMatch(/demo-site\.html$/)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(outsideRequests(asked)).toEqual([])
   })
 
   it("shows the block document on Blocks and every field on Form", async () => {
@@ -123,7 +113,7 @@ describe("the Galley demo", () => {
     expect(texts.filter((t) => /^(https?:|data:|\/)/.test(t))).toEqual([])
     await pick(container, "form")
     expect(container.querySelector("form #field-slug")).not.toBeNull()
-    expect(fetched).not.toHaveBeenCalled()
+    expect(outsideRequests(asked)).toEqual([])
   })
 
   it("says it is a demo on Save and on Publish, and still makes no request", async () => {
@@ -132,7 +122,7 @@ describe("the Galley demo", () => {
     expect(container.querySelector("[role=status].absolute")?.textContent).toBe(DEMO_SAVE_NOTICE)
     await act(() => { button(container, "Publish").click() })
     expect(container.querySelector("[role=status].absolute")?.textContent).toBe(DEMO_SAVE_NOTICE)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(outsideRequests(asked)).toEqual([])
   })
 
   const notice = (c: ParentNode): string | undefined => c.querySelector("[role=status].absolute")?.textContent ?? undefined
@@ -159,14 +149,14 @@ describe("the Galley demo", () => {
     const { container } = await open()
     await menuItem(container, "More actions", label)
     expect(notice(container)).toBe(DEMO_SAVE_NOTICE)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(outsideRequests(asked)).toEqual([])
   })
 
   it.each(["Share a preview", "Version history"])("says it is a demo on %s", async (name) => {
     const { container } = await open()
     await act(() => { button(container, name).click() })
     expect(notice(container)).toBe(DEMO_SAVE_NOTICE)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(outsideRequests(asked)).toEqual([])
   })
 
   it("does not take over the host page: no immersive class, no fixed full-window box", async () => {

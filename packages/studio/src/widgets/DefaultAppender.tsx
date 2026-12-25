@@ -1,14 +1,9 @@
 import React, { useEffect, useRef } from "react"
 import { Button, IconButton } from "../components/ui.js"
 import { IconPlus } from "../components/icons.js"
-import type { BlockTypeConfig } from "../config.js"
+import { defaultTextType } from "../lib/block-ops.js"
 import { cn } from "../lib/utils.js"
 import type { BlockList } from "./block-list.js"
-
-/** The type a click on the empty line adds: the first that is nothing but one piece of rich text. */
-function defaultTextType(blockTypes: readonly BlockTypeConfig[]): BlockTypeConfig | undefined {
-  return blockTypes.find((type) => type.fields.length === 1 && type.fields[0]?.widget === "richtext")
-}
 
 /**
  * Puts the caret in the block just added at the end, once it is drawn: the last thing before the

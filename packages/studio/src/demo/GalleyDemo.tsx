@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MemoryRouter } from "react-router-dom"
 import { InspectorScope } from "../components/InspectorScope.js"
 import { ModeSwitch } from "../components/ModeSwitch.js"
 import { SupatypeIcon } from "../components/SupatypeLogo.js"
 import { Button, ButtonLink, Card } from "../components/ui.js"
 import type { Publishing } from "../components/PublishBar.js"
+import { AdminClientContext } from "../hooks/useAdminClient.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { surfaceChoices, type EditSurface } from "../hooks/useEditViewMode.js"
 import { LocaleContext, type LocaleState } from "../hooks/useLocale.js"
@@ -14,6 +15,7 @@ import { describePanel } from "../lib/publish-panel.js"
 import { WHOLE_RECORD, type PublishingState } from "../lib/publishing.js"
 import { GalleyView, type GalleyBar, type GalleySurface } from "../views/GalleyView.js"
 import type { RecordForm } from "../components/record-form.js"
+import { demoClient } from "./demo-client.js"
 import type { DemoSiteLinks } from "./site-links.js"
 import { DEMO_CONFIG, DEMO_LOCALE, DEMO_META_FIELDS, DEMO_MODEL, sampleRecord } from "./sample-document.js"
 
@@ -165,6 +167,22 @@ function DemoEditor({ say }: { say: (message: string) => void }): React.ReactEle
   )
 }
 
+/** What the editor reads from its host: routing, the model, the language, patterns and storage, all local. */
+function DemoProviders({ say, children }: { say: (message: string) => void; children: React.ReactNode }): React.ReactElement {
+  const client = useMemo(() => demoClient(() => { say(DEMO_SAVE_NOTICE) }), [say])
+  return (
+    <MemoryRouter>
+      <AdminClientContext.Provider value={client}>
+        <AdminConfigContext.Provider value={DEMO_CONFIG}>
+          <LocaleContext.Provider value={ENGLISH}>
+            <PatternModelContext.Provider value={DEMO_MODEL.name}>{children}</PatternModelContext.Provider>
+          </LocaleContext.Provider>
+        </AdminConfigContext.Provider>
+      </AdminClientContext.Provider>
+    </MemoryRouter>
+  )
+}
+
 /**
  * Galley on a sample page, in a box of its own: the real layout (title, blocks, rich text, Record
  * and Block sidebar, floating toolbars, inserters, drag, and the Page / Blocks / Form switch) with no backend behind it. The record
@@ -180,18 +198,12 @@ export function GalleyDemo({ site }: { site?: DemoSiteLinks | undefined }): Reac
     <div ref={box} data-galley-demo className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
       <DemoStrip site={site} onReset={() => { setEpoch(epoch + 1); say("The sample page is back.") }} fullscreen={fullscreen} />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <MemoryRouter>
-          <AdminConfigContext.Provider value={DEMO_CONFIG}>
-            <LocaleContext.Provider value={ENGLISH}>
-              <PatternModelContext.Provider value={DEMO_MODEL.name}>
-                <DemoEditor key={epoch} say={say} />
-              </PatternModelContext.Provider>
-            </LocaleContext.Provider>
-          </AdminConfigContext.Provider>
-        </MemoryRouter>
+        <DemoProviders say={say}>
+          <DemoEditor key={epoch} say={say} />
+        </DemoProviders>
       </div>
       {notice !== null && (
-        <Card role="status" className="absolute bottom-12 left-1/2 z-20 -translate-x-1/2 px-4 py-2 text-sm shadow-lg">{notice}</Card>
+        <Card role="status" className="absolute bottom-12 left-1/2 z-[60] -translate-x-1/2 px-4 py-2 text-sm shadow-lg">{notice}</Card>
       )}
     </div>
   )

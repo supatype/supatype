@@ -25,6 +25,7 @@ interface Sent {
   features?: string[]
   x?: number
   y?: number
+  default?: boolean
 }
 
 /** What the stub Studio's page script puts on its window. */
@@ -153,6 +154,27 @@ test("a hovered block's Add block buttons sit above and below it, never over it"
   if (block === null || above === null || below === null) throw new Error("no boxes")
   expect(above.y + above.height).toBeLessThanOrEqual(block.y + 1)
   expect(below.y).toBeGreaterThanOrEqual(block.y + block.height - 1)
+})
+
+test("the end of the block list offers a line that adds a text block", async ({ page }) => {
+  const frame = await editing(page)
+  const blocks = frame.locator('[data-supatype-blocks="body"] > [data-supatype-block]')
+  await expect(blocks).toHaveCount(2)
+  const line = frame.getByRole("button", { name: "Type / to choose a block" })
+  await expect(line).toHaveCount(0)
+  const last = await blocks.last().boundingBox()
+  if (last === null) throw new Error("no box")
+  await page.mouse.move(last.x + 40, last.y + last.height + 8)
+  await expect(line).toBeVisible()
+  const [box, article] = await Promise.all([line.boundingBox(), frame.locator(ARTICLE).boundingBox()])
+  if (box === null || article === null) throw new Error("no boxes")
+  expect(box.y).toBeGreaterThanOrEqual(last.y + last.height - 1)
+  expect(box.y + box.height).toBeLessThanOrEqual(article.y + 2)
+  if (SHOT_DIR !== undefined) await page.screenshot({ path: `${SHOT_DIR}/page-end-line.png` })
+  await line.click()
+  await expect(blocks).toHaveCount(3)
+  await expect(blocks.last()).toHaveText("A new text block.")
+  expect((await sent(page, "supatype:insert-at")).at(-1)).toMatchObject({ field: "body", at: [{ field: "body", index: 2 }], default: true })
 })
 
 test("the change block type menu opens under its button on a solid panel", async ({ page }) => {

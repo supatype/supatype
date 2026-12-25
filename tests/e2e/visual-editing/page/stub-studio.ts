@@ -17,9 +17,13 @@ export const FIXTURE: Json = {
   article: doc(paragraph("Article opening line."), block("callout", { tone: "info", text: { en: "A callout the site draws" } }), paragraph("Closing paragraph.")),
 }
 
+/** The block the stub adds when the page asks for the default one, as Studio adds its first text block. */
+const ADDED: Json = { type: "prose", data: { body: { en: doc(paragraph("A new text block.")) } } }
+
 /**
  * The stub Studio: it frames the page, keeps every message the page sends, and answers what is typed
- * into the article the way the real live preview does, by sending the record back.
+ * into the article, and a request for the default block, the way the real live preview does, by
+ * sending the record back.
  */
 const STUB = `<!doctype html>
 <title>Stub Studio</title>
@@ -35,8 +39,10 @@ const STUB = `<!doctype html>
   addEventListener("message", (event) => {
     if (event.source !== frame.contentWindow) return
     window.log.push(event.data)
-    if (event.data.type !== "supatype:field-input" || event.data.field !== "article") return
-    window.record = { ...window.record, article: event.data.value }
+    const { type, field, value } = event.data
+    if (type === "supatype:insert-at" && event.data.default === true) window.record = { ...window.record, body: [...window.record.body, ${JSON.stringify(ADDED)}] }
+    else if (type === "supatype:field-input" && field === "article") window.record = { ...window.record, article: value }
+    else return
     setTimeout(window.sendLive, 20)
   })
 </script>`

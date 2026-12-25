@@ -18,7 +18,7 @@ export default defineConfig({
   build: {
     outDir: "dist-demo",
     emptyOutDir: true,
-    // The illustration stays a file: inlined, it would fill the image block's address field.
+    // The demo pictures stay files, so the editor and the sample page read them by address.
     assetsInlineLimit: 0,
     // The editor, and the sample site page it frames in Page mode.
     rollupOptions: { input: { demo: resolve(__dirname, "demo.html"), site: resolve(__dirname, "demo-site.html") } },

@@ -2,7 +2,7 @@ import type { BlockPath } from "@supatype/client/bindings"
 import { DragSession, type Point } from "./drag.js"
 import { blockAt, blockLocation, findBlock } from "./markers.js"
 import { createOverlay, type Overlay } from "./overlay.js"
-import type { OverlayView } from "./overlay-plan.js"
+import type { EndLine, OverlayView } from "./overlay-plan.js"
 import { TextEditing, type TextInput } from "./text.js"
 
 /**
@@ -20,7 +20,8 @@ export interface BlockActions {
   move(field: string, from: BlockPath, to: BlockPath): void
   duplicate(field: string, path: BlockPath): void
   remove(field: string, path: BlockPath): void
-  add(field: string, at: BlockPath): void
+  /** `line` is given when the person used the line that ends a list. */
+  add(field: string, at: BlockPath, line?: EndLine): void
   /** The person typed `text` into a plain text field on the page. */
   input: TextInput
 }
@@ -33,6 +34,7 @@ export class Editor {
   private focusedText: Element | null = null
   private hoveredRich = false
   private focusedRich = false
+  private pointer: Point | null = null
   private drag: DragSession | null = null
   private frame = 0
   private readonly overlay: Overlay
@@ -48,6 +50,8 @@ export class Editor {
     this.observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true })
     document.addEventListener("click", this.onClick, true)
     document.addEventListener("mouseover", this.onOver)
+    document.addEventListener("mousemove", this.onPointer)
+    document.addEventListener("mouseout", this.onPointer)
     document.addEventListener("focusin", this.onFocus)
     document.addEventListener("focusout", this.onFocus)
     window.addEventListener("scroll", this.onMoved, { capture: true, passive: true })
@@ -70,7 +74,7 @@ export class Editor {
 
   private view(): OverlayView {
     const quiet = this.hoveredRich || this.focusedRich
-    return { selected: this.selected, hovered: this.hoveredRich ? null : this.pointed, hoveredText: this.hoveredText, focusedText: this.focusedText, quiet, pointed: this.pointed }
+    return { selected: this.selected, hovered: this.hoveredRich ? null : this.pointed, hoveredText: this.hoveredText, focusedText: this.focusedText, quiet, pointed: this.pointed, pointer: this.pointer }
   }
 
   /** Remove every listener and all the chrome, and give the text fields back as they were. */
@@ -81,6 +85,8 @@ export class Editor {
     cancelAnimationFrame(this.frame)
     document.removeEventListener("click", this.onClick, true)
     document.removeEventListener("mouseover", this.onOver)
+    document.removeEventListener("mousemove", this.onPointer)
+    document.removeEventListener("mouseout", this.onPointer)
     document.removeEventListener("focusin", this.onFocus)
     document.removeEventListener("focusout", this.onFocus)
     window.removeEventListener("scroll", this.onMoved, { capture: true })
@@ -136,6 +142,14 @@ export class Editor {
     this.pointed = blockAt(event.target)
     this.hoveredText = rich ? null : this.text.fieldAt(event.target)
     this.refresh()
+  }
+
+  /** Follows the pointer for the list ends. Over the chrome it holds still, so the line stays to be clicked. */
+  private readonly onPointer = (event: MouseEvent): void => {
+    const gone = event.type === "mouseout" && event.relatedTarget === null
+    if (this.ownEvent(event) || (event.type === "mouseout" && !gone)) return
+    this.pointer = gone ? null : { x: event.clientX, y: event.clientY }
+    this.schedule()
   }
 
   private readonly onFocus = (event: FocusEvent): void => {

@@ -1,14 +1,16 @@
 import { lastIndex, siblingPath, type BlockPath } from "@supatype/client/bindings"
 import type { Point } from "./drag.js"
 import { OVERLAY_LAYER } from "./layers.js"
-import { planOverlay, type AddPlan, type BarPlan, type Box, type DragView, type OverlayPlan, type OverlayView, type TagPlan } from "./overlay-plan.js"
+import type { EndPlan } from "./overlay-end.js"
+import { planOverlay, type AddPlan, type BarPlan, type Box, type DragView, type EndLine, type OverlayPlan, type OverlayView, type TagPlan } from "./overlay-plan.js"
 
 /** What the chrome asks the page to do. The bridge turns each into a message for Studio. */
 export interface OverlayActions {
   move(field: string, from: BlockPath, to: BlockPath): void
   duplicate(field: string, path: BlockPath): void
   remove(field: string, path: BlockPath): void
-  add(field: string, at: BlockPath): void
+  /** Add a block at `at`. With `line`, from the line that ends a list: see `EndLine`. */
+  add(field: string, at: BlockPath, line?: EndLine): void
   /** The person pressed a block's handle at `at`: a drag may follow. */
   dragStart(field: string, path: BlockPath, at: Point): void
 }
@@ -44,6 +46,10 @@ button[disabled]{opacity:.4;cursor:default}
 .ghost{position:fixed;padding:6px 10px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.18);white-space:nowrap}
 .add{position:fixed;transform:translate(-50%,-100%);height:24px;padding:0 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;box-shadow:0 1px 3px rgba(15,23,42,.12);pointer-events:auto;white-space:nowrap}
 .add.after{transform:translate(-50%,0)}
+.end{position:fixed;display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:16px}
+.end>*{pointer-events:auto}
+.end-line{flex:1;justify-content:flex-start;white-space:nowrap;color:#94a3b8!important;background:none!important}
+.end-add{height:24px;background:#0f172a!important;color:#fff!important}
 `
 
 /** A `div` of `className` covering `box`. */
@@ -130,6 +136,28 @@ function paintAdd(add: AddPlan, actions: OverlayActions): HTMLElement {
   return element
 }
 
+/** The words on the line that ends a list. A click writes there; "/" on it asks which block. */
+function endLine(write: () => void, choose: () => void): HTMLButtonElement {
+  const words = "Type / to choose a block"
+  const line = button(words, words, write, "end-line")
+  line.addEventListener("keydown", (event) => {
+    if (event.key !== "/") return
+    event.preventDefault()
+    choose()
+  })
+  return line
+}
+
+/** The end of a block list, as Galley's document draws it: the quiet line and a small dark "+". */
+function paintEnd(end: EndPlan, actions: OverlayActions): HTMLElement {
+  const root = boxElement("end", end)
+  const insert = (plain: boolean): void => actions.add(end.field, end.at, { x: end.left, y: end.top + end.height, default: plain })
+  const choose = (): void => insert(false)
+  if (!end.compact) root.append(endLine(() => insert(true), choose))
+  root.append(button("Add block here", "+", choose, "end-add"))
+  return root
+}
+
 function paint(plan: OverlayPlan, actions: OverlayActions): HTMLElement[] {
   const outlines = plan.outlines.map(({ box, selected }) => boxElement(selected ? "outline selected" : "outline", box))
   return [
@@ -138,6 +166,7 @@ function paint(plan: OverlayPlan, actions: OverlayActions): HTMLElement[] {
     ...(plan.tag === null ? [] : [paintTag(plan.tag)]),
     ...(plan.bar === null ? [] : [paintBar(plan.bar, actions)]),
     ...plan.adds.map((add) => paintAdd(add, actions)),
+    ...plan.ends.map((end) => paintEnd(end, actions)),
   ]
 }
 

@@ -5,6 +5,7 @@ import {
   blockDuplicateMessage,
   blockMoveMessage,
   fieldInputMessage,
+  insertAtMessage,
   blockSelectMessage,
   parseBridgeMessage,
   previewMessageOf,
@@ -122,7 +123,7 @@ function blockActionsFor(send: (message: BridgeMessage) => void): BlockActions {
     move: (field, from, to) => send(blockMoveMessage(field, from, to)),
     duplicate: (field, path) => send(blockDuplicateMessage(field, path)),
     remove: (field, path) => send(blockDeleteMessage(field, path)),
-    add: (field, at) => send(blockAddMessage(field, at)),
+    add: (field, at, line) => send(line === undefined ? blockAddMessage(field, at) : insertAtMessage(field, at, line.x, line.y, { default: line.default })),
     input: (field, text, target) => send(fieldInputMessage(field, text, target)),
   }
 }

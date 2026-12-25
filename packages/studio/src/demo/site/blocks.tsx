@@ -1,7 +1,8 @@
 import React from "react"
 import { RichText, blockProps, blocksProps, fieldProps } from "@supatype/react"
 import { blockEntriesOf } from "../../lib/block-ops.js"
-import { ILLUSTRATION } from "../sample-document.js"
+import { parseStorageRef } from "../../lib/storage-ref.js"
+import { demoPictureUrl } from "../pictures.js"
 import { documentOf, textOf, type Values } from "./values.js"
 
 /**
@@ -23,6 +24,13 @@ export function Blocks({ blocks, field = "body" }: { blocks: unknown; field?: st
 /** A plain text field on the page. The element holds only the text, so it can be typed in. */
 function Text({ as: Tag, name, data, className }: { as: "h2" | "h3" | "p" | "span"; name: string; data: Values; className?: string }): React.ReactElement {
   return <Tag {...(className !== undefined && { className })} {...fieldProps(name)}>{textOf(data, name)}</Tag>
+}
+
+/** The picture an image block refers to; nothing once it has been removed. */
+function Picture({ data }: { data: Values }): React.ReactElement | null {
+  const ref = parseStorageRef(data["image"])
+  const url = ref === null ? null : demoPictureUrl(ref.path)
+  return url === null ? null : <img src={url} alt={textOf(data, "alt")} />
 }
 
 const VIEWS: Record<string, (data: Values) => React.ReactElement> = {
@@ -47,7 +55,7 @@ const VIEWS: Record<string, (data: Values) => React.ReactElement> = {
   ),
   image: (data) => (
     <figure className="figure">
-      <img src={textOf(data, "src") || ILLUSTRATION} alt={textOf(data, "alt")} />
+      <Picture data={data} />
       <figcaption {...fieldProps("caption")}>{textOf(data, "caption")}</figcaption>
     </figure>
   ),
