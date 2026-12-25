@@ -356,6 +356,9 @@ export type Place = Model<{
 | `using` | `"btree"`, `"gin"`, `"gist"`, `"hnsw"`, `"brin"` | the index method; `"btree"` when omitted. `"gist"` for `Geo` and `GeoPoint`, `"hnsw"` for `Vector` |
 | `distance` | `"cosine"`, `"l2"`, `"innerProduct"` | for an `hnsw` index only; `"cosine"` when omitted |
 
+Any other option, such as `where`, is refused: partial and expression indexes cannot be declared.
+An index, its fields or an option can be a type alias. A value that cannot be read is refused.
+
 An `hnsw` index is built for one distance, with pgvector's operator class for it:
 `vector_cosine_ops` (`<=>`, the usual choice for text embeddings), `vector_l2_ops` (`<->`) or
 `vector_ip_ops` (`<#>`, for vectors normalised to length one). A query ordered by a different

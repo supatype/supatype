@@ -2544,7 +2544,7 @@ function parseModelMeta(
     access,
     options,
     searchFields: resolveSearchFields(literal.searchable, fields, modelName),
-    indexes: parseModelIndexes(metaArg, sourceFile, fields),
+    indexes: parseModelIndexes(metaArg, sourceFile, modelName, fields, resolveCtx),
     constraints: parseModelConstraints(metaArg, sourceFile, modelName, fields, resolveCtx),
     hooks: parseModelHooks(metaArg, sourceFile),
     validators: parseModelValidators(metaArg, sourceFile, modelName, fields),
@@ -2979,54 +2979,111 @@ function parseModelHookValue(
   }
 }
 
+/**
+ * Read `indexes` from a model's meta. An alias is read as what it names, at every level. What cannot
+ * be read is refused: a skipped index, or a unique one short of a field, enforces something else.
+ */
 function parseModelIndexes(
   metaArg: ts.TypeNode | undefined,
   sourceFile: ts.SourceFile,
+  modelName: string,
   fields: Record<string, FieldAstV2>,
+  resolveCtx: ResolveContext,
 ): unknown[] {
   if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return []
 
-  const indexesProp = metaArg.members.find(
-    (member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "indexes",
-  )
-  if (
-    !indexesProp ||
-    !ts.isPropertySignature(indexesProp) ||
-    !indexesProp.type ||
-    !ts.isTupleTypeNode(indexesProp.type)
-  ) {
-    return []
+  const prop = metaArg.members.find((member) => member.name !== undefined && getPropertyName(member.name) === "indexes")
+  if (!prop) return []
+
+  const list = ts.isPropertySignature(prop) && prop.type ? resolveIndexPart(prop.type, sourceFile, resolveCtx) : undefined
+  if (!list || !ts.isTupleTypeNode(list)) {
+    throw new Error(
+      `Model "${modelName}": \`indexes\` must be a tuple of indexes, as in \`indexes: [{ fields: ["email"]; unique: true }]\`.`,
+    )
   }
 
-  const indexes: unknown[] = []
-  for (const element of indexesProp.type.elements) {
-    if (!ts.isTypeLiteralNode(element)) continue
-    const indexDef: Record<string, unknown> = { using: "btree", unique: false }
-    for (const member of element.members) {
-      if (!ts.isPropertySignature(member) || !member.type) continue
-      const key = getPropertyName(member.name)
-      if (!key) continue
-      if (key === "name") {
-        const name = literalStringType(member.type)
-        if (name !== null) indexDef.name = name
-      } else if (key === "unique" && isBooleanLiteralType(member.type, true)) {
-        indexDef.unique = true
-      } else if (key === "using" || key === "distance") {
-        indexDef[key] = indexOption(key, literalStringType(member.type))
-      } else if (key === "fields" && ts.isTupleTypeNode(member.type)) {
-        indexDef.fields = member.type.elements
-          .map((fieldNode) => {
-            if (!ts.isLiteralTypeNode(fieldNode) || !ts.isStringLiteral(fieldNode.literal)) return null
-            return resolveIndexFieldName(fieldNode.literal.text, fields)
-          })
-          .filter((field): field is string => field !== null)
-      }
+  return list.elements.map((element, index) => {
+    const where = `Model "${modelName}": index ${index + 1}`
+    const literal = resolveAccessLiteral(resolveIndexPart(element, sourceFile, resolveCtx), sourceFile, resolveCtx)
+    if (!literal) {
+      throw new Error(`${where}, \`${ownerText(element, sourceFile)}\`, must be an object type, or an alias for one declared in the schema's files.`)
     }
-    if (Array.isArray(indexDef.fields) && indexDef.fields.length > 0) {
-      indexes.push(indexDef)
+    refuseUnknownIndexOptions(literal, modelName)
+    return parseModelIndex(literal, where, fields, (node) => resolveIndexPart(node, sourceFile, resolveCtx))
+  })
+}
+
+/** A part of an index declaration, with aliases, `readonly` and parentheses taken off. */
+function resolveIndexPart(node: ts.TypeNode, sourceFile: ts.SourceFile, resolveCtx: ResolveContext): ts.TypeNode {
+  if (ts.isParenthesizedTypeNode(node)) return resolveIndexPart(node.type, sourceFile, resolveCtx)
+  if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword) {
+    return resolveIndexPart(node.type, sourceFile, resolveCtx)
+  }
+  const resolved = resolveTypeNode(node, sourceFile, resolveCtx)
+  return resolved === node ? node : resolveIndexPart(resolved, sourceFile, resolveCtx)
+}
+
+/** One index, from its options written out. `where` names it in an error. */
+function parseModelIndex(
+  literal: ts.TypeLiteralNode,
+  where: string,
+  fields: Record<string, FieldAstV2>,
+  resolve: (node: ts.TypeNode) => ts.TypeNode,
+): Record<string, unknown> {
+  const options = new Map<string, ts.TypeNode>()
+  for (const member of literal.members) {
+    const key = member.name === undefined ? null : getPropertyName(member.name)
+    if (key === null || !ts.isPropertySignature(member) || !member.type) {
+      throw new Error(`${where}: every option must be written as \`name: value\`.`)
+    }
+    options.set(key, resolve(member.type))
+  }
+
+  const indexDef: Record<string, unknown> = { using: "btree", unique: false }
+
+  const name = options.get("name")
+  if (name) {
+    const text = literalStringType(name)
+    if (text === null) throw new Error(`${where}: \`name\` must be a string literal.`)
+    indexDef.name = text
+  }
+
+  const unique = options.get("unique")
+  if (unique) {
+    indexDef.unique = isBooleanLiteralType(unique, true)
+    if (!indexDef.unique && !isBooleanLiteralType(unique, false)) {
+      throw new Error(`${where}: \`unique\` must be \`true\`, or left out.`)
     }
   }
-  return indexes
+
+  for (const key of ["using", "distance"] as const) {
+    const value = options.get(key)
+    if (value) indexDef[key] = indexOption(key, literalStringType(value))
+  }
+
+  const list = options.get("fields")
+  const names = list && ts.isTupleTypeNode(list) ? list.elements.map((element) => literalStringType(resolve(element))) : []
+  if (names.length === 0 || names.includes(null)) {
+    throw new Error(`${where}: \`fields\` must be a tuple of field names, at least one, as in \`fields: ["email"]\`.`)
+  }
+  indexDef.fields = names.filter((field) => field !== null).map((field) => resolveIndexFieldName(field, fields))
+  return indexDef
+}
+
+/** The options an index takes, as `ModelIndex` in `@supatype/types` lists them. */
+const INDEX_KEYS: readonly string[] = ["name", "fields", "unique", "using", "distance"]
+
+/**
+ * Refuses an index option the extractor does not read. TypeScript does not report one, and dropping
+ * it changes what the index means: without its `where`, a unique index covers every row.
+ */
+function refuseUnknownIndexOptions(index: ts.TypeLiteralNode, modelName: string): void {
+  for (const member of index.members) {
+    const key = member.name === undefined ? null : getPropertyName(member.name)
+    if (key !== null && !INDEX_KEYS.includes(key)) {
+      throw new Error(`Model "${modelName}": \`${key}\` is not an option of an index. The options are ${INDEX_KEYS.join(", ")}.`)
+    }
+  }
 }
 
 /** The values `ModelIndex.using` and `ModelIndex.distance` accept, as `@supatype/types` lists them. */
