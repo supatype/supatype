@@ -5,6 +5,7 @@ import { ParentSelectedContext } from "./block-depth.js"
 import { useOfferInserter } from "./document-inserter.js"
 import type { BlockList } from "./block-list.js"
 import { BlockPicker } from "./BlockPicker.js"
+import { DefaultAppender } from "./DefaultAppender.js"
 
 /** The line a dragged block would land on. */
 function DropLine({ className = "top-1/2 -translate-y-1/2" }: { className?: string }): React.ReactElement {
@@ -58,25 +59,31 @@ function useAppenderShown(list: BlockList): boolean {
   return depth <= 1 || parentSelected || blocks.length === 0 || expandedIndex !== null
 }
 
+/** The form's add button: a quiet plus and muted words, and smaller inside a block. */
+function AddBlockButton({ nested, onClick }: { nested: boolean; onClick: () => void }): React.ReactElement {
+  return (
+    <Button type="button" variant="ghost" size={nested ? "xs" : "sm"} onClick={onClick}>
+      <IconPlus size={nested ? 12 : 14} />
+      Add block
+    </Button>
+  )
+}
+
 /**
- * "Add block" after the last block, which opens the block picker to add one at the end: a quiet
- * plus and muted words, as a page's default appender is, and smaller inside a block.
+ * What follows the last block and adds one at the end: in the document a line to type on, as a
+ * page's default appender is, and in the form the "Add block" button, which opens the block picker.
  */
 export function BlockAppender({ list, count }: { list: BlockList; count: React.ReactNode }): React.ReactElement {
   const [open, setOpen] = useState(false)
   const shown = useAppenderShown(list)
   const nested = list.editor.depth > 1
-  useOfferInserter(nested ? null : () => { setOpen(true) })
+  const pick = (): void => { setOpen(true) }
+  useOfferInserter(nested ? null : pick)
   const at = list.editor.blocks.length
   return (
     <div data-block-appender={nested ? "nested" : "list"} className="relative mt-1 flex items-center justify-between gap-2">
       {list.drag.slot === at && <DropLine className="-top-1" />}
-      {shown && (
-        <Button type="button" variant="ghost" size={nested ? "xs" : "sm"} onClick={() => { setOpen(true) }}>
-          <IconPlus size={nested ? 12 : 14} />
-          Add block
-        </Button>
-      )}
+      {shown && (list.field.variant === "document" ? <DefaultAppender list={list} onPick={pick} /> : <AddBlockButton nested={nested} onClick={pick} />)}
       {count}
       {open && <InsertPicker list={list} at={at} onClose={() => { setOpen(false) }} />}
     </div>

@@ -335,7 +335,7 @@ function GalleyTitle({ field, form }: { field: FieldConfig; form: RecordForm }):
         value={typeof value === "string" ? value : ""}
         readOnly={readOnly}
         placeholder={placeholder ?? "Add title"}
-        className="border-transparent bg-transparent px-3 py-2 text-5xl font-bold leading-[1.1] tracking-tight placeholder:text-muted-foreground/50 focus:border-transparent focus:ring-0"
+        className="border-transparent bg-transparent px-3 py-2 text-5xl font-bold leading-[1.25] tracking-tight placeholder:text-muted-foreground/50 focus:border-transparent focus:ring-0"
         onChange={(e) => {
           form.onChange(field.name, setLocalizedFieldValue(values[field.name], field.localized, currentLocale, e.target.value || null))
         }}

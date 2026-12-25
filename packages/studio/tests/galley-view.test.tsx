@@ -126,6 +126,8 @@ describe("the page", () => {
   it("reads as a page: the title is very large, the first field has no label, a later one has a quiet divider", async () => {
     const { container } = await open(PAGE)
     expect(container.querySelector("form #field-title")?.className).toContain("text-5xl")
+    // A line box as tall as the type clipped the tails of g, y and p inside the input.
+    expect(container.querySelector("form #field-title")?.className).toContain("leading-[1.25]")
     const first = container.querySelector('[data-document-field="body"]')
     const later = container.querySelector('[data-document-field="notes"]')
     expect(first?.querySelector(":scope > [aria-hidden=true]")).toBeNull()
