@@ -93,6 +93,10 @@ export interface TopicsBackend {
   schemas?: string[]
   /** What the database connection route answers; absent, it answers as every other unknown path does. */
   connection?: Record<string, unknown>
+  /** What Cloud's retry route refuses with; absent, it retries. */
+  retryRefusal?: string
+  /** The topics Cloud's retry route was asked to retry, in order. */
+  retried: string[]
   /** The SQL texts received, in order. */
   queries: string[]
   /** The schemas the introspect route was asked about, in order. */
@@ -128,6 +132,12 @@ export function stubTopicsBackend(backend: TopicsBackend): void {
       const rows = (backend.schemas ?? ["public"]).map((schema_name) => ({ schema_name }))
       return Response.json({ rows, rowCount: rows.length })
     }
+    if (path.endsWith("/studio-admin/topics/retry")) {
+      const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : {}
+      if (typeof body === "object" && body !== null && "topic" in body) backend.retried.push(String(body.topic))
+      if (backend.retryRefusal !== undefined) return Response.json({ error: "sql_error", message: backend.retryRefusal }, { status: 400 })
+      return Response.json({ rows: [{ retried: 3, failed: 2 }], rowCount: 1 })
+    }
     if (path.endsWith("/sql")) {
       const query = sqlBody(init)
       backend.queries.push(query)
@@ -142,5 +152,5 @@ export function stubTopicsBackend(backend: TopicsBackend): void {
 }
 
 export function newBackend(over: Partial<TopicsBackend> = {}): TopicsBackend {
-  return { queries: [], introspected: [], ...over }
+  return { queries: [], introspected: [], retried: [], ...over }
 }
