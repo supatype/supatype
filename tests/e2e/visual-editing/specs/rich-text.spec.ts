@@ -144,6 +144,37 @@ test("typing in a block's plain text posts the block's path and sub-field", asyn
   await expect.poll(async () => (await sent(page, "supatype:field-input")).at(-1)).toMatchObject({ field: "body", path: [{ field: "body", index: 1 }], sub: "heading", value: "Hero heading XY" })
 })
 
+/** The heading's own box and focus ring, and the boxes the overlay draws round things. */
+async function outlines(frame: Frame): Promise<{ ring: string; field: number[]; drawn: number[][] }> {
+  const box = (element: Element): number[] => {
+    const { left, top, width, height } = element.getBoundingClientRect()
+    return [left, top, width, height].map(Math.round)
+  }
+  const heading = frame.locator('[data-supatype-field="heading"]')
+  return {
+    ring: await heading.evaluate((element) => getComputedStyle(element).outlineStyle),
+    field: await heading.evaluate(box),
+    drawn: await frame.locator("[data-supatype-overlay] :is(.text, .outline)").evaluateAll((all) => all.map((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect()
+      return [left, top, width, height].map(Math.round)
+    })),
+  }
+}
+
+test("a plain heading being typed in has one outline, which fits it as words are added", async ({ page }) => {
+  const frame = await editing(page)
+  await frame.locator('[data-supatype-field="heading"]').click()
+  await page.keyboard.press("End")
+  const before = await outlines(frame)
+  expect(before.ring).toBe("none")
+  expect(before.drawn).toEqual([before.field])
+  await page.keyboard.type(" and then a great many more words, enough to wrap it onto further lines of the page")
+  await expect.poll(async () => (await outlines(frame)).drawn[0]?.[3]).toBeGreaterThan(before.field[3] ?? 0)
+  const after = await outlines(frame)
+  expect(after.ring).toBe("none")
+  expect(after.drawn).toEqual([after.field])
+})
+
 test("a hovered block's Add block buttons sit above and below it, never over it", async ({ page }) => {
   const frame = await editing(page)
   const hero = frame.locator("[data-supatype-block]", { has: frame.locator(".ks-hero") }).first()

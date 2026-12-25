@@ -64,6 +64,18 @@ test("editable text is plaintext-only in Chromium and has no box at rest", async
   expect(await page.locator("#title").evaluate((heading) => getComputedStyle(heading).outlineStyle)).toBe("none")
 })
 
+test("a focused field has no focus ring of the browser's while editing, and gets it back after", async ({ page }) => {
+  await open(page)
+  const ring = (): Promise<string> => page.locator("#title").evaluate((heading) => getComputedStyle(heading).outlineStyle)
+  await page.click("#title")
+  expect(await ring()).toBe("none")
+  await page.evaluate(() => window.stop())
+  // The page's own editable element again: the ring is the browser's once editing has stopped.
+  await page.locator("#title").evaluate((heading) => { heading.blur(); heading.setAttribute("contenteditable", "true") })
+  await page.click("#title")
+  expect(await ring()).not.toBe("none")
+})
+
 test("typing 20 characters with the echo arriving keeps the caret at the end", async ({ page }) => {
   await open(page)
   await typeIntoEnd(page, "abcdefghijklmnopqrst", 30)

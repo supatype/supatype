@@ -138,7 +138,7 @@ export function createBridge(options: BridgeOptions = {}): Bridge {
   if (window.parent === window) return NOOP
   const trusted = trustedOrigins(options.studioOrigin, options.clientUrl)
   if (trusted.size === 0) {
-    console.warn("[supatype] visual editor: no Studio origin is set, so it will ignore every message. Set data-studio-origin.")
+    console.warn("[supatype] data-studio-origin is not set.")
     return NOOP
   }
   let peer: string | null = null

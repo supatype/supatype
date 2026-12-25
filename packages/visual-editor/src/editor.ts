@@ -40,6 +40,7 @@ export class Editor {
   private readonly overlay: Overlay
   private readonly text: TextEditing
   private readonly observer = new MutationObserver(() => this.schedule())
+  private readonly listening = new AbortController()
 
   constructor(private readonly actions: BlockActions) {
     this.overlay = createOverlay({
@@ -48,14 +49,19 @@ export class Editor {
     })
     this.text = new TextEditing(actions.input)
     this.observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true })
-    document.addEventListener("click", this.onClick, true)
-    document.addEventListener("mouseover", this.onOver)
-    document.addEventListener("mousemove", this.onPointer)
-    document.addEventListener("mouseout", this.onPointer)
-    document.addEventListener("focusin", this.onFocus)
-    document.addEventListener("focusout", this.onFocus)
-    window.addEventListener("scroll", this.onMoved, { capture: true, passive: true })
-    window.addEventListener("resize", this.onMoved)
+    this.listen()
+  }
+
+  private listen(): void {
+    const { signal } = this.listening
+    document.addEventListener("click", this.onClick, { capture: true, signal })
+    document.addEventListener("mouseover", this.onOver, { signal })
+    document.addEventListener("mousemove", this.onPointer, { signal })
+    document.addEventListener("mouseout", this.onPointer, { signal })
+    document.addEventListener("focusin", this.onFocus, { signal })
+    document.addEventListener("focusout", this.onFocus, { signal })
+    window.addEventListener("scroll", this.onMoved, { capture: true, passive: true, signal })
+    window.addEventListener("resize", this.onMoved, { signal })
   }
 
   /** Highlight `block`, or clear the highlight with null. */
@@ -83,14 +89,7 @@ export class Editor {
     this.text.destroy()
     this.observer.disconnect()
     cancelAnimationFrame(this.frame)
-    document.removeEventListener("click", this.onClick, true)
-    document.removeEventListener("mouseover", this.onOver)
-    document.removeEventListener("mousemove", this.onPointer)
-    document.removeEventListener("mouseout", this.onPointer)
-    document.removeEventListener("focusin", this.onFocus)
-    document.removeEventListener("focusout", this.onFocus)
-    window.removeEventListener("scroll", this.onMoved, { capture: true })
-    window.removeEventListener("resize", this.onMoved)
+    this.listening.abort()
     this.overlay.destroy()
   }
 

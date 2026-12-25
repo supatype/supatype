@@ -30,7 +30,7 @@ async function importModule(address: string | undefined): Promise<RichTextModule
   const module: unknown = address === undefined
     ? await import("@supatype/visual-editor/rich-text")
     : await import(/* webpackIgnore: true */ /* @vite-ignore */ address)
-  if (!isRichTextModule(module)) throw new Error("the rich text module has no startRichText")
+  if (!isRichTextModule(module)) throw new Error("no startRichText")
   return module
 }
 
@@ -67,7 +67,7 @@ export function attachRichText(ctx: EditContext, url?: string): RichTextHook {
       starting = true
       loadRichText(ctx, url).then(
         (started) => { starting = false; if (wanted) handle = started; else started.stop() },
-        (error: unknown) => { starting = false; console.warn("[supatype] visual editor: rich text editing did not load.", error) },
+        (error: unknown) => { starting = false; console.warn("[supatype] rich text failed:", error) },
       )
     },
   }

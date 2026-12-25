@@ -80,20 +80,29 @@ export class TextEditing {
   private frame = 0
   /** The field a keystroke is changing, from `beforeinput` until its `input`: its own change, not an echo. */
   private typing: Element | null = null
+  /** Hides the browser's focus ring on the fields, which would be a second outline round the editor's own. */
+  private readonly ring = document.createElement("style")
+  private readonly listening = new AbortController()
 
   constructor(
     private readonly input: TextInput,
     private readonly plaintext: boolean = plaintextOnlySupported(),
   ) {
-    document.addEventListener("beforeinput", this.onBeforeInput, true)
-    document.addEventListener("input", this.onInput, true)
-    document.addEventListener("focusout", this.onBlur, true)
-    document.addEventListener("selectionchange", this.onSelection)
-    if (!plaintext) {
-      document.addEventListener("keydown", this.onKey, true)
-      document.addEventListener("paste", this.onPaste, true)
-    }
+    this.ring.textContent = `${FIELD}[contenteditable]{outline:0}`
+    document.head.append(this.ring)
+    this.listen()
     this.sync()
+  }
+
+  private listen(): void {
+    const options = { capture: true, signal: this.listening.signal }
+    document.addEventListener("beforeinput", this.onBeforeInput, options)
+    document.addEventListener("input", this.onInput, options)
+    document.addEventListener("focusout", this.onBlur, options)
+    document.addEventListener("selectionchange", this.onSelection, options)
+    if (this.plaintext) return
+    document.addEventListener("keydown", this.onKey, options)
+    document.addEventListener("paste", this.onPaste, options)
   }
 
   /** Whether `element` is one of the fields being typed in. */
@@ -121,12 +130,8 @@ export class TextEditing {
   destroy(): void {
     this.flush()
     cancelAnimationFrame(this.frame)
-    document.removeEventListener("beforeinput", this.onBeforeInput, true)
-    document.removeEventListener("input", this.onInput, true)
-    document.removeEventListener("focusout", this.onBlur, true)
-    document.removeEventListener("selectionchange", this.onSelection)
-    document.removeEventListener("keydown", this.onKey, true)
-    document.removeEventListener("paste", this.onPaste, true)
+    this.listening.abort()
+    this.ring.remove()
     this.watcher.disconnect()
     for (const element of [...this.original.keys()]) this.release(element)
   }
