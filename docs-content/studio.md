@@ -63,7 +63,7 @@ Each model opens on a list of its records. Columns you can sort have sortable he
 
 Each field gets an input that matches its type: text, numbers, dates, slugs, selects, relations, JSON, code, images, files, rich text and blocks among them. The model's name in Studio comes from `label` and `labelPlural` in its options.
 
-Every edit screen, the form and globals included, uses the same full-screen Galley layout. Studio's own menu is hidden, and the button at the left of the top bar slides it in. The top bar holds the way back to the list, the view switch, **Save** (**Save draft** and **Publish** on a model with drafts), a menu with **Duplicate** and **Delete** (Delete asks first) and the button that hides the right sidebar. The sidebar's **Record** tab holds the record's status, link and language, its preview links, its history and its read-only record info.
+Every edit screen, the form and globals included, uses the same full-screen Galley layout. Studio's own menu is hidden, and the button at the left of the top bar slides it in, with the list of models beside it so you can switch to another. The top bar holds the way back to the list, the view switch, **Save** (**Save draft** and **Publish** on a model with drafts), a menu with **Duplicate** and **Delete** (Delete asks first) and the button that hides the right sidebar. On a saved record, the record's name at the centre of the top bar opens a list of the model's records, with a search, and opens the one you pick in the same view and language. Over unsaved changes it asks before it leaves. The sidebar's **Record** tab holds the record's status, link and language, its preview links, its history and its read-only record info.
 
 In the form, every field of the record is in the centred main column, in schema order, and the sidebar does not repeat them.
 
@@ -75,7 +75,7 @@ If the project has more than one locale, a language switcher appears in the top 
 
 <h3 id="galley">Galley</h3>
 
-A model with a blocks or rich text field opens its records in **Galley**'s document. The record's title is a heading at the top, and the blocks and rich text fields sit below it in a centred document column, in schema order. The record's other fields are in the right sidebar's **Record** tab, with the publishing controls.
+A model with a blocks or rich text field opens its records in **Galley**'s document. The record's title is a heading at the top, and the blocks and rich text fields sit below it in a centred document column, in schema order. The record's other fields are in the right sidebar's **Record** tab, under **Fields**, with the publishing controls. **Fields** starts open, and the other sections start closed. Studio remembers, for each model in this browser, which sections you open or close.
 
 When `admin.livePreview` gives the model a page, Galley shows [your own page](#page-mode) first. The document described above is one choice away, as **Blocks**.
 

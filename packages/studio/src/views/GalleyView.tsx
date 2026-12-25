@@ -3,6 +3,7 @@ import type { FieldConfig } from "../config.js"
 import { EditFormFieldList } from "../components/EditFormFieldList.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { GalleyActions, type RecordActions } from "../components/GalleyActions.js"
+import { GalleyRecordSwitcher, type RecordSwitch } from "../components/GalleyRecordSwitcher.js"
 import { GalleySidebar } from "../components/GalleySidebar.js"
 import type { RecordForm } from "../components/record-form.js"
 import { usePublishing, type PublishingInput, type Publishing } from "../components/PublishBar.js"
@@ -58,6 +59,8 @@ export interface GalleyViewProps {
   /** The record's publishing; null for a model without drafts, which draws no publishing controls. */
   publishing: Publishing | null
   surface: GalleySurface
+  /** The saved record open here, which the title pill switches from; absent for a new record or a global. */
+  records?: RecordSwitch | undefined
 }
 
 /** Galley over a project: publishing is read from and written to it. */
@@ -70,7 +73,7 @@ export function StudioGalleyView({ publishing, ...view }: Omit<GalleyViewProps, 
  * document or form in the main column, and the record sidebar. Layout only: the edit view owns the
  * state, so save, drafts, publishing, locale and errors behave the same on every surface.
  */
-export function GalleyView({ subject, form, bar, notices, sidebar, publishing, surface }: GalleyViewProps): React.ReactElement {
+export function GalleyView({ subject, form, bar, notices, sidebar, publishing, surface, records }: GalleyViewProps): React.ReactElement {
   const split = splitGalleyFields(subject.titleColumn, form.fields)
   const [sidebarShown, setSidebarShown] = useState(fitsDockedSidebar)
   const inserter = useDocumentInserterHost()
@@ -79,7 +82,7 @@ export function GalleyView({ subject, form, bar, notices, sidebar, publishing, s
     <DocumentInserterContext.Provider value={inserter}>
       <div className="flex min-h-0 flex-1 flex-col bg-background">
         {/* The page draws its own plus between its blocks, and the form's lists have their own: this one adds to the document. */}
-        <GalleyTopBar page={{ subject, title: titleOf(split.title, form), adds: canWrite && surface.kind === "blocks" }} bar={bar} publishing={publishing} actions={sidebar} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
+        <GalleyTopBar page={{ subject, title: titleOf(split.title, form), adds: canWrite && surface.kind === "blocks", records }} bar={bar} publishing={publishing} actions={sidebar} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
         <div className="relative flex min-h-0 flex-1">
           <GalleyMain subject={subject} edit={{ form, fields: split, onSave: bar.onSave }} surface={surface}>
             <PublishError publishing={publishing} />{notices}
@@ -178,8 +181,8 @@ function titleOf(field: FieldConfig | undefined, form: RecordForm): string {
 }
 
 interface GalleyTopBarProps {
-  /** What is being edited, its title, and whether the "+" adds a block here. */
-  page: { subject: GalleySubject; title: string; adds: boolean }
+  /** What is being edited, its title, whether the "+" adds a block here, and the records to switch to. */
+  page: { subject: GalleySubject; title: string; adds: boolean; records: RecordSwitch | undefined }
   bar: GalleyBar
   publishing: Publishing | null
   actions: RecordActions
@@ -194,7 +197,7 @@ interface GalleyTopBarProps {
  * menu and the button that hides the sidebar. Undo and redo are not here: the form keeps no record-level history.
  */
 function GalleyTopBar({ page, bar, publishing, actions, inserter, panel }: GalleyTopBarProps): React.ReactElement {
-  const { subject, title, adds } = page
+  const { subject, title, adds, records } = page
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-2 py-2 lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] lg:gap-4 lg:whitespace-nowrap lg:px-4">
       <div className="flex min-w-0 items-center gap-1 md:gap-3">
@@ -205,7 +208,7 @@ function GalleyTopBar({ page, bar, publishing, actions, inserter, panel }: Galle
         )}
         <div className="min-w-0">{bar.views}</div>
       </div>
-      <TitlePill subject={subject} title={title} />
+      <TitlePill subject={subject} title={title} records={records} />
       <div className="ml-auto flex flex-wrap items-center justify-end gap-1 md:gap-2 lg:flex-nowrap">
         <FullAccessBadge />
         <GalleyActions bar={bar} publishing={publishing} actions={actions} />
@@ -224,14 +227,21 @@ function BackLink({ list }: { list: NonNullable<GalleySubject["list"]> }): React
   )
 }
 
-/** The record's name in a quiet pill; a global, which has no title column, shows its label alone. */
-function TitlePill({ subject, title }: { subject: GalleySubject; title: string }): React.ReactElement {
+/**
+ * The record's name in a quiet pill; a global, which has no title column, shows its label alone. On
+ * a saved record the pill opens the model's other records to switch to.
+ */
+function TitlePill({ subject, title, records }: { subject: GalleySubject; title: string; records: RecordSwitch | undefined }): React.ReactElement {
+  const name = (
+    <>
+      {subject.label}
+      {subject.titleColumn !== undefined && <> <span className="text-foreground">{title === "" ? "Untitled" : title}</span></>}
+    </>
+  )
+  if (records !== undefined) return <GalleyRecordSwitcher switcher={records}>{name}</GalleyRecordSwitcher>
   return (
     <Badge variant="outline" data-galley-title className="hidden min-w-0 max-w-sm px-3 py-1 text-xs font-normal text-muted-foreground lg:inline-flex">
-      <span className="truncate">
-        {subject.label}
-        {subject.titleColumn !== undefined && <> <span className="text-foreground">{title === "" ? "Untitled" : title}</span></>}
-      </span>
+      <span className="truncate">{name}</span>
     </Badge>
   )
 }

@@ -105,14 +105,14 @@ describe("the Galley demo", () => {
     await act(() => { item.click() })
   }
 
-  it("shows the draft status in the top bar, the summary rows and the four closed sections", async () => {
+  it("shows the draft status in the top bar, the summary rows, Fields open and the other sections closed", async () => {
     const { container } = await open()
     expect(container.querySelector("[data-galley-status]")?.textContent).toBe("Draft")
     const rows = [...container.querySelectorAll("[data-summary-row]")].map((r) => r.getAttribute("data-summary-row"))
     expect(rows).toEqual(["Status", "Published at", "Link"])
     const sections = [...container.querySelectorAll("[data-sidebar-section]")]
-    expect(sections.map((s) => s.getAttribute("data-sidebar-section"))).toEqual(["Summary and fields", "Preview and sharing", "History", "Record info"])
-    expect(sections.map((s) => s.querySelector("button")?.getAttribute("aria-expanded"))).toEqual(["false", "false", "false", "false"])
+    expect(sections.map((s) => s.getAttribute("data-sidebar-section"))).toEqual(["Fields", "Preview and sharing", "History", "Record info"])
+    expect(sections.map((s) => s.querySelector("button")?.getAttribute("aria-expanded"))).toEqual(["true", "false", "false", "false"])
   })
 
   it.each(["Duplicate", "Delete"])("says it is a demo on %s in the record menu", async (label) => {

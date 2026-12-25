@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import React from "react"
-import { MemoryRouter } from "react-router-dom"
+import { MemoryRouter, useLocation } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 import { FullAccessBadge, ElevatedModeBanner, ElevatedNoticeProvider, useShowsProjectRows } from "../src/components/ElevatedModeBanner.js"
 import { ImmersiveMenu } from "../src/components/ImmersiveMenu.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { ImmersiveProvider, useImmersive, useImmersiveMenu } from "../src/hooks/useImmersive.js"
-import { act, isolateEachTest, mount, settle, testClient, testConfig } from "./support.js"
+import { act, isolateEachTest, mount, settle, testClient, testConfig, testModel } from "./support.js"
 
 /**
  * Galley is full screen, so Studio's main menu is hidden; its logo button slides the same menu in
@@ -24,10 +25,12 @@ function FullScreen({ on = true }: { on?: boolean }): React.ReactElement {
 async function show(on = true): Promise<HTMLElement> {
   const { container } = await mount(
     <MemoryRouter>
-      <ImmersiveProvider>
-        <FullScreen on={on} />
-        <ImmersiveMenu sidebar={{ config: testConfig(), drawer: true }} />
-      </ImmersiveProvider>
+      <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000" })}>
+        <ImmersiveProvider>
+          <FullScreen on={on} />
+          <ImmersiveMenu sidebar={{ config: testConfig(), drawer: true }} />
+        </ImmersiveProvider>
+      </AdminClientContext.Provider>
     </MemoryRouter>,
   )
   return container
@@ -60,6 +63,52 @@ describe("the menu over a full screen view", () => {
     const container = await show(false)
     await press(container.querySelector("button"))
     expect(menu()).toBeNull()
+  })
+})
+
+const MODELS = testConfig({ models: [testModel(), testModel({ name: "talk", label: "Talk", labelPlural: "Talks", tableName: "talks" })] })
+
+function Where(): React.ReactElement {
+  return <output data-where>{useLocation().pathname}</output>
+}
+
+async function showOnRecord(): Promise<HTMLElement> {
+  const { container } = await mount(
+    <MemoryRouter initialEntries={["/models/post/1"]}>
+      <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000" })}>
+        <AdminConfigContext.Provider value={MODELS}>
+          <ImmersiveProvider>
+            <FullScreen />
+            <Where />
+            <ImmersiveMenu sidebar={{ config: MODELS, drawer: true }} />
+          </ImmersiveProvider>
+        </AdminConfigContext.Provider>
+      </AdminClientContext.Provider>
+    </MemoryRouter>,
+  )
+  return container
+}
+
+const modelList = (): HTMLElement | null => document.querySelector("[data-section-panel]")
+
+describe("the model list over a full screen view", () => {
+  it("opens beside the menu, with the record's model marked", async () => {
+    const container = await showOnRecord()
+    expect(modelList()).toBeNull()
+    await press(container.querySelector("button"))
+    const list = modelList()
+    expect(list?.parentElement?.className).toContain("fixed")
+    expect(list?.parentElement?.querySelector("[aria-label='Studio navigation']")).not.toBeNull()
+    expect(list?.querySelector("[aria-current=page]")?.textContent).toBe("Posts")
+  })
+
+  it("goes to the model picked and closes", async () => {
+    const container = await showOnRecord()
+    await press(container.querySelector("button"))
+    await press([...(modelList()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Talks") ?? null)
+    expect(container.querySelector("[data-where]")?.textContent).toBe("/models/talk")
+    expect(menu()).toBeNull()
+    expect(modelList()).toBeNull()
   })
 })
 

@@ -388,6 +388,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
           sidebar={extras}
           publishing={publishProps}
           surface={shownSurface}
+          {...(recordId !== undefined && { records: { model, recordId, dirty } })}
         />
        </InspectorScope>
       </PatternModelContext.Provider>

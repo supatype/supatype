@@ -288,6 +288,11 @@ export function hasSectionNav(path: string): boolean {
   return getSectionId(path) !== null
 }
 
+/** Docked from `md` up; below it, an overlay under the header while `open`. */
+function panelPlacement(open: boolean): string {
+  return open ? "flex fixed top-14 left-0 h-[calc(100vh-56px)] z-50 md:static md:flex md:h-full" : "hidden md:flex"
+}
+
 /** The phone-width button that opens this panel. Render it only where {@link hasSectionNav}. */
 export function SectionPanelToggle({ open, onToggle }: { open: boolean; onToggle: () => void }): React.ReactElement {
   return (
@@ -388,10 +393,16 @@ function buildModelsSection(config: AdminConfig | null): SectionDef {
 export function SecondaryPanel({
   open = false,
   onClose,
+  drawer = false,
 }: {
   /** Mobile only: show the panel as an overlay. Ignored from `md` up, where it is always docked. */
   open?: boolean
   onClose?: () => void
+  /**
+   * Drawn in the row of the main menu a full screen view slides in, at every width. The menu owns
+   * the dim backdrop and the placement, and picking an entry closes both.
+   */
+  drawer?: boolean
 } = {}): React.ReactElement | null {
   const location = useLocation()
   const navigate = useNavigate()
@@ -511,7 +522,7 @@ export function SecondaryPanel({
   return (
     <>
       {/* Mobile: dismiss by tapping away, the same gesture the tier-1 sidebar already uses. */}
-      {open && (
+      {open && !drawer && (
         <div
           className="fixed inset-0 bg-black/40 z-40 md:hidden"
           onClick={onClose}
@@ -519,12 +530,10 @@ export function SecondaryPanel({
         />
       )}
       <div
+        data-section-panel
         className={cn(
           "w-[200px] shrink-0 border-r border-border/80 bg-background flex-col h-full overflow-hidden",
-          "md:flex",
-          open
-            ? "flex fixed top-14 left-0 h-[calc(100vh-56px)] z-50 md:static md:h-full"
-            : "hidden",
+          drawer ? "flex shadow-xl" : panelPlacement(open),
         )}
       >
       <div className={cn(NAV_RAIL, "px-4 flex items-center justify-between gap-2")}>
@@ -571,7 +580,7 @@ export function SecondaryPanel({
                 <ListButton
                   key={item.href}
                   selected={active}
-                  onClick={() => navigate(item.href)}
+                  onClick={() => { navigate(item.href); if (drawer) onClose?.() }}
                   aria-current={active ? "page" : undefined}
                   className="rounded-none px-4 py-1.5 text-[13px]"
                 >

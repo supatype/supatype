@@ -112,7 +112,7 @@ function RecordTab(props: GalleySidebarProps & { sections: OpenSections }): Reac
     <div className="flex flex-col gap-3">
       <GalleySummary form={form} link={link} publishing={publishing} canCopy={canCopy} />
       {rest.length > 0 && (
-        <GalleySection title="Summary and fields" sections={sections} hasError={errored(rest)}>
+        <GalleySection title="Fields" sections={sections} defaultOpen hasError={errored(rest)}>
           <EditFormFieldList {...form} fields={rest} />
         </GalleySection>
       )}

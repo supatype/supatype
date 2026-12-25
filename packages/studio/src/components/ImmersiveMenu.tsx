@@ -1,10 +1,12 @@
 import React, { useEffect } from "react"
 import { useImmersiveMenu, useIsImmersive } from "../hooks/useImmersive.js"
+import { SecondaryPanel } from "./SecondaryPanel.js"
 import { Sidebar } from "./Sidebar.js"
 
 /**
  * The Studio main menu slid in over a full screen view, the same menu the shell shows beside every
- * other page. A click outside it, or Escape, closes it.
+ * other page, with the section's own list beside it: on a record, the models to switch to. A click
+ * outside them, Escape, or picking an entry of the list closes both.
  */
 export function ImmersiveMenu({ sidebar }: { sidebar: React.ComponentProps<typeof Sidebar> }): React.ReactElement | null {
   const immersive = useIsImmersive()
@@ -20,7 +22,11 @@ export function ImmersiveMenu({ sidebar }: { sidebar: React.ComponentProps<typeo
   return (
     <>
       <div data-immersive-scrim className="fixed inset-0 z-40 bg-black/40" onClick={() => { setOpen(false) }} aria-hidden="true" />
-      <Sidebar {...sidebar} drawer className="fixed left-0 top-0 z-50 h-screen" />
+      {/* One row, so the list sits beside the menu at whatever width the menu has. */}
+      <div className="fixed left-0 top-0 z-50 flex h-screen">
+        <Sidebar {...sidebar} drawer />
+        <SecondaryPanel drawer onClose={() => { setOpen(false) }} />
+      </div>
     </>
   )
 }

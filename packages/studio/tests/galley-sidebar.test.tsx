@@ -138,12 +138,13 @@ describe("the summary rows", () => {
 })
 
 describe("the collapsible sections", () => {
-  it("are closed until opened, and hold the record's other fields", async () => {
+  it("open Fields at first, with the record's other fields, and close the rest until opened", async () => {
     const { container } = await open()
-    for (const name of ["Summary and fields", "Preview and sharing", "History", "Record info"]) {
+    expect(sectionToggle(container, "Fields").getAttribute("aria-expanded")).toBe("true")
+    for (const name of ["Preview and sharing", "History", "Record info"]) {
       expect(sectionToggle(container, name).getAttribute("aria-expanded"), name).toBe("false")
     }
-    const fields = part(container, '[data-sidebar-section="Summary and fields"]')
+    const fields = part(container, '[data-sidebar-section="Fields"]')
     expect(fields.querySelector("#field-summary")).not.toBeNull()
     expect(fields.querySelector("#field-slug")).toBeNull()
   })
@@ -157,6 +158,15 @@ describe("the collapsible sections", () => {
     const again = await open()
     expect(sectionToggle(again.container, "History").getAttribute("aria-expanded")).toBe("true")
     expect(sectionToggle(again.container, "Record info").getAttribute("aria-expanded")).toBe("false")
+  })
+
+  it("remember Fields folded once the writer folds it", async () => {
+    const first = await open()
+    await click(sectionToggle(first.container, "Fields"))
+    expect(sectionToggle(first.container, "Fields").getAttribute("aria-expanded")).toBe("false")
+    await act(async () => { first.root.unmount(); first.container.remove() })
+    const again = await open()
+    expect(sectionToggle(again.container, "Fields").getAttribute("aria-expanded")).toBe("false")
   })
 
   it("keep version history and preview sharing reachable", async () => {

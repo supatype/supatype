@@ -349,7 +349,8 @@ function CollectionRecordRoute(): React.ReactElement {
   if (record === undefined) return <PageError>{model.label} not found</PageError>
   if (record.versions) return <VersionHistory model={model} recordId={record.id} onNavigate={(p) => navigate(p)} />
   // A create whose links failed to save arrives here carrying them, still to be saved.
-  return <EditView model={model} recordId={record.id} draft={isRecordDraft(state) ? state : undefined} onNavigate={onNavigate} />
+  // Keyed by the record, so switching to another one starts its form afresh rather than carrying this one's state.
+  return <EditView key={`${model.name}/${record.id}`} model={model} recordId={record.id} draft={isRecordDraft(state) ? state : undefined} onNavigate={onNavigate} />
 }
 
 function CollectionSchemaRoute(): React.ReactElement {
