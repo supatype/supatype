@@ -194,7 +194,7 @@ else
 fi
 
 echo ""
-echo "==> Studio's canvas"
+echo "==> Galley's Page mode"
 # A page opens framed in Studio, a block is selected and moved on the page itself, and the form
 # holds the new order. Needs the marketing site (the page being framed, carrying the visual editor)
 # and a Studio admin to sign in as. Studio is on localhost, not 127.0.0.1, for the CORS reason in
@@ -217,8 +217,8 @@ if (cd "$ROOT_DIR/tests/e2e" && npx playwright install --dry-run chromium >/dev/
     || fail "the marketing site never answered on :${MARKETING_PORT}"
   (cd "$ROOT_DIR/tests/e2e" && E2E_BASE_URL="$STUDIO_URL" STUDIO_E2E_EMAIL="$STUDIO_E2E_EMAIL" \
     STUDIO_E2E_PASSWORD="$STUDIO_E2E_PASSWORD" SUPATYPE_ANON_KEY="$ANON_KEY" \
-    npx playwright test specs/kitchen-sink-canvas.spec.ts) \
-    || fail "Studio's canvas browser test did not pass"
+    npx playwright test specs/kitchen-sink-galley-page.spec.ts) \
+    || fail "Galley's Page mode browser test did not pass"
   echo "  ok   a block moved on the page changes the form"
   # Blocks inside a rich text field: the seeded article's callout and quote, and one added from the
   # slash menu. Needs the same Studio admin; the marketing site is not involved.
