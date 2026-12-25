@@ -51,12 +51,18 @@ function useHoveredBlock(editor: LexicalEditor, gutter: React.RefObject<HTMLElem
   return { key, clear }
 }
 
-/** Where the gutter sits for a block at `box`: ending at the block's left edge, level with its first line. */
+/**
+ * Where the gutter sits for a block at `box`: ending at the block's left edge, level with its first
+ * line. Hung from that edge by its own width rather than placed from the window's right: a classic
+ * scrollbar makes the window wider than the page, and the gap it left lost the pointer on its way
+ * to the plus.
+ */
 function gutterStyle(box: BlockBox): React.CSSProperties {
   return {
     position: "fixed",
     top: box.top,
-    right: Math.max(window.innerWidth - box.left, 0),
+    left: Math.max(box.left, 0),
+    transform: "translateX(-100%)",
     display: "flex",
     gap: 2,
     paddingRight: 8,

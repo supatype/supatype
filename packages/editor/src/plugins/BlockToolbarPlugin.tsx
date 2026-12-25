@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { $moveBlockDown, $moveBlockUp } from "../block-actions.js"
 import { OPEN_BLOCK_MENU_COMMAND } from "../dialog-commands.js"
+import { viewportWidth } from "../floating.js"
 import { usePortalRoot } from "../portal-root.js"
 import { useEditorParts } from "../parts.js"
 import { FloatingMenu, onBlock, turnIntoItems } from "./BlockMenuPlugin.js"
@@ -83,12 +84,12 @@ function roomAbove(box: BlockBox): boolean {
  */
 function barStyle(box: BlockBox): React.CSSProperties {
   if (!roomAbove(box)) {
-    return { position: "fixed", top: Math.max(box.top + BAR_INSET, 0), right: Math.max(window.innerWidth - box.right + BAR_INSET, BAR_GAP), zIndex: 40 }
+    return { position: "fixed", top: Math.max(box.top + BAR_INSET, 0), right: Math.max(viewportWidth() - box.right + BAR_INSET, BAR_GAP), zIndex: 40 }
   }
   return {
     position: "fixed",
     top: Math.max(box.top - BAR_GAP, BAR_HEIGHT),
-    right: Math.max(window.innerWidth - box.right, BAR_GAP),
+    right: Math.max(viewportWidth() - box.right, BAR_GAP),
     transform: "translateY(-100%)",
     zIndex: 40,
   }

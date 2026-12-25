@@ -14,6 +14,14 @@ interface Size { width: number; height: number }
 /** Where a panel goes, with the height it is held to when it fits on neither side of its anchor. */
 export interface Placement { top: number; left: number; maxHeight?: number }
 
+/**
+ * The page's width on the window, without a classic scrollbar. A box fixed by `right` is measured
+ * from here, not from `innerWidth`, which counts the scrollbar.
+ */
+export function viewportWidth(): number {
+  return document.documentElement.clientWidth || window.innerWidth
+}
+
 /** `value` held between the window's near edge and `highest`; the near edge wins when both cannot be kept. */
 const within = (value: number, highest: number): number => Math.max(WINDOW_GAP, Math.min(value, highest))
 
@@ -37,7 +45,7 @@ function verticalPlace({ below, above }: AnchorEdges, height: number): { top: nu
 
 /** Where a panel of `size` goes beside the anchor, never past the window's edges. */
 export function placeFloating(edges: AnchorEdges, size: Size): Placement {
-  const left = within(edges.left, window.innerWidth - size.width - WINDOW_GAP)
+  const left = within(edges.left, viewportWidth() - size.width - WINDOW_GAP)
   return { left, ...verticalPlace(edges, size.height) }
 }
 

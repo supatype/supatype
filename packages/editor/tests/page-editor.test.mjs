@@ -147,6 +147,26 @@ test("hover chrome: nothing at rest, an outline, grip and plus on hover, all in 
   shadowHost.remove()
 })
 
+test("hover chrome: the gutter ends at the block's left edge with a scrollbar on the window", async () => {
+  // A classic scrollbar makes the window wider than the page: right: was measured from the window
+  // and left a gap the pointer fell into on its way to the plus, which took the gutter away.
+  Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: window.innerWidth - 17 })
+  const { host: shadowHost, root } = shadow()
+  const { host, unmount } = await mount({ value: doc(para("one"), para("two")), variant: "page", portalRoot: root })
+  await settle()
+  const second = lexicalOf(host).getRootElement().children[1]
+  second.getBoundingClientRect = () => ({ left: 300, right: 900, top: 100, bottom: 130, width: 600, height: 30, x: 300, y: 100 })
+  await act(async () => { second.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true })) })
+  await settle()
+  const { style } = root.querySelector("[data-su-hover-gutter]")
+  const end = style.right === "" ? Number.parseFloat(style.left) : document.documentElement.clientWidth - Number.parseFloat(style.right)
+  assert.equal(end, 300, "no gap between the gutter and the block")
+  if (style.right === "") assert.equal(style.transform, "translateX(-100%)", "the gutter hangs to the left of its anchor")
+  await unmount()
+  shadowHost.remove()
+  delete document.documentElement.clientWidth
+})
+
 test("the package exports the portal root and the hover plugin", () => {
   for (const name of ["PortalRootProvider", "usePortalRoot", "HoverBlockPlugin"]) assert.equal(typeof editorPackage[name], "function", name)
 })
