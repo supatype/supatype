@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "typecheck": "node ../../tools/tsc7/tsc.mjs --project tsconfig.json --noEmit",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "keywords": [

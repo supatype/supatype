@@ -7,7 +7,7 @@
   "scripts": {
     "report": "playwright show-report",
     "install:browser": "playwright install --with-deps chromium",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "node ../../tools/tsc7/tsc.mjs --noEmit -p tsconfig.json",
     "e2e": "playwright test",
     "e2e:headed": "playwright test --headed",
     "e2e:masking": "playwright test -c masking/playwright.config.ts"

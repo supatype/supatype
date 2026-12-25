@@ -24,7 +24,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node ../../tools/tsc7/tsc.mjs --noEmit"
   },
   "dependencies": {
     "@supatype/plugin-sdk": "workspace:*"

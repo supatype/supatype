@@ -5,7 +5,8 @@
     "rootDir": "src",
     "composite": true,
     "lib": ["ES2022", "DOM"],
-    "noUnusedLocals": true
+    "noUnusedLocals": true,
+    "types": ["node"]
   },
   "include": ["../../ts-reset.d.ts", "src"]
 }

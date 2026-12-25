@@ -1,0 +1,10 @@
+{
+  "name": "@supatype/tsc7",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScript 7's tsc, for typechecking only. Builds, lint and the compiler API stay on the repo's TypeScript 5.",
+  "type": "module",
+  "dependencies": {
+    "typescript": "7.1.2"
+  }
+}

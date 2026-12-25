@@ -23,7 +23,8 @@
   // nearest tsconfig to every test, which is how the lint's project service finds a file's types.
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    "types": ["node"]
   },
   "include": ["../../../ts-reset.d.ts", "../src", "."]
 }

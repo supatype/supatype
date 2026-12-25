@@ -44,6 +44,8 @@ pnpm --filter @supatype/<package> test
 ```
 
 - Add a test that fails without your change and passes with it.
+- `pnpm typecheck` runs TypeScript 7 (`tools/tsc7`) on the packages. Builds, lint, the examples and
+  anything that imports the compiler API use TypeScript 5, which is also what `supatype init` installs.
 - TypeScript runs with `exactOptionalPropertyTypes`: write optional properties as
   `...(x !== undefined && { key: x })`. Do not use `any`.
 - Commit messages say what changed and why, with a conventional prefix such as `fix(cli):` or

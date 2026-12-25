@@ -16,6 +16,7 @@
     "@supatype/types": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "^22",
     "typescript": "^5"
   }
 }

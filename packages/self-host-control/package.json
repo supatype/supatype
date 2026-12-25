@@ -13,7 +13,7 @@
     "start": "node dist/main.js",
     "dev": "tsx src/main.ts",
     "test": "node --import tsx/esm --test tests/*.test.ts",
-    "typecheck": "tsc --project tests/tsconfig.json --noEmit"
+    "typecheck": "node ../../tools/tsc7/tsc.mjs --project tests/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@supatype/shared": "workspace:*",
