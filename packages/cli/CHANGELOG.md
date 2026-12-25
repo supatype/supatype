@@ -3,6 +3,15 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.30.1 (2026-12-25)
+
+Ships with schema engine v0.17.1, server v2.29.0 and Postgres 18-20.5.2.
+
+### Bug Fixes
+
+* **self-host:** Studio's Topics pages load. The overview, Groups and Events failed with `permission denied for view consumer_lag`, because the login Studio reads through had no access to pg_topics. An existing database gets it when it restarts on Postgres 20.5.2.
+* **studio:** "Retry failed records" on the Topics sync errors page works on Supatype Cloud, where it was always refused.
+
 ## 0.30.0 (2026-12-24)
 
 Ships with schema engine v0.17.1, server v2.29.0 and Postgres 18-20.5.1.
