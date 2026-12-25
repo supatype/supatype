@@ -38,11 +38,12 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "typecheck": "tsc --project tests/tsconfig.json --noEmit",
+    "typecheck": "node ../../tools/tsc7/tsc.mjs --project tests/tsconfig.json --noEmit",
     "test": "vitest run --maxWorkers=50%",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "devDependencies": {
+    "@types/node": "^22",
     "@types/pluralize": "^0.0.33",
     "typescript": "^5",
     "vitest": "^4.0.18"

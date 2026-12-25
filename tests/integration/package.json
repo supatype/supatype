@@ -10,7 +10,7 @@
     "test:integration:docker": "SUPATYPE_PROVIDER=docker bash scripts/integration-test.sh",
     "test:integration:docker:quick": "SUPATYPE_PROVIDER=docker bash scripts/integration-test.sh --skip-build --skip-docker-build",
     "test:integration:quick": "bash scripts/integration-test.sh --skip-build",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "node ../../tools/tsc7/tsc.mjs -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@supatype/cli": "workspace:*",

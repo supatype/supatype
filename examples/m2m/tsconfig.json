@@ -7,7 +7,8 @@
     "strict": true,
     "exactOptionalPropertyTypes": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "types": ["node"]
   },
   "include": ["../../ts-reset.d.ts", "schema", "supatype.config.ts", "supatype/generated", "verify.ts"],
   "exclude": ["node_modules", "hooks"]

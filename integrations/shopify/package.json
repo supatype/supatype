@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Example integration definition: sign-in, webhooks, a connection and synced models for a Shopify app",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "node ../../tools/tsc7/tsc.mjs -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

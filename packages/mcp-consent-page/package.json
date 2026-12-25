@@ -8,7 +8,7 @@
   "scripts": {
     "build": "vite build",
     "bundle": "node scripts/copy-bundle.mjs",
-    "typecheck": "tsc --noEmit && tsc -p tests/tsconfig.json --noEmit",
+    "typecheck": "node ../../tools/tsc7/tsc.mjs --noEmit && node ../../tools/tsc7/tsc.mjs -p tests/tsconfig.json --noEmit",
     "test": "vitest run --maxWorkers=50%",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
