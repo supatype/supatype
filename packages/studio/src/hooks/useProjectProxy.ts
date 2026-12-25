@@ -80,6 +80,11 @@ export interface ProjectProxy {
   studioRls: (schema: StudioAdminSchema, table: string, enable: boolean) => Promise<void>
   /** Create or drop one policy on an auth or storage table (SQ2). */
   studioPolicy: (body: StudioPolicyWrite) => Promise<void>
+  /**
+   * Retry a table topic's failed records (`topic`: the queue table, as `schema.table`) through
+   * Cloud's `/studio-admin/topics/retry`. Self-host has no such route.
+   */
+  studioTopicRetry: (topic: string) => Promise<SqlResult>
 }
 
 /** The schemas whose RLS and policies Studio writes through `/studio-admin`, not the SQL editor. */
@@ -169,12 +174,13 @@ async function postStudioAdmin(target: ProxyTarget, path: string, body: object):
   await readSqlResponse(await postProxy(target, `/studio-admin/${path}`, body))
 }
 
-/** The SQ2 writes: extensions, RLS and auth/storage policies, each on its own audited route. */
-function studioAdminWrites(target: ProxyTarget): Pick<ProjectProxy, "studioExtension" | "studioRls" | "studioPolicy"> {
+/** The SQ2 writes: extensions, RLS, auth/storage policies and topic retries, each on its own audited route. */
+function studioAdminWrites(target: ProxyTarget): Pick<ProjectProxy, "studioExtension" | "studioRls" | "studioPolicy" | "studioTopicRetry"> {
   return {
     studioExtension: (name, enable) => postStudioAdmin(target, "extensions", { name, enable }),
     studioRls: (schema, table, enable) => postStudioAdmin(target, "rls", { schema, table, enable }),
     studioPolicy: (body) => postStudioAdmin(target, "policies", body),
+    studioTopicRetry: async (topic) => readSqlResponse(await postProxy(target, "/studio-admin/topics/retry", { topic })),
   }
 }
 
