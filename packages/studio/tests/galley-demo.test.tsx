@@ -118,6 +118,9 @@ describe("the Galley demo", () => {
     await pick(container, "blocks")
     expect(pageFrame(container)).toBeNull()
     expect(frames(container).length).toBeGreaterThan(3)
+    // The image's address is not text to read: it once showed as the image block's heading.
+    const texts = [...container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-galley-document] input, [data-galley-document] textarea")].map((i) => i.value)
+    expect(texts.filter((t) => /^(https?:|data:|\/)/.test(t))).toEqual([])
     await pick(container, "form")
     expect(container.querySelector("form #field-slug")).not.toBeNull()
     expect(fetched).not.toHaveBeenCalled()

@@ -1,6 +1,7 @@
 import React from "react"
 import { RichText, blockProps, blocksProps, fieldProps } from "@supatype/react"
 import { blockEntriesOf } from "../../lib/block-ops.js"
+import { ILLUSTRATION } from "../sample-document.js"
 import { documentOf, textOf, type Values } from "./values.js"
 
 /**
@@ -46,7 +47,7 @@ const VIEWS: Record<string, (data: Values) => React.ReactElement> = {
   ),
   image: (data) => (
     <figure className="figure">
-      <img src={textOf(data, "src")} alt={textOf(data, "alt")} />
+      <img src={textOf(data, "src") || ILLUSTRATION} alt={textOf(data, "alt")} />
       <figcaption {...fieldProps("caption")}>{textOf(data, "caption")}</figcaption>
     </figure>
   ),

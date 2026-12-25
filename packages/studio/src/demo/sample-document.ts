@@ -49,7 +49,9 @@ const IMAGE: BlockTypeConfig = {
   label: "Image",
   icon: "image",
   description: "A picture with a caption.",
-  fields: [field("src", "Image address", "text"), field("alt", "Alt text", "text"), field("caption", "Caption", "text")],
+  // The picture itself is in the block's data, not a field: a text field would be drawn as the
+  // block's heading, and the demo has no storage for an image field to read. The site draws it.
+  fields: [field("caption", "Caption", "textarea"), field("alt", "Alt text", "textarea")],
 }
 
 const COLUMNS: BlockTypeConfig = {
@@ -114,7 +116,7 @@ function doc(...children: unknown[]): unknown {
 }
 
 /** The illustration, emitted as a file beside the demo so no storage or signed link is involved. */
-const ILLUSTRATION = new URL("./assets/galley-editor.svg", import.meta.url).href
+export const ILLUSTRATION = new URL("./assets/galley-editor.svg", import.meta.url).href
 
 function prose(...children: unknown[]): Block {
   return { type: "prose", data: { text: doc(...children) } }
