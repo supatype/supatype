@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
-import { RichTextEditor } from "@supatype/ui/rich-text"
+import { RichTextEditor } from "@supatype/editor"
+import { richTextIsEmpty } from "@supatype/editor/document"
 import { useAuth } from "./useAuth"
 import { earnStars, redeemReward, updateProfile, type RichTextDoc } from "./api"
 import { MENU, REWARDS, tierFor, nextReward, GOLD_THRESHOLD, type MenuItem, type Reward } from "./catalog"
@@ -7,12 +8,6 @@ import { MENU, REWARDS, tierFor, nextReward, GOLD_THRESHOLD, type MenuItem, type
 type View = "home" | "rewards" | "profile"
 
 const money = (pence: number): string => `£${(pence / 100).toFixed(2)}`
-
-/** True if a Lexical doc has any text content (so we don't render an empty bio block). */
-function richTextHasContent(doc: RichTextDoc | null): boolean {
-  if (!doc) return false
-  return JSON.stringify(doc.root.children ?? []).includes('"text":"')
-}
 
 /** The message to show for a failed action. */
 function errorText(e: unknown): string {
@@ -173,7 +168,7 @@ function LoyaltyCard() {
           </div>
           <span className={`tier-badge tier-${tier}`}>{tier === "gold" ? "★ Gold" : "Green"}</span>
         </div>
-        {richTextHasContent(customer.bio) && (
+        {!richTextIsEmpty(customer.bio) && (
           <div className="loyalty-bio">
             <RichTextEditor
               value={customer.bio}

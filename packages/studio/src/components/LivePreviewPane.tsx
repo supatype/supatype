@@ -1,5 +1,6 @@
-import React, { useRef, useEffect, useMemo } from "react"
-import { livePreviewMessage, originOf } from "@supatype/client/bindings"
+import React, { useRef } from "react"
+import type { BridgeLocale } from "@supatype/client/bindings"
+import { useFrameBridge } from "../hooks/useFrameBridge.js"
 import type { ModelConfig } from "../config.js"
 import { ButtonLink, Card } from "./ui.js"
 
@@ -8,6 +9,8 @@ interface LivePreviewPaneProps {
   previewUrl: string
   values: Record<string, unknown>
   model: ModelConfig
+  /** The language being edited, sent with the values so the page can show the same one. */
+  locale: BridgeLocale
   /**
    * True while creating, when the record has no row yet.
    *
@@ -21,33 +24,9 @@ interface LivePreviewPaneProps {
   awaitingFirstSave: boolean
 }
 
-/**
- * Send the form's values to the framed preview page on every change.
- *
- * Addressed to the preview page's origin, not "*": the values are unsaved, and whatever else the
- * frame might hold by the time a message is sent (a redirect, a navigation) must not receive them.
- */
-function usePostPreview(
-  iframeRef: React.RefObject<HTMLIFrameElement | null>,
-  previewUrl: string,
-  modelName: string,
-  values: Record<string, unknown>,
-): void {
-  // Null when rendered on a server: there is no frame to post to and no origin to resolve against.
-  const targetOrigin = useMemo(
-    () => (typeof window === "undefined" ? null : originOf(previewUrl, window.location.href)),
-    [previewUrl],
-  )
-  useEffect(() => {
-    const target = iframeRef.current?.contentWindow
-    if (!target || targetOrigin === null) return
-    target.postMessage(livePreviewMessage(modelName, values), targetOrigin)
-  }, [iframeRef, values, modelName, targetOrigin])
-}
-
-export function LivePreviewPane({ previewUrl, values, model, awaitingFirstSave }: LivePreviewPaneProps): React.ReactElement {
+export function LivePreviewPane({ previewUrl, values, model, locale, awaitingFirstSave }: LivePreviewPaneProps): React.ReactElement {
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  usePostPreview(iframeRef, previewUrl, model.name, values)
+  useFrameBridge({ ref: iframeRef, previewUrl }, { modelName: model.name, values, locale })
 
   if (awaitingFirstSave) {
     // No "Open in new tab" either: it would lead to the same page saying the same thing.

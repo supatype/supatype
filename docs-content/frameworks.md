@@ -21,7 +21,7 @@ Supatype has bindings for React, Vue, Svelte and Solid, a React Native helper, a
 | `@supatype/vue` | `supatypePlugin`, `useSupatype`, `useQuery`, `useMutation`, `useFunction`, `useAuth`, `useSubscription`, `useChannel`, `useRealtimeConnection` |
 | `@supatype/svelte` | `setSupatypeClient`, `getSupatypeClient`, `createQuery`, `createMutation`, `createFunction`, `createAuth`, `createSubscription`, `createChannel`, `createRealtimeConnection` |
 | `@supatype/solid` | `SupatypeContext`, `useSupatype`, `createQuery`, `createMutation`, `createFunction`, `createAuth`, `createSubscription`, `createChannel`, `createRealtimeConnection` |
-| `@supatype/react-native` | `createNativeClient`, `secureStoreAdapter`, `asyncStorageAdapter`, `openOAuth`, `createAuthUrlListener` |
+| `@supatype/react-native` | `createNativeClient`, `secureStoreAdapter`, `asyncStorageAdapter`, `openOAuth`, `createAuthUrlListener`, and `RichText` from `@supatype/react-native/rich-text` |
 | `@supatype/ssr` | `createServerClient`, and `GET` from `@supatype/ssr/next` |
 
 `supatype init` adds `@supatype/client` to your app, and `@supatype/ssr` as well in a Next.js app. Add the binding for your framework yourself, on the same release as `@supatype/client`:
@@ -116,7 +116,7 @@ For anything `filter` cannot say, such as ranges or embeds with conditions, use 
 
 `useAuth()` returns `user`, `session`, `loading`, `error`, `signUp`, `signIn` (email and password), `signInWithOAuth`, `signInWithOtp` and `signOut`, and re-renders when the session changes. For anything else, such as MFA or a password reset, call `useSupatype().auth`. See [Auth](/docs/auth.html).
 
-### Live preview
+<h3 id="live-preview">Live preview</h3>
 
 Studio can show your app in a pane beside the edit form and stream the unsaved values into it as the editor types. Tell Studio where a record's page lives in `supatype.config.ts`:
 
@@ -147,13 +147,48 @@ export function PostPreview({ post }: { post: TableRow<"post"> }) {
 }
 ```
 
-A message is applied only when it comes from the window framing the page, at a Studio origin. By default that is the origin of the provider's client URL, since Studio is served at `/studio/` on your API. If Studio is served somewhere else, or the page has no provider, pass `studioOrigin` with one URL or a list. Messages from any other origin are ignored with a console warning. `model` limits the hook to messages for one model.
+A message is applied only when it comes from the window framing the page, at a Studio origin. By default that is the origin of the provider's client URL, since Studio is served at `/studio/` on your API, and for a Cloud project (`<ref>.supatype.io`) also `https://studio.supatype.com`. If Studio is served somewhere else, or the page has no provider, pass `studioOrigin` with one URL or a list; naming any origin replaces the defaults. Messages from any other origin are ignored with a console warning. `model` limits the hook to messages for one model. When the page is framed, the hook tells Studio it has loaded and Studio answers with the current values, so data arrives before the first keystroke.
+
+The result also has `locale` and `defaultLocale`: the language the editor is looking at in Studio and the one a missing translation falls back to. Both are `null` until Studio says. A localised field arrives as a map of languages, the same shape the API returns (the `Accept-Language` header does not flatten rows), so pick the language with `localized`:
+
+```tsx title="src/PostPreview.tsx"
+import { useLivePreview, localized } from "@supatype/react"
+
+export function Headline({ post }: { post: { title: Record<string, string> } }) {
+  const { data, locale, defaultLocale } = useLivePreview({ initialData: post })
+  return <h1>{localized(data.title, locale, defaultLocale)}</h1>
+}
+```
+
+`localized(value, locale, defaultLocale)` returns the text for `locale`, else for `defaultLocale`, and `undefined` when neither has any. Empty text counts as missing. Vue, Svelte and Solid have no live preview hook yet.
 
 This is the unsaved form state. To show the last saved draft instead, use `useQuery` with `draft: true`.
+
+To mark the blocks on a page so they can be selected and rearranged from Studio, spread `blocksProps(field)` on the container and `blockProps(field, index)` on each block. See [Visual editing](/docs/visual-editing.html), which also covers the script tag that works with Vue, Svelte and Solid.
 
 ### RichText
 
 `RichText` renders a saved rich text field as React elements. Text is rendered as text, never as HTML, and links keep only a safe `href`. It works in Server Components and Client Components. Props are `content`, `className`, and `as` to choose the wrapper: `div` (the default), `article`, `section`, `aside` or `main`. A `null` content renders nothing.
+
+It renders every block the editor writes: headings, lists, quotes, code blocks, tables, dividers, images and embeds. An image loads only from an `http`, `https` or relative address, and lazily. An address that starts `//` points at another site and is left out. An embed is framed from the provider's own embed address, built from the saved link, and never adds a script. An embed from a site you do not allow is a plain link. An embed with a caption is wrapped in a `<figure>` with the caption as its `<figcaption>`.
+
+| Prop | What it does |
+| --- | --- |
+| `locale`, `fallbackLocale` | For a `Localized<RichText>` value: the language to render, and the one to use when that language has no document. |
+| `resolveImage` | Gives a stored image's address from its file, `{ src, bucket, path }`. Use it for a private bucket, with a signed URL. Return `undefined` to keep the saved address. An image linked from another site is not passed to it. |
+| `imageHosts` | The other sites an image may load from, such as `images.unsplash.com`. An image on any other site is left out, your storage's own address included, so list it too or give it through `resolveImage`. Without it, any `http` or `https` site is allowed. |
+| `embedProviders` | The sites an embed may be framed from: `youtube`, `vimeo` and `codesandbox` by default. |
+
+```tsx title="src/PostBody.tsx"
+import { RichText } from "@supatype/react"
+import type { SerializedEditorState } from "@supatype/types/lexical"
+
+export function PostBody({ body }: { body: Record<string, SerializedEditorState> }) {
+  return <RichText content={body} locale="de" fallbackLocale="en" embedProviders={["youtube"]} as="article" />
+}
+```
+
+`renderRichText` from `@supatype/common` takes the same options and returns an HTML string, for a page that is not React.
 
 <h2 id="vue">Vue</h2>
 
@@ -282,6 +317,23 @@ export const stopAuthLinks = createAuthUrlListener(supatype, { linking: Linking,
 Wrap the app in `SupatypeProvider` from `@supatype/react` and use the same hooks as on the web. The native client does not read sessions from a URL by itself, which is why the listener is there.
 
 `openOAuth(client, { provider, redirectTo, webBrowser })` runs an OAuth sign-in in `expo-web-browser` with PKCE and returns the session, or `cancelled: true` when the user closes the browser. The ready-made native screens are on [Auth: Pre-built UI](/docs/auth.html#ui).
+
+<h3 id="react-native-rich-text">Rich text in React Native</h3>
+
+`RichText` from `@supatype/react-native/rich-text` draws a saved rich text field with `View`, `Text` and `Image`. It walks the document with the same code as the web `RichText`, so the same links, images and embeds are kept or left out. It needs `react` and `react-native`, which are optional peers: the package root never loads them, so an app that only signs in is unaffected.
+
+A link opens through `Linking.openURL`, and one the device cannot open does nothing. An image is an `Image` that keeps the saved width and height as its ratio. React Native has no frame to play an embed in, so an embed is a tappable link that opens the video's own page, such as its YouTube watch page, with its caption under it. Code blocks use a monospace font, tables are rows of views with bold header cells, and lists print a bullet, a number or a check mark.
+
+It takes the same `content`, `locale`, `fallbackLocale`, `resolveImage`, `imageHosts` and `embedProviders` as the web component. `style` styles the wrapping `View`. `styles` sets a style per kind of element, laid over `defaultRichTextStyles`: `paragraph`, `heading1` to `heading6`, `quote`, `codeBlock`, `inlineCode`, `list`, `listItem`, `link`, `image`, `table`, `tableRow`, `tableCell`, `headerCell`, `divider`, `embedLink`, `figureCaption` and the text formats.
+
+```tsx title="src/PostBody.tsx"
+import { RichText } from "@supatype/react-native/rich-text"
+import type { SerializedEditorState } from "@supatype/types/lexical"
+
+export function PostBody({ body }: { body: Record<string, SerializedEditorState> }) {
+  return <RichText content={body} locale="de" fallbackLocale="en" styles={{ link: { color: "tomato" } }} />
+}
+```
 
 <h2 id="nextjs">Next.js</h2>
 

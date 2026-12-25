@@ -1,0 +1,96 @@
+{
+  "name": "@supatype/editor",
+  "version": "0.7.0",
+  "license": "MIT",
+  "description": "The Lexical rich text editor for Supatype RichText fields: the one Studio, AutoForm and your own app mount",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./document": {
+      "types": "./dist/document.d.ts",
+      "import": "./dist/document.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.json && node scripts/copy-css.mjs",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "test": "node --test tests/package.test.mjs tests/document.test.mjs tests/rich-text-editor.test.mjs tests/round-trip.test.mjs tests/fixtures.test.mjs tests/slash-menu.test.mjs tests/divider.test.mjs tests/code-block.test.mjs tests/table.test.mjs tests/image.test.mjs tests/embed.test.mjs tests/block-menu.test.mjs tests/block-node.test.mjs tests/block-editor.test.mjs tests/insert-menu.test.mjs tests/block-toolbar.test.mjs tests/block-drag.test.mjs tests/inserters.test.mjs tests/render-block.test.mjs tests/document-variant.test.mjs tests/page-editor.test.mjs tests/floating.test.mjs tests/sync-selection.test.mjs",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "peerDependencies": {
+    "@lexical/code-core": "^0.43.0",
+    "@lexical/link": "^0.43.0",
+    "@lexical/list": "^0.43.0",
+    "@lexical/markdown": "^0.43.0",
+    "@lexical/react": "^0.43.0",
+    "@lexical/rich-text": "^0.43.0",
+    "@lexical/selection": "^0.43.0",
+    "@lexical/table": "^0.43.0",
+    "lexical": "^0.43.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@lexical/code-core": {
+      "optional": true
+    },
+    "@lexical/link": {
+      "optional": true
+    },
+    "@lexical/list": {
+      "optional": true
+    },
+    "@lexical/markdown": {
+      "optional": true
+    },
+    "@lexical/react": {
+      "optional": true
+    },
+    "@lexical/rich-text": {
+      "optional": true
+    },
+    "@lexical/selection": {
+      "optional": true
+    },
+    "@lexical/table": {
+      "optional": true
+    },
+    "lexical": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@supatype/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@lexical/code-core": "^0.43.0",
+    "@lexical/link": "^0.43.0",
+    "@lexical/list": "^0.43.0",
+    "@lexical/markdown": "^0.43.0",
+    "@lexical/react": "^0.43.0",
+    "@lexical/rich-text": "^0.43.0",
+    "@lexical/selection": "^0.43.0",
+    "@lexical/table": "^0.43.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "jsdom": "^30.1.1",
+    "lexical": "^0.43.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5"
+  }
+}

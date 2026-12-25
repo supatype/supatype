@@ -900,6 +900,7 @@ jobs:
           path: |
             examples/kitchen-sink/.supatype/**/*.log
             examples/kitchen-sink/*.log
+            tests/e2e/test-results/**
           if-no-files-found: ignore
           retention-days: 3
 

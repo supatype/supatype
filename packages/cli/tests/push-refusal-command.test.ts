@@ -42,6 +42,7 @@ vi.mock("../src/binary-cache.js", () => ({ pinnedVersion: () => undefined }))
 vi.mock("../src/preview-config-check.js", () => ({
   modelsWithUnresolvablePreview: () => [],
   unresolvablePreviewMessage: () => "",
+  previewPlaceholderWarnings: () => [],
 }))
 // Partial: modules this loads read project-config's constants as they load.
 vi.mock("../src/project-config.js", async (importOriginal) => ({

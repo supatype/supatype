@@ -148,6 +148,8 @@ export interface FieldAnnotations {
 export interface KernelFieldFacts {
   required?: boolean
   primaryKey?: boolean
+  /** A block's field declared `NotLocalized<>`: the pass that localises a block's copy leaves it alone. Block fields only. */
+  notLocalized?: boolean
   /** A typed key declared to never change (`NaturalKey<T>`). Always with `primaryKey`. */
   naturalKey?: boolean
   default?: DefaultAst
@@ -287,12 +289,22 @@ export interface ParsedField {
 export type FieldAstV2 = {
   kind: string
   annotations?: FieldAnnotations
+  /** The union a `blocks` field, a nested one, or a rich text field with blocks allows. */
+  blocks?: BlockDefinitionAst[]
 } & Record<string, unknown>
+
+/** Which of a block's own fields its card in Studio shows: a text field or two, and an image field. */
+export interface BlockPreviewAst {
+  title?: string
+  subtitle?: string
+  media?: string
+}
 
 export interface BlockDefinitionAst {
   name: string
   label?: string
   icon?: string
+  preview?: BlockPreviewAst
   fields: Record<string, FieldAstV2>
 }
 
@@ -450,6 +462,13 @@ export interface ExtractedSchemaAstV2 {
     previewMaxProjectTtl: number
     previewAllowProjectScope: boolean
   }
+  /**
+   * Studio settings from `supatype.config.ts`: admin roles, the project name, where each model
+   * renders. Not schema, and never part of the stored schema snapshot: the engine adds them to the
+   * admin config a push stores, which is the copy the API server serves to Studio. Attached by
+   * `withStudioSettings`.
+   */
+  studio?: Record<string, unknown>
 }
 
 /**
@@ -544,6 +563,7 @@ export function emitBlockNestedField(field: FieldAstV2): FieldAstV2 {
 
   if (platform.readOnly) wire.readOnly = true
   if (field.primaryKey) wire.primaryKey = true
+  if (field.notLocalized === true) wire.notLocalized = true
   if (field.default !== undefined) wire.default = field.default
   if (field.from !== undefined) wire.from = field.from
   if (field.values !== undefined) wire.values = field.values
@@ -564,6 +584,9 @@ export function emitBlockNestedField(field: FieldAstV2): FieldAstV2 {
   if (field.plugin !== undefined) wire.plugin = field.plugin
   if (field.fieldType !== undefined) wire.fieldType = field.fieldType
   if (field.tsType !== undefined) wire.tsType = field.tsType
+  // A nested `Blocks<>` and a rich text with blocks keep their union. The inner blocks arrive in
+  // wire form already (emitField wrote them), so they pass through as they are.
+  if (field.blocks !== undefined) wire.blocks = field.blocks
 
   return wire
 }
@@ -605,6 +628,7 @@ export function emitField(parsed: ParsedField): FieldAstV2 {
   if (kernel.required !== undefined) wire.required = kernel.required
   if (kernel.primaryKey) wire.primaryKey = true
   if (kernel.naturalKey) wire.naturalKey = true
+  if (kernel.notLocalized) wire.notLocalized = true
   if (kernel.default !== undefined) wire.default = kernel.default
   if (kernel.localized) wire.localized = true
   if (kernel.cardinality !== undefined) wire.cardinality = kernel.cardinality

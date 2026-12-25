@@ -14,6 +14,7 @@
     "@supatype/react": "workspace:*",
     "@supatype/ssr": "workspace:*",
     "@supatype/types": "workspace:*",
+    "@supatype/visual-editor": "workspace:*",
     "next": "^15.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu.js"
-import type { Language, PanelModel } from "../lib/publish-panel.js"
+import { shortPublishLabel, type Language, type PanelModel } from "../lib/publish-panel.js"
 import type { PanelActions } from "./PublishBar.js"
 
 /**
@@ -23,6 +23,8 @@ interface SplitProps {
   title: string
   busy: boolean
   actions: PanelActions
+  /** How wide the joined pair is; by default it is as wide as its one word. */
+  className?: string
   /** The question open on first render. For the suites, which render static markup. */
   initialDialog?: PublishDialog
 }
@@ -30,35 +32,48 @@ interface SplitProps {
 /**
  * Publish, with the rarer acts in a menu beside it.
  *
- * The main button says what it will do, and on a localized model publishes only the language on
- * screen. Publishing every language, Schedule and Discard share the menu, with the unpublish acts
+ * The main button says the act in one word, Publish or Update, with the full wording in its title
+ * and the menu. On a localized model it publishes only the language on screen. Publishing every language, Schedule and Discard share the menu, with the unpublish acts
  * last behind a separator because they take something off the live site.
  */
-export function PublishSplitButton({ panel, title, busy, actions, initialDialog = null }: SplitProps): React.ReactElement {
+export function PublishSplitButton({ panel, title, busy, actions, className = "grow-0 basis-auto", initialDialog = null }: SplitProps): React.ReactElement {
   const [dialog, setDialog] = useState<PublishDialog>(initialDialog)
   const close = (): void => { setDialog(null) }
   // One variant for both halves. With nothing to publish the pair steps back to secondary, so the
   // joined control keeps one colour whichever half is usable.
   const tone = panel.primary.disabled ? "secondary" : "primary"
+  const label = shortPublishLabel(panel)
+  const publish = (): void => { actions.publish(panel.language === null ? undefined : [panel.language.code]) }
   return (
     <>
-      <ButtonGroup split className="grow basis-40">
-        <Button
-          variant={tone}
-          // Nothing to publish greys the label, not the whole half: the menu beside it still works
-          // (Unpublish, Schedule), and a dimmed half next to a bright one read as two controls.
-          className="flex-1 min-w-0 justify-center disabled:opacity-100 disabled:text-muted-foreground"
-          disabled={busy || panel.primary.disabled}
-          title={panel.primary.disabled ? (panel.note ?? undefined) : undefined}
-          onClick={() => { actions.publish(panel.language === null ? undefined : [panel.language.code]) }}
-        >
-          <span className="truncate">{panel.primary.label}</span>
-        </Button>
-        <PublishMenu panel={panel} tone={tone} busy={busy} onOpen={setDialog} actions={actions} />
+      <ButtonGroup split="fit" className={className}>
+        <MainButton tone={tone} disabled={busy || panel.primary.disabled} title={titleFor(panel)} label={label} onClick={publish} />
+        <PublishMenu panel={panel} tone={tone} busy={busy} onOpen={setDialog} actions={actions} {...(label !== panel.primary.label && { onPrimary: publish })} />
       </ButtonGroup>
       {dialog !== null && <PublishQuestion dialog={dialog} panel={panel} title={title} actions={actions} onClose={close} />}
     </>
   )
+}
+
+/**
+ * The half of the pair that publishes. Nothing to publish greys the label, not the whole half: the
+ * menu beside it still works (Unpublish, Schedule), and a dimmed half next to a bright one read as
+ * two controls. */
+function MainButton({ label, tone, ...rest }: { label: string; tone: "primary" | "secondary"; disabled: boolean; title: string | undefined; onClick: () => void }): React.ReactElement {
+  return (
+    <Button variant={tone} className="flex-1 min-w-0 justify-center disabled:opacity-100 disabled:text-muted-foreground" {...rest}>
+      <span className="truncate">{label}</span>
+    </Button>
+  )
+}
+
+/**
+ * The main button's tooltip: what it does in full, and why it is greyed.
+ */
+function titleFor(panel: PanelModel): string {
+  const { label, disabled } = panel.primary
+  const why = disabled ? panel.note : null
+  return why === null ? label : `${label}. ${why}`
 }
 
 interface MenuProps {
@@ -67,9 +82,11 @@ interface MenuProps {
   busy: boolean
   onOpen: (dialog: PublishDialog) => void
   actions: PanelActions
+  /** Publishes as the main button does, listed here in full when the button says it in one word. */
+  onPrimary?: () => void
 }
 
-function PublishMenu({ panel, tone, busy, onOpen, actions }: MenuProps): React.ReactElement {
+function PublishMenu({ panel, tone, busy, onOpen, actions, onPrimary }: MenuProps): React.ReactElement {
   const { menu, language } = panel
   return (
     <DropdownMenu>
@@ -79,6 +96,11 @@ function PublishMenu({ panel, tone, busy, onOpen, actions }: MenuProps): React.R
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {onPrimary !== undefined && (
+          <DropdownMenuItem disabled={panel.primary.disabled} onSelect={onPrimary}>
+            {panel.primary.label}
+          </DropdownMenuItem>
+        )}
         {language !== null && (
           <DropdownMenuItem disabled={!menu.canPublishAll} onSelect={() => { actions.publish() }}>
             Publish all languages

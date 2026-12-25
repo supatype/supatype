@@ -1199,6 +1199,68 @@ export type Report = Model<{
     )
   })
 
+  describe("a block's preview hint", () => {
+    /** Extracts a schema whose one block has `meta` as its third argument; throws what the extractor throws. */
+    function extractBlockWith(meta: string): ReturnType<typeof extractSchemaAstFromTypes> {
+      const dir = mkdtempSync(join(tmpdir(), "supatype-block-preview-"))
+      dirs.push(dir)
+      const schemaPath = join(dir, "schema.ts")
+      writeFileSync(
+        schemaPath,
+        `
+import type { Block, Blocks, Model, UUID } from "@supatype/types"
+
+export type Hero = Block<"hero", { heading: string; tagline: string; picture: string }, ${meta}>
+
+export type Page = Model<{
+  id: UUID
+  body: Blocks<Hero>
+}>
+`,
+        "utf8",
+      )
+      return extractSchemaAstFromTypes(schemaPath, dir)
+    }
+
+    function heroOf(ast: ReturnType<typeof extractSchemaAstFromTypes>): unknown {
+      const page = ast?.models.find((m) => m.name === "Page")
+      const isBlocks = isShape({ blocks: optional(isArrayOf(isJsonObject)) })
+      return expectShape(page?.fields["body"], isBlocks).blocks?.[0]
+    }
+
+    it("carries title, subtitle and media next to label and icon", () => {
+      const ast = extractBlockWith(`{ label: "Hero"; icon: "star"; preview: { title: "heading"; subtitle: "tagline"; media: "picture" } }`)
+      expect(heroOf(ast)).toMatchObject({
+        name: "hero",
+        label: "Hero",
+        icon: "star",
+        preview: { title: "heading", subtitle: "tagline", media: "picture" },
+      })
+    })
+
+    it("carries only the keys that were written, and emits no preview when there is none", () => {
+      expect(heroOf(extractBlockWith(`{ preview: { title: "heading" } }`))).toMatchObject({ preview: { title: "heading" } })
+      const none = heroOf(extractBlockWith(`{ label: "Hero" }`))
+      expect(none).not.toHaveProperty("preview")
+    })
+
+    it("refuses a key preview does not take, with the line", () => {
+      expect(() => extractBlockWith(`{ preview: { title: "heading"; body: "tagline" } }`)).toThrow(
+        /Block "hero" \(.*schema\.ts:\d+\): preview takes title, subtitle and media, not "body"/,
+      )
+    })
+
+    it("refuses a name that is not a field of the block, listing the fields", () => {
+      expect(() => extractBlockWith(`{ preview: { title: "nope" } }`)).toThrow(
+        /Block "hero" \(.*schema\.ts:\d+\): preview\.title must name one of the block's fields \(heading, tagline, picture\)/,
+      )
+    })
+
+    it("refuses a value that is not a string literal", () => {
+      expect(() => extractBlockWith(`{ preview: { title: string } }`)).toThrow(/preview\.title must name one of the block's fields/)
+    })
+  })
+
   it("gives a uuid key inside a block the random uuid default, as a model's gets", () => {
     const dir = mkdtempSync(join(tmpdir(), "supatype-block-uuid-key-"))
     dirs.push(dir)

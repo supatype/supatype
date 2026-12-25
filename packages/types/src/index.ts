@@ -1,3 +1,4 @@
+import type { BlockEntry, SerializedBlockEditorState } from "./block-node.js"
 import type { SerializedEditorState } from "./lexical.js"
 import type { ErasureDecl, SourceDecl } from "./integrations.js"
 
@@ -152,11 +153,25 @@ export type Button = Primitive<"Button", ButtonValue>
  * - `RichText<"Your sentence">`: plain-text default (sugar)
  * - `Default<RichText, "Your sentence">`: same, composes with modifiers
  * - Lexical document: pass a JSON string literal or use `Default<RichText, '{"root":…}'>`
+ *
+ * Blocks: a `Block<>` union as the argument names the blocks the editor offers, and the document
+ * may carry them as `supatype-block` nodes (`RichText<Hero | Quote>`). A string literal and a block
+ * union tell themselves apart by type; a field that wants both writes `Default<RichText<Hero>, "text">`.
  */
-export type RichText<D extends string = never> = Primitive<
-  [D] extends [never] ? "RichText" : `RichText:${D}`,
-  SerializedEditorState | string
+export type RichText<T extends string | Block = never> = Primitive<
+  [T] extends [never] ? "RichText" : [T] extends [string] ? `RichText:${T}` : "RichText",
+  [T] extends [never] ? SerializedEditorState | string : RichTextValue<T>
 >
+
+/** What a rich text field with default `T`, or with the blocks `T`, stores. */
+type RichTextValue<T> = [T] extends [string]
+  ? SerializedEditorState | string
+  : [T] extends [BlockEntry]
+    ? SerializedBlockEditorState<T> | string
+    : SerializedEditorState | string
+
+/** Any rich text field, whatever it names: no argument, a default, or a block union. */
+type AnyRichText = Tagged<SerializedEditorState | string, "primitive:RichText" | `primitive:RichText:${string}`>
 
 /** Visibility / S3 coupling for a storage bucket (`storage.buckets` + optional `PutBucketPolicy`). */
 export type BucketAccessMode = "public" | "private" | "custom"
@@ -286,6 +301,17 @@ export type Localized<T> = Modifier<"Localized", Record<string, T>>
 /** Opt out of {@link LocalizedModel} auto-localization for a copy-like field. */
 export type NotLocalized<T> = Modifier<"NotLocalized", T>
 /**
+ * Which of a block's own fields Studio shows on the block's card: `title` and `subtitle` name a
+ * text field, `media` an image field. Each is a field name, so a typo is a type error.
+ */
+export type BlockPreview<TFields> = {
+  title?: keyof TFields & string
+  subtitle?: keyof TFields & string
+  media?: keyof TFields & string
+}
+/** The third argument of {@link Block}: the label and icon of its card, and what the card previews. */
+export type BlockMeta<TFields> = { label?: string; icon?: string; preview?: BlockPreview<TFields> }
+/**
  * One kind of entry in a {@link Blocks} field: `TName` is stored under `type` and the fields under
  * `data`, `{ "type": "hero", "data": { "heading": { "en": "Hi" } } }`, which is what Studio's block
  * editor writes. The fields read as a model's row does, so `Localized<string>` is the locale map and
@@ -294,8 +320,9 @@ export type NotLocalized<T> = Modifier<"NotLocalized", T>
 export type Block<
   TName extends string = string,
   TFields extends Record<string, unknown> = Record<string, unknown>,
-  TMeta extends { label?: string; icon?: string } = {},
-> = Primitive<`Block:${TName}`, { type: TName; data: SpreadOptionalModelFields<TFields>; meta?: TMeta }>
+  // Schema configuration, read by the extractor. It is not stored on an entry.
+  _TMeta extends BlockMeta<TFields> = {},
+> = Primitive<`Block:${TName}`, { type: TName; data: SpreadOptionalModelFields<TFields>; meta?: Record<string, unknown> }>
 export type Blocks<TBlock extends Block = Block> = Primitive<"Blocks", TBlock[]>
 
 /**
@@ -1424,8 +1451,8 @@ type ApplyAutoLocalizedField<V> =
         : { readonly __modifier: TName; readonly __inner: ApplyAutoLocalizedField<TInner> }
     : V extends string
           ? Localized<string>
-          : V extends RichText
-            ? Localized<RichText>
+          : V extends AnyRichText
+            ? Localized<V>
             : V extends Markdown
               ? Localized<Markdown>
               : V extends Button
@@ -2252,3 +2279,5 @@ export {
   functionSecretNameProblem,
   isFunctionSecretName,
 } from "./function-secret-name.js"
+
+export * from "./pattern.js"

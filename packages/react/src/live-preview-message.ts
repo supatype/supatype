@@ -10,9 +10,12 @@
  *     window it handshook with. Studio's pane is that parent; any other window is not Studio.
  *
  * Studio is served at `/studio/` on the project's API URL, so the client's URL names its origin
- * unless the app says otherwise. With neither, nothing is trusted: an unknown sender is never one.
+ * unless the app says otherwise. A Cloud project (`<ref>.supatype.io`) is managed from
+ * `https://studio.supatype.com`, so that origin is trusted too when nothing is configured. With
+ * neither a client URL nor a setting, nothing is trusted: an unknown sender is never Studio, and a
+ * page never trusts whoever messages it first.
  */
-import { originOf } from "@supatype/client/bindings"
+import { CLOUD_STUDIO_ORIGIN, isCloudProjectUrl, originOf } from "@supatype/client/bindings"
 
 /** One URL or origin, or several, that Studio may post previews from. */
 export type StudioOrigins = string | readonly string[]
@@ -20,14 +23,21 @@ export type StudioOrigins = string | readonly string[]
 /** A space cannot appear in a URL, so it cannot split one. */
 const URL_SEPARATOR = " "
 
+/** The origins Studio is served from when the app names none: the client's, plus Cloud's for a Cloud project. */
+function defaultStudioUrls(clientUrl: string | undefined): string[] {
+  if (clientUrl === undefined) return []
+  return isCloudProjectUrl(clientUrl) ? [clientUrl, CLOUD_STUDIO_ORIGIN] : [clientUrl]
+}
+
 /**
- * The URLs Studio may post from, as one string: the ones `configured` names, else the client URL.
+ * The URLs Studio may post from, as one string: the ones `configured` names, else the defaults for
+ * the client URL. Naming any origin replaces the defaults, so an app can narrow trust as well as widen it.
  *
  * A string so a hook can depend on it: a caller's inline array is a new array every render, and the
  * listener should be replaced only when the URLs themselves change.
  */
 export function studioUrlsKey(configured: StudioOrigins | undefined, clientUrl: string | undefined): string {
-  const urls = configured ?? clientUrl ?? []
+  const urls = configured ?? defaultStudioUrls(clientUrl)
   return typeof urls === "string" ? urls : urls.join(URL_SEPARATOR)
 }
 

@@ -77,7 +77,9 @@ Every package consumes the same generated types; nothing in your app introspects
 | [`@supatype/ssr`](packages/ssr) | Cookie-based auth for server components, route handlers and middleware |
 | [`@supatype/plugin-sdk`](packages/plugin-sdk) | Build custom field types, composites, providers and Studio widgets |
 | [`@supatype/plugin-seo`](packages/plugin-seo), [`plugin-color-picker`](packages/plugin-color-picker), [`plugin-phone-field`](packages/plugin-phone-field) | First-party plugins |
-| [`@supatype/ui`](packages/ui) | React components styled with Tailwind, which your Tailwind build must scan (v4 `@source`, v3 `content`; see its README), a stylesheet at `@supatype/ui/styles.css`, and a Lexical rich text editor at `@supatype/ui/rich-text` |
+| [`@supatype/ui`](packages/ui) | React components styled with Tailwind, which your Tailwind build must scan (v4 `@source`, v3 `content`; see its README). The rich text editor it used to hold is in `@supatype/editor`; the old imports still work, deprecated |
+| [`@supatype/editor`](packages/editor) | The Lexical rich text editor Studio and AutoForm use, for your own app: slash menu, Markdown shortcuts, code blocks, tables, images, embeds, dividers and block moves, with Lexical as optional peers |
+| [`@supatype/visual-editor`](packages/visual-editor) | Page-side bridge for editing a site in place from Studio: block markers, an edit overlay, and live data |
 | [`@supatype/common`](packages/common) | Shared web-app utilities |
 
 Services (shipped as images, not npm libraries): [`studio`](packages/studio) (admin panel and CMS), [`storage`](packages/storage), [`realtime`](packages/realtime), [`functions-worker`](packages/functions-worker) (Deno edge functions).

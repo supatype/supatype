@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx"
+  },
+  "include": ["../../ts-reset.d.ts", "src"],
+  "references": [{ "path": "../client" }, { "path": "../common" }, { "path": "../editor" }, { "path": "../types" }]
+}

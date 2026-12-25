@@ -1,0 +1,43 @@
+:root { color-scheme: light; --ink: #15131d; --soft: #5b5870; --accent: #5b21d6; --wash: #f5f2fd; --line: #e6e2f2; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #fff; color: var(--ink); font: 18px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { line-height: 1.12; letter-spacing: -0.022em; text-wrap: balance; }
+p, figcaption, h1, h2, h3 { min-height: 1em; }
+
+.page { max-width: 62rem; margin: 0 auto; padding: 0 2rem 5rem; }
+.masthead { padding: 5.5rem 0 3.5rem; text-align: center; }
+.eyebrow { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.masthead h1 { margin: 0.75rem 0 1.25rem; font-size: clamp(2.75rem, 8vw, 5rem); font-weight: 800; }
+.summary { max-width: 36rem; margin: 0 auto; color: var(--soft); font-size: 1.3rem; }
+
+.blocks { display: flex; flex-direction: column; gap: 3.5rem; }
+.hero { padding: 4rem 3rem; border-radius: 1.5rem; background: linear-gradient(135deg, #2a1065, #6d28d9 60%, #9333ea); color: #fff; text-align: center; }
+.hero h2 { font-size: clamp(2rem, 5vw, 3rem); }
+.hero p { max-width: 34rem; margin: 1.25rem auto 0; color: #e9ddff; font-size: 1.2rem; }
+
+.prose { max-width: 40rem; margin: 0 auto; }
+.prose h2 { margin-bottom: 0.75rem; font-size: 2rem; }
+.prose p + p { margin-top: 1rem; }
+.prose a { color: var(--accent); }
+
+.figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 1rem; box-shadow: 0 24px 60px -30px rgba(42, 16, 101, 0.45); }
+.figure figcaption { margin-top: 0.9rem; color: var(--soft); font-size: 0.9rem; text-align: center; }
+
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.5rem; }
+.columns > * { display: flex; flex-direction: column; }
+.callout { flex: 1; padding: 2rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--wash); }
+.callout h3 { margin-bottom: 0.6rem; font-size: 1.35rem; }
+.callout p { color: var(--soft); }
+
+.quote { max-width: 44rem; margin: 0 auto; padding: 1rem 0; text-align: center; }
+.quote p { font-size: clamp(1.6rem, 3.5vw, 2.25rem); font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; }
+.author { display: inline-block; margin-top: 1rem; color: var(--accent); font-size: 0.95rem; font-weight: 600; }
+
+.footnote { margin-top: 5rem; padding-top: 2rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.9rem; text-align: center; }
+.unknown { color: var(--soft); }
+
+@media (max-width: 40rem) {
+  .page { padding: 0 1.25rem 3rem; }
+  .masthead { padding: 3rem 0 2.5rem; }
+  .hero { padding: 2.5rem 1.5rem; }
+}

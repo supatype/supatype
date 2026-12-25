@@ -146,7 +146,7 @@ A detail row can share its parent's key: `id: PrimaryKey<RelatedTo<Entity>>` mak
 import type {
   Model, UUID, SupatypeAuthUserId, Timestamp, RichText, Slug, Unique, Optional, Int,
   RelatedTo, HasMany, ManyToMany, Owner, Role, LoggedIn, Public, Any, Lte, Now,
-  Bucket, BucketPublic, BucketLoggedIn, BucketOwner, ImageAsset, Block, Blocks, Default,
+  Bucket, BucketPublic, BucketLoggedIn, BucketOwner, ImageAsset, Block, Blocks, Default, Localized, MaxItems,
 } from "@supatype/types"
 
 export type Author = Model<{
@@ -368,7 +368,79 @@ export type ProseBlock = Block<"prose", { body: RichText }>
 
 Each entry is stored as `{ "type": "hero", "data": { "heading": "Hi" } }`. A renderer switches on `type` and reads `data`. Rich text inside a block is not converted from a string, so write the full document there.
 
-A third argument, `{ label, icon }`, sets how Studio shows the block, such as `Block<"hero", { heading: string }, { label: "Hero banner" }>`. Both are optional.
+A third argument, `{ label, icon, preview }`, sets how Studio shows the block, such as `Block<"hero", { heading: string }, { label: "Hero banner" }>`. All three are optional. It is schema configuration only: it is not stored on an entry, so the entry's optional `meta` is a plain object you may use for your own data.
+
+`preview` names which of the block's own fields Studio shows on its card, so a page of ten blocks is not ten identical rows reading "Hero":
+
+```ts title="schema/index.ts"
+export type BannerBlock = Block<"banner", { heading: string; tagline: string; image: Optional<ImageAsset<Covers>> }, {
+  label: "Hero banner"
+  preview: { title: "heading"; subtitle: "tagline"; media: "image" }
+}>
+```
+
+`title` and `subtitle` name a text field (a localized one is shown in the language the editor is working in, falling back to the default language). `media` names an image field. Each is a field name, so a name that is not a field of the block is a type error, and `supatype push` refuses it with the line. An unknown key inside `preview` is refused the same way.
+
+<h3 id="richtext-blocks">Blocks inside rich text</h3>
+
+`RichText<A | B>` lets an editor put those blocks between the paragraphs of a document, so a page can be a story with a callout in the middle of it instead of a column of sections. Name the blocks the way `Blocks<T>` does, as a union of `Block<>` types:
+
+```ts title="schema/index.ts"
+export type CalloutBlock = Block<"callout", { tone: "info" | "warning"; text: Localized<string> }, { label: "Callout" }>
+export type QuoteBlock = Block<"quote", { quote: string; attribution: Optional<string> }>
+
+export type Article = Model<{
+  id: UUID
+  body: RichText<CalloutBlock | QuoteBlock>
+}>
+```
+
+A string literal in that slot is still a default (`RichText<"Welcome">`), and a block type is blocks. A field that wants both writes `Default<RichText<CalloutBlock>, "text">`. A plain `RichText` allows no blocks.
+
+A block is stored as a node directly under the document's `root`, beside the paragraphs, images and embeds. The node wraps the same entry a `Blocks<T>` column holds, so a block reads the same in a column and in a document:
+
+```json title="article.json"
+{
+  "root": {
+    "type": "root", "version": 1, "direction": null, "format": "", "indent": 0,
+    "children": [
+      { "type": "paragraph", "version": 1, "children": [ ... ] },
+      { "type": "supatype-block", "version": 1,
+        "block": { "type": "callout", "data": { "tone": "info", "text": { "en": "Back up first", "fr": "Sauvegardez d'abord" } } } }
+    ]
+  }
+}
+```
+
+The block's name is `block.type` and its fields are `block.data`. A block is a block of the document, never part of a line: it cannot sit inside a paragraph. The database refuses a document that holds a block of another name, or a node with no `data` object. Values inside `data` are not checked, as they are not for `Blocks`.
+
+<h3 id="nested-blocks">Blocks inside blocks</h3>
+
+A block's fields may include `Blocks<T>` or a `RichText` with blocks of its own. The nested entries are stored under `data`, under the field's name, in the same `{ type, data }` shape:
+
+```ts title="schema/index.ts"
+export type ColumnsBlock = Block<"columns", {
+  cells: MaxItems<Blocks<CalloutBlock | QuoteBlock | ProseBlock>, 4>
+}, { label: "Columns" }>
+```
+
+```json title="article.json"
+{ "type": "columns", "data": { "cells": [
+  { "type": "quote", "data": { "quote": "Ship it" } },
+  { "type": "callout", "data": { "tone": "warning", "text": { "en": "Mind the gap" } } }
+] } }
+```
+
+Nesting stops at three levels. Every `Blocks<>` field and every rich text field with blocks is one level. A page whose `body` is rich text with blocks (level 1) holding a `columns` block with `Blocks<>` (level 2) holding a block with a rich text field that allows blocks (level 3) is at the limit, and a block with another `Blocks<>` inside that one is refused when you push. Studio does not offer a block type that would open a fourth level.
+
+<h3 id="blocks-locales">Languages inside blocks</h3>
+
+Which languages a block's `Localized<>` fields hold depends on whether the document or list around it is localised too:
+
+- **`RichText<T>` and `Blocks<T>`** are one document or list for every language. A `Localized<>` field of a block is stored as a map, `{ "en": "Back up first", "fr": "Sauvegardez d'abord" }`, wherever the block sits, and Studio edits the language that is selected, showing the default language where it has nothing yet.
+- **`Localized<RichText<T>>` and `Localized<Blocks<T>>`** are one document or list per language, so the language is already decided by where the block is. A `Localized<>` field inside such a block would be a language inside a language, and `supatype push` refuses it, naming the field's path. Declare the field plainly there, and it is stored as a plain value in each language's document. The same holds for a block nested in a localised list.
+
+`autoLocalize` does not make the fields of a block localised inside a localised document or list. `NotLocalized<>` works inside a block as it does on a model: it keeps a field out of automatic localisation.
 
 Before 0.7.0 a block's fields sat beside `type`. `supatype push` moves entries stored that way under `data`, and `supatype diff` shows how many are pending. Push before anyone opens those records in Studio. See [Upgrading](/docs/#upgrading).
 
@@ -414,6 +486,7 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 | A table the schema names exists but Supatype did not create it | `supatype adopt`, or give the model another `tableName`. The push offers to adopt in a terminal |
 | A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs | Answer yes in a terminal, or pass `--yes` |
 | Policies, grants, labels or row level security were changed outside Supatype | `--overwrite-drift` puts Supatype's back. To keep the hand edits, run `supatype doctor --rebaseline --accept-access-drift` |
+| `admin.patterns` names a block type or field the schema does not have, or targets something that is not a blocks field | Fix the pattern, see [Patterns](/docs/studio.html#patterns) |
 | A versioned model has field rules | Remove one of the two |
 | `site.rebuild` is a list of site names, or `site` has no `rebuild: true`, or `site.visibleAt` is not a date or timestamp field of the model | Use `rebuild: true` (site names arrive with multi-site) and name a date or timestamp field |
 | `versions.include` names something that is not a `HasMany` or `HasOne` of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), a child whose rule checks a column not copied by `inheritFrom` from an `Immutable` one on the model, or the model keeps drafts. `labels` with drafts | Fix the named model and relation, give both models the same `read` rule, copy the column with `inheritFrom`, or use `drafts: false` |

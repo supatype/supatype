@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0A0A0C" />
+  <link rel="icon" type="image/svg+xml" href="/supatype-icon.svg" />
+  <link rel="apple-touch-icon" href="/supatype-icon.svg" />
+  <title>Visual editing | Supatype</title>
+  <meta name="description" content="Edit your own site in place: mark blocks with data attributes, load one script naming your Studio, send the framing header, and read live values on any stack." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.supatype.com/docs/visual-editing.html" />
+  <link rel="alternate" type="text/plain" href="https://www.supatype.com/llms.txt" title="llms.txt" />
+  <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="https://github.com/supatype/supatype/releases.atom" />
+  <meta property="og:site_name" content="Supatype" />
+  <meta property="og:title" content="Visual editing | Supatype" />
+  <meta property="og:description" content="Edit your own site in place: mark blocks with data attributes, load one script naming your Studio, send the framing header, and read live values on any stack." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.supatype.com/docs/visual-editing.html" />
+  <meta property="og:image" content="https://www.supatype.com/og/visual-editing.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/site.css?v=f24f0508fd" />
+</head>
+<body class="docs-page">
+
+<a href="#main" class="btn btn-primary btn-sm skip-link">Skip to content</a>
+
+<header class="site-header">
+  <nav class="nav" aria-label="Main">
+    <a href="/" class="nav-logo"><img src="/supatype.svg" alt="Supatype" width="141" height="26" /></a>
+    <div class="nav-links">
+      <a href="/#how-it-works">How it works</a>
+      <a href="/docs/" aria-current="true">Docs</a>
+      <a href="/docs/#self-host">Self-hosting</a>
+      <a href="/deploy-vm-github-actions.html">Guides</a>
+    </div>
+    <div class="nav-end">
+      <a href="https://discord.gg/TzMtynufEH" class="nav-sec" target="_blank" rel="noopener">Discord</a>
+      <a href="https://github.com/supatype/supatype" class="nav-sec" target="_blank" rel="noopener">GitHub</a>
+      <a href="/docs/#local-dev" class="btn btn-primary btn-sm" data-event="get_started_clicked" data-where="nav">Get started</a>
+      <button type="button" class="icon-btn nav-menu" aria-label="Menu" aria-expanded="false" aria-controls="nav-drawer">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+  </nav>
+  <div class="nav-drawer" id="nav-drawer" hidden>
+    <ul>
+      <li><a href="/#how-it-works">How it works</a></li>
+      <li><a href="/docs/" aria-current="true">Docs</a></li>
+      <li><a href="/docs/#self-host">Self-hosting</a></li>
+      <li><a href="/deploy-vm-github-actions.html">Guides</a></li>
+      <li><a href="https://discord.gg/TzMtynufEH" target="_blank" rel="noopener">Discord</a></li>
+      <li><a href="https://github.com/supatype/supatype" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<div class="docs">
+
+  <button type="button" class="docs-menu" aria-expanded="false" aria-controls="docs-side">
+    <span>Build: Visual editing</span>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg>
+  </button>
+
+  <nav class="docs-side" id="docs-side" aria-label="Docs">
+    <div><span class="label">GET STARTED</span><ul>
+      <li><a href="/docs/#local-dev">Local development</a></li>
+      <li><a href="/docs/#self-host">Self-hosting</a></li>
+    </ul></div>
+    <div><span class="label">BUILD</span><ul>
+      <li><a href="/docs/schema.html">Schema</a></li>
+      <li><a href="/docs/client.html">Client</a></li>
+      <li><a href="/docs/frameworks.html">Frameworks</a></li>
+      <li><a href="/docs/visual-editing.html" aria-current="page">Visual editing</a></li>
+      <li><a href="/docs/forms-and-tables.html">Forms and tables</a></li>
+      <li><a href="/docs/auth.html">Auth</a></li>
+      <li><a href="/docs/sso.html">Single sign-on</a></li>
+      <li><a href="/docs/storage.html">Storage</a></li>
+      <li><a href="/docs/realtime.html">Realtime</a></li>
+      <li><a href="/docs/topics.html">Topics</a></li>
+      <li><a href="/docs/functions.html">Functions</a></li>
+      <li><a href="/docs/server-client.html">Server client</a></li>
+      <li><a href="/docs/integrations.html">Integrations</a></li>
+      <li><a href="/docs/seeding.html">Seeding</a></li>
+      <li><a href="/docs/studio.html">Studio</a></li>
+      <li><a href="/docs/studio-roles.html">Studio roles</a></li>
+      <li><a href="/docs/mcp.html">MCP servers</a></li>
+    </ul></div>
+    <div><span class="label">OPERATE</span><ul>
+      <li><a href="/docs/#push-your-schema">Push your schema</a></li>
+      <li><a href="/docs/deploying-your-frontend.html">Deploy your frontend</a></li>
+      <li><a href="/docs/#upgrading">Upgrading Supatype</a></li>
+      <li><a href="/docs/#production">Running in production</a></li>
+    </ul></div>
+    <div><span class="label">GUIDES</span><ul>
+      <li><a href="/deploy-vm-github-actions.html">VM + GitHub Actions</a></li>
+      <li><a href="/from-supabase.html">Coming from Supabase</a></li>
+      <li><a href="/from-prisma.html">Coming from Prisma</a></li>
+    </ul></div>
+    <div><span class="label">POSTGRES</span><ul>
+      <li><a href="/postgres.html">The image</a></li>
+      <li><a href="/postgres/pg-keyspace.html">pg_keyspace</a></li>
+      <li><a href="/postgres/pg-topics.html">pg_topics</a></li>
+      <li><a href="/postgres/pg-guard.html">pg_guard</a></li>
+      <li><a href="/postgres/supatype-mask.html">supatype_mask</a></li>
+    </ul></div>
+    <div><span class="label">REFERENCE</span><ul>
+      <li><a href="/docs/cli.html">CLI</a></li>
+      <li><a href="/docs/versions.html">Versions</a></li>
+    </ul></div>
+    <div><span class="label">MORE</span><ul>
+      <li><a href="/licensing.html">Licensing</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+      <li><a href="/changelog.html">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+  </nav>
+
+  <main class="doc" id="main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/docs/">Docs</a> / Visual editing</nav>
+    <h1>Visual editing</h1>
+    <p class="intro">Mark the blocks on your own site, load one small script, and Studio can show your page, select a block on it, and reorder, duplicate, delete or add blocks from the page itself.</p>
+    <p class="pre-release">Pre-1.0: APIs and config may change between releases.</p>
+
+
+    <h2 id="how">How it works</h2>
+    <p>Your site runs inside a frame in <a href="/docs/studio.html#page-mode">Galley's Page mode</a>, the record shown as its own page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through <code>postMessage</code>:</p>
+    <ul>
+      <li>The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a <code>supatype:live</code> event, <a href="#live">below</a>.</li>
+      <li>When Studio turns editing on, the script outlines the block or text field under the pointer, shows a toolbar over a block and an Add block button above and below the block under the pointer, ends each block list with a <strong>Type / to choose a block</strong> line that adds a block (a text block is added at once, with the caret in it), and lets you type into marked plain text. A click on the page outside every block lets the selected block go.</li>
+      <li>What the editor does there goes back to Studio as a message: select a block, move it, duplicate it, delete it, add one, or type into a field. Studio changes the form, and your page repaints from the live values.</li>
+    </ul>
+    <p>The script draws in its own Shadow root above your page, so your styles cannot reach it and it adds nothing to your layout. Outside a frame, it does nothing at all.</p>
+
+    <h2 id="markers">Mark your page</h2>
+    <p>Three data attributes are the whole contract:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Attribute</th><th scope="col">Goes on</th><th scope="col">Value</th></tr></thead>
+      <tbody>
+        <tr><td><code>data-supatype-blocks</code></td><td>The element that holds a block field's blocks</td><td>The field name, such as <code>sections</code></td></tr>
+        <tr><td><code>data-supatype-block</code></td><td>Each rendered block</td><td>Its position in that container, starting at 0</td></tr>
+        <tr><td><code>data-supatype-field</code></td><td>The element showing a plain field</td><td>The field name, such as <code>title</code></td></tr>
+      </tbody>
+    </table></div>
+    <p>A container inside a block gives a longer path, up to three levels deep, and every container names its own field. A block nested in another is marked the same way, with the nested field's own name: <code>data-supatype-blocks="cells"</code> around the blocks of a <code>cells</code> field. Studio addresses a block by one step per level, each naming the field and the position in it, such as block 0 of <code>cells</code> inside block 2 of <code>sections</code>. That is how a block type with two blocks fields, say <code>left</code> and <code>right</code>, tells the page which list a click was in. Two optional attributes help: <code>data-supatype-block-type</code> sets the label shown on a block (otherwise it reads "sections 1"), and <code>data-supatype-block-of</code> names the field on a block that has no marked container around it. For a nested block it names the nested field.</p>
+    <div class="cb"><div class="cb-bar"><span>page.html</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>&lt;section data-supatype-block="2"&gt;
+  &lt;div data-supatype-blocks="left"&gt;
+    &lt;p data-supatype-block="0"&gt;...&lt;/p&gt;
+  &lt;/div&gt;
+  &lt;div data-supatype-blocks="right"&gt;
+    &lt;p data-supatype-block="0"&gt;...&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/section&gt;</pre></div>
+    <p>In React, pass the nested field's name to <code>blocksProps("left")</code> and <code>blockProps("left", i, type)</code>. Both blocks above are index 0, and the messages the page sends tell them apart by <code>left</code> and <code>right</code>.</p>
+
+    <h3 id="markers-react">React</h3>
+    <p><code>blocksProps(field)</code>, <code>blockProps(field, index, type)</code> and <code>fieldProps(name)</code> from <code>@supatype/react</code> return those attributes, typed, ready to spread. Mark each plain text a block shows with <code>fieldProps</code> and the block's own field name, and a person can type in it on the page:</p>
+    <div class="cb"><div class="cb-bar"><span>src/Sections.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { blockProps, blocksProps, fieldProps, useLivePreview } <span class="k">from</span> <span class="s">"@supatype/react"</span>
+
+<span class="k">interface</span> <span class="t">Block</span> { type: <span class="t">string</span>; heading: <span class="t">string</span> }
+
+<span class="k">export function</span> <span class="t">Sections</span>({ page }: { page: { sections: <span class="t">Block</span>[] } }) {
+  <span class="k">const</span> { data } = useLivePreview({ initialData: page })
+  <span class="k">return</span> (
+    &lt;main {...blocksProps(<span class="s">"sections"</span>)}&gt;
+      {data.sections.map((block, i) =&gt; (
+        &lt;section key={i} {...blockProps(<span class="s">"sections"</span>, i, block.type)}&gt;
+          &lt;h2 {...fieldProps(<span class="s">"heading"</span>)}&gt;{block.heading}&lt;/h2&gt;
+        &lt;/section&gt;
+      ))}
+    &lt;/main&gt;
+  )
+}</pre></div>
+
+    <h3 id="markers-html">Plain HTML</h3>
+    <p>Write the attributes yourself, or use the three custom elements, which only set the same attributes on themselves and take no box of their own:</p>
+    <div class="cb"><div class="cb-bar"><span>index.html</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>&lt;main data-supatype-blocks="sections"&gt;
+  &lt;section data-supatype-block="0" data-supatype-block-type="Hero"&gt;
+    &lt;h1 data-supatype-field="title"&gt;Welcome&lt;/h1&gt;
+  &lt;/section&gt;
+  &lt;section data-supatype-block="1"&gt;...&lt;/section&gt;
+&lt;/main&gt;
+
+&lt;!-- the same page with the custom elements --&gt;
+&lt;supatype-blocks field="sections"&gt;
+  &lt;supatype-block index="0" type="Hero"&gt;
+    &lt;h1&gt;&lt;supatype-field field="title"&gt;Welcome&lt;/supatype-field&gt;&lt;/h1&gt;
+  &lt;/supatype-block&gt;
+&lt;/supatype-blocks&gt;</pre></div>
+
+    <h3 id="markers-template">A server template</h3>
+    <p>Any template language works, since the markers are only attributes. In a Go template, the loop index is the block index:</p>
+    <div class="cb"><div class="cb-bar"><span>page.html</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>&lt;main data-supatype-blocks="sections"&gt;
+  {{ range $i, $block := .Sections }}
+    &lt;section data-supatype-block="{{ $i }}" data-supatype-block-type="{{ $block.Type }}"&gt;
+      {{ template "block" $block }}
+    &lt;/section&gt;
+  {{ end }}
+&lt;/main&gt;</pre></div>
+
+    <h2 id="rich-text">Rich text on the page</h2>
+    <p>In React, give <code>&lt;RichText&gt;</code> the <code>field</code> it reads from, and its text is edited in place with Studio's editor, styled by your site's CSS:</p>
+    <div class="cb"><div class="cb-bar"><span>app/article.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="s">"use client"</span>
+
+<span class="k">import</span> { RichText } <span class="k">from</span> <span class="s">"@supatype/react"</span>
+
+<span class="k">function</span> <span class="t">Callout</span>() {
+  <span class="k">return</span> &lt;aside&gt;Note&lt;/aside&gt;
+}
+
+<span class="k">export function</span> <span class="t">Article</span>({ body }: { body: <span class="t">Parameters</span>&lt;<span class="k">typeof</span> <span class="t">RichText</span>&gt;[0][<span class="s">"content"</span>] }) {
+  <span class="k">return</span> &lt;RichText field=<span class="s">"body"</span> content={body} blocks={{ callout: <span class="t">Callout</span> }} /&gt;
+}</pre></div>
+    <p>Without <code>field</code> the output is the same as before and the page carries nothing for the editor. The components in <code>blocks</code> still draw the blocks inside the document, and clicking one selects it in Studio.</p>
+    <div class="callout">
+      <span class="callout-label">NEXT.JS</span>
+      <p>With both <code>blocks</code> and <code>field</code>, call <code>&lt;RichText&gt;</code> from a file marked <code>"use client"</code>. A field is edited by a client component, and a server component cannot pass it the functions in <code>blocks</code>.</p>
+    </div>
+    <p>The editor is a second file, <code>rich-text.js</code>, about 200 KB gzipped. It is fetched only inside Studio's frame once editing is on, so your visitors never download it. With the script tag, serve <code>node_modules/@supatype/visual-editor/dist/rich-text.js</code> from the same folder as <code>bridge.js</code>. With <code>createBridge</code> in a bundled app, the bundler splits it out for you; <code>richTextUrl</code> points somewhere else if you serve it yourself.</p>
+
+    <h2 id="script">Add the script</h2>
+    <p>Load <code>bridge.js</code> as an ordinary script and name your Studio:</p>
+    <div class="cb"><div class="cb-bar"><span>index.html</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>&lt;script defer src="/bridge.js" data-studio-origin="https://studio.example.com"&gt;&lt;/script&gt;</pre></div>
+    <p><code>data-studio-origin</code> is the origin Studio is served from, or several separated by spaces. The script believes a message only when it comes from the window framing your page and from one of those origins, so no other site can drive your page, and it never trusts whoever messages first.</p>
+    <ul>
+      <li>Studio is served at <code>/studio/</code> on your API URL, so for a self-hosted project the origin is your API's origin.</li>
+      <li>For a Supatype Cloud project, Studio is at <code>https://studio.supatype.com</code>. Give <code>data-client-url</code> your project's URL (<code>https://&lt;ref&gt;.supatype.io</code>) and you can leave out <code>data-studio-origin</code>: a Cloud URL trusts that Studio by default. Naming an origin replaces the defaults.</li>
+      <li>With neither, the script trusts nothing, says so in the console, and stays idle.</li>
+    </ul>
+    <p>It must be a classic script, not <code>type="module"</code>, because it finds its settings on its own tag.</p>
+    <div class="callout">
+      <span class="callout-label">NO CDN</span>
+      <p>There is no hosted copy of <code>bridge.js</code>. Install <code>@supatype/visual-editor</code> from npm and serve <code>node_modules/@supatype/visual-editor/dist/bridge.js</code> from your own site, so the script on your pages comes from your origin. It is a single file with no dependencies, under 12 KB gzipped. Serve <code>rich-text.js</code> from the same folder if your pages have <a href="#rich-text">rich text</a>.</p>
+    </div>
+    <p>To start it from your own bundle instead, call <code>createBridge</code>. It returns a handle you can <code>destroy</code>:</p>
+    <div class="cb"><div class="cb-bar"><span>src/bridge.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { createBridge } <span class="k">from</span> <span class="s">"@supatype/visual-editor"</span>
+
+<span class="k">const</span> bridge = createBridge({
+  studioOrigin: <span class="s">"https://studio.example.com"</span>,
+  onLocale: ({ locale }) =&gt; <span class="t">console</span>.log(locale),
+})
+<span class="c">// later: bridge.destroy()</span></pre></div>
+    <p>Options are <code>studioOrigin</code> (a URL or a list), <code>clientUrl</code>, <code>onData</code>, <code>onLocale</code> and <code>richTextUrl</code>. <code>createBridge</code> also registers the custom elements.</p>
+
+    <h2 id="live">Live data on any stack</h2>
+    <p>Whatever your stack, each time Studio sends the values being edited the script dispatches a <code>supatype:live</code> event on <code>document</code>. It bubbles and is composed, and its <code>detail</code> is <code>{ model, data, locale, defaultLocale }</code>, with the language <code>null</code> until Studio says. Re-render from it however your framework does:</p>
+    <div class="cb"><div class="cb-bar"><span>src/live.js</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>document.addEventListener("supatype:live", (event) =&gt; {
+  const { model, data, locale } = event.detail
+  document.querySelector("[data-supatype-field=title]").textContent = data.title
+})</pre></div>
+    <p>A React page can use <code>useLivePreview</code> instead, which does the same job. When the editing language changes, the event is sent again with the new language.</p>
+
+    <h2 id="framing">Let Studio frame your site</h2>
+    <p>Studio shows your site in a frame, and a browser shows a page in a frame only when the page allows it. Send a <code>Content-Security-Policy</code> header with <code>frame-ancestors</code> naming your Studio's origin, and do not send <code>X-Frame-Options: DENY</code> or <code>SAMEORIGIN</code>, which older browsers still obey. If the header is missing, the frame stays blank and Studio can only wait for the page to say it has loaded.</p>
+    <div class="cb"><div class="cb-bar"><span>next.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">const</span> config = {
+  <span class="k">async</span> headers() {
+    <span class="k">return</span> [
+      {
+        source: <span class="s">"/:path*"</span>,
+        headers: [
+          { key: <span class="s">"Content-Security-Policy"</span>, value: <span class="s">"frame-ancestors 'self' https://studio.example.com"</span> },
+        ],
+      },
+    ]
+  },
+}
+
+<span class="k">export default</span> config</pre></div>
+    <div class="cb"><div class="cb-bar"><span>nginx.conf</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>server {
+  # ...
+  add_header Content-Security-Policy "frame-ancestors 'self' https://studio.example.com" always;
+}</pre></div>
+    <p>For Supatype Cloud, use <code>https://studio.supatype.com</code>. Name only Studio, since each origin you list may frame your site.</p>
+
+    <h2 id="drafts">Drafts</h2>
+    <p>Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so Page mode does not need a session. An image in a private bucket is shown through a signed link Studio sends while editing, valid for one hour and renewed, and never saved into your content. To read the last saved draft, use a preview link, which carries its own access, as <a href="/docs/client.html#drafts">Drafts and publishing</a> describes.</p>
+
+    <h2 id="access">Keyboard and screen readers</h2>
+    <p>The toolbar is made of real buttons: Drag to reorder, Move up, Move down, Duplicate block and Delete block, and each Add block button is one too, all with names a screen reader reads. The chrome sits at the end of the page, so Tab reaches it after your own content. Studio can also select a block for the editor, which brings its toolbar up.</p>
+
+    <h2 id="frameworks">Other frameworks</h2>
+    <p>Vue, Svelte and Solid have no live preview hook yet. The script tag and the data attributes work with all of them, and <code>supatype:live</code> carries the values. See <a href="/docs/frameworks.html#live-preview">Frameworks: Live preview</a>.</p>
+
+    <nav class="pn" aria-label="More pages">
+      <a href="/docs/frameworks.html"><small>PREVIOUS</small><span>Frameworks</span></a>
+      <a href="/docs/forms-and-tables.html" class="next"><small>NEXT</small><span>Forms and tables</span></a>
+    </nav>
+  </main>
+
+  <nav class="toc" aria-label="On this page">
+    <span class="label">ON THIS PAGE</span>
+    <a href="#how">How it works</a>
+    <a href="#markers">Mark your page</a>
+    <a href="#rich-text">Rich text on the page</a>
+    <a href="#script">Add the script</a>
+    <a href="#live">Live data on any stack</a>
+    <a href="#framing">Let Studio frame your site</a>
+    <a href="#drafts">Drafts</a>
+    <a href="#access">Keyboard and screen readers</a>
+    <a href="#frameworks">Other frameworks</a>
+  </nav>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap footer-base footer-slim">
+    <span>© Supatype Ltd, a UK company · Zero drift.</span>
+    <span>SDKs and server MIT · CLI and services Apache 2.0 · Schema engine BSL 1.1 · <a href="/licensing.html">Licensing</a> · <a href="/privacy.html">Privacy</a> · <a href="/#contact">Book a call</a></span>
+  </div>
+</footer>
+
+<script src="/site.js?v=bbe338fcd9"></script>
+</body>
+</html>

@@ -3,6 +3,18 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.31.0 (2026-12-25)
+
+Ships with schema engine v0.18.0, server v2.29.0 and Postgres 18-20.5.2.
+
+### Features
+
+* **studio:** Galley, a full-screen visual editor for records with block fields. One switch moves between Page, your own site's page framed in the editor, where you click a block to edit it in place; Blocks, the record as a document you type into, drag by a handle and add to with + or `/`; and Form, every field. A sidebar holds the record's fields and the selected block's, and the title switches between the model's records. Try it with no account at supatype.com/galley.
+* **studio:** image blocks have Replace and Remove, and each block list ends with a "Type / to choose a block" line, in Blocks and on the page.
+* **visual-editor:** `@supatype/visual-editor` lets a React site mark its blocks so Galley can select, move, add and edit them on the page.
+* **studio:** rich text fields can hold blocks, and blocks can nest inside blocks.
+* **engine:** a CHECK holds every Blocks and rich text column to the blocks it declares, so a row the schema does not allow is refused. Needs engine v0.18.0; the CLI refuses a schema with nested blocks on an older pinned engine.
+
 ## 0.30.0 (2026-12-24)
 
 Ships with schema engine v0.17.1, server v2.29.0 and Postgres 18-20.5.1.

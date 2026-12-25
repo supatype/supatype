@@ -9,6 +9,7 @@ import type { SupatypeProjectConfig } from "./project-config.js"
 import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { schemaHasVersionedModels } from "@supatype/schema-extract/model-versioning"
 import { draftVisibilityRoles, previewLimits, schemaPathFromProject } from "./project-config.js"
+import { studioSettings } from "./studio-admin-roles.js"
 
 export {
   DEFAULT_VERSIONS_KEPT,
@@ -40,7 +41,8 @@ export function projectHasVersionedModels(cwd: string, config: SupatypeProjectCo
 }
 
 /**
- * The AST with this project's publishing settings attached, when anything is versioned.
+ * The AST with every project setting the engine reads attached: publishing when anything is
+ * versioned, realtime when the config states it, and the Studio settings (`withStudioSettings`).
  *
  * The engine compiles draft visibility into the generated policies, and it **refuses** a push whose
  * schema has versioned models and carries no settings rather than applying a default. That refusal
@@ -55,7 +57,16 @@ export function withPublishing(
   ast: ExtractedSchemaAstV2,
   config: SupatypeProjectConfig,
 ): ExtractedSchemaAstV2 {
-  return withRealtime(withDraftSettings(ast, config), config)
+  return withStudioSettings(withRealtime(withDraftSettings(ast, config), config), config)
+}
+
+/**
+ * The AST with the project's Studio settings under `studio`. The API server serves Studio the admin
+ * config a push stored, so a setting that reached only the file the CLI writes never reached
+ * Studio. The engine adds these to the copy it stores, and an older engine ignores the key.
+ */
+export function withStudioSettings(ast: ExtractedSchemaAstV2, config: SupatypeProjectConfig): ExtractedSchemaAstV2 {
+  return { ...ast, studio: studioSettings(config) }
 }
 
 /**

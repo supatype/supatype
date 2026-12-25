@@ -1,0 +1,44 @@
+/* The editor's chrome as it sits on a customer's page. It lives in a shadow root, so the page's own
+   styles cannot reach it and these rules cannot reach the page. */
+:host {
+  all: initial;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* The grip and the plus beside a hovered block, quiet and rounded like Galley's own. */
+[data-su-hover-gutter] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+[data-su-hover-gutter] button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+[data-su-hover-gutter] button:focus-visible {
+  outline: 2px solid #6d28d9;
+}
+
+:host {
+  --su-rt-accent: #6d28d9;
+}

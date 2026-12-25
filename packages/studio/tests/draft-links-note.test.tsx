@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest"
 import React from "react"
-import { MemoryRouter } from "react-router-dom"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
-import { EditFormLayout } from "../src/components/EditFormLayout.js"
 import type { FieldConfig } from "../src/config.js"
+import { EMPTY_FORM, FormGalley } from "./support-galley.js"
 import { isolateEachTest, mount, testClient, testConfig, testField } from "./support.js"
 
 /**
@@ -35,25 +34,11 @@ const comments: FieldConfig = testField({
 async function openForm(fields: FieldConfig[], draftLinks: boolean): Promise<HTMLElement> {
   vi.stubGlobal("fetch", async () => Response.json([]))
   const { container } = await mount(
-    <MemoryRouter>
-      <AdminConfigContext.Provider value={testConfig()}>
-        <AdminClientContext.Provider value={CLIENT}>
-          <EditFormLayout
-            mainFields={fields}
-            metaFields={[]}
-            values={{}}
-            onChange={() => undefined}
-            keyColumns={["id"]}
-            currentLocale="en"
-            defaultLocale="en"
-            recordSyncKey="1"
-            slugFollowSource={false}
-            saving={false}
-            draftLinks={draftLinks}
-          />
-        </AdminClientContext.Provider>
-      </AdminConfigContext.Provider>
-    </MemoryRouter>,
+    <AdminConfigContext.Provider value={testConfig()}>
+      <AdminClientContext.Provider value={CLIENT}>
+        <FormGalley form={{ ...EMPTY_FORM, fields, recordSyncKey: "1", draftLinks }} />
+      </AdminClientContext.Provider>
+    </AdminConfigContext.Provider>,
   )
   return container
 }

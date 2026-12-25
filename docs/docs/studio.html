@@ -74,6 +74,7 @@
       <li><a href="/docs/schema.html">Schema</a></li>
       <li><a href="/docs/client.html">Client</a></li>
       <li><a href="/docs/frameworks.html">Frameworks</a></li>
+      <li><a href="/docs/visual-editing.html">Visual editing</a></li>
       <li><a href="/docs/forms-and-tables.html">Forms and tables</a></li>
       <li><a href="/docs/auth.html">Auth</a></li>
       <li><a href="/docs/sso.html">Single sign-on</a></li>
@@ -152,10 +153,17 @@
     <h3>The list</h3>
     <p>Each model opens on a list of its records. Columns you can sort have sortable headers. Fields wrapped in <code>Searchable&lt;T&gt;</code>, or named in the model's <code>searchable: [...]</code> option, get a search box. Tick rows to delete several at once, after a confirmation. <strong>Create Post</strong> (named after the model) opens an empty form.</p>
     <h3>The record editor</h3>
-    <p>Each field gets an input that matches its type: text, numbers, dates, slugs, selects, relations, JSON, code, images, files, rich text and blocks among them. The model's name in Studio comes from <code>label</code> and <code>labelPlural</code> in its options. A form also has <strong>Duplicate</strong> and <strong>Delete</strong>, and Delete asks first.</p>
+    <p>Each field gets an input that matches its type: text, numbers, dates, slugs, selects, relations, JSON, code, images, files, rich text and blocks among them. The model's name in Studio comes from <code>label</code> and <code>labelPlural</code> in its options.</p>
+    <p>Every edit screen, the form and globals included, uses the same full-screen Galley layout. Studio's own menu is hidden, and the button at the left of the top bar slides it in, with the list of models beside it so you can switch to another. The top bar holds the way back to the list, the view switch, <strong>Save</strong> (<strong>Save draft</strong> and <strong>Publish</strong> on a model with drafts), a menu with <strong>Duplicate</strong> and <strong>Delete</strong> (Delete asks first) and the button that hides the right sidebar. On a saved record, the record's name at the centre of the top bar opens a list of the model's records, with a search, and opens the one you pick in the same view and language. Over unsaved changes it asks before it leaves. The sidebar's <strong>Record</strong> tab holds the record's status, link and language, its preview links, its history and its read-only record info.</p>
+    <p>In the form, every field of the record is in the centred main column, in schema order, and the sidebar does not repeat them.</p>
     <p>A <code>Slug&lt;"title"&gt;</code> field follows the title on a new record. A model with hooks shows "This post has custom logic that runs on save."</p>
-    <p>A singleton model (<code>singleton: true</code>) is listed under <strong>Globals</strong> and opens straight into its one record.</p>
-    <p>If the project has more than one locale, a language switcher appears in the top bar on content screens.</p>
+    <p>A singleton model (<code>singleton: true</code>) is listed under <strong>Globals</strong> and opens straight into its one record, in the form. A global has no drafts, so its top bar has <strong>Save</strong> and no <strong>Publish</strong>, and it cannot be duplicated or deleted.</p>
+    <p>If the project has more than one locale, a language switcher appears in the top bar on content screens. In an edit screen it is under <strong>Language</strong> in the sidebar, with <strong>Copy from default language</strong>.</p>
+    <h3 id="galley">Galley</h3>
+    <p>A model with a blocks or rich text field opens its records in <strong>Galley</strong>'s document. The record's title is a heading at the top, and the blocks and rich text fields sit below it in a centred document column, in schema order. The record's other fields are in the right sidebar's <strong>Record</strong> tab, under <strong>Fields</strong>, with the publishing controls. <strong>Fields</strong> starts open, and the other sections start closed. Studio remembers, for each model in this browser, which sections you open or close.</p>
+    <p>When <code>admin.livePreview</code> gives the model a page, Galley shows <a href="#page-mode">your own page</a> first. The document described above is one choice away, as <strong>Blocks</strong>.</p>
+    <p>One switch in the top bar changes view: <strong>Page</strong> (your own page), <strong>Blocks</strong> (Galley's document) and <strong>Form</strong>. Without a preview page it offers <strong>Blocks</strong> and <strong>Form</strong>. The choice is in the address, the way <code>?locale=</code> is: <code>?view=galley</code> with <code>?pane=page</code> or <code>?pane=blocks</code>, or <code>?view=form</code>. A record opens in Galley when it can, and otherwise in the form. A view the record does not offer is never shown, whatever the address says, and an old <code>?view=canvas</code> link opens Galley on the page. All three are views of one record editor, so saving, drafts, publishing and unsaved changes work the same in each.</p>
+    <p>Select a block, in a blocks field, in a rich text document or on your page, and its full fields open in the sidebar's <strong>Block</strong> tab. The tab works the same wherever the block was selected, and its close button deselects the block. <strong>Record</strong> takes you back to the record's fields.</p>
     <h3>Model tabs</h3>
     <p>Each model has tabs beside the editor:</p>
     <div class="tbl"><table>
@@ -173,8 +181,47 @@
     <p>When the cache service refuses a request, the Cache tab shows the reason the server gave, with the HTTP status after it. If the project has no keyspace behind the cache yet, it says that nothing is cached and reads go straight to the database.</p>
 
     <h2 id="rich-text">Rich text and blocks</h2>
-    <p>A <code>RichText</code> field opens a rich text editor with a toolbar for bold, italic, underline, strikethrough, headings 1 to 3, paragraphs, bullet lists and numbered lists. The field stores a Lexical document.</p>
-    <p>A <code>Blocks&lt;T&gt;</code> field is a list of sections. An editor adds a block by type, fills in its fields, and can move or duplicate it. See <a href="/docs/schema.html#content">Slugs, rich text and blocks</a> for how they are declared and stored.</p>
+    <p>A <code>RichText</code> field opens a rich text editor. The toolbar has bold, italic, underline, strikethrough, headings 1 to 3, paragraphs, bullet lists and numbered lists. The field stores a Lexical document.</p>
+    <p>Type <code>/</code> at the start of a line, or after a space, for a menu of blocks: headings, lists, quote, code block, table, image, embed and divider. Typing after the <code>/</code> filters the menu, and the arrow keys and Enter pick from it. Markdown shortcuts work as you type: <code>#&nbsp;</code> to <code>###&nbsp;</code> for headings, <code>-&nbsp;</code> or <code>1.&nbsp;</code> for a list, <code>&gt;&nbsp;</code> for a quote, three backticks for a code block and <code>---</code> for a divider.</p>
+    <ul>
+      <li><strong>Code block:</strong> the toolbar shows its language while the caret is in it, and pressing that sets it.</li>
+      <li><strong>Table:</strong> starts as three by three with a header row. While the caret is in a cell, the toolbar adds a row below, adds a column to the right, or deletes the row or column.</li>
+      <li><strong>Image:</strong> upload one, or pick one already in the bucket. It goes in the bucket <code>admin.richText.imageBucket</code> names, <code>images</code> when it names none, in a folder named after the field. Alt text is required, and the toolbar's <strong>Alt</strong> button changes it. The document keeps the stored file (<code>bucket</code> and <code>path</code>) and its public address, never the image itself. To let editors link an image from another site, such as Unsplash, list the site in <code>admin.richText.imageHosts</code>. The dialog then takes an <code>https</code> link to an image on one of those sites. An address that starts <code>//</code> is never taken.</li>
+      <li><strong>Embed:</strong> takes a link to a page on YouTube, Vimeo or CodeSandbox. The editor shows the link, not the video, and your site frames it. An embed can have a caption, typed when it is inserted or changed with the toolbar's Caption button while it is selected. <code>admin.richText.embeds</code> narrows the sites, and an empty list takes Embed out of the menu.</li>
+    </ul>
+    <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>admin: {
+  richText: {
+    imageBucket: <span class="s">"media"</span>,
+    embeds: [<span class="s">"youtube"</span>, <span class="s">"vimeo"</span>],
+    imageHosts: [<span class="s">"images.unsplash.com"</span>],
+  },
+},</pre></div>
+    <p>A push to Supatype Cloud sends these settings along with the schema, so Cloud's Studio offers the same bucket, embeds and image hosts. Studio on Cloud reads them from the production environment, and a value you take out of the config stops applying on the next push.</p>
+    <p>While you edit, a toolbar floats over the block that holds the caret. It shows the block's kind, and pressing that lists <strong>Turn into</strong> another kind. Beside it are a grip, <strong>Move up</strong>, <strong>Move down</strong> and <strong>More</strong>. Drag the grip to move the block, and a line shows where it will land. <strong>More</strong> opens <strong>Move up</strong>, <strong>Move down</strong>, <strong>Duplicate</strong>, <strong>Delete</strong> and <strong>Turn into</strong>. The editor toolbar's <strong>Block actions</strong> button opens the same menu for the block the caret is in, so the keyboard reaches it too. There is no handle in a gutter beside the text: the text starts at the normal padding.</p>
+    <p>An empty line that holds the caret shows a plus, and <strong>+ Add block</strong> sits under the last block. Both open the same list as the <code>/</code> menu.</p>
+    <p>In a <code>Localized&lt;RichText&gt;</code> field each language is its own document, so an image's alt text, a table's cells and an embed and its caption are set per language. A language with no document yet shows the default language's words as its placeholder.</p>
+    <p>A <code>Blocks&lt;T&gt;</code> field is a list of sections. In Galley it is a document: each block is drawn as it reads, with its text fields typed in place. Selecting a block floats a toolbar over it with a grip to drag it, <strong>Move up</strong>, <strong>Move down</strong>, <strong>Duplicate</strong> and <strong>Delete</strong>. A plus between blocks adds one there, and the line at the end, <strong>Type / to choose a block</strong>, starts a text block when clicked, or opens the block picker when you type <code>/</code> on it. The <strong>+</strong> at its right end opens the picker too. Where no block type is rich text alone, clicking the line opens the picker. An image is drawn as its picture, with <strong>Replace</strong> and <strong>Remove</strong> over its top corner when you point at it or tab to it. <strong>Replace</strong> picks another from the field's bucket, and <strong>Remove</strong> empties the field, leaving <strong>Add image</strong>. In a language that shows the default language's picture, only <strong>Replace</strong> is offered. The block's other fields are in the sidebar's <strong>Block</strong> tab. In the form, an editor adds a block by type, fills in its fields, and can move or duplicate it, and a block's card shows its type's label and icon. When the block's type names a <code>preview</code> in the schema, the card shows that block's own title and subtitle instead, with a small thumbnail of its image, and the type as a badge. A title that is empty falls back to the type's label, and a localized title that is missing in the language you are editing shows the default language's text, dimmed. See <a href="/docs/schema.html#content">Slugs, rich text and blocks</a> for how they are declared and stored.</p>
+    <h3 id="rich-text-blocks">Blocks in rich text</h3>
+    <p>A field declared <code>RichText&lt;A | B&gt;</code> puts a <strong>Blocks</strong> group in the editor's slash menu, one entry per block type with its icon and label. Type <code>/</code>, filter by name and press Enter to insert one. The editor draws the block in the document as it reads, or as a card with the block's label, or its preview title and subtitle when the type names a <code>preview</code>, and opens the block's fields in a popover under the card.</p>
+    <ul>
+      <li>The popover holds the same fields, widgets and language fallback as a block in a <code>Blocks&lt;T&gt;</code> field. Open it again by clicking the card, or by pressing Enter while the card is selected. Escape or a click outside closes it. Every change is part of the document, so it is saved, drafted and published with the rest.</li>
+      <li>The toolbar that floats over the block drags it to another place in the document with its grip, and its More menu has Move up, Move down, Duplicate and Delete. A block cannot be turned into a paragraph.</li>
+      <li>A block of a type the field no longer allows still shows, as a card named after its type, and is saved back unchanged.</li>
+      <li>A field that allows no blocks has no Blocks group.</li>
+    </ul>
+    <h3 id="nested-blocks-studio">Blocks inside blocks</h3>
+    <p>A block whose type has a <code>Blocks&lt;&gt;</code> field shows its own list of blocks under its fields, with the same add, move, duplicate and delete buttons. From the second level on, a block's card has a <strong>Level 2</strong> or <strong>Level 3</strong> badge. Nesting stops at three levels: at the third, the add menu leaves out any block type that holds more blocks. See <a href="/docs/schema.html#nested-blocks">Blocks inside blocks</a> for what counts as a level.</p>
+    <p>In Galley's Page mode a nested block is a block of its own. Mark the nested container and its blocks on your page with <code>blocksProps</code> and <code>blockProps</code>, inside the block that holds them. Select, move, duplicate, delete and add work on a nested block, and a block moves only within the list it is in. Pass the nested field's own name to <code>blocksProps</code>, so a block type with two <code>Blocks&lt;&gt;</code> fields keeps them apart on the page. A block inside a rich text field can be selected on the page when the site renders that field with <a href="/docs/visual-editing.html#rich-text"><code>&lt;RichText field&gt;</code></a>.</p>
+    <h3 id="copy-default-locale">Copy from default language</h3>
+    <p>In a project with more than one language, a record open in a language other than the default shows <strong>Copy from default language</strong> under <strong>Language</strong> in the sidebar, and every block shows one of its own. It puts the default language's value in the language you are editing, for the record's localised fields, or for the localised fields of that one block. A field the default language leaves empty, or one that already matches, is left alone, and the button is not shown when there is nothing to copy.</p>
+    <ul>
+      <li>It never runs by itself. If it would replace a value that is not empty, Studio first lists the fields it would replace and asks you to confirm.</li>
+      <li>It changes the form like any edit. It is a draft change, not published until you publish,.</li>
+      <li>The copy shares nothing with the default language's value, so editing one afterwards never edits the other.</li>
+    </ul>
+    <h3 id="blocks-in-data">Rich text and blocks in the Data tab and history</h3>
+    <p>The Data tab and the version comparison show a rich text field as its words, followed by a chip for each block in it, and a blocks field as one line per block with the title its <code>preview</code> finds. <strong>JSON</strong> under the value shows the stored value, and <strong>Summary</strong> returns to the readable view. A version comparison lists each block as added, removed, moved or edited, and shows the text that changed in each field of an edited block.</p>
     <p>To render a rich text field in React, pass the stored value to <code>RichText</code> from <code>@supatype/react</code>:</p>
     <div class="cb"><div class="cb-bar"><span>src/PostBody.tsx</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">import</span> { <span class="t">RichText</span> } <span class="k">from</span> <span class="s">"@supatype/react"</span>
@@ -183,6 +230,7 @@
 <span class="k">export function</span> <span class="t">PostBody</span>({ post }: { post: <span class="t">TableRow</span>&lt;<span class="s">"post"</span>&gt; }) {
   <span class="k">return</span> &lt;<span class="t">RichText</span> content={post.body} as=<span class="s">"article"</span> /&gt;
 }</pre></div>
+    <p>A field with blocks takes a <code>blocks</code> map of components as well. See <a href="/docs/client.html#rich-text">Rich text with blocks</a> in Client.</p>
 
     <h2 id="media">Media and files</h2>
     <p><strong>Media &amp; Storage</strong> lists your buckets. Each bucket has two tabs:</p>
@@ -194,7 +242,7 @@
     <p>An image field in the record editor takes a dropped file, an <strong>Upload</strong>, or <strong>Select from bucket</strong>, which browses the bucket the field names. A localized image field uploads one image per locale.</p>
 
     <h2 id="drafts">Drafts and publishing</h2>
-    <p>On a model with <code>versions: { drafts: true }</code> (see <a href="/docs/schema.html#drafts">Drafts and versions</a>), the editor's side panel holds the publishing controls:</p>
+    <p>On a model with <code>versions: { drafts: true }</code> (see <a href="/docs/schema.html#drafts">Drafts and versions</a>), the editor's top bar holds the publishing controls, and the sidebar shows the status and when it publishes:</p>
     <ul>
       <li><strong>Save draft</strong> saves without changing what readers see. On a new record the first save creates it.</li>
       <li><strong>Publish</strong> makes the saved draft live, saving any unsaved edits first.</li>
@@ -205,7 +253,7 @@
     <p>Who sees drafts and the publish controls is set by <code>publishing.draft_visibility</code>. See <a href="/docs/studio-roles.html#drafts">Drafts and publishing</a> in Studio roles, which also covers saving drafts from the Data tab.</p>
 
     <h2 id="versions">Version history</h2>
-    <p>A model with <code>versions</code> keeps a history of each record. On a model with drafts, open it with <strong>History</strong> in the publishing panel. Each version shows when it was saved, by whom, and its state: Live, Scheduled, Pending draft or Superseded. Select a version to compare its fields with the newest one.</p>
+    <p>A model with <code>versions</code> keeps a history of each record. On a model with drafts, open it with <strong>History</strong> in the editor's sidebar. Each version shows when it was saved, by whom, and its state: Live, Scheduled, Pending draft or Superseded. Select a version to compare its fields with the newest one.</p>
     <ul>
       <li><strong>Restore as draft</strong> brings the version back as the current draft. Nothing goes live until it is published.</li>
       <li><strong>Publish this version</strong> restores it and publishes it in one step.</li>
@@ -231,10 +279,98 @@
   <span class="k">const</span> { data, isPreview } = useLivePreview({ initialData: post, model: <span class="s">"Post"</span> })
   <span class="k">return</span> &lt;h1&gt;{data.title}{isPreview &amp;&amp; <span class="s">" (preview)"</span>}&lt;/h1&gt;
 }</pre></div>
-    <p><code>model</code> is the schema's model name, as in <code>admin.livePreview</code>. The hook only accepts messages from the window that frames the page, at Studio's origin. By default that is the origin of the client in <code>SupatypeProvider</code>. If Studio is served somewhere else, pass <code>studioOrigin</code>.</p>
+    <p><code>model</code> is the schema's model name, as in <code>admin.livePreview</code>. The hook only accepts messages from the window that frames the page, at Studio's origin. By default that is the origin of the client in <code>SupatypeProvider</code>, plus <code>https://studio.supatype.com</code> when the client URL is a Cloud project (<code>&lt;ref&gt;.supatype.io</code>). If Studio is served somewhere else, pass <code>studioOrigin</code>. A page never trusts a parent just because it sent the first message.</p>
+    <h3>When the page gets its data</h3>
+    <p>The page tells Studio it has loaded and Studio answers with the current values, so the page has data before the first keystroke and again after the frame navigates. <code>useLivePreview</code> does this for you. A page without the hook sends <code>supatype:ready</code> to <code>window.parent</code> at Studio's origin when it loads, and reads the <code>supatype:live-preview</code> message that comes back. Every message carries <code>v: 1</code>, and the message types and their parsers are exported from <code>@supatype/client/bindings</code>. Studio listens for these only from its own preview frame, at the preview page's origin.</p>
+    <h3>Languages</h3>
+    <p>The preview follows the language selected in Studio. Each live message carries the form's values, so a localised field arrives as a map such as <code>{ en: "Hello", de: "Hallo" }</code>, together with <code>locale</code> and <code>defaultLocale</code>. Changing language in Studio sends <code>supatype:locale</code> and then a fresh <code>supatype:live-preview</code>. See <a href="/docs/frameworks.html#live-preview">Frameworks</a> for reading them with <code>useLivePreview</code> and <code>localized</code>.</p>
+    <p>A pattern can use <code>{locale}</code> for the language being edited. When the language changes the preview URL is worked out again and the frame navigates:</p>
+    <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>admin: {
+  livePreview: {
+    <span class="t">Post</span>: { urlPattern: <span class="s">"/{locale}/blog/{slug}"</span> },
+  },
+  livePreviewLocalePrefix: <span class="s">"as-needed"</span>,
+},</pre></div>
+    <p><code>livePreviewLocalePrefix</code> is one rule for the whole site and says how <code>{locale}</code> is written:</p>
+    <ul>
+      <li><code>"always"</code> (the default) writes the language code: <code>/en/blog/x</code>, <code>/de/blog/x</code>.</li>
+      <li><code>"as-needed"</code> leaves the default language without a prefix: <code>/blog/x</code>, and <code>/de/blog/x</code> for the others.</li>
+      <li>A map gives each language its own text, for sites whose prefixes are not the codes: <code>{ en: "", de: "deutsch" }</code>. A language left out is written as its code.</li>
+    </ul>
+    <p>An empty prefix leaves no gap, so <code>/{locale}/blog/x</code> is <code>/blog/x</code> and never <code>//blog/x</code>. A localised field used in a pattern, such as a localised <code>slug</code> in <code>/blog/{slug}</code>, is read in the language being edited and falls back to the default language. If the model has a field named <code>locale</code>, <code>{locale}</code> still means the language, and <code>supatype push</code> warns you. Push also warns about a placeholder that names no field of the model, and about <code>{locale}</code> in a project with no locales. The same address is used for Share a preview.</p>
+    <p>On Cloud, a push stores the admin config Cloud builds from your schema, which does not include <code>admin.livePreview</code> or <code>livePreviewLocalePrefix</code> today, so Cloud's Studio does not show these settings yet.</p>
     <h3>Share a preview</h3>
     <p>On a saved record, <strong>Share a preview</strong> makes a link for someone without an account. Choose how long it lives: 15 minutes, 1 hour, 1 day or 7 days. The link is your preview URL with a <code>preview</code> query parameter. Studio lists the links it has made, and each can be revoked.</p>
     <p>On the preview page, create a client with that code as <code>previewCode</code> and read the draft with <code>.draft()</code>. The code is the client's whole credential: it cannot be combined with <code>serviceRoleKey</code>. See <a href="/docs/client.html#drafts">Drafts and publishing</a> in Client.</p>
+
+    <h2 id="page-mode">Galley on your page</h2>
+    <p>Page mode shows a record as the page it belongs to, and you edit it in place. It is the same record editor as the rest of Studio: saving, drafts, publishing, unsaved changes and conflicts all work as they do in the form, because the form's values are the one copy and the page only paints what the form holds.</p>
+    <h3>What opens it</h3>
+    <p>A saved record opens in Page mode when Galley offers it (the model has a blocks or rich text field) and <code>admin.livePreview</code> gives it a page. The handles on the page need <a href="/docs/visual-editing.html">the visual editor</a> loaded on it, as <a href="#page-fallback">below</a>. A create screen shows the document, since a record with no row has no page yet.</p>
+    <h3>Working on the page</h3>
+    <p>At rest the page reads as your site does. Point at something and one outline marks it: the text field or block under the pointer, never both.</p>
+    <ul>
+      <li>Marked plain text, such as a title or a heading, is typed into directly. Rich text marked with <code>&lt;RichText field&gt;</code> is edited with the same editor Galley has, styled by your site's own CSS.</li>
+      <li>On a block, the arrows move it up or down, and dragging the handle moves it anywhere among its neighbours. While you drag, a card with the block's name follows the pointer and a line marks where it will land. Escape cancels the drag.</li>
+      <li>The copy button duplicates it, and the cross deletes it.</li>
+      <li>The plus between blocks opens Studio's list of the field's block types, each with its icon and label, and any <a href="#patterns">patterns</a> the field is offered. What you pick is inserted where you clicked.</li>
+      <li>Each block list on the page ends with the line <strong>Type / to choose a block</strong>, shown when the pointer is at the end of the list, and always for an empty one. Clicking it adds the field's text block (the first type that is a single rich text field), or opens the list when there is none. The <strong>+</strong> beside it, or <kbd>/</kbd> with the line focused, opens the list. Where the page leaves no room under a list, only the <strong>+</strong> is shown.</li>
+    </ul>
+    <p>Each of these changes the form. Nothing is saved until you save, and the page repaints from the form's values. The sidebar has the same two tabs as in the document: the selected block's fields in the <strong>Block</strong> tab, and the record's other fields, the title among them, in <strong>Record</strong>. In Page mode the <strong>Block</strong> tab lists every field of the block, image fields included, because your page draws a picture but cannot change it: change it there with <strong>Replace</strong> or <strong>Remove</strong>.</p>
+    <p>An image in a private bucket shows on the page while you edit: Studio signs a link to it, good for one hour and renewed while the page is open. The link is only shown, never saved, and the page goes back to the stored address when editing stops.</p>
+    <h3>Languages</h3>
+    <p>The language switcher stays available. How a language is edited depends on how the blocks field is declared in the schema:</p>
+    <ul>
+      <li><strong>One array, localized fields inside it</strong> (<code>Blocks&lt;T&gt;</code> whose blocks have <code>Localized&lt;&gt;</code> fields): the page has one list of blocks for every language, and you edit the text of the language selected.</li>
+      <li><strong>One array per language</strong> (<code>Localized&lt;Blocks&lt;T&gt;&gt;</code>): the page works on the array of the language selected. A language with no blocks yet shows an empty page. <strong>Copy from default language</strong> fills it from the default language's blocks, as <a href="#copy-default-locale">below</a>.</li>
+    </ul>
+    <p>A rich text field with no text in the selected language starts empty, with the default language's text faded behind it. If the preview pattern has <code>{locale}</code>, changing language works out the address again and the frame goes to that language's page.</p>
+    <h3>Read-only users</h3>
+    <p>Someone who cannot edit the record sees the page, but Studio does not turn the editing handles on, and the sidebar shows every field read-only. The page cannot change the record for them.</p>
+    <h3 id="page-fallback">If the page does not answer</h3>
+    <p>A page that has no visual editor, or that the browser will not show in a frame, never tells Studio it has loaded. After three seconds a notice says so and names two things to check: that the page loads the script described in <a href="/docs/visual-editing.html">Visual editing</a>, and that it sends a <code>Content-Security-Policy</code> header with <code>frame-ancestors</code> naming Studio's origin. Switch to <strong>Blocks</strong> to edit meanwhile. If the page answers later, the notice goes away and the handles work.</p>
+
+    <h2 id="patterns">Patterns</h2>
+    <p>A pattern is a named run of blocks an editor inserts in one step, such as a hero, an introduction and a speaker grid. Patterns are declared in <code>supatype.config.ts</code> under <code>admin.patterns</code>. <code>definePattern</code> from <code>@supatype/types</code> checks each block against the field's block types, so a block type the field does not allow, or a field the block does not declare, is a type error in your editor:</p>
+    <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { defineConfig } <span class="k">from</span> <span class="s">"@supatype/cli"</span>
+<span class="k">import</span> { definePattern, <span class="k">type</span> Block, <span class="k">type</span> Blocks, <span class="k">type</span> Localized } <span class="k">from</span> <span class="s">"@supatype/types"</span>
+
+<span class="c">// The block types of Page.body, as declared in the schema</span>
+<span class="k">type</span> <span class="t">HeroBlock</span> = <span class="t">Block</span>&lt;<span class="s">"hero"</span>, { heading: <span class="t">Localized</span>&lt;string&gt; }&gt;
+<span class="k">type</span> <span class="t">SpeakerGridBlock</span> = <span class="t">Block</span>&lt;<span class="s">"speakerGrid"</span>, { heading: string; limit: number }&gt;
+<span class="k">type</span> <span class="t">PageBody</span> = <span class="t">Blocks</span>&lt;<span class="t">HeroBlock</span> | <span class="t">SpeakerGridBlock</span>&gt;
+
+<span class="k">export default</span> defineConfig({
+  project: { name: <span class="s">"events"</span> },
+  database: { provider: <span class="s">"docker"</span> },
+  server: { mode: <span class="s">"dev"</span> },
+  app: { mode: <span class="s">"none"</span> },
+  admin: {
+    patterns: [
+      definePattern&lt;<span class="t">PageBody</span>&gt;({
+        name: <span class="s">"talk-landing"</span>,
+        label: <span class="s">"Talk landing"</span>,
+        description: <span class="s">"A hero, an introduction and the speaker grid"</span>,
+        fields: [<span class="s">"Page.body"</span>],
+        blocks: [
+          { type: <span class="s">"hero"</span>, data: { heading: <span class="s">"Join us in Lisbon"</span> } },
+          { type: <span class="s">"speakerGrid"</span>, data: { heading: <span class="s">"Speakers"</span>, limit: 12 } },
+        ],
+      }),
+    ],
+  },
+})</pre></div>
+    <h3>Where a pattern is offered</h3>
+    <p><code>fields</code> lists the blocks fields a pattern is offered on, each written <code>"Model.field"</code>. Leave it out and the pattern is offered on every blocks field whose block types include all of the pattern's. <code>label</code> and <code>description</code> are what the editor reads. <code>name</code> must be unique across the project.</p>
+    <p><code>supatype push</code> refuses a pattern that repeats another's name, has no blocks, names a block type the target field does not allow, gives a block a field it does not declare, or targets something that is not a blocks field (or a model or field that does not exist). The message names the pattern and the problem.</p>
+    <h3>Inserting a pattern</h3>
+    <p>In the picker that <strong>Add block</strong> opens, from the form, the document or your page, patterns are listed under <strong>Patterns</strong> below the block types. Choosing one inserts its blocks as copies, at the end of the list in the form and where you clicked in Galley. Nothing is saved until you save, and editing the inserted blocks never changes the pattern.</p>
+    <h3>Languages</h3>
+    <p>Plain text in a translated field fills the project's default language only. The other languages fall back to it as they do for any field nobody has translated, so Studio never makes untranslated text look translated. To fill other languages, give the field a map: <code>heading: { en: "Welcome", de: "Willkommen" }</code>. A map is used as written, and Studio writes no language the map does not name. A rich text field takes one document for the default language, or a map of language to document.</p>
+    <p>For a blocks field with one array per language (<code>Localized&lt;Blocks&lt;T&gt;&gt;</code>), the pattern's blocks go into the array of the language being edited, with their values as written.</p>
+    <p>On Cloud, a push stores the admin config Cloud builds from your schema, which does not include <code>admin.patterns</code> today, so Cloud's Studio does not offer patterns yet.</p>
 
     <h2 id="api">API docs</h2>
     <p><strong>Settings &gt; API &gt; REST</strong> opens the REST docs. They are built from your models plus the auth and storage endpoints. Each endpoint lists its parameters, an example body and response, and a curl example. Filter by category or table, or search.</p>
@@ -306,11 +442,14 @@
     <a href="#open">Open Studio</a>
     <a href="#layout">Finding your way</a>
     <a href="#content">Editing content</a>
+    <a href="#galley">Galley</a>
     <a href="#rich-text">Rich text and blocks</a>
     <a href="#media">Media and files</a>
     <a href="#drafts">Drafts and publishing</a>
     <a href="#versions">Version history</a>
     <a href="#preview">Live preview and preview links</a>
+    <a href="#page-mode">Galley on your page</a>
+    <a href="#patterns">Patterns</a>
     <a href="#api">API docs</a>
     <a href="#graphql">GraphQL explorer</a>
     <a href="#sql">SQL runner</a>

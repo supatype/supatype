@@ -21,8 +21,8 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.30.0` | The latest release, 2026-12-24. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.17.1` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| CLI and npm packages | `0.31.0` | The latest release, 2026-12-25. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.18.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.29.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.5.2` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
@@ -32,6 +32,15 @@ The pins come from `release/images.json` in the repository, and the page is gene
 <h2 id="gap">There is no 0.4, 0.5 or 0.6</h2>
 
 The CLI went from 0.3.6 straight to 0.7.0, on npm and as git tags. Nothing is missing from the [changelog](/changelog.html): those versions were never released.
+
+<h2 id="editor">The rich text editor moves to <code>@supatype/editor</code></h2>
+
+The Lexical rich text editor is its own package now, `@supatype/editor`. Studio and AutoForm use it, and saved documents open and save exactly as before.
+
+- In your own app, import `RichTextEditor` from `@supatype/editor` and its stylesheet from `@supatype/editor/styles.css`. `@supatype/ui/rich-text` and the helpers in `@supatype/ui` still work for now, and are marked deprecated.
+- The editor gains a slash menu, Markdown shortcuts, code blocks, tables, images, embeds, dividers and a handle to move each block. Three more Lexical packages come with them: `@lexical/markdown`, `@lexical/code-core` and `@lexical/table`. Install them wherever you install the other Lexical packages, for AutoForm's rich text input too. The console names them if one is missing.
+- `RichText` in `@supatype/react` and `renderRichText` in `@supatype/common` render the new blocks, and take `locale`, `fallbackLocale`, `resolveImage`, `embedProviders` and `imageHosts`.
+- Studio puts rich text images in the `images` bucket unless `admin.richText.imageBucket` names another, and allows embeds from YouTube, Vimeo and CodeSandbox unless `admin.richText.embeds` names fewer. `admin.richText.imageHosts` lets editors link images from sites you approve, such as Unsplash.
 
 <h2 id="check">Check what you run</h2>
 

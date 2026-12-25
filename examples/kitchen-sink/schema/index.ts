@@ -138,7 +138,27 @@ export type SpeakerGridBlock = Block<"speakerGrid", {
   limit: Between<Int, 3, 24>
 }, { label: "Speaker grid"; icon: "users" }>
 
-export type PageBlock = HeroBlock | ProseBlock | SpeakerGridBlock
+// Blocks that sit between the paragraphs of a rich text document, and inside other blocks. A
+// callout's text is localized, so the document that holds it serves both languages at once.
+export type CalloutBlock = Block<"callout", {
+  tone: "info" | "warning"
+  text: Localized<string>
+}, { label: "Callout"; icon: "!"; preview: { title: "text" } }>
+
+export type QuoteBlock = Block<"quote", {
+  quote: Localized<string>
+  attribution: Optional<string>
+}, { label: "Quote"; icon: "\""; preview: { title: "quote" } }>
+
+/**
+ * A row of blocks. `cells` is a `Blocks<>` field inside a block, one level below `Page.body`, and a
+ * callout or quote in a cell is stored exactly as one in `Page.body` would be.
+ */
+export type ColumnsBlock = Block<"columns", {
+  cells: MaxItems<Blocks<CalloutBlock | QuoteBlock | ProseBlock>, 4>
+}, { label: "Columns"; icon: "layout" }>
+
+export type PageBlock = HeroBlock | ProseBlock | SpeakerGridBlock | ColumnsBlock
 
 // ── The marketing half ────────────────────────────────────────────────────────────────────────
 
@@ -157,6 +177,8 @@ export type Page = Model<{
   /** Sharing copy, built from the title until someone types something better. */
   summary: Optional<MaxLength<ComputedFrom<string, "title">, 200>>
   body: MaxItems<Blocks<PageBlock>, 20>
+  /** Rich text with blocks inside it: a story with a callout or a quote between its paragraphs. */
+  article: Optional<RichText<CalloutBlock | QuoteBlock>>
   /** Set by `supatype.publish`, cleared by `unpublish`. Nothing else writes it. */
   published_at: Optional<Timestamp>
   created_at: Timestamp

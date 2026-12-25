@@ -1,12 +1,14 @@
+// @vitest-environment jsdom
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { PublishPanel, type PanelActions } from "../src/components/PublishBar.js"
+import type { PanelActions } from "../src/components/PublishBar.js"
 import { DROP_LOOK } from "../src/components/database/DropPolicyButton.js"
 import { describePanel } from "../src/lib/publish-panel.js"
 import { WHOLE_RECORD } from "../src/lib/publishing.js"
+import { PublishedGalley } from "./support-galley.js"
 
 /**
  * Red text across Studio (save errors, Drop links, the sign-in refusal) was written in
@@ -34,9 +36,9 @@ describe("red text", () => {
   it("a publish error renders in the readable token", () => {
     const panel = describePanel({ locales: [WHOLE_RECORD], state: null, dirty: false, creating: true, editing: null, labels: {} })
     const html = renderToStaticMarkup(
-      <PublishPanel view={{ panel, title: "A post", locales: [], busy: false, saving: false, error: "Refused" }} actions={noActions} />,
+      <PublishedGalley view={{ panel, title: "A post", locales: [], busy: false, saving: false, error: "Refused" }} actions={noActions} />,
     )
-    expect(html).toMatch(/class="[^"]*text-destructive-text[^"]*" role="alert">Refused/)
+    expect(html).toMatch(/data-ui="error-banner-message" class="[^"]*text-destructive-text[^"]*">Refused</)
   })
 
   it("a Drop link renders in the readable token", () => {

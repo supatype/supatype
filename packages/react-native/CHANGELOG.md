@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+* **rich text:** `@supatype/react-native/rich-text` exports a `RichText` component that draws a saved
+  rich text document with `View`, `Text` and `Image`, using the same walker as the web renderers.
+  `react` and `react-native` are optional peer dependencies and the package root does not load them.
+
+
 ## 0.9.1 (2026-11-09)
 
 ### Bug Fixes

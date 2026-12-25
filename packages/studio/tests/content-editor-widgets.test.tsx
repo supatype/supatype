@@ -3,6 +3,7 @@ import React from "react"
 import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi, type Mock } from "vitest"
 import { $getRoot, $isTextNode, type LexicalEditor } from "lexical"
+import { OPEN_EMBED_DIALOG_COMMAND, OPEN_IMAGE_DIALOG_COMMAND } from "@supatype/editor"
 import type { FieldConfig } from "../src/config.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
@@ -51,11 +52,11 @@ function stubServer(): Sent[] {
 }
 
 /** `ui` mounted with the config and client a widget reads, and the requests it sends. */
-async function show(ui: React.ReactElement): Promise<{ container: HTMLElement; sent: Sent[] }> {
+async function show(ui: React.ReactElement, config = CONFIG): Promise<{ container: HTMLElement; sent: Sent[] }> {
   const sent = stubServer()
   const { container } = await mount(
     <MemoryRouter>
-      <AdminConfigContext.Provider value={CONFIG}>
+      <AdminConfigContext.Provider value={config}>
         <AdminClientContext.Provider value={CLIENT}>{ui}</AdminClientContext.Provider>
       </AdminConfigContext.Provider>
     </MemoryRouter>,
@@ -275,12 +276,12 @@ describe("the button widget", () => {
 })
 
 describe("the blocks widget", () => {
-  it("draws each block as the shared card with shared icon buttons", async () => {
+  it("draws the selected block's toolbar from the shared icon buttons, and Add block from the shared button", async () => {
     const config = testField({ name: "body", widget: "blocks", options: { blockTypes: [{ name: "hero", label: "Hero", fields: [] }] } })
     const { container } = await show(<BlocksWidget {...props(config, [{ type: "hero", data: {} }])} />)
-    expect(container.querySelector("[data-block-header]")?.closest("[data-ui=card]")).not.toBeNull()
+    await act(() => { container.querySelector<HTMLElement>("[data-block-frame]")?.click() })
     expect(primitive(button(container, "Delete Hero"))).toBe("button")
-    expect(primitive(button(container, "+ Add block"))).toBe("button")
+    expect(primitive(button(container, "Add block"))).toBe("button")
   })
 })
 
@@ -322,6 +323,75 @@ describe("the rich text toolbar", () => {
     await settle()
     await click(button(container, "Bold"))
     expect(JSON.stringify(p.onChange.mock.lastCall?.[0])).toContain('"format":1')
+  })
+})
+
+describe("an image in rich text", () => {
+  it("is uploaded into admin.richText.imageBucket under the field's name and saved as that object", async () => {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container, sent } = await show(<RichTextWidget {...p} />, { ...CONFIG, richText: { imageBucket: "media" } })
+    const editor = editorOf(container)
+    await act(() => { editor.update(() => { $getRoot().selectEnd() }) })
+    await act(() => { editor.dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    const dialog = elementOf(document.body, "[role=dialog]", HTMLElement)
+    await choose(elementOf(dialog, "input[type=file]", HTMLInputElement), [new File(["x"], "door.jpg", { type: "image/jpeg" })])
+    expect(uploads(sent).map((r) => new URL(r.url).pathname)).toEqual([expect.stringMatching(/\/storage\/v1\/object\/media\/bio\/\d+-door\.jpg$/)])
+    await type(elementOf(dialog, "#su-richtext-image-alt", HTMLInputElement), "A red door")
+    await click(button(dialog, "Insert"))
+    await settle()
+    const saved = JSON.stringify(p.onChange.mock.lastCall?.[0])
+    expect(saved).toContain('"type":"image"')
+    expect(saved).toContain('"bucket":"media"')
+    expect(saved).toMatch(/"src":"[^"]*\/storage\/v1\/object\/public\/media\/bio\/\d+-door\.jpg"/)
+    expect(saved).toContain('"altText":"A red door"')
+  })
+
+  it("is picked from the bucket images when the project names none", async () => {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container } = await show(<RichTextWidget {...p} />)
+    await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    await click(button(elementOf(document.body, "[role=dialog]", HTMLElement), "Choose a stored image"))
+    expect(document.body.querySelector("[role=dialog]")?.getAttribute("aria-label")).toBe("Pick an image from images")
+  })
+})
+
+describe("an embed in rich text", () => {
+  async function embedNotice(config = CONFIG): Promise<string> {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container } = await show(<RichTextWidget {...p} />, config)
+    await act(() => { editorOf(container).dispatchCommand(OPEN_EMBED_DIALOG_COMMAND, undefined) })
+    await settle()
+    return elementOf(document.body, "[role=dialog]", HTMLElement).textContent ?? ""
+  }
+
+  it("takes a link from any provider Supatype frames when the project names none", async () => {
+    expect(await embedNotice()).toContain("Paste a link to a page on YouTube, Vimeo or CodeSandbox.")
+  })
+
+  it("takes a link only from the providers admin.richText.embeds allows", async () => {
+    expect(await embedNotice({ ...CONFIG, richText: { embeds: ["vimeo"] } })).toContain("Paste a link to a page on Vimeo.")
+  })
+})
+
+describe("an image linked in rich text", () => {
+  it("offers a link box for the sites admin.richText.imageHosts approves", async () => {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container } = await show(<RichTextWidget {...p} />, { ...CONFIG, richText: { imageHosts: ["images.unsplash.com"] } })
+    await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    const dialog = elementOf(document.body, "[role=dialog]", HTMLElement)
+    expect(dialog.textContent).toContain("paste a link to one on images.unsplash.com.")
+    expect(dialog.querySelector("#su-richtext-image-link")).not.toBeNull()
+  })
+
+  it("offers no link box when the project approves no site", async () => {
+    const p = props(testField({ name: "bio", widget: "richtext" }), SAVED)
+    const { container } = await show(<RichTextWidget {...p} />)
+    await act(() => { editorOf(container).dispatchCommand(OPEN_IMAGE_DIALOG_COMMAND, undefined) })
+    await settle()
+    expect(elementOf(document.body, "[role=dialog]", HTMLElement).querySelector("#su-richtext-image-link")).toBeNull()
   })
 })
 

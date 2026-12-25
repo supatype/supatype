@@ -74,6 +74,7 @@
       <li><a href="/docs/schema.html">Schema</a></li>
       <li><a href="/docs/client.html">Client</a></li>
       <li><a href="/docs/frameworks.html">Frameworks</a></li>
+      <li><a href="/docs/visual-editing.html">Visual editing</a></li>
       <li><a href="/docs/forms-and-tables.html">Forms and tables</a></li>
       <li><a href="/docs/auth.html">Auth</a></li>
       <li><a href="/docs/sso.html">Single sign-on</a></li>
@@ -130,8 +131,8 @@
     <div class="tbl"><table>
       <thead><tr><th scope="col">Component</th><th scope="col">Version</th><th scope="col">What it is</th></tr></thead>
       <tbody>
-        <tr><td>CLI and npm packages</td><td><code>0.30.0</code></td><td>The latest release, 2026-12-24. The published <code>@supatype/*</code> packages, such as <code>@supatype/client</code> and <code>@supatype/react</code>, carry the same number</td></tr>
-        <tr><td>Schema engine</td><td><code>v0.17.1</code></td><td>Parses the schema, plans and applies a push (<code>supatype/schema-engine</code>)</td></tr>
+        <tr><td>CLI and npm packages</td><td><code>0.31.0</code></td><td>The latest release, 2026-12-25. The published <code>@supatype/*</code> packages, such as <code>@supatype/client</code> and <code>@supatype/react</code>, carry the same number</td></tr>
+        <tr><td>Schema engine</td><td><code>v0.18.0</code></td><td>Parses the schema, plans and applies a push (<code>supatype/schema-engine</code>)</td></tr>
         <tr><td>Server</td><td><code>v2.29.0</code></td><td>The Supatype server: the API, auth and the services behind it (<code>supatype/server</code>)</td></tr>
         <tr><td>Postgres</td><td><code>18-20.5.2</code></td><td>The database image, with its extensions (<code>supatype/postgres</code>)</td></tr>
         <tr><td>Deno</td><td><code>2.9.8</code></td><td>The runtime for functions and hooks</td></tr>
@@ -142,6 +143,15 @@
 
     <h2 id="gap">There is no 0.4, 0.5 or 0.6</h2>
     <p>The CLI went from 0.3.6 straight to 0.7.0, on npm and as git tags. Nothing is missing from the <a href="/changelog.html">changelog</a>: those versions were never released.</p>
+
+    <h2 id="editor">The rich text editor moves to <code>@supatype/editor</code></h2>
+    <p>The Lexical rich text editor is its own package now, <code>@supatype/editor</code>. Studio and AutoForm use it, and saved documents open and save exactly as before.</p>
+    <ul>
+      <li>In your own app, import <code>RichTextEditor</code> from <code>@supatype/editor</code> and its stylesheet from <code>@supatype/editor/styles.css</code>. <code>@supatype/ui/rich-text</code> and the helpers in <code>@supatype/ui</code> still work for now, and are marked deprecated.</li>
+      <li>The editor gains a slash menu, Markdown shortcuts, code blocks, tables, images, embeds, dividers and a handle to move each block. Three more Lexical packages come with them: <code>@lexical/markdown</code>, <code>@lexical/code-core</code> and <code>@lexical/table</code>. Install them wherever you install the other Lexical packages, for AutoForm's rich text input too. The console names them if one is missing.</li>
+      <li><code>RichText</code> in <code>@supatype/react</code> and <code>renderRichText</code> in <code>@supatype/common</code> render the new blocks, and take <code>locale</code>, <code>fallbackLocale</code>, <code>resolveImage</code>, <code>embedProviders</code> and <code>imageHosts</code>.</li>
+      <li>Studio puts rich text images in the <code>images</code> bucket unless <code>admin.richText.imageBucket</code> names another, and allows embeds from YouTube, Vimeo and CodeSandbox unless <code>admin.richText.embeds</code> names fewer. <code>admin.richText.imageHosts</code> lets editors link images from sites you approve, such as Unsplash.</li>
+    </ul>
 
     <h2 id="check">Check what you run</h2>
     <p><code>supatype --version</code> prints the CLI version. A self-hosted stack pins the images in its rendered compose file; <code>supatype self-host compose up -d</code> renders it again after an upgrade.</p>
