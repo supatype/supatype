@@ -43,6 +43,7 @@ afterEach(async () => {
   manager = null
   endDevSession()
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
   // Retried for up to 10 seconds: on Windows the app's directory stays locked after its tree is stopped.
   // A stop that lands while `npm run start` is still starting its next node can miss that node, since
   // `taskkill /T` follows parent links, and the missed npm holds the directory until it exits. Two
@@ -52,6 +53,9 @@ afterEach(async () => {
 
 /** Starts `source` as a proxy-mode project's `start` script, in a fresh project directory. */
 function startApp(source: string, supervision: SupervisionOptions = {}): void {
+  // npm prints its "new major version" notice on stderr when its daily check finds one, and the
+  // app pane shows stderr, so the notice landed among the app's own lines (turbo run, 2026-12-25).
+  vi.stubEnv("npm_config_update_notifier", "false")
   dir = mkdtempSync(join(tmpdir(), "supatype-proxy-out-"))
   writeFileSync(join(dir, "fake-app.cjs"), source)
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "fake", scripts: { start: "node fake-app.cjs" } }))
