@@ -164,9 +164,10 @@ function paint(plan: OverlayPlan, actions: OverlayActions): HTMLElement[] {
     ...outlines,
     ...plan.texts.map(({ box, focused }) => boxElement(focused ? "text focused" : "text", box)),
     ...(plan.tag === null ? [] : [paintTag(plan.tag)]),
-    ...(plan.bar === null ? [] : [paintBar(plan.bar, actions)]),
     ...plan.adds.map((add) => paintAdd(add, actions)),
     ...plan.ends.map((end) => paintEnd(end, actions)),
+    // Last, so it is on top: a narrow block's add button is centred over the toolbar's Move buttons.
+    ...(plan.bar === null ? [] : [paintBar(plan.bar, actions)]),
   ]
 }
 
