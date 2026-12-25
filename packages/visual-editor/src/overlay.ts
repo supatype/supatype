@@ -27,11 +27,10 @@ export interface Overlay {
 /** Supatype's purple for what is pointed at, and white surfaces with a quiet border for the chrome, as Galley's bars are. */
 const CSS = `
 :host{all:initial}
-.layer{position:fixed;inset:0;pointer-events:none;font:12px/1 system-ui,sans-serif}
+.layer{position:fixed;inset:0;pointer-events:none;font:12px/1 system-ui}
 .outline{position:fixed;box-sizing:border-box;border:1px solid rgba(109,40,217,.45);border-radius:6px}
 .text{position:fixed;box-sizing:border-box;border-radius:4px;border:1px solid rgba(109,40,217,.45)}
-.text.focused{border:2px solid #6d28d9}
-.outline.selected{border:2px solid #6d28d9}
+.text.focused,.outline.selected{border:2px solid #6d28d9}
 .tag{position:fixed;transform:translateX(-100%);padding:4px 8px;background:#6d28d9;color:#fff;border-radius:6px 6px 0 0;white-space:nowrap}
 .bar{position:fixed;display:flex;align-items:center;gap:2px;padding:2px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.14);pointer-events:auto}
 .label{padding:0 8px;white-space:nowrap;font-weight:600}
@@ -41,11 +40,11 @@ button:focus-visible{outline:2px solid #6d28d9}
 button[disabled]{opacity:.4;cursor:default}
 .handle{cursor:grab;touch-action:none}
 .handle:active{cursor:grabbing}
-.source{position:fixed;box-sizing:border-box;border:2px dashed #6d28d9;border-radius:6px;background:rgba(109,40,217,.08)}
+.source{position:fixed;box-sizing:border-box;border:2px dashed #6d28d9;border-radius:6px;background:rgba(109,40,217,.1)}
 .line{position:fixed;background:#6d28d9;border-radius:2px;box-shadow:0 0 0 2px #fff}
-.ghost{position:fixed;padding:6px 10px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.18);white-space:nowrap}
-.add{position:fixed;transform:translate(-50%,-100%);height:24px;padding:0 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;box-shadow:0 1px 3px rgba(15,23,42,.12);pointer-events:auto;white-space:nowrap}
-.add.after{transform:translate(-50%,0)}
+.ghost{position:fixed;padding:6px 10px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.14);white-space:nowrap}
+.add{position:fixed;transform:translate(-50%,-100%);height:24px;padding:0 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;box-shadow:0 1px 3px rgba(15,23,42,.14);pointer-events:auto;white-space:nowrap}
+.add.after{transform:translate(-50%)}
 .end{position:fixed;display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:16px}
 .end>*{pointer-events:auto}
 .end-line{flex:1;justify-content:flex-start;white-space:nowrap;color:#94a3b8!important;background:none!important}
@@ -72,6 +71,7 @@ function button(label: string, glyph: string, onClick: () => void, className = "
   element.title = label
   element.addEventListener("click", (event) => {
     event.stopPropagation()
+    element.focus()
     onClick()
   })
   return element
@@ -203,6 +203,8 @@ export function createOverlay(actions: OverlayActions): Overlay {
   const dragLayer = document.createElement("div")
   dragLayer.className = "layer"
   shadow.append(layer, dragLayer)
+  // A press moves no focus (the button takes it on click): a blur redraws the chrome, taking the button before its click.
+  layer.onmousedown = () => false
   document.body.append(host)
   let drawn = ""
   return {

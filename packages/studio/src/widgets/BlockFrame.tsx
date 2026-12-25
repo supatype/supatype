@@ -106,12 +106,15 @@ function inRichText(target: EventTarget): boolean {
  */
 export function BlockFrame({ index, list }: { index: number; list: BlockList }): React.ReactElement {
   const { editor, field } = list
+  const block = editor.blocks[index]
+  const label = blockTypeNamed(editor.blockTypes, block?.type)?.label ?? block?.type
   const selected = editor.expandedIndex === index
   const select = (): void => { editor.setExpandedIndex(index) }
   const [typing, setTyping] = useState(false)
   return (
     <div
       data-block-frame
+      data-block-label={label}
       data-selected={selected || undefined}
       tabIndex={0}
       className={cn("relative rounded-md border px-3 py-2 outline-none transition-colors", selected ? "border-primary" : "border-transparent hover:border-border")}

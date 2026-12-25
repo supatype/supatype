@@ -1,4 +1,4 @@
-import { expect, test, type FrameLocator, type Page } from "@playwright/test"
+import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test"
 import { homePageId } from "../lib/kitchen-sink-home.js"
 import { signInToStudio } from "../lib/studio-session.js"
 
@@ -24,6 +24,8 @@ const SEEDED_ORDER = ["Hero", "Prose", "Speaker grid", "Columns"]
 const TOP_LEVEL = '[data-supatype-blocks="body"] > [data-supatype-block]'
 /** The blocks inside the Columns block's `cells`: one level down, so a path of two indexes. */
 const CELLS = '[data-supatype-blocks="cells"] > [data-supatype-block]'
+/** The form view's top-level block frames; a Columns block's cells are frames inside its frame. */
+const FORM_BLOCKS = "[data-block-frame]:not([data-block-frame] [data-block-frame])"
 
 async function openHomePage(page: Page): Promise<FrameLocator> {
   await signInToStudio(page, { email: EMAIL, password: PASSWORD })
@@ -37,11 +39,15 @@ async function openHomePage(page: Page): Promise<FrameLocator> {
   return frame
 }
 
-/** The block types in the order the form holds them, read from the form view. */
-async function formOrder(page: Page): Promise<string[]> {
+/** The labels of `blocks`, in the order the form draws them. */
+async function labelsOf(blocks: Locator): Promise<(string | null)[]> {
+  return blocks.evaluateAll((frames) => frames.map((frame) => frame.getAttribute("data-block-label")))
+}
+
+/** Switches to the form view and expects its top-level blocks in `order`. */
+async function expectFormOrder(page: Page, order: string[]): Promise<void> {
   await page.getByRole("tab", { name: "Form" }).click()
-  await expect(page.locator("[data-block-type]").first()).toBeVisible()
-  return page.locator("[data-block-type]").allTextContents()
+  await expect.poll(() => labelsOf(page.locator(FORM_BLOCKS))).toEqual(order)
 }
 
 test("a block selected and moved on the page changes the form", async ({ page }) => {
@@ -55,8 +61,10 @@ test("a block selected and moved on the page changes the form", async ({ page })
   // The handle the page drew moves it. It is in the page's own overlay, which Playwright reaches
   // through the open shadow root.
   await frame.getByRole("button", { name: "Move down" }).click()
+  // The page repaints what Studio sends back, so this is the move having arrived before the page is left.
+  await expect(frame.locator(TOP_LEVEL).nth(1)).toContainText("Kitchen Sink Conference")
 
-  expect(await formOrder(page)).toEqual(["Prose", "Hero", "Speaker grid", "Columns"])
+  await expectFormOrder(page, ["Prose", "Hero", "Speaker grid", "Columns"])
 })
 
 test("a block nested in Columns moves within its own list and the form holds the new order", async ({ page }) => {
@@ -69,23 +77,22 @@ test("a block nested in Columns moves within its own list and the form holds the
   await cells.first().click()
   const panel = page.getByRole("complementary", { name: "Record metadata" })
   await expect(panel.getByRole("heading", { name: "Quote" })).toBeVisible()
-  await expect(panel.getByText("Level 2")).toBeVisible()
+  await expect(panel.locator("[data-block-depth]")).toHaveText("Level 2")
 
   // Moving it down swaps it with its neighbour in `cells` and leaves the four top-level blocks alone.
   await frame.getByRole("button", { name: "Move down" }).click()
   await expect(frame.locator(TOP_LEVEL)).toHaveCount(4)
   await expect(cells.first()).toContainText("Bring a charger")
 
-  // The form holds it: open the Columns block there and read its cells in order.
-  await page.getByRole("tab", { name: "Form" }).click()
-  await page.locator("[data-block-header]").filter({ hasText: "Columns" }).click()
-  await expect(page.locator("[data-block-title]").filter({ hasText: /charger|database was right/ })).toHaveText([
-    /Bring a charger/,
-    /The database was right/,
-  ])
+  // The form holds it: the Columns block there draws its cells, in order, and the page's own order stands.
+  await expectFormOrder(page, SEEDED_ORDER)
+  const nested = page.locator(FORM_BLOCKS).and(page.locator('[data-block-label="Columns"]')).locator("[data-block-frame]")
+  await expect.poll(() => labelsOf(nested)).toEqual(["Callout", "Quote"])
+  await expect(nested.first().getByRole("textbox", { name: "Text" })).toHaveValue(/Bring a charger/)
+  await expect(nested.last().getByRole("textbox", { name: "Quote" })).toHaveValue(/The database was right/)
 })
 
 test("the form is unchanged until something moves", async ({ page }) => {
   await openHomePage(page)
-  expect(await formOrder(page)).toEqual(SEEDED_ORDER)
+  await expectFormOrder(page, SEEDED_ORDER)
 })
