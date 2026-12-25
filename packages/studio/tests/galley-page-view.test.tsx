@@ -162,7 +162,7 @@ describe("what a record opens in", () => {
     serve({ id: ID, title: "Note" })
     await open({ model: PLAIN_MODEL })
     expect(frame()).toBeNull()
-    expect(container.querySelector('[role=tablist]')).toBeNull()
+    expect(container.querySelector('header [role=tablist]')).toBeNull()
     expect(titleInput()?.value).toBe("Note")
   })
 

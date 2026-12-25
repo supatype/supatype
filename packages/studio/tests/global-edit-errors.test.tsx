@@ -198,3 +198,19 @@ describe("saving Site settings", () => {
     expect(details()).toContain("could not serialize access")
   })
 })
+
+describe("the Site settings screen", () => {
+  it("is the Galley layout: a top bar with Save, no Publish and no back link", async () => {
+    stubFetch({ status: 200, body: {} })
+    await open()
+    const bar = container.querySelector("header")
+    expect(bar?.querySelector('[aria-label="Open Studio menu"]')).not.toBeNull()
+    const labels = [...(bar?.querySelectorAll("button") ?? [])].map((b) => b.textContent?.trim())
+    expect(labels).toContain("Save")
+    expect(labels).not.toContain("Publish")
+    expect(bar?.querySelector("a")).toBeNull()
+    expect(bar?.querySelector('[aria-label="More actions"]')).toBeNull()
+    expect(bar?.querySelector("[data-galley-title]")?.textContent).toBe("Site settings")
+    expect(container.querySelector("[data-galley-document] form #field-title")).not.toBeNull()
+  })
+})

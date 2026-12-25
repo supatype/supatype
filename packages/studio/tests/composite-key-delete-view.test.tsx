@@ -7,7 +7,7 @@ import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { LocaleContext } from "../src/hooks/useLocale.js"
 import { recordIdOf } from "../src/lib/record-key.js"
-import { act, button, openRecordInfo, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel } from "./support.js"
+import { act, button, openRecordInfo, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel, chooseFromRecordMenu } from "./support.js"
 
 /** The record editor of a model keyed on two fields: what it deletes, and which key fields it locks. */
 
@@ -63,7 +63,7 @@ describe("editing a record of a model keyed on two fields", () => {
 
   it("deletes the one record, naming every key field", async () => {
     const { container, deletes } = await open()
-    await act(async () => button(container, "Delete").click())
+    await chooseFromRecordMenu("Delete")
     const dialog = container.querySelector<HTMLElement>("[role='alertdialog']")
     if (dialog) await act(async () => button(dialog, "Delete").click())
     await settle()

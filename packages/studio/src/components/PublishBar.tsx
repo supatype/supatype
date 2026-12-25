@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react"
-import { Badge, Button, SavedNotice, type BadgeVariant } from "./ui.js"
-import { IconHistory } from "./icons.js"
-import { PublishSplitButton } from "./PublishMenu.js"
+import { Badge, Button, type BadgeVariant } from "./ui.js"
 import { SharePreview } from "./SharePreview.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale, type LocaleState as LocaleContextValue } from "../hooks/useLocale.js"
@@ -30,7 +28,7 @@ export interface PublishingRecord {
   previewUrl?: string | undefined
 }
 
-export interface PublishBarProps {
+export interface PublishingInput {
   record: PublishingRecord
   editor: RecordEditor
   /**
@@ -79,7 +77,7 @@ export interface Publishing {
 }
 
 /** The publishing of the record, or null for a model without drafts or a caller who cannot see them. */
-export function usePublishing({ record, editor, seesDrafts, onNavigate }: PublishBarProps): Publishing | null {
+export function usePublishing({ record, editor, seesDrafts, onNavigate }: PublishingInput): Publishing | null {
   const locale = useLocale()
   const codes = locale.locales.map((l) => l.code).join(",")
   const { model, recordId } = record
@@ -99,27 +97,6 @@ export function usePublishing({ record, editor, seesDrafts, onNavigate }: Publis
   }
   const share = recordId === undefined ? null : <PublishShare record={{ ...record, recordId }} />
   return { view, actions: { ...actions, saveDraft: editor.onSave, viewChanges: toHistory }, record, toHistory, share }
-}
-
-/**
- * The record's publishing: its status at the top of the sidebar, Save draft beside Publish, and the
- * rarer acts (schedule, discard, unpublish) in the menu on the Publish button.
- *
- * A record has one state per locale underneath, because publishing merges a locale's keys into the
- * live row. One status badge stands for them all; language rows appear only when the languages
- * differ, which is the only time the badge cannot say it alone.
- */
-export function PublishBar(props: PublishBarProps): React.ReactElement | null {
-  const publishing = usePublishing(props)
-  if (publishing === null) return null
-  const { view, actions, record, toHistory } = publishing
-  const { recordId } = record
-  return (
-    <>
-      <PublishPanel view={view} actions={actions} />
-      {recordId !== undefined && <PublishLinks record={{ ...record, recordId }} onHistory={toHistory} />}
-    </>
-  )
 }
 
 interface PanelSource {
@@ -167,33 +144,6 @@ export interface PanelView {
 export interface PanelActions extends Omit<PublishActions, "busy" | "error"> {
   saveDraft: () => void
   viewChanges: () => void
-}
-
-/**
- * The panel, from state handed in.
- *
- * Split from `PublishBar` so what is on screen is a function of its props: the suites render it
- * in every state without a server behind it.
- */
-export function PublishPanel({ view, actions }: { view: PanelView; actions: PanelActions }): React.ReactElement {
-  const { panel } = view
-  return (
-    <section className="st-edit-sidebar-section" aria-label="Publishing">
-      <StatusLine panel={panel} />
-      {panel.localeRows && <LocaleRows view={view} onPublish={(code) => { actions.publish([code]) }} />}
-      {/* Wraps rather than clips: in the 280px sidebar Publish takes its own row under Save draft, and
-          on a wider layout the two sit side by side. */}
-      <div className="flex flex-wrap items-stretch gap-2">
-        <Button size="sm" className="grow justify-center" disabled={view.busy} onClick={actions.saveDraft}>
-          {view.saving ? "Saving..." : "Save draft"}
-        </Button>
-        <PublishSplitButton panel={panel} title={view.title} busy={view.busy} actions={actions} />
-      </div>
-      <SavedNotice at={view.savedAt ?? null} />
-      {view.error !== null && <div className="text-xs text-destructive-text" role="alert">{view.error}</div>}
-      <PanelNote view={view} onViewChanges={actions.viewChanges} />
-    </section>
-  )
 }
 
 /** The line under the controls, with the way to compare a waiting edit when there is one. */
@@ -261,25 +211,6 @@ export function LocaleRows({ view, onPublish }: { view: PanelView; onPublish: (c
           )}
         </div>
       ))}
-    </div>
-  )
-}
-
-/** Version history and the share link, below the publishing controls. */
-function PublishLinks({
-  record,
-  onHistory,
-}: {
-  record: PublishingRecord & { recordId: string }
-  onHistory: () => void
-}): React.ReactElement {
-  return (
-    <div className="st-edit-sidebar-section">
-      <Button variant="ghost" size="sm" aria-label="Version history" onClick={onHistory}>
-        <IconHistory />
-        History
-      </Button>
-      <PublishShare record={record} />
     </div>
   )
 }

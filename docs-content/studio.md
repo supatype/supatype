@@ -61,17 +61,21 @@ Each model opens on a list of its records. Columns you can sort have sortable he
 
 ### The record editor
 
-Each field gets an input that matches its type: text, numbers, dates, slugs, selects, relations, JSON, code, images, files, rich text and blocks among them. The model's name in Studio comes from `label` and `labelPlural` in its options. A form also has **Duplicate** and **Delete**, and Delete asks first.
+Each field gets an input that matches its type: text, numbers, dates, slugs, selects, relations, JSON, code, images, files, rich text and blocks among them. The model's name in Studio comes from `label` and `labelPlural` in its options.
+
+Every edit screen, the form and globals included, uses the same full-screen Galley layout. Studio's own menu is hidden, and the button at the left of the top bar slides it in. The top bar holds the way back to the list, the view switch, **Save** (**Save draft** and **Publish** on a model with drafts), a menu with **Duplicate** and **Delete** (Delete asks first) and the button that hides the right sidebar. The sidebar's **Record** tab holds the record's status, link and language, its preview links, its history and its read-only record info.
+
+In the form, every field of the record is in the centred main column, in schema order, and the sidebar does not repeat them.
 
 A `Slug<"title">` field follows the title on a new record. A model with hooks shows "This post has custom logic that runs on save."
 
-A singleton model (`singleton: true`) is listed under **Globals** and opens straight into its one record.
+A singleton model (`singleton: true`) is listed under **Globals** and opens straight into its one record, in the form. A global has no drafts, so its top bar has **Save** and no **Publish**, and it cannot be duplicated or deleted.
 
-If the project has more than one locale, a language switcher appears in the top bar on content screens.
+If the project has more than one locale, a language switcher appears in the top bar on content screens. In an edit screen it is under **Language** in the sidebar, with **Copy from default language**.
 
 <h3 id="galley">Galley</h3>
 
-A model with a blocks or rich text field opens its records in **Galley**, a full-screen editor. Studio's own menu is hidden so the page has the whole window. The record's title is a heading at the top, and the blocks and rich text fields sit below it in a centred document column, in schema order. The record's other fields are in the right sidebar's **Record** tab, with the publishing controls.
+A model with a blocks or rich text field opens its records in **Galley**'s document. The record's title is a heading at the top, and the blocks and rich text fields sit below it in a centred document column, in schema order. The record's other fields are in the right sidebar's **Record** tab, with the publishing controls.
 
 When `admin.livePreview` gives the model a page, Galley shows [your own page](#page-mode) first. The document described above is one choice away, as **Blocks**.
 
@@ -144,7 +148,7 @@ In Galley's Page mode a nested block is a block of its own. Mark the nested cont
 
 <h3 id="copy-default-locale">Copy from default language</h3>
 
-In a project with more than one language, a record open in a language other than the default shows **Copy from default language** in the top bar, and every block shows one of its own. It puts the default language's value in the language you are editing, for the record's localised fields, or for the localised fields of that one block. A field the default language leaves empty, or one that already matches, is left alone, and the button is not shown when there is nothing to copy.
+In a project with more than one language, a record open in a language other than the default shows **Copy from default language** under **Language** in the sidebar, and every block shows one of its own. It puts the default language's value in the language you are editing, for the record's localised fields, or for the localised fields of that one block. A field the default language leaves empty, or one that already matches, is left alone, and the button is not shown when there is nothing to copy.
 
 - It never runs by itself. If it would replace a value that is not empty, Studio first lists the fields it would replace and asks you to confirm.
 - It changes the form like any edit. It is a draft change, not published until you publish,.
@@ -180,7 +184,7 @@ An image field in the record editor takes a dropped file, an **Upload**, or **Se
 
 <h2 id="drafts">Drafts and publishing</h2>
 
-On a model with `versions: { drafts: true }` (see [Drafts and versions](/docs/schema.html#drafts)), the editor's side panel holds the publishing controls:
+On a model with `versions: { drafts: true }` (see [Drafts and versions](/docs/schema.html#drafts)), the editor's top bar holds the publishing controls, and the sidebar shows the status and when it publishes:
 
 - **Save draft** saves without changing what readers see. On a new record the first save creates it.
 - **Publish** makes the saved draft live, saving any unsaved edits first.
@@ -194,7 +198,7 @@ Who sees drafts and the publish controls is set by `publishing.draft_visibility`
 
 <h2 id="versions">Version history</h2>
 
-A model with `versions` keeps a history of each record. On a model with drafts, open it with **History** in the publishing panel. Each version shows when it was saved, by whom, and its state: Live, Scheduled, Pending draft or Superseded. Select a version to compare its fields with the newest one.
+A model with `versions` keeps a history of each record. On a model with drafts, open it with **History** in the editor's sidebar. Each version shows when it was saved, by whom, and its state: Live, Scheduled, Pending draft or Superseded. Select a version to compare its fields with the newest one.
 
 - **Restore as draft** brings the version back as the current draft. Nothing goes live until it is published.
 - **Publish this version** restores it and publishes it in one step.

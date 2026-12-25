@@ -1,7 +1,8 @@
+// @vitest-environment jsdom
 import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { PublishPanel, type PanelActions } from "../src/components/PublishBar.js"
+import type { PanelActions } from "../src/components/PublishBar.js"
 import { PublishSplitButton, type PublishDialog } from "../src/components/PublishMenu.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { describePanel, type PanelModel } from "../src/lib/publish-panel.js"
@@ -12,9 +13,10 @@ import {
   type PublishingState,
   type RecordVersion,
 } from "../src/lib/publishing.js"
+import { PublishedGalley } from "./support-galley.js"
 import { testClient } from "./support.js"
 
-// The panel in each state a record can be in, rendered from state handed straight in: the
+// Galley's publishing controls in each state a record can be in, rendered from state handed straight in: the
 // derivation is the real one, fed version rows (or a live row) the way the server returns them.
 
 const client = testClient({ url: "http://localhost:8000/studio/proxy" })
@@ -65,7 +67,7 @@ function language(code: string): { code: string; label: string } {
 }
 
 function panelModel({ state, locales = [WHOLE_RECORD], dirty = false, creating = false, editing = "en" }: Case): PanelModel {
-  // As PublishBar does: a language goes in only when it is one of the record's own.
+  // As usePublishing does: a language goes in only when it is one of the record's own.
   return describePanel({ locales, state, dirty, creating, editing: locales.includes(editing) ? language(editing) : null, labels: NAMES })
 }
 
@@ -74,7 +76,7 @@ function panel(input: Case): string {
   const model = panelModel(input)
   return renderToStaticMarkup(
     <AdminClientContext.Provider value={client}>
-      <PublishPanel
+      <PublishedGalley
         view={{
           panel: model,
           title: "Schemas that refuse bad data",
@@ -89,14 +91,18 @@ function panel(input: Case): string {
   )
 }
 
-/** The text of the panel's primary button, and whether it is disabled. */
+/**
+ * What the primary button does, in full, and whether it is disabled. The top bar says it in one
+ * word and keeps the full wording, with the reason after it when greyed, in the button's title.
+ */
 function primary(html: string): { label: string; disabled: boolean } {
   const match = /<button[^>]*class="[^"]*flex-1 min-w-0[^"]*"[^>]*><span[^>]*>([^<]*)<\/span><\/button>/.exec(html)
   if (match === null) throw new Error("no primary button")
-  return { label: match[1] ?? "", disabled: match[0].includes('disabled=""') }
+  const full = / title="([^"]*)"/.exec(match[0])?.[1]?.split(". ")[0]
+  return { label: full ?? match[1] ?? "", disabled: match[0].includes('disabled=""') }
 }
 
-/** The tooltip on the panel's primary button, which explains why it is greyed out. */
+/** The tooltip on the primary button, which explains why it is greyed out. */
 function primaryTitle(html: string): string | null {
   const open = /<button[^>]*class="[^"]*flex-1 min-w-0[^"]*"[^>]*>/.exec(html)?.[0] ?? ""
   return / title="([^"]*)"/.exec(open)?.[1] ?? null
@@ -174,15 +180,6 @@ describe("the publish panel's states", () => {
     const group = /<div role="group"[^>]*>([\s\S]*?)<\/div>/.exec(html)
     expect(group?.[1]).toContain("Publish changes")
     expect(group?.[1]).toContain('aria-label="More publishing actions"')
-  })
-
-  it("centres the Publish label on the whole control, so it lines up with Save draft above it", () => {
-    // The caret is a fixed 2rem and the action is inset on the left by the same amount (2rem plus
-    // its own 0.75rem), so the label's centre is the group's centre rather than its left part's.
-    const html = panel({ state: publishingState([version(2), published(1)], [WHOLE_RECORD]) })
-    const open = (/<div role="group" class="([^"]*)"/.exec(html)?.[1] ?? "").replaceAll("&amp;", "&").replaceAll("&gt;", ">")
-    expect(open).toContain("[&>*:last-child]:w-8")
-    expect(open).toContain("[&>*:first-child]:pl-11")
   })
 
   it("shows no language rows when every language is in the same state", () => {
@@ -273,7 +270,7 @@ describe("publishing one language", () => {
     expect(english).not.toContain("Edited since it was published")
     expect(primary(english)).toEqual({ label: "Publish in English", disabled: true })
     expect(english).toContain("Live in English, no changes to publish. Still to publish: French.")
-    expect(primaryTitle(english)).toBe("Live in English, no changes to publish. Still to publish: French.")
+    expect(primaryTitle(english)).toBe("Publish in English. Live in English, no changes to publish. Still to publish: French.")
     const french = panel({ state, locales: EN_FR, editing: "fr" })
     expect(french).toContain("Edited since it was published")
     expect(primary(french)).toEqual({ label: "Publish changes in French", disabled: false })

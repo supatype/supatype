@@ -2,11 +2,11 @@
 import React, { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { PublishBar } from "../src/components/PublishBar.js"
 import { ListView } from "../src/views/ListView.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { LocaleContext, type LocaleState } from "../src/hooks/useLocale.js"
 import type { ModelConfig } from "../src/config.js"
+import { PublishingGalley } from "./support-galley.js"
 import { testClient, testField, testModel } from "./support.js"
 
 /**
@@ -90,25 +90,30 @@ function bar(recordId: string): React.ReactElement {
     persist: () => Promise.resolve(recordId),
     onChanged: () => {},
   }
-  return <PublishBar record={{ model: MODEL, recordId, title: "A post" }} editor={editor} seesDrafts onNavigate={() => {}} />
+  const record = { model: MODEL, recordId, title: "A post" }
+  return <PublishingGalley publishing={{ record, editor, seesDrafts: true, onNavigate: () => {} }} />
 }
 
-describe("the publish bar of a record with no history", () => {
+/** The top bar's status badge. */
+const status = (): string => container.querySelector("[data-galley-status]")?.textContent ?? ""
+
+describe("the publishing status of a record with no history", () => {
   it("says live when its published row holds every language", async () => {
     serve([LIVE])
-    const text = await show(bar("live"))
-    expect(text).toContain("Published")
-    expect(text).not.toContain("Draft")
+    await show(bar("live"))
+    expect(status()).toBe("Published")
   })
 
   it("says partly published when its published row holds one language of two", async () => {
     serve([PARTIAL])
-    expect(await show(bar("partial"))).toContain("Partly published")
+    await show(bar("partial"))
+    expect(status()).toBe("Partly published")
   })
 
   it("says draft when its row has no publish date", async () => {
     serve([DRAFT])
-    expect(await show(bar("draft"))).toContain("Draft")
+    await show(bar("draft"))
+    expect(status()).toBe("Draft")
   })
 })
 

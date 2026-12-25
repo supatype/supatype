@@ -1,10 +1,13 @@
+// @vitest-environment jsdom
 import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import { LivePreviewPane } from "../src/components/LivePreviewPane.js"
-import { EditFormSidebar } from "../src/components/EditFormSidebar.js"
+import { GalleySidebar } from "../src/components/GalleySidebar.js"
 import type { ModelConfig } from "../src/config.js"
 import { testModel } from "./support.js"
+import { EMPTY_FORM, ENGLISH } from "./support-galley.js"
+import { LocaleContext } from "../src/hooks/useLocale.js"
 
 // The create screen used to embed the project's preview page for a record that had no row yet.
 // That page answers, correctly for its own context, "this needs a preview link, open the post in
@@ -57,44 +60,31 @@ describe("LivePreviewPane", () => {
 })
 
 describe("where the preview is opened from", () => {
+  const sidebar = (previewAction?: React.ReactNode): string =>
+    renderToStaticMarkup(
+      <LocaleContext.Provider value={ENGLISH}>
+        <GalleySidebar
+          model="Post"
+          form={EMPTY_FORM}
+          fields={{ beside: [], column: [] }}
+          metaFields={[]}
+          {...(previewAction !== undefined && { previewAction })}
+          publishing={null}
+          canCopy={false}
+        />
+      </LocaleContext.Provider>,
+    )
+
   // The preview used to sit beside the form permanently, which cost the form half its width on
   // every project that configured one. It opens from the sidebar now and slides in over the page.
   it("renders the opener in the sidebar when one is given", () => {
-    const html = renderToStaticMarkup(
-      <EditFormSidebar
-        previewAction={<button type="button">Live preview</button>}
-        metaFields={[]}
-        values={{}}
-        onChange={() => {}}
-        keyColumns={["id"]}
-        currentLocale="en"
-        defaultLocale="en"
-        recordSyncKey="r1"
-        saving={false}
-        onSave={() => {}}
-      />,
-    )
-
+    const html = sidebar(<button type="button">Live preview</button>)
     expect(html).toContain("Live preview")
     // The pane itself stays out of the page until the opener is used.
     expect(html).not.toContain("<iframe")
   })
 
   it("renders no opener for a model with no preview configured", () => {
-    const html = renderToStaticMarkup(
-      <EditFormSidebar
-        metaFields={[]}
-        values={{}}
-        onChange={() => {}}
-        keyColumns={["id"]}
-        currentLocale="en"
-        defaultLocale="en"
-        recordSyncKey="r1"
-        saving={false}
-        onSave={() => {}}
-      />,
-    )
-
-    expect(html).not.toContain("Live preview")
+    expect(sidebar()).not.toContain("Live preview")
   })
 })

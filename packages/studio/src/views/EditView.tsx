@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
-import { Header } from "../components/Header.js"
-import { EditFormLayout } from "../components/EditFormLayout.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
 import { LivePreviewPane } from "../components/LivePreviewPane.js"
-import { PublishBar, type PublishBarProps } from "../components/PublishBar.js"
+import type { PublishingInput } from "../components/PublishBar.js"
 import { SlidePanel } from "../components/SlidePanel.js"
 import { Button, DestructiveAnswers, Dialog, PageError } from "../components/ui.js"
-import { StudioGalleyView, type GalleyBar } from "./GalleyView.js"
+import { StudioGalleyView, type GalleyBar, type GalleyRecordExtras, type GalleySurface } from "./GalleyView.js"
+import { modelSubject } from "../lib/galley-subject.js"
 import { ModeSwitch } from "../components/ModeSwitch.js"
 import type { RecordForm } from "../components/record-form.js"
 import { InspectorScope } from "../components/InspectorScope.js"
@@ -15,7 +14,6 @@ import { PatternModelContext } from "../hooks/usePatterns.js"
 import { surfaceChoices, useEditSurface } from "../hooks/useEditViewMode.js"
 import { galleyOffered } from "../lib/galley-fields.js"
 import { useImmersive } from "../hooks/useImmersive.js"
-import type { EditFormSidebarProps } from "../components/EditFormSidebar.js"
 import { previewUrlFor } from "../lib/preview-url.js"
 import { recordTitleColumn } from "../lib/record-title.js"
 import { appOrigin } from "../lib/membership-url.js"
@@ -41,7 +39,6 @@ import { reportLinkFailures, reportRefusal } from "../lib/write-error.js"
 import { linkValuesOf } from "../lib/junction-links.js"
 import { useJunctionLinks } from "../hooks/useJunctionLinks.js"
 import { sameValue } from "../lib/changedFields.js"
-import { CopyDefaultLocale } from "../components/CopyDefaultLocale.js"
 import { useRefusal } from "../hooks/useRefusal.js"
 import { emptyRequiredFields } from "../lib/incomplete-draft.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
@@ -74,8 +71,8 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const refusal = useRefusal(draft?.fieldErrors ?? {})
   const { error, setError, fieldErrors } = refusal
   const [previewOpen, setPreviewOpen] = useState(false)
-  // Bumped on every successful save, so the publish bar re-reads the history it summarises. A
-  // saved draft changes what that bar should say, and nothing else tells it.
+  // Bumped on every successful save, so publishing re-reads the history it summarises. A
+  // saved draft changes the status it shows, and nothing else tells it.
   const [savedAt, setSavedAt] = useState(0)
   // When a save from this form last landed. Apart from savedAt, which every act on the record bumps,
   // so publishing does not say Saved.
@@ -302,10 +299,11 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   // Page mode needs a saved record and a preview link to it.
   const offered = { galley: galleyOffered(accessibleMainFields), page: !isCreate && previewUrl !== "" }
   const [surface, setSurface] = useEditSurface(offered)
-  const galley = surface !== "form"
-  // Galley takes the whole window: Studio's menus and page chrome go while it shows.
-  useImmersive(galley)
-  const sitePage = surface === "page" ? { previewUrl } : undefined
+  const missing = notFound && recordId !== undefined
+  // Galley takes the whole window: Studio's menus and page chrome go while it shows. A not-found
+  // page has no top bar of its own, so it keeps them.
+  useImmersive(!missing)
+  const shownSurface: GalleySurface = surface === "page" ? { kind: "page", previewUrl } : { kind: surface }
 
   if (loading) {
     return <div className="st-edit-view st-edit-loading">Loading...</div>
@@ -314,22 +312,20 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     return <PageError>{model.label} &quot;{idLabel(model, recordId)}&quot; not found</PageError>
   }
 
-  // Publishing lives in the sidebar beside the record's other metadata rather than as a banner
-  // above the form. On a model with drafts it holds the form's save as "Save draft", so it is
-  // there on a new record too: the first save or publish creates the record.
+  // Publishing lives in the top bar and the sidebar. On a model with drafts the form's save reads
+  // "Save draft", so it is there on a new record too: the first save or publish creates the record.
   //
   // Named once because two things read it. The preview pane has to explain the publish controls'
   // absence, and when the two asked the question separately the pane embedded a preview page whose
   // advice was to use a control that was not on the screen.
   const awaitingFirstSave = isCreate || recordId === undefined
   const title = recordTitle(model, values, currentLocale, defaultLocale)
-  const publishProps: PublishBarProps = {
+  const publishProps: PublishingInput = {
     record: { model, recordId, title, ...(previewUrl !== "" && { previewUrl }) },
     editor: { dirty, saving, savedAt, savedNoticeAt, draftSaved, onSave: () => { void handleSave() }, persist: persistAndMark, onChanged },
     seesDrafts: canWrite && capability.seesDrafts,
     onNavigate,
   }
-  const publishing = publishProps.seesDrafts && model.versions?.drafts === true ? <PublishBar {...publishProps} /> : undefined
   const recordForm: RecordForm = {
     fields: accessibleMainFields,
     values,
@@ -338,13 +334,11 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     currentLocale,
     defaultLocale,
     recordSyncKey: recordId ?? "__create__",
-    slugFollowSource: false,
+    slugFollowSource: isCreate,
+    keyEditable: isCreate && keyEntered,
     ...(Object.keys(fieldErrors).length > 0 && { fieldErrors }),
     draftLinks: model.versions?.drafts === true,
   }
-  const copyDefault = canWrite && (
-    <CopyDefaultLocale what="this record" target={{ fields: accessibleMainFields, data: values, onChange: handleChange }} size="md" />
-  )
   const viewSwitch = offered.galley && <ModeSwitch switcher={{ label: "Editing view", items: surfaceChoices(offered) }} value={surface} onChange={setSurface} />
   const notices = (
     <>
@@ -356,21 +350,13 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
       {error && <ErrorBanner message={error} details={refusal.details} />}
     </>
   )
-  const sidebarProps: EditFormSidebarProps = {
-    ...(publishing !== undefined && { publishing }),
+  const extras: GalleyRecordExtras = {
     ...(livePreviewConfig !== undefined && previewUrl !== "" && { previewAction: <Button onClick={() => { setPreviewOpen(true) }}>Live preview</Button> }),
     metaFields: accessibleMetaFields,
-    values,
-    onChange: handleChange,
-    keyColumns,
-    currentLocale,
-    defaultLocale,
-    recordSyncKey: recordId ?? "__create__",
-    saving,
-    savedAt: savedNoticeAt,
-    isCreate,
     ...(!isCreate && canWrite && {
       onDuplicate: () => { void handleDuplicate() },
+      // Two layers: the table-level verdict withdraws the control where it is settled, and the
+      // per-record affordance answers where it is not.
       ...(isOperationOffered(fieldAccess, model.tableName, "delete") && recordAccess.deletable !== false && {
         onDelete: () => { setConfirmingDelete(true) },
       }),
@@ -383,16 +369,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     savedAt: savedNoticeAt,
   }
   return (
-    <div className={galley ? "st-edit-view flex min-h-0 flex-1 flex-col" : "st-edit-view"}>
-      {!galley && (
-        <Header
-          title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`}
-          {...((offered.galley || canWrite) && { actions: <>{copyDefault}{viewSwitch}</> })}
-        />
-      )}
-
-      {!galley && notices}
-
+    <div className="st-edit-view flex min-h-0 flex-1 flex-col">
       {incomplete !== null && (
         <IncompleteDraftQuestion fields={incomplete} act={() => { void saveNow() }} onClose={() => { setIncomplete(null) }} />
       )}
@@ -403,47 +380,15 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
 
       <PatternModelContext.Provider value={model.name}>
        <InspectorScope resetKey={`${recordId ?? ""}|${currentLocale}|${surface}`}>
-        {galley ? (
-          <StudioGalleyView
-            model={model}
-            form={{ ...recordForm, fields: accessibleMainFields, slugFollowSource: isCreate, keyEditable: isCreate && keyEntered }}
-            bar={galleyBar}
-            notices={notices}
-            sidebar={sidebarProps}
-            publishing={publishProps}
-            page={sitePage}
-          />
-        ) : (
-        <EditFormLayout
-          {...(publishing !== undefined && { publishing })}
-          mainFields={accessibleMainFields}
-          metaFields={accessibleMetaFields}
-          values={values}
-          onChange={handleChange}
-          keyColumns={keyColumns}
-          currentLocale={currentLocale}
-          defaultLocale={defaultLocale}
-          recordSyncKey={recordId ?? "__create__"}
-          slugFollowSource={recordId === undefined}
-          saving={saving}
-          savedAt={savedNoticeAt}
-          {...(canWrite && { onSave: () => { void handleSave() } })}
-          isCreate={isCreate}
-          keyEntered={keyEntered}
-          {...(Object.keys(fieldErrors).length > 0 && { fieldErrors })}
-          draftLinks={model.versions?.drafts === true}
-          {...(!isCreate && canWrite && {
-            onDuplicate: () => { void handleDuplicate() },
-            // Two layers: the table-level verdict withdraws the control where it is settled, and
-            // the per-record affordance answers where it is not.
-            ...(isOperationOffered(fieldAccess, model.tableName, "delete") &&
-              recordAccess.deletable !== false && {
-                onDelete: () => { setConfirmingDelete(true) },
-              }),
-          })}
-          previewAction={sidebarProps.previewAction}
+        <StudioGalleyView
+          subject={modelSubject(model)}
+          form={recordForm}
+          bar={galleyBar}
+          notices={notices}
+          sidebar={extras}
+          publishing={publishProps}
+          surface={shownSurface}
         />
-        )}
        </InspectorScope>
       </PatternModelContext.Provider>
 

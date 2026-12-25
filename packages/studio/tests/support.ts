@@ -281,6 +281,16 @@ export async function typeIntoField(container: ParentNode, name: string, text: s
   })
 }
 
+/** Chooses `label` in the record's menu in Galley's top bar, where Duplicate and Delete are. */
+export async function chooseFromRecordMenu(label: string): Promise<void> {
+  await act(async () => {
+    button(document.body, "More actions").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+  })
+  const item = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent === label)
+  if (item === undefined) throw new Error(`no "${label}" menu item`)
+  await act(async () => { item.click() })
+}
+
 /** Opens the sidebar's "Record info" section, which starts closed, so the read only fields in it are drawn. */
 export async function openRecordInfo(container: ParentNode): Promise<void> {
   const head = container.querySelector<HTMLButtonElement>('[data-sidebar-section="Record info"] [data-ui="disclosure-button"]')

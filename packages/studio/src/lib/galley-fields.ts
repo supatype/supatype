@@ -1,5 +1,4 @@
-import type { FieldConfig, ModelConfig } from "../config.js"
-import { recordTitleColumn } from "./record-title.js"
+import type { FieldConfig } from "../config.js"
 
 /** The widgets Galley sets on its page: the long-form content a writer composes in a document. */
 const DOCUMENT_WIDGETS: readonly string[] = ["blocks", "richtext"]
@@ -25,11 +24,10 @@ export interface GalleyFields {
 }
 
 /**
- * Splits the main fields for Galley. The title is the field Studio already calls the record's
+ * Splits the main fields for Galley. The title is the column Studio already calls the record's
  * title (see `recordTitleColumn`), when it is a plain text field.
  */
-export function splitGalleyFields(model: ModelConfig, fields: readonly FieldConfig[]): GalleyFields {
-  const column = recordTitleColumn(model)
+export function splitGalleyFields(column: string | undefined, fields: readonly FieldConfig[]): GalleyFields {
   const title = fields.find((f) => f.name === column && f.widget === "text" && f.hidden !== true)
   const document = fields.filter(isDocumentField)
   return { title, document, record: fields.filter((f) => f !== title && !document.includes(f)) }

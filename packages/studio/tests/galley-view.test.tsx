@@ -11,8 +11,9 @@ import type { ModelConfig } from "../src/config.js"
 import { act, button, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel, typeIntoField, type Mounted } from "./support.js"
 
 /**
- * Galley is the full-screen editing view of a record with a blocks or rich text field: the title
- * as a heading, those fields as the document, everything else in the sidebar's Record tab.
+ * Galley is the full-screen editing view of every record. With a blocks or rich text field the title
+ * is a heading, those fields are the document and everything else is in the sidebar's Record tab;
+ * the form holds every main field in its column.
  */
 
 isolateEachTest()
@@ -82,9 +83,9 @@ describe("which view a record opens in", () => {
   it("keeps a model with neither in the form, with no Blocks tab", async () => {
     const { container } = await open(PLAIN)
     expect(tab(container, "blocks")).toBeNull()
-    expect(container.querySelector("[role=tablist]")).toBeNull()
-    expect(container.querySelector<HTMLInputElement>("#field-title")?.value).toBe("Home")
-    expect(container.querySelector("header")).toBeNull()
+    expect(container.querySelector("header [role=tablist]")).toBeNull()
+    expect(container.querySelector<HTMLInputElement>("[data-galley-document] #field-title")?.value).toBe("Home")
+    expect(container.querySelector("header")).not.toBeNull()
   })
 
   it("switches between Blocks and Form from the tabs", async () => {
@@ -92,10 +93,10 @@ describe("which view a record opens in", () => {
     await act(async () => tab(container, "form")?.click())
     expect(search).toContain("view=form")
     expect(selected(container, "form")).toBe(true)
-    expect(container.querySelector("header")).toBeNull()
+    expect(container.querySelector("[data-galley-document] #field-summary")).not.toBeNull()
     await act(async () => tab(container, "blocks")?.click())
     expect(selected(container, "blocks")).toBe(true)
-    expect(container.querySelector("header")).not.toBeNull()
+    expect(container.querySelector("[data-galley-document] #field-summary")).toBeNull()
   })
 })
 
@@ -188,12 +189,13 @@ describe("Studio's own menu", () => {
   }
   const menu = (): Element | null => document.querySelector("aside[aria-label='Studio navigation']")
 
-  it("is hidden while Galley shows and back once the editor leaves it", async () => {
+  it("is hidden on every surface, the form included", async () => {
     const { container } = await studio()
     expect(container.querySelector("header [data-ui=tabs]")).not.toBeNull()
     expect(menu()).toBeNull()
     await act(async () => tab(container, "form")?.click())
-    expect(menu()).not.toBeNull()
+    expect(selected(container, "form")).toBe(true)
+    expect(menu()).toBeNull()
   })
 })
 
@@ -203,7 +205,6 @@ describe("the docked sidebar", () => {
     const dock = container.querySelector("[data-galley-sidebar]")
     expect(dock?.className).toContain("border-l")
     expect(dock?.className).toContain("overflow-y-auto")
-    expect(dock?.querySelector("aside")?.className).not.toContain("st-edit-sidebar")
     expect(container.querySelector("[data-galley-document]")?.className).toContain("overflow-y-auto")
   })
 
@@ -258,5 +259,31 @@ describe("the top bar on a narrow window", () => {
     const { container } = await open(PAGE)
     expect(classesOf(container.querySelector("[data-galley-sidebar]"))).toContain("hidden")
     expect(button(container.querySelector("header") ?? container, "Show sidebar")).toBeTruthy()
+  })
+})
+
+describe("the form", () => {
+  // A blocks or rich text field draws no input of its own id, so its label stands for it.
+  const MAIN = ["#field-title", "#field-summary", 'label[for="field-body"]', 'label[for="field-notes"]']
+
+  it("holds every main field in the Galley column, with none repeated in the sidebar", async () => {
+    const { container } = await open(PAGE, "/?view=form")
+    expect(container.querySelector("header")).not.toBeNull()
+    for (const field of MAIN) {
+      expect(container.querySelectorAll(field), field).toHaveLength(1)
+      expect(container.querySelector(`[data-galley-document] form ${field}`), field).not.toBeNull()
+      expect(container.querySelector(`aside ${field}`), field).toBeNull()
+    }
+    expect(container.querySelector("[data-galley-title]")?.textContent).toContain("Home")
+    expect(container.querySelector('header [aria-label="Add block"]')).toBeNull()
+  })
+
+  it("shows the link in the sidebar without a second input for it", async () => {
+    const slug = testField({ name: "slug", label: "Slug", widget: "slug" })
+    const { container } = await open({ ...PAGE, fields: [idField, titleField, slug] })
+    const link = container.querySelector('[data-summary-row="Link"]')
+    expect(link?.textContent).toContain("Link")
+    expect(link?.querySelector("input, button")).toBeNull()
+    expect(container.querySelectorAll("#field-slug")).toHaveLength(1)
   })
 })

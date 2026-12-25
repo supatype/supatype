@@ -11,7 +11,7 @@ describe("the field Galley draws as the title", () => {
   it("skips the primary key at the head of the list columns", () => {
     const model = testModel({ fields: [id, title, body], listColumns: ["id", "title", "slug"], primaryKey: "id" })
     expect(recordTitleColumn(model)).toBe("title")
-    const split = splitGalleyFields(model, model.fields)
+    const split = splitGalleyFields(recordTitleColumn(model), model.fields)
     expect(split.title?.name).toBe("title")
     expect(split.record.map((f) => f.name)).toEqual(["id"])
   })

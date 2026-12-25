@@ -2,12 +2,14 @@
 import React, { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { EditFormSidebar } from "../src/components/EditFormSidebar.js"
+import { GalleySidebar } from "../src/components/GalleySidebar.js"
 import { useBlockInspector, type InspectedBlock } from "../src/components/block-inspector.js"
 import { InspectorScope } from "../src/components/InspectorScope.js"
+import { EMPTY_FORM, ENGLISH } from "./support-galley.js"
+import { LocaleContext } from "../src/hooks/useLocale.js"
 
 /**
- * The record sidebar's two tabs, as Gutenberg's Post and Block: Record is the sidebar as it was,
+ * The record sidebar's two tabs, as Gutenberg's Post and Block: Record is the record's own side,
  * Block holds the settings of the block some other part of the editor asked to inspect.
  */
 
@@ -33,6 +35,7 @@ function block(overrides: Partial<InspectedBlock> = {}): InspectedBlock {
 
 function mount(resetKey = "r1"): void {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  window.localStorage.clear()
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -43,19 +46,17 @@ function Sidebar({ resetKey }: { resetKey: string }): React.ReactElement {
   return (
     <InspectorScope resetKey={resetKey}>
       <Asker />
-      <EditFormSidebar
-        previewAction={<input id="record-input" />}
-        metaFields={[]}
-        values={{}}
-        onChange={() => undefined}
-        keyColumns={["id"]}
-        currentLocale="en"
-        defaultLocale="en"
-        recordSyncKey="r1"
-        saving={false}
-        onDuplicate={() => undefined}
-        onDelete={() => undefined}
-      />
+      <LocaleContext.Provider value={ENGLISH}>
+        <GalleySidebar
+          model="Post"
+          form={EMPTY_FORM}
+          fields={{ beside: [], column: [] }}
+          previewAction={<input id="record-input" />}
+          metaFields={[]}
+          publishing={null}
+          canCopy={false}
+        />
+      </LocaleContext.Provider>
     </InspectorScope>
   )
 }
@@ -63,12 +64,16 @@ function Sidebar({ resetKey }: { resetKey: string }): React.ReactElement {
 const inspect = (b: InspectedBlock | null): void => { act(() => { ask(b) }) }
 const tab = (name: string): HTMLButtonElement => container.querySelector<HTMLButtonElement>(`[role="tab"][data-tab="${name}"]`)!
 const has = (selector: string): boolean => container.querySelector(selector) !== null
+/** Whether the Record tab's content is what shows: it stays mounted, hidden, while the Block tab is up. */
+const recordShown = (): boolean => has("#record-input") && container.querySelector("#record-input")?.closest("aside > .hidden") === null
 
 describe("the sidebar's Record and Block tabs", () => {
-  it("shows no tabs and the record content while nothing is inspected", () => {
+  it("shows the record content, and no block's, while nothing is inspected", () => {
     mount()
-    expect(has('[role="tablist"]')).toBe(false)
-    expect(has("#record-input")).toBe(true)
+    expect(tab("record").getAttribute("aria-selected")).toBe("true")
+    expect(recordShown()).toBe(true)
+    act(() => { tab("block").click() })
+    expect(container.textContent).toContain("Select a block to see its settings.")
   })
 
   it("switches to the Block tab when a block is inspected, and back when it is cleared", () => {
@@ -76,28 +81,18 @@ describe("the sidebar's Record and Block tabs", () => {
     inspect(block())
     expect(tab("block").getAttribute("aria-selected")).toBe("true")
     expect(has("#block-input")).toBe(true)
-    expect(has("#record-input")).toBe(false)
+    expect(recordShown()).toBe(false)
     inspect(null)
-    expect(has('[role="tablist"]')).toBe(false)
-    expect(has("#record-input")).toBe(true)
-  })
-
-  it("offers Duplicate and Delete only on the Record tab, so they never read as acting on the block", () => {
-    mount()
-    expect(container.textContent).toContain("Delete")
-    inspect(block())
-    expect(container.textContent).not.toContain("Duplicate")
-    expect(container.textContent).not.toContain("Delete")
-    act(() => { tab("record").click() })
-    expect(container.textContent).toContain("Duplicate")
-    expect(container.textContent).toContain("Delete")
+    expect(tab("record").getAttribute("aria-selected")).toBe("true")
+    expect(has("#block-input")).toBe(false)
+    expect(recordShown()).toBe(true)
   })
 
   it("lets the writer look at the Record tab while a block stays inspected", () => {
     mount()
     inspect(block())
     act(() => tab("record").click())
-    expect(has("#record-input")).toBe(true)
+    expect(recordShown()).toBe(true)
     expect(has("#block-input")).toBe(false)
     act(() => tab("block").click())
     expect(has("#block-input")).toBe(true)
@@ -129,13 +124,14 @@ describe("the sidebar's Record and Block tabs", () => {
 
   it("groups the Record tab into sections that open and close in place", () => {
     mount()
-    const head = container.querySelector<HTMLButtonElement>('[data-sidebar-section="Preview links"] [data-ui="disclosure-button"]')
-    if (head === null) throw new Error("no Preview links section")
-    expect(head.getAttribute("aria-expanded")).toBe("true")
-    expect(has("#record-input")).toBe(true)
-    act(() => head.click())
+    const head = container.querySelector<HTMLButtonElement>('[data-sidebar-section="Preview and sharing"] [data-ui="disclosure-button"]')
+    if (head === null) throw new Error("no Preview and sharing section")
+    const body = (): boolean => container.querySelector("#record-input")?.closest(".hidden") === null
     expect(head.getAttribute("aria-expanded")).toBe("false")
-    expect(has("#record-input")).toBe(false)
+    expect(body()).toBe(false)
+    act(() => head.click())
+    expect(head.getAttribute("aria-expanded")).toBe("true")
+    expect(body()).toBe(true)
   })
 
   it("closes through onClose, then clears the inspector", () => {
@@ -144,13 +140,14 @@ describe("the sidebar's Record and Block tabs", () => {
     inspect(block({ onClose }))
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="Close block settings"]')!.click())
     expect(onClose).toHaveBeenCalledTimes(1)
-    expect(has('[role="tablist"]')).toBe(false)
+    expect(has("#block-input")).toBe(false)
   })
 
   it("empties the inspector when the scope's key changes", () => {
     mount("r1")
     inspect(block())
     act(() => { root?.render(<Sidebar resetKey="r2" />) })
-    expect(has('[role="tablist"]')).toBe(false)
+    expect(has("#block-input")).toBe(false)
+    expect(tab("record").getAttribute("aria-selected")).toBe("true")
   })
 })

@@ -13,7 +13,8 @@ const VISUAL_EDITING_DOCS = "https://supatype.com/docs/visual-editing.html"
 export interface GalleyPageProps {
   /** Where this record renders, resolved by the edit view. */
   previewUrl: string
-  model: ModelConfig
+  /** The model's name, under which the preview bridge and its block patterns are found. */
+  model: Pick<ModelConfig, "name">
   /** False for a reader: the page is shown, nothing on it can be changed. */
   canWrite: boolean
   form: RecordForm
@@ -45,7 +46,7 @@ export function GalleyPage({ previewUrl, model, canWrite, form }: GalleyPageProp
 /** The picker the page opens to add a block where it asked, or nothing while it has not. */
 function PageAdd({ bridge, model, form, canWrite }: {
   bridge: CanvasBridge
-  model: ModelConfig
+  model: Pick<ModelConfig, "name">
   form: RecordForm
   canWrite: boolean
 }): React.ReactElement | null {

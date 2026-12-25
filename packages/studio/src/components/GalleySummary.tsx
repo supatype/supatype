@@ -75,14 +75,32 @@ export function linkFieldOf(fields: readonly FieldConfig[]): FieldConfig | undef
   return fields.find((f) => f.widget === "slug" && f.hidden !== true) ?? fields.find((f) => f.widget === "url" && f.hidden !== true)
 }
 
-function LinkRow({ field, form }: { field: FieldConfig; form: RecordForm }): React.ReactElement {
+/** The link a record is addressed by, and whether its row is where it is edited. */
+export interface SummaryLink {
+  field: FieldConfig
+  editable: boolean
+}
+
+function LinkRow({ link: { field, editable }, form }: { link: SummaryLink; form: RecordForm }): React.ReactElement {
   const raw = getLocalizedFieldValue(form.values, field, form.currentLocale, form.defaultLocale)
   const text = typeof raw === "string" ? raw : ""
   const value = text === "" ? "Not set" : field.widget === "slug" && !text.startsWith("/") ? `/${text}` : text
+  // Its input is in the main column, so a second one here would repeat the field and its id.
+  if (!editable) return <ReadOnlyRow label="Link" value={value} />
   return (
     <SummaryRow label="Link" value={value} hasError={form.fieldErrors?.[field.name] !== undefined}>
       <EditFormFieldList {...form} fields={[field]} />
     </SummaryRow>
+  )
+}
+
+/** A line of the summary that only reports: nothing opens from it. */
+function ReadOnlyRow({ label, value }: { label: string; value: string }): React.ReactElement {
+  return (
+    <div data-summary-row={label} className="flex items-center justify-between gap-3">
+      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
+      <span className="min-w-0 truncate px-2 text-xs text-foreground">{value}</span>
+    </div>
   )
 }
 
@@ -98,9 +116,9 @@ function LanguageRow({ form, canCopy }: { form: RecordForm; canCopy: boolean }):
 }
 
 /** The rows at the top of the Record tab, always shown. */
-export function GalleySummary({ form, linkField, publishing, canCopy }: {
+export function GalleySummary({ form, link, publishing, canCopy }: {
   form: RecordForm
-  linkField: FieldConfig | undefined
+  link: SummaryLink | undefined
   publishing: Publishing | null
   canCopy: boolean
 }): React.ReactElement {
@@ -108,7 +126,7 @@ export function GalleySummary({ form, linkField, publishing, canCopy }: {
     <div className="flex flex-col gap-2 border-b border-border pb-3">
       {publishing !== null && <StatusRow publishing={publishing} />}
       {publishing !== null && <PublishTimeRow publishing={publishing} />}
-      {linkField !== undefined && <LinkRow field={linkField} form={form} />}
+      {link !== undefined && <LinkRow link={link} form={form} />}
       <LanguageRow form={form} canCopy={canCopy} />
     </div>
   )

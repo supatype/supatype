@@ -1,27 +1,45 @@
-import React from "react"
+import React, { useState } from "react"
 import type { FieldConfig } from "../config.js"
 import type { RecordForm } from "./record-form.js"
 import { useBlockInspector, type InspectedBlock } from "./block-inspector.js"
 import { EditFormFieldList } from "./EditFormFieldList.js"
-import { BlockPanel, useSidebarTab } from "./EditFormSidebar.js"
 import { GalleySection, useOpenSections, type OpenSections } from "./GalleySections.js"
 import { GalleySummary, linkFieldOf } from "./GalleySummary.js"
-import { IconHistory } from "./icons.js"
+import { IconHistory, IconX } from "./icons.js"
 import type { Publishing } from "./PublishBar.js"
-import { Button, Tabs } from "./ui.js"
+import { Button, IconButton, Tabs } from "./ui.js"
+import { BlockIcon } from "../widgets/BlockPicker.js"
+import { LevelBadge } from "../widgets/BlocksWidget.js"
 
 export interface GalleySidebarProps {
   /** The model's name, under which the open sections are remembered. */
   model: string
   /** The record's main fields, with the values and handlers the other views share. */
   form: RecordForm
-  /** The main fields the page does not hold. */
-  fields: FieldConfig[]
+  /**
+   * The main fields by where they are drawn: `beside` is the sidebar's to edit, `column` is already
+   * in the main column and is not repeated here.
+   */
+  fields: { beside: FieldConfig[]; column: FieldConfig[] }
   metaFields: FieldConfig[]
   previewAction?: React.ReactNode
   publishing: Publishing | null
   /** The record may be written, so "Copy from default language" is offered. */
   canCopy: boolean
+}
+
+type SidebarTab = "record" | "block"
+
+/**
+ * Which tab shows. It follows the inspected block: Block when one becomes inspected, Record when
+ * none is. Between those moves the writer's own pick of a tab stands.
+ */
+function useSidebarTab(inspectedId: string | undefined): [SidebarTab, (tab: SidebarTab) => void] {
+  const followed: SidebarTab = inspectedId === undefined ? "record" : "block"
+  const [state, setState] = useState({ id: inspectedId, tab: followed })
+  if (state.id !== inspectedId) setState({ id: inspectedId, tab: followed })
+  const tab = state.id === inspectedId ? state.tab : followed
+  return [tab, (next) => { setState({ id: inspectedId, tab: next }) }]
 }
 
 /** Galley's sidebar in Gutenberg's layout: the record on one tab, the selected block on the other. */
@@ -60,14 +78,39 @@ function BlockTab({ block, sections, onClose }: { block: InspectedBlock | null; 
   )
 }
 
+/** The inspected block: what it is, a way to let go of it, and its fields. */
+function BlockPanel({ block, onClose, footer }: { block: InspectedBlock; onClose: () => void; footer?: React.ReactNode }): React.ReactElement {
+  return (
+    <div className="flex flex-col gap-3" role="tabpanel" aria-label="Block">
+      <div className="mb-3 flex items-center gap-2">
+        <BlockIcon name={block.icon} label={block.label} size={16} />
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{block.label}</h3>
+        <LevelBadge depth={block.depth} />
+        <IconButton label="Close block settings" onClick={onClose}><IconX size={14} /></IconButton>
+      </div>
+      {block.description !== undefined && <p data-block-description className="-mt-1 mb-4 text-xs leading-relaxed text-muted-foreground">{block.description}</p>}
+      {block.fields()}
+      {footer}
+    </div>
+  )
+}
+
+/** The link the summary shows: edited from its row, unless its input is already in the main column. */
+function summaryLink({ beside, column }: GalleySidebarProps["fields"]): { field: FieldConfig; editable: boolean } | undefined {
+  const own = linkFieldOf(beside)
+  if (own !== undefined) return { field: own, editable: true }
+  const shown = linkFieldOf(column)
+  return shown === undefined ? undefined : { field: shown, editable: false }
+}
+
 function RecordTab(props: GalleySidebarProps & { sections: OpenSections }): React.ReactElement {
   const { form, fields, publishing, canCopy, sections } = props
-  const linkField = linkFieldOf(fields)
-  const rest = fields.filter((f) => f !== linkField)
+  const link = summaryLink(fields)
+  const rest = fields.beside.filter((f) => f !== link?.field)
   const errored = (list: readonly FieldConfig[]): boolean => list.some((f) => form.fieldErrors?.[f.name] !== undefined)
   return (
     <div className="flex flex-col gap-3">
-      <GalleySummary form={form} linkField={linkField} publishing={publishing} canCopy={canCopy} />
+      <GalleySummary form={form} link={link} publishing={publishing} canCopy={canCopy} />
       {rest.length > 0 && (
         <GalleySection title="Summary and fields" sections={sections} hasError={errored(rest)}>
           <EditFormFieldList {...form} fields={rest} />

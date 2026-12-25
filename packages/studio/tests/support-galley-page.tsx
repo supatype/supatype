@@ -10,7 +10,7 @@ export function PageWithSidebar({ previewUrl, model, canWrite, form }: GalleyPag
   return (
     <MemoryRouter>
       <InspectorScope resetKey="test">
-        <GalleyView model={model} form={form} bar={bar} sidebar={{ metaFields: [] }} publishing={null} page={{ previewUrl }} />
+        <GalleyView subject={{ name: model.name, label: "Page" }} form={form} bar={bar} sidebar={{ metaFields: [] }} publishing={null} surface={{ kind: "page", previewUrl }} />
       </InspectorScope>
     </MemoryRouter>
   )

@@ -23,10 +23,8 @@ interface SplitProps {
   title: string
   busy: boolean
   actions: PanelActions
-  /** How wide the joined pair is; by default it grows to fill its row. */
+  /** How wide the joined pair is; by default it is as wide as its one word. */
   className?: string
-  /** Say the act in one word, leaving the full wording to the title and the menu. */
-  compact?: boolean
   /** The question open on first render. For the suites, which render static markup. */
   initialDialog?: PublishDialog
 }
@@ -34,22 +32,22 @@ interface SplitProps {
 /**
  * Publish, with the rarer acts in a menu beside it.
  *
- * The main button says what it will do, and on a localized model publishes only the language on
- * screen. Publishing every language, Schedule and Discard share the menu, with the unpublish acts
+ * The main button says the act in one word, Publish or Update, with the full wording in its title
+ * and the menu. On a localized model it publishes only the language on screen. Publishing every language, Schedule and Discard share the menu, with the unpublish acts
  * last behind a separator because they take something off the live site.
  */
-export function PublishSplitButton({ panel, title, busy, actions, className = "grow basis-40", compact = false, initialDialog = null }: SplitProps): React.ReactElement {
+export function PublishSplitButton({ panel, title, busy, actions, className = "grow-0 basis-auto", initialDialog = null }: SplitProps): React.ReactElement {
   const [dialog, setDialog] = useState<PublishDialog>(initialDialog)
   const close = (): void => { setDialog(null) }
   // One variant for both halves. With nothing to publish the pair steps back to secondary, so the
   // joined control keeps one colour whichever half is usable.
   const tone = panel.primary.disabled ? "secondary" : "primary"
-  const label = compact ? shortPublishLabel(panel) : panel.primary.label
+  const label = shortPublishLabel(panel)
   const publish = (): void => { actions.publish(panel.language === null ? undefined : [panel.language.code]) }
   return (
     <>
-      <ButtonGroup split={compact ? "fit" : true} className={className}>
-        <MainButton tone={tone} disabled={busy || panel.primary.disabled} title={titleFor(panel, compact)} label={label} onClick={publish} />
+      <ButtonGroup split="fit" className={className}>
+        <MainButton tone={tone} disabled={busy || panel.primary.disabled} title={titleFor(panel)} label={label} onClick={publish} />
         <PublishMenu panel={panel} tone={tone} busy={busy} onOpen={setDialog} actions={actions} {...(label !== panel.primary.label && { onPrimary: publish })} />
       </ButtonGroup>
       {dialog !== null && <PublishQuestion dialog={dialog} panel={panel} title={title} actions={actions} onClose={close} />}
@@ -70,12 +68,11 @@ function MainButton({ label, tone, ...rest }: { label: string; tone: "primary" |
 }
 
 /**
- * The main button's tooltip: why it is greyed, and on a compact button what it does in full.
+ * The main button's tooltip: what it does in full, and why it is greyed.
  */
-function titleFor(panel: PanelModel, compact: boolean): string | undefined {
+function titleFor(panel: PanelModel): string {
   const { label, disabled } = panel.primary
   const why = disabled ? panel.note : null
-  if (!compact) return why ?? undefined
   return why === null ? label : `${label}. ${why}`
 }
 

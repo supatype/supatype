@@ -180,7 +180,6 @@ describe("the Block tab", () => {
     const { container } = await open()
     await click(part(container, '[role=tab][data-tab="block"]'))
     await click(part(container, "[data-block-frame]"))
-    expect(part(container, '[role=tabpanel][aria-label="Block"]').className).not.toContain("st-edit-sidebar-section")
   })
 })
 

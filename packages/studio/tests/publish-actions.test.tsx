@@ -2,7 +2,6 @@
 import { MemoryRouter } from "react-router-dom"
 import React from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { PublishBar } from "../src/components/PublishBar.js"
 import { EditView } from "../src/views/EditView.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
@@ -11,7 +10,8 @@ import type { RecordEditor } from "../src/hooks/usePublishActions.js"
 import type { ModelConfig } from "../src/config.js"
 import { isJsonObject, safeParseJson } from "../src/lib/json.js"
 import { press } from "./dialog-support.js"
-import { act, button, elementOf, findButton, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel } from "./support.js"
+import { PublishingGalley } from "./support-galley.js"
+import { act, button, chooseFromRecordMenu, elementOf, findButton, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel } from "./support.js"
 
 /**
  * What each control in the publish panel asks the engine to do, read off the RPCs it sends.
@@ -136,7 +136,7 @@ async function show(served: Served, ed: RecordEditor = editor(), scope: Scope = 
   await render(
     <AdminClientContext.Provider value={CLIENT}>
       <LocaleContext.Provider value={scope.locale}>
-        <PublishBar record={{ model: scope.model, recordId: "r1", title: "A post" }} editor={ed} seesDrafts onNavigate={() => {}} />
+        <PublishingGalley publishing={{ record: { model: scope.model, recordId: "r1", title: "A post" }, editor: ed, seesDrafts: true, onNavigate: () => {} }} />
       </LocaleContext.Provider>
     </AdminClientContext.Provider>,
   )
@@ -162,31 +162,42 @@ async function choose(label: string): Promise<void> {
 
 const fns = (): string[] => rpcs.map((r) => r.fn)
 
+/** The top bar's publish button. It says one word and carries what it will do, in full, as its title. */
+function primary(label: string): HTMLButtonElement {
+  return elementOf(document.body, `button[title="${label}"]`, HTMLButtonElement)
+}
+
+async function pressPrimary(label: string): Promise<void> {
+  await act(() => primary(label).click())
+  await settle()
+}
+
+
 describe("the main button", () => {
   it("publishes a waiting edit", async () => {
     await show({ versions: [versionRow(2), live(1)], row: { id: "r1" } })
-    await press("Publish changes")
+    await pressPrimary("Publish changes")
     expect(fns()).toEqual(["publish"])
   })
 
   it("saves unsaved edits before publishing them", async () => {
     const persist = vi.fn(() => Promise.resolve("r1"))
     await show({ versions: [live(1)], row: { id: "r1" } }, editor({ dirty: true, persist }))
-    await press("Publish changes")
+    await pressPrimary("Publish changes")
     expect(persist).toHaveBeenCalledTimes(1)
     expect(fns()).toEqual(["publish"])
   })
 
   it("publishes a scheduled record now and takes the time off it", async () => {
     await show({ versions: [versionRow(1, { scheduled_locales: { "*": DUE_AT } })], row: { id: "r1" } })
-    await press("Publish now")
+    await pressPrimary("Publish now")
     expect(fns()).toEqual(["publish", "unschedule_publish"])
   })
 
   it("records a history-less record's live row as its first version before publishing it", async () => {
     // Without the snapshot, publish refuses: "no version to publish ... Save a draft first".
     await show({ versions: [], row: { id: "r1", title: "Seeded", published_at: null } })
-    await press("Publish")
+    await pressPrimary("Publish")
     expect(fns()).toEqual(["create_draft", "publish"])
     expect(rpcs[0]?.body["data"]).toEqual({})
   })
@@ -256,7 +267,7 @@ describe("a localized record", () => {
 
   it("publishes only the language on screen from the main button", async () => {
     await show({ versions: [versionRow(1)], row: { id: "r1" } }, editor(), LOCALIZED)
-    await press("Publish in English")
+    await pressPrimary("Publish in English")
     expect(fns()).toEqual(["publish"])
     expect(rpcs[0]?.body["locales"]).toEqual(["en"])
   })
@@ -264,14 +275,14 @@ describe("a localized record", () => {
   it("follows the language the editor is showing", async () => {
     const french: Scope = { ...LOCALIZED, locale: { ...LOCALIZED.locale, currentLocale: "fr" } }
     await show({ versions: [versionRow(2), both(1)], row: { id: "r1" } }, editor(), french)
-    await press("Publish changes in French")
+    await pressPrimary("Publish changes in French")
     expect(rpcs[0]?.body["locales"]).toEqual(["fr"])
   })
 
   it("publishes every language as plain Publish when the language on screen is not one of the record's", async () => {
     const german: Scope = { ...LOCALIZED, locale: { ...LOCALIZED.locale, currentLocale: "de" } }
     await show({ versions: [versionRow(1)], row: { id: "r1" } }, editor(), german)
-    await press("Publish")
+    await pressPrimary("Publish")
     expect(fns()).toEqual(["publish"])
     expect(rpcs[0]?.body).not.toHaveProperty("locales")
   })
@@ -279,7 +290,7 @@ describe("a localized record", () => {
   it("keeps a label the project chose for a code no language name exists for", async () => {
     const custom: Scope = { ...LOCALIZED, locale: { ...LOCALIZED.locale, currentLocale: "xx-internal", locales: [{ code: "en", label: "EN" }, { code: "xx-internal", label: "Internal" }] } }
     await show({ versions: [versionRow(1)], row: { id: "r1" } }, editor(), custom)
-    expect(button(document.body, "Publish in Internal").disabled).toBe(false)
+    expect(primary("Publish in Internal").disabled).toBe(false)
   })
 
   it("publishes every language from the menu", async () => {
@@ -325,7 +336,7 @@ describe("a localized record", () => {
 
   it("records a history-less record's live row before publishing one language of it", async () => {
     await show({ versions: [], row: { id: "r1", title: { en: "Seeded" }, published_at: null } }, editor(), LOCALIZED)
-    await press("Publish in English")
+    await pressPrimary("Publish in English")
     expect(fns()).toEqual(["create_draft", "publish"])
     expect(rpcs[1]?.body["locales"]).toEqual(["en"])
   })
@@ -380,7 +391,8 @@ describe("the edit view", () => {
 
   it("asks before deleting, naming the record, and deletes only once answered", async () => {
     const went = await editing({ versions: [live(1)], row: { id: "r1", title: "A post" } })
-    await press("Delete")
+    await chooseFromRecordMenu("Delete")
+    await settle()
     expect(dialogText()).toContain('Delete "A post"?')
     expect(dialogText()).toContain("It is deleted for good. This cannot be undone.")
     expect(deletes).toEqual([])
@@ -391,7 +403,8 @@ describe("the edit view", () => {
 
   it("does nothing when the delete question is cancelled", async () => {
     const went = await editing({ versions: [live(1)], row: { id: "r1", title: "A post" } })
-    await press("Delete")
+    await chooseFromRecordMenu("Delete")
+    await settle()
     await press("Cancel")
     expect(deletes).toEqual([])
     expect(went).toEqual([])
@@ -400,7 +413,8 @@ describe("the edit view", () => {
 
   it("stays on the record and says why when the delete is refused", async () => {
     const went = await editing({ versions: [live(1)], row: { id: "r1", title: "A post" }, deleteRefusal: "permission denied for table posts" })
-    await press("Delete")
+    await chooseFromRecordMenu("Delete")
+    await settle()
     await press("Delete", elementOf(document.body, '[role="alertdialog"]', HTMLElement))
     expect(went).toEqual([])
     expect(document.body.querySelector('[data-ui="error-banner-message"]')?.textContent).toBe("You do not have permission to make this change.")
@@ -416,8 +430,8 @@ describe("a publish the database refuses", () => {
   it("says which field is missing, in words", async () => {
     const notNull = { code: "23502", message: 'null value in column "title" of relation "posts" violates not-null constraint' }
     await show({ versions: [versionRow(2), live(1)], row: { id: "r1" }, rpcRefusal: { fn: "publish", body: notNull } })
-    await press("Publish changes")
-    const alert = document.body.querySelector('[aria-label="Publishing"] [role="alert"]')?.textContent
+    await pressPrimary("Publish changes")
+    const alert = document.body.querySelector('[data-ui="error-banner-message"]')?.textContent
     expect(alert).toBe("title is required")
   })
 })

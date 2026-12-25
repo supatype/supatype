@@ -97,7 +97,7 @@ async function click(label: string, within: ParentNode = document.body): Promise
   await settle()
 }
 
-const dialog = (): Element | null => document.body.querySelector('[role="dialog"]')
+const dialog = (): Element | null => document.body.querySelector('[data-ui="dialog"]')
 
 describe("saving a draft with a required field empty", () => {
   it("asks first, naming the empty field, and saves nothing yet", async () => {

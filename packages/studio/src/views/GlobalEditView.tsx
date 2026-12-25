@@ -1,10 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react"
-import { Header } from "../components/Header.js"
-import { EditFormLayout } from "../components/EditFormLayout.js"
 import { InspectorScope } from "../components/InspectorScope.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
-import type { GlobalConfig } from "../config.js"
+import type { FieldConfig, GlobalConfig } from "../config.js"
 import { keyIsEntered, readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
 import { isJsonObject } from "../lib/json.js"
 import { serializeRecordForApi } from "../lib/recordValues.js"
@@ -13,6 +11,10 @@ import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { useRefusal, type Refusal } from "../hooks/useRefusal.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
+import { useImmersive } from "../hooks/useImmersive.js"
+import { globalSubject } from "../lib/galley-subject.js"
+import { GalleyView, type GalleyBar } from "./GalleyView.js"
+import type { RecordForm } from "../components/record-form.js"
 
 interface GlobalEditViewProps {
   global: GlobalConfig
@@ -96,11 +98,8 @@ function useGlobalSave(
   return { saving, savedAt, save }
 }
 
-export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): React.ReactElement {
-  // Rows here are read with the service role, so the elevated-access notice applies
-  // to this view. See `useShowsProjectRows`.
-  useShowsProjectRows()
-
+/** The global's row as the form Galley edits, and its columns about the record. */
+function useGlobalForm(globalConfig: GlobalConfig): { form: RecordForm; metaFields: FieldConfig[]; bar: GalleyBar; problems: Refusal; loading: boolean } {
   const { currentLocale, defaultLocale } = useLocale()
   const problems = useRefusal()
   const { values, setValues, loading } = useGlobalRow(globalConfig, problems.setError)
@@ -113,38 +112,48 @@ export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): R
   // Before the first save there is no row: its key is not a field to fill in.
   const isCreate = rowKey(values) === undefined
   const keyEntered = keyIsEntered(globalConfig)
-  const split = splitEditFields(globalConfig.fields, {
+  const split = splitEditFields(globalConfig.fields, { keyColumns: KEY_COLUMNS, isCreate, keyEntered, timestamps: hasTimestamps(globalConfig) })
+  const form: RecordForm = {
+    fields: readOnlyUnless(canWrite, split.mainFields),
+    values,
+    onChange: handleChange,
     keyColumns: KEY_COLUMNS,
-    isCreate,
-    keyEntered,
-    timestamps: hasTimestamps(globalConfig),
-  })
+    currentLocale,
+    defaultLocale,
+    recordSyncKey: "global",
+    slugFollowSource: false,
+    keyEditable: isCreate && keyEntered,
+    fieldErrors: problems.fieldErrors,
+  }
+  // A global has no drafts and nothing to switch between: the bar holds Save alone.
+  const bar: GalleyBar = { views: null, saving, savedAt, ...(canWrite && { onSave: () => { void save() } }) }
+  return { form, metaFields: readOnlyUnless(canWrite, split.metaFields), bar, problems, loading }
+}
+
+export function GlobalEditView({ global: globalConfig }: GlobalEditViewProps): React.ReactElement {
+  // Rows here are read with the service role, so the elevated-access notice applies
+  // to this view. See `useShowsProjectRows`.
+  useShowsProjectRows()
+  // Galley takes the whole window, as it does for a model's record.
+  useImmersive(true)
+
+  const { form, metaFields, bar, problems, loading } = useGlobalForm(globalConfig)
 
   if (loading) return <div className="st-global-edit st-edit-loading">Loading...</div>
 
   return (
-    <div className="st-global-edit">
-      <Header title={globalConfig.label} />
-      {problems.error && <ErrorBanner message={problems.error} details={problems.details} />}
-     <InspectorScope resetKey={`global|${currentLocale}`}>
-      <EditFormLayout
-        mainFields={readOnlyUnless(canWrite, split.mainFields)}
-        metaFields={readOnlyUnless(canWrite, split.metaFields)}
-        values={values}
-        onChange={handleChange}
-        keyColumns={KEY_COLUMNS}
-        currentLocale={currentLocale}
-        defaultLocale={defaultLocale}
-        recordSyncKey="global"
-        slugFollowSource={false}
-        saving={saving}
-        savedAt={savedAt}
-        {...(canWrite && { onSave: () => { void save() } })}
-        isCreate={isCreate}
-        keyEntered={keyEntered}
-        fieldErrors={problems.fieldErrors}
-      />
-     </InspectorScope>
+    <div className="st-global-edit flex min-h-0 flex-1 flex-col">
+      <InspectorScope resetKey={`global|${form.currentLocale}`}>
+        <GalleyView
+          subject={globalSubject(globalConfig)}
+          form={form}
+          bar={bar}
+          notices={problems.error && <ErrorBanner message={problems.error} details={problems.details} />}
+          sidebar={{ metaFields }}
+          publishing={null}
+          surface={{ kind: "form" }}
+        />
+      </InspectorScope>
     </div>
   )
 }

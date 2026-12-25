@@ -6,6 +6,7 @@ import type { Publishing } from "../components/PublishBar.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { LocaleContext, type LocaleState } from "../hooks/useLocale.js"
 import { PatternModelContext } from "../hooks/usePatterns.js"
+import { modelSubject } from "../lib/galley-subject.js"
 import { describePanel } from "../lib/publish-panel.js"
 import { WHOLE_RECORD, type PublishingState } from "../lib/publishing.js"
 import { GalleyView, type GalleyBar } from "../views/GalleyView.js"
@@ -111,7 +112,7 @@ function DemoEditor({ say }: { say: (message: string) => void }): React.ReactEle
   const bar: GalleyBar = { views: null, onSave: refuse, saving: false, savedAt: null }
   const publishing = demoPublishing(String(values["title"] ?? ""), refuse)
   const sidebar = { metaFields: DEMO_META_FIELDS, onDuplicate: refuse, onDelete: refuse }
-  return <GalleyView model={DEMO_MODEL} form={formFor(values, onChange)} bar={bar} sidebar={sidebar} publishing={publishing} />
+  return <GalleyView subject={modelSubject(DEMO_MODEL)} form={formFor(values, onChange)} bar={bar} sidebar={sidebar} publishing={publishing} surface={{ kind: "blocks" }} />
 }
 
 /**

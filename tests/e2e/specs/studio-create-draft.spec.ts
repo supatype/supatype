@@ -27,7 +27,7 @@ test("creating a post leaves a first draft", async ({ page }) => {
   })
 
   const title = `draft-on-create-${Date.now()}`
-  // The form view: a model with rich text opens in Galley, whose top bar repeats Save draft.
+  // The form view, which has every field in one column. A model with rich text opens on its document.
   await page.goto("/studio/models/post/create?view=form", { waitUntil: "networkidle" })
   await page.getByLabel(/^title/i).fill(title)
 
