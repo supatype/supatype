@@ -136,11 +136,11 @@ function searchSheet(): HTMLElement | null {
 }
 
 describe("search at phone width", () => {
-  it("the header offers the inline box only from md up, and a search button below it", async () => {
+  it("the header offers the inline box only from lg up, and a search button below it", async () => {
     await studioAt("/models/page")
     const inline = document.querySelector<HTMLInputElement>("header input[placeholder='Jump to…']")!
-    expect(inline.closest(".hidden.md\\:block")).not.toBeNull()
-    expect(byLabel("Search")!.className).toContain("md:hidden")
+    expect(inline.closest(".hidden.lg\\:block")).not.toBeNull()
+    expect(byLabel("Search")!.className).toContain("lg:hidden")
   })
 
   it("the button opens a full-width sheet whose results lie in its flow at full width", async () => {
@@ -171,9 +171,9 @@ function classes(el: Element | null): string[] {
 }
 
 describe("the header at phone width", () => {
-  it("collapses Connect, Feedback and the docs into one overflow menu shown only below sm", async () => {
+  it("collapses Connect, Feedback and the docs into one overflow menu shown only below md", async () => {
     await studioAt("/models/page")
-    expect(classes(byLabel("More"))).toContain("sm:hidden")
+    expect(classes(byLabel("More"))).toContain("md:hidden")
     expect(classes(byLabel("Documentation"))).toContain("hidden")
     const feedback = [...document.querySelectorAll("header a")].find((a) => a.textContent === "Feedback")!
     expect(classes(feedback)).toContain("hidden")

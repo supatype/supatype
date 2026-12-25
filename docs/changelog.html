@@ -124,8 +124,47 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
-    <h2 id="next-release">Next release</h2>
-    <p class="pre-release">Not released yet</p>
+    <h2 id="v0-30-0">0.30.0</h2>
+    <p class="pre-release">24 December 2026</p>
+    <ul>
+      <li><strong>A Topics Connect page in Studio.</strong> It shows the Kafka address, login and CA file with copy buttons, the Kafka topic names and a <code>kcat</code> command. With no Kafka port it says why.</li>
+      <li>A <code>$</code> in a project folder path no longer breaks the compose file's bind mounts.</li>
+    </ul>
+
+    <h2 id="v0-29-0">0.29.0</h2>
+    <p class="pre-release">23 December 2026</p>
+    <ul>
+      <li><strong>A Kafka port for topics.</strong> In Docker <code>dev</code> and self-hosting, a schema with a topic opens a Kafka port on 127.0.0.1 (9092, or <code>SUPATYPE_KAFKA_PORT</code>), over TLS with SASL PLAIN, using a CA in <code>.supatype/kafka/</code>. It needs <code>supatype/postgres</code> 20.5.0 or later.</li>
+      <li><strong>Kafka on Cloud.</strong> Pro and above connect at <code>kafka.supatype.io:9092</code>, with the same login as a direct database connection.</li>
+      <li><strong>Topics in native dev</strong> on Linux and macOS, with no Kafka port. On Windows, native dev refuses a schema with a topic and points at Docker.</li>
+      <li><strong>Typed topic events.</strong> <code>supatype generate</code> emits <code>SupatypeTopics</code>, so <code>client.topics</code> knows each topic's events and groups.</li>
+      <li>A topic consumer keeps its lease when it renews, so an idle consumer no longer stops with "the lease is not held". Older Kafka clients such as most <code>kcat</code> builds can log in, and a Kafka client can no longer change a topic Supatype manages.</li>
+      <li><code>supatype init</code>, the kitchen-sink example, the README and the agent skill cover topics, and the Cloud MCP server is documented.</li>
+    </ul>
+
+    <h2 id="v0-28-0">0.28.0</h2>
+    <p class="pre-release">22 December 2026</p>
+    <ul>
+      <li>A Topics docs page with the ceiling and what topics do not do.</li>
+      <li>Studio shows topics sync errors with a retry, and a stalled sync on the topics overview and dashboard. Connect snippets are model-aware.</li>
+      <li>A prompt keeps every key typed faster than it redraws.</li>
+    </ul>
+
+    <h2 id="v0-27-0">0.27.0</h2>
+    <p class="pre-release">21 December 2026</p>
+    <ul>
+      <li>A host that embeds Studio can supply its own zero-model guide.</li>
+    </ul>
+
+    <h2 id="v0-26-0">0.26.0</h2>
+    <p class="pre-release">21 December 2026</p>
+    <ul>
+      <li><strong>Topics.</strong> Declare a <code>Topic&lt;&gt;</code> in the schema and publish and consume it with <code>client.topics</code>, with consumer groups and a realtime wake-up. Studio has a Topics section, a dashboard card and topics in the schema view.</li>
+      <li><strong>What topics do not do.</strong> No Kafka port in this release, no state tables, no transactions or exactly once, no compaction, no adding bands later, no Kafka Connect, Schema Registry or Kafka Streams, no scheduled or delayed delivery, one reader per consumer group, keys of 40 characters or fewer, and one primary for all writes.</li>
+    </ul>
+
+    <h2 id="v0-11-0">0.11.0</h2>
+    <p class="pre-release">29 November 2026</p>
     <ul>
       <li><strong>MCP servers.</strong> <code>supatype mcp</code> starts a developer MCP server over stdio, so a coding agent can read the schema, diff, push, generate types, read status and logs, and search the docs. A destructive push, or a push to a linked <code>production</code> environment, is refused unless the call passes <code>confirmDestructive: true</code>.</li>
       <li><strong>Project MCP.</strong> A self-hosted stack serves an MCP endpoint at <code>/mcp</code> on its API URL. An agent signs in with a Studio login and approves in the browser, then works with records, drafts and publishing using that person's Studio role. See <a href="/docs/mcp.html">MCP servers</a>.</li>

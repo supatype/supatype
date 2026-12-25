@@ -105,12 +105,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
           { label: "Events",   href: "/topics/events" },
           { label: "Groups",   href: "/topics/groups" },
           { label: "Sync errors", href: "/topics/sync-errors" },
-        ],
-      },
-      {
-        label: COMING_SOON,
-        items: [
-          { label: "Connect", href: "/topics/connect", unavailable: { note: "Kafka clients are coming soon" } },
+          { label: "Connect", href: "/topics/connect" },
         ],
       },
     ],

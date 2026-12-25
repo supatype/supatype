@@ -2,7 +2,7 @@ import { chownSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { createInterface } from "node:readline"
 import { FUNCTIONS_WORKER_DRAIN_MS, FUNCTIONS_WORKER_STOP_GRACE_SECONDS, SERVICE_ROLE_ROUTES_FILE } from "@supatype/shared"
-import { composeHostPath } from "./compose-host-path.js"
+import { composeHostPath, composeLiteral } from "./compose-host-path.js"
 export { composeHostPath } from "./compose-host-path.js"
 import { ENGINE_SERVICE } from "./compose-engine-service.js"
 import { requireDockerDaemon, requireDockerDaemonAsync, type DockerBrandOptions, type DockerReportOptions } from "./docker-runtime.js"
@@ -479,12 +479,17 @@ export function appStaticDir(config: SupatypeProjectConfig): string {
   return dir ? dir : defaultAppStaticDir(Boolean(config.app.vite_dev_url?.trim()))
 }
 
+/** A host path as a quoted compose value. */
+function composePathValue(path: string): string {
+  return JSON.stringify(composeLiteral(path))
+}
+
 /** One bind mount in compose's long syntax, where no colon in a host path can be misread. */
 function bindMount(source: string, target: string, readOnly: boolean): string {
   return [
     "      - type: bind",
-    `        source: ${JSON.stringify(composeHostPath(source))}`,
-    `        target: ${target}`,
+    `        source: ${composePathValue(composeHostPath(source))}`,
+    `        target: ${composeLiteral(target)}`,
     ...(readOnly ? ["        read_only: true"] : []),
   ].join("\n")
 }
@@ -531,7 +536,7 @@ function containerProjectPath(cwd: string, hostPath: string, setting: string): s
         "Move it inside the project.",
     )
   }
-  return rel === "" ? "/project" : `/project/${rel.split(sep).join("/")}`
+  return rel === "" ? "/project" : composeLiteral(`/project/${rel.split(sep).join("/")}`)
 }
 
 /**
@@ -609,6 +614,17 @@ function serverDbConnectEnv(config: SupatypeProjectConfig, devLocal: boolean): s
     lines.push("      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is missing from .env}")
   }
   return lines.join("\n")
+}
+
+/**
+ * Where the server finds this stack's Kafka listener, for Studio's Connect page: the address and CA
+ * file as the host machine has them. Written only when the file opens the port, with the same port
+ * expression the `db` service publishes, so the two cannot name different ports.
+ */
+function serverKafkaEnv(cwd: string): string {
+  return `
+      SUPATYPE_KAFKA_BOOTSTRAP: "${KAFKA_ADVERTISED_HOST}:${KAFKA_PORT}"
+      SUPATYPE_KAFKA_CA_FILE: ${composePathValue(kafkaTlsPaths(cwd).caCert)}`
 }
 
 /**
@@ -786,7 +802,7 @@ function serverAppEnvForCompose(config: SupatypeProjectConfig, devLocal: boolean
   const lines = [`      SUPATYPE_APP_MODE: ${mode}`]
   if (mode === "static") {
     const dir = appStaticDir(config)
-    lines.push(`      SUPATYPE_APP_STATIC_DIR: /project/${dir.replace(/^\.\//, "")}`)
+    lines.push(`      SUPATYPE_APP_STATIC_DIR: /project/${composeLiteral(dir.replace(/^\.\//, ""))}`)
     // Always the resolved value (`build.spa`, else the framework's default), the one `supatype deploy` sends to
     // Cloud, so the gateway and Cloud agree. The second line lets Studio say the config set it.
     lines.push(`      SUPATYPE_APP_SPA_FALLBACK: "${resolveSpaFallback(config.build, cwd)}"`)
@@ -1521,7 +1537,7 @@ ${mounts.projectWritable}
       SUPATYPE_FUNCTIONS_ROOT: ${functionsDir}
       # Where \`push\` deploys hooks to (POST /projects/:ref/hooks/deploy): the worker's hooks root.
       SUPATYPE_HOOKS_ROOT: ${hooksDir}
-      SUPATYPE_STATIC_ROOT: /project/${staticDir.replace(/^\.\//, "")}
+      SUPATYPE_STATIC_ROOT: /project/${composeLiteral(staticDir.replace(/^\.\//, ""))}
       SUPATYPE_DEPLOYMENTS_DIR: /project/.supatype/deployments
       COMPOSE_PROJECT_NAME: ${composeProject}
       SUPATYPE_ENGINE_BIN: supatype-engine
@@ -1587,7 +1603,7 @@ ${publicEnvForCompose(config)}${serviceSwitchesForCompose(config)}      SUPATYPE
       # tx_path_unavailable. Its pool is 4 connections.
       SUPATYPE_DATA_DATABASE_URL: "${mcpDataUrl}"
       SUPATYPE_DATA_EXTRA_SEARCH_PATH: "${postgrestSchemas.PGRST_DB_EXTRA_SEARCH_PATH}"
-${serverDbConnectEnv(config, devLocal)}
+${serverDbConnectEnv(config, devLocal)}${kafka ? serverKafkaEnv(cwd) : ""}
       SUPATYPE_DENO_FUNCTIONS_DIR: ${functionsDir}
       SUPATYPE_FUNCTIONS_WORKER_URL: http://functions-worker:8001
 ${realtimeServerEnv}

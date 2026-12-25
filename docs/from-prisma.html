@@ -122,7 +122,7 @@
   <main class="doc" id="main">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / Coming from Prisma</nav>
 <h1>Coming from Prisma</h1>
-<p class="intro">Prisma gives you tables, migrations and a typed client from one schema file. Supatype does the same from TypeScript types, then goes on to access rules, an API, an admin UI, auth and storage, which with Prisma you write yourself.</p>
+<p class="intro">Prisma gives you tables, migrations and a typed client from one schema file. Supatype does the same from TypeScript types, then adds access rules without SQL, an API, an admin UI, auth and storage.</p>
 
 <h2 id="map">What maps to what</h2>
 <div class="tbl"><table>
@@ -220,7 +220,7 @@
   .from(<span class="s">"post"</span>)
   .select(<span class="s">"id, title, author(name)"</span>)
   .eq(<span class="s">"status"</span>, <span class="s">"published"</span>)</pre></div>
-<p>The author's id is a sign-in user's id, so each author row belongs to a user. The <code>access</code> blocks are the part Prisma has no place for: they become Postgres row level security, so the same query returns only what the caller may see, whether it runs on your server or in the browser.</p>
+<p>The author's id is a sign-in user's id, so each author row belongs to a user. The <code>access</code> blocks become Postgres row level security, so the same query returns only what the caller may see, whether it runs on your server or in the browser. Prisma 7 has no place for these rules. Prisma 8 can declare row level security policies in its schema, with the conditions written in SQL, and leaves table grants to you.</p>
 
 <h2 id="adds">What Supatype adds</h2>
 <ul>
@@ -248,13 +248,14 @@
 
 <h2 id="not-carried">What does not carry over</h2>
 <ul>
-  <li><strong>Other databases.</strong> Supatype runs on Postgres 17 only. MySQL, SQLite, SQL Server and MongoDB projects need moving to Postgres first.</li>
+  <li><strong>Other databases.</strong> Supatype runs on Postgres only. MySQL, SQLite, SQL Server and MongoDB projects need moving to Postgres first.</li>
   <li><strong>Your migrations folder.</strong> Supatype does not read <code>prisma/migrations</code>. It compares the schema with the database and plans the change itself.</li>
-  <li><strong>Nested writes and transactions.</strong> The client writes one table per call and has no transaction API. Put a write that must touch several tables at once in a function.</li>
-  <li><strong>Raw queries.</strong> There is no <code>$queryRaw</code>. Studio has a SQL runner for one-off queries.</li>
+  <li><strong>Nested writes on any relation.</strong> <code>nested</code> writes a row and its child rows together, for the relations a model lists in <code>children</code>. See <a href="/docs/client.html#nested">Write a row and its child rows</a>.</li>
+  <li><strong>Transactions from the browser client.</strong> <code>@supatype/client</code> has no <code>$transaction</code>. On a server, <code>@supatype/server</code> has <code>db.transaction</code>. See <a href="/docs/server-client.html#transactions">Transactions</a>.</li>
+  <li><strong>Raw queries.</strong> <code>@supatype/client</code> has no <code>$queryRaw</code>. On a server, <code>tx.sql</code> in <code>@supatype/server</code> runs SQL inside a transaction. Studio has a SQL runner for one-off queries.</li>
   <li><strong>Client extensions and middleware.</strong> Logic that ran around every query belongs in access rules, model hooks or functions.</li>
 </ul>
-<div class="callout"><span class="callout-label">PRISMA 8</span><p>Prisma 8, in release candidates at the time of writing, replaces <code>schema.prisma</code> with <code>contract.prisma</code> and renames the migrate commands. The mapping above is to Prisma 7.</p></div>
+<div class="callout"><span class="callout-label">PRISMA 8</span><p>Prisma 8, released in December 2026, replaces <code>schema.prisma</code> with <code>contract.prisma</code> or <code>contract.ts</code> and renames the migrate commands. The mapping above is to Prisma 7.</p></div>
 
     <nav class="pn" aria-label="More pages">
       <a href="/from-supabase.html"><small>PREVIOUS</small><span>Coming from Supabase</span></a>

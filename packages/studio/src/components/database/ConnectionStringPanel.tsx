@@ -9,8 +9,8 @@
  */
 
 import React from "react"
-import { Badge, Button, CodeBlock } from "../ui.js"
-import { useCopyToClipboard } from "../../hooks/useCopyToClipboard.js"
+import { Badge } from "../ui.js"
+import { CopyableString } from "../CopyableString.js"
 import { connectionString, useDatabaseConnection, type DbEndpoint } from "../../hooks/useDatabaseConnection.js"
 
 export interface ConnectionStringPanelProps {
@@ -18,21 +18,6 @@ export interface ConnectionStringPanelProps {
   password?: string | null
   /** Also show the psql command for the direct string, as the Connect panel does. */
   withPsql?: boolean
-}
-
-function CopyableString({ label, value }: { label: string; value: string }): React.ReactElement {
-  const { copied, copy } = useCopyToClipboard()
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[0.8rem] text-muted-foreground">{label}</span>
-        <Button size="xs" onClick={() => copy(value)} aria-label={`Copy ${label.toLowerCase()}`}>
-          {copied ? "Copied" : "Copy"}
-        </Button>
-      </div>
-      <CodeBlock className="text-xs whitespace-pre-wrap break-all">{value}</CodeBlock>
-    </div>
-  )
 }
 
 function Unpublished({ reason }: { reason: string }): React.ReactElement {

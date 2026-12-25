@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react"
 import { useApiQuery, type ApiQueryResult } from "./useApiQuery.js"
+import { usePlatform } from "./usePlatform.js"
 import { useProjectProxy, type ProjectProxy } from "./useProjectProxy.js"
 import { useStudioCapability } from "./useStudioCapability.js"
 import { isMissingTable, type DatabaseFailure } from "../lib/database-error.js"
@@ -27,6 +28,7 @@ import {
   retryErrorsSql,
   syncErrorCountSql,
   syncErrorsSql,
+  topicName,
   type EventQuery,
   type GroupRow,
   type RetryOutcome,
@@ -85,8 +87,12 @@ async function readActivity(sql: Sql, summary: TopicSummary): Promise<TopicActiv
   }
 }
 
+async function readSummaries(sql: Sql): Promise<TopicSummary[]> {
+  return (await sql(OVERVIEW_SQL)).rows.map(mapSummary)
+}
+
 export async function readOverview(sql: Sql): Promise<TopicOverview> {
-  const summaries = (await sql(OVERVIEW_SQL)).rows.map(mapSummary)
+  const summaries = await readSummaries(sql)
   const [health, activities] = await Promise.all([readHealth(sql), Promise.all(summaries.map((s) => readActivity(sql, s)))])
   const topics = summaries.map((summary, i) => ({
     ...summary,
@@ -114,6 +120,12 @@ export function useTopicOverview(): ApiQueryResult<TopicOverview> {
 export function useTopicOverviewWhen(enabled: boolean): ApiQueryResult<TopicOverview | null> {
   const proxy = useProjectProxy()
   return useApiQuery(async () => (enabled ? readOverview(proxy.sql) : null), [proxy, enabled])
+}
+
+/** The declared topics alone, without the activity and health reads the overview adds. */
+export function useTopicList(): ApiQueryResult<TopicSummary[]> {
+  const proxy = useProjectProxy()
+  return useApiQuery(() => readSummaries(proxy.sql), [proxy])
 }
 
 // --- Health, for the dashboard ---
@@ -175,12 +187,15 @@ export interface Retry {
 }
 
 /**
- * Retries one topic's failed records. The call is a SELECT through the SQL proxy, which the Topics
- * pages already need (they are gated on the SQL editor), and `retry_errors` checks the caller owns
- * the base table, so a refusal comes back as an error to show.
+ * Retries one topic's failed records. `retry_errors` checks the caller owns the base table. On Cloud
+ * the SQL editor's login never does, so the retry goes to a route that runs it as the project's role;
+ * self-host has no such route and runs it through the SQL proxy, which the Topics pages already need
+ * (they are gated on the SQL editor). A refusal comes back as an error to show.
  */
 export function useRetryErrors(topic: TopicSummary): Retry {
   const proxy = useProjectProxy()
+  const { platformUrl, projectRef } = usePlatform()
+  const onCloud = platformUrl !== undefined && projectRef !== undefined
   const [busy, setBusy] = useState(false)
   const [outcome, setOutcome] = useState<RetryOutcome | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -188,14 +203,15 @@ export function useRetryErrors(topic: TopicSummary): Retry {
     setBusy(true)
     setError(null)
     try {
-      setOutcome(mapRetry((await proxy.sql(retryErrorsSql(topic))).rows[0]))
+      const result = await (onCloud ? proxy.studioTopicRetry(topicName(topic)) : proxy.sql(retryErrorsSql(topic)))
+      setOutcome(mapRetry(result.rows[0]))
       onDone()
     } catch (err) {
       setError(err instanceof Error ? err.message : "The retry failed")
     } finally {
       setBusy(false)
     }
-  }, [proxy, topic])
+  }, [proxy, topic, onCloud])
   return { run, busy, outcome, error }
 }
 

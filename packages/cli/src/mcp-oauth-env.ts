@@ -3,6 +3,7 @@
  * app MCP at `/mcp/v1`. Which resources tokens may be issued for, where each resource's approval
  * page is, and which resources refuse self-registered clients.
  */
+import { composeLiteral } from "./compose-host-path.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
 
 /** The Studio MCP's resource, the project's API URL plus `/mcp`. */
@@ -20,7 +21,7 @@ export function appMcpResource(publicApiUrl: string): string {
  * pair early, and a dollar would be read as a compose reference.
  */
 function pairSafe(url: string): string {
-  return url.replaceAll(",", "%2C").replaceAll("$", "$$$$")
+  return composeLiteral(url.replaceAll(",", "%2C"))
 }
 
 /**
