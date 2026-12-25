@@ -964,6 +964,36 @@ export type Doc = Model<{
     ])
   })
 
+  it.each([
+    ["where", '{ fields: ["email"]; unique: true; where: "deleted_at is null" }'],
+    ["expression", '{ fields: ["email"]; expression: "lower(email)" }'],
+    ["uniqe", '{ fields: ["email"]; uniqe: true }'],
+    ["where", '{ where: "deleted_at is null"; unique: true }'],
+  ])("refuses an index option it does not know: %s in %s", (option, index) => {
+    const dir = mkdtempSync(join(tmpdir(), "supatype-index-option-"))
+    dirs.push(dir)
+    const schemaPath = join(dir, "schema.ts")
+    writeFileSync(
+      schemaPath,
+      `
+import type { Model, Optional, UUID } from "@supatype/types"
+
+export type Member = Model<{
+  id: UUID
+  email: string
+  deleted_at: Optional<Date>
+}, {
+  indexes: [${index}]
+}>
+`,
+      "utf8",
+    )
+
+    expect(() => extractSchemaAstFromTypes(schemaPath, dir)).toThrow(
+      `Model "Member": \`${option}\` is not an option of an index. The options are name, fields, unique, using, distance.`,
+    )
+  })
+
   it("extracts ManyToMany relations with through table option", () => {
     const dir = mkdtempSync(join(tmpdir(), "supatype-many-to-many-"))
     dirs.push(dir)

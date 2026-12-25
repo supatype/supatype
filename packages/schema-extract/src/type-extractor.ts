@@ -2544,7 +2544,7 @@ function parseModelMeta(
     access,
     options,
     searchFields: resolveSearchFields(literal.searchable, fields, modelName),
-    indexes: parseModelIndexes(metaArg, sourceFile, fields),
+    indexes: parseModelIndexes(metaArg, modelName, fields),
     constraints: parseModelConstraints(metaArg, sourceFile, modelName, fields, resolveCtx),
     hooks: parseModelHooks(metaArg, sourceFile),
     validators: parseModelValidators(metaArg, sourceFile, modelName, fields),
@@ -2981,7 +2981,7 @@ function parseModelHookValue(
 
 function parseModelIndexes(
   metaArg: ts.TypeNode | undefined,
-  sourceFile: ts.SourceFile,
+  modelName: string,
   fields: Record<string, FieldAstV2>,
 ): unknown[] {
   if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return []
@@ -3001,6 +3001,7 @@ function parseModelIndexes(
   const indexes: unknown[] = []
   for (const element of indexesProp.type.elements) {
     if (!ts.isTypeLiteralNode(element)) continue
+    refuseUnknownIndexOptions(element, modelName)
     const indexDef: Record<string, unknown> = { using: "btree", unique: false }
     for (const member of element.members) {
       if (!ts.isPropertySignature(member) || !member.type) continue
@@ -3027,6 +3028,22 @@ function parseModelIndexes(
     }
   }
   return indexes
+}
+
+/** The options an index takes, as `ModelIndex` in `@supatype/types` lists them. */
+const INDEX_KEYS: readonly string[] = ["name", "fields", "unique", "using", "distance"]
+
+/**
+ * Refuses an index option the extractor does not read. TypeScript does not report one, and dropping
+ * it changes what the index means: without its `where`, a unique index covers every row.
+ */
+function refuseUnknownIndexOptions(index: ts.TypeLiteralNode, modelName: string): void {
+  for (const member of index.members) {
+    const key = member.name === undefined ? null : getPropertyName(member.name)
+    if (key !== null && !INDEX_KEYS.includes(key)) {
+      throw new Error(`Model "${modelName}": \`${key}\` is not an option of an index. The options are ${INDEX_KEYS.join(", ")}.`)
+    }
+  }
 }
 
 /** The values `ModelIndex.using` and `ModelIndex.distance` accept, as `@supatype/types` lists them. */
