@@ -15,6 +15,8 @@ COPY packages/common/ packages/common/
 COPY packages/editor/ packages/editor/
 COPY packages/ui/ packages/ui/
 COPY packages/react/ packages/react/
+# @supatype/visual-editor: the sample site page of the Galley demo runs its bridge.
+COPY packages/visual-editor/ packages/visual-editor/
 # @supatype/shared: the model MCP docs tab imports its app tool statement. It is resolved from
 # its built dist (package.json exports), which the filtered build below produces first.
 COPY packages/shared/ packages/shared/

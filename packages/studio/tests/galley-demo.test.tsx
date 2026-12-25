@@ -24,11 +24,27 @@ beforeEach(() => {
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-async function open(): Promise<Mounted> {
+async function openDemo(): Promise<Mounted> {
   const view = await mount(<div style={{ height: 800 }}><GalleyDemo /></div>)
   await settle(6)
   return view
 }
+
+/** The demo on its block document, which most of these tests are about. */
+async function open(): Promise<Mounted> {
+  const view = await openDemo()
+  await pick(view.container, "blocks")
+  return view
+}
+
+async function pick(c: ParentNode, surface: string): Promise<void> {
+  const choice = tab(c, surface)
+  if (choice === null) throw new Error(`no "${surface}" choice`)
+  await act(() => { choice.click() })
+  await settle(6)
+}
+
+const pageFrame = (c: ParentNode): HTMLIFrameElement | null => c.querySelector<HTMLIFrameElement>("iframe[title='Your page']")
 
 const frames = (c: ParentNode): HTMLElement[] => Array.from(c.querySelectorAll<HTMLElement>("[data-block-frame]"))
 const titleOf = (c: ParentNode): string => c.querySelector<HTMLInputElement>("form #field-title")?.value ?? ""
@@ -82,8 +98,29 @@ describe("the Galley demo", () => {
     await typeIntoField(container, "title", "Edited")
     await act(() => { frames(container)[0]?.click() })
     await act(() => { button(container, "Reset").click() })
+    expect(pageFrame(container)).not.toBeNull()
+    await pick(container, "blocks")
     expect(titleOf(container)).toBe("Say hello to Galley")
     expect(tab(container, "block")?.getAttribute("aria-selected")).toBe("false")
+  })
+
+  it("offers Page, Blocks and Form, and opens on the site's page", async () => {
+    const { container } = await openDemo()
+    const list = container.querySelector("[role=tablist][aria-label='Editing view']")
+    expect([...(list?.querySelectorAll("[role=tab]") ?? [])].map((t) => t.textContent)).toEqual(["Page", "Blocks", "Form"])
+    expect(tab(container, "page")?.getAttribute("aria-selected")).toBe("true")
+    expect(pageFrame(container)?.getAttribute("src")).toMatch(/demo-site\.html$/)
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  it("shows the block document on Blocks and every field on Form", async () => {
+    const { container } = await openDemo()
+    await pick(container, "blocks")
+    expect(pageFrame(container)).toBeNull()
+    expect(frames(container).length).toBeGreaterThan(3)
+    await pick(container, "form")
+    expect(container.querySelector("form #field-slug")).not.toBeNull()
+    expect(fetched).not.toHaveBeenCalled()
   })
 
   it("says it is a demo on Save and on Publish, and still makes no request", async () => {

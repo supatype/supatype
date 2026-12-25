@@ -1439,6 +1439,9 @@ importers:
       '@supatype/types':
         specifier: workspace:*
         version: link:../types
+      '@supatype/visual-editor':
+        specifier: workspace:*
+        version: link:../visual-editor
       '@types/node':
         specifier: ^22
         version: 22.19.13
