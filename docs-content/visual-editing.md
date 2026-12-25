@@ -20,7 +20,7 @@ Pre-1.0: APIs and config may change between releases.
 Your site runs inside a frame in [Galley's Page mode](/docs/studio.html#page-mode), the record shown as its own page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through `postMessage`:
 
 - The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a `supatype:live` event, [below](#live).
-- When Studio turns editing on, the script outlines the block or text field under the pointer, shows a toolbar over a block and an Add block button above and below the block under the pointer, ends each block list with a **Type / to choose a block** line that adds a block, and lets you type into marked plain text. A click on the page outside every block lets the selected block go.
+- When Studio turns editing on, the script outlines the block or text field under the pointer, shows a toolbar over a block and an Add block button above and below the block under the pointer, ends each block list with a **Type / to choose a block** line that adds a block (a text block is added at once, with the caret in it), and lets you type into marked plain text. A click on the page outside every block lets the selected block go.
 - What the editor does there goes back to Studio as a message: select a block, move it, duplicate it, delete it, add one, or type into a field. Studio changes the form, and your page repaints from the live values.
 
 The script draws in its own Shadow root above your page, so your styles cannot reach it and it adds nothing to your layout. Outside a frame, it does nothing at all.

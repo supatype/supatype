@@ -1,4 +1,5 @@
 import type { EditContext } from "../edit-context.js"
+import { CaretRequest } from "./caret.js"
 import { EditSession } from "./edit-session.js"
 import { MountRegistry } from "./mounts.js"
 import { installPageTheme } from "./page-theme.js"
@@ -15,8 +16,10 @@ export interface RichTextHandle {
  */
 export function startRichText(ctx: EditContext): RichTextHandle {
   const uninstallTheme = installPageTheme()
+  // Listens before any session does, so a session hearing a selection finds it already noted.
+  const caret = new CaretRequest(ctx)
   const registry = new MountRegistry((element, loc) => {
-    const session = new EditSession({ ctx, element, loc })
+    const session = new EditSession({ ctx, element, loc, caret })
     session.start()
     return session
   })
@@ -24,6 +27,7 @@ export function startRichText(ctx: EditContext): RichTextHandle {
   return {
     stop() {
       registry.stop()
+      caret.stop()
       uninstallTheme()
     },
   }

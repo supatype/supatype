@@ -3,6 +3,7 @@
 import { act } from "react"
 import { $createParagraphNode, $createTextNode, $getRoot, type LexicalEditor } from "lexical"
 import { afterEach, describe, expect, it } from "vitest"
+import { CaretRequest } from "../src/rich-text/caret.js"
 import { EditSession } from "../src/rich-text/edit-session.js"
 import { doc, fakeContext, live, type FakeContext } from "./rich-text-fixtures.js"
 
@@ -23,7 +24,7 @@ afterEach(async () => {
 async function started(ctx: FakeContext): Promise<{ element: HTMLElement; editor: LexicalEditor }> {
   const element = document.createElement("div")
   document.body.append(element)
-  const session = new EditSession({ ctx, element, loc: { field: "body" } })
+  const session = new EditSession({ ctx, element, loc: { field: "body" }, caret: new CaretRequest(ctx) })
   sessions.push(session)
   await act(async () => session.start())
   await settle()

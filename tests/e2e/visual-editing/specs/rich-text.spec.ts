@@ -173,8 +173,12 @@ test("the end of the block list offers a line that adds a text block", async ({ 
   if (SHOT_DIR !== undefined) await page.screenshot({ path: `${SHOT_DIR}/page-end-line.png` })
   await line.click()
   await expect(blocks).toHaveCount(3)
-  await expect(blocks.last()).toHaveText("A new text block.")
   expect((await sent(page, "supatype:insert-at")).at(-1)).toMatchObject({ field: "body", at: [{ field: "body", index: 2 }], default: true })
+  const added = blocks.last().locator("[data-supatype-richtext]")
+  await expect(added).toBeFocused()
+  await page.keyboard.type("Hello")
+  await expect(added).toHaveText("Hello")
+  await expect.poll(async () => (await sent(page, "supatype:field-input")).at(-1)).toMatchObject({ field: "body", path: [{ field: "body", index: 2 }], sub: "body" })
 })
 
 test("the change block type menu opens under its button on a solid panel", async ({ page }) => {

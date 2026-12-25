@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { SerializedEditorState } from "@supatype/editor/document"
 import type { FieldLocation } from "../src/field-location.js"
 import type { PageRichTextProps } from "../src/rich-text/PageRichText.js"
+import { CaretRequest } from "../src/rich-text/caret.js"
 import { EditSession, nodePath } from "../src/rich-text/edit-session.js"
 import { doc, fakeContext, live, type FakeContext } from "./rich-text-fixtures.js"
 
@@ -42,7 +43,7 @@ const texts = (editor: LexicalEditor): string[] => editor.getEditorState().read(
 async function started(ctx: FakeContext, loc: FieldLocation = { field: "body" }): Promise<{ session: EditSession; element: HTMLElement }> {
   const element = document.createElement("div")
   document.body.append(element)
-  const session = new EditSession({ ctx, element, loc })
+  const session = new EditSession({ ctx, element, loc, caret: new CaretRequest(ctx) })
   await act(async () => session.start())
   return { session, element }
 }

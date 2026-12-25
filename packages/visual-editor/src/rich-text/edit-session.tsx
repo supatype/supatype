@@ -7,6 +7,7 @@ import type { SerializedEditorState } from "@supatype/editor/document"
 import { isRecord } from "@supatype/types/lexical"
 import type { LexicalEditor } from "lexical"
 import type { EditContext, LiveData } from "../edit-context.js"
+import type { CaretRequest } from "./caret.js"
 import { createChromeHost, type ChromeHost } from "./chrome-host.js"
 import { documentAt, placeholderText } from "./live-value.js"
 import type { FieldLocation } from "../field-location.js"
@@ -24,6 +25,7 @@ export interface SessionTarget {
   ctx: EditContext
   element: HTMLElement
   loc: FieldLocation
+  caret: CaretRequest
 }
 
 /** The path of the block node at root child `index` of the field `loc` names: a node step last, as the protocol allows. */
@@ -67,6 +69,7 @@ export class EditSession implements MountHandle {
     element.setAttribute(RICHTEXT_ATTRIBUTES.editing, "")
     this.cleanups.push(
       ctx.onLive((live) => this.onLive(live)),
+      ctx.onSelect(() => this.takeCaret()),
       listen(element, "focusout", () => this.sender.flush()),
       listen(element, "click", stopLinks, true),
       listen(window, "pagehide", () => this.sender.flush()),
@@ -141,6 +144,19 @@ export class EditSession implements MountHandle {
   private readonly onEditor = (editor: LexicalEditor): void => {
     this.editor = editor
     this.attach()
+    this.takeCaret()
+  }
+
+  /**
+   * Put the caret in this text when Studio selects its block and it holds nothing, as a block just
+   * added does. Only while the page has focus: someone working in Studio's form keeps their place.
+   */
+  private takeCaret(): void {
+    const { element, loc, caret } = this.target
+    const editor = this.editor
+    if (editor === null || !richTextIsEmpty(editor.getEditorState().toJSON()) || !document.hasFocus() || !caret.take(loc)) return
+    element.focus()
+    editor.focus()
   }
 
   private readonly onChange = (json: SerializedEditorState): void => {
