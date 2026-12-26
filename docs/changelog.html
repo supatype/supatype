@@ -131,6 +131,8 @@
       <li>Large commands and replies work on the cache port over TLS.</li>
       <li>A model's <code>indexes</code> are read in full or refused. An unknown option such as <code>where</code> used to be dropped, and now fails until you correct it. An index declared through a type alias used to be skipped, and is created on your next push.</li>
       <li>pg_topics 0.2.0 adds share groups, with per-record retry, reject and a dead letter table, and delayed publish.</li>
+      <li>The app MCP describes rich text and blocks fields, with the allowed block names, so an agent writes a value the database accepts.</li>
+      <li>A <code>subscriptions/listen</code> request to the platform MCP answers at once instead of waiting for a 504.</li>
     </ul>
 
     <h2 id="v0-31-0">0.31.0</h2>

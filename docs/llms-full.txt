@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.31.1 (released 2026-12-26). Engine v0.18.0, server v2.29.0, Postgres 18-20.6.0, Deno 2.9.8.
+Docs version: Supatype 0.31.1 (released 2026-12-26). Engine v0.18.0, server v2.30.0, Postgres 18-20.6.0, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9222,7 +9222,7 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 | --- | --- | --- |
 | CLI and npm packages | `0.31.1` | The latest release, 2026-12-26. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.18.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.29.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Server | `v2.30.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.6.0` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
@@ -9347,6 +9347,8 @@ What changed in each Supatype release, in short. Every pull request is listed on
 - Large commands and replies work on the cache port over TLS.
 - A model's `indexes` are read in full or refused. An unknown option such as `where` used to be dropped, and now fails until you correct it. An index declared through a type alias used to be skipped, and is created on your next push.
 - pg_topics 0.2.0 adds share groups, with per-record retry, reject and a dead letter table, and delayed publish.
+- The app MCP describes rich text and blocks fields, with the allowed block names, so an agent writes a value the database accepts.
+- A `subscriptions/listen` request to the platform MCP answers at once instead of waiting for a 504.
 
 ### 0.31.0
 
