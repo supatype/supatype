@@ -254,7 +254,7 @@ const { data } = await supatype.from("posts").draft().select("*").eq("id", param
 
 Nothing on your side signs or verifies anything, so no secret belongs in your app, and a revoked link
 stops working at the next exchange. A page that runs in the browser on another origin needs that
-origin in the project's [allowed browser origins](/docs/self-hosting/configuration.html#allowed-browser-origins-cors)
+origin in the project's [allowed browser origins](/docs/self-hosting/configuration#allowed-browser-origins-cors)
 (on Cloud, **Settings > CORS**). Keep the page `noindex`, and send no referrer from it: its address
 holds the code.
 

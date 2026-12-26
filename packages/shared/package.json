@@ -2,7 +2,18 @@
   "name": "@supatype/shared",
   "version": "0.7.0",
   "license": "Apache-2.0",
-  "description": "Rules the Supatype CLI and the self-host control plane must agree on",
+  "description": "Internal rules shared by the Supatype CLI and the self-host control plane",
+  "keywords": [
+    "supatype",
+    "cli",
+    "self-hosting"
+  ],
+  "homepage": "https://supatype.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/shared"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

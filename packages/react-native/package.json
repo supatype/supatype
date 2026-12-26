@@ -2,7 +2,13 @@
   "name": "@supatype/react-native",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Supatype React Native helpers, secure auth storage, createNativeClient, PKCE OAuth deep links",
+  "description": "Supatype for React Native: secure session storage, a native client and OAuth through deep links",
+  "homepage": "https://supatype.com/docs/frameworks",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/react-native"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -65,6 +71,7 @@
     "supatype",
     "react-native",
     "expo",
-    "auth"
+    "auth",
+    "oauth"
   ]
 }

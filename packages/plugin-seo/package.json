@@ -3,6 +3,12 @@
   "version": "0.7.0",
   "license": "MIT",
   "description": "SEO meta composite with meta title, description, OG image, canonical URL, and no-index toggle",
+  "homepage": "https://supatype.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/plugin-seo"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,7 +20,10 @@
   },
   "keywords": [
     "supatype",
-    "supatype-plugin"
+    "supatype-plugin",
+    "plugin",
+    "seo",
+    "cms"
   ],
   "supatype": {
     "pluginApi": 1,

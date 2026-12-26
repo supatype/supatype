@@ -2,7 +2,21 @@
   "name": "@supatype/server",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Supatype server client: the typed query builder over a direct Postgres connection, with transactions and queries as the signed-in user",
+  "description": "Typed Supatype query builder over a direct Postgres connection, with transactions and queries as the signed-in user",
+  "keywords": [
+    "supatype",
+    "postgres",
+    "typescript",
+    "server",
+    "transactions",
+    "row-level-security"
+  ],
+  "homepage": "https://supatype.com/docs/server-client",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/server"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

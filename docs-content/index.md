@@ -8,7 +8,7 @@ head:
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/docs.png"
+      content: "https://supatype.com/og/docs.png"
 ---
 
 Run the stack on your machine, self-host it with Docker Compose, ship changes and upgrade Supatype components.
@@ -25,7 +25,7 @@ Install the CLI, scaffold a project, and run the full stack on your machine. Sup
 $ npm install -g @supatype/cli
 ```
 
-The CLI needs Node.js 18 or later. Vite 8, which `supatype init` sets up for a Vite app, needs Node.js 20.19 or later, or 22.12 or later on Node 22. For a machine without Node, the [CLI](/docs/cli.html#usage) page has a standalone binary. The first run downloads the binaries it needs into `~/.supatype/cache/`.
+The CLI needs Node.js 18 or later. Vite 8, which `supatype init` sets up for a Vite app, needs Node.js 20.19 or later, or 22.12 or later on Node 22. For a machine without Node, the [CLI](/docs/cli#usage) page has a standalone binary. The first run downloads the binaries it needs into `~/.supatype/cache/`.
 
 On Linux and macOS you can also use the install script or Homebrew. On Windows, use npm.
 
@@ -43,7 +43,7 @@ $ supatype init
 
 `supatype init` writes `package.json`, `supatype.config.ts`, a starter schema and `public/`, installs dependencies with your package manager and writes the API keys to `.env`. Run `npm install` or `supatype keys --write` yourself only if you passed `--no-install` or `--no-keys`. Pass `-y` to take every default without being asked.
 
-It also writes `seed.ts` and an empty `seeds/` for [seeding](/docs/seeding.html). `package.json` lists `@supatype/cli` and `@supatype/types` as dev dependencies, because they run only at build time. The passwords and the JWT secret in `.env` are random for each project.
+It also writes `seed.ts` and an empty `seeds/` for [seeding](/docs/seeding). `package.json` lists `@supatype/cli` and `@supatype/types` as dev dependencies, because they run only at build time. The passwords and the JWT secret in `.env` are random for each project.
 
 ### 3. Start the stack
 
@@ -101,9 +101,9 @@ export type Post = Model<{
 }>
 ```
 
-Merge the new names into the file's existing `import type` line. The table is `post`. See [Schema](/docs/schema.html) for field types, relations and access rules.
+Merge the new names into the file's existing `import type` line. The table is `post`. See [Schema](/docs/schema) for field types, relations and access rules.
 
-A change that would lose data, such as dropping a column, is never applied silently: `dev` asks first. To rename a column or table rather than drop it, see [Renames](/docs/schema.html#renames).
+A change that would lose data, such as dropping a column, is never applied silently: `dev` asks first. To rename a column or table rather than drop it, see [Renames](/docs/schema#renames).
 
 ### 7. Query it
 
@@ -125,7 +125,7 @@ const { data: posts, error } = await supatype.from("post").select("id, title, sl
 if (error) throw new Error(error.message)
 ```
 
-The result is typed from your schema. The [Client](/docs/client.html) page covers filters, writes, auth, storage and realtime.
+The result is typed from your schema. The [Client](/docs/client) page covers filters, writes, auth, storage and realtime.
 
 ### Serve your frontend dev server at `/`
 
@@ -162,7 +162,7 @@ $ supatype init
 `init` installs dependencies and writes generated secrets and API keys to `.env`. Set your public URLs there.
 
 :::note[Cache password]
-When the cache runs inside Postgres, as it does by default, `supatype/postgres` 17.2.13 and later require a password for it, `SUPATYPE_KEYSPACE_PASSWORD` in `.env`. Every `supatype self-host compose` command writes a random one there when it is missing, and never replaces one you set. The compose file requires it, so `docker compose` run by hand without it stops with `SUPATYPE_KEYSPACE_PASSWORD is missing from .env`. To change it, put the new one in `.env` and run `supatype self-host compose up -d`. Password files, rotation with no restart and a second keyspace for the response cache are in [self-hosting configuration](/docs/self-hosting/configuration.html#cache).
+When the cache runs inside Postgres, as it does by default, `supatype/postgres` 17.2.13 and later require a password for it, `SUPATYPE_KEYSPACE_PASSWORD` in `.env`. Every `supatype self-host compose` command writes a random one there when it is missing, and never replaces one you set. The compose file requires it, so `docker compose` run by hand without it stops with `SUPATYPE_KEYSPACE_PASSWORD is missing from .env`. To change it, put the new one in `.env` and run `supatype self-host compose up -d`. Password files, rotation with no restart and a second keyspace for the response cache are in [self-hosting configuration](/docs/self-hosting/configuration#cache).
 :::
 
 ### 3. Start Compose
@@ -202,7 +202,7 @@ $ supatype app add --static ./public
 
 This writes `app.mode: "static"` to `supatype.config.ts`. Commit it. It is a one-time step, not something to repeat on the server.
 
-On the server, build the app with `supatype build` rather than `npm run build`. It runs the same build script with the API URL and anon key from `.env`, and stops before building when either is missing. [Deploy your frontend](/docs/deploying-your-frontend.html) covers building on other hosts.
+On the server, build the app with `supatype build` rather than `npm run build`. It runs the same build script with the API URL and anon key from `.env`, and stops before building when either is missing. [Deploy your frontend](/docs/deploying-your-frontend) covers building on other hosts.
 
 ### 5. Turn on HTTPS
 
@@ -220,7 +220,7 @@ Set `API_EXTERNAL_URL` and `SITE_URL` in `.env` to `https://example.com`: values
 `supatype dev` never turns HTTPS on, so the same committed config still runs on `http://localhost`.
 
 :::note[Rather not run it yourself?]
-Supatype Cloud runs the same stack for you, in open beta. [Start free](/#cloud), or [book a call](/#contact) about self-hosting with support.
+Supatype Cloud runs the same stack for you, in open beta. [Start free](/#cloud), or [book a call](/contact) about self-hosting with support.
 :::
 
 <h2 id="push-your-schema">Push your schema</h2>

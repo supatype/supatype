@@ -1,5 +1,5 @@
 ---
-title: Access Rules
+title: Row level security rules in TypeScript
 description: Control who can read and write data using schema-defined access rules compiled to PostgreSQL RLS.
 ---
 
@@ -48,7 +48,7 @@ Ownership is followed through **one relation only**; a chain of two is refused.
 
 Declare rules per operation: `read`, `create`, `update`, `delete`. An operation
 you leave out is denied. To restrict an individual column rather than a row, see
-[Field Access](/docs/schema/field-access.html).
+[Field Access](/docs/schema/field-access).
 
 ```typescript
 import type {
@@ -126,7 +126,7 @@ policy that grants nothing, and so is an empty `All<[]>`, which would grant ever
 ## Writing predicates
 
 Beyond the named rules, a rule can be a comparison. This is the same language field
-rules use, so anything here works in [Field Access](/docs/schema/field-access.html) too.
+rules use, so anything here works in [Field Access](/docs/schema/field-access) too.
 
 ### Operands
 
@@ -372,7 +372,7 @@ Every managed table also carries `{table}_studio_read` and `{table}_studio_write
 They admit only requests that Studio's gateway has marked for a Studio viewer or
 editor, so Studio's roles decide what a Studio user may do with rows while your
 rules decide for everyone else. A model that keeps drafts gets a
-`{table}_draft_select` policy as well (see [Publishing](/docs/schema/publishing.html)).
+`{table}_draft_select` policy as well (see [Publishing](/docs/schema/publishing)).
 
 ## Many-to-many junction tables
 

@@ -9,7 +9,7 @@ import { isolateEachTest, mount, settle } from "./support.js"
 
 isolateEachTest()
 
-const SITE = { home: "/galley", docs: "https://supatype.com/docs/galley.html", signup: "https://app.supatype.com/signup" }
+const SITE = { home: "/galley", docs: "https://supatype.com/docs/galley", signup: "https://app.supatype.com/signup" }
 const links = (c: ParentNode): HTMLAnchorElement[] => [...c.querySelectorAll<HTMLAnchorElement>("[data-demo-strip] a")]
 
 describe("the Galley demo's strip", () => {

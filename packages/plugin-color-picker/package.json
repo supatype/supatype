@@ -2,7 +2,13 @@
   "name": "@supatype/plugin-color-picker",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Colour picker widget for text and varchar fields with hex colour validation",
+  "description": "Colour picker widget for text and varchar fields, with hex colour validation",
+  "homepage": "https://supatype.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/plugin-color-picker"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,7 +20,10 @@
   },
   "keywords": [
     "supatype",
-    "supatype-plugin"
+    "supatype-plugin",
+    "plugin",
+    "color-picker",
+    "cms"
   ],
   "supatype": {
     "pluginApi": 1,

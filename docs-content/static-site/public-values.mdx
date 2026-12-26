@@ -1,5 +1,5 @@
 ---
-title: Public values
+title: Public settings for static sites
 description: Set non-secret settings a static site reads, such as a maps key or a banner, in supatype.config.ts. They reach the build and the browser, per environment.
 ---
 
@@ -42,7 +42,7 @@ A refused value stops `supatype push` before it reaches a deployment, and the me
 
 ## Read them
 
-In the browser, the script tag from [Deploy your frontend](/docs/deploying-your-frontend.html#supatype-hosts) carries them in an `env` member:
+In the browser, the script tag from [Deploy your frontend](/docs/deploying-your-frontend#supatype-hosts) carries them in an `env` member:
 
 ```js
 window.__SUPATYPE_ENV__ = {"url":"https://example.com","anonKey":"eyJhbGciOi...","env":{"BANNER":"Welcome"}};

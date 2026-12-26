@@ -2,7 +2,20 @@
   "name": "@supatype/react-auth",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Pre-built authentication UI components for Supatype",
+  "description": "Pre-built React sign-in and account components for Supatype",
+  "keywords": [
+    "supatype",
+    "react",
+    "auth",
+    "authentication",
+    "ui"
+  ],
+  "homepage": "https://supatype.com/docs/auth#ui",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/react-auth"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

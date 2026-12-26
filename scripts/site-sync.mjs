@@ -12,7 +12,7 @@ import { dirname } from "node:path"
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { fileURLToPath } from "node:url"
-import { generatedMarker, pageMarkdown, pageStarlight, sentence, site } from "./site-markdown.mjs"
+import { address, generatedMarker, pageMarkdown, pageStarlight, sentence, site } from "./site-markdown.mjs"
 
 const repo = fileURLToPath(new URL("../", import.meta.url))
 const docs = `${repo}docs/`
@@ -224,7 +224,7 @@ function lastModifiedDates(files) {
 function sitemapXml() {
   const entries = [["/", "index.html"], ...pageUrls.map((url) => [url, fileOf(url)]), ["/llms.txt", "llms.txt"], ["/llms-full.txt", "llms-full.txt"]]
   const lastModified = lastModifiedDates(entries.map(([, file]) => file))
-  const urls = entries.map(([url, file]) => `  <url>\n    <loc>${site}${url}</loc>\n    <lastmod>${lastModified(file)}</lastmod>\n  </url>`)
+  const urls = entries.map(([url, file]) => `  <url>\n    <loc>${site}${address(url)}</loc>\n    <lastmod>${lastModified(file)}</lastmod>\n  </url>`)
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`
 }
 

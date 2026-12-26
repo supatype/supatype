@@ -2,8 +2,8 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>Supatype changelog</title>
   <subtitle>What changed in each Supatype release.</subtitle>
-  <link href="https://www.supatype.com/changelog.xml" rel="self" />
-  <link href="https://www.supatype.com/changelog.html" />
+  <link href="https://supatype.com/changelog.xml" rel="self" />
+  <link href="https://supatype.com/changelog" />
   <id>https://www.supatype.com/changelog.html</id>
   <updated>2026-12-26T19:00:00Z</updated>
   <author><name>Supatype Ltd</name></author>
@@ -16,70 +16,70 @@
   </entry>
   <entry>
     <title>Supatype 0.31.0</title>
-    <link href="https://www.supatype.com/changelog.html#v0-31-0" />
+    <link href="https://supatype.com/changelog#v0-31-0" />
     <id>https://www.supatype.com/changelog.html#v0-31-0</id>
     <updated>2026-12-25T23:00:00Z</updated>
     <summary>Galley, the visual editor in Studio: edit your own page in place, a block document, or the form. Blocks inside rich text and nested blocks, held to their shape by a CHECK.</summary>
   </entry>
   <entry>
     <title>Supatype 0.30.0</title>
-    <link href="https://www.supatype.com/changelog.html#v0-30-0" />
+    <link href="https://supatype.com/changelog#v0-30-0" />
     <id>https://www.supatype.com/changelog.html#v0-30-0</id>
     <updated>2026-12-24T12:00:00Z</updated>
     <summary>A Topics Connect page in Studio with the Kafka address, login and a kcat command.</summary>
   </entry>
   <entry>
     <title>Supatype 0.29.0</title>
-    <link href="https://www.supatype.com/changelog.html#v0-29-0" />
+    <link href="https://supatype.com/changelog#v0-29-0" />
     <id>https://www.supatype.com/changelog.html#v0-29-0</id>
     <updated>2026-12-23T22:00:00Z</updated>
     <summary>A Kafka port for topics in Docker dev, self-hosting and Cloud Pro, topics in native dev on Linux and macOS, typed topic events, and a consumer that keeps its lease.</summary>
   </entry>
   <entry>
     <title>Supatype 0.28.0</title>
-    <link href="https://www.supatype.com/changelog.html#v0-28-0" />
+    <link href="https://supatype.com/changelog#v0-28-0" />
     <id>https://www.supatype.com/changelog.html#v0-28-0</id>
     <updated>2026-12-22T00:34:40Z</updated>
     <summary>A Topics docs page, and Studio shows topics sync errors with a retry and a stalled sync on the topics overview.</summary>
   </entry>
   <entry>
     <title>Supatype 0.27.0</title>
-    <link href="https://www.supatype.com/changelog.html#v0-27-0" />
+    <link href="https://supatype.com/changelog#v0-27-0" />
     <id>https://www.supatype.com/changelog.html#v0-27-0</id>
     <updated>2026-12-21T20:46:58Z</updated>
     <summary>A host that embeds Studio can supply its own zero-model guide.</summary>
   </entry>
   <entry>
     <title>Supatype 0.26.0</title>
-    <link href="https://www.supatype.com/changelog.html#v0-26-0" />
+    <link href="https://supatype.com/changelog#v0-26-0" />
     <id>https://www.supatype.com/changelog.html#v0-26-0</id>
     <updated>2026-12-21T19:04:53Z</updated>
     <summary>Topics: a durable, ordered event log in your project's Postgres, declared in the schema, with typed publish and consume, consumer groups and a Topics section in Studio.</summary>
   </entry>
   <entry>
     <title>Supatype 0.11.0: MCP servers</title>
-    <link href="https://www.supatype.com/changelog.html#v0-11-0" />
+    <link href="https://supatype.com/changelog#v0-11-0" />
     <id>https://www.supatype.com/changelog.html#v0-11-0</id>
     <updated>2026-11-29T09:54:08Z</updated>
     <summary>supatype mcp gives a coding agent the project's schema, diff, push, types, status, logs and docs. A self-hosted stack serves a project MCP at /mcp, where an agent works with records, drafts and publishing as the signed-in person's Studio role.</summary>
   </entry>
   <entry>
     <title>Supatype 0.7.0</title>
-    <link href="https://www.supatype.com/changelog.html#v0-7-0" />
+    <link href="https://supatype.com/changelog#v0-7-0" />
     <id>https://www.supatype.com/changelog.html#v0-7-0</id>
     <updated>2026-10-27T12:16:36Z</updated>
     <summary>Supatype knows what it owns: adopt, release and reclaim. supatype doctor shows drift. Safer pushes, realtime deletes judged by read rules, auth providers in config, and a Realtime Inspector in Studio.</summary>
   </entry>
   <entry>
     <title>Supatype 0.3</title>
-    <link href="https://www.supatype.com/changelog.html#v0-3" />
+    <link href="https://supatype.com/changelog#v0-3" />
     <id>https://www.supatype.com/changelog.html#v0-3</id>
     <updated>2026-10-02T20:53:09Z</updated>
     <summary>Publishing, drafts and versions, concurrent functions with logs, storage on SeaweedFS, model caches, and Vue, Svelte and Solid at parity with React.</summary>
   </entry>
   <entry>
     <title>Supatype 0.2</title>
-    <link href="https://www.supatype.com/changelog.html#v0-2" />
+    <link href="https://supatype.com/changelog#v0-2" />
     <id>https://www.supatype.com/changelog.html#v0-2</id>
     <updated>2026-09-03T08:11:52Z</updated>
     <summary>Supatype's own auth replaces GoTrue in the CLI, the client and Studio.</summary>

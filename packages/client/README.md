@@ -1,7 +1,7 @@
 # @supatype/client
 
 The typed Supatype client: REST, auth, storage and realtime. The full guide, including private
-channels, is on the docs site: https://www.supatype.com/docs/realtime.html
+channels, is on the docs site: https://supatype.com/docs/realtime
 
 ## Private channels
 

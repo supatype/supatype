@@ -256,7 +256,7 @@ Add its origin (`scheme://host[:port]`, each preview URL counts) to `api.corsOri
 saved list replaces the default until reset). On Supatype Cloud, add it in Studio. Supatype hosting
 needs nothing: the app is on the API's origin. `supatype dev` allows every origin, so it shows only
 against a deployed API. See [config.md](config.md) (`api.corsOrigins`) and
-`https://www.supatype.com/docs/deploying-your-frontend.html#cors`.
+`https://supatype.com/docs/deploying-your-frontend#cors`.
 
 `supatype keys --print frontend [--env <name>] [--allow-local]` prints the same values, one `NAME=value` per line
 and nothing else on stdout, to paste into a host's settings or append to `$GITHUB_ENV`. Same
@@ -327,7 +327,7 @@ route: `supatype build -- next build`, or let Supatype host the export
 `<Script>` to the root layout).
 
 See [self-host.md](self-host.md) and `examples/self-host/README.md` for TLS, DNS, and compose, and
-the docs page "Deploy your frontend" (`https://www.supatype.com/docs/deploying-your-frontend.html`).
+the docs page "Deploy your frontend" (`https://supatype.com/docs/deploying-your-frontend`).
 
 ## Query patterns
 
@@ -564,7 +564,7 @@ const authClassNames: AuthFormClassNames = {
 {recovery.active && <UpdatePasswordForm className="form" classNames={authClassNames} onSuccess={recovery.finish} />}
 ```
 
-**SAML single sign-on.** `<SSOForm redirectTo={window.location.href} />` (import it from `@supatype/react-auth` beside the others) asks for a work email and calls `signInWithSSO({ domain })`; `signInWithSSO({ providerId })` takes the provider's UUID instead. It is PKCE by default: the browser returns to `redirectTo` with `?code=`, which the client exchanges on start with the verifier it saved in this browser, so point `redirectTo` at a page of the same app (usually the one that started it); without it the browser lands on `SITE_URL`. A sign-in the identity provider starts lands on `SITE_URL` with tokens in the fragment. SAML must be on (`auth.sso.saml.enabled`) and a provider registered with `supatype sso add` (see [cli.md](cli.md#single-sign-on-saml)). Full guide: https://www.supatype.com/docs/sso.html
+**SAML single sign-on.** `<SSOForm redirectTo={window.location.href} />` (import it from `@supatype/react-auth` beside the others) asks for a work email and calls `signInWithSSO({ domain })`; `signInWithSSO({ providerId })` takes the provider's UUID instead. It is PKCE by default: the browser returns to `redirectTo` with `?code=`, which the client exchanges on start with the verifier it saved in this browser, so point `redirectTo` at a page of the same app (usually the one that started it); without it the browser lands on `SITE_URL`. A sign-in the identity provider starts lands on `SITE_URL` with tokens in the fragment. SAML must be on (`auth.sso.saml.enabled`) and a provider registered with `supatype sso add` (see [cli.md](cli.md#single-sign-on-saml)). Full guide: https://supatype.com/docs/sso
 
 **The forms ship no stylesheet.** There is no CSS to import and nothing to add to Tailwind `content`. `className` styles only the `<form>`; `classNames` puts a class on each element inside it (`title`, `error`, `field`, `label`, `input`, `submit`, and `message` for the line a form shows in its place when done: `SignUpForm` awaiting confirmation, `ForgotPasswordForm` and `MagicLinkForm` once the email is sent, `UpdatePasswordForm` once the password is set). Render them without `classNames` in an app that only styles classes and they show browser defaults: labels inline beside narrow inputs and a grey button. Skip `classNames` only if the app styles bare `label`/`input`/`button` elements globally. `OAuthButton` has default styles only when no `className` is given.
 

@@ -2,7 +2,7 @@
 
 A topic is a durable, ordered event log that lives in the project's own Postgres. It is built for up to about 2,400 publishes a second, one per transaction, which is the most its author measured on one machine, and that rate is shared with everything else the database does. It is not for firehose workloads. Pre-1.0: APIs and config may change between releases.
 
-Full page: https://www.supatype.com/docs/topics.html
+Full page: https://supatype.com/docs/topics
 
 ## When to pick a topic
 

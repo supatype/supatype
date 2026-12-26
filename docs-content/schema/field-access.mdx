@@ -1,9 +1,9 @@
 ---
-title: Field Access
-description: Restrict individual columns with per-field read and write rules, enforced inside Postgres by a planner rewrite where the extension is available, and by generated views everywhere else.
+title: Column level read and write rules
+description: "Restrict columns with per-field read and write rules, enforced inside Postgres by a planner rewrite where available, and by generated views elsewhere."
 ---
 
-Table [access rules](/docs/schema/access-rules.html) decide who may read or write a **row**.
+Table [access rules](/docs/schema/access-rules) decide who may read or write a **row**.
 Field rules narrow that to a single **column**: a table anyone may read, with one column
 only its owner sees.
 
@@ -155,7 +155,7 @@ Two details:
 
 Before 0.7.0 these rules were judged against an empty row, so a rule that read the row never passed
 on insert and the value was silently replaced by the default; see
-[Upgrading to 0.7.0](/docs/reference/upgrading-0-7.html).
+[Upgrading to 0.7.0](/docs/reference/upgrading-0-7).
 
 `supatype diff` and `supatype push` refuse a schema where a field can provably never be set on
 insert: a column that is required, has no default, sequence or generated expression, and either has

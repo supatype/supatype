@@ -1,5 +1,5 @@
 ---
-title: Field Types
+title: Field types and their Postgres columns
 description: Complete reference of Supatype field types, the Postgres column each becomes, and the modifiers that wrap them.
 ---
 
@@ -223,7 +223,7 @@ The push creates the extensions these types need (`postgis` for `Geo` and `GeoPo
 `Vector<N>`, `unaccent` for `Slug`, and `pgcrypto`) in the `extensions` schema on every tier, as
 Supabase does, and never in `public`. The columns read, write and filter through REST and GraphQL
 as any other column does: the API resolves their types and operators through its extra search
-path, which is `public,extensions` (`api,extensions` when [field access](/docs/schema/field-access.html)
+path, which is `public,extensions` (`api,extensions` when [field access](/docs/schema/field-access)
 uses generated views).
 
 The extensions' own functions are **not API endpoints**: `POST /rest/v1/rpc/st_distance` answers
@@ -310,7 +310,7 @@ NOTIFY pgrst, 'reload schema';
 ```
 
 Run it against your database with `psql`. A push leaves a function it did not make alone (see
-[Server logic in a Postgres function](/docs/schema.html#server-logic) for what is and is not managed), and the
+[Server logic in a Postgres function](/docs/schema#server-logic) for what is and is not managed), and the
 `NOTIFY` makes the API pick the new function up straight away. Then:
 
 ```typescript
@@ -418,7 +418,7 @@ is nothing outside the declaration to keep in sync. Indexes over several fields,
 another method, are the model's: see [Indexes](#indexes).
 
 Not every field is a column. Relations are fields too; see
-[Relations](/docs/schema/relations.html).
+[Relations](/docs/schema/relations).
 
 ## When a push recreates a column
 
