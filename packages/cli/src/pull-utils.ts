@@ -84,6 +84,8 @@ export interface ColumnInfo {
   serial?: boolean
   /** Set when the column is an identity or generated one the engine cannot declare as such. */
   undeclarable?: string
+  /** Set when the table has no `title` column, so a slug cannot be drafted as made from one. */
+  noSlugSource?: boolean
 }
 
 /**
@@ -294,7 +296,7 @@ function typedField(col: ColumnInfo, type: string): string | undefined {
     const inner = col.isUnique ? "Unique<Email>" : "Email"
     return `${name}: ${optional}${inner}${optionalClose}`
   }
-  if (name === "slug" || name.endsWith("_slug")) {
+  if ((name === "slug" || name.endsWith("_slug")) && col.noSlugSource !== true) {
     return `${name}: Slug<"title">`
   }
   return undefined
@@ -378,6 +380,18 @@ export function toModelName(s: string): string {
     .replace(/^([a-z])/, (c: string) => c.toUpperCase())
 }
 
+/** The columns drafted after every other one, as timestamps. */
+const TIMESTAMP_COLUMNS: readonly string[] = ["created_at", "updated_at"]
+
+/** A field line for each timestamp column the table has, keeping its nullability. */
+function timestampLines(columns: readonly DbColumnState[]): string[] {
+  return TIMESTAMP_COLUMNS.flatMap((name) => {
+    const column = columns.find((c) => c.name === name)
+    if (column === undefined) return []
+    return [`  ${name}: ${column.nullable ? "Optional<Timestamp>" : "Timestamp"}`]
+  })
+}
+
 /** Generate draft schema/index.ts content from introspected DatabaseState. */
 export function databaseStateToSchemaScaffold(
   state: DatabaseStateJson,
@@ -403,21 +417,19 @@ export function databaseStateToSchemaScaffold(
     const key = primaryKeyColumns(table.name, constraints, indexes)
 
     const fieldLines: string[] = []
+    const noSlugSource = !table.columns.some((c) => c.name === "title")
     for (const col of table.columns) {
-      if (col.name === "created_at" || col.name === "updated_at") continue
+      if (TIMESTAMP_COLUMNS.includes(col.name)) continue
       const info = introspectColumnToColumnInfo(col, { ...opts, primaryKey: key })
       info.isUnique = uniques.get(col.name) ?? false
+      info.noSlugSource = noSlugSource
       const references = foreignKeys.get(col.name)
       if (references !== undefined) info.references = references
       const declared = pgTypeToModelField(info)
       fieldLines.push(`  ${keyNeedsWrapper(info, key) ? wrapKey(declared, keyWrapper(col, info)) : declared}`)
     }
 
-    const hasTimestamps = table.columns.some((c) => c.name === "created_at")
-    if (hasTimestamps) {
-      fieldLines.push("  created_at: Timestamp")
-      fieldLines.push("  updated_at: Timestamp")
-    }
+    fieldLines.push(...timestampLines(table.columns))
 
     const indexBlock =
       modelIndexes.length > 0
