@@ -126,10 +126,15 @@ catalog to consult, because `wal2json` is a server library, not an extension, so
 
 ## What a generic Postgres changes
 
-Everything works: REST, GraphQL, auth, storage, edge functions, Studio, row-level access rules,
-migrations, field rules. Two things differ from `supatype/postgres`: realtime needs capabilities a
-provider may not offer, and field rules are enforced by a different mechanism with one behavioural
-difference.
+REST, auth, storage, edge functions, Studio, row-level access rules, migrations and field rules work on
+a generic Postgres, but a stock server needs two steps first. REST will not start until
+`schema.api_schemas` leaves out `graphql_public`, and Studio cannot read your tables until
+`service_role` is granted access to them. [Add a CMS to an existing Postgres
+database](/docs/guides/cms-for-existing-postgres) shows both, tested on `postgres:17`. GraphQL,
+webhooks, timed jobs and integrations need the `supatype/postgres` image.
+
+Two more things differ: realtime needs capabilities a provider may not offer, and field rules are
+enforced by a different mechanism with one behavioural difference.
 
 | Feature | Requires | On a provider without it |
 |---|---|---|
