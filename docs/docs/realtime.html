@@ -123,7 +123,7 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/docs/">Docs</a> / Realtime</nav>
     <h1>Realtime</h1>
     <p class="intro">Subscribe to inserts, updates and deletes on your tables over a WebSocket. Each change is checked against the subscriber's read access before it is sent. Broadcast and presence channels can be made private, with rules in your schema.</p>
-    <p class="pre-release">Pre-1.0: APIs and config may change between releases.</p>
+    <p class="pre-release">Beta: APIs and config may change between releases.</p>
 
     <h2 id="changes">What is sent</h2>
     <p>The realtime service reads changes from Postgres logical replication, so every committed <code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code> is seen, whether it came from the API, Studio, a function or plain SQL. There is nothing to switch on per table. A change is only sent to clients subscribed to that table.</p>

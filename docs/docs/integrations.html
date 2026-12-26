@@ -123,7 +123,7 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/docs/">Docs</a> / Integrations</nav>
     <h1>Integrations</h1>
     <p class="intro">An integration connects your project to an outside platform: a store, a CRM, a payments service. You describe the platform in one file. Supatype then signs your users in with the platform's own tokens, keeps the platform's API keys safe, receives its change messages, copies its records into your tables and erases them when the platform says so.</p>
-    <p class="pre-release">Pre-1.0: APIs and config may change between releases.</p>
+    <p class="pre-release">Beta: APIs and config may change between releases.</p>
 
     <h2 id="what">What an integration is</h2>
     <p>An integration is a folder named after the platform, with an <code>index.ts</code> inside, such as <code>integrations/acme/index.ts</code>. The file describes how the platform signs its requests, how its keys are obtained and renewed, and how its objects map to rows. The server and the CLI do not know any platform by name. Everything they do comes from this file.</p>

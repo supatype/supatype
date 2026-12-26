@@ -13,7 +13,7 @@ head:
 
 A seed file describes the rows you want. Supatype checks it against your schema, orders the writes by foreign key and applies them in one transaction.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="files">Seed files</h2>
 

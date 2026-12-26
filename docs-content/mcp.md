@@ -13,7 +13,7 @@ head:
 
 MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has four MCP servers: one for working on your project's code and schema, one for the content in a running project, one for every project in your Cloud organisations, and one your app's own users connect their agents to.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="which">Which one to use</h2>
 

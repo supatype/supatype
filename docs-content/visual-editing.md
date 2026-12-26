@@ -13,7 +13,7 @@ head:
 
 Mark the blocks on your own site, load one small script, and Studio can show your page, select a block on it, and reorder, duplicate, delete or add blocks from the page itself.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="how">How it works</h2>
 

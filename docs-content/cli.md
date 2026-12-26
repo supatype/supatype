@@ -13,7 +13,7 @@ head:
 
 Every `supatype` command, grouped by what it is for. Descriptions are the ones `supatype --help` prints.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="usage">Install and help</h2>
 

@@ -13,7 +13,7 @@ head:
 
 Your schema is a set of TypeScript types in `schema/index.ts`. Supatype builds the tables, access rules, APIs and the typed client from it.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="models">Models</h2>
 
