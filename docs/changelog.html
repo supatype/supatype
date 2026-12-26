@@ -124,6 +124,15 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
+    <h2 id="v0-31-1">0.31.1</h2>
+    <p class="pre-release">26 December 2026</p>
+    <ul>
+      <li><strong>Security fix for the Postgres cache port.</strong> A client that had not logged in could make pg_keyspace use memory without limit. The self-host stack does not publish that port, so this matters most if you published it yourself.</li>
+      <li>Large commands and replies work on the cache port over TLS.</li>
+      <li>A model's <code>indexes</code> are read in full or refused. An unknown option such as <code>where</code> used to be dropped, and now fails until you correct it. An index declared through a type alias used to be skipped, and is created on your next push.</li>
+      <li>pg_topics 0.2.0 adds share groups, with per-record retry, reject and a dead letter table, and delayed publish.</li>
+    </ul>
+
     <h2 id="v0-31-0">0.31.0</h2>
     <p class="pre-release">25 December 2026</p>
     <ul>
