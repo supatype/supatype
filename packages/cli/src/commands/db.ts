@@ -12,15 +12,19 @@ import { DatabaseConnectFailed, withDatabase } from "../db-rows.js"
 import type { Client } from "pg"
 import { loadConfig, rethrowIfConfigBroken } from "../config.js"
 import { NoStackRunning, resolveHostDatabaseUrl, type ResolvedDsn } from "../host-database.js"
-import type { SupatypeProjectConfig } from "../project-config.js"
+import { apiSchemas, type SupatypeProjectConfig } from "../project-config.js"
 import { loadProjectLink } from "../link.js"
 import { resolveTarget } from "../resolve-target.js"
 import { targetFetch } from "../target-client.js"
 import { isShape, isString, nullable, optional } from "@supatype/shared"
+import { askConsent } from "../ui/confirm.js"
 import { error, info, plain, warn } from "../ui/messages.js"
+import { GRAPHQL_SCHEMA } from "../db-preflight-access.js"
+import { quoteLiteral } from "../db-preflight-query.js"
 import {
   applyRemedies,
   needsOperatorPassword,
+  PASSWORD_PLACEHOLDER,
   operatorRemedies,
   runPreflight,
   transactionalRemedies,
@@ -147,7 +151,8 @@ export function registerDb(program: Command): void {
     )
     .option("--schema <name>", "Schema Supatype will manage (else config `schema.pg_schema`)")
     .option("--emit", "Print the remediation SQL instead of applying it")
-    .option("--fix", "Apply the remediation in a single transaction")
+    .option("--fix", "Show the remediation SQL and apply it in a single transaction")
+    .option("--yes", "With --fix, open existing tables to a role without asking")
     .option(
       "--authenticator-password <password>",
       "Password for the `authenticator` role when it has to be created",
@@ -170,7 +175,7 @@ export function registerDb(program: Command): void {
       }
 
       try {
-        await withDatabase(target.url, (client) => checkDatabase(client, opts, target.schema), target.source)
+        await withDatabase(target.url, (client) => checkDatabase(client, opts, target), target.source)
       } catch (err) {
         // A failure must not read as a clean bill of health.
         error(err instanceof DatabaseConnectFailed ? `${err.message}.` : `Preflight could not complete: ${errorMessage(err)}`)
@@ -184,6 +189,7 @@ interface CheckTarget {
   url: string
   source: string
   schema: string
+  servesGraphql: boolean
 }
 
 /**
@@ -198,13 +204,14 @@ function checkTarget(cwd: string, opts: DbCheckOptions): CheckTarget {
   // Both given: nothing to read from a project, so a config that will not load does not matter.
   const config = connection !== undefined && named !== undefined ? undefined : projectConfigIfAny(cwd)
   const schema = named ?? config?.schema?.pg_schema ?? "public"
+  const servesGraphql = config === undefined || apiSchemas(config).includes(GRAPHQL_SCHEMA)
   if (config !== undefined) {
     const resolved = projectDatabaseUrl(cwd, config, connection)
-    return { url: resolved.dsn, source: resolved.source, schema }
+    return { url: resolved.dsn, source: resolved.source, schema, servesGraphql }
   }
   const url = connection ?? (process.env["DATABASE_URL"]?.trim() || undefined)
   if (url === undefined) throw new Error("No connection. Pass --connection or set DATABASE_URL.")
-  return { url, source: connection !== undefined ? "--connection" : "DATABASE_URL in the environment", schema }
+  return { url, source: connection !== undefined ? "--connection" : "DATABASE_URL in the environment", schema, servesGraphql }
 }
 
 /**
@@ -226,12 +233,14 @@ interface DbCheckOptions {
   schema?: string
   emit?: boolean
   fix?: boolean
+  yes?: boolean
   authenticatorPassword?: string
 }
 
 /** `db check` on a connected database: the report, then the SQL, the fix, or what to run next. */
-async function checkDatabase(client: Client, opts: DbCheckOptions, schema: string): Promise<void> {
-  const report = await runPreflight(client, preflightOptions(opts, schema))
+async function checkDatabase(client: Client, opts: DbCheckOptions, target: CheckTarget): Promise<void> {
+  const preflight = preflightOptions(opts, target)
+  const report = await runPreflight(client, preflight)
   const fixable = transactionalRemedies(report)
   const manual = operatorRemedies(report)
   if (opts.emit) {
@@ -240,16 +249,17 @@ async function checkDatabase(client: Client, opts: DbCheckOptions, schema: strin
   }
   printReport(report.results)
   if (opts.fix) {
-    if (await fixRemedies(client, preflightOptions(opts, schema), fixable)) warnManualRemedies(manual)
+    if (await fixRemedies(client, preflight, fixable, opts.yes === true)) warnManualRemedies(manual)
     return
   }
   reportNextStep(report, fixable)
 }
 
-/** What the preflight is told: the schema, and the password to give `authenticator` if one was. */
-function preflightOptions(opts: DbCheckOptions, schema: string): PreflightOptions {
+/** What the preflight is told: what the project serves, and the password to give `authenticator` if one was. */
+function preflightOptions(opts: DbCheckOptions, target: CheckTarget): PreflightOptions {
   return {
-    schema,
+    schema: target.schema,
+    servesGraphql: target.servesGraphql,
     ...(opts.authenticatorPassword !== undefined && { authenticatorPassword: opts.authenticatorPassword }),
   }
 }
@@ -263,17 +273,19 @@ function emitRemedies(fixable: readonly CheckResult[], manual: readonly CheckRes
     for (const r of fixable) plain(`\n-- ${r.title}\n${r.remedy}`)
     plain("\nCOMMIT;")
   }
-  if (manual.length > 0) {
-    warn(`\n${manual.length} finding(s) need operator action and are not included above:`)
-    for (const r of manual) warn(`  ${r.title}, ${r.detail}`)
-  }
+  warnManualRemedies(manual)
 }
 
 /**
  * `--fix`: apply what a transaction can, then check again. False when it stopped before applying
- * anything (no password for `authenticator`, or a rollback), which says nothing more.
+ * anything (no password for `authenticator`, no consent, or a rollback), which says nothing more.
  */
-async function fixRemedies(client: Client, preflight: PreflightOptions, fixable: readonly CheckResult[]): Promise<boolean> {
+async function fixRemedies(
+  client: Client,
+  preflight: PreflightOptions,
+  fixable: readonly CheckResult[],
+  yes: boolean,
+): Promise<boolean> {
   if (fixable.length === 0) {
     info("Nothing to fix.")
     return true
@@ -289,6 +301,8 @@ async function fixRemedies(client: Client, preflight: PreflightOptions, fixable:
     process.exitCode = 1
     return false
   }
+  showRemedies(fixable, preflight.authenticatorPassword)
+  if (!(await mayWidenAccess(fixable, yes))) return false
   info(`\nApplying ${fixable.length} remediation(s) in one transaction...`)
   try {
     await applyRemedies(client, fixable)
@@ -299,6 +313,28 @@ async function fixRemedies(client: Client, preflight: PreflightOptions, fixable:
   }
   await confirmApplied(client, preflight, fixable.length)
   return true
+}
+
+/** The SQL `--fix` is about to run, with the password it was given left out. */
+function showRemedies(fixable: readonly CheckResult[], password: string | undefined): void {
+  plain("\nThis SQL will run:")
+  const secret = quoteLiteral(password ?? PASSWORD_PLACEHOLDER)
+  for (const r of fixable) plain(`\n-- ${r.title}\n${(r.remedy ?? "").replaceAll(secret, "'********'")}`)
+}
+
+/** Whether the fix may run: asked only when it gives a role more access, and stopped without an answer. */
+async function mayWidenAccess(fixable: readonly CheckResult[], yes: boolean): Promise<boolean> {
+  const widening = fixable.filter((r) => r.widensAccess === true)
+  if (widening.length === 0) return true
+  const consent = await askConsent(`Apply it? It widens access: ${widening.map((r) => r.title).join(", ")}.`, yes)
+  if (consent === "given") return true
+  if (consent === "declined") {
+    info("Nothing was changed.")
+    return false
+  }
+  error("This gives a role more access, so it needs an answer. Nothing was changed. Re-run with --yes to apply it.")
+  process.exitCode = 1
+  return false
 }
 
 /**
@@ -326,8 +362,11 @@ async function confirmApplied(client: Client, preflight: PreflightOptions, appli
 /** The findings `--fix` cannot apply in a transaction. */
 function warnManualRemedies(manual: readonly CheckResult[]): void {
   if (manual.length === 0) return
-  warn(`\n${manual.length} finding(s) cannot be fixed in a transaction:`)
-  for (const r of manual) warn(`  ${r.title}: needs a server setting change and likely a restart`)
+  warn(`\n${manual.length} finding(s) need a server setting or a role with more rights, so --fix cannot apply them:`)
+  for (const r of manual) {
+    warn(`  ${r.title}: ${r.detail}`)
+    if (r.remedy !== undefined) warn(r.remedy.replace(/^/gm, "    "))
+  }
 }
 
 /** Without `--emit` or `--fix`: whether the database is ready, and what to run if it is not. */

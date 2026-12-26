@@ -89,9 +89,12 @@ supatype db check --emit   # print the remediation SQL
 supatype db check --fix --authenticator-password "$AUTHENTICATOR_PASSWORD"
 ```
 
-`--fix` applies everything in a **single transaction**, so a failure part-way leaves the database
+`--fix` prints the SQL, then applies everything in a **single transaction**, so a failure part-way leaves the database
 exactly as it was rather than half-configured. Remedies that cannot run in a transaction, such as server
 settings like `wal_level`, are reported for you to apply, never attempted.
+
+When the SQL gives a role more access, `--fix` asks first. Without a terminal to ask in, it changes
+nothing and exits 1 unless you pass `--yes`.
 
 Severity is about consequence:
 
@@ -111,6 +114,8 @@ Severity is about consequence:
 | Target schema | `schema.pg_schema` exists, or can be created | **fail** |
 | API roles | `anon`, `authenticated`, `service_role`, `authenticator` | **fail**: every `GRANT` is guarded with `IF EXISTS`, so a missing role is skipped silently and the symptom is an API that cannot switch roles at all |
 | `authenticator` shape | `NOINHERIT`, `LOGIN`, member of the three API roles only | **fail**: an inheriting `authenticator` holds every privilege of every role it belongs to, before any JWT is considered |
+| `graphql_public` | The schema exists, unless your own `schema.api_schemas` leaves it out | **fail**: PostgREST is told to serve it and answers 503 on every request. `--fix` creates it empty, which is enough for REST; GraphQL also needs `pg_graphql` |
+| `service_role` access | Read and write on every table and sequence in the target schema, and on those created later | **degrade**: Studio and server-side code fail with `permission denied`. `--fix` grants it, tables Supatype did not create included, and asks first |
 | `pgcrypto` | Available on the server | **fail**: UUID keys default to `gen_random_uuid()`. Available but not installed is a **warn** that `--fix` installs |
 | `vector`, `postgis` | Available on the server | **warn**: needed only by schemas with `Vector<>` or `Geo`/`GeoPoint` fields |
 | `supatype_mask` | Extension installed | **warn**: field rules will be enforced by generated views instead (see below) |

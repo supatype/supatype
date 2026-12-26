@@ -13,7 +13,7 @@ head:
 
 A production build of your app needs two values: your deployment's API URL and its anon key. This page shows how each host gets them, and what you see when one is missing.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="values">What a build needs</h2>
 

@@ -13,7 +13,7 @@ head:
 
 Every `supatype` command, grouped by what it is for. Descriptions are the ones `supatype --help` prints.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="usage">Install and help</h2>
 
@@ -91,7 +91,7 @@ Commands marked **Cloud** need Supatype Cloud, which is in open beta ([start fre
 | `adopt` | Hand Supatype the objects a push refuses because their names are taken; take objects back with `--release`, and hand them back with `--reclaim` | `--release <object...>`, `--reclaim <object...>`, `--key <object...>`, `--adopt-none`, `--yes` |
 | `pull` | Scaffold schema/index.ts from live database introspection (draft, review before push) | `--connection <url>`, `--out <path>`, `--dry-run`, `--deployed` (with `--env <name>`, `--force`) |
 | `introspect` | Introspect the live Postgres database (JSON or summary) | `--json`, `--out <path>` |
-| `db check` | Check whether a database meets Supatype's requirements (for external Postgres) | `--connection <url>`, `--schema <name>`, `--emit`, `--fix`, `--authenticator-password <password>` |
+| `db check` | Check whether a database meets Supatype's requirements (for external Postgres) | `--connection <url>`, `--schema <name>`, `--emit`, `--fix`, `--yes`, `--authenticator-password <password>` |
 | `types check` | Validate generated client augmentation wiring |  |
 
 `--direct` skips the control plane of a linked project and runs the schema engine on this machine. `generate` reads only the schema, so it needs no database. In a Next.js app it also replaces the `app/supatype-env.js` route `init` 0.9.1 wrote, whose `export const dynamic` line Next refuses under `cacheComponents`, while that route is still as `init` wrote it, and warns about one changed since ([Next.js](/docs/frameworks#nextjs)). `pull` prints its draft unless you pass `--out`. `migrations list` shows each migration's author, how many schema files its snapshot holds and their compressed size, and the renames it applied.

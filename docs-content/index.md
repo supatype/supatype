@@ -13,7 +13,7 @@ head:
 
 Run the stack on your machine, self-host it with Docker Compose, ship changes and upgrade Supatype components.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="local-dev">Local development</h2>
 

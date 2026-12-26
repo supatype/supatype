@@ -13,7 +13,7 @@ head:
 
 What each part of a Supatype release is at, so you can tell which versions go together.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="matrix">What a release is made of</h2>
 

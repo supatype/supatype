@@ -13,7 +13,7 @@ head:
 
 A topic is a durable, ordered event log that lives in your project's own Postgres. It is built for up to about 2,400 publishes a second, one per transaction, which is the most its author measured on one machine, and that rate is shared with everything else your database does. It is not for firehose workloads.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="what">What a topic gives you</h2>
 

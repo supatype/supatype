@@ -13,7 +13,7 @@ head:
 
 `@supatype/client` talks to your project's REST, auth, storage, realtime and functions. Its types come from your schema, so a wrong table or column fails the build.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="setup">Create the client</h2>
 

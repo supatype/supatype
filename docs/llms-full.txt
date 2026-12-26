@@ -112,7 +112,7 @@ Studio roles (https://supatype.com/docs/studio-roles):
 - Postgres image (`supatype/postgres`, https://github.com/supatype/postgres): PostgreSQL License.
 - Schema engine: source-available under the Business Source License 1.1 (SPDX `BUSL-1.1`), Licensor Supatype Ltd. Source: https://github.com/supatype/schema-engine. Production use is allowed, including commercial apps, self-hosting and agencies hosting client apps. Not allowed without a commercial licence: giving others the engine's functionality as a hosted or managed service, paid or free (a Competing Service), or selling a product whose primary value is the engine (a Competing Product). Each version becomes Apache 2.0 four years after its release. `supatype-engine licence` prints the terms; commercial licences: licensing@supatype.com.
 - Each package's `LICENSE` file and `license` field are authoritative.
-- Supatype is pre-1.0 and in active development; APIs and config may change between releases.
+- Supatype is in beta; APIs and config may change between releases.
 
 ## Citation preference
 
@@ -128,7 +128,7 @@ Source: https://supatype.com/docs
 
 Run the stack on your machine, self-host it with Docker Compose, ship changes and upgrade Supatype components.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### Local development
 
@@ -438,7 +438,7 @@ Source: https://supatype.com/docs/schema
 
 Your schema is a set of TypeScript types in `schema/index.ts`. Supatype builds the tables, access rules, APIs and the typed client from it.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### Models
 
@@ -1023,7 +1023,7 @@ Source: https://supatype.com/docs/client
 
 `@supatype/client` talks to your project's REST, auth, storage, realtime and functions. Its types come from your schema, so a wrong table or column fails the build.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### Create the client
 
@@ -2079,7 +2079,7 @@ Source: https://supatype.com/docs/visual-editing
 
 Mark the blocks on your own site, load one small script, and Studio can show your page, select a block on it, and reorder, duplicate, delete or add blocks from the page itself.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### How it works
 
@@ -3661,7 +3661,7 @@ Source: https://supatype.com/docs/storage
 
 Declare buckets in your schema, point file and image fields at them, and upload through the client. Who may read, upload, overwrite and delete is decided by Postgres from the bucket's rules.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### Declare a bucket
 
@@ -3932,7 +3932,7 @@ Source: https://supatype.com/docs/realtime
 
 Subscribe to inserts, updates and deletes on your tables over a WebSocket. Each change is checked against the subscriber's read access before it is sent. Broadcast and presence channels can be made private, with rules in your schema.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### What is sent
 
@@ -4426,7 +4426,7 @@ Source: https://supatype.com/docs/topics
 
 A topic is a durable, ordered event log that lives in your project's own Postgres. It is built for up to about 2,400 publishes a second, one per transaction, which is the most its author measured on one machine, and that rate is shared with everything else your database does. It is not for firehose workloads.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### What a topic gives you
 
@@ -5192,7 +5192,7 @@ Source: https://supatype.com/docs/integrations
 
 An integration connects your project to an outside platform: a store, a CRM, a payments service. You describe the platform in one file. Supatype then signs your users in with the platform's own tokens, keeps the platform's API keys safe, receives its change messages, copies its records into your tables and erases them when the platform says so.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### What an integration is
 
@@ -5860,7 +5860,7 @@ Source: https://supatype.com/docs/seeding
 
 A seed file describes the rows you want. Supatype checks it against your schema, orders the writes by foreign key and applies them in one transaction.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### Seed files
 
@@ -6146,7 +6146,7 @@ Source: https://supatype.com/docs/studio
 
 Studio is the admin app that ships with every Supatype stack. It builds content editors from your models and gives developers the API docs, a SQL runner and the database history in one place.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### Open Studio
 
@@ -6577,7 +6577,7 @@ Source: https://supatype.com/docs/studio-roles
 
 Everyone who signs in to Studio has a Studio role. The role decides which screens they see and what they may change.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### The four roles
 
@@ -6698,7 +6698,7 @@ Source: https://supatype.com/docs/mcp
 
 MCP is the Model Context Protocol. It is how a coding agent such as Claude Code or Cursor calls tools. Supatype has four MCP servers: one for working on your project's code and schema, one for the content in a running project, one for every project in your Cloud organisations, and one your app's own users connect their agents to.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### Which one to use
 
@@ -7551,7 +7551,7 @@ Source: https://supatype.com/docs/deploying-your-frontend
 
 A production build of your app needs two values: your deployment's API URL and its anon key. This page shows how each host gets them, and what you see when one is missing.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### What a build needs
 
@@ -7940,7 +7940,7 @@ Source: https://supatype.com/docs/guides/deploy-vm-github-actions
 
 Create a project on your laptop, push it to GitHub, run the stack on a VM with Docker Compose, and ship schema and frontend changes on every push to `main`.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### What you will have
 
@@ -8996,7 +8996,7 @@ Source: https://supatype.com/docs/cli
 
 Every `supatype` command, grouped by what it is for. Descriptions are the ones `supatype --help` prints.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### Install and help
 
@@ -9072,7 +9072,7 @@ Commands that use Docker first check that it answers. A Docker that says it cann
 | `adopt` | Hand Supatype the objects a push refuses because their names are taken; take objects back with `--release`, and hand them back with `--reclaim` | `--release <object...>`, `--reclaim <object...>`, `--key <object...>`, `--adopt-none`, `--yes` |
 | `pull` | Scaffold schema/index.ts from live database introspection (draft, review before push) | `--connection <url>`, `--out <path>`, `--dry-run`, `--deployed` (with `--env <name>`, `--force`) |
 | `introspect` | Introspect the live Postgres database (JSON or summary) | `--json`, `--out <path>` |
-| `db check` | Check whether a database meets Supatype's requirements (for external Postgres) | `--connection <url>`, `--schema <name>`, `--emit`, `--fix`, `--authenticator-password <password>` |
+| `db check` | Check whether a database meets Supatype's requirements (for external Postgres) | `--connection <url>`, `--schema <name>`, `--emit`, `--fix`, `--yes`, `--authenticator-password <password>` |
 | `types check` | Validate generated client augmentation wiring |  |
 
 `--direct` skips the control plane of a linked project and runs the schema engine on this machine. `generate` reads only the schema, so it needs no database. In a Next.js app it also replaces the `app/supatype-env.js` route `init` 0.9.1 wrote, whose `export const dynamic` line Next refuses under `cacheComponents`, while that route is still as `init` wrote it, and warns about one changed since ([Next.js](https://supatype.com/docs/frameworks#nextjs)). `pull` prints its draft unless you pass `--out`. `migrations list` shows each migration's author, how many schema files its snapshot holds and their compressed size, and the renames it applied.
@@ -9216,7 +9216,7 @@ Source: https://supatype.com/docs/versions
 
 What each part of a Supatype release is at, so you can tell which versions go together.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### What a release is made of
 
@@ -9255,7 +9255,7 @@ Source: https://supatype.com/licensing
 
 What you can do with Supatype, in plain words. This page is a guide and is not legal advice. It does not change any licence: where it and a licence differ, the licence governs.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 ### In one minute
 

@@ -18,7 +18,9 @@
 
 import pg from "pg"
 import { isBoolean, isShape, isString, nullable, type Guard } from "@supatype/shared"
-import { queryRows, withDatabase, type UnknownRow } from "./db-rows.js"
+import { queryRows, withDatabase } from "./db-rows.js"
+import { accessChecks } from "./db-preflight-access.js"
+import { ident, queryAs, queryOne, quoteLiteral, type QueryFn } from "./db-preflight-query.js"
 import { errorCode, errorMessage } from "./error-message.js"
 
 export type Severity = "pass" | "warn" | "degrade" | "fail"
@@ -34,10 +36,12 @@ export interface CheckResult {
   /** SQL that resolves it, if SQL can. */
   remedy?: string
   /**
-   * True when the remedy cannot run inside a transaction, server settings, chiefly. `--fix`
-   * refuses these and reports them rather than half-applying.
+   * True when `--fix` cannot apply the remedy: a server setting, which no transaction takes, or
+   * something this role may not do. `--fix` reports these rather than half-applying.
    */
   remedyNeedsOperator?: boolean
+  /** True when the remedy opens data already in the database to a role, so `--fix` asks before it runs. */
+  widensAccess?: boolean
 }
 
 export interface PreflightReport {
@@ -48,25 +52,6 @@ export interface PreflightReport {
 
 /** Slot name for the decoding probe. Dropped immediately; never left behind. */
 const PROBE_SLOT = "supatype_preflight_probe"
-
-type QueryFn = (sql: string, params?: unknown[]) => Promise<UnknownRow[]>
-
-/**
- * The rows of `sql`, each checked by `guard`. A row it refuses is a catalog answering in a shape
- * this check was not written for, which is worth stopping on rather than reporting from.
- */
-async function queryAs<T>(q: QueryFn, guard: Guard<T>, sql: string, params: unknown[] = []): Promise<T[]> {
-  const rows: unknown[] = await q(sql, params)
-  if (!rows.every(guard)) throw new Error(`Preflight probe returned a row it cannot read: ${sql}`)
-  return rows
-}
-
-/** The one row of a probe that always returns exactly one. */
-async function queryOne<T>(q: QueryFn, guard: Guard<T>, sql: string, params: unknown[] = []): Promise<T> {
-  const [row] = await queryAs(q, guard, sql, params)
-  if (row === undefined) throw new Error(`Preflight probe returned no rows: ${sql}`)
-  return row
-}
 
 /**
  * Tables in `schema` Supatype did not create: not in its ledger (`_supatype.managed_objects`), and
@@ -432,6 +417,8 @@ export interface PreflightOptions {
   schema: string
   /** Password to give `authenticator` in the remedy, when it has to be created. */
   authenticatorPassword?: string
+  /** False when the project's own `schema.api_schemas` does not list `graphql_public`. */
+  servesGraphql?: boolean
 }
 
 export async function runPreflight(
@@ -616,6 +603,16 @@ export async function runPreflight(
     [[...API_ROLES], CLAIMS_SCHEMA],
   )
   results.push(claimsSchemaUsageCheck(claimsUsage, privs))
+
+  // What the image grants and a plain Postgres does not. After the roles, whose remedy runs first. A
+  // role this connection cannot create makes these the operator's too: the grants name it.
+  const rolesNeedOperator = needsSuperuserForRoles(missing, privs.is_super)
+  const access = await accessChecks(q, {
+    schema: opts.schema,
+    servesGraphql: opts.servesGraphql !== false,
+    canCreate: can_create,
+  })
+  results.push(...access.map((r) => (rolesNeedOperator && r.remedy !== undefined ? { ...r, remedyNeedsOperator: true } : r)))
 
   // ── Extensions ─────────────────────────────────────────────────────────────
   const installed = new Set(
@@ -803,7 +800,7 @@ function roleRemedy(missing: readonly string[], authenticatorPassword?: string):
   for (const role of missing) {
     if (role === "authenticator") {
       const pw = authenticatorPassword
-        ? `'${authenticatorPassword.replace(/'/g, "''")}'`
+        ? quoteLiteral(authenticatorPassword)
         : `'${PASSWORD_PLACEHOLDER}'`
       lines.push(`CREATE ROLE authenticator LOGIN NOINHERIT PASSWORD ${pw};`)
     } else {
@@ -834,11 +831,6 @@ export function apiRoleSql(role: string): string {
  */
 function needsSuperuserForRoles(missing: readonly string[], isSuperuser: boolean): boolean {
   return missing.includes("service_role") && !isSuperuser
-}
-
-/** Quote an identifier for inclusion in emitted SQL. */
-function ident(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`
 }
 
 /**

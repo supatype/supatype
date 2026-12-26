@@ -13,7 +13,7 @@ head:
 
 An integration connects your project to an outside platform: a store, a CRM, a payments service. You describe the platform in one file. Supatype then signs your users in with the platform's own tokens, keeps the platform's API keys safe, receives its change messages, copies its records into your tables and erases them when the platform says so.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="what">What an integration is</h2>
 

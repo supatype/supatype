@@ -13,7 +13,7 @@ head:
 
 Everyone who signs in to Studio has a Studio role. The role decides which screens they see and what they may change.
 
-Pre-1.0: APIs and config may change between releases.
+Beta: APIs and config may change between releases.
 
 <h2 id="roles">The four roles</h2>
 
