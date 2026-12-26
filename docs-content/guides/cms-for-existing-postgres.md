@@ -38,8 +38,6 @@ export default defineConfig({
   database: { external: { url: process.env.DATABASE_URL!, realtime: false } },
   server: { mode: "standalone", domain: "localhost" },
   app: { mode: "none" },
-  // A plain Postgres has no graphql_public schema, and the REST API will not start if it is listed.
-  schema: { api_schemas: ["public", "supatype", "auth"] },
 })
 ```
 
@@ -53,7 +51,13 @@ $ supatype db check --connection "$DB"
 $ supatype db check --connection "$DB" --fix --authenticator-password "$AUTHENTICATOR_PASSWORD"
 ```
 
-`--fix` creates the four API roles. Use the `AUTHENTICATOR_PASSWORD` from `.env`.
+`--fix` prints its SQL and asks before it runs. It adds what the `supatype/postgres` image has and a plain Postgres does not:
+
+- The four API roles. Use the `AUTHENTICATOR_PASSWORD` from `.env`.
+- An empty `graphql_public` schema. The REST API answers 503 without it.
+- Access for `service_role` to every table in `public`, now and later. Studio answers `permission denied` without it.
+
+`service_role` bypasses row level security, and this covers tables you do not adopt too. Keep the service role key on your server.
 
 ## 2. Draft the schema
 
@@ -107,21 +111,7 @@ $ supatype push --connection "$DB"
 
 Read the diff. Look for any `ALTER COLUMN ... TYPE`, `DROP` or `lossy` line. Here it replaced the foreign key with an equivalent one, moved the `pgcrypto` extension to an `extensions` schema, and added policies, grants and triggers. Column types and rows were unchanged.
 
-## 4. Give the service role access
-
-On the `supatype/postgres` image, `service_role` has access to tables in `public` by default. A plain Postgres does not do that, and without it Studio answers `permission denied for table products`. Run this once, as the role that owns the tables:
-
-```sql
-GRANT USAGE ON SCHEMA public TO service_role;
-GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
-```
-
-`service_role` bypasses row level security, so this covers every table in `public`, including any you did not adopt. Keep the service role key on your server.
-
-## 5. Start the stack and sign in
+## 4. Start the stack and sign in
 
 ```sh
 $ supatype self-host compose up
@@ -137,7 +127,7 @@ $ curl "http://localhost:$SUPATYPE_KONG_PORT/rest/v1/products?select=title,price
 
 ## What does not work on a plain Postgres
 
-- **GraphQL.** It needs `pg_graphql` and the `graphql_public` schema, which a stock server does not have.
+- **GraphQL.** It needs the `pg_graphql` extension, which a stock server does not have.
 - **Realtime**, without `wal_level = logical` and the `wal2json` plugin.
 - **Webhooks, timed jobs, integrations and content rebuilds.** The server logs that the `integrations` schema does not exist and leaves them off.
 
