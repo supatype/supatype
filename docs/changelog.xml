@@ -12,7 +12,7 @@
     <link href="https://www.supatype.com/changelog.html#v0-31-1" />
     <id>https://www.supatype.com/changelog.html#v0-31-1</id>
     <updated>2026-12-26T19:00:00Z</updated>
-    <summary>A security fix for the Postgres cache port, large values over TLS, model indexes read in full or refused, and share groups and delayed publish in pg_topics 0.2.0.</summary>
+    <summary>A security fix for the Postgres cache port, large values over TLS, model indexes read in full or refused, share groups and delayed publish in pg_topics 0.2.0, and the app MCP describing rich text and blocks fields.</summary>
   </entry>
   <entry>
     <title>Supatype 0.31.0</title>
