@@ -2,7 +2,20 @@
   "name": "@supatype/types",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Pure type primitives for Supatype RFC v2",
+  "description": "TypeScript types for writing a Supatype schema: models, fields, relations and access rules",
+  "keywords": [
+    "supatype",
+    "typescript",
+    "schema",
+    "postgres",
+    "row-level-security"
+  ],
+  "homepage": "https://supatype.com/docs/schema",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/types"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

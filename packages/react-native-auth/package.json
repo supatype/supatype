@@ -2,7 +2,13 @@
   "name": "@supatype/react-native-auth",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Pre-built React Native authentication UI for Supatype",
+  "description": "Pre-built React Native sign-in components for Supatype",
+  "homepage": "https://supatype.com/docs/auth#ui",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/react-native-auth"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -49,6 +55,7 @@
     "supatype",
     "react-native",
     "auth",
-    "expo"
+    "expo",
+    "authentication"
   ]
 }

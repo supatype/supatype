@@ -1,4 +1,4 @@
-# robots.txt for https://www.supatype.com (GitHub Pages: /docs)
+# robots.txt for https://supatype.com (GitHub Pages: /docs)
 # Intent: allow search indexing and AI crawl/training/reference use.
 #
 # If Cloudflare AI Crawl Control / Managed robots is enabled, it may inject
@@ -56,4 +56,4 @@ Allow: /
 User-agent: FacebookBot
 Allow: /
 
-Sitemap: https://www.supatype.com/sitemap.xml
+Sitemap: https://supatype.com/sitemap.xml

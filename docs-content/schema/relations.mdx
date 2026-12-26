@@ -1,5 +1,5 @@
 ---
-title: Relations
+title: Typed relationships between models
 description: "Define typed relationships between models: RelatedTo, HasMany, HasOne and ManyToMany."
 ---
 
@@ -118,7 +118,7 @@ Junction tables take no `access` of their own: a link is readable by a caller wh
 rows it joins, and writable by one who can also update the model that owns the link. The owner
 is the model that declares the `ManyToMany` field; when both models declare it, either one
 owns it. See
-[Access Rules](/docs/schema/access-rules.html#many-to-many-junction-tables).
+[Access Rules](/docs/schema/access-rules#many-to-many-junction-tables).
 
 ### Reading and writing links
 
@@ -143,7 +143,7 @@ A caller who may not write a link gets an error on insert. A delete they may not
 row and returns no error; add `.select()` to see which rows went.
 
 Nested writes (`connect` and `set` on a relation) are not supported yet. Until they are, write the
-link rows through the junction as above, or with `db.$sql` in a [seed](/docs/seeding.html#junction).
+link rows through the junction as above, or with `db.$sql` in a [seed](/docs/seeding#junction).
 
 ## Querying relations
 

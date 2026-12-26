@@ -10,9 +10,9 @@ Postgres, migrations, row-level security, API, realtime, storage, Studio and the
 
 One set of types runs your whole stack, database to component. Rename a field and the build fails instead of production.
 
-**Website & docs:** [supatype.com](https://www.supatype.com/) · **Org overview:** [github.com/supatype](https://github.com/supatype) · **Discord:** [discord.gg/TzMtynufEH](https://discord.gg/TzMtynufEH)
+**Website & docs:** [supatype.com](https://supatype.com/) · **Org overview:** [github.com/supatype](https://github.com/supatype) · **Discord:** [discord.gg/TzMtynufEH](https://discord.gg/TzMtynufEH)
 
-User guides: [docs](https://www.supatype.com/docs/) · [local dev](https://www.supatype.com/docs/#local-dev) · [self-host](https://www.supatype.com/docs/#self-host) · [deploy to a VM with GitHub Actions](https://www.supatype.com/deploy-vm-github-actions.html)
+User guides: [docs](https://supatype.com/docs) · [local dev](https://supatype.com/docs#local-dev) · [self-host](https://supatype.com/docs#self-host) · [deploy to a VM with GitHub Actions](https://supatype.com/docs/guides/deploy-vm-github-actions)
 
 ---
 
@@ -54,7 +54,7 @@ Upgrading from 0.6.0? Read [UPGRADING.md](UPGRADING.md) first.
 |------|---------|----------|-----------------|
 | **Dev** | `supatype dev` | **Docker** (`provider: "docker"`, what `init` writes) or native (`provider: "native"`) | **Docker Compose** with the self-host images, or native **engine** + **supatype-server** binaries |
 | **Self-host** | `supatype self-host compose up` | Docker (`supatype/postgres`) | **Docker Compose**, on the exact images each CLI release was tested with (override with `SUPATYPE_*_IMAGE` in `.env`) |
-| **Cloud** | `supatype login`, `supatype link`, `supatype deploy` | Managed | Supatype Cloud (open beta: [start free](https://www.supatype.com/#cloud)) |
+| **Cloud** | `supatype login`, `supatype link`, `supatype deploy` | Managed | Supatype Cloud (open beta: [start free](https://supatype.com/#cloud)) |
 
 ---
 
@@ -112,14 +112,14 @@ claude mcp add --transport http supatype https://mcp.supatype.com/mcp
 
 Then run `/mcp` in Claude Code and choose `supatype`. Your browser opens a Supatype page: sign in with your Cloud account, choose which organisations the agent can use and whether it is read only, then approve.
 
-**Who can use it:** anyone with a Supatype Cloud account that belongs to an organisation with a project. Cloud is in open beta, so there is no access request or approval step: [start free](https://www.supatype.com/#cloud), create a project, then connect your agent. The server does not work with self-hosted stacks.
+**Who can use it:** anyone with a Supatype Cloud account that belongs to an organisation with a project. Cloud is in open beta, so there is no access request or approval step: [start free](https://supatype.com/#cloud), create a project, then connect your agent. The server does not work with self-hosted stacks.
 
 **Not the same as:**
 
 - the [CLI](packages/cli), which runs on your machine. Its `supatype mcp` command starts a separate, local MCP server for one project directory.
 - the [agent skill](#agent-skill), which gives a coding agent instructions for the Supatype schema and CLI. The skill itself does not connect to Cloud.
 
-Setup for other clients, the full tool list, permissions and limits are in the **[MCP guide](https://www.supatype.com/docs/mcp.html#platform)**.
+Setup for other clients, the full tool list, permissions and limits are in the **[MCP guide](https://supatype.com/docs/mcp#platform)**.
 
 ---
 
@@ -169,7 +169,7 @@ source-available under the Business Source License 1.1: you can run it in produc
 applications, self-hosted or for clients, but not offer it to others as a hosted service or sell a
 product whose primary value is the engine, and each version becomes Apache 2.0 four years after its
 release.
-`supatype-engine licence` prints the terms. See the [licensing page](https://www.supatype.com/licensing.html) and [NOTICE](NOTICE).
+`supatype-engine licence` prints the terms. See the [licensing page](https://supatype.com/licensing) and [NOTICE](NOTICE).
 
 Contributions need a signed [Contributor License Agreement](CLA.md); see
 [CONTRIBUTING.md](CONTRIBUTING.md).

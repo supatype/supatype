@@ -96,7 +96,7 @@ running local stack (not Supatype Cloud yet). Every `sso` command warns while SA
 | `supatype sso verify-domain <name> <domain>` | Print and check the `_supatype-challenge.<domain>` TXT record; exits 1 until verified. Only a verified domain links a SAML sign-in to an existing account with the same email (on an unverified domain that sign-in is refused; with no existing account a new one is made either way). `.supatype.test` counts as verified on a dev stack |
 | `supatype sso rotate-key [--promote] [-y]` | Create `SUPATYPE_SAML_NEXT_PRIVATE_KEY`, restart (metadata lists both certificates), update the IdPs, then `--promote` and restart again |
 
-Full guide: https://www.supatype.com/docs/sso.html
+Full guide: https://supatype.com/docs/sso
 
 ## Functions and extensions
 

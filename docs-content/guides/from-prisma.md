@@ -8,7 +8,7 @@ head:
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/from-prisma.png"
+      content: "https://supatype.com/og/from-prisma.png"
 ---
 
 Prisma gives you tables, migrations and a typed client from one schema file. Supatype does the same from TypeScript types, then adds access rules without SQL, an API, an admin UI, auth and storage.
@@ -17,15 +17,15 @@ Prisma gives you tables, migrations and a typed client from one schema file. Sup
 
 | In Prisma | In Supatype |
 | --- | --- |
-| `model` in `schema.prisma` | A `Model<>` type in `schema/index.ts`. See [Models](/docs/schema.html#models) |
+| `model` in `schema.prisma` | A `Model<>` type in `schema/index.ts`. See [Models](/docs/schema#models) |
 | `prisma migrate dev` | `supatype dev`: each save is applied to the local database |
 | `prisma migrate deploy` | `supatype push`, which shows the plan and asks before anything that can lose data |
 | `prisma migrate diff` | `supatype diff`: the plan, without applying it |
 | `prisma db pull` | `supatype pull`: a draft schema from a live database |
 | `prisma generate` | Types are written by `supatype dev` and `supatype push`. `supatype generate` writes them on their own |
-| Prisma Client | `@supatype/client`. See [Client](/docs/client.html) |
-| Prisma Studio | Supatype Studio, a CMS built from the schema. See [Studio roles](/docs/studio-roles.html) |
-| `prisma db seed` | `supatype seed`. See [Seeding](/docs/seeding.html) |
+| Prisma Client | `@supatype/client`. See [Client](/docs/client) |
+| Prisma Studio | Supatype Studio, a CMS built from the schema. See [Studio roles](/docs/studio-roles) |
+| `prisma db seed` | `supatype seed`. See [Seeding](/docs/seeding) |
 
 <h3 id="fields">Field by field</h3>
 
@@ -42,7 +42,7 @@ Prisma gives you tables, migrations and a typed client from one schema file. Sup
 | An implicit many-to-many | `ManyToMany<Tag>`, one junction table for the pair |
 | `@@index`, `@@map` | `indexes` and `tableName` in the model's second argument |
 
-The full list is in [Field types](/docs/schema.html#fields) and [Relations](/docs/schema.html#relations).
+The full list is in [Field types](/docs/schema#fields) and [Relations](/docs/schema#relations).
 
 <h2 id="example">Before and after</h2>
 
@@ -120,11 +120,11 @@ The author's id is a sign-in user's id, so each author row belongs to a user. Th
 
 <h2 id="adds">What Supatype adds</h2>
 
-- **Access rules in the database.** Each model's rules become row level security, and field rules mask single columns. They hold for REST, GraphQL, realtime and the client alike. See [Access rules](/docs/schema.html#access).
+- **Access rules in the database.** Each model's rules become row level security, and field rules mask single columns. They hold for REST, GraphQL, realtime and the client alike. See [Access rules](/docs/schema#access).
 - **An API you do not write.** Every model with access rules is reachable over REST and GraphQL. A model with no `access` at all is not.
 - **A client that runs in the browser.** It holds the anon key and the user's session, not a database connection.
-- **Studio.** A form for each model built from its fields, drafts and version history, a media library, and roles for the people who edit content. See [Studio roles](/docs/studio-roles.html).
-- **Auth, storage, realtime and functions** in the same project. Buckets are declared in the schema next to the models. See [Auth](/docs/client.html#auth), [Storage](/docs/client.html#storage), [Realtime](/docs/client.html#realtime) and [Functions](/docs/client.html#functions).
+- **Studio.** A form for each model built from its fields, drafts and version history, a media library, and roles for the people who edit content. See [Studio roles](/docs/studio-roles).
+- **Auth, storage, realtime and functions** in the same project. Buckets are declared in the schema next to the models. See [Auth](/docs/client#auth), [Storage](/docs/client#storage), [Realtime](/docs/client#realtime) and [Functions](/docs/client#functions).
 
 <h2 id="existing-database">Bringing an existing database</h2>
 
@@ -139,18 +139,19 @@ Prisma's defaults and Supatype's differ, so expect to edit the draft:
 
 - Prisma names a table after the model, such as `"Post"`. Supatype derives the table name from the model name in snake case, so `Post` means `post`. Add `tableName: "Post"` to keep the existing table.
 - A field's name is its column's name. A relation's column is the field name plus `_id`, and there is no option to name it otherwise, so a Prisma `authorId` column does not line up with an `author` relation. Keep it as a plain field, or rename the column.
-- Every drafted model has `Public` for all four rules. Replace them with the rules you mean before you push.
-- An `id` column of type uuid is drafted as `SupatypeAuthUserId`. Change it to `UUID` on every table whose id is not a user's id.
+- Every drafted model has `Private` for all four rules. Write the rules you mean before you push.
+- A `numeric` column is drafted as `string`. Change it to `Decimal<>` with the column's precision and scale before you push, or the push converts it to text.
+- An `id` column of type uuid is drafted as `UUID`.
 - Prisma fills `@default(uuid())` in the client, and stores a `String` id as text unless you used `@db.Uuid`. Such an id is drafted as a string, not a `UUID`.
 
-The first push refuses tables that exist and that Supatype did not create. In a terminal it offers to adopt them: it asks `Adopt them now?`, shows what adoption will take, and asks again before changing anything. `--yes` does not answer those questions. Without a terminal, run `supatype adopt` and then push again. See [What a push refuses](/docs/schema.html#push).
+The first push refuses tables that exist and that Supatype did not create. In a terminal it offers to adopt them: it asks `Adopt them now?`, shows what adoption will take, and asks again before changing anything. `--yes` does not answer those questions. Without a terminal, run `supatype adopt` and then push again. See [What a push refuses](/docs/schema#push).
 
 <h2 id="not-carried">What does not carry over</h2>
 
 - **Other databases.** Supatype runs on Postgres only. MySQL, SQLite, SQL Server and MongoDB projects need moving to Postgres first.
 - **Your migrations folder.** Supatype does not read `prisma/migrations`. It compares the schema with the database and plans the change itself.
-- **Nested writes on any relation.** `nested` writes a row and its child rows together, for the relations a model lists in `children`. See [Write a row and its child rows](/docs/client.html#nested).
-- **Transactions from the browser client.** `@supatype/client` has no `$transaction`. On a server, `@supatype/server` has `db.transaction`. See [Transactions](/docs/server-client.html#transactions).
+- **Nested writes on any relation.** `nested` writes a row and its child rows together, for the relations a model lists in `children`. See [Write a row and its child rows](/docs/client#nested).
+- **Transactions from the browser client.** `@supatype/client` has no `$transaction`. On a server, `@supatype/server` has `db.transaction`. See [Transactions](/docs/server-client#transactions).
 - **Raw queries.** `@supatype/client` has no `$queryRaw`. On a server, `tx.sql` in `@supatype/server` runs SQL inside a transaction. Studio has a SQL runner for one-off queries.
 - **Client extensions and middleware.** Logic that ran around every query belongs in access rules, model hooks or functions.
 

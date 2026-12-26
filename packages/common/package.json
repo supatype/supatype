@@ -2,7 +2,19 @@
   "name": "@supatype/common",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Shared auth, config, and analytics for Supatype web apps",
+  "description": "Internal auth, config and analytics code shared by Supatype web apps",
+  "keywords": [
+    "supatype",
+    "auth",
+    "config",
+    "analytics"
+  ],
+  "homepage": "https://supatype.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/common"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

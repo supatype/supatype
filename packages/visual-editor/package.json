@@ -3,6 +3,18 @@
   "version": "0.7.0",
   "license": "MIT",
   "description": "Page-side bridge for editing a Supatype site in place: block markers, an edit overlay, and live data from Studio",
+  "keywords": [
+    "supatype",
+    "visual-editing",
+    "cms",
+    "live-preview"
+  ],
+  "homepage": "https://supatype.com/docs/visual-editing",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/visual-editor"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -2,7 +2,20 @@
   "name": "@supatype/svelte",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Svelte stores for Supatype, createQuery, createMutation, createAuth, createSubscription",
+  "description": "Svelte stores for Supatype: queries, mutations, auth and realtime subscriptions",
+  "keywords": [
+    "supatype",
+    "svelte",
+    "stores",
+    "typescript",
+    "postgres"
+  ],
+  "homepage": "https://supatype.com/docs/frameworks",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/svelte"
+  },
   "type": "module",
   "svelte": "./dist/index.js",
   "main": "./dist/index.js",

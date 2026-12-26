@@ -4,11 +4,11 @@ title: "Client"
 description: "Use the typed @supatype/client: generated types, queries, filters, relations, drafts and publishing, auth, storage, realtime, functions and errors."
 head:
   - tag: title
-    content: "Typed Postgres client: queries, auth, storage, realtime | Supatype"
+    content: "Typed Postgres client: queries, auth and realtime | Supatype"
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/client.png"
+      content: "https://supatype.com/og/client.png"
 ---
 
 `@supatype/client` talks to your project's REST, auth, storage, realtime and functions. Its types come from your schema, so a wrong table or column fails the build.
@@ -30,7 +30,7 @@ export const supatype = createClient({
 
 Every page in these docs imports the client from this one file. In development, `supatype init`, `supatype dev` and `supatype keys` write the local stack's `VITE_SUPATYPE_URL` and `VITE_SUPATYPE_ANON_KEY`, with `PUBLIC_`, `NEXT_PUBLIC_` and `EXPO_PUBLIC_` copies for other frameworks, to `.env.development.local`. Vite, Next.js and Expo read that file in development only, so a production build never ships them. Read these rather than copying a URL from an example: `init` picks a free gateway port for each project, kept in `.env` as `API_EXTERNAL_URL`.
 
-A production build gets your deployment's values from `supatype build`, which runs your build command with them, or from the host's settings. When Supatype serves the app, the page can read them from the server instead, with `<script src="/supatype-env.js" vite-ignore></script>` in `index.html` (`vite-ignore` keeps `vite build` from warning that it cannot bundle it); a Next.js app serves the same script from a route ([Frameworks: Next.js](/docs/frameworks.html#nextjs)). For each value the build did not carry, the client reads the one that script set, at its first request. It never guesses the address from the page. `createClient` itself never throws, so a page that creates the client at module scope still prerenders. The first request made with no address or no anon key throws a `MissingClientValuesError` naming what is missing and the variables to set, rather than returning it as `{ data: null, error }`. [Deploy your frontend](/docs/deploying-your-frontend.html) covers each host.
+A production build gets your deployment's values from `supatype build`, which runs your build command with them, or from the host's settings. When Supatype serves the app, the page can read them from the server instead, with `<script src="/supatype-env.js" vite-ignore></script>` in `index.html` (`vite-ignore` keeps `vite build` from warning that it cannot bundle it); a Next.js app serves the same script from a route ([Frameworks: Next.js](/docs/frameworks#nextjs)). For each value the build did not carry, the client reads the one that script set, at its first request. It never guesses the address from the page. `createClient` itself never throws, so a page that creates the client at module scope still prerenders. The first request made with no address or no anon key throws a `MissingClientValuesError` naming what is missing and the variables to set, rather than returning it as `{ data: null, error }`. [Deploy your frontend](/docs/deploying-your-frontend) covers each host.
 
 `supatype.url` and `supatype.anonKey` are the address and anon key the client uses: the ones given to `createClient`, else the ones the page set (see above), read each time you ask. Each is an empty string while neither has one, and neither throws. Use `anonKey` for a call the client does not make, such as opening a second connection or a plain `fetch` to the API.
 
@@ -109,7 +109,7 @@ const { data: links } = await supatype.from("lot_tag").select("tag_id").eq("lot_
 await supatype.from("lot_tag").delete().eq("lot_id", lot.id).eq("tag_id", tag.id)
 ```
 
-Who may write a link follows from its two ends. A link is readable by a caller who can read both rows, and writable by a caller who can read both and may update the model that owns the link: the one whose own `ManyToMany` field names the junction (either one, when both declare it). A refused insert returns an error. A delete the caller may not make removes no row and returns no error, so ask for the deleted rows with `.select()` if you need to know. See [Access Rules](/docs/schema/access-rules.html#many-to-many-junction-tables).
+Who may write a link follows from its two ends. A link is readable by a caller who can read both rows, and writable by a caller who can read both and may update the model that owns the link: the one whose own `ManyToMany` field names the junction (either one, when both declare it). A refused insert returns an error. A delete the caller may not make removes no row and returns no error, so ask for the deleted rows with `.select()` if you need to know. See [Access Rules](/docs/schema/access-rules#many-to-many-junction-tables).
 
 `count` is `null` unless you ask for it:
 
@@ -301,7 +301,7 @@ Once signed in, every request carries the user's token, so access rules see them
 
 When the project asks new users to confirm their email, `signUp` returns `session: null` and does not sign the user in. They sign in once they have confirmed.
 
-`getUser()` fetches the user from the server. Magic links, OAuth, one-time codes and MFA are on `supatype.auth` too, and so is SAML single sign-on: `signInWithSSO({ domain })` or `signInWithSSO({ providerId })` sends the browser to the organisation's identity provider, with PKCE by default. See [Single sign-on](/docs/sso.html#sign-in).
+`getUser()` fetches the user from the server. Magic links, OAuth, one-time codes and MFA are on `supatype.auth` too, and so is SAML single sign-on: `signInWithSSO({ domain })` or `signInWithSSO({ providerId })` sends the browser to the organisation's identity provider, with PKCE by default. See [Single sign-on](/docs/sso#sign-in).
 
 <h2 id="storage">Storage</h2>
 
@@ -353,7 +353,7 @@ for await (const batch of supatype.topics.orderEvents.consume({ group: "fulfilme
 }
 ```
 
-A topic is a durable, ordered event log you declare in the schema with `Topic<>`. `publish` returns `{ error }`. `consume` reads as a consumer group and delivers each batch at least once until you call `batch.commit()`. See [Topics](/docs/topics.html) for the declaration, access rules and limits.
+A topic is a durable, ordered event log you declare in the schema with `Topic<>`. `publish` returns `{ error }`. `consume` reads as a consumer group and delivers each batch at least once until you call `batch.commit()`. See [Topics](/docs/topics) for the declaration, access rules and limits.
 
 <h2 id="functions">Functions</h2>
 
@@ -371,7 +371,7 @@ await supatype.functions.invoke("stats", { method: "GET", headers: { "x-region":
 
 Inside a function, `ctx.url` is the API's internal address, for calls the function makes. `ctx.publicUrl` is the public address, for links you give to people.
 
-`supatype.rpc(name, params, options)` calls a Postgres function. Its options are `count`, `head`, `schema` for a function outside the default schema, and `idempotent`. A function is not part of the schema: see [Server logic in a Postgres function](/docs/schema.html#server-logic) for writing one and what Supatype does not manage.
+`supatype.rpc(name, params, options)` calls a Postgres function. Its options are `count`, `head`, `schema` for a function outside the default schema, and `idempotent`. A function is not part of the schema: see [Server logic in a Postgres function](/docs/schema#server-logic) for writing one and what Supatype does not manage.
 
 <h2 id="graphql">GraphQL</h2>
 

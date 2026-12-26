@@ -2,7 +2,20 @@
   "name": "@supatype/solid",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Solid.js primitives for Supatype, createQuery, createMutation, createAuth, createSubscription",
+  "description": "Solid primitives for Supatype: queries, mutations, auth and realtime subscriptions",
+  "keywords": [
+    "supatype",
+    "solid",
+    "solidjs",
+    "typescript",
+    "postgres"
+  ],
+  "homepage": "https://supatype.com/docs/frameworks",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/solid"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

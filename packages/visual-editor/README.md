@@ -12,4 +12,4 @@ edit overlay when Studio turns editing on, and hands your page the values being 
 There is no CDN copy of `bridge.js`: serve it from your own site. It has no dependencies and stays
 under 12 KB gzipped.
 
-See [Visual editing](https://www.supatype.com/docs/visual-editing.html) for the full guide.
+See [Visual editing](https://supatype.com/docs/visual-editing) for the full guide.

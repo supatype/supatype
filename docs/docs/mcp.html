@@ -6,18 +6,18 @@
   <meta name="theme-color" content="#0A0A0C" />
   <link rel="icon" type="image/svg+xml" href="/supatype-icon.svg" />
   <link rel="apple-touch-icon" href="/supatype-icon.svg" />
-  <title>MCP servers | Supatype</title>
-  <meta name="description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp), the project MCP, or the platform MCP for every project in your Cloud organisations, and let your app's own users connect theirs with the app MCP: how to add each, what the tools do, who can use them and the limits." />
+  <title>MCP servers for coding agents and app users | Supatype</title>
+  <meta name="description" content="Connect coding agents to Supatype with the developer, project and platform MCP servers, and let your app's users connect theirs with the app MCP." />
   <meta name="robots" content="index, follow" />
-  <link rel="canonical" href="https://www.supatype.com/docs/mcp.html" />
-  <link rel="alternate" type="text/plain" href="https://www.supatype.com/llms.txt" title="llms.txt" />
+  <link rel="canonical" href="https://supatype.com/docs/mcp" />
+  <link rel="alternate" type="text/plain" href="https://supatype.com/llms.txt" title="llms.txt" />
   <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="https://github.com/supatype/supatype/releases.atom" />
   <meta property="og:site_name" content="Supatype" />
-  <meta property="og:title" content="MCP servers | Supatype" />
-  <meta property="og:description" content="Connect a coding agent to Supatype with the developer MCP (supatype mcp), the project MCP, or the platform MCP for every project in your Cloud organisations, and let your app's own users connect theirs with the app MCP: how to add each, what the tools do, who can use them and the limits." />
+  <meta property="og:title" content="MCP servers for coding agents and app users | Supatype" />
+  <meta property="og:description" content="Connect coding agents to Supatype with the developer, project and platform MCP servers, and let your app's users connect theirs with the app MCP." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://www.supatype.com/docs/mcp.html" />
-  <meta property="og:image" content="https://www.supatype.com/og/mcp.png" />
+  <meta property="og:url" content="https://supatype.com/docs/mcp" />
+  <meta property="og:image" content="https://supatype.com/og/mcp.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -139,7 +139,7 @@
     <p>Use the developer MCP while you build. Use the project MCP when an agent should read or edit content, such as posts or products, in a project that is already running. Use the <a href="#platform">platform MCP</a> when the project is on Supatype Cloud and you want one connection for all of your projects. Turn on the <a href="#app">app MCP</a> when the people who use your app should be able to do the same with their own data. You can add the first three together.</p>
 
     <h2 id="developer">Developer MCP</h2>
-    <p><code>supatype mcp</code> starts an MCP server over standard input and output, for the project in the current directory. It prints nothing else, because the output carries the protocol. It finds the project's config and target the way every other command does, so it works against the local stack, a linked self-hosted server or a linked Supatype Cloud project. See <a href="/docs/cli.html#mcp"><code>supatype mcp</code></a> in the CLI reference.</p>
+    <p><code>supatype mcp</code> starts an MCP server over standard input and output, for the project in the current directory. It prints nothing else, because the output carries the protocol. It finds the project's config and target the way every other command does, so it works against the local stack, a linked self-hosted server or a linked Supatype Cloud project. See <a href="/docs/cli.html#project"><code>supatype mcp</code></a> in the CLI reference.</p>
 
     <h3 id="dev-add">Add it to your agent</h3>
     <p>Claude Code. Run this in the project directory:</p>

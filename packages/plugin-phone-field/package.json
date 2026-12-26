@@ -3,6 +3,12 @@
   "version": "0.7.0",
   "license": "MIT",
   "description": "Phone number field with E.164 validation and country-aware input widget",
+  "homepage": "https://supatype.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/plugin-phone-field"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,7 +20,10 @@
   },
   "keywords": [
     "supatype",
-    "supatype-plugin"
+    "supatype-plugin",
+    "plugin",
+    "phone",
+    "cms"
   ],
   "supatype": {
     "pluginApi": 1,

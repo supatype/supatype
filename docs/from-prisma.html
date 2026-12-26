@@ -9,15 +9,15 @@
   <title>Prisma alternative: moving from Prisma to Supatype</title>
   <meta name="description" content="How schema.prisma, prisma migrate and Prisma Client map to Supatype types, push and the typed client, what Supatype adds, and what does not carry over." />
   <meta name="robots" content="index, follow" />
-  <link rel="canonical" href="https://www.supatype.com/from-prisma.html" />
-  <link rel="alternate" type="text/plain" href="https://www.supatype.com/llms.txt" title="llms.txt" />
+  <link rel="canonical" href="https://supatype.com/docs/guides/from-prisma" />
+  <link rel="alternate" type="text/plain" href="https://supatype.com/llms.txt" title="llms.txt" />
   <link rel="alternate" type="application/atom+xml" title="Supatype changelog" href="https://github.com/supatype/supatype/releases.atom" />
   <meta property="og:site_name" content="Supatype" />
   <meta property="og:title" content="Prisma alternative: moving from Prisma to Supatype" />
   <meta property="og:description" content="How schema.prisma, prisma migrate and Prisma Client map to Supatype types, push and the typed client, what Supatype adds, and what does not carry over." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://www.supatype.com/from-prisma.html" />
-  <meta property="og:image" content="https://www.supatype.com/og/from-prisma.png" />
+  <meta property="og:url" content="https://supatype.com/docs/guides/from-prisma" />
+  <meta property="og:image" content="https://supatype.com/og/from-prisma.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -240,8 +240,9 @@
 <ul>
   <li>Prisma names a table after the model, such as <code>"Post"</code>. Supatype derives the table name from the model name in snake case, so <code>Post</code> means <code>post</code>. Add <code>tableName: "Post"</code> to keep the existing table.</li>
   <li>A field's name is its column's name. A relation's column is the field name plus <code>_id</code>, and there is no option to name it otherwise, so a Prisma <code>authorId</code> column does not line up with an <code>author</code> relation. Keep it as a plain field, or rename the column.</li>
-  <li>Every drafted model has <code>Public</code> for all four rules. Replace them with the rules you mean before you push.</li>
-  <li>An <code>id</code> column of type uuid is drafted as <code>SupatypeAuthUserId</code>. Change it to <code>UUID</code> on every table whose id is not a user's id.</li>
+  <li>Every drafted model has <code>Private</code> for all four rules. Write the rules you mean before you push.</li>
+  <li>A <code>numeric</code> column is drafted as <code>string</code>. Change it to <code>Decimal&lt;&gt;</code> with the column's precision and scale before you push, or the push converts it to text.</li>
+  <li>An <code>id</code> column of type uuid is drafted as <code>UUID</code>.</li>
   <li>Prisma fills <code>@default(uuid())</code> in the client, and stores a <code>String</code> id as text unless you used <code>@db.Uuid</code>. Such an id is drafted as a string, not a <code>UUID</code>.</li>
 </ul>
 <p>The first push refuses tables that exist and that Supatype did not create. In a terminal it offers to adopt them: it asks <code>Adopt them now?</code>, shows what adoption will take, and asks again before changing anything. <code>--yes</code> does not answer those questions. Without a terminal, run <code>supatype adopt</code> and then push again. See <a href="/docs/schema.html#push">What a push refuses</a>.</p>
