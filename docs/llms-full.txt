@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.31.0 (released 2026-12-25). Engine v0.18.0, server v2.29.0, Postgres 18-20.6.0, Deno 2.9.8.
+Docs version: Supatype 0.31.1 (released 2026-12-26). Engine v0.18.0, server v2.29.0, Postgres 18-20.6.0, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9222,7 +9222,7 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.31.0` | The latest release, 2026-12-25. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.31.1` | The latest release, 2026-12-26. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.18.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.29.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.6.0` | The database image, with its extensions (`supatype/postgres`) |
@@ -9340,6 +9340,15 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://www.supatype.com/changelog.html
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.31.1
+
+26 December 2026
+
+- **Security fix for the Postgres cache port.** A client that had not logged in could make pg_keyspace use memory without limit. The self-host stack does not publish that port, so this matters most if you published it yourself.
+- Large commands and replies work on the cache port over TLS.
+- A model's `indexes` are read in full or refused. An unknown option such as `where` used to be dropped, and now fails until you correct it. An index declared through a type alias used to be skipped, and is created on your next push.
+- pg_topics 0.2.0 adds share groups, with per-record retry, reject and a dead letter table, and delayed publish.
 
 ### 0.31.0
 
