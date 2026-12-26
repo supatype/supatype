@@ -2,7 +2,20 @@
   "name": "@supatype/vue",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Vue composables for Supatype, useQuery, useMutation, useAuth, useSubscription",
+  "description": "Vue composables for Supatype: queries, mutations, auth and realtime subscriptions",
+  "keywords": [
+    "supatype",
+    "vue",
+    "composables",
+    "typescript",
+    "postgres"
+  ],
+  "homepage": "https://supatype.com/docs/frameworks",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/vue"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
