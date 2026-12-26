@@ -130,6 +130,8 @@
       <li><strong>Galley, the visual editor in Studio.</strong> Switch between Page, your own site's page where you click a block to edit it, Blocks, the record as a document of blocks, and Form, every field. <a href="/galley" class="link">Try it with no account</a>.</li>
       <li>Image blocks have Replace and Remove, and each block list ends with a "Type / to choose a block" line.</li>
       <li>Rich text fields can hold blocks, blocks can nest inside blocks, and a CHECK holds each column to the blocks it declares. Needs schema engine v0.18.0.</li>
+      <li>Studio's Topics pages load on self-host. They failed with <code>permission denied for view consumer_lag</code>. An existing database gets the fix when it restarts on Postgres 20.5.2.</li>
+      <li>"Retry failed records" on the Topics sync errors page works on Supatype Cloud, where it was always refused.</li>
     </ul>
 
     <h2 id="v0-30-0">0.30.0</h2>

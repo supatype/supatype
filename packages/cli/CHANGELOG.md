@@ -15,6 +15,11 @@ Ships with schema engine v0.18.0, server v2.29.0 and Postgres 18-20.5.2.
 * **studio:** rich text fields can hold blocks, and blocks can nest inside blocks.
 * **engine:** a CHECK holds every Blocks and rich text column to the blocks it declares, so a row the schema does not allow is refused. Needs engine v0.18.0; the CLI refuses a schema with nested blocks on an older pinned engine.
 
+### Bug Fixes
+
+* **self-host:** Studio's Topics pages load. The overview, Groups and Events failed with `permission denied for view consumer_lag`, because the login Studio reads through had no access to pg_topics. An existing database gets it when it restarts on Postgres 20.5.2.
+* **studio:** "Retry failed records" on the Topics sync errors page works on Supatype Cloud, where it was always refused.
+
 ## 0.30.0 (2026-12-24)
 
 Ships with schema engine v0.17.1, server v2.29.0 and Postgres 18-20.5.1.
