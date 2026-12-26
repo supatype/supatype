@@ -22,7 +22,7 @@ The platform MCP does not create, pause or delete projects, change billing, or r
 
 ## Prerequisites
 
-- A Supatype Cloud account with access to at least one organisation and project. Supatype Cloud is in open beta; start free at https://www.supatype.com/#cloud.
+- A Supatype Cloud account with access to at least one organisation and project. Supatype Cloud is in open beta; start free at https://supatype.com/#cloud.
 - Antigravity App, Antigravity CLI, Antigravity IDE, or Antigravity Remote Agents.
 
 ## Setup and sign-in
@@ -42,8 +42,8 @@ Tokens last 10 minutes and renew automatically. Connecting again shows the appro
 
 ## Links
 
-- Documentation: https://www.supatype.com/docs/mcp.html#platform
-- Supatype CLI and MCP docs: https://www.supatype.com/docs/mcp.html
-- Privacy policy: https://www.supatype.com/privacy
-- Terms of service: https://www.supatype.com/terms
-- Support: https://www.supatype.com/contact
+- Documentation: https://supatype.com/docs/mcp#platform
+- Supatype CLI and MCP docs: https://supatype.com/docs/mcp
+- Privacy policy: https://supatype.com/privacy
+- Terms of service: https://supatype.com/terms
+- Support: https://supatype.com/contact

@@ -8,7 +8,7 @@ head:
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/auth.png"
+      content: "https://supatype.com/og/auth.png"
 ---
 
 Auth is built into the Supatype server. It signs users in, issues the tokens every request carries, and those tokens are what your schema's access rules check.
@@ -19,17 +19,17 @@ The auth service is part of `supatype-server`, the same process that serves REST
 
 - `supatype dev` with `database.provider: "docker"` (what `supatype init` writes): the server runs in the Compose stack behind Kong. Your API URL is `API_EXTERNAL_URL` in the project's `.env`.
 - `supatype dev` with `database.provider: "native"`: the server runs as a local process on `server.port`, `18471` by default.
-- Self-host: `supatype self-host compose up` runs the same server image. It needs `JWT_SECRET` in `.env` and fills in a blank `ANON_KEY` or `SERVICE_ROLE_KEY` from it. See [Self-hosting](/docs/#self-host).
+- Self-host: `supatype self-host compose up` runs the same server image. It needs `JWT_SECRET` in `.env` and fills in a blank `ANON_KEY` or `SERVICE_ROLE_KEY` from it. See [Self-hosting](/docs#self-host).
 
 In local dev, sign-ups are confirmed automatically, so a new user gets a session straight away with no email round trip. A self-hosted stack sends a confirmation link instead. See [Email sign-in and confirmation](#email-settings).
 
 :::note
-Who may open Studio, and what they may do there, is decided by Studio roles. See [Studio roles](/docs/studio-roles.html).
+Who may open Studio, and what they may do there, is decided by Studio roles. See [Studio roles](/docs/studio-roles).
 :::
 
 <h2 id="methods">Sign-in methods</h2>
 
-Each method below is a call on `supatype.auth`. The [client page](/docs/client.html#auth) shows the common ones in use.
+Each method below is a call on `supatype.auth`. The [client page](/docs/client#auth) shows the common ones in use.
 
 | Method | Client call | Default |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Each method below is a call on `supatype.auth`. The [client page](/docs/client.h
 | OAuth | `signInWithOAuth({ provider })` | Off until a provider is configured |
 | Provider ID token (native Apple or Google sign-in) | `signInWithIdToken` | Off until the provider is configured |
 | Anonymous | `signInAnonymously` | Off |
-| SAML single sign-on, by email domain | `signInWithSSO({ domain })` or `signInWithSSO({ providerId })` | Off until `auth.sso.saml.enabled`. See [Single sign-on](/docs/sso.html) |
+| SAML single sign-on, by email domain | `signInWithSSO({ domain })` or `signInWithSSO({ providerId })` | Off until `auth.sso.saml.enabled`. See [Single sign-on](/docs/sso) |
 
 Password reset is `resetPasswordForEmail`, and `updateUser` changes the email, password or user metadata of the signed-in user. Passwords must be at least 6 characters unless you raise `SUPATYPE_PASSWORD_MIN_LENGTH`.
 
@@ -160,7 +160,7 @@ Requests made with only the anon key have no user. Requests made with the servic
 
 <h2 id="access">Access rules</h2>
 
-The access rules you declare in the schema compile to Postgres row level security that reads the verified token. Every request runs with the token's claims available to the database, so the same rule holds for REST, GraphQL and realtime. The rules themselves are listed on the [schema page](/docs/schema.html#access).
+The access rules you declare in the schema compile to Postgres row level security that reads the verified token. Every request runs with the token's claims available to the database, so the same rule holds for REST, GraphQL and realtime. The rules themselves are listed on the [schema page](/docs/schema#access).
 
 ```ts title="schema/index.ts"
 import type { Model, UUID, SupatypeAuthUserId, Public, LoggedIn, Owner } from "@supatype/types"
@@ -206,7 +206,7 @@ Two packages give you ready-made sign-in screens. Both use `useAuth()` from `@su
 
 | Package | Components |
 | --- | --- |
-| `@supatype/react-auth` | `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `UpdatePasswordForm`, `MagicLinkForm`, `OAuthButton`, `SSOForm` (see [Single sign-on](/docs/sso.html#sign-in)) |
+| `@supatype/react-auth` | `LoginForm`, `SignUpForm`, `ForgotPasswordForm`, `UpdatePasswordForm`, `MagicLinkForm`, `OAuthButton`, `SSOForm` (see [Single sign-on](/docs/sso#sign-in)) |
 | `@supatype/react-native-auth` | `LoginForm`, `SignUpForm`, `MagicLinkForm`, `OAuthButton`, `ResetPassword`, `AuthGate`, `AuthThemeProvider` |
 
 ### Web
@@ -230,7 +230,7 @@ The web forms are plain, unstyled markup: pass `className` and `labels` to fit y
 
 <h3 id="mcp-consent-screens">MCP approval screen</h3>
 
-When an agent connects to your [app MCP](/docs/mcp.html#app), a person approves it on a page of yours. `McpConsent` is that screen for React (`@supatype/react`), Vue, Svelte and Solid. All four say the same thing: who is asking, the address the browser returns to with its host in bold, an **Unverified** badge for an app that registered itself (an app that is identified by an address it publishes is shown by that address's host instead, with no badge), the access in words (*Read your data*, *Read and change your data*), then Approve and Deny. They sign the person in first through the sign-in you give them, and send the browser where the auth server says once it is answered.
+When an agent connects to your [app MCP](/docs/mcp#app), a person approves it on a page of yours. `McpConsent` is that screen for React (`@supatype/react`), Vue, Svelte and Solid. All four say the same thing: who is asking, the address the browser returns to with its host in bold, an **Unverified** badge for an app that registered itself (an app that is identified by an address it publishes is shown by that address's host instead, with no badge), the access in words (*Read your data*, *Read and change your data*), then Approve and Deny. They sign the person in first through the sign-in you give them, and send the browser where the auth server says once it is answered.
 
 The Vue, Svelte and Solid screens are unstyled: semantic markup under stable class names (`supatype-mcp-consent`, with `__title`, `__client`, `__badge`, `__identified`, `__identified-host`, `__scopes`, `__host`, `__address`, `__actions`, `__approve`, `__deny`, `__error`) and no inline styles, so they work under a strict Content Security Policy. Style them with your own CSS. Each takes `request` (`auth.oauth` from the client, the `authorizationId` the auth server put in the page's address, and the `serverName` to show), `auth` (`state` is `"loading"`, `"signed-out"` or `"signed-in"`, and an optional `onSignOut`) and `options.navigate` for where the browser goes, which is `window.location.assign` by default.
 
@@ -333,13 +333,13 @@ export default function App() {
 
 <h2 id="mcp-keys">MCP connections and keys</h2>
 
-The auth server is also the sign-in for your app's [app MCP](/docs/mcp.html#app): an agent that connects to `/mcp/v1` is sent to the auth server to authorize, and the person who approves it is one of your users. Nothing here needs a Studio role.
+The auth server is also the sign-in for your app's [app MCP](/docs/mcp#app): an agent that connects to `/mcp/v1` is sent to the auth server to authorize, and the person who approves it is one of your users. Nothing here needs a Studio role.
 
 <h3 id="mcp-consent">The approval page</h3>
 
 The auth server serves a default approval page at `/auth/v1/oauth/consent` on the project's API URL. It signs the person in with the sign-in methods the project has switched on, shows which agent is asking and the address it will return to, and shows whether the agent may only read or also write (the `mcp:read` and `mcp:write` scopes). Approve or Deny sends the person back to the agent. The page is the same on a self-hosted stack and on Supatype Cloud.
 
-To approve on your own domain, set `mcp.app.consentUrl` in `supatype.config.ts` and the auth server sends app MCP approvals there instead. Studio's own MCP approvals keep going to Studio's page. See [Sign-in and approval](/docs/mcp.html#app-signin) for the setting.
+To approve on your own domain, set `mcp.app.consentUrl` in `supatype.config.ts` and the auth server sends app MCP approvals there instead. Studio's own MCP approvals keep going to Studio's page. See [Sign-in and approval](/docs/mcp#app-signin) for the setting.
 
 A page of your own does three things: it reads the approval request the auth server hands it, signs the person in if they are not, and posts their choice. `<McpConsent />` in `@supatype/react` does all three, and the same calls are available as `auth.oauth` in `@supatype/client`: `getAuthorization(id)`, `approve(id)` and `deny(id)`, for an app that is not React.
 
@@ -507,4 +507,4 @@ The server reads the project's `.env` when it starts, so `SUPATYPE_*` auth varia
 Self-host sends a confirmation link with every new email sign-up. Configure email delivery before you open sign-up to the public: with the `console` provider no link reaches anyone, so a new user has no way to confirm their address.
 :::
 
-To create users from a seed file, see [Seeding users](/docs/seeding.html#users).
+To create users from a seed file, see [Seeding users](/docs/seeding#users).

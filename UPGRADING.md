@@ -725,8 +725,8 @@ members and invitations are migrated; scripts that send `role: "member"` must se
 - **Whose identity Studio acts as.** Owners, admins and developers act elevated by default.
   Editors and viewers act in Studio mode: the app's row rules are skipped, and field rules still
   apply, so masked columns stay masked. See
-  [Full access and Studio mode](https://www.supatype.com/docs/studio-roles.html#modes), and
-  [Send as](https://www.supatype.com/docs/studio-roles.html#send-as) to see data as an app user would.
+  [Full access and Studio mode](https://supatype.com/docs/studio-roles#modes), and
+  [Send as](https://supatype.com/docs/studio-roles#send-as) to see data as an app user would.
 - **Linking your Cloud login to a project user.** On Cloud, a member acting as themselves acts as
   their linked project user. Studio asks a member with no link to sign in once with their login
   for the project; that sign-in is the proof, and the link is stored. A member with no link is
@@ -748,7 +748,7 @@ members and invitations are migrated; scripts that send `role: "member"` must se
 
 Studio's SQL editor no longer runs as a superuser. It signs in as `supatype_sql_editor` with the
 password in `SUPATYPE_SQL_EDITOR_PASSWORD` (see
-[what each role can do](https://www.supatype.com/docs/studio-roles.html#matrix)).
+[what each role can do](https://supatype.com/docs/studio-roles#matrix)).
 
 - `supatype init` generates the password, and `supatype dev` writes one to `.env` when it is
   missing.
@@ -876,4 +876,4 @@ Grant that allows production use except offering a competing hosted service or p
 version becomes Apache 2.0 four years after its release. `supatype-engine licence` prints the
 terms. The engine's unused `--license <key>` flag is removed; a script that passes it now fails
 with an "unexpected argument" error. The CLI, client libraries and services keep their MIT and
-Apache 2.0 licences. See the [licensing page](https://www.supatype.com/licensing.html).
+Apache 2.0 licences. See the [licensing page](https://supatype.com/licensing).

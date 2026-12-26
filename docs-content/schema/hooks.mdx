@@ -1,5 +1,5 @@
 ---
-title: Hooks
+title: TypeScript hooks that run on writes
 description: "Run your own TypeScript around a write to validate, rewrite, reject, or react, with handler types generated from your schema."
 ---
 
@@ -49,8 +49,8 @@ Invariants belong where every writer meets them:
 
 | You want | Use |
 |---|---|
-| Only the owner may edit | [Access rules](/docs/schema/access-rules.html): RLS, every path |
-| Only some roles may read a column | [Field access](/docs/schema/field-access.html) |
+| Only the owner may edit | [Access rules](/docs/schema/access-rules): RLS, every path |
+| Only some roles may read a column | [Field access](/docs/schema/field-access) |
 | A value must be in range, unique, non-null | `Between`, `Unique`, a string-literal union: a real constraint |
 | A value derived from other fields | `Slug<"title">`, `ComputedFrom`: a trigger, applied to every writer |
 
@@ -67,7 +67,7 @@ validation the database has no way to express.
 | `afterDelete` | after a delete commits, from any writer | no | no |
 
 There are no read hooks. A hook on every row of every response is a latency multiplier on the hottest
-path, and hiding data is what [field access](/docs/schema/field-access.html) already does inside Postgres.
+path, and hiding data is what [field access](/docs/schema/field-access) already does inside Postgres.
 
 ## Writing one
 
@@ -191,7 +191,7 @@ per row. A hook that only overwrites something, such as a search index entry, ne
 ### Restricted columns stay out
 
 The change log is not filtered by row or field rules, so the server strips columns before your hook
-sees a row: every column with a field `read` rule ([field access](/docs/schema/field-access.html)) is
+sees a row: every column with a field `read` rule ([field access](/docs/schema/field-access)) is
 **left out** of `rows` and `old`. The generated types match, so reading one is a compile error. That
 stops a hook forwarding a row to email or chat from leaking a column its readers could never see.
 
@@ -269,7 +269,7 @@ if (ctx.user === null) return { reject: { message: "Sign in first", status: 401 
 console.log(`${ctx.user.sub} (${ctx.user.role}) is writing to ${ctx.table}`)
 ```
 
-That is a real difference from a public [edge function](/docs/functions.html), which has to
+That is a real difference from a public [edge function](/docs/functions), which has to
 establish identity itself.
 
 Hooks also receive the **service-role key** without being listed in `functions.serviceRole`, because
@@ -315,7 +315,7 @@ delivery it does not answer is retried with backoff, then logged.
 
 A hook gets the same context as any function, flat on `ctx`: `ctx.url`, `ctx.anonKey`, `ctx.serviceRoleKey` (when the project granted the function the service role), `ctx.dbUrl` (when the operator set `SUPATYPE_FUNCTIONS_DB_URL`) and `ctx.env`, beside the hook's own `table`, `operation` and `user`. That is what lets a hook write back.
 
-With `ctx.dbUrl`, `@supatype/server` gives a hook the `from()` builder with transactions, so several writes commit or fail together. See [Server client](/docs/server-client.html#functions).
+With `ctx.dbUrl`, `@supatype/server` gives a hook the `from()` builder with transactions, so several writes commit or fail together. See [Server client](/docs/server-client#functions).
 
 A hook holding the service-role key writes with it, and service-role writes still fire hooks. **A write a hook makes fires hooks again**, through the API or through `ctx.dbUrl`'s change log alike, and only the hook-depth header described below bounds the chain. So a `beforeChange` on
 `posts` that writes to `posts` calls itself again: the classic trigger loop, except each hop is a

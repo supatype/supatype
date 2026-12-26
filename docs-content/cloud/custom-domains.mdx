@@ -1,15 +1,15 @@
 ---
-title: Custom Domains
+title: Custom domains with automatic SSL
 description: Set up a custom domain for your Supatype Cloud project with automatic SSL.
 ---
 
 By default, your Supatype Cloud project is accessible at `https://<project ref>.supatype.io`. You can configure a custom domain to serve your API from your own domain.
 
-Custom domains are available on paid plans; the number each plan includes is in the [plan limits](/docs/cloud/overview.html#plans). The Free plan has none. The allowance belongs to the organisation: every project's domains count towards it, and adding one past it is refused with `403 domain_limit_reached`.
+Custom domains are available on paid plans; the number each plan includes is in the [plan limits](/docs/cloud/overview#plans). The Free plan has none. The allowance belongs to the organisation: every project's domains count towards it, and adding one past it is refused with `403 domain_limit_reached`.
 
 Only the organisation's owners and admins add and remove custom domains. Developers can list them; editor, billing and viewer members cannot.
 
-A custom domain serves your API; it is not an allowed browser origin. To let a web app on another origin call the API, add that origin in Studio under **Settings > CORS** (see [Cloud Overview](/docs/cloud/overview.html#allowed-browser-origins)).
+A custom domain serves your API; it is not an allowed browser origin. To let a web app on another origin call the API, add that origin in Studio under **Settings > CORS** (see [Cloud Overview](/docs/cloud/overview#allowed-browser-origins)).
 
 ## Setup
 

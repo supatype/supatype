@@ -6,9 +6,9 @@
   "author": {
     "name": "Supatype",
     "email": "hello@supatype.com",
-    "url": "https://www.supatype.com"
+    "url": "https://supatype.com"
   },
-  "homepage": "https://www.supatype.com",
+  "homepage": "https://supatype.com",
   "repository": "https://github.com/supatype/supatype",
   "license": "Apache-2.0",
   "keywords": [
@@ -37,10 +37,10 @@
           "Manage Cloud site builds",
           "Update environment settings"
         ],
-        "websiteURL": "https://www.supatype.com",
-        "supportURL": "https://www.supatype.com/contact",
-        "privacyPolicyURL": "https://www.supatype.com/privacy",
-        "termsOfServiceURL": "https://www.supatype.com/terms",
+        "websiteURL": "https://supatype.com",
+        "supportURL": "https://supatype.com/contact",
+        "privacyPolicyURL": "https://supatype.com/privacy",
+        "termsOfServiceURL": "https://supatype.com/terms",
         "defaultPrompt": [
           "List my Supatype projects and show the Task records in Docker Review Demo.",
           "Show the effective settings for Docker Review Demo.",

@@ -1,6 +1,6 @@
 # Self-Host Example (maintainer fixture)
 
-> **End users:** follow [supatype.com/docs/#self-host](https://www.supatype.com/docs/#self-host) in your own project, this directory is a maintainer fixture only.
+> **End users:** follow [supatype.com/docs/#self-host](https://supatype.com/docs#self-host) in your own project, this directory is a maintainer fixture only.
 
 This example shows the compose-first self-host flow for Supatype.
 

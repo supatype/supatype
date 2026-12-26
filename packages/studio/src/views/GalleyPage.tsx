@@ -8,7 +8,7 @@ import { usePatternsFor } from "../hooks/usePatterns.js"
 import { addableTypes } from "../lib/canvas-actions.js"
 import { BlockPicker } from "../widgets/BlockPicker.js"
 
-const VISUAL_EDITING_DOCS = "https://supatype.com/docs/visual-editing.html"
+const VISUAL_EDITING_DOCS = "https://supatype.com/docs/visual-editing"
 
 export interface GalleyPageProps {
   /** Where this record renders, resolved by the edit view. */

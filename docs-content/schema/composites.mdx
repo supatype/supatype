@@ -1,5 +1,5 @@
 ---
-title: Composites
+title: "Reusable field groups (composites)"
 description: "Reusable field groups (Timestamps, SoftDelete, Publishable) and how to write your own."
 ---
 
@@ -65,7 +65,7 @@ export type Post = Model<{
 **One column, `published_at`.** It does not add a status enum or a scheduling column, because a
 publishing *workflow* is a separate feature rather than something a field group should assume. If
 what you want is drafts, a version history and a publish button, that is
-[`versions`](/docs/schema/publishing.html) and this composite is not it: `Publishable` gives you a column
+[`versions`](/docs/schema/publishing) and this composite is not it: `Publishable` gives you a column
 to put a date in.
 
 Declare the rest as ordinary fields when you want them:
@@ -84,7 +84,7 @@ export type Article = Model<{
 That `status` union becomes a Postgres `TEXT` column with a `CHECK` constraint listing exactly
 those four values.
 
-Studio shows a publish control for a model that declares [`versions`](/docs/schema/publishing.html), not
+Studio shows a publish control for a model that declares [`versions`](/docs/schema/publishing), not
 for one using this composite. A model with `published_at` and no `versions` gets an ordinary date
 input, which is what it is.
 

@@ -4,11 +4,11 @@ title: "Server client"
 description: "Use @supatype/server for the same typed query builder over a direct Postgres connection, with transactions and queries as a signed-in user."
 head:
   - tag: title
-    content: "Server client: transactions and queries as a user from Node and Deno | Supatype"
+    content: "Server client for transactions in Node and Deno | Supatype"
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/server-client.png"
+      content: "https://supatype.com/og/server-client.png"
 ---
 
 `@supatype/server` gives code that runs on your server the same `from()` query builder as `@supatype/client`, over a direct Postgres connection. It adds transactions, and queries run as a signed-in user.
@@ -73,7 +73,7 @@ Embedded relations work as they do in the client, for example `select("*, author
 
 <h2 id="functions">Set up in a function or a hook</h2>
 
-A function or model hook gets what it needs on its context. Pass `ctx.dbUrl`, `ctx.url` and `ctx.anonKey`. `ctx.dbUrl` exists only when the operator sets `SUPATYPE_FUNCTIONS_DB_URL`, so check it first. See [Functions: Self-host](/docs/functions.html#self-host) for that setting and for which role the URL should name.
+A function or model hook gets what it needs on its context. Pass `ctx.dbUrl`, `ctx.url` and `ctx.anonKey`. `ctx.dbUrl` exists only when the operator sets `SUPATYPE_FUNCTIONS_DB_URL`, so check it first. See [Functions: Self-host](/docs/functions#self-host) for that setting and for which role the URL should name.
 
 ```ts title="functions/archive-post/index.ts"
 // docs:no-check (imports the file the CLI generates into your project)
@@ -207,7 +207,7 @@ Spread embeds and aggregates are refused for now. The refusals rely on the gener
 
 <h2 id="rpc">Atomic writes without the server client</h2>
 
-A browser or an edge runtime cannot open a transaction, but it can call a Postgres function. Every API request is one transaction, so a function that does all the writes is atomic, and a `RAISE EXCEPTION` in it undoes them. You create the function yourself and call it with `supatype.rpc()`. [Schema: Server logic in a Postgres function](/docs/schema.html#server-logic) shows how, and [Client](/docs/client.html) lists the options of `rpc`.
+A browser or an edge runtime cannot open a transaction, but it can call a Postgres function. Every API request is one transaction, so a function that does all the writes is atomic, and a `RAISE EXCEPTION` in it undoes them. You create the function yourself and call it with `supatype.rpc()`. [Schema: Server logic in a Postgres function](/docs/schema#server-logic) shows how, and [Client](/docs/client) lists the options of `rpc`.
 
 ```ts title="src/bid.ts"
 import { supatype } from "./supatype"

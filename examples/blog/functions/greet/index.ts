@@ -1,5 +1,5 @@
 // greet, Supatype Edge Function
-// Docs: https://www.supatype.com/docs/functions.html
+// Docs: https://supatype.com/docs/functions
 
 import type { FunctionContext } from "../_shared/context.ts"
 

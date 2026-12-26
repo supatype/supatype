@@ -1,6 +1,6 @@
 ---
-title: File Uploads
-description: Upload files to Supatype Storage from the browser or a server.
+title: File uploads from browser or server
+description: "Upload files to Supatype Storage from the browser or a server with the client SDK, into the buckets your project declares."
 ---
 
 ## Browser upload
@@ -173,7 +173,7 @@ the bucket's `access` instead.
 ### Registered users only
 
 Anonymous users pass `LoggedIn`. To keep guests out of a bucket, test the `is_anonymous` claim as
-well, as in [anonymous sign-in](/docs/auth/anonymous.html):
+well, as in [anonymous sign-in](/docs/auth/anonymous):
 
 ```typescript
 import type { All, Bucket, Claim, Eq, Literal, LoggedIn } from "@supatype/types"

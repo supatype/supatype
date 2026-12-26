@@ -4,11 +4,11 @@ title: "CLI"
 description: "Every supatype command with its subcommands and most useful flags: local development, schema and database, seeds, functions, self-host and Supatype Cloud."
 head:
   - tag: title
-    content: "CLI | Supatype"
+    content: "Supatype CLI reference: commands for dev and deploy | Supatype"
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/cli.png"
+      content: "https://supatype.com/og/cli.png"
 ---
 
 Every `supatype` command, grouped by what it is for. Descriptions are the ones `supatype --help` prints.
@@ -58,7 +58,7 @@ Commands marked **Cloud** need Supatype Cloud, which is in open beta ([start fre
 | `keys encryption` | Show the database encryption key id and whether encryption is on. With `--enable`, switch it on after you re-enter the whole key from your backup (hidden prompt, or stdin with `--key-stdin`; never an argument) | `--enable`, `--key-stdin` |
 | `status` | Show linked target status or local stack services | `--env <name>` |
 | `logs` | Tail logs from the local stack | `--service <name>`, `--since <duration>` (default 5m), `-f, --follow` |
-| `mcp` | Start an MCP server over stdio so a coding agent can read this project's schema, diff, status and logs, push the schema, generate types and search the docs. Run it from the project directory. It prints nothing itself. See [MCP servers](/docs/mcp.html) |  |
+| `mcp` | Start an MCP server over stdio so a coding agent can read this project's schema, diff, status and logs, push the schema, generate types and search the docs. Run it from the project directory. It prints nothing itself. See [MCP servers](/docs/mcp) |  |
 | `app add [dir]` | Configure app routing: `--static` for a built site, or proxy to a dev server | `--static`, `--port <port>` (default 3000), `--upstream <url>` |
 | `app remove` | Set app.mode=none in supatype.config.ts |  |
 | `admin create-user` | Create an admin user for the admin panel | `--email`, `--password` (asked for if left out), `--role` (default `admin`) |
@@ -69,7 +69,7 @@ Commands marked **Cloud** need Supatype Cloud, which is in open beta ([start fre
 | `pg reset` | Stop Postgres, wipe the data directory, and re-initialise | `--force` |
 | `pg psql [dbname]` | Open a psql shell connected to the project database |  |
 
-`--role` is `admin`, `developer`, `editor` or `viewer`. See [Studio roles](/docs/studio-roles.html#grant). The first-run steps are in [Local development](/docs/#local-dev).
+`--role` is `admin`, `developer`, `editor` or `viewer`. See [Studio roles](/docs/studio-roles#grant). The first-run steps are in [Local development](/docs#local-dev).
 
 `keys` fills the blank keys in `.env` when there is one, and prints them when there is none or with `--print`. Add `--force` to replace keys already there. `--write` is kept for older scripts. `keys --print frontend` prints a deployment's API URL and anon key instead, under every framework's name, one `NAME=value` line each, for a host's settings or `$GITHUB_ENV`. It reads them as `build` does, below, and takes `--allow-local` for a local stack's values.
 
@@ -94,11 +94,11 @@ Commands marked **Cloud** need Supatype Cloud, which is in open beta ([start fre
 | `db check` | Check whether a database meets Supatype's requirements (for external Postgres) | `--connection <url>`, `--schema <name>`, `--emit`, `--fix`, `--authenticator-password <password>` |
 | `types check` | Validate generated client augmentation wiring |  |
 
-`--direct` skips the control plane of a linked project and runs the schema engine on this machine. `generate` reads only the schema, so it needs no database. In a Next.js app it also replaces the `app/supatype-env.js` route `init` 0.9.1 wrote, whose `export const dynamic` line Next refuses under `cacheComponents`, while that route is still as `init` wrote it, and warns about one changed since ([Next.js](/docs/frameworks.html#nextjs)). `pull` prints its draft unless you pass `--out`. `migrations list` shows each migration's author, how many schema files its snapshot holds and their compressed size, and the renames it applied.
+`--direct` skips the control plane of a linked project and runs the schema engine on this machine. `generate` reads only the schema, so it needs no database. In a Next.js app it also replaces the `app/supatype-env.js` route `init` 0.9.1 wrote, whose `export const dynamic` line Next refuses under `cacheComponents`, while that route is still as `init` wrote it, and warns about one changed since ([Next.js](/docs/frameworks#nextjs)). `pull` prints its draft unless you pass `--out`. `migrations list` shows each migration's author, how many schema files its snapshot holds and their compressed size, and the renames it applied.
 
 A push never guesses a rename. A column that disappears while a new one appears is a drop and an add, and the drop loses data. In a terminal the push asks whether you meant a rename and records a yes in `supatype/renames.json`. Anywhere else it refuses and prints the `supatype rename` command that records it.
 
-An object passed to `adopt` is named as `doctor` names it: `kind:table.name`, or `kind:name` for a table. Studio shows the result under [Schema objects](/docs/studio.html#database).
+An object passed to `adopt` is named as `doctor` names it: `kind:table.name`, or `kind:name` for a table. Studio shows the result under [Schema objects](/docs/studio#database).
 
 :::caution[Pull]
 `pull` writes a draft. Review it before you push: it types every uuid `id` column as `SupatypeAuthUserId` and does not write `tableName`, so fix those by hand. `supatype pull --deployed` is for a project linked to Supatype Cloud whose schema, hooks or functions were changed through the hosted MCP. It writes, from the environment you name with `--env` (the one `push` would choose when you do not), the schema files of the last push, the environment's hook handlers, and every function whose last deploy came from the MCP, into the places the CLI reads them from. If a file it would write exists here with other content it writes nothing and lists those files; `--force` overwrites them. Hook handlers come back as Cloud stores them: one module per hook, with the generated adapter import already rewritten. A `push` to Cloud checks first where the environment's last push came from. When it came from the hosted MCP and the schema files here differ from it, `push` stops and tells you to run `supatype pull --deployed`, so a stale checkout cannot silently undo the change. `--force-over-mcp` pushes anyway. A Cloud that does not offer the check is pushed to as before. Every push to Cloud also records the version of `@supatype/types` installed in the project (read from its `node_modules`), which Cloud uses to read the schema the same way the CLI does; a project with no installed copy sends none.
@@ -114,7 +114,7 @@ An object passed to `adopt` is named as `doctor` names it: `kind:table.name`, or
 | `cache rest delete <key>` | Delete one cache entry |  |
 | `cache rest flush` | Flush REST cache entries | `--table <name>`, `--yes` |
 
-`seed` on a linked project (Supatype Cloud, or a server linked with `supatype link`) sends the seeds to that server instead of connecting to the database. `--local` seeds the local stack instead, and `--force` is refused. See [Seeding](/docs/seeding.html).
+`seed` on a linked project (Supatype Cloud, or a server linked with `supatype link`) sends the seeds to that server instead of connecting to the database. `--local` seeds the local stack instead, and `--force` is refused. See [Seeding](/docs/seeding).
 
 <h3 id="server-cache">Switching the server cache on</h3>
 
@@ -141,7 +141,7 @@ PATCH /admin/v1/config/rest Authorization: Bearer &lt;service role key&gt; { "ca
 | `hooks new <name>` | Scaffold a hook handler |  |
 | `hooks list` | Show the hooks the schema declares and whether each one can run |  |
 
-On an unlinked project with a self-hosted Compose stack, `functions deploy` uploads nothing: the worker serves `functions/` from disk, so it lists the functions and prints the command that restarts the worker. Otherwise it deploys to the linked project, or to Supatype Cloud. On a self-hosted stack, read function logs in Studio. See [Functions](/docs/functions.html).
+On an unlinked project with a self-hosted Compose stack, `functions deploy` uploads nothing: the worker serves `functions/` from disk, so it lists the functions and prints the command that restarts the worker. Otherwise it deploys to the linked project, or to Supatype Cloud. On a self-hosted stack, read function logs in Studio. See [Functions](/docs/functions).
 
 <h2 id="sso">Single sign-on</h2>
 
@@ -156,7 +156,7 @@ On an unlinked project with a self-hosted Compose stack, `functions deploy` uplo
 | `sso verify-domain <name> <domain>` | Prove this project owns &lt;domain&gt;, one of provider &lt;name&gt;'s domains, with a DNS TXT record: prints the record to add and checks it. Exits 1 while the domain is not verified |  |
 | `sso rotate-key` | Rotate the SAML signing key: create SUPATYPE_SAML_NEXT_PRIVATE_KEY in .env, published beside the current key while identity providers take the new certificate; then --promote makes it the current key | `--promote`, `-y, --yes` |
 
-Turn SAML on with `auth.sso.saml.enabled` in `supatype.config.ts` first. The `sso` commands reach the linked self-hosted deployment, or else the local stack, which must be running; they do not work against Supatype Cloud yet. Each one warns while SAML is off. The server, not the CLI, fetches `--metadata-url`, and refuses one it cannot reach with `saml_metadata_fetch_failed`, naming the host and the reason. See [Single sign-on](/docs/sso.html).
+Turn SAML on with `auth.sso.saml.enabled` in `supatype.config.ts` first. The `sso` commands reach the linked self-hosted deployment, or else the local stack, which must be running; they do not work against Supatype Cloud yet. Each one warns while SAML is off. The server, not the CLI, fetches `--metadata-url`, and refuses one it cannot reach with `saml_metadata_fetch_failed`, naming the host and the reason. See [Single sign-on](/docs/sso).
 
 <h2 id="self-host">Self-host and deploy</h2>
 
@@ -190,11 +190,11 @@ A render keeps the stack in the mode it runs in. While `supatype dev` runs for t
 
 Commands that reach the local stack's database or API need that stack running: `push`, `diff`, `adopt`, `doctor`, `seed`, `migrate`, `migrations list`, `rollback`, `reset`, `introspect`, `pull`, `admin`, `cache rest`, and `functions invoke` when no `functions serve` answers. With it stopped they start nothing and refuse with `The local stack isn't running. Start it with `supatype dev`, or `supatype self-host compose up -d` on a server, then run `supatype push` again.`, naming the command run. `seed` exits 2, the others 1. A linked project, `--connection`, `connection` in the config and an external database are reached as they are, and so is an API address named by `SUPATYPE_URL` or `SUPATYPE_API_URL` in `.env`.
 
-`build` takes each value from the first of: the environment (`SUPATYPE_URL`, `SUPATYPE_ANON_KEY` or any framework's name), the `/supatype-env.json` of the server the environment's URL names (for the anon key only, so CI can set just `SUPATYPE_URL`), the linked environment, and a `.env` that records a deployment (`PUBLIC_SUPATYPE_URL` or `API_EXTERNAL_URL`, and `ANON_KEY`). An anon key counts only for the URL being built for; one a source holds for another deployment is listed as skipped. It refuses a local address unless you pass `--allow-local`, never gives the build the service role key, writes no file, and exits with the build's own code. A package.json build script that is itself `supatype build` is refused rather than run again. `deploy` builds the app the same way, and sends `SUPATYPE_REBUILD_ID` (a UUID) with the deployment when a content rebuild started it. See [Deploy your frontend](/docs/deploying-your-frontend.html) and [Rebuild when content changes](/docs/deploying-your-frontend.html#content-rebuilds).
+`build` takes each value from the first of: the environment (`SUPATYPE_URL`, `SUPATYPE_ANON_KEY` or any framework's name), the `/supatype-env.json` of the server the environment's URL names (for the anon key only, so CI can set just `SUPATYPE_URL`), the linked environment, and a `.env` that records a deployment (`PUBLIC_SUPATYPE_URL` or `API_EXTERNAL_URL`, and `ANON_KEY`). An anon key counts only for the URL being built for; one a source holds for another deployment is listed as skipped. It refuses a local address unless you pass `--allow-local`, never gives the build the service role key, writes no file, and exits with the build's own code. A package.json build script that is itself `supatype build` is refused rather than run again. `deploy` builds the app the same way, and sends `SUPATYPE_REBUILD_ID` (a UUID) with the deployment when a content rebuild started it. See [Deploy your frontend](/docs/deploying-your-frontend) and [Rebuild when content changes](/docs/deploying-your-frontend#content-rebuilds).
 
 For a self-hosted stack, `link --url` takes the stack's gateway URL and `--token` its `SERVICE_ROLE_KEY`. The link is made to the project the server says it serves, whatever this folder is called.
 
-A folder holds one link, to Supatype Cloud or to a self-hosted server, and `envs use` chooses between environments of that one link. `link` to a different project, or to the other kind of host, refuses and names the link that is there: run `supatype unlink` to remove it, or pass `--force` to replace it with a fresh one. Linking the same project again (to refresh a token, or to add an environment with `--env`) always works. To work against both hosts at once, keep a folder for each (a second clone or a `git worktree`) and link each to its own host. The full walkthrough is in [Self-host](/docs/#self-host) and [Deploy to a VM with GitHub Actions](/docs/guides/deploy-vm-github-actions.html).
+A folder holds one link, to Supatype Cloud or to a self-hosted server, and `envs use` chooses between environments of that one link. `link` to a different project, or to the other kind of host, refuses and names the link that is there: run `supatype unlink` to remove it, or pass `--force` to replace it with a fresh one. Linking the same project again (to refresh a token, or to add an environment with `--env`) always works. To work against both hosts at once, keep a folder for each (a second clone or a `git worktree`) and link each to its own host. The full walkthrough is in [Self-host](/docs#self-host) and [Deploy to a VM with GitHub Actions](/docs/guides/deploy-vm-github-actions).
 
 <h2 id="cloud">Supatype Cloud</h2>
 
