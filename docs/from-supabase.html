@@ -229,8 +229,9 @@
 <span class="pr">$</span> supatype diff</pre></div>
 <p>Read the draft before you push it. It is a starting point, not a translation:</p>
 <ul>
-  <li>Every model is drafted with <code>Public</code> for all four rules. Your RLS policies are not read. Replace each rule with the one you mean.</li>
-  <li>An <code>id</code> column of type uuid is drafted as <code>SupatypeAuthUserId</code>. Change it to <code>UUID</code> on every table whose id is not a user's id.</li>
+  <li>Every model is drafted with <code>Private</code> for all four rules, and a comment naming the RLS policies found on the table. The policies are not translated. Write each rule you mean.</li>
+  <li>A <code>numeric</code> column is drafted as <code>string</code>. Change it to <code>Decimal&lt;&gt;</code> with the column's precision and scale before you push, or the push converts it to text.</li>
+  <li>An <code>id</code> column of type uuid is drafted as <code>UUID</code>. A column with a foreign key to <code>auth.users(id)</code> is drafted as <code>SupatypeAuthUserId</code>.</li>
   <li>A uuid column ending in <code>_id</code> is drafted as a plain <code>UUID</code> with a comment suggesting a relation. Make it a <code>RelatedTo&lt;&gt;</code>, or a <code>SupatypeAuthUserId</code> when it points at a user.</li>
   <li>Model names come from table names, and the table name is derived back from the model name. Add <code>tableName</code> wherever the two differ, such as a plural table name.</li>
   <li>Tables whose names start with <code>_</code> are skipped.</li>

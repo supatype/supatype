@@ -137,8 +137,9 @@ $ supatype diff
 
 Read the draft before you push it. It is a starting point, not a translation:
 
-- Every model is drafted with `Public` for all four rules. Your RLS policies are not read. Replace each rule with the one you mean.
-- An `id` column of type uuid is drafted as `SupatypeAuthUserId`. Change it to `UUID` on every table whose id is not a user's id.
+- Every model is drafted with `Private` for all four rules, and a comment naming the RLS policies found on the table. The policies are not translated. Write each rule you mean.
+- A `numeric` column is drafted as `string`. Change it to `Decimal<>` with the column's precision and scale before you push, or the push converts it to text.
+- An `id` column of type uuid is drafted as `UUID`. A column with a foreign key to `auth.users(id)` is drafted as `SupatypeAuthUserId`.
 - A uuid column ending in `_id` is drafted as a plain `UUID` with a comment suggesting a relation. Make it a `RelatedTo<>`, or a `SupatypeAuthUserId` when it points at a user.
 - Model names come from table names, and the table name is derived back from the model name. Add `tableName` wherever the two differ, such as a plural table name.
 - Tables whose names start with `_` are skipped.
