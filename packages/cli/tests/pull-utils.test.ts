@@ -430,3 +430,27 @@ describe("databaseStateToSchemaScaffold() primary keys", () => {
     expect(out).toMatch(/^ {2}id: UUID$/m)
   })
 })
+
+describe("databaseStateToSchemaScaffold() drafts only what the table has", () => {
+  const column = (name: string, udtName: string, nullable = false) => ({ name, dataType: udtName, udtName, nullable })
+  const scaffold = (columns: ReturnType<typeof column>[]) =>
+    databaseStateToSchemaScaffold({ tables: [{ name: "things", columns }] })
+
+  it("does not add updated_at to a table that only has created_at", () => {
+    const out = scaffold([column("title", "text"), column("created_at", "timestamptz")])
+    expect(out).toContain("created_at: Timestamp")
+    expect(out).not.toContain("updated_at")
+  })
+
+  it("keeps a nullable created_at nullable", () => {
+    const out = scaffold([column("created_at", "timestamptz", true)])
+    expect(out).toContain("created_at: Optional<Timestamp>")
+  })
+
+  it("drafts a slug from title only when the table has a title column", () => {
+    expect(scaffold([column("title", "text"), column("slug", "text")])).toContain('slug: Slug<"title">')
+    const out = scaffold([column("global_slug", "varchar", true)])
+    expect(out).toContain("global_slug: Optional<string>")
+    expect(out).not.toContain('Slug<"title">')
+  })
+})

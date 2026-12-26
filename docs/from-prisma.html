@@ -240,8 +240,9 @@
 <ul>
   <li>Prisma names a table after the model, such as <code>"Post"</code>. Supatype derives the table name from the model name in snake case, so <code>Post</code> means <code>post</code>. Add <code>tableName: "Post"</code> to keep the existing table.</li>
   <li>A field's name is its column's name. A relation's column is the field name plus <code>_id</code>, and there is no option to name it otherwise, so a Prisma <code>authorId</code> column does not line up with an <code>author</code> relation. Keep it as a plain field, or rename the column.</li>
-  <li>Every drafted model has <code>Public</code> for all four rules. Replace them with the rules you mean before you push.</li>
-  <li>An <code>id</code> column of type uuid is drafted as <code>SupatypeAuthUserId</code>. Change it to <code>UUID</code> on every table whose id is not a user's id.</li>
+  <li>Every drafted model has <code>Private</code> for all four rules. Write the rules you mean before you push.</li>
+  <li>A <code>numeric</code> column is drafted as <code>string</code>. Change it to <code>Decimal&lt;&gt;</code> with the column's precision and scale before you push, or the push converts it to text.</li>
+  <li>An <code>id</code> column of type uuid is drafted as <code>UUID</code>.</li>
   <li>Prisma fills <code>@default(uuid())</code> in the client, and stores a <code>String</code> id as text unless you used <code>@db.Uuid</code>. Such an id is drafted as a string, not a <code>UUID</code>.</li>
 </ul>
 <p>The first push refuses tables that exist and that Supatype did not create. In a terminal it offers to adopt them: it asks <code>Adopt them now?</code>, shows what adoption will take, and asks again before changing anything. <code>--yes</code> does not answer those questions. Without a terminal, run <code>supatype adopt</code> and then push again. See <a href="/docs/schema.html#push">What a push refuses</a>.</p>
