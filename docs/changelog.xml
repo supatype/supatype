@@ -5,8 +5,15 @@
   <link href="https://www.supatype.com/changelog.xml" rel="self" />
   <link href="https://www.supatype.com/changelog.html" />
   <id>https://www.supatype.com/changelog.html</id>
-  <updated>2026-12-25T23:00:00Z</updated>
+  <updated>2026-12-26T19:00:00Z</updated>
   <author><name>Supatype Ltd</name></author>
+  <entry>
+    <title>Supatype 0.31.1</title>
+    <link href="https://www.supatype.com/changelog.html#v0-31-1" />
+    <id>https://www.supatype.com/changelog.html#v0-31-1</id>
+    <updated>2026-12-26T19:00:00Z</updated>
+    <summary>A security fix for the Postgres cache port, large values over TLS, and share groups and delayed publish in pg_topics 0.2.0.</summary>
+  </entry>
   <entry>
     <title>Supatype 0.31.0</title>
     <link href="https://www.supatype.com/changelog.html#v0-31-0" />
