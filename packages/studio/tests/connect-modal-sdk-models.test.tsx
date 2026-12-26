@@ -105,7 +105,7 @@ describe("the Connect panel with no models", () => {
     await openPanel(testConfig())
     await act(async () => button(document.body, "Open Studio MCP").click())
     expect(panelText()).toContain("claude mcp add --transport http myproject https://api.acme.com/mcp")
-    expect(document.body.querySelector("a[href='https://supatype.com/docs/mcp.html']")).not.toBeNull()
+    expect(document.body.querySelector("a[href='https://supatype.com/docs/mcp']")).not.toBeNull()
   })
 })
 
@@ -143,8 +143,8 @@ describe("the Connect panel's SDK snippets with models", () => {
     const text = panelText()
     expect(text).toContain("supatype push")
     expect(text).toContain("supatype/generated/client")
-    expect(document.body.querySelector("a[href='https://supatype.com/docs/cli.html']")).not.toBeNull()
-    expect(document.body.querySelector("a[href='https://supatype.com/docs/mcp.html']")).not.toBeNull()
+    expect(document.body.querySelector("a[href='https://supatype.com/docs/cli']")).not.toBeNull()
+    expect(document.body.querySelector("a[href='https://supatype.com/docs/mcp']")).not.toBeNull()
   })
 })
 

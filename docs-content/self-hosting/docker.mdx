@@ -1,5 +1,5 @@
 ---
-title: Docker Setup
+title: Self-host Supatype with Docker Compose
 description: "Deploy Supatype with Docker Compose, step by step from zero to running."
 ---
 
@@ -89,7 +89,7 @@ email: {
 },
 ```
 
-See [Configuration](/docs/self-hosting/configuration.html#email) for every key.
+See [Configuration](/docs/self-hosting/configuration#email) for every key.
 
 Generate the API keys from `JWT_SECRET` and write them into `.env`:
 
@@ -100,9 +100,9 @@ supatype keys --write
 `supatype self-host compose up` also fills in blank keys on its own, and every `self-host compose`
 command adds `SUPATYPE_CONTROL_PLANE_SECRET` when it is missing. When the cache runs inside
 Postgres on `supatype/postgres` 17.2.13 or later, it adds `SUPATYPE_KEYSPACE_PASSWORD`, the cache's
-password, the same way ([Cache](/docs/self-hosting/configuration.html#cache)). The three passwords
+password, the same way ([Cache](/docs/self-hosting/configuration#cache)). The three passwords
 are required: Compose stops before starting anything and names the one that is missing. See
-[Configuration](/docs/self-hosting/configuration.html) for every variable the stack reads.
+[Configuration](/docs/self-hosting/configuration) for every variable the stack reads.
 
 `JWT_SECRET` must be at least 32 characters, because PostgREST will not start with a shorter one.
 `supatype self-host compose up` checks it first and stops with
@@ -111,7 +111,7 @@ are required: Compose stops before starting anything and names the one that is m
 
 To configure OAuth sign-in, list the providers under `auth.providers` in `supatype.config.ts` and
 put their secrets in `.env`; `render` and `up` warn about an enabled provider whose secret is set
-nowhere. See [OAuth providers](/docs/auth/oauth.html).
+nowhere. See [OAuth providers](/docs/auth/oauth).
 
 ## Step 3: Start the services
 
@@ -135,10 +135,10 @@ supatype self-host compose status
 
 The stack runs `db`, `postgrest`, `server` (the API gateway service, including auth), `storage`,
 `seaweedfs` (the object store behind storage, left out when `storage.production` is `"s3"`, see
-[Configuration](/docs/self-hosting/configuration.html#storage)), `functions-worker`, `control-plane`, `studio` and
+[Configuration](/docs/self-hosting/configuration#storage)), `functions-worker`, `control-plane`, `studio` and
 `kong`, plus `realtime` unless realtime is turned off, and `valkey` if you chose
 `cache: { provider: "valkey" }` or use an
-[external database](/docs/self-hosting/external-database.html). The file also declares
+[external database](/docs/self-hosting/external-database). The file also declares
 `schema-engine`, which does not stay running: a push runs it once and it exits.
 
 Kong publishes the API on port **18473** (`SUPATYPE_KONG_PORT` in `.env` changes it), with Studio
@@ -232,7 +232,7 @@ loads it with `<script src="/supatype-env.js" vite-ignore></script>` (`supatype 
 app; `vite-ignore` stops `vite build` warning that the file does not exist) gets both values when the page loads, so one build runs on every deployment that serves it.
 For an API-only project, set `server.public_env: false` in `supatype.config.ts` to turn that
 address off; the anon key is public either way. Building on Vercel, Netlify, Cloudflare Pages or
-in CI is covered in [Deploy your frontend](/docs/deploying-your-frontend.html).
+in CI is covered in [Deploy your frontend](/docs/deploying-your-frontend).
 
 ## Step 7: Deploy on every push
 

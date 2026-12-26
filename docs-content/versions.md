@@ -4,11 +4,11 @@ title: "Versions"
 description: "Which CLI, engine, server, Postgres and Deno versions make up a Supatype release, from release/images.json."
 head:
   - tag: title
-    content: "Versions | Supatype"
+    content: "Release versions: CLI, engine and Postgres | Supatype"
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/versions.png"
+      content: "https://supatype.com/og/versions.png"
 ---
 
 What each part of a Supatype release is at, so you can tell which versions go together.
@@ -31,7 +31,7 @@ The pins come from `release/images.json` in the repository, and the page is gene
 
 <h2 id="gap">There is no 0.4, 0.5 or 0.6</h2>
 
-The CLI went from 0.3.6 straight to 0.7.0, on npm and as git tags. Nothing is missing from the [changelog](/changelog.html): those versions were never released.
+The CLI went from 0.3.6 straight to 0.7.0, on npm and as git tags. Nothing is missing from the [changelog](/changelog): those versions were never released.
 
 <h2 id="editor">The rich text editor moves to <code>@supatype/editor</code></h2>
 

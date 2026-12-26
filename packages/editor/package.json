@@ -2,7 +2,21 @@
   "name": "@supatype/editor",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "The Lexical rich text editor for Supatype RichText fields: the one Studio, AutoForm and your own app mount",
+  "description": "Lexical rich text editor for Supatype RichText fields, as used by Studio, AutoForm and your own app",
+  "keywords": [
+    "supatype",
+    "lexical",
+    "rich-text",
+    "editor",
+    "cms",
+    "react"
+  ],
+  "homepage": "https://supatype.com/docs/schema#content",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/editor"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

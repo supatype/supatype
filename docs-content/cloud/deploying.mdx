@@ -1,11 +1,11 @@
 ---
-title: Deploying to Cloud
+title: Deploy a project to Supatype Cloud
 description: "Deploy your Supatype project to Supatype Cloud, from local development to production."
 ---
 
 ## Prerequisites
 
-- A Supatype Cloud account. Cloud is in open beta: [start free](https://www.supatype.com/#cloud) and
+- A Supatype Cloud account. Cloud is in open beta: [start free](https://supatype.com/#cloud) and
   create a project right away.
 - The Supatype CLI installed
 - A local Supatype project
@@ -78,7 +78,7 @@ deploy, roll back and delete static site deployments, deploy and delete function
 function secrets. Viewers can read function and deployment logs. Editor and billing members can do
 none of these, and a refused request answers "Only the organisation's owners, admins and developers
 can deploy code or set its secrets". API keys and custom domains stay with owners and admins. See
-[Studio Roles](/docs/studio-roles.html).
+[Studio Roles](/docs/studio-roles).
 
 ### Deploy to a specific environment
 
@@ -87,7 +87,7 @@ npx supatype deploy --env staging
 npx supatype deploy --env production
 ```
 
-The environment must exist first (see [Environments](/docs/cloud/environments.html)), and the link
+The environment must exist first (see [Environments](/docs/cloud/environments)), and the link
 must know it: `supatype envs create` records the environment it creates, and running
 `supatype link` again picks up one created in the dashboard. `supatype envs list` shows the
 environments the link knows.

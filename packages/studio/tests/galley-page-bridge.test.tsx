@@ -362,7 +362,7 @@ describe("a page with no bridge", () => {
     expect(document.body.textContent).not.toContain("frame-ancestors")
     act(() => { vi.advanceTimersByTime(1) })
     expect(document.body.textContent).toContain("frame-ancestors")
-    expect(document.body.querySelector('a[href="https://supatype.com/docs/visual-editing.html"]')).not.toBeNull()
+    expect(document.body.querySelector('a[href="https://supatype.com/docs/visual-editing"]')).not.toBeNull()
   })
 
   it("then points to Blocks, and keeps the record's other fields in the sidebar", () => {

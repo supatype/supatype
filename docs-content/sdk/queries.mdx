@@ -1,5 +1,5 @@
 ---
-title: Queries
+title: "Queries: select, filter and paginate data"
 description: Read data from your database with select, filters, ordering, pagination, and relation fetching.
 ---
 
@@ -52,7 +52,7 @@ const { data } = await supatype
 
 Chain filters to narrow results. Filters take the column name as a string and the value is
 converted with `String()`; neither is checked against your schema. Every filter on this page also
-works on `update`, `upsert` and `delete` (see [Mutations](/docs/sdk/mutations.html#filtering-writes)).
+works on `update`, `upsert` and `delete` (see [Mutations](/docs/sdk/mutations#filtering-writes)).
 
 ### Equality
 

@@ -2,7 +2,21 @@
   "name": "@supatype/ssr",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Supatype server-side rendering utilities, create a client from cookie-based auth for Server Components, Route Handlers, and middleware",
+  "description": "Server-side rendering for Supatype: clients that read the signed-in user from cookies",
+  "keywords": [
+    "supatype",
+    "ssr",
+    "nextjs",
+    "server-components",
+    "auth",
+    "cookies"
+  ],
+  "homepage": "https://supatype.com/docs/frameworks#nextjs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/ssr"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

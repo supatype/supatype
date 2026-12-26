@@ -2,7 +2,20 @@
   "name": "@supatype/ui",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Shared React components for Supatype apps, styled with Tailwind. The rich text editor moved to @supatype/editor and is re-exported here until a later minor version",
+  "description": "Shared React components for Supatype apps, styled with Tailwind",
+  "keywords": [
+    "supatype",
+    "react",
+    "tailwindcss",
+    "components",
+    "ui"
+  ],
+  "homepage": "https://supatype.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/ui"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

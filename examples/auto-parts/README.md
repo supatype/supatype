@@ -9,7 +9,7 @@ One model, and a table and a form for it from two lines:
 
 Both come from `@supatype/react/auto`. They read the labels, input types and rules of the `Post`
 model from `supatype/generated/models.ts`, which `supatype generate` writes, so there is no
-other code to write. See [Forms and tables](https://www.supatype.com/docs/forms-and-tables.html).
+other code to write. See [Forms and tables](https://supatype.com/docs/forms-and-tables).
 
 ## What is in it
 

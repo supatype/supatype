@@ -1,6 +1,6 @@
 ---
-title: Mutations
-description: Insert, update, upsert, and delete data with the Supatype client SDK.
+title: Insert, update, upsert and delete data
+description: "Insert, update, upsert and delete rows in your database with the typed Supatype client SDK for TypeScript."
 ---
 
 ## Insert
@@ -62,7 +62,7 @@ const { error } = await supatype
 
 `update`, `upsert` and `delete` take every filter a select does: `eq`, `neq`, `gt`, `gte`, `lt`,
 `lte`, `like`, `ilike`, `in`, `is`, `not`, `contains`, `containedBy`, `match` and `or` (see
-[Queries](/docs/sdk/queries.html#filters)). A ranged or patterned write needs no read first:
+[Queries](/docs/sdk/queries#filters)). A ranged or patterned write needs no read first:
 
 ```typescript
 // Archive every draft created before 2025
@@ -206,8 +206,8 @@ if (error) {
 ```
 
 A database error arrives under its Postgres code with no prefix (`23505`, `23503`, `42501`); codes
-that start with `PGRST` come from PostgREST itself. See [Error Codes](/docs/reference/errors.html).
+that start with `PGRST` come from PostgREST itself. See [Error Codes](/docs/reference/errors).
 
 Writes are never retried. A request that failed in flight may still have been applied, so the
 client sends an insert, update, upsert or delete once and returns what happened, a timeout
-included (see [Timeouts and retries](/docs/client.html#timeouts-and-retries)).
+included (see [Timeouts and retries](/docs/client#timeouts-and-retries)).

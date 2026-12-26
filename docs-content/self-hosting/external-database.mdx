@@ -144,7 +144,7 @@ enforced by a different mechanism with one behavioural difference.
 `supatype_mask` requires `shared_preload_libraries`, which is a server-level setting and a restart,
 not something SQL can add. So on a managed provider your field rules are enforced by generated views
 instead. You write the same rules; see
-[how they are enforced](/docs/schema/field-access.html#how-they-are-enforced) for the one behavioural
+[how they are enforced](/docs/schema/field-access#how-they-are-enforced) for the one behavioural
 difference, which concerns aggregates and is unreachable through the API.
 
 **What changes under the view tier.** PostgREST is pointed at an `api` schema rather than your
@@ -154,14 +154,14 @@ mask a boundary rather than a setting: a client picks its schema per request wit
 so a table still reachable directly would be readable unmasked. `service_role` keeps its direct
 access, as it does everywhere: it is the escape hatch.
 
-Row-level [access rules](/docs/schema/access-rules.html) are plain Postgres RLS and work everywhere,
+Row-level [access rules](/docs/schema/access-rules) are plain Postgres RLS and work everywhere,
 unchanged by either tier.
 
 **One privilege both tiers need.** The API roles need `USAGE` on the `_supatype` schema, which
 holds the JWT readers the generated field predicates call, because those predicates are called from
 the query rather than from a policy. A push grants it
 where it can, and refuses rather than half-applying where it cannot, naming the schema's owner. See
-[one privilege both tiers need](/docs/schema/field-access.html#one-privilege-both-tiers-need). `supatype
+[one privilege both tiers need](/docs/schema/field-access#one-privilege-both-tiers-need). `supatype
 db check` reports it before you push.
 
 **Extensions go in the `extensions` schema.** A push creates the extensions a schema needs
@@ -173,7 +173,7 @@ operators through its extra search path, `public,extensions` (`api,extensions` u
 which the generated stack sets. If one of them is already installed in `public` (some providers
 install `pgcrypto` there), the first push moves it with `ALTER EXTENSION ... SET SCHEMA extensions`
 and asks first; Postgres allows that only to the extension's owner. PostGIS cannot be moved that
-way and stays where it is; see [where the extensions live](/docs/schema/fields.html#where-the-extensions-live).
+way and stays where it is; see [where the extensions live](/docs/schema/fields#where-the-extensions-live).
 
 ### Realtime on managed Postgres
 

@@ -8,7 +8,7 @@ head:
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/realtime.png"
+      content: "https://supatype.com/og/realtime.png"
 ---
 
 Subscribe to inserts, updates and deletes on your tables over a WebSocket. Each change is checked against the subscriber's read access before it is sent. Broadcast and presence channels can be made private, with rules in your schema.
@@ -31,11 +31,11 @@ Values arrive with the same types and formats as a REST read. A `BigInt` column 
 
 <h2 id="access">Read access</h2>
 
-Realtime follows the same [access rules](/docs/schema.html#access) as the REST API. For each change and each subscriber, the service checks with the subscriber's token, inside Postgres:
+Realtime follows the same [access rules](/docs/schema#access) as the REST API. For each change and each subscriber, the service checks with the subscriber's token, inside Postgres:
 
 - Insert and update: the row is selected again, by its primary key, as the subscriber. If the `read` rule hides it, the change is not sent. The check sees the row as it is at that moment, so a row deleted straight after it was inserted is not sent either. With the Native provider or your own Postgres, the `read` rule is applied to the row in the change instead.
 - Delete: the `read` rule is applied to the deleted row, as the subscriber, so a subscriber only hears of deletes of rows they could read. A delete on a table without `REPLICA IDENTITY FULL`, or without a Supatype `read` rule, is not sent.
-- Field rules: a column the subscriber may not read under a [field rule](/docs/schema.html#field-rules) arrives as `null`, in both `new` and `old`. A filter on such a column is matched against the masked value, so it cannot be used to test a hidden value.
+- Field rules: a column the subscriber may not read under a [field rule](/docs/schema#field-rules) arrives as `null`, in both `new` and `old`. A filter on such a column is matched against the masked value, so it cannot be used to test a hidden value.
 - Service role: sees every change unmasked.
 - No token: receives no changes.
 
@@ -43,7 +43,7 @@ The row check uses the table's primary key. Inserts and updates on a table witho
 
 <h2 id="subscribe">Subscribe</h2>
 
-`from(table).subscribe()` is the shortest path, shown on the [client page](/docs/client.html#realtime). The callback's rows are typed from your schema.
+`from(table).subscribe()` is the shortest path, shown on the [client page](/docs/client#realtime). The callback's rows are typed from your schema.
 
 ```ts
 const sub = supatype.from("comment").subscribe(
@@ -174,7 +174,7 @@ This is the same idea as Supabase Realtime Authorization. The difference is who 
 
 - A channel has three operations. `join` covers subscribing, receiving broadcasts and receiving presence. `send` covers broadcasting. `track` covers appearing in presence.
 - An operation you leave out is denied to everyone except the service role. A declaration with no rules at all is refused when the schema is read.
-- Each rule is written in the same [access rule language](/docs/schema.html#access) as a model, and runs inside Postgres as the caller. A `Rows` rule sees only the rows that caller may read.
+- Each rule is written in the same [access rule language](/docs/schema#access) as a model, and runs inside Postgres as the caller. A `Rows` rule sees only the rows that caller may read.
 - Each operation is judged on its own. A rule that reads a table the caller has no privilege on denies that operation and no other, so a channel with `join: Public` and a `track` rule over a private table still admits anon to join, and refuses it presence.
 - The server asks once at join, keeps the answer, and then judges each broadcast and presence update from that answer with no database call.
 - The service role may do anything on any channel.

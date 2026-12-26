@@ -2,7 +2,23 @@
   "name": "@supatype/client",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Supatype client SDK: typed REST, auth, storage, realtime",
+  "description": "Typed TypeScript client for Supatype: queries, auth, storage and realtime",
+  "keywords": [
+    "supatype",
+    "typescript",
+    "sdk",
+    "postgres",
+    "rest",
+    "auth",
+    "storage",
+    "realtime"
+  ],
+  "homepage": "https://supatype.com/docs/client",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/client"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

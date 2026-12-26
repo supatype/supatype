@@ -8,7 +8,7 @@ head:
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/functions.png"
+      content: "https://supatype.com/og/functions.png"
 ---
 
 A function is a TypeScript file in `functions/` that runs on Deno and answers HTTP at `/functions/v1/<name>`. It receives a standard `Request` and returns a standard `Response`.
@@ -112,7 +112,7 @@ export default async function handler(req: Request, ctx: FunctionContext): Promi
 }
 ```
 
-Forwarding the caller's token is the safe default: the database sees the user, not the function, and every [access rule](/docs/schema.html) still applies.
+Forwarding the caller's token is the safe default: the database sees the user, not the function, and every [access rule](/docs/schema) still applies.
 
 Do not decode the token yourself to read a role. Until its signature is checked, anyone can send a payload that says `"role": "admin"`. Ask `/auth/v1/user`, as above, which checks it. `supatype.auth.getUser()` on a client you create inside a function does not help here: it reads that client's own stored session, not the request's token, so it returns no user.
 
@@ -186,7 +186,7 @@ From your app, use `functions.invoke` on the client. It posts JSON to `/function
 const { data, error } = await supatype.functions.invoke("greet", { body: { name: "Alex" } })
 ```
 
-`invoke` also takes `method` (default `POST`) and `headers`. A JSON response is parsed and anything else comes back as text. On a `401` the client refreshes the session once and retries. More in [Client: Functions](/docs/client.html#functions).
+`invoke` also takes `method` (default `POST`) and `headers`. A JSON response is parsed and anything else comes back as text. On a `401` the client refreshes the session once and retries. More in [Client: Functions](/docs/client#functions).
 
 <h2 id="local">Local development</h2>
 
@@ -219,7 +219,7 @@ On an unlinked project with a self-host Compose file, `supatype functions deploy
 
 The worker gets the anon and service-role keys from the stack. To give functions a database connection, set `SUPATYPE_FUNCTIONS_DB_URL`; it appears as `ctx.dbUrl`. It is off by default because a direct connection is not a request through the API: model hooks do not run, and row rules and field masking apply only for the role the URL names. A superuser or `BYPASSRLS` role (the admin role, `service_role`) skips both, so point it at a login role that is neither, granted only what your functions need. The database name at the end of the URL is the value of `POSTGRES_DB` in your `.env`.
 
-With that URL, `@supatype/server` gives a function the same `from()` builder as the client, with transactions and queries as a signed-in user. See [Server client](/docs/server-client.html#functions).
+With that URL, `@supatype/server` gives a function the same `from()` builder as the client, with transactions and queries as a signed-in user. See [Server client](/docs/server-client#functions).
 
 The worker runs Deno 2.9.8. Postgres drivers verified against a live database on it: `npm:postgres` (latest), `npm:postgres@3.4.5` and `npm:pg`. `npm:postgres` 4.0 and later does not run on Deno before 2.8, where it fails with `Not implemented: LibuvStreamWrap.prototype.useUserBuffer` or `socket._handle.useUserBuffer is not a function`. Every 3.4 release runs there; a stack on an older worker image should pin `npm:postgres@3.4.5`.
 
@@ -237,7 +237,7 @@ The Compose file mounts `functions/` at the project root. Keep the default path 
 
 <h2 id="mcp-tool">Tools for agents</h2>
 
-A function can be a tool for your app's [MCP server](/docs/mcp.html#app-custom-tools). Declare the tool in your schema with `function` set to the function's directory. The CLI then writes `functions/_supatype/mcp-tools.ts` on every push and `supatype dev`, with an input type for each tool and the `mcpTool()` helper. Do not edit that file. It is removed when no tool is backed by a function.
+A function can be a tool for your app's [MCP server](/docs/mcp#app-custom-tools). Declare the tool in your schema with `function` set to the function's directory. The CLI then writes `functions/_supatype/mcp-tools.ts` on every push and `supatype dev`, with an input type for each tool and the `mcpTool()` helper. Do not edit that file. It is removed when no tool is backed by a function.
 
 ```ts title="functions/summarise-week/index.ts"
 // docs:no-check (imports the file the CLI generates into your project)
@@ -353,7 +353,7 @@ A handler may import code that lives elsewhere in the project, such as `../../fu
 - On a Docker stack the `functions-worker` container mounts `hooks/` next to `functions/`. When `supatype dev` runs on Docker, the worker restarts when a hook file changes. On a self-hosted stack, restart it after changing a hook, as for functions.
 
 :::caution[Not a security boundary]
-Direct SQL, seeds and migrations skip hooks. A rule every writer must follow belongs in the model's [access rules](/docs/schema.html#access) or a constraint. Use hooks for application logic: enrichment, notifications, indexing, and checks the database cannot express.
+Direct SQL, seeds and migrations skip hooks. A rule every writer must follow belongs in the model's [access rules](/docs/schema#access) or a constraint. Use hooks for application logic: enrichment, notifications, indexing, and checks the database cannot express.
 :::
 
 <h2 id="limits">Limits</h2>

@@ -8,7 +8,7 @@ head:
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/deploy-vm-github-actions.png"
+      content: "https://supatype.com/og/deploy-vm-github-actions.png"
 ---
 
 Create a project on your laptop, push it to GitHub, run the stack on a VM with Docker Compose, and ship schema and frontend changes on every push to `main`.
@@ -55,7 +55,7 @@ Give the deployment its domain while you are here. The gateway gets a Let's Encr
 $ supatype add domain example.com --email you@example.com
 ```
 
-This writes `server.mode`, `server.domain` and `server.tls` to `supatype.config.ts`. `supatype dev` ignores them, so local development stays on `http://localhost`. See [Self-hosting](/docs/#self-host) for the details.
+This writes `server.mode`, `server.domain` and `server.tls` to `supatype.config.ts`. `supatype dev` ignores them, so local development stays on `http://localhost`. See [Self-hosting](/docs#self-host) for the details.
 
 ### 3. Develop, then push to GitHub
 
@@ -63,7 +63,7 @@ This writes `server.mode`, `server.domain` and `server.tls` to `supatype.config.
 $ supatype dev
 ```
 
-Optionally proxy to Vite from a gitignored `supatype.local.config.ts` while production stays `static`. See [Push your schema](/docs/#push-your-schema).
+Optionally proxy to Vite from a gitignored `supatype.local.config.ts` while production stays `static`. See [Push your schema](/docs#push-your-schema).
 
 ```sh
 $ git init
@@ -128,7 +128,7 @@ $ supatype self-host compose up -d
 
 `compose up` writes the compose file itself, so there is no separate render step.
 
-Before this, point an A record for `example.com` at the VM and open ports 80 and 443 in its firewall. Then open `https://example.com`, with Studio at `/studio/`. Without a domain in `supatype.config.ts`, the gateway is on `http://YOUR_VM_IP:18473` instead. Backups, logs and rollbacks are covered in [Running in production](/docs/#production).
+Before this, point an A record for `example.com` at the VM and open ports 80 and 443 in its firewall. Then open `https://example.com`, with Studio at `/studio/`. Without a domain in `supatype.config.ts`, the gateway is on `http://YOUR_VM_IP:18473` instead. Backups, logs and rollbacks are covered in [Running in production](/docs#production).
 
 <h2 id="secrets">Repository secrets</h2>
 
@@ -208,8 +208,8 @@ Watch the run under **Actions** on GitHub. When it succeeds, load your gateway U
 | SSH fails | The firewall allows port 22, and `VM_SSH_KEY` matches the VM's `authorized_keys`. |
 | `supatype push` fails | Compose is up, and `DATABASE_URL` points at `localhost:5432`. If it refused a change that needs your consent, see [The workflow](#workflow). |
 | Site unchanged | `supatype build` writes to the directory in `app.static_dir`, then re-run `supatype self-host compose up -d`. |
-| `supatype build` fails | It lists each source it tried for the API URL and anon key. On the VM both come from `.env`: `API_EXTERNAL_URL` must be the public address, not `localhost`, and `ANON_KEY` must be set. See [Deploy your frontend](/docs/deploying-your-frontend.html#missing). |
+| `supatype build` fails | It lists each source it tried for the API URL and anon key. On the VM both come from `.env`: `API_EXTERNAL_URL` must be the public address, not `localhost`, and `ANON_KEY` must be set. See [Deploy your frontend](/docs/deploying-your-frontend#missing). |
 
 :::note[Rather not run it yourself?]
-Supatype Cloud runs the same stack for you, in open beta. [Start free](/#cloud), or [book a call](/#contact) about self-hosting with support.
+Supatype Cloud runs the same stack for you, in open beta. [Start free](/#cloud), or [book a call](/contact) about self-hosting with support.
 :::

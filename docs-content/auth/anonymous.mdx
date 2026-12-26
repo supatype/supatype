@@ -1,5 +1,5 @@
 ---
-title: Anonymous Sign-In
+title: Anonymous sign-in for guest users
 description: Create temporary authenticated users without email or password, for guest sessions you can convert to permanent accounts later.
 ---
 
@@ -28,7 +28,7 @@ SUPATYPE_EXTERNAL_ANONYMOUS_USERS_ENABLED=true
 ```
 
 While it is off, `signInAnonymously()` is refused with `422` and the error code
-`anonymous_provider_disabled`. See [Self-hosting configuration](/docs/self-hosting/configuration.html) for the full auth variable reference.
+`anonymous_provider_disabled`. See [Self-hosting configuration](/docs/self-hosting/configuration) for the full auth variable reference.
 
 Check whether it is enabled at runtime:
 
@@ -90,7 +90,7 @@ const { data, error } = await supatype.auth.updateUser({
 When the auth server auto-confirms emails (local dev's default), the email is attached
 straight away. Otherwise a confirmation email is sent, and the email is attached when the user
 follows the link. From then on `user.isAnonymous` is `false`. A password on its own is refused: an
-anonymous user needs an email or phone in the same update. See [Email & Password](/docs/auth/email-password.html) for confirmation and password flows.
+anonymous user needs an email or phone in the same update. See [Email & Password](/docs/auth/email-password) for confirmation and password flows.
 
 ## Access rules and RLS
 
@@ -149,10 +149,10 @@ export type Uploads = Bucket<"uploads", {
 ```
 
 `BucketLoggedIn` admits guests, like `LoggedIn`. To give each user their own folder as well, see
-[one folder per user](/docs/storage/uploads.html#one-folder-per-user).
+[one folder per user](/docs/storage/uploads#one-folder-per-user).
 
 MFA-gating works the same way with the `aal` claim; see
-[MFA](/docs/auth/mfa.html#requiring-mfa-in-access-rules).
+[MFA](/docs/auth/mfa#requiring-mfa-in-access-rules).
 
 ## Rate limits and cleanup
 
@@ -174,6 +174,6 @@ Consider enabling captcha (`SUPATYPE_SECURITY_CAPTCHA_ENABLED`) on production pr
 
 ## Next steps
 
-- [Auth overview](/docs/auth.html): how auth fits with your schema
-- [Auth SDK methods](/docs/client.html#auth): the `supatype.auth` reference
-- [Access rules](/docs/schema/access-rules.html): RLS, and `LoggedIn` versus `Public`
+- [Auth overview](/docs/auth): how auth fits with your schema
+- [Auth SDK methods](/docs/client#auth): the `supatype.auth` reference
+- [Access rules](/docs/schema/access-rules): RLS, and `LoggedIn` versus `Public`

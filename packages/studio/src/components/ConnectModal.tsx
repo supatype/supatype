@@ -32,8 +32,8 @@ function quoted(value: string): string {
   return `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`
 }
 
-const MCP_DOCS_URL = "https://supatype.com/docs/mcp.html"
-const CLI_DOCS_URL = "https://supatype.com/docs/cli.html"
+const MCP_DOCS_URL = "https://supatype.com/docs/mcp"
+const CLI_DOCS_URL = "https://supatype.com/docs/cli"
 
 /** The real table and columns a usage snippet should show for this project's config. */
 export interface SampleQuery {

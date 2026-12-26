@@ -1,5 +1,5 @@
 ---
-title: Configuration
+title: Self-hosting configuration and variables
 description: Environment variables and configuration options for self-hosted Supatype deployments.
 ---
 
@@ -45,7 +45,7 @@ because you changed `supatype.config.ts` is not a hand edit and gets no warning.
 | `POSTGRES_DB` | `supatype` | Database name. `supatype init` sets it to the project name |
 | `AUTHENTICATOR_PASSWORD` | None | **Required.** Password of `authenticator`, the role PostgREST connects as. Keep it different from `POSTGRES_PASSWORD`, so rotating yours does not take the REST API down |
 | `SUPATYPE_SQL_EDITOR_PASSWORD` | None | **Required.** Password of `supatype_sql_editor`, the role Studio's SQL editor connects as. It is not a superuser |
-| `DATABASE_URL` | None | The connection string the CLI uses from the host. With [`database.external`](/docs/self-hosting/external-database.html) every service uses it too, and it becomes required |
+| `DATABASE_URL` | None | The connection string the CLI uses from the host. With [`database.external`](/docs/self-hosting/external-database) every service uses it too, and it becomes required |
 | `SUPATYPE_DB_PORT` | `5432` | Host port the database is published on |
 | `SUPATYPE_DB_PUBLIC_HOST` | `server.domain`, else `127.0.0.1` | Host name Studio shows in the database's connection strings |
 | `SUPATYPE_DB_POOLER_URL` | None | A connection pooler's URL, for Studio to show beside the direct one |
@@ -122,7 +122,7 @@ place.
 | `SUPATYPE_PUBLISH_ADDRESS` | `127.0.0.1` | Address the database, the API server and the object store are published on. Loopback keeps them off the network; the gateway is the way in |
 
 TLS is on when `supatype.config.ts` sets `server.mode: "standalone"`, a `server.domain` and
-`server.tls.email`. See [Docker setup](/docs/self-hosting/docker.html#step-4-set-up-https).
+`server.tls.email`. See [Docker setup](/docs/self-hosting/docker#step-4-set-up-https).
 
 ## Authentication
 
@@ -190,7 +190,7 @@ The secret is the name of a variable in `.env`, never the value. For each declar
 `SUPATYPE_EXTERNAL_<PROVIDER>_<SETTING>` variable in `.env` (`_ENABLED`, `_CLIENT_ID`, `_SECRET`,
 `_REDIRECT_URI`, `_URL`, `_SKIP_NONCE_CHECK`, `_EMAIL_OPTIONAL`) overrides what the config gives.
 A provider that is not under `auth.providers` does not reach the server, even when its variables are
-in `.env`. See [OAuth providers](/docs/auth/oauth.html).
+in `.env`. See [OAuth providers](/docs/auth/oauth).
 
 ## Allowed browser origins (CORS)
 
@@ -238,7 +238,7 @@ production web app on another origin calls your API, add its origin before upgra
 
 The API server's response cache, and the gateway's certificates once HTTPS is on, are kept in a
 keyspace that speaks the Redis protocol (RESP). It is
-[pg_keyspace](/postgres/pg-keyspace.html) inside the `db` container, unless `cache.provider` in
+[pg_keyspace](/postgres/pg-keyspace) inside the `db` container, unless `cache.provider` in
 `supatype.config.ts` is `"valkey"`, the database is external, or the Postgres image is older than
 17.2.9: then the stack runs a Valkey service instead.
 
@@ -338,7 +338,7 @@ service, so the S3 bucket stays private. `storage.provider` is unaffected: it is
 
 Set these in the server's `.env`, and use a different bucket from the one `supatype dev` uses.
 Switching an existing stack to `production: "s3"` does not move its files out of SeaweedFS. See
-[Storage](/docs/storage.html#own-bucket) for the bucket's layout, and for `S3_BUCKET_PREFIX` when
+[Storage](/docs/storage#own-bucket) for the bucket's layout, and for `S3_BUCKET_PREFIX` when
 you run the storage service yourself with one S3 bucket per bucket.
 
 ## Functions

@@ -2,7 +2,20 @@
   "name": "@supatype/react",
   "version": "0.7.0",
   "license": "MIT",
-  "description": "Supatype React hooks: useAuth, useQuery, useMutation, SupatypeProvider",
+  "description": "React hooks and provider for Supatype: auth, queries and mutations",
+  "keywords": [
+    "supatype",
+    "react",
+    "hooks",
+    "typescript",
+    "postgres"
+  ],
+  "homepage": "https://supatype.com/docs/frameworks",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/react"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

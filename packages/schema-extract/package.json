@@ -2,7 +2,19 @@
   "name": "@supatype/schema-extract",
   "version": "0.7.0",
   "license": "Apache-2.0",
-  "description": "Reads a Supatype schema from TypeScript types: the extractor the CLI and Supatype Cloud share",
+  "description": "Reads a Supatype schema from TypeScript types, for the Supatype CLI and Supatype Cloud",
+  "keywords": [
+    "supatype",
+    "typescript",
+    "schema",
+    "postgres"
+  ],
+  "homepage": "https://supatype.com/docs/schema",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/schema-extract"
+  },
   "engines": {
     "node": ">=18"
   },

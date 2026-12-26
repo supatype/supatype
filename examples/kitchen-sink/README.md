@@ -148,7 +148,7 @@ Two things are still absent:
 
 - the `plugin-seo` composite, because schema-side plugin registration needs a spike first
 - a publish button: the client can publish
-  ([drafts](https://www.supatype.com/docs/client.html#drafts)), but this example still publishes
+  ([drafts](https://supatype.com/docs/client#drafts)), but this example still publishes
   in Studio
 
 `Searchable` is here in both its spellings (the modifier on `Speaker.name`, the ordered model-level

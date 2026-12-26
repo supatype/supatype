@@ -4,11 +4,11 @@ title: "Visual editing"
 description: "Edit your own site in place: mark blocks with data attributes, load one script naming your Studio, send the framing header, and read live values on any stack."
 head:
   - tag: title
-    content: "Visual editing | Supatype"
+    content: "Visual editing on your own site | Supatype"
   - tag: meta
     attrs:
       property: "og:image"
-      content: "https://www.supatype.com/og/visual-editing.png"
+      content: "https://supatype.com/og/visual-editing.png"
 ---
 
 Mark the blocks on your own site, load one small script, and Studio can show your page, select a block on it, and reorder, duplicate, delete or add blocks from the page itself.
@@ -17,7 +17,7 @@ Pre-1.0: APIs and config may change between releases.
 
 <h2 id="how">How it works</h2>
 
-Your site runs inside a frame in [Galley's Page mode](/docs/studio.html#page-mode), the record shown as its own page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through `postMessage`:
+Your site runs inside a frame in [Galley's Page mode](/docs/studio#page-mode), the record shown as its own page, with the fields of the block you select in the sidebar's Block tab. The script on your page and Studio talk through `postMessage`:
 
 - The page tells Studio it has loaded, and Studio sends the values being edited. The script passes them to your page as a `supatype:live` event, [below](#live).
 - When Studio turns editing on, the script outlines the block or text field under the pointer, shows a toolbar over a block and an Add block button above and below the block under the pointer, ends each block list with a **Type / to choose a block** line that adds a block (a text block is added at once, with the caret in it), and lets you type into marked plain text. A click on the page outside every block lets the selected block go.
@@ -212,7 +212,7 @@ For Supatype Cloud, use `https://studio.supatype.com`. Name only Studio, since e
 
 <h2 id="drafts">Drafts</h2>
 
-Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so Page mode does not need a session. An image in a private bucket is shown through a signed link Studio sends while editing, valid for one hour and renewed, and never saved into your content. To read the last saved draft, use a preview link, which carries its own access, as [Drafts and publishing](/docs/client.html#drafts) describes.
+Browsers block cookies set by a site inside a frame on another site, so a framed page cannot rely on a sign-in to read drafts. The values being edited reach the page by message, so Page mode does not need a session. An image in a private bucket is shown through a signed link Studio sends while editing, valid for one hour and renewed, and never saved into your content. To read the last saved draft, use a preview link, which carries its own access, as [Drafts and publishing](/docs/client#drafts) describes.
 
 <h2 id="access">Keyboard and screen readers</h2>
 
@@ -220,4 +220,4 @@ The toolbar is made of real buttons: Drag to reorder, Move up, Move down, Duplic
 
 <h2 id="frameworks">Other frameworks</h2>
 
-Vue, Svelte and Solid have no live preview hook yet. The script tag and the data attributes work with all of them, and `supatype:live` carries the values. See [Frameworks: Live preview](/docs/frameworks.html#live-preview).
+Vue, Svelte and Solid have no live preview hook yet. The script tag and the data attributes work with all of them, and `supatype:live` carries the values. See [Frameworks: Live preview](/docs/frameworks#live-preview).
