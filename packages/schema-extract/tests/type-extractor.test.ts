@@ -964,6 +964,70 @@ export type Doc = Model<{
     ])
   })
 
+  describe("a model's indexes", () => {
+    /** The indexes extracted from a `Member` model whose options are `options`, after `aliases`. */
+    function memberIndexes(options: string, aliases = ""): unknown[] | undefined {
+      const dir = mkdtempSync(join(tmpdir(), "supatype-index-option-"))
+      dirs.push(dir)
+      const schemaPath = join(dir, "schema.ts")
+      writeFileSync(
+        schemaPath,
+        `
+import type { Model, UUID } from "@supatype/types"
+${aliases}
+export type Member = Model<{ id: UUID; org: string; email: string }, ${options}>
+`,
+        "utf8",
+      )
+      return extractSchemaAstFromTypes(schemaPath, dir)?.models.find((m) => m.name === "Member")?.annotations.db.indexes
+    }
+
+    it.each([
+      ["where", '{ fields: ["email"]; unique: true; where: "deleted_at is null" }'],
+      ["expression", '{ fields: ["email"]; expression: "lower(email)" }'],
+      ["uniqe", '{ fields: ["email"]; uniqe: true }'],
+      ["where", '{ where: "deleted_at is null"; unique: true }'],
+    ])("refuses an option it does not know: %s in %s", (option, index) => {
+      expect(() => memberIndexes(`{ indexes: [${index}] }`)).toThrow(
+        `Model "Member": \`${option}\` is not an option of an index. The options are name, fields, unique, using, distance.`,
+      )
+    })
+
+    const named = { using: "btree", unique: true, name: "member_key", fields: ["org", "email"] }
+
+    it.each([
+      ["the list", '{ indexes: L }', 'type L = [{ name: "member_key"; fields: ["org", "email"]; unique: true }]'],
+      ["one index", '{ indexes: [I] }', 'type I = { name: "member_key"; fields: ["org", "email"]; unique: true }'],
+      ["part of an index", '{ indexes: [Key & { fields: ["org", "email"] }] }', 'type Key = { name: "member_key"; unique: true }'],
+      ["its fields", '{ indexes: [{ name: "member_key"; fields: F; unique: true }] }', 'type F = ["org", "email"]'],
+      ["one field", '{ indexes: [{ name: "member_key"; fields: ["org", E]; unique: true }] }', 'type E = "email"'],
+      ["its other options", '{ indexes: [{ name: N; fields: ["org", "email"]; unique: U; using: B }] }', 'type N = "member_key"\ntype U = true\ntype B = "btree"'],
+    ])("reads a type alias for %s", (_what, options, aliases) => {
+      expect(memberIndexes(options, aliases)).toEqual([named])
+    })
+
+    it("reads readonly tuples, and takes an empty list and unique: false", () => {
+      expect(memberIndexes('{ indexes: readonly [{ fields: readonly ["email"]; unique: false }] }')).toEqual([
+        { using: "btree", unique: false, fields: ["email"] },
+      ])
+      expect(memberIndexes("{ indexes: [] }")).toEqual([])
+    })
+
+    it.each([
+      ["a list that is not a tuple", '{ indexes: { fields: ["email"] }[] }', "`indexes` must be a tuple of indexes"],
+      ["an index that is not an object", '{ indexes: ["email"] }', 'index 1, `"email"`, must be an object type'],
+      ["an alias it cannot find", "{ indexes: [Missing] }", "index 1, `Missing`, must be an object type"],
+      ["a field that is not a name", '{ indexes: [{ fields: ["org", string]; unique: true }] }', "index 1: `fields` must be a tuple of field names"],
+      ["fields that are not a tuple", '{ indexes: [{ fields: "email"[] }] }', "index 1: `fields` must be a tuple of field names"],
+      ["no fields", '{ indexes: [{ fields: ["org"] }, { unique: true }] }', "index 2: `fields` must be a tuple of field names"],
+      ["empty fields", "{ indexes: [{ fields: [] }] }", "index 1: `fields` must be a tuple of field names"],
+      ["unique that is not a literal", '{ indexes: [{ fields: ["email"]; unique: boolean }] }', "index 1: `unique` must be `true`"],
+      ["a name that is not a literal", '{ indexes: [{ fields: ["email"]; name: string }] }', "index 1: `name` must be a string literal"],
+    ])("refuses %s", (_what, options, message) => {
+      expect(() => memberIndexes(options)).toThrow(`Model "Member": ${message}`)
+    })
+  })
+
   it("extracts ManyToMany relations with through table option", () => {
     const dir = mkdtempSync(join(tmpdir(), "supatype-many-to-many-"))
     dirs.push(dir)
