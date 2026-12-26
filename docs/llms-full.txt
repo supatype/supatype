@@ -9346,6 +9346,8 @@ What changed in each Supatype release, in short. Every pull request is listed on
 - **Galley, the visual editor in Studio.** Switch between Page, your own site's page where you click a block to edit it, Blocks, the record as a document of blocks, and Form, every field. [Try it with no account](https://www.supatype.com/galley).
 - Image blocks have Replace and Remove, and each block list ends with a "Type / to choose a block" line.
 - Rich text fields can hold blocks, blocks can nest inside blocks, and a CHECK holds each column to the blocks it declares. Needs schema engine v0.18.0.
+- Studio's Topics pages load on self-host. They failed with `permission denied for view consumer_lag`. An existing database gets the fix when it restarts on Postgres 20.5.2.
+- "Retry failed records" on the Topics sync errors page works on Supatype Cloud, where it was always refused.
 
 ### 0.30.0
 
