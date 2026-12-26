@@ -9,7 +9,7 @@ import { LocaleContext } from "../src/hooks/useLocale.js"
 import type { FieldConfig, ModelConfig } from "../src/config.js"
 import type { RecordDraft } from "../src/lib/duplicate-record.js"
 import { serializeRecordForApi } from "../src/lib/recordValues.js"
-import { act, button, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel } from "./support.js"
+import { act, button, openRecordInfo, isolateEachTest, mount, settle, testClient, testConfig, testField, testModel } from "./support.js"
 
 /**
  * A many-to-many field is stored in a junction table, not in the record. These tests drive the real
@@ -287,6 +287,7 @@ describe("a read only many-to-many field", () => {
     const locked: FieldConfig = { ...scenario.tagField, readOnly: true }
     const owner = { ...scenario.owner, fields: scenario.owner.fields.map((f) => (f.name === "tags" ? locked : f)) }
     const { container, fake } = await open({ ...scenario, owner })
+    await openRecordInfo(container)
     expect(container.textContent).toContain("Alpha")
     expect(container.textContent).toContain("Beta")
     expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Add…" || b.getAttribute("aria-label") === "Remove")).toBe(false)

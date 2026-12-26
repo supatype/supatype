@@ -550,6 +550,7 @@
           "indent": 0,
           "type": "list",
           "version": 1,
+          "textFormat": 1,
           "listType": "bullet",
           "start": 1,
           "tag": "ul"

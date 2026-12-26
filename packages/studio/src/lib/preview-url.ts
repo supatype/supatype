@@ -1,4 +1,17 @@
-import type { LivePreviewConfig } from "../config.js"
+import type { LivePreviewConfig, LivePreviewLocalePrefix } from "../config.js"
+import { isJsonObject } from "./json.js"
+
+/** What the address depends on besides the config and the record: where Studio is, and the language. */
+export interface PreviewContext {
+  /** Where Studio is served from; a path address resolves against it. */
+  origin?: string | undefined
+  /** The language being edited. With it, `{locale}` is filled and a localised field is read in it. */
+  locale?: string | undefined
+  /** The language a missing translation falls back to. */
+  defaultLocale?: string | undefined
+  /** The site's prefix rule for `{locale}`; `"always"` when absent. */
+  localePrefix?: LivePreviewLocalePrefix | undefined
+}
 
 /**
  * Where this record is rendered, given the project's preview configuration and where Studio itself
@@ -29,21 +42,65 @@ import type { LivePreviewConfig } from "../config.js"
  * someone with no account. Two different mechanisms answering two different questions, but the same
  * address.
  *
+ * # Language
+ *
+ * `{locale}` is the language being edited, written by the site's prefix rule (see
+ * {@link localePrefixText}); it wins over a field of the same name. A field that is localised is
+ * read in that language and falls back to the default one, because the form holds it as a locale
+ * map and stringifying the map reads `[object Object]`.
+ *
  * Returns an empty string when the project has said nothing at all, which is what the share control
  * reads as "not configured" and answers by naming the setting.
  */
 export function previewUrlFor(
   config: LivePreviewConfig,
   values: Record<string, unknown>,
-  origin?: string | undefined,
+  context: PreviewContext = {},
 ): string {
   const pattern = [config.urlPattern, config.url].find((v) => v !== undefined && v !== "")
   if (pattern === undefined) return ""
 
-  const filled = pattern.replace(/\{(\w+)\}/g, (_, field: string) =>
-    encodeURIComponent(String(values[field] ?? "")),
-  )
-  return resolveAgainst(filled, origin)
+  const filled = fillPlaceholders(withoutEmptyPrefix(pattern, context), values, context)
+  return resolveAgainst(filled === "" ? "/" : filled, context.origin)
+}
+
+/** What `{locale}` is written as: the code, nothing for the default language, or the site's own text. */
+export function localePrefixText(locale: string, defaultLocale: string | undefined, rule?: LivePreviewLocalePrefix): string {
+  if (rule === undefined || rule === "always") return locale
+  if (rule === "as-needed") return locale === defaultLocale ? "" : locale
+  return Object.hasOwn(rule, locale) ? (rule[locale] ?? locale) : locale
+}
+
+/** The prefix `{locale}` stands for, or undefined when no language is known. */
+function currentPrefix(context: PreviewContext): string | undefined {
+  if (context.locale === undefined) return undefined
+  return localePrefixText(context.locale, context.defaultLocale, context.localePrefix)
+}
+
+/**
+ * A pattern with the slash before an empty `{locale}` removed, so `/{locale}/blog` is `/blog` and
+ * never `//blog`, which a browser reads as another host.
+ */
+function withoutEmptyPrefix(pattern: string, context: PreviewContext): string {
+  return currentPrefix(context) === "" ? pattern.replace(/\/\{locale\}(?=[/?#]|$)/g, "") : pattern
+}
+
+function fillPlaceholders(pattern: string, values: Record<string, unknown>, context: PreviewContext): string {
+  const prefix = currentPrefix(context)
+  return pattern.replace(/\{(\w+)\}/g, (_, name: string) => {
+    if (name === "locale" && prefix !== undefined) return prefix.split("/").map(encodeURIComponent).join("/")
+    return encodeURIComponent(textOf(values[name], context))
+  })
+}
+
+/** A value as address text. A locale map reads in the current language, then the default one. */
+function textOf(value: unknown, context: PreviewContext): string {
+  if (!isJsonObject(value)) return String(value ?? "")
+  for (const code of [context.locale, context.defaultLocale]) {
+    const text = code === undefined ? undefined : value[code]
+    if ((typeof text === "string" && text !== "") || typeof text === "number") return String(text)
+  }
+  return ""
 }
 
 function resolveAgainst(address: string, origin?: string | undefined): string {

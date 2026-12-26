@@ -135,6 +135,14 @@ function primaryLabel(scope: Scope, language: Language | null): string {
 }
 
 /**
+ * The main button in one word, for a bar with no room for the full wording: "Update" when changes to
+ * a live record are waiting, else "Publish". A scheduled record publishes now, so it says Publish.
+ */
+export function shortPublishLabel(panel: PanelModel): string {
+  return panel.changed && panel.status !== "scheduled" ? "Update" : "Publish"
+}
+
+/**
  * The line under the controls, about the language on screen and named for it. When that language
  * has nothing to publish it also names the others that do, since the greyed main button and "no
  * changes" read as if nothing were left anywhere while another language was still a draft.

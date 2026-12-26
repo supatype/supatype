@@ -28,6 +28,7 @@ const npmPackages = [
   "plugin-sdk",
   "client",
   "common",
+  "editor",
   "react",
   "react-auth",
   "react-native",
@@ -41,6 +42,7 @@ const npmPackages = [
   "solid",
   "svelte",
   "vue",
+  "visual-editor",
   "cli",
 ]
 

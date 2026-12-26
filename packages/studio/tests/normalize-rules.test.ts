@@ -76,6 +76,27 @@ describe("what crosses the CLI to Studio boundary", () => {
     expect(out.livePreview).toEqual({ Post: { urlPattern: "/preview/{slug}" } })
   })
 
+  it("carries the rich text image bucket through, and leaves it absent when the file names none", () => {
+    expect(normalizeAdminConfig({ ...base, richText: { imageBucket: "media" } }).richText).toEqual({ imageBucket: "media" })
+    expect(normalizeAdminConfig({ ...base, richText: { imageBucket: "" } }).richText).toBeUndefined()
+    expect(normalizeAdminConfig({ ...base, richText: "media" }).richText).toBeUndefined()
+    expect(normalizeAdminConfig(base).richText).toBeUndefined()
+  })
+
+  it("carries the allowed embed providers through, keeping an empty list and dropping unknown names", () => {
+    const embeds = (raw: unknown): unknown => normalizeAdminConfig({ ...base, richText: { embeds: raw } }).richText
+    expect(embeds(["vimeo", "myspace", 7])).toEqual({ embeds: ["vimeo"] })
+    expect(embeds([])).toEqual({ embeds: [] })
+    expect(embeds("youtube")).toBeUndefined()
+  })
+
+  it("carries the image hosts through in lower case, dropping blanks, repeats and an empty list", () => {
+    const hosts = (raw: unknown): unknown => normalizeAdminConfig({ ...base, richText: { imageHosts: raw } }).richText
+    expect(hosts([" Images.Unsplash.com", "images.unsplash.com", "", 7])).toEqual({ imageHosts: ["images.unsplash.com"] })
+    expect(hosts([])).toBeUndefined()
+    expect(hosts("images.unsplash.com")).toBeUndefined()
+  })
+
   it("carries the project name and the site URL through to the General settings", () => {
     const out = normalizeAdminConfig({ ...base, projectName: "acme", siteUrl: "https://acme.example.com" })
     expect(out.projectName).toBe("acme")
@@ -115,5 +136,21 @@ describe("what crosses the CLI to Studio boundary", () => {
 
   it("says nothing when the project configured nothing", () => {
     expect(normalizeAdminConfig(base).livePreview).toBeUndefined()
+    expect(normalizeAdminConfig(base).livePreviewLocalePrefix).toBeUndefined()
+  })
+
+  it("carries the locale prefix rule through, in each of its three shapes", () => {
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: "as-needed" }).livePreviewLocalePrefix).toBe("as-needed")
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: "always" }).livePreviewLocalePrefix).toBe("always")
+    expect(
+      normalizeAdminConfig({ ...base, livePreviewLocalePrefix: { en: "", de: "deutsch" } }).livePreviewLocalePrefix,
+    ).toEqual({ en: "", de: "deutsch" })
+  })
+
+  it("drops a locale prefix rule it does not recognise, and map entries that are not text", () => {
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: "sometimes" }).livePreviewLocalePrefix).toBeUndefined()
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: 3 }).livePreviewLocalePrefix).toBeUndefined()
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: { en: 1 } }).livePreviewLocalePrefix).toBeUndefined()
+    expect(normalizeAdminConfig({ ...base, livePreviewLocalePrefix: { en: "", de: 2 } }).livePreviewLocalePrefix).toEqual({ en: "" })
   })
 })

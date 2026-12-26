@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 import {
   modelsWithUnresolvablePreview,
+  previewPlaceholderWarnings,
   unresolvablePreviewMessage,
+  type PreviewSchema,
 } from "../src/preview-config-check.js"
 import type { SupatypeProjectConfig } from "../src/project-config.js"
 
@@ -100,5 +102,84 @@ describe("what the refusal says", () => {
   it("reads correctly for a single model", () => {
     expect(unresolvablePreviewMessage(["Post"])).toContain("that path")
     expect(unresolvablePreviewMessage(["Post", "Author"])).toContain("those paths")
+  })
+})
+
+function schema(fields: string[], locales?: string[]): PreviewSchema {
+  const model: PreviewSchema["models"][number] = {
+    name: "Post",
+    fields: Object.fromEntries(fields.map((name) => [name, { kind: "string" }])),
+    options: {},
+    annotations: { db: { tableName: "post", indexes: [] }, platform: { access: {} } },
+  }
+  return { models: [model], ...(locales !== undefined && { locales }) }
+}
+
+function warnings(urlPattern: string, fields: string[], locales?: string[]): string[] {
+  return previewPlaceholderWarnings(project("static", { Post: { urlPattern } }), schema(fields, locales))
+}
+
+describe("placeholders that resolve to nothing", () => {
+  it("warns about a placeholder that names no field of the model", () => {
+    const [warning, ...rest] = warnings("/blog/{slg}", ["slug", "title"])
+    expect(rest).toEqual([])
+    expect(warning).toContain("{slg}")
+    expect(warning).toContain("Post")
+  })
+
+  it("says nothing when every placeholder names a field", () => {
+    expect(warnings("/blog/{slug}/{title}", ["slug", "title"])).toEqual([])
+  })
+
+  it("matches a placeholder to a field however its name is spelled", () => {
+    expect(warnings("/p/{publish_date}", ["publishDate"])).toEqual([])
+    expect(warnings("/p/{publishDate}", ["publish_date"])).toEqual([])
+  })
+
+  it("does not warn about the columns every record has", () => {
+    expect(warnings("/p/{id}", ["title"])).toEqual([])
+  })
+
+  it("names each unknown placeholder once", () => {
+    expect(warnings("/{a}/{a}/{b}", ["slug"])).toHaveLength(2)
+  })
+
+  it("checks the bare url when there is no pattern", () => {
+    const config = project("static", { Post: { url: "https://x.test/{nope}" } })
+    expect(previewPlaceholderWarnings(config, schema(["slug"]))).toHaveLength(1)
+  })
+
+  it("leaves a model it cannot find in the schema alone", () => {
+    const config = project("static", { Other: { urlPattern: "/p/{anything}" } })
+    expect(previewPlaceholderWarnings(config, schema(["slug"]))).toEqual([])
+  })
+
+  it("says nothing when no preview is configured", () => {
+    expect(previewPlaceholderWarnings(project("static"), schema(["slug"]))).toEqual([])
+  })
+})
+
+describe("{locale} in a preview address", () => {
+  it("is not a field, so it is not reported as one", () => {
+    expect(warnings("/{locale}/blog/{slug}", ["slug"], ["en", "de"])).toEqual([])
+  })
+
+  it("warns when the project has no locales", () => {
+    const [warning, ...rest] = warnings("/{locale}/blog/{slug}", ["slug"])
+    expect(rest).toEqual([])
+    expect(warning).toContain("{locale}")
+    expect(warning).toContain("no locales")
+    expect(warnings("/{locale}/x", ["slug"], [])).toHaveLength(1)
+  })
+
+  it("warns that the language wins when the model has a field named locale", () => {
+    const [warning, ...rest] = warnings("/{locale}/blog/{slug}", ["slug", "locale"], ["en", "de"])
+    expect(rest).toEqual([])
+    expect(warning).toContain("field named locale")
+    expect(warning).toContain("wins")
+  })
+
+  it("says nothing about a field named locale when the pattern does not use it", () => {
+    expect(warnings("/blog/{slug}", ["slug", "locale"], ["en"])).toEqual([])
   })
 })

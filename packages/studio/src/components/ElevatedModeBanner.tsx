@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { useIsImmersive } from "../hooks/useImmersive.js"
 import { useStudioCapability } from "../hooks/useStudioCapability.js"
+import { Badge } from "./ui.js"
 
 /**
  * Tracks whether anything currently on screen is project data read past RLS.
@@ -68,11 +70,10 @@ export function useProjectRowsOnScreen(): boolean {
  * deciding what privilege it holds.
  */
 export function ElevatedModeBanner(): React.ReactElement | null {
-  const { mode, role } = useStudioCapability()
-  const { active } = useContext(ElevatedNoticeContext)
-  if (!active) return null
-  // Nothing to say before the server has answered, or in a mode where row rules still apply.
-  if (role === null || mode !== "elevated") return null
+  const role = useFullAccessRole()
+  const immersive = useIsImmersive()
+  // A full screen view says it in a badge in its own top bar, so the page has one scroll bar.
+  if (immersive || role === null) return null
   return (
     <ElevatedNotice>
       <span>
@@ -80,6 +81,36 @@ export function ElevatedModeBanner(): React.ReactElement | null {
         what you are seeing (Studio role: {role}). Every change you make here is recorded.
       </span>
     </ElevatedNotice>
+  )
+}
+
+/** The Studio role of someone reading project rows with full access, or null when nothing needs saying. */
+export function useFullAccessRole(): string | null {
+  const { mode, role } = useStudioCapability()
+  const { active } = useContext(ElevatedNoticeContext)
+  if (!active) return null
+  // Nothing to say before the server has answered, or in a mode where row rules still apply.
+  if (role === null || mode !== "elevated") return null
+  return role
+}
+
+/**
+ * "Full access" as a small badge, for a view with no room for the banner. Nothing is said, and the
+ * server is not asked who is looking, until a view on screen has asked for the notice: a page that
+ * draws Galley with no Studio around it, such as the public demo, has no project client to ask.
+ */
+export function FullAccessBadge(): React.ReactElement | null {
+  const { active } = useContext(ElevatedNoticeContext)
+  return active ? <ActiveFullAccessBadge /> : null
+}
+
+function ActiveFullAccessBadge(): React.ReactElement | null {
+  const role = useFullAccessRole()
+  if (role === null) return null
+  return (
+    <Badge variant="outline" data-full-access title={`Row Level Security does not apply to what you are seeing (Studio role: ${role}). Every change you make here is recorded.`} className="shrink-0 border-amber-500/30 bg-amber-500/10 font-normal text-amber-200">
+      Full access
+    </Badge>
   )
 }
 

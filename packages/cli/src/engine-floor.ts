@@ -24,7 +24,7 @@
  * is nothing to check.
  */
 import { isJsonObject } from "@supatype/shared"
-import type { ExtractedSchemaAstV2, ModelAstV2 } from "@supatype/schema-extract/schema-ast-v2"
+import type { ExtractedSchemaAstV2, FieldAstV2, ModelAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 
 /** First engine release that creates the `_supatype` constraint helpers (schema-engine v0.2.0). */
 export const ENGINE_MIN_FOR_BOUNDS = "0.2.0"
@@ -102,6 +102,16 @@ export const ENGINE_MIN_FOR_MEMBER_OF = "0.14.0"
  * admit reads every tenant's rows.
  */
 export const ENGINE_MIN_FOR_TENANTED = "0.16.0"
+
+/**
+ * First engine release that reads the blocks of a rich text field and of a `Blocks` field nested in
+ * a block type, and holds the column to them with a CHECK (schema-engine v0.18.0).
+ *
+ * Silent, like `versions`: v0.17.1 parses such a schema without complaint. Its `richText` field
+ * never reads `blocks`, and it writes no CHECK for any block, so the push succeeds and the column
+ * takes any JSON.
+ */
+export const ENGINE_MIN_FOR_NESTED_BLOCKS = "0.18.0"
 
 /**
  * The oldest engine this CLI runs at all (decision D3, local test round 3, N9). A bucket that names
@@ -230,6 +240,28 @@ export function fieldsNeedingRichTextTrigger(ast: ExtractedSchemaAstV2): string[
     }
   }
   return found
+}
+
+/**
+ * The paths needing {@link ENGINE_MIN_FOR_NESTED_BLOCKS} at and below `field`: rich text that
+ * declares blocks, and any `Blocks` field that is itself inside a block type.
+ */
+function nestedBlockPaths(path: string, field: FieldAstV2, insideBlock: boolean): string[] {
+  const blocks = field.blocks ?? []
+  const declares = (field.kind === "richText" && blocks.length > 0) || (field.kind === "blocks" && insideBlock)
+  const below = blocks.flatMap((block) =>
+    Object.entries(block.fields).flatMap(([name, nested]) =>
+      nestedBlockPaths(`${path}.${block.name}.${name}`, nested, true),
+    ),
+  )
+  return declares ? [path, ...below] : below
+}
+
+/** Rich text fields declaring blocks and nested `Blocks` fields, which an older engine leaves unchecked. */
+export function fieldsDeclaringNestedBlocks(ast: ExtractedSchemaAstV2): string[] {
+  return ast.models.flatMap((model) =>
+    Object.entries(model.fields).flatMap(([name, field]) => nestedBlockPaths(`${model.name}.${name}`, field, false)),
+  )
 }
 
 /** Identity and generated columns, which an older engine ignores. */
@@ -372,6 +404,16 @@ const ENGINE_REQUIREMENTS: EngineRequirement[] = [
       `each tenant's rows to itself. An older engine ignores \`tenanted\` and applies the rest, so ` +
       `the push reports success while every signed-in caller reads every tenant's rows. That ` +
       `silence is the reason this refuses.`,
+  },
+  {
+    since: ENGINE_MIN_FOR_NESTED_BLOCKS,
+    declaredBy: fieldsDeclaringNestedBlocks,
+    feature: "blocks inside rich text or inside another block",
+    consequence:
+      `Only engine ${ENGINE_MIN_FOR_NESTED_BLOCKS}+ reads them and holds the column to the blocks it ` +
+      `declares. An older engine does not refuse the schema: it ignores a rich text field's blocks, ` +
+      `adds no CHECK for any block and applies the rest, so the push reports success while the ` +
+      `column accepts any JSON. That silence is the reason this refuses.`,
   },
 ]
 

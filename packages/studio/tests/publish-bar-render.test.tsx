@@ -1,14 +1,14 @@
+// @vitest-environment jsdom
 import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { PublishBar } from "../src/components/PublishBar.js"
-import { EditFormSidebar } from "../src/components/EditFormSidebar.js"
 import { ScheduleControl } from "../src/components/ScheduleControl.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { LocaleContext } from "../src/hooks/useLocale.js"
 import type { LocaleState } from "../src/hooks/useLocale.js"
 import type { ModelConfig } from "../src/config.js"
 import type { RecordEditor } from "../src/hooks/usePublishActions.js"
+import { PublishingGalley } from "./support-galley.js"
 import { testClient, testModel } from "./support.js"
 
 // Typecheck says these components are well typed. It does not say they render: a hook called in the
@@ -71,20 +71,14 @@ function bar(over: { model?: ModelConfig; seesDrafts?: boolean } = {}): string {
 }
 
 function publishBar({ model: m = model(), seesDrafts = true }: { model?: ModelConfig; seesDrafts?: boolean }): React.ReactElement {
-  return (
-    <PublishBar
-      record={{ model: m, recordId: "r1", title: "A post" }}
-      editor={editor}
-      seesDrafts={seesDrafts}
-      onNavigate={() => {}}
-    />
-  )
+  const record = { model: m, recordId: "r1", title: "A post" }
+  return <PublishingGalley publishing={{ record, editor, seesDrafts, onNavigate: () => {} }} />
 }
 
-describe("the publish bar", () => {
+describe("a record's publishing controls", () => {
   // Static markup runs no effects, so every render here is the first paint: the version data has
   // not landed. What the panel shows once it has is in publish-bar-body.test.tsx, which renders the
-  // presentational half with state handed straight in.
+  // controls with state handed straight in.
 
   it("shows a status before any data has loaded", () => {
     const html = bar()
@@ -105,24 +99,27 @@ describe("the publish bar", () => {
   })
 
   it("says nothing at all for a model that keeps no versions", () => {
-    expect(bar({ model: model({ versions: null }) })).toBe("")
+    const html = bar({ model: model({ versions: null }) })
+    expect(html).not.toContain("Publish")
+    expect(html).not.toContain("Version history")
+    expect(html).not.toContain("Save draft")
   })
 
   it("says nothing for an audit model, which withholds no writes", () => {
-    expect(
-      bar({
-        model: model({
-          versions: { drafts: false, keep: 20, versionsTable: "posts_versions", localizedColumns: [] },
-        }),
-      }),
-    ).toBe("")
+    const html = bar({ model: model({ versions: { drafts: false, keep: 20, versionsTable: "posts_versions", localizedColumns: [] } }) })
+    expect(html).not.toContain("Publish")
+    expect(html).not.toContain("Version history")
+    expect(html).not.toContain("Save draft")
   })
 
   it("shows nothing to a caller who does not see drafts", () => {
     // Row level security cannot enforce this here: Studio's data plane goes through the proxy with
     // the service role, which bypasses policies. `seesDrafts` also starts false and becomes true
     // once the server answers, so this doubles as "fail closed while the capability resolves".
-    expect(bar({ seesDrafts: false })).toBe("")
+    const html = bar({ seesDrafts: false })
+    expect(html).not.toContain("Publish")
+    expect(html).not.toContain("Version history")
+    expect(html).not.toContain("Save draft")
   })
 })
 
@@ -154,44 +151,21 @@ describe("the schedule control", () => {
 })
 
 describe("where publishing lives", () => {
-  function sidebar(publishing: React.ReactNode | undefined): string {
-    return render(
-      <EditFormSidebar
-        {...(publishing !== undefined && { publishing })}
-        previewAction={<button type="button">Live preview</button>}
-        metaFields={[]}
-        values={{}}
-        onChange={() => {}}
-        keyColumns={["id"]}
-        currentLocale="en"
-        defaultLocale="en"
-        recordSyncKey="r1"
-        saving={false}
-        onSave={() => {}}
-        onDuplicate={() => {}}
-        onDelete={() => {}}
-      />,
-    )
-  }
-
-  it("puts the status at the top of the sidebar, above the preview and the record's own actions", () => {
-    const html = sidebar(publishBar({}))
-    expect(html).toContain("st-edit-sidebar")
-    expect(html.indexOf("Status")).toBeGreaterThan(-1)
-    expect(html.indexOf("Status")).toBeLessThan(html.indexOf("Live preview"))
-    expect(html.indexOf("Live preview")).toBeLessThan(html.indexOf("Duplicate"))
+  it("puts the status at the top of the sidebar, above the history and record info", () => {
+    const html = bar()
+    const sidebar = html.slice(html.indexOf('aria-label="Record metadata"'))
+    expect(sidebar.indexOf('data-summary-row="Status"')).toBeGreaterThan(-1)
+    expect(sidebar.indexOf('data-summary-row="Status"')).toBeLessThan(sidebar.indexOf('data-sidebar-section="History"'))
   })
 
-  it("has one save on a drafts model: Save draft in the panel, no plain Save below", () => {
-    const html = sidebar(publishBar({}))
+  it("has one save on a drafts model: Save draft, no plain Save", () => {
+    const html = bar()
     expect(html).toContain("Save draft")
     expect(html).not.toMatch(/>Save</)
-    expect(html).toContain("Duplicate")
-    expect(html).toContain("Delete")
   })
 
   it("keeps a plain Save for a model without drafts", () => {
-    const html = sidebar(undefined)
+    const html = bar({ model: model({ versions: null }) })
     expect(html).toMatch(/>Save</)
     expect(html).not.toContain("Save draft")
     expect(html).not.toContain("Status")

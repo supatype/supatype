@@ -70,7 +70,6 @@ export function useChannel<TRow = Record<string, unknown>>(
       channel.unsubscribe()
     }
     // `setup` is read through `deps`, as with useEffect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [realtime, name, isPrivate, ...deps])
 
   return { ...state, ...connection }

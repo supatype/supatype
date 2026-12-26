@@ -91,6 +91,7 @@ export type {
   LocaleConfigAdmin,
   BrandingConfig,
   LivePreviewConfig,
+  LivePreviewLocalePrefix,
   DashboardConfig,
   DashboardBlock,
   DashboardView,

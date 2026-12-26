@@ -39,8 +39,10 @@ import { ensureEngine, engineRequest, type DiffResult } from "../engine-client.j
 import { assertEngineSupportsSchema } from "../engine-floor.js"
 import {
   modelsWithUnresolvablePreview,
+  previewPlaceholderWarnings,
   unresolvablePreviewMessage,
 } from "../preview-config-check.js"
+import { patternProblems } from "../pattern-config-check.js"
 import { hasEngineOverride, pinnedVersion } from "../binary-cache.js"
 import {
   formatSecurityDrift,
@@ -1161,6 +1163,8 @@ export function assertPushPreflight(cwd: string, config: SupatypeProjectConfig, 
   const maps = assertIntegrationsValid(cwd, config, ast, fail)
   assertEngineSupportsSchema(ast, pinnedVersion("engine", config))
   assertPreviewAddressesResolve(config, fail)
+  assertPatternsValid(config, ast, fail)
+  for (const warning of previewPlaceholderWarnings(config, ast)) warn(warning)
   return maps
 }
 
@@ -1177,6 +1181,20 @@ function assertPreviewAddressesResolve(config: SupatypeProjectConfig, fail: Pref
     'Give an absolute URL: urlPattern: "https://example.com/preview/{slug}"',
     'Or set app.mode to "static" or "proxy", if this deployment should serve the app.',
   ])
+}
+
+/**
+ * Stop the push when `admin.patterns` names something the schema does not have.
+ *
+ * A pattern is inserted by Studio with no further check, so a block type or field that does not
+ * exist would put a block in the record that the database then refuses, in front of the editor.
+ */
+function assertPatternsValid(config: SupatypeProjectConfig, ast: ExtractedSchemaAstV2, fail: PreflightFail): void {
+  const problems = patternProblems(config, ast)
+  if (problems.length === 0) return
+  fail("admin.patterns names a block type, field or target the schema does not have.", problems, {
+    brand: { intro: "Push" },
+  })
 }
 
 /**

@@ -13,7 +13,7 @@ export interface EditFormFieldListProps {
   defaultLocale: string
   recordSyncKey: string
   slugFollowSource: boolean
-  variant?: "default" | "meta"
+  variant?: "default" | "meta" | "document"
   /** The key can be typed here: a new record whose key the database does not fill. */
   keyEditable?: boolean
   /** Per-field messages from the last refused save, keyed by column. */

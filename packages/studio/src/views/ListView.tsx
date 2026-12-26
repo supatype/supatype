@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback, useContext, useMemo } from "react"
+import React, { useState, useEffect, useCallback, useContext } from "react"
 import { Header } from "../components/Header.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
-import { defaultFirstLocales, getLocalizedFieldValue } from "../lib/localized-field.js"
+import { getLocalizedFieldValue } from "../lib/localized-field.js"
 import { isJsonObject } from "../lib/json.js"
-import { keyFields, recordHref, recordIdOf, whereRecord } from "../lib/record-key.js"
+import { recordHref, recordIdOf, whereRecord } from "../lib/record-key.js"
 import { withLinkLabels } from "../lib/relation-link.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import type { ModelConfig, FieldConfig } from "../config.js"
@@ -19,7 +19,8 @@ import {
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
 import { Badge, Button, Checkbox, DestructiveAnswers, Dialog, Input, SortTh, TableCard, Td, Th, tableRowClass, type SortDirection } from "../components/ui.js"
 import type { SupatypeClient } from "@supatype/client"
-import { anyFieldContains, searchColumns } from "../lib/postgrest-search.js"
+import { useSearchColumns } from "../hooks/useSearchColumns.js"
+import { modelRecordsQuery } from "../lib/model-records.js"
 import { formatFieldValue } from "../lib/field-display.js"
 import { isUuid } from "../lib/uuid.js"
 import { UuidCell } from "../components/UuidCell.js"
@@ -36,7 +37,7 @@ import { RefreshControls } from "../components/RefreshControls.js"
 import { useListFreshness, type ListFreshness } from "../hooks/useListFreshness.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
 import { isPossiblyWithheld } from "../lib/field-access-layout.js"
-import { listOrder, withOrder, type ListOrder } from "../lib/list-order.js"
+import type { ListOrder } from "../lib/list-order.js"
 import { cn } from "../lib/utils.js"
 
 interface ListViewProps {
@@ -63,23 +64,9 @@ interface ListRows {
   fetchData: () => Promise<void>
 }
 
-/**
- * What the search box matches on: a localized field by its value in each locale, and no field
- * `ilike` cannot read, which failed the whole search. Keyed by the codes: the locale list can be a
- * fresh array each render, and a fresh list would refetch the rows on every one.
- */
-function useSearchable(model: ModelConfig): ReturnType<typeof searchColumns> {
-  const { defaultLocale, locales } = useLocale()
-  const localeKey = defaultFirstLocales(defaultLocale, locales).join(",")
-  return useMemo(
-    () => searchColumns(model.fields, model.searchFields, localeKey.split(",")),
-    [model.fields, model.searchFields, localeKey],
-  )
-}
-
 const NO_MODELS: readonly ModelConfig[] = []
 
-function useListRows(model: ModelConfig, query: ListQuery, searchable: ReturnType<typeof searchColumns>): ListRows {
+function useListRows(model: ModelConfig, query: ListQuery, searchable: string[]): ListRows {
   const client = useAdminClient()
   // Not `useAdminConfig`, which refuses to run without a provider: a list with no config has no
   // composite relation to label, and reads as it always did.
@@ -93,11 +80,7 @@ function useListRows(model: ModelConfig, query: ListQuery, searchable: ReturnTyp
   const fetchData = useCallback(async () => {
     setLoading(true); setError(null)
     try {
-      let read = client.from(model.tableName).select()
-      // Every search field, on the server: it searched only the first.
-      if (search && searchable.length > 0) read = read.or(anyFieldContains(searchable, search))
-      // Never unordered: the chosen or default column, then the key, so a page reads the same twice.
-      read = withOrder(read, listOrder(sort ? [sort] : [], model.defaultSort, keyFields(model)))
+      const read = modelRecordsQuery(client, model, { search, searchable, sort })
       const result = await read.range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
       if (result.error) setError(result.error.message)
       else {
@@ -197,7 +180,7 @@ export function ListView({ model, onNavigate }: ListViewProps): React.ReactEleme
   // to this view. See `useShowsProjectRows`.
   useShowsProjectRows()
   const [query, setQuery] = useState<ListQuery>({ search: "", sort: null, page: 0 })
-  const searchable = useSearchable(model)
+  const searchable = useSearchColumns(model)
   const list = useListRows(model, query, searchable)
   const freshness = useListFreshness(list.fetchData, { viewKey: `list.${model.name}` })
   const selection = useRowSelection(list.rows, model)

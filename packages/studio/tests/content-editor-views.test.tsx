@@ -155,7 +155,7 @@ describe("the media library", () => {
 
 describe("the live preview", () => {
   it("opens the preview in a new tab from the shared button link", () => {
-    const html = renderToStaticMarkup(<LivePreviewPane previewUrl="http://localhost:3001/p" values={{}} model={testModel()} awaitingFirstSave={false} />)
+    const html = renderToStaticMarkup(<LivePreviewPane previewUrl="http://localhost:3001/p" values={{}} model={testModel()} locale={{ locale: "en", defaultLocale: "en" }} awaitingFirstSave={false} />)
     // One anchor carrying all three, in whatever order React writes them.
     expect(html).toMatch(/<a (?=[^>]*data-ui="button-link")(?=[^>]*href="http:\/\/localhost:3001\/p")(?=[^>]*target="_blank")/)
   })

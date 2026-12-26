@@ -214,6 +214,13 @@ export async function settle(turns = 4): Promise<void> {
   await advance(0, turns)
 }
 
+/** Clicks `target` and lets what that starts land, on the virtual clock. */
+export async function click(target: HTMLElement | null | undefined, turns?: number): Promise<void> {
+  if (target === null || target === undefined) throw new Error("nothing to click")
+  await act(() => { target.click() })
+  await settle(turns)
+}
+
 /** A view a test mounted: its own container on document.body and the root rendering into it. */
 export interface Mounted {
   container: HTMLElement
@@ -280,4 +287,26 @@ export async function typeIntoField(container: ParentNode, name: string, text: s
     setter?.call(box, text)
     box.dispatchEvent(new Event("input", { bubbles: true }))
   })
+}
+
+/** Chooses `label` in the record's menu in Galley's top bar, where Duplicate and Delete are. */
+export async function chooseFromRecordMenu(label: string): Promise<void> {
+  await act(async () => {
+    button(document.body, "More actions").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+  })
+  const item = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent === label)
+  if (item === undefined) throw new Error(`no "${label}" menu item`)
+  await act(async () => { item.click() })
+}
+
+/** Opens the sidebar's "Record info" section, which starts closed, so the read only fields in it are drawn. */
+export async function openRecordInfo(container: ParentNode): Promise<void> {
+  const head = container.querySelector<HTMLButtonElement>('[data-sidebar-section="Record info"] [data-ui="disclosure-button"]')
+  if (head !== null && head.getAttribute("aria-expanded") === "false") await act(async () => { head.click() })
+}
+
+/** The nodes directly under a saved rich text document's root, read without trusting its shape. */
+export function rootChildrenOf(doc: unknown): unknown[] {
+  const root = typeof doc === "object" && doc !== null && "root" in doc ? doc.root : null
+  return typeof root === "object" && root !== null && "children" in root && Array.isArray(root.children) ? root.children : []
 }

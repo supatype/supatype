@@ -42,7 +42,7 @@ const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..")
 const PUBLIC_PACKAGES = [
   "types", "client", "react", "ssr", "server", "react-auth",
   "react-native", "react-native-auth", "vue", "svelte", "solid",
-  "plugin-sdk",
+  "plugin-sdk", "visual-editor",
 ]
 
 /**

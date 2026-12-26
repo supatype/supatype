@@ -41,6 +41,7 @@ vi.mock("../src/engine-floor.js", async (importOriginal) => ({
 vi.mock("../src/preview-config-check.js", () => ({
   modelsWithUnresolvablePreview: () => [],
   unresolvablePreviewMessage: () => "",
+  previewPlaceholderWarnings: () => [],
 }))
 vi.mock("../src/project-config.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/project-config.js")>()),

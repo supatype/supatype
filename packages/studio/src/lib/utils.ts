@@ -19,6 +19,12 @@ export function formatTimestamp(value: string): string {
   return Number.isNaN(at.getTime()) ? value : at.toLocaleString()
 }
 
+/** A time as day, month, hour and minute, for a narrow column. */
+export function formatShortTimestamp(value: string): string {
+  const at = new Date(value)
+  return Number.isNaN(at.getTime()) ? value : at.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+}
+
 /** `text` as a regular expression that matches it literally. */
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")

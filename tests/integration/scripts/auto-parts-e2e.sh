@@ -83,17 +83,19 @@ cli generate
 [[ -f "$PROJECT_DIR/supatype/generated/models.ts" ]] || { echo "ERROR: generate wrote no models.ts" >&2; exit 1; }
 
 echo "==> Installing @supatype/react from the packed build"
-# `shared` is packed because `common` imports from it: left out, npm installs the last release instead.
-for pkg in shared types client common ui react; do
+# `shared` is packed because `common` imports from it, and `editor` because `ui` and `react` do: one
+# left out is installed from the last release instead, or not found when it has none.
+PACKED="shared types client common editor ui react"
+for pkg in $PACKED; do
   (cd "$ROOT_DIR/packages/$pkg" && pnpm pack --pack-destination "$TARBALLS" >/dev/null)
 done
 # The project takes the packed packages and React; the CLI under test runs from this checkout, so
 # it and the registry-only `prepare` hook are dropped. jsdom is the major packages/react tests with.
-TARBALLS="$TARBALLS" REACT_PACKAGE="$ROOT_DIR/packages/react/package.json" node -e '
+TARBALLS="$TARBALLS" PACKED="$PACKED" REACT_PACKAGE="$ROOT_DIR/packages/react/package.json" node -e '
   const fs = require("fs"), path = require("path")
   const dir = process.env.TARBALLS
   const file = (name) => "file:" + path.join(dir, fs.readdirSync(dir).find((f) => f.startsWith("supatype-" + name + "-"))).split(path.sep).join("/")
-  const names = ["shared", "types", "client", "common", "ui", "react"]
+  const names = process.env.PACKED.split(" ")
   const specs = Object.fromEntries(names.map((n) => [`@supatype/${n}`, file(n)]))
   const jsdom = JSON.parse(fs.readFileSync(process.env.REACT_PACKAGE, "utf8")).devDependencies.jsdom
   const pkgFile = process.argv[1]

@@ -8,9 +8,9 @@ never called still counts here: proving an example *runs* is what the live-stack
 
 | Package | Exports | Imported by an example | Note |
 |---|---:|---:|---|
-| `@supatype/types` | 193 | 65 | 128 not imported |
+| `@supatype/types` | 194 | 65 | 129 not imported |
 | `@supatype/client` | 80 | 5 | 75 not imported |
-| `@supatype/react` | 22 | 9 | 13 not imported |
+| `@supatype/react` | 24 | 10 | 14 not imported |
 | `@supatype/ssr` | 1 | 0 | 1 not imported |
 | `@supatype/server` | 7 | 0 | 7 not imported |
 | `@supatype/react-auth` | 10 | 8 | 2 not imported |
@@ -20,6 +20,7 @@ never called still counts here: proving an example *runs* is what the live-stack
 | `@supatype/svelte` | 18 | 5 | 13 not imported |
 | `@supatype/solid` | 15 | 6 | 9 not imported |
 | `@supatype/plugin-sdk` | 18 | 0 | no example: schema-side plugin registration needs a spike first |
+| `@supatype/visual-editor` | 5 | 1 | 4 not imported |
 
 ## Names no example imports
 
@@ -27,11 +28,11 @@ Ancillary types (`…Options`, `…Result`), client-owned classes and test-only 
 excluded, because you receive those rather than reaching for them. What is left is vocabulary: each
 either deserves an example or deserves saying why not.
 
-**`@supatype/types`**: `AccessRuleFor`, `After`, `AfterModelHook`, `Ago`, `Asset`, `AuthRole`, `AuthUid`, `AuthUserOnDelete`, `AutoIncrement`, `Before`, `BeforeModelHook`, `BucketAccessMode`, `BucketRule`, `BucketStorageAccess`, `BudgetDecl`, `ButtonTarget`, `ButtonValue`, `Bytea`, `Channel`, `ChannelAccess`, `ChannelParamNames`, `ChannelRule`, `ChannelSendRule`, `Code`, `Computed`, `ConnectionSpec`, `CreatedBy`, `Default`, `EditorReadOnly`, `ErasureDecl`, `ErasureMap`, `ErasureRuleDecl`, `ErasureRuleSpec`, `ErasureSpec`, `EventsSpec`, `ExactInterval`, `Exists`, `FieldValidation`, `Float`, `Folder`, `FromNow`, `Generated`, `Geo`, `GeoShape`, `Gt`, `HasOne`, `HasOneChildOperation`, `IPAddress`, `Identity`, `IdentityMode`, `Immutable`, `In`, `IndexMethod`, `IntegrationDefinition`, `IntegrationDuration`, `IntegrationMap`, `IntegrationSpec`, `IsNull`, `Like`, `LocalizedModel`, `Locator`, `Lt`, `MacAddress`, `McpChildOperation`, `McpFunctionTool`, `McpOperation`, `McpSqlTool`, `McpTool`, `McpToolAccessRule`, `McpToolInput`, `McpToolInputValue`, `MemberOf`, `ModelChild`, `ModelChildren`, `ModelHasOneChild`, `ModelHook`, `ModelIndex`, `ModelWebhooks`, `Money`, `NaturalKey`, `Neq`, `Not`, `OffsetBase`, `OnDelete`, `OnUpdate`, `OwnerKey`, `OwnerOf`, `PageSpec`, `Param`, `Payload`, `PayloadCheck`, `PrimaryKey`, `Publishable`, `RelationTarget`, `ReservedChannelPrefix`, `Rows`, `SecretRef`, `ServerDefault`, `SessionSpec`, `ShapeChildSpec`, `ShapeSpec`, `SignInSpec`, `SmallInt`, `SoftDelete`, `SourceDecl`, `SourceMap`, `SourceSpec`, `StartOf`, `TSQuery`, `TSVector`, `TimeInterval`, `TimeUnit`, `Timestamps`, `TopicAccess`, `TopicDurability`, `TopicRule`, `TruncUnit`, `UpdatedBy`, `Value`, `Values`, `VectorDistance`, `WithPublishable`, `WithSoftDelete`, `functionSecretNameProblem`, `isErasureMap`, `isFunctionSecretName`, `isIntegrationMap`, `isSourceMap`
+**`@supatype/types`**: `AccessRuleFor`, `After`, `AfterModelHook`, `Ago`, `Asset`, `AuthRole`, `AuthUid`, `AuthUserOnDelete`, `AutoIncrement`, `Before`, `BeforeModelHook`, `BlockPreview`, `BucketAccessMode`, `BucketRule`, `BucketStorageAccess`, `BudgetDecl`, `ButtonTarget`, `ButtonValue`, `Bytea`, `Channel`, `ChannelAccess`, `ChannelParamNames`, `ChannelRule`, `ChannelSendRule`, `Code`, `Computed`, `ConnectionSpec`, `CreatedBy`, `Default`, `EditorReadOnly`, `ErasureDecl`, `ErasureMap`, `ErasureRuleDecl`, `ErasureRuleSpec`, `ErasureSpec`, `EventsSpec`, `ExactInterval`, `Exists`, `FieldValidation`, `Float`, `Folder`, `FromNow`, `Generated`, `Geo`, `GeoShape`, `Gt`, `HasOne`, `HasOneChildOperation`, `IPAddress`, `Identity`, `IdentityMode`, `Immutable`, `In`, `IndexMethod`, `IntegrationDefinition`, `IntegrationDuration`, `IntegrationMap`, `IntegrationSpec`, `IsNull`, `Like`, `LocalizedModel`, `Locator`, `Lt`, `MacAddress`, `McpChildOperation`, `McpFunctionTool`, `McpOperation`, `McpSqlTool`, `McpTool`, `McpToolAccessRule`, `McpToolInput`, `McpToolInputValue`, `MemberOf`, `ModelChild`, `ModelChildren`, `ModelHasOneChild`, `ModelHook`, `ModelIndex`, `ModelWebhooks`, `Money`, `NaturalKey`, `Neq`, `Not`, `OffsetBase`, `OnDelete`, `OnUpdate`, `OwnerKey`, `OwnerOf`, `PageSpec`, `Param`, `Payload`, `PayloadCheck`, `PrimaryKey`, `Publishable`, `RelationTarget`, `ReservedChannelPrefix`, `Rows`, `SecretRef`, `ServerDefault`, `SessionSpec`, `ShapeChildSpec`, `ShapeSpec`, `SignInSpec`, `SmallInt`, `SoftDelete`, `SourceDecl`, `SourceMap`, `SourceSpec`, `StartOf`, `TSQuery`, `TSVector`, `TimeInterval`, `TimeUnit`, `Timestamps`, `TopicAccess`, `TopicDurability`, `TopicRule`, `TruncUnit`, `UpdatedBy`, `Value`, `Values`, `VectorDistance`, `WithPublishable`, `WithSoftDelete`, `functionSecretNameProblem`, `isErasureMap`, `isFunctionSecretName`, `isIntegrationMap`, `isSourceMap`
 
 **`@supatype/client`**: `ChannelActionRefusal`, `ChannelActionRefusalCode`, `ChannelName`, `ChannelStatusCallback`, `ChannelSubscription`, `ChildChanges`, `ChildInsert`, `ChildKey`, `ChildRowRef`, `ChildUpdate`, `CreatedMcpKey`, `CurrentVersion`, `DeclaredTopic`, `DeclaredTopics`, `Delta`, `ExactDeltas`, `FieldChange`, `IncrementDeltas`, `McpKey`, `McpKeysApi`, `McpScope`, `NestedChildren`, `NestedCreate`, `NestedResponse`, `NestedTable`, `NestedUpdate`, `OAuthApi`, `OAuthAuthorization`, `OAuthAuthorizationLookup`, `OAuthClientInfo`, `OAuthGrant`, `RealtimeConnectionListener`, `RealtimeConnectionState`, `RemovedObject`, `SelectRow`, `Session`, `SignInWithSSOCredentials`, `SignOutScope`, `StorageFolder`, `StorageObject`, `StorageReference`, `SupatypeBuckets`, `SupatypeChannels`, `SupatypeChildren`, `SupatypeFunctions`, `SupatypeModels`, `SupatypeTopics`, `TableRelationship`, `TableSubscription`, `TableUpdate`, `TopicBatch`, `TopicHandle`, `TopicsApi`, `VersionBump`, `VersionChildChanges`, `VersionDetail`, `VersionDiff`, `VersionRef`, `VersionSummary`, `VersionsResponse`, `childRowAt`, `createGraphqlRunner`, `fieldKindsAreRegistered`, `forgetRegisteredDraftModels`, `forgetRegisteredFieldKinds`, `forgetRegisteredHookedTables`, `forgetRegisteredModelKeys`, `onIdentityChange`, `publicEnv`, `readGraphqlSchema`, `registerDraftModels`, `registerFieldKinds`, `registerHookedTables`, `registerModelKeys`, `ssoDomain`
 
-**`@supatype/react`**: `ConnectedApps`, `ConnectedAppsApi`, `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `StudioOrigins`, `SupatypeContext`, `describeScopes`, `redirectHost`, `useChannel`, `useMcpConsentAuth`, `useRealtimeConnection`
+**`@supatype/react`**: `ConnectedApps`, `ConnectedAppsApi`, `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `StudioOrigins`, `SupatypeContext`, `describeScopes`, `localized`, `redirectHost`, `useChannel`, `useMcpConsentAuth`, `useRealtimeConnection`
 
 **`@supatype/ssr`**: `CookieToSet`
 
@@ -48,4 +49,6 @@ either deserves an example or deserves saying why not.
 **`@supatype/solid`**: `ConnectedApps`, `ConnectedAppsApi`, `McpConsent`, `McpConsentAuth`, `McpConsentRequest`, `MutationOperation`, `createChannel`, `createRealtimeConnection`, `useSupatype`
 
 **`@supatype/plugin-sdk`**: `checkPluginApiVersion`, `clearPluginRegistry`, `defineComposite`, `defineProvider`, `defineWidget`, `detectConflicts`, `expandPluginComposites`, `generatePluginDocs`, `getFieldTypePlugin`, `getPluginFieldPgTypeMap`, `getPluginFieldTypeMap`, `getProviderPlugin`, `getRegisteredPlugins`, `isPluginDefinition`, `isSupatypePlugin`, `registerPlugin`, `sortByLoadOrder`, `validateProviders`
+
+**`@supatype/visual-editor`**: `Bridge`, `LiveData`, `StudioOrigins`, `defineElements`
 

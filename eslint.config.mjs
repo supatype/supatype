@@ -58,6 +58,7 @@ export default [
       "**/*.cjs",
       "**/dist/**",
       "**/dist-app/**",
+      "**/dist-demo/**",
       "**/build/**",
       "**/coverage/**",
       "**/.next/**",

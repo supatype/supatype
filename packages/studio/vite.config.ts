@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import { resolve } from "path"
@@ -7,9 +8,19 @@ const isLibBuild = process.env.BUILD_MODE === "lib"
 export default defineConfig({
   plugins: [react()],
   root: ".",
-  // @supatype/react and @supatype/ui are built against their own React; one copy must serve all.
-  resolve: { dedupe: ["react", "react-dom", "react/jsx-runtime"] },
+  // @supatype/react, @supatype/ui and @supatype/editor are built against their own React and
+  // Lexical; one copy of each must serve all, or a Lexical hook runs against a second React.
+  resolve: { dedupe: ["react", "react-dom", "react/jsx-runtime", "lexical", "@lexical/react", "@lexical/rich-text", "@lexical/list", "@lexical/link", "@lexical/selection", "@lexical/markdown", "@lexical/code-core", "@lexical/table", "@lexical/utils"] },
   base: process.env.VITE_BASE_PATH ?? "/",
+  test: {
+    // Lexical reaches the tests through @supatype/editor, which has its own copy bound to its own
+    // React. Run it through Vite, so the dedupe above gives it this package's React too.
+    server: { deps: { inline: [/[\\/]@lexical[\\/]/, /[\\/]lexical[\\/]/] } },
+    // The 5s default is too tight for the paging tests (auth users, storage list, realtime clients):
+    // each takes about 1s alone, but 5s to 7s when the full suite runs on half the cores, and they
+    // failed as timeouts there. 30s matches the CLI, schema-extract and storage packages.
+    testTimeout: 30_000,
+  },
   build: isLibBuild
     ? {
         // Library build: consumable package for cloud studio / other hosts

@@ -189,7 +189,7 @@ function PickerHeader({ place, outcome, loading }: { place: PickerPlace; outcome
  * the storage server, a page at a time with more on request. It read a fixed 200 and hid the rest
  * of a bigger folder.
  */
-function BucketPickerModal({ bucket, onSelect, onClose }: {
+export function BucketPickerModal({ bucket, onSelect, onClose }: {
   bucket: string
   onSelect: (ref: StorageRef) => void
   onClose: () => void
@@ -222,7 +222,7 @@ function BucketPickerModal({ bucket, onSelect, onClose }: {
  * Where an image in storage can be shown from: the object downloaded into a blob URL, so a private
  * bucket previews too, or its public URL when the download is refused. Null for no image.
  */
-function useStoragePreview(client: SupatypeClient, ref: StorageRef | null): string | null {
+export function useStoragePreview(client: SupatypeClient, ref: StorageRef | null): string | null {
   const [blob, setBlob] = useState<string | null>(null)
   const bucket = ref?.bucket
   const path = ref?.path
@@ -261,6 +261,16 @@ interface ImageActions {
   remove: () => void
 }
 
+/** Replace, and Remove when there is something of this locale's to remove. The caller lays them out. */
+export function ImageControls({ onReplace, onRemove }: { onReplace: () => void; onRemove: (() => void) | undefined }): React.ReactElement {
+  return (
+    <>
+      <Button type="button" size="xs" onClick={onReplace}>Replace</Button>
+      {onRemove !== undefined && <Button type="button" size="xs" onClick={onRemove}>Remove</Button>}
+    </>
+  )
+}
+
 /** This locale's image, with Replace and Remove. */
 function ImagePreview({ url, actions, readOnly }: { url: string; actions: ImageActions; readOnly: boolean }): React.ReactElement {
   return (
@@ -268,8 +278,7 @@ function ImagePreview({ url, actions, readOnly }: { url: string; actions: ImageA
       <img src={url} alt="" className={THUMB} />
       {!readOnly && (
         <div className="flex flex-col gap-1.5">
-          <Button type="button" size="xs" onClick={actions.pick}>Replace</Button>
-          <Button type="button" size="xs" onClick={actions.remove}>Remove</Button>
+          <ImageControls onReplace={actions.pick} onRemove={actions.remove} />
         </div>
       )}
     </div>
@@ -333,14 +342,26 @@ function useImageDrop(readOnly: boolean, upload: (file: File) => Promise<void>):
   }
 }
 
-/** The field's value in this locale, the default locale's when this one has none, and how to set it. */
+/** A stored image value and the languages it is read in. */
+export interface LocaleImageSource {
+  value: unknown
+  localized: boolean
+  currentLocale: string
+  defaultLocale: string
+}
+
+/** This locale's image, and the default locale's for a localised field that has none here. */
+export function localeImageRefs({ value, localized, currentLocale, defaultLocale }: LocaleImageSource, bucket: string): { own: StorageRef | null; fallback: StorageRef | null } {
+  const own = parseStorageRef(getLocalizedEditValue(value, localized, currentLocale), bucket)
+  const inherits = !own && localized && currentLocale !== defaultLocale
+  return { own, fallback: inherits ? parseStorageRef(getLocalizedEditValue(value, true, defaultLocale), bucket) : null }
+}
+
+/** The field's image refs in this locale, and how to set this locale's. */
 function useLocaleImage(props: WidgetProps, bucket: string): { own: StorageRef | null; fallback: StorageRef | null; commit: (ref: StorageRef | null) => void } {
   const { config, value, onChange, currentLocale = "en", defaultLocale = "en" } = props
-  const own = parseStorageRef(getLocalizedEditValue(value, config.localized, currentLocale), bucket)
-  const fallbackValue = config.localized && currentLocale !== defaultLocale && !own ? getLocalizedEditValue(value, true, defaultLocale) : null
   return {
-    own,
-    fallback: parseStorageRef(fallbackValue, bucket),
+    ...localeImageRefs({ value, localized: config.localized, currentLocale, defaultLocale }, bucket),
     commit: (ref) => { onChange(setLocalizedFieldValue(value, config.localized, currentLocale, ref)) },
   }
 }

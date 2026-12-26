@@ -2,6 +2,7 @@
  * The shape of `supatype.config.ts`. Lives here so the CLI and the Cloud compile image read one
  * definition of what a project config may hold.
  */
+import type { EmbedProvider } from "@supatype/types/lexical"
 import type { RealtimeChannelMode } from "./schema-ast-v2.js"
 import type { StudioRole } from "./studio-roles.js"
 import type { PublicEnvDeclaration, AuthGroupSettings } from "@supatype/types"
@@ -561,6 +562,69 @@ export interface SupatypeProjectConfig {
      * ```
      */
     livePreview?: Record<string, { url?: string; urlPattern?: string }>
+    /**
+     * How `{locale}` in a `livePreview` `urlPattern` is written into the address, once for the
+     * whole site, as next-intl's `localePrefix` does:
+     *
+     * - `"always"` (the default): every language is written as its code, `/en/blog/x`, `/de/blog/x`.
+     * - `"as-needed"`: the default language has no prefix, `/blog/x`, and the others do, `/de/blog/x`.
+     * - A map from language code to the text written for it, for sites whose prefixes are not the
+     *   codes: `{ en: "", de: "deutsch", pt: "pt-br" }`. A language left out is written as its code.
+     *
+     * An empty prefix leaves no gap: `/{locale}/blog/x` becomes `/blog/x`, not `//blog/x`.
+     *
+     * `urlPattern: "/{locale}/blog/{slug}"` previews each language at its own address. A model with a
+     * field named `locale` still gets the language here: `{locale}` is never read from the record.
+     */
+    livePreviewLocalePrefix?: "always" | "as-needed" | Record<string, string>
+    /**
+     * Named runs of blocks an editor can insert from the block picker in one step. Declare them
+     * with `definePattern` from `@supatype/types`, which checks each block's fields against the
+     * field's block types:
+     *
+     * ```ts
+     * admin: { patterns: [definePattern<Page["body"]>({ name: "landing", label: "Landing page", blocks: [...] })] }
+     * ```
+     *
+     * `fields` lists the `"Model.field"` blocks fields a pattern is offered on; left out, it is
+     * offered on every blocks field whose block types include all of the pattern's. Plain text in a
+     * translated field fills the default language only and the others fall back; a map of language
+     * to text is used as given. `supatype push` refuses a pattern naming a block type, a field or
+     * a target that does not exist.
+     */
+    patterns?: Array<{
+      name: string
+      label: string
+      description?: string
+      fields?: string[]
+      blocks: Array<{ type: string; data: Record<string, unknown> }>
+    }>
+    /**
+     * How Studio's rich text editor handles images and embeds.
+     *
+     * `imageBucket` is the storage bucket an image put into a `RichText` field is uploaded to, and
+     * the one its picker browses. It defaults to `images`, the bucket an image field uses when it
+     * names none. Give a public bucket, or pass `resolveImage` to `<RichText>` on the page to
+     * sign each image's address.
+     *
+     * `embeds` lists the sites an embed may come from: `youtube`, `vimeo`, `codesandbox`. It
+     * defaults to all three. An empty list takes Embed out of the editor. Pass the same list as
+     * `embedProviders` to `<RichText>` on the page, which prints any other embed as a plain link.
+     *
+     * `imageHosts` lists other sites an image may be linked from, such as `images.unsplash.com`.
+     * Each adds a link box to the image dialog that takes an https address on one of them. It
+     * defaults to none. `<RichText>` on the page takes `imageHosts` too and leaves out images from any
+     * other site, uploaded ones included, so add your storage host to that list or pass `resolveImage`.
+     *
+     * ```ts
+     * admin: { richText: { imageBucket: "media", embeds: ["youtube"], imageHosts: ["images.unsplash.com"] } }
+     * ```
+     */
+    richText?: {
+      imageBucket?: string
+      embeds?: EmbedProvider[]
+      imageHosts?: string[]
+    }
   }
   /**
    * Studio's sign-in. Studio offers every OAuth provider the project has enabled; name some to

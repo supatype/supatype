@@ -4,8 +4,8 @@ import React, { useCallback, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { useMutation } from "@supatype/react"
 import type { TableInsert } from "@supatype/client"
-import { emptyRichTextDocument, richTextIsEmpty, type SerializedEditorState } from "@supatype/ui"
-import { RichTextEditor } from "@supatype/ui/rich-text"
+import { emptyRichTextDocument, richTextIsEmpty, type SerializedEditorState } from "@supatype/editor/document"
+import { RichTextEditor } from "@supatype/editor"
 
 type NewPostFormProps = {
   userId: string

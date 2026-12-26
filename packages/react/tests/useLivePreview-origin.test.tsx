@@ -13,17 +13,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, create, type ReactTestRenderer } from "react-test-renderer"
 import { createClient } from "@supatype/client"
 import { SupatypeProvider } from "../src/context.js"
-import { useLivePreview, type UseLivePreviewOptions } from "../src/useLivePreview.js"
+import { useLivePreview, type UseLivePreviewOptions, type UseLivePreviewResult } from "../src/useLivePreview.js"
 
 interface Post {
   title: string
 }
 
 const API_URL = "http://localhost:18473"
-const studioWindow = new EventTarget()
+const studioWindow = Object.assign(new EventTarget(), { postMessage: vi.fn() })
 
 let renderer: ReactTestRenderer | null = null
-let latest: { data: Post; isPreview: boolean } | null = null
+let latest: UseLivePreviewResult<Post> | null = null
+const NO_LOCALE = { locale: null, defaultLocale: null }
 
 function Probe({ opts }: { opts: UseLivePreviewOptions<Post> }): null {
   latest = useLivePreview(opts)
@@ -69,19 +70,19 @@ describe("useLivePreview origin check", () => {
   it("applies a message from the client URL's origin", () => {
     mount({ initialData, model: "post" })
     post(API_URL)
-    expect(latest).toEqual({ data: { title: "Edited" }, isPreview: true })
+    expect(latest).toEqual({ data: { title: "Edited" }, isPreview: true, ...NO_LOCALE })
   })
 
   it("ignores a message from a foreign origin", () => {
     mount({ initialData, model: "post" })
     post("https://attacker.example")
-    expect(latest).toEqual({ data: initialData, isPreview: false })
+    expect(latest).toEqual({ data: initialData, isPreview: false, ...NO_LOCALE })
   })
 
   it("ignores a message from the right origin sent by a window that is not the parent", () => {
     mount({ initialData, model: "post" })
     post(API_URL, new EventTarget())
-    expect(latest).toEqual({ data: initialData, isPreview: false })
+    expect(latest).toEqual({ data: initialData, isPreview: false, ...NO_LOCALE })
   })
 
   it("trusts only the origins `studioOrigin` names when it is given", () => {
@@ -89,13 +90,13 @@ describe("useLivePreview origin check", () => {
     post(API_URL)
     expect(latest?.isPreview).toBe(false)
     post("https://studio.example.com")
-    expect(latest).toEqual({ data: { title: "Edited" }, isPreview: true })
+    expect(latest).toEqual({ data: { title: "Edited" }, isPreview: true, ...NO_LOCALE })
   })
 
   it("ignores every message with no provider and no `studioOrigin`", () => {
     mount({ initialData, model: "post" }, false)
     post(API_URL)
-    expect(latest).toEqual({ data: initialData, isPreview: false })
+    expect(latest).toEqual({ data: initialData, isPreview: false, ...NO_LOCALE })
   })
 
   it("says once which origin it refused, so a misconfigured Studio origin is findable", () => {

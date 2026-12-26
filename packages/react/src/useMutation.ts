@@ -75,7 +75,6 @@ export function useMutation<
         setLoading(false)
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [client, table, operation],
   )
 

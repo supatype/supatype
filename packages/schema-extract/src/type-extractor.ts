@@ -45,6 +45,7 @@ import {
   isFieldKind,
   scalar,
   type BlockDefinitionAst,
+  type BlockPreviewAst,
   type ExtractedChannelAst,
   type ExtractedTopicAst,
   type ExtractedSchemaAstV2,
@@ -80,6 +81,8 @@ export type { ExtractedSchemaAstV2 as ExtractedSchemaAst, ExtractedStorageBucket
 
 interface FieldParseContext {
   autoLocalize?: boolean
+  /** The field is one of a block's own: a `NotLocalized<>` on it is kept on the wire for the pass that localises blocks. */
+  inBlock?: boolean
   /** The model being read, so a warning can name the field in full. */
   modelName?: string
   /** Where a field the extractor could only store as jsonb is reported. */
@@ -163,13 +166,7 @@ export function extractSchemaAstFromSources(
     }
   }
 
-  const blockAliases = new Map<string, BlockDefinitionAst>()
-  for (const sourceFile of sourceFiles) {
-    const next = collectBlockAliases(sourceFile, bucketAliases, bucketsById, resolveCtx)
-    for (const [name, block] of next) {
-      blockAliases.set(name, block)
-    }
-  }
+  const blockAliases = collectBlockAliases(sourceFiles, bucketAliases, bucketsById, resolveCtx)
 
   const models: ExtractedSchemaAstV2["models"] = []
   const warnings: string[] = []
@@ -1080,7 +1077,16 @@ function parseFieldType(
     }
   }
 
-  return emitField(finalizeParsedField(parsed, flags, context))
+  return emitField(finalizeParsedField(markOptOut(parsed, flags, context), flags, context))
+}
+
+/**
+ * A block's fields are localised after they are emitted, by the pass that walks the whole union, so a
+ * `NotLocalized<>` has to travel with the field: the emitted form no longer says what was written.
+ */
+function markOptOut(parsed: ParsedField, flags: { notLocalized: boolean }, context: FieldParseContext): ParsedField {
+  if (!flags.notLocalized || context.inBlock !== true) return parsed
+  return { ...parsed, kernel: { ...parsed.kernel, notLocalized: true } }
 }
 
 /**
@@ -1139,21 +1145,11 @@ function finalizeParsedField(
     localized = true
   }
 
-  if (parsed.kind === "blocks" && parsed.kernel.blocks && context.autoLocalize && !localized) {
+  const holdsBlocks = parsed.kind === "blocks" || parsed.kind === "richText"
+  if (holdsBlocks && parsed.kernel.blocks && context.autoLocalize && !localized) {
     return {
       ...parsed,
-      kernel: {
-        ...parsed.kernel,
-        blocks: parsed.kernel.blocks.map((blockDef) => ({
-          ...blockDef,
-          fields: Object.fromEntries(
-            Object.entries(blockDef.fields).map(([name, fieldWire]) => [
-              name,
-              localizeFieldWire(fieldWire),
-            ]),
-          ),
-        })),
-      },
+      kernel: { ...parsed.kernel, blocks: autoLocalizeBlocks(parsed.kernel.blocks, false) },
     }
   }
 
@@ -1171,9 +1167,34 @@ function shouldAutoLocalizeFieldKind(kind: unknown): boolean {
   return kind === "text" || kind === "richText"
 }
 
-function localizeFieldWire(field: FieldAstV2): FieldAstV2 {
-  if (field.localized === true) return field
+/**
+ * Localise the copy fields of a block union, through every level of nesting (D4). A block field that
+ * turns localised is a document per language, so nothing inside it is localised again; a field that
+ * is localised already (`Localized<Blocks<...>>`) is left whole for the same reason. Blocks of a
+ * field that stays one value for every language are walked, and their copy fields become `{ en, de }`.
+ *
+ * `nested` says how the block's fields are written: a block read straight off a model's field holds
+ * fields as the parser emitted them (db annotations), one read off a nested field holds the flat wire form.
+ */
+function autoLocalizeBlocks(blocks: BlockDefinitionAst[], nested: boolean): BlockDefinitionAst[] {
+  return blocks.map((blockDef) => ({
+    ...blockDef,
+    fields: Object.fromEntries(
+      Object.entries(blockDef.fields).map(([name, field]) => [name, localizeBlockField(field, nested)]),
+    ),
+  }))
+}
+
+function localizeBlockField(field: FieldAstV2, nested: boolean): FieldAstV2 {
+  const localized = localizeFieldWire(field, nested)
+  if (localized.localized === true || localized.blocks === undefined) return localized
+  return { ...localized, blocks: autoLocalizeBlocks(localized.blocks, true) }
+}
+
+function localizeFieldWire(field: FieldAstV2, nested: boolean): FieldAstV2 {
+  if (field.localized === true || field.notLocalized === true) return field
   if (!shouldAutoLocalizeFieldKind(field.kind)) return field
+  if (nested) return { ...field, localized: true, pgType: "JSONB" }
   const annotations: FieldAnnotations = field.annotations ?? {}
   return {
     ...field,
@@ -1290,6 +1311,16 @@ function parseScalarType(
       case "RichText": {
         const defaultArg = typeNode.typeArguments?.[0]
         if (!defaultArg) return scalar("richText")
+        // `RichText<"Welcome">` is a default; `RichText<Hero | Quote>` and `RichText<Hero>` are blocks.
+        if (!ts.isLiteralTypeNode(defaultArg)) {
+          return scalar("richText", {
+            kernel: {
+              blocks: namingOwner("RichText", () =>
+                parseBlocksTypeDefinitions(defaultArg, sourceFile, blockAliases, bucketAliases, bucketsById, context, resolveCtx),
+              ),
+            },
+          })
+        }
         const literal = parseDefaultLiteral(defaultArg, sourceFile)
         if (literal === undefined) {
           throw new Error(
@@ -1434,14 +1465,16 @@ function parseScalarType(
         return scalar("blocks", {
           kernel: {
             index: true,
-            blocks: parseBlocksTypeDefinitions(
-              typeNode.typeArguments?.[0],
-              sourceFile,
-              blockAliases,
-              bucketAliases,
-              bucketsById,
-              context,
-              resolveCtx,
+            blocks: namingOwner("Blocks", () =>
+              parseBlocksTypeDefinitions(
+                typeNode.typeArguments?.[0],
+                sourceFile,
+                blockAliases,
+                bucketAliases,
+                bucketsById,
+                context,
+                resolveCtx,
+              ),
             ),
           },
         })
@@ -1469,29 +1502,63 @@ function parseScalarType(
   }
 }
 
+/**
+ * The one alias map every block is parsed against. An alias is parsed the first time anything asks
+ * for it, so a block alias used inside another block (`Blocks<Cell>` in a `Row`) resolves whatever
+ * order the files declare them in. Asking for an alias while it is still being parsed is a cycle,
+ * and a cycle never ends (a block can nest three deep), so it is refused with the path it took.
+ */
+class BlockAliasMap extends Map<string, BlockDefinitionAst> {
+  private readonly parsers = new Map<string, () => BlockDefinitionAst | null>()
+  private readonly path: string[] = []
+
+  declare(name: string, parse: () => BlockDefinitionAst | null): void {
+    this.parsers.set(name, parse)
+  }
+
+  names(): IterableIterator<string> {
+    return this.parsers.keys()
+  }
+
+  override get(name: string): BlockDefinitionAst | undefined {
+    const parsed = super.get(name)
+    const parse = this.parsers.get(name)
+    if (parsed !== undefined || parse === undefined) return parsed
+    const start = this.path.indexOf(name)
+    if (start >= 0) {
+      throw new Error(`Block "${name}" contains itself: ${[...this.path.slice(start), name].join(" -> ")}.`)
+    }
+    this.path.push(name)
+    try {
+      const block = parse()
+      if (block !== null) this.set(name, block)
+      return block ?? undefined
+    } finally {
+      this.path.pop()
+    }
+  }
+}
+
 function collectBlockAliases(
-  sourceFile: ts.SourceFile,
+  sourceFiles: readonly ts.SourceFile[],
   bucketAliases: Map<string, string>,
   bucketsById: Map<string, ExtractedStorageBucketAst>,
   resolveCtx: ResolveContext,
 ): Map<string, BlockDefinitionAst> {
-  const blocks = new Map<string, BlockDefinitionAst>()
-  for (const stmt of sourceFile.statements) {
-    if (!ts.isTypeAliasDeclaration(stmt)) continue
-    if (!ts.isTypeReferenceNode(stmt.type)) continue
-    if (!ts.isIdentifier(stmt.type.typeName) || stmt.type.typeName.text !== "Block") continue
-    const block = parseInlineBlockDefinition(
-      stmt.type,
-      sourceFile,
-      new Map(),
-      bucketAliases,
-      bucketsById,
-      {},
-      resolveCtx,
-    )
-    if (!block) continue
-    blocks.set(stmt.name.text, block)
+  const blocks = new BlockAliasMap()
+  for (const sourceFile of sourceFiles) {
+    for (const stmt of sourceFile.statements) {
+      if (!ts.isTypeAliasDeclaration(stmt)) continue
+      if (!ts.isTypeReferenceNode(stmt.type)) continue
+      if (!ts.isIdentifier(stmt.type.typeName) || stmt.type.typeName.text !== "Block") continue
+      const ref = stmt.type
+      blocks.declare(stmt.name.text, () =>
+        parseInlineBlockDefinition(ref, sourceFile, blocks, bucketAliases, bucketsById, {}, resolveCtx),
+      )
+    }
   }
+  // Parse them all now: a bad alias fails the extraction here, not only where something uses it.
+  for (const name of [...blocks.names()]) blocks.get(name)
   return blocks
 }
 
@@ -1837,13 +1904,34 @@ function parseBlocksTypeDefinitions(
   resolveCtx: ResolveContext,
 ): BlockDefinitionAst[] {
   if (!blocksArg) return []
-  return blockMembers(blocksArg, sourceFile, resolveCtx, new Set()).flatMap(({ ref, name, file }) => {
+  return blockMembers(blocksArg, sourceFile, resolveCtx, new Set()).map(({ ref, name, file }) => {
     const block =
       name === "Block"
         ? parseInlineBlockDefinition(ref, file, blockAliases, bucketAliases, bucketsById, context, resolveCtx)
         : blockAliases.get(name)
-    return block ? [block] : []
+    if (!block) throw new NotABlockError(name)
+    return block
   })
+}
+
+/** A name in a `Blocks<...>` or `RichText<...>` that is not a block. `namingOwner` words it for the field that held it. */
+class NotABlockError extends Error {
+  constructor(readonly blockName: string) {
+    super(`"${blockName}" is not a Block`)
+  }
+}
+
+/** Runs `parse`, wording a name it finds that is no block for `owner`, the field type being read. */
+function namingOwner<T>(owner: "Blocks" | "RichText", parse: () => T): T {
+  try {
+    return parse()
+  } catch (error) {
+    if (!(error instanceof NotABlockError)) throw error
+    throw new Error(
+      `${owner}<...> takes Block<...> types, or aliases of them; "${error.blockName}" is not a Block. ` +
+        `Declare it as Block<"name", { ...fields }>.`,
+    )
+  }
 }
 
 type BlockMember = { ref: ts.TypeReferenceNode; name: string; file: ts.SourceFile }
@@ -1862,13 +1950,13 @@ function blockMembers(
 ): BlockMember[] {
   if (ts.isParenthesizedTypeNode(node)) return blockMembers(node.type, file, resolveCtx, seen)
   if (ts.isUnionTypeNode(node)) return node.types.flatMap((t) => blockMembers(t, file, resolveCtx, seen))
-  if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) throw notABlock(node.getText(file))
+  if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) throw new NotABlockError(node.getText(file))
   const name = node.typeName.text
   const alias = resolveCtx.aliasRegistry.get(name)
   if (name === "Block" || (alias !== undefined && referenceName(alias.body) === "Block")) {
     return [{ ref: node, name, file }]
   }
-  if (alias === undefined || seen.has(name) || !namesBlocks(alias.body)) throw notABlock(name)
+  if (alias === undefined || seen.has(name) || !namesBlocks(alias.body)) throw new NotABlockError(name)
   seen.add(name)
   return blockMembers(alias.body, alias.sourceFile, resolveCtx, seen)
 }
@@ -1883,11 +1971,66 @@ function namesBlocks(node: ts.TypeNode): boolean {
   return ts.isUnionTypeNode(node) || ts.isParenthesizedTypeNode(node) || referenceName(node) !== null
 }
 
-function notABlock(name: string): Error {
-  return new Error(
-    `Blocks<...> takes Block<...> types, or aliases of them; "${name}" is not a Block. ` +
-      `Declare it as Block<"name", { ...fields }>.`,
-  )
+function isBlockPreviewKey(key: string | null): key is keyof BlockPreviewAst {
+  return key === "title" || key === "subtitle" || key === "media"
+}
+
+/** `file:line` of `node`, for an error that names the schema's own text. */
+function sourceLocation(node: ts.Node, sourceFile: ts.SourceFile): string {
+  const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
+  return `${sourceFile.fileName}:${line + 1}`
+}
+
+/**
+ * The `preview` of a block's third argument: `{ title?, subtitle?, media? }`, each a string literal
+ * naming one of the block's own fields. A key it does not know, or a name that is no field of the
+ * block, is refused here, with the line, rather than dropped or left for the engine to refuse.
+ */
+function readBlockPreview(
+  node: ts.TypeNode,
+  block: { name: string; fields: Record<string, FieldAstV2>; sourceFile: ts.SourceFile },
+): BlockPreviewAst {
+  const at = sourceLocation(node, block.sourceFile)
+  if (!ts.isTypeLiteralNode(node)) {
+    throw new Error(`Block "${block.name}" (${at}): preview is \`{ title?, subtitle?, media? }\`.`)
+  }
+  const preview: BlockPreviewAst = {}
+  for (const member of node.members) {
+    const property = ts.isPropertySignature(member) ? member : null
+    const key = property === null ? null : getPropertyName(property.name)
+    const where = sourceLocation(member, block.sourceFile)
+    if (!isBlockPreviewKey(key)) {
+      throw new Error(`Block "${block.name}" (${where}): preview takes title, subtitle and media, not "${key ?? member.getText(block.sourceFile)}".`)
+    }
+    const field = literalStringType(property?.type)
+    if (field === null || block.fields[field] === undefined) {
+      throw new Error(`Block "${block.name}" (${where}): preview.${key} must name one of the block's fields (${Object.keys(block.fields).join(", ")}).`)
+    }
+    preview[key] = field
+  }
+  return preview
+}
+
+/** The third argument of `Block<>`: its `label`, `icon` and `preview`; any other key is ignored. */
+function readBlockMeta(
+  metaArg: ts.TypeNode | undefined,
+  block: { name: string; fields: Record<string, FieldAstV2>; sourceFile: ts.SourceFile },
+): { label?: string; icon?: string; preview?: BlockPreviewAst } {
+  const meta: { label?: string; icon?: string; preview?: BlockPreviewAst } = {}
+  if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return meta
+  for (const m of metaArg.members) {
+    if (!ts.isPropertySignature(m) || !m.type) continue
+    const key = getPropertyName(m.name)
+    if (key === "preview") {
+      meta.preview = readBlockPreview(m.type, block)
+      continue
+    }
+    const value = literalStringType(m.type)
+    if (!value) continue
+    if (key === "label") meta.label = value
+    if (key === "icon") meta.icon = value
+  }
+  return meta
 }
 
 function parseInlineBlockDefinition(
@@ -1915,29 +2058,19 @@ function parseInlineBlockDefinition(
       blockAliases,
       bucketAliases,
       bucketsById,
-      context,
+      // Never localised here: the pass over the whole union does it, and only where D4 allows.
+      { ...context, autoLocalize: false, inBlock: true },
       resolveCtx,
     )
   }
 
-  let label: string | undefined
-  let icon: string | undefined
-  if (metaArg && ts.isTypeLiteralNode(metaArg)) {
-    for (const m of metaArg.members) {
-      if (!ts.isPropertySignature(m) || !m.type) continue
-      const key = getPropertyName(m.name)
-      if (!key) continue
-      const value = literalStringType(m.type)
-      if (!value) continue
-      if (key === "label") label = value
-      if (key === "icon") icon = value
-    }
-  }
+  const { label, icon, preview } = readBlockMeta(metaArg, { name, fields, sourceFile })
 
   return {
     name,
     ...(label !== undefined && { label }),
     ...(icon !== undefined && { icon }),
+    ...(preview !== undefined && { preview }),
     // A block has no access rule of its own, so none of its uuid keys is the caller's.
     fields: withUuidKeyDefaults(fields, undefined),
   }

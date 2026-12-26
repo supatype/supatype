@@ -74,6 +74,7 @@
       <li><a href="/docs/schema.html" aria-current="page">Schema</a></li>
       <li><a href="/docs/client.html">Client</a></li>
       <li><a href="/docs/frameworks.html">Frameworks</a></li>
+      <li><a href="/docs/visual-editing.html">Visual editing</a></li>
       <li><a href="/docs/forms-and-tables.html">Forms and tables</a></li>
       <li><a href="/docs/auth.html">Auth</a></li>
       <li><a href="/docs/sso.html">Single sign-on</a></li>
@@ -233,7 +234,7 @@
 <pre><span class="k">import</span> <span class="k">type</span> {
   <span class="t">Model</span>, <span class="t">UUID</span>, <span class="t">SupatypeAuthUserId</span>, <span class="t">Timestamp</span>, <span class="t">RichText</span>, <span class="t">Slug</span>, <span class="t">Unique</span>, <span class="t">Optional</span>, <span class="t">Int</span>,
   <span class="t">RelatedTo</span>, <span class="t">HasMany</span>, <span class="t">ManyToMany</span>, <span class="t">Owner</span>, <span class="t">Role</span>, <span class="t">LoggedIn</span>, <span class="t">Public</span>, <span class="t">Any</span>, <span class="t">Lte</span>, <span class="t">Now</span>,
-  <span class="t">Bucket</span>, <span class="t">BucketPublic</span>, <span class="t">BucketLoggedIn</span>, <span class="t">BucketOwner</span>, <span class="t">ImageAsset</span>, <span class="t">Block</span>, <span class="t">Blocks</span>, <span class="t">Default</span>,
+  <span class="t">Bucket</span>, <span class="t">BucketPublic</span>, <span class="t">BucketLoggedIn</span>, <span class="t">BucketOwner</span>, <span class="t">ImageAsset</span>, <span class="t">Block</span>, <span class="t">Blocks</span>, <span class="t">Default</span>, <span class="t">Localized</span>, <span class="t">MaxItems</span>,
 } <span class="k">from</span> <span class="s">"@supatype/types"</span>
 
 <span class="k">export</span> <span class="k">type</span> <span class="t">Author</span> = <span class="t">Model</span>&lt;{
@@ -421,7 +422,60 @@
 <pre><span class="k">export</span> <span class="k">type</span> <span class="t">HeroBlock</span> = <span class="t">Block</span>&lt;<span class="s">"hero"</span>, { heading: string; image: <span class="t">Optional</span>&lt;<span class="t">ImageAsset</span>&lt;<span class="t">Covers</span>&gt;&gt; }&gt;
 <span class="k">export</span> <span class="k">type</span> <span class="t">ProseBlock</span> = <span class="t">Block</span>&lt;<span class="s">"prose"</span>, { body: <span class="t">RichText</span> }&gt;</pre></div>
     <p>Each entry is stored as <code>{ "type": "hero", "data": { "heading": "Hi" } }</code>. A renderer switches on <code>type</code> and reads <code>data</code>. Rich text inside a block is not converted from a string, so write the full document there.</p>
-    <p>A third argument, <code>{ label, icon }</code>, sets how Studio shows the block, such as <code>Block&lt;"hero", { heading: string }, { label: "Hero banner" }&gt;</code>. Both are optional.</p>
+    <p>A third argument, <code>{ label, icon, preview }</code>, sets how Studio shows the block, such as <code>Block&lt;"hero", { heading: string }, { label: "Hero banner" }&gt;</code>. All three are optional. It is schema configuration only: it is not stored on an entry, so the entry's optional <code>meta</code> is a plain object you may use for your own data.</p>
+    <p><code>preview</code> names which of the block's own fields Studio shows on its card, so a page of ten blocks is not ten identical rows reading "Hero":</p>
+    <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">export type</span> <span class="t">BannerBlock</span> = <span class="t">Block</span>&lt;<span class="s">"banner"</span>, { heading: string; tagline: string; image: <span class="t">Optional</span>&lt;<span class="t">ImageAsset</span>&lt;<span class="t">Covers</span>&gt;&gt; }, {
+  label: <span class="s">"Hero banner"</span>
+  preview: { title: <span class="s">"heading"</span>; subtitle: <span class="s">"tagline"</span>; media: <span class="s">"image"</span> }
+}&gt;</pre></div>
+    <p><code>title</code> and <code>subtitle</code> name a text field (a localized one is shown in the language the editor is working in, falling back to the default language). <code>media</code> names an image field. Each is a field name, so a name that is not a field of the block is a type error, and <code>supatype push</code> refuses it with the line. An unknown key inside <code>preview</code> is refused the same way.</p>
+    <h3 id="richtext-blocks">Blocks inside rich text</h3>
+    <p><code>RichText&lt;A | B&gt;</code> lets an editor put those blocks between the paragraphs of a document, so a page can be a story with a callout in the middle of it instead of a column of sections. Name the blocks the way <code>Blocks&lt;T&gt;</code> does, as a union of <code>Block&lt;&gt;</code> types:</p>
+    <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">export type</span> <span class="t">CalloutBlock</span> = <span class="t">Block</span>&lt;<span class="s">"callout"</span>, { tone: <span class="s">"info"</span> | <span class="s">"warning"</span>; text: <span class="t">Localized</span>&lt;string&gt; }, { label: <span class="s">"Callout"</span> }&gt;
+<span class="k">export type</span> <span class="t">QuoteBlock</span> = <span class="t">Block</span>&lt;<span class="s">"quote"</span>, { quote: string; attribution: <span class="t">Optional</span>&lt;string&gt; }&gt;
+
+<span class="k">export type</span> <span class="t">Article</span> = <span class="t">Model</span>&lt;{
+  id: <span class="t">UUID</span>
+  body: <span class="t">RichText</span>&lt;<span class="t">CalloutBlock</span> | <span class="t">QuoteBlock</span>&gt;
+}&gt;</pre></div>
+    <p>A string literal in that slot is still a default (<code>RichText&lt;"Welcome"&gt;</code>), and a block type is blocks. A field that wants both writes <code>Default&lt;RichText&lt;CalloutBlock&gt;, "text"&gt;</code>. A plain <code>RichText</code> allows no blocks.</p>
+    <p>A block is stored as a node directly under the document's <code>root</code>, beside the paragraphs, images and embeds. The node wraps the same entry a <code>Blocks&lt;T&gt;</code> column holds, so a block reads the same in a column and in a document:</p>
+    <div class="cb"><div class="cb-bar"><span>article.json</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>{
+  "root": {
+    "type": "root", "version": 1, "direction": null, "format": "", "indent": 0,
+    "children": [
+      { "type": "paragraph", "version": 1, "children": [ ... ] },
+      { "type": "supatype-block", "version": 1,
+        "block": { "type": "callout", "data": { "tone": "info", "text": { "en": "Back up first", "fr": "Sauvegardez d'abord" } } } }
+    ]
+  }
+}</pre></div>
+    <p>The block's name is <code>block.type</code> and its fields are <code>block.data</code>. A block is a block of the document, never part of a line: it cannot sit inside a paragraph. The database refuses a document that holds a block of another name, or a node with no <code>data</code> object. Values inside <code>data</code> are not checked, as they are not for <code>Blocks</code>.</p>
+
+    <h3 id="nested-blocks">Blocks inside blocks</h3>
+    <p>A block's fields may include <code>Blocks&lt;T&gt;</code> or a <code>RichText</code> with blocks of its own. The nested entries are stored under <code>data</code>, under the field's name, in the same <code>{ type, data }</code> shape:</p>
+    <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">export type</span> <span class="t">ColumnsBlock</span> = <span class="t">Block</span>&lt;<span class="s">"columns"</span>, {
+  cells: <span class="t">MaxItems</span>&lt;<span class="t">Blocks</span>&lt;<span class="t">CalloutBlock</span> | <span class="t">QuoteBlock</span> | <span class="t">ProseBlock</span>&gt;, 4&gt;
+}, { label: <span class="s">"Columns"</span> }&gt;</pre></div>
+    <div class="cb"><div class="cb-bar"><span>article.json</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>{ "type": "columns", "data": { "cells": [
+  { "type": "quote", "data": { "quote": "Ship it" } },
+  { "type": "callout", "data": { "tone": "warning", "text": { "en": "Mind the gap" } } }
+] } }</pre></div>
+    <p>Nesting stops at three levels. Every <code>Blocks&lt;&gt;</code> field and every rich text field with blocks is one level. A page whose <code>body</code> is rich text with blocks (level 1) holding a <code>columns</code> block with <code>Blocks&lt;&gt;</code> (level 2) holding a block with a rich text field that allows blocks (level 3) is at the limit, and a block with another <code>Blocks&lt;&gt;</code> inside that one is refused when you push. Studio does not offer a block type that would open a fourth level.</p>
+
+    <h3 id="blocks-locales">Languages inside blocks</h3>
+    <p>Which languages a block's <code>Localized&lt;&gt;</code> fields hold depends on whether the document or list around it is localised too:</p>
+    <ul>
+      <li><strong><code>RichText&lt;T&gt;</code> and <code>Blocks&lt;T&gt;</code></strong> are one document or list for every language. A <code>Localized&lt;&gt;</code> field of a block is stored as a map, <code>{ "en": "Back up first", "fr": "Sauvegardez d'abord" }</code>, wherever the block sits, and Studio edits the language that is selected, showing the default language where it has nothing yet.</li>
+      <li><strong><code>Localized&lt;RichText&lt;T&gt;&gt;</code> and <code>Localized&lt;Blocks&lt;T&gt;&gt;</code></strong> are one document or list per language, so the language is already decided by where the block is. A <code>Localized&lt;&gt;</code> field inside such a block would be a language inside a language, and <code>supatype push</code> refuses it, naming the field's path. Declare the field plainly there, and it is stored as a plain value in each language's document. The same holds for a block nested in a localised list.</li>
+    </ul>
+    <p><code>autoLocalize</code> does not make the fields of a block localised inside a localised document or list. <code>NotLocalized&lt;&gt;</code> works inside a block as it does on a model: it keeps a field out of automatic localisation.</p>
+
     <p>Before 0.7.0 a block's fields sat beside <code>type</code>. <code>supatype push</code> moves entries stored that way under <code>data</code>, and <code>supatype diff</code> shows how many are pending. Push before anyone opens those records in Studio. See <a href="/docs/#upgrading">Upgrading</a>.</p>
 
     <h2 id="buckets">Storage buckets</h2>
@@ -456,6 +510,7 @@
         <tr><td>A table the schema names exists but Supatype did not create it</td><td><code>supatype adopt</code>, or give the model another <code>tableName</code>. The push offers to adopt in a terminal</td></tr>
         <tr><td>A change rewrites or scans a table of more than 100,000 rows, which locks it while it runs</td><td>Answer yes in a terminal, or pass <code>--yes</code></td></tr>
         <tr><td>Policies, grants, labels or row level security were changed outside Supatype</td><td><code>--overwrite-drift</code> puts Supatype's back. To keep the hand edits, run <code>supatype doctor --rebaseline --accept-access-drift</code></td></tr>
+        <tr><td><code>admin.patterns</code> names a block type or field the schema does not have, or targets something that is not a blocks field</td><td>Fix the pattern, see <a href="/docs/studio.html#patterns">Patterns</a></td></tr>
         <tr><td>A versioned model has field rules</td><td>Remove one of the two</td></tr>
         <tr><td><code>site.rebuild</code> is a list of site names, or <code>site</code> has no <code>rebuild: true</code>, or <code>site.visibleAt</code> is not a date or timestamp field of the model</td><td>Use <code>rebuild: true</code> (site names arrive with multi-site) and name a date or timestamp field</td></tr>
         <tr><td><code>versions.include</code> names something that is not a <code>HasMany</code> or <code>HasOne</code> of the model, a child with field read rules, a child whose row read rule is not the model's own (the same rule, written the same way, or none on both), a child whose rule checks a column not copied by <code>inheritFrom</code> from an <code>Immutable</code> one on the model, or the model keeps drafts. <code>labels</code> with drafts</td><td>Fix the named model and relation, give both models the same <code>read</code> rule, copy the column with <code>inheritFrom</code>, or use <code>drafts: false</code></td></tr>

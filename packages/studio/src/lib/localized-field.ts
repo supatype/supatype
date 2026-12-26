@@ -1,5 +1,12 @@
+import { richTextHasContent } from "@supatype/types/lexical"
 import type { ModelConfig } from "../config.js"
 import { isJsonObject } from "./json.js"
+
+/** The language being edited or read, and the one the project writes first. */
+export interface LocalePair {
+  current: string
+  default: string
+}
 
 /** The project's locale codes, the default first. */
 export function defaultFirstLocales(defaultLocale: string, locales: ReadonlyArray<{ code: string }>): string[] {
@@ -50,23 +57,44 @@ export function getLocalizedEditValue(
   return raw[currentLocale] ?? null
 }
 
-function isEmptyLocalizedValue(value: unknown): boolean {
+/**
+ * True when a value in one language says nothing: nothing, blank text, no items, an object with no
+ * keys, or a rich text document that shows nothing. A document holding only an image, an embed or a
+ * block shows something, so it is not empty.
+ */
+export function isEmptyLocalizedValue(value: unknown): boolean {
   if (value === null || value === undefined) return true
   if (typeof value === "string") return value.trim() === ""
   if (Array.isArray(value)) return value.length === 0
+  if (isJsonObject(value)) return Object.keys(value).length === 0 || (isJsonObject(value["root"]) && !richTextHasContent(value))
   return false
 }
 
-function lexicalPlainText(n: unknown): string {
+/** Nodes that sit inside a line of text; any other node with children is a block of its own. */
+const INLINE_NODES = new Set(["text", "link", "autolink", "linebreak"])
+
+/** The words of a Lexical document or node, with a space between blocks and for a line break. */
+export function lexicalPlainText(n: unknown): string {
   if (!isJsonObject(n)) return ""
   if (n["type"] === "text" && typeof n["text"] === "string") return n["text"]
+  if (n["type"] === "linebreak") return " "
   const children = n["children"]
-  if (Array.isArray(children)) {
-    return children.map(lexicalPlainText).join("")
-  }
+  if (Array.isArray(children)) return childrenText(children)
   const root = n["root"]
   if (root) return lexicalPlainText(root)
   return ""
+}
+
+/** Inline children run together as written; block children are separated by one space. */
+function childrenText(children: unknown[]): string {
+  let out = ""
+  for (const child of children) {
+    const text = lexicalPlainText(child)
+    const inline = !isJsonObject(child) || INLINE_NODES.has(String(child["type"]))
+    if (inline || out === "" || text === "") out += text
+    else out += ` ${text}`
+  }
+  return out
 }
 
 function valueToPlaceholderText(value: unknown): string {

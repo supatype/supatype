@@ -1,13 +1,21 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
-import { Header } from "../components/Header.js"
-import { EditFormLayout } from "../components/EditFormLayout.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
 import { LivePreviewPane } from "../components/LivePreviewPane.js"
-import { PublishBar } from "../components/PublishBar.js"
+import type { PublishingInput } from "../components/PublishBar.js"
 import { SlidePanel } from "../components/SlidePanel.js"
 import { Button, DestructiveAnswers, Dialog, PageError } from "../components/ui.js"
+import { StudioGalleyView, type GalleyBar, type GalleyRecordExtras, type GalleySurface } from "./GalleyView.js"
+import { modelSubject } from "../lib/galley-subject.js"
+import { ModeSwitch } from "../components/ModeSwitch.js"
+import type { RecordForm } from "../components/record-form.js"
+import { InspectorScope } from "../components/InspectorScope.js"
+import { PatternModelContext } from "../hooks/usePatterns.js"
+import { surfaceChoices, useEditSurface } from "../hooks/useEditViewMode.js"
+import { galleyOffered } from "../lib/galley-fields.js"
+import { useImmersive } from "../hooks/useImmersive.js"
 import { previewUrlFor } from "../lib/preview-url.js"
+import { recordTitleColumn } from "../lib/record-title.js"
 import { appOrigin } from "../lib/membership-url.js"
 import type { FieldConfig, ModelConfig } from "../config.js"
 import { useAdminConfig } from "../hooks/useAdminConfig.js"
@@ -63,8 +71,8 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const refusal = useRefusal(draft?.fieldErrors ?? {})
   const { error, setError, fieldErrors } = refusal
   const [previewOpen, setPreviewOpen] = useState(false)
-  // Bumped on every successful save, so the publish bar re-reads the history it summarises. A
-  // saved draft changes what that bar should say, and nothing else tells it.
+  // Bumped on every successful save, so publishing re-reads the history it summarises. A
+  // saved draft changes the status it shows, and nothing else tells it.
   const [savedAt, setSavedAt] = useState(0)
   // When a save from this form last landed. Apart from savedAt, which every act on the record bumps,
   // so publishing does not say Saved.
@@ -281,7 +289,21 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   const previewUrl =
     livePreviewConfig === undefined
       ? ""
-      : previewUrlFor(livePreviewConfig, values, appOrigin(client.url))
+      : previewUrlFor(livePreviewConfig, values, {
+          origin: appOrigin(client.url),
+          locale: currentLocale,
+          defaultLocale,
+          localePrefix: config.livePreviewLocalePrefix,
+        })
+
+  // Page mode needs a saved record and a preview link to it.
+  const offered = { galley: galleyOffered(accessibleMainFields), page: !isCreate && previewUrl !== "" }
+  const [surface, setSurface] = useEditSurface(offered)
+  const missing = notFound && recordId !== undefined
+  // Galley takes the whole window: Studio's menus and page chrome go while it shows. A not-found
+  // page has no top bar of its own, so it keeps them.
+  useImmersive(!missing)
+  const shownSurface: GalleySurface = surface === "page" ? { kind: "page", previewUrl } : { kind: surface }
 
   if (loading) {
     return <div className="st-edit-view st-edit-loading">Loading...</div>
@@ -290,41 +312,64 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
     return <PageError>{model.label} &quot;{idLabel(model, recordId)}&quot; not found</PageError>
   }
 
-  // Publishing lives in the sidebar beside the record's other metadata rather than as a banner
-  // above the form. On a model with drafts it holds the form's save as "Save draft", so it is
-  // there on a new record too: the first save or publish creates the record.
+  // Publishing lives in the top bar and the sidebar. On a model with drafts the form's save reads
+  // "Save draft", so it is there on a new record too: the first save or publish creates the record.
   //
   // Named once because two things read it. The preview pane has to explain the publish controls'
   // absence, and when the two asked the question separately the pane embedded a preview page whose
   // advice was to use a control that was not on the screen.
   const awaitingFirstSave = isCreate || recordId === undefined
   const title = recordTitle(model, values, currentLocale, defaultLocale)
-  const publishing =
-    canWrite && model.versions?.drafts === true && capability.seesDrafts ? (
-      <PublishBar
-        record={{
-          model,
-          recordId,
-          title,
-          ...(previewUrl !== "" && { previewUrl }),
-        }}
-        editor={{ dirty, saving, savedAt, savedNoticeAt, draftSaved, onSave: () => { void handleSave() }, persist: persistAndMark, onChanged }}
-        seesDrafts={capability.seesDrafts}
-        onNavigate={onNavigate}
-      />
-    ) : undefined
-  return (
-    <div className="st-edit-view">
-      <Header title={isCreate ? `Create ${model.label}` : `Edit ${model.label}`} />
-
+  const publishProps: PublishingInput = {
+    record: { model, recordId, title, ...(previewUrl !== "" && { previewUrl }) },
+    editor: { dirty, saving, savedAt, savedNoticeAt, draftSaved, onSave: () => { void handleSave() }, persist: persistAndMark, onChanged },
+    seesDrafts: canWrite && capability.seesDrafts,
+    onNavigate,
+  }
+  const recordForm: RecordForm = {
+    fields: accessibleMainFields,
+    values,
+    onChange: handleChange,
+    keyColumns,
+    currentLocale,
+    defaultLocale,
+    recordSyncKey: recordId ?? "__create__",
+    slugFollowSource: isCreate,
+    keyEditable: isCreate && keyEntered,
+    ...(Object.keys(fieldErrors).length > 0 && { fieldErrors }),
+    draftLinks: model.versions?.drafts === true,
+  }
+  const viewSwitch = offered.galley && <ModeSwitch switcher={{ label: "Editing view", items: surfaceChoices(offered) }} value={surface} onChange={setSurface} />
+  const notices = (
+    <>
       {model.hasHooks && (
         <div className="st-hook-indicator">
           This {model.label.toLowerCase()} has custom logic that runs on save.
         </div>
       )}
-
       {error && <ErrorBanner message={error} details={refusal.details} />}
-
+    </>
+  )
+  const extras: GalleyRecordExtras = {
+    ...(livePreviewConfig !== undefined && previewUrl !== "" && { previewAction: <Button onClick={() => { setPreviewOpen(true) }}>Live preview</Button> }),
+    metaFields: accessibleMetaFields,
+    ...(!isCreate && canWrite && {
+      onDuplicate: () => { void handleDuplicate() },
+      // Two layers: the table-level verdict withdraws the control where it is settled, and the
+      // per-record affordance answers where it is not.
+      ...(isOperationOffered(fieldAccess, model.tableName, "delete") && recordAccess.deletable !== false && {
+        onDelete: () => { setConfirmingDelete(true) },
+      }),
+    }),
+  }
+  const galleyBar: GalleyBar = {
+    views: viewSwitch,
+    ...(canWrite && { onSave: () => { void handleSave() } }),
+    saving,
+    savedAt: savedNoticeAt,
+  }
+  return (
+    <div className="st-edit-view flex min-h-0 flex-1 flex-col">
       {incomplete !== null && (
         <IncompleteDraftQuestion fields={incomplete} act={() => { void saveNow() }} onClose={() => { setIncomplete(null) }} />
       )}
@@ -333,41 +378,20 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         <DeleteQuestion title={title} act={() => { void handleDelete() }} onClose={() => { setConfirmingDelete(false) }} />
       )}
 
-      <EditFormLayout
-        {...(publishing !== undefined && { publishing })}
-        mainFields={accessibleMainFields}
-        metaFields={accessibleMetaFields}
-        values={values}
-        onChange={handleChange}
-        keyColumns={keyColumns}
-        currentLocale={currentLocale}
-        defaultLocale={defaultLocale}
-        recordSyncKey={recordId ?? "__create__"}
-        slugFollowSource={recordId === undefined}
-        saving={saving}
-        savedAt={savedNoticeAt}
-        {...(canWrite && { onSave: () => { void handleSave() } })}
-        isCreate={isCreate}
-        keyEntered={keyEntered}
-        {...(Object.keys(fieldErrors).length > 0 && { fieldErrors })}
-        draftLinks={model.versions?.drafts === true}
-        {...(!isCreate && canWrite && {
-          onDuplicate: () => { void handleDuplicate() },
-          // Two layers: the table-level verdict withdraws the control where it is settled, and
-          // the per-record affordance answers where it is not.
-          ...(isOperationOffered(fieldAccess, model.tableName, "delete") &&
-            recordAccess.deletable !== false && {
-              onDelete: () => { setConfirmingDelete(true) },
-            }),
-        })}
-        previewAction={
-          livePreviewConfig !== undefined && previewUrl !== "" ? (
-            <Button onClick={() => { setPreviewOpen(true) }}>
-              Live preview
-            </Button>
-          ) : undefined
-        }
-      />
+      <PatternModelContext.Provider value={model.name}>
+       <InspectorScope resetKey={`${recordId ?? ""}|${currentLocale}|${surface}`}>
+        <StudioGalleyView
+          subject={modelSubject(model)}
+          form={recordForm}
+          bar={galleyBar}
+          notices={notices}
+          sidebar={extras}
+          publishing={publishProps}
+          surface={shownSurface}
+          {...(recordId !== undefined && { records: { model, recordId, dirty } })}
+        />
+       </InspectorScope>
+      </PatternModelContext.Provider>
 
       {/*
         The preview is a slide-over rather than a second column. It costs the form half its width
@@ -385,6 +409,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
             previewUrl={previewUrl}
             values={values}
             model={model}
+            locale={{ locale: currentLocale, defaultLocale }}
             awaitingFirstSave={awaitingFirstSave}
           />
         </SlidePanel>
@@ -421,7 +446,7 @@ function recordTitle(
   currentLocale: string,
   defaultLocale: string,
 ): string {
-  const column = model.listColumns[0]
+  const column = recordTitleColumn(model)
   const field = model.fields.find((f) => f.name === column)
   if (column === undefined || field === undefined) return `this ${model.label.toLowerCase()}`
   const value = getLocalizedFieldValue(values[column], field.localized, currentLocale, defaultLocale)

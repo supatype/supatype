@@ -74,6 +74,7 @@
       <li><a href="/docs/schema.html">Schema</a></li>
       <li><a href="/docs/client.html">Client</a></li>
       <li><a href="/docs/frameworks.html" aria-current="page">Frameworks</a></li>
+      <li><a href="/docs/visual-editing.html">Visual editing</a></li>
       <li><a href="/docs/forms-and-tables.html">Forms and tables</a></li>
       <li><a href="/docs/auth.html">Auth</a></li>
       <li><a href="/docs/sso.html">Single sign-on</a></li>
@@ -130,7 +131,7 @@
 <tr><td><code>@supatype/vue</code></td><td><code>supatypePlugin</code>, <code>useSupatype</code>, <code>useQuery</code>, <code>useMutation</code>, <code>useFunction</code>, <code>useAuth</code>, <code>useSubscription</code>, <code>useChannel</code>, <code>useRealtimeConnection</code></td></tr>
 <tr><td><code>@supatype/svelte</code></td><td><code>setSupatypeClient</code>, <code>getSupatypeClient</code>, <code>createQuery</code>, <code>createMutation</code>, <code>createFunction</code>, <code>createAuth</code>, <code>createSubscription</code>, <code>createChannel</code>, <code>createRealtimeConnection</code></td></tr>
 <tr><td><code>@supatype/solid</code></td><td><code>SupatypeContext</code>, <code>useSupatype</code>, <code>createQuery</code>, <code>createMutation</code>, <code>createFunction</code>, <code>createAuth</code>, <code>createSubscription</code>, <code>createChannel</code>, <code>createRealtimeConnection</code></td></tr>
-<tr><td><code>@supatype/react-native</code></td><td><code>createNativeClient</code>, <code>secureStoreAdapter</code>, <code>asyncStorageAdapter</code>, <code>openOAuth</code>, <code>createAuthUrlListener</code></td></tr>
+<tr><td><code>@supatype/react-native</code></td><td><code>createNativeClient</code>, <code>secureStoreAdapter</code>, <code>asyncStorageAdapter</code>, <code>openOAuth</code>, <code>createAuthUrlListener</code>, and <code>RichText</code> from <code>@supatype/react-native/rich-text</code></td></tr>
 <tr><td><code>@supatype/ssr</code></td><td><code>createServerClient</code>, and <code>GET</code> from <code>@supatype/ssr/next</code></td></tr>
 </tbody></table></div>
 <p><code>supatype init</code> adds <code>@supatype/client</code> to your app, and <code>@supatype/ssr</code> as well in a Next.js app. Add the binding for your framework yourself, on the same release as <code>@supatype/client</code>:</p>
@@ -208,7 +209,7 @@
 <p><code>useFunction(name)</code> returns <code>invoke</code>, <code>data</code>, <code>error</code> and <code>loading</code>. <code>invoke(body, { method, headers })</code> calls <code>supatype.functions.invoke</code>. See <a href="/docs/functions.html#call">Functions: Call a function</a>.</p>
 <p><code>useAuth()</code> returns <code>user</code>, <code>session</code>, <code>loading</code>, <code>error</code>, <code>signUp</code>, <code>signIn</code> (email and password), <code>signInWithOAuth</code>, <code>signInWithOtp</code> and <code>signOut</code>, and re-renders when the session changes. For anything else, such as MFA or a password reset, call <code>useSupatype().auth</code>. See <a href="/docs/auth.html">Auth</a>.</p>
 
-<h3>Live preview</h3>
+<h3 id="live-preview">Live preview</h3>
 <p>Studio can show your app in a pane beside the edit form and stream the unsaved values into it as the editor types. Tell Studio where a record's page lives in <code>supatype.config.ts</code>:</p>
 <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">export default</span> defineConfig({
@@ -231,11 +232,37 @@
     &lt;/article&gt;
   )
 }</pre></div>
-<p>A message is applied only when it comes from the window framing the page, at a Studio origin. By default that is the origin of the provider's client URL, since Studio is served at <code>/studio/</code> on your API. If Studio is served somewhere else, or the page has no provider, pass <code>studioOrigin</code> with one URL or a list. Messages from any other origin are ignored with a console warning. <code>model</code> limits the hook to messages for one model.</p>
+<p>A message is applied only when it comes from the window framing the page, at a Studio origin. By default that is the origin of the provider's client URL, since Studio is served at <code>/studio/</code> on your API, and for a Cloud project (<code>&lt;ref&gt;.supatype.io</code>) also <code>https://studio.supatype.com</code>. If Studio is served somewhere else, or the page has no provider, pass <code>studioOrigin</code> with one URL or a list; naming any origin replaces the defaults. Messages from any other origin are ignored with a console warning. <code>model</code> limits the hook to messages for one model. When the page is framed, the hook tells Studio it has loaded and Studio answers with the current values, so data arrives before the first keystroke.</p>
+<p>The result also has <code>locale</code> and <code>defaultLocale</code>: the language the editor is looking at in Studio and the one a missing translation falls back to. Both are <code>null</code> until Studio says. A localised field arrives as a map of languages, the same shape the API returns (the <code>Accept-Language</code> header does not flatten rows), so pick the language with <code>localized</code>:</p>
+<div class="cb"><div class="cb-bar"><span>src/PostPreview.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { useLivePreview, localized } <span class="k">from</span> <span class="s">"@supatype/react"</span>
+
+<span class="k">export function</span> <span class="t">Headline</span>({ post }: { post: { title: <span class="t">Record</span>&lt;<span class="t">string</span>, <span class="t">string</span>&gt; } }) {
+  <span class="k">const</span> { data, locale, defaultLocale } = useLivePreview({ initialData: post })
+  <span class="k">return</span> &lt;h1&gt;{localized(data.title, locale, defaultLocale)}&lt;/h1&gt;
+}</pre></div>
+<p><code>localized(value, locale, defaultLocale)</code> returns the text for <code>locale</code>, else for <code>defaultLocale</code>, and <code>undefined</code> when neither has any. Empty text counts as missing. Vue, Svelte and Solid have no live preview hook yet.</p>
 <p>This is the unsaved form state. To show the last saved draft instead, use <code>useQuery</code> with <code>draft: true</code>.</p>
+<p>To mark the blocks on a page so they can be selected and rearranged from Studio, spread <code>blocksProps(field)</code> on the container and <code>blockProps(field, index)</code> on each block. See <a href="/docs/visual-editing.html">Visual editing</a>, which also covers the script tag that works with Vue, Svelte and Solid.</p>
 
 <h3>RichText</h3>
 <p><code>RichText</code> renders a saved rich text field as React elements. Text is rendered as text, never as HTML, and links keep only a safe <code>href</code>. It works in Server Components and Client Components. Props are <code>content</code>, <code>className</code>, and <code>as</code> to choose the wrapper: <code>div</code> (the default), <code>article</code>, <code>section</code>, <code>aside</code> or <code>main</code>. A <code>null</code> content renders nothing.</p>
+<p>It renders every block the editor writes: headings, lists, quotes, code blocks, tables, dividers, images and embeds. An image loads only from an <code>http</code>, <code>https</code> or relative address, and lazily. An address that starts <code>//</code> points at another site and is left out. An embed is framed from the provider's own embed address, built from the saved link, and never adds a script. An embed from a site you do not allow is a plain link. An embed with a caption is wrapped in a <code>&lt;figure&gt;</code> with the caption as its <code>&lt;figcaption&gt;</code>.</p>
+<div class="tbl"><table><thead><tr><th scope="col">Prop</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>locale</code>, <code>fallbackLocale</code></td><td>For a <code>Localized&lt;RichText&gt;</code> value: the language to render, and the one to use when that language has no document.</td></tr>
+<tr><td><code>resolveImage</code></td><td>Gives a stored image's address from its file, <code>{ src, bucket, path }</code>. Use it for a private bucket, with a signed URL. Return <code>undefined</code> to keep the saved address. An image linked from another site is not passed to it.</td></tr>
+<tr><td><code>imageHosts</code></td><td>The other sites an image may load from, such as <code>images.unsplash.com</code>. An image on any other site is left out, your storage's own address included, so list it too or give it through <code>resolveImage</code>. Without it, any <code>http</code> or <code>https</code> site is allowed.</td></tr>
+<tr><td><code>embedProviders</code></td><td>The sites an embed may be framed from: <code>youtube</code>, <code>vimeo</code> and <code>codesandbox</code> by default.</td></tr>
+</tbody></table></div>
+<div class="cb"><div class="cb-bar"><span>src/PostBody.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { <span class="t">RichText</span> } <span class="k">from</span> <span class="s">"@supatype/react"</span>
+<span class="k">import type</span> { <span class="t">SerializedEditorState</span> } <span class="k">from</span> <span class="s">"@supatype/types/lexical"</span>
+
+<span class="k">export function</span> <span class="t">PostBody</span>({ body }: { body: <span class="t">Record</span>&lt;string, <span class="t">SerializedEditorState</span>&gt; }) {
+  <span class="k">return</span> &lt;<span class="t">RichText</span> content={body} locale=<span class="s">"de"</span> fallbackLocale=<span class="s">"en"</span> embedProviders={[<span class="s">"youtube"</span>]} as=<span class="s">"article"</span> /&gt;
+}</pre></div>
+<p><code>renderRichText</code> from <code>@supatype/common</code> takes the same options and returns an HTML string, for a page that is not React.</p>
 
 <h2 id="vue">Vue</h2>
 <p>Install the plugin with your client. The composables must be called inside <code>setup</code>.</p>
@@ -343,6 +370,17 @@ createApp(<span class="t">App</span>).use(supatypePlugin, supatype).mount(<span 
 <span class="k">export</span> <span class="k">const</span> stopAuthLinks = createAuthUrlListener(supatype, { linking: Linking, pathIncludes: <span class="s">"auth/callback"</span> })</pre></div>
 <p>Wrap the app in <code>SupatypeProvider</code> from <code>@supatype/react</code> and use the same hooks as on the web. The native client does not read sessions from a URL by itself, which is why the listener is there.</p>
 <p><code>openOAuth(client, { provider, redirectTo, webBrowser })</code> runs an OAuth sign-in in <code>expo-web-browser</code> with PKCE and returns the session, or <code>cancelled: true</code> when the user closes the browser. The ready-made native screens are on <a href="/docs/auth.html#ui">Auth: Pre-built UI</a>.</p>
+<h3 id="react-native-rich-text">Rich text in React Native</h3>
+<p><code>RichText</code> from <code>@supatype/react-native/rich-text</code> draws a saved rich text field with <code>View</code>, <code>Text</code> and <code>Image</code>. It walks the document with the same code as the web <code>RichText</code>, so the same links, images and embeds are kept or left out. It needs <code>react</code> and <code>react-native</code>, which are optional peers: the package root never loads them, so an app that only signs in is unaffected.</p>
+<p>A link opens through <code>Linking.openURL</code>, and one the device cannot open does nothing. An image is an <code>Image</code> that keeps the saved width and height as its ratio. React Native has no frame to play an embed in, so an embed is a tappable link that opens the video's own page, such as its YouTube watch page, with its caption under it. Code blocks use a monospace font, tables are rows of views with bold header cells, and lists print a bullet, a number or a check mark.</p>
+<p>It takes the same <code>content</code>, <code>locale</code>, <code>fallbackLocale</code>, <code>resolveImage</code>, <code>imageHosts</code> and <code>embedProviders</code> as the web component. <code>style</code> styles the wrapping <code>View</code>. <code>styles</code> sets a style per kind of element, laid over <code>defaultRichTextStyles</code>: <code>paragraph</code>, <code>heading1</code> to <code>heading6</code>, <code>quote</code>, <code>codeBlock</code>, <code>inlineCode</code>, <code>list</code>, <code>listItem</code>, <code>link</code>, <code>image</code>, <code>table</code>, <code>tableRow</code>, <code>tableCell</code>, <code>headerCell</code>, <code>divider</code>, <code>embedLink</code>, <code>figureCaption</code> and the text formats.</p>
+<div class="cb"><div class="cb-bar"><span>src/PostBody.tsx</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">import</span> { <span class="t">RichText</span> } <span class="k">from</span> <span class="s">"@supatype/react-native/rich-text"</span>
+<span class="k">import type</span> { <span class="t">SerializedEditorState</span> } <span class="k">from</span> <span class="s">"@supatype/types/lexical"</span>
+
+<span class="k">export function</span> <span class="t">PostBody</span>({ body }: { body: <span class="t">Record</span>&lt;string, <span class="t">SerializedEditorState</span>&gt; }) {
+  <span class="k">return</span> &lt;<span class="t">RichText</span> content={body} locale=<span class="s">"de"</span> fallbackLocale=<span class="s">"en"</span> styles={{ link: { color: <span class="s">"tomato"</span> } }} /&gt;
+}</pre></div>
 
 <h2 id="nextjs">Next.js</h2>
 <p><code>next build</code> prerenders pages before any deployment's values exist, so a Next.js app takes them when it runs instead. One route serves the browser client its address and anon key on each page load, from <code>SUPATYPE_URL</code> and <code>SUPATYPE_ANON_KEY</code> in the server's environment, and the server client reads the same two variables. The same build then runs against whichever deployment it is started for. <code>supatype init</code> writes both pieces into an App Router app:</p>
@@ -466,7 +504,7 @@ createApp(<span class="t">App</span>).use(supatypePlugin, supatype).mount(<span 
 
     <nav class="pn" aria-label="More pages">
       <a href="/docs/client.html"><small>PREVIOUS</small><span>Client</span></a>
-      <a href="/docs/forms-and-tables.html" class="next"><small>NEXT</small><span>Forms and tables</span></a>
+      <a href="/docs/visual-editing.html" class="next"><small>NEXT</small><span>Visual editing</span></a>
     </nav>
   </main>
 

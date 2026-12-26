@@ -24,8 +24,62 @@ export { reportThrown } from "./thrown-error.js"
 export { latestRowsReader, withPage } from "./latest-rows.js"
 export type { RowsReadOptions, RowsView } from "./latest-rows.js"
 export type { MutationOperation, MutationOutcome, MutationRequest, MutationSelect } from "./mutation-request.js"
-export { livePreviewMessage, previewMessageOf, originOf } from "./live-preview.js"
-export type { LivePreviewMessage } from "./live-preview.js"
+export {
+  BRIDGE_FEATURES,
+  BRIDGE_VERSION,
+  CLOUD_STUDIO_ORIGIN,
+  MARKER_ATTRIBUTES,
+  MAX_BLOCK_PATH_DEPTH,
+  blockAddMessage,
+  blockDeleteMessage,
+  blockDuplicateMessage,
+  blockMoveMessage,
+  blockPathOf,
+  blockDeselectMessage,
+  blockSelectMessage,
+  editMessage,
+  fieldFocusMessage,
+  fieldInputMessage,
+  insertAtMessage,
+  isNodeStep,
+  stepIndex,
+  isCloudProjectUrl,
+  lastIndex,
+  livePreviewMessage,
+  localeMessage,
+  assetUrlsMessage,
+  originOf,
+  parseBridgeMessage,
+  pathKey,
+  previewMessageOf,
+  readyMessage,
+  selectMessage,
+  siblingPath,
+} from "./bridge-protocol.js"
+export type {
+  BlockAddMessage,
+  BlockDeleteMessage,
+  BlockDuplicateMessage,
+  BlockMoveMessage,
+  BlockPath,
+  BlockStep,
+  BlockDeselectMessage,
+  BlockSelectMessage,
+  BridgeFeature,
+  BridgeLocale,
+  BridgeMessage,
+  EditMessage,
+  FieldFocusMessage,
+  FieldInputMessage,
+  IndexStep,
+  InsertAtMessage,
+  NodeStep,
+  LivePreviewMessage,
+  LocaleMessage,
+  AssetUrlsMessage,
+  ReadyMessage,
+  SelectMessage,
+} from "./bridge-protocol.js"
 export {
   CONSENT_TEXT,
   READ_SCOPE,
@@ -55,3 +109,5 @@ export type {
   ListState,
 } from "./connected-apps.js"
 export type { ClientIdentity, ClientTrust, ConsentAnswer, ConsentController, ConsentControllerOptions, ConsentPhase } from "./mcp-consent.js"
+export { RICHTEXT_ATTRIBUTES, RICHTEXT_EVENTS } from "./richtext-mount.js"
+export type { SlotDetail, SlotGoneDetail } from "./richtext-mount.js"

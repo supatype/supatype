@@ -1,5 +1,12 @@
-// @supatype/ui/rich-text: the Lexical-backed editor. A separate entry so the main entry never
-// pulls in lexical; only apps that render this editor need the optional lexical peers installed.
+// @supatype/ui/rich-text: the rich text editor, kept at its old address.
+//
+// The editor moved to @supatype/editor. This entry re-exports it so an app importing from here keeps
+// working, and will be removed in a later minor version.
 
-export { RichTextEditor } from "./RichTextEditor.js"
-export type { RichTextEditorProps } from "./RichTextEditor.js"
+import { RichTextEditor as Editor, type RichTextEditorProps as EditorProps } from "@supatype/editor"
+
+/** @deprecated Import `RichTextEditor` from `@supatype/editor`. This re-export will be removed in a later minor version. */
+export const RichTextEditor = Editor
+
+/** @deprecated Import `RichTextEditorProps` from `@supatype/editor`. This re-export will be removed in a later minor version. */
+export type RichTextEditorProps = EditorProps

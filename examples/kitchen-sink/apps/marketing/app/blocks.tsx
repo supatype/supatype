@@ -1,18 +1,23 @@
 import React from "react"
-import { RichText } from "@supatype/react"
+import { RichText, blockProps, blocksProps, fieldProps } from "@supatype/react"
 import type { TableRow } from "@supatype/client"
 import { localized } from "@/lib/localized"
+import { Callout, Quote } from "./asides"
 
 /**
  * The block vocabulary, rendered.
  *
- * `Page.body` is `Blocks<HeroBlock | ProseBlock | SpeakerGridBlock>`, a closed set an editor
+ * `Page.body` is `Blocks<HeroBlock | ProseBlock | SpeakerGridBlock | ColumnsBlock>`, a closed set an editor
  * arranges, not a rich-text column with pasted HTML in it. The payoff is here: each block has a
  * known shape, so rendering is a switch rather than sanitising someone's markup.
  *
  * Each entry is `{ type, data }`, the block's fields under `data`, which is what Studio's editor
  * writes and what the generated row type says. The text fields are localized, so they hold every
  * language at once and the page picks one.
+ *
+ * Every block carries `blockProps` and the container `blocksProps`, which is all Galley's Page mode
+ * needs to find them: the page marks the blocks in the order they are stored, and the visual editor
+ * draws the handles on whatever is marked.
  */
 type PageBlocks = TableRow<"page">["body"]
 type PageBlock = PageBlocks[number]
@@ -21,11 +26,13 @@ type BlockProps<T extends PageBlock["type"]> = { data: DataOf<T>; locale: string
 
 export function Blocks({ blocks, locale }: { blocks: PageBlocks; locale: string }): React.ReactElement {
   return (
-    <>
+    <div {...blocksProps("body")}>
       {blocks.map((block, index) => (
-        <BlockView key={index} block={block} locale={locale} />
+        <div key={index} {...blockProps("body", index, block.type)}>
+          <BlockView block={block} locale={locale} />
+        </div>
       ))}
-    </>
+    </div>
   )
 }
 
@@ -42,6 +49,8 @@ function BlockView({ block, locale }: { block: PageBlock; locale: string }): Rea
       return <Prose data={block.data} locale={locale} />
     case "speakerGrid":
       return <SpeakerGrid data={block.data} locale={locale} />
+    case "columns":
+      return <Columns data={block.data} locale={locale} />
     // Unreachable through Studio, which offers only the declared blocks. A hand-written seed can
     // still store another, and a section that vanishes silently is worse than one that says why.
     default:
@@ -53,22 +62,54 @@ function Hero({ data, locale }: BlockProps<"hero">): React.ReactElement {
   const subheading = localized(data.subheading, locale)
   return (
     <section className="ks-hero">
-      <h2>{localized(data.heading, locale) ?? "Untitled"}</h2>
-      {subheading !== null && <p className="ks-lede">{subheading}</p>}
+      <h2 {...fieldProps("heading")}>{localized(data.heading, locale) ?? "Untitled"}</h2>
+      {subheading !== null && <p className="ks-lede" {...fieldProps("subheading")}>{subheading}</p>}
       {data.cta !== undefined && <a className="ks-cta" href={data.cta.href}>{data.cta.label}</a>}
     </section>
   )
 }
 
 function Prose({ data, locale }: BlockProps<"prose">): React.ReactElement {
-  return <RichText content={localized(data.body, locale)} className="ks-prose" />
+  return <RichText field="body" content={localized(data.body, locale)} className="ks-prose" />
 }
 
 function SpeakerGrid({ data, locale }: BlockProps<"speakerGrid">): React.ReactElement {
   return (
     <section className="ks-grid">
-      <h3>{localized(data.heading, locale) ?? "Speakers"}</h3>
+      <h3 {...fieldProps("heading")}>{localized(data.heading, locale) ?? "Speakers"}</h3>
       <p className="ks-muted">Showing up to {data.limit}, bounded by `Between&lt;Int, 3, 24&gt;` in the schema.</p>
     </section>
   )
+}
+
+type CellBlock = DataOf<"columns">["cells"][number]
+
+/**
+ * A row of blocks, each in its own column. `cells` is a `Blocks<>` field inside a block, so this
+ * container sits inside the block that holds it: the visual editor reads the longer path from that
+ * nesting, and a block dragged here moves only among its neighbours.
+ */
+function Columns({ data, locale }: BlockProps<"columns">): React.ReactElement {
+  return (
+    <div className="ks-columns" {...blocksProps("cells")}>
+      {data.cells.map((cell, index) => (
+        <div key={index} {...blockProps("cells", index, cell.type)}>
+          <CellView cell={cell} locale={locale} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function CellView({ cell, locale }: { cell: CellBlock; locale: string }): React.ReactElement {
+  switch (cell.type) {
+    case "callout":
+      return <Callout tone={cell.data.tone} text={localized(cell.data.text, locale)} />
+    case "quote":
+      return <Quote quote={localized(cell.data.quote, locale)} attribution={cell.data.attribution ?? null} />
+    case "prose":
+      return <Prose data={cell.data} locale={locale} />
+    default:
+      return <p className="ks-error">Unknown block type</p>
+  }
 }

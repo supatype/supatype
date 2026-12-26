@@ -16,12 +16,15 @@ export type { UseSubscriptionOptions, UseSubscriptionResult, SubscriptionStatus 
 export { useLivePreview } from "./useLivePreview.js"
 export type { UseLivePreviewOptions, UseLivePreviewResult } from "./useLivePreview.js"
 export type { StudioOrigins } from "./live-preview-message.js"
+export { localized } from "./localized.js"
+export { blockProps, blocksProps, fieldProps } from "./blockProps.js"
+export type { BlockProps, BlocksProps, FieldProps } from "./blockProps.js"
 
 export { useFunction } from "./useFunction.js"
 export type { UseFunctionResult } from "./useFunction.js"
 
 export { RichText } from "./RichText.js"
-export type { RichTextProps } from "./RichText.js"
+export type { RichTextBlockProps, RichTextBlocks, RichTextProps } from "./RichText.js"
 
 export { useChannel } from "./useChannel.js"
 export type { UseChannelResult } from "./useChannel.js"

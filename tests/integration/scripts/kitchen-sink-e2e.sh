@@ -35,6 +35,7 @@ source "$SCRIPT_DIR/lib/oauth-stub.sh"
 e2e_project_use "$EXAMPLE_DIR" kitchen-sink
 
 DEV_PID=""
+MARKETING_PID=""
 OAUTH_STUB_PID=""
 ENV_EXISTED="no"
 [[ -f "$EXAMPLE_DIR/.env" ]] && ENV_EXISTED="yes"
@@ -66,6 +67,7 @@ export SUPATYPE_KONG_PORT="$KONG_PORT"
 cleanup() {
   echo ""
   echo "==> teardown"
+  stop_pid_bounded "$MARKETING_PID"
   stop_pid_bounded "$DEV_PID"
   e2e_project_down
   [[ -z "$OAUTH_STUB_PID" ]] || kill "$OAUTH_STUB_PID" 2>/dev/null || true
@@ -129,6 +131,13 @@ echo "==> OAuth stub provider"
 oauth_stub_start "$ROOT_DIR" "$STUB_PORT" "$STUB_EMAIL" || fail "the OAuth stub never answered"
 oauth_stub_point_github "$EXAMPLE_DIR/.env" "$STUB_PORT" "$BASE_URL"
 
+# Where the marketing site will be served for Studio's canvas, named before the stack starts because
+# `admin.livePreview` in the project's config reads it when the admin config is written. On its own
+# port beside the stack, since static mode serves the SPA at / and the site is only here for the
+# canvas test below.
+MARKETING_PORT="${KITCHEN_SINK_MARKETING_PORT:-3006}"
+export KITCHEN_SINK_MARKETING_ORIGIN="http://localhost:${MARKETING_PORT}"
+
 echo "==> Bringing the stack up (static mode: the SPA is what / serves)"
 # Opt the functions worker into a database URL, so the path that was broken is the one exercised.
 # Set before the stack starts, because compose reads it when the container is created. The in-
@@ -180,6 +189,46 @@ if (cd "$ROOT_DIR/tests/e2e" && npx playwright install --dry-run chromium >/dev/
     npx playwright test specs/kitchen-sink-oauth.spec.ts) \
     || fail "signing in with GitHub through the stub provider did not pass"
   echo "  ok   the GitHub button signs in end to end and leaves no tokens in the address bar"
+else
+  echo "  skip Playwright's chromium is not installed; run 'npx playwright install chromium'"
+fi
+
+echo ""
+echo "==> Galley's Page mode"
+# A page opens framed in Studio, a block is selected and moved on the page itself, and the form
+# holds the new order. Needs the marketing site (the page being framed, carrying the visual editor)
+# and a Studio admin to sign in as. Studio is on localhost, not 127.0.0.1, for the CORS reason in
+# tests/e2e/playwright.config.ts.
+if (cd "$ROOT_DIR/tests/e2e" && npx playwright install --dry-run chromium >/dev/null 2>&1); then
+  STUDIO_E2E_EMAIL="ks-canvas-${RANDOM}${RANDOM}@example.com"
+  STUDIO_E2E_PASSWORD="StudioE2E123!"
+  (cd "$EXAMPLE_DIR" && node "$CLI_BIN" admin create-user \
+    --email "$STUDIO_E2E_EMAIL" --password "$STUDIO_E2E_PASSWORD" --role admin >/dev/null)
+  STUDIO_URL="http://localhost:${KONG_PORT}"
+  # Every value the page reads is set here, the Studio origin included: a developer's own
+  # apps/marketing/.env.local pointing at a Cloud Studio would otherwise win, and the page would
+  # refuse this run's Studio.
+  (cd "$EXAMPLE_DIR/apps/marketing" && NEXT_PUBLIC_SUPATYPE_URL="$STUDIO_URL" NEXT_PUBLIC_SUPATYPE_ANON_KEY="$ANON_KEY" \
+    NEXT_PUBLIC_SUPATYPE_STUDIO_ORIGIN="$STUDIO_URL" \
+    exec node "$(node -p "require.resolve('next/dist/bin/next')")" dev -p "$MARKETING_PORT") &
+  MARKETING_PID=$!
+  marketing_ready() { http_ok "http://localhost:${MARKETING_PORT}/preview/home"; }
+  wait_until "$MAX_WAIT" "the marketing site on :${MARKETING_PORT}" marketing_ready \
+    || fail "the marketing site never answered on :${MARKETING_PORT}"
+  (cd "$ROOT_DIR/tests/e2e" && E2E_BASE_URL="$STUDIO_URL" STUDIO_E2E_EMAIL="$STUDIO_E2E_EMAIL" \
+    STUDIO_E2E_PASSWORD="$STUDIO_E2E_PASSWORD" SUPATYPE_ANON_KEY="$ANON_KEY" \
+    npx playwright test specs/kitchen-sink-galley-page.spec.ts) \
+    || fail "Galley's Page mode browser test did not pass"
+  echo "  ok   a block moved on the page changes the form"
+  # Blocks inside a rich text field: the seeded article's callout and quote, and one added from the
+  # slash menu. Needs the same Studio admin; the marketing site is not involved.
+  (cd "$ROOT_DIR/tests/e2e" && E2E_BASE_URL="$STUDIO_URL" STUDIO_E2E_EMAIL="$STUDIO_E2E_EMAIL" \
+    STUDIO_E2E_PASSWORD="$STUDIO_E2E_PASSWORD" SUPATYPE_ANON_KEY="$ANON_KEY" \
+    npx playwright test specs/kitchen-sink-rich-text-blocks.spec.ts) \
+    || fail "Studio's rich text blocks browser test did not pass"
+  echo "  ok   a block in a rich text field shows as a card and is added from the slash menu"
+  stop_pid_bounded "$MARKETING_PID"
+  MARKETING_PID=""
 else
   echo "  skip Playwright's chromium is not installed; run 'npx playwright install chromium'"
 fi

@@ -1,15 +1,16 @@
 /**
- * The per-environment settings that can also live in `supatype.config.ts`: the app MCP, publishing
- * and realtime sections. Cloud stores and returns them under camelCase section keys; the config
+ * The per-environment settings that can also live in `supatype.config.ts`: the app MCP, publishing,
+ * realtime and rich text sections. Cloud stores and returns them under camelCase section keys; the config
  * file keeps its own shape and snake_case names, and this module maps between the two.
  */
 import { isJsonObject } from "@supatype/shared"
+import { imageHostList, isEmbedProvider } from "@supatype/types/lexical"
 import { STUDIO_ROLES } from "./studio-roles.js"
 import type { SupatypeProjectConfig } from "./project-config-types.js"
 import type { McpAppConfig } from "./mcp-app-settings.js"
 import type { McpAppLimitsConfig } from "./mcp-app-limits.js"
 
-export const SETTINGS_SECTIONS = ["appMcp", "publishing", "realtime"] as const
+export const SETTINGS_SECTIONS = ["appMcp", "publishing", "realtime", "richText"] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
 export const APP_MCP_KEYS = ["enabled", "name", "instructions", "consentUrl", "dynamicRegistration", "limits"] as const
@@ -21,6 +22,7 @@ export const PUBLISHING_KEYS = [
   "previewAllowProjectScope",
 ] as const
 export const REALTIME_KEYS = ["channels", "recheckSeconds"] as const
+export const RICH_TEXT_KEYS = ["imageBucket", "embeds", "imageHosts"] as const
 export const LIMIT_KEYS = ["perUserInFlight", "perUserPerMinute", "perProjectInFlight"] as const
 
 export type AppMcpSettings = McpAppConfig
@@ -39,10 +41,17 @@ export interface RealtimeSettings {
   recheckSeconds?: number
 }
 
+export interface RichTextSettings {
+  imageBucket?: string
+  embeds?: string[]
+  imageHosts?: string[]
+}
+
 export interface EnvironmentSettings {
   appMcp?: AppMcpSettings
   publishing?: PublishingSettings
   realtime?: RealtimeSettings
+  richText?: RichTextSettings
 }
 
 export interface SettingsEdit {
@@ -71,6 +80,11 @@ const CONFIG_LABELS: Record<SettingsSection, Record<string, string>> = {
     previewAllowProjectScope: "publishing.preview.allow_project_scope",
   },
   realtime: { channels: "realtime.channels", recheckSeconds: "realtime.recheckSeconds" },
+  richText: {
+    imageBucket: "admin.richText.imageBucket",
+    embeds: "admin.richText.embeds",
+    imageHosts: "admin.richText.imageHosts",
+  },
 }
 
 function isWholeAtLeast(value: unknown, min: number): value is number {
@@ -149,10 +163,49 @@ function realtimeProblem(key: string, value: unknown): string | undefined {
     : `must be a whole number of seconds from 1 to ${MAX_RECHECK_SECONDS}`
 }
 
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string")
+}
+
+function richTextProblem(key: string, value: unknown): string | undefined {
+  switch (key) {
+    case "imageBucket":
+      return isText(value) ? undefined : "must be a non-empty string"
+    case "embeds":
+      return isStringList(value) && value.every(isEmbedProvider) ? undefined : "must be an array of embed providers"
+    case "imageHosts":
+      return isStringList(value) ? undefined : "must be an array of host names"
+    default:
+      return `is not a setting (${RICH_TEXT_KEYS.join(", ")})`
+  }
+}
+
+/**
+ * Rich text settings as Studio reads them: a bucket trimmed and left out when empty, `embeds` without
+ * repeats or unknown providers (an empty list is kept, it means no provider is allowed), and
+ * `imageHosts` in lower case without blanks or repeats, left out when empty. Undefined when nothing is left.
+ */
+export function normalizeRichText(input: {
+  imageBucket?: string | undefined
+  embeds?: readonly string[] | undefined
+  imageHosts?: readonly unknown[] | undefined
+}): RichTextSettings | undefined {
+  const imageBucket = input.imageBucket?.trim()
+  const embeds = input.embeds === undefined ? undefined : [...new Set(input.embeds.filter(isEmbedProvider))]
+  const imageHosts = imageHostList(input.imageHosts ?? [])
+  const settings: RichTextSettings = {
+    ...(imageBucket !== undefined && imageBucket !== "" && { imageBucket }),
+    ...(embeds !== undefined && { embeds }),
+    ...(imageHosts.length > 0 && { imageHosts }),
+  }
+  return Object.keys(settings).length > 0 ? settings : undefined
+}
+
 /** Why `value` is not a valid value for `section.key`, or undefined when it is. */
 export function settingValueProblem(section: SettingsSection, key: string, value: unknown): string | undefined {
   if (section === "appMcp") return appMcpProblem(key, value)
   if (section === "publishing") return publishingProblem(key, value)
+  if (section === "richText") return richTextProblem(key, value)
   return realtimeProblem(key, value)
 }
 
@@ -310,15 +363,21 @@ function realtimeFromConfig(realtime: NonNullable<SupatypeProjectConfig["realtim
   return out
 }
 
+function richTextFromConfig(richText: NonNullable<NonNullable<SupatypeProjectConfig["admin"]>["richText"]>): RichTextSettings {
+  return normalizeRichText(richText) ?? {}
+}
+
 /** The settings the config file declares, in their Cloud shape. Keys it leaves out stay absent. */
 export function settingsFromConfig(config: SupatypeProjectConfig): EnvironmentSettings {
   const appMcp = config.mcp?.app === undefined ? undefined : appMcpFromConfig(config.mcp.app)
   const publishing = config.publishing === undefined ? undefined : publishingFromConfig(config.publishing)
   const realtime = config.realtime === undefined ? undefined : realtimeFromConfig(config.realtime)
+  const richText = config.admin?.richText === undefined ? undefined : richTextFromConfig(config.admin.richText)
   return {
     ...(appMcp !== undefined && Object.keys(appMcp).length > 0 && { appMcp }),
     ...(publishing !== undefined && Object.keys(publishing).length > 0 && { publishing }),
     ...(realtime !== undefined && Object.keys(realtime).length > 0 && { realtime }),
+    ...(richText !== undefined && Object.keys(richText).length > 0 && { richText }),
   }
 }
 
@@ -360,6 +419,12 @@ function realtimeValue(key: string, raw: unknown, prefix: string): unknown {
   return value
 }
 
+function richTextValue(key: string, raw: unknown, prefix: string): unknown {
+  const value = normalizedValue(raw)
+  assertSettingValue("richText", key, value, prefix)
+  return value
+}
+
 function sectionFromRaw(section: SettingsSection, raw: unknown, prefix: string): Record<string, unknown> | undefined {
   if (raw === undefined || raw === null) return undefined
   if (!isJsonObject(raw)) throw new Error(`${prefix}: ${section} must be an object`)
@@ -371,7 +436,9 @@ function sectionFromRaw(section: SettingsSection, raw: unknown, prefix: string):
         ? appMcpValue(key, rawValue, prefix)
         : section === "publishing"
           ? publishingValue(key, rawValue, prefix)
-          : realtimeValue(key, rawValue, prefix)
+          : section === "richText"
+            ? richTextValue(key, rawValue, prefix)
+            : realtimeValue(key, rawValue, prefix)
     out[key] = value
   }
   return Object.keys(out).length > 0 ? out : undefined
@@ -384,10 +451,12 @@ export function parseDeployedSettings(answer: unknown, prefix: string): Environm
   const appMcp = sectionFromRaw("appMcp", container["appMcp"], prefix)
   const publishing = sectionFromRaw("publishing", container["publishing"], prefix)
   const realtime = sectionFromRaw("realtime", container["realtime"], prefix)
+  const richText = sectionFromRaw("richText", container["richText"], prefix)
   return {
     ...(appMcp !== undefined && { appMcp }),
     ...(publishing !== undefined && { publishing }),
     ...(realtime !== undefined && { realtime }),
+    ...(richText !== undefined && { richText }),
   }
 }
 
@@ -433,11 +502,22 @@ function realtimeEdits(settings: RealtimeSettings): SettingsEdit[] {
   return edits
 }
 
+function richTextEdits(settings: RichTextSettings): SettingsEdit[] {
+  const edits: SettingsEdit[] = []
+  for (const key of RICH_TEXT_KEYS) {
+    const value = settings[key]
+    if (value === undefined) continue
+    edits.push({ path: ["admin", "richText", key], value, label: configLabelOf("richText", key), section: "richText", key })
+  }
+  return edits
+}
+
 /** Every config edit the deployed settings make, in file section order. */
 export function settingsConfigEdits(settings: EnvironmentSettings): SettingsEdit[] {
   return [
     ...(settings.appMcp === undefined ? [] : appMcpEdits(settings.appMcp)),
     ...(settings.publishing === undefined ? [] : publishingEdits(settings.publishing)),
     ...(settings.realtime === undefined ? [] : realtimeEdits(settings.realtime)),
+    ...(settings.richText === undefined ? [] : richTextEdits(settings.richText)),
   ]
 }

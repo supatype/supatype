@@ -1,4 +1,15 @@
 import { defineConfig } from "@supatype/cli"
+import { definePattern } from "@supatype/types"
+import type { Page } from "./schema/index.js"
+
+/**
+ * Where the marketing site is served from, for Galley's Page mode and live preview.
+ *
+ * Empty is the deployed shape: `pnpm mode:marketing` serves the site at the gateway's own origin,
+ * so a path is all Studio needs and there is no origin here to go stale. The browser test serves the
+ * site on its own port beside the stack, and names that origin here.
+ */
+const MARKETING_ORIGIN = process.env["KITCHEN_SINK_MARKETING_ORIGIN"] ?? ""
 
 /**
  * One project, two front ends.
@@ -29,6 +40,28 @@ export default defineConfig({
   // it is the one public function here that is granted it. ping does not need it.
   functions: { serviceRole: ["issue-ticket"] },
   schema: { path: "schema/index.ts", pg_schema: "public" },
+  admin: {
+    // A page opens in Galley's Page mode: its own route, framed, with the block handles drawn on it
+    // by `@supatype/visual-editor`. `{slug}` is filled from the record being edited.
+    livePreview: {
+      Page: { urlPattern: `${MARKETING_ORIGIN}/preview/{slug}` },
+    },
+    // A run of blocks the block picker inserts in one step. Plain text in a translated field fills
+    // the default language only; `definePattern` checks each block against `Page["body"]`.
+    patterns: [
+      definePattern<Page["body"]>({
+        name: "talk-landing",
+        label: "Talk landing",
+        description: "A hero, an introduction and the speaker grid",
+        fields: ["Page.body"],
+        blocks: [
+          { type: "hero", data: { heading: "Join us in Lisbon" } },
+          { type: "prose", data: { body: "Two days of talks about building on Postgres." } },
+          { type: "speakerGrid", data: { heading: "Speakers", limit: 12 } },
+        ],
+      }),
+    ],
+  },
   output: {
     types: "supatype/generated/database.ts",
     client: "supatype/generated/index.d.ts",

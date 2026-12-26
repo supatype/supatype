@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from "react-router-dom"
 import React, { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -80,7 +81,7 @@ async function open(model: ModelConfig): Promise<void> {
       <AdminConfigContext.Provider value={testConfig({ models: [model] })}>
         <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })}>
           <LocaleContext.Provider value={LOCALE}>
-            <EditView model={model} recordId="r1" onNavigate={() => {}} />
+            <MemoryRouter><EditView model={model} recordId="r1" onNavigate={() => {}} /></MemoryRouter>
           </LocaleContext.Provider>
         </AdminClientContext.Provider>
       </AdminConfigContext.Provider>,
@@ -96,7 +97,7 @@ async function click(label: string, within: ParentNode = document.body): Promise
   await settle()
 }
 
-const dialog = (): Element | null => document.body.querySelector('[role="dialog"]')
+const dialog = (): Element | null => document.body.querySelector('[data-ui="dialog"]')
 
 describe("saving a draft with a required field empty", () => {
   it("asks first, naming the empty field, and saves nothing yet", async () => {

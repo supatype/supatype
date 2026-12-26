@@ -22,11 +22,15 @@ const VERSIONED_AST = {
   ],
 }
 
-vi.mock("../src/config.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/config.js")>()),
-  loadConfig: () => ({}),
-  loadSchemaAst: () => structuredClone(VERSIONED_AST),
-}))
+vi.mock("../src/config.js", async (importOriginal) => {
+  // A config the loader could return: the commands now read its project name for Studio.
+  const { projectConfig } = await import("./support/project-config.js")
+  return {
+    ...(await importOriginal<typeof import("../src/config.js")>()),
+    loadConfig: () => projectConfig(),
+    loadSchemaAst: () => structuredClone(VERSIONED_AST),
+  }
+})
 
 vi.mock("../src/link.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/link.js")>()),

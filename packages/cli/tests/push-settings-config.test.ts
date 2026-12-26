@@ -136,6 +136,18 @@ describe("push settings body", () => {
     })
   })
 
+  it("sends the rich text settings the way self-host writes them to Studio", () => {
+    const body = settingsConfigBody(
+      config({ admin: { richText: { imageBucket: " media ", embeds: ["vimeo", "vimeo", "youtube"], imageHosts: ["Images.Unsplash.com ", "images.unsplash.com", " "] } } }),
+    )
+    expect(body).toEqual({ richText: { imageBucket: "media", embeds: ["vimeo", "youtube"], imageHosts: ["images.unsplash.com"] } })
+  })
+
+  it("keeps an empty embeds list, which allows no provider, and drops an empty bucket and host list", () => {
+    expect(settingsConfigBody(config({ admin: { richText: { embeds: [], imageBucket: "  ", imageHosts: [] } } }))).toEqual({ richText: { embeds: [] } })
+    expect(settingsConfigBody(config({ admin: { richText: { imageBucket: " ", imageHosts: [] } } }))).toBeUndefined()
+  })
+
   it("sends nothing when the config has no settings", () => {
     expect(settingsConfigBody(config())).toBeUndefined()
   })

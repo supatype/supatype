@@ -27,10 +27,48 @@ const PURCHASES: Array<{ item: MenuItem | undefined; daysAgo: number }> = [
 /** What the demo customer spent stars on. */
 const REDEMPTIONS: Array<{ reward: Reward | undefined; daysAgo: number }> = [{ reward: REWARDS[0], daysAgo: 2 }]
 
+// The card, with a bio written only when the account has none, so a bio the demo user wrote stays.
 const CUSTOMER_SQL = `
-  insert into customer (id, name, stars, "lifetimeStars")
-  select u.id, $2, $3::int, $4::int from auth.users u where u.email = $1
-  on conflict (id) do update set stars = excluded.stars, "lifetimeStars" = excluded."lifetimeStars"`
+  insert into customer (id, name, stars, "lifetimeStars", bio)
+  select u.id, $2, $3::int, $4::int, $5::jsonb from auth.users u where u.email = $1
+  on conflict (id) do update set stars = excluded.stars, "lifetimeStars" = excluded."lifetimeStars",
+    bio = coalesce(customer.bio, excluded.bio)`
+
+type LexicalNode = Record<string, unknown>
+
+/** What every block node carries beside its type. */
+const BLOCK = { version: 1, direction: null, format: "", indent: 0 }
+
+const text = (value: string): LexicalNode => ({ type: "text", version: 1, text: value, format: 0, detail: 0, mode: "normal", style: "" })
+const paragraph = (value: string): LexicalNode => ({ type: "paragraph", ...BLOCK, textFormat: 0, textStyle: "", children: [text(value)] })
+
+/** A table whose first row is its header, as the editor's Table inserts one. */
+function table(rows: readonly (readonly string[])[]): LexicalNode {
+  const cell = (value: string, header: boolean): LexicalNode => ({
+    type: "tablecell", ...BLOCK, backgroundColor: null, colSpan: 1, rowSpan: 1, headerState: header ? 1 : 0,
+    children: [paragraph(value)],
+  })
+  return { type: "table", ...BLOCK, children: rows.map((row, i) => ({ type: "tablerow", ...BLOCK, children: row.map((v) => cell(v, i === 0)) })) }
+}
+
+/**
+ * The demo customer's bio, with the blocks the rich text editor writes: a table, a code block, a
+ * divider and an embed. The profile screen shows it, and its editor offers each of them under "/".
+ */
+const DEMO_BIO = {
+  root: {
+    type: "root", ...BLOCK,
+    children: [
+      paragraph("Here most mornings before work. My usual week:"),
+      table([["Day", "Order"], ["Monday", "Flat white"], ["Friday", "Mocha, extra shot"]]),
+      paragraph("My order, exactly, for the new barista:"),
+      { type: "code", ...BLOCK, language: "json", children: [text('{ "drink": "flat white", "milk": "oat", "shots": 2 }')] },
+      { type: "horizontalrule", version: 1 },
+      paragraph("How I learned to pour a heart:"),
+      { type: "embed", version: 1, url: "https://www.youtube.com/watch?v=M7lc1UVf-VE", provider: "youtube" },
+    ],
+  },
+}
 
 /** One activity row for the demo account, unless it already has one with this label. */
 function activitySql(kind: "earn" | "redeem"): string {
@@ -49,7 +87,7 @@ export default function seed({ db, log }: SeedContext): void {
   const earned = PURCHASES.reduce((sum, { item }) => sum + (item?.stars ?? 0), 0)
   const spent = REDEMPTIONS.reduce((sum, { reward }) => sum + (reward?.cost ?? 0), 0)
   // The card first: every activity row names it.
-  db.$sql(CUSTOMER_SQL, [DEMO_EMAIL, "Demo Customer", earned - spent, earned])
+  db.$sql(CUSTOMER_SQL, [DEMO_EMAIL, "Demo Customer", earned - spent, earned, JSON.stringify(DEMO_BIO)])
 
   for (const { item, daysAgo } of PURCHASES) {
     if (item === undefined) continue

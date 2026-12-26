@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "composite": false,
-    "rootDir": ".."
+    "rootDir": "../.."
   },
   "include": ["../../../ts-reset.d.ts", "./**/*.ts", "./**/*.tsx", "../src/**/*.ts", "../src/**/*.tsx"]
 }

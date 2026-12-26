@@ -450,7 +450,8 @@ Supatype ships first-party bindings. Prefer them over wiring the raw client by h
 | `@supatype/solid` | Primitives: `createAuth`, `createQuery`, `createMutation`, `createSubscription` |
 | `@supatype/svelte` | Stores: `createAuth`, `createQuery`, `createMutation`, `createSubscription` |
 | `@supatype/ssr` | Cookie-based client for Server Components, Route Handlers, middleware (address and anon key default to `SUPATYPE_URL` / `SUPATYPE_ANON_KEY`); `@supatype/ssr/next` exports `GET` for `app/supatype-env.js/route.ts` ([Next.js](#nextjs)) |
-| `@supatype/ui` | React components styled with Tailwind (`Button`, `Input`, `Card`, `Badge`, `Skeleton`, `ThemeProvider`), plus a Lexical `RichTextEditor` at `@supatype/ui/rich-text`. Needs Tailwind set up to see it: see [`@supatype/ui` setup](#supatypeui-setup) |
+| `@supatype/ui` | React components styled with Tailwind (`Button`, `Input`, `Card`, `Badge`, `Skeleton`, `ThemeProvider`). Needs Tailwind set up to see it: see [`@supatype/ui` setup](#supatypeui-setup) |
+| `@supatype/editor` | The Lexical `RichTextEditor` Studio and AutoForm use, for an app's own forms: see [Rich text editor](#rich-text-editor) |
 
 > **Don't reimplement auth forms or auth state by hand.** Use `@supatype/react-auth` for the UI and `@supatype/react`'s `useAuth` for state. Drop to the raw client only for app-specific data access not covered by the hooks.
 
@@ -626,32 +627,44 @@ export default {
 `@custom-variant dark (&:where(.dark, .dark *));` after `@import "tailwindcss";`, v3
 `darkMode: "class"`.
 
-Import the package stylesheet once, before your own CSS (it holds the rich text editor's styles,
-themed with `--su-rt-*` custom properties):
+An `Input` with no `id` gets one from `React.useId()`, and with `error` sets `aria-invalid` and
+`aria-describedby` (`<id>-error`).
 
-```ts
-import "@supatype/ui/styles.css"
-```
+## Rich text editor
 
-`RichTextEditor` has its own entry, so an app that never uses it needs no Lexical. To use it,
-install the Lexical peers (optional peer dependencies, so nothing installs or warns about them):
+`RichTextEditor` is in `@supatype/editor`. `@supatype/ui/rich-text` and the document helpers in
+`@supatype/ui` still work, deprecated: import from `@supatype/editor` (the editor) and
+`@supatype/editor/document` (`emptyRichTextDocument`, `stringToRichTextDocument`,
+`normalizeRichTextDefault`, `richTextIsEmpty`, which need no Lexical). Lexical is an optional peer:
 
 ```bash
-npm install lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection
+npm install @supatype/editor lexical @lexical/react @lexical/rich-text @lexical/list @lexical/link @lexical/selection @lexical/markdown @lexical/code-core @lexical/table
 ```
 
 ```tsx
-import "@supatype/ui/styles.css"
-import { RichTextEditor } from "@supatype/ui/rich-text"
-import { emptyRichTextDocument, type SerializedEditorState } from "@supatype/ui"
+import "@supatype/editor/styles.css"
+import { RichTextEditor } from "@supatype/editor"
+import { emptyRichTextDocument, type SerializedEditorState } from "@supatype/editor/document"
 ```
 
-Importing `RichTextEditor` from `@supatype/ui` fails: it moved to `@supatype/ui/rich-text`. The
-rich text helpers (`emptyRichTextDocument`, `stringToRichTextDocument`, `normalizeRichTextDefault`,
-`richTextIsEmpty`) and the `SerializedEditorState` types stay in `@supatype/ui`. `value` is read
-once, on mount; change `documentKey` to load another document, and pass `editable={false}` to
-render read only. An `Input` with no `id` gets one from `React.useId()`, and with `error` sets
-`aria-invalid` and `aria-describedby` (`<id>-error`).
+`value` is read once, on mount; change `documentKey` to load another document, and pass
+`editable={false}` to render read only. `/` opens a menu of blocks: headings, lists, quote, code
+block, table, image, embed and divider. Image appears only when you pass `images` (`upload(file)`
+returning `{ src, bucket, path }`, and/or a `Picker`) or `imageHosts` (sites an image may be
+linked from, such as `images.unsplash.com`); `embedProviders` limits embeds to some of
+`youtube`, `vimeo` and `codesandbox`.
+
+Render a saved document with `RichText` from `@supatype/react` (or `renderRichText` from
+`@supatype/common` for an HTML string). Both take `locale` and `fallbackLocale` for a
+`Localized<RichText>` value, `resolveImage` to sign a private image's address,
+`embedProviders`, and `imageHosts` to leave out images from unlisted sites. Saved nodes an agent
+may write:
+
+- image: `{ "type": "image", "version": 1, "src", "altText", "bucket", "path", "width"?, "height"? }`.
+  `src` is the stored file's public URL, never a `data:` URL. A linked image has `bucket` and
+  `path` set to `""` and an https `src` on an approved site.
+- embed: `{ "type": "embed", "version": 1, "url", "provider" }`, provider `youtube`, `vimeo` or
+  `codesandbox`. Renderers build the frame URL themselves; any other provider prints as a link.
 
 ## Dev modes summary
 

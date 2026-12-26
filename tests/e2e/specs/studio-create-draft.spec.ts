@@ -27,7 +27,8 @@ test("creating a post leaves a first draft", async ({ page }) => {
   })
 
   const title = `draft-on-create-${Date.now()}`
-  await page.goto("/studio/models/post/create", { waitUntil: "networkidle" })
+  // The form view, which has every field in one column. A model with rich text opens on its document.
+  await page.goto("/studio/models/post/create?view=form", { waitUntil: "networkidle" })
   await page.getByLabel(/^title/i).fill(title)
 
   // The model routes by the name its schema declares, `post`, not a title-cased display name.

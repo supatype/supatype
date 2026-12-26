@@ -56,26 +56,17 @@
   ul { list-style: none; }
 }
 
-/* ─── Record editor layout (st-*) ──────────────────────────────────────────
-   The record editor's frame: the form beside its sidebar. The content editor's widgets, list and
-   media library are drawn from the shared primitives in components/ui.tsx; these are the st-*
+/* ─── Record editor (st-*) ──────────────────────────────────────────────────
+   The record editor's loading line, sidebar headings and hook note. Its layout, the content
+   editor's widgets, list and media library are drawn from the shared primitives in components/ui.tsx; these are the st-*
    rules something still uses, and each goes when its last user moves to the primitives.
    ──────────────────────────────────────────────────────────────────────────── */
 
 .st-edit-loading { padding: 2rem; color: hsl(var(--muted-foreground)); }
-.st-edit-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1.5rem; align-items: start; }
-.st-edit-main { min-width: 0; }
-.st-edit-sidebar { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 1rem; padding: 1rem; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 8px; }
 /* Typography only. It used to carry `margin-bottom` too, which meant the first heading placed in
    a row rather than above a stack had to cancel it with a utility class at the call site: a
    global rule with an invisible exception living in another file. The section owns the spacing. */
 .st-edit-sidebar-title { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: hsl(var(--muted-foreground)); }
-.st-edit-sidebar-section { display: flex; flex-direction: column; gap: 0.75rem; border-bottom: 1px solid hsl(var(--border)); padding-bottom: 0.5rem; }
-.st-edit-sidebar-actions { display: flex; flex-direction: column; gap: 0.5rem; }
-@media (max-width: 1024px) {
-  .st-edit-layout { grid-template-columns: 1fr; }
-  .st-edit-sidebar { position: static; }
-}
 
 /* Hook indicator */
 .st-hook-indicator { padding: 0.5rem 0.75rem; background: hsla(45, 93%, 47%, 0.15); border-radius: 6px; font-size: 0.8rem; color: hsl(45, 93%, 47%); margin-bottom: 1rem; }
