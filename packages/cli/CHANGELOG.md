@@ -5,10 +5,11 @@ no entries are missing from this file.
 
 ## 0.31.1 (2026-12-26)
 
-Ships with schema engine v0.18.0, server v2.29.0 and Postgres 18-20.6.0.
+Ships with schema engine v0.18.0, server v2.30.0 and Postgres 18-20.6.0.
 
 ### Bug Fixes
 
+* **mcp:** a `subscriptions/listen` request to the platform MCP answers at once. Before, it was held open until the gateway gave up with a 504 after 60 seconds.
 * **postgres:** pg_keyspace 0.7.2 limits how much a client can make the cache port buffer. Before, a client that had not logged in could make the worker inside Postgres use memory without limit. The self-host stack publishes that port to its own containers only, so this matters most if you published it yourself or run the image or the extension on its own. Before `AUTH`, an oversized command now closes the connection instead of answering `NOAUTH`.
 * **postgres:** commands and replies larger than the TLS buffers work on the cache port over TLS. A large command reset the connection, and a large reply stalled.
 * **schema:** a model's `indexes` are read in full or refused. Before, an unknown option such as `where` was dropped, so a unique index meant for some rows covered every row, and type aliases were skipped. Before you upgrade, note that:
@@ -18,6 +19,7 @@ Ships with schema engine v0.18.0, server v2.29.0 and Postgres 18-20.6.0.
 
 ### Features
 
+* **mcp:** the app MCP describes rich text and blocks fields, so an agent writes a value the database accepts. A rich text field is a Lexical document, with the block node shape and the allowed block names when it holds blocks. A blocks field is an array of `{ type, data }` with the allowed names. Nested and localised fields are described too.
 * **postgres:** pg_topics 0.2.0 adds share groups, which lock, retry and reject records one at a time with a dead letter table, and delayed publish with `not_before`.
 
 ## 0.31.0 (2026-12-25)
