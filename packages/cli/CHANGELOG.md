@@ -3,6 +3,23 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.31.1 (2026-12-26)
+
+Ships with schema engine v0.18.0, server v2.29.0 and Postgres 18-20.6.0.
+
+### Bug Fixes
+
+* **postgres:** pg_keyspace 0.7.2 limits how much a client can make the cache port buffer. Before, a client that had not logged in could make the worker inside Postgres use memory without limit. The self-host stack publishes that port to its own containers only, so this matters most if you published it yourself or run the image or the extension on its own. Before `AUTH`, an oversized command now closes the connection instead of answering `NOAUTH`.
+* **postgres:** commands and replies larger than the TLS buffers work on the cache port over TLS. A large command reset the connection, and a large reply stalled.
+* **schema:** a model's `indexes` are read in full or refused. Before, an unknown option such as `where` was dropped, so a unique index meant for some rows covered every row, and type aliases were skipped. Before you upgrade, note that:
+  * a schema with an unknown or unreadable index option fails until you correct it.
+  * an index declared through a type alias, skipped until now, is created on the next push. If it is unique and the table holds duplicates, Postgres refuses it.
+  * an index that had lost a field or its `unique` changes on the next push.
+
+### Features
+
+* **postgres:** pg_topics 0.2.0 adds share groups, which lock, retry and reject records one at a time with a dead letter table, and delayed publish with `not_before`.
+
 ## 0.31.0 (2026-12-25)
 
 Ships with schema engine v0.18.0, server v2.29.0 and Postgres 18-20.5.2.
