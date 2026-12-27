@@ -11,7 +11,7 @@ Full page: https://supatype.com/docs/topics
 - Several consumers each need to read the whole log on their own, with their own position (consumer groups).
 - You want typed `publish` and `consume` on the client and a Topics view in Studio.
 
-Do not pick a topic for webhook retries or email sending: those need scheduled delivery and backoff, and a topic has no "deliver later". Past the rate below, use a message system built for it.
+Do not pick a topic for webhook retries or email sending: those need delayed delivery and backoff, which a [queue](queues.md) has and a topic does not. Past the rate below, use a message system built for it.
 
 ## Declare a topic
 
@@ -100,17 +100,17 @@ One primary does all the writes. Standbys give failover and history reads only. 
 
 Read this before choosing a topic for a job.
 
-- No Kafka port. The extension can speak the Kafka protocol, but the listener is off in local development and in self-hosting, and there is no connect panel. Use `client.topics` or SQL.
+- No Kafka port on Cloud Free, and none in native `supatype dev`. Use `client.topics` or SQL there. The full page says how to connect a Kafka client elsewhere.
 - No state tables. A typed table holding the latest event per key is not offered.
 - No Kafka transactions and no exactly once. Delivery is at least once.
 - No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.
 - No adding bands after the topic is created. Choose `bands` up front.
 - No Kafka Connect, Schema Registry or Kafka Streams, which need compacted topics.
-- No scheduled or delayed delivery, and no retries with backoff. Use something else for webhooks and email.
+- No scheduled or delayed delivery, and no retries with backoff. Use a [queue](queues.md) for webhooks and email.
 - One reader per consumer group. A group's speed is the speed of one consumer. Splitting a group's bands across readers is not offered.
 - A key is text of 40 characters or fewer.
 - One primary does all the writes. More machines do not raise the publish rate.
 
 ## In Studio
 
-Studio lists topics beside models and has a Topics item in the left bar: an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view is shown greyed out, with "Kafka clients are coming soon". The `topics` schema shows in the database pages and the SQL runner.
+Studio lists topics beside models and has a Topics item in the left bar: an Overview of every topic, an Events view that shows one topic's events as JSON, and a Groups view with each group's position and lag. A Connect view shows the Kafka address and login, or says why there is no Kafka port. The `topics` schema shows in the database pages and the SQL runner.

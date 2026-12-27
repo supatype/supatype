@@ -253,6 +253,31 @@ export default mcpTool<SummariseWeekInput>(async (input, caller) => {
 
 It finds the caller the way [Who is calling](#auth) says to: it asks the auth server. It sends the request's bearer, the short-lived token the server made for this call, to `/auth/v1/user`. If the auth server refuses it, the answer is `401` and your handler does not run. Only after the auth server accepts the token does the helper read the client and the scopes from it. A function tool only answers calls that come through the app MCP: the token the server makes for a call names the tool, and a call made straight to the function with a person's session token, or with a token made for another tool, is refused with `403` and your handler does not run. The handler's second argument is the result: `id`, `email`, `clientId`, `scopes` and `tool`, the name of the tool being called, which arrives in the `X-Supatype-Mcp-Tool` header. Nothing is signed for the function to check, because the functions worker never holds the project's signing secret. To read or write data as the person, forward the request's `Authorization` header to the API, as in [Who is calling](#auth), and the person's access rules apply to what the tool reads and writes.
 
+<h2 id="queues">Queue handlers</h2>
+
+A function can consume a [queue](/docs/queues). Name it in the queue's `handler`, and Supatype calls it with a batch of messages. The request body is:
+
+```json title="request.json"
+{
+  "queue": "send_welcome",
+  "messages": [
+    { "id": "2:418", "attempt": 1, "message": { "userId": "8d0c...", "locale": "en" }, "sentAt": "2027-01-10T09:00:00Z" }
+  ]
+}
+```
+
+Answer with what happened to each message:
+
+```json title="answer.json"
+{
+  "ack": ["2:418"],
+  "retry": [{ "id": "0:77", "after": "1 minute" }],
+  "dead": [{ "id": "1:12", "reason": "no such user" }]
+}
+```
+
+Every key is optional, and a message you do not name is retried. An answer outside 2xx, a timeout, or a body that does not parse retries the whole batch, so a handler should be safe to run twice. A handler is still a public function: check what the body names against your own data before acting on it. See [Queues](/docs/queues#handler) for an example and the rest of the rules.
+
 <h2 id="hooks">Model hooks</h2>
 
 A model hook is a handler the API server calls around a write to one model: to check it, change it, refuse it, or react once it has happened. Hooks run on the same Deno worker as functions, but they are not public endpoints. They live in their own `hooks/` directory at the project root, the worker serves them under a `hooks/` route, and the gateway refuses that route from outside.

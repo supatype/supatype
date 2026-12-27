@@ -81,6 +81,7 @@
       <li><a href="/docs/storage.html">Storage</a></li>
       <li><a href="/docs/realtime.html">Realtime</a></li>
       <li><a href="/docs/topics.html">Topics</a></li>
+      <li><a href="/docs/queues.html">Queues</a></li>
       <li><a href="/docs/functions.html">Functions</a></li>
       <li><a href="/docs/server-client.html">Server client</a></li>
       <li><a href="/docs/integrations.html">Integrations</a></li>
@@ -384,6 +385,33 @@ sub.unsubscribe()</pre></div>
 }</pre></div>
     <p>A topic is a durable, ordered event log you declare in the schema with <code>Topic&lt;&gt;</code>. <code>publish</code> returns <code>{ error }</code>. <code>consume</code> reads as a consumer group and delivers each batch at least once until you call <code>batch.commit()</code>. See <a href="/docs/topics.html">Topics</a> for the declaration, access rules and limits.</p>
 
+    <h2 id="queues">Queues</h2>
+    <div class="cb"><div class="cb-bar"><span>typescript</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">const</span> { error } = <span class="k">await</span> supatype.queues.sendWelcome.send({ userId, locale: <span class="s">"en"</span> }, { delay: <span class="s">"10 minutes"</span> })
+
+<span class="k">for await</span> (<span class="k">const</span> batch <span class="k">of</span> supatype.queues.sendWelcome.consume({ batchSize: 10, signal })) {
+  <span class="k">for</span> (<span class="k">const</span> m <span class="k">of</span> batch.messages) {
+    <span class="k">await</span> handle(m.message)
+    batch.ack(m)
+  }
+  <span class="k">await</span> batch.flush()
+}</pre></div>
+    <p>A queue is a list of jobs you declare in the schema with <code>Queue&lt;&gt;</code>. <code>send</code> returns <code>{ error }</code> and no id. <code>consume</code> gives batches of <code>{ id, attempt, message, sentAt, visibleAt }</code>, which you settle with <code>ack</code>, <code>retry</code> or <code>dead</code>. Delivery is at least once. A refusal is a <code>QueuePermissionError</code>. See <a href="/docs/queues.html">Queues</a> for the declaration, access rules and limits.</p>
+    <p>Without the client, call the functions over HTTP: <code>POST /rest/v1/rpc/&lt;function&gt;</code> with the header <code>Content-Profile: queues</code>, your <code>apikey</code> and the caller's token. <code>queue</code> is the snake case name, such as <code>send_welcome</code>.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Function</th><th scope="col">Body</th><th scope="col">Returns</th><th scope="col">Who</th></tr></thead>
+      <tbody>
+        <tr><td><code>send</code></td><td><code>{ queue, message, delay? }</code></td><td>Nothing</td><td>The <code>send</code> rule</td></tr>
+        <tr><td><code>receive</code></td><td><code>{ queue, member, max_messages? }</code></td><td><code>[{ id, attempt, message, sent_at, visible_at }]</code></td><td>The <code>receive</code> rule</td></tr>
+        <tr><td><code>settle</code></td><td><code>{ queue, member, acks: [{ id, kind, after?, reason? }] }</code></td><td><code>[{ id, error }]</code>, only those that could not be applied</td><td>The <code>receive</code> rule</td></tr>
+        <tr><td><code>release</code></td><td><code>{ queue, member }</code></td><td>A count</td><td>The <code>receive</code> rule</td></tr>
+        <tr><td><code>requeue</code></td><td><code>{ queue, id }</code></td><td>Nothing</td><td>Service role</td></tr>
+        <tr><td><code>delete_dead</code></td><td><code>{ queue, ids }</code></td><td>A count</td><td>Service role</td></tr>
+        <tr><td><code>stats</code></td><td><code>{}</code></td><td><code>[{ queue, available, acquired, delayed, dead, oldest_available_age, handler }]</code></td><td>Service role</td></tr>
+      </tbody>
+    </table></div>
+    <p><code>member</code> names one consumer: any text of 1 to 200 characters, such as a random UUID. A consumer can settle only what it holds, and another caller using the same name does not reach your messages. <code>kind</code> is <code>ack</code>, <code>retry</code>, <code>dead</code> or <code>renew</code>. <code>delay</code> and <code>after</code> are intervals as text, such as <code>"1 minute"</code>. <code>max_messages</code> is 1 to 1000, default 10. A refused call fails with code <code>42501</code>.</p>
+
     <h2 id="functions">Functions</h2>
     <div class="cb"><div class="cb-bar"><span>typescript</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">const</span> { data: reply, error: fnError } = <span class="k">await</span> supatype.functions.invoke(<span class="s">"hello"</span>, { body: { name: <span class="s">"Alex"</span> } })
@@ -515,6 +543,7 @@ console.log(first?.author.name, first?.body.root.children?.[0])</pre></div>
     <a href="#storage">Storage</a>
     <a href="#realtime">Realtime</a>
     <a href="#topics">Topics</a>
+    <a href="#queues">Queues</a>
     <a href="#functions">Functions</a>
     <a href="#graphql">GraphQL</a>
     <a href="#rich-text">Rich text with blocks</a>

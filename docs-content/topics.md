@@ -24,6 +24,14 @@ Beta: APIs and config may change between releases.
 
 A topic is the extension [pg_topics](/postgres/pg-topics) behind a type in your schema. That page covers the extension on its own. This page covers topics in a Supatype project.
 
+<h2 id="queue-or-topic">Queue or topic</h2>
+
+| You want | Use |
+| --- | --- |
+| Work done once, by whoever is free, possibly later, retried on failure, dead-lettered after N tries | [Queue](/docs/queues) |
+| A record of what happened, in order per key, read by several independent readers, replayable | **Topic** |
+| Both: record the order was placed, and send the receipt | A topic for the event, a queue for the job. The handler of one may send to the other. |
+
 <h2 id="ceiling">The ceiling</h2>
 
 These are the extension author's numbers, from one AMD 5900X. We have not measured them ourselves.
@@ -35,7 +43,7 @@ These are the extension author's numbers, from one AMD 5900X. We have not measur
 
 One primary does all the writes. Standbys give failover and history reads only. A publish through the client is one HTTP request that runs one transaction, so expect the first row to be an upper bound, not a promise. Past that rate, use a message system built for it.
 
-Topics are not for internal plumbing either. Webhook retries and email sending need scheduled delivery and backoff, and a topic has no "deliver later".
+A topic is not a job queue. Webhook retries and email sending need delayed delivery and retries with backoff, which a [queue](/docs/queues) has and a topic does not.
 
 <h2 id="declare">Declare a topic</h2>
 
@@ -160,7 +168,7 @@ Read this before you choose a topic for a job.
 - No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.
 - No adding bands after the topic is created. Choose `bands` up front.
 - No Kafka Connect, Schema Registry or Kafka Streams, which need compacted topics.
-- No scheduled or delayed delivery, and no retries with backoff. Use something else for webhooks and email.
+- No scheduled or delayed delivery, and no retries with backoff. Use a [queue](/docs/queues) for webhooks and email.
 - One reader per consumer group. A group's speed is the speed of one consumer. Splitting a group's bands across readers is not offered.
 - A key is text of 40 characters or fewer.
 - One primary does all the writes. More machines do not raise the publish rate.

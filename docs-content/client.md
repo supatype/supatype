@@ -355,6 +355,36 @@ for await (const batch of supatype.topics.orderEvents.consume({ group: "fulfilme
 
 A topic is a durable, ordered event log you declare in the schema with `Topic<>`. `publish` returns `{ error }`. `consume` reads as a consumer group and delivers each batch at least once until you call `batch.commit()`. See [Topics](/docs/topics) for the declaration, access rules and limits.
 
+<h2 id="queues">Queues</h2>
+
+```ts
+const { error } = await supatype.queues.sendWelcome.send({ userId, locale: "en" }, { delay: "10 minutes" })
+
+for await (const batch of supatype.queues.sendWelcome.consume({ batchSize: 10, signal })) {
+  for (const m of batch.messages) {
+    await handle(m.message)
+    batch.ack(m)
+  }
+  await batch.flush()
+}
+```
+
+A queue is a list of jobs you declare in the schema with `Queue<>`. `send` returns `{ error }` and no id. `consume` gives batches of `{ id, attempt, message, sentAt, visibleAt }`, which you settle with `ack`, `retry` or `dead`. Delivery is at least once. A refusal is a `QueuePermissionError`. See [Queues](/docs/queues) for the declaration, access rules and limits.
+
+Without the client, call the functions over HTTP: `POST /rest/v1/rpc/<function>` with the header `Content-Profile: queues`, your `apikey` and the caller's token. `queue` is the snake case name, such as `send_welcome`.
+
+| Function | Body | Returns | Who |
+| --- | --- | --- | --- |
+| `send` | `{ queue, message, delay? }` | Nothing | The `send` rule |
+| `receive` | `{ queue, member, max_messages? }` | `[{ id, attempt, message, sent_at, visible_at }]` | The `receive` rule |
+| `settle` | `{ queue, member, acks: [{ id, kind, after?, reason? }] }` | `[{ id, error }]`, only those that could not be applied | The `receive` rule |
+| `release` | `{ queue, member }` | A count | The `receive` rule |
+| `requeue` | `{ queue, id }` | Nothing | Service role |
+| `delete_dead` | `{ queue, ids }` | A count | Service role |
+| `stats` | `{}` | `[{ queue, available, acquired, delayed, dead, oldest_available_age, handler }]` | Service role |
+
+`member` names one consumer: any text of 1 to 200 characters, such as a random UUID. A consumer can settle only what it holds, and another caller using the same name does not reach your messages. `kind` is `ack`, `retry`, `dead` or `renew`. `delay` and `after` are intervals as text, such as `"1 minute"`. `max_messages` is 1 to 1000, default 10. A refused call fails with code `42501`.
+
 <h2 id="functions">Functions</h2>
 
 ```ts

@@ -19,6 +19,17 @@ Beta: APIs and config may change between releases.
 
 Each exported `Model<>` type is a table. Import the types from `@supatype/types`.
 
+Models are one kind of declaration. These are the others a schema file can hold:
+
+| Declaration | What it is |
+| --- | --- |
+| `Model<>` | A table |
+| `Bucket<>` | A [storage bucket](#buckets) |
+| `Block<>` | A [section of a page](#content), used inside a model field |
+| `Channel<>` | A [private realtime channel](/docs/realtime#private) |
+| `Topic<>` | An [event log](#topics) |
+| `Queue<>` | A [job queue](#queues) |
+
 Nothing in `schema/index.ts` runs. The CLI reads it as type declarations, so a model is an `export type`, never an `export const`, and there is no builder function to call.
 
 ```ts title="schema/index.ts"
@@ -502,6 +513,10 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 <h2 id="topics">Topics</h2>
 
 A model is a table. A `Topic<>` is a different kind of declaration: a durable, ordered event log in your project's own Postgres, with the event's shape, its `publish` and `subscribe` rules and its consumer groups declared in the type. Declare it in `schema/index.ts` beside your models, and use it from the client with `client.topics`. See [Topics](/docs/topics) for the declaration, the access rules and what a topic does not do.
+
+<h2 id="queues">Queues</h2>
+
+A `Queue<>` is a list of jobs to be done, with the message's shape, its `send` and `receive` rules, its retry settings and, if you want one, the edge function that handles it. Declare it in `schema/index.ts` beside your models, and use it from the client with `client.queues`. See [Queues](/docs/queues) for the declaration and what a queue does not do.
 
 <h2 id="server-logic">Server logic in a Postgres function</h2>
 

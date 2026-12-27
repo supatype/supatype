@@ -17,6 +17,7 @@ Supatype lets developers define backend data models as TypeScript `Model<>` type
 - Auth (email and password, magic links, OAuth providers, MFA)
 - Storage buckets from `Bucket<>` types, with accept lists, size limits, access rules, image transforms and time-limited signed URLs
 - Realtime change subscriptions, presence and broadcast; each event, deletes included, reaches only subscribers allowed to read that row
+- Topics (a durable event log) from `Topic<>` types, and queues (background jobs with retries and dead letters) from `Queue<>` types
 - Studio: a schema-generated admin and CMS (lists, forms, rich text, blocks, media library, drafts, versions, live preview, SQL runner, migration history). Four roles on self-host: admin, developer, editor and viewer (Cloud adds owner and billing). Admins and developers work with full access by default. Editors and viewers work in Studio mode, where the app's row rules are skipped and its field rules and masks still apply
 
 "Zero drift" means: change a field once and every layer follows; rename a field and the TypeScript build fails instead of production.
@@ -443,6 +444,17 @@ Beta: APIs and config may change between releases.
 ### Models
 
 Each exported `Model<>` type is a table. Import the types from `@supatype/types`.
+
+Models are one kind of declaration. These are the others a schema file can hold:
+
+| Declaration | What it is |
+| --- | --- |
+| `Model<>` | A table |
+| `Bucket<>` | A [storage bucket](https://supatype.com/docs/schema#buckets) |
+| `Block<>` | A [section of a page](https://supatype.com/docs/schema#content), used inside a model field |
+| `Channel<>` | A [private realtime channel](https://supatype.com/docs/realtime#private) |
+| `Topic<>` | An [event log](https://supatype.com/docs/schema#topics) |
+| `Queue<>` | A [job queue](https://supatype.com/docs/schema#queues) |
 
 Nothing in `schema/index.ts` runs. The CLI reads it as type declarations, so a model is an `export type`, never an `export const`, and there is no builder function to call.
 
@@ -948,6 +960,10 @@ Renames are recorded in `supatype/renames.json`. Commit it. Every push replays i
 
 A model is a table. A `Topic<>` is a different kind of declaration: a durable, ordered event log in your project's own Postgres, with the event's shape, its `publish` and `subscribe` rules and its consumer groups declared in the type. Declare it in `schema/index.ts` beside your models, and use it from the client with `client.topics`. See [Topics](https://supatype.com/docs/topics) for the declaration, the access rules and what a topic does not do.
 
+### Queues
+
+A `Queue<>` is a list of jobs to be done, with the message's shape, its `send` and `receive` rules, its retry settings and, if you want one, the edge function that handles it. Declare it in `schema/index.ts` beside your models, and use it from the client with `client.queues`. See [Queues](https://supatype.com/docs/queues) for the declaration and what a queue does not do.
+
 ### Server logic in a Postgres function
 
 The schema declares tables and [access rules](https://supatype.com/docs/schema#access). It has no place for your own SQL, so logic that must run as one step in the database, such as checking a price and raising it in one transaction, is a Postgres function that you create yourself and call with `supatype.rpc()`. "No raw SQL" means the access rules are typed, not that the database is closed to you.
@@ -1402,6 +1418,38 @@ for await (const batch of supatype.topics.orderEvents.consume({ group: "fulfilme
 ```
 
 A topic is a durable, ordered event log you declare in the schema with `Topic<>`. `publish` returns `{ error }`. `consume` reads as a consumer group and delivers each batch at least once until you call `batch.commit()`. See [Topics](https://supatype.com/docs/topics) for the declaration, access rules and limits.
+
+### Queues
+
+`typescript`:
+
+```ts
+const { error } = await supatype.queues.sendWelcome.send({ userId, locale: "en" }, { delay: "10 minutes" })
+
+for await (const batch of supatype.queues.sendWelcome.consume({ batchSize: 10, signal })) {
+  for (const m of batch.messages) {
+    await handle(m.message)
+    batch.ack(m)
+  }
+  await batch.flush()
+}
+```
+
+A queue is a list of jobs you declare in the schema with `Queue<>`. `send` returns `{ error }` and no id. `consume` gives batches of `{ id, attempt, message, sentAt, visibleAt }`, which you settle with `ack`, `retry` or `dead`. Delivery is at least once. A refusal is a `QueuePermissionError`. See [Queues](https://supatype.com/docs/queues) for the declaration, access rules and limits.
+
+Without the client, call the functions over HTTP: `POST /rest/v1/rpc/<function>` with the header `Content-Profile: queues`, your `apikey` and the caller's token. `queue` is the snake case name, such as `send_welcome`.
+
+| Function | Body | Returns | Who |
+| --- | --- | --- | --- |
+| `send` | `{ queue, message, delay? }` | Nothing | The `send` rule |
+| `receive` | `{ queue, member, max_messages? }` | `[{ id, attempt, message, sent_at, visible_at }]` | The `receive` rule |
+| `settle` | `{ queue, member, acks: [{ id, kind, after?, reason? }] }` | `[{ id, error }]`, only those that could not be applied | The `receive` rule |
+| `release` | `{ queue, member }` | A count | The `receive` rule |
+| `requeue` | `{ queue, id }` | Nothing | Service role |
+| `delete_dead` | `{ queue, ids }` | A count | Service role |
+| `stats` | `{}` | `[{ queue, available, acquired, delayed, dead, oldest_available_age, handler }]` | Service role |
+
+`member` names one consumer: any text of 1 to 200 characters, such as a random UUID. A consumer can settle only what it holds, and another caller using the same name does not reach your messages. `kind` is `ack`, `retry`, `dead` or `renew`. `delay` and `after` are intervals as text, such as `"1 minute"`. `max_messages` is 1 to 1000, default 10. A refused call fails with code `42501`.
 
 ### Functions
 
@@ -4437,6 +4485,14 @@ Beta: APIs and config may change between releases.
 
 A topic is the extension [pg_topics](https://supatype.com/postgres/pg-topics) behind a type in your schema. That page covers the extension on its own. This page covers topics in a Supatype project.
 
+### Queue or topic
+
+| You want | Use |
+| --- | --- |
+| Work done once, by whoever is free, possibly later, retried on failure, dead-lettered after N tries | [Queue](https://supatype.com/docs/queues) |
+| A record of what happened, in order per key, read by several independent readers, replayable | **Topic** |
+| Both: record the order was placed, and send the receipt | A topic for the event, a queue for the job. The handler of one may send to the other. |
+
 ### The ceiling
 
 These are the extension author's numbers, from one AMD 5900X. We have not measured them ourselves.
@@ -4448,7 +4504,7 @@ These are the extension author's numbers, from one AMD 5900X. We have not measur
 
 One primary does all the writes. Standbys give failover and history reads only. A publish through the client is one HTTP request that runs one transaction, so expect the first row to be an upper bound, not a promise. Past that rate, use a message system built for it.
 
-Topics are not for internal plumbing either. Webhook retries and email sending need scheduled delivery and backoff, and a topic has no "deliver later".
+A topic is not a job queue. Webhook retries and email sending need delayed delivery and retries with backoff, which a [queue](https://supatype.com/docs/queues) has and a topic does not.
 
 ### Declare a topic
 
@@ -4579,10 +4635,258 @@ Read this before you choose a topic for a job.
 - No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.
 - No adding bands after the topic is created. Choose `bands` up front.
 - No Kafka Connect, Schema Registry or Kafka Streams, which need compacted topics.
-- No scheduled or delayed delivery, and no retries with backoff. Use something else for webhooks and email.
+- No scheduled or delayed delivery, and no retries with backoff. Use a [queue](https://supatype.com/docs/queues) for webhooks and email.
 - One reader per consumer group. A group's speed is the speed of one consumer. Splitting a group's bands across readers is not offered.
 - A key is text of 40 characters or fewer.
 - One primary does all the writes. More machines do not raise the publish rate.
+
+## Queues
+
+Source: https://supatype.com/docs/queues
+
+A queue is a list of jobs waiting to be done, such as an email to send, an upload to resize or another service to call. Your code puts a message on the queue and carries on. Something else takes the message later, does the work, and gets the message again if the work fails. The queue lives in your project's own Postgres.
+
+Beta: APIs and config may change between releases.
+
+Queues need the `supatype/postgres` image at 20.6.2 or later, which carries pg_topics 0.2.1. On an existing database, move to that image and then update the extension as an admin:
+
+`update.sql`:
+
+```sql
+ALTER EXTENSION pg_topics UPDATE;
+```
+
+### Queue or topic
+
+| You want | Use |
+| --- | --- |
+| Work done once, by whoever is free, possibly later, retried on failure, dead-lettered after N tries | **Queue** |
+| A record of what happened, in order per key, read by several independent readers, replayable | [Topic](https://supatype.com/docs/topics) |
+| Both: record the order was placed, and send the receipt | A topic for the event, a queue for the job. The handler of one may send to the other. |
+
+### What a queue gives you
+
+Each message goes through the same few states.
+
+- You **send** it, now or after a delay. It waits.
+- A **consumer**, the code that does the work, receives it. The message is now hidden from other consumers for the `visibility` time.
+- The consumer **acknowledges** it (`ack`) when the work is done, and it is finished.
+- If the consumer asks for a retry, or says nothing before the `visibility` time runs out, the message comes back.
+- After `attempts` deliveries without success, or when a consumer gives up on it, it becomes a **dead letter**: kept aside for you to look at, send again or delete.
+
+You declare the queue in your schema and `supatype push` creates it. You can consume it with a [handler](https://supatype.com/docs/queues#handler), an edge function that Supatype calls for you, or with [a loop in your own process](https://supatype.com/docs/queues#consume). Studio shows what is waiting and what failed.
+
+### Limits and what queues do not do
+
+Read this before you choose a queue for a job.
+
+- No exactly once. Delivery is at least once. A message can arrive again, for example when a consumer does the work and stops before it acknowledges, or takes longer than `visibility`.
+- So a handler or consumer should be safe to run twice on the same message. Check in your own data whether the work is already done, or give the other service a key from the message, such as an order id, that it can use to ignore a repeat.
+- No order is promised. A message sent first can be handled second.
+- No priority. Use a second queue for urgent work.
+- `send` returns no id. A message gets one after the transaction that sent it commits.
+- A push that changes `partitions` is refused while the queue holds messages: any that are waiting, received, delayed or dead-lettered. On an empty queue the push rebuilds it.
+- `retention` does three things. It is how long the queue's log is kept, how long an unfinished message can hold that back, and the age at which dead letters are deleted. A message that nobody finishes is dead-lettered, never dropped in silence.
+- Removing the declaration drops the queue, its messages and its dead letters. Push warns about this first.
+- A handler takes one batch at a time for each queue. A second batch starts when the first has finished.
+- A delayed message cannot be cancelled from the client.
+- No fan-out or routing keys: each message is for one consumer. To have several readers see everything, use a [topic](https://supatype.com/docs/topics).
+- No cron in the queue. A timed job can send to a queue.
+- No hosted long-running worker. A handler is an edge function, and a worker that runs all the time is your own process.
+- No rate has been measured for queues. A send is a publish to a topic underneath, so see [the topic ceiling](https://supatype.com/docs/topics#ceiling), which the extension author measured and we have not.
+
+### Declare a queue
+
+A queue is a type in your schema, like a model or a topic.
+
+`schema/index.ts`:
+
+```ts
+import type { Any, Private, Queue, Role, UUID } from "@supatype/types"
+
+export type SendWelcome = Queue<"send-welcome", {
+  message: {
+    userId: UUID
+    locale: "en" | "de"
+  }
+  visibility: "30 seconds"   // optional, default "30 seconds"
+  attempts: 5                // optional, default 5
+  backoff: "10 seconds"      // optional, default "10 seconds"
+  retention: "7 days"        // optional, default "7 days"
+  partitions: 4              // optional, 1 to 1024, default 4
+  access: {
+    send: Any<[Private, Role<"api">]>
+    receive: Role<"worker">
+  }
+  handler: {                 // optional
+    function: "send-welcome" // an edge function in functions/
+    batch: 10                // optional, 1 to 100, default 10
+    timeout: 30000           // optional, milliseconds per batch, default 30000
+  }
+}>
+```
+
+| Option | What it does |
+| --- | --- |
+| `message` | The shape of a message |
+| `visibility` | How long a received message is hidden from other consumers |
+| `attempts` | How many deliveries a message gets before it is dead-lettered |
+| `backoff` | The wait before a failed message returns. It doubles with each attempt |
+| `retention` | See [the three things it does](https://supatype.com/docs/queues#limits) |
+| `partitions` | How many parts the queue's log is split into. It cannot change while the queue holds messages |
+| `access` | Who may `send` and `receive` |
+| `handler` | The edge function that consumes the queue, see [Handler](https://supatype.com/docs/queues#handler) |
+
+A message field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these, the same as a [topic event](https://supatype.com/docs/topics#declare).
+
+A push creates the queue and its functions in a `queues` schema. The API serves the functions, and the tables underneath get no API grants. A change to `visibility`, `attempts` or `backoff` applies in place. An engine that does not support queues is refused with a message that says so.
+
+SQL and the HTTP functions know the queue by its name in snake case, so `send-welcome` is `send_welcome` there. The client uses camel case, `sendWelcome`.
+
+### Who may send and receive
+
+A queue takes a `send` rule and a `receive` rule. The rules are `Public`, `Private`, `LoggedIn`, `Role<...>` and `Any`, `All` and `Not` over those. A rule that needs a row, such as `Owner` or `Rows`, is not available, because a queue has no row. The rules are judged on the claims in the caller's token.
+
+`Private` means the service role only. An operation you leave out is denied to everyone else. The service role passes every check. Requeue, delete and statistics are for the service role only, whatever the rules say.
+
+### Send
+
+`api.ts`:
+
+```ts
+// Typed from the declaration after "supatype generate".
+const { error } = await client.queues.sendWelcome.send({ userId, locale: "en" })
+
+// Not before ten minutes from now.
+await client.queues.sendWelcome.send({ userId, locale: "en" }, { delay: "10 minutes" })
+```
+
+`send` returns `{ error }` and does not throw. A message that does not match the declaration is refused and nothing is written, delayed messages included. A caller the `send` rule does not admit gets a `QueuePermissionError`.
+
+From SQL, call `queues.send` with the snake case name. It runs in your transaction, so a rolled back transaction sends nothing.
+
+`place_order.sql`:
+
+```sql
+-- Inside your own function, next to the write the job belongs to.
+PERFORM queues.send(
+  'send_welcome',
+  jsonb_build_object('userId', new_user_id, 'locale', 'en'),
+  delay => interval '10 minutes'
+);
+```
+
+### Consume
+
+Use `consume` for a worker that runs all the time in your own process. If you would rather not run one, declare a [handler](https://supatype.com/docs/queues#handler).
+
+`worker.ts`:
+
+```ts
+for await (const batch of client.queues.sendWelcome.consume({ batchSize: 10, signal })) {
+  for (const m of batch.messages) {
+    try {
+      await handle(m.message)
+      batch.ack(m)
+    } catch {
+      batch.retry(m)
+    }
+  }
+  await batch.flush()
+}
+```
+
+A message is `{ id, attempt, message, sentAt, visibleAt }`. Treat `id` as an opaque string. `attempt` counts the deliveries of this message, and `visibleAt` is when it comes back if you do not settle it.
+
+| Call | What it does |
+| --- | --- |
+| `batch.ack(m)` | The work is done |
+| `batch.retry(m)` | Give it again after the backoff. `batch.retry(m, { after: "1 minute" })` sets the wait yourself |
+| `batch.dead(m, reason)` | Dead-letter it now, for a message that will never work |
+| `batch.renew(m)` | Keep a slow message hidden for longer |
+| `batch.flush()` | Send your marks to the server |
+
+Marks you have not flushed are flushed when the loop asks for the next batch. Call `flush()` at the end of each batch, as above, so that leaving the loop does not depend on it. When you leave the loop, the messages you still hold are released and can be received again at once.
+
+When there is nothing to receive, the loop waits for a wake-up from the [realtime service](https://supatype.com/docs/realtime) on the channel `supatype:queue:send_welcome`. It also polls, with the same backoff as a topic, because a message that returns after a retry or a lapsed `visibility` wakes nobody. Joining the channel runs the `receive` rule, and the wake-up carries no data. Pass an `AbortSignal` as `signal` to end the loop.
+
+`consume` needs the `receive` rule to admit the caller. A refusal is a `QueuePermissionError` (SQLSTATE 42501).
+
+### Handler
+
+With a `handler` on the declaration, you run no worker. Supatype calls your [edge function](https://supatype.com/docs/functions) with a batch of messages, and you answer with what happened to each.
+
+`functions/send-welcome/index.ts`:
+
+```ts
+type Welcome = { userId: string; locale: "en" | "de" }
+type Batch = {
+  queue: string
+  messages: { id: string; attempt: number; message: Welcome; sentAt: string }[]
+}
+
+// Your email provider goes here. It throws when the send fails.
+async function sendWelcome(welcome: Welcome): Promise<void> {
+  console.log(`welcome ${welcome.userId} in ${welcome.locale}`)
+}
+
+export default async function handler(req: Request): Promise<Response> {
+  const { messages } = (await req.json()) as Batch
+  const ack: string[] = []
+  const retry: { id: string; after?: string }[] = []
+
+  for (const m of messages) {
+    try {
+      await sendWelcome(m.message)
+      ack.push(m.id)
+    } catch (error) {
+      console.error(`message ${m.id} failed on attempt ${m.attempt}`, error)
+      retry.push({ id: m.id })
+    }
+  }
+
+  return Response.json({ ack, retry })
+}
+```
+
+The request body is `{ "queue": "send_welcome", "messages": [{ "id", "attempt", "message", "sentAt" }] }`. The answer is:
+
+`answer.json`:
+
+```json
+{
+  "ack": ["2:418"],
+  "retry": [{ "id": "0:77", "after": "1 minute" }],
+  "dead": [{ "id": "1:12", "reason": "no such user" }]
+}
+```
+
+- Every key is optional. A message you do not name is retried with backoff, so name every message that is done in `ack`. An empty answer such as `{}` retries them all.
+- An answer outside 2xx, a timeout, or a body that does not parse retries the whole batch, including messages your function had already worked. This is why it should be safe to run twice.
+- An id that is not in the batch is ignored and logged.
+- Messages are kept hidden while the function runs, up to its `timeout`.
+- The handler is called with the service role's rights to the queue, so the `receive` rule does not apply to it.
+- A push takes effect without a restart.
+- Each call that had messages is recorded in job history as `queue:send_welcome`, with the ids and how many were acknowledged, retried and dead-lettered.
+
+> **CHECK WHAT YOU ARE GIVEN:** A handler is an ordinary [function, which is a public endpoint](https://supatype.com/docs/functions#service-role). Someone can call it directly with a body they made up. Do not act on a value from the body without checking it against your own data, above all in a function that holds the service role.
+
+### Dead letters
+
+A message is dead-lettered when it has had `attempts` deliveries without success, when a consumer marks it `dead`, or when it is left unfinished for too long, a limit that `retention` sets. Open Studio's **Dead letters** view to see each with its reason, then requeue it to send it again or delete it. Dead letters older than `retention` are deleted.
+
+From a server you can do the same with `queues.requeue` and `queues.delete_dead`, with the service role key. See [the HTTP functions](https://supatype.com/docs/client#queues).
+
+### In Studio
+
+Studio has a **Queues** item in the left bar, beside Topics. **Overview** lists every queue with its waiting, received, delayed and dead counts, the age of the oldest waiting message, and the handler with its last run. **Messages** shows one queue's live messages as JSON, and **Dead letters** shows the failed ones. Queues also appear in the schema view and on the dashboard, the `queues` schema shows in the database pages, and handler runs show on the Scheduled Jobs history page. See [Studio](https://supatype.com/docs/studio).
+
+### Where queues run
+
+- Docker development and self-hosting, on the image above.
+- Native `supatype dev` on Linux and macOS, when its Postgres has pg_topics 0.2.1 or later.
+- Not native `supatype dev` on Windows, because pg_topics cannot be built for Windows. Run dev on Docker instead.
+- Supatype Cloud, on every tier, Free included.
 
 ## Functions
 
@@ -4841,6 +5145,35 @@ export default mcpTool<SummariseWeekInput>(async (input, caller) => {
 `mcpTool()` returns the handler the worker expects. It reads the JSON body as the input, finds out who is calling, calls your handler, and answers `200` with what it returns as JSON. A thrown error becomes `500` with `{ "error": "..." }`, and a body that is not JSON is `400`.
 
 It finds the caller the way [Who is calling](https://supatype.com/docs/functions#auth) says to: it asks the auth server. It sends the request's bearer, the short-lived token the server made for this call, to `/auth/v1/user`. If the auth server refuses it, the answer is `401` and your handler does not run. Only after the auth server accepts the token does the helper read the client and the scopes from it. A function tool only answers calls that come through the app MCP: the token the server makes for a call names the tool, and a call made straight to the function with a person's session token, or with a token made for another tool, is refused with `403` and your handler does not run. The handler's second argument is the result: `id`, `email`, `clientId`, `scopes` and `tool`, the name of the tool being called, which arrives in the `X-Supatype-Mcp-Tool` header. Nothing is signed for the function to check, because the functions worker never holds the project's signing secret. To read or write data as the person, forward the request's `Authorization` header to the API, as in [Who is calling](https://supatype.com/docs/functions#auth), and the person's access rules apply to what the tool reads and writes.
+
+### Queue handlers
+
+A function can consume a [queue](https://supatype.com/docs/queues). Name it in the queue's `handler`, and Supatype calls it with a batch of messages. The request body is:
+
+`request.json`:
+
+```json
+{
+  "queue": "send_welcome",
+  "messages": [
+    { "id": "2:418", "attempt": 1, "message": { "userId": "8d0c...", "locale": "en" }, "sentAt": "2027-01-10T09:00:00Z" }
+  ]
+}
+```
+
+Answer with what happened to each message:
+
+`answer.json`:
+
+```json
+{
+  "ack": ["2:418"],
+  "retry": [{ "id": "0:77", "after": "1 minute" }],
+  "dead": [{ "id": "1:12", "reason": "no such user" }]
+}
+```
+
+Every key is optional, and a message you do not name is retried. An answer outside 2xx, a timeout, or a body that does not parse retries the whole batch, so a handler should be safe to run twice. A handler is still a public function: check what the body names against your own data before acting on it. See [Queues](https://supatype.com/docs/queues#handler) for an example and the rest of the rules.
 
 ### Model hooks
 
@@ -6170,9 +6503,11 @@ Signing in is not enough on its own. Every person also needs a [Studio role](htt
 
 ### Finding your way
 
-The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site, Hooks, Realtime, Webhooks and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.
+The sidebar lists, top to bottom: Dashboard and Models; Database and Media & Storage; Authentication; Edge Functions, Static site, Hooks, Realtime, Topics, Queues, Webhooks and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.
 
 The Scheduled Jobs page lists each timed job declared under `schedules` in `supatype.config.ts`: the edge function it calls, its schedule in plain words, when it runs next, and how it last went (ok, rejected, unavailable, error or skipped, with the time and how long it took). **Run now** makes one call the way the timer does and shows the answer. **History** opens the job's stored runs, newest first, with start and finish times, duration, status, trigger and error. Runs are kept in the project database for the plan's retention window (Free 1 day, Pro 7 days, Growth 30 days, Team 90 days, Enterprise 365 days; 30 days by default on a self-hosted stack).
+
+The Topics item shows your [topics](https://supatype.com/docs/topics#studio). The Queues item shows your [queues](https://supatype.com/docs/queues#studio), with an Overview, a Messages view and a Dead letters view where you can requeue or delete failed messages. Runs of a queue's handler show on the Scheduled Jobs history page.
 
 The Webhooks page lists the outbound webhooks declared under a model's `webhooks` block in the schema: each one's name, model, table, events and target. **Deliveries** opens one webhook's stored delivery history, newest first, with the event, status, attempt count and each attempt's outcome, and **Resend** starts a fresh delivery cycle for a delivery with the same delivery ID.
 

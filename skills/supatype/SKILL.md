@@ -25,6 +25,7 @@ Guide for working with Supatype projects. If unsure about a command or flag, run
 | Rich text: the editor (`@supatype/editor`), rendering with `RichText`, image and embed node JSON | [references/frontend.md](references/frontend.md#rich-text-editor) |
 | REST GET caching (client + server) | [references/caching.md](references/caching.md) |
 | Topics: durable event log, `client.topics.publish` and `consume`, ceiling, not supported | [references/topics.md](references/topics.md), full page https://supatype.com/docs/topics |
+| Queues: background jobs, `client.queues` send and consume, edge function handlers, retries, dead letters | [references/queues.md](references/queues.md), full page https://supatype.com/docs/queues |
 | Self-host production | [references/self-host.md](references/self-host.md) |
 
 ## Prerequisites
@@ -179,4 +180,5 @@ Add `@supatype/client` when wiring a frontend. `supatype dev` applies schema cha
 - **Command flags and workflow** → [references/cli.md](references/cli.md)
 - **Seed data, the ledger, `runOnce`** → [references/seeding.md](references/seeding.md)
 - **Astro/Vite/Next wiring, React hooks, auth UI components** → [references/frontend.md](references/frontend.md)
+- **Background jobs, delayed work, retries** → [references/queues.md](references/queues.md); **an event log with several readers** → [references/topics.md](references/topics.md)
 - **Production compose** → [references/self-host.md](references/self-host.md)
