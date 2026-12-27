@@ -159,7 +159,7 @@ export const isSchemaSourcesManifestSummary: Guard<SchemaSourcesManifestSummary>
   fileCount: optional(isNumber),
   compressedBytes: optional(isNumber),
   pushedBy: optional(isString),
-  files: optional(isArrayOf(isShape({ path: isString }))),
+  files: optional(isArrayOf(isShape({ path: isString, sha256: optional(isString) }))),
 })
 
 export const isSchemaRollbackResult: Guard<SchemaRollbackResult> = isShape({

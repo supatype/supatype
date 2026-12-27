@@ -12,7 +12,9 @@ import { registerEnvs, registerLinkOptions, registerUnlink, runLinkAction } from
 import { resolveTarget, targetSchemaPush, schemaPgSchema } from "../resolve-target.js"
 import { loadConfig, loadSchemaAst } from "../config.js"
 import { schemaPathFromProject } from "../project-config.js"
-import { error, info, plain } from "../ui/messages.js"
+import { error, info, plain, warn } from "../ui/messages.js"
+import { buildSchemaSourcesPayload } from "../schema-sources.js"
+import { checkStalePush, rememberPush } from "../stale-push.js"
 import { nextSteps } from "../ui/next-steps.js"
 import { assertCloudAuthSettings, pushAuthSettings } from "../auth-settings-push.js"
 import { pushSettingsConfig } from "../settings-push.js"
@@ -153,7 +155,7 @@ export function isCloudLinked(cwd: string): boolean {
 
 export async function pushSchemaToLinkedProject(
   cwd: string,
-  opts?: { force?: boolean; env?: string; overwriteDrift?: boolean; resetAuthOverrides?: boolean; forceOverDeployed?: boolean },
+  opts?: { force?: boolean; env?: string; overwriteDrift?: boolean; resetAuthOverrides?: boolean; forceOverDeployed?: boolean; forceOverNewer?: boolean },
 ): Promise<void> {
   const config = loadConfig(cwd)
   const target = resolveTarget(cwd, { env: opts?.env })
@@ -162,6 +164,10 @@ export async function pushSchemaToLinkedProject(
     process.exit(1)
   }
 
+  // Thrown, so a deploy that would undo a newer push builds and publishes nothing either.
+  const stale = opts?.forceOverNewer === true ? undefined : await checkStalePush(cwd, config, target)
+  if (stale?.kind === "stale") throw new Error(stale.message)
+  if (stale?.kind === "unchecked") warn(stale.message)
   // Before the schema is applied: a config Cloud cannot take is refused with nothing changed.
   assertCloudAuthSettings(config, target)
   if (await pushSettingsConfig(config, target, { forceOverDeployed: opts?.forceOverDeployed === true })) return
@@ -171,12 +177,17 @@ export async function pushSchemaToLinkedProject(
   if (hooks === null) return
   info(`Pushing schema to ${target.mode} project ${target.projectRef} (${target.environment})...`)
 
+  const schemaSources = buildSchemaSourcesPayload(cwd)
   const result = await targetSchemaPush(target, ast, {
     cwd,
     force: opts?.force ?? true,
     schema: schemaPgSchema(cwd),
+    // Kept with the migration, as a push's are: the next push looks here for what it would undo.
+    schemaSources,
     ...(opts?.overwriteDrift !== undefined && { overwriteDrift: opts.overwriteDrift }),
   })
+
+  if (result.name !== undefined && schemaSources) await rememberPush(cwd, result.name, schemaSources.gz)
 
   info((result as { message?: string }).message ?? "Schema push completed.")
   // What `supatype push` sends after the schema, sent by a deploy too. A deploy used to stop at the
@@ -190,11 +201,12 @@ export async function pushSchemaToLinkedProject(
 export async function deploySchemaToLinkedProject(
   cwd: string,
   environment: string,
-  opts?: { overwriteDrift?: boolean; resetAuthOverrides?: boolean },
+  opts?: { overwriteDrift?: boolean; resetAuthOverrides?: boolean; forceOverNewer?: boolean },
 ): Promise<void> {
   await pushSchemaToLinkedProject(cwd, {
     force: true,
     env: environment,
+    ...(opts?.forceOverNewer !== undefined && { forceOverNewer: opts.forceOverNewer }),
     ...(opts?.resetAuthOverrides !== undefined && { resetAuthOverrides: opts.resetAuthOverrides }),
     ...(opts?.overwriteDrift !== undefined && { overwriteDrift: opts.overwriteDrift }),
   })
