@@ -136,6 +136,9 @@ exports[`self-host auth output is pinned > compose server environment 1`] = `
       # Browser origins allowed besides the site URL: api.corsOrigins, then whatever .env adds.
       # A list saved in Studio replaces both until it is reset. Dev mode allows every origin.
       SUPATYPE_CORS_ALLOW_ORIGINS: "\${SUPATYPE_CORS_ALLOW_ORIGINS:-}"
+      # Sites whose pages may show the served site in a frame, besides itself and Studio:
+      # site.frameAncestors, then whatever .env adds. Dev mode lets any page frame it.
+      SUPATYPE_SITE_FRAME_ANCESTORS: "\${SUPATYPE_SITE_FRAME_ANCESTORS:-}"
       SUPATYPE_DB_DRIVER: postgres
       SUPATYPE_DB_DATABASE_URL: "postgres://\${POSTGRES_USER:-supatype_admin}:\${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is missing from .env}@db:5432/\${POSTGRES_DB:-supatype}?search_path=auth"
       SUPATYPE_SITE_URL: \${SITE_URL:-http://localhost:3000}

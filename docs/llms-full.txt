@@ -7386,7 +7386,7 @@ Your Studio role must allow it, as for the CLI: schema and hook changes need `sc
 | Cloud builds | `get_site_source` | Get site source | Read | The latest and approved source hashes, whether the latest waits for approval, file paths and sizes, lockfile and build settings. Never file contents |
 | Cloud builds | `list_site_builds` | List site builds | Read | Recent builds newest first: status, source hash, trigger, timings and linked deployment |
 | Cloud builds | `get_site_build` | Get a site build | Read | One build by id: status, timings, exit code, log tail and linked deployment |
-| Settings | `get_project_settings` | Get project settings | Read | One environment's effective app MCP, publishing and realtime settings, with each key's source and whether a config-owned key is locked |
+| Settings | `get_project_settings` | Get project settings | Read | One environment's effective app MCP, publishing, realtime and hosted site settings, with each key's source and whether a config-owned key is locked |
 | Settings | `update_project_setting` | Update a project setting | Write | Changes one setting of one environment. A key owned by `supatype.config.ts` is refused `config_locked`; only a project owner may unlock it |
 | Plans | `get_deploy_plan` | Get a deploy plan | Read | A stored plan by id, whether it is for schema, functions, a site or site source: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan |
 | Plans | `list_deploy_plans` | List recent deploy plans | Read | Recent plans for an environment, newest first, with their kind, status and expiry |
@@ -7449,7 +7449,7 @@ An agent can also keep the site's source in Cloud and have Cloud build it. `stag
 
 #### Config-only settings
 
-`get_project_settings` reads one environment's effective settings for app MCP, publishing, realtime and rich text, with each key's source (`config`, `studio` or `mcp`) and whether a config-owned key is locked. The app MCP section covers `enabled`, `name`, `instructions`, `consentUrl`, `dynamicRegistration` and call limits; publishing covers draft visibility and preview TTLs; realtime covers channels and recheck seconds; rich text covers the image bucket, the embed providers and the image hosts. `update_project_setting` changes one key of one environment and applies immediately. A key owned by `supatype.config.ts` is refused `config_locked`: a project owner may take it over with `unlock: true` only when asked, otherwise change the config file and run `supatype push`. `supatype pull --deployed` writes deployed settings into the config file, and `push` refuses only out-of-band Studio or MCP changes since the last config push unless `--force-over-deployed` is given.
+`get_project_settings` reads one environment's effective settings for app MCP, publishing, realtime and the hosted site, with each key's source (`config`, `studio` or `mcp`) and whether a config-owned key is locked. The app MCP section covers `enabled`, `name`, `instructions`, `consentUrl`, `dynamicRegistration` and call limits; publishing covers draft visibility and preview TTLs; realtime covers channels and recheck seconds; the hosted site covers `frameAncestors`, the origins whose pages may [show the site in a frame](https://supatype.com/docs/deploying-your-frontend#framing). Rich text settings are not among them: `supatype push` sends `admin.richText` to Studio with the schema. `update_project_setting` changes one key of one environment and applies immediately. A key owned by `supatype.config.ts` is refused `config_locked`: a project owner may take it over with `unlock: true` only when asked, otherwise change the config file and run `supatype push`. `supatype pull --deployed` writes deployed settings into the config file, and `push` refuses only out-of-band Studio or MCP changes since the last config push unless `--force-over-deployed` is given.
 
 #### After an agent has changed something
 
@@ -7892,6 +7892,21 @@ $ supatype self-host compose restart server
 ```
 
 The restart renders the compose file again and recreates the server with the new list. Owners, admins and developers can instead add the origin in Studio, on the Settings page's CORS tab, which needs no restart; a list saved there replaces the default until it is reset, and the site URL stays allowed whatever is saved. On Supatype Cloud, add it there. Each preview deployment with its own address is another origin. `supatype dev` allows every origin, so a local stack never shows this. The rest of the rules are under [Self-hosting](https://supatype.com/docs#self-host), in Allowed origins.
+
+### Show the site inside another page
+
+When Supatype serves the site, on Cloud or on a self-hosted stack, only the site's own pages and Studio may show it in a frame. A browser refuses to show it inside any other page. To let another site embed it, list that site's origin in `supatype.config.ts`. Each entry is `scheme://host[:port]`, with no path, and the list may hold 50:
+
+`supatype.config.ts`:
+
+```ts
+// supatype.config.ts (excerpt)
+site: { frameAncestors: ["https://partner.example.com"] },
+```
+
+On Supatype Cloud, run `supatype push` to apply it. Each environment has its own list, which can also be changed in Studio, on the Environment tab of the project's settings, or by an agent through the platform MCP. While the config file sets the list, a project owner has to unlock it before Studio or the MCP can change it. On a self-hosted stack, run `supatype self-host compose restart server` to apply it. There, `SUPATYPE_SITE_FRAME_ANCESTORS` in `.env`, comma-separated, adds to the list.
+
+`"*"` lets any site embed yours, which also lets a hostile page put its own content over it to steal clicks. Use it only for a site with nothing to sign in to. A site you host elsewhere, or that Supatype proxies to, sets its own policy, and `supatype dev` lets any page frame the app.
 
 ### When a value is missing
 

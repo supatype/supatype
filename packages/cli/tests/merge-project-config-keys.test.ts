@@ -18,6 +18,7 @@ const LOCAL: Required<SupatypeProjectConfig> = {
   database: { provider: "docker", port: 5544 },
   server: { mode: "dev", port: 18480 },
   api: { corsOrigins: ["https://local.example"] },
+  site: { frameAncestors: ["https://local.example"] },
   cache: { provider: "valkey", durablePrefixes: ["local:"] },
   app: { mode: "static", static_dir: "./dist" },
   versions: { engine: "9.9.9" },

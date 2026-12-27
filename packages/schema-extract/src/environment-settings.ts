@@ -1,6 +1,6 @@
 /**
  * The per-environment settings that can also live in `supatype.config.ts`: the app MCP, publishing,
- * realtime and rich text sections. Cloud stores and returns them under camelCase section keys; the config
+ * realtime, rich text and hosted site sections. Cloud stores and returns them under camelCase section keys; the config
  * file keeps its own shape and snake_case names, and this module maps between the two.
  */
 import { isJsonObject } from "@supatype/shared"
@@ -10,7 +10,7 @@ import type { SupatypeProjectConfig } from "./project-config-types.js"
 import type { McpAppConfig } from "./mcp-app-settings.js"
 import type { McpAppLimitsConfig } from "./mcp-app-limits.js"
 
-export const SETTINGS_SECTIONS = ["appMcp", "publishing", "realtime", "richText"] as const
+export const SETTINGS_SECTIONS = ["appMcp", "publishing", "realtime", "richText", "site"] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
 export const APP_MCP_KEYS = ["enabled", "name", "instructions", "consentUrl", "dynamicRegistration", "limits"] as const
@@ -23,6 +23,7 @@ export const PUBLISHING_KEYS = [
 ] as const
 export const REALTIME_KEYS = ["channels", "recheckSeconds"] as const
 export const RICH_TEXT_KEYS = ["imageBucket", "embeds", "imageHosts"] as const
+export const SITE_KEYS = ["frameAncestors"] as const
 export const LIMIT_KEYS = ["perUserInFlight", "perUserPerMinute", "perProjectInFlight"] as const
 
 export type AppMcpSettings = McpAppConfig
@@ -47,11 +48,16 @@ export interface RichTextSettings {
   imageHosts?: string[]
 }
 
+export interface SiteSettings {
+  frameAncestors?: string[]
+}
+
 export interface EnvironmentSettings {
   appMcp?: AppMcpSettings
   publishing?: PublishingSettings
   realtime?: RealtimeSettings
   richText?: RichTextSettings
+  site?: SiteSettings
 }
 
 export interface SettingsEdit {
@@ -63,6 +69,13 @@ export interface SettingsEdit {
 }
 
 const MAX_RECHECK_SECONDS = 86_400
+/** How many origins `site.frameAncestors` may list: they all travel in one response header. */
+const MAX_FRAME_ANCESTORS = 50
+/**
+ * An origin as the frame-ancestors directive may carry it, the same rule Cloud, the server and Studio
+ * apply. Stricter than parsing a URL: `https://a;b` parses, and would start another directive.
+ */
+const FRAME_ORIGIN = /^https?:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?$/
 const CONFIG_LABELS: Record<SettingsSection, Record<string, string>> = {
   appMcp: {
     enabled: "mcp.app.enabled",
@@ -85,6 +98,7 @@ const CONFIG_LABELS: Record<SettingsSection, Record<string, string>> = {
     embeds: "admin.richText.embeds",
     imageHosts: "admin.richText.imageHosts",
   },
+  site: { frameAncestors: "site.frameAncestors" },
 }
 
 function isWholeAtLeast(value: unknown, min: number): value is number {
@@ -180,6 +194,39 @@ function richTextProblem(key: string, value: unknown): string | undefined {
   }
 }
 
+/** The list as it is sent: trimmed, in lower case, without a trailing slash, each origin once. */
+export function normalizeFrameAncestors(origins: readonly string[]): string[] {
+  return [...new Set(origins.map((origin) => origin.trim().toLowerCase().replace(/\/$/, "")))]
+}
+
+function siteProblem(key: string, value: unknown): string | undefined {
+  if (key !== "frameAncestors") return `is not a setting (${SITE_KEYS.join(", ")})`
+  if (!isStringList(value)) return 'must be an array of origins (scheme://host[:port]) or "*"'
+  const bad = value.find((origin) => origin !== "*" && !FRAME_ORIGIN.test(origin))
+  if (bad !== undefined) return `must be an array of origins (scheme://host[:port]) or "*"; not ${JSON.stringify(bad)}`
+  return value.length > MAX_FRAME_ANCESTORS ? `may list at most ${MAX_FRAME_ANCESTORS} origins` : undefined
+}
+
+/** The checks for `site` in the config, refused when the config is read. */
+export function validateSiteConfig(cfg: Readonly<Record<string, unknown>>, filename: string): void {
+  const site = cfg["site"]
+  if (site === undefined) return
+  if (!isJsonObject(site)) throw new Error(`${filename}: site must be an object, as in { frameAncestors: ["https://example.com"] }`)
+  for (const [key, value] of Object.entries(site)) {
+    if (value === undefined) continue
+    assertSettingValue("site", key, isStringList(value) ? normalizeFrameAncestors(value) : value, filename)
+  }
+}
+
+/** `site.frameAncestors` as it is sent and rendered, or undefined when the config does not set it. */
+export function frameAncestorsOf(config: SupatypeProjectConfig): string[] | undefined {
+  const origins = config.site?.frameAncestors
+  if (origins === undefined) return undefined
+  const list = normalizeFrameAncestors(origins)
+  assertSettingValue("site", "frameAncestors", list, "supatype.config.ts")
+  return list
+}
+
 /**
  * Rich text settings as Studio reads them: a bucket trimmed and left out when empty, `embeds` without
  * repeats or unknown providers (an empty list is kept, it means no provider is allowed), and
@@ -206,6 +253,7 @@ export function settingValueProblem(section: SettingsSection, key: string, value
   if (section === "appMcp") return appMcpProblem(key, value)
   if (section === "publishing") return publishingProblem(key, value)
   if (section === "richText") return richTextProblem(key, value)
+  if (section === "site") return siteProblem(key, value)
   return realtimeProblem(key, value)
 }
 
@@ -373,11 +421,14 @@ export function settingsFromConfig(config: SupatypeProjectConfig): EnvironmentSe
   const publishing = config.publishing === undefined ? undefined : publishingFromConfig(config.publishing)
   const realtime = config.realtime === undefined ? undefined : realtimeFromConfig(config.realtime)
   const richText = config.admin?.richText === undefined ? undefined : richTextFromConfig(config.admin.richText)
+  const frameAncestors = frameAncestorsOf(config)
   return {
     ...(appMcp !== undefined && Object.keys(appMcp).length > 0 && { appMcp }),
     ...(publishing !== undefined && Object.keys(publishing).length > 0 && { publishing }),
     ...(realtime !== undefined && Object.keys(realtime).length > 0 && { realtime }),
     ...(richText !== undefined && Object.keys(richText).length > 0 && { richText }),
+    // An empty list is sent: it says nobody else may frame the site, and locks the key to the file.
+    ...(frameAncestors !== undefined && { site: { frameAncestors } }),
   }
 }
 
@@ -425,6 +476,12 @@ function richTextValue(key: string, raw: unknown, prefix: string): unknown {
   return value
 }
 
+function siteValue(key: string, raw: unknown, prefix: string): unknown {
+  const value = normalizedValue(raw)
+  assertSettingValue("site", key, value, prefix)
+  return value
+}
+
 function sectionFromRaw(section: SettingsSection, raw: unknown, prefix: string): Record<string, unknown> | undefined {
   if (raw === undefined || raw === null) return undefined
   if (!isJsonObject(raw)) throw new Error(`${prefix}: ${section} must be an object`)
@@ -438,7 +495,9 @@ function sectionFromRaw(section: SettingsSection, raw: unknown, prefix: string):
           ? publishingValue(key, rawValue, prefix)
           : section === "richText"
             ? richTextValue(key, rawValue, prefix)
-            : realtimeValue(key, rawValue, prefix)
+            : section === "site"
+              ? siteValue(key, rawValue, prefix)
+              : realtimeValue(key, rawValue, prefix)
     out[key] = value
   }
   return Object.keys(out).length > 0 ? out : undefined
@@ -452,11 +511,13 @@ export function parseDeployedSettings(answer: unknown, prefix: string): Environm
   const publishing = sectionFromRaw("publishing", container["publishing"], prefix)
   const realtime = sectionFromRaw("realtime", container["realtime"], prefix)
   const richText = sectionFromRaw("richText", container["richText"], prefix)
+  const site = sectionFromRaw("site", container["site"], prefix)
   return {
     ...(appMcp !== undefined && { appMcp }),
     ...(publishing !== undefined && { publishing }),
     ...(realtime !== undefined && { realtime }),
     ...(richText !== undefined && { richText }),
+    ...(site !== undefined && { site }),
   }
 }
 
@@ -512,6 +573,12 @@ function richTextEdits(settings: RichTextSettings): SettingsEdit[] {
   return edits
 }
 
+function siteEdits(settings: SiteSettings): SettingsEdit[] {
+  if (settings.frameAncestors === undefined) return []
+  const label = configLabelOf("site", "frameAncestors")
+  return [{ path: ["site", "frameAncestors"], value: settings.frameAncestors, label, section: "site", key: "frameAncestors" }]
+}
+
 /** Every config edit the deployed settings make, in file section order. */
 export function settingsConfigEdits(settings: EnvironmentSettings): SettingsEdit[] {
   return [
@@ -519,5 +586,6 @@ export function settingsConfigEdits(settings: EnvironmentSettings): SettingsEdit
     ...(settings.publishing === undefined ? [] : publishingEdits(settings.publishing)),
     ...(settings.realtime === undefined ? [] : realtimeEdits(settings.realtime)),
     ...(settings.richText === undefined ? [] : richTextEdits(settings.richText)),
+    ...(settings.site === undefined ? [] : siteEdits(settings.site)),
   ]
 }
