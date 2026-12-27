@@ -441,6 +441,13 @@ export const DRAFT_SCHEMA = "draft"
  */
 export const TOPICS_SCHEMA = "topics"
 
+/**
+ * The schema holding a project's generated queue functions (`queues.send`, `receive`, `settle`,
+ * `release` and the service role's). Exposed over REST only when the schema declares a queue; its
+ * tables get no API grants.
+ */
+export const QUEUES_SCHEMA = "queues"
+
 /** What shapes the exposed-schema list, beyond the config itself. */
 export type ApiSchemaOptions = {
   /** How field rules will be enforced here. `views` moves the managed schema off the list. */
@@ -449,6 +456,8 @@ export type ApiSchemaOptions = {
   drafts?: boolean | undefined
   /** True when the schema declares any topic, which is what puts the `topics` schema on the list. */
   topics?: boolean | undefined
+  /** True when the schema declares any queue, which is what puts the `queues` schema on the list. */
+  queues?: boolean | undefined
 }
 
 /**
@@ -478,6 +487,7 @@ export function apiSchemas(cfg: SupatypeProjectConfig, options?: ApiSchemaOption
     managed,
     ...(options?.drafts === true ? [DRAFT_SCHEMA] : []),
     ...(options?.topics === true ? [TOPICS_SCHEMA] : []),
+    ...(options?.queues === true ? [QUEUES_SCHEMA] : []),
     ...STACK_API_SCHEMAS,
   ]
   const list = explicit && explicit.length > 0 ? explicit : derived

@@ -227,6 +227,22 @@ describe("the push preflight for timed jobs", () => {
   })
 })
 
+describe("the push preflight for queue handlers", () => {
+  it("stops a queue whose handler function is not in the functions folder", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    const stopped: string[] = []
+    const fail = ((message: string, hints: string[]) => {
+      stopped.push(message, ...hints)
+      throw new Error("stopped")
+    }) as Parameters<typeof assertPushPreflight>[3]
+    const queues = [{ name: "mail", message: [], access: {}, handler: { function: "send-mail" } }]
+    expect(() => assertPushPreflight(cwd, projectConfig(), { astVersion: 2, models: [], queues }, fail)).toThrow("stopped")
+    expect(stopped[0]).toBe("A queue's handler names a function that does not exist.")
+    expect(stopped[1]).toContain('Queue "mail" handler.function → "send-mail"')
+  })
+})
+
 describe("the push preflight for patterns", () => {
   const body = { kind: "blocks", blocks: [{ name: "hero", fields: { heading: { kind: "text" } } }] }
   const schema: ExtractedSchemaAstV2 = {

@@ -1576,6 +1576,19 @@ export type SiteSettings = Model<{
 //   }
 //   groups: { fulfilment: Role<"worker"> }
 // }>
+
+// Optional: a queue is work done once, by whoever is free, retried on failure and dead-lettered.
+// Uncomment it, add Any, Private and Queue to the import above, write functions/send-welcome,
+// run supatype push, then send with client.queues.sendWelcome. See https://supatype.com/docs/queues
+//
+// export type SendWelcome = Queue<"send-welcome", {
+//   message: { userId: UUID, locale: "en" | "de" }
+//   access: {
+//     send: Any<[Private, Role<"api">]>
+//     receive: Role<"worker">
+//   }
+//   handler: { function: "send-welcome" }
+// }>
 `
 }
 
