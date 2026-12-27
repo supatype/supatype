@@ -4376,7 +4376,11 @@ If the socket drops, the client retries after 1, 2, 4, 8 and 16 seconds, then ev
 
 The service gives up on changes it cannot read from the database. A read of the replication slot that fails 3 times at the same position, for example a transaction too large for the reading role's `temp_file_limit`, is not retried again: the service moves past everything waiting in the slot, logs the range, and carries on with later changes. The skipped changes are never delivered.
 
-Every channel that receives row changes is then sent a `changes_skipped` notice. The channel stays `SUBSCRIBED`. The service cannot say which tables the skipped changes touched, so every such channel is told. Read your data again when it arrives:
+#### A lost replication slot
+
+Postgres can invalidate a replication slot, after which it can never be read again. That happens when the slot falls further behind than `max_slot_wal_keep_size`, and after a failover and failback: slots are not copied between the copies of a database, so a primary that returns finds its old slot invalidated. The service drops that slot and creates a new one, both when it connects and while it runs, and logs the reason and the old position. It does the same if its slot disappears. Changes between the two slots are never delivered. A slot that is only behind is kept and read. If the slot cannot be replaced, the service tries again, waiting up to 30 seconds between attempts.
+
+Whether changes were skipped or the slot was replaced, every channel that receives row changes is then sent a `changes_skipped` notice. The channel stays `SUBSCRIBED`. The service cannot say which tables the skipped changes touched, so every such channel is told. Read your data again when it arrives:
 
 `typescript`:
 
