@@ -2,7 +2,7 @@ import React from "react"
 import { useSearchParams } from "react-router-dom"
 import { DeclareFirst, DeclaredBoundary } from "../../components/Declared.js"
 import { NamePicker } from "../../components/NamePicker.js"
-import { PageHeader } from "../../components/ui.js"
+import { Notice, PageHeader } from "../../components/ui.js"
 import type { ApiQueryResult } from "../../hooks/useApiQuery.js"
 import { queuesMissing, useQueueList } from "../../hooks/useQueues.js"
 import type { QueueConfig } from "../../lib/queues.js"
@@ -58,6 +58,12 @@ export function deadLettersHref(queue: string): string {
   return `/queues/dead-letters?queue=${encodeURIComponent(queue)}`
 }
 
+/**
+ * A role that row level security hides the group from would see finished messages as waiting and no
+ * dead letters at all, so it is told instead.
+ */
+const UNREADABLE = <Notice>This database role cannot read this queue's share group, so Studio cannot show its messages.</Notice>
+
 /** A page about one queue: the one its address names, else the first, with a picker beside the title. */
 export function QueuePage({ title, children }: {
   title: string
@@ -79,7 +85,7 @@ export function QueuePage({ title, children }: {
                 title={title}
                 scope={<NamePicker label="Queue" options={options} value={queue.queue} onChange={(value) => setParams({ queue: value })} />}
               />
-              <React.Fragment key={queue.queue}>{children(queue)}</React.Fragment>
+              <React.Fragment key={queue.queue}>{queue.readable ? children(queue) : UNREADABLE}</React.Fragment>
             </div>
           )
         }}

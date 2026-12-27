@@ -44,15 +44,25 @@ export interface QueueConfig {
   visibilitySeconds: number
   retentionSeconds: number
   handler: QueueHandler | null
-  /** False when row level security hides the share group from this role. */
+  /** False when this role may not read the queue's tables, or row level security hides its group. */
   readable: boolean
 }
 
-/** No rows without pg_topics, whose tables every other read here needs. */
+/**
+ * No rows without pg_topics, whose tables every other read here needs.
+ *
+ * A queue is `readable` when the role may SELECT its table and pg_topics' share tables, and row
+ * level security does not hide its group: the role is a member of the table's owner, or one that row
+ * level security skips. Cloud's SQL editor is the second and not the first.
+ */
 export const CONFIG_SQL = `SELECT c.queue, c.partitions, c.attempts, c.handler,
   extract(epoch FROM c.visibility) AS visibility_seconds,
   extract(epoch FROM c.retention) AS retention_seconds,
-  coalesce(pg_has_role(current_user, k.relowner, 'USAGE'), false) AS readable
+  coalesce(has_table_privilege(k.oid, 'SELECT')
+    AND (SELECT bool_and(has_table_privilege(to_regclass(t), 'SELECT'))
+      FROM unnest(ARRAY['topic.share_positions', 'topic.share_records', 'topic.share_dead', 'topic.scheduled']) t)
+    AND (pg_has_role(current_user, k.relowner, 'USAGE')
+      OR (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user)), false) AS readable
 FROM queues.config c
 LEFT JOIN pg_class k ON k.oid = to_regclass(format('%I.%I', 'queues', c.queue || '_q'))
 WHERE to_regclass('topic.share_records') IS NOT NULL

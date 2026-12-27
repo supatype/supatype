@@ -88,16 +88,16 @@ describe("Messages", () => {
   it("reads a page of the first queue when none is named", async () => {
     const backend = newQueuesBackend()
     await studioAt("/queues/messages", backend)
-    const read = backend.queries.find((q) => q.includes("topic.scheduled"))
+    const read = backend.queries.find((q) => q.includes("FROM topic.scheduled s"))
     expect(read).toContain('"queues"."send_welcome_q"')
     expect(read).toContain("LIMIT 25 OFFSET 0")
   })
 
-  it("says so when this role cannot see which messages are finished", async () => {
+  it.each(["messages", "dead-letters"])("says so on %s when this role cannot read the queue", async (page) => {
     const backend = newQueuesBackend({ unreadable: true })
-    const text = mainText(await studioAt("/queues/messages", backend))
+    const text = mainText(await studioAt(`/queues/${page}`, backend))
     expect(text).toContain("cannot read this queue's share group")
-    expect(backend.queries.some((q) => q.includes("topic.scheduled"))).toBe(false)
+    expect(backend.queries.some((q) => q.includes("FROM topic.scheduled s") || q.includes("FROM topic.share_dead d"))).toBe(false)
   })
 })
 

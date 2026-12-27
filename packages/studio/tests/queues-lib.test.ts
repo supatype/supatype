@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { deadIdsSql, deadSql, intervalSeconds, messagesSql } from "../src/lib/queues.js"
+import { CONFIG_SQL, deadIdsSql, deadSql, intervalSeconds, messagesSql } from "../src/lib/queues.js"
 
 describe("the queue SQL", () => {
   it("quotes a name that could end an identifier or a literal", () => {
@@ -8,6 +8,15 @@ describe("the queue SQL", () => {
     expect(sql).toContain(`'queues.a"b''c'`)
     expect(sql).toContain("LIMIT 25 OFFSET 25")
     expect(sql).not.toContain(`'queues.a"b'c'`)
+  })
+
+  // Row level security hides the share group from all but the owner's members and the roles it does
+  // not apply to. Cloud's SQL editor is one of those and no member of the owner.
+  it("calls a queue readable by grants, and by membership or a role row security skips", () => {
+    expect(CONFIG_SQL).toContain("has_table_privilege(k.oid, 'SELECT')")
+    for (const table of ["share_positions", "share_records", "share_dead", "scheduled"]) expect(CONFIG_SQL).toContain(`'topic.${table}'`)
+    expect(CONFIG_SQL).toContain("rolsuper OR rolbypassrls")
+    expect(CONFIG_SQL).toContain("pg_has_role(current_user, k.relowner, 'USAGE')")
   })
 
   it("keeps a finished message out: below the window, or in it with no record", () => {

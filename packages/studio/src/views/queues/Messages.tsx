@@ -2,7 +2,7 @@ import React, { useState } from "react"
 import { EmptyState } from "../../components/EmptyState.js"
 import { ErrorBanner } from "../../components/ErrorBanner.js"
 import { JsonValue } from "../../components/JsonValue.js"
-import { Badge, LoadingRows, Notice, Pager, TableCard, Td, Th, tableRowClass, type BadgeVariant } from "../../components/ui.js"
+import { Badge, LoadingRows, Pager, TableCard, Td, Th, tableRowClass, type BadgeVariant } from "../../components/ui.js"
 import { useQueueMessages } from "../../hooks/useQueues.js"
 import { QUEUES_PAGE_SIZE, type MessageState, type QueueConfig, type QueueMessage } from "../../lib/queues.js"
 import { QueuePage } from "./shared.js"
@@ -45,11 +45,7 @@ function MessageList({ queue }: { queue: string }): React.ReactElement {
   )
 }
 
-/** A role that row level security hides the group from would see finished messages as waiting. */
 function messagesOf(queue: QueueConfig): React.ReactElement {
-  if (!queue.readable) {
-    return <Notice>This database role cannot read this queue's share group, so Studio cannot tell which messages are finished.</Notice>
-  }
   return <MessageList queue={queue.queue} />
 }
 
