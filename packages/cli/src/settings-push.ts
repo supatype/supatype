@@ -1,7 +1,7 @@
 /**
- * The settings step of `supatype push` to a Cloud target: send the app MCP, publishing, realtime,
- * rich text and hosted site settings the config declares to `PUT /projects/:ref/settings/config`. Keys the config leaves out
- * are not sent and not compared. A 409 `settings_differ` means Studio or the MCP changed a deployed
+ * The settings step of `supatype push` to a Cloud target: send the app MCP, publishing, realtime
+ * and hosted site settings the config declares to `PUT /projects/:ref/settings/config`. Keys the
+ * config leaves out are not sent and not compared. A 409 `settings_differ` means Studio or the MCP changed a deployed
  * value since the last config push, so the push stops unless `--force-over-deployed`.
  */
 import { isJsonObject } from "@supatype/shared"
