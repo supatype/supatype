@@ -349,6 +349,21 @@ export function isSiteRebuildTargetMap(value: unknown): value is SiteRebuildTarg
   return isJsonObject(value) && (Object.keys(value).length === 0 || isGithubTarget(value) || isWebhookTarget(value) || isSupatypeTarget(value))
 }
 
+/**
+ * One function's own CORS: "self" hands preflight and response headers to its code, and `origins`
+ * replaces the project's list on its path.
+ */
+export type FunctionCors = "self" | { origins: string[] }
+
+/** Function name to its own CORS. A function not named follows the project's list. */
+export type FunctionCorsMap = Record<string, FunctionCors>
+
+const isFunctionCors = (value: unknown): value is FunctionCors =>
+  value === "self" || (isJsonObject(value) && Object.keys(value).length === 1 && isArrayOf(isString)(value["origins"]))
+
+/** The `function_cors` map: each function name to "self" or its origins. */
+export const isFunctionCorsMap: Guard<FunctionCorsMap> = isRecordOf(isFunctionCors)
+
 /** The manifest's maps, keyed as the manifest keys them. */
 export interface ManifestMaps {
   hooks: HookMap
@@ -359,6 +374,8 @@ export interface ManifestMaps {
   mcp_app: McpAppMap
   /** The timed jobs, by name. Empty when the config has none, which removes the key. */
   schedules: ScheduleMap
+  /** Each function's own CORS. Empty when none sets one, which removes the key. */
+  function_cors: FunctionCorsMap
   /**
    * The integration definitions, by name. Optional on the type so a producer that does not compile
    * them (the schema reader) need not name them; the CLI sets it from the project's definitions.
@@ -563,6 +580,12 @@ export const DEPLOY_MAPS = [
     expects: "job name to its function, timeout and exactly one of every (seconds) and cron",
   },
   {
+    key: "function_cors",
+    bodyKey: "function_cors",
+    guard: isFunctionCorsMap,
+    expects: 'function name to "self" or { origins: [...] }',
+  },
+  {
     key: "integrations",
     bodyKey: "integrations",
     guard: isIntegrationMap,
@@ -613,6 +636,7 @@ const MAP_BODY_SHAPE: Record<DeployMapBodyKey, Optional<unknown>> = {
   models: optional(isUnknown),
   mcp_app: optional(isUnknown),
   schedules: optional(isUnknown),
+  function_cors: optional(isUnknown),
   integrations: optional(isUnknown),
   sources: optional(isUnknown),
   erasure: optional(isUnknown),
@@ -660,7 +684,7 @@ function keepChecked<K extends keyof ManifestMaps>(
  * `POST /projects/:ref/hooks/deploy`: `handlers`, each a name and its flattened source, the adapter
  * among them as {@link ADAPTER_NAME}, and for a hook of more than one file sent to a target that
  * takes them, `files`: every file of its directory by `/` path, as written; `map`, the hook map;
- * `validators`, `cache`, `tables`, `models`, `mcp_app`, `schedules`, `integrations`, `sources` and
+ * `validators`, `cache`, `tables`, `models`, `mcp_app`, `schedules`, `function_cors`, `integrations`, `sources` and
  * `erasure`, the manifest's other maps; and `keep`, the hooks the sender
  * could not deploy (they failed its checks), whose code on the target stays exactly as it is. The
  * maps are checked with {@link isHookMap}, {@link isCacheMap}, {@link isTableMap}, {@link isModelMap} and

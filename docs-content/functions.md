@@ -188,6 +188,44 @@ const { data, error } = await supatype.functions.invoke("greet", { body: { name:
 
 `invoke` also takes `method` (default `POST`) and `headers`. A JSON response is parsed and anything else comes back as text. On a `401` the client refreshes the session once and retries. More in [Client: Functions](/docs/client#functions).
 
+<h2 id="cors">CORS</h2>
+
+A function follows the project's [allowed origins](/docs#self-host), like the rest of the API, and a function with no setting of its own always does. One function can differ, under `functions.settings`:
+
+```ts title="supatype.config.ts"
+export default defineConfig({
+  // ...
+  functions: {
+    settings: {
+      // Only these origins, on /functions/v1/widget.
+      widget: { cors: { origins: ["https://shop.example.com"] } },
+      // The function's own code answers CORS.
+      embed: { cors: "self" },
+    },
+  },
+})
+```
+
+Run `supatype push` to apply it. `functions deploy` alone does not send it, and a push refuses a name that matches no function.
+
+- `cors: { origins: [...] }` replaces the project's list on that function's path. It does not add to it: the site URL, `api.corsOrigins` and a list saved in Studio no longer apply there, so name every origin the function needs. Each entry is `scheme://host[:port]` with no path, or `*` for every origin. There are no subdomain wildcards. An empty list allows no browser origin.
+- `cors: "self"` hands CORS to the function. The gateway passes the `OPTIONS` preflight to your handler and leaves your `Access-Control-*` headers as you sent them. It adds none of its own.
+
+```ts title="functions/embed/index.ts"
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+}
+
+export default function handler(req: Request): Response {
+  // Answer the preflight first: it carries no key and no signed-in user.
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors })
+  return Response.json({ ok: true }, { headers: cors })
+}
+```
+
+With `"self"`, anyone can send your handler an `OPTIONS` request with no API key, so return before doing any work. An answer the gateway gives itself, such as a missing API key or a timeout, carries no CORS headers there, so a browser reports it as a CORS failure.
+
 <h2 id="local">Local development</h2>
 
 `supatype dev` serves functions through the same gateway as the rest of the API when a functions directory exists. You do not run anything else.

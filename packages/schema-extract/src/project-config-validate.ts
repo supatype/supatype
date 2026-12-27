@@ -17,9 +17,13 @@ import { validateBuildPublicEnv } from "./build-public-env-validate.js"
 import { validatePlatformSettings } from "./platform-settings.js"
 import { validateMcpApp } from "./mcp-app-config.js"
 import { validateSchedules } from "./schedules-config.js"
+import { validateFunctionSettings } from "./function-settings.js"
+import { isCorsOriginEntry } from "./cors-origin.js"
 import { validateSiteRebuild } from "./site-rebuild-config.js"
 import { validateIntegrationsConfig } from "./integrations-config.js"
 import { ignoreWarning, type ConfigWarn } from "./config-warn.js"
+
+export { isCorsOriginEntry }
 
 /**
  * Where a config object becomes a `SupatypeProjectConfig`, the one check this module cannot make in
@@ -74,6 +78,7 @@ export function validateProjectConfig(raw: unknown, filename: string, warn: Conf
   validatePlatformSettings(cfg, filename)
   validateMcpApp(cfg, filename)
   validateSchedules(cfg, filename)
+  validateFunctionSettings(cfg, filename)
   validateSiteRebuild(cfg, filename)
   validateIntegrationsConfig(cfg, filename)
   warnUnknownServerKeys(cfg, warn)
@@ -140,26 +145,6 @@ function validatePublicEnv(cfg: Readonly<Record<string, unknown>>, filename: str
   const value = objectAt(cfg, "server")?.["public_env"]
   if (value === undefined || typeof value === "boolean") return
   throw new Error(`${filename}: server.public_env must be true or false, got ${JSON.stringify(value)}`)
-}
-
-/**
- * True for `*` or an origin the server will match: an http or https scheme and a host, an optional
- * port, and nothing after it. The server refuses anything else when a list is saved, and a config
- * entry it could never match would only look like an allowed origin.
- */
-export function isCorsOriginEntry(entry: string): boolean {
-  if (entry === "*") return true
-  try {
-    const url = new URL(entry)
-    const afterScheme = entry.replace(/^[a-z]+:\/\//i, "").replace(/\/$/, "")
-    return (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      url.hostname !== "" &&
-      !/[/?#@]/.test(afterScheme)
-    )
-  } catch {
-    return false
-  }
 }
 
 /** `api.corsOrigins`: an array of origins or `*`, refused when the config is read. */

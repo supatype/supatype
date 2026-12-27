@@ -18,6 +18,7 @@ import { manifestWebhooks } from "./model-webhooks.js"
 import { manifestSources } from "./model-source.js"
 import type { ManifestConfigInput } from "./mcp-app-settings.js"
 import { manifestSchedules } from "./schedules-manifest.js"
+import { manifestFunctionCors } from "./function-settings.js"
 
 export interface DeclaredHook {
   model: string
@@ -104,6 +105,7 @@ function timeoutOf(entry: FunctionEntry): number {
  * model for the project MCP service (model-summary.ts). `mcp_app` is what the app MCP exposes, from
  * the config's `mcp.app` and the models' `mcp` blocks, and is empty (so the key is removed) when off.
  * `schedules` is the config's timed jobs, empty (so the key is removed) when it has none.
+ * `function_cors` is each function's own CORS from `functions.settings`, empty when none sets one.
  * `integrations` are not part of the schema: a caller that has compiled the project's definitions
  * passes them and the result carries the key; without them the key is absent.
  */
@@ -119,6 +121,7 @@ export function manifestMaps(ast: unknown, config: ManifestConfigInput, integrat
     sources: manifestSources(ast),
     erasure: manifestErasure(ast),
     schedules: manifestSchedules(config),
+    function_cors: manifestFunctionCors(config),
     site_rebuild: manifestSiteRebuild(ast),
     site_rebuild_target: manifestSiteRebuildTarget(config),
     webhooks: manifestWebhooks(ast),
@@ -198,6 +201,8 @@ export interface HookDeployMaps {
   models: ManifestMaps["models"]
   mcp_app: ManifestMaps["mcp_app"]
   schedules: ManifestMaps["schedules"]
+  /** Each function's own CORS, from `functions.settings`. Empty clears the target's. */
+  function_cors: ManifestMaps["function_cors"]
   /** Each synced model's source, by table. Empty when no model declares one, which clears the target's. */
   sources: ManifestMaps["sources"]
   /** Each model's erasure columns, by table. Empty when none declares them. */
@@ -228,6 +233,7 @@ export function deployMapsOf(maps: ManifestMaps): HookDeployMaps {
     models: maps.models,
     mcp_app: maps.mcp_app,
     schedules: maps.schedules,
+    function_cors: maps.function_cors,
     sources: maps.sources,
     erasure: maps.erasure,
     site_rebuild: maps.site_rebuild,

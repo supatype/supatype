@@ -13,6 +13,7 @@ import type { StudioConfig } from "./studio-auth-config.js"
 import type { ServicesConfig, StorageS3Config } from "./platform-settings.js"
 import type { McpConfig } from "./mcp-app-config.js"
 import type { SchedulesConfig } from "./schedules-config.js"
+import type { FunctionSettings } from "./function-settings.js"
 import type { SiteRebuildTarget } from "./site-rebuild-config.js"
 import type { IntegrationsConfig } from "./integrations-config.js"
 
@@ -477,6 +478,11 @@ export interface SupatypeProjectConfig {
      * the same a trigger already has.
      */
     serviceRole?: readonly string[]
+    /**
+     * Per-function settings, by function name. `cors: { origins: [...] }` replaces the project's
+     * `api.corsOrigins` for that function's path; `cors: "self"` hands CORS to the function's code.
+     */
+    settings?: Record<string, FunctionSettings>
   }
   output?: {
     /** Path for generated TypeScript types. */

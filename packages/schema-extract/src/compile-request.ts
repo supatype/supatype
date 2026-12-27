@@ -53,6 +53,7 @@ export interface HookDeployShape {
   models: unknown
   mcp_app: unknown
   schedules: unknown
+  function_cors: unknown
   handlerNames: string[]
 }
 
