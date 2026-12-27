@@ -374,6 +374,14 @@ api: { corsOrigins: [<span class="s">"https://my-app.vercel.app"</span>, <span c
 <pre><span class="pr">$</span> supatype self-host compose restart server</pre></div>
     <p>The restart renders the compose file again and recreates the server with the new list. Owners, admins and developers can instead add the origin in Studio, on the Settings page's CORS tab, which needs no restart; a list saved there replaces the default until it is reset, and the site URL stays allowed whatever is saved. On Supatype Cloud, add it there. Each preview deployment with its own address is another origin. <code>supatype dev</code> allows every origin, so a local stack never shows this. The rest of the rules are under <a href="/docs/#self-host">Self-hosting</a>, in Allowed origins.</p>
 
+    <h2 id="framing">Show the site inside another page</h2>
+    <p>When Supatype serves the site, on Cloud or on a self-hosted stack, only the site's own pages and Studio may show it in a frame. A browser refuses to show it inside any other page. To let another site embed it, list that site's origin in <code>supatype.config.ts</code>. Each entry is <code>scheme://host[:port]</code>, with no path, and the list may hold 50:</p>
+    <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="c">// supatype.config.ts (excerpt)</span>
+site: { frameAncestors: [<span class="s">"https://partner.example.com"</span>] },</pre></div>
+    <p>On Supatype Cloud, run <code>supatype push</code> to apply it. Each environment has its own list, which can also be changed in Studio, on the Environment tab of the project's settings, or by an agent through the platform MCP. While the config file sets the list, a project owner has to unlock it before Studio or the MCP can change it. On a self-hosted stack, run <code>supatype self-host compose restart server</code> to apply it. There, <code>SUPATYPE_SITE_FRAME_ANCESTORS</code> in <code>.env</code>, comma-separated, adds to the list.</p>
+    <p><code>"*"</code> lets any site embed yours, which also lets a hostile page put its own content over it to steal clicks. Use it only for a site with nothing to sign in to. A site you host elsewhere, or that Supatype proxies to, sets its own policy, and <code>supatype dev</code> lets any page frame the app.</p>
+
     <h2 id="missing">When a value is missing</h2>
     <p>At build time, <code>supatype build</code> stops before the build starts, exits 1, and lists every source it tried for each value. With nothing set, in a project that is not linked:</p>
     <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>

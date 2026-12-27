@@ -26,6 +26,7 @@ import {
   usesExternalDatabase,
   type SupatypeProjectConfig,
 } from "./project-config.js"
+import { frameAncestorsOf } from "./environment-settings.js"
 import { hasStudioOverride, pinnedVersion, VERSION_PIN_LOCAL } from "./binary-cache.js"
 import { assertEngineVersionSupported, engineImageVersion } from "./engine-floor.js"
 import { buildKongDeclarative, WORKER_LISTEN_PORT } from "./kong-config.js"
@@ -733,6 +734,12 @@ function corsOriginsEnv(config: SupatypeProjectConfig): string {
   const configured = (config.api?.corsOrigins ?? []).map((o) => o.trim()).filter((o) => o !== "")
   const fromEnv = "${SUPATYPE_CORS_ALLOW_ORIGINS:-}"
   return configured.length > 0 ? `${configured.join(",")},${fromEnv}` : fromEnv
+}
+
+/** The server's SUPATYPE_SITE_FRAME_ANCESTORS: `site.frameAncestors` first, then what `.env` adds. */
+function frameAncestorsEnv(config: SupatypeProjectConfig): string {
+  const configured = frameAncestorsOf(config) ?? []
+  return [...configured, "${SUPATYPE_SITE_FRAME_ANCESTORS:-}"].join(",")
 }
 
 /**
@@ -1637,6 +1644,9 @@ ${mcpOauthServerEnv(config, publicApiUrl)}      # Those tokens name only the MCP
       # Browser origins allowed besides the site URL: api.corsOrigins, then whatever .env adds.
       # A list saved in Studio replaces both until it is reset. Dev mode allows every origin.
       SUPATYPE_CORS_ALLOW_ORIGINS: "${corsOriginsEnv(config)}"
+      # Sites whose pages may show the served site in a frame, besides itself and Studio:
+      # site.frameAncestors, then whatever .env adds. Dev mode lets any page frame it.
+      SUPATYPE_SITE_FRAME_ANCESTORS: "${frameAncestorsEnv(config)}"
       SUPATYPE_DB_DRIVER: postgres
       SUPATYPE_DB_DATABASE_URL: "${authUrl}${authSearchPathSeparator}search_path=auth"
       SUPATYPE_SITE_URL: \${SITE_URL:-${composeSiteUrlFallback(config, siteUrlFallback)}}

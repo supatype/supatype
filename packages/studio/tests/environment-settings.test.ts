@@ -9,6 +9,8 @@ import {
   realtimeDraft,
   SETTING_SOURCE_LABEL,
   SETTING_SOURCE_VARIANT,
+  siteChanges,
+  siteDraft,
 } from "../src/lib/environment-settings.js"
 import { entry, makeSnapshot } from "./environment-settings-fixture.js"
 
@@ -34,6 +36,7 @@ describe("setting source labels", () => {
     expect(formatSettingValue(true)).toBe("On")
     expect(formatSettingValue(false)).toBe("Off")
     expect(formatSettingValue([])).toBe("No roles (creators only)")
+    expect(formatSettingValue([], "No other sites")).toBe("No other sites")
     expect(formatSettingValue(["admin", "editor"])).toBe("admin, editor")
     expect(formatSettingValue(300)).toBe("300")
     expect(formatSettingValue({ perUserInFlight: 2 })).toBe('{"perUserInFlight":2}')
@@ -201,5 +204,35 @@ describe("realtime changes", () => {
     expect(check.errors["recheckSeconds"]).toContain(message)
     expect(check.changes).toEqual([])
     expect(check.dirty).toBe(true)
+  })
+})
+
+describe("hosted site changes", () => {
+  const section = { frameAncestors: entry(["https://partner.example.com"]) }
+  const check = (frameAncestors: string) => siteChanges(section, { frameAncestors })
+  const sent = (frameAncestors: string) => check(frameAncestors).changes.map((change) => change.value)
+
+  it("is clean when the draft matches, however it is spaced", () => {
+    expect(siteDraft(section)).toEqual({ frameAncestors: "https://partner.example.com" })
+    expect(check("https://partner.example.com").dirty).toBe(false)
+    expect(check("\n https://Partner.example.com/ \n").dirty).toBe(false)
+  })
+
+  it("sends the whole list, normalised, with each origin once", () => {
+    expect(check("https://a.example/\nHTTPS://B.example\nhttps://a.example").changes).toEqual([
+      { section: "site", key: "frameAncestors", value: ["https://a.example", "https://b.example"] },
+    ])
+    expect(sent("")).toEqual([[]])
+    expect(sent("*")).toEqual([["*"]])
+  })
+
+  it("refuses what is not an origin, and more than 50", () => {
+    for (const bad of ["a.example", "https://a.example/page", "https://a;script-src", "ftp://a.example", "'none'"]) {
+      expect(check(bad).changes, bad).toEqual([])
+      expect(check(bad).errors["frameAncestors"], bad).toMatch(/is not an origin/)
+    }
+    const many = (count: number): string => Array.from({ length: count }, (_, i) => `https://s${i}.example`).join("\n")
+    expect(check(many(51)).errors["frameAncestors"]).toBe("List at most 50 origins.")
+    expect(sent(many(50))).toHaveLength(1)
   })
 })

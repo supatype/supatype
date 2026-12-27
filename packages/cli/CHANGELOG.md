@@ -21,6 +21,9 @@ ALTER EXTENSION pg_topics UPDATE;
 * **postgres:** a restricted field is hidden from a role that runs its own SQL in `GROUP BY` (Postgres 18), in `MERGE` out of the table, in a subquery in a window frame or `TABLESAMPLE`, when a query plan made for a role that may read it is used again, and when the schema changes while the query is planned.
 * **realtime:** a token with a claim reserved for Supatype's own services is refused wherever realtime reads one, including the `auth` message on an open socket.
 * **push, deploy:** a push from a branch that lacks the newest pushed schema stops and names that push, instead of undoing it. `--force-over-newer` goes ahead anyway. In CI, set `fetch-depth: 0` on `actions/checkout` to get the check. Schema changes that were pushed but never committed stop other people's pushes until they are merged.
+* **studio:** every request a Studio opened on a staging or preview environment makes names that environment. Before, running a schedule, invoking a function, sending as a user, and the member, secret and admin pages reached production on Cloud. Images, signed file links and preview links still open production's copy.
+* **push:** a project with `admin.richText` in its config pushes to Cloud. Before, the push stopped with "richText is not a settings section".
+* **init:** the starter page has the current tagline, and its Documentation button opens the docs.
 * **db check:** finds a missing `graphql_public` schema and missing `service_role` grants on a Postgres that is not our image, and `--fix` repairs them. It asks before SQL that opens existing tables to a role, and with no terminal it needs `--yes`. A database without `graphql_public` now makes the command exit 1.
 * **generate:** running the engine from an image no longer writes `.supatype/self-host` or reads `.env`.
 

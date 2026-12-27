@@ -93,6 +93,7 @@ const MERGE_RULES: { [K in ConfigKey]: MergeFn } = {
   database: shallow,
   server: shallow,
   api: shallow,
+  site: shallow,
   cache: shallow,
   app: shallow,
   versions: shallow,
