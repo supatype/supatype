@@ -103,7 +103,7 @@ describe("the CDN workflows", () => {
     expect(workflow(name)).toContain("scripts/cdn-release.sh latest")
   })
 
-  it.each(["cli-publish.yml", "realtime-release.yml", "storage-release.yml"])(
+  it.each(["cli-publish.yml", "realtime-release.yml", "storage-release.yml", "deno-releases.yml"])(
     "%s asks the bucket through a lookup that can fail",
     (name) => {
       expect(workflow(name)).toMatch(/present="\$\(bash [^\n]*cdn-release\.sh"? published /)
@@ -113,5 +113,11 @@ describe("the CDN workflows", () => {
 
   it("uploads the CLI's signature after the files it covers", () => {
     expect(workflow("cli-publish.yml")).toContain("--recursive --exclude checksums.sha256.minisig")
+  })
+
+  it("offers no way to rewrite a published Deno prefix", () => {
+    const deno = parsedWorkflow("deno-releases.yml")
+    expect(deno.on.workflow_dispatch?.inputs).toBeUndefined()
+    expect(workflow("deno-releases.yml")).not.toMatch(/force/i)
   })
 })
