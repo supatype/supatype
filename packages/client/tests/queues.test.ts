@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { PostgrestError, QueuePermissionError, type SupatypeError } from "../src/errors.js"
+import { PostgrestError, type SupatypeError } from "../src/errors.js"
 import { POLL_MIN_MS, type NudgeHandle, type NudgeSource, type SchemaRpc } from "../src/consume-loop.js"
+import { QueuePermissionError } from "../src/queue-errors.js"
 import {
   createQueues,
   type ConsumeQueueOptions,
@@ -16,6 +17,9 @@ interface Call {
 }
 
 type Answer = { data: unknown; error: SupatypeError | null }
+
+/** `expect.any` is typed any; this hands it on as unknown. */
+const anyString = (): unknown => expect.any(String)
 
 const ok = (data: unknown): Answer => ({ data, error: null })
 const fail = (code: string, message: string): Answer => ({ data: null, error: new PostgrestError(message, code, 400) })
@@ -153,8 +157,8 @@ describe("receive", () => {
     for await (const _ of queue.consume()) break
 
     const [first, second] = server.called("receive")
-    expect(first?.params).toEqual({ queue: "send_welcome", member: expect.any(String), max_messages: 25 })
-    expect(second?.params).toEqual({ queue: "send_welcome", member: expect.any(String) })
+    expect(first?.params).toEqual({ queue: "send_welcome", member: anyString(), max_messages: 25 })
+    expect(second?.params).toEqual({ queue: "send_welcome", member: anyString() })
     expect(first?.params["member"]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(second?.params["member"]).not.toBe(first?.params["member"])
   })

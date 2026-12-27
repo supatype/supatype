@@ -149,6 +149,7 @@ export type { ChannelActionRefusal, ChannelActionRefusalCode } from "./realtime-
 // The bindings' shared subscription helpers are on `@supatype/client/bindings`, not here.
 export type { TableSubscribeOptions, TableSubscription } from "./table-subscription.js"
 export * from "./errors.js"
+export { QueuePermissionError, queueErrorFrom } from "./queue-errors.js"
 export { MissingClientValuesError, type ClientValue } from "./setup-fault.js"
 export { childRowAt, NestedClient, NestedWriteError } from "./nested.js"
 export { VersionsClient } from "./versions.js"

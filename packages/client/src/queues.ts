@@ -1,7 +1,8 @@
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js"
 import { callerFor, ConsumeWait, handlesByName, nextRows, type NudgeSource, type SchemaRpc } from "./consume-loop.js"
-import { queueErrorFrom, SupatypeError } from "./errors.js"
+import { SupatypeError } from "./errors.js"
 import { isArrayOf, isNumber, isShape, isString } from "./json.js"
+import { queueErrorFrom } from "./queue-errors.js"
 import type { SupatypeQueues } from "./types.js"
 
 /**

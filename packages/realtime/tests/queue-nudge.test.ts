@@ -17,6 +17,9 @@ const OTHER = "22222222-2222-4222-8222-222222222222"
 const CHANNEL = "supatype:queue:send_welcome"
 const TOPIC_CHANNEL = "supatype:topic:send_welcome"
 
+/** `expect.stringContaining` is typed any; this hands it on as unknown. */
+const containing = (text: string): unknown => expect.stringContaining(text)
+
 const running: Array<{ server: RealtimeServer; peers: Peer[] }> = []
 
 interface Harness {
@@ -74,7 +77,7 @@ describe("joining a queue's channel", () => {
     await join(outsider, CHANNEL)
 
     expect(refusalOf(outsider, CHANNEL)).toMatchObject({ code: "join_denied" })
-    expect(refusalOf(outsider, CHANNEL)).toMatchObject({ message: expect.stringContaining("receive rule of that queue") })
+    expect(refusalOf(outsider, CHANNEL)).toMatchObject({ message: containing("receive rule of that queue") })
     expect(db.queueCalls).toEqual([{ queue: "send_welcome", operation: "receive", role: "authenticated" }])
     expect(db.topicCalls).toEqual([])
     expect(db.accessCalls).toEqual([])

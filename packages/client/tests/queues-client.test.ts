@@ -81,3 +81,11 @@ describe("client.queues", () => {
     expect(await client.queues).toBe(client.queues)
   })
 })
+
+describe("QueuePermissionError", () => {
+  it("prints its name, which is not one of its fields", () => {
+    const error = new QueuePermissionError("no")
+    expect(String(error)).toBe("QueuePermissionError: no")
+    expect(Object.keys(error)).not.toContain("name")
+  })
+})
