@@ -253,12 +253,21 @@ PERFORM queues.send(
         <tr><td><code>batch.ack(m)</code></td><td>The work is done</td></tr>
         <tr><td><code>batch.retry(m)</code></td><td>Give it again after the backoff. <code>batch.retry(m, { after: "1 minute" })</code> sets the wait yourself</td></tr>
         <tr><td><code>batch.dead(m, reason)</code></td><td>Dead-letter it now, for a message that will never work</td></tr>
-        <tr><td><code>batch.renew(m)</code></td><td>Keep a slow message hidden for longer</td></tr>
-        <tr><td><code>batch.flush()</code></td><td>Send your marks to the server</td></tr>
+        <tr><td><code>batch.renew(m)</code></td><td>Keep a slow message hidden for longer, once flushed</td></tr>
+        <tr><td><code>batch.flush()</code></td><td>Send your marks to the server, and get back those that could not be applied</td></tr>
       </tbody>
     </table></div>
-    <p>Marks you have not flushed are flushed when the loop asks for the next batch. Call <code>flush()</code> at the end of each batch, as above, so that leaving the loop does not depend on it. When you leave the loop, the messages you still hold are released and can be received again at once.</p>
-    <p>When there is nothing to receive, the loop waits for a wake-up from the <a href="/docs/realtime.html">realtime service</a> on the channel <code>supatype:queue:send_welcome</code>. It also polls, with the same backoff as a topic, because a message that returns after a retry or a lapsed <code>visibility</code> wakes nobody. Joining the channel runs the <code>receive</code> rule, and the wake-up carries no data. Pass an <code>AbortSignal</code> as <code>signal</code> to end the loop.</p>
+    <p>A mark is only recorded on your side until it is sent: by <code>flush()</code>, or when the loop asks for the next batch or you leave it. This includes <code>renew</code>, so before slow work call it and then flush:</p>
+    <div class="cb"><div class="cb-bar"><span>worker.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>batch.renew(m)
+await batch.flush() // nothing is renewed until this</pre></div>
+    <p><code>flush()</code> resolves with the marks that could not be applied, each as <code>{ id, error }</code>. This happens when a message's <code>visibility</code> ran out before you settled it, so it may be delivered again. To hear about every one, including those from the flushes the loop does itself, pass <code>onUnapplied</code> to <code>consume</code>:</p>
+    <div class="cb"><div class="cb-bar"><span>worker.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>const batches = client.queues.sendWelcome.consume({
+  onUnapplied: ({ id, error }) => console.warn(`mark for ${id} not applied: ${error}`),
+})</pre></div>
+    <p>Neither ends the loop. When you leave the loop, by <code>break</code>, <code>return</code>, a throw or an abort, your marks are sent and the messages you still hold are released, so they can be received again at once.</p>
+    <p>When there is nothing to receive, the loop waits for a wake-up from the <a href="/docs/realtime.html">realtime service</a> on the channel <code>supatype:queue:send_welcome</code>. A message that returns after a retry or a lapsed <code>visibility</code> wakes nobody, so the loop also polls, with a wait that doubles from 1 to 30 seconds, even while the wake-up channel is connected. A retried message can therefore arrive up to 30 seconds after its backoff ends. Joining the channel runs the <code>receive</code> rule, and the wake-up carries no data. Pass an <code>AbortSignal</code> as <code>signal</code> to end the loop.</p>
     <p><code>consume</code> needs the <code>receive</code> rule to admit the caller. A refusal is a <code>QueuePermissionError</code> (SQLSTATE 42501).</p>
 
     <h2 id="handler">Handler</h2>

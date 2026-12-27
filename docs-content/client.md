@@ -369,7 +369,7 @@ for await (const batch of supatype.queues.sendWelcome.consume({ batchSize: 10, s
 }
 ```
 
-A queue is a list of jobs you declare in the schema with `Queue<>`. `send` returns `{ error }` and no id. `consume` gives batches of `{ id, attempt, message, sentAt, visibleAt }`, which you settle with `ack`, `retry` or `dead`. Delivery is at least once. A refusal is a `QueuePermissionError`. See [Queues](/docs/queues) for the declaration, access rules and limits.
+A queue is a list of jobs you declare in the schema with `Queue<>`. `send` returns `{ error }` and no id. `consume` gives batches of `{ id, attempt, message, sentAt, visibleAt }`, which you settle with `ack`, `retry` or `dead`, and keep hidden longer with `renew`. Marks, `renew` included, take effect when flushed. `batch.flush()` resolves with those that could not be applied as `{ id, error }`, and `consume({ onUnapplied })` is called for each. Delivery is at least once. A refusal is a `QueuePermissionError`. See [Queues](/docs/queues) for the declaration, access rules and limits.
 
 Without the client, call the functions over HTTP: `POST /rest/v1/rpc/<function>` with the header `Content-Profile: queues`, your `apikey` and the caller's token. `queue` is the snake case name, such as `send_welcome`.
 

@@ -128,7 +128,12 @@ for await (const batch of client.queues.sendWelcome.consume({ batchSize: 10, sig
 }
 ```
 
-A message is `{ id, attempt, message, sentAt, visibleAt }`. `batch.renew(m)` keeps a slow one hidden for longer. Call `flush()` at the end of each batch. Leaving the loop releases the messages still held. It needs the `receive` rule.
+A message is `{ id, attempt, message, sentAt, visibleAt }`. It needs the `receive` rule.
+
+- Marks are sent by `flush()`, or when the loop asks for the next batch or is left. That includes `renew`: for slow work call `batch.renew(m)` and then `await batch.flush()`.
+- `flush()` resolves with the marks that could not be applied, as `{ id, error }[]`, which happens when a message's visibility lapsed. `consume({ onUnapplied })` receives each of them, including those from the loop's own flushes. Neither ends the loop.
+- The loop polls with a 1 to 30 second backoff even while the realtime wake-up channel is connected, so a retried message can arrive up to 30 seconds after its backoff.
+- Leaving the loop sends the marks and releases the messages still held.
 
 ## Dead letters
 
