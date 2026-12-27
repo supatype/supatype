@@ -8,7 +8,7 @@
 // import is the whole setup. Importing `@supatype/client` directly gets a client that knows
 // nothing about this project.
 
-import { registerDraftModels, registerFieldKinds } from "@supatype/client"
+import { registerDraftModels, registerFieldKinds, registerHookedTables, registerModelKeys } from "@supatype/client"
 
 import type { SerializedEditorState } from "@supatype/types/lexical"
 
@@ -38,6 +38,8 @@ declare module "@supatype/client" {
         avatarUrl: StorageReference | null
         websiteUrl: string | null
         role: "user" | "editor" | "admin"
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -47,6 +49,8 @@ declare module "@supatype/client" {
         avatarUrl?: StorageReference | null
         websiteUrl?: string | null
         role?: "user" | "editor" | "admin"
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -56,6 +60,8 @@ declare module "@supatype/client" {
         avatarUrl?: StorageReference | null
         websiteUrl?: string | null
         role?: "user" | "editor" | "admin"
+        created_at?: string
+        updated_at?: string
       }
       Relationships: []
     }
@@ -70,6 +76,9 @@ declare module "@supatype/client" {
         rank: number | null
         birthDate: string | null
         lastSeenAt: string | null
+        created_at: string
+        updated_at: string
+        deleted_at: string | null
       }
       Insert: {
         id?: string
@@ -81,6 +90,9 @@ declare module "@supatype/client" {
         rank?: number | null
         birthDate?: string | null
         lastSeenAt?: string | null
+        created_at?: string
+        updated_at?: string
+        deleted_at?: string | null
       }
       Update: {
         id?: string
@@ -92,6 +104,9 @@ declare module "@supatype/client" {
         rank?: number | null
         birthDate?: string | null
         lastSeenAt?: string | null
+        created_at?: string
+        updated_at?: string
+        deleted_at?: string | null
       }
       Relationships: [
         {
@@ -111,6 +126,8 @@ declare module "@supatype/client" {
         color: unknown
         isActive: boolean
         externalId: string
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -120,6 +137,8 @@ declare module "@supatype/client" {
         color?: unknown
         isActive?: boolean
         externalId: string
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -129,6 +148,8 @@ declare module "@supatype/client" {
         color?: unknown
         isActive?: boolean
         externalId?: string
+        created_at?: string
+        updated_at?: string
       }
       Relationships: []
     }
@@ -166,6 +187,9 @@ declare module "@supatype/client" {
         searchVector: unknown | null
         embedding: number[] | null
         metadata: { seo?: { metaTitle?: string; metaDesc?: string }; ogImage?: string } | null
+        published_at: string | null
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -182,6 +206,9 @@ declare module "@supatype/client" {
         searchVector?: unknown | null
         embedding?: number[] | null
         metadata?: { seo?: { metaTitle?: string; metaDesc?: string }; ogImage?: string } | null
+        published_at?: string | null
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -198,6 +225,9 @@ declare module "@supatype/client" {
         searchVector?: unknown | null
         embedding?: number[] | null
         metadata?: { seo?: { metaTitle?: string; metaDesc?: string }; ogImage?: string } | null
+        published_at?: string | null
+        created_at?: string
+        updated_at?: string
       }
       Drafts: true
       Relationships: [
@@ -223,6 +253,9 @@ declare module "@supatype/client" {
         author_id: string | null
         user_id: string | null
         upvotes: number
+        created_at: string
+        updated_at: string
+        deleted_at: string | null
       }
       Insert: {
         id?: string
@@ -231,6 +264,9 @@ declare module "@supatype/client" {
         author_id?: string | null
         user_id?: string | null
         upvotes?: number
+        created_at?: string
+        updated_at?: string
+        deleted_at?: string | null
       }
       Update: {
         id?: string
@@ -239,6 +275,9 @@ declare module "@supatype/client" {
         author_id?: string | null
         user_id?: string | null
         upvotes?: number
+        created_at?: string
+        updated_at?: string
+        deleted_at?: string | null
       }
       Relationships: [
         {
@@ -433,6 +472,8 @@ declare module "@supatype/client" {
         embedding: number[] | null
         specs: { [key: string]: boolean | string | number } | null
         content: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -451,6 +492,8 @@ declare module "@supatype/client" {
         embedding?: number[] | null
         specs?: { [key: string]: boolean | string | number } | null
         content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -469,6 +512,8 @@ declare module "@supatype/client" {
         embedding?: number[] | null
         specs?: { [key: string]: boolean | string | number } | null
         content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
+        created_at?: string
+        updated_at?: string
       }
       Relationships: []
     }
@@ -541,6 +586,9 @@ declare module "@supatype/client" {
         content: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
         author_id: string | null
         metadata: { seo?: { title?: string; description?: string }; noIndex?: boolean } | null
+        published_at: string | null
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -549,6 +597,9 @@ declare module "@supatype/client" {
         content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
         author_id?: string | null
         metadata?: { seo?: { title?: string; description?: string }; noIndex?: boolean } | null
+        published_at?: string | null
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -557,6 +608,9 @@ declare module "@supatype/client" {
         content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
         author_id?: string | null
         metadata?: { seo?: { title?: string; description?: string }; noIndex?: boolean } | null
+        published_at?: string | null
+        created_at?: string
+        updated_at?: string
       }
       Relationships: [
         {
@@ -596,6 +650,13 @@ declare module "@supatype/client" {
       ]
     }
   }
+  interface SupatypeTopics {
+    integrationOrders: {
+      name: "integration_orders"
+      event: { orderId: string; status: "placed" | "paid" | "shipped"; seq: number }
+      groups: "fulfilment" | "email" | "restart" | "nudge"
+    }
+  }
 }
 
 // Columns holding values a JSON parser would round: bigInt, decimal and money. Registered at
@@ -628,6 +689,57 @@ registerDraftModels({
       "primaryKey": "id"
     }
   }
+})
+
+// The primary key of every model. `increment` and `decrement` check that their filter is an eq on it
+// before sending anything, so a client without this line cannot use them.
+registerModelKeys({
+  "version": 1,
+  "tables": {
+    "author": {
+      "primaryKey": "id"
+    },
+    "user_profile": {
+      "primaryKey": "id"
+    },
+    "category": {
+      "primaryKey": "id"
+    },
+    "tag": {
+      "primaryKey": "id"
+    },
+    "post": {
+      "primaryKey": "id"
+    },
+    "comment": {
+      "primaryKey": "id"
+    },
+    "bounds_probe": {
+      "primaryKey": "id"
+    },
+    "event": {
+      "primaryKey": "id"
+    },
+    "network_log": {
+      "primaryKey": "id"
+    },
+    "product": {
+      "primaryKey": "id"
+    },
+    "subscription": {
+      "primaryKey": "id"
+    },
+    "page": {
+      "primaryKey": "id"
+    }
+  }
+})
+
+// Models with hooks or field validators, which run on a write through the API. `@supatype/server`
+// writes over a direct connection the API never sees, so it refuses a write to one of these.
+registerHookedTables({
+  "version": 1,
+  "tables": {}
 })
 
 export * from "@supatype/client"

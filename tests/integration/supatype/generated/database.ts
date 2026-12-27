@@ -178,6 +178,7 @@ export type Database = {
           searchVector: string | null
           embedding: number[] /* dim 1536 */ | null
           metadata: { seo?: { metaTitle?: string; metaDesc?: string }; ogImage?: string } | null
+          published_at: string | null
           created_at: string
           updated_at: string
         }
@@ -196,6 +197,7 @@ export type Database = {
           searchVector?: string | null
           embedding?: number[] /* dim 1536 */ | null
           metadata?: { seo?: { metaTitle?: string; metaDesc?: string }; ogImage?: string } | null
+          published_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -214,6 +216,7 @@ export type Database = {
           searchVector?: string | null
           embedding?: number[] /* dim 1536 */ | null
           metadata?: { seo?: { metaTitle?: string; metaDesc?: string }; ogImage?: string } | null
+          published_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -574,6 +577,7 @@ export type Database = {
           content: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
           author_id: string | null
           metadata: { seo?: { title?: string; description?: string }; noIndex?: boolean } | null
+          published_at: string | null
           created_at: string
           updated_at: string
         }
@@ -584,6 +588,7 @@ export type Database = {
           content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
           author_id?: string | null
           metadata?: { seo?: { title?: string; description?: string }; noIndex?: boolean } | null
+          published_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -594,6 +599,7 @@ export type Database = {
           content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
           author_id?: string | null
           metadata?: { seo?: { title?: string; description?: string }; noIndex?: boolean } | null
+          published_at?: string | null
           created_at?: string
           updated_at?: string
         }
