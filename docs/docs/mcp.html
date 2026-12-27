@@ -628,8 +628,8 @@ mcp: {
         <tr><td><code>preview_link</code></td><td>Create a preview link</td><td>Write</td></tr>
       </tbody>
     </table></div>
-    <p>Every tool is marked read-only or not, and the destructive ones say so, so a client can ask you before it runs one. No tool both reads and writes. There are no tools that create, pause or delete a project, or that change billing. Do those in the Cloud dashboard.</p>
-    <p>A connection made read only lists the five read tools and the three account tools. A connection that can write lists all 15 of them. A connection at the schema and code level lists those and the 22 <a href="#platform-deploy">deploy tools</a>, 37 in all. An MCP token (see <a href="#platform-tokens">Access tokens for MCP</a>) lists the 15 whatever it can do, because the server cannot read its access, and never the deploy tools. A write on a read-only token is still refused.</p>
+    <p>Every tool is marked read-only or not, and the destructive ones say so, so a client can ask you before it runs one. No tool both reads and writes. There are no tools that pause or delete a project, or that change billing. Do those in the Cloud dashboard. At the highest sign-in level an agent can <a href="#platform-projects">create a project</a>, in an organisation on the free plan only.</p>
+    <p>A connection made read only lists the five read tools and the three account tools. A connection that can write lists all 15 of them. A connection at the schema and code level lists those and the 24 <a href="#platform-deploy">deploy tools</a>, 39 in all. An MCP token (see <a href="#platform-tokens">Access tokens for MCP</a>) lists the 15 whatever it can do, because the server cannot read its access, and never the deploy tools. A write on a read-only token is still refused.</p>
 
     <h3 id="platform-project">Choosing a project and an environment</h3>
     <p>Every project tool takes two arguments:</p>
@@ -656,10 +656,10 @@ mcp: {
     <p>Studio mode acts as your linked project user. If you have never signed in to that project, you have no linked user yet. Then only <code>elevated: true</code> works, and only if your role allows it. Any other call is refused with a message that asks you to sign in to the project once.</p>
 
     <h3 id="platform-deploy">Changing schema, functions and sites</h3>
-    <p>At the highest sign-in level the agent can also change what a Cloud project runs: its schema, its hook handlers, its functions, its static site and its stored site source, and change config-only environment settings. Twenty-two more tools do this, so the platform MCP lists 37 tools in all. They are never offered to a read-only connection, nor to a connection that may change records only. They are not offered to an MCP token either, which cannot hold this level.</p>
-    <p>Every deploy tool takes <code>project</code> as the other project tools do, and <code>environment</code>, which here is required and has no default: <code>production</code>, <code>staging</code> or <code>preview</code>. A change that went to the wrong environment cannot be told apart from one that went to the right one, so the agent has to name it.</p>
+    <p>At the highest sign-in level the agent can also change what a Cloud project runs: its schema, its hook handlers, its functions, its static site and its stored site source, and change config-only environment settings. It can also create a project, and ask for web addresses to be allowed to call a project's API. Twenty-four more tools do this, so the platform MCP lists 39 tools in all. They are never offered to a read-only connection, nor to a connection that may change records only. They are not offered to an MCP token either, which cannot hold this level.</p>
+    <p>Every deploy tool but <code>create_project</code> takes <code>project</code> as the other project tools do. All but <code>create_project</code> and <code>allow_origins</code> also take <code>environment</code>, which here is required and has no default: <code>production</code>, <code>staging</code> or <code>preview</code>. A change that went to the wrong environment cannot be told apart from one that went to the right one, so the agent has to name it.</p>
     <p>The agent sends schema source, the TypeScript files, and never SQL: Supatype plans the SQL itself. It never sends <code>.env</code> files or secrets. A change to <code>supatype.config.ts</code> cannot be made here, because the file is code that can read secrets. The refusal tells the agent to ask you to push it from the CLI.</p>
-    <p>Your Studio role must allow it, as for the CLI: schema and hook changes need <code>schema.push</code>, and functions and sites need the deploy permission. Owners, admins and developers have both. A role without it is refused, and the agent is told to ask a project admin for access.</p>
+    <p>Your Studio role must allow it, as for the CLI: schema and hook changes need <code>schema.push</code>, and functions and sites need the deploy permission. Creating a project and allowing web addresses each need their own permission. Owners, admins and developers have all of these. A role without it is refused, and the agent is told to ask a project admin for access.</p>
     <div class="tbl"><table>
       <thead><tr><th scope="col">Area</th><th scope="col">Tool</th><th scope="col">Title</th><th scope="col">Kind</th><th scope="col">What it does</th></tr></thead>
       <tbody>
@@ -683,7 +683,9 @@ mcp: {
         <tr><td>Cloud builds</td><td><code>get_site_build</code></td><td>Get a site build</td><td>Read</td><td>One build by id: status, timings, exit code, log tail and linked deployment</td></tr>
         <tr><td>Settings</td><td><code>get_project_settings</code></td><td>Get project settings</td><td>Read</td><td>One environment's effective app MCP, publishing and realtime settings, with each key's source and whether a config-owned key is locked</td></tr>
         <tr><td>Settings</td><td><code>update_project_setting</code></td><td>Update a project setting</td><td>Write</td><td>Changes one setting of one environment. A key owned by <code>supatype.config.ts</code> is refused <code>config_locked</code>; only a project owner may unlock it</td></tr>
-        <tr><td>Plans</td><td><code>get_deploy_plan</code></td><td>Get a deploy plan</td><td>Read</td><td>A stored plan by id, whether it is for schema, functions, a site or site source: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan</td></tr>
+        <tr><td>Projects</td><td><code>create_project</code></td><td>Create a project</td><td>Write</td><td>Creates a project in an organisation on the free plan. In a paid organisation it creates nothing and gives a Studio link instead</td></tr>
+        <tr><td>Projects</td><td><code>allow_origins</code></td><td>Allow web addresses to call the API</td><td>Write</td><td>Asks for 1 to 5 exact web addresses to be allowed to call the project's production API from a browser. Nothing changes until a person approves it in Studio</td></tr>
+        <tr><td>Plans</td><td><code>get_deploy_plan</code></td><td>Get a deploy plan</td><td>Read</td><td>A stored plan by id, whether it is for schema, functions, a site, site source or allowed web addresses: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan</td></tr>
         <tr><td>Plans</td><td><code>list_deploy_plans</code></td><td>List recent deploy plans</td><td>Read</td><td>Recent plans for an environment, newest first, with their kind, status and expiry</td></tr>
       </tbody>
     </table></div>
@@ -694,12 +696,12 @@ mcp: {
     <div class="tbl"><table>
       <thead><tr><th scope="col">Environment</th><th scope="col">What happens when the agent applies</th></tr></thead>
       <tbody>
-        <tr><td>Plans</td><td><code>preview</code>, <code>staging</code></td><td>It is applied at once, and recorded</td></tr>
-        <tr><td>Plans</td><td><code>production</code></td><td>Nothing is applied. The call answers <code>approval_required</code> with a link to the plan in Studio. A person opens the link, reads the plan and approves it. The agent then calls again and the plan is applied</td></tr>
+        <tr><td><code>preview</code>, <code>staging</code></td><td>It is applied at once, and recorded</td></tr>
+        <tr><td><code>production</code></td><td>Nothing is applied. The call answers <code>approval_required</code> with a link to the plan in Studio. A person opens the link, reads the plan and approves it. The agent then calls again and the plan is applied</td></tr>
       </tbody>
     </table></div>
     <p>The agent cannot approve a plan. Approving takes a Studio sign-in with the role the plan needs, and no MCP token reaches the approve step. The page shows the operations, the SQL, the hook and function source differences and the risks, and what you approve is the exact plan: a plan that has changed since is not approved. A record that tells the agent to drop a table can at most make a plan that you then read.</p>
-    <p>The agent applies an approved plan by calling the same tool again: with the plan id for the schema and function tools, and with the same arguments for the site tools. Between those, the control plane checks everything again: your membership and role, that the connection still holds this level, and that the environment is still where the plan found it. If it has moved, for example a push landed after the plan was made, the apply is refused with <code>base_moved</code> and the agent reads what is live and plans again. A plan that was already applied, or that has expired, is refused too.</p>
+    <p>The agent applies an approved plan by calling the same tool again: with the plan id for the schema and function tools, and with the same arguments for the site tools and <code>allow_origins</code>. Between those, the control plane checks everything again: your membership and role, that the connection still holds this level, and that the environment is still where the plan found it. If it has moved, for example a push landed after the plan was made, the apply is refused with <code>base_moved</code> and the agent reads what is live and plans again. A plan that was already applied, or that has expired, is refused too.</p>
     <p>Every plan, apply, approval and rollback is written to your organisation's audit log before the call answers. If the entry cannot be written, the change is not made.</p>
 
     <h3 id="platform-destructive">Destructive changes and rolling back a migration</h3>
@@ -737,6 +739,25 @@ mcp: {
     <h3 id="platform-settings">Config-only settings</h3>
     <p><code>get_project_settings</code> reads one environment's effective settings for app MCP, publishing, realtime and rich text, with each key's source (<code>config</code>, <code>studio</code> or <code>mcp</code>) and whether a config-owned key is locked. The app MCP section covers <code>enabled</code>, <code>name</code>, <code>instructions</code>, <code>consentUrl</code>, <code>dynamicRegistration</code> and call limits; publishing covers draft visibility and preview TTLs; realtime covers channels and recheck seconds; rich text covers the image bucket, the embed providers and the image hosts. <code>update_project_setting</code> changes one key of one environment and applies immediately. A key owned by <code>supatype.config.ts</code> is refused <code>config_locked</code>: a project owner may take it over with <code>unlock: true</code> only when asked, otherwise change the config file and run <code>supatype push</code>. <code>supatype pull --deployed</code> writes deployed settings into the config file, and <code>push</code> refuses only out-of-band Studio or MCP changes since the last config push unless <code>--force-over-deployed</code> is given.</p>
 
+    <h3 id="platform-projects">Creating a project</h3>
+    <p><code>create_project</code> takes a <code>name</code>, and optionally an <code>organisation</code>, a <code>region</code> and a <code>starter</code> schema (<code>blog</code> or <code>shopify</code>). With one organisation connected, the project goes there. With several, the agent has to name one, and is told to ask you which.</p>
+    <ul>
+      <li><strong>Free plan.</strong> The project is created at once, within the number of projects your plan allows.</li>
+      <li><strong>Paid plan.</strong> Nothing is created, because another project can add to your bill. The call answers <code>create_in_studio</code> with a link, and you create it there.</li>
+    </ul>
+    <p>The answer gives the project's ref, API URL and Studio link. The project is still being set up at that point, so the agent calls <code>get_project</code> until its status is <code>active</code>. The database password is never sent to the agent. If the organisation already has a project with that name, the call answers <code>project_exists</code> with its ref, so a repeated call does not make a second one.</p>
+
+    <h3 id="platform-origins">Letting your app call the API</h3>
+    <p>A browser app at another address, such as one hosted by an app builder, cannot call your project's API until its address is allowed. <code>allow_origins</code> asks for that. It takes 1 to 5 exact addresses in one call, so an app with a preview address and a published one needs one approval.</p>
+    <ul>
+      <li>Each address is a scheme and host, such as <code>https://app.example.com</code>. Paths and wildcards are refused, and <code>http</code> is taken only for <code>localhost</code> and <code>127.0.0.1</code>.</li>
+      <li>It changes production only, and always waits for you. The first call answers <code>approval_required</code> with a link to a Studio page that lists the addresses. After you approve, the agent calls again with the same addresses and they are saved. The change takes effect within about 10 seconds.</li>
+      <li>Addresses that are allowed already stay allowed. If the list changes before the approved plan is applied, you have to approve a new one.</li>
+      <li>When every address is allowed already, the call answers <code>already_allowed</code> and nothing is planned.</li>
+    </ul>
+    <p>The addresses are saved in the same list as Studio's Settings &gt; CORS page. If your <code>supatype.config.ts</code> sets <code>api.corsOrigins</code>, the next <code>supatype push</code> replaces that list with the config's, so add the addresses there as well. Once a list is saved, a custom domain you add later has to be added to it too.</p>
+    <p>A site published to Supatype needs no entry. Allowing an address does not change what a visitor may read or write: your access rules still decide that.</p>
+
     <h3 id="platform-cli">After an agent has changed something</h3>
     <p>The CLI checks before it replaces what an agent deployed. When an environment's last schema push came from the MCP and your local schema files or hook handlers differ from it, <code>supatype push</code> refuses and changes nothing. <code>supatype functions deploy</code> refuses in the same way for a function whose last deploy came from the MCP. Bring the change into your project first:</p>
     <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
@@ -747,7 +768,7 @@ mcp: {
     <p>A client that cannot open a browser, such as a CI job, can use a token instead. In account settings, open Tokens and create a token. Choose <strong>MCP token</strong>, tick the organisations it may use, and choose whether it is read only, as at the approval page. A token lasts at most 90 days. Leave the expiry empty for the full 90.</p>
     <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="pr">$</span> claude mcp add --transport http supatype https://mcp.supatype.com/mcp --header "Authorization: Bearer spt_your_token"</pre></div>
-    <p>An MCP token works at the platform MCP and nowhere else. It is refused by the rest of the Cloud API, and an ordinary API token is refused by the platform MCP. A token in an agent's config cannot be used to manage your account. A token never holds the schema and code level: an agent that is to change schema, functions or sites has to sign in at the approval page.</p>
+    <p>An MCP token works at the platform MCP and nowhere else. It is refused by the rest of the Cloud API, and an ordinary API token is refused by the platform MCP. A token in an agent's config cannot be used to manage your account. A token never holds the schema and code level: an agent that is to change schema, functions or sites, create a project or allow web addresses has to sign in at the approval page.</p>
 
     <h3 id="platform-limits">Limits and usage</h3>
     <ul>
@@ -797,6 +818,14 @@ mcp: {
         <tr><td><code>compile_busy</code></td><td>A compile is already running for this project. Wait a minute and plan again</td></tr>
         <tr><td><code>base_moved</code></td><td>The environment changed since the plan was made. Read what is live again, rebuild the change on it and plan again</td></tr>
         <tr><td><code>plan_applied</code>, <code>plan_expired</code></td><td>The plan was applied already, or has expired after its 30 minutes. <code>get_deploy_plan</code> shows it. Plan again</td></tr>
+        <tr><td><code>waiting_for_access</code></td><td>Your account is waiting for access to Supatype. You get an email when it is approved</td></tr>
+        <tr><td><code>create_in_studio</code></td><td>The organisation is on a paid plan. Open the link and create the project in Studio</td></tr>
+        <tr><td><code>organisation_required</code></td><td>The connection covers several organisations. Tell the agent which one to use</td></tr>
+        <tr><td><code>project_exists</code></td><td>The organisation already has a project with that name. Use it, or choose another name</td></tr>
+        <tr><td><code>free_limit_reached</code>, <code>project_limit_reached</code></td><td>Your plan has no room for another project. Delete or pause one, or upgrade, in Studio</td></tr>
+        <tr><td><code>invalid_origin</code></td><td>An address was not a scheme and host only, or held a wildcard. Send each exact address</td></tr>
+        <tr><td><code>origins_changed</code></td><td>The allowed addresses changed after the plan was made. Call <code>allow_origins</code> again and approve the new plan</td></tr>
+        <tr><td><code>project_unavailable</code></td><td>The project did not answer. Try again shortly</td></tr>
         <tr><td><code>rate_limited</code></td><td>Too many plans or applies in the last hour. Wait before trying again</td></tr>
         <tr><td><code>audit_unavailable</code></td><td>The change could not be recorded, so it was not made. Try again shortly</td></tr>
         <tr><td><code>too_large</code></td><td>The call was too large. Send fewer files in one call</td></tr>
