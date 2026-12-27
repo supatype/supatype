@@ -1,3 +1,21 @@
+# Upgrading past server 2.30: the functions worker secret
+
+The functions worker now refuses model hooks, the log tail and the function list without a
+per-project secret that the API server sends (`SUPATYPE_WORKER_SECRET`). Ordinary function calls
+and health probes are unchanged.
+
+- **Self-host and `supatype dev`:** update the CLI and run `supatype self-host compose up -d` (or
+  `supatype dev`). The CLI adds the secret to `.env` and recreates the server and the worker
+  together. Do not use `compose restart` to upgrade: it keeps the old file and the old images.
+- **Pinned server:** a `versions.server` older than 2.31.0 is refused, and so is a
+  `SUPATYPE_SERVER_IMAGE` override tagged with an older version. An override with no version in its
+  tag (a digest, a local build) is not checked, so move it to 2.31.0 or later yourself.
+- **Order, when you move images by hand:** the server first, then the worker. A new server with an
+  old worker works. An old server with a new worker has every hook refused, so hooked writes fail.
+- **Function code can no longer read the project's secrets:** the `.env*` files at the project root
+  and the CLI's credentials in `.supatype/` are refused, in the self-host stack, `supatype dev` and
+  `supatype functions serve`. Everything else in the project is readable as before.
+
 # Upgrading to Supatype 0.7.0
 
 These notes cover moving a project from engine 0.6.0 (CLI 0.3.x) to the 0.7.0 release. Read

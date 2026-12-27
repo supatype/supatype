@@ -11,6 +11,16 @@ set -eu
 
 dependency_age="--minimum-dependency-age=180"
 
+# Function code reads what it likes, but for secrets. SUPATYPE_PROJECT_DIR, when set, is a project
+# mounted whole (the self-host stack mounts it at /project): its env files hold every secret of the
+# stack and .supatype/ the CLI's credentials, which read-denials.ts lists. Not listing them stops
+# the container, rather than starting a worker that can read them.
+read_denied=""
+if [ -n "${SUPATYPE_PROJECT_DIR:-}" ]; then
+  read_denied="$(deno run --allow-read --allow-env read-denials.ts)"
+fi
+read_denied="${read_denied:+--deny-read=$read_denied}"
+
 heap="${FUNCTIONS_HEAP_MB:-}"
 if [ -n "$heap" ]; then
   case "$heap" in
@@ -19,6 +29,6 @@ if [ -n "$heap" ]; then
       exit 64
       ;;
   esac
-  exec deno run --v8-flags="--max-old-space-size=$heap" "$dependency_age" --allow-net --allow-env --allow-read main.ts
+  exec deno run --v8-flags="--max-old-space-size=$heap" "$dependency_age" --allow-net --allow-env --allow-read ${read_denied:+"$read_denied"} main.ts
 fi
-exec deno run "$dependency_age" --allow-net --allow-env --allow-read main.ts
+exec deno run "$dependency_age" --allow-net --allow-env --allow-read ${read_denied:+"$read_denied"} main.ts

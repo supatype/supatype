@@ -62,7 +62,11 @@ declare namespace Deno {
   function exit(code?: number): never
 
   // What tests/ uses to start the worker as a child process and give it a functions directory.
-  function test(name: string, fn: () => void | Promise<void>): void
+  interface TestContext {
+    step(name: string, fn: () => void | Promise<void>): Promise<boolean>
+  }
+  function test(name: string, fn: (t: TestContext) => void | Promise<void>): void
+  function rename(from: string, to: string): Promise<void>
   function execPath(): string
   function makeTempDir(options?: { prefix?: string }): Promise<string>
   function makeTempFile(options?: { prefix?: string; suffix?: string }): Promise<string>
@@ -77,6 +81,7 @@ declare namespace Deno {
 
   interface CommandOptions {
     args?: string[]
+    cwd?: string | URL
     env?: Record<string, string>
     clearEnv?: boolean
     stdout?: "piped" | "inherit" | "null"

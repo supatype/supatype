@@ -78,7 +78,10 @@ Deno.test("a body cut off by a kill errors instead of hanging", async () => {
       (err: unknown) => (err instanceof DOMException && err.name === "TimeoutError" ? "hung" : "errored"),
     )
     expectEqual(outcome, "errored", "reading the cut body")
-    if (!worker.lines.some((line) => line.includes("stopped for cpu"))) throw new Error("the stop was not logged as a CPU stop")
+    // The line comes over the child's stderr, which can be read after the body has already errored.
+    const logged = () => worker.lines.some((line) => line.includes("stopped for cpu"))
+    for (let i = 0; i < 100 && !logged(); i++) await new Promise((resolve) => setTimeout(resolve, 20))
+    if (!logged()) throw new Error("the stop was not logged as a CPU stop")
   } finally {
     await worker.stop("SIGKILL")
   }

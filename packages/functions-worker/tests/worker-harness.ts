@@ -5,6 +5,11 @@
 
 const MAIN = new URL("../main.ts", import.meta.url).href
 
+/** The secret every test worker is given unless its `env` sets SUPATYPE_WORKER_SECRET itself. */
+export const WORKER_SECRET = "test-worker-secret-value"
+/** What the gateway sends on a call only the platform may make. */
+export const PLATFORM_HEADERS = { "x-supatype-worker-secret": WORKER_SECRET }
+
 export interface Worker {
   readonly origin: string
   readonly lines: string[]
@@ -62,12 +67,12 @@ async function collectStderr(stream: ReadableStream<Uint8Array>, lines: string[]
   }
 }
 
-/** Starts the worker on a free port with `env` (the whole environment) over `functions`. */
-export async function startWorker(functions: Record<string, string>, env: Record<string, string>): Promise<Worker> {
+/** Starts the worker on a free port with `env` (the whole environment) over `functions`; `flags` go to `deno run`. */
+export async function startWorker(functions: Record<string, string>, env: Record<string, string>, flags: string[] = []): Promise<Worker> {
   const root = await functionsRoot(functions)
   const child = new Deno.Command(Deno.execPath(), {
-    args: ["run", "--allow-net", "--allow-env", "--allow-read", MAIN],
-    env: { ...env, PORT: "0", SUPATYPE_FUNCTIONS_ROOT: root },
+    args: ["run", "--allow-net", "--allow-env", "--allow-read", ...flags, MAIN],
+    env: { SUPATYPE_WORKER_SECRET: WORKER_SECRET, ...env, PORT: "0", SUPATYPE_FUNCTIONS_ROOT: root },
     clearEnv: true,
     stdout: "piped",
     stderr: "piped",

@@ -19,7 +19,7 @@ const config: SupatypeProjectConfig = {
   database: { provider: "docker" },
   server: { mode: "dev" },
   app: { mode: "none" },
-  versions: { engine: "0.4.2", server: "0.1.0", postgres: "17.2", deno: DENO_RELEASE_PIN },
+  versions: { engine: "0.4.2", server: "2.31.0", postgres: "17.2", deno: DENO_RELEASE_PIN },
 }
 
 /** One service's block, ending at the next service or at a top-level key. */

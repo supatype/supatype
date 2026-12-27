@@ -26,6 +26,7 @@ import {
   BUNDLED_DB_USER,
   CONTROL_PLANE_SECRET_ENV,
   FORWARDING_SECRET_ENV,
+  WORKER_SECRET_ENV,
   generateObjectStoreCredentials,
   givenJwtSecret,
   KEYSPACE_PASSWORD_ENV,
@@ -1665,6 +1666,10 @@ ${CONTROL_PLANE_SECRET_ENV}=${generateRandomKey()}`)
   sections.push(`# Held by the API server, the gateway and the functions worker. The server believes a client address
 # passed on in a header only on a request that carries it; code in a function never sees it.
 ${FORWARDING_SECRET_ENV}=${generateRandomKey()}`)
+
+  sections.push(`# Held by the API server and the functions worker. The worker refuses hooks, the log tail and the
+# function list without it; code in a function never sees it.
+${WORKER_SECRET_ENV}=${generateRandomKey()}`)
 
   sections.push(`# Held by the API server and the MCP service only. The server accepts an MCP client's token only on
 # a call the MCP service proved with it, so the token is no use anywhere but the MCP.

@@ -12,7 +12,7 @@
  * Run with `deno task test` from packages/functions-worker.
  */
 
-import { expectEqual, startWorker } from "./worker-harness.ts"
+import { expectEqual, PLATFORM_HEADERS, startWorker } from "./worker-harness.ts"
 
 /** Starts a worker with one hook, `present`; `manifest` is written to the manifest path when given. */
 async function workerWithHooks(manifest: string | undefined) {
@@ -27,7 +27,7 @@ async function workerWithHooks(manifest: string | undefined) {
   }
   const worker = await startWorker({}, env)
   const call = async (path: string): Promise<number> => {
-    const res = await fetch(`${worker.origin}/functions/v1/${path}`, { method: "POST", body: "{}" })
+    const res = await fetch(`${worker.origin}/functions/v1/${path}`, { method: "POST", body: "{}", headers: PLATFORM_HEADERS })
     await res.body?.cancel()
     return res.status
   }

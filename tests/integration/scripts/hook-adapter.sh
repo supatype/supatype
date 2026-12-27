@@ -31,6 +31,10 @@ CONTAINER="$(e2e_scoped supatype-hook-adapter-test)"
 WORK="$(mktemp -d)"
 STUB_PID=""
 STUB2_PID=""
+# What the server sends on the hooks namespace. The worker refuses /hooks without it, so every worker
+# here is started with it: natively by inheritance, under Docker by name (-e SUPATYPE_WORKER_SECRET).
+export SUPATYPE_WORKER_SECRET=hook-adapter-worker-secret
+SECRET_HEADER="x-supatype-worker-secret: ${SUPATYPE_WORKER_SECRET}"
 
 cleanup() {
   docker rm -f "$CONTAINER" "${CONTAINER}-nohooks" "${CONTAINER}-perhook" "${CONTAINER}-bothroots" >/dev/null 2>&1 || true
@@ -244,6 +248,7 @@ if ! MSYS_NO_PATHCONV=1 docker run -d --name "$CONTAINER" \
   -e SUPATYPE_FUNCTIONS_ROOT=/project/functions \
   -e SUPATYPE_HOOKS_ROOT=/project/hooks \
   -e SUPATYPE_SERVICE_ROLE_KEY=super-secret-admin-key \
+  -e SUPATYPE_WORKER_SECRET \
   -e SUPATYPE_SERVICE_ROLE_ROUTES=granted-fn \
   -e SUPATYPE_INTERNAL_URL="http://host.docker.internal:${INTERNAL_STUB_PORT}" \
   -e SUPATYPE_EXTERNAL_URL="http://host.docker.internal:${EXTERNAL_STUB_PORT}" \
@@ -310,6 +315,7 @@ echo "  ✓ afterChange ran inside the worker"
 # environment then is a key a handler can copy and keep. Testing it in the real worker is the only way
 # to know the ordering held.
 peeked() { curl -s -X POST "http://localhost:${PORT}/$1" -H "content-type: application/json" -d '{}'; }
+peeked_hook() { curl -s -X POST "http://localhost:${PORT}/hooks/$1" -H "$SECRET_HEADER" -H "content-type: application/json" -d '{}'; }
 # The key is handed to an invocation, never left in the environment for any handler to read.
 not_in_env() { echo "$2" | grep -q '"envKey":null' || fail "$1 found the service-role key in Deno.env: $2"; }
 
@@ -330,7 +336,10 @@ echo "  ✓ a public function named in serviceRole receives it"
 
 # Named nowhere, and still granted: a hook is procedural and unreachable from outside, so listing
 # every one would be friction with no attacker to stop, the same trust a trigger already has.
-HOOK_PEEK="$(peeked hooks/privileged)"
+REFUSED="$(curl -s -o "$WORK/body" -w "%{http_code}" -X POST "http://localhost:${PORT}/hooks/privileged" -d '{}')"
+expect "a hook call without the worker secret is refused" "$REFUSED" 503 "worker_secret_required"
+
+HOOK_PEEK="$(peeked_hook privileged)"
 echo "$HOOK_PEEK" | grep -q "super-secret-admin-key"   || fail "a hook did not receive the key it gets by default: $HOOK_PEEK"
 not_in_env "a hook" "$HOOK_PEEK"
 echo "  ✓ a hook receives it without being listed"
@@ -345,7 +354,7 @@ echo "  ✓ and it does not persist into the next call"
 # itself again. The server refuses past a small depth, but only if the count survives the hop through
 # handler code, and a handler writes with whatever client it likes.
 curl -s -o /dev/null -X POST "http://localhost:${PORT}/hooks/writer" \
-  -H "content-type: application/json" -H "x-supatype-hook-depth: 2" -d '{}'
+  -H "content-type: application/json" -H "x-supatype-hook-depth: 2" -H "$SECRET_HEADER" -d '{}'
 
 grep -q "depth=2" "$STUB_LOG" \
   || fail "a handler's own write to the stack did not carry the chain depth: $(tail -2 "$STUB_LOG")"
@@ -369,6 +378,7 @@ if [ "$USE_DOCKER" = "1" ]; then
     -e SUPATYPE_FUNCTIONS_ROOT=/project/functions \
     -e SUPATYPE_HOOKS_ROOT=/project/no-such-hooks \
     -e SUPATYPE_SERVICE_ROLE_KEY=super-secret-admin-key \
+  -e SUPATYPE_WORKER_SECRET \
     -e SUPATYPE_SERVICE_ROLE_ROUTES=granted-fn \
     -e PORT=8001 \
     -v "$(mount_path "$WORK"):/project:ro" \
@@ -416,6 +426,7 @@ if [ "$USE_DOCKER" = "1" ]; then
     -e SUPATYPE_HOOKS_ROOT=/project/hooks \
     -e SUPATYPE_FUNCTION_NAME=privileged \
     -e SUPATYPE_SERVICE_ROLE_KEY=super-secret-admin-key \
+  -e SUPATYPE_WORKER_SECRET \
     -e PORT=8001 \
     -v "$(mount_path "$WORK"):/project:ro" \
     "$DENO_IMAGE" run --allow-all /project/worker/main.ts > "$WORK/docker3.out" 2>&1 \
@@ -443,7 +454,7 @@ log_has logs3 "[0-9]+ handler\(s\)" \
 
 # And it answers on the namespaced route, which is the only one the API server calls.
 HOOK_ONLY="$(curl -s -X POST "http://localhost:${PORT3}/hooks/privileged" \
-  -H "content-type: application/json" -d '{}')"
+  -H "$SECRET_HEADER" -H "content-type: application/json" -d '{}')"
 echo "$HOOK_ONLY" | grep -q "super-secret-admin-key" \
   || fail "a per-hook worker did not serve its hook: $HOOK_ONLY"
 echo "  ✓ a worker pinned to one hook serves it with no functions root"
@@ -462,6 +473,7 @@ if [ "$USE_DOCKER" = "1" ]; then
     -e SUPATYPE_HOOKS_ROOT=/project/hooks \
     -e SUPATYPE_FUNCTION_NAME=privileged \
     -e SUPATYPE_SERVICE_ROLE_KEY=super-secret-admin-key \
+  -e SUPATYPE_WORKER_SECRET \
     -e PORT=8001 \
     -v "$(mount_path "$WORK"):/project:ro" \
     "$DENO_IMAGE" run --allow-all /project/worker/main.ts > "$WORK/docker4.out" 2>&1 \
@@ -488,7 +500,7 @@ done
 log_has logs4 "[0-9]+ handler\(s\)" \
   || fail "a worker pinned to a hook refused to start beside a functions root: $(logs4 | tail -3)"
 BOTH_ROOTS="$(curl -s -X POST "http://localhost:${PORT4}/hooks/privileged" \
-  -H "content-type: application/json" -d '{}')"
+  -H "$SECRET_HEADER" -H "content-type: application/json" -d '{}')"
 echo "$BOTH_ROOTS" | grep -q "super-secret-admin-key" \
   || fail "a pinned hook was not served beside a functions root: $BOTH_ROOTS"
 echo "  ✓ and the pin is honoured across both roots, not per root"

@@ -13,6 +13,7 @@ import {
   localWorkerRoutes,
   writeDevFunctionsEntry,
 } from "../src/functions-worker-files.js"
+import { workerDenyList } from "../src/worker-deny-list.js"
 import { refreshNativeFunctionsEntry } from "../src/native-functions-watch.js"
 import { validateProjectConfig } from "../src/project-config.js"
 import { devServiceRoleKeyPath, writeServiceRoleKeyFile, writeServiceRoleKeyFileUntilExit } from "../src/service-role-key-file.js"
@@ -96,6 +97,7 @@ function devEnv(p: Project): Record<string, string> {
   return {
     ...functionsWorkerEnv({ cwd: p.cwd, config, functionsDir: p.functionsDir, keyPath: devServiceRoleKeyPath(p.cwd) }),
     SUPATYPE_SERVICE_ROLE_KEY: "service-secret",
+    SUPATYPE_WORKER_SECRET: "worker-secret",
   }
 }
 
@@ -175,6 +177,9 @@ function startDevWorker(p: Project): RunningWorker {
   const entry = writeDevFunctionsEntry(p.cwd, localWorkerRoutes(p.functionsDir, p.hooksDir), p.workerMain, p.hooksDir)
   return startDeno(["run", "--watch", "--allow-net", "--allow-env", "--allow-read", entry], devEnv(p))
 }
+
+/** What the server sends on a hook call. */
+const AS_SERVER = { headers: { "x-supatype-worker-secret": "worker-secret" } }
 
 /** What a function reports about the key: whether its module body saw it, and what ctx gave it. */
 const REPORTS_KEY = `
@@ -291,7 +296,7 @@ describe.skipIf(!denoAvailable)("native dev's worker under Deno", () => {
 
   it("grants the key to a hook, which only the server can call, as the deployed worker does", async () => {
     const base = await startDevWorker(project({ hello: REPORTS_KEY }, { audit: REPORTS_KEY })).listening(1)
-    expect(await (await fetch(`${base}/functions/v1/hooks/audit`)).json()).toMatchObject({ ctxKey: "service-secret", envKey: null })
+    expect(await (await fetch(`${base}/functions/v1/hooks/audit`, AS_SERVER)).json()).toMatchObject({ ctxKey: "service-secret", envKey: null })
   }, 60_000)
 
   // A reload evaluates the worker again in the same process, whose environment the first evaluation
@@ -336,12 +341,12 @@ describe.skipIf(!denoAvailable)("native dev's worker under Deno", () => {
     writeFunctions(p.hooksDir, { audit: REPORTS_KEY })
     expect(refreshNativeFunctionsEntry(p, ["hello"])).toEqual(["hello", "hooks/audit"])
     const base = await worker.listening(2)
-    expect(await (await fetch(`${base}/functions/v1/hooks/audit`)).json()).toMatchObject({ ctxKey: "service-secret" })
+    expect(await (await fetch(`${base}/functions/v1/hooks/audit`, AS_SERVER)).json()).toMatchObject({ ctxKey: "service-secret" })
   }, 60_000)
 
   it("serves a project's hooks when it has no functions directory", async () => {
     const base = await startDevWorker(project({}, { audit: REPORTS_KEY })).listening(1)
-    expect(await (await fetch(`${base}/functions/v1/hooks/audit`)).json()).toMatchObject({ ctxKey: "service-secret" })
+    expect(await (await fetch(`${base}/functions/v1/hooks/audit`, AS_SERVER)).json()).toMatchObject({ ctxKey: "service-secret" })
   }, 60_000)
 
   it("serves a function added while it runs, once the watch rewrites the entry", async () => {
@@ -364,6 +369,20 @@ describe.skipIf(!denoAvailable)("functions serve's worker under Deno", () => {
     await worker.listening(2)
     // The folder and its file are two changes, so Deno may reload once more: ask until it settles.
     await eventually(async () => expectKeyOnlyForAdmin(await worker.listening(worker.count(LISTENING))))
+  }, 60_000)
+
+  it("keeps function code out of the project's .env and the CLI's credentials", async () => {
+    const reader = `export default async () => Response.json(await Promise.all(["../../.env", "../../.supatype/cloud.json"].map(
+      (path) => Deno.readTextFile(new URL(path, import.meta.url)).then(() => "read", (e) => e.name),
+    )))\n`
+    const p = project({ reader })
+    writeFileSync(join(p.cwd, ".env"), "SECRET=1\n")
+    writeFileSync(join(p.cwd, ".supatype", "cloud.json"), "{}")
+    const env = devEnv(p)
+    const denied = workerDenyList("deno", p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+    const worker = startDeno(functionsServeDenoArgs(p.workerMain, [p.functionsDir], [], denied), env)
+    const base = await worker.listening(1)
+    expect(await (await fetch(`${base}/functions/v1/reader`)).json()).toEqual(["NotCapable", "NotCapable"])
   }, 60_000)
 })
 

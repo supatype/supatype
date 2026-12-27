@@ -13,11 +13,12 @@
  * The cost of always running it, measured on Windows with Deno 2.2: two processes and about 54 MB
  * at rest, ready in about half a second, and Deno downloaded once on a project's first dev.
  */
-import { spawnSync } from "node:child_process"
 import { relative } from "node:path"
 import { cachedVersionOf } from "./binary-cache.js"
 import { ensureBinary } from "./ensure-binary.js"
 import { errorMessage } from "./error-message.js"
+import { runDeno, type DenoRun } from "./deno-run.js"
+import { workerDenyList, type DenyListProject } from "./worker-deny-list.js"
 import { installFunctionsWorker, localWorkerRoutesOrExit, writeDevFunctionsEntry } from "./functions-worker-files.js"
 import { hooksPathFromProject, preferredFunctionsPathFromProject, type SupatypeProjectConfig } from "./project-config.js"
 
@@ -60,6 +61,15 @@ export function nativeWorkerDenoEnv(worker: Pick<NativeWorker, "denoBin">): { SU
   return { SUPATYPE_DENO_PATH: worker.denoBin ?? "" }
 }
 
+/** What the server is told function code may not read, when it has a Deno to run. */
+export function nativeWorkerDenyEnv(
+  worker: Pick<NativeWorker, "denoBin" | "workerMain">,
+  project: DenyListProject,
+): { SUPATYPE_DENO_DENY_READ?: string } {
+  if (worker.denoBin === undefined) return {}
+  return { SUPATYPE_DENO_DENY_READ: workerDenyList(worker.denoBin, worker.workerMain, project) }
+}
+
 /**
  * Deno, fetched on first use, or undefined, said why, when it cannot be. Its version is read from
  * the binary found: asking the CDN for it again, when the cached one was found because the CDN
@@ -81,16 +91,8 @@ async function provisionDeno(config: SupatypeProjectConfig): Promise<string | un
   }
 }
 
-/** What a preflight run of Deno answered. */
-export interface DenoRun {
-  status: number | null
-  stdout: string
-  stderr: string
-}
-
 function runDenoInFolder(denoBin: string, cwd: string): DenoRun {
-  const result = spawnSync(denoBin, ["eval", "0"], { cwd, stdio: "pipe", encoding: "utf8", timeout: 30_000, windowsHide: true })
-  return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" }
+  return runDeno(denoBin, ["eval", "0"], { cwd, timeout: 30_000 })
 }
 
 /**

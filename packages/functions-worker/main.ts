@@ -6,6 +6,7 @@
 
 import { parseEnvText } from "./dotenv.ts"
 import { scrubProcessEnv } from "./env-allowlist.ts"
+import { HOOKS_ROUTE_PREFIX, makeInternalGate } from "./internal-gate.ts"
 import { isHookName } from "./routes.ts"
 import { exitOnStop } from "./stop.ts"
 import {
@@ -35,6 +36,8 @@ const forwardingSecret = withholdForwardingSecret()
 // Once, at startup. Hook depth and the end user's address then come from the invocation store rather
 // than from a patch applied and reverted around every call.
 installStackFetch({ origin: stackOrigin, forwardingSecret })
+// Also before any handler is imported: the worker secret leaves the environment (internal-gate.ts).
+const internalGate = await makeInternalGate()
 
 /**
  * Route names the worker answers itself.
@@ -130,9 +133,6 @@ function hooksRoot(): string {
   if (!root) return ""
   return root.endsWith("/") ? root.slice(0, -1) : root
 }
-
-/** Route prefix for hook handlers. The gateway refuses this prefix on the public path. */
-const HOOKS_ROUTE_PREFIX = "hooks/"
 
 /** A comma-separated route list as a set, empty entries dropped. */
 function parseRoutes(text: string): Set<string> {
@@ -508,23 +508,23 @@ const publicUrl = resolvePublicUrl()
 // a Loki label, so every startup would appear in the dashboards as an error.
 // Every address in its container; `functions serve` and native dev name 127.0.0.1.
 const hostname = Deno.env.get("SUPATYPE_FUNCTIONS_HOST") ?? "0.0.0.0"
-const server = Deno.serve({
+if (!internalGate.configured) {
+  log("warn", "SUPATYPE_WORKER_SECRET is not set, so hooks, _logs and _functions are refused")
+}
+
+/** The answer to an internal route called without the worker secret: 503, so a hook's caller treats it as unreachable, not as a rejection. */
+function refuseInternal(path: string): Response {
+  log("warn", `Refused ${path}: the request did not carry this worker's secret`)
+  return jsonError("worker_secret_required", "This route is for the platform only", 503)
+}
+
+const server = internalGate.serve({
   hostname,
   port,
   onListen: ({ hostname, port: bound }) => {
     log("info", `functions-worker listening on http://${hostname}:${bound}`)
   },
-}, async (req: Request): Promise<Response> => {
-  const url = new URL(req.url)
-  const pathParts = url.pathname.replace(/^\/functions\/v1\/?/, "").split("/").filter(Boolean)
-  // A hook is addressed as `hooks/<name>`, so the first segment alone is not the handler key. With no
-  // second segment no hook name is built: the path is looked up as the plain route "hooks", a 404
-  // unless a function has that name, so `hooks/<name>` always carries a name the request sent.
-  const fnName =
-    pathParts[0] === "hooks" && pathParts[1]
-      ? HOOKS_ROUTE_PREFIX + pathParts[1]
-      : pathParts[0] ?? ""
-
+}, async (req: Request, fnName: string): Promise<Response> => {
   // Answered by the worker itself, before the handler lookup, so a project with no functions at all
   // still has a tail.
   if (RESERVED_ROUTES.has(fnName)) {
@@ -592,7 +592,7 @@ const server = Deno.serve({
     })
     return jsonError("function_error", message, 500)
   }
-})
+}, refuseInternal)
 // A restart of its container waited out the stop timeout without this, and must not cut off the
 // requests in flight (stop.ts). A log tail never ends on its own, so it is closed first.
 exitOnStop(() => {
