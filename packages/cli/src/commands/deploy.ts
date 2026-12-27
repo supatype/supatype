@@ -193,6 +193,10 @@ export function registerDeploy(program: Command): void {
       "--overwrite-drift",
       "Put back policies, grants, labels and RLS changed outside Supatype; without it the deploy refuses",
     )
+    .option(
+      "--force-over-newer",
+      "Deploy even though the target's newest push has schema changes this branch does not, undoing them",
+    )
     .option("--allow-local", "Build the app against a local stack's address, which a deploy otherwise refuses")
     .option(
       "--reset-auth-overrides",
@@ -209,6 +213,7 @@ export function registerDeploy(program: Command): void {
       preview?: boolean
       yes?: boolean
       overwriteDrift?: boolean
+      forceOverNewer?: boolean
       allowLocal?: boolean
     }) => {
       const cwd = process.cwd()
@@ -225,6 +230,7 @@ export function registerDeploy(program: Command): void {
       // against the engine binary, before either sends the flag.
       const overwriteDrift = opts.overwriteDrift ?? false
       const resetAuthOverrides = opts.resetAuthOverrides ?? false
+      const forceOverNewer = opts.forceOverNewer ?? false
 
       let schemaDone = false
 
@@ -234,7 +240,7 @@ export function registerDeploy(program: Command): void {
         !opts.appOnly &&
         !opts.skipBuild
       ) {
-        await explainingRefusal("supatype deploy", () => deploySchemaToLinkedProject(cwd, envName, { overwriteDrift, resetAuthOverrides }))
+        await explainingRefusal("supatype deploy", () => deploySchemaToLinkedProject(cwd, envName, { overwriteDrift, resetAuthOverrides, forceOverNewer }))
         schemaDone = true
         if (opts.schemaOnly) {
           return
@@ -289,7 +295,7 @@ export function registerDeploy(program: Command): void {
         } else if (link) {
           step("Schema Push (linked)")
           await explainingRefusal("supatype deploy", () =>
-            pushSchemaToLinkedProject(cwd, { force: opts.yes ?? true, env: envName, overwriteDrift, resetAuthOverrides }),
+            pushSchemaToLinkedProject(cwd, { force: opts.yes ?? true, env: envName, overwriteDrift, resetAuthOverrides, forceOverNewer }),
           )
         } else {
           error(

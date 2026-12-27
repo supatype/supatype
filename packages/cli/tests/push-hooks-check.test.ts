@@ -1,4 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server } from "node:http"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { DeployTarget } from "../src/resolve-target.js"
 import { requireTarget } from "./support/deploy-target.js"
@@ -38,6 +41,7 @@ interface Answer {
 }
 const bodies: { check?: string; deploy?: string } = {}
 let server: Server
+let cwd = ""
 let output: string[]
 let answerCheck: (() => Answer) | "drop"
 
@@ -50,6 +54,9 @@ function readBody(req: IncomingMessage): Promise<string> {
 }
 
 beforeEach(async () => {
+  cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-check-"))
+  mkdirSync(join(cwd, "schema"))
+  writeFileSync(join(cwd, "schema", "index.ts"), "export {}")
   calls.length = 0
   output = []
   delete bodies.check
@@ -77,11 +84,12 @@ beforeEach(async () => {
 
 afterEach(() => {
   server.close()
+  rmSync(cwd, { recursive: true, force: true })
   vi.restoreAllMocks()
   process.exitCode = undefined
 })
 
-const run = () => pushSchemaToLinkedProject(process.cwd(), { force: true, env: "staging" })
+const run = () => pushSchemaToLinkedProject(cwd, { force: true, env: "staging" })
 
 /** What a person sees on each stream when the check refuses: each stream on its own, not one merged sink. */
 async function streamsOfRefusedPush(runIt: () => Promise<unknown>): Promise<{ out: string; err: string }> {
@@ -113,7 +121,7 @@ describe("what the person sees when the check refuses", () => {
   it("push: both lines are on stderr, together", async () => {
     const { checkHooksBeforeSchema } = await import("../src/commands/push.js")
     const { err, out } = await streamsOfRefusedPush(() =>
-      checkHooksBeforeSchema(process.cwd(), projectConfig(), requireTarget(targetRef.current), { models: [] }),
+      checkHooksBeforeSchema(cwd, projectConfig(), requireTarget(targetRef.current), { models: [] }),
     )
     expect(err).toContain("Staging allows 20 hooks.")
     expect(err).toContain("Nothing was changed.")
