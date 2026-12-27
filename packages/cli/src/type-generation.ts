@@ -16,7 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { generateClientAugmentation } from "@supatype/schema-extract/augmentation-generator"
-import type { ComposeEngine } from "./engine-client.js"
+import type { ContainerEngine } from "./engine-client.js"
 import { engineRequestIn } from "./stack-engine.js"
 import { isGenerateAnswer } from "./engine-answers.js"
 import { generateProjectClient } from "./client-generator.js"
@@ -53,7 +53,7 @@ export interface GenerateTypesRequest {
    * The project's engine image, for a docker project with no `overrides.engine`: the types come from
    * the engine that pushes, not from whichever host binary is cached.
    */
-  engine?: ComposeEngine | undefined
+  engine?: ContainerEngine | undefined
   /**
    * The engine's admin document, unmerged, for a caller that has it, or `"fetch"` to have it asked
    * of `engine`, the engine that makes the types, beside their own calls. The model details are cut

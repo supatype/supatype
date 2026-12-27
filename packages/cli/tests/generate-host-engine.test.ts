@@ -9,14 +9,10 @@ import { projectConfig } from "./support/project-config.js"
  * Local test round 3, N7: `supatype generate` on a Docker project ran the engine with
  * `docker compose run` twice, which left a `supatype-<name>_default` network and a
  * `supatype-<name>_db-data` volume and took 7 to 12 s. Generating needs no database, so it runs
- * the host engine that `push` generates its types with, and never asks compose for one.
+ * the host engine that `push` generates its types with, and never asks for an image.
  */
 const seen = vi.hoisted(() => ({ requests: [] as GenerateTypesRequest[], hostFetchFails: false }))
-const IMAGE_ENGINE = vi.hoisted(() => ({
-  target: { cwd: "", project: "p", composePath: "", engineImage: "supatype/schema-engine:v0.8.0" },
-  databaseUrl: "",
-  capabilities: () => Promise.reject(new Error("not asked in this test")),
-}))
+const IMAGE = "supatype/schema-engine:v0.8.0"
 
 vi.mock("../src/config.js", () => ({
   loadConfig: () => projectConfig({ provider: "docker", database: { provider: "docker" } }),
@@ -29,9 +25,9 @@ vi.mock("../src/engine-client.js", async (importOriginal) => ({
     if (seen.hostFetchFails) throw new BinaryUnavailable("fetch failed: releases.supatype.com unreachable")
   },
 }))
-vi.mock("../src/dev-compose.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/dev-compose.js")>()),
-  projectComposeEngine: async () => IMAGE_ENGINE,
+vi.mock("../src/self-host-compose.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/self-host-compose.js")>()),
+  schemaEngineImageForPush: async () => IMAGE,
 }))
 vi.mock("../src/type-generation.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/type-generation.js")>()),
@@ -70,7 +66,7 @@ describe("supatype generate on a Docker project", () => {
     const said: string[] = []
     vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => void said.push(args.join(" ")))
     await regenerateTypes(dir)
-    expect(seen.requests[0]?.engine).toBe(IMAGE_ENGINE)
+    expect(seen.requests[0]?.engine).toEqual({ target: { cwd: dir, engineImage: IMAGE } })
     expect(seen.requests[0]?.admin).toBe("fetch")
     expect(said).toHaveLength(1)
     expect(said[0]).toMatch(/engine image.*fetch failed/)
