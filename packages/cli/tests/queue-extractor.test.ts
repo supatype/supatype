@@ -120,6 +120,15 @@ describe("extracting a Queue", () => {
     expect(ast?.queues?.map((q) => q.name)).toEqual(["b", "a"])
   })
 
+  it("takes a backoff of nothing, which retries at once", () => {
+    expect(extract(queueWith(`backoff: "0 seconds"`))?.queues?.[0]?.backoff).toBe("0 seconds")
+  })
+
+  it("lets batch-1 and batch1 stand together, since the client tells them apart", () => {
+    const ast = extract(`export type A = Queue<"batch-1", { message: { a: string } }>\nexport type B = Queue<"batch1", { message: { a: string } }>`)
+    expect(ast?.queues?.map((q) => q.name)).toEqual(["batch-1", "batch1"])
+  })
+
   it("takes partitions and batch at their bounds", () => {
     expect(extract(queueWith(`partitions: 1024; attempts: 1; handler: { function: "f"; batch: 100; timeout: 1 }`))?.queues).toHaveLength(1)
     expect(extract(queueWith(`partitions: 1; handler: { function: "f"; batch: 1 }`))?.queues).toHaveLength(1)
@@ -146,6 +155,9 @@ describe("refusing a Queue", () => {
     ["a visibility with no unit", queueWith(`visibility: "30"`), `Queue "q": visibility must be a count and a unit`],
     ["a backoff in an unknown unit", queueWith(`backoff: "10 months"`), "backoff must be a count and a unit"],
     ["a retention of nothing", queueWith(`retention: "0 days"`), "retention must be a count and a unit"],
+    ["a visibility of nothing", queueWith(`visibility: "0 seconds"`), "visibility must be a count and a unit"],
+    ["a doubled separator", `export type Q = Queue<"send__mail", { message: { a: string } }>`, "A Queue<> name must be"],
+    ["a trailing separator", `export type Q = Queue<"send-", { message: { a: string } }>`, "A Queue<> name must be"],
     ["a retention that is not a literal", queueWith(`retention: string`), "retention must be a count and a unit"],
     ["a handler with no function", queueWith(`handler: { batch: 2 }`), `Queue "q": handler.function must name an edge function`],
     ["a handler that is not an object", queueWith(`handler: "f"`), `Queue "q": handler must be an object`],
@@ -160,14 +172,14 @@ describe("refusing a Queue", () => {
   it.each([
     ["the same name twice", "mail", "mail"],
     ["names that become one table", "send-mail", "send_mail"],
-    ["names that become one client property", "batch-1", "batch1"],
+    ["a digit part written two ways", "batch-2", "batch_2"],
   ])("refuses %s", (_what, first, second) => {
     const body = `export type A = Queue<"${first}", { message: { a: string } }>\nexport type B = Queue<"${second}", { message: { a: string } }>`
     expect(refusal(body)).toContain(`Queues "${first}" and "${second}"`)
   })
 
-  it("refuses two topics that become one client property, as it does two queues", () => {
-    const body = `export type A = Topic<"batch-1", { event: { a: string } }>\nexport type B = Topic<"batch1", { event: { a: string } }>`
-    expect(refusal(body)).toContain(`Topics "batch-1" and "batch1" both become client.topics.batch1`)
+  it("refuses a topic name the client could not call, as it does a queue's", () => {
+    expect(refusal(`export type A = Topic<"batch--1", { event: { a: string } }>`)).toContain("A Topic<> name must be")
   })
+
 })

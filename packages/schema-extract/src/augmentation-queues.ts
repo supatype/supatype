@@ -1,6 +1,6 @@
 import { isArrayOf, isJsonObject, isShape, isString, type Guard } from "@supatype/shared"
-import { clientKey, fieldsTsType, isMessageField } from "./augmentation-message-shape.js"
-import { snakeName } from "./messaging-declaration.js"
+import { fieldsTsType, isMessageField } from "./augmentation-message-shape.js"
+import { camelName, snakeName } from "./messaging-declaration.js"
 import type { MessageFieldAst } from "./schema-ast-v2.js"
 
 /** What the generated `SupatypeQueues` entry needs of a declared queue. */
@@ -14,7 +14,7 @@ const isDeclaredQueue: Guard<DeclaredQueue> = (value): value is DeclaredQueue =>
 
 function queueEntry(queue: DeclaredQueue): string[] {
   return [
-    `    ${clientKey(queue.name)}: {`,
+    `    ${camelName(queue.name)}: {`,
     `      name: ${JSON.stringify(snakeName(queue.name))}`,
     `      message: ${fieldsTsType(queue.message)}`,
     "    }",

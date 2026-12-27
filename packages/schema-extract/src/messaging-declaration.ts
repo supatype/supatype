@@ -40,7 +40,8 @@ export interface DeclarationScope {
   sourceFile: ts.SourceFile
 }
 
-const DECLARED_NAME = /^[a-z][a-z0-9_-]*$/
+/** One `-` or `_` between parts, none doubled or trailing, which the client could not turn back. */
+const DECLARED_NAME = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/
 
 const SUPPORTED_TYPES = "string, number, boolean, UUID, Timestamp, string literal unions, nested objects and arrays of these"
 
@@ -54,32 +55,36 @@ export function snakeName(name: string): string {
   return name.replace(/-/g, "_")
 }
 
+export function isDeclaredName(name: string): boolean {
+  return DECLARED_NAME.test(name)
+}
+
 /**
- * The name on the client as the engine compares it: `order-events` and `order_events` are `orderEvents`.
- * For collisions only, and wider than the generated types' key, which keeps a doubled separator.
+ * The property a declared name has on the client, as the engine derives it: `order-events` is
+ * `orderEvents`. A part that starts with a digit has no capital to mark it, so it keeps its
+ * underscore (`batch-2` is `batch_2`), and the client turns every property back into the name in SQL.
  */
-function camelName(name: string): string {
-  const [first = "", ...rest] = name.split(/[-_]/).filter((part) => part !== "")
-  return first + rest.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("")
+export function camelName(name: string): string {
+  const [first = "", ...rest] = name.split(/[-_]/)
+  const parts = rest.map((part) => (/^[0-9]/.test(part) ? `_${part}` : part.charAt(0).toUpperCase() + part.slice(1)))
+  return first + parts.join("")
 }
 
-/** Refuse two declarations of one kind whose names are one in the database or one on the client. */
+/**
+ * Refuse two declarations of one kind whose names are one in the database. Accepted names that
+ * differ there differ on the client too.
+ */
 export function assertNamesAreDistinct(kind: MessagingKind, declared: readonly { name: string }[]): void {
-  const plural = `${kind.label}s`
-  const snakes = new Map<string, string>()
-  const camels = new Map<string, string>()
+  const seen = new Map<string, string>()
   for (const { name } of declared) {
-    refuseSeen(snakes, snakeName(name), name, plural, kind.inDatabase)
-    refuseSeen(camels, camelName(name), name, plural, `client.${plural.toLowerCase()}.`)
+    const earlier = seen.get(snakeName(name))
+    if (earlier !== undefined) {
+      throw new Error(
+        `${kind.label}s "${earlier}" and "${name}" both become ${kind.inDatabase}${snakeName(name)}. Give them different names.`,
+      )
+    }
+    seen.set(snakeName(name), name)
   }
-}
-
-function refuseSeen(seen: Map<string, string>, key: string, name: string, plural: string, where: string): void {
-  const earlier = seen.get(key)
-  if (earlier !== undefined) {
-    throw new Error(`${plural} "${earlier}" and "${name}" both become ${where}${key}. Give them different names.`)
-  }
-  seen.set(key, name)
 }
 
 // ─── Syntax ──────────────────────────────────────────────────────────────────
@@ -267,9 +272,9 @@ function readHeader(
 ): { name: string; config: ts.TypeLiteralNode } {
   const [nameArg, configArg] = reference.typeArguments ?? []
   const name = stringLiteral(nameArg)
-  if (name === undefined || !DECLARED_NAME.test(name)) {
+  if (name === undefined || !isDeclaredName(name)) {
     throw new Error(
-      `A ${kind.label}<> name must be a string literal of lower case letters, digits, - and _ starting with a letter, as in ${kind.declarationExample}.`,
+      `A ${kind.label}<> name must be a string literal of lower case letters, digits, - and _ starting with a letter, with no doubled or trailing - or _, as in ${kind.declarationExample}.`,
     )
   }
   if (configArg === undefined || !ts.isTypeLiteralNode(configArg)) {

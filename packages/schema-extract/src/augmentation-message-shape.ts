@@ -3,7 +3,6 @@
  * guards that read their fields back from an AST.
  */
 import { isArrayOf, isBoolean, isJsonObject, isOneOf, isShape, isString, isUnknown, type Guard } from "@supatype/shared"
-import { snakeName } from "./messaging-declaration.js"
 import type { MessageFieldAst, MessageTypeAst } from "./schema-ast-v2.js"
 
 const SCALAR_KINDS = ["string", "number", "boolean", "uuid", "timestamp"] as const
@@ -34,11 +33,6 @@ function isMessageType(value: unknown): value is MessageTypeAst {
 
 export function isMessageField(value: unknown): value is MessageFieldAst {
   return isShape({ name: isString, optional: isBoolean, type: isUnknown })(value) && isMessageType(value.type)
-}
-
-/** The key `client.topics` and `client.queues` are read by: `order-events` is `orderEvents`. */
-export function clientKey(name: string): string {
-  return snakeName(name).replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
 }
 
 function fieldKey(name: string): string {

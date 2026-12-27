@@ -36,6 +36,11 @@ describe("SupatypeQueues in the client augmentation", () => {
     )
   })
 
+  it("keys a name with a digit part as the client calls it", () => {
+    const ast = { models: [], queues: [{ name: "batch-2", message: [], access: {} }] }
+    expect(blockOf(generateClientAugmentation(ast))).toContain("    batch_2: {\n      name: \"batch_2\"")
+  })
+
   it("emits nothing for a schema with no queue, or a malformed one", () => {
     expect(generateClientAugmentation({ models: [] })).not.toContain("SupatypeQueues")
     expect(generateClientAugmentation({ models: [], queues: [{ name: "q" }] })).not.toContain("SupatypeQueues")

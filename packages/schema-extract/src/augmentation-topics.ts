@@ -1,6 +1,6 @@
 import { isArrayOf, isJsonObject, isRecordOf, isShape, isString, isUnknown, type Guard } from "@supatype/shared"
-import { clientKey, fieldsTsType, isMessageField } from "./augmentation-message-shape.js"
-import { snakeName } from "./messaging-declaration.js"
+import { fieldsTsType, isMessageField } from "./augmentation-message-shape.js"
+import { camelName, snakeName } from "./messaging-declaration.js"
 import type { MessageFieldAst } from "./schema-ast-v2.js"
 
 /** What the generated `SupatypeTopics` entry needs of a declared topic. */
@@ -20,7 +20,7 @@ function groupsTsType(groups: Record<string, unknown>): string {
 
 function topicEntry(topic: DeclaredTopic): string[] {
   return [
-    `    ${clientKey(topic.name)}: {`,
+    `    ${camelName(topic.name)}: {`,
     `      name: ${JSON.stringify(snakeName(topic.name))}`,
     `      event: ${fieldsTsType(topic.event)}`,
     `      groups: ${groupsTsType(topic.groups)}`,

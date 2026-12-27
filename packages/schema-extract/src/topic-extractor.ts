@@ -111,7 +111,7 @@ export function collectTopics(sourceFile: ts.SourceFile, parseRule: MessagingRul
   return collectDeclarations(TOPIC, sourceFile, (scope, config) => readTopic(scope, config, parseRule))
 }
 
-/** Refuse two topics whose names become one table (`order-events` and `order_events`) or one client property. */
+/** Refuse two topics whose names become one table (`order-events` and `order_events`). */
 export function assertTopicsAreDistinct(topics: readonly ExtractedTopicAst[]): void {
   assertNamesAreDistinct(TOPIC, topics)
 }

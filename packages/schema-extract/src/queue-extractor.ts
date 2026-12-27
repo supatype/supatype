@@ -48,12 +48,13 @@ function assertKnownMembers(scope: DeclarationScope, node: ts.TypeLiteralNode, k
   }
 }
 
-function readDuration(queue: string, config: ts.TypeLiteralNode, key: string): string | undefined {
+/** A count and a unit. `min` is 0 for a backoff, where nothing means retry at once. */
+function readDuration(queue: string, config: ts.TypeLiteralNode, key: string, min = 1): string | undefined {
   const node = memberType(config, key)
   if (node === undefined) return undefined
   const text = stringLiteral(node)
-  const count = Number(DURATION.exec(text?.trim() ?? "")?.[1] ?? 0)
-  if (text === undefined || count < 1 || count > MAX_DURATION_COUNT) {
+  const count = Number(DURATION.exec(text?.trim() ?? "")?.[1] ?? Number.NaN)
+  if (text === undefined || !(count >= min && count <= MAX_DURATION_COUNT)) {
     throw new Error(
       `Queue "${queue}": ${key} must be a count and a unit, such as "30 seconds" (units: second, minute, hour, day, week).`,
     )
@@ -84,7 +85,7 @@ function readQueue(scope: DeclarationScope, config: ts.TypeLiteralNode, parseRul
   const message = readShape(scope, config)
   const visibility = readDuration(name, config, "visibility")
   const attempts = readWhole(scope, memberType(config, "attempts"), "attempts")
-  const backoff = readDuration(name, config, "backoff")
+  const backoff = readDuration(name, config, "backoff", 0)
   const retention = readDuration(name, config, "retention")
   const partitions = readWhole(scope, memberType(config, "partitions"), "partitions", MAX_PARTITIONS)
   const access = readAccess(scope, config, ["send", "receive"], parseRule)
@@ -107,7 +108,7 @@ export function collectQueues(sourceFile: ts.SourceFile, parseRule: MessagingRul
   return collectDeclarations(QUEUE, sourceFile, (scope, config) => readQueue(scope, config, parseRule))
 }
 
-/** Refuse two queues whose names become one queue in the database or one client property. */
+/** Refuse two queues whose names become one queue in the database. */
 export function assertQueuesAreDistinct(queues: readonly ExtractedQueueAst[]): void {
   assertNamesAreDistinct(QUEUE, queues)
 }
