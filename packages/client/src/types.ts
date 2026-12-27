@@ -367,6 +367,21 @@ export interface SupatypeChannels {}
  */
 export interface SupatypeTopics {}
 /**
+ * The queues the schema declares, keyed by the property `client.queues` reads them from. Filled by
+ * `supatype generate`:
+ *
+ * ```ts
+ * declare module "@supatype/client" {
+ *   interface SupatypeQueues {
+ *     sendWelcome: { name: "send_welcome"; message: WelcomeMessage }
+ *   }
+ * }
+ * ```
+ *
+ * Empty until the project has generated, when `client.queues` takes any name and messages are `unknown`.
+ */
+export interface SupatypeQueues {}
+/**
  * The child relations each model may write together with a row, keyed by model table then relation
  * (`supatype generate` fills it from the schema's `children`). `supatype.nested(table)` reads its
  * child row types from it. Empty until the project has generated.

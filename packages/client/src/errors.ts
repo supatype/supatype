@@ -209,6 +209,23 @@ export function topicErrorFrom(error: SupatypeError): SupatypeError {
 }
 
 /**
+ * A queue operation the caller is not allowed: SQLSTATE 42501 from a `queues.*` function. The
+ * caller's token fails the queue's `send` or `receive` rule.
+ */
+export class QueuePermissionError extends PostgrestError {
+  constructor(message: string, status?: number, details?: string | null, hint?: string | null) {
+    super(message, "42501", status, details, hint)
+  }
+}
+nameErrors(QueuePermissionError, "QueuePermissionError")
+
+/** A queue call's error as the typed error it is: permission refused, or unchanged. */
+export function queueErrorFrom(error: SupatypeError): SupatypeError {
+  if (error.code !== "42501") return error
+  return new QueuePermissionError(error.message, error.status, error.details, error.hint)
+}
+
+/**
  * Storage service errors (upload/download failures).
  */
 export class StorageError extends SupatypeCodedError {
