@@ -189,6 +189,13 @@ production web app's origin before upgrading. On Cloud, `api.corsOrigins` is not
 project's own URL and Cloud Studio are always allowed, and owners, admins and developers edit
 the rest in Studio's CORS tab.
 
+## Sites that may frame the served one
+
+Outside dev mode the server sends the static site with `frame-ancestors 'self'` and Studio's origin.
+`site.frameAncestors` in `supatype.config.ts`, then `SUPATYPE_SITE_FRAME_ANCESTORS` in `.env`
+(comma-separated), add origins; `*` allows any page. Restart the server after changing either:
+`supatype self-host compose restart server`. A proxied app sets its own policy.
+
 ## Storage limits
 
 A self-hosted or local project has no plan, so storage sets no quota and no per-file limit. Set

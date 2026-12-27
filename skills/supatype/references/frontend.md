@@ -258,6 +258,11 @@ needs nothing: the app is on the API's origin. `supatype dev` allows every origi
 against a deployed API. See [config.md](config.md) (`api.corsOrigins`) and
 `https://supatype.com/docs/deploying-your-frontend#cors`.
 
+**Let another site embed the served one.** A static site Supatype serves may be framed only by itself
+and Studio; a browser refuses it inside any other page. Add the other site's origin to
+`site.frameAncestors` in `supatype.config.ts`, then `supatype push` on Cloud or
+`supatype self-host compose restart server` on self-host. Use `"*"` only when the user asks for it.
+
 `supatype keys --print frontend [--env <name>] [--allow-local]` prints the same values, one `NAME=value` per line
 and nothing else on stdout, to paste into a host's settings or append to `$GITHUB_ENV`. Same
 sources, same refusals; `--allow-local` takes a local stack's address. `--env` or `--allow-local`

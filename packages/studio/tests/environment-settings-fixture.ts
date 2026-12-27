@@ -5,6 +5,7 @@ import type {
   PublishingSection,
   RealtimeSection,
   SettingEntry,
+  SiteSection,
 } from "../src/lib/environment-settings.js"
 
 /** One setting entry with the product defaults, plus whatever the test sets. */
@@ -17,6 +18,8 @@ export function makeSnapshot(over: {
   appMcp?: Partial<AppMcpSection>
   publishing?: Partial<PublishingSection>
   realtime?: Partial<RealtimeSection>
+  /** Left out unless given, as from a host without the hosted site settings. */
+  site?: Partial<SiteSection>
   environment?: string
 } = {}): EnvironmentSettingsSnapshot {
   return {
@@ -43,5 +46,6 @@ export function makeSnapshot(over: {
       recheckSeconds: entry(300),
       ...over.realtime,
     },
+    ...(over.site !== undefined && { site: { frameAncestors: entry<string[]>([]), ...over.site } }),
   }
 }

@@ -11,7 +11,7 @@ import { validateAuthProviders } from "./auth-providers-config.js"
 import { validateAuthSso } from "./saml-config-validate.js"
 import { validateAuthEmail } from "./auth-email-validate.js"
 import { validateAuthConfigFields } from "./auth-config-validate.js"
-import { validatePublishingConfig } from "./environment-settings.js"
+import { validatePublishingConfig, validateSiteConfig } from "./environment-settings.js"
 import { validateStudioAuth } from "./studio-auth-config.js"
 import { validateBuildPublicEnv } from "./build-public-env-validate.js"
 import { validatePlatformSettings } from "./platform-settings.js"
@@ -66,6 +66,7 @@ export function validateProjectConfig(raw: unknown, filename: string, warn: Conf
   validateAuthConfigFields(cfg, filename, warn)
   validateCorsOrigins(cfg, filename)
   validatePublishingConfig(cfg, filename)
+  validateSiteConfig(cfg, filename)
   validateStudioAuth(cfg, filename)
   validatePublicEnv(cfg, filename)
   validateBuildPublicEnv(cfg, filename)

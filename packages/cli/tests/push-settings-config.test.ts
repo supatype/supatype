@@ -148,6 +148,14 @@ describe("push settings body", () => {
     expect(settingsConfigBody(config({ admin: { richText: { imageBucket: " ", imageHosts: [] } } }))).toBeUndefined()
   })
 
+  it("sends the sites that may frame the hosted one, trimmed and each once, and an empty list as one", () => {
+    expect(settingsConfigBody(config({ site: { frameAncestors: [" https://Partner.example.com/ ", "https://partner.example.com", "*"] } }))).toEqual({
+      site: { frameAncestors: ["https://partner.example.com", "*"] },
+    })
+    expect(settingsConfigBody(config({ site: { frameAncestors: [] } }))).toEqual({ site: { frameAncestors: [] } })
+    expect(settingsConfigBody(config({ site: {} }))).toBeUndefined()
+  })
+
   it("sends nothing when the config has no settings", () => {
     expect(settingsConfigBody(config())).toBeUndefined()
   })
