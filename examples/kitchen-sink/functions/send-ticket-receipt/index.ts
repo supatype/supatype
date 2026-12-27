@@ -17,10 +17,13 @@ type Answer = {
 }
 
 export default async function handler(req: Request): Promise<Response> {
-  const { messages } = (await req.json()) as { queue: string; messages: Receipt[] }
+  // A body that is not a batch is refused. To the queue that is a failed call, so nothing is lost.
+  const body: unknown = await req.json()
+  if (!isBatch(body)) return Response.json({ error: "not a batch" }, { status: 400 })
+
   const answer: Answer = { ack: [], retry: [], dead: [] }
 
-  for (const { id, attempt, message } of messages) {
+  for (const { id, attempt, message } of body.messages) {
     if (!message.reference.startsWith("KS-")) {
       // Trying again would not help, so it goes straight to the dead letters.
       answer.dead.push({ id, reason: "not a ticket reference" })
@@ -36,6 +39,23 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   return Response.json(answer)
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null
+}
+
+function isReceipt(value: unknown): value is Receipt {
+  if (!isRecord(value) || !isRecord(value["message"])) return false
+  return (
+    typeof value["id"] === "string" &&
+    typeof value["attempt"] === "number" &&
+    typeof value["message"]["reference"] === "string"
+  )
+}
+
+function isBatch(value: unknown): value is { messages: Receipt[] } {
+  return isRecord(value) && Array.isArray(value["messages"]) && value["messages"].every(isReceipt)
 }
 
 /** Where a real project calls its email provider. It throws when the send fails. */

@@ -44,7 +44,7 @@ export default async function handler(req: Request, ctx: FunctionContext): Promi
   if (!attendee.ok) return json({ error: await attendee.text() }, attendee.status)
 
   const reference = `KS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
-  const created = await asServer(ctx, "ticket", "return=representation", {
+  const created = await asServer(ctx, "ticket", { Prefer: "return=representation" }, {
     auth_user_id: user.id,
     attendee_id: user.id,
     reference,
@@ -67,26 +67,15 @@ export default async function handler(req: Request, ctx: FunctionContext): Promi
  * The ticket exists by now, so a failed send is logged rather than reported as a failed claim.
  */
 async function queueReceipt(ctx: FunctionContext, reference: string): Promise<void> {
-  const key = ctx.serviceRoleKey ?? ""
-  const sent = await fetch(`${ctx.url}/rest/v1/rpc/send`, {
-    method: "POST",
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      "Content-Profile": "queues",
-    },
-    body: JSON.stringify({ queue: "ticket_receipt", message: { reference } }),
-  })
+  const body = { queue: "ticket_receipt", message: { reference } }
+  const sent = await asServer(ctx, "rpc/send", { "Content-Profile": "queues" }, body)
   if (!sent.ok) console.error("the receipt was not queued", await sent.text())
 }
 
 /** The caller's attendee row, created if missing; an existing one keeps its name. */
 function ensureAttendee(ctx: FunctionContext, id: string, name: string): Promise<Response> {
-  return asServer(ctx, "attendee?on_conflict=id", "resolution=ignore-duplicates,return=minimal", {
-    id,
-    displayName: name,
-  })
+  const headers = { Prefer: "resolution=ignore-duplicates,return=minimal" }
+  return asServer(ctx, "attendee?on_conflict=id", headers, { id, displayName: name })
 }
 
 /** The provider's name for the account, else the email's local part. */
@@ -115,7 +104,12 @@ function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined
 }
 
-function asServer(ctx: FunctionContext, path: string, prefer: string, body: unknown): Promise<Response> {
+function asServer(
+  ctx: FunctionContext,
+  path: string,
+  headers: Record<string, string>,
+  body: unknown,
+): Promise<Response> {
   const key = ctx.serviceRoleKey ?? ""
   return fetch(`${ctx.url}/rest/v1/${path}`, {
     method: "POST",
@@ -123,7 +117,7 @@ function asServer(ctx: FunctionContext, path: string, prefer: string, body: unkn
       apikey: key,
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
-      Prefer: prefer,
+      ...headers,
     },
     body: JSON.stringify(body),
   })
