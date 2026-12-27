@@ -56,7 +56,29 @@ export default async function handler(req: Request, ctx: FunctionContext): Promi
     return json({ error: await created.text() }, created.status)
   }
 
+  await queueReceipt(ctx, reference)
+
   return json({ reference }, 201)
+}
+
+/**
+ * Put the receipt on the `ticket-receipt` queue, so the caller does not wait for the email.
+ *
+ * The ticket exists by now, so a failed send is logged rather than reported as a failed claim.
+ */
+async function queueReceipt(ctx: FunctionContext, reference: string): Promise<void> {
+  const key = ctx.serviceRoleKey ?? ""
+  const sent = await fetch(`${ctx.url}/rest/v1/rpc/send`, {
+    method: "POST",
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      "Content-Profile": "queues",
+    },
+    body: JSON.stringify({ queue: "ticket_receipt", message: { reference } }),
+  })
+  if (!sent.ok) console.error("the receipt was not queued", await sent.text())
 }
 
 /** The caller's attendee row, created if missing; an existing one keeps its name. */

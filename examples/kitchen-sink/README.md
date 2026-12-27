@@ -116,6 +116,7 @@ the stack and a `host.docker.internal` that resolves on a Linux runner, the same
 | Caching | `cache: { enabled, maxTtl, public, rows }` on seven models, and deliberately absent on the eighth |
 | Singleton | `SiteSettings`, one row, edited in Studio |
 | Topics | `TicketClaimed`, a durable event log: the app publishes with `client.topics`, `worker.ts` consumes it as the `desk` group (`pnpm worker`) |
+| Queues | `TicketReceipt`, a job queue: `issue-ticket` sends a receipt job, and the `send-ticket-receipt` function handles it |
 
 The cache declaration is on the model because that is the only place both halves of the decision
 are visible at once. `public` shares one entry with every caller, so it is correct for `Talk`,
@@ -133,8 +134,9 @@ rather than something nobody got round to.
 Declarations are ceilings, never settings. `Talk` caps at 120 seconds; Studio can lower that or
 switch the table off mid-incident, and can never raise it or cache a model that declared nothing.
 
-`functions/` holds two edge functions: `ping`, which cannot fail for its own reasons and so tells
-you the worker itself is wrong, and `issue-ticket`, which gates on the caller's own token and then
+`functions/` holds three edge functions: `ping`, which cannot fail for its own reasons and so tells
+you the worker itself is wrong, `send-ticket-receipt`, the handler of the `ticket-receipt` queue,
+and `issue-ticket`, which gates on the caller's own token and then
 writes with the service role, because issuing is server work even though reading a ticket is the owner's.
 
 `hooks/` holds two validators: the third way to refuse a value, and the only one that can name the
