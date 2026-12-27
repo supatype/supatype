@@ -125,7 +125,7 @@ function requiredLine(env: string, name: string = env): string {
  */
 const CONTROL_PLANE_SECRET_REQUIRED = requiredLine(CONTROL_PLANE_SECRET_ENV)
 
-/** The worker secret, required the same way: the server sends it and the worker checks it. */
+/** The worker secret, required the same way: the server signs with it and the worker checks. */
 const WORKER_SECRET_REQUIRED = requiredLine(WORKER_SECRET_ENV)
 
 /**
@@ -1547,8 +1547,8 @@ ${mounts.projectReadOnly}
       # Added to this worker's calls to the stack's own address, so the auth server believes the end
       # user's address they pass on. Withheld from function code by the worker.
       ${forwardingSecretRequired()}
-      # The server sends it on the calls only the platform makes (hooks, _logs, _functions), and the
-      # worker refuses those without it. Withheld from function code by the worker.
+      # The server signs the calls only the platform makes with it (hooks, _logs, _functions), and the
+      # worker refuses those unsigned. Withheld from function code by the worker.
       ${WORKER_SECRET_REQUIRED}
 ${dbDependency}
 ${realtimeBlock}

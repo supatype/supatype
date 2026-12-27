@@ -122,9 +122,9 @@ export function ensureForwardingSecret(cwd: string): void {
 }
 
 /**
- * The secret the server sends the functions worker on the calls only the platform makes: hooks, the
- * log tail and the function list. The worker refuses those without it. Held by those two alone; the
- * worker withholds it from user code.
+ * The secret the server signs its calls to the functions worker with, on the routes only the platform
+ * calls: hooks, the log tail and the function list. The worker refuses those unsigned. Held by those
+ * two alone and never sent; the worker withholds it from user code.
  */
 export const WORKER_SECRET_ENV = "SUPATYPE_WORKER_SECRET"
 

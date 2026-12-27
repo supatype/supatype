@@ -2,6 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process"
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve, sep } from "node:path"
+import { createHmac, randomBytes } from "node:crypto"
 import { fileURLToPath } from "node:url"
 import { afterEach, describe, expect, it } from "vitest"
 import { FUNCTIONS_WORKER_SOURCE } from "../src/generated/functions-worker-source.js"
@@ -11,6 +12,7 @@ import {
   functionsWorkerEnv,
   installFunctionsWorker,
   localWorkerRoutes,
+  WORKER_RESTART_REQUEST,
   writeDevFunctionsEntry,
 } from "../src/functions-worker-files.js"
 import { workerDenyList } from "../src/worker-deny-list.js"
@@ -113,28 +115,48 @@ interface RunningWorker {
   count(pattern: RegExp): number
 }
 
-/** What a child has printed so far, whether it has exited, and who to tell when either changes. */
+/** What a worker has printed so far, whether it has exited, and who to tell when either changes. */
 interface CapturedOutput {
   output: () => string
   exited: () => boolean
   waiters: Set<() => void>
 }
 
-/** Collects what `child` prints, calling every waiter whenever more arrives or it exits. */
-function captureOutput(child: ChildProcess): CapturedOutput {
+/**
+ * Runs the worker `start` starts, and starts it again in a new process each time it asks, as the
+ * server and `functions serve` do. Collects what it prints, calling every waiter whenever more
+ * arrives or it exits.
+ */
+function superviseWorker(start: () => ChildProcess): CapturedOutput {
   let output = ""
   let exited = false
   const waiters = new Set<() => void>()
-  const onData = (chunk: Buffer): void => {
-    output += chunk.toString()
+  const tell = (): void => {
     for (const check of waiters) check()
   }
-  child.stdout?.on("data", onData)
-  child.stderr?.on("data", onData)
-  child.on("exit", () => {
-    exited = true
-    for (const check of waiters) check()
-  })
+  const run = (): void => {
+    const child = start()
+    children.push(child)
+    let restarting = false
+    let printed = ""
+    const onData = (chunk: Buffer): void => {
+      output += chunk.toString()
+      printed += chunk.toString()
+      if (!restarting && printed.includes(WORKER_RESTART_REQUEST)) {
+        restarting = true
+        stop(child)
+      }
+      tell()
+    }
+    child.stdout?.on("data", onData)
+    child.stderr?.on("data", onData)
+    child.on("exit", () => {
+      if (restarting) return run()
+      exited = true
+      tell()
+    })
+  }
+  run()
   return { output: () => output, exited: () => exited, waiters }
 }
 
@@ -161,9 +183,8 @@ function waitForOutput(seen: CapturedOutput, pattern: RegExp, times: number): Pr
 
 /** Runs `deno <args>` on a free port with `env` over this process's own environment. */
 function startDeno(args: readonly string[], env: Record<string, string>): RunningWorker {
-  const child = spawn("deno", [...args], { env: { ...process.env, PORT: "0", ...env }, shell: process.platform === "win32" })
-  children.push(child)
-  const seen = captureOutput(child)
+  const seen = superviseWorker(() =>
+    spawn("deno", [...args], { env: { ...process.env, PORT: "0", ...env }, shell: process.platform === "win32" }))
   const printed = (pattern: RegExp, times: number): Promise<RegExpMatchArray> => waitForOutput(seen, pattern, times)
   return {
     printed,
@@ -178,8 +199,14 @@ function startDevWorker(p: Project): RunningWorker {
   return startDeno(["run", "--watch", "--allow-net", "--allow-env", "--allow-read", entry], devEnv(p))
 }
 
-/** What the server sends on a hook call. */
-const AS_SERVER = { headers: { "x-supatype-worker-secret": "worker-secret" } }
+/** Calls a hook as the server does, with a signature for this one call. */
+async function callAsServer(url: string): Promise<Response> {
+  const seconds = Math.floor(Date.now() / 1000)
+  const nonce = randomBytes(16).toString("hex")
+  const text = `supatype-worker-call-v1\n${seconds}\n${nonce}\nGET\n${new URL(url).pathname}\n`
+  const signature = createHmac("sha256", "worker-secret").update(text).digest("hex")
+  return await fetch(url, { headers: { "x-supatype-worker-signature": `v1.${seconds}.${nonce}.${signature}` } })
+}
 
 /** What a function reports about the key: whether its module body saw it, and what ctx gave it. */
 const REPORTS_KEY = `
@@ -296,11 +323,28 @@ describe.skipIf(!denoAvailable)("native dev's worker under Deno", () => {
 
   it("grants the key to a hook, which only the server can call, as the deployed worker does", async () => {
     const base = await startDevWorker(project({ hello: REPORTS_KEY }, { audit: REPORTS_KEY })).listening(1)
-    expect(await (await fetch(`${base}/functions/v1/hooks/audit`, AS_SERVER)).json()).toMatchObject({ ctxKey: "service-secret", envKey: null })
+    expect(await (await callAsServer(`${base}/functions/v1/hooks/audit`)).json()).toMatchObject({ ctxKey: "service-secret", envKey: null })
   }, 60_000)
 
-  // A reload evaluates the worker again in the same process, whose environment the first evaluation
-  // took the key out of, so the key has to come from its file every time.
+  // A reload would evaluate the worker again in the same process, without the worker secret, so the
+  // worker asks for a new process and hooks go on being served.
+  it("still serves hooks after a file changes, in a new process", async () => {
+    const p = project({ hello: REPORTS_KEY }, { audit: REPORTS_KEY })
+    const worker = startDevWorker(p)
+    await worker.listening(1)
+    appendFileSync(join(p.functionsDir, "hello", "index.ts"), "\n// changed\n")
+    const base = await worker.listening(2)
+    expect((await callAsServer(`${base}/functions/v1/hooks/audit`)).status).toBe(200)
+    expect((await fetch(`${base}/functions/v1/hooks/audit`)).status).toBe(503)
+    expect(worker.count(new RegExp(WORKER_RESTART_REQUEST))).toBe(1)
+  }, 60_000)
+
+  it("asks for a new process with the text the CLI looks for", () => {
+    expect(FUNCTIONS_WORKER_SOURCE["internal-gate.ts"]).toContain(`RESTART_REQUEST = "${WORKER_RESTART_REQUEST}"`)
+  })
+
+  // The first evaluation takes the key out of the environment, so the key has to come from its file
+  // every time.
   it("still grants the key after deno run --watch reloads the worker", async () => {
     const p = project({ admin: REPORTS_KEY, hello: REPORTS_KEY })
     const worker = startDevWorker(p)
@@ -341,12 +385,12 @@ describe.skipIf(!denoAvailable)("native dev's worker under Deno", () => {
     writeFunctions(p.hooksDir, { audit: REPORTS_KEY })
     expect(refreshNativeFunctionsEntry(p, ["hello"])).toEqual(["hello", "hooks/audit"])
     const base = await worker.listening(2)
-    expect(await (await fetch(`${base}/functions/v1/hooks/audit`, AS_SERVER)).json()).toMatchObject({ ctxKey: "service-secret" })
+    expect(await (await callAsServer(`${base}/functions/v1/hooks/audit`)).json()).toMatchObject({ ctxKey: "service-secret" })
   }, 60_000)
 
   it("serves a project's hooks when it has no functions directory", async () => {
     const base = await startDevWorker(project({}, { audit: REPORTS_KEY })).listening(1)
-    expect(await (await fetch(`${base}/functions/v1/hooks/audit`, AS_SERVER)).json()).toMatchObject({ ctxKey: "service-secret" })
+    expect(await (await callAsServer(`${base}/functions/v1/hooks/audit`)).json()).toMatchObject({ ctxKey: "service-secret" })
   }, 60_000)
 
   it("serves a function added while it runs, once the watch rewrites the entry", async () => {

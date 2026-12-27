@@ -16,6 +16,7 @@ declare namespace Deno {
 
   namespace errors {
     class NotFound extends Error {}
+    class NotADirectory extends Error {}
     class PermissionDenied extends Error {}
   }
 
@@ -60,6 +61,7 @@ declare namespace Deno {
   const build: { readonly os: "darwin" | "linux" | "android" | "windows" | "freebsd" | "netbsd" | "aix" | "solaris" | "illumos" }
   function addSignalListener(signal: "SIGTERM" | "SIGINT", handler: () => void): void
   function exit(code?: number): never
+  const pid: number
 
   // What tests/ uses to start the worker as a child process and give it a functions directory.
   interface TestContext {

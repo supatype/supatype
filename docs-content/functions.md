@@ -25,7 +25,7 @@ Functions sit in `functions/` at the project root. Each one is either a folder w
 
 - Names starting with `_` or `.` are skipped, so `functions/_shared/` holds code every function can import with a relative path.
 - `.d.ts` files are skipped.
-- `_logs` is reserved by the worker, and the gateway refuses `/functions/v1/hooks` from outside, so do not use either name. The worker also refuses `hooks` and every route starting with `_` unless the request carries the project's [worker secret](#worker-secret).
+- `_logs` is reserved by the worker, and the gateway refuses `/functions/v1/hooks` from outside, so do not use either name. The worker also refuses `hooks` and every route starting with `_` unless the call is signed with the project's [worker secret](#worker-secret).
 
 To use another directory, set `functions.path` in `supatype.config.ts`. It resolves against the project root.
 
@@ -277,11 +277,24 @@ The Compose file mounts `functions/` at the project root. Keep the default path 
 
 <h3 id="worker-secret">The worker secret</h3>
 
-The routes only the platform calls (model hooks, the log tail and the function list) are refused with `503` `worker_secret_required` unless the request carries the project's secret in `X-Supatype-Worker-Secret`. The API server sends it. An ordinary function call needs nothing, and `/_health` stays open. Function code never sees the secret: not in `Deno.env`, not in the request's headers and not in logs.
+The routes only the platform calls (model hooks, the log tail and the function list) are refused with `503` `worker_secret_required` unless the call is signed with the project's secret. The API server signs its calls in `X-Supatype-Worker-Signature`, and never sends the secret itself. An ordinary function call needs nothing, and `/_health` stays open. Function code never sees the secret: not in `Deno.env`, not in the request's headers and not in logs.
 
-The secret is `SUPATYPE_WORKER_SECRET` in `.env`. `supatype init` generates it, and `supatype dev` and `supatype self-host` generate it for a project that has none. There is nothing to set by hand. To change it, replace the value and run `supatype self-host compose up -d`, which restarts the server and the worker together. If you call a hook yourself under `supatype functions serve`, send the value from `.env` in that header.
+A signature is good for one call: for its method, path and query, once, for 60 seconds. The clocks of the server and the worker must agree to within that. The request body is not signed.
 
-The server must be 2.31.0 or later. The CLI refuses a `versions.server` pin older than that. If you override the image with `SUPATYPE_SERVER_IMAGE`, move it to 2.31.0 or later before the worker image: an older server does not send the secret, so model hooks and the log tail are refused.
+The secret is `SUPATYPE_WORKER_SECRET` in `.env`. `supatype init` generates it, and `supatype dev` and `supatype self-host` generate it for a project that has none. There is nothing to set by hand. To change it, replace the value and run `supatype self-host compose up -d`, which restarts the server and the worker together.
+
+To call a hook yourself under `supatype functions serve`, sign the call: an HMAC-SHA256 under the secret of `supatype-worker-call-v1`, the time, a random nonce, the method, the path and the query, one to a line. The last line is empty when there is no query:
+
+```sh
+$ secret="$(sed -n 's/^SUPATYPE_WORKER_SECRET=//p' .env)"
+$ at="$(date +%s)"; nonce="$(openssl rand -hex 16)"
+$ signature="$(printf 'supatype-worker-call-v1\n%s\n%s\nPOST\n%s\n' "$at" "$nonce" /hooks/check-order |
+    openssl dgst -sha256 -hmac "$secret" -r | cut -d ' ' -f 1)"
+$ curl http://localhost:18472/hooks/check-order --data '{}' \
+    -H "X-Supatype-Worker-Signature: v1.$at.$nonce.$signature"
+```
+
+The server must be 2.31.0 or later. The CLI refuses a `versions.server` pin older than that. If you override the image with `SUPATYPE_SERVER_IMAGE`, move it to 2.31.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.
 
 <h2 id="mcp-tool">Tools for agents</h2>
 

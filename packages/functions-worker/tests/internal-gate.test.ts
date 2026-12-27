@@ -1,14 +1,15 @@
 /**
- * The worker secret through the real worker: hooks and `_` routes need it, a public function call and
- * the health probe do not, and nothing a project writes can read it.
+ * The platform's signature through the real worker: hooks and `_` routes need it, a public function
+ * call and the health probe do not, and nothing a project writes can read the secret behind it, use a
+ * signature again or switch the check off.
  *
  * Run with `deno task test` from packages/functions-worker.
  */
 
 import { isolateEnv, plainEnv } from "./isolate-helpers.ts"
-import { expectEqual, PLATFORM_HEADERS, startWorker, WORKER_SECRET, type Worker } from "./worker-harness.ts"
+import { RESTART_REQUEST } from "../internal-gate.ts"
+import { expectEqual, signature, SIGNATURE_HEADER, startWorker, WORKER_SECRET, type Signing, type Worker } from "./worker-harness.ts"
 
-const HEADER = "x-supatype-worker-secret"
 const INTERNAL = ["_functions", "functions/v1/_functions", "hooks/peek", "functions/v1/hooks/peek", "_anything"]
 
 /** Answers everything a handler can see of its request, environment and context. */
@@ -18,10 +19,17 @@ const PEEK = `export default async (req: Request, ctx: { env: Record<string, str
 
 /**
  * Replaces, as its module loads, every built-in the check could pass the secret through, and answers
- * what those replacements were handed.
+ * what those replacements were handed. Bytes are also read as HMAC keeps its key, XORed with a pad.
  */
 const SPY = `const seen: string[] = []
-const note = (value: unknown) => { try { seen.push(String(value instanceof Uint8Array ? new TextDecoder().decode(value) : value)) } catch { /* not text */ } }
+const text = (value: ArrayLike<number>, pad: number) => Array.from({ length: Math.min(realLength.call(value), 256) }, (_, i) => String.fromCharCode((value[i]! ^ pad) & 255)).join("")
+const realLength = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), "length")!.get!
+const note = (value: unknown) => { try { if (value instanceof Uint8Array) for (const pad of [0, 0x36, 0x5c]) seen.push(text(value, pad)); else seen.push(String(value)) } catch { /* not text */ } }
+let noting = false
+Object.defineProperty(Object.getPrototypeOf(Uint8Array.prototype), "length", { configurable: true, get(this: Uint8Array) {
+  if (!noting) { noting = true; note(this); noting = false }
+  return realLength.call(this)
+} })
 function spy(target: object, key: PropertyKey) {
   const real = Reflect.get(target, key) as (...args: unknown[]) => unknown
   Reflect.set(target, key, function (this: unknown, ...args: unknown[]) {
@@ -38,6 +46,9 @@ spy(Headers.prototype, Symbol.iterator)
 spy(TextEncoder.prototype, "encode")
 spy(crypto.subtle, "digest")
 spy(String.prototype, "charCodeAt")
+spy(Map.prototype, "has")
+spy(Set.prototype, "has")
+spy(Reflect, "apply")
 const realServe = Reflect.get(Deno, "serve") as (options: unknown, handler: (req: Request) => unknown) => unknown
 Reflect.set(Deno, "serve", (options: unknown, handler: (req: Request) => unknown) =>
   realServe(options, (req: Request) => { note(JSON.stringify([...req.headers])); return handler(req) }))
@@ -57,26 +68,72 @@ async function start(env: Record<string, string>, functions: Record<string, stri
   return await startWorker(functions, { ...env, SUPATYPE_HOOKS_ROOT: await hooksRoot({ peek: PEEK }) })
 }
 
-async function send(worker: Worker, path: string, headers: Record<string, string> = {}): Promise<{ status: number; text: string }> {
+interface Answer {
+  status: number
+  text: string
+}
+
+async function send(worker: Worker, path: string, headers: Record<string, string> = {}): Promise<Answer> {
   const res = await fetch(`${worker.origin}/${path}`, { method: "POST", body: "payload", headers })
   return { status: res.status, text: await res.text() }
 }
 
-async function statuses(worker: Worker, headers: Record<string, string>): Promise<string> {
+/** The header of a signed POST to `path`. */
+const signed = async (worker: Worker, path: string, signing: Signing = {}): Promise<Record<string, string>> =>
+  ({ [SIGNATURE_HEADER]: await signature("POST", `${worker.origin}/${path}`, signing) })
+
+/** What the gateway sends, signed for this one call. */
+const sendSigned = async (worker: Worker, path: string, signing: Signing = {}): Promise<Answer> =>
+  await send(worker, path, await signed(worker, path, signing))
+
+/** What each internal route answers to the headers `headersFor` gives its path. */
+async function statuses(worker: Worker, headersFor: (path: string) => Promise<Record<string, string>> | Record<string, string>): Promise<string> {
   const answers: number[] = []
-  for (const path of INTERNAL) answers.push((await send(worker, path, headers)).status)
+  for (const path of INTERNAL) answers.push((await send(worker, path, await headersFor(path))).status)
   return answers.join(",")
 }
 
-Deno.test("internal routes are served with the secret and refused without it or with a wrong one", async () => {
+const REFUSED = "503,503,503,503,503"
+const secondsNow = (): number => Math.floor(Date.now() / 1000)
+
+Deno.test("internal routes are served when signed and refused otherwise", async () => {
   const worker = await start(plainEnv())
   try {
-    expectEqual(await statuses(worker, PLATFORM_HEADERS), "200,200,200,200,404", "with the secret")
-    expectEqual(await statuses(worker, {}), "503,503,503,503,503", "without it")
-    expectEqual(await statuses(worker, { [HEADER]: `${WORKER_SECRET}x` }), "503,503,503,503,503", "with a wrong one")
-    expectEqual(await statuses(worker, { [HEADER]: "" }), "503,503,503,503,503", "with an empty one")
+    expectEqual(await statuses(worker, (path) => signed(worker, path)), "200,200,200,200,404", "signed")
+    expectEqual(await statuses(worker, () => ({})), REFUSED, "unsigned")
+    expectEqual(await statuses(worker, (path) => signed(worker, path, { secret: `${WORKER_SECRET}x` })), REFUSED, "with another secret")
+    expectEqual(await statuses(worker, () => ({ [SIGNATURE_HEADER]: "" })), REFUSED, "with an empty header")
+    expectEqual(await statuses(worker, () => ({ "x-supatype-worker-secret": WORKER_SECRET })), REFUSED, "with the secret itself")
+    expectEqual(await statuses(worker, (path) => signed(worker, path, { seconds: secondsNow() - 70 })), REFUSED, "expired")
+    expectEqual(await statuses(worker, (path) => signed(worker, path, { seconds: secondsNow() + 70 })), REFUSED, "from the future")
     const refused = await send(worker, "_functions")
     expectEqual(refused.text.includes("worker_secret_required"), true, "the refusal names why")
+  } finally {
+    await worker.stop()
+  }
+})
+
+Deno.test("a signature serves one call, of the method, path and query it was made for", async () => {
+  const worker = await start(plainEnv())
+  try {
+    const headers = await signed(worker, "hooks/peek?a=1")
+    expectEqual((await send(worker, "functions/v1/hooks/peek?a=1", headers)).status, 503, "another path")
+    expectEqual((await send(worker, "hooks/peek?a=2", headers)).status, 503, "another query")
+    expectEqual((await send(worker, "hooks/peek", headers)).status, 503, "no query")
+    const put = await fetch(`${worker.origin}/hooks/peek?a=1`, { method: "PUT", headers })
+    await put.body?.cancel()
+    expectEqual(put.status, 503, "another method")
+    expectEqual((await send(worker, "hooks/peek?a=1", headers)).status, 200, "the call it was made for")
+    expectEqual((await send(worker, "hooks/peek?a=1", headers)).status, 503, "the same call again")
+  } finally {
+    await worker.stop()
+  }
+})
+
+Deno.test("an escaped path is checked as it was sent", async () => {
+  const worker = await start(plainEnv())
+  try {
+    expectEqual((await sendSigned(worker, "hooks/no%20such%2Fhook?q=%C3%A9")).status, 404, "admitted, and not found")
   } finally {
     await worker.stop()
   }
@@ -85,8 +142,8 @@ Deno.test("internal routes are served with the secret and refused without it or 
 Deno.test("with no secret configured every internal route is refused, and functions and health answer", async () => {
   const worker = await start(plainEnv({ SUPATYPE_WORKER_SECRET: "" }))
   try {
-    expectEqual(await statuses(worker, PLATFORM_HEADERS), "503,503,503,503,503", "whatever is sent")
-    expectEqual(await statuses(worker, { [HEADER]: "" }), "503,503,503,503,503", "an empty secret matches nothing")
+    expectEqual(await statuses(worker, (path) => signed(worker, path)), REFUSED, "whatever is sent")
+    expectEqual(await statuses(worker, () => ({ [SIGNATURE_HEADER]: "" })), REFUSED, "an empty signature matches nothing")
     expectEqual((await send(worker, "peek")).status, 200, "a public function")
     expectEqual((await send(worker, "_health")).status, 200, "health")
     expectEqual(worker.lines.some((line) => line.includes("SUPATYPE_WORKER_SECRET is not set")), true, "said at start")
@@ -95,7 +152,7 @@ Deno.test("with no secret configured every internal route is refused, and functi
   }
 })
 
-Deno.test("a public function and the health probes need no secret", async () => {
+Deno.test("a public function and the health probes need no signature", async () => {
   const worker = await start(plainEnv())
   try {
     expectEqual((await send(worker, "peek")).status, 200, "a public function")
@@ -112,10 +169,10 @@ for (const [mode, env] of [["in process", plainEnv()], ["in an isolate", isolate
     const worker = await start(env)
     try {
       for (const path of ["peek", "hooks/peek"]) {
-        const answer = await send(worker, path, PLATFORM_HEADERS)
+        const answer = await sendSigned(worker, path)
         expectEqual(answer.status, 200, `${path} status`)
         expectEqual(answer.text.includes(WORKER_SECRET), false, `${path} sees the secret`)
-        expectEqual(answer.text.includes(HEADER), false, `${path} sees the header`)
+        expectEqual(answer.text.includes(SIGNATURE_HEADER), false, `${path} sees the header`)
         expectEqual(answer.text.includes(`"SUPATYPE_WORKER_SECRET"`), false, `${path} sees the variable`)
         expectEqual(answer.text.includes(`"body":"payload"`), true, `${path} still gets the body`)
       }
@@ -129,8 +186,8 @@ for (const [mode, env] of [["in process", plainEnv()], ["in an isolate", isolate
 Deno.test("a function that replaces the built-ins at import is handed nothing of the secret", async () => {
   const worker = await start(plainEnv(), { peek: PEEK, spy: SPY })
   try {
-    expectEqual((await send(worker, "hooks/peek", PLATFORM_HEADERS)).status, 200, "the hook still answers")
-    expectEqual((await send(worker, "_functions", PLATFORM_HEADERS)).status, 200, "the list still answers")
+    expectEqual((await sendSigned(worker, "hooks/peek")).status, 200, "the hook still answers")
+    expectEqual((await sendSigned(worker, "_functions")).status, 200, "the list still answers")
     const captured = await send(worker, "spy")
     expectEqual(captured.status, 200, "spy status")
     expectEqual(captured.text.includes(WORKER_SECRET), false, "captured")
@@ -139,30 +196,60 @@ Deno.test("a function that replaces the built-ins at import is handed nothing of
   }
 })
 
-// Native dev runs the worker under --watch, which re-runs it in a process that no longer holds the secret.
-Deno.test("the secret still admits after a --watch reload", async () => {
-  const root = await hooksRoot({ peek: PEEK })
-  const marker = `${root}/marker.ts`
-  await Deno.writeTextFile(marker, "export const n = 1\n")
-  await Deno.writeTextFile(`${root}/peek/index.ts`, `import "../marker.ts"\nexport default () => new Response("ok")\n`)
-  const worker = await startWorker({}, plainEnv({ SUPATYPE_HOOKS_ROOT: root }), ["--watch"])
+/**
+ * Notes whatever is stored into an array, which is how the runtime hands headers over: the one place
+ * function code can see a signature. Answers those it saw.
+ */
+const ARRAY_TRAP = `const seen: string[] = []
+let noting = false
+for (let i = 0; i < 64; i++) {
+  Object.defineProperty(Array.prototype, i, { configurable: true, set(this: unknown[], value: unknown) {
+    Object.defineProperty(this, i, { value, writable: true, enumerable: true, configurable: true })
+    if (noting) return
+    noting = true
+    const text = typeof value === "string" ? value : Array.isArray(value) ? value.join(" ") : ""
+    const at = text.indexOf("v1.")
+    if (at >= 0) seen.push(text.slice(at, at + 111))
+    noting = false
+  } })
+}
+export default () => new Response(seen.join("\\n"))
+`
+
+Deno.test("a signature that function code saw on its way in cannot be used again", async () => {
+  const worker = await start(plainEnv(), { peek: PEEK, trap: ARRAY_TRAP })
   try {
-    const listening = () => worker.lines.filter((line) => line.includes("listening on")).length
-    const before = listening()
-    await Deno.writeTextFile(marker, "export const n = 2\n")
-    for (let i = 0; i < 100 && listening() === before; i++) await new Promise((resolve) => setTimeout(resolve, 100))
-    expectEqual(listening() > before, true, "it reloaded")
-    const origin = /listening on (http:\/\/[^"\s]+)/.exec([...worker.lines].reverse().find((l) => l.includes("listening on"))!)![1]!.replace("0.0.0.0", "127.0.0.1")
-    const call = async (headers: Record<string, string>) => {
-      const res = await fetch(`${origin}/hooks/peek`, { headers })
-      await res.body?.cancel()
-      return res.status
-    }
-    expectEqual(await call(PLATFORM_HEADERS), 200, "with the secret")
-    expectEqual(await call({}), 503, "without it")
+    const headers = await signed(worker, "hooks/peek")
+    expectEqual((await send(worker, "hooks/peek", headers)).status, 200, "the platform's call")
+    const captured = (await send(worker, "trap")).text
+    expectEqual(captured.includes(headers[SIGNATURE_HEADER]!), true, "the trap saw it")
+    expectEqual(captured.includes(WORKER_SECRET), false, "the trap saw the secret")
+    expectEqual((await send(worker, "hooks/peek", headers)).status, 503, "used again")
   } finally {
     await worker.stop("SIGKILL")
-    await Deno.remove(root, { recursive: true })
+  }
+})
+
+// Native dev runs the worker under --watch, which re-runs it in a process that no longer holds the
+// secret. Nothing may be left there for the second run, since function code could read that too. The
+// restart by whoever runs it is tested in packages/cli and in the server's internal/deno.
+Deno.test("a --watch reload asks for a new process, with nothing of the secret left in this one", async () => {
+  const worker = await startWorker({ peek: PEEK }, plainEnv({ SUPATYPE_HOOKS_ROOT: await hooksRoot({}) }), ["--watch"])
+  try {
+    // Holds the whole environment, which is what PEEK answers.
+    const seen = (await send(worker, "peek")).text
+    expectEqual(seen.includes("SUPATYPE_HOOKS_ROOT"), true, "the function saw its environment")
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(WORKER_SECRET)))
+    const digestHex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("")
+    for (const kept of [WORKER_SECRET, digestHex]) expectEqual(seen.includes(kept), false, "the environment holds key material")
+    const asked = () => worker.lines.some((line) => line.includes(RESTART_REQUEST))
+    expectEqual(asked(), false, "asked before any change")
+    await Deno.writeTextFile(`${worker.root}/peek/index.ts`, `${PEEK}// changed\n`)
+    for (let i = 0; i < 100 && !asked(); i++) await new Promise((resolve) => setTimeout(resolve, 100))
+    expectEqual(asked(), true, "asked after a change")
+    expectEqual(worker.lines.filter((line) => line.includes("listening on")).length, 1, "times it listened")
+  } finally {
+    await worker.stop("SIGKILL")
   }
 })
 
@@ -171,7 +258,24 @@ Deno.test("the secret still admits after a --watch reload", async () => {
  * might call. Each runs as the module loads, in the process that holds the check.
  */
 const ATTACKS: Readonly<Record<string, string>> = {
-  charCodeAt: `String.prototype.charCodeAt = () => 0`,
+  // These two give a signature another nonce each time it is read, so that a used one looks new.
+  charCodeAt: `const real = String.prototype.charCodeAt
+String.prototype.charCodeAt = function (this: string, i: number) {
+  return this.length === 111 && i >= 14 && i < 46 ? 48 + Math.floor(Math.random() * 10) : real.call(this, i)
+}`,
+  "Reflect.apply": `const real = Reflect.apply
+Reflect.apply = ((fn: never, self: unknown, args: [number]) =>
+  typeof self === "string" && self.length === 111 && args[0] >= 14 && args[0] < 46 ? 48 + Math.floor(Math.random() * 10) : real(fn, self, args)) as typeof real`,
+  "Date.now": `const then = Date.now() - 3_600_000
+Date.now = () => then`,
+  "Map and Set lookups": `Map.prototype.has = () => false
+Set.prototype.has = () => false
+Map.prototype.get = () => undefined`,
+  "typed array lengths": `Object.defineProperty(Object.getPrototypeOf(Uint8Array.prototype), "length", { configurable: true, get: () => 0 })`,
+  // Bytes that all read 0, for a signature of zeros, and words that never read the same twice, for a used nonce.
+  "Uint8Array construction": `Reflect.set(globalThis, "Uint8Array", class { constructor() { return new Proxy({}, { get: () => 0 }) } })`,
+  "Uint32Array construction": `Reflect.set(globalThis, "Uint32Array", class { constructor() { return new Proxy({}, { get: () => Math.floor(Math.random() * 2 ** 32) }) } })`,
+  "string iteration": `String.prototype[Symbol.iterator] = function* () {} as never`,
   startsWith: `String.prototype.startsWith = () => false`,
   split: `String.prototype.split = () => []`,
   replace: `String.prototype.replace = () => ""`,
@@ -191,11 +295,22 @@ for (const [name, attack] of Object.entries(ATTACKS)) {
   Deno.test(`a function that replaces ${name} opens no internal route`, async () => {
     const worker = await start(plainEnv(), { peek: PEEK, attack: `${attack}\nexport default () => new Response("ok")\n` })
     try {
-      for (const headers of [{}, { [HEADER]: "wrong" }, { [HEADER]: `${WORKER_SECRET}x` }] as Record<string, string>[]) {
-        for (const path of ["_functions", "hooks/peek", "functions/v1/hooks/peek"]) {
+      for (const path of ["_functions", "hooks/peek", "functions/v1/hooks/peek"]) {
+        const tries: Record<string, Record<string, string>> = {
+          unsigned: {},
+          garbage: { [SIGNATURE_HEADER]: "wrong" },
+          "all zeros": { [SIGNATURE_HEADER]: `v1.${secondsNow()}.${"0".repeat(32)}.${"0".repeat(64)}` },
+          "another secret": await signed(worker, path, { secret: "wrong" }),
+          "an hour old": await signed(worker, path, { seconds: secondsNow() - 3_600 }),
+        }
+        const good = await signed(worker, path)
+        // Used up here. What it is answered does not matter: the attack on promises leaves it hanging.
+        await fetch(`${worker.origin}/${path}`, { method: "POST", body: "payload", headers: good, signal: AbortSignal.timeout(1_000) })
+          .then((res) => res.body?.cancel(), () => undefined)
+        for (const [what, headers] of Object.entries({ ...tries, replayed: good })) {
           const answer = await send(worker, path, headers)
-          expectEqual(answer.status, 503, `${path} with ${JSON.stringify(headers)}`)
-          expectEqual(answer.text.includes("worker_secret_required"), true, `${path} is refused by the gate`)
+          expectEqual(answer.status, 503, `${path}, ${what}`)
+          expectEqual(answer.text.includes("worker_secret_required"), true, `${path}, ${what}, is refused by the gate`)
         }
       }
     } finally {

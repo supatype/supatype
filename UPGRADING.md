@@ -1,8 +1,9 @@
 # Upgrading past server 2.30: the functions worker secret
 
-The functions worker now refuses model hooks, the log tail and the function list without a
-per-project secret that the API server sends (`SUPATYPE_WORKER_SECRET`). Ordinary function calls
-and health probes are unchanged.
+The functions worker now refuses model hooks, the log tail and the function list unless the call is
+signed with a per-project secret, as the API server signs its own (`SUPATYPE_WORKER_SECRET`). A
+signature is good once, for 60 seconds, so the server's and the worker's clocks must agree to within
+that. Ordinary function calls and health probes are unchanged.
 
 - **Self-host and `supatype dev`:** update the CLI and run `supatype self-host compose up -d` (or
   `supatype dev`). The CLI adds the secret to `.env` and recreates the server and the worker

@@ -33,6 +33,7 @@ import {
   functionsServeDenoArgs,
   functionsWorkerEnv,
   installFunctionsWorker,
+  WORKER_RESTART_REQUEST,
   type FunctionsWorkerProject,
 } from "../functions-worker-files.js"
 import { functionsServeKeyPath, sweepStaleServeKeyFiles, writeServiceRoleKeyFileUntilExit } from "../service-role-key-file.js"
@@ -330,7 +331,7 @@ export function denoEnvFileArgs(envFilePath: string): string[] {
 async function runDenoServe(denoBin: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv }): Promise<void> {
   let status: number
   try {
-    status = await runUntilStopped(denoBin, args, opts)
+    status = await runUntilStopped(denoBin, args, { ...opts, restartOn: WORKER_RESTART_REQUEST })
   } catch (err) {
     error(`Could not start Deno: ${errorMessage(err)}`)
     process.exit(1)
@@ -399,8 +400,8 @@ export interface ServeListen {
 export function denoServeEnv(project: FunctionsWorkerProject, listen: ServeListen): NodeJS.ProcessEnv {
   const apiUrl = resolveProjectApiUrl(project.cwd, project.config)
   return {
-    // The worker refuses hooks without the project's secret, which a caller testing one sends. The
-    // shell's value wins over .env's.
+    // The worker refuses hooks that are not signed with the project's secret, as a caller testing one
+    // signs them. The shell's value wins over .env's.
     ...nativeWorkerSecretSettings(project.cwd),
     ...process.env,
     ...DENO_ENV,

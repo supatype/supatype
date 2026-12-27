@@ -38,8 +38,9 @@ describe("the functions worker", () => {
     expect(MAIN).toContain('Deno.env.delete("SUPATYPE_SERVICE_ROLE_KEY")')
     expect(MAIN).toContain('Deno.env.delete("SUPATYPE_FORWARDING_SECRET")')
     expect(FUNCTIONS_WORKER_SOURCE["env-allowlist.ts"]).toContain("Deno.env.delete(name)")
-    // The one set is the worker secret's digest, written once at start for a --watch reload.
-    expect(WORKER.match(/Deno\.env\.set\(.*/g)).toEqual(["Deno.env.set(DIGEST_ENV, digest)"])
+    // The one set is the process id, written once at start: it says the worker secret has been taken, and
+    // holds nothing of it, since function code can read what is left here.
+    expect(WORKER.match(/Deno\.env\.set\(.*/g)).toEqual(["Deno.env.set(TAKEN_ENV, String(Deno.pid))"])
     expect(MAIN.indexOf("Deno.env.delete(")).toBeLessThan(MAIN.indexOf("internalGate.serve("))
     expect(MAIN.indexOf("\nscrubProcessEnv()")).toBeGreaterThan(-1)
     expect(MAIN.indexOf("\nscrubProcessEnv()")).toBeLessThan(MAIN.indexOf("await loadHandlers(routes)"))

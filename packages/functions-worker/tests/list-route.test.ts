@@ -8,7 +8,7 @@
  * Run with `deno task test` from packages/functions-worker.
  */
 
-import { expectEqual, PLATFORM_HEADERS, startWorker } from "./worker-harness.ts"
+import { expectEqual, platformFetch, startWorker } from "./worker-harness.ts"
 
 const FUNCTIONS = {
   hello: 'export default () => new Response("hello ok")\n',
@@ -53,7 +53,7 @@ async function workerWithHook() {
 Deno.test("_functions lists the public functions by name, sorted, and no hook", async () => {
   const worker = await workerWithHook()
   try {
-    const res = await fetch(`${worker.origin}/functions/v1/_functions`, { headers: PLATFORM_HEADERS })
+    const res = await platformFetch(`${worker.origin}/functions/v1/_functions`)
     expectEqual(res.status, 200, "status")
     const body = listOf(await res.json())
     expectEqual(JSON.stringify(body.map((f) => f.name)), JSON.stringify(["greet", "hello"]), "names")

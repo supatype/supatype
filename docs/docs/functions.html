@@ -135,7 +135,7 @@
 <ul>
 <li>Names starting with <code>_</code> or <code>.</code> are skipped, so <code>functions/_shared/</code> holds code every function can import with a relative path.</li>
 <li><code>.d.ts</code> files are skipped.</li>
-<li><code>_logs</code> is reserved by the worker, and the gateway refuses <code>/functions/v1/hooks</code> from outside, so do not use either name. The worker also refuses <code>hooks</code> and every route starting with <code>_</code> unless the request carries the project's <a href="#worker-secret">worker secret</a>.</li>
+<li><code>_logs</code> is reserved by the worker, and the gateway refuses <code>/functions/v1/hooks</code> from outside, so do not use either name. The worker also refuses <code>hooks</code> and every route starting with <code>_</code> unless the call is signed with the project's <a href="#worker-secret">worker secret</a>.</li>
 </ul>
 <p>To use another directory, set <code>functions.path</code> in <code>supatype.config.ts</code>. It resolves against the project root.</p>
 <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
@@ -314,9 +314,18 @@ $ npx supatype functions invoke greet --local --data '{"name":"Alex"}'</pre></di
 <div class="callout"><span class="callout-label">NOTE</span><p>The Compose file mounts <code>functions/</code> at the project root. Keep the default path on a self-hosted stack.</p></div>
 
 <h3 id="worker-secret">The worker secret</h3>
-<p>The routes only the platform calls (model hooks, the log tail and the function list) are refused with <code>503</code> <code>worker_secret_required</code> unless the request carries the project's secret in <code>X-Supatype-Worker-Secret</code>. The API server sends it. An ordinary function call needs nothing, and <code>/_health</code> stays open. Function code never sees the secret: not in <code>Deno.env</code>, not in the request's headers and not in logs.</p>
-<p>The secret is <code>SUPATYPE_WORKER_SECRET</code> in <code>.env</code>. <code>supatype init</code> generates it, and <code>supatype dev</code> and <code>supatype self-host</code> generate it for a project that has none. There is nothing to set by hand. To change it, replace the value and run <code>supatype self-host compose up -d</code>, which restarts the server and the worker together. If you call a hook yourself under <code>supatype functions serve</code>, send the value from <code>.env</code> in that header.</p>
-<p>The server must be 2.31.0 or later. The CLI refuses a <code>versions.server</code> pin older than that. If you override the image with <code>SUPATYPE_SERVER_IMAGE</code>, move it to 2.31.0 or later before the worker image: an older server does not send the secret, so model hooks and the log tail are refused.</p>
+<p>The routes only the platform calls (model hooks, the log tail and the function list) are refused with <code>503</code> <code>worker_secret_required</code> unless the call is signed with the project's secret. The API server signs its calls in <code>X-Supatype-Worker-Signature</code>, and never sends the secret itself. An ordinary function call needs nothing, and <code>/_health</code> stays open. Function code never sees the secret: not in <code>Deno.env</code>, not in the request's headers and not in logs.</p>
+<p>A signature is good for one call: for its method, path and query, once, for 60 seconds. The clocks of the server and the worker must agree to within that. The request body is not signed.</p>
+<p>The secret is <code>SUPATYPE_WORKER_SECRET</code> in <code>.env</code>. <code>supatype init</code> generates it, and <code>supatype dev</code> and <code>supatype self-host</code> generate it for a project that has none. There is nothing to set by hand. To change it, replace the value and run <code>supatype self-host compose up -d</code>, which restarts the server and the worker together.</p>
+<p>To call a hook yourself under <code>supatype functions serve</code>, sign the call: an HMAC-SHA256 under the secret of <code>supatype-worker-call-v1</code>, the time, a random nonce, the method, the path and the query, one to a line. The last line is empty when there is no query:</p>
+<div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>$ secret="$(sed -n 's/^SUPATYPE_WORKER_SECRET=//p' .env)"
+$ at="$(date +%s)"; nonce="$(openssl rand -hex 16)"
+$ signature="$(printf 'supatype-worker-call-v1\n%s\n%s\nPOST\n%s\n' "$at" "$nonce" /hooks/check-order |
+    openssl dgst -sha256 -hmac "$secret" -r | cut -d ' ' -f 1)"
+$ curl http://localhost:18472/hooks/check-order --data '{}' \
+    -H "X-Supatype-Worker-Signature: v1.$at.$nonce.$signature"</pre></div>
+<p>The server must be 2.31.0 or later. The CLI refuses a <code>versions.server</code> pin older than that. If you override the image with <code>SUPATYPE_SERVER_IMAGE</code>, move it to 2.31.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.</p>
 
 <h2 id="mcp-tool">Tools for agents</h2>
 <p>A function can be a tool for your app's <a href="/docs/mcp.html#app-custom-tools">MCP server</a>. Declare the tool in your schema with <code>function</code> set to the function's directory. The CLI then writes <code>functions/_supatype/mcp-tools.ts</code> on every push and <code>supatype dev</code>, with an input type for each tool and the <code>mcpTool()</code> helper. Do not edit that file. It is removed when no tool is backed by a function.</p>

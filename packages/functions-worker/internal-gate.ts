@@ -1,50 +1,60 @@
 /**
  * The check that only the platform can call the worker's internal routes: hooks and every
- * `_`-prefixed route but `_health`. The gateway and the control plane send the project's worker
- * secret in {@link WORKER_SECRET_HEADER}; with no secret configured, or a missing or wrong one, those
- * routes are refused. A public function call needs none.
+ * `_`-prefixed route but `_health`. The gateway and the control plane sign each such call with the
+ * project's worker secret, which is never sent, in {@link SIGNATURE_HEADER} (call-signature.ts). With
+ * no secret configured, or a signature that is missing, wrong, too old or used before, those routes
+ * are refused. A public function call needs none.
  *
  * Function code shares this process, so it must not be able to read the secret, or change what the
  * check decides. The secret leaves the environment when this gate is made, before any handler is
- * imported, only its SHA-256 digest is kept, and the header is removed from the request before
- * anything else sees it. A handler's module body can replace any built-in afterwards, so from then on
- * the check calls only what was bound when this module was evaluated, reads strings and typed arrays
- * by index, and waits on no promise, whose result could be replaced too. The route it judged is the
- * one it hands on to be served.
+ * imported, and from then on only the check's own closure holds what it needs of it. The header is
+ * removed from the request before anything else sees it. A handler's module body can replace any
+ * built-in afterwards, so the check calls only what was bound when this module was evaluated, reads
+ * strings and typed arrays by index, and waits on no promise, whose result could be replaced too. The
+ * route it judged is the one it hands on to be served.
  *
  * That keeps the check from being switched off; it does not make the process a sandbox. The runtime
  * reads headers into ordinary arrays, so code in this process that puts a setter on `Array.prototype`
- * can still see a header as it is read. A function run in an isolate has built-ins of its own.
+ * can still see a signature as it is read. By the time that code can use it the check has used it up,
+ * unless the setter breaks that request, by throwing for one: then the signature is good for one
+ * call of the same method and address, with any body, until it expires. A function run in an isolate
+ * has built-ins of its own.
  */
 
-import { sha256 } from "./sha256.ts"
+import { makeCallVerifier, SIGNATURE_HEADER, type SignedCall } from "./call-signature.ts"
 
-export const WORKER_SECRET_HEADER = "x-supatype-worker-secret"
 const SECRET_ENV = "SUPATYPE_WORKER_SECRET"
 /** What a hook's handler is keyed under, and the first segment of its path. The gateway refuses it on the public path. */
 export const HOOKS_ROUTE_PREFIX = "hooks/"
 
 /**
- * Where the digest of the secret is kept in the environment, for `deno run --watch`: a reload runs
- * this module again in the same process, whose environment the first run took the secret out of. A
- * digest cannot be turned back into the secret.
+ * Set to this process's id once the secret has been taken out of its environment. `deno run --watch`
+ * evaluates the worker again in the same process, where the secret is gone, and anything left behind
+ * for that evaluation function code could read as well. So a second evaluation asks for a new process
+ * ({@link RESTART_REQUEST}). An id rather than a flag, so that a value another process left in an
+ * inherited environment means nothing here.
  */
-const DIGEST_ENV = "SUPATYPE_WORKER_SECRET_SHA256"
+const TAKEN_ENV = "SUPATYPE_WORKER_SECRET_TAKEN_BY"
+
+/**
+ * What the worker prints to be started again as a new process, with its whole environment. Whoever runs
+ * it under `--watch` looks for this in its output, ends the process and starts another: the server
+ * (internal/deno/manager.go) and `supatype functions serve` (run-until-stopped.ts). Exiting would not
+ * do, since Deno's watcher outlives `Deno.exit` and waits for the next change.
+ */
+export const RESTART_REQUEST = "supatype:restart-worker"
 
 const apply = Reflect.apply
 const serve = Deno.serve.bind(Deno)
 const PlainRequest = Request
 const PlainHeaders = Headers
 const PlainURL = URL
-const Bytes = Uint8Array
 const headersOf: (this: Request) => Headers = Object.getOwnPropertyDescriptor(Request.prototype, "headers")!.get!
 const urlOf: (this: Request) => string = Object.getOwnPropertyDescriptor(Request.prototype, "url")!.get!
+const methodOf: (this: Request) => string = Object.getOwnPropertyDescriptor(Request.prototype, "method")!.get!
 const pathnameOf: (this: URL) => string = Object.getOwnPropertyDescriptor(URL.prototype, "pathname")!.get!
 const headerGet = Headers.prototype.get
 const headerForEach = Headers.prototype.forEach
-const encoder = new TextEncoder()
-const encode = encoder.encode.bind(encoder)
-const platformDigest = crypto.subtle.digest.bind(crypto.subtle)
 
 const PATH_PREFIX = "/functions/v1"
 
@@ -82,43 +92,44 @@ function isInternalRoute(route: string): boolean {
   return segmentFrom(route, 0).segment === "hooks"
 }
 
-async function digestHex(value: string): Promise<string> {
-  const bytes = new Bytes(await platformDigest("SHA-256", encode(value)))
-  let hex = ""
-  for (let i = 0; i < bytes.length; i++) hex += bytes[i]!.toString(16).padStart(2, "0")
-  return hex
+/**
+ * The call a signature is checked against, read from the address as the request line gave it: a
+ * parsed URL could spell the path another way than the caller signed.
+ */
+function signedCall(method: string, url: string): SignedCall {
+  let i = 0
+  while (i < url.length && url[i] !== ":") i++
+  // Past "://" and the host.
+  i += 3
+  while (i < url.length && url[i] !== "/") i++
+  let path = ""
+  while (i < url.length && url[i] !== "?") path += url[i++]
+  let query = ""
+  for (i++; i < url.length; i++) query += url[i]
+  return { method, path, query }
 }
 
-/** Equality of two digests, in time that does not depend on where they differ. */
-function sameDigest(presented: Uint8Array, expected: Uint8Array): boolean {
-  let difference = 0
-  for (let i = 0; i < 32; i++) difference |= presented[i]! ^ expected[i]!
-  return difference === 0
-}
-
-/** The bytes a hex digest spells. Read once, as the gate is made. */
-const digestBytes = (hex: string): Uint8Array =>
-  Bytes.from({ length: 32 }, (_, i) => Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16))
-
-/** Takes the secret out of the environment and returns its digest, or "" when none is configured. */
-async function withholdWorkerSecret(): Promise<string> {
+/** Takes the secret out of the environment and returns it, or "" when none is configured. */
+function withholdWorkerSecret(): string {
+  if (Deno.env.get(TAKEN_ENV) === String(Deno.pid)) {
+    console.log(`A file changed: the worker starts again in a new process (${RESTART_REQUEST})`)
+    Deno.exit(0)
+  }
   const secret = (Deno.env.get(SECRET_ENV) ?? "").trim()
   Deno.env.delete(SECRET_ENV)
-  if (secret === "") return Deno.env.get(DIGEST_ENV) ?? ""
-  const digest = await digestHex(secret)
-  Deno.env.set(DIGEST_ENV, digest)
-  return digest
+  if (secret !== "") Deno.env.set(TAKEN_ENV, String(Deno.pid))
+  return secret
 }
 
-/** The request without the secret header, and what the header held. Untouched when it held nothing. */
-function takeSecret(req: Request): { presented: string | null; request: Request } {
+/** The request without the signature header, and what the header held. Untouched when it held nothing. */
+function takeSignature(req: Request): { presented: string | null; request: Request } {
   const headers: Headers = apply(headersOf, req, [])
-  const presented: string | null = apply(headerGet, headers, [WORKER_SECRET_HEADER])
+  const presented: string | null = apply(headerGet, headers, [SIGNATURE_HEADER])
   if (presented === null) return { presented, request: req }
   // The incoming headers are immutable, so the rest are copied onto a new request.
   const kept: [string, string][] = []
   apply(headerForEach, headers, [(value: string, name: string) => {
-    if (name !== WORKER_SECRET_HEADER) kept[kept.length] = [name, value]
+    if (name !== SIGNATURE_HEADER) kept[kept.length] = [name, value]
   }])
   return { presented, request: new PlainRequest(req, { headers: new PlainHeaders(kept) }) }
 }
@@ -133,7 +144,7 @@ export interface ListenOptions {
 export interface InternalGate {
   /** Whether a secret was configured: without one, every internal route is refused. */
   readonly configured: boolean
-  /** `Deno.serve`, with the check in front of `handler`, which never sees the secret header. */
+  /** `Deno.serve`, with the check in front of `handler`, which never sees the signature header. */
   serve(
     options: ListenOptions,
     handler: (req: Request, route: string) => Promise<Response>,
@@ -142,21 +153,20 @@ export interface InternalGate {
 }
 
 /** Makes the gate. Call it before any handler is imported. */
-export async function makeInternalGate(): Promise<InternalGate> {
-  const hex = await withholdWorkerSecret()
-  const expected = hex === "" ? null : digestBytes(hex)
-  const admits = (presented: string | null): boolean =>
-    expected !== null && presented !== null && sameDigest(sha256(presented), expected)
+export function makeInternalGate(): InternalGate {
+  const secret = withholdWorkerSecret()
+  const verify = secret === "" ? null : makeCallVerifier(new TextEncoder().encode(secret))
   return {
-    configured: expected !== null,
+    configured: verify !== null,
     serve: (options, handler, refuse) =>
       serve(options, (req: Request): Response | Promise<Response> => {
-        const { presented, request } = takeSecret(req)
-        const url = new PlainURL(apply(urlOf, request, []))
-        const pathname: string = apply(pathnameOf, url, [])
+        const url: string = apply(urlOf, req, [])
+        const { presented, request } = takeSignature(req)
+        const pathname: string = apply(pathnameOf, new PlainURL(url), [])
         const route = routeName(pathname)
-        if (isInternalRoute(route) && !admits(presented)) return refuse(pathname)
-        return handler(request, route)
+        const admitted = !isInternalRoute(route) ||
+          (verify !== null && verify(presented, signedCall(apply(methodOf, req, []), url)))
+        return admitted ? handler(request, route) : refuse(pathname)
       }),
   }
 }

@@ -6,7 +6,7 @@
  * Run with `deno task test` from packages/functions-worker.
  */
 
-import { expectEqual, PLATFORM_HEADERS, startWorker } from "./worker-harness.ts"
+import { expectEqual, platformFetch, startWorker } from "./worker-harness.ts"
 import { answer, isolateEnv } from "./isolate-helpers.ts"
 
 const LOGGER =
@@ -28,7 +28,7 @@ function parseLine(text: string): Record<string, unknown> {
 
 /** The `data:` lines of the `_logs` tail that arrive within `waitMs`, parsed. */
 async function tail(origin: string, waitMs: number): Promise<Record<string, unknown>[]> {
-  const res = await fetch(`${origin}/functions/v1/_logs`, { headers: PLATFORM_HEADERS, signal: AbortSignal.timeout(waitMs) })
+  const res = await platformFetch(`${origin}/functions/v1/_logs`, { signal: AbortSignal.timeout(waitMs) })
   const lines: Record<string, unknown>[] = []
   let text = ""
   try {

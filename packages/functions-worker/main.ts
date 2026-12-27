@@ -37,7 +37,7 @@ const forwardingSecret = withholdForwardingSecret()
 // than from a patch applied and reverted around every call.
 installStackFetch({ origin: stackOrigin, forwardingSecret })
 // Also before any handler is imported: the worker secret leaves the environment (internal-gate.ts).
-const internalGate = await makeInternalGate()
+const internalGate = makeInternalGate()
 
 /**
  * Route names the worker answers itself.
@@ -512,9 +512,9 @@ if (!internalGate.configured) {
   log("warn", "SUPATYPE_WORKER_SECRET is not set, so hooks, _logs and _functions are refused")
 }
 
-/** The answer to an internal route called without the worker secret: 503, so a hook's caller treats it as unreachable, not as a rejection. */
+/** The answer to an internal route called without a good signature: 503, so a hook's caller treats it as unreachable, not as a rejection. */
 function refuseInternal(path: string): Response {
-  log("warn", `Refused ${path}: the request did not carry this worker's secret`)
+  log("warn", `Refused ${path}: the request had no valid signature of this project's platform`)
   return jsonError("worker_secret_required", "This route is for the platform only", 503)
 }
 

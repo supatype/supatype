@@ -2,7 +2,7 @@
  * What function code can read when the worker is started as the image starts it (entrypoint.sh)
  * over a project mounted whole, as the self-host stack mounts it.
  */
-import { expectEqual, PLATFORM_HEADERS, WORKER_SECRET } from "./worker-harness.ts"
+import { expectEqual, platformFetch, WORKER_SECRET } from "./worker-harness.ts"
 
 const WORKER_DIR = new URL("../", import.meta.url)
 
@@ -99,7 +99,7 @@ async function startEntrypoint(root: string): Promise<{ origin: string; stop: ()
 }
 
 async function call(origin: string, route: string): Promise<string> {
-  const res = await fetch(`${origin}/functions/v1/${route}`, { headers: PLATFORM_HEADERS })
+  const res = await platformFetch(`${origin}/functions/v1/${route}`)
   return await res.text()
 }
 

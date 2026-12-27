@@ -1667,8 +1667,8 @@ ${CONTROL_PLANE_SECRET_ENV}=${generateRandomKey()}`)
 # passed on in a header only on a request that carries it; code in a function never sees it.
 ${FORWARDING_SECRET_ENV}=${generateRandomKey()}`)
 
-  sections.push(`# Held by the API server and the functions worker. The worker refuses hooks, the log tail and the
-# function list without it; code in a function never sees it.
+  sections.push(`# Held by the API server and the functions worker. The server signs its calls to hooks, the log tail
+# and the function list with it, and the worker refuses them unsigned; code in a function never sees it.
 ${WORKER_SECRET_ENV}=${generateRandomKey()}`)
 
   sections.push(`# Held by the API server and the MCP service only. The server accepts an MCP client's token only on

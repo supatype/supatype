@@ -757,7 +757,7 @@ export function registerDev(program: Command): void {
         ...nativeSamlEnv(cwd, config),
         // The database encryption key from .env (generated there first when missing), ENCRYPT always true or false.
         ...nativeDbEncryptionSettings(cwd),
-        // Sent by the server on its own calls to the worker, and passed by it to the Deno child, which checks it.
+        // The server signs its own calls to the worker with it, and passes it to the Deno child, which checks them.
         ...nativeWorkerSecretSettings(cwd),
         // The secrets the integration definitions name with env("NAME"), as SUPATYPE_INTEGRATION_<NAME>.
         ...nativeIntegrationServerEnv(cwd, config, providerEnvironment, (message) => console.warn(`[supatype] ${message}`)),

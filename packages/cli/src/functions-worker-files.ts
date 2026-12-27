@@ -124,6 +124,13 @@ export function functionsServeDenoArgs(
   return ["run", "--allow-net", "--allow-env", "--allow-read", ...deny, watch, ...envFileArgs, workerMain]
 }
 
+/**
+ * What a worker run under `--watch` prints when it needs a new process: it takes the project's worker
+ * secret out of its environment as it starts, so a reload in the same process no longer has it. The
+ * same text as RESTART_REQUEST in the worker's internal-gate.ts.
+ */
+export const WORKER_RESTART_REQUEST = "supatype:restart-worker"
+
 /** The project a local worker serves: its config, its functions directory and its key file. */
 export interface FunctionsWorkerProject {
   cwd: string

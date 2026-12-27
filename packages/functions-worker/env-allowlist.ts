@@ -33,8 +33,8 @@ const WORKER_NAMES = [
   "SUPATYPE_LOG_TAIL_BUFFER", "SUPATYPE_PROJECT_REF", "SUPATYPE_MANAGED_PROJECT_REF",
   "DEDICATED_PROJECT_REF", "SUPATYPE_URL", "SUPATYPE_INTERNAL_URL", "SUPATYPE_PUBLIC_URL",
   "SUPATYPE_ANON_KEY", "SUPATYPE_REGION", "SUPATYPE_DB_URL",
-  // The digest of the worker secret, never the secret: kept for a --watch reload (internal-gate.ts).
-  "SUPATYPE_WORKER_SECRET_SHA256",
+  // Says that the worker secret was taken out of this process's environment; holds none of it (internal-gate.ts).
+  "SUPATYPE_WORKER_SECRET_TAKEN_BY",
 ]
 
 /**

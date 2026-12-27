@@ -13,9 +13,9 @@ import { renderSelfHostCompose } from "../src/self-host-compose.js"
 import { assertServerSendsWorkerSecret, SERVER_MIN_FOR_WORKER_SECRET } from "../src/worker-secret-floor.js"
 
 /**
- * The functions worker refuses hooks, the log tail and the function list without a per-project secret
- * the server sends: compose gives it to those two and nothing else, and a server too old to send it
- * is refused before anything starts.
+ * The functions worker refuses hooks, the log tail and the function list unless the server signed the
+ * call with a per-project secret: compose gives it to those two and nothing else, and a server too old
+ * to sign is refused before anything starts.
  */
 const config = (mode: "standalone" | "dev", server?: string): SupatypeProjectConfig =>
   validateProjectConfig(
@@ -120,7 +120,7 @@ describe("the server floor", () => {
     }
   }
 
-  it("refuses a pin that cannot send the secret", () => {
+  it("refuses a pin that cannot sign its calls", () => {
     expect(refusal("2.30.0")).toBe(true)
     expect(refusal("v2.7.0")).toBe(true)
   })
