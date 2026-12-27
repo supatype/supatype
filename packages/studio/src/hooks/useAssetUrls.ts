@@ -1,9 +1,9 @@
-import { useContext, useEffect, useRef } from "react"
+import { useEffect, useRef } from "react"
 import { assetUrlsMessage, type BridgeMessage } from "@supatype/client/bindings"
 import type { SupatypeClient } from "@supatype/client"
 import { collectAssetRefs, type AssetRef } from "../lib/asset-refs.js"
-import { browserStorageUrl, storagePublicUrl } from "../lib/storage-ref.js"
-import { AdminClientContext } from "./useAdminClient.js"
+import { openStorageUrl, storagePublicUrl } from "../lib/storage-ref.js"
+import { useOptionalAdminClient } from "./useAdminClient.js"
 
 /** How long a signed link lasts, and how much sooner than that Studio gets new ones while the frame is open. */
 export const SIGNED_URL_SECONDS = 3600
@@ -43,7 +43,7 @@ async function signBucket(client: SupatypeClient, bucket: string, refs: AssetRef
   const signed = new Map<string, string>()
   for (const entry of data ?? []) {
     if (entry.error !== null || entry.signedUrl === "") continue
-    for (const ref of refs.filter((r) => r.path === entry.path)) signed.set(keyOf(client, ref), browserStorageUrl(client.url, entry.signedUrl))
+    for (const ref of refs.filter((r) => r.path === entry.path)) signed.set(keyOf(client, ref), openStorageUrl(client, entry.signedUrl))
   }
   return signed
 }
@@ -81,7 +81,7 @@ async function sign(client: SupatypeClient, refs: AssetRef[], have: Map<string, 
  * Returns `resend`, for a page that has just loaded and has none.
  */
 export function useAssetUrls(post: (message: BridgeMessage) => void, values: Record<string, unknown>): { resend: () => void } {
-  const client = useContext(AdminClientContext)
+  const client = useOptionalAdminClient()
   const cache = useRef(new Map<string, string>())
   const listing: Listing = useRef<Promise<Map<string, boolean>> | null>(null)
   const latest = useRef({ post, values })

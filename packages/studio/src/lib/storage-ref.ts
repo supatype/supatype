@@ -1,5 +1,6 @@
 import type { SupatypeClient } from "@supatype/client"
 import { isJsonObject } from "./json.js"
+import { publicApiOf } from "./studio-environment.js"
 
 export interface StorageRef {
   bucket: string
@@ -60,6 +61,7 @@ export function resolveStorageObjectPath(prefix: string, name: string): string {
 /** Studio's session proxy. It holds the service key, so it answers only requests carrying the Studio session. */
 const SESSION_PROXY = "/studio/proxy"
 const STORAGE_API = "/storage/v1/"
+const SIGNED_READ = `${STORAGE_API}object/sign/`
 
 function parsedUrl(value: string): URL | null {
   try {
@@ -94,8 +96,39 @@ export function browserStorageUrl(clientUrl: string, rawUrl: string): string {
   return `${gateway}${parsed.pathname}${parsed.search}`
 }
 
+/**
+ * `rawUrl` as the open environment serves it to a browser. Cloud's client is a proxy that reads the
+ * environment from a header, which an `<img>` or a new tab cannot send, so it answered from
+ * production: there the link is the environment's own public API. That API asks for the anon key on
+ * a signed read (not on a public object). The key is public; without one the link is left alone.
+ */
+export function openStorageUrl(client: SupatypeClient, rawUrl: string): string {
+  const proxied = browserStorageUrl(client.url, rawUrl)
+  const api = publicApiOf(client)
+  const base = client.url.replace(/\/+$/, "")
+  if (api?.apiUrl === undefined || !proxied.startsWith(`${base}${STORAGE_API}`)) return proxied
+  const path = proxied.slice(base.length)
+  const direct = `${api.apiUrl.replace(/\/+$/, "")}${path}`
+  if (!path.startsWith(SIGNED_READ)) return direct
+  if (api.anonKey === undefined || api.anonKey === "") return proxied
+  return `${direct}${direct.includes("?") ? "&" : "?"}apikey=${encodeURIComponent(api.anonKey)}`
+}
+
+function clientPublicUrl(client: SupatypeClient, ref: StorageRef): string {
+  return client.storage.from(ref.bucket).getPublicUrl(ref.path).data.publicUrl
+}
+
+/** The public address Studio itself loads or links to. */
 export function storagePublicUrl(client: SupatypeClient, ref: StorageRef): string {
-  return browserStorageUrl(client.url, client.storage.from(ref.bucket).getPublicUrl(ref.path).data.publicUrl)
+  return openStorageUrl(client, clientPublicUrl(client, ref))
+}
+
+/**
+ * The public address written into content (a rich text image's `src`). It is the client's own,
+ * whatever environment is open, so no environment's host is saved into a record.
+ */
+export function savedStorageUrl(client: SupatypeClient, ref: StorageRef): string {
+  return browserStorageUrl(client.url, clientPublicUrl(client, ref))
 }
 
 /** A signed URL to one object that a browser loads on its own, or why the server would not sign one. */
@@ -106,5 +139,5 @@ export async function browserSignedUrl(
 ): Promise<{ url: string | null; error: string | null }> {
   const { data, error } = await client.storage.from(ref.bucket).createSignedUrl(ref.path, expiresIn)
   if (error !== null) return { url: null, error: error.message }
-  return { url: data === null ? null : browserStorageUrl(client.url, data.signedUrl), error: null }
+  return { url: data === null ? null : openStorageUrl(client, data.signedUrl), error: null }
 }

@@ -16,7 +16,7 @@ import {
 import type { WidgetProps } from "./FieldWidget.js"
 import { AdminClientContext } from "../hooks/useAdminClient.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
-import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
+import { savedStorageUrl, type StorageRef } from "../lib/storage-ref.js"
 import { BucketPickerModal } from "./ImageWidget.js"
 import { BlockDepthContext, BlockPathContext } from "./block-depth.js"
 import { blockTypesOf } from "./BlocksWidget.js"
@@ -146,7 +146,7 @@ const DOCUMENT_THEME: EditorThemeClasses = {
 export const DEFAULT_RICH_TEXT_IMAGE_BUCKET = "images"
 
 function assetOf(client: SupatypeClient, ref: StorageRef): EditorImageAsset {
-  return { src: storagePublicUrl(client, ref), bucket: ref.bucket, path: ref.path }
+  return { src: savedStorageUrl(client, ref), bucket: ref.bucket, path: ref.path }
 }
 
 /**
