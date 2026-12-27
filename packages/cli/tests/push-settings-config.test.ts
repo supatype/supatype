@@ -136,16 +136,10 @@ describe("push settings body", () => {
     })
   })
 
-  it("sends the rich text settings the way self-host writes them to Studio", () => {
-    const body = settingsConfigBody(
-      config({ admin: { richText: { imageBucket: " media ", embeds: ["vimeo", "vimeo", "youtube"], imageHosts: ["Images.Unsplash.com ", "images.unsplash.com", " "] } } }),
-    )
-    expect(body).toEqual({ richText: { imageBucket: "media", embeds: ["vimeo", "youtube"], imageHosts: ["images.unsplash.com"] } })
-  })
-
-  it("keeps an empty embeds list, which allows no provider, and drops an empty bucket and host list", () => {
-    expect(settingsConfigBody(config({ admin: { richText: { embeds: [], imageBucket: "  ", imageHosts: [] } } }))).toEqual({ richText: { embeds: [] } })
-    expect(settingsConfigBody(config({ admin: { richText: { imageBucket: " ", imageHosts: [] } } }))).toBeUndefined()
+  it("leaves out the rich text settings, which Cloud refuses here and gets with the schema", () => {
+    const admin = { richText: { imageBucket: "media", embeds: ["vimeo"], imageHosts: ["images.unsplash.com"] } }
+    expect(settingsConfigBody(config({ admin }))).toBeUndefined()
+    expect(settingsConfigBody(config({ admin, realtime: { channels: "declared" } }))).toEqual({ realtime: { channels: "declared" } })
   })
 
   it("sends nothing when the config has no settings", () => {
@@ -192,6 +186,14 @@ describe("supatype push with settings", () => {
     expect(state.pushes).toBe(1)
     const call = state.calls.find((entry) => entry.path.endsWith("/settings/config"))
     expect(call?.body).toEqual({ realtime: { channels: "declared", recheckSeconds: 120 } })
+  })
+
+  it("pushes a project with rich text settings, sending them with the schema only", async () => {
+    state.config = projectConfig({ project: { name: "acme" }, admin: { richText: { imageBucket: "media" } } })
+    await push()
+    expect(process.exitCode).toBeUndefined()
+    expect(state.pushes).toBe(1)
+    expect(state.calls.some((entry) => entry.path.endsWith("/settings/config"))).toBe(false)
   })
 
   it("stops before the schema on a conflict and pushes with --force-over-deployed", async () => {
