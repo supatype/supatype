@@ -5,8 +5,15 @@
   <link href="https://supatype.com/changelog.xml" rel="self" />
   <link href="https://supatype.com/changelog" />
   <id>https://www.supatype.com/changelog.html</id>
-  <updated>2026-12-26T19:00:00Z</updated>
+  <updated>2026-12-27T19:00:00Z</updated>
   <author><name>Supatype Ltd</name></author>
+  <entry>
+    <title>Supatype 0.31.2</title>
+    <link href="https://supatype.com/changelog#v0-31-2" />
+    <id>https://www.supatype.com/changelog.html#v0-31-2</id>
+    <updated>2026-12-27T19:00:00Z</updated>
+    <summary>A security fix for fields with a read rule, a push that no longer undoes a newer one, and a db check that fixes a plain Postgres.</summary>
+  </entry>
   <entry>
     <title>Supatype 0.31.1</title>
     <link href="https://www.supatype.com/changelog.html#v0-31-1" />

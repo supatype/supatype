@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.31.1 (released 2026-12-26). Engine v0.18.0, server v2.30.0, Postgres 18-20.6.0, Deno 2.9.8.
+Docs version: Supatype 0.31.2 (released 2026-12-27). Engine v0.18.0, server v2.30.0, Postgres 18-20.6.0, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9226,7 +9226,7 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.31.1` | The latest release, 2026-12-26. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.31.2` | The latest release, 2026-12-27. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.18.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.30.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.6.0` | The database image, with its extensions (`supatype/postgres`) |
@@ -9344,6 +9344,16 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.31.2
+
+27 December 2026
+
+- **Security fix for restricted fields.** A field with a read rule could be read through a simple SQL function called over the API, and by a role that runs its own SQL, for example with `GROUP BY`. Upgrade if your schema restricts who may read a field.
+- If your schema has a Topic and your database was made by 0.31.0 or older, run `ALTER EXTENSION pg_topics UPDATE;` once as `supatype_admin` in the project database after you upgrade.
+- A push or deploy from a branch that lacks the newest pushed schema stops instead of undoing it. In CI, set `fetch-depth: 0` on `actions/checkout`.
+- Realtime refuses a token with a reserved claim wherever it reads one.
+- `supatype db check` finds and fixes what a Postgres that is not our image lacks for REST and Studio.
 
 ### 0.31.1
 

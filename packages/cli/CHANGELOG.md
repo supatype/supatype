@@ -3,6 +3,27 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.31.2 (2026-12-27)
+
+Ships with schema engine v0.18.0, server v2.30.0 and Postgres 18-20.6.2.
+
+**Upgrade if your schema restricts who may read a field.** Postgres 20.6.1 and 20.6.2 close several ways to read the hidden value.
+
+**If your schema has a Topic and your database was made by 0.31.0 or older,** run this once as `supatype_admin` in the project database after you upgrade, unless you already did for 0.31.1. Without it Postgres logs about 40 warnings a second, and share groups and delayed publish are missing. Topics made on 0.31.1 or later do not need it.
+
+```sql
+ALTER EXTENSION pg_topics UPDATE;
+```
+
+### Bug Fixes
+
+* **postgres:** a restricted field is hidden in a table read through a simple SQL function in `FROM`, which is how the API calls a function that returns rows. Before, such a function returned the real values.
+* **postgres:** a restricted field is hidden from a role that runs its own SQL in `GROUP BY` (Postgres 18), in `MERGE` out of the table, in a subquery in a window frame or `TABLESAMPLE`, when a query plan made for a role that may read it is used again, and when the schema changes while the query is planned.
+* **realtime:** a token with a claim reserved for Supatype's own services is refused wherever realtime reads one, including the `auth` message on an open socket.
+* **push, deploy:** a push from a branch that lacks the newest pushed schema stops and names that push, instead of undoing it. `--force-over-newer` goes ahead anyway. In CI, set `fetch-depth: 0` on `actions/checkout` to get the check. Schema changes that were pushed but never committed stop other people's pushes until they are merged.
+* **db check:** finds a missing `graphql_public` schema and missing `service_role` grants on a Postgres that is not our image, and `--fix` repairs them. It asks before SQL that opens existing tables to a role, and with no terminal it needs `--yes`. A database without `graphql_public` now makes the command exit 1.
+* **generate:** running the engine from an image no longer writes `.supatype/self-host` or reads `.env`.
+
 ## 0.31.1 (2026-12-26)
 
 Ships with schema engine v0.18.0, server v2.30.0 and Postgres 18-20.6.0.
@@ -16,6 +37,7 @@ Ships with schema engine v0.18.0, server v2.30.0 and Postgres 18-20.6.0.
   * a schema with an unknown or unreadable index option fails until you correct it.
   * an index declared through a type alias, skipped until now, is created on the next push. If it is unique and the table holds duplicates, Postgres refuses it.
   * an index that had lost a field or its `unique` changes on the next push.
+* **pull:** a drafted schema has only the columns a table has. A table with `created_at` and no `updated_at` was drafted with both, an `updated_at` alone was left out, a nullable timestamp was drafted as required, and a column named like a slug was drafted from a `title` the table did not have.
 
 ### Features
 
