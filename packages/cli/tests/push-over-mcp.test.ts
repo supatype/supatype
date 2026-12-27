@@ -73,6 +73,7 @@ vi.mock("../src/target-client.js", async (importOriginal) => {
 })
 vi.mock("../src/resolve-target.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/resolve-target.js")>()),
+  targetListMigrations: async () => [],
   targetSchemaDiff: async () => ({ operations: [] }),
   targetSchemaPush: async (_target: unknown, _ast: unknown, opts: Record<string, unknown>) => {
     state.pushes.push({ optionNames: Object.keys(opts) })
