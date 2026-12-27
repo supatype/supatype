@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import React from "react"
 import { editors } from "../../src/auto/editors.js"
-import { beforeAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { RelationInput } from "../../src/auto/inputs/RelationInput.js"
 import { HasManyInput } from "../../src/auto/inputs/HasManyInput.js"
 import { FileFieldInput } from "../../src/auto/inputs/FileFieldInput.js"
 import { ImageInput } from "../../src/auto/inputs/ImageInput.js"
 import { INPUT_CASES, elementOfCase, rows } from "./all-inputs.js"
-import { USER_TOKEN, advance, button, choose, click, elementOf, inputProps, isolateEachTest, refusal, settle, showInput, testField, testModel, testModels, editorsLoaded, type Answer, type Sent } from "./support.js"
+import { USER_TOKEN, advance, button, choose, click, elementOf, inputProps, isolateEachTest, prepareEditors, refusal, settle, showInput, testField, testModel, testModels, editorsLoaded, type Answer, type Sent } from "./support.js"
 
 /**
  * The inputs that read or write through the API do it as the person signed in, with the access
@@ -17,11 +17,7 @@ import { USER_TOKEN, advance, button, choose, click, elementOf, inputProps, isol
  */
 
 isolateEachTest()
-
-beforeAll(() => {
-  Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] })
-  Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() })
-})
+prepareEditors()
 
 // Loaded before the first test, so that a busy machine does not spend one test's time limit on
 // CodeMirror and Lexical. A test that ran out while they loaded also failed the tests after it.
