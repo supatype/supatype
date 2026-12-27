@@ -1,60 +1,71 @@
 import pg from "pg"
 
 /**
- * Topic wake-ups.
+ * Topic and queue wake-ups.
  *
- * `pg_topics` sends `NOTIFY pg_topics_stamped, 'schema.topic'` after it stamps a batch of events.
- * This service holds one connection that listens for it and tells the clients that joined the topic's
- * reserved channel `supatype:topic:<name>` that there is something new to read. The nudge carries no
- * event data, so a missed one only costs a reader some latency: it reads the log anyway, on a timer.
+ * `pg_topics` sends `NOTIFY pg_topics_stamped, 'schema.topic'` after it stamps a batch. A topic and a
+ * queue are both `pg_topics` topics, told apart by their schema. This service holds one connection
+ * that listens, and tells the clients that joined the reserved channel `supatype:topic:<name>` or
+ * `supatype:queue:<name>` that there is something new to read. The nudge carries no data, so a
+ * missed one only costs a reader some latency: it reads anyway, on a timer.
  */
 
 /** The channels a topic's wake-ups travel on. A declared channel may not start with it. */
 export const TOPIC_CHANNEL_PREFIX = "supatype:topic:"
 
+/** The channels a queue's wake-ups travel on. A declared channel may not start with it. */
+export const QUEUE_CHANNEL_PREFIX = "supatype:queue:"
+
 /** The event a wake-up is sent as, and the shape of its payload: `{ type: "stamped" }`. */
 export const STAMPED_EVENT = "stamped"
 export const STAMPED_PAYLOAD = { type: "stamped" } as const
 
-/** The Postgres channel `pg_topics` notifies on. */
+/** The Postgres channel `pg_topics` notifies on, for topics and queues alike. */
 const NOTIFY_CHANNEL = "pg_topics_stamped"
 
-/** The schema the engine puts topics in. */
-const TOPICS_SCHEMA = "topics"
+/** What a reserved channel carries wake-ups for. */
+export type ReservedKind = "topic" | "queue"
 
-/** A topic's snake case name: what the engine makes of `order-events`. Also all that may reach SQL as a topic. */
-const TOPIC_NAME = /^[a-z_][a-z0-9_]*$/
+/** Each kind's channel prefix, and the schema the engine puts its `pg_topics` topics in. */
+const RESERVED = [
+  { kind: "topic", prefix: TOPIC_CHANNEL_PREFIX, schema: "topics" },
+  { kind: "queue", prefix: QUEUE_CHANNEL_PREFIX, schema: "queues" },
+] as const
 
-const MAX_TOPIC_NAME_LENGTH = 63
+/** A snake case name: what the engine makes of `order-events`. Also all that may reach SQL as a name. */
+const RESERVED_NAME = /^[a-z_][a-z0-9_]*$/
 
-/** True for any name under the reserved prefix, valid or not: those are never an ordinary channel. */
-export function isTopicChannel(channel: string): boolean {
-  return channel.startsWith(TOPIC_CHANNEL_PREFIX)
+const MAX_NAME_LENGTH = 63
+
+/** A channel under a reserved prefix. `name` is null when the rest is not a topic's or queue's name. */
+export interface ReservedChannel {
+  kind: ReservedKind
+  name: string | null
 }
 
-/** The topic a reserved channel names, or null when the rest of the name is not a topic's. */
-export function topicOfChannel(channel: string): string | null {
-  if (!isTopicChannel(channel)) return null
-  return validTopicName(channel.slice(TOPIC_CHANNEL_PREFIX.length))
+/** What a channel under a reserved prefix is, or null for an ordinary channel. */
+export function reservedChannel(channel: string): ReservedChannel | null {
+  const found = RESERVED.find(({ prefix }) => channel.startsWith(prefix))
+  return found === undefined ? null : { kind: found.kind, name: validName(channel.slice(found.prefix.length)) }
 }
 
-function validTopicName(name: string): string | null {
-  return name.length <= MAX_TOPIC_NAME_LENGTH && TOPIC_NAME.test(name) ? name : null
+function validName(name: string): string | null {
+  return name.length <= MAX_NAME_LENGTH && RESERVED_NAME.test(name) ? name : null
 }
 
-/** pg_topics only accepts queue tables named `<name>_q`, so the engine names a topic's table that way. */
-const QUEUE_SUFFIX = "_q"
+/** pg_topics only accepts tables named `<name>_q`, so the engine names a topic's and a queue's that way. */
+const TABLE_SUFFIX = "_q"
 
 /**
- * The channel to wake for a `pg_topics_stamped` payload, or null for a payload that names no topic
- * here. The payload names the queue table, `topics.order_events_q`; the channel carries the topic
- * name the client knows, `supatype:topic:order_events`.
+ * The channel to wake for a `pg_topics_stamped` payload, or null for a payload that names nothing
+ * here. The payload names the table, such as `queues.send_welcome_q`; the channel carries the name
+ * the client knows, `supatype:queue:send_welcome`.
  */
 export function channelOfStamp(payload: string): string | null {
-  const prefix = `${TOPICS_SCHEMA}.`
-  if (!payload.startsWith(prefix) || !payload.endsWith(QUEUE_SUFFIX)) return null
-  const name = validTopicName(payload.slice(prefix.length, -QUEUE_SUFFIX.length))
-  return name === null ? null : `${TOPIC_CHANNEL_PREFIX}${name}`
+  const found = RESERVED.find(({ schema }) => payload.startsWith(`${schema}.`))
+  if (found === undefined || !payload.endsWith(TABLE_SUFFIX)) return null
+  const name = validName(payload.slice(found.schema.length + 1, -TABLE_SUFFIX.length))
+  return name === null ? null : `${found.prefix}${name}`
 }
 
 // ─── The listening connection ────────────────────────────────────────────────
