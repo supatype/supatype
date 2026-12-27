@@ -294,7 +294,7 @@ $ curl http://localhost:18472/hooks/check-order --data '{}' \
     -H "X-Supatype-Worker-Signature: v1.$at.$nonce.$signature"
 ```
 
-The server must be 2.31.0 or later. The CLI refuses a `versions.server` pin older than that. If you override the image with `SUPATYPE_SERVER_IMAGE`, move it to 2.31.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.
+The server must be 2.33.0 or later. The CLI refuses a `versions.server` pin older than that. If you override the image with `SUPATYPE_SERVER_IMAGE`, move it to 2.33.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.
 
 <h2 id="mcp-tool">Tools for agents</h2>
 

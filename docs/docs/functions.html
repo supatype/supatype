@@ -325,7 +325,7 @@ $ signature="$(printf 'supatype-worker-call-v1\n%s\n%s\nPOST\n%s\n' "$at" "$nonc
     openssl dgst -sha256 -hmac "$secret" -r | cut -d ' ' -f 1)"
 $ curl http://localhost:18472/hooks/check-order --data '{}' \
     -H "X-Supatype-Worker-Signature: v1.$at.$nonce.$signature"</pre></div>
-<p>The server must be 2.31.0 or later. The CLI refuses a <code>versions.server</code> pin older than that. If you override the image with <code>SUPATYPE_SERVER_IMAGE</code>, move it to 2.31.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.</p>
+<p>The server must be 2.33.0 or later. The CLI refuses a <code>versions.server</code> pin older than that. If you override the image with <code>SUPATYPE_SERVER_IMAGE</code>, move it to 2.33.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.</p>
 
 <h2 id="mcp-tool">Tools for agents</h2>
 <p>A function can be a tool for your app's <a href="/docs/mcp.html#app-custom-tools">MCP server</a>. Declare the tool in your schema with <code>function</code> set to the function's directory. The CLI then writes <code>functions/_supatype/mcp-tools.ts</code> on every push and <code>supatype dev</code>, with an input type for each tool and the <code>mcpTool()</code> helper. Do not edit that file. It is removed when no tool is backed by a function.</p>

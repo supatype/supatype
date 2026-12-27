@@ -10,7 +10,7 @@ import { pinnedServerVersion, serverAtLeast, serverImageVersion } from "./server
 import { fatalError } from "./ui/fatal.js"
 
 /** Must equal the version of the first server release that signs its calls. */
-export const SERVER_MIN_FOR_WORKER_SECRET = "2.31.0"
+export const SERVER_MIN_FOR_WORKER_SECRET = "2.33.0"
 
 /** The server that will run when it is named, and what names it. An image set by hand beats a pin. */
 function namedServer(config: SupatypeProjectConfig, image: string): { version: string; from: string } | undefined {
