@@ -19,6 +19,8 @@ import type { DriftedObject } from "./diff-output.js"
 import { destructiveLines } from "./destructive-consent.js"
 import { classifyPushRefusal, explainRefusal, type PushRefusal } from "./push-refusal.js"
 import { buildSchemaSourcesPayload } from "./schema-sources.js"
+import { plannedChanges } from "./diff-output.js"
+import { checkStalePush } from "./stale-push.js"
 import { schemaPgSchema, targetSchemaPush, type DeployTarget } from "./resolve-target.js"
 
 /** What a push call may say. */
@@ -54,6 +56,7 @@ export type PushRefusalReason =
   | "security-drift"
   | "engine-busy"
   | "database-not-ready"
+  | "stale-branch"
 
 /**
  * A direct connection to a database this project does not run, missing what Supatype needs. The
@@ -63,6 +66,14 @@ export class DatabaseNotReady extends Error {
   constructor(readonly gaps: string[]) {
     super("This database is missing what Supatype needs.")
     this.name = "DatabaseNotReady"
+  }
+}
+
+/** The target's newest push has schema changes this branch does not, which this push would undo. */
+export class StaleBranch extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "StaleBranch"
   }
 }
 
@@ -188,6 +199,7 @@ async function applyOrRefuse(project: ProjectDiff, run: Parameters<PushDeps["app
       const message = `${NOTHING_APPLIED}this database is missing what Supatype needs. Show the user the gaps.`
       return { status: "refused", reason: "database-not-ready", message, gaps: err.gaps, ...plan }
     }
+    if (err instanceof StaleBranch) return { status: "refused", reason: "stale-branch", message: err.message, ...plan }
     const refusal = classifyPushRefusal(err)
     const outcome = refusal === null ? undefined : engineRefusal(refusal, plan)
     if (outcome === undefined) throw err
@@ -235,6 +247,8 @@ async function applyToTarget(project: ProjectDiff, target: DeployTarget, force: 
   const config = pushConfig(cwd, {})
   const ast = pushAst(cwd, config)
   assertCloudAuthSettings(config, target)
+  const stale = plannedChanges(project.diff).length > 0 ? await checkStalePush(cwd, config, target) : undefined
+  if (stale?.kind === "stale") throw new StaleBranch(stale.message)
   const gaps = await databaseGaps(cwd, config, target, ast)
   if (gaps.length > 0) throw new DatabaseNotReady(gaps)
   // Before the schema: a hooks deploy the target would refuse stops the push, unapplied. Thrown, so
