@@ -127,8 +127,8 @@ jobs:
           path: release
 
       # Refuses a missing platform rather than signing a manifest without it.
-      - name: Generate checksums.sha256 and latest.json
-        run: node packages/storage/scripts/release-manifest.mjs release "${VERSION}" latest.json
+      - name: Generate checksums.sha256
+        run: node packages/storage/scripts/release-manifest.mjs release "${VERSION}"
 
       - name: Install minisign
         run: sudo apt-get install -y minisign
@@ -157,22 +157,22 @@ jobs:
           AWS_EC2_METADATA_DISABLED: "true"
           AWS_RETRY_MODE: standard
           AWS_MAX_ATTEMPTS: "10"
+          CDN_ENDPOINT: ${{ secrets.CDN_ENDPOINT }}
+          CDN_BUCKET: ${{ secrets.CDN_BUCKET }}
         run: |
           set -euo pipefail
-          aws configure set default.s3.addressing_style path >/dev/null
-          aws configure set default.s3.signature_version s3v4 >/dev/null
-
-          EP="${{ secrets.CDN_ENDPOINT }}"
-          EP="${EP%/}"
-          BUCKET="${{ secrets.CDN_BUCKET }}"
-          BASE="s3://${BUCKET}/storage/v${VERSION}"
+          EP="${CDN_ENDPOINT%/}"
+          BASE="s3://${CDN_BUCKET}/storage/v${VERSION}"
           CACHE_IMMUTABLE="public, max-age=31536000, immutable"
 
           # An immutable prefix is never rewritten: a client may already hold an archive and a
           # manifest from it, and replacing either is how the postgres checksum skew happened.
           # A rerun of the release keeps what is published and carries on, so the jobs after
           # this one (npm, the GitHub release) can still finish the version.
-          if aws s3 ls "${BASE}/checksums.sha256.minisig" --endpoint-url "${EP}" >/dev/null 2>&1; then
+          # Assigned on its own line, so a lookup that fails stops the step here. It also sets the
+          # path addressing and s3v4 that the uploads below need.
+          present="$(bash "$GITHUB_WORKSPACE/scripts/cdn-release.sh" published "storage/v${VERSION}/checksums.sha256.minisig")"
+          if [ "$present" = true ]; then
             echo "::warning::storage/v${VERSION}/ is already published. Keeping it and uploading nothing."
             exit 0
           fi
@@ -185,21 +185,14 @@ jobs:
               --no-progress
           done
 
-      # A prerelease publishes its archives but must not become `latest`: the CLI resolves an
-      # unpinned storage through this file, so moving it to an rc would ship one to everyone.
+      # Only the newest stable release moves latest.json: the CLI resolves an unpinned storage
+      # through this file, so a prerelease or a rerun of an old tag must leave it (cdn-release.sh).
       - name: Update storage/latest.json
-        if: ${{ !contains(needs.version.outputs.version, '-') }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.CDN_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.CDN_AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ secrets.CDN_AWS_REGION }}
           AWS_EC2_METADATA_DISABLED: "true"
-        run: |
-          set -euo pipefail
-          aws configure set default.s3.addressing_style path >/dev/null
-          aws configure set default.s3.signature_version s3v4 >/dev/null
-          EP="${{ secrets.CDN_ENDPOINT }}"
-          aws s3 cp latest.json "s3://${{ secrets.CDN_BUCKET }}/storage/latest.json" \
-            --endpoint-url "${EP%/}" \
-            --cache-control "no-cache, no-store, must-revalidate" \
-            --no-progress
+          CDN_ENDPOINT: ${{ secrets.CDN_ENDPOINT }}
+          CDN_BUCKET: ${{ secrets.CDN_BUCKET }}
+        run: bash scripts/cdn-release.sh latest storage "$VERSION"

@@ -21,8 +21,8 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = join(fileURLToPath(import.meta.url), "..", "..")
-const CDN = "https://releases.supatype.com"
-const REGISTRY = "https://registry.npmjs.org"
+export const CDN = "https://releases.supatype.com"
+export const REGISTRY = "https://registry.npmjs.org"
 const REQUEST_TIMEOUT_MS = 15_000
 
 /** The CDN paths that make a CLI version's program downloadable and verifiable. */

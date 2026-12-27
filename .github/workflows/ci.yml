@@ -88,6 +88,10 @@ jobs:
       - name: Release image pin script
         run: bash scripts/pin.test.sh
 
+      # The release publishes to the CDN through scripts/cdn-release.sh, and only on a tag.
+      - name: CDN publish script
+        run: bash scripts/cdn-release.test.sh
+
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
