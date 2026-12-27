@@ -28,6 +28,8 @@ declare module "@supatype/client" {
         avatarUrl: StorageReference | null
         websiteUrl: string | null
         role: "user" | "editor" | "admin"
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -37,6 +39,8 @@ declare module "@supatype/client" {
         avatarUrl?: StorageReference | null
         websiteUrl?: string | null
         role?: "user" | "editor" | "admin"
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -46,6 +50,8 @@ declare module "@supatype/client" {
         avatarUrl?: StorageReference | null
         websiteUrl?: string | null
         role?: "user" | "editor" | "admin"
+        created_at?: string
+        updated_at?: string
       }
       Relationships: []
     }
@@ -60,6 +66,9 @@ declare module "@supatype/client" {
         rank: number | null
         birthDate: string | null
         lastSeenAt: string | null
+        created_at: string
+        updated_at: string
+        deleted_at: string | null
       }
       Insert: {
         id?: string
@@ -71,6 +80,9 @@ declare module "@supatype/client" {
         rank?: number | null
         birthDate?: string | null
         lastSeenAt?: string | null
+        created_at?: string
+        updated_at?: string
+        deleted_at?: string | null
       }
       Update: {
         id?: string
@@ -82,6 +94,9 @@ declare module "@supatype/client" {
         rank?: number | null
         birthDate?: string | null
         lastSeenAt?: string | null
+        created_at?: string
+        updated_at?: string
+        deleted_at?: string | null
       }
       Relationships: [
         {
@@ -101,6 +116,8 @@ declare module "@supatype/client" {
         color: unknown
         isActive: boolean
         externalId: string
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -110,6 +127,8 @@ declare module "@supatype/client" {
         color?: unknown
         isActive?: boolean
         externalId: string
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -119,6 +138,8 @@ declare module "@supatype/client" {
         color?: unknown
         isActive?: boolean
         externalId?: string
+        created_at?: string
+        updated_at?: string
       }
       Relationships: []
     }
@@ -156,6 +177,9 @@ declare module "@supatype/client" {
         searchVector: unknown | null
         embedding: number[] | null
         metadata: { seo?: { metaTitle?: string; metaDesc?: string }; ogImage?: string } | null
+        published_at: string | null
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -172,6 +196,9 @@ declare module "@supatype/client" {
         searchVector?: unknown | null
         embedding?: number[] | null
         metadata?: { seo?: { metaTitle?: string; metaDesc?: string }; ogImage?: string } | null
+        published_at?: string | null
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -188,6 +215,9 @@ declare module "@supatype/client" {
         searchVector?: unknown | null
         embedding?: number[] | null
         metadata?: { seo?: { metaTitle?: string; metaDesc?: string }; ogImage?: string } | null
+        published_at?: string | null
+        created_at?: string
+        updated_at?: string
       }
       Drafts: true
       Relationships: [
@@ -213,6 +243,9 @@ declare module "@supatype/client" {
         author_id: string | null
         user_id: string | null
         upvotes: number
+        created_at: string
+        updated_at: string
+        deleted_at: string | null
       }
       Insert: {
         id?: string
@@ -221,6 +254,9 @@ declare module "@supatype/client" {
         author_id?: string | null
         user_id?: string | null
         upvotes?: number
+        created_at?: string
+        updated_at?: string
+        deleted_at?: string | null
       }
       Update: {
         id?: string
@@ -229,6 +265,9 @@ declare module "@supatype/client" {
         author_id?: string | null
         user_id?: string | null
         upvotes?: number
+        created_at?: string
+        updated_at?: string
+        deleted_at?: string | null
       }
       Relationships: [
         {
@@ -423,6 +462,8 @@ declare module "@supatype/client" {
         embedding: number[] | null
         specs: { [key: string]: boolean | string | number } | null
         content: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -441,6 +482,8 @@ declare module "@supatype/client" {
         embedding?: number[] | null
         specs?: { [key: string]: boolean | string | number } | null
         content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -459,6 +502,8 @@ declare module "@supatype/client" {
         embedding?: number[] | null
         specs?: { [key: string]: boolean | string | number } | null
         content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
+        created_at?: string
+        updated_at?: string
       }
       Relationships: []
     }
@@ -531,6 +576,9 @@ declare module "@supatype/client" {
         content: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
         author_id: string | null
         metadata: { seo?: { title?: string; description?: string }; noIndex?: boolean } | null
+        published_at: string | null
+        created_at: string
+        updated_at: string
       }
       Insert: {
         id?: string
@@ -539,6 +587,9 @@ declare module "@supatype/client" {
         content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
         author_id?: string | null
         metadata?: { seo?: { title?: string; description?: string }; noIndex?: boolean } | null
+        published_at?: string | null
+        created_at?: string
+        updated_at?: string
       }
       Update: {
         id?: string
@@ -547,6 +598,9 @@ declare module "@supatype/client" {
         content?: ({ type: "hero"; data: { heading: string; subheading?: string; backgroundImage?: StorageReference; ctaLabel?: string; ctaUrl?: string } } | { type: "rich_text"; data: { content: RichText } } | { type: "callout"; data: { level: "info" | "warning" | "error" | "success"; message: string; icon?: string } } | { type: "image_gallery"; data: { caption?: string; columns: number; showCaptions: boolean } })[] | null
         author_id?: string | null
         metadata?: { seo?: { title?: string; description?: string }; noIndex?: boolean } | null
+        published_at?: string | null
+        created_at?: string
+        updated_at?: string
       }
       Relationships: [
         {
@@ -584,6 +638,13 @@ declare module "@supatype/client" {
           referencedColumns: ["id"]
         },
       ]
+    }
+  }
+  interface SupatypeTopics {
+    integrationOrders: {
+      name: "integration_orders"
+      event: { orderId: string; status: "placed" | "paid" | "shipped"; seq: number }
+      groups: "fulfilment" | "email" | "restart" | "nudge"
     }
   }
 }
