@@ -42,6 +42,14 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
+    "@supatype/client#typecheck": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
+    "@supatype/visual-editor#typecheck": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
     "clean": {
       "cache": false
     }
