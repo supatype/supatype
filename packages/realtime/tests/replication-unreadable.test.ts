@@ -26,6 +26,7 @@ vi.mock("pg", () => {
     async end(): Promise<void> {}
     async query(text: string): Promise<{ rows: unknown[] }> {
       db.queries.push(text)
+      if (text.includes("pg_drop_replication_slot")) return { rows: [] }
       if (text.includes("pg_replication_slot_advance")) {
         db.unreadable = false
         db.position = "0/900"

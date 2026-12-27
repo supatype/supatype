@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import pg from "pg"
 import { ReplicationListener, SLOT_PAGE_ROWS, type SkippedChanges } from "../src/replication.js"
 import type { WalChange } from "../src/types.js"
+import { until } from "./fixtures/until.js"
 
 /**
  * One transaction that changes a great many rows, read from a real slot.
@@ -36,14 +37,6 @@ function asLimitedRole(url: string): string {
   parsed.username = ROLE
   parsed.password = ROLE_PASSWORD
   return parsed.toString()
-}
-
-async function until(what: string, met: () => boolean | Promise<boolean>, timeoutMs: number): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  while (!(await met())) {
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`)
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
 }
 
 describe.skipIf(!databaseUrl)("one large transaction against a real slot", () => {
