@@ -23,6 +23,9 @@ Read this before choosing a queue for a job.
 - `send` returns `{ error }` only: there is no message id.
 - A push that changes `partitions` is refused while the queue holds messages (waiting, received, delayed or dead-lettered).
 - `retention` does three things: how long the queue's log is kept, how long an unfinished message can hold that back, and the age at which dead letters are deleted. A message nobody finishes is dead-lettered, never dropped.
+- A retried or released message has still used that attempt. On the last one it is dead-lettered.
+- The doubled `backoff` wait stops at one day (a `backoff` longer than a day is used as it is).
+- Each partition has at most 2,000 unfinished messages handed out or waiting for a retry. A full one hands out nothing new until some finish.
 - A handler takes one batch at a time per queue.
 - No cancelling a delayed message from the client, no fan-out or routing keys, no cron in the queue, no hosted long-running worker.
 
@@ -53,10 +56,11 @@ export type SendWelcome = Queue<"send-welcome", {
 }>
 ```
 
+- `visibility`, `backoff` and `retention` are a whole number of at least 1 and a unit: `second`, `minute`, `hour`, `day` or `week`, singular or plural. No months or years.
 - A message field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these.
 - `access` takes `send` and `receive`, with `Public`, `Private`, `LoggedIn`, `Role<...>`, `Any`, `All` and `Not`. No row rules. An operation left out is denied to everyone but the service role.
 - `supatype push` creates it in a `queues` schema, served by the API as functions only.
-- Removing the declaration drops the queue, its messages and its dead letters after a warning. `visibility`, `attempts` and `backoff` change in place.
+- Removing the declaration drops the queue, its messages and its dead letters after a warning. `visibility`, `attempts`, `backoff` and `retention` change in place (push warns when `retention` gets shorter).
 - SQL and HTTP use the snake case name (`send_welcome`); the client uses camel case (`sendWelcome`).
 
 ## Send
@@ -67,6 +71,17 @@ await client.queues.sendWelcome.send({ userId, locale: "en" }, { delay: "10 minu
 ```
 
 `send` does not throw. A bad shape is refused and writes nothing. A refused caller gets a `QueuePermissionError`. From SQL, `queues.send('send_welcome', '{...}'::jsonb)` runs in your transaction.
+
+The `send` rule applies to SQL too. SQL inside an API request has that request's claims. A direct connection (`psql`, pg_cron) has no token and is refused unless `send` is `Public`. To send as the service role from one:
+
+```sql
+BEGIN;
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT queues.send('send_welcome', '{"userId": "4f6d0c1e-8a2b-4c3d-9e5f-1a2b3c4d5e6f", "locale": "en"}');
+COMMIT;
+```
+
+In a pg_cron command, use the two `SELECT` statements without `BEGIN` and `COMMIT`. Never do this inside an API request: the rest of the transaction would have the service role's access.
 
 Over HTTP: `POST /rest/v1/rpc/send` with `Content-Profile: queues` and `{ "queue": "send_welcome", "message": {...}, "delay": "10 minutes" }` (`delay` is optional).
 

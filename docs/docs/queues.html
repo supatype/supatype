@@ -161,6 +161,9 @@
       <li>A push that changes <code>partitions</code> is refused while the queue holds messages: any that are waiting, received, delayed or dead-lettered. On an empty queue the push rebuilds it.</li>
       <li><code>retention</code> does three things. It is how long the queue's log is kept, how long an unfinished message can hold that back, and the age at which dead letters are deleted. A message that nobody finishes is dead-lettered, never dropped in silence.</li>
       <li>Removing the declaration drops the queue, its messages and its dead letters. Push warns about this first.</li>
+      <li>A retry does not give an attempt back. A message that a consumer retries, or releases when it stops, has still used that delivery. On the last attempt it is dead-lettered.</li>
+      <li>The wait set by <code>backoff</code> doubles with each delivery, up to one day. A <code>backoff</code> longer than a day is used as it is, without doubling.</li>
+      <li>Each partition of a queue holds at most 2,000 unfinished messages that have been handed out: those a consumer still has and those waiting for a retry. A partition that is full hands out nothing new until some finish.</li>
       <li>A handler takes one batch at a time for each queue. A second batch starts when the first has finished.</li>
       <li>A delayed message cannot be cancelled from the client.</li>
       <li>No fan-out or routing keys: each message is for one consumer. To have several readers see everything, use a <a href="/docs/topics.html">topic</a>.</li>
@@ -200,15 +203,16 @@ export type SendWelcome = Queue&lt;"send-welcome", {
         <tr><td><code>message</code></td><td>The shape of a message</td></tr>
         <tr><td><code>visibility</code></td><td>How long a received message is hidden from other consumers</td></tr>
         <tr><td><code>attempts</code></td><td>How many deliveries a message gets before it is dead-lettered</td></tr>
-        <tr><td><code>backoff</code></td><td>The wait before a failed message returns. It doubles with each attempt</td></tr>
+        <tr><td><code>backoff</code></td><td>The wait before a failed message returns. It doubles with each attempt, up to one day</td></tr>
         <tr><td><code>retention</code></td><td>See <a href="#limits">the three things it does</a></td></tr>
         <tr><td><code>partitions</code></td><td>How many parts the queue's log is split into. It cannot change while the queue holds messages</td></tr>
         <tr><td><code>access</code></td><td>Who may <code>send</code> and <code>receive</code></td></tr>
         <tr><td><code>handler</code></td><td>The edge function that consumes the queue, see <a href="#handler">Handler</a></td></tr>
       </tbody>
     </table></div>
+    <p><code>visibility</code>, <code>backoff</code> and <code>retention</code> each take a whole number of at least 1 and a unit: <code>second</code>, <code>minute</code>, <code>hour</code>, <code>day</code> or <code>week</code>, singular or plural, such as <code>"90 seconds"</code> or <code>"2 weeks"</code>. There are no months or years.</p>
     <p>A message field can be <code>string</code>, <code>number</code>, <code>boolean</code>, <code>UUID</code>, <code>Timestamp</code>, a union of string literals, an optional field, a nested object, or an array of these, the same as a <a href="/docs/topics.html#declare">topic event</a>.</p>
-    <p>A push creates the queue and its functions in a <code>queues</code> schema. The API serves the functions, and the tables underneath get no API grants. A change to <code>visibility</code>, <code>attempts</code> or <code>backoff</code> applies in place. An engine that does not support queues is refused with a message that says so.</p>
+    <p>A push creates the queue and its functions in a <code>queues</code> schema. The API serves the functions, and the tables underneath get no API grants. A change to <code>visibility</code>, <code>attempts</code>, <code>backoff</code> or <code>retention</code> applies in place. Push warns you when <code>retention</code> gets shorter, because messages left unfinished for longer than the new value are dead-lettered, and dead letters older than it are deleted. An engine that does not support queues is refused with a message that says so.</p>
     <p>SQL and the HTTP functions know the queue by its name in snake case, so <code>send-welcome</code> is <code>send_welcome</code> there. The client uses camel case, <code>sendWelcome</code>.</p>
 
     <h2 id="access">Who may send and receive</h2>
@@ -225,12 +229,20 @@ await client.queues.sendWelcome.send({ userId, locale: "en" }, { delay: "10 minu
     <p><code>send</code> returns <code>{ error }</code> and does not throw. A message that does not match the declaration is refused and nothing is written, delayed messages included. A caller the <code>send</code> rule does not admit gets a <code>QueuePermissionError</code>.</p>
     <p>From SQL, call <code>queues.send</code> with the snake case name. It runs in your transaction, so a rolled back transaction sends nothing.</p>
     <div class="cb"><div class="cb-bar"><span>place_order.sql</span><button type="button" class="cb-copy">Copy</button></div>
-<pre>-- Inside your own function, next to the write the job belongs to.
+<pre>-- In a database function a request calls, next to the write the job belongs to.
 PERFORM queues.send(
   'send_welcome',
   jsonb_build_object('userId', new_user_id, 'locale', 'en'),
   delay =&gt; interval '10 minutes'
 );</pre></div>
+    <p>The <code>send</code> rule applies to SQL too. It reads the claims of the current transaction. A trigger or a database function that runs inside an API request has that request's claims, so it is admitted or refused as that caller.</p>
+    <p>A direct connection, such as <code>psql</code> or a pg_cron job, has no token. It is refused unless the <code>send</code> rule is <code>Public</code>. To send as the service role, set the claims for one transaction:</p>
+    <div class="cb"><div class="cb-bar"><span>send.sql</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>BEGIN;
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT queues.send('send_welcome', '{"userId": "4f6d0c1e-8a2b-4c3d-9e5f-1a2b3c4d5e6f", "locale": "en"}');
+COMMIT;</pre></div>
+    <p>The <code>true</code> makes the claims end with the transaction, so keep the <code>BEGIN</code>. In a pg_cron job, put the two <code>SELECT</code> statements in the job's command without <code>BEGIN</code> and <code>COMMIT</code>: the command already runs as one transaction. Do not set claims like this inside an API request, because the rest of that transaction would have the service role's access.</p>
 
     <h2 id="consume">Consume</h2>
     <p>Use <code>consume</code> for a worker that runs all the time in your own process. If you would rather not run one, declare a <a href="#handler">handler</a>.</p>

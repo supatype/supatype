@@ -4538,6 +4538,8 @@ export type OrderEvents = Topic<"order-events", {
 
 An event field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push. `key` must name a top-level `string` or `UUID` field of the event.
 
+`retention` takes a whole number of at least 1 and a unit: `second`, `minute`, `hour`, `day` or `week`, singular or plural, such as `"12 hours"` or `"2 weeks"`. There are no months or years.
+
 Pushing creates the topic. Removing the declaration, or changing `bands` or `key`, drops the topic and recreates it, and the log is lost. Push warns about this and asks for consent first. `retention` and `durability` change in place.
 
 ### Who may publish and read
@@ -4688,6 +4690,9 @@ Read this before you choose a queue for a job.
 - A push that changes `partitions` is refused while the queue holds messages: any that are waiting, received, delayed or dead-lettered. On an empty queue the push rebuilds it.
 - `retention` does three things. It is how long the queue's log is kept, how long an unfinished message can hold that back, and the age at which dead letters are deleted. A message that nobody finishes is dead-lettered, never dropped in silence.
 - Removing the declaration drops the queue, its messages and its dead letters. Push warns about this first.
+- A retry does not give an attempt back. A message that a consumer retries, or releases when it stops, has still used that delivery. On the last attempt it is dead-lettered.
+- The wait set by `backoff` doubles with each delivery, up to one day. A `backoff` longer than a day is used as it is, without doubling.
+- Each partition of a queue holds at most 2,000 unfinished messages that have been handed out: those a consumer still has and those waiting for a retry. A partition that is full hands out nothing new until some finish.
 - A handler takes one batch at a time for each queue. A second batch starts when the first has finished.
 - A delayed message cannot be cancelled from the client.
 - No fan-out or routing keys: each message is for one consumer. To have several readers see everything, use a [topic](https://supatype.com/docs/topics).
@@ -4731,15 +4736,17 @@ export type SendWelcome = Queue<"send-welcome", {
 | `message` | The shape of a message |
 | `visibility` | How long a received message is hidden from other consumers |
 | `attempts` | How many deliveries a message gets before it is dead-lettered |
-| `backoff` | The wait before a failed message returns. It doubles with each attempt |
+| `backoff` | The wait before a failed message returns. It doubles with each attempt, up to one day |
 | `retention` | See [the three things it does](https://supatype.com/docs/queues#limits) |
 | `partitions` | How many parts the queue's log is split into. It cannot change while the queue holds messages |
 | `access` | Who may `send` and `receive` |
 | `handler` | The edge function that consumes the queue, see [Handler](https://supatype.com/docs/queues#handler) |
 
+`visibility`, `backoff` and `retention` each take a whole number of at least 1 and a unit: `second`, `minute`, `hour`, `day` or `week`, singular or plural, such as `"90 seconds"` or `"2 weeks"`. There are no months or years.
+
 A message field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these, the same as a [topic event](https://supatype.com/docs/topics#declare).
 
-A push creates the queue and its functions in a `queues` schema. The API serves the functions, and the tables underneath get no API grants. A change to `visibility`, `attempts` or `backoff` applies in place. An engine that does not support queues is refused with a message that says so.
+A push creates the queue and its functions in a `queues` schema. The API serves the functions, and the tables underneath get no API grants. A change to `visibility`, `attempts`, `backoff` or `retention` applies in place. Push warns you when `retention` gets shorter, because messages left unfinished for longer than the new value are dead-lettered, and dead letters older than it are deleted. An engine that does not support queues is refused with a message that says so.
 
 SQL and the HTTP functions know the queue by its name in snake case, so `send-welcome` is `send_welcome` there. The client uses camel case, `sendWelcome`.
 
@@ -4768,13 +4775,28 @@ From SQL, call `queues.send` with the snake case name. It runs in your transacti
 `place_order.sql`:
 
 ```sql
--- Inside your own function, next to the write the job belongs to.
+-- In a database function a request calls, next to the write the job belongs to.
 PERFORM queues.send(
   'send_welcome',
   jsonb_build_object('userId', new_user_id, 'locale', 'en'),
   delay => interval '10 minutes'
 );
 ```
+
+The `send` rule applies to SQL too. It reads the claims of the current transaction. A trigger or a database function that runs inside an API request has that request's claims, so it is admitted or refused as that caller.
+
+A direct connection, such as `psql` or a pg_cron job, has no token. It is refused unless the `send` rule is `Public`. To send as the service role, set the claims for one transaction:
+
+`send.sql`:
+
+```sql
+BEGIN;
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT queues.send('send_welcome', '{"userId": "4f6d0c1e-8a2b-4c3d-9e5f-1a2b3c4d5e6f", "locale": "en"}');
+COMMIT;
+```
+
+The `true` makes the claims end with the transaction, so keep the `BEGIN`. In a pg_cron job, put the two `SELECT` statements in the job's command without `BEGIN` and `COMMIT`: the command already runs as one transaction. Do not set claims like this inside an API request, because the rest of that transaction would have the service role's access.
 
 ### Consume
 

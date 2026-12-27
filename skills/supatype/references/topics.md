@@ -42,6 +42,7 @@ export type OrderEvents = Topic<"order-events", {
 ```
 
 - An event field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push.
+- `retention` is a whole number of at least 1 and a unit: `second`, `minute`, `hour`, `day` or `week`, singular or plural (`"2 weeks"`). No months or years.
 - `key` must name a top-level `string` or `UUID` field of the event. A key is text of 40 characters or fewer.
 - Pushing creates the topic. Removing the declaration, or changing `bands` or `key`, drops the topic and recreates it, and the log is lost. Push warns about this and asks for consent first. `retention` and `durability` change in place.
 

@@ -182,6 +182,7 @@ export type OrderEvents = Topic&lt;"order-events", {
   }
 }&gt;</pre></div>
     <p>An event field can be <code>string</code>, <code>number</code>, <code>boolean</code>, <code>UUID</code>, <code>Timestamp</code>, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push. <code>key</code> must name a top-level <code>string</code> or <code>UUID</code> field of the event.</p>
+    <p><code>retention</code> takes a whole number of at least 1 and a unit: <code>second</code>, <code>minute</code>, <code>hour</code>, <code>day</code> or <code>week</code>, singular or plural, such as <code>"12 hours"</code> or <code>"2 weeks"</code>. There are no months or years.</p>
     <p>Pushing creates the topic. Removing the declaration, or changing <code>bands</code> or <code>key</code>, drops the topic and recreates it, and the log is lost. Push warns about this and asks for consent first. <code>retention</code> and <code>durability</code> change in place.</p>
 
     <h2 id="access">Who may publish and read</h2>
