@@ -41,7 +41,7 @@ describe("the rail entry", () => {
   it("sits right after Realtime, in the group with Hooks, Webhooks and Scheduled Jobs", async () => {
     const labels = railLabels(await studioAt("/"))
     expect(labels.indexOf("Topics")).toBe(labels.indexOf("Realtime") + 1)
-    expect(labels.indexOf("Webhooks")).toBe(labels.indexOf("Topics") + 1)
+    expect(labels.indexOf("Webhooks")).toBe(labels.indexOf("Topics") + 2)
   })
 
   it("is titled and breadcrumbed like its siblings", () => {

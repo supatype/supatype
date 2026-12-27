@@ -11,6 +11,7 @@
  * has it, and a group that has committed nothing sits at -1.
  */
 
+import { flag, jsonColumn, literal, num, str, textOrNull } from "./db-rows.js"
 import { qualifiedName } from "./sql-identifier.js"
 
 // --- Names ---
@@ -37,30 +38,9 @@ export function topicKey(name: string): string {
   return displayTopic(name.toLowerCase().replaceAll("-", "_"))
 }
 
-/** A string as a SQL literal. */
-export function literal(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`
-}
-
 /** `schema.table` as a SQL name, each part quoted. */
 export function queueTable(schema: string, table: string): string {
   return qualifiedName(schema, table)
-}
-
-// --- Reading a row ---
-
-function num(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null
-  const n = Number(value)
-  return Number.isFinite(n) ? n : null
-}
-
-function str(value: unknown): string {
-  return typeof value === "string" ? value : value === null || value === undefined ? "" : String(value)
-}
-
-function flag(value: unknown): boolean {
-  return value === true || value === "t" || value === "true"
 }
 
 // --- Overview ---
@@ -261,7 +241,7 @@ export function mapSyncError(row: Record<string, unknown>): SyncError {
   return {
     band: num(row["band"]) ?? 0,
     offset: num(row["log_offset"]) ?? 0,
-    key: row["key"] === null || row["key"] === undefined ? null : str(row["key"]),
+    key: textOrNull(row["key"]),
     value: jsonColumn(row["value"]),
     error: str(row["error"]),
     failedAt: str(row["failed_at"]),
@@ -336,22 +316,11 @@ export interface TopicEvent {
   publishedAt: string
 }
 
-/** A jsonb column as the proxy hands it back: decoded, or as text. */
-export function jsonColumn(value: unknown): unknown {
-  if (typeof value !== "string") return value
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return parsed
-  } catch {
-    return value
-  }
-}
-
 export function mapEvent(row: Record<string, unknown>): TopicEvent {
   return {
     band: num(row["band"]) ?? 0,
     offset: num(row["log_offset"]),
-    key: row["key"] === null || row["key"] === undefined ? null : str(row["key"]),
+    key: textOrNull(row["key"]),
     value: jsonColumn(row["value"]),
     headers: jsonColumn(row["headers"]),
     publishedAt: str(row["published_at"]),
@@ -517,21 +486,6 @@ export function buildGroups(
 }
 
 // --- Words ---
-
-/** `90` as `1m 30s`, `93784` as `1d 2h`: two units at most. */
-export function formatDuration(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds))
-  const units: Array<[string, number]> = [["d", 86_400], ["h", 3_600], ["m", 60], ["s", 1]]
-  const parts: string[] = []
-  let rest = total
-  for (const [name, size] of units) {
-    const count = Math.floor(rest / size)
-    if (count > 0 || (name === "s" && parts.length === 0)) parts.push(`${count}${name}`)
-    rest -= count * size
-    if (parts.length === 2) break
-  }
-  return parts.join(" ")
-}
 
 export function formatRate(perMinute: number): string {
   if (perMinute === 0) return "0/min"

@@ -25,6 +25,7 @@ import { ErrorBanner } from "../components/ErrorBanner.js"
 import { NoModelsState } from "../components/NoModelsPlaceholder.js"
 import { ERD_MINIMAP } from "../lib/erd-minimap.js"
 import { TopicsSchemaCard } from "./topics/SchemaCard.js"
+import { QueuesSchemaCard } from "./queues/SchemaCard.js"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -560,6 +561,7 @@ export function SchemaView(): React.ReactElement {
     return (
       <>
         <TopicsSchemaCard />
+        <QueuesSchemaCard />
         <NoModelsState surface="schema" />
       </>
     )
@@ -597,6 +599,7 @@ export function SchemaView(): React.ReactElement {
       </div>
 
       <TopicsSchemaCard />
+      <QueuesSchemaCard />
 
       {/* Content */}
       {viewMode === "erd" ? (

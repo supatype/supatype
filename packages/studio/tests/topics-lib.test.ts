@@ -5,12 +5,12 @@ import {
   displayTopic,
   eventConditions,
   eventsSql,
-  formatDuration,
   healthProblems,
   mapHealth,
   mapPartition,
   topicKey,
 } from "../src/lib/topics.js"
+import { formatElapsed } from "../src/lib/elapsed.js"
 
 describe("event filters", () => {
   it("quote a key that carries a quote, so it cannot end the literal", () => {
@@ -65,7 +65,7 @@ describe("groups", () => {
 
 describe("durations", () => {
   it.each([[0, "0s"], [90, "1m 30s"], [3720, "1h 2m"], [93_784, "1d 2h"]])("%d seconds reads %s", (seconds, text) => {
-    expect(formatDuration(seconds)).toBe(text)
+    expect(formatElapsed(seconds)).toBe(text)
   })
 })
 

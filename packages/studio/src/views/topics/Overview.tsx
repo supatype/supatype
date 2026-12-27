@@ -1,7 +1,8 @@
 import React from "react"
 import { Badge, Notice, PageHeader, TableCard, Td, TextLink, Th } from "../../components/ui.js"
 import { useTopicOverview, type TopicOverview, type TopicRow } from "../../hooks/useTopics.js"
-import { formatDuration, formatRate, healthProblems, publishPerMinute } from "../../lib/topics.js"
+import { formatElapsed } from "../../lib/elapsed.js"
+import { formatRate, healthProblems, publishPerMinute } from "../../lib/topics.js"
 import { TopicsBoundary, eventsHref, syncErrorsHref, topicLabel } from "./shared.js"
 
 function HealthCell({ topic }: { topic: TopicRow }): React.ReactElement {
@@ -21,7 +22,7 @@ function HealthCell({ topic }: { topic: TopicRow }): React.ReactElement {
 function oldestUnread(topic: TopicRow): string {
   if (topic.activity === null) return "unknown"
   if (topic.groupCount === 0) return "no groups"
-  return topic.activity.oldestUnreadSeconds === null ? "caught up" : formatDuration(topic.activity.oldestUnreadSeconds)
+  return topic.activity.oldestUnreadSeconds === null ? "caught up" : formatElapsed(topic.activity.oldestUnreadSeconds)
 }
 
 function TopicLine({ topic }: { topic: TopicRow }): React.ReactElement {
@@ -31,7 +32,7 @@ function TopicLine({ topic }: { topic: TopicRow }): React.ReactElement {
       <Td className="tabular-nums">{topic.activity === null ? "unknown" : formatRate(publishPerMinute(topic.activity))}</Td>
       <Td className="tabular-nums">{topic.groupCount === 0 ? "no groups" : topic.backlog.toLocaleString()}</Td>
       <Td>{oldestUnread(topic)}</Td>
-      <Td className="text-xs text-muted-foreground">{topic.bands} {topic.bands === 1 ? "band" : "bands"}, {formatDuration(topic.retentionSeconds)} retention, {topic.durability}</Td>
+      <Td className="text-xs text-muted-foreground">{topic.bands} {topic.bands === 1 ? "band" : "bands"}, {formatElapsed(topic.retentionSeconds)} retention, {topic.durability}</Td>
       <HealthCell topic={topic} />
     </tr>
   )

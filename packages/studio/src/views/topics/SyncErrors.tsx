@@ -1,11 +1,13 @@
 import React, { useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Badge, Button, Card, Notice, PageHeader, Pager, Select, TableCard, Td, Th } from "../../components/ui.js"
+import { Badge, Button, Card, Notice, PageHeader, Pager, TableCard, Td, Th } from "../../components/ui.js"
 import { EmptyState } from "../../components/EmptyState.js"
 import { ErrorBanner } from "../../components/ErrorBanner.js"
 import { useRetryErrors, useSyncErrors, useTopicOverview, type Retry, type SyncErrors, type TopicRow } from "../../hooks/useTopics.js"
 import { SYNC_ERRORS_PAGE_SIZE, stallText, type SyncError, type TopicSummary } from "../../lib/topics.js"
-import { TopicsBoundary, topicLabel, topicValue } from "./shared.js"
+import { JsonValue } from "../../components/JsonValue.js"
+import { NamePicker } from "../../components/NamePicker.js"
+import { TopicsBoundary, topicOption, topicValue } from "./shared.js"
 
 function ErrorLine({ failure }: { failure: SyncError }): React.ReactElement {
   return (
@@ -15,7 +17,7 @@ function ErrorLine({ failure }: { failure: SyncError }): React.ReactElement {
       <Td className="font-mono text-xs">{failure.key ?? ""}</Td>
       <Td className="text-xs text-muted-foreground whitespace-nowrap">{failure.failedAt}</Td>
       <Td className="text-sm">{failure.error}</Td>
-      <Td><pre className="m-0 font-mono text-xs whitespace-pre-wrap break-all">{JSON.stringify(failure.value, null, 2) ?? "null"}</pre></Td>
+      <Td><JsonValue value={failure.value} /></Td>
     </tr>
   )
 }
@@ -90,9 +92,7 @@ export function TopicsSyncErrors(): React.ReactElement {
             <PageHeader
               title="Sync errors"
               scope={
-                <Select aria-label="Topic" value={topicValue(topic)} onChange={(e) => setParams({ topic: e.target.value })}>
-                  {synced.map((t) => <option key={topicValue(t)} value={topicValue(t)}>{topicLabel(t)}</option>)}
-                </Select>
+                <NamePicker label="Topic" options={synced.map(topicOption)} value={topicValue(topic)} onChange={(value) => setParams({ topic: value })} />
               }
             />
             <TopicErrors key={topicValue(topic)} topic={topic} />

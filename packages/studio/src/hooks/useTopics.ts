@@ -2,7 +2,6 @@ import { useCallback, useState } from "react"
 import { useApiQuery, type ApiQueryResult } from "./useApiQuery.js"
 import { usePlatform } from "./usePlatform.js"
 import { useProjectProxy, type ProjectProxy } from "./useProjectProxy.js"
-import { useStudioCapability } from "./useStudioCapability.js"
 import { isMissingTable, type DatabaseFailure } from "../lib/database-error.js"
 import {
   EXTENSION_MISSING_TABLE,
@@ -100,15 +99,6 @@ export async function readOverview(sql: Sql): Promise<TopicOverview> {
     health: health?.find((h) => h.schema === summary.schema && h.table === summary.table) ?? null,
   }))
   return { topics, healthUnavailable: health === null && summaries.length > 0 }
-}
-
-/**
- * Whether Studio has been told this caller may run SQL. Topics are read through the SQL route, so a
- * panel that sits on another screen (the schema view, the Dashboard) reads nothing until the server
- * has said so: a role it refuses would otherwise be sent a query on every visit.
- */
-export function useTopicsReadable(): boolean {
-  return useStudioCapability().permissions["sqlEditor"] === true
 }
 
 export function useTopicOverview(): ApiQueryResult<TopicOverview> {
