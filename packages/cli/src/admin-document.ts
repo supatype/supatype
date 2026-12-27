@@ -15,7 +15,7 @@
 import { isJsonObject } from "@supatype/shared"
 import { errorMessage } from "./error-message.js"
 import { isAnyAnswer } from "./engine-answers.js"
-import type { ComposeEngine } from "./engine-client.js"
+import type { ContainerEngine } from "./engine-client.js"
 import { restoreSystemRelationTargets } from "./restore-system-relation-targets.js"
 import { engineRequestIn } from "./stack-engine.js"
 
@@ -41,7 +41,7 @@ export function finishAdminDocument(raw: unknown, ast: unknown): EngineAdminDocu
 }
 
 /** The admin document for `ast`, from `engine`, or from the host binary when there is none. Throws when there is none. */
-export async function fetchAdminDocument(ast: unknown, engine?: ComposeEngine): Promise<EngineAdminDocument> {
+export async function fetchAdminDocument(ast: unknown, engine?: ContainerEngine): Promise<EngineAdminDocument> {
   const document = finishAdminDocument(await engineRequestIn(engine, "/admin", { ast }, isAnyAnswer), ast)
   if (document === undefined) throw new Error("the engine's admin answer was not a document")
   return document
@@ -56,7 +56,7 @@ export function warnModelDetailsNotUpdated(reason: string): void {
 }
 
 /** {@link fetchAdminDocument}, or undefined after saying why `models.ts` was not updated. Never rejects. */
-export async function fetchAdminDocumentOrWarn(ast: unknown, engine?: ComposeEngine): Promise<EngineAdminDocument | undefined> {
+export async function fetchAdminDocumentOrWarn(ast: unknown, engine?: ContainerEngine): Promise<EngineAdminDocument | undefined> {
   try {
     return await fetchAdminDocument(ast, engine)
   } catch (err) {

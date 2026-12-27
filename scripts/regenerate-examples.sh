@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate every example's generated files with this checkout's CLI.
-#
-# Not tests/integration: `generate` leaves a project's .supatype state behind, and the integration
-# job starts that project's stack from the same folder right after.
+# Regenerate every example's generated files, and the integration project's, with this checkout's CLI.
 #
 # Usage:
 #   bash scripts/regenerate-examples.sh      (or: pnpm generate:examples)
@@ -14,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLI="$ROOT/packages/cli/bin/supatype.js"
 
-for dir in "$ROOT"/examples/*/; do
+for dir in "$ROOT"/examples/*/ "$ROOT"/tests/integration/; do
   [[ -f "${dir}supatype.config.ts" ]] || continue
   echo "==> ${dir#"$ROOT/"}"
   (cd "$dir" && node "$CLI" generate)

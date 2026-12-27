@@ -92,7 +92,7 @@ import {
   usesLocalServerImage,
   LOCAL_SERVER_DOCKER_IMAGE,
 } from "./compose-local-server-image.js"
-import { ensureEngine, enginePush, engineRequest, type AdoptOutcome, type ComposeEngine, type DiffResult } from "./engine-client.js"
+import { ensureEngine, enginePush, engineRequest, type AdoptOutcome, type ComposeEngine, type ContainerEngine, type DiffResult } from "./engine-client.js"
 import {
   isAdoptOutcome,
   isDiffResult,
@@ -832,7 +832,7 @@ async function writeEngineArtifacts(
   config: SupatypeProjectConfig,
   ast: unknown,
   adminConfigPath: string,
-  engine: ComposeEngine | undefined,
+  engine: ContainerEngine | undefined,
 ): Promise<void> {
   // At the default paths when `output` is not set, which is every project `init` made before it
   // wrote one: gated on `output.types`, a renamed field left the typed client on the old name.
@@ -863,7 +863,7 @@ async function writeAdminArtifacts(
   config: SupatypeProjectConfig,
   ast: unknown,
   adminConfigPath: string,
-  engine: ComposeEngine | undefined,
+  engine: ContainerEngine | undefined,
 ): Promise<void> {
   const engineAdmin = await fetchAdminDocumentOrWarn(ast, engine)
   if (engineAdmin === undefined) {
@@ -925,7 +925,7 @@ async function writeDevSeedBuilder(
   cwd: string,
   config: SupatypeProjectConfig,
   ast: unknown,
-  engine: ComposeEngine | undefined,
+  engine: ContainerEngine | undefined,
 ): Promise<void> {
   try {
     const message = await writeSeedBuilder({ cwd, ast, engine, ...projectOutputPaths(config.output) })
