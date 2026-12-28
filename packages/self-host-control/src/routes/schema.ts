@@ -34,6 +34,8 @@ const isPushBody = isShape({
   overwrite_drift: optional(isUnknown),
   /** The spelling a CLI from before the capabilities check sent. */
   overwriteDrift: optional(isUnknown),
+  /** `push --run-hooks`: the push's data migrations fire after-hooks rather than being skipped. */
+  run_hooks: optional(isBoolean),
   /** Where the push comes from (a host, a CI run): context, kept as the client sent it. */
   pushed_from: optional(isUnknown),
 })
@@ -137,6 +139,7 @@ export function registerSchemaRoutes(
         schemaSourcesGzBase64: body.schemaSources?.dataBase64,
         schemaSourcesManifest: body.schemaSources?.manifest,
         overwriteDrift: body.overwrite_drift === true || body.overwriteDrift === true,
+        runHooks: body.run_hooks,
         // The author is who this control plane authenticated: `pushed_by` and
         // `pushed_by_verified` in the body are the client's claim, and are not read.
         audit: {
