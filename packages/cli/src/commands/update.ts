@@ -23,11 +23,12 @@ import {
   isCachedBinaryReady,
   pinnedVersion,
   postgresLatestNamesMajor,
+  setPostgresMajor,
   ReleaseVerificationError,
   type Component,
   type PlatformId,
 } from "../binary-cache.js"
-import { defaultComponentVersion, postgresReleaseVersion } from "../release-images.js"
+import { defaultComponentVersion, postgresPinMajor, postgresReleaseVersion } from "../release-images.js"
 import { BINARY_COMPONENTS, RELEASE_VERSIONED_COMPONENTS } from "../components.js"
 import { error, info, plain } from "../ui/messages.js"
 import { fatalError } from "../ui/fatal.js"
@@ -235,6 +236,8 @@ async function planNativeUpdates(
 function planComponent(component: Component, config: SupatypeProjectConfig, options: PlanOptions): ComponentPlan {
   const { latest, check } = options
   const current = pinnedVersion(component, config)
+  // The archive to fetch, and the tag to write, are for the major the pin names, not the CDN's.
+  if (component === "postgres" && current) setPostgresMajor(postgresPinMajor(current))
   // Unpinned runs what this CLI release was tested with, so that is what to fetch, whatever
   // the CDN says; its latest is fetched only for a component this CLI does not pin.
   const target = current ? undefined : (defaultComponentVersion(component) ?? latest)

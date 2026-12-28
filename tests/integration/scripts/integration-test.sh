@@ -25,6 +25,7 @@ ROOT_DIR="$(cd "$INTEGRATION_DIR/../.." && pwd)"
 source "$SCRIPT_DIR/lib/http-wait.sh"
 source "$SCRIPT_DIR/lib/e2e-project.sh"
 source "$SCRIPT_DIR/lib/pinned-image.sh"
+source "$SCRIPT_DIR/lib/api-keys.sh"
 
 resolve_engine_binary() {
   local base="$ROOT_DIR/../supatype-schema-engine/target/release/supatype-engine"
@@ -331,17 +332,9 @@ for wait_i in $(seq 1 180); do
         export SUPATYPE_URL="$BASE_URL"
       fi
     fi
-    # `|| true`: dev rewrites .env in place (truncate, then write), so the line the check above saw can be
-    # absent for an instant, and under pipefail a miss here would end the whole script.
-    anon="$(grep '^ANON_KEY=' "$ENV_FILE" | cut -d= -f2- || true)"
-    if [[ -z "$anon" ]]; then
+    if ! load_api_keys "$ENV_FILE"; then
       sleep 1
       continue
-    fi
-    export SUPATYPE_ANON_KEY="$anon"
-    service="$(grep '^SERVICE_ROLE_KEY=' "$ENV_FILE" | cut -d= -f2- || true)"
-    if [[ -n "$service" ]]; then
-      export SUPATYPE_SERVICE_ROLE_KEY="$service"
     fi
     break
   fi
@@ -366,9 +359,6 @@ fi
 # Auth/realtime can pass before the initial schema push and before the pinned
 # realtime image recreate finishes. Wait for the session lock (written only after
 # full compose bootstrap) plus REST schema + live health checks.
-export SUPATYPE_ANON_KEY="${SUPATYPE_ANON_KEY:-integration-anon-key}"
-export SUPATYPE_SERVICE_ROLE_KEY="${SUPATYPE_SERVICE_ROLE_KEY:-}"
-SCHEMA_WAIT_KEY="${SUPATYPE_SERVICE_ROLE_KEY:-$SUPATYPE_ANON_KEY}"
 SESSION_LOCK="$INTEGRATION_DIR/.supatype/dev-session.json"
 # Keeps its own loop rather than using wait_until: it retries `supatype push` on a cadence to
 # recover from a flaky initial compose push, which a plain readiness predicate cannot express.
@@ -381,10 +371,11 @@ next_push=30
 next_report=15
 while (( SECONDS - stack_started < MAX_WAIT )); do
   code="000"
-  if [[ -f "$SESSION_LOCK" ]]; then
+  # The tests need both keys, so the stack is not ready for them until .env has given both.
+  if [[ -f "$SESSION_LOCK" ]] && load_api_keys "$ENV_FILE"; then
     code="$(http_status \
-      -H "apikey: ${SCHEMA_WAIT_KEY}" \
-      -H "Authorization: Bearer ${SCHEMA_WAIT_KEY}" \
+      -H "apikey: ${SUPATYPE_SERVICE_ROLE_KEY}" \
+      -H "Authorization: Bearer ${SUPATYPE_SERVICE_ROLE_KEY}" \
       "$BASE_URL/rest/v1/post?select=id&limit=0")"
   fi
   if [[ -f "$SESSION_LOCK" && "$code" == "200" ]] \

@@ -18,6 +18,7 @@ import {
   verifyCachedBinaries,
 } from "../../../packages/cli/dist/binary-cache.js"
 import { defaultComponentVersion } from "../../../packages/cli/dist/release-images.js"
+import { PINNED_IMAGES } from "../../../packages/cli/dist/generated/release-images.js"
 
 const integrationDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const configPath = resolve(integrationDir, "supatype.config.ts")
@@ -40,7 +41,9 @@ if (unresolved.length > 0) {
 
 // Patch the integration test config so tests resolve the same cached binaries.
 let config = readFileSync(configPath, "utf8")
-for (const [component, version] of Object.entries(versions)) {
+// `versions.postgres` is an image tag, which names the PostgreSQL major; the CDN's version does not.
+const configPins = { ...versions, postgres: PINNED_IMAGES.postgres.tag }
+for (const [component, version] of Object.entries(configPins)) {
   config = config.replace(
     new RegExp(`(${component}\\s*:\\s*['"])[^'"]*(['"])`),
     `$1${version}$2`,

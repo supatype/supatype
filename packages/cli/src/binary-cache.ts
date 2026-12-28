@@ -44,7 +44,7 @@ import type { SupatypeProjectConfig } from "./project-config.js"
 import { loadProjectLink, migrateLegacyLinkFiles } from "./link.js"
 import { releasePublicKey } from "./release-public-key.js"
 import { cacheRoot } from "./cache-root.js"
-import { defaultComponentVersion, postgresReleaseVersion, postgresTagMajor } from "./release-images.js"
+import { defaultComponentVersion, postgresPinMajor, postgresReleaseVersion } from "./release-images.js"
 import {
   isDownloadInProgress,
   releaseDownloadLock,
@@ -1054,12 +1054,19 @@ export async function resolveVersionFor(
   // A postgres pin is the Docker tag, which may carry its PostgreSQL major; the CDN names the
   // release by its version alone, and so do the archives.
   const version = component === "postgres" ? postgresReleaseVersion(resolved) : resolved
-  if (component === "postgres") {
-    // A pin that names its major says which archive to fetch; a cached one recorded it when it came.
-    setPostgresMajor(postgresTagMajor(resolved))
-    adoptCachedPostgresMajor(version)
-  }
+  if (component === "postgres") usePostgresMajorOf(resolved, version)
   return version
+}
+
+/**
+ * Choose which major's archive `version` means: the one `pin` names, as the Docker image does.
+ * A bare product version names none, so it takes the one recorded when it was downloaded, else
+ * the default.
+ */
+function usePostgresMajorOf(pin: string, version: string): void {
+  const named = postgresPinMajor(pin)
+  setPostgresMajor(named ?? DEFAULT_POSTGRES_MAJOR)
+  if (named === undefined) adoptCachedPostgresMajor(version)
 }
 
 /** @deprecated Prefer {@link pinnedVersion} or {@link resolveVersionFor}. */

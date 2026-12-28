@@ -27,6 +27,9 @@ vi.mock("../src/binary-cache.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/binary-cache.js")>()),
   currentPlatform: () => ({ os: "linux", arch: "amd64" }),
   currentPostgresMajor: () => project.pgMajor,
+  setPostgresMajor: (major: string | undefined) => {
+    project.pgMajor = major ?? project.pgMajor
+  },
   postgresLatestNamesMajor: () => project.namesMajor,
   fetchAllLatestVersions: vi.fn(async () => project.latest),
   isCachedBinaryReady: vi.fn((component: string, version: string) => project.cached.has(`${component}@${version}`)),
@@ -377,5 +380,45 @@ describe("withPinnedVersion", () => {
   it("answers current for a pin already at the version", async () => {
     const { withPinnedVersion } = await import("../src/config-version-pin.js")
     expect(withPinnedVersion('export default { versions: { postgres: "17.2.12" } }', "postgres", "17.2.12")).toEqual({ kind: "current" })
+  })
+})
+
+/**
+ * A project on PostgreSQL 17 was moved to the CDN's major by `update`: it wrote `18-X.Y.Z` over a
+ * `17-` pin, and fetched the other major's archive, so its data directory no longer started.
+ */
+describe("a pin that names its PostgreSQL major keeps it", () => {
+  /** Run `update`; the major whose archive each postgres download asked for. */
+  async function updateFetchingMajors(): Promise<string[]> {
+    const majors: string[] = []
+    const served = vi.mocked(download).getMockImplementation()
+    if (served === undefined) throw new Error("download has no mock")
+    vi.mocked(download).mockImplementation(async (component, version, platform) => {
+      if (component === "postgres") majors.push(project.pgMajor)
+      return served(component, version, platform)
+    })
+    try {
+      await runUpdate()
+    } finally {
+      vi.mocked(download).mockImplementation(served)
+    }
+    return majors
+  }
+
+  it.each(["17-20.5.0", "17.2.12"])("moves %s to the newer release on 17", async (pin) => {
+    writeFileSync(join(cwd, "supatype.config.ts"), `export default { versions: { postgres: "${pin}" } }\n`, "utf8")
+    pinned({ postgres: pin }, { postgres: "20.6.2" })
+    project.namesMajor = true
+    project.pgMajor = "18"
+    const majors = await updateFetchingMajors()
+    expect(readFileSync(join(cwd, "supatype.config.ts"), "utf8")).toContain('postgres: "17-20.6.2"')
+    expect(majors).toEqual(["17"])
+  })
+
+  it("fetches a kept pin's archive for its own major", async () => {
+    pinned({ postgres: "17-20.6.2" }, { postgres: "20.6.2" })
+    project.pgMajor = "18"
+    const majors = await updateFetchingMajors()
+    expect(majors).toEqual(["17"])
   })
 })

@@ -1,9 +1,10 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { parseEnvText, splitAssignment } from "./dotenv-parse.js"
 import { assertEnvValues } from "./env-value.js"
 import { redact } from "./error-message.js"
 import { digestValue, readManagedRecord, writeManagedRecord, type ManagedRecord } from "./env-managed-record.js"
+import { writeIfChanged } from "./write-if-changed.js"
 
 export { parseEnvText }
 
@@ -168,7 +169,8 @@ export function upsertEnvFile(
   if (next === existing.replace(/\r\n/g, "\n")) return
   // Not created owner-only: the stack's containers read `.env` from the project mount as another
   // user, and on a Linux host a 600 file stopped the server starting.
-  writeFileSync(envPath, next, "utf8")
+  // By rename: compose, the server and scripts read this file while the CLI writes it.
+  writeIfChanged(envPath, next)
   if (handEdited.length > 0) opts.onHandEdited?.(handEdited)
 }
 

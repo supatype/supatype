@@ -177,6 +177,7 @@ import {
   portCheckCommand,
   nativeTopicsLibraryPresent,
 } from "../postgres-ctl.js"
+import { postgresInstallDir } from "../postgres-install-dir.js"
 import { claimPortLock, isPortLock, type PortClaimHeld, type PortLock } from "../native-port-lock.js"
 import { leftoverOwnPostgres, recordNativeDevPid, type NativeDevState } from "../native-leftover-postgres.js"
 import { stopLeftoverServices } from "../native-leftover-services.js"
@@ -1391,7 +1392,7 @@ async function resolvePgInstall(config: Awaited<ReturnType<typeof loadConfig>>):
   const version = await resolveVersionFor("postgres", config)
 
   const pgCacheDir = cachePath("postgres", version)
-  const extractedDir = join(pgCacheDir, `pg-${version}`)
+  const extractedDir = postgresInstallDir({ cacheDir: pgCacheDir, version, major: currentPostgresMajor() }, platform)
 
   const pgCtlName = platform.os === "windows" ? "pg_ctl.exe" : "pg_ctl"
   if (!existsSync(join(extractedDir, "bin", pgCtlName))) {
