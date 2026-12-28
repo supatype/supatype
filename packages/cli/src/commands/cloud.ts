@@ -14,7 +14,7 @@ import { loadConfig, loadSchemaAst } from "../config.js"
 import { schemaPathFromProject } from "../project-config.js"
 import { error, info, plain, warn } from "../ui/messages.js"
 import { buildSchemaSourcesPayload } from "../schema-sources.js"
-import { checkStalePush, rememberPush } from "../stale-push.js"
+import { checkStalePush, expectationOf, readPushHistory, rememberPush } from "../stale-push.js"
 import { nextSteps } from "../ui/next-steps.js"
 import { assertCloudAuthSettings, pushAuthSettings } from "../auth-settings-push.js"
 import { pushSettingsConfig } from "../settings-push.js"
@@ -165,7 +165,8 @@ export async function pushSchemaToLinkedProject(
   }
 
   // Thrown, so a deploy that would undo a newer push builds and publishes nothing either.
-  const stale = opts?.forceOverNewer === true ? undefined : await checkStalePush(cwd, config, target)
+  const history = await readPushHistory(config, target)
+  const stale = opts?.forceOverNewer === true ? undefined : await checkStalePush(cwd, config, target, history)
   if (stale?.kind === "stale") throw new Error(stale.message)
   if (stale?.kind === "unchecked") warn(stale.message)
   // Before the schema is applied: a config Cloud cannot take is refused with nothing changed.
@@ -184,6 +185,7 @@ export async function pushSchemaToLinkedProject(
     schema: schemaPgSchema(cwd),
     // Kept with the migration, as a push's are: the next push looks here for what it would undo.
     schemaSources,
+    expect: expectationOf(history),
     ...(opts?.overwriteDrift !== undefined && { overwriteDrift: opts.overwriteDrift }),
   })
 

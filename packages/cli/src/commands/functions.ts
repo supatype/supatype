@@ -111,7 +111,7 @@ export function registerFunctions(program: Command): void {
     .option("--only <name>", "Deploy a single function")
     .option(...ENV_OPTION)
     .option("--dry-run", "Show what would be deployed without deploying")
-    .option("--force-over-mcp", "Deploy a function even though its last deploy came from the hosted MCP and your local files differ")
+    .option("--force-over-mcp", "Deploy a function even though its last deploy came from the hosted MCP or another agent and your local files differ")
     .action(async (opts: DeployOptions) => {
       await deploy(process.cwd(), opts)
     })
@@ -566,12 +566,12 @@ async function deployViaTarget(cwd: string, target: DeployTarget, fns: Discovere
 
 /**
  * Ends the command, with nothing deployed, when a function in `sent` was last deployed from the hosted
- * MCP and its local files differ from what it deployed (functions-mcp-guard.ts).
+ * MCP or another agent and its local files differ from what was deployed (functions-mcp-guard.ts).
  */
 async function refuseOverMcpDeploys(target: DeployTarget, sent: readonly FunctionDeployEntry[]): Promise<void> {
-  const names = await mcpDeployedConflicts(target, sent, info)
-  if (names.length === 0) return
-  error(mcpOverwriteMessage(names, target.environment))
+  const conflicts = await mcpDeployedConflicts(target, sent, info)
+  if (conflicts.names.length === 0) return
+  error(mcpOverwriteMessage(conflicts, target.environment))
   process.exit(1)
 }
 

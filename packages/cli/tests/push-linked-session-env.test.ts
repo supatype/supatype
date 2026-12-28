@@ -60,6 +60,7 @@ vi.mock("../src/target-client.js", async (importOriginal) => ({
 // resolveTarget stays real: it reads the link this folder holds.
 vi.mock("../src/resolve-target.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/resolve-target.js")>()),
+  targetListMigrations: async () => [],
   targetSchemaDiff: async (...args: unknown[]) => {
     sent.calls.push(args)
     return { operations: [] }

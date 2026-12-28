@@ -20,7 +20,7 @@ import { destructiveLines } from "./destructive-consent.js"
 import { classifyPushRefusal, explainRefusal, type PushRefusal } from "./push-refusal.js"
 import { buildSchemaSourcesPayload } from "./schema-sources.js"
 import { plannedChanges } from "./diff-output.js"
-import { checkStalePush } from "./stale-push.js"
+import { checkStalePush, expectationOf, readPushHistory, type PushHistory } from "./stale-push.js"
 import { schemaPgSchema, targetSchemaPush, type DeployTarget } from "./resolve-target.js"
 
 /** What a push call may say. */
@@ -37,12 +37,15 @@ export interface AppliedPush {
   stepFailed: boolean
 }
 
+/** The plan, with the target's migrations as they were before it was read. */
+export type PlannedPush = ProjectDiff & { history?: PushHistory }
+
 /** The two things a push does that a test (or another front end) may replace. */
 export interface PushDeps {
   /** The checks and the diff, read-only. */
-  diff: (cwd: string, opts: { env?: string }) => Promise<ProjectDiff>
+  diff: (cwd: string, opts: { env?: string }) => Promise<PlannedPush>
   /** Applies the plan `diff` read; `force` is set only when the call confirmed. */
-  apply: (project: ProjectDiff, run: { force: boolean; env?: string }) => Promise<AppliedPush>
+  apply: (project: PlannedPush, run: { force: boolean; env?: string }) => Promise<AppliedPush>
 }
 
 /** The flag a refusal names, so the agent can show the human the plan and ask. */
@@ -57,6 +60,7 @@ export type PushRefusalReason =
   | "engine-busy"
   | "database-not-ready"
   | "stale-branch"
+  | "database-moved"
 
 /**
  * A direct connection to a database this project does not run, missing what Supatype needs. The
@@ -170,6 +174,11 @@ function refusalNote(refusal: PushRefusal): RefusalNote | undefined {
       }
     case "engine-busy":
       return { reason: "engine-busy", message: `${NOTHING_APPLIED}the engine is busy with another push. Try again shortly.` }
+    case "database-moved":
+      return {
+        reason: "database-moved",
+        message: `${NOTHING_APPLIED}another push changed the schema in the database after this one was planned. Read the diff again before pushing.`,
+      }
     case "destructive":
       return {
         reason: "destructive",
@@ -189,7 +198,7 @@ function engineRefusal(refusal: PushRefusal, plan: PlanFacts): PushOutcome | und
 }
 
 /** Applies the plan, turning a refusal an agent can relay into an outcome and rethrowing any other failure. */
-async function applyOrRefuse(project: ProjectDiff, run: Parameters<PushDeps["apply"]>[1], deps: PushDeps): Promise<PushOutcome> {
+async function applyOrRefuse(project: PlannedPush, run: Parameters<PushDeps["apply"]>[1], deps: PushDeps): Promise<PushOutcome> {
   const plan = planFacts(project)
   try {
     const applied = await deps.apply(project, run)
@@ -227,10 +236,12 @@ function throwPreflight(message: string, hints: string[]): never {
 }
 
 /** The checks `supatype push` makes of the project, then the diff, with every step silent. */
-async function readDiff(cwd: string, opts: { env?: string }): Promise<ProjectDiff> {
+async function readDiff(cwd: string, opts: { env?: string }): Promise<PlannedPush> {
   const config = pushConfig(cwd, {})
   assertPushPreflight(cwd, config, pushAst(cwd, config), throwPreflight)
-  return diffProject(cwd, opts, silentStep)
+  const route = pushRoute(cwd, config, opts)
+  const history = route.kind === "target" ? await readPushHistory(config, route.target) : undefined
+  return { ...(await diffProject(cwd, opts, silentStep)), ...(history !== undefined && { history }) }
 }
 
 /** The docker project's own compose engine applies; there is no control plane to ask. */
@@ -242,12 +253,12 @@ async function applyDocker(cwd: string, config: ProjectDiff["config"], force: bo
 }
 
 /** A linked or local target applies through its engine, then runs the steps after the schema. */
-async function applyToTarget(project: ProjectDiff, target: DeployTarget, force: boolean): Promise<AppliedPush> {
-  const { cwd } = project
+async function applyToTarget(project: PlannedPush, target: DeployTarget, force: boolean): Promise<AppliedPush> {
+  const { cwd, history } = project
   const config = pushConfig(cwd, {})
   const ast = pushAst(cwd, config)
   assertCloudAuthSettings(config, target)
-  const stale = plannedChanges(project.diff).length > 0 ? await checkStalePush(cwd, config, target) : undefined
+  const stale = plannedChanges(project.diff).length > 0 ? await checkStalePush(cwd, config, target, history) : undefined
   if (stale?.kind === "stale") throw new StaleBranch(stale.message)
   const gaps = await databaseGaps(cwd, config, target, ast)
   if (gaps.length > 0) throw new DatabaseNotReady(gaps)
@@ -262,6 +273,7 @@ async function applyToTarget(project: ProjectDiff, target: DeployTarget, force: 
     schemaSources: buildSchemaSourcesPayload(cwd),
     overwriteDrift: false,
     runHooks: false,
+    expect: expectationOf(history),
   })
   const stepFailed = await finishAppliedPush({ cwd, config, target, ast, ...(hooks !== undefined && { hooks }) }, result, project.diff.warnings ?? [], {})
   const { message } = result
@@ -269,7 +281,7 @@ async function applyToTarget(project: ProjectDiff, target: DeployTarget, force: 
 }
 
 /** Applies as `supatype push` does, by the route it would take, and says what happened. */
-async function applyProject(project: ProjectDiff, run: { force: boolean; env?: string }): Promise<AppliedPush> {
+async function applyProject(project: PlannedPush, run: { force: boolean; env?: string }): Promise<AppliedPush> {
   const { cwd } = project
   const config = pushConfig(cwd, {})
   const route = pushRoute(cwd, config, run.env === undefined ? {} : { env: run.env })

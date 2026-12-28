@@ -1,7 +1,7 @@
 /**
- * `supatype pull --deployed`: bring into this project what the hosted MCP changed in a Cloud
+ * `supatype pull --deployed`: bring into this project what an agent changed in a Cloud
  * environment. It writes the last push's schema sources, the environment's hook handler sources, and
- * every function whose last deploy came from the MCP, where the CLI reads each of them from.
+ * every function whose last deploy came from an agent, where the CLI reads each of them from.
  *
  * Nothing is written until every file is known, and when a file it would write exists with other
  * content the whole pull is refused, listing them (Phase 15.8, decision N2), unless `force`.
@@ -10,8 +10,9 @@ import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, relative, resolve } from "node:path"
 import { collectSchemaSourcePaths } from "@supatype/schema-extract/type-extractor"
-import { isArrayOf, isShape, isString, optional, pathInside, resolveInside } from "@supatype/shared"
+import { isArrayOf, isShape, isString, nullable, optional, pathInside, resolveInside } from "@supatype/shared"
 import { askOrNull, type AskProject } from "./deployed-ask.js"
+import { agentName, isAgentSource, joinAgentNames } from "./deploy-source.js"
 import { settingsFileToPull } from "./deployed-settings.js"
 import { functionNameProblem } from "./functions-discovery.js"
 import { bundleFileMap, hasDotSegment, hookNameProblem, isBundle, isHookSources, type SourceBundle } from "./hook-sources.js"
@@ -37,11 +38,13 @@ export interface PulledFile {
   absolute: string
   content: string
   source: "schema" | "hook" | "function" | "settings"
+  /** What the refusal calls the agent that deployed it, when one did. */
+  deployedBy?: string
   /** Config settings the local file declares differently, which refuse the pull unless `force`. */
   conflicting?: readonly string[]
 }
 
-const isFunctionRow = isShape({ name: isString, lastDeployedVia: optional(isString) })
+const isFunctionRow = isShape({ name: isString, lastDeployedVia: optional(nullable(isString)), agent: optional(nullable(isString)) })
 const isSchemaSources = isShape({ schema_sources_base64: isString, schema_sources_manifest: isSchemaSourcesManifest })
 
 /** Base names a pull never writes: package manifests and lockfiles, tooling config that runs on load, test files. */
@@ -128,6 +131,11 @@ function assertSchemaHashes(files: ReadonlyMap<string, Buffer>, listed: Readonly
   }
 }
 
+/** The mark for what `source` deployed: the agent's name, or nothing when it was not an agent. */
+function deployer(source: string | null | undefined, agent: string | null | undefined): Pick<PulledFile, "deployedBy"> {
+  return isAgentSource(source) ? { deployedBy: agentName(source, agent) } : {}
+}
+
 /** The last push's schema sources, nothing when there is no push or this Cloud cannot give them. */
 export async function schemaFilesToPull(ask: AskProject, root: string, schemaDir: string, schemaEntry?: string): Promise<PulledFile[]> {
   const last = await fetchLastPush(ask)
@@ -139,7 +147,8 @@ export async function schemaFilesToPull(ask: AskProject, root: string, schemaDir
   const localOnly = localSchemaPaths(root, schemaDir, schemaEntry)
   assertSchemaPaths(files.keys(), { listed, schemaDir, root, ...(localOnly !== undefined && { localOnly }) })
   assertSchemaHashes(files, answer.schema_sources_manifest.files)
-  return [...files].map(([path, data]) => ({ absolute: resolveInside(root, path) ?? path, content: data.toString("utf8"), source: "schema" }))
+  const by = deployer(last.via, last.agent)
+  return [...files].map(([path, data]) => ({ absolute: resolveInside(root, path) ?? path, content: data.toString("utf8"), source: "schema", ...by }))
 }
 
 /** The environment's hook handlers, as `GET /hooks/sources` lists them. */
@@ -149,16 +158,16 @@ export async function hookFilesToPull(ask: AskProject, hooksDir: string): Promis
   return answer.handlers.flatMap((handler) => bundleFiles(hooksDir, handler, "hook"))
 }
 
-/** Every function whose last deploy came from the MCP, at its live version. */
+/** Every function whose last deploy came from an agent, at its live version. */
 export async function functionFilesToPull(ask: AskProject, functionsDir: string): Promise<PulledFile[]> {
   const rows = await ask("/functions")
   if (!isArrayOf(isFunctionRow)(rows)) throw new Error("Unexpected answer from /functions")
-  const names = rows.filter((row) => row.lastDeployedVia === "mcp").map((row) => row.name)
   const files: PulledFile[] = []
-  for (const name of names) {
+  for (const { name, lastDeployedVia, agent } of rows.filter((row) => isAgentSource(row.lastDeployedVia))) {
     const answer = await ask(`/functions/${encodeURIComponent(name)}/source?version=live`)
     if (!isBundle(answer)) throw new Error(`Unexpected answer from the source of function ${name}`)
-    files.push(...bundleFiles(functionsDir, answer, "function"))
+    const by = deployer(lastDeployedVia, agent)
+    files.push(...bundleFiles(functionsDir, answer, "function").map((file) => ({ ...file, ...by })))
   }
   return files
 }
@@ -170,7 +179,10 @@ export async function filesToPull(ask: AskProject, roots: PullRoots): Promise<Pu
   const functions = await functionFilesToPull(ask, roots.functions)
   const configPath = roots.config ?? resolve(roots.project, "supatype.config.ts")
   const settings = await settingsFileToPull(ask, configPath)
-  return [...schema, ...hooks, ...functions, ...(settings === undefined ? [] : [settings])]
+  // Hooks and settings name no source of their own, so they take the last push's.
+  const deployedBy = schema[0]?.deployedBy
+  const fromPush = (file: PulledFile): PulledFile => ({ ...file, ...(deployedBy !== undefined && { deployedBy }) })
+  return [...schema, ...hooks.map(fromPush), ...functions, ...(settings === undefined ? [] : [fromPush(settings)])]
 }
 
 /** The files that exist and hold something else than the pull would write. */
@@ -207,6 +219,7 @@ export function differingMessage(differ: readonly PulledFile[], cwd: string): st
       return `  ${path}${keys}`
     })
     .join("\n")
-  return `These files here differ from what the hosted MCP deployed, and the pull would overwrite them:\n${list}\nNothing was written. Commit or move your changes, or run \`supatype pull --deployed --force\` to overwrite them.`
+  const by = joinAgentNames(differ.flatMap((file) => file.deployedBy ?? [])) || "the hosted MCP"
+  return `These files here differ from what ${by} deployed, and the pull would overwrite them:\n${list}\nNothing was written. Commit or move your changes, or run \`supatype pull --deployed --force\` to overwrite them.`
 }
 

@@ -59,7 +59,7 @@ import {
 import { printRoleAccess } from "../diff-access.js"
 import { printChannelChanges } from "../diff-channels.js"
 import { manifestMcpApp } from "@supatype/schema-extract/mcp-app-manifest"
-import { checkStalePush, rememberPush } from "../stale-push.js"
+import { checkStalePush, expectationOf, readPushHistory, rememberPush, type PushHistory } from "../stale-push.js"
 import { warnOnMissingConsentPage } from "../mcp-consent-probe.js"
 import { printAppMcpPush, printExposureChanges, readPushedMcpApp } from "../mcp-app-report.js"
 import { printPushWarnings } from "../engine-push-output.js"
@@ -95,6 +95,7 @@ import {
   targetSchemaPush,
   schemaPgSchema,
   type DeployTarget,
+  type PushExpectation,
 } from "../resolve-target.js"
 import { loadProjectLink } from "../link.js"
 import { composeRenderMode } from "../compose-render-mode.js"
@@ -138,7 +139,7 @@ export function registerPush(program: Command): void {
     )
     .option(
       "--force-over-mcp",
-      "Supatype Cloud: push even though the last push came from the hosted MCP and these files differ from it",
+      "Supatype Cloud: push even though the last push came from the hosted MCP or another agent and these files differ from it",
     )
     .option(
       "--force-over-newer",
@@ -346,7 +347,7 @@ export interface PushRun {
   runHooks?: boolean
   /** `--reset-auth-overrides`: a push to Cloud drops the auth settings saved in Studio first. */
   resetAuthOverrides?: boolean
-  /** `--force-over-mcp`: push to Cloud although the last push came from the hosted MCP and the files differ. */
+  /** `--force-over-mcp`: push to Cloud although the last push came from an agent and the files differ. */
   forceOverMcp?: boolean
   /** `--force-over-newer`: push although the target's newest push has schema changes this branch does not. */
   forceOverNewer?: boolean
@@ -413,6 +414,7 @@ async function pushViaTarget(
   if (!(await mcpGuardAllows(cwd, target, ast, run))) return
   if (run.dryRun !== true && (await pushSettingsConfig(config, target, { forceOverDeployed: run.forceOverDeployed === true }))) return
   if (!(await databaseIsReady(cwd, config, target, ast))) return
+  const history = await readPushHistory(config, target, run.connection)
   const plan = (schema: unknown) =>
     withSpinner("Diffing against database", () => targetSchemaDiff(target, schema, { schema: pgSchema }))
   let diff = await plan(ast)
@@ -432,7 +434,7 @@ async function pushViaTarget(
   printRoleAccess(diff)
   printChannelChanges(diff)
   printExposureChanges(readPushedMcpApp(cwd), manifestMcpApp(ast, config))
-  if (changes.length > 0 && !(await staleGuardAllows(cwd, config, target, run))) return
+  if (changes.length > 0 && !(await staleGuardAllows(cwd, config, target, history, run))) return
   if (run.dryRun) {
     await printPlanSql(diff, { cwd, config, target, ast, schema: pgSchema, connection: run.connection })
     return
@@ -453,7 +455,7 @@ async function pushViaTarget(
   const hooks = await checkHooksBeforeSchema(cwd, config, target, ast, maps)
   if (hooks === null) return
 
-  const pushResult = await applyToTarget(cwd, { target, ast, pgSchema }, { ...run, overwriteDrift }, changes.length > 0)
+  const pushResult = await applyToTarget(cwd, { target, ast, pgSchema, expect: expectationOf(history) }, { ...run, overwriteDrift }, changes.length > 0)
   // Declined at the drift question: nothing more was applied, and that was said.
   if (pushResult === undefined) return
 
@@ -461,7 +463,7 @@ async function pushViaTarget(
 }
 
 /**
- * Whether a push to Cloud may go on: not when the environment's last push came from the hosted MCP
+ * Whether a push to Cloud may go on: not when the environment's last push came from an agent
  * and these schema files or hook handlers differ from it (said, exit code 1), unless `--force-over-mcp`. A dry run changes
  * nothing, so it is not held back.
  */
@@ -479,9 +481,9 @@ async function mcpGuardAllows(cwd: string, target: DeployTarget, ast: unknown, r
  * does not (said, exit code 1), unless `--force-over-newer`. A dry run changes nothing, so it is told
  * and goes on.
  */
-async function staleGuardAllows(cwd: string, config: SupatypeProjectConfig, target: DeployTarget, run: PushRun): Promise<boolean> {
+async function staleGuardAllows(cwd: string, config: SupatypeProjectConfig, target: DeployTarget, history: PushHistory | undefined, run: PushRun): Promise<boolean> {
   if (run.forceOverNewer === true) return true
-  const found = await checkStalePush(cwd, config, target, run.connection)
+  const found = await checkStalePush(cwd, config, target, history)
   if (found.kind === "clear") return true
   if (found.kind === "unchecked" || run.dryRun === true) {
     warn(found.message)
@@ -675,11 +677,11 @@ async function recordedRenames(cwd: string, diff: DiffResult, run: PushRun): Pro
  */
 function applyToTarget(
   cwd: string,
-  to: { target: DeployTarget; ast: unknown; pgSchema: string },
+  to: { target: DeployTarget; ast: unknown; pgSchema: string; expect: PushExpectation | undefined },
   run: PushRun,
   migrating: boolean,
 ): Promise<Awaited<ReturnType<typeof targetSchemaPush>> | undefined> {
-  const { target, ast, pgSchema } = to
+  const { target, ast, pgSchema, expect } = to
   const applying = (overwriteDrift: boolean) =>
     withSpinner(migrating ? "Applying migration" : "Syncing with engine", () =>
       targetSchemaPush(target, ast, {
@@ -689,6 +691,7 @@ function applyToTarget(
         schemaSources: buildSchemaSourcesPayload(cwd),
         overwriteDrift,
         runHooks: run.runHooks === true,
+        expect,
       }),
     )
   return pushOfferingAdoption(

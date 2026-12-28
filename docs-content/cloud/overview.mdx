@@ -154,9 +154,10 @@ membership can only narrow it for that project. The role that used to be called 
 
 Each project's gateway decides which browser origins may call its API. Cloud Studio is always
 allowed. With no list saved, the project's site URL is allowed as well; a saved list replaces that
-default. Owners and admins save a list, or reset it to the default, in Studio under
-**Settings > CORS**; the list is kept in the project's database. `api.corsOrigins` in
-`supatype.config.ts` is read by self-hosted stacks only, so on Cloud use the CORS tab.
+default. Owners, admins and developers save a list, or reset it to the default, in Studio under
+**Settings > CORS**; the list is kept in the project's database. If `supatype.config.ts` sets
+`api.corsOrigins`, each `supatype push` replaces that list with the config's. An agent connected to
+the [platform MCP](/docs/mcp#platform-origins) can ask for addresses to be added, for you to approve.
 
 ## Next steps
 
