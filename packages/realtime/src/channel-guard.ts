@@ -19,8 +19,8 @@ import { sqlState } from "./drop-log.js"
 import { refusal, type Refusal } from "./refusal-codes.js"
 import type { ChannelSendChecks } from "./send-checks.js"
 import type { Subscription } from "./types.js"
-import { isTopicChannel, topicOfChannel } from "./topic-nudge.js"
-import { TOPIC_DECLARATION, topicAllowed, topicGrant, topicRefusals } from "./topic-access.js"
+import { reservedChannel, type ReservedChannel } from "./topic-nudge.js"
+import { reservedAllowed, reservedGrant, reservedRefusals } from "./topic-access.js"
 
 /**
  * Decides who may join, send on and track on a channel, by asking the database as the caller.
@@ -36,6 +36,9 @@ const ANONYMOUS: JwtClaims = { role: "anon" }
 
 /** What a re-check found for one held channel: its new grant, or the reason it is withdrawn. */
 export type RecheckOutcome = { channel: string; grant: ChannelGrant } | { channel: string; withdrawn: Refusal }
+
+/** A topic or queue channel a socket holds. */
+type HeldReserved = ReservedChannel & { channel: string }
 
 /** Which held channels a re-check covers. */
 export type RecheckScope =
@@ -90,7 +93,8 @@ export class ChannelGuard {
   async authorizeJoin(claims: JwtClaims | null, topic: string, isPrivate: boolean): Promise<JoinDecision> {
     if (topic.length > MAX_TOPIC_LENGTH) return { admitted: false, ...refusal("refused", refusals.tooLong(topic.length)) }
     const now = Date.now()
-    if (isTopicChannel(topic)) return this.authorizeTopicJoin(claims, topic, now)
+    const reserved = reservedChannel(topic)
+    if (reserved !== null) return this.authorizeReservedJoin(claims, reserved, topic, now)
     if (this.sharedInstance) {
       return isPrivate
         ? { admitted: false, ...refusal("shared_instance", refusals.sharedInstance) }
@@ -106,22 +110,28 @@ export class ChannelGuard {
   }
 
   /**
-   * A join of `supatype:topic:<name>`, which is never a declared channel: it is judged by the topic's
-   * own subscribe rule, as the caller, and fails closed like a channel join. The service role is
-   * admitted without a question. On a shared instance topics are not served, so the join is refused.
+   * A join of `supatype:topic:<name>` or `supatype:queue:<name>`, which is never a declared channel:
+   * it is judged by the topic's subscribe rule or the queue's receive rule, as the caller, and fails
+   * closed like a channel join. The service role is admitted without a question. A shared instance
+   * serves neither, so the join is refused.
    */
-  private async authorizeTopicJoin(claims: JwtClaims | null, channel: string, now: number): Promise<JoinDecision> {
-    const topic = topicOfChannel(channel)
-    if (topic === null) return { admitted: false, ...refusal("refused", topicRefusals.badName(channel)) }
-    if (this.sharedInstance) return { admitted: false, ...refusal("shared_instance", topicRefusals.sharedInstance) }
-    if (isServiceRole(claims)) return { admitted: true, grant: topicGrant(channel, now) }
+  private async authorizeReservedJoin(
+    claims: JwtClaims | null,
+    reserved: ReservedChannel,
+    channel: string,
+    now: number,
+  ): Promise<JoinDecision> {
+    const { kind, name } = reserved
+    if (name === null) return { admitted: false, ...refusal("refused", reservedRefusals.badName(kind, channel)) }
+    if (this.sharedInstance) return { admitted: false, ...refusal("shared_instance", reservedRefusals.sharedInstance(kind)) }
+    if (isServiceRole(claims)) return { admitted: true, grant: reservedGrant(kind, channel, now) }
     try {
-      const allowed = await this.db.asCaller(claims ?? ANONYMOUS, (q) => topicAllowed(q, topic))
+      const allowed = await this.db.asCaller(claims ?? ANONYMOUS, (q) => reservedAllowed(q, kind, name))
       return allowed
-        ? { admitted: true, grant: topicGrant(channel, now) }
-        : { admitted: false, ...refusal("join_denied", topicRefusals.denied(channel)) }
+        ? { admitted: true, grant: reservedGrant(kind, channel, now) }
+        : { admitted: false, ...refusal("join_denied", reservedRefusals.denied(kind, channel)) }
     } catch (err) {
-      this.log(`could not check access to a topic channel (SQLSTATE ${sqlState(err)}); refusing the join`)
+      this.log(`could not check access to a ${kind} channel (SQLSTATE ${sqlState(err)}); refusing the join`)
       return { admitted: false, ...refusal("unavailable", refusals.unreachable(channel)) }
     }
   }
@@ -143,25 +153,32 @@ export class ChannelGuard {
    */
   async recheck(claims: JwtClaims | null, subs: readonly Subscription[]): Promise<RecheckOutcome[]> {
     if (this.sharedInstance || subs.length === 0) return []
-    const topicSubs = subs.filter((sub) => sub.access?.declaration === TOPIC_DECLARATION)
-    const channelSubs = subs.filter((sub) => sub.access?.declaration !== TOPIC_DECLARATION)
-    return [...(await this.recheckTopics(claims, topicSubs)), ...(await this.recheckChannels(claims, channelSubs))]
+    const reserved: HeldReserved[] = []
+    const channelSubs: Subscription[] = []
+    for (const sub of subs) {
+      // By name, as at join: every channel under a reserved prefix was granted by its own rule.
+      const found = reservedChannel(sub.channel)
+      if (found === null) channelSubs.push(sub)
+      else reserved.push({ channel: sub.channel, ...found })
+    }
+    return [...(await this.recheckReserved(claims, reserved)), ...(await this.recheckChannels(claims, channelSubs))]
   }
 
-  /** Each held topic channel judged again by its topic's subscribe rule. The service role needs no question. */
-  private async recheckTopics(claims: JwtClaims | null, subs: readonly Subscription[]): Promise<RecheckOutcome[]> {
-    if (subs.length === 0) return []
+  /** Each held topic or queue channel judged again by its own rule, in one session. */
+  private async recheckReserved(claims: JwtClaims | null, held: readonly HeldReserved[]): Promise<RecheckOutcome[]> {
+    if (held.length === 0) return []
     const now = Date.now()
-    if (isServiceRole(claims)) return subs.map((sub) => ({ channel: sub.channel, grant: topicGrant(sub.channel, now) }))
-    const verdicts = await this.db.asCaller(claims ?? ANONYMOUS, async (q) => {
-      const answers: boolean[] = []
-      for (const sub of subs) answers.push(await topicAllowed(q, topicOfChannel(sub.channel) ?? ""))
-      return answers
-    })
-    return subs.map((sub, i): RecheckOutcome =>
+    const verdicts = isServiceRole(claims)
+      ? held.map(() => true)
+      : await this.db.asCaller(claims ?? ANONYMOUS, async (q) => {
+          const answers: boolean[] = []
+          for (const { kind, name } of held) answers.push(await reservedAllowed(q, kind, name ?? ""))
+          return answers
+        })
+    return held.map(({ channel, kind }, i): RecheckOutcome =>
       verdicts[i] === true
-        ? { channel: sub.channel, grant: topicGrant(sub.channel, now) }
-        : { channel: sub.channel, withdrawn: refusal("withdrawn", topicRefusals.withdrawn(sub.channel)) })
+        ? { channel, grant: reservedGrant(kind, channel, now) }
+        : { channel, withdrawn: refusal("withdrawn", reservedRefusals.withdrawn(kind, channel)) })
   }
 
   private async recheckChannels(claims: JwtClaims | null, subs: readonly Subscription[]): Promise<RecheckOutcome[]> {

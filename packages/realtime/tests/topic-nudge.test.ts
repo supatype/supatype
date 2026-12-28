@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { RealtimeServer } from "../src/server.js"
-import type { TopicStampSource } from "../src/topic-nudge.js"
-import type { ServerMessage } from "../src/types.js"
 import { ANY_PORT, anonKey, connect, serviceToken, settle, testEnv, userToken, type Peer } from "./fixtures/socket.js"
 import { FakeChannelDb } from "./fixtures/fake-channel-db.js"
+import { broadcasts, FakeStamps, join, refusalOf } from "./fixtures/stamps.js"
 
 /**
  * Topic wake-ups: the reserved channel `supatype:topic:<name>`, who may join it, and what the
@@ -13,26 +12,6 @@ import { FakeChannelDb } from "./fixtures/fake-channel-db.js"
 const WORKER = "11111111-1111-4111-8111-111111111111"
 const OTHER = "22222222-2222-4222-8222-222222222222"
 const CHANNEL = "supatype:topic:order_events"
-
-/** A stamp source the test drives: `emit` is the database's NOTIFY. */
-class FakeStamps implements TopicStampSource {
-  private onStamp: ((payload: string) => void) | null = null
-  started = 0
-  stopped = 0
-
-  start(onStamp: (payload: string) => void): void {
-    this.started++
-    this.onStamp = onStamp
-  }
-
-  async stop(): Promise<void> {
-    this.stopped++
-  }
-
-  emit(payload: string): void {
-    this.onStamp?.(payload)
-  }
-}
 
 interface Harness {
   server: RealtimeServer
@@ -70,19 +49,6 @@ afterEach(async () => {
     await server.stop()
   }
 })
-
-let refs = 0
-
-async function join(peer: Peer, channel: string): Promise<ServerMessage> {
-  const ref = `join-${++refs}`
-  peer.send({ type: "subscribe", channel, ref })
-  return peer.next((m) => m.type === "system" && m.ref === ref)
-}
-
-const refusalOf = (peer: Peer, channel: string): ServerMessage | undefined =>
-  peer.frames.find((m) => m.type === "system" && m.status === "error" && m.channel === channel)
-
-const broadcasts = (peer: Peer): ServerMessage[] => peer.frames.filter((m) => m.type === "broadcast")
 
 describe("joining a topic's channel", () => {
   it("is refused when topics.allowed is false for the caller", async () => {

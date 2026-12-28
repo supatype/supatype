@@ -69,6 +69,12 @@ export class FakeChannelDb implements ChannelDatabase {
   noTopicFunctions = false
   /** Every `topics.allowed` question asked, with who asked it. */
   readonly topicCalls: Array<{ topic: string; operation: string; role: string | undefined }> = []
+  /** Queue name to who may receive, as `queues.allowed(queue, 'receive')` answers it. */
+  readonly queueRules = new Map<string, (claims: JwtClaims | null) => boolean>()
+  /** When true there is no `queues` schema, as on a project with no queue declared. */
+  noQueueFunctions = false
+  /** Every `queues.allowed` question asked, with who asked it. */
+  readonly queueCalls: Array<{ queue: string; operation: string; role: string | undefined }> = []
   /** When true the functions exist and the project has declared no channel, as after a push of a config with none. */
   nothingDeclared = false
 
@@ -130,6 +136,12 @@ export class FakeChannelDb implements ChannelDatabase {
       this.topicCalls.push({ topic, operation: /topics\.allowed\(\$1, '(\w+)'\)/.exec(sql)?.[1] ?? "", role: claims?.role })
       if (this.noTopicFunctions) throw Object.assign(new Error("function topics.allowed does not exist"), { code: "42883" })
       return [{ allowed: this.topicRules.get(topic)?.(claims) === true }]
+    }
+    if (sql.includes("queues.allowed")) {
+      const queue = String(params[0])
+      this.queueCalls.push({ queue, operation: /queues\.allowed\(\$1, '(\w+)'\)/.exec(sql)?.[1] ?? "", role: claims?.role })
+      if (this.noQueueFunctions) throw Object.assign(new Error('schema "queues" does not exist'), { code: "3F000" })
+      return [{ allowed: this.queueRules.get(queue)?.(claims) === true }]
     }
     if (sql.includes("realtime_channel_mode")) return [{ mode: this.mode }]
     if (this.nothingDeclared && /realtime_channel_(send_checks|dependencies|access)/.test(sql)) return []

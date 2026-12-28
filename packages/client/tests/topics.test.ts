@@ -1,16 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PostgrestError, SupatypeError, TopicGroupBusyError, TopicPermissionError } from "../src/errors.js"
-import {
-  createTopics,
-  nextPollDelay,
-  nudgeSource,
-  POLL_MAX_MS,
-  POLL_MIN_MS,
-  type NudgeHandle,
-  type NudgeSource,
-  type TopicBatch,
-  type TopicsRpc,
-} from "../src/topics.js"
+import { nextPollDelay, nudgeSource, POLL_MAX_MS, POLL_MIN_MS, type NudgeHandle, type NudgeSource, type SchemaRpc } from "../src/consume-loop.js"
+import { createTopics, type TopicBatch } from "../src/topics.js"
 import { simulateServerMessage } from "./helpers/mock-websocket.js"
 import { createSocketSwapHarness, type SocketSwapHarness } from "./helpers/socket-swap.js"
 
@@ -31,7 +22,7 @@ class FakeServer {
   claim: Answer = { data: LEASE, error: null }
   hold: Answer = { data: null, error: null }
 
-  readonly rpc: TopicsRpc = async (fn, params, options) => {
+  readonly rpc: SchemaRpc = async (fn, params, options) => {
     this.calls.push({ fn, params, schema: options?.schema })
     if (fn === "claim") return this.claim
     if (fn === "hold") return this.hold
@@ -410,5 +401,22 @@ describe("the realtime nudge source", () => {
     harness.refuseJoin()
     expect(handle.healthy()).toBe(false)
     handle.stop()
+  })
+})
+
+describe("a signal that had already aborted", () => {
+  it("ends the loop without reading", async () => {
+    const { server, topic } = setup()
+    const controller = new AbortController()
+    controller.abort()
+    let done = false
+    void (async () => {
+      for await (const _ of topic.consume({ group: "fulfilment", signal: controller.signal })) return
+      done = true
+    })()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(done).toBe(true)
+    expect(server.called("read")).toEqual([])
   })
 })

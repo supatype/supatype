@@ -64,6 +64,18 @@ describe("private channels on a shared instance", () => {
     })
   })
 
+  it.each([
+    ["supatype:topic:order_events", "topics are not available on a shared realtime instance"],
+    ["supatype:queue:send_welcome", "queues are not available on a shared realtime instance"],
+  ])("refuses a join of %s", async (channel, message) => {
+    const peer = await open()
+
+    peer.send({ type: "subscribe", channel, ref: channel })
+    const answer = await peer.next((m) => m.type === "system" && m.ref === channel)
+
+    expect(answer).toMatchObject({ status: "error", code: "shared_instance", message })
+  })
+
   it("leaves a join that does not ask for privacy as it always was, and asks the database nothing", async () => {
     const a = await open()
     const b = await open()
