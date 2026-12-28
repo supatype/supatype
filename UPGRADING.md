@@ -1,4 +1,4 @@
-# Upgrading past server 2.30: the functions worker secret
+# Upgrading to Supatype 0.33.0: the functions worker secret
 
 The functions worker now refuses model hooks, the log tail and the function list unless the call is
 signed with a per-project secret, as the API server signs its own (`SUPATYPE_WORKER_SECRET`). A

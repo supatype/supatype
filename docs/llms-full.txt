@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.32.0 (released 2026-12-28). Engine v0.19.0, server v2.33.1, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.33.0 (released 2026-12-29). Engine v0.19.0, server v2.34.0, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9342,9 +9342,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.32.0` | The latest release, 2026-12-28. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.33.0` | The latest release, 2026-12-29. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.19.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.33.1` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Server | `v2.34.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
@@ -9460,6 +9460,15 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.33.0
+
+29 December 2026
+
+- **Signed calls to your hooks.** The functions worker now runs a model hook, or shows its logs, only when your own server asks. Each request is signed with a secret of the project's own, and works once. Ordinary function calls are unchanged.
+- On self-host, update the CLI and run `supatype self-host compose up -d`. It adds the secret and restarts both services together. Do not use `compose restart` to upgrade.
+- Function code can no longer read the project's `.env` files or the CLI's saved credentials.
+- One very long line of function output no longer stops local functions from answering.
 
 ### 0.32.0
 
