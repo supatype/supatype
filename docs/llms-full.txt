@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.31.1 (released 2026-12-26). Engine v0.18.0, server v2.30.0, Postgres 18-20.6.0, Deno 2.9.8.
+Docs version: Supatype 0.31.2 (released 2026-12-28). Engine v0.18.1, server v2.32.0, Postgres 18-20.6.2, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -297,7 +297,7 @@ $ supatype push
 
 > **REST BEFORE THE FIRST PUSH:** Until the first `supatype push`, every REST request answers `503` with `PGRST002`: PostgREST will not serve until the schemas it exposes exist, and the push creates them. After a push PostgREST can take up to about 30 seconds to notice, so `push` waits (at most 40 seconds) until REST answers, printing one line while it does.
 
-> **ALLOWED ORIGINS:** Browsers may call the API from the origin of `SITE_URL` and from the origins in `api.corsOrigins` (`supatype.config.ts`) or `SUPATYPE_CORS_ALLOW_ORIGINS` (`.env`). Any other origin is refused. Owners, admins and developers can change the list in Studio, on the Settings page's CORS tab: a saved list is kept in the database and replaces the default until it is reset. The site URL stays allowed whatever is saved. `*` allows every origin, and only when you write it.
+> **ALLOWED ORIGINS:** Browsers may call the API from the origin of `SITE_URL` and from the origins in `api.corsOrigins` (`supatype.config.ts`) or `SUPATYPE_CORS_ALLOW_ORIGINS` (`.env`). Any other origin is refused. Owners, admins and developers can change the list in Studio, on the Settings page's CORS tab: a saved list is kept in the database and replaces the default until it is reset. The site URL stays allowed whatever is saved. `*` allows every origin, and only when you write it. One edge function can have its own list, or answer CORS itself: see [Functions: CORS](https://supatype.com/docs/functions#cors).
 
 > **PORTS:** Only the gateway is published on every interface, at `SUPATYPE_KONG_PORT`, or on ports 80 and 443 once HTTPS is on. Postgres (`SUPATYPE_DB_PORT`, default 5432), the API server (`SUPATYPE_SERVER_PORT`, default 9999) and SeaweedFS (`SUPATYPE_SEAWEEDFS_PORT`, default 8333, when the stack runs one) bind `127.0.0.1`, so they are reachable from the server itself and nowhere else. To reach them from other machines, set `SUPATYPE_PUBLISH_ADDRESS=0.0.0.0` (or one interface's address) in `.env` and run `supatype self-host compose up -d`. Put a firewall in front first. `supatype init` lists these variables, commented out, in `.env`.
 
@@ -4376,7 +4376,11 @@ If the socket drops, the client retries after 1, 2, 4, 8 and 16 seconds, then ev
 
 The service gives up on changes it cannot read from the database. A read of the replication slot that fails 3 times at the same position, for example a transaction too large for the reading role's `temp_file_limit`, is not retried again: the service moves past everything waiting in the slot, logs the range, and carries on with later changes. The skipped changes are never delivered.
 
-Every channel that receives row changes is then sent a `changes_skipped` notice. The channel stays `SUBSCRIBED`. The service cannot say which tables the skipped changes touched, so every such channel is told. Read your data again when it arrives:
+#### A lost replication slot
+
+Postgres can invalidate a replication slot, after which it can never be read again. That happens when the slot falls further behind than `max_slot_wal_keep_size`, and after a failover and failback: slots are not copied between the copies of a database, so a primary that returns finds its old slot invalidated. The service drops that slot and creates a new one, both when it connects and while it runs, and logs the reason and the old position. It does the same if its slot disappears. Changes between the two slots are never delivered. A slot that is only behind is kept and read. If the slot cannot be replaced, the service tries again, waiting up to 30 seconds between attempts.
+
+Whether changes were skipped or the slot was replaced, every channel that receives row changes is then sent a `changes_skipped` notice. The channel stays `SUBSCRIBED`. The service cannot say which tables the skipped changes touched, so every such channel is told. Read your data again when it arrives:
 
 `typescript`:
 
@@ -4776,6 +4780,48 @@ const { data, error } = await supatype.functions.invoke("greet", { body: { name:
 ```
 
 `invoke` also takes `method` (default `POST`) and `headers`. A JSON response is parsed and anything else comes back as text. On a `401` the client refreshes the session once and retries. More in [Client: Functions](https://supatype.com/docs/client#functions).
+
+### CORS
+
+A function follows the project's [allowed origins](https://supatype.com/docs#self-host), like the rest of the API, and a function with no setting of its own always does. One function can differ, under `functions.settings`:
+
+`supatype.config.ts`:
+
+```ts
+export default defineConfig({
+  // ...
+  functions: {
+    settings: {
+      // Only these origins, on /functions/v1/widget.
+      widget: { cors: { origins: ["https://shop.example.com"] } },
+      // The function's own code answers CORS.
+      embed: { cors: "self" },
+    },
+  },
+})
+```
+
+Run `supatype push` to apply it. `functions deploy` alone does not send it, and a push refuses a name that matches no function.
+
+- `cors: { origins: [...] }` replaces the project's list on that function's path. It does not add to it: the site URL, `api.corsOrigins` and a list saved in Studio no longer apply there, so name every origin the function needs. Each entry is `scheme://host[:port]` with no path, or `*` for every origin. There are no subdomain wildcards. An empty list allows no browser origin.
+- `cors: "self"` hands CORS to the function. The gateway passes the `OPTIONS` preflight to your handler and leaves your `Access-Control-*` headers as you sent them. It adds none of its own.
+
+`functions/embed/index.ts`:
+
+```ts
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+}
+
+export default function handler(req: Request): Response {
+  // Answer the preflight first: it carries no key and no signed-in user.
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors })
+  return Response.json({ ok: true }, { headers: cors })
+}
+```
+
+With `"self"`, anyone can send your handler an `OPTIONS` request with no API key, so return before doing any work. An answer the gateway gives itself, such as a missing API key or a timeout, carries no CORS headers there, so a browser reports it as a CORS failure.
 
 ### Local development
 
@@ -7386,7 +7432,7 @@ Your Studio role must allow it, as for the CLI: schema and hook changes need `sc
 | Cloud builds | `get_site_source` | Get site source | Read | The latest and approved source hashes, whether the latest waits for approval, file paths and sizes, lockfile and build settings. Never file contents |
 | Cloud builds | `list_site_builds` | List site builds | Read | Recent builds newest first: status, source hash, trigger, timings and linked deployment |
 | Cloud builds | `get_site_build` | Get a site build | Read | One build by id: status, timings, exit code, log tail and linked deployment |
-| Settings | `get_project_settings` | Get project settings | Read | One environment's effective app MCP, publishing and realtime settings, with each key's source and whether a config-owned key is locked |
+| Settings | `get_project_settings` | Get project settings | Read | One environment's effective app MCP, publishing, realtime and hosted site settings, with each key's source and whether a config-owned key is locked |
 | Settings | `update_project_setting` | Update a project setting | Write | Changes one setting of one environment. A key owned by `supatype.config.ts` is refused `config_locked`; only a project owner may unlock it |
 | Plans | `get_deploy_plan` | Get a deploy plan | Read | A stored plan by id, whether it is for schema, functions, a site or site source: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan |
 | Plans | `list_deploy_plans` | List recent deploy plans | Read | Recent plans for an environment, newest first, with their kind, status and expiry |
@@ -7449,7 +7495,7 @@ An agent can also keep the site's source in Cloud and have Cloud build it. `stag
 
 #### Config-only settings
 
-`get_project_settings` reads one environment's effective settings for app MCP, publishing, realtime and rich text, with each key's source (`config`, `studio` or `mcp`) and whether a config-owned key is locked. The app MCP section covers `enabled`, `name`, `instructions`, `consentUrl`, `dynamicRegistration` and call limits; publishing covers draft visibility and preview TTLs; realtime covers channels and recheck seconds; rich text covers the image bucket, the embed providers and the image hosts. `update_project_setting` changes one key of one environment and applies immediately. A key owned by `supatype.config.ts` is refused `config_locked`: a project owner may take it over with `unlock: true` only when asked, otherwise change the config file and run `supatype push`. `supatype pull --deployed` writes deployed settings into the config file, and `push` refuses only out-of-band Studio or MCP changes since the last config push unless `--force-over-deployed` is given.
+`get_project_settings` reads one environment's effective settings for app MCP, publishing, realtime and the hosted site, with each key's source (`config`, `studio` or `mcp`) and whether a config-owned key is locked. The app MCP section covers `enabled`, `name`, `instructions`, `consentUrl`, `dynamicRegistration` and call limits; publishing covers draft visibility and preview TTLs; realtime covers channels and recheck seconds; the hosted site covers `frameAncestors`, the origins whose pages may [show the site in a frame](https://supatype.com/docs/deploying-your-frontend#framing). Rich text settings are not among them: `supatype push` sends `admin.richText` to Studio with the schema. `update_project_setting` changes one key of one environment and applies immediately. A key owned by `supatype.config.ts` is refused `config_locked`: a project owner may take it over with `unlock: true` only when asked, otherwise change the config file and run `supatype push`. `supatype pull --deployed` writes deployed settings into the config file, and `push` refuses only out-of-band Studio or MCP changes since the last config push unless `--force-over-deployed` is given.
 
 #### After an agent has changed something
 
@@ -7892,6 +7938,21 @@ $ supatype self-host compose restart server
 ```
 
 The restart renders the compose file again and recreates the server with the new list. Owners, admins and developers can instead add the origin in Studio, on the Settings page's CORS tab, which needs no restart; a list saved there replaces the default until it is reset, and the site URL stays allowed whatever is saved. On Supatype Cloud, add it there. Each preview deployment with its own address is another origin. `supatype dev` allows every origin, so a local stack never shows this. The rest of the rules are under [Self-hosting](https://supatype.com/docs#self-host), in Allowed origins.
+
+### Show the site inside another page
+
+When Supatype serves the site, on Cloud or on a self-hosted stack, only the site's own pages and Studio may show it in a frame. A browser refuses to show it inside any other page. To let another site embed it, list that site's origin in `supatype.config.ts`. Each entry is `scheme://host[:port]`, with no path, and the list may hold 50:
+
+`supatype.config.ts`:
+
+```ts
+// supatype.config.ts (excerpt)
+site: { frameAncestors: ["https://partner.example.com"] },
+```
+
+On Supatype Cloud, run `supatype push` to apply it. Each environment has its own list, which can also be changed in Studio, on the Environment tab of the project's settings, or by an agent through the platform MCP. While the config file sets the list, a project owner has to unlock it before Studio or the MCP can change it. On a self-hosted stack, run `supatype self-host compose restart server` to apply it. There, `SUPATYPE_SITE_FRAME_ANCESTORS` in `.env`, comma-separated, adds to the list.
+
+`"*"` lets any site embed yours, which also lets a hostile page put its own content over it to steal clicks. Use it only for a site with nothing to sign in to. A site you host elsewhere, or that Supatype proxies to, sets its own policy, and `supatype dev` lets any page frame the app.
 
 ### When a value is missing
 
@@ -9226,10 +9287,10 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.31.1` | The latest release, 2026-12-26. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.18.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.30.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
-| Postgres | `18-20.6.0` | The database image, with its extensions (`supatype/postgres`) |
+| CLI and npm packages | `0.31.2` | The latest release, 2026-12-28. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.18.1` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.32.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Postgres | `18-20.6.2` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
 The pins come from `release/images.json` in the repository, and the page is generated from it, so it is out of date only between a pin changing and the next site sync.
@@ -9344,6 +9405,18 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.31.2
+
+27 December 2026
+
+- **Security fix for restricted fields.** A field with a read rule could be read through a simple SQL function called over the API, and by a role that runs its own SQL, for example with `GROUP BY`. Upgrade if your schema restricts who may read a field.
+- If your schema has a Topic and your database was made by 0.31.0 or older, run `ALTER EXTENSION pg_topics UPDATE;` once as `supatype_admin` in the project database after you upgrade.
+- A push or deploy from a branch that lacks the newest pushed schema stops instead of undoing it. In CI, set `fetch-depth: 0` on `actions/checkout`.
+- **Security fix for access rules that look up their own table.** Such a rule could allow more than you wrote. Push your schema again after you upgrade to replace the stored rules.
+- Live updates and after-hooks recover on their own after Postgres drops their place in the change stream, for example after a database failover. Changes made while it was lost are not replayed.
+- Realtime refuses a token with a reserved claim wherever it reads one.
+- `supatype db check` finds and fixes what a Postgres that is not our image lacks for REST and Studio.
 
 ### 0.31.1
 

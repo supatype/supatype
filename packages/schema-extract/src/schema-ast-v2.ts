@@ -372,18 +372,21 @@ export interface ExtractedChannelAst {
 /** How hard `pg_topics` works to keep an acknowledged event. */
 export type TopicDurabilityKind = "relaxed" | "durable" | "replicated"
 
-/** The types an event field takes in slice 1, as the engine's `TopicEventType` reads them. */
-export type TopicEventTypeAst =
+/** The types a topic's event field and a queue's message field take, as the engine reads them. */
+export type MessageTypeAst =
   | { kind: "string" | "number" | "boolean" | "uuid" | "timestamp" }
   | { kind: "literals"; values: string[] }
-  | { kind: "object"; fields: TopicFieldAst[] }
-  | { kind: "array"; items: TopicEventTypeAst }
+  | { kind: "object"; fields: MessageFieldAst[] }
+  | { kind: "array"; items: MessageTypeAst }
 
-export interface TopicFieldAst {
+export interface MessageFieldAst {
   name: string
-  type: TopicEventTypeAst
+  type: MessageTypeAst
   optional: boolean
 }
+
+export type TopicEventTypeAst = MessageTypeAst
+export type TopicFieldAst = MessageFieldAst
 
 /**
  * One `Topic<>` declaration, as the engine's `TopicAst` reads it. What the declaration leaves out
@@ -400,6 +403,31 @@ export interface ExtractedTopicAst {
   durability?: TopicDurabilityKind
   access: { publish?: Record<string, unknown>; subscribe?: Record<string, unknown> }
   groups: Record<string, Record<string, unknown>>
+}
+
+/** A queue's declared consumer: an edge function, and how the dispatcher calls it. */
+export interface QueueHandlerAst {
+  function: string
+  batch?: number
+  timeout?: number
+}
+
+/**
+ * One `Queue<>` declaration, as the engine reads it. What the declaration leaves out is left out
+ * here, for the engine to default. An operation with no rule is denied to every caller but the
+ * service role.
+ */
+export interface ExtractedQueueAst {
+  /** As declared (`send-welcome`); its snake case form is the name callers pass to `queues.*`. */
+  name: string
+  message: MessageFieldAst[]
+  visibility?: string
+  attempts?: number
+  backoff?: string
+  retention?: string
+  partitions?: number
+  access: { send?: Record<string, unknown>; receive?: Record<string, unknown> }
+  handler?: QueueHandlerAst
 }
 
 /**
@@ -428,6 +456,8 @@ export interface ExtractedSchemaAstV2 {
   channels?: ExtractedChannelAst[]
   /** Declared topics, in declaration order. Absent when the schema declares none. */
   topics?: ExtractedTopicAst[]
+  /** Declared queues, in declaration order. Absent when the schema declares none. */
+  queues?: ExtractedQueueAst[]
   /**
    * Every custom app MCP tool (`McpTool<>`), as the route manifest carries it. Read by the manifest,
    * the handler types and the reports; the engine ignores the key.
@@ -751,6 +781,7 @@ export function emitSchema(
     storageBuckets?: ExtractedSchemaAstV2["storageBuckets"]
     channels?: ExtractedChannelAst[]
     topics?: ExtractedTopicAst[]
+    queues?: ExtractedQueueAst[]
     mcpTools?: ManifestMcpTool[]
     mcpSqlTools?: EngineMcpToolAst[]
     warnings?: string[]
@@ -765,6 +796,7 @@ export function emitSchema(
       extras.storageBuckets.length > 0 && { storageBuckets: extras.storageBuckets }),
     ...(extras?.channels !== undefined && extras.channels.length > 0 && { channels: extras.channels }),
     ...(extras?.topics !== undefined && extras.topics.length > 0 && { topics: extras.topics }),
+    ...(extras?.queues !== undefined && extras.queues.length > 0 && { queues: extras.queues }),
     ...(extras?.mcpTools !== undefined && extras.mcpTools.length > 0 && { mcpTools: extras.mcpTools }),
     ...(extras?.mcpSqlTools !== undefined && extras.mcpSqlTools.length > 0 && { mcp_tools: extras.mcpSqlTools }),
     ...(extras?.warnings !== undefined && extras.warnings.length > 0 && { warnings: extras.warnings }),

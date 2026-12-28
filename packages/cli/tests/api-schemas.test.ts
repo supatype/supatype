@@ -101,3 +101,20 @@ describe("apiSchemas with topics", () => {
     expect(apiSchemaList(project({ api_schemas: ["public"] }), { topics: true })).toBe("public")
   })
 })
+
+describe("apiSchemas with queues", () => {
+  it("exposes the queues schema, so the generated queues.* functions are callable", () => {
+    expect(apiSchemaList(project(), { queues: true })).toBe("public, queues, supatype, graphql_public, auth")
+  })
+
+  it("puts queues behind draft and topics when all are declared", () => {
+    expect(apiSchemaList(project(), { drafts: true, topics: true, queues: true })).toBe(
+      "public, draft, topics, queues, supatype, graphql_public, auth",
+    )
+  })
+
+  it("leaves the list alone when no queue is declared, and leaves an explicit list as written", () => {
+    expect(apiSchemaList(project(), { queues: false })).toBe("public, supatype, graphql_public, auth")
+    expect(apiSchemaList(project({ api_schemas: ["public"] }), { queues: true })).toBe("public")
+  })
+})

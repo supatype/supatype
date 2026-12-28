@@ -105,11 +105,23 @@ new_root() {
   mkdir -p "$ROOT/scripts/release-train" "$ROOT/release"
   cp "$HERE/pin.sh" "$HERE/engine-pin.sh" "$HERE/release-images.mjs" "$ROOT/scripts/"
   cp "$HERE/release-train/lib.sh" "$ROOT/scripts/release-train/"
+  floors 0.8.0 1.0.0
   local e s p
   e="$(sha_of schema-engine v1.0.0)" s="$(sha_of server v1.0.0)" p="$(sha_of postgres v1.0.0)"
   printf '{"engine":{"image":"supatype/schema-engine","tag":"v1.0.0","commit":"%s"},"server":{"image":"supatype/server","tag":"v1.0.0","commit":"%s"},"postgres":{"image":"supatype/postgres","tag":"1.0.0","commit":"%s"}}\n' \
     "$e" "$s" "$p" >"$ROOT/release/images.json"
   (cd "$ROOT" && node scripts/release-images.mjs generate)
+}
+
+# The CLI's engine floors, as packages/cli/src/engine-floor.ts declares them.
+floors() {
+  local file="$ROOT/packages/cli/src/engine-floor.ts" version n=0
+  mkdir -p "$(dirname "$file")"
+  : >"$file"
+  for version in "$@"; do
+    n=$((n + 1))
+    printf 'export const ENGINE_MIN_FOR_%s = "%s"\n' "$n" "$version" >>"$file"
+  done
 }
 
 # Every release of every repository published, labelled for the engine only, as on Docker Hub today.
@@ -250,6 +262,26 @@ else ok; fi
 
 start "engine-pin.sh image still answers through pin.sh"
 out="$(cd "$ROOT" && bash scripts/engine-pin.sh image --release-only 2>/dev/null)" && [[ "$out" == "supatype/schema-engine@sha256:0123abcd" ]] && ok || fail "printed: $out"
+
+start "engine-pin.sh image --release-only refuses a pin below the CLI's highest engine floor"
+floors 0.9.0 1.1.0 0.10.0
+if out="$(cd "$ROOT" && bash scripts/engine-pin.sh image --release-only 2>&1)"; then fail "accepted: $out"
+elif [[ "$out" != *"v1.0.0 is older than 1.1.0"* ]]; then fail "wrong reason: $out"
+else ok; fi
+
+start "a floor is compared by number, not by text"
+floors 0.9.0
+out="$(pin engine-image --release-only 2>/dev/null)" && [[ "$out" == "supatype/schema-engine@sha256:0123abcd" ]] && ok || fail "printed: $out"
+
+start "engine-image without --release-only takes a pin below the floor, for a stack in progress"
+floors 1.1.0
+out="$(pin engine-image 2>/dev/null)" && [[ "$out" == "supatype/schema-engine@sha256:0123abcd" ]] && ok || fail "printed: $out"
+
+start "engine-image --release-only refuses when it can read no engine floor"
+floors
+if out="$(pin engine-image --release-only 2>&1)"; then fail "accepted: $out"
+elif [[ "$out" != *"no ENGINE_MIN_ constant"* ]]; then fail "wrong reason: $out"
+else ok; fi
 
 start "engine-image --release-only refuses an engine commit no release names"
 node -e 'const f=process.argv[1],j=JSON.parse(require("fs").readFileSync(f,"utf8"));j.engine.commit="1".repeat(40);require("fs").writeFileSync(f,JSON.stringify(j))' "$ROOT/release/images.json"

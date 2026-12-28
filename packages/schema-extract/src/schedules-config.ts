@@ -6,14 +6,13 @@
  * Two kinds of check: the shape of each job when the config is read (`validateSchedules`), and that
  * each job's function is an edge function in the project's functions folder (`validateScheduleFunctions`).
  */
-import { relative } from "node:path"
-import { isJsonObject, isOneOf, isServedFunction } from "@supatype/shared"
+import { isJsonObject, isOneOf } from "@supatype/shared"
+import { isFunctionIn, missingFunctionHint } from "./missing-functions.js"
 import { cronProblem } from "./cron-expression.js"
 import {
   everySeconds,
   MAX_SCHEDULE_EVERY_SECONDS,
   MIN_SCHEDULE_EVERY_SECONDS,
-  scheduleFunctionNames,
   type ScheduleConfigInput,
 } from "./schedules-manifest.js"
 
@@ -86,16 +85,25 @@ export function validateSchedules(cfg: Readonly<Record<string, unknown>>, filena
   }
 }
 
+/** A setting that names an edge function: `subject` is how a refusal names the setting. */
+export interface FunctionReference {
+  subject: string
+  target: string
+}
+
 /**
- * Lines naming each job whose function is not an edge function: neither `<functions folder>/<function>/index.ts`
+ * A line for each reference whose function is not an edge function: neither `<functions folder>/<function>/index.ts`
  * nor `<functions folder>/<function>.ts` in any of `functionsDirs` (the folder `supatype functions`
- * and `init` use). Empty when every one resolves. Returned rather than thrown so push decides how to stop.
+ * and `init` use). Returned rather than thrown so push decides how to stop.
  */
+export function missingFunctionLines(references: readonly FunctionReference[], functionsDirs: readonly string[], cwd: string): string[] {
+  return references
+    .filter(({ target }) => !isFunctionIn(functionsDirs, target))
+    .map(({ subject, target }) => `  ${subject} → "${target}" (${missingFunctionHint(functionsDirs, cwd, target)}): add it, then run \`supatype functions deploy ${target}\``)
+}
+
+/** Lines naming each job whose function is not an edge function. Empty when every one resolves. */
 export function validateScheduleFunctions(config: ScheduleConfigInput, functionsDirs: readonly string[], cwd: string): string[] {
-  const exists = (name: string): boolean => functionsDirs.some((dir) => isServedFunction(dir, name))
-  const where = (functionsDirs[0] === undefined ? "functions" : relative(cwd, functionsDirs[0]) || functionsDirs[0]).replace(/\\/g, "/")
-  const missing = new Set(scheduleFunctionNames(config).filter((name) => !exists(name)))
-  return Object.entries(config.schedules ?? {})
-    .filter(([, job]) => missing.has(job.function))
-    .map(([name, job]) => `  schedules.${name} → "${job.function}" (no ${where}/${job.function}/index.ts or ${where}/${job.function}.ts): add it, then run \`supatype functions deploy ${job.function}\``)
+  const references = Object.entries(config.schedules ?? {}).map(([name, job]) => ({ subject: `schedules.${name}`, target: job.function }))
+  return missingFunctionLines(references, functionsDirs, cwd)
 }

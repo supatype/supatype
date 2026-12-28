@@ -10,11 +10,14 @@
  *   node scripts/release-images.mjs set <engine|server|postgres> <tag> <commit>
  *   node scripts/release-images.mjs generate [--check]
  *   node scripts/release-images.mjs check-dist [path]
+ *   node scripts/release-images.mjs engine-floor
+ *   node scripts/release-images.mjs check-engine-floor
  *
  * `generate --check` writes nothing and exits 1 when the CLI's copy is stale. `check-dist` writes
  * nothing and exits 1 when the compiled copy the CLI runs (packages/cli/dist/generated/release-images.js,
  * or [path]) is missing or disagrees with release/images.json: a dist built before the pin changed
- * pins tags the CDN does not have.
+ * pins tags the CDN does not have. `engine-floor` prints the newest engine any feature of the CLI
+ * needs (the ENGINE_MIN_ constants), and `check-engine-floor` exits 1 when the engine pin is older.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -24,6 +27,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const PIN_FILE = join(ROOT, "release", "images.json")
 const GENERATED = join(ROOT, "packages", "cli", "src", "generated", "release-images.ts")
 const DIST = join(ROOT, "packages", "cli", "dist", "generated", "release-images.js")
+const ENGINE_FLOORS = join(ROOT, "packages", "cli", "src", "engine-floor.ts")
 const COMPONENTS = ["engine", "server", "postgres"]
 const FIELDS = ["image", "tag", "commit"]
 
@@ -105,6 +109,24 @@ function checkDist(path) {
   die(`${path} is stale (${detail.join("; ")}): rebuild the CLI after the pin changed`)
 }
 
+const byVersion = (a, b) => a.localeCompare(b, "en", { numeric: true })
+
+/** The highest of the CLI's ENGINE_MIN_ constants, read from their source. */
+function engineFloor() {
+  const source = readText(ENGINE_FLOORS)
+  const floors = [...source.matchAll(/^export const ENGINE_MIN_\w+ = "(\d+\.\d+\.\d+)"/gm)].map((m) => m[1])
+  if (floors.length === 0) die(`no ENGINE_MIN_ constant found in ${ENGINE_FLOORS}`)
+  return floors.sort(byVersion).at(-1)
+}
+
+function checkEngineFloor() {
+  const floor = engineFloor()
+  const { tag } = readPins().engine
+  const pinned = /^v?(\d+\.\d+\.\d+)/.exec(tag)?.[1]
+  if (pinned !== undefined && byVersion(pinned, floor) >= 0) return
+  die(`the engine pin ${tag} is older than ${floor}, which this CLI needs (${ENGINE_FLOORS}). Run 'bash scripts/pin.sh set engine v${floor}' or newer`)
+}
+
 function component(name) {
   if (!COMPONENTS.includes(name)) die(`unknown component '${name}', expected one of ${COMPONENTS.join(", ")}`)
   return name
@@ -127,4 +149,6 @@ if (command === "get" && args.length === 2) get(args[0], args[1])
 else if (command === "set" && args.length === 3) set(args[0], args[1], args[2])
 else if (command === "generate") generate(args[0] === "--check")
 else if (command === "check-dist") checkDist(args[0] ?? DIST)
-else die("usage: release-images.mjs get <component> <field> | set <component> <tag> <commit> | generate [--check] | check-dist [path]")
+else if (command === "engine-floor") console.log(engineFloor())
+else if (command === "check-engine-floor") checkEngineFloor()
+else die("usage: release-images.mjs get <component> <field> | set <component> <tag> <commit> | generate [--check] | check-dist [path] | engine-floor | check-engine-floor")

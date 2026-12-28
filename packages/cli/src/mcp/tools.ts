@@ -43,6 +43,8 @@ export interface SchemaSummary {
   models: ModelSummary[]
   buckets: string[]
   channels: string[]
+  topics: string[]
+  queues: string[]
   warnings: string[]
 }
 
@@ -65,12 +67,14 @@ function modelSummary(model: ModelAstV2): ModelSummary {
   }
 }
 
-/** The models, buckets and channels of a schema, in the order it declares them. */
+/** The models, buckets, channels, topics and queues of a schema, in the order it declares them. */
 function summarizeSchema(ast: ExtractedSchemaAstV2): SchemaSummary {
   return {
     models: ast.models.map(modelSummary),
     buckets: (ast.storageBuckets ?? []).map((bucket) => bucket.id),
     channels: (ast.channels ?? []).map((channel) => channel.name),
+    topics: (ast.topics ?? []).map((topic) => topic.name),
+    queues: (ast.queues ?? []).map((queue) => queue.name),
     warnings: ast.warnings ?? [],
   }
 }

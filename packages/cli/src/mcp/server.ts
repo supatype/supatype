@@ -67,7 +67,7 @@ function registerReadTools({ server, cwd }: ToolContext): void {
   server.registerTool(
     "get_schema",
     {
-      description: "The project's schema: models, fields, and access rules, as compiled from the schema files.",
+      description: "The project's schema: models, fields, and access rules, and the names of its buckets, channels, topics and queues, as compiled from the schema files.",
       ...titled("Get the schema", READ_ONLY),
     },
     () => reply(() => getSchema(cwd)),

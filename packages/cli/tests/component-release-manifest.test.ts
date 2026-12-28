@@ -14,6 +14,7 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...actual, homedir: () => (fakeHome.length > 0 ? fakeHome : actual.homedir()) }
 })
 
+import { latestJson } from "../../../scripts/release-state.mjs"
 import { archiveNameCandidates, currentPlatform, download, fetchLatestVersion, type PlatformId } from "../src/binary-cache.js"
 
 /**
@@ -74,10 +75,10 @@ function writeBinaries(platforms: PlatformId[]): void {
   for (const p of platforms) writeFileSync(join(releaseDir(), nameFor(p)), binaryFor(p))
 }
 
-/** The workflow's "Generate checksums.sha256 and latest.json" step. */
+/** The workflow's "Generate checksums.sha256" step. */
 function runManifestScript(): { status: number | null; stderr: string } {
   const script = join(PACKAGES, component, "scripts", "release-manifest.mjs")
-  const r = spawnSync(process.execPath, [script, releaseDir(), VERSION, join(work, "latest.json")], { encoding: "utf8" })
+  const r = spawnSync(process.execPath, [script, releaseDir(), VERSION], { encoding: "utf8" })
   return { status: r.status, stderr: r.stderr }
 }
 
@@ -146,10 +147,9 @@ describe.each(["realtime", "storage"] as const)("%s release manifest", (released
     expect(lines.sort()).toEqual(expected.sort())
   })
 
-  it("writes latest.json in the shape every other component publishes, readable by the CLI", async () => {
-    writeBinaries(ALL_PLATFORMS)
-    expect(runManifestScript().status).toBe(0)
-
+  it("gets a latest.json from the release in the shape every component publishes, readable by the CLI", async () => {
+    mkdirSync(work, { recursive: true })
+    writeFileSync(join(work, "latest.json"), latestJson(component, VERSION, new Date().toISOString().slice(0, 10)))
     const latest: unknown = JSON.parse(readFileSync(join(work, "latest.json"), "utf8"))
     expect(latest).toEqual({
       version: VERSION,

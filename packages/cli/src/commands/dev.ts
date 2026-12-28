@@ -39,7 +39,7 @@ import {
   type ParsedStorageBucket,
 } from "../storage-provision.js"
 import { readJsonFile } from "../json-file.js"
-import { isArrayOf, isJsonObject } from "@supatype/shared"
+import { countOf, isArrayOf, isJsonObject } from "@supatype/shared"
 import {
   pgSchema,
   localDSN,
@@ -472,7 +472,7 @@ export function registerDev(program: Command): void {
       // Before Postgres starts, so a dev started meanwhile never takes this one's Postgres for a leftover.
       pushStartUndoLast(recordNativeDevPid(pidDir))
 
-      // ── 5–7. Start Postgres ───────────────────────────────────────────────
+      // ── 5 to 7. Start Postgres ───────────────────────────────────────────────
       let dbURL: string
       /** What PostgREST connects as, deliberately not `dbURL`, which is a superuser. */
       let postgrestDbURL: string
@@ -552,10 +552,10 @@ export function registerDev(program: Command): void {
 
         // Create roles required by PostgREST and grant them to postgres so
         // PostgREST can SET ROLE when processing requests.
-        //   anon          – unauthenticated requests (RLS enforced)
-        //   authenticated – signed-in user requests  (RLS enforced)
-        //   service_role  – developer/admin bypass   (BYPASSRLS)
-        //   authenticator – the role PostgREST *connects* as, and nothing else
+        //   anon          : unauthenticated requests (RLS enforced)
+        //   authenticated : signed-in user requests  (RLS enforced)
+        //   service_role  : developer/admin bypass   (BYPASSRLS)
+        //   authenticator : the role PostgREST *connects* as, and nothing else
         //
         // `authenticator` is NOINHERIT and holds no privileges of its own: it can only
         // SET ROLE to the three above. That containment is the point. Connecting as
@@ -1094,7 +1094,7 @@ export interface NativeSchemaPush {
   overwriteDrift?: boolean | undefined
   /** The storage service, once native dev runs it: declared buckets are created there too. */
   storageApi?: StorageApi | undefined
-  /** False when the native Postgres has no pg_topics (Windows), so a declared Topic is refused. */
+  /** False when the native Postgres has no pg_topics (Windows), so a declared Topic or Queue is refused. */
   topicsAvailable?: boolean | undefined
 }
 
@@ -1109,7 +1109,7 @@ export async function runSchemaPush(push: NativeSchemaPush): Promise<void> {
   const { cwd, engineBin, schemaPath, dbURL, adminConfigPath, storagePath, skipFieldKinds, config, storageApi } = push
   const overwriteDrift = push.overwriteDrift ?? false
   const read = await readNativeSchema(cwd, schemaPath, config, skipFieldKinds)
-  if (push.topicsAvailable === false) assertNoTopics(read)
+  if (push.topicsAvailable === false) assertNoTopicsOrQueues(read)
   const astJson = JSON.stringify(read)
   _lastReadAst = astJson
   // Skip only when this exact AST applied and nothing has failed since. Saving a failed schema
@@ -1131,15 +1131,18 @@ export async function runSchemaPush(push: NativeSchemaPush): Promise<void> {
 }
 
 /**
- * Refuses a schema with a Topic when the native Postgres cannot run one. pg_topics is built with
- * pgrx, which has no Windows target, so the Windows archive does not carry it, and the push would
- * otherwise fail on a missing extension with nothing said about why.
+ * Refuses a schema with a Topic or a Queue when the native Postgres cannot run one. Both run on
+ * pg_topics, which is built with pgrx, and pgrx has no Windows target, so the Windows archive does
+ * not carry it, and the push would otherwise fail on a missing extension with nothing said about why.
  */
-function assertNoTopics(ast: ExtractedSchemaAstV2): void {
-  const count = ast.topics?.length ?? 0
-  if (count === 0) return
+function assertNoTopicsOrQueues(ast: ExtractedSchemaAstV2): void {
+  const counted: [number, string][] = [[ast.topics?.length ?? 0, "topic"], [ast.queues?.length ?? 0, "queue"]]
+  const declared = counted
+    .filter(([count]) => count > 0)
+    .map(([count, kind]) => countOf(count, kind))
+  if (declared.length === 0) return
   throw new Error(
-    `This schema declares ${count} topic${count === 1 ? "" : "s"}, and this platform's native Postgres has no pg_topics: ` +
+    `This schema declares ${declared.join(" and ")}, and this platform's native Postgres has no pg_topics: ` +
       `it cannot be built for Windows. Run dev on Docker instead: set database: { provider: "docker" } in supatype.config.ts.`,
   )
 }

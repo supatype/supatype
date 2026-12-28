@@ -13,6 +13,7 @@ import type { StudioConfig } from "./studio-auth-config.js"
 import type { ServicesConfig, StorageS3Config } from "./platform-settings.js"
 import type { McpConfig } from "./mcp-app-config.js"
 import type { SchedulesConfig } from "./schedules-config.js"
+import type { FunctionSettings } from "./function-settings.js"
 import type { SiteRebuildTarget } from "./site-rebuild-config.js"
 import type { IntegrationsConfig } from "./integrations-config.js"
 
@@ -137,6 +138,17 @@ export interface SupatypeProjectConfig {
      * whatever this says.
      */
     corsOrigins?: string[]
+  }
+  /** The static site Supatype serves. */
+  site?: {
+    /**
+     * Origins whose pages may show the site in a frame, besides the site itself and Studio, which
+     * always may. Each is `scheme://host[:port]`; `"*"` lets any page frame it and is never a default.
+     * On Cloud the project's settings hold it, and Studio or the MCP can change it once an owner
+     * unlocks it. Self-host renders it as `SUPATYPE_SITE_FRAME_ANCESTORS`, and that variable in `.env`
+     * adds to it. Dev mode lets any page frame the site.
+     */
+    frameAncestors?: string[]
   }
   /**
    * Where the REST response cache and Kong's ACME certificates live.
@@ -466,6 +478,11 @@ export interface SupatypeProjectConfig {
      * the same a trigger already has.
      */
     serviceRole?: readonly string[]
+    /**
+     * Per-function settings, by function name. `cors: { origins: [...] }` replaces the project's
+     * `api.corsOrigins` for that function's path; `cors: "self"` hands CORS to the function's code.
+     */
+    settings?: Record<string, FunctionSettings>
   }
   output?: {
     /** Path for generated TypeScript types. */

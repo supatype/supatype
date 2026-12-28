@@ -57,7 +57,7 @@ describe("the hook deploy body", () => {
       vi.spyOn(console, "log").mockImplementation(() => undefined)
       const target = { mode, environment: "production", projectRef: "demo", apiBaseUrl: "https://stack.example.test", apiPrefix: "/platform/v1", token: "key", link: null } as const
       await deployHooksToTarget(cwd, projectConfig(), target, ast)
-      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, site_rebuild: {}, site_rebuild_target: {}, integrations: {}, webhooks: {} }])
+      expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: { note: { enabled: true } }, tables: {}, models: { Note: { table: "note" } }, mcp_app: {}, schedules: {}, function_cors: {}, sources: {}, erasure: {}, site_rebuild: {}, site_rebuild_target: {}, integrations: {}, webhooks: {} }])
     })
   }
 
@@ -227,6 +227,22 @@ describe("the push preflight for timed jobs", () => {
   })
 })
 
+describe("the push preflight for queue handlers", () => {
+  it("stops a queue whose handler function is not in the functions folder", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "supatype-hooks-body-"))
+    dirs.push(cwd)
+    const stopped: string[] = []
+    const fail = ((message: string, hints: string[]) => {
+      stopped.push(message, ...hints)
+      throw new Error("stopped")
+    }) as Parameters<typeof assertPushPreflight>[3]
+    const queues = [{ name: "mail", message: [], access: {}, handler: { function: "send-mail" } }]
+    expect(() => assertPushPreflight(cwd, projectConfig(), { astVersion: 2, models: [], queues }, fail)).toThrow("stopped")
+    expect(stopped[0]).toBe("A queue's handler names a function that does not exist.")
+    expect(stopped[1]).toContain('Queue "mail" handler.function → "send-mail"')
+  })
+})
+
 describe("the push preflight for patterns", () => {
   const body = { kind: "blocks", blocks: [{ name: "hero", fields: { heading: { kind: "text" } } }] }
   const schema: ExtractedSchemaAstV2 = {
@@ -284,7 +300,7 @@ describe("an empty hook deploy", () => {
   it("is sent from a fresh clone that never deployed, clearing the target's hooks", async () => {
     const cwd = project()
     expect(await deployHooksToTarget(cwd, projectConfig(), target, { models: [] })).toBe(false)
-    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {}, schedules: {}, sources: {}, erasure: {}, site_rebuild: {}, site_rebuild_target: {}, integrations: {}, webhooks: {} }])
+    expect(sent.bodies).toEqual([{ handlers: [], map: {}, validators: {}, cache: {}, tables: {}, models: {}, mcp_app: {}, schedules: {}, function_cors: {}, sources: {}, erasure: {}, site_rebuild: {}, site_rebuild_target: {}, integrations: {}, webhooks: {} }])
     expect(said.join("\n")).not.toMatch(/\d+ hook\(s\)/)
   })
 

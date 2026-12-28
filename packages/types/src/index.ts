@@ -1205,8 +1205,8 @@ type NoExtraParams<TPattern extends string, TConfig extends { params?: unknown }
   params?: { readonly [K in Exclude<keyof NonNullable<TConfig["params"]>, ChannelParamNames<TPattern>>]: never }
 }
 
-/** The channel names topics own: a declared channel pattern may not start with it. */
-export type ReservedChannelPrefix = "supatype:topic:"
+/** The channel names topics and queues own: a declared channel pattern may not start with one. */
+export type ReservedChannelPrefix = "supatype:topic:" | "supatype:queue:"
 
 /** Makes a pattern under the reserved prefix a type error, by asking for an `access` no rule can be. */
 type NotReserved<TPattern extends string> =
@@ -1247,35 +1247,38 @@ export type Channel<
 // the way a channel is: an exported type alias that only `@supatype/cli` reads.
 
 /**
- * A rule one topic operation or consumer group can take: `Public`, `Private`, `LoggedIn`,
- * `Role<...>`, and `Any`, `All` and `Not` over those.
+ * A rule one topic or queue operation, or a topic's consumer group, can take: `Public`, `Private`,
+ * `LoggedIn`, `Role<...>`, and `Any`, `All` and `Not` over those.
  *
- * Never a row-bound rule (`Owner`, `Rows`, `In`, a comparison, `MemberOf`): a topic has no row to
- * bind to, and the check runs inside a `SECURITY DEFINER` function where a row subquery would skip
- * row security. `Private` means the service role only.
+ * Never a row-bound rule (`Owner`, `Rows`, `In`, a comparison, `MemberOf`): a topic and a queue
+ * have no row to bind to, and the check runs inside a `SECURITY DEFINER` function where a row
+ * subquery would skip row security. `Private` means the service role only.
  */
-export type TopicRule =
+export type MessagingRule =
   | Public
   | Private
   | LoggedIn
   | Role<string>
-  | Access<"Any", TopicAnyShape>
-  | Access<"All", TopicAllShape>
-  | Access<"Not", TopicNotShape>
+  | Access<"Any", MessagingAnyShape>
+  | Access<"All", MessagingAllShape>
+  | Access<"Not", MessagingNotShape>
 
-// The composed rules name `TopicRule` through interfaces, which TypeScript resolves lazily; an alias
-// would be circular. They are the shapes `Any`, `All` and `Not` build, so those types fit them.
-interface TopicAnyShape {
+/** {@link MessagingRule} under the name it had when only topics took it. */
+export type TopicRule = MessagingRule
+
+// The composed rules name `MessagingRule` through interfaces, which TypeScript resolves lazily; an
+// alias would be circular. They are the shapes `Any`, `All` and `Not` build, so those types fit them.
+interface MessagingAnyShape {
   readonly kind: "Any"
-  readonly rules: readonly TopicRule[]
+  readonly rules: readonly MessagingRule[]
 }
-interface TopicAllShape {
+interface MessagingAllShape {
   readonly kind: "All"
-  readonly rules: readonly TopicRule[]
+  readonly rules: readonly MessagingRule[]
 }
-interface TopicNotShape {
+interface MessagingNotShape {
   readonly kind: "Not"
-  readonly rule: TopicRule
+  readonly rule: MessagingRule
 }
 
 /** How hard a stamped event is made to survive a crash, from `pg_topics`. */
@@ -1326,6 +1329,119 @@ export type Topic<
   TName extends string,
   TConfig extends TopicConfig & TopicKeyOf<TConfig>,
 > = Primitive<`Topic:${TName}`, { name: TName; config: TConfig }>
+
+// ─── Queues ──────────────────────────────────────────────────────────────────
+//
+// A queue is work done once, by whoever is free, retried on failure and dead-lettered. Declared
+// like a topic: an exported type alias that only `@supatype/cli` reads.
+
+/** The tags of the branded scalars a message field may be. A plain value has no tag. */
+type MessageScalarTag = "primitive:UUID" | "primitive:Timestamp"
+
+/** Whether any member of `T` carries a scalar tag a message cannot hold, such as `Email`. */
+type HasForeignTag<T> = T extends unknown
+  ? typeof SUPATYPE_TYPE extends keyof T
+    ? NonNullable<T[typeof SUPATYPE_TYPE]> extends { readonly tag: MessageScalarTag }
+      ? false
+      : true
+    : false
+  : never
+
+/** `string` and unions of string literals, `number`, `boolean`, `UUID` and `Timestamp`. */
+type IsMessageScalar<T> = true extends HasForeignTag<T>
+  ? false
+  : [T] extends [string]
+    ? true
+    : [T] extends [number]
+      ? number extends T ? true : false
+      : [T] extends [boolean]
+        ? boolean extends T ? true : false
+        : typeof SUPATYPE_TYPE extends keyof T ? true : false
+
+/** An object with declared fields: not a function, and no index signature. */
+type IsMessageObject<T> = T extends object
+  ? T extends (...args: never[]) => unknown
+    ? false
+    : string extends keyof T
+      ? false
+      : false extends { [K in keyof T]-?: IsMessageValue<Required<T>[K]> }[keyof T]
+        ? false
+        : true
+  : false
+
+type IsMessageValue<T> = [T] extends [never]
+  ? false
+  : unknown extends T
+    ? false
+    : IsMessageScalar<T> extends true
+      ? true
+      : [T] extends [unknown[]]
+        ? T extends unknown[]
+          ? number extends T["length"] ? IsMessageValue<T[number]> : false
+          : false
+        : IsMessageObject<T>
+
+/** The message with every field a queue cannot hold turned into `never`, which makes it an error. */
+type CheckedMessage<T> = { [K in keyof T]: IsMessageValue<Required<T>[K]> extends true ? T[K] : never }
+
+/** What a queue's `send` and `receive` take. An operation left out is denied to all but the service role. */
+export type QueueAccess = {
+  send?: MessagingRule
+  receive?: MessagingRule
+}
+
+/** The edge function that works a queue. */
+export type QueueHandler = {
+  /** A function in the project's functions folder. */
+  function: string
+  /** Messages in one call, 1 to 100. Default 10. */
+  batch?: number
+  /** Milliseconds one batch may take. Default 30000. */
+  timeout?: number
+}
+
+/** Second generic on {@link Queue}. */
+export type QueueConfig<TMessage extends object = Record<string, unknown>> = {
+  /** The shape of one message. Field types are a topic event's. */
+  message: TMessage
+  /** How long a received message is hidden. Default `"30 seconds"`. */
+  visibility?: string
+  /** Deliveries before a message is dead-lettered. Default 5. */
+  attempts?: number
+  /** Wait before a failed message returns, doubled per attempt. Default `"10 seconds"`. */
+  backoff?: string
+  /** How long messages and dead letters are kept. Default `"7 days"`. */
+  retention?: string
+  /** 1 to 1024. Default 4. Cannot change while the queue holds messages. */
+  partitions?: number
+  access?: QueueAccess
+  handler?: QueueHandler
+  // A topic's options, which a queue does not have.
+  key?: never
+  bands?: never
+  durability?: never
+  groups?: never
+}
+
+/**
+ * Declares a queue. Export `type SendWelcome = Queue<"send-welcome", { ... }>`.
+ *
+ * ```ts
+ * export type SendWelcome = Queue<"send-welcome", {
+ *   message: { userId: UUID; locale: "en" | "de" }
+ *   access: { send: Any<[Private, Role<"api">]>; receive: Role<"worker"> }
+ *   handler: { function: "send-welcome" }
+ * }>
+ * ```
+ *
+ * Then `client.queues.sendWelcome.send(message)` and `for await (const batch of
+ * client.queues.sendWelcome.consume())`.
+ */
+export type Queue<
+  TName extends string,
+  TConfig extends QueueConfig<object> & { message: CheckedMessage<TConfig["message"]> },
+> = Primitive<`Queue:${TName}`, { name: TName; config: TConfig }>
+
 type BoundOwnerForFields<TFields extends Record<string, unknown>> = Access<"Owner", {
   readonly kind: "Owner"
   readonly key: OwnerEligibleFieldKeys<TFields>

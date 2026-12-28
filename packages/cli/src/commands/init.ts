@@ -1307,7 +1307,7 @@ function appConfigLines(app: ScaffoldAppOptions, productionTarget: ProductionTar
 }
 
 const HOLDING_PAGE_LOGO_URL = "https://supatype.github.io/supatype/supatype.svg"
-const HOLDING_PAGE_DOCS_URL = "https://supatype.github.io/supatype/"
+const HOLDING_PAGE_DOCS_URL = "https://supatype.com/docs"
 const HOLDING_PAGE_GITHUB_URL = "https://github.com/supatype"
 const HOLDING_PAGE_DISCORD_URL = "https://discord.gg/TzMtynufEH"
 
@@ -1374,7 +1374,7 @@ function holdingPageTemplate(projectName: string, apiUrl: string, runtimeEnv: bo
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${name}: Supatype</title>
-    <meta name="description" content="A Supatype project. Define your types, we generate your platform." />${runtimeEnv ? RUNTIME_ENV_SCRIPT : ""}
+    <meta name="description" content="A project on Supatype, the TypeScript backend with a CMS built in." />${runtimeEnv ? RUNTIME_ENV_SCRIPT : ""}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1575,6 +1575,19 @@ export type SiteSettings = Model<{
 //     subscribe: Role<"worker">
 //   }
 //   groups: { fulfilment: Role<"worker"> }
+// }>
+
+// Optional: a queue is work done once, by whoever is free, retried on failure and dead-lettered.
+// Uncomment it, add Any, Private and Queue to the import above, write functions/send-welcome,
+// run supatype push, then send with client.queues.sendWelcome. See https://supatype.com/docs/queues
+//
+// export type SendWelcome = Queue<"send-welcome", {
+//   message: { userId: UUID, locale: "en" | "de" }
+//   access: {
+//     send: Any<[Private, Role<"api">]>
+//     receive: Role<"worker">
+//   }
+//   handler: { function: "send-welcome" }
 // }>
 `
 }
