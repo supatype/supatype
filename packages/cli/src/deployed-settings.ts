@@ -1,6 +1,6 @@
 /**
  * `supatype pull --deployed` for the per-environment settings: read the effective app MCP,
- * publishing and realtime settings Cloud holds, and write them into `supatype.config.ts` through
+ * publishing, realtime, rich text and hosted site settings Cloud holds, and write them into `supatype.config.ts` through
  * the settings-aware writer. A local setting that differs is reported so the whole pull can stop
  * under decision N2 unless `--force`.
  */

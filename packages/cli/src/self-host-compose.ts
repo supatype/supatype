@@ -26,6 +26,7 @@ import {
   usesExternalDatabase,
   type SupatypeProjectConfig,
 } from "./project-config.js"
+import { frameAncestorsOf } from "./environment-settings.js"
 import { hasStudioOverride, pinnedVersion, VERSION_PIN_LOCAL } from "./binary-cache.js"
 import { assertEngineVersionSupported, engineImageVersion } from "./engine-floor.js"
 import { buildKongDeclarative, WORKER_LISTEN_PORT } from "./kong-config.js"
@@ -73,7 +74,7 @@ import {
 import { fieldMaskingTierFromProject, type FieldMaskingTier } from "./field-masking-tier.js"
 import { readRecordedTier } from "./recorded-field-masking-tier.js"
 import { projectHasVersionedModels } from "./model-versioning.js"
-import { projectHasTopics } from "./project-topics.js"
+import { projectMessaging, type ProjectMessaging } from "./project-topics.js"
 import {
   composeOpensKafka,
   DEFAULT_KAFKA_PORT,
@@ -735,6 +736,12 @@ function corsOriginsEnv(config: SupatypeProjectConfig): string {
   return configured.length > 0 ? `${configured.join(",")},${fromEnv}` : fromEnv
 }
 
+/** The server's SUPATYPE_SITE_FRAME_ANCESTORS: `site.frameAncestors` first, then what `.env` adds. */
+function frameAncestorsEnv(config: SupatypeProjectConfig): string {
+  const configured = frameAncestorsOf(config) ?? []
+  return [...configured, "${SUPATYPE_SITE_FRAME_ANCESTORS:-}"].join(",")
+}
+
 /**
  * The server's `SUPATYPE_PUBLIC_ENV` line, ending in a newline, for `server.public_env: false`;
  * empty otherwise, leaving the server's default.
@@ -849,6 +856,8 @@ export interface SelfHostComposeOptions {
    * `writeSelfHostCompose` reads the project's schema itself.
    */
   topics?: boolean
+  /** Whether the schema declares any queue, which exposes `queues`. Resolved like `topics`. */
+  queues?: boolean
   /**
    * The host file holding the keyspace password, when the project names one with
    * SUPATYPE_KEYSPACE_PASSWORD_FILE: read, checked and made absolute by `writeSelfHostCompose`.
@@ -1009,6 +1018,7 @@ ${mounts.functionsDir}
     ...(options?.fieldMaskingTier !== undefined && { tier: options.fieldMaskingTier }),
     drafts: options?.drafts === true,
     topics: options?.topics === true,
+    queues: options?.queues === true,
   })
   const ownerUrl = ownerDatabaseUrl(config)
   // the auth driver wants the `postgres://` spelling; an external URL is used as given.
@@ -1637,6 +1647,9 @@ ${mcpOauthServerEnv(config, publicApiUrl)}      # Those tokens name only the MCP
       # Browser origins allowed besides the site URL: api.corsOrigins, then whatever .env adds.
       # A list saved in Studio replaces both until it is reset. Dev mode allows every origin.
       SUPATYPE_CORS_ALLOW_ORIGINS: "${corsOriginsEnv(config)}"
+      # Sites whose pages may show the served site in a frame, besides itself and Studio:
+      # site.frameAncestors, then whatever .env adds. Dev mode lets any page frame it.
+      SUPATYPE_SITE_FRAME_ANCESTORS: "${frameAncestorsEnv(config)}"
       SUPATYPE_DB_DRIVER: postgres
       SUPATYPE_DB_DATABASE_URL: "${authUrl}${authSearchPathSeparator}search_path=auth"
       SUPATYPE_SITE_URL: \${SITE_URL:-${composeSiteUrlFallback(config, siteUrlFallback)}}
@@ -1955,6 +1968,14 @@ export function composeFieldMaskingTier(
   return resolveFieldMaskingTier(cwd, config)
 }
 
+/** Which messaging kinds the schema declares, the caller's word taken over a read of the schema. */
+function resolveMessaging(cwd: string, config: SupatypeProjectConfig, options?: SelfHostComposeOptions): ProjectMessaging {
+  const { topics, queues } = options ?? {}
+  if (topics !== undefined && queues !== undefined) return { topics, queues }
+  const declared = projectMessaging(cwd, config)
+  return { topics: topics ?? declared.topics, queues: queues ?? declared.queues }
+}
+
 /**
  * Whether this project has a versioned model, unless the caller already knows.
  *
@@ -2002,7 +2023,7 @@ export function writeSelfHostCompose(
     ...(tier !== undefined && { fieldMaskingTier: tier }),
     ...(keyspacePasswordFile !== undefined && { keyspacePasswordFile }),
     drafts: resolveDrafts(cwd, config, options),
-    topics: options?.topics ?? projectHasTopics(cwd, config),
+    ...resolveMessaging(cwd, config, options),
     ...(serverUser !== undefined && { serverUser }),
     functionsDatabase:
       options?.functionsDatabase ?? namesComposeDatabase(readEnvValue(cwd, "SUPATYPE_FUNCTIONS_DB_URL", "")),

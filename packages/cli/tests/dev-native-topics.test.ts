@@ -26,12 +26,19 @@ const SCHEMA = [
   ``,
 ].join("\n")
 
-function project(): { cwd: string; schemaPath: string; config: SupatypeProjectConfig } {
+const QUEUE_SCHEMA = [
+  `import type { Model, UUID, Queue } from "@supatype/types"`,
+  `export type Lot = Model<{ id: UUID }>`,
+  `export type Mail = Queue<"mail", { message: { to: string } }>`,
+  ``,
+].join("\n")
+
+function project(schema: string = SCHEMA): { cwd: string; schemaPath: string; config: SupatypeProjectConfig } {
   const cwd = mkdtempSync(join(tmpdir(), "supatype-dev-native-topics-"))
   dirs.push(cwd)
   mkdirSync(join(cwd, ".supatype"), { recursive: true })
   const schemaPath = join(cwd, "schema.ts")
-  writeFileSync(schemaPath, SCHEMA, "utf8")
+  writeFileSync(schemaPath, schema, "utf8")
   const config = projectConfig({ project: { name: "p" }, database: { provider: "native" } })
   return { cwd, schemaPath, config }
 }
@@ -49,5 +56,14 @@ describe("native dev's schema push with a Topic", () => {
     await expect(
       runSchemaPush({ cwd, engineBin: "/nonexistent/engine", schemaPath, dbURL: "postgres://x", config, topicsAvailable: true }),
     ).rejects.not.toThrow(/has no pg_topics/)
+  })
+})
+
+describe("native dev's schema push with a Queue and no Topic", () => {
+  it("is refused the same way, since a queue runs on pg_topics", async () => {
+    const { cwd, schemaPath, config } = project(QUEUE_SCHEMA)
+    await expect(
+      runSchemaPush({ cwd, engineBin: "/nonexistent/engine", schemaPath, dbURL: "postgres://x", config, topicsAvailable: false }),
+    ).rejects.toThrow(/declares 1 queue, and this platform's native Postgres has no pg_topics/)
   })
 })

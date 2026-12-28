@@ -76,6 +76,18 @@ describe("supatype mcp over the protocol", () => {
     expect(JSON.parse(textOf(result))).toEqual(schema)
   })
 
+  it("lists the declared topics and queues in get_schema", async () => {
+    const schema = `import type { Model, Queue, Topic, UUID } from "@supatype/types"
+export type Note = Model<{ id: UUID }>
+export type NoteEvents = Topic<"note-events", { event: { noteId: UUID } }>
+export type SendMail = Queue<"send-mail", { message: { noteId: UUID } }>
+`
+    open = await connect(fixtureProject({ schema }))
+    const result = await open.callTool({ name: "get_schema", arguments: {} })
+    expect(result["isError"]).toBeFalsy()
+    expect(result["structuredContent"]).toMatchObject({ topics: ["note-events"], queues: ["send-mail"] })
+  })
+
   it("answers preview_app_mcp with the tools the app MCP would serve for the schema", async () => {
     const schema = `import type { LoggedIn, Model, UUID } from "@supatype/types"
 export type Note = Model<{ id: UUID; body: string }, { access: { read: LoggedIn }; mcp: { description: "A note"; expose: ["read"] } }>

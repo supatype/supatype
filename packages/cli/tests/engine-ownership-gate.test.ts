@@ -335,3 +335,20 @@ describe("schemaFeatureNeeds()", () => {
     ).not.toThrow()
   })
 })
+
+describe("schemaFeatureNeeds() for queues", () => {
+  const AST = { models: [], queues: [{ name: "send-welcome" }, { name: "resize" }] }
+
+  it("needs queues for a declared queue, naming each", () => {
+    expect(schemaFeatureNeeds(AST)).toEqual([{ feature: "queues", flag: "queues (send-welcome, resize)" }])
+  })
+
+  it("is refused by an engine or server without it, and accepted by one with it", () => {
+    const needs = schemaFeatureNeeds(AST)
+    expect(() => assertSupported({ features: new Set(ALL), source: "engine" }, needs)).toThrow(
+      "this Supatype engine does not support queues (send-welcome, resize); update it",
+    )
+    expect(() => assertSupported({ features: new Set(ALL), source: "server" }, needs)).toThrow("this server does not support queues")
+    expect(() => assertSupported({ features: new Set([...ALL, "queues"]), source: "engine" }, needs)).not.toThrow()
+  })
+})

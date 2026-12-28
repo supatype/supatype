@@ -658,7 +658,7 @@ export interface SchemaSourcesManifestSummary {
   fileCount?: number
   compressedBytes?: number
   pushedBy?: string
-  files?: Array<{ path: string }>
+  files?: Array<{ path: string; sha256?: string }>
 }
 
 export interface MigrationListEntry {

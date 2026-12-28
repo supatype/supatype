@@ -62,3 +62,10 @@ describe("SupatypeTopics in the client augmentation", () => {
     expect(generateClientAugmentation({ models: [] })).not.toContain("SupatypeTopics")
   })
 })
+
+describe("a topic whose name has a digit part", () => {
+  it("is keyed as the client calls it", () => {
+    const ast = { models: [], topics: [{ name: "batch-2", event: [], access: {}, groups: {} }] }
+    expect(generateClientAugmentation(ast)).toContain("    batch_2: {")
+  })
+})
