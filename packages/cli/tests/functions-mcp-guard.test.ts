@@ -146,3 +146,33 @@ describe("functions deploy to Cloud", () => {
     expect(requests.map((r) => [r.method, r.environment])).toEqual([["GET", "staging"], ["DELETE", "staging"], ["GET", "staging"]])
   })
 })
+
+describe("which sources count as an agent's", () => {
+  const sent = { name: "hello", source: ENTRY }
+  const theirs = { "index.ts": sha256Hex("changed by the agent\n") }
+
+  it.each(["mcp", "builder", "something-new"])("names a function last deployed via %s", (lastDeployedVia) => {
+    expect(overwrittenMcpDeploys([{ name: "hello", lastDeployedVia, files: theirs }], [sent])).toEqual(["hello"])
+  })
+
+  it.each(["cli", "github", null, undefined])("leaves alone a function last deployed via %s", (lastDeployedVia) => {
+    expect(overwrittenMcpDeploys([{ name: "hello", lastDeployedVia, files: theirs }], [sent])).toEqual([])
+  })
+})
+
+describe("who the functions refusal names", () => {
+  const theirs = { "index.ts": sha256Hex("changed by the agent\n") }
+
+  it.each([
+    [{ lastDeployedVia: "mcp" }, "came from the hosted MCP,"],
+    [{ lastDeployedVia: "mcp", agent: "builder" }, "came from the Supatype app builder,"],
+    [{ lastDeployedVia: "mcp", agent: "something-new" }, "came from another agent,"],
+    [{ lastDeployedVia: "something-new" }, "came from another agent,"],
+  ])("words %o", async (row, words) => {
+    listAnswer = [{ name: "hello", version: 3, files: theirs, ...row }]
+    const run = await runCommand(registerFunctions, ["functions", "deploy"], project.dir)
+    expect(run.exitCode).toBe(1)
+    expect(posted()).toEqual([])
+    expect(run.output).toContain(words)
+  })
+})

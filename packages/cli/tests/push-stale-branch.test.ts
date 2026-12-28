@@ -186,6 +186,13 @@ describe("supatype push from a branch without the newest deployed schema", () =>
     for (const part of ["tighten_access", "ana@example.test", FILE, "production", "--force-over-newer"]) expect(output).toContain(part)
   })
 
+  it("still checks a push recorded as made through Cloud, as every Cloud push is", async () => {
+    branchFromBase()
+    deployed({ name: "tighten_access", files: { [FILE]: THEIRS }, pushedVia: "cloud" })
+    await push()
+    expect(state.pushes).toBe(0)
+  })
+
   it("pushes anyway with --force-over-newer", async () => {
     branchFromBase()
     deployed({ name: "tighten_access", files: { [FILE]: THEIRS } })
