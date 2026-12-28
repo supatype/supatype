@@ -387,7 +387,7 @@ if [ "$USE_DOCKER" = "1" ]; then
     -e SUPATYPE_FUNCTIONS_ROOT=/project/functions \
     -e SUPATYPE_HOOKS_ROOT=/project/no-such-hooks \
     -e SUPATYPE_SERVICE_ROLE_KEY=super-secret-admin-key \
-  -e SUPATYPE_WORKER_SECRET \
+    -e SUPATYPE_WORKER_SECRET \
     -e SUPATYPE_SERVICE_ROLE_ROUTES=granted-fn \
     -e PORT=8001 \
     -v "$(mount_path "$WORK"):/project:ro" \
@@ -435,7 +435,7 @@ if [ "$USE_DOCKER" = "1" ]; then
     -e SUPATYPE_HOOKS_ROOT=/project/hooks \
     -e SUPATYPE_FUNCTION_NAME=privileged \
     -e SUPATYPE_SERVICE_ROLE_KEY=super-secret-admin-key \
-  -e SUPATYPE_WORKER_SECRET \
+    -e SUPATYPE_WORKER_SECRET \
     -e PORT=8001 \
     -v "$(mount_path "$WORK"):/project:ro" \
     "$DENO_IMAGE" run --allow-all /project/worker/main.ts > "$WORK/docker3.out" 2>&1 \
@@ -482,7 +482,7 @@ if [ "$USE_DOCKER" = "1" ]; then
     -e SUPATYPE_HOOKS_ROOT=/project/hooks \
     -e SUPATYPE_FUNCTION_NAME=privileged \
     -e SUPATYPE_SERVICE_ROLE_KEY=super-secret-admin-key \
-  -e SUPATYPE_WORKER_SECRET \
+    -e SUPATYPE_WORKER_SECRET \
     -e PORT=8001 \
     -v "$(mount_path "$WORK"):/project:ro" \
     "$DENO_IMAGE" run --allow-all /project/worker/main.ts > "$WORK/docker4.out" 2>&1 \

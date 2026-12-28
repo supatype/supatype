@@ -4842,7 +4842,7 @@ $ npx supatype functions invoke greet --local --data '{"name":"Alex"}'
 
 The self-host Compose file always includes a `functions-worker` service, built from the `supatype/functions-worker` image. It mounts the project read-only and serves `functions/` from it. There is no bundle or upload step: the files on disk are what runs. Function code can import and read files anywhere in the project, such as a module in `lib/`. It is refused the env files at the project root (`.env`, `.env.local` and the rest) and the credentials the CLI keeps in `.supatype/`, including through a link that leads to one. `supatype dev` and `supatype functions serve` refuse the same files.
 
-The refusal is by file name, and is not a sandbox. It does not cover another spelling of a name (`.ENV`) on a filesystem that ignores case, which Docker Desktop on macOS and Windows has, or a file created after the worker started under an unusual name, so do not run code you do not trust. The `.env*.local` files inside `functions/` are the functions' own and stay readable.
+The refusal is by file name, and is not a sandbox. It does not cover another spelling of a name (`.ENV`) on a filesystem that ignores case, which Docker Desktop on macOS and Windows has, or a file created after the worker started under an unusual name. Code that sets out to can also reach a file through a linked directory of a workspace or pnpm project, or, in local dev on Windows, by another of Windows' names for it. So do not run code you do not trust. The `.env*.local` files inside `functions/` are the functions' own and stay readable.
 
 The worker reads code once at startup, so restart it after changing a function:
 
@@ -4889,7 +4889,7 @@ $ curl http://localhost:18472/hooks/check-order --data '{}' \
     -H "X-Supatype-Worker-Signature: v1.$at.$nonce.$signature"
 ```
 
-The server must be 2.33.0 or later. The CLI refuses a `versions.server` pin older than that. If you override the image with `SUPATYPE_SERVER_IMAGE`, move it to 2.33.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.
+The server must be 2.34.0 or later. The CLI refuses a `versions.server` pin older than that. If you override the image with `SUPATYPE_SERVER_IMAGE`, move it to 2.34.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.
 
 ### Tools for agents
 

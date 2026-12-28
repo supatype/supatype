@@ -8,6 +8,7 @@ import { refreshFunctionsContext } from "../src/functions-context-refresh.js"
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
 import { isString } from "@supatype/shared"
 import { parseJsonAs } from "./support/json.js"
+import { SERVER_MIN_FOR_WORKER_SECRET } from "../src/worker-secret-floor.js"
 
 /**
  * SA3: the generated compose file lives in `.supatype/self-host/`, and its bind mounts were written
@@ -25,7 +26,7 @@ const config: SupatypeProjectConfig = {
   database: { provider: "docker" },
   server: { mode: "standalone" },
   app: { mode: "none" },
-  versions: { engine: "0.4.2", server: "2.31.0", postgres: "17.2", deno: DENO_RELEASE_PIN },
+  versions: { engine: "0.4.2", server: SERVER_MIN_FOR_WORKER_SECRET, postgres: "17.2", deno: DENO_RELEASE_PIN },
 }
 
 const dirs: string[] = []

@@ -7,6 +7,7 @@
 import { parseEnvText } from "./dotenv.ts"
 import { scrubProcessEnv } from "./env-allowlist.ts"
 import { HOOKS_ROUTE_PREFIX, makeInternalGate } from "./internal-gate.ts"
+import { askForRestartAtEnd } from "./restart-request.ts"
 import { isHookName } from "./routes.ts"
 import { exitOnStop } from "./stop.ts"
 import {
@@ -19,7 +20,7 @@ import { requireHandler, type Handler } from "./handler-module.ts"
 import { isolatedHandler } from "./isolated-handler.ts"
 import { IsolatePool } from "./isolate-pool.ts"
 import { readIsolateLimits } from "./isolate-limits.ts"
-import { errorText, jsonError } from "./responses.ts"
+import { errorText, jsonError, loadFailure, publicErrorText } from "./responses.ts"
 import { discoverRoutes, type DiscoveredRoute } from "./discover.ts"
 import {
   closeTails,
@@ -38,6 +39,7 @@ const forwardingSecret = withholdForwardingSecret()
 installStackFetch({ origin: stackOrigin, forwardingSecret })
 // Also before any handler is imported: the worker secret leaves the environment (internal-gate.ts).
 const internalGate = makeInternalGate()
+const functionsLoaded = askForRestartAtEnd()
 
 /**
  * Route names the worker answers itself.
@@ -341,7 +343,8 @@ async function loadHandlers(routes: DiscoveredRoute[], prefix = ""): Promise<Rec
  * The route's handler, or, when its module fails to import or exports no handler, one that answers
  * the route with a 500 saying why. The first such module used to stop the worker starting, so one
  * broken function took every function in the project down with it. The message goes out as JSON,
- * so the escape codes come out of it: a client has no terminal to colour.
+ * so the escape codes come out of it: a client has no terminal to colour. The source it quotes stays
+ * in the log.
  */
 async function loadHandler(route: DiscoveredRoute): Promise<Handler> {
   try {
@@ -349,8 +352,8 @@ async function loadHandler(route: DiscoveredRoute): Promise<Handler> {
     const mod: unknown = await import(entrypointImportUrl(route.entrypoint))
     return requireHandler(mod)
   } catch (err) {
-    const message = `Function "${route.name}" failed to load: ${errorText(err)}`
-    log("error", message, { function: route.name })
+    log("error", loadFailure(route.name, errorText(err)), { function: route.name })
+    const message = loadFailure(route.name, publicErrorText(err))
     return () => jsonError("function_load_failed", message, 500)
   }
 }
@@ -389,6 +392,7 @@ if (hooksDir) {
     handlers[HOOKS_ROUTE_PREFIX + name] = handler
   }
 }
+functionsLoaded()
 
 // A worker pinned to one route still has to find it, and with two roots "absent from this one" is not
 // "absent everywhere": a per-hook pod names its hook and has no functions directory at all. Checked
@@ -583,14 +587,13 @@ const server = internalGate.serve({
     })
     return response
   } catch (err) {
-    const message = errorText(err)
-    log("error", message, {
+    log("error", errorText(err), {
       request_id: context.executionId,
       function: fnName,
       status: 500,
       duration_ms: Number((performance.now() - start).toFixed(1)),
     })
-    return jsonError("function_error", message, 500)
+    return jsonError("function_error", publicErrorText(err), 500)
   }
 }, refuseInternal)
 // A restart of its container waited out the stop timeout without this, and must not cut off the

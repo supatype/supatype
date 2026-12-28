@@ -11,14 +11,18 @@ set -eu
 
 dependency_age="--minimum-dependency-age=180"
 
-# Function code reads what it likes, but for secrets. SUPATYPE_PROJECT_DIR, when set, is a project
-# mounted whole (the self-host stack mounts it at /project): its env files hold every secret of the
-# stack and .supatype/ the CLI's credentials, which read-denials.ts lists. Not listing them stops
-# the container, rather than starting a worker that can read them.
-read_denied=""
-if [ -n "${SUPATYPE_PROJECT_DIR:-}" ]; then
-  read_denied="$(deno run --allow-read --allow-env read-denials.ts)"
+# /dev/fd leads into /proc, so a path through it and back up gets around the denial below
+# (read-denials.ts). Only in the image: elsewhere this would be the machine's own.
+if [ "${SUPATYPE_WORKER_IMAGE:-}" = 1 ]; then
+  rm -f /dev/fd
 fi
+
+# Function code reads what it likes, but for secrets, which read-denials.ts lists. Always /proc, which
+# shows the environment this process was started with, worker secret included. SUPATYPE_PROJECT_DIR,
+# when set, is a project mounted whole (the self-host stack mounts it at /project): its env files hold
+# every secret of the stack and .supatype/ the CLI's credentials. Not listing them stops the
+# container, rather than starting a worker that can read them.
+read_denied="$(deno run --allow-read --allow-env read-denials.ts)"
 read_denied="${read_denied:+--deny-read=$read_denied}"
 
 heap="${FUNCTIONS_HEAP_MB:-}"

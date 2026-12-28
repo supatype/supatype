@@ -77,7 +77,7 @@ import {
   nativeWorkerSecretSettings,
   secretFingerprint,
 } from "../local-secrets.js"
-import { assertServerSendsWorkerSecret } from "../worker-secret-floor.js"
+import { assertServerSignsWorkerCalls } from "../worker-secret-floor.js"
 import { keyspacePasswordOrigin, projectKeyspacePassword } from "../keyspace-password-file.js"
 import { nativeIntegrationServerEnv } from "../integrations/deploy-maps.js"
 import {
@@ -628,7 +628,7 @@ export function registerDev(program: Command): void {
 
       // The functions worker the image runs, from the CLI's copy, on every start (native-worker.ts).
       await showDevStep("Starting services")
-      assertServerSendsWorkerSecret(config)
+      assertServerSignsWorkerCalls(config)
       const worker = await prepareNativeWorker(cwd, config)
       const workerEnv = functionsWorkerEnv({ cwd, config, functionsDir: worker.functionsDir, keyPath: devServiceRoleKeyPath(cwd) })
       const denoWarning = denoPreflightWarning(worker.denoBin, cwd)

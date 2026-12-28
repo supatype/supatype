@@ -9,8 +9,8 @@ import { workerDenyList } from "../src/worker-deny-list.js"
 import { nativeWorkerSecretSettings, WORKER_SECRET_ENV } from "../src/local-secrets.js"
 import { validateProjectConfig, type SupatypeProjectConfig } from "../src/project-config.js"
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
-import { renderSelfHostCompose } from "../src/self-host-compose.js"
-import { assertServerSendsWorkerSecret, SERVER_MIN_FOR_WORKER_SECRET } from "../src/worker-secret-floor.js"
+import { renderSelfHostCompose, writeSelfHostCompose } from "../src/self-host-compose.js"
+import { assertServerSignsWorkerCalls, SERVER_MIN_FOR_WORKER_SECRET } from "../src/worker-secret-floor.js"
 
 /**
  * The functions worker refuses hooks, the log tail and the function list unless the server signed the
@@ -113,7 +113,7 @@ describe("the server floor", () => {
     vi.spyOn(process, "exit").mockImplementation(() => { throw new Error("exited") })
     vi.spyOn(console, "error").mockImplementation(() => {})
     try {
-      assertServerSendsWorkerSecret(config("dev", server), image)
+      assertServerSignsWorkerCalls(config("dev", server), image)
       return false
     } catch {
       return true
@@ -121,14 +121,26 @@ describe("the server floor", () => {
   }
 
   it("refuses a pin that cannot sign its calls", () => {
-    expect(refusal("2.32.0")).toBe(true)
+    expect(refusal("2.33.0")).toBe(true)
     expect(refusal("v2.7.0")).toBe(true)
   })
 
   it("reads the version tag of a server image set in place of the release's", () => {
-    expect(refusal(undefined, "supatype/server:v2.32.0")).toBe(true)
-    expect(refusal("2.99.0", "ghcr.io/supatype/server:2.32.0@sha256:abc")).toBe(true)
-    expect(refusal("2.32.0", "supatype/server:v2.33.0")).toBe(false)
+    expect(refusal(undefined, "supatype/server:v2.33.0")).toBe(true)
+    expect(refusal("2.99.0", "ghcr.io/supatype/server:2.33.0@sha256:abc")).toBe(true)
+    expect(refusal("2.33.0", "supatype/server:v2.34.0")).toBe(false)
+  })
+
+  // Compose falls back to the older name, so an old image named there skipped the check.
+  it.each([
+    ["the shell", "", "supatype/server:v2.33.0"],
+    [".env", "SUPATYPE_AUTH_IMAGE=supatype/server:v2.33.0\n", undefined],
+  ])("reads the older image variable from %s", (_from, env, shell) => {
+    vi.stubEnv("SUPATYPE_AUTH_IMAGE", shell)
+    vi.spyOn(process, "exit").mockImplementation(() => { throw new Error("exited") })
+    const said = vi.spyOn(console, "error").mockImplementation(() => {})
+    expect(() => writeSelfHostCompose(project(env), config("standalone"))).toThrow("exited")
+    expect(said.mock.calls.flat().join("\n")).toContain("supatype/server:v2.33.0 cannot call this release's functions worker")
   })
 
   it.each(["supatype/server:local-dev", "supatype/server@sha256:abc", "acme/server:v1.0.0"])("allows the image %s", (image) => {

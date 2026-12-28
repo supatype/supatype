@@ -34,9 +34,9 @@ describe("release/images.json", () => {
     expect(pins).toEqual(PINNED_IMAGES)
   })
 
-  // Fails until the server release that sends the worker secret is pinned here: the worker built from
+  // Fails until the server release that signs its calls to the worker is pinned here: the worker built from
   // this tree refuses hooks from any older one, so this tree must not be released before it.
-  it("pins a server that sends the functions worker its secret", () => {
+  it("pins a server that signs its calls to the functions worker", () => {
     expect(compareVersions(PINNED_IMAGES.server.tag, SERVER_MIN_FOR_WORKER_SECRET)).toBeGreaterThanOrEqual(0)
   })
 })

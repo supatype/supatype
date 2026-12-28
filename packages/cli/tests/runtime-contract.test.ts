@@ -20,6 +20,7 @@ import { isArrayOf, isJsonObject, isShape, isString } from "@supatype/shared"
 import { parseJsonAs } from "./support/json.js"
 import { composeServiceBlocks } from "./support/compose-services.js"
 import { VALKEY_IMAGE } from "../src/release-images.js"
+import { SERVER_MIN_FOR_WORKER_SECRET } from "../src/worker-secret-floor.js"
 
 /**
  * One service's block from a rendered compose file.
@@ -44,7 +45,7 @@ const baseConfig: SupatypeProjectConfig = {
   app: { mode: "none" },
   versions: {
     engine: "0.4.2",
-    server: "2.31.0",
+    server: SERVER_MIN_FOR_WORKER_SECRET,
     postgres: "17.2",
     deno: DENO_RELEASE_PIN,
   },
@@ -315,7 +316,7 @@ describe("runtime contract", () => {
   it("composeDockerImageEnv maps pinned versions to SUPATYPE_*_IMAGE", () => {
     expect(composeDockerImageEnv(baseConfig)).toEqual({
       SUPATYPE_ENGINE_IMAGE: "supatype/schema-engine:v0.4.2",
-      SUPATYPE_SERVER_IMAGE: "supatype/server:v2.31.0",
+      SUPATYPE_SERVER_IMAGE: `supatype/server:v${SERVER_MIN_FOR_WORKER_SECRET}`,
       SUPATYPE_POSTGRES_IMAGE: "supatype/postgres:17-latest",
     })
     const withoutVersions = { ...baseConfig }
@@ -328,7 +329,7 @@ describe("runtime contract", () => {
       }),
     ).toEqual({
       SUPATYPE_ENGINE_IMAGE: "supatype/schema-engine:v0.4.2",
-      SUPATYPE_SERVER_IMAGE: "supatype/server:v2.31.0",
+      SUPATYPE_SERVER_IMAGE: `supatype/server:v${SERVER_MIN_FOR_WORKER_SECRET}`,
       SUPATYPE_POSTGRES_IMAGE: "supatype/postgres:custom",
     })
   })

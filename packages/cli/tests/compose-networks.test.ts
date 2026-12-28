@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { renderSelfHostCompose, writeSelfHostCompose } from "../src/self-host-compose.js"
 import type { SupatypeProjectConfig } from "../src/project-config.js"
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
+import { SERVER_MIN_FOR_WORKER_SECRET } from "../src/worker-secret-floor.js"
 
 /**
  * SC3: the functions worker runs user code, and it shared one network with every service, so a
@@ -19,7 +20,7 @@ const config: SupatypeProjectConfig = {
   database: { provider: "docker" },
   server: { mode: "dev" },
   app: { mode: "none" },
-  versions: { engine: "0.4.2", server: "2.31.0", postgres: "17.2", deno: DENO_RELEASE_PIN },
+  versions: { engine: "0.4.2", server: SERVER_MIN_FOR_WORKER_SECRET, postgres: "17.2", deno: DENO_RELEASE_PIN },
 }
 
 /** One service's block, ending at the next service or at a top-level key. */

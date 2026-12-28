@@ -7,7 +7,7 @@
  */
 
 import { isolateEnv, plainEnv } from "./isolate-helpers.ts"
-import { RESTART_REQUEST } from "../internal-gate.ts"
+import { RESTART_REQUEST } from "../restart-request.ts"
 import { expectEqual, signature, SIGNATURE_HEADER, startWorker, WORKER_SECRET, type Signing, type Worker } from "./worker-harness.ts"
 
 const INTERNAL = ["_functions", "functions/v1/_functions", "hooks/peek", "functions/v1/hooks/peek", "_anything"]
@@ -230,23 +230,61 @@ Deno.test("a signature that function code saw on its way in cannot be used again
   }
 })
 
+const RESTART_TOKEN = "token-of-this-process"
+
+/** The worker as whoever watches it runs it: under --watch, given the value that makes a request its own. */
+const startWatched = async (functions: Record<string, string>): Promise<Worker> =>
+  await startWorker(functions, plainEnv({ SUPATYPE_HOOKS_ROOT: await hooksRoot({}), SUPATYPE_WORKER_RESTART_TOKEN: RESTART_TOKEN }), ["--watch"])
+
+const asked = (worker: Worker): boolean => worker.lines.includes(`${RESTART_REQUEST} ${RESTART_TOKEN}`)
+
+/** Whether the worker asks to be restarted within ten seconds. */
+async function asks(worker: Worker): Promise<boolean> {
+  for (let i = 0; i < 100 && !asked(worker); i++) await new Promise((resolve) => setTimeout(resolve, 100))
+  return asked(worker)
+}
+
+// Deno ends the evaluation without unloading it, then runs the next change in the same process.
+for (const [what, source] of [
+  ["error", `setTimeout(() => { throw new Error("late") }, 200)`],
+  ["rejection", `setTimeout(() => { Promise.reject(new Error("late")) }, 200)`],
+] as const) {
+  const serves = "export default () => new Response('ok')\n"
+  Deno.test(`an unhandled ${what} asks for a new process, and a handled one does not`, async () => {
+    const crashes = await startWatched({ late: `${source}\n${serves}` })
+    try {
+      expectEqual(await asks(crashes), true, "asked when unhandled")
+    } finally {
+      await crashes.stop("SIGKILL")
+    }
+    const handled = `for (const type of ["error", "unhandledrejection"]) addEventListener(type, (e) => e.preventDefault())\n${source}\n${serves}`
+    const survives = await startWatched({ late: handled })
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1_000))
+      expectEqual((await send(survives, "late")).status, 200, "still serves")
+      expectEqual(asked(survives), false, "asked when handled")
+    } finally {
+      await survives.stop("SIGKILL")
+    }
+  })
+}
+
 // Native dev runs the worker under --watch, which re-runs it in a process that no longer holds the
 // secret. Nothing may be left there for the second run, since function code could read that too. The
 // restart by whoever runs it is tested in packages/cli and in the server's internal/deno.
 Deno.test("a --watch reload asks for a new process, with nothing of the secret left in this one", async () => {
-  const worker = await startWorker({ peek: PEEK }, plainEnv({ SUPATYPE_HOOKS_ROOT: await hooksRoot({}) }), ["--watch"])
+  const worker = await startWatched({ peek: PEEK })
   try {
     // Holds the whole environment, which is what PEEK answers.
     const seen = (await send(worker, "peek")).text
     expectEqual(seen.includes("SUPATYPE_HOOKS_ROOT"), true, "the function saw its environment")
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(WORKER_SECRET)))
     const digestHex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("")
-    for (const kept of [WORKER_SECRET, digestHex]) expectEqual(seen.includes(kept), false, "the environment holds key material")
-    const asked = () => worker.lines.some((line) => line.includes(RESTART_REQUEST))
-    expectEqual(asked(), false, "asked before any change")
+    for (const kept of [WORKER_SECRET, digestHex, RESTART_TOKEN]) expectEqual(seen.includes(kept), false, "the environment holds key material")
+    await (await fetch(`${worker.origin}/_${RESTART_REQUEST}%20`)).body?.cancel()
+    expectEqual(asked(worker), false, "asked before any change")
     await Deno.writeTextFile(`${worker.root}/peek/index.ts`, `${PEEK}// changed\n`)
-    for (let i = 0; i < 100 && !asked(); i++) await new Promise((resolve) => setTimeout(resolve, 100))
-    expectEqual(asked(), true, "asked after a change")
+    expectEqual(await asks(worker), true, "asked after a change")
     expectEqual(worker.lines.filter((line) => line.includes("listening on")).length, 1, "times it listened")
   } finally {
     await worker.stop("SIGKILL")

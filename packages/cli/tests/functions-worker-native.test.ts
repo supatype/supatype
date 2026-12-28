@@ -103,6 +103,9 @@ function devEnv(p: Project): Record<string, string> {
   }
 }
 
+/** Stands in for the value each run is given: one is enough here, where nothing tries to guess it. */
+const RESTART_TOKEN = "restart-token"
+
 const LISTENING = /listening on http:\/\/[^:]+:(\d+)/g
 
 /** A worker under Deno, and a wait for the `times`-th match of a pattern in what it prints. */
@@ -142,7 +145,7 @@ function superviseWorker(start: () => ChildProcess): CapturedOutput {
     const onData = (chunk: Buffer): void => {
       output += chunk.toString()
       printed += chunk.toString()
-      if (!restarting && printed.includes(WORKER_RESTART_REQUEST)) {
+      if (!restarting && printed.split("\n").includes(`${WORKER_RESTART_REQUEST.request} ${RESTART_TOKEN}`)) {
         restarting = true
         stop(child)
       }
@@ -184,7 +187,7 @@ function waitForOutput(seen: CapturedOutput, pattern: RegExp, times: number): Pr
 /** Runs `deno <args>` on a free port with `env` over this process's own environment. */
 function startDeno(args: readonly string[], env: Record<string, string>): RunningWorker {
   const seen = superviseWorker(() =>
-    spawn("deno", [...args], { env: { ...process.env, PORT: "0", ...env }, shell: process.platform === "win32" }))
+    spawn("deno", [...args], { env: { ...process.env, PORT: "0", [WORKER_RESTART_REQUEST.tokenEnv]: RESTART_TOKEN, ...env }, shell: process.platform === "win32" }))
   const printed = (pattern: RegExp, times: number): Promise<RegExpMatchArray> => waitForOutput(seen, pattern, times)
   return {
     printed,
@@ -336,11 +339,13 @@ describe.skipIf(!denoAvailable)("native dev's worker under Deno", () => {
     const base = await worker.listening(2)
     expect((await callAsServer(`${base}/functions/v1/hooks/audit`)).status).toBe(200)
     expect((await fetch(`${base}/functions/v1/hooks/audit`)).status).toBe(503)
-    expect(worker.count(new RegExp(WORKER_RESTART_REQUEST))).toBe(1)
+    expect(worker.count(new RegExp(WORKER_RESTART_REQUEST.request))).toBe(1)
   }, 60_000)
 
   it("asks for a new process with the text the CLI looks for", () => {
-    expect(FUNCTIONS_WORKER_SOURCE["internal-gate.ts"]).toContain(`RESTART_REQUEST = "${WORKER_RESTART_REQUEST}"`)
+    const { request, tokenEnv } = WORKER_RESTART_REQUEST
+    expect(FUNCTIONS_WORKER_SOURCE["restart-request.ts"]).toContain(`RESTART_REQUEST = "${request}"`)
+    expect(FUNCTIONS_WORKER_SOURCE["restart-request.ts"]).toContain(`TOKEN_ENV = "${tokenEnv}"`)
   })
 
   // The first evaluation takes the key out of the environment, so the key has to come from its file

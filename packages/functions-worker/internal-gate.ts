@@ -30,19 +30,11 @@ export const HOOKS_ROUTE_PREFIX = "hooks/"
 /**
  * Set to this process's id once the secret has been taken out of its environment. `deno run --watch`
  * evaluates the worker again in the same process, where the secret is gone, and anything left behind
- * for that evaluation function code could read as well. So a second evaluation asks for a new process
- * ({@link RESTART_REQUEST}). An id rather than a flag, so that a value another process left in an
- * inherited environment means nothing here.
+ * for that evaluation function code could read as well. So a second evaluation serves nothing: the
+ * first asked for a new process as it ended (restart-request.ts). An id rather than a flag, so that a
+ * value another process left in an inherited environment means nothing here.
  */
 const TAKEN_ENV = "SUPATYPE_WORKER_SECRET_TAKEN_BY"
-
-/**
- * What the worker prints to be started again as a new process, with its whole environment. Whoever runs
- * it under `--watch` looks for this in its output, ends the process and starts another: the server
- * (internal/deno/manager.go) and `supatype functions serve` (run-until-stopped.ts). Exiting would not
- * do, since Deno's watcher outlives `Deno.exit` and waits for the next change.
- */
-export const RESTART_REQUEST = "supatype:restart-worker"
 
 const apply = Reflect.apply
 const serve = Deno.serve.bind(Deno)
@@ -112,7 +104,7 @@ function signedCall(method: string, url: string): SignedCall {
 /** Takes the secret out of the environment and returns it, or "" when none is configured. */
 function withholdWorkerSecret(): string {
   if (Deno.env.get(TAKEN_ENV) === String(Deno.pid)) {
-    console.log(`A file changed: the worker starts again in a new process (${RESTART_REQUEST})`)
+    console.log("A file changed: the worker needs a new process. If it was started by hand, stop it and start it again")
     Deno.exit(0)
   }
   const secret = (Deno.env.get(SECRET_ENV) ?? "").trim()

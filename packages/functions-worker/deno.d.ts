@@ -63,11 +63,15 @@ declare namespace Deno {
   function exit(code?: number): never
   const pid: number
 
+  /** The worker's own stdout, written to as it is unloaded (restart-request.ts). */
+  const stdout: { writeSync(data: Uint8Array): number }
+
   // What tests/ uses to start the worker as a child process and give it a functions directory.
   interface TestContext {
     step(name: string, fn: () => void | Promise<void>): Promise<boolean>
   }
   function test(name: string, fn: (t: TestContext) => void | Promise<void>): void
+  function test(definition: { name: string; ignore?: boolean; fn: (t: TestContext) => void | Promise<void> }): void
   function rename(from: string, to: string): Promise<void>
   function execPath(): string
   function makeTempDir(options?: { prefix?: string }): Promise<string>
@@ -94,6 +98,7 @@ declare namespace Deno {
     readonly stdout: ReadableStream<Uint8Array>
     readonly stderr: ReadableStream<Uint8Array>
     readonly status: Promise<{ success: boolean; code: number }>
+    readonly pid: number
     kill(signal?: Signal): void
   }
 

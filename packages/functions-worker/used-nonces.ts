@@ -6,6 +6,10 @@
  * written by index. It starts small, grows with the calls of the last minutes, and stops at
  * {@link MAX_SLOTS}: past that, new calls are refused rather than an old one forgotten early. Only a
  * call with a valid signature takes a slot, so nobody without the secret can fill it.
+ *
+ * The record is this process's own, and that is accepted: a worker started again, or a second replica,
+ * would take a signature this one has used, until it expires. Sharing the record would put a store in
+ * front of every hook, to stop a replay of one call within its 60 seconds.
  */
 
 const Words = Uint32Array

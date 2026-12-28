@@ -74,7 +74,7 @@ import {
   type ObjectStoreCredentials,
 } from "./local-secrets.js"
 import { pinnedServerVersion } from "./server-version.js"
-import { assertServerSendsWorkerSecret } from "./worker-secret-floor.js"
+import { assertServerSignsWorkerCalls } from "./worker-secret-floor.js"
 import { fieldMaskingTierFromProject, type FieldMaskingTier } from "./field-masking-tier.js"
 import { readRecordedTier } from "./recorded-field-masking-tier.js"
 import { projectHasVersionedModels } from "./model-versioning.js"
@@ -2031,11 +2031,16 @@ function composeKeyspacePasswordFile(
   return checkedKeyspacePasswordFile(cwd, use, { brand: { intro: "Self-host compose" } })?.path
 }
 
-/** The server image compose runs in place of the release's: the shell's, or `.env`'s when no version is pinned. */
+/**
+ * The server image compose runs in place of the release's, or "" for none. Compose takes each variable
+ * from the shell before `.env`, and SUPATYPE_AUTH_IMAGE, the older name, when the other is empty. A
+ * pinned version is written to `.env` as SUPATYPE_SERVER_IMAGE, so then only the shell's beats it.
+ */
 function serverImageOverride(cwd: string, config: SupatypeProjectConfig): string {
   const fromShell = process.env["SUPATYPE_SERVER_IMAGE"] ?? ""
   if (fromShell !== "" || pinnedServerVersion(config) !== undefined) return fromShell
-  return readEnvValue(cwd, "SUPATYPE_SERVER_IMAGE", readEnvValue(cwd, "SUPATYPE_AUTH_IMAGE", ""))
+  const named = (key: string): string => process.env[key] ?? readEnvValue(cwd, key, "")
+  return named("SUPATYPE_SERVER_IMAGE") || named("SUPATYPE_AUTH_IMAGE")
 }
 
 export function writeSelfHostCompose(
@@ -2062,7 +2067,7 @@ export function writeSelfHostCompose(
       options?.functionsDatabase ?? namesComposeDatabase(readEnvValue(cwd, "SUPATYPE_FUNCTIONS_DB_URL", "")),
   }
   assertExternalUrlReachableFromContainers(config)
-  assertServerSendsWorkerSecret(config, serverImageOverride(cwd, config))
+  assertServerSignsWorkerCalls(config, serverImageOverride(cwd, config))
   const paths = selfHostComposePaths(cwd)
   mkdirSync(paths.dir, { recursive: true })
   // Before the file that requires it is written, so no stack is ever rendered without one.

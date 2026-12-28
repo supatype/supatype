@@ -3,14 +3,37 @@
  *
  * The self-host stack mounts the whole project, so that functions can import from anywhere in it.
  * The project also holds its env files and the credentials the CLI writes under `.supatype/`, and
- * this lists those. entrypoint.sh, `supatype dev` and `supatype functions serve` run it before the
- * worker starts and pass what it prints to Deno.
+ * this lists those, and the system's own files in {@link SYSTEM_PATHS}. entrypoint.sh, `supatype dev`
+ * and `supatype functions serve` run it before the worker starts and pass what it prints to Deno.
  *
  * Deno denies by path, so a file replaced by rename stays denied, but it does not resolve links.
- * A link in the project that leads to one of these files is therefore listed too. What it cannot
- * cover: a file or link made after the worker started under a name not listed here, and another
- * spelling of a name on a filesystem that ignores case (Docker Desktop on macOS and Windows).
+ * A link in the project that leads to one of these files is therefore listed too.
+ *
+ * It keeps an honest function, and what reaches a file through one, away from secrets. It does not
+ * hold code that sets out to read them. What it cannot cover:
+ *
+ * - A file or link made after the worker started under a name not listed here.
+ * - Another spelling of a name on a filesystem that ignores case (Docker Desktop on macOS, Windows).
+ * - On Windows, native dev only: another name for the same file, such as `.env::$DATA` or
+ *   `\\.\C:\project\.env`. Windows has too many of these to list (short names, volume and device
+ *   paths).
+ * - A path that goes through a link to a directory and back up, written in an import with encoded
+ *   slashes (`file:///project/apps/web/node_modules/ui%2f..%2f..%2f.env`, where `ui` links to
+ *   packages/ui). Deno checks the path with `..` taken as text, and the system opens it by following
+ *   the link. Workspaces and pnpm make such links. The image keeps none of its own that lead to
+ *   /proc (Dockerfile, entrypoint.sh), and Supatype Cloud mounts no project and allows function code
+ *   only the directories it names.
  */
+
+/**
+ * On Linux, /proc shows every process's first environment, which holds the worker's secrets however
+ * soon the worker deletes them, and the whole filesystem under another name. /sys is full of links
+ * to directories, which lead back to /proc (see above), and has nothing for a function.
+ */
+const SYSTEM_PATHS: readonly string[] = Deno.build.os === "linux" ? ["/proc", "/sys"] : []
+
+/** How many files or directories are looked at together: a large project has more than may be open at once. */
+const AT_ONCE = 64
 
 /** Env files that may appear after the start, so they are listed whether or not they exist yet. */
 const ENV_NAMES = ["", ".local", ".development", ".staging", ".production", ".test"].flatMap((stage) =>
@@ -62,20 +85,40 @@ async function secretPaths(root: string): Promise<string[]> {
   ]
 }
 
+/** A directory still to be looked into: `packageDepth` is how far below a `node_modules` it is, null outside one. */
+interface Folder {
+  path: string
+  packageDepth: number | null
+}
+
+/** The folder to look into for `entry` of `folder`, if any. */
+function folderFor(folder: Folder, entry: Deno.DirEntry): Folder | undefined {
+  const path = `${folder.path}/${entry.name}`
+  if (!entry.isDirectory || entry.name === ".git") return undefined
+  if (entry.name === "node_modules") return { path, packageDepth: 0 }
+  if (folder.packageDepth === null) return { path, packageDepth: null }
+  return folder.packageDepth === 0 && entry.name.startsWith("@") ? { path, packageDepth: 1 } : undefined
+}
+
 /**
- * Every link under `dir`. Links are not followed, `.git` is skipped, and `node_modules` is looked
+ * Every link under `root`. Links are not followed, `.git` is skipped, and `node_modules` is looked
  * into only as far as the packages it names, which is where a workspace links the project itself.
  */
-async function links(dir: string, packageDepth: number | null = null): Promise<string[]> {
-  const found = await Promise.all((await names(dir)).map((entry) => {
-    const path = `${dir}/${entry.name}`
-    if (entry.isSymlink) return Promise.resolve([path])
-    if (!entry.isDirectory || entry.name === ".git") return Promise.resolve([])
-    if (entry.name === "node_modules") return links(path, 0)
-    if (packageDepth === null) return links(path)
-    return packageDepth === 0 && entry.name.startsWith("@") ? links(path, 1) : Promise.resolve([])
-  }))
-  return found.flat()
+async function links(root: string): Promise<string[]> {
+  const found: string[] = []
+  const waiting: Folder[] = [{ path: root, packageDepth: null }]
+  while (waiting.length > 0) {
+    const folders = waiting.splice(-AT_ONCE)
+    const listed = await Promise.all(folders.map((folder) => names(folder.path)))
+    for (const [i, folder] of folders.entries()) {
+      for (const entry of listed[i]!) {
+        if (entry.isSymlink) found.push(`${folder.path}/${entry.name}`)
+        const next = folderFor(folder, entry)
+        if (next !== undefined) waiting.push(next)
+      }
+    }
+  }
+  return found
 }
 
 /** `path` in the form two of them are compared in. */
@@ -97,14 +140,27 @@ async function leadsToSecret(link: string, secrets: readonly string[]): Promise<
   }
 }
 
-/** The paths to deny in the project at `root`, without those the worker itself is told to read. */
+/** Those of `found` that {@link leadsToSecret}. */
+async function linksToSecrets(found: readonly string[], secrets: readonly string[]): Promise<string[]> {
+  const leading: string[] = []
+  for (let i = 0; i < found.length; i += AT_ONCE) {
+    const some = found.slice(i, i + AT_ONCE)
+    const leads = await Promise.all(some.map((link) => leadsToSecret(link, secrets)))
+    leading.push(...some.filter((_, n) => leads[n]))
+  }
+  return leading
+}
+
+/**
+ * The paths to deny: the system's, and those in the project at `root`, "" for none mounted, without
+ * the ones the worker itself is told to read.
+ */
 export async function deniedPaths(root: string, keep: readonly string[]): Promise<string[]> {
+  if (root === "") return [...SYSTEM_PATHS]
   const project = comparable(await Deno.realPath(root))
   const kept = new Set(keep.map(comparable))
-  const secrets = (await secretPaths(project)).filter((path) => !kept.has(path))
-  const found = await links(project)
-  const leads = await Promise.all(found.map((link) => leadsToSecret(link, secrets)))
-  return [...new Set([...secrets, ...found.filter((_, i) => leads[i])])]
+  const secrets = [...SYSTEM_PATHS, ...(await secretPaths(project)).filter((path) => !kept.has(path))]
+  return [...new Set([...secrets, ...(await linksToSecrets(await links(project), secrets))])]
 }
 
 /** The files the worker's environment names for it to read, which are not to be denied. */
@@ -124,5 +180,5 @@ export const denyList = (paths: readonly string[]): string => paths.map((p) => p
 
 if (import.meta.main) {
   const root = Deno.env.get("SUPATYPE_PROJECT_DIR") ?? ""
-  if (root !== "") console.log(denyList(await deniedPaths(root, workerReads((name) => Deno.env.get(name)))))
+  console.log(denyList(await deniedPaths(root, workerReads((name) => Deno.env.get(name)))))
 }

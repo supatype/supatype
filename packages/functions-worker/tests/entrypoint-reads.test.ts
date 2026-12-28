@@ -24,13 +24,20 @@ const SECRET_FILES = [
 /** Files the worker or function code has a reason to read. */
 const OPEN_FILES = [".supatype/service-role-routes", "lib/asset.txt", "functions/.env.local"]
 
-/** Reads the path named in `?path=`, by file read and by import, and says whether either worked. */
-const READER = `export default async (req: Request): Promise<Response> => {
+/**
+ * Reads the path named in `?path=`, by file read and by each kind of import, and says how each went.
+ * A path from the root is taken as it is, any other from the project.
+ */
+const READER = `const outcome = (e: Error) => /Requires read access/.test(e.message) ? "denied" : e.name
+export default async (req: Request): Promise<Response> => {
   const path = new URL(req.url).searchParams.get("path") ?? ""
-  const spec = new URL("../../" + path, import.meta.url).href
-  const read = await Deno.readTextFile(new URL(spec)).then(() => "read", (e) => e.name)
-  const imported = await import(spec, { with: { type: "json" } }).then(() => "read", () => "refused")
-  return new Response(JSON.stringify({ read, imported }))
+  const spec = path.startsWith("/") ? "file://" + path : new URL("../../" + path, import.meta.url).href
+  const read = await Deno.readTextFile(new URL(spec)).then(() => "read", outcome)
+  // Text first: a file that fails to load as one kind of module fails as every other after that.
+  const text = await import(spec, { with: { type: "text" } }).then(() => "read", outcome)
+  const json = await import(spec, { with: { type: "json" } }).then(() => "read", outcome)
+  const code = await import(spec).then(() => "read", outcome)
+  return new Response(JSON.stringify({ read, text, json, code }))
 }`
 
 /** A function that imports a module above the functions root, which reads a file beside itself. */
@@ -76,14 +83,15 @@ async function listeningOn(stdout: ReadableStream<Uint8Array>): Promise<string> 
   throw new Error(`worker exited before listening:\n${text}`)
 }
 
-async function startEntrypoint(root: string): Promise<{ origin: string; stop: () => Promise<void> }> {
+/** Starts the image's command over the project at `root`, mounted whole unless `whole` is false. */
+async function startEntrypoint(root: string, whole = true): Promise<{ origin: string; stop: () => Promise<void> }> {
   const child = new Deno.Command("sh", {
     args: ["entrypoint.sh"],
     cwd: WORKER_DIR,
     env: {
       PORT: "0",
       SUPATYPE_WORKER_SECRET: WORKER_SECRET,
-      SUPATYPE_PROJECT_DIR: root,
+      ...(whole && { SUPATYPE_PROJECT_DIR: root }),
       SUPATYPE_FUNCTIONS_ROOT: `${root}/functions`,
       SUPATYPE_SERVICE_ROLE_ROUTES_FILE: `${root}/.supatype/service-role-routes`,
     },
@@ -91,7 +99,10 @@ async function startEntrypoint(root: string): Promise<{ origin: string; stop: ()
   }).spawn()
   const origin = await listeningOn(child.stdout)
   const stop = async (): Promise<void> => {
-    child.kill()
+    // The shell on Windows starts Deno beside itself rather than becoming it, so killing it alone leaves Deno.
+    if (Deno.build.os === "windows") {
+      await new Deno.Command("taskkill", { args: ["/F", "/T", "/PID", String(child.pid)], stdout: "null", stderr: "null" }).spawn().status
+    } else child.kill()
     await child.status
     await child.stdout.cancel()
   }
@@ -107,7 +118,7 @@ Deno.test("function code reads the project but not its secrets", async (t) => {
   const root = await project()
   const worker = await startEntrypoint(root)
   const attempt = (path: string) => call(worker.origin, `reader?path=${encodeURIComponent(path)}`)
-  const refused = JSON.stringify({ read: "NotCapable", imported: "refused" })
+  const refused = JSON.stringify({ read: "denied", text: "denied", json: "denied", code: "denied" })
   try {
     await t.step("a module above the functions root imports and reads its own file", async () => {
       expectEqual(await call(worker.origin, "uses-lib"), "{}", "uses-lib")
@@ -135,3 +146,38 @@ Deno.test("function code reads the project but not its secrets", async (t) => {
     await Deno.remove(root, { recursive: true })
   }
 })
+
+/**
+ * Where Linux shows a process's first environment, which holds the worker secret however soon it is
+ * deleted from `Deno.env`, and the whole filesystem under another name. The import of a file is not
+ * checked as a read of it is: a text import read these until /proc was denied.
+ */
+const PROCESS_FILES = [
+  "/proc/self/environ",
+  "/proc/1/environ",
+  "/proc/thread-self/environ",
+  "//proc/self/environ",
+  "/sys/kernel/notes",
+]
+
+for (const whole of [true, false]) {
+  Deno.test({
+    name: `function code cannot import the worker's first environment, project mounted ${whole ? "whole" : "in parts"}`,
+    ignore: Deno.build.os !== "linux",
+    fn: async () => {
+      const root = await project()
+      await Deno.symlink("/proc", `${root}/lib/processes`, { type: "dir" })
+      const worker = await startEntrypoint(root, whole)
+      try {
+        const paths = whole ? [...PROCESS_FILES, `/proc/self/root${root}/.env`, "lib/processes/self/environ"] : PROCESS_FILES
+        for (const path of paths) {
+          const answer = await call(worker.origin, `reader?path=${encodeURIComponent(path)}`)
+          expectEqual(answer.includes(`"read"`) && !answer.includes(`:"read"`), true, `${path} answered ${answer}`)
+        }
+      } finally {
+        await worker.stop()
+        await Deno.remove(root, { recursive: true })
+      }
+    },
+  })
+}
