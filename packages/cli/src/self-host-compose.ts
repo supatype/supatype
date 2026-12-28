@@ -872,6 +872,13 @@ export interface SelfHostComposeOptions {
 /** The image's own user, which the server runs as when no host user is given. */
 const SERVER_IMAGE_UID = 1000
 
+/**
+ * How long Docker gives the server to stop before it kills it, in seconds. On SIGTERM the server
+ * drains for up to one minute, a queue handler's running batch included (`ShutdownGrace` in
+ * supatype/server), so this is above that. Docker's 10 s default cut the batch off.
+ */
+const SERVER_STOP_GRACE_SECONDS = 90
+
 /** Who the CLI is running as, and on what, for {@link hostServerUser}. */
 export interface HostIdentity {
   platform: NodeJS.Platform
@@ -1560,6 +1567,7 @@ ${realtimeControlPlaneEnv}${dbDependency}
   server:
     image: ${serverImage}
 ${serverUserLine(options?.serverUser)}${LOGGING}
+    stop_grace_period: ${SERVER_STOP_GRACE_SECONDS}s
     # host.docker.internal is a Docker Desktop name. On Linux it does not resolve unless it is
     # mapped, so a project proxying the site or Studio to something on the host worked on macOS
     # and Windows and failed on Linux with nothing reaching the app. host-gateway is Docker's own
@@ -1690,8 +1698,11 @@ ${dbDependencyClause}${keyspaceInPg ? "" : "      valkey:\n        condition: se
         condition: service_started
       storage:
         condition: service_started
+      # restart: an up that recreates the worker stops the server first, so the worker still answers
+      # while the server drains. down and stop already take them in that order.
       functions-worker:
         condition: service_started
+        restart: true
 ${realtimeDependency}      control-plane:
         condition: service_started
 
