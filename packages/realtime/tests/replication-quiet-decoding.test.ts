@@ -19,6 +19,7 @@ vi.mock("pg", () => {
     async connect(): Promise<void> {}
     async query(text: string): Promise<{ rows: unknown[] }> {
       db.queries.push(text)
+      if (text.includes("pg_drop_replication_slot")) return { rows: [] }
       if (text.includes("confirmed_flush_lsn")) return { rows: db.slot === "no slot" ? [] : [db.slot] }
       if (text.includes("pg_replication_slots")) return { rows: [{}] }
       return { rows: [] }

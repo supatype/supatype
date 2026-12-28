@@ -1,7 +1,7 @@
 /**
- * The settings step of `supatype push` to a Cloud target: send the app MCP, publishing and realtime
- * settings the config declares to `PUT /projects/:ref/settings/config`. Keys the config leaves out
- * are not sent and not compared. A 409 `settings_differ` means Studio or the MCP changed a deployed
+ * The settings step of `supatype push` to a Cloud target: send the app MCP, publishing, realtime
+ * and hosted site settings the config declares to `PUT /projects/:ref/settings/config`. Keys the
+ * config leaves out are not sent and not compared. A 409 `settings_differ` means Studio or the MCP changed a deployed
  * value since the last config push, so the push stops unless `--force-over-deployed`.
  */
 import { isJsonObject } from "@supatype/shared"
@@ -65,9 +65,15 @@ function isSettingsDiffer(err: unknown): err is TargetApiError {
   return err instanceof TargetApiError && err.status === 409
 }
 
-/** The body `PUT /projects/:ref/settings/config` takes: only the settings the config declares. */
+/**
+ * The body `PUT /projects/:ref/settings/config` takes: only the settings the config declares.
+ *
+ * `admin.richText` is left out. It is not an environment setting on Cloud, which refuses the whole
+ * body over a section it does not have, and that stopped the push. It reaches Studio with the
+ * schema instead (`withStudioSettings`).
+ */
 export function settingsConfigBody(config: SupatypeProjectConfig): Record<string, unknown> | undefined {
-  const settings = settingsFromConfig(config)
+  const { richText: _sentWithTheSchema, ...settings } = settingsFromConfig(config)
   if (Object.keys(settings).length === 0) return undefined
   return { ...settings }
 }

@@ -5,6 +5,7 @@ import { usePlatform } from "./usePlatform.js"
 import { isJsonObject } from "../lib/json.js"
 import { studioAuthHeaders } from "../lib/studio-auth-headers.js"
 import { studioGatewayHeaders } from "../lib/studio-gateway-headers.js"
+import { headerForEnvironment } from "../lib/studio-environment.js"
 import { projectPlatformUrl, selfHostPlatformBase } from "../lib/platform-url.js"
 
 /**
@@ -42,8 +43,8 @@ export function selfHostTarget(client: SupatypeClient): PlatformTarget {
   }
 }
 
-export function cloudTarget(platformUrl: string): PlatformTarget {
-  return { base: platformUrl, init: () => ({ credentials: "include" }) }
+export function cloudTarget(platformUrl: string, environment: string | undefined): PlatformTarget {
+  return { base: platformUrl, init: () => ({ credentials: "include", headers: headerForEnvironment(environment) }) }
 }
 
 function withInit(target: PlatformTarget, init: RequestInit = {}): RequestInit {
@@ -77,7 +78,7 @@ export async function selfHostProjectRef(target: PlatformTarget): Promise<SelfHo
  */
 export function usePlatformApi(opts: { demoMode?: boolean; enabled?: boolean } = {}): PlatformApi {
   const client = useAdminClient()
-  const { platformUrl, projectRef } = usePlatform()
+  const { platformUrl, projectRef, environment } = usePlatform()
   const demo = opts.demoMode === true
   const enabled = opts.enabled !== false
   const cloud = platformUrl !== undefined && projectRef !== undefined
@@ -98,10 +99,10 @@ export function usePlatformApi(opts: { demoMode?: boolean; enabled?: boolean } =
   return useMemo((): PlatformApi => {
     if (demo) return { state: "unavailable", status: null }
     if (platformUrl !== undefined && projectRef !== undefined) {
-      return { state: "ready", mode: "cloud", projectRef, fetch: projectFetch(cloudTarget(platformUrl), projectRef) }
+      return { state: "ready", mode: "cloud", projectRef, fetch: projectFetch(cloudTarget(platformUrl, environment), projectRef) }
     }
     if (!enabled || answer === null) return { state: "loading" }
     if (!("ref" in answer)) return { state: "unavailable", status: answer.status }
     return { state: "ready", mode: "self-host", projectRef: answer.ref, fetch: projectFetch(selfHostTarget(client), answer.ref) }
-  }, [client, platformUrl, projectRef, answer, demo, enabled])
+  }, [client, platformUrl, projectRef, environment, answer, demo, enabled])
 }

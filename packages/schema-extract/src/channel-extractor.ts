@@ -27,6 +27,9 @@ export const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
 const LITERAL_SEGMENT = /^[A-Za-z0-9_.-]+$/
 const PARAM_SEGMENT = /^\{([^{}]*)\}$/
 
+/** Channel names Supatype keeps for itself: Postgres changes, its own tables, topics and queues. */
+const RESERVED_PREFIXES = ["realtime:", "_supatype", "supatype:topic:", "supatype:queue:"]
+
 type Segment =
   | { kind: "literal"; text: string }
   | { kind: "param"; name: string }
@@ -35,10 +38,11 @@ type Segment =
 // ─── Pattern ────────────────────────────────────────────────────────────────
 
 function refusePatternShape(channel: string, pattern: string): void {
-  if (pattern.startsWith("realtime:") || pattern.startsWith("_supatype") || pattern.startsWith("supatype:topic:")) {
+  const reserved = RESERVED_PREFIXES.find((prefix) => pattern.startsWith(prefix))
+  if (reserved !== undefined) {
     throw new Error(
-      `Channel "${channel}": the pattern "${pattern}" starts with realtime:, _supatype or supatype:topic:, ` +
-        "which are reserved for Supatype's own topics. Pick another prefix.",
+      `Channel "${channel}": the pattern "${pattern}" starts with ${reserved}, ` +
+        "which is reserved for Supatype's own channels. Pick another prefix.",
     )
   }
 }

@@ -9,7 +9,7 @@
 
 import type { SupatypeConfig } from "./config.js"
 import { databaseUrlHostPort, isLocalDatabaseUrl } from "./db-port.js"
-import { engineRequest, ensureEngine, type ComposeEngine } from "./engine-client.js"
+import { engineRequest, ensureEngine, type ComposeEngine, type ContainerEngine } from "./engine-client.js"
 import type { Capabilities, FeatureNeed } from "./engine-ownership-gate.js"
 import type { Guard } from "@supatype/shared"
 
@@ -61,7 +61,7 @@ export async function requireEngineFeaturesIn(engine: ComposeEngine | undefined,
 
 /** Run `endpoint` in `engine`, or in the host binary, made ready first, when there is none. */
 export async function engineRequestIn<T>(
-  engine: ComposeEngine | undefined,
+  engine: ContainerEngine | undefined,
   endpoint: string,
   body: Record<string, unknown>,
   guard: Guard<T>,

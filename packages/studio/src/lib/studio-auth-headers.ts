@@ -1,4 +1,5 @@
 import type { SupatypeClient } from "@supatype/client"
+import { environmentHeaders } from "./studio-environment.js"
 /** True when Studio routes API calls through a session-aware proxy. */
 export function usesSessionProxy(client: { url: string }): boolean {
   const base = client.url.replace(/\/$/, "")
@@ -6,7 +7,7 @@ export function usesSessionProxy(client: { url: string }): boolean {
 }
 
 /**
- * Authorization headers for Studio's privileged fetches.
+ * Authorization and environment headers for Studio's privileged fetches.
  *
  * Always the signed-in user's token, never a service role key. The key lives on
  * the server behind `/studio/proxy`, which resolves the caller's Studio
@@ -16,7 +17,9 @@ export function usesSessionProxy(client: { url: string }): boolean {
  */
 export function studioAuthHeaders(client: SupatypeClient): Record<string, string> {
   const token = signedInToken(client)
-  return token === "" ? {} : { Authorization: `Bearer ${token}`, apikey: token }
+  // Cloud authenticates by cookie, with no token here: the environment goes either way.
+  const credential: Record<string, string> = token === "" ? {} : { Authorization: `Bearer ${token}`, apikey: token }
+  return { ...credential, ...environmentHeaders(client) }
 }
 
 /**

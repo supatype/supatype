@@ -96,6 +96,18 @@ describe("pull --deployed settings into supatype.config.ts", () => {
     expect(await settingsFileToPull(askWith(same), configPath)).toBeUndefined()
   })
 
+  it("pulls the sites that may frame the hosted one, and finds a config that already lists them unchanged", async () => {
+    const deployed = { settings: { site: { frameAncestors: ["https://partner.example.com"] } } }
+    const file = await settingsFileToPull(askWith(deployed), configPath)
+    expect(file).toBeDefined()
+    if (file === undefined) return
+    writePulled([file])
+    const text = readFileSync(configPath, "utf8")
+    validTypeScript(text)
+    expect(text).toMatch(/site: \{\s*frameAncestors: \["https:\/\/partner\.example\.com"\]/)
+    expect(await settingsFileToPull(askWith(deployed), configPath)).toBeUndefined()
+  })
+
   it("refuses invalid values from Cloud", async () => {
     await expect(settingsFileToPull(askWith({ appMcp: { enabled: "yes" } }), configPath)).rejects.toThrow("mcp.app.enabled")
     await expect(settingsFileToPull(askWith({ realtime: { channels: "strict" } }), configPath)).rejects.toThrow("realtime.channels")

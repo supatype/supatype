@@ -99,4 +99,10 @@ describe("Channel reserved names", () => {
     type Bad = Channel<"supatype:topic:orders", { access: { join: LoggedIn } }>
     void expectTypeOf<Bad>()
   })
+
+  it("refuses a pattern under supatype:queue:, which carries queue wake-ups", () => {
+    // @ts-expect-error the prefix belongs to queues
+    type Bad = Channel<"supatype:queue:mail", { access: { join: LoggedIn } }>
+    void expectTypeOf<Bad>()
+  })
 })

@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.31.1 (released 2026-12-26). Engine v0.18.0, server v2.30.0, Postgres 18-20.6.0, Deno 2.9.8.
+Docs version: Supatype 0.31.2 (released 2026-12-28). Engine v0.18.1, server v2.32.0, Postgres 18-20.6.2, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -4376,7 +4376,11 @@ If the socket drops, the client retries after 1, 2, 4, 8 and 16 seconds, then ev
 
 The service gives up on changes it cannot read from the database. A read of the replication slot that fails 3 times at the same position, for example a transaction too large for the reading role's `temp_file_limit`, is not retried again: the service moves past everything waiting in the slot, logs the range, and carries on with later changes. The skipped changes are never delivered.
 
-Every channel that receives row changes is then sent a `changes_skipped` notice. The channel stays `SUBSCRIBED`. The service cannot say which tables the skipped changes touched, so every such channel is told. Read your data again when it arrives:
+#### A lost replication slot
+
+Postgres can invalidate a replication slot, after which it can never be read again. That happens when the slot falls further behind than `max_slot_wal_keep_size`, and after a failover and failback: slots are not copied between the copies of a database, so a primary that returns finds its old slot invalidated. The service drops that slot and creates a new one, both when it connects and while it runs, and logs the reason and the old position. It does the same if its slot disappears. Changes between the two slots are never delivered. A slot that is only behind is kept and read. If the slot cannot be replaced, the service tries again, waiting up to 30 seconds between attempts.
+
+Whether changes were skipped or the slot was replaced, every channel that receives row changes is then sent a `changes_skipped` notice. The channel stays `SUBSCRIBED`. The service cannot say which tables the skipped changes touched, so every such channel is told. Read your data again when it arrives:
 
 `typescript`:
 
@@ -7386,7 +7390,7 @@ Your Studio role must allow it, as for the CLI: schema and hook changes need `sc
 | Cloud builds | `get_site_source` | Get site source | Read | The latest and approved source hashes, whether the latest waits for approval, file paths and sizes, lockfile and build settings. Never file contents |
 | Cloud builds | `list_site_builds` | List site builds | Read | Recent builds newest first: status, source hash, trigger, timings and linked deployment |
 | Cloud builds | `get_site_build` | Get a site build | Read | One build by id: status, timings, exit code, log tail and linked deployment |
-| Settings | `get_project_settings` | Get project settings | Read | One environment's effective app MCP, publishing and realtime settings, with each key's source and whether a config-owned key is locked |
+| Settings | `get_project_settings` | Get project settings | Read | One environment's effective app MCP, publishing, realtime and hosted site settings, with each key's source and whether a config-owned key is locked |
 | Settings | `update_project_setting` | Update a project setting | Write | Changes one setting of one environment. A key owned by `supatype.config.ts` is refused `config_locked`; only a project owner may unlock it |
 | Plans | `get_deploy_plan` | Get a deploy plan | Read | A stored plan by id, whether it is for schema, functions, a site or site source: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan |
 | Plans | `list_deploy_plans` | List recent deploy plans | Read | Recent plans for an environment, newest first, with their kind, status and expiry |
@@ -7449,7 +7453,7 @@ An agent can also keep the site's source in Cloud and have Cloud build it. `stag
 
 #### Config-only settings
 
-`get_project_settings` reads one environment's effective settings for app MCP, publishing, realtime and rich text, with each key's source (`config`, `studio` or `mcp`) and whether a config-owned key is locked. The app MCP section covers `enabled`, `name`, `instructions`, `consentUrl`, `dynamicRegistration` and call limits; publishing covers draft visibility and preview TTLs; realtime covers channels and recheck seconds; rich text covers the image bucket, the embed providers and the image hosts. `update_project_setting` changes one key of one environment and applies immediately. A key owned by `supatype.config.ts` is refused `config_locked`: a project owner may take it over with `unlock: true` only when asked, otherwise change the config file and run `supatype push`. `supatype pull --deployed` writes deployed settings into the config file, and `push` refuses only out-of-band Studio or MCP changes since the last config push unless `--force-over-deployed` is given.
+`get_project_settings` reads one environment's effective settings for app MCP, publishing, realtime and the hosted site, with each key's source (`config`, `studio` or `mcp`) and whether a config-owned key is locked. The app MCP section covers `enabled`, `name`, `instructions`, `consentUrl`, `dynamicRegistration` and call limits; publishing covers draft visibility and preview TTLs; realtime covers channels and recheck seconds; the hosted site covers `frameAncestors`, the origins whose pages may [show the site in a frame](https://supatype.com/docs/deploying-your-frontend#framing). Rich text settings are not among them: `supatype push` sends `admin.richText` to Studio with the schema. `update_project_setting` changes one key of one environment and applies immediately. A key owned by `supatype.config.ts` is refused `config_locked`: a project owner may take it over with `unlock: true` only when asked, otherwise change the config file and run `supatype push`. `supatype pull --deployed` writes deployed settings into the config file, and `push` refuses only out-of-band Studio or MCP changes since the last config push unless `--force-over-deployed` is given.
 
 #### After an agent has changed something
 
@@ -7892,6 +7896,21 @@ $ supatype self-host compose restart server
 ```
 
 The restart renders the compose file again and recreates the server with the new list. Owners, admins and developers can instead add the origin in Studio, on the Settings page's CORS tab, which needs no restart; a list saved there replaces the default until it is reset, and the site URL stays allowed whatever is saved. On Supatype Cloud, add it there. Each preview deployment with its own address is another origin. `supatype dev` allows every origin, so a local stack never shows this. The rest of the rules are under [Self-hosting](https://supatype.com/docs#self-host), in Allowed origins.
+
+### Show the site inside another page
+
+When Supatype serves the site, on Cloud or on a self-hosted stack, only the site's own pages and Studio may show it in a frame. A browser refuses to show it inside any other page. To let another site embed it, list that site's origin in `supatype.config.ts`. Each entry is `scheme://host[:port]`, with no path, and the list may hold 50:
+
+`supatype.config.ts`:
+
+```ts
+// supatype.config.ts (excerpt)
+site: { frameAncestors: ["https://partner.example.com"] },
+```
+
+On Supatype Cloud, run `supatype push` to apply it. Each environment has its own list, which can also be changed in Studio, on the Environment tab of the project's settings, or by an agent through the platform MCP. While the config file sets the list, a project owner has to unlock it before Studio or the MCP can change it. On a self-hosted stack, run `supatype self-host compose restart server` to apply it. There, `SUPATYPE_SITE_FRAME_ANCESTORS` in `.env`, comma-separated, adds to the list.
+
+`"*"` lets any site embed yours, which also lets a hostile page put its own content over it to steal clicks. Use it only for a site with nothing to sign in to. A site you host elsewhere, or that Supatype proxies to, sets its own policy, and `supatype dev` lets any page frame the app.
 
 ### When a value is missing
 
@@ -9060,7 +9079,7 @@ Commands that use Docker first check that it answers. A Docker that says it cann
 
 | Command | Description | Useful flags |
 | --- | --- | --- |
-| `push` | Push schema to the database: diff, prompt for destructive changes, apply migration, generate types. With `--dry-run` it prints the change list and the full SQL the push would apply, then stops: nothing is applied, asked or recorded, and no `--yes` is needed. Supatype Cloud and a linked self-host server cannot write SQL without applying it, so there it prints the change list and says so | `--yes`, `--dry-run`, `--connection <url>`, `--env <name>`, `--direct` (alias `--local`), `--overwrite-drift`, `--run-hooks`, `--force-over-mcp` |
+| `push` | Push schema to the database: diff, prompt for destructive changes, apply migration, generate types. With `--dry-run` it prints the change list and the full SQL the push would apply, then stops: nothing is applied, asked or recorded, and no `--yes` is needed. Supatype Cloud and a linked self-host server cannot write SQL without applying it, so there it prints the change list and says so | `--yes`, `--dry-run`, `--connection <url>`, `--env <name>`, `--direct` (alias `--local`), `--overwrite-drift`, `--run-hooks`, `--force-over-mcp`, `--force-over-newer` |
 | `diff` | Show planned schema changes without applying them (dry run). With `--sql` it then prints the SQL a push would apply, as `migrate` writes it | `--sql`, `--connection <url>`, `--env <name>`, `--direct` |
 | `generate` | Regenerate TypeScript types without running a migration |  |
 | `migrate` | Write the SQL a push would apply, without applying it (to preview it on screen, `supatype diff --sql` or `supatype push --dry-run` print the same SQL after the change list). Plain, it takes no lock your application waits on and the file records nothing: applied by hand, the next push finds the tables unmanaged. With `--record` the file also records the migration as a push does | `-o, --output <file>`, `--record`, `--force` |
@@ -9082,6 +9101,8 @@ A push never guesses a rename. A column that disappears while a new one appears 
 An object passed to `adopt` is named as `doctor` names it: `kind:table.name`, or `kind:name` for a table. Studio shows the result under [Schema objects](https://supatype.com/docs/studio#database).
 
 > **PULL:** `pull` writes a draft. Review it before you push: it types every uuid `id` column as `SupatypeAuthUserId` and does not write `tableName`, so fix those by hand. `supatype pull --deployed` is for a project linked to Supatype Cloud whose schema, hooks or functions were changed through the hosted MCP. It writes, from the environment you name with `--env` (the one `push` would choose when you do not), the schema files of the last push, the environment's hook handlers, and every function whose last deploy came from the MCP, into the places the CLI reads them from. If a file it would write exists here with other content it writes nothing and lists those files; `--force` overwrites them. Hook handlers come back as Cloud stores them: one module per hook, with the generated adapter import already rewritten. A `push` to Cloud checks first where the environment's last push came from. When it came from the hosted MCP and the schema files here differ from it, `push` stops and tells you to run `supatype pull --deployed`, so a stale checkout cannot silently undo the change. `--force-over-mcp` pushes anyway. A Cloud that does not offer the check is pushed to as before. Every push to Cloud also records the version of `@supatype/types` installed in the project (read from its `node_modules`), which Cloud uses to read the schema the same way the CLI does; a project with no installed copy sends none.
+
+> **PUSH FROM AN OLD BRANCH:** `push` compares the schema with the database, so a branch cut before somebody else's change would undo it. Before it applies anything to a linked environment, or to a database you name with `--connection`, it looks up the schema files of the newest push there in your branch's git history. When your branch has never had them it stops, names that push and the files, and changes nothing: merge the branch they came from, then push again. `--force-over-newer` pushes anyway and undoes the change. `supatype deploy` makes the same check and takes the same flag. The local stack and a preview environment are not checked. Neither is a clone without its full history: there the push says so and goes on, so give `actions/checkout` `fetch-depth: 0` in CI.
 
 ### Data and seeds
 
@@ -9153,7 +9174,7 @@ Turn SAML on with `auth.sso.saml.enabled` in `supatype.config.ts` first. The `ss
 | `envs list` | List linked environments, and the default commands use: `environments` in supatype.config.ts when it names one, else this checkout&apos;s |  |
 | `envs use <name>` | Set this checkout&apos;s default environment. `environments.default` in supatype.config.ts wins over it, and `envs use` says so |  |
 | `build [command...]` | Run your app's production build with the deployment's API URL and anon key under every front-end name (VITE_, PUBLIC_, NEXT_PUBLIC_, EXPO_PUBLIC_). Runs the package.json build script unless a command follows --. Refuses to start when either value is missing | `--env <name>`, `--allow-local`, `-- <command...>` |
-| `deploy` | Deploy schema and app, Supatype Cloud by default when linked (`supatype link`); pass `--local` for engine + your database | `--env <name>` (default `production`), `--schema-only`, `--app-only`, `--skip-build`, `--preview`, `--yes`, `--overwrite-drift`, `--allow-local` |
+| `deploy` | Deploy schema and app, Supatype Cloud by default when linked (`supatype link`); pass `--local` for engine + your database | `--env <name>` (default `production`), `--schema-only`, `--app-only`, `--skip-build`, `--preview`, `--yes`, `--overwrite-drift`, `--force-over-newer`, `--allow-local` |
 | `deploy rollback` | Roll back to the previous static site deployment | `--to <id>`, `--env <name>` |
 | `deploy status` | Show current deployment status | `--env <name>` |
 | `deploy logs [version]` | Show build logs for a deployment | `--env <name>` |
@@ -9224,10 +9245,10 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.31.1` | The latest release, 2026-12-26. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.18.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.30.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
-| Postgres | `18-20.6.0` | The database image, with its extensions (`supatype/postgres`) |
+| CLI and npm packages | `0.31.2` | The latest release, 2026-12-28. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.18.1` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.32.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Postgres | `18-20.6.2` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
 The pins come from `release/images.json` in the repository, and the page is generated from it, so it is out of date only between a pin changing and the next site sync.
@@ -9342,6 +9363,16 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.31.2
+
+27 December 2026
+
+- **Security fix for restricted fields.** A field with a read rule could be read through a simple SQL function called over the API, and by a role that runs its own SQL, for example with `GROUP BY`. Upgrade if your schema restricts who may read a field.
+- If your schema has a Topic and your database was made by 0.31.0 or older, run `ALTER EXTENSION pg_topics UPDATE;` once as `supatype_admin` in the project database after you upgrade.
+- A push or deploy from a branch that lacks the newest pushed schema stops instead of undoing it. In CI, set `fetch-depth: 0` on `actions/checkout`.
+- Realtime refuses a token with a reserved claim wherever it reads one.
+- `supatype db check` finds and fixes what a Postgres that is not our image lacks for REST and Studio.
 
 ### 0.31.1
 

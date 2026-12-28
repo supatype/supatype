@@ -18,6 +18,7 @@ import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
 import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
 import { validateScheduleFunctions } from "../schedules-config.js"
+import { validateQueueHandlers } from "../queue-handlers.js"
 import { buildIntegrationMaps, integrationProblemLines, webhookSecretNamesFromMaps, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
 import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
 import { siteRebuildSecretNames } from "../site-rebuild-config.js"
@@ -57,6 +58,7 @@ import {
 import { printRoleAccess } from "../diff-access.js"
 import { printChannelChanges } from "../diff-channels.js"
 import { manifestMcpApp } from "@supatype/schema-extract/mcp-app-manifest"
+import { checkStalePush, rememberPush } from "../stale-push.js"
 import { warnOnMissingConsentPage } from "../mcp-consent-probe.js"
 import { printAppMcpPush, printExposureChanges, readPushedMcpApp } from "../mcp-app-report.js"
 import { printPushWarnings } from "../engine-push-output.js"
@@ -100,7 +102,6 @@ import { sayTargetWarning } from "../target-warning.js"
 import { targetRequest } from "../target-request.js"
 import {
   buildSchemaSourcesPayload,
-  cacheSchemaSourcesLocally,
 } from "../schema-sources.js"
 import { confirm, logSkippedConfirm } from "../ui/confirm.js"
 import { error, info, plain, warn } from "../ui/messages.js"
@@ -139,6 +140,10 @@ export function registerPush(program: Command): void {
       "Supatype Cloud: push even though the last push came from the hosted MCP and these files differ from it",
     )
     .option(
+      "--force-over-newer",
+      "Push even though the target's newest push has schema changes this branch does not, undoing them",
+    )
+    .option(
       "--reset-auth-overrides",
       "Supatype Cloud: drop the auth settings saved in Studio so the config's apply in full",
     )
@@ -153,6 +158,7 @@ export function registerPush(program: Command): void {
       runHooks?: boolean
       resetAuthOverrides?: boolean
       forceOverMcp?: boolean
+      forceOverNewer?: boolean
       forceOverDeployed?: boolean
       connection?: string
       env?: string
@@ -172,6 +178,7 @@ export function registerPush(program: Command): void {
         runHooks: opts.runHooks ?? false,
         resetAuthOverrides: opts.resetAuthOverrides ?? false,
         forceOverMcp: opts.forceOverMcp ?? false,
+        forceOverNewer: opts.forceOverNewer ?? false,
         forceOverDeployed: opts.forceOverDeployed ?? false,
         dryRun: opts.dryRun ?? false,
         connection: opts.connection,
@@ -340,6 +347,8 @@ export interface PushRun {
   resetAuthOverrides?: boolean
   /** `--force-over-mcp`: push to Cloud although the last push came from the hosted MCP and the files differ. */
   forceOverMcp?: boolean
+  /** `--force-over-newer`: push although the target's newest push has schema changes this branch does not. */
+  forceOverNewer?: boolean
   /** `--force-over-deployed`: overwrite settings changed in Studio or by the MCP since the last push. */
   forceOverDeployed?: boolean
   /** `--dry-run`: print the plan and its SQL, then stop before anything is asked, applied or recorded. */
@@ -422,6 +431,7 @@ async function pushViaTarget(
   printRoleAccess(diff)
   printChannelChanges(diff)
   printExposureChanges(readPushedMcpApp(cwd), manifestMcpApp(ast, config))
+  if (changes.length > 0 && !(await staleGuardAllows(cwd, config, target, run))) return
   if (run.dryRun) {
     await printPlanSql(diff, { cwd, config, target, ast, schema: pgSchema, connection: run.connection })
     return
@@ -464,6 +474,24 @@ async function mcpGuardAllows(cwd: string, target: DeployTarget, ast: unknown, r
 }
 
 /**
+ * Whether a push may go on over the target's newest one: not when that has schema changes this branch
+ * does not (said, exit code 1), unless `--force-over-newer`. A dry run changes nothing, so it is told
+ * and goes on.
+ */
+async function staleGuardAllows(cwd: string, config: SupatypeProjectConfig, target: DeployTarget, run: PushRun): Promise<boolean> {
+  if (run.forceOverNewer === true) return true
+  const found = await checkStalePush(cwd, config, target, run.connection)
+  if (found.kind === "clear") return true
+  if (found.kind === "unchecked" || run.dryRun === true) {
+    warn(found.message)
+    return true
+  }
+  error(found.message)
+  process.exitCode = 1
+  return false
+}
+
+/**
  * Everything a push to a target does once its schema is applied: says what was applied, caches the
  * schema sources, reports the engine's warnings, then the steps after the schema (hooks, public
  * values, auth settings, generated files). One path for `supatype push` and the MCP `push` tool.
@@ -483,7 +511,7 @@ export async function finishAppliedPush(
     const migrationName = (pushResult as { name?: string }).name
     const schemaSources = buildSchemaSourcesPayload(cwd)
     if (migrationName && schemaSources) {
-      cacheSchemaSourcesLocally(cwd, migrationName, schemaSources.gz)
+      await rememberPush(cwd, migrationName, schemaSources.gz)
     }
   }
   // The diff's were printed before applying; what is left is what the push found once applied.
@@ -1160,6 +1188,7 @@ export function assertPushPreflight(cwd: string, config: SupatypeProjectConfig, 
   assertModelHooksResolve(cwd, config, ast, fail)
   assertServiceRoleGrantsResolve(cwd, config, fail)
   assertScheduleFunctionsResolve(cwd, config, fail)
+  assertQueueHandlersResolve(cwd, config, ast, fail)
   const maps = assertIntegrationsValid(cwd, config, ast, fail)
   assertEngineSupportsSchema(ast, pinnedVersion("engine", config))
   assertPreviewAddressesResolve(config, fail)
@@ -1270,4 +1299,11 @@ function assertScheduleFunctionsResolve(cwd: string, config: SupatypeProjectConf
   const problems = validateScheduleFunctions(config, functionsPathCandidatesFromProject(config, cwd), cwd)
   if (problems.length === 0) return
   fail("A timed job in `schedules` calls a function that does not exist.", problems, { brand: { intro: "Push" } })
+}
+
+/** Stop the push when a queue's `handler.function` is not an edge function, as for a timed job. */
+function assertQueueHandlersResolve(cwd: string, config: SupatypeProjectConfig, ast: ExtractedSchemaAstV2, fail: PreflightFail): void {
+  const problems = validateQueueHandlers(ast.queues, functionsPathCandidatesFromProject(config, cwd), cwd)
+  if (problems.length === 0) return
+  fail("A queue's handler names a function that does not exist.", problems, { brand: { intro: "Push" } })
 }
