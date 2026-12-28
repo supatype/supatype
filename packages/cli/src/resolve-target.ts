@@ -524,6 +524,19 @@ export async function targetSchemaMigrateSql(
   return answer.sql
 }
 
+/** The newest applied migration a push was planned on, under the engine's names, or that there was none. */
+export type PushExpectation = { expect_latest: string } | { expect_no_migrations: true }
+
+/**
+ * `expect` when `target` checks it, else nothing: an engine or server from before the check pushes as
+ * it always did. Never a reason of its own to refuse a push.
+ */
+async function supportedExpectation(target: DeployTarget, expect: PushExpectation | undefined): Promise<PushExpectation | undefined> {
+  if (expect === undefined) return undefined
+  const features = await targetCapabilities(target).then((caps) => caps.features, () => new Set<string>())
+  return features.has("expect_latest") ? expect : undefined
+}
+
 export async function targetSchemaPush(
   target: DeployTarget,
   ast: unknown,
@@ -537,6 +550,8 @@ export async function targetSchemaPush(
     overwriteDrift?: boolean
     /** `push --run-hooks`: the push's data migrations fire after-hooks rather than being skipped. */
     runHooks?: boolean
+    /** Refuse, with nothing applied, when another push has landed since this one was planned. */
+    expect?: PushExpectation | undefined
   },
 ): Promise<EnginePushResult> {
   const overwriteDrift = opts.overwriteDrift === true
@@ -547,7 +562,11 @@ export async function targetSchemaPush(
     ...schemaFeatureNeeds(ast),
   ])
   // The engine's own names, which a control plane forwards as they are.
-  const flags = { ...(overwriteDrift && { overwrite_drift: true }), ...(runHooks && { run_hooks: true }) }
+  const flags = {
+    ...(overwriteDrift && { overwrite_drift: true }),
+    ...(runHooks && { run_hooks: true }),
+    ...(await supportedExpectation(target, opts.expect)),
+  }
   if (runsEngineHere(target)) {
     const body: Record<string, unknown> = {
       ast,

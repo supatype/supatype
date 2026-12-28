@@ -118,6 +118,14 @@ describe("schema routes (mock engine)", () => {
     return at === -1 ? undefined : args[at + 1]
   }
 
+  test("POST /schema/push forwards the migration the push was planned on", async () => {
+    const push = (body: Record<string, unknown>) => request(baseUrl, "POST", `/projects/${PROJECT}/schema/push`, { ast: {}, ...body })
+    assert.equal(flagValue(argsOf((await push({ expect_latest: "m1" })).json), "--expect-latest"), "m1")
+    assert.ok(argsOf((await push({ expect_no_migrations: true })).json).includes("--expect-no-migrations"))
+    const plain = argsOf((await push({})).json)
+    assert.ok(!plain.includes("--expect-latest") && !plain.includes("--expect-no-migrations"))
+  })
+
   // The audit trail: only the gateway reaches this control plane (the shared secret), and the
   // gateway forwards only a caller holding the service role. That is the identity recorded, as
   // verified; whoever the client says it is, is not.

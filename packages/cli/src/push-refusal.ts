@@ -44,6 +44,9 @@ const DRIFT_CHANGED = "drift_changed"
 /** The engine's sentence for that refusal, for a server that passed on neither its code nor its lists. */
 const DRIFT_CHANGED_WORDING = /the drift changed after the preview/i
 
+/** The `reason` the engine gives a push planned on a history that has moved since. Nothing was applied. */
+const EXPECTED_LATEST_MISMATCH = "expected_latest_mismatch"
+
 /**
  * Docker could not pull an image the push runs in, so the engine never ran. Daemon wording, as
  * Docker and compose print it: the Docker Hub rate limit (its `toomanyrequests` code and the 429 a
@@ -76,6 +79,8 @@ export type PushRefusal =
   | { kind: "image-pull"; image: string | undefined; rateLimited: boolean; detail: string }
   /** A rebaseline's drift moved after its preview: `unseen` is new since, `gone` was put back. */
   | { kind: "drift-changed"; unseen: string[]; gone: string[] }
+  /** Another push or a rollback landed after this one was planned; `actual` is the newest migration now. */
+  | { kind: "database-moved"; actual: string | undefined }
 
 export type PushRefusalKind = PushRefusal["kind"]
 
@@ -159,6 +164,8 @@ function byCode(code: string | undefined, line: JsonObject | undefined): PushRef
       return { kind: "engine-busy" }
     case DRIFT_CHANGED:
       return { kind: "drift-changed", unseen: stringsOf(line?.["unseen"]), gone: stringsOf(line?.["gone"]) }
+    case EXPECTED_LATEST_MISMATCH:
+      return { kind: "database-moved", actual: isString(line?.["actual"]) ? line["actual"] : undefined }
     default:
       return null
   }
@@ -255,6 +262,11 @@ export function explainRefusal(refusal: PushRefusal, context: RefusalContext): R
       return {
         headline: "Another push is running on this database (or an adopt, rebaseline or rollback), so nothing was applied.",
         hints: [`Try again once it has finished: ${retry}.`],
+      }
+    case "database-moved":
+      return {
+        headline: `The schema in the database changed while this push was being planned${refusal.actual === undefined ? "" : ` (the newest push is now ${refusal.actual})`}. Nothing was applied.`,
+        hints: [`To plan it again on the schema as it is now, ${retry}.`],
       }
     case "image-pull":
       return explainImagePull(refusal, retry)
