@@ -46,7 +46,8 @@ describe("restart policies", () => {
         for (const [name, block] of found) {
           if (ONE_SHOT.has(name)) continue
           expect(block, `${name} has no restart policy`).toContain(RESTART)
-          expect(block.filter((line) => line.trim().startsWith("restart:")), `${name} has two`).toHaveLength(1)
+          // Its own key only: `restart` under a `depends_on` entry is another setting.
+          expect(block.filter((line) => line.startsWith("    restart:")), `${name} has two`).toHaveLength(1)
         }
       })
 

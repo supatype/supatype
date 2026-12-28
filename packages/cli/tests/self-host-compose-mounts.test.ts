@@ -208,6 +208,22 @@ describe("self-host compose functions worker", () => {
     expect(block).toContain("\n    stop_grace_period: 10s")
   })
 
+  // The server drains for up to a minute on SIGTERM, a queue handler's batch included, and the batch
+  // runs on this worker: Docker's 10 s default killed it mid-batch, and the messages ran again.
+  it("gives the server a stop grace above its one minute drain", () => {
+    const compose = readFileSync(writeSelfHostCompose(projectDir(), config).composePath, "utf8")
+    const block = compose.slice(compose.indexOf("\n  server:\n") + 1).split(/\n  [a-z]/)[0] ?? ""
+    expect(block).toContain("\n    stop_grace_period: 90s")
+  })
+
+  // `down` stops the server first through depends_on. An `up` that recreates the worker stops it first
+  // unless the dependency says restart, which has compose stop the server and let it drain beforehand.
+  it("has compose stop the server before it recreates the worker", () => {
+    const compose = readFileSync(writeSelfHostCompose(projectDir(), config).composePath, "utf8")
+    const block = compose.slice(compose.indexOf("\n  server:\n") + 1).split(/\n  [a-z]/)[0] ?? ""
+    expect(block).toContain("\n      functions-worker:\n        condition: service_started\n        restart: true\n")
+  })
+
   // Review r8 A1: the control plane writes the service-role list on every deploy; the worker reads it
   // on every call from the file compose names, the config's list in force until the first deploy.
   it("reads the service-role list from the file the control plane writes", () => {
