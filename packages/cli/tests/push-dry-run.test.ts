@@ -74,7 +74,7 @@ describe("supatype push --dry-run", () => {
     const run = await runCommand(registerPush, ["push", "--dry-run", ...DSN], cwd)
     expect(run.output).toContain("drop_table old_posts")
     expect(run.output).toContain(SQL)
-    expect(endpoints()).toEqual(["/diff", "/migrate"])
+    expect(endpoints()).toEqual(["/migrations", "/diff", "/migrate"])
     expect(run.exitCode).toBeUndefined()
     expect(process.exitCode).toBeUndefined()
   })
@@ -89,7 +89,7 @@ describe("supatype push --dry-run", () => {
     engine.diff = { operations: [] }
     const run = await runCommand(registerPush, ["push", "--dry-run", ...DSN], cwd)
     expect(run.output).toContain("no SQL to run")
-    expect(endpoints()).toEqual(["/diff"])
+    expect(endpoints()).toEqual(["/migrations", "/diff"])
   })
 })
 

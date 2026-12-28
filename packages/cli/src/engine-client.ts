@@ -630,6 +630,13 @@ export function endpointToArgs(
   // `push --run-hooks`: the push's data migrations fire after-hooks rather than being marked skipped.
   const runHooks = body["run_hooks"] === true ? ["--run-hooks"] : []
 
+  // The history the push was planned on: refused, once the engine holds its lock, if it has moved.
+  const expected = stringField(body, "expect_latest")
+  const expectation = [
+    ...(expected === undefined ? [] : ["--expect-latest", expected]),
+    ...(body["expect_no_migrations"] === true ? ["--expect-no-migrations"] : []),
+  ]
+
   switch (endpoint) {
     case "/diff":
       return ["diff", "--input", reqFile, "--schema", schema]
@@ -650,6 +657,7 @@ export function endpointToArgs(
         "--non-interactive",
         ...overwriteDrift,
         ...runHooks,
+        ...expectation,
         ...sourceArgs,
         // Only in a body `enginePush` built for an engine that records them.
         ...auditFlags(body),

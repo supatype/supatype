@@ -14,7 +14,7 @@ import type { SupatypeProjectConfig } from "./config.js"
 import { errorMessage } from "./error-message.js"
 import { readJsonFile } from "./json-file.js"
 import { projectRootFromConfig, usesExternalDatabase } from "./project-config.js"
-import { targetListMigrations, type DeployTarget, type MigrationListEntry } from "./resolve-target.js"
+import { targetListMigrations, type DeployTarget, type MigrationListEntry, type PushExpectation } from "./resolve-target.js"
 import { execFileClosingStdin, runCaptured } from "./run-captured.js"
 import { cacheSchemaSourcesLocally, schemaSnapshotPath } from "./schema-sources.js"
 
@@ -46,10 +46,35 @@ function isGuarded(target: DeployTarget, config: SupatypeProjectConfig, connecti
   return target.mode === "direct" && (connection !== undefined || usesExternalDatabase(config))
 }
 
+/** A target's migrations as they were before the push was planned, newest first, or why they could not be read. */
+export type PushHistory = { migrations: MigrationListEntry[] } | { unread: string }
+
+/**
+ * The history a push to `target` is held to, or undefined for one that is not ({@link isGuarded}).
+ * Read before the diff: a push that lands after this is then either in the diff or refused.
+ */
+export async function readPushHistory(config: SupatypeProjectConfig, target: DeployTarget, connection?: string): Promise<PushHistory | undefined> {
+  if (!isGuarded(target, config, connection)) return undefined
+  return targetListMigrations(target).then(
+    (migrations) => ({ migrations }),
+    (err: unknown) => ({ unread: errorMessage(err) }),
+  )
+}
+
+/** Whether a migration is part of the schema in force: a failed, refused or rolled back one is not. */
+const isInForce = (migration: MigrationListEntry): boolean => !migration.rolledBack && migration.status === "applied"
+
+/** What a push planned on `history` tells the engine to expect once it holds its lock. */
+export function expectationOf(history: PushHistory | undefined): PushExpectation | undefined {
+  if (history === undefined || "unread" in history) return undefined
+  const newest = history.migrations.find(isInForce)
+  return newest === undefined ? { expect_no_migrations: true } : { expect_latest: newest.name }
+}
+
 /** The newest applied migration that stored its schema files, with them. One without any says nothing about what it changed. */
 function newestWithFiles(migrations: readonly MigrationListEntry[]): { migration: MigrationListEntry; files: DeployedFile[] } | undefined {
   for (const migration of migrations) {
-    if (migration.rolledBack || migration.status !== "applied") continue
+    if (!isInForce(migration)) continue
     const files = (migration.schemaSourcesManifest?.files ?? []).flatMap(({ path, sha256 }) => (sha256 === undefined ? [] : [{ path, sha256 }]))
     if (files.length > 0) return { migration, files }
   }
@@ -150,8 +175,8 @@ function staleMessage(target: DeployTarget, migration: MigrationListEntry, files
   )
 }
 
-async function check(cwd: string, root: string, target: DeployTarget): Promise<StalePush> {
-  const newest = newestWithFiles(await targetListMigrations(target))
+async function check(cwd: string, root: string, target: DeployTarget, migrations: readonly MigrationListEntry[]): Promise<StalePush> {
+  const newest = newestWithFiles(migrations)
   // The hosted MCP's pushes are never in git, and have a guard of their own (mcp-last-push.ts).
   if (newest === undefined || newest.migration.pushedVia === "mcp") return CLEAR
   const differing = newest.files.filter((file) => !isSameHere(root, file))
@@ -173,13 +198,15 @@ async function check(cwd: string, root: string, target: DeployTarget): Promise<S
  * Whether a push from `cwd` to `target` would undo a newer push this branch does not have. Clear for
  * the local stack, a preview, and a project outside git, which has no history to look in.
  */
-export async function checkStalePush(cwd: string, config: SupatypeProjectConfig, target: DeployTarget, connection?: string): Promise<StalePush> {
-  if (!isGuarded(target, config, connection)) return CLEAR
+export async function checkStalePush(cwd: string, config: SupatypeProjectConfig, target: DeployTarget, history: PushHistory | undefined): Promise<StalePush> {
+  if (history === undefined) return CLEAR
   const root = projectRootFromConfig(config, cwd)
   if ((await git(root, ["rev-parse", "--verify", "-q", "HEAD"])) === undefined) return CLEAR
+  const unchecked = (why: string): StalePush => ({ kind: "unchecked", message: `Not checked: whether this push undoes a newer one (${why}).` })
+  if ("unread" in history) return unchecked(history.unread)
   try {
-    return await check(cwd, root, target)
+    return await check(cwd, root, target, history.migrations)
   } catch (err) {
-    return { kind: "unchecked", message: `Not checked: whether this push undoes a newer one (${errorMessage(err)}).` }
+    return unchecked(errorMessage(err))
   }
 }

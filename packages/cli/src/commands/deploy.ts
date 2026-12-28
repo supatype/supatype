@@ -20,12 +20,12 @@ import { pgSchema, schemaPathFromProject, type SupatypeProjectConfig } from "../
 import { resolveHostDatabaseUrl } from "../host-database.js"
 import { deploySchemaToLinkedProject, pushSchemaToLinkedProject } from "./cloud.js"
 import { loadProjectLink, type ProjectLink } from "../link.js"
-import { resolveTarget } from "../resolve-target.js"
+import { resolveTarget, targetSchemaPush, type DeployTarget } from "../resolve-target.js"
 import { targetFetch } from "../target-client.js"
 import { isNumber, isShape, isString, nullable, optional, readJson, type Guard } from "@supatype/shared"
-import { enginePush, type DiffResult } from "../engine-client.js"
+import type { ComposeEngine, DiffResult } from "../engine-client.js"
 import { engineRequestIn, requireEngineFeaturesIn, stackEngine } from "../stack-engine.js"
-import { isDiffResult, isEnginePushResult } from "../engine-answers.js"
+import { isDiffResult } from "../engine-answers.js"
 import { formatSecurityDrift, plannedChanges, securityDrift } from "../diff-output.js"
 import { OVERWRITE_DRIFT_NEED } from "../engine-ownership-gate.js"
 import {
@@ -51,6 +51,8 @@ import { error, info, plain, step, warn } from "../ui/messages.js"
 import { responseFailureText } from "../error-message.js"
 import { withSpinner } from "../ui/progress.js"
 import { printPushWarnings, type EnginePushResult } from "../engine-push-output.js"
+import { buildSchemaSourcesPayload } from "../schema-sources.js"
+import { checkStalePush, expectationOf, readPushHistory, rememberPush } from "../stale-push.js"
 import { explainingRefusal } from "../push-refusal.js"
 
 /**
@@ -175,6 +177,12 @@ export function cloudPreviewRefusal(
   return "Previews are not available on Supatype Cloud yet. Run `supatype deploy` without --preview to deploy to production."
 }
 
+/** The database `deploy --local` pushes to, with the project's engine image when it runs there. */
+function localDeployTarget(databaseUrl: string, engine: ComposeEngine | undefined): DeployTarget {
+  const direct = { mode: "direct", environment: "local", projectRef: "", apiBaseUrl: "", apiPrefix: "/platform/v1", link: null } as const
+  return { ...direct, databaseUrl, ...(engine !== undefined && { compose: engine }) }
+}
+
 export function registerDeploy(program: Command): void {
   const deploy = program
     .command("deploy")
@@ -257,6 +265,8 @@ export function registerDeploy(program: Command): void {
           const engine = await stackEngine(cwd, config, undefined, databaseUrl)
           if (overwriteDrift) await requireEngineFeaturesIn(engine, [OVERWRITE_DRIFT_NEED])
 
+          const target = localDeployTarget(databaseUrl, engine)
+          const history = await readPushHistory(config, target)
           const diff = await engineRequestIn(
             engine,
             "/diff",
@@ -272,21 +282,18 @@ export function registerDeploy(program: Command): void {
           }
 
           if (changes.length > 0) {
+            const stale = forceOverNewer ? undefined : await checkStalePush(cwd, config, target, history)
+            if (stale?.kind === "stale") {
+              error(stale.message)
+              process.exit(1)
+            }
+            if (stale?.kind === "unchecked") warn(stale.message)
             info(`${changes.length} schema change(s) to apply.`)
+            const schemaSources = buildSchemaSourcesPayload(cwd)
             const result = await explainingRefusal("supatype deploy --local", () =>
-              enginePush(
-                cwd,
-                {
-                  ast,
-                  database_url: databaseUrl,
-                  schema: pgSchema(config),
-                  force: true,
-                  ...(overwriteDrift && { overwrite_drift: true }),
-                },
-                isEnginePushResult,
-                engine,
-              ),
+              targetSchemaPush(target, ast, { cwd, force: true, schema: pgSchema(config), schemaSources, overwriteDrift, expect: expectationOf(history) }),
             )
+            if (result.name !== undefined && schemaSources) await rememberPush(cwd, result.name, schemaSources.gz)
             info("Schema changes applied.")
             printPushWarnings(result)
           } else {

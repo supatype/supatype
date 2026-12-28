@@ -8,11 +8,6 @@ on:
     paths:
       - packages/cli/releases/deno/VERSION
   workflow_dispatch:
-    inputs:
-      force:
-        description: Re-upload even if checksums already exist on CDN
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -42,30 +37,20 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "Deno pin: ${VERSION}"
 
+      # deno/v{version}/ is immutable and cached for a year: there is no way to publish over it.
       - name: Skip if already published
         id: skip
         env:
-          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+          VERSION: ${{ steps.pin.outputs.version }}
+          CDN_ENDPOINT: ${{ secrets.CDN_ENDPOINT }}
+          CDN_BUCKET: ${{ secrets.CDN_BUCKET }}
         run: |
           set -euo pipefail
-          if [[ "${FORCE}" == "true" ]]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-            echo "Force re-publish requested."
-            exit 0
-          fi
-
-          EP="${{ secrets.CDN_ENDPOINT }}"
-          EP="${EP%/}"
-          BUCKET="${{ secrets.CDN_BUCKET }}"
-          VERSION="${{ steps.pin.outputs.version }}"
-          KEY="s3://${BUCKET}/deno/v${VERSION}/checksums.sha256.minisig"
-
-          aws configure set default.s3.addressing_style path >/dev/null
-          aws configure set default.s3.signature_version s3v4 >/dev/null
-
-          if aws s3 ls "${KEY}" --endpoint-url "${EP}" >/dev/null 2>&1; then
+          # Assigned on its own line, so a lookup that fails stops the step rather than publishing.
+          present="$(bash scripts/cdn-release.sh published "deno/v${VERSION}/checksums.sha256.minisig")"
+          if [ "$present" = true ]; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "Already on CDN: deno/v${VERSION}/, skipping (use workflow_dispatch + force to re-upload)."
+            echo "Already on CDN: deno/v${VERSION}/, skipping."
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
             echo "Not on CDN yet, will mirror deno/v${VERSION}/."

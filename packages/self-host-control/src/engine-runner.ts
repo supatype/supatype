@@ -168,6 +168,12 @@ export async function runEnginePush(
     schemaSourcesManifest?: unknown
     /** Put back access changed outside Supatype (plan 3.5). */
     overwriteDrift?: boolean | undefined
+    /** The push's data migrations fire after-hooks rather than being marked skipped (`--run-hooks`). */
+    runHooks?: boolean | undefined
+    /** Refuse, once the engine holds its lock, unless this is the newest applied migration. */
+    expectLatest?: string | undefined
+    /** Refuse, once the engine holds its lock, unless no migration is applied yet. */
+    expectNoMigrations?: boolean | undefined
     /** Recorded on the migration row by an engine that records it (`push_audit`). */
     audit?: PushAudit
   },
@@ -178,6 +184,9 @@ export async function runEnginePush(
     const args = ["--schema", opts?.schema ?? "public", "--non-interactive"]
     if (opts?.force) args.push("--force")
     if (opts?.overwriteDrift) args.push("--overwrite-drift")
+    if (opts?.runHooks) args.push("--run-hooks")
+    if (opts?.expectLatest !== undefined) args.push("--expect-latest", opts.expectLatest)
+    if (opts?.expectNoMigrations) args.push("--expect-no-migrations")
     if (opts?.schemaSourcesGzBase64) {
       const gzPath = join(tmpdir(), `supatype-sources-${randomUUID()}.gz`)
       writeFileSync(gzPath, Buffer.from(opts.schemaSourcesGzBase64, "base64"))

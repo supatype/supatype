@@ -9,6 +9,7 @@
  */
 import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { execFileSync } from "node:child_process"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { PINNED_IMAGES } from "../src/generated/release-images.js"
 import { defaultComponentVersion, isReleaseVersion, KONG_IMAGE, postgresReleaseVersion, postgresTagMajor, RELEASE_IMAGES, releaseImages, VALKEY_IMAGE } from "../src/release-images.js"
@@ -191,6 +192,12 @@ describe("the pins carry the fixes this CLI relies on", () => {
     for (const [name, floor] of floors) {
       expect(compareVersions(PINNED_IMAGES.engine.tag, String(floor)), name).toBeGreaterThanOrEqual(0)
     }
+  })
+
+  it("reads the same highest floor from the source for the release gate (pin.sh --release-only)", () => {
+    const floors = Object.entries(engineFloors).filter(([name]) => name.startsWith("ENGINE_MIN_")).map(([, floor]) => String(floor))
+    const printed = execFileSync(process.execPath, [join(REPO_ROOT, "scripts/release-images.mjs"), "engine-floor"], { encoding: "utf8" }).trim()
+    expect(printed).toBe(floors.sort(compareVersions).at(-1))
   })
 
   it("runs a server with the signup and static hosting fixes (server v2.3.0)", () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react"
-import { beforeAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { $getRoot, $isTextNode, type LexicalEditor } from "lexical"
 import { OPEN_IMAGE_DIALOG_COMMAND } from "@supatype/editor"
 import { RichTextImageBucketContext, RichTextImageHostsContext } from "../../src/auto/inputs/editors/context.js"
@@ -9,17 +9,12 @@ import { CodeInput } from "../../src/auto/inputs/CodeInput.js"
 import { JsonInput } from "../../src/auto/inputs/JsonInput.js"
 import { RichTextInput } from "../../src/auto/inputs/RichTextInput.js"
 import { XmlInput } from "../../src/auto/inputs/XmlInput.js"
-import { act, button, choose, click, elementOf, inputProps, isolateEachTest, partOf, settle, showInput, testField, type, editorsLoaded } from "./support.js"
+import { act, button, choose, click, elementOf, inputProps, isolateEachTest, prepareEditors, partOf, settle, showInput, testField, type, editorsLoaded } from "./support.js"
 
 /** With CodeMirror and Lexical installed, the code, JSON, XML and rich text inputs load them on first use and edit with them. */
 
 isolateEachTest()
-
-// jsdom measures nothing; CodeMirror asks for text rectangles when it lays out, so it is given none.
-beforeAll(() => {
-  Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] })
-  Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() })
-})
+prepareEditors()
 
 /** Whether `value` is a Lexical editor: what Lexical keeps on the element it edits. */
 function isEditor(value: unknown): value is LexicalEditor {

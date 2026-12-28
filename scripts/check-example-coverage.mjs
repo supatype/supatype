@@ -28,12 +28,19 @@
  *
  *   node scripts/check-example-coverage.mjs           # print the summary
  *   node scripts/check-example-coverage.mjs --write   # rewrite examples/COVERAGE.md
+ *   node scripts/check-example-coverage.mjs --check   # fail if examples/COVERAGE.md is stale
+ *
+ * `pnpm typecheck` runs --check, so a stale ledger is found on the machine that made it stale. It
+ * compares and writes nothing: a typecheck that rewrote a tracked file would hide the staleness in
+ * CI, and dirty the tree of anyone who ran it.
+ *
+ * COVERAGE_ROOT reads another tree (the tests').
  */
-import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
-const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..")
+const ROOT = process.env.COVERAGE_ROOT ?? join(fileURLToPath(new URL(".", import.meta.url)), "..")
 
 /**
  * Packages a user imports. Deliberately not every workspace package: `@supatype/studio` is an app,
@@ -178,9 +185,19 @@ for (const row of rows) {
 }
 
 const report = lines.join("\n") + "\n"
+const ledger = join(ROOT, "examples", "COVERAGE.md")
 if (process.argv.includes("--write")) {
-  writeFileSync(join(ROOT, "examples", "COVERAGE.md"), report)
+  writeFileSync(ledger, report)
   console.log("wrote examples/COVERAGE.md")
+}
+if (process.argv.includes("--check")) {
+  // A Windows checkout may hold the committed file with CRLF.
+  const committed = existsSync(ledger) ? readFileSync(ledger, "utf8").replaceAll("\r\n", "\n") : ""
+  if (committed !== report) {
+    console.error("examples/COVERAGE.md is stale. Run 'pnpm coverage:examples' and commit it.")
+    process.exit(1)
+  }
+  process.exit(0)
 }
 
 for (const row of rows) {

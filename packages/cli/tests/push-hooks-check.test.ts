@@ -15,6 +15,7 @@ vi.mock("../src/resolve-target.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/resolve-target.js")>()
   return {
     ...actual,
+    targetListMigrations: async () => [],
     resolveTarget: () => targetRef.current,
     schemaPgSchema: () => "public",
     targetHookSupport: async () => ({ files: "entry", keep: false }),

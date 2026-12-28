@@ -297,7 +297,7 @@ $ supatype push
 
 > **REST BEFORE THE FIRST PUSH:** Until the first `supatype push`, every REST request answers `503` with `PGRST002`: PostgREST will not serve until the schemas it exposes exist, and the push creates them. After a push PostgREST can take up to about 30 seconds to notice, so `push` waits (at most 40 seconds) until REST answers, printing one line while it does.
 
-> **ALLOWED ORIGINS:** Browsers may call the API from the origin of `SITE_URL` and from the origins in `api.corsOrigins` (`supatype.config.ts`) or `SUPATYPE_CORS_ALLOW_ORIGINS` (`.env`). Any other origin is refused. Owners, admins and developers can change the list in Studio, on the Settings page's CORS tab: a saved list is kept in the database and replaces the default until it is reset. The site URL stays allowed whatever is saved. `*` allows every origin, and only when you write it.
+> **ALLOWED ORIGINS:** Browsers may call the API from the origin of `SITE_URL` and from the origins in `api.corsOrigins` (`supatype.config.ts`) or `SUPATYPE_CORS_ALLOW_ORIGINS` (`.env`). Any other origin is refused. Owners, admins and developers can change the list in Studio, on the Settings page's CORS tab: a saved list is kept in the database and replaces the default until it is reset. The site URL stays allowed whatever is saved. `*` allows every origin, and only when you write it. One edge function can have its own list, or answer CORS itself: see [Functions: CORS](https://supatype.com/docs/functions#cors).
 
 > **PORTS:** Only the gateway is published on every interface, at `SUPATYPE_KONG_PORT`, or on ports 80 and 443 once HTTPS is on. Postgres (`SUPATYPE_DB_PORT`, default 5432), the API server (`SUPATYPE_SERVER_PORT`, default 9999) and SeaweedFS (`SUPATYPE_SEAWEEDFS_PORT`, default 8333, when the stack runs one) bind `127.0.0.1`, so they are reachable from the server itself and nowhere else. To reach them from other machines, set `SUPATYPE_PUBLISH_ADDRESS=0.0.0.0` (or one interface's address) in `.env` and run `supatype self-host compose up -d`. Put a firewall in front first. `supatype init` lists these variables, commented out, in `.env`.
 
@@ -4781,6 +4781,48 @@ const { data, error } = await supatype.functions.invoke("greet", { body: { name:
 
 `invoke` also takes `method` (default `POST`) and `headers`. A JSON response is parsed and anything else comes back as text. On a `401` the client refreshes the session once and retries. More in [Client: Functions](https://supatype.com/docs/client#functions).
 
+### CORS
+
+A function follows the project's [allowed origins](https://supatype.com/docs#self-host), like the rest of the API, and a function with no setting of its own always does. One function can differ, under `functions.settings`:
+
+`supatype.config.ts`:
+
+```ts
+export default defineConfig({
+  // ...
+  functions: {
+    settings: {
+      // Only these origins, on /functions/v1/widget.
+      widget: { cors: { origins: ["https://shop.example.com"] } },
+      // The function's own code answers CORS.
+      embed: { cors: "self" },
+    },
+  },
+})
+```
+
+Run `supatype push` to apply it. `functions deploy` alone does not send it, and a push refuses a name that matches no function.
+
+- `cors: { origins: [...] }` replaces the project's list on that function's path. It does not add to it: the site URL, `api.corsOrigins` and a list saved in Studio no longer apply there, so name every origin the function needs. Each entry is `scheme://host[:port]` with no path, or `*` for every origin. There are no subdomain wildcards. An empty list allows no browser origin.
+- `cors: "self"` hands CORS to the function. The gateway passes the `OPTIONS` preflight to your handler and leaves your `Access-Control-*` headers as you sent them. It adds none of its own.
+
+`functions/embed/index.ts`:
+
+```ts
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+}
+
+export default function handler(req: Request): Response {
+  // Answer the preflight first: it carries no key and no signed-in user.
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors })
+  return Response.json({ ok: true }, { headers: cors })
+}
+```
+
+With `"self"`, anyone can send your handler an `OPTIONS` request with no API key, so return before doing any work. An answer the gateway gives itself, such as a missing API key or a timeout, carries no CORS headers there, so a browser reports it as a CORS failure.
+
 ### Local development
 
 `supatype dev` serves functions through the same gateway as the rest of the API when a functions directory exists. You do not run anything else.
@@ -7327,9 +7369,9 @@ Twelve tools work on a project's content. They are the same tools, with the same
 | `unpublish` | Unpublish a record | Write, destructive |
 | `preview_link` | Create a preview link | Write |
 
-Every tool is marked read-only or not, and the destructive ones say so, so a client can ask you before it runs one. No tool both reads and writes. There are no tools that create, pause or delete a project, or that change billing. Do those in the Cloud dashboard.
+Every tool is marked read-only or not, and the destructive ones say so, so a client can ask you before it runs one. No tool both reads and writes. There are no tools that pause or delete a project, or that change billing. Do those in the Cloud dashboard. At the highest sign-in level an agent can [create a project](https://supatype.com/docs/mcp#platform-projects), in an organisation on the free plan only.
 
-A connection made read only lists the five read tools and the three account tools. A connection that can write lists all 15 of them. A connection at the schema and code level lists those and the 22 [deploy tools](https://supatype.com/docs/mcp#platform-deploy), 37 in all. An MCP token (see [Access tokens for MCP](https://supatype.com/docs/mcp#platform-tokens)) lists the 15 whatever it can do, because the server cannot read its access, and never the deploy tools. A write on a read-only token is still refused.
+A connection made read only lists the five read tools and the three account tools. A connection that can write lists all 15 of them. A connection at the schema and code level lists those and the 24 [deploy tools](https://supatype.com/docs/mcp#platform-deploy), 39 in all. An MCP token (see [Access tokens for MCP](https://supatype.com/docs/mcp#platform-tokens)) lists the 15 whatever it can do, because the server cannot read its access, and never the deploy tools. A write on a read-only token is still refused.
 
 #### Choosing a project and an environment
 
@@ -7362,13 +7404,13 @@ Studio mode acts as your linked project user. If you have never signed in to tha
 
 #### Changing schema, functions and sites
 
-At the highest sign-in level the agent can also change what a Cloud project runs: its schema, its hook handlers, its functions, its static site and its stored site source, and change config-only environment settings. Twenty-two more tools do this, so the platform MCP lists 37 tools in all. They are never offered to a read-only connection, nor to a connection that may change records only. They are not offered to an MCP token either, which cannot hold this level.
+At the highest sign-in level the agent can also change what a Cloud project runs: its schema, its hook handlers, its functions, its static site and its stored site source, and change config-only environment settings. It can also create a project, and ask for web addresses to be allowed to call a project's API. Twenty-four more tools do this, so the platform MCP lists 39 tools in all. They are never offered to a read-only connection, nor to a connection that may change records only. They are not offered to an MCP token either, which cannot hold this level.
 
-Every deploy tool takes `project` as the other project tools do, and `environment`, which here is required and has no default: `production`, `staging` or `preview`. A change that went to the wrong environment cannot be told apart from one that went to the right one, so the agent has to name it.
+Every deploy tool but `create_project` takes `project` as the other project tools do. All but `create_project` and `allow_origins` also take `environment`, which here is required and has no default: `production`, `staging` or `preview`. A change that went to the wrong environment cannot be told apart from one that went to the right one, so the agent has to name it.
 
 The agent sends schema source, the TypeScript files, and never SQL: Supatype plans the SQL itself. It never sends `.env` files or secrets. A change to `supatype.config.ts` cannot be made here, because the file is code that can read secrets. The refusal tells the agent to ask you to push it from the CLI.
 
-Your Studio role must allow it, as for the CLI: schema and hook changes need `schema.push`, and functions and sites need the deploy permission. Owners, admins and developers have both. A role without it is refused, and the agent is told to ask a project admin for access.
+Your Studio role must allow it, as for the CLI: schema and hook changes need `schema.push`, and functions and sites need the deploy permission. Creating a project and allowing web addresses each need their own permission. Owners, admins and developers have all of these. A role without it is refused, and the agent is told to ask a project admin for access.
 
 | Area | Tool | Title | Kind | What it does |
 | --- | --- | --- | --- | --- |
@@ -7392,7 +7434,9 @@ Your Studio role must allow it, as for the CLI: schema and hook changes need `sc
 | Cloud builds | `get_site_build` | Get a site build | Read | One build by id: status, timings, exit code, log tail and linked deployment |
 | Settings | `get_project_settings` | Get project settings | Read | One environment's effective app MCP, publishing, realtime and hosted site settings, with each key's source and whether a config-owned key is locked |
 | Settings | `update_project_setting` | Update a project setting | Write | Changes one setting of one environment. A key owned by `supatype.config.ts` is refused `config_locked`; only a project owner may unlock it |
-| Plans | `get_deploy_plan` | Get a deploy plan | Read | A stored plan by id, whether it is for schema, functions, a site or site source: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan |
+| Projects | `create_project` | Create a project | Write | Creates a project in an organisation on the free plan. In a paid organisation it creates nothing and gives a Studio link instead |
+| Projects | `allow_origins` | Allow web addresses to call the API | Write | Asks for 1 to 5 exact web addresses to be allowed to call the project's production API from a browser. Nothing changes until a person approves it in Studio |
+| Plans | `get_deploy_plan` | Get a deploy plan | Read | A stored plan by id, whether it is for schema, functions, a site, site source or allowed web addresses: its status, operations, SQL and source differences. The agent uses it to check whether a person has approved a production plan |
 | Plans | `list_deploy_plans` | List recent deploy plans | Read | Recent plans for an environment, newest first, with their kind, status and expiry |
 
 Every tool is marked read-only or not, and the ones that replace what is live are marked destructive, so a client can ask you before it runs one.
@@ -7403,12 +7447,12 @@ A schema change is made in two steps. `plan_schema_change` compiles the files, c
 
 | Environment | What happens when the agent applies |
 | --- | --- |
-| Plans | `preview`, `staging` | It is applied at once, and recorded |
-| Plans | `production` | Nothing is applied. The call answers `approval_required` with a link to the plan in Studio. A person opens the link, reads the plan and approves it. The agent then calls again and the plan is applied |
+| `preview`, `staging` | It is applied at once, and recorded |
+| `production` | Nothing is applied. The call answers `approval_required` with a link to the plan in Studio. A person opens the link, reads the plan and approves it. The agent then calls again and the plan is applied |
 
 The agent cannot approve a plan. Approving takes a Studio sign-in with the role the plan needs, and no MCP token reaches the approve step. The page shows the operations, the SQL, the hook and function source differences and the risks, and what you approve is the exact plan: a plan that has changed since is not approved. A record that tells the agent to drop a table can at most make a plan that you then read.
 
-The agent applies an approved plan by calling the same tool again: with the plan id for the schema and function tools, and with the same arguments for the site tools. Between those, the control plane checks everything again: your membership and role, that the connection still holds this level, and that the environment is still where the plan found it. If it has moved, for example a push landed after the plan was made, the apply is refused with `base_moved` and the agent reads what is live and plans again. A plan that was already applied, or that has expired, is refused too.
+The agent applies an approved plan by calling the same tool again: with the plan id for the schema and function tools, and with the same arguments for the site tools and `allow_origins`. Between those, the control plane checks everything again: your membership and role, that the connection still holds this level, and that the environment is still where the plan found it. If it has moved, for example a push landed after the plan was made, the apply is refused with `base_moved` and the agent reads what is live and plans again. A plan that was already applied, or that has expired, is refused too.
 
 Every plan, apply, approval and rollback is written to your organisation's audit log before the call answers. If the entry cannot be written, the change is not made.
 
@@ -7455,6 +7499,28 @@ An agent can also keep the site's source in Cloud and have Cloud build it. `stag
 
 `get_project_settings` reads one environment's effective settings for app MCP, publishing, realtime and the hosted site, with each key's source (`config`, `studio` or `mcp`) and whether a config-owned key is locked. The app MCP section covers `enabled`, `name`, `instructions`, `consentUrl`, `dynamicRegistration` and call limits; publishing covers draft visibility and preview TTLs; realtime covers channels and recheck seconds; the hosted site covers `frameAncestors`, the origins whose pages may [show the site in a frame](https://supatype.com/docs/deploying-your-frontend#framing). Rich text settings are not among them: `supatype push` sends `admin.richText` to Studio with the schema. `update_project_setting` changes one key of one environment and applies immediately. A key owned by `supatype.config.ts` is refused `config_locked`: a project owner may take it over with `unlock: true` only when asked, otherwise change the config file and run `supatype push`. `supatype pull --deployed` writes deployed settings into the config file, and `push` refuses only out-of-band Studio or MCP changes since the last config push unless `--force-over-deployed` is given.
 
+#### Creating a project
+
+`create_project` takes a `name`, and optionally an `organisation`, a `region` and a `starter` schema (`blog` or `shopify`). With one organisation connected, the project goes there. With several, the agent has to name one, and is told to ask you which.
+
+- **Free plan.** The project is created at once, within the number of projects your plan allows.
+- **Paid plan.** Nothing is created, because another project can add to your bill. The call answers `create_in_studio` with a link, and you create it there.
+
+The answer gives the project's ref, API URL and Studio link. The project is still being set up at that point, so the agent calls `get_project` until its status is `active`. The database password is never sent to the agent. If the organisation already has a project with that name, the call answers `project_exists` with its ref, so a repeated call does not make a second one.
+
+#### Letting your app call the API
+
+A browser app at another address, such as one hosted by an app builder, cannot call your project's API until its address is allowed. `allow_origins` asks for that. It takes 1 to 5 exact addresses in one call, so an app with a preview address and a published one needs one approval.
+
+- Each address is a scheme and host, such as `https://app.example.com`. Paths and wildcards are refused, and `http` is taken only for `localhost` and `127.0.0.1`.
+- It changes production only, and always waits for you. The first call answers `approval_required` with a link to a Studio page that lists the addresses. After you approve, the agent calls again with the same addresses and they are saved. The change takes effect within about 10 seconds.
+- Addresses that are allowed already stay allowed. If the list changes before the approved plan is applied, you have to approve a new one.
+- When every address is allowed already, the call answers `already_allowed` and nothing is planned.
+
+The addresses are saved in the same list as Studio's Settings > CORS page. If your `supatype.config.ts` sets `api.corsOrigins`, the next `supatype push` replaces that list with the config's, so add the addresses there as well. Once a list is saved, a custom domain you add later has to be added to it too.
+
+A site published to Supatype needs no entry. Allowing an address does not change what a visitor may read or write: your access rules still decide that.
+
 #### After an agent has changed something
 
 The CLI checks before it replaces what an agent deployed. When an environment's last schema push came from the MCP and your local schema files or hook handlers differ from it, `supatype push` refuses and changes nothing. `supatype functions deploy` refuses in the same way for a function whose last deploy came from the MCP. Bring the change into your project first:
@@ -7473,7 +7539,7 @@ A client that cannot open a browser, such as a CI job, can use a token instead. 
 $ claude mcp add --transport http supatype https://mcp.supatype.com/mcp --header "Authorization: Bearer spt_your_token"
 ```
 
-An MCP token works at the platform MCP and nowhere else. It is refused by the rest of the Cloud API, and an ordinary API token is refused by the platform MCP. A token in an agent's config cannot be used to manage your account. A token never holds the schema and code level: an agent that is to change schema, functions or sites has to sign in at the approval page.
+An MCP token works at the platform MCP and nowhere else. It is refused by the rest of the Cloud API, and an ordinary API token is refused by the platform MCP. A token in an agent's config cannot be used to manage your account. A token never holds the schema and code level: an agent that is to change schema, functions or sites, create a project or allow web addresses has to sign in at the approval page.
 
 #### Limits and usage
 
@@ -7523,6 +7589,14 @@ The deploy tools answer with a code that starts the message, and then what to do
 | `compile_busy` | A compile is already running for this project. Wait a minute and plan again |
 | `base_moved` | The environment changed since the plan was made. Read what is live again, rebuild the change on it and plan again |
 | `plan_applied`, `plan_expired` | The plan was applied already, or has expired after its 30 minutes. `get_deploy_plan` shows it. Plan again |
+| `waiting_for_access` | Your account is waiting for access to Supatype. You get an email when it is approved |
+| `create_in_studio` | The organisation is on a paid plan. Open the link and create the project in Studio |
+| `organisation_required` | The connection covers several organisations. Tell the agent which one to use |
+| `project_exists` | The organisation already has a project with that name. Use it, or choose another name |
+| `free_limit_reached`, `project_limit_reached` | Your plan has no room for another project. Delete or pause one, or upgrade, in Studio |
+| `invalid_origin` | An address was not a scheme and host only, or held a wildcard. Send each exact address |
+| `origins_changed` | The allowed addresses changed after the plan was made. Call `allow_origins` again and approve the new plan |
+| `project_unavailable` | The project did not answer. Try again shortly |
 | `rate_limited` | Too many plans or applies in the last hour. Wait before trying again |
 | `audit_unavailable` | The change could not be recorded, so it was not made. Try again shortly |
 | `too_large` | The call was too large. Send fewer files in one call |
@@ -9102,7 +9176,7 @@ An object passed to `adopt` is named as `doctor` names it: `kind:table.name`, or
 
 > **PULL:** `pull` writes a draft. Review it before you push: it types every uuid `id` column as `SupatypeAuthUserId` and does not write `tableName`, so fix those by hand. `supatype pull --deployed` is for a project linked to Supatype Cloud whose schema, hooks or functions were changed through the hosted MCP. It writes, from the environment you name with `--env` (the one `push` would choose when you do not), the schema files of the last push, the environment's hook handlers, and every function whose last deploy came from the MCP, into the places the CLI reads them from. If a file it would write exists here with other content it writes nothing and lists those files; `--force` overwrites them. Hook handlers come back as Cloud stores them: one module per hook, with the generated adapter import already rewritten. A `push` to Cloud checks first where the environment's last push came from. When it came from the hosted MCP and the schema files here differ from it, `push` stops and tells you to run `supatype pull --deployed`, so a stale checkout cannot silently undo the change. `--force-over-mcp` pushes anyway. A Cloud that does not offer the check is pushed to as before. Every push to Cloud also records the version of `@supatype/types` installed in the project (read from its `node_modules`), which Cloud uses to read the schema the same way the CLI does; a project with no installed copy sends none.
 
-> **PUSH FROM AN OLD BRANCH:** `push` compares the schema with the database, so a branch cut before somebody else's change would undo it. Before it applies anything to a linked environment, or to a database you name with `--connection`, it looks up the schema files of the newest push there in your branch's git history. When your branch has never had them it stops, names that push and the files, and changes nothing: merge the branch they came from, then push again. `--force-over-newer` pushes anyway and undoes the change. `supatype deploy` makes the same check and takes the same flag. The local stack and a preview environment are not checked. Neither is a clone without its full history: there the push says so and goes on, so give `actions/checkout` `fetch-depth: 0` in CI.
+> **PUSH FROM AN OLD BRANCH:** `push` compares the schema with the database, so a branch cut before somebody else's change would undo it. Before it applies anything to a linked environment, or to a database you name with `--connection`, it looks up the schema files of the newest push there in your branch's git history. When your branch has never had them it stops, names that push and the files, and changes nothing: merge the branch they came from, then push again. `--force-over-newer` pushes anyway and undoes the change. `supatype deploy` makes the same check and takes the same flag. The local stack and a preview environment are not checked. Neither is a clone without its full history: there the push says so and goes on, so give `actions/checkout` `fetch-depth: 0` in CI. Two pushes at the same moment are caught as well. When another push lands after yours read the database, yours applies nothing and says so: run it again to plan on the schema as it is now. `--force-over-newer` does not lift that. It needs a server and an engine that support it (engine 0.15.0 or later).
 
 ### Data and seeds
 
@@ -9371,6 +9445,8 @@ What changed in each Supatype release, in short. Every pull request is listed on
 - **Security fix for restricted fields.** A field with a read rule could be read through a simple SQL function called over the API, and by a role that runs its own SQL, for example with `GROUP BY`. Upgrade if your schema restricts who may read a field.
 - If your schema has a Topic and your database was made by 0.31.0 or older, run `ALTER EXTENSION pg_topics UPDATE;` once as `supatype_admin` in the project database after you upgrade.
 - A push or deploy from a branch that lacks the newest pushed schema stops instead of undoing it. In CI, set `fetch-depth: 0` on `actions/checkout`.
+- **Security fix for access rules that look up their own table.** Such a rule could allow more than you wrote. Push your schema again after you upgrade to replace the stored rules.
+- Live updates and after-hooks recover on their own after Postgres drops their place in the change stream, for example after a database failover. Changes made while it was lost are not replayed.
 - Realtime refuses a token with a reserved claim wherever it reads one.
 - `supatype db check` finds and fixes what a Postgres that is not our image lacks for REST and Studio.
 
