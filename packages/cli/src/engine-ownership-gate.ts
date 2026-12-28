@@ -62,6 +62,9 @@ export const OWNERSHIP_FEATURES = [
   // A schema's `mcp_tools`: SQL tools the engine turns into `supatype_mcp` functions. An engine
   // without it ignores the key, so the tool would be in the manifest with no function behind it.
   "mcp_sql_tools",
+  // A schema's `Queue<>` declarations. An engine without it drops `queues` and pushes the rest, so
+  // every send would fail on a schema that is not there.
+  "queues",
 ] as const
 
 export type OwnershipFeature = (typeof OWNERSHIP_FEATURES)[number]
@@ -153,6 +156,13 @@ export function privateChannelsNeed(ast: unknown): FeatureNeed[] {
   return [{ feature: "private_channels", flag: `realtime channels (${declared.join(", ")})` }]
 }
 
+/** What sending `ast` needs for its queues: none when it declares no queue. */
+export function queuesNeed(ast: unknown): FeatureNeed[] {
+  if (!isJsonObject(ast) || !Array.isArray(ast["queues"]) || ast["queues"].length === 0) return []
+  const named = ast["queues"].map((queue) => (isJsonObject(queue) ? String(queue["name"]) : "?"))
+  return [{ feature: "queues", flag: `queues (${named.join(", ")})` }]
+}
+
 /** The `mcp_tools` of an AST, as far as the gate needs them: their names. */
 function sqlToolsOf(ast: Record<string, unknown>): EngineMcpToolAst[] | undefined {
   const tools = ast["mcp_tools"]
@@ -162,7 +172,12 @@ function sqlToolsOf(ast: Record<string, unknown>): EngineMcpToolAst[] | undefine
 
 /** Everything in a schema that an engine without the matching capability would drop in silence. */
 export function schemaFeatureNeeds(ast: unknown): FeatureNeed[] {
-  return [...identityColumnsNeed(ast), ...privateChannelsNeed(ast), ...mcpSqlToolsNeed(isJsonObject(ast) ? sqlToolsOf(ast) : undefined)]
+  return [
+    ...identityColumnsNeed(ast),
+    ...privateChannelsNeed(ast),
+    ...queuesNeed(ast),
+    ...mcpSqlToolsNeed(isJsonObject(ast) ? sqlToolsOf(ast) : undefined),
+  ]
 }
 
 /** First engine release with the ownership ledger's flags (schema-engine v0.7.0). */

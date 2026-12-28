@@ -74,7 +74,7 @@ import {
 import { fieldMaskingTierFromProject, type FieldMaskingTier } from "./field-masking-tier.js"
 import { readRecordedTier } from "./recorded-field-masking-tier.js"
 import { projectHasVersionedModels } from "./model-versioning.js"
-import { projectHasTopics } from "./project-topics.js"
+import { projectMessaging, type ProjectMessaging } from "./project-topics.js"
 import {
   composeOpensKafka,
   DEFAULT_KAFKA_PORT,
@@ -856,6 +856,8 @@ export interface SelfHostComposeOptions {
    * `writeSelfHostCompose` reads the project's schema itself.
    */
   topics?: boolean
+  /** Whether the schema declares any queue, which exposes `queues`. Resolved like `topics`. */
+  queues?: boolean
   /**
    * The host file holding the keyspace password, when the project names one with
    * SUPATYPE_KEYSPACE_PASSWORD_FILE: read, checked and made absolute by `writeSelfHostCompose`.
@@ -1016,6 +1018,7 @@ ${mounts.functionsDir}
     ...(options?.fieldMaskingTier !== undefined && { tier: options.fieldMaskingTier }),
     drafts: options?.drafts === true,
     topics: options?.topics === true,
+    queues: options?.queues === true,
   })
   const ownerUrl = ownerDatabaseUrl(config)
   // the auth driver wants the `postgres://` spelling; an external URL is used as given.
@@ -1965,6 +1968,14 @@ export function composeFieldMaskingTier(
   return resolveFieldMaskingTier(cwd, config)
 }
 
+/** Which messaging kinds the schema declares, the caller's word taken over a read of the schema. */
+function resolveMessaging(cwd: string, config: SupatypeProjectConfig, options?: SelfHostComposeOptions): ProjectMessaging {
+  const { topics, queues } = options ?? {}
+  if (topics !== undefined && queues !== undefined) return { topics, queues }
+  const declared = projectMessaging(cwd, config)
+  return { topics: topics ?? declared.topics, queues: queues ?? declared.queues }
+}
+
 /**
  * Whether this project has a versioned model, unless the caller already knows.
  *
@@ -2012,7 +2023,7 @@ export function writeSelfHostCompose(
     ...(tier !== undefined && { fieldMaskingTier: tier }),
     ...(keyspacePasswordFile !== undefined && { keyspacePasswordFile }),
     drafts: resolveDrafts(cwd, config, options),
-    topics: options?.topics ?? projectHasTopics(cwd, config),
+    ...resolveMessaging(cwd, config, options),
     ...(serverUser !== undefined && { serverUser }),
     functionsDatabase:
       options?.functionsDatabase ?? namesComposeDatabase(readEnvValue(cwd, "SUPATYPE_FUNCTIONS_DB_URL", "")),

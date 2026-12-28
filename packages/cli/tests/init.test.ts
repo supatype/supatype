@@ -197,6 +197,14 @@ describe("scaffold()", () => {
     expect(content).not.toMatch(/^export type OrderEvents/m)
   })
 
+  it("schema/index.ts carries a commented-out Queue example that stays inert", () => {
+    scaffold(tmpRoot, defaultScaffoldOptions("my-app"))
+    const content = readFileSync(join(tmpRoot, "schema/index.ts"), "utf8")
+    expect(content).toContain('// export type SendWelcome = Queue<"send-welcome", {')
+    expect(content).toContain("client.queues.sendWelcome")
+    expect(content).not.toMatch(/^export type SendWelcome/m)
+  })
+
   it(".gitignore excludes .env, node_modules, and engine binary", () => {
     scaffold(tmpRoot, defaultScaffoldOptions("my-app"))
     const content = readFileSync(join(tmpRoot, ".gitignore"), "utf8")

@@ -48,6 +48,7 @@ import {
   type BlockPreviewAst,
   type ExtractedChannelAst,
   type ExtractedTopicAst,
+  type ExtractedQueueAst,
   type ExtractedSchemaAstV2,
   type ExtractedStorageBucketAst,
   type FieldAnnotations,
@@ -72,6 +73,7 @@ import {
   refuseChannelOnlyNodes,
 } from "./channel-extractor.js"
 import { assertTopicsAreDistinct, collectTopics } from "./topic-extractor.js"
+import { assertQueuesAreDistinct, collectQueues } from "./queue-extractor.js"
 import { fieldWriteWiderThanReadWarnings } from "./field-rule-warnings.js"
 import { jsonTypeArgText } from "./json-type-text.js"
 import { callerOwnedIds } from "./owner-default.js"
@@ -265,6 +267,7 @@ export function extractSchemaAstFromSources(
   resolveRelationColumns(models)
   const channels = extractChannels(sourceFiles, resolveCtx)
   const topics = extractTopics(sourceFiles, resolveCtx)
+  const queues = extractQueues(sourceFiles, resolveCtx)
   refuseChannelOnlyRules(models, bucketsById)
   assertToolPrefixesAreUnique({ models })
   assertWebhookNamesAreUnique({ models })
@@ -295,6 +298,7 @@ export function extractSchemaAstFromSources(
     ...(storageBuckets !== undefined && storageBuckets.length > 0 && { storageBuckets }),
     channels,
     topics,
+    queues,
     mcpTools: mcpTools.tools,
     mcpSqlTools: mcpTools.sql,
     warnings: [...warnings, ...fieldWriteWiderThanReadWarnings(models), ...channelWarnings(channels)],
@@ -324,6 +328,15 @@ function extractTopics(sourceFiles: readonly ts.SourceFile[], resolveCtx: Resolv
   )
   assertTopicsAreDistinct(topics)
   return topics
+}
+
+/** Every `Queue<>` in the schema, refused if two share a name in the database or on the client. */
+function extractQueues(sourceFiles: readonly ts.SourceFile[], resolveCtx: ResolveContext): ExtractedQueueAst[] {
+  const queues = sourceFiles.flatMap((sourceFile) =>
+    collectQueues(sourceFile, (node) => parseAccessRule(node, sourceFile, resolveCtx)),
+  )
+  assertQueuesAreDistinct(queues)
+  return queues
 }
 
 /** `Param<>`, `Event<>` and `Payload<>` mean something only in a channel's rules. */
@@ -2775,7 +2788,7 @@ function resolveSearchFields(
 /**
  * The bounds the admin API already enforces, enforced where the number was written.
  *
- * `cache_max_ttl` is refused outside 0–86400 by `PATCH /admin/v1/config/rest`, and a declared cap
+ * `cache_max_ttl` is refused outside 0 to 86400 by `PATCH /admin/v1/config/rest`, and a declared cap
  * is the same quantity. Left to the server, an out-of-range `maxTtl` reaches it as part of a
  * manifest rather than a request (nothing refuses a manifest), and the ceiling it produces is
  * whatever the arithmetic makes of it: a negative cap reads as "no cap declared" and permits more
