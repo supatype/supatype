@@ -130,6 +130,8 @@
       <li><strong>Security fix for restricted fields.</strong> A field with a read rule could be read through a simple SQL function called over the API, and by a role that runs its own SQL, for example with <code>GROUP BY</code>. Upgrade if your schema restricts who may read a field.</li>
       <li>If your schema has a Topic and your database was made by 0.31.0 or older, run <code>ALTER EXTENSION pg_topics UPDATE;</code> once as <code>supatype_admin</code> in the project database after you upgrade.</li>
       <li>A push or deploy from a branch that lacks the newest pushed schema stops instead of undoing it. In CI, set <code>fetch-depth: 0</code> on <code>actions/checkout</code>.</li>
+      <li><strong>Security fix for access rules that look up their own table.</strong> Such a rule could allow more than you wrote. Push your schema again after you upgrade to replace the stored rules.</li>
+      <li>Live updates and after-hooks recover on their own after Postgres drops their place in the change stream, for example after a database failover. Changes made while it was lost are not replayed.</li>
       <li>Realtime refuses a token with a reserved claim wherever it reads one.</li>
       <li><code>supatype db check</code> finds and fixes what a Postgres that is not our image lacks for REST and Studio.</li>
     </ul>

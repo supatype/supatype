@@ -19,6 +19,7 @@ import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
 import { validateScheduleFunctions } from "../schedules-config.js"
 import { validateQueueHandlers } from "../queue-handlers.js"
+import { validateFunctionSettingsFunctions } from "@supatype/schema-extract/function-settings"
 import { buildIntegrationMaps, integrationProblemLines, webhookSecretNamesFromMaps, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
 import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
 import { siteRebuildSecretNames } from "../site-rebuild-config.js"
@@ -1189,6 +1190,7 @@ export function assertPushPreflight(cwd: string, config: SupatypeProjectConfig, 
   assertServiceRoleGrantsResolve(cwd, config, fail)
   assertScheduleFunctionsResolve(cwd, config, fail)
   assertQueueHandlersResolve(cwd, config, ast, fail)
+  assertFunctionSettingsResolve(cwd, config, fail)
   const maps = assertIntegrationsValid(cwd, config, ast, fail)
   assertEngineSupportsSchema(ast, pinnedVersion("engine", config))
   assertPreviewAddressesResolve(config, fail)
@@ -1306,4 +1308,14 @@ function assertQueueHandlersResolve(cwd: string, config: SupatypeProjectConfig, 
   const problems = validateQueueHandlers(ast.queues, functionsPathCandidatesFromProject(config, cwd), cwd)
   if (problems.length === 0) return
   fail("A queue's handler names a function that does not exist.", problems, { brand: { intro: "Push" } })
+}
+
+/**
+ * Stop the push when `functions.settings` names a function that is not in the functions folder: the
+ * function it meant would keep the project's CORS list, in a push that reported success.
+ */
+function assertFunctionSettingsResolve(cwd: string, config: SupatypeProjectConfig, fail: PreflightFail): void {
+  const problems = validateFunctionSettingsFunctions(config, functionsPathCandidatesFromProject(config, cwd), cwd)
+  if (problems.length === 0) return
+  fail("`functions.settings` names a function that does not exist.", problems, { brand: { intro: "Push" } })
 }

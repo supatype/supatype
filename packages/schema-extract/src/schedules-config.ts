@@ -6,8 +6,8 @@
  * Two kinds of check: the shape of each job when the config is read (`validateSchedules`), and that
  * each job's function is an edge function in the project's functions folder (`validateScheduleFunctions`).
  */
-import { relative } from "node:path"
-import { isJsonObject, isOneOf, isServedFunction } from "@supatype/shared"
+import { isJsonObject, isOneOf } from "@supatype/shared"
+import { isFunctionIn, missingFunctionHint } from "./missing-functions.js"
 import { cronProblem } from "./cron-expression.js"
 import {
   everySeconds,
@@ -97,10 +97,9 @@ export interface FunctionReference {
  * and `init` use). Returned rather than thrown so push decides how to stop.
  */
 export function missingFunctionLines(references: readonly FunctionReference[], functionsDirs: readonly string[], cwd: string): string[] {
-  const where = (functionsDirs[0] === undefined ? "functions" : relative(cwd, functionsDirs[0]) || functionsDirs[0]).replace(/\\/g, "/")
   return references
-    .filter(({ target }) => !functionsDirs.some((dir) => isServedFunction(dir, target)))
-    .map(({ subject, target }) => `  ${subject} → "${target}" (no ${where}/${target}/index.ts or ${where}/${target}.ts): add it, then run \`supatype functions deploy ${target}\``)
+    .filter(({ target }) => !isFunctionIn(functionsDirs, target))
+    .map(({ subject, target }) => `  ${subject} → "${target}" (${missingFunctionHint(functionsDirs, cwd, target)}): add it, then run \`supatype functions deploy ${target}\``)
 }
 
 /** Lines naming each job whose function is not an edge function. Empty when every one resolves. */

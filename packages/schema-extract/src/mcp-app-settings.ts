@@ -7,6 +7,7 @@ import type { ManifestMcpLimits } from "@supatype/shared"
 import { manifestLimitsOf, type McpAppLimitsConfig } from "./mcp-app-limits.js"
 import type { SiteRebuildConfigInput } from "./model-site.js"
 import type { SchedulesConfig } from "./schedules-manifest.js"
+import type { FunctionSettingsInput } from "./function-settings.js"
 
 /** `mcp.app` in the project config. */
 export interface McpAppConfig {
@@ -34,6 +35,7 @@ export interface ManifestConfigInput {
   schema?: { pg_schema?: string }
   mcp?: McpConfig
   schedules?: SchedulesConfig | undefined
+  functions?: FunctionSettingsInput["functions"]
   build?: SiteRebuildConfigInput["build"]
 }
 
