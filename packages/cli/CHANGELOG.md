@@ -29,6 +29,10 @@ ALTER EXTENSION pg_topics UPDATE;
 * **db check:** finds a missing `graphql_public` schema and missing `service_role` grants on a Postgres that is not our image, and `--fix` repairs them. It asks before SQL that opens existing tables to a role, and with no terminal it needs `--yes`. A database without `graphql_public` now makes the command exit 1.
 * **generate:** running the engine from an image no longer writes `.supatype/self-host` or reads `.env`.
 
+### Features
+
+* **sites:** `site.frameAncestors` in `supatype.config.ts` lists the other sites that may show your hosted site in a frame. Without it, only the site itself and Studio may. Self-host only for now: Supatype Cloud refuses a push that sets it until Cloud supports it.
+
 ## 0.31.1 (2026-12-26)
 
 Ships with schema engine v0.18.0, server v2.30.0 and Postgres 18-20.6.0.
