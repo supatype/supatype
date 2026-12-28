@@ -6,8 +6,8 @@
  * is at least once: the same message can arrive again, so a real mail call should be given the
  * ticket reference as its idempotency key.
  *
- * It is still an ordinary function, so anyone can post a body to it. That is why it holds no
- * service role and does nothing a made-up reference could abuse.
+ * Only Supatype, or a caller with the service role key, can call it. A message still holds whatever
+ * its sender put in it, so the body and each reference are checked before they are used.
  */
 type Receipt = { id: string; attempt: number; message: { reference: string } }
 type Answer = {

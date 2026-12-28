@@ -4,7 +4,9 @@ A queue is a list of jobs waiting to be done, in the project's own Postgres: sen
 
 Full page: https://supatype.com/docs/queues
 
-Needs the `supatype/postgres` image at 20.6.2 or later (pg_topics 0.2.1). On an existing database, move to that image and run `ALTER EXTENSION pg_topics UPDATE` as an admin.
+Needs a `supatype/postgres` image that carries pg_topics 0.2.1 or later. On an existing database, move to that image and restart: pg_topics updates itself. On Cloud, a project must be on the new Postgres image before it can push a queue.
+
+A sent message is saved to disk before `send` returns, like any row. On projects with two database servers (Growth and up), a sudden failover can lose the last moments of writes, queue messages included.
 
 ## Queue or topic
 
@@ -56,7 +58,7 @@ export type SendWelcome = Queue<"send-welcome", {
 }>
 ```
 
-- `visibility`, `backoff` and `retention` are a whole number of at least 1 and a unit: `second`, `minute`, `hour`, `day` or `week`, singular or plural. No months or years.
+- `visibility`, `backoff` and `retention` are a whole number (at least 1; `backoff` may be 0) and a unit: `second`, `minute`, `hour`, `day` or `week`, singular or plural. No months or years.
 - A message field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these.
 - `access` takes `send` and `receive`, with `Public`, `Private`, `LoggedIn`, `Role<...>`, `Any`, `All` and `Not`. No row rules. An operation left out is denied to everyone but the service role.
 - `supatype push` creates it in a `queues` schema, served by the API as functions only.
@@ -97,7 +99,9 @@ Supatype calls the function with `{ "queue": "send_welcome", "messages": [{ "id"
 - Every key is optional. **A message not named is retried**, so `{}` retries the whole batch.
 - A non-2xx answer, a timeout or a body that does not parse retries the whole batch.
 - An id outside the batch is ignored and logged.
-- The function is still a public endpoint: check what the body names against your own data before acting.
+- The function cannot be called from outside: without `Authorization: Bearer <service role key>` a request gets 403 `queue_handler`, on every method and path under `/functions/v1/<name>` and for MCP tools backed by it. An `apikey` header alone or a user's token is not enough. A push that adds a handler applies this within 10 seconds.
+- Supatype sets `X-Supatype-Schedule` (`queue:<name>`, or a timed job's name) on its own calls and removes it from every request sent to the API, so a function can trust it. Do not expose the functions worker's port. Needs server 2.33.0 or later.<!-- TODO-VERSION -->
+- A message holds whatever its sender put in it: check the values before acting on them.
 - Runs appear in job history as `queue:send_welcome`.
 
 ```ts

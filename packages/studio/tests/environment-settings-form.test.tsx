@@ -278,3 +278,53 @@ describe("load and unlock errors", () => {
     expect(elementOf(container, 'button[aria-label="App MCP enabled"]', HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+describe("the hosted site card", () => {
+  const LABEL = "Sites that may embed this one, one per line"
+  const listOf = (container: HTMLElement): HTMLTextAreaElement =>
+    elementOf(container, `textarea[aria-label="${LABEL}"]`, HTMLTextAreaElement)
+
+  async function setList(container: HTMLElement, value: string): Promise<void> {
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set
+    await act(async () => {
+      setter?.call(listOf(container), value)
+      listOf(container).dispatchEvent(new Event("input", { bubbles: true }))
+    })
+  }
+
+  it("is left out for a host that does not have the setting", async () => {
+    const { container } = await show(makeSnapshot())
+    expect(findButton(container, "Save hosted site")).toBeUndefined()
+  })
+
+  it("saves the list, one origin per line", async () => {
+    const saved = makeSnapshot({ site: { frameAncestors: entry(["https://a.example", "https://b.example"], { source: "studio" }) } })
+    const { container, calls } = await show(makeSnapshot({ site: {} }), { update: async () => saved })
+    expect(listOf(container).value).toBe("")
+    await setList(container, "https://A.example/\nhttps://b.example\n")
+    await act(() => { button(container, "Save hosted site").click() })
+    await settle()
+    expect(calls.filter((call) => call.method === "update")).toEqual([
+      { method: "update", section: "site", key: "frameAncestors", value: ["https://a.example", "https://b.example"] },
+    ])
+    expect(container.textContent).toContain("Saved")
+    expect(button(container, "Save hosted site").disabled).toBe(true)
+  })
+
+  it("names the entry that is not an origin and sends nothing", async () => {
+    const { container, calls } = await show(makeSnapshot({ site: {} }))
+    await setList(container, "https://a.example/page")
+    await act(() => { button(container, "Save hosted site").click() })
+    await settle()
+    expect(container.textContent).toContain('"https://a.example/page" is not an origin.')
+    expect(calls.some((call) => call.method === "update")).toBe(false)
+  })
+
+  it("is read-only while the config file sets it, and says what an empty config list means once unlocked", async () => {
+    const locked = await show(makeSnapshot({ site: { frameAncestors: entry(["https://a.example"], { source: "config", locked: true, configValue: ["https://a.example"] }) } }))
+    expect(listOf(locked.container).readOnly).toBe(true)
+    const unlocked = await show(makeSnapshot({ site: { frameAncestors: entry(["https://a.example"], { source: "studio", unlocked: true, configValue: [] }) } }))
+    expect(listOf(unlocked.container).readOnly).toBe(false)
+    expect(unlocked.container.textContent).toContain("Config file still sets no other sites.")
+  })
+})

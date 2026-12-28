@@ -125,9 +125,7 @@
     <h1>Queues</h1>
     <p class="intro">A queue is a list of jobs waiting to be done, such as an email to send, an upload to resize or another service to call. Your code puts a message on the queue and carries on. Something else takes the message later, does the work, and gets the message again if the work fails. The queue lives in your project's own Postgres.</p>
     <p class="pre-release">Beta: APIs and config may change between releases.</p>
-    <p>Queues need the <code>supatype/postgres</code> image at 20.6.2 or later, which carries pg_topics 0.2.1. On an existing database, move to that image and then update the extension as an admin:</p>
-    <div class="cb"><div class="cb-bar"><span>update.sql</span><button type="button" class="cb-copy">Copy</button></div>
-<pre>ALTER EXTENSION pg_topics UPDATE;</pre></div>
+    <p>Queues need a <code>supatype/postgres</code> image that carries pg_topics 0.2.1 or later.<!-- TODO-VERSION: name the image release --> On an existing database, move to that image and restart. pg_topics then updates itself.</p>
 
     <h2 id="queue-or-topic">Queue or topic</h2>
     <div class="tbl"><table>
@@ -149,6 +147,8 @@
       <li>After <code>attempts</code> deliveries without success, or when a consumer gives up on it, it becomes a <strong>dead letter</strong>: kept aside for you to look at, send again or delete.</li>
     </ul>
     <p>You declare the queue in your schema and <code>supatype push</code> creates it. You can consume it with a <a href="#handler">handler</a>, an edge function that Supatype calls for you, or with <a href="#consume">a loop in your own process</a>. Studio shows what is waiting and what failed.</p>
+
+    <p>A sent message is saved to disk before <code>send</code> returns, like any row. From SQL, that happens when your transaction commits. On projects with two database servers (Growth and up), a sudden failover can lose the last moments of writes, queue messages included.</p>
 
     <h2 id="limits">Limits and what queues do not do</h2>
     <p>Read this before you choose a queue for a job.</p>
@@ -210,7 +210,7 @@ export type SendWelcome = Queue&lt;"send-welcome", {
         <tr><td><code>handler</code></td><td>The edge function that consumes the queue, see <a href="#handler">Handler</a></td></tr>
       </tbody>
     </table></div>
-    <p><code>visibility</code>, <code>backoff</code> and <code>retention</code> each take a whole number of at least 1 and a unit: <code>second</code>, <code>minute</code>, <code>hour</code>, <code>day</code> or <code>week</code>, singular or plural, such as <code>"90 seconds"</code> or <code>"2 weeks"</code>. There are no months or years.</p>
+    <p><code>visibility</code>, <code>backoff</code> and <code>retention</code> each take a whole number and a unit. The number is at least 1, except that <code>backoff</code> may be 0, to retry at once. The units are <code>second</code>, <code>minute</code>, <code>hour</code>, <code>day</code> or <code>week</code>, singular or plural, such as <code>"90 seconds"</code> or <code>"2 weeks"</code>. There are no months or years.</p>
     <p>A message field can be <code>string</code>, <code>number</code>, <code>boolean</code>, <code>UUID</code>, <code>Timestamp</code>, a union of string literals, an optional field, a nested object, or an array of these, the same as a <a href="/docs/topics.html#declare">topic event</a>.</p>
     <p>A push creates the queue and its functions in a <code>queues</code> schema. The API serves the functions, and the tables underneath get no API grants. A change to <code>visibility</code>, <code>attempts</code>, <code>backoff</code> or <code>retention</code> applies in place. Push warns you when <code>retention</code> gets shorter, because messages left unfinished for longer than the new value are dead-lettered, and dead letters older than it are deleted. An engine that does not support queues is refused with a message that says so.</p>
     <p>SQL and the HTTP functions know the queue by its name in snake case, so <code>send-welcome</code> is <code>send_welcome</code> there. The client uses camel case, <code>sendWelcome</code>.</p>
@@ -329,10 +329,10 @@ export default async function handler(req: Request): Promise&lt;Response&gt; {
       <li>A push takes effect without a restart.</li>
       <li>Each call that had messages is recorded in job history as <code>queue:send_welcome</code>, with the ids and how many were acknowledged, retried and dead-lettered.</li>
     </ul>
-    <div class="callout warn">
-      <span class="callout-label">CHECK WHAT YOU ARE GIVEN</span>
-      <p>A handler is an ordinary <a href="/docs/functions.html#service-role">function, which is a public endpoint</a>. Someone can call it directly with a body they made up. Do not act on a value from the body without checking it against your own data, above all in a function that holds the service role.</p>
-    </div>
+    <h3 id="handler-calls">Who can call a handler</h3>
+    <p>A function that handles a queue cannot be called from outside. Any request without the service role key sent as <code>Authorization: Bearer &lt;service role key&gt;</code> gets a <code>403</code> with code <code>queue_handler</code>, on every method and path under <code>/functions/v1/&lt;name&gt;</code> and for MCP tools backed by that function. The <code>apikey</code> header alone is not enough, nor is a signed-in user's token. Supatype's own queue calls are not affected. After a push adds a handler, the rule applies within 10 seconds.</p>
+    <p>Supatype sets <code>X-Supatype-Schedule</code> on calls it makes itself: <code>queue:&lt;name&gt;</code> for a queue handler, with the queue's snake case name, and the job's name for a <a href="/docs/studio.html">timed job</a>. It removes that header from every request sent to the API, so a function that receives it can trust it. Other callers can still call a timed job's function, without the header. Do not expose the functions worker's port, because a request sent straight to it passes neither rule. Both rules need server 2.33.0 or later.<!-- TODO-VERSION --></p>
+    <p>A message still holds whatever its sender put in it. If the <code>send</code> rule admits users, check the values against your own data before you act on them, above all in a function that holds the service role.</p>
 
     <h2 id="dead-letters">Dead letters</h2>
     <p>A message is dead-lettered when it has had <code>attempts</code> deliveries without success, when a consumer marks it <code>dead</code>, or when it is left unfinished for too long, a limit that <code>retention</code> sets. Open Studio's <strong>Dead letters</strong> view to see each with its reason, then requeue it to send it again or delete it. Dead letters older than <code>retention</code> are deleted.</p>
@@ -346,7 +346,7 @@ export default async function handler(req: Request): Promise&lt;Response&gt; {
       <li>Docker development and self-hosting, on the image above.</li>
       <li>Native <code>supatype dev</code> on Linux and macOS, when its Postgres has pg_topics 0.2.1 or later.</li>
       <li>Not native <code>supatype dev</code> on Windows, because pg_topics cannot be built for Windows. Run dev on Docker instead.</li>
-      <li>Supatype Cloud, on every tier, Free included.</li>
+      <li>Supatype Cloud, on every tier, Free included. A Cloud project must be on the new Postgres image before it can push a queue.</li>
     </ul>
 
     <nav class="pn" aria-label="More pages">

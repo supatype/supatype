@@ -15,11 +15,7 @@ A queue is a list of jobs waiting to be done, such as an email to send, an uploa
 
 Beta: APIs and config may change between releases.
 
-Queues need the `supatype/postgres` image at 20.6.2 or later, which carries pg_topics 0.2.1. On an existing database, move to that image and then update the extension as an admin:
-
-```sql title="update.sql"
-ALTER EXTENSION pg_topics UPDATE;
-```
+Queues need a `supatype/postgres` image that carries pg_topics 0.2.1 or later. On an existing database, move to that image and restart. pg_topics then updates itself.
 
 <h2 id="queue-or-topic">Queue or topic</h2>
 
@@ -40,6 +36,8 @@ Each message goes through the same few states.
 - After `attempts` deliveries without success, or when a consumer gives up on it, it becomes a **dead letter**: kept aside for you to look at, send again or delete.
 
 You declare the queue in your schema and `supatype push` creates it. You can consume it with a [handler](#handler), an edge function that Supatype calls for you, or with [a loop in your own process](#consume). Studio shows what is waiting and what failed.
+
+A sent message is saved to disk before `send` returns, like any row. From SQL, that happens when your transaction commits. On projects with two database servers (Growth and up), a sudden failover can lose the last moments of writes, queue messages included.
 
 <h2 id="limits">Limits and what queues do not do</h2>
 
@@ -103,7 +101,7 @@ export type SendWelcome = Queue<"send-welcome", {
 | `access` | Who may `send` and `receive` |
 | `handler` | The edge function that consumes the queue, see [Handler](#handler) |
 
-`visibility`, `backoff` and `retention` each take a whole number of at least 1 and a unit: `second`, `minute`, `hour`, `day` or `week`, singular or plural, such as `"90 seconds"` or `"2 weeks"`. There are no months or years.
+`visibility`, `backoff` and `retention` each take a whole number and a unit. The number is at least 1, except that `backoff` may be 0, to retry at once. The units are `second`, `minute`, `hour`, `day` or `week`, singular or plural, such as `"90 seconds"` or `"2 weeks"`. There are no months or years.
 
 A message field can be `string`, `number`, `boolean`, `UUID`, `Timestamp`, a union of string literals, an optional field, a nested object, or an array of these, the same as a [topic event](/docs/topics#declare).
 
@@ -255,9 +253,13 @@ The request body is `{ "queue": "send_welcome", "messages": [{ "id", "attempt", 
 - A push takes effect without a restart.
 - Each call that had messages is recorded in job history as `queue:send_welcome`, with the ids and how many were acknowledged, retried and dead-lettered.
 
-:::caution[Check what you are given]
-A handler is an ordinary [function, which is a public endpoint](/docs/functions#service-role). Someone can call it directly with a body they made up. Do not act on a value from the body without checking it against your own data, above all in a function that holds the service role.
-:::
+<h3 id="handler-calls">Who can call a handler</h3>
+
+A function that handles a queue cannot be called from outside. Any request without the service role key sent as `Authorization: Bearer <service role key>` gets a `403` with code `queue_handler`, on every method and path under `/functions/v1/<name>` and for MCP tools backed by that function. The `apikey` header alone is not enough, nor is a signed-in user's token. Supatype's own queue calls are not affected. After a push adds a handler, the rule applies within 10 seconds.
+
+Supatype sets `X-Supatype-Schedule` on calls it makes itself: `queue:<name>` for a queue handler, with the queue's snake case name, and the job's name for a [timed job](/docs/studio). It removes that header from every request sent to the API, so a function that receives it can trust it. Other callers can still call a timed job's function, without the header. Do not expose the functions worker's port, because a request sent straight to it passes neither rule. Both rules need server 2.33.0 or later.
+
+A message still holds whatever its sender put in it. If the `send` rule admits users, check the values against your own data before you act on them, above all in a function that holds the service role.
 
 <h2 id="dead-letters">Dead letters</h2>
 
@@ -274,4 +276,4 @@ Studio has a **Queues** item in the left bar, beside Topics. **Overview** lists 
 - Docker development and self-hosting, on the image above.
 - Native `supatype dev` on Linux and macOS, when its Postgres has pg_topics 0.2.1 or later.
 - Not native `supatype dev` on Windows, because pg_topics cannot be built for Windows. Run dev on Docker instead.
-- Supatype Cloud, on every tier, Free included.
+- Supatype Cloud, on every tier, Free included. A Cloud project must be on the new Postgres image before it can push a queue.

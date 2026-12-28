@@ -210,7 +210,7 @@
 <p>Do not decode the token yourself to read a role. Until its signature is checked, anyone can send a payload that says <code>"role": "admin"</code>. Ask <code>/auth/v1/user</code>, as above, which checks it. <code>supatype.auth.getUser()</code> on a client you create inside a function does not help here: it reads that client's own stored session, not the request's token, so it returns no user.</p>
 
 <h2 id="service-role">Service role</h2>
-<p>A function is a public endpoint. By default it does not receive the service-role key, which reads and writes past every access rule. The worker removes the key from the environment before any function is imported, so <code>Deno.env</code> cannot reach it either.</p>
+<p>A function is a public endpoint, unless it <a href="/docs/queues.html#handler-calls">handles a queue</a>. By default it does not receive the service-role key, which reads and writes past every access rule. The worker removes the key from the environment before any function is imported, so <code>Deno.env</code> cannot reach it either.</p>
 <p>To give a function the key, name it in <code>functions.serviceRole</code>. It then appears as <code>ctx.serviceRoleKey</code>.</p>
 <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">export default</span> defineConfig({
@@ -310,7 +310,7 @@ $ npx supatype functions invoke greet --local --data '{"name":"Alex"}'</pre></di
   "retry": [{ "id": "0:77", "after": "1 minute" }],
   "dead": [{ "id": "1:12", "reason": "no such user" }]
 }</pre></div>
-<p>Every key is optional, and a message you do not name is retried. An answer outside 2xx, a timeout, or a body that does not parse retries the whole batch, so a handler should be safe to run twice. A handler is still a public function: check what the body names against your own data before acting on it. See <a href="/docs/queues.html#handler">Queues</a> for an example and the rest of the rules.</p>
+<p>Every key is optional, and a message you do not name is retried. An answer outside 2xx, a timeout, or a body that does not parse retries the whole batch, so a handler should be safe to run twice. A function that handles a queue <a href="/docs/queues.html#handler-calls">cannot be called from outside</a> without the service role key. See <a href="/docs/queues.html#handler">Queues</a> for an example and the rest of the rules.</p>
 
 <h2 id="hooks">Model hooks</h2>
 <p>A model hook is a handler the API server calls around a write to one model: to check it, change it, refuse it, or react once it has happened. Hooks run on the same Deno worker as functions, but they are not public endpoints. They live in their own <code>hooks/</code> directory at the project root, the worker serves them under a <code>hooks/</code> route, and the gateway refuses that route from outside.</p>

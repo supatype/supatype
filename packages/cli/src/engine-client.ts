@@ -11,7 +11,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
-import { spawnComposeEngine, type ComposeEngineTarget } from "./compose-engine-run.js"
+import { spawnComposeEngine, spawnEngineImage, type ComposeEngineTarget, type EngineImageTarget } from "./compose-engine-run.js"
+import type { DockerAnswer } from "./docker-exec.js"
 import { ENGINE_SERVICE } from "./compose-engine-service.js"
 import { errorMessage, spawnFailureText } from "./error-message.js"
 import type { Capabilities } from "./engine-ownership-gate.js"
@@ -288,15 +289,15 @@ export async function engineRequest<T>(
   endpoint: string,
   body: Record<string, unknown>,
   guard: Guard<T>,
-  compose?: ComposeEngine,
+  compose?: ContainerEngine,
 ): Promise<T>
 export async function engineRequest(
   endpoint: string,
   body: Record<string, unknown>,
   guard: Guard<unknown> = isUnknown,
-  compose?: ComposeEngine,
+  compose?: ContainerEngine,
 ): Promise<unknown> {
-  if (compose !== undefined) return composeEngineRequest(endpoint, body, guard, compose)
+  if (compose !== undefined) return containerEngineRequest(endpoint, body, guard, compose)
   const bin = await getEngineBin()
   // A schema goes only to an engine that can read it: one older than this CLI needs is refused by
   // asking it (decision D3; once per binary), and one without identity or generated columns, or
@@ -357,19 +358,30 @@ export interface ComposeEngine {
   capabilities: () => Promise<Capabilities>
 }
 
+/**
+ * The engine image with no stack behind it: no compose file, project name or database. It runs the
+ * {@link DATABASE_FREE_ENDPOINTS} only, so generating writes no stack files.
+ */
+export interface ImageEngine {
+  target: EngineImageTarget
+}
+
+/** An engine run in a container: in the project's stack, or its image alone. */
+export type ContainerEngine = ComposeEngine | ImageEngine
+
 /** Subcommands that read only their input, so the run need not start the database. */
 const DATABASE_FREE_ENDPOINTS = new Set(["/generate", "/admin", "/parse"])
 
 /**
- * `engineRequest` in the project's engine image. The request files go in a directory of their own
+ * `engineRequest` in a container engine. The request files go in a directory of their own
  * under `.supatype`, which the engine service mounts at `/project`, and are removed afterwards; like
  * the host path, they never hold the database URL.
  */
-async function composeEngineRequest<T>(
+async function containerEngineRequest<T>(
   endpoint: string,
   body: Record<string, unknown>,
   guard: Guard<T>,
-  compose: ComposeEngine,
+  compose: ContainerEngine,
 ): Promise<T> {
   const { cwd } = compose.target
   const supatypeDir = join(cwd, ".supatype")
@@ -378,14 +390,24 @@ async function composeEngineRequest<T>(
   let result: EngineRunResult
   try {
     const files = inContainer(writeRequestFiles(hostDir, body), cwd)
-    result = await spawnComposeEngine(compose.target, endpointToArgs(endpoint, body, files), {
-      runFlags: DATABASE_FREE_ENDPOINTS.has(endpoint) ? ["-T", "--no-deps"] : ["-T"],
-      secrets: { DATABASE_URL: compose.databaseUrl },
-    })
+    result = await runInImage(compose, endpoint, endpointToArgs(endpoint, body, files))
   } finally {
     rmSync(hostDir, { recursive: true, force: true })
   }
   return readEngineResult(endpoint, result, guard)
+}
+
+/** One run in the project's stack, or in the image alone when there is no stack behind it. */
+function runInImage(engine: ContainerEngine, endpoint: string, args: readonly string[]): Promise<DockerAnswer> {
+  const databaseFree = DATABASE_FREE_ENDPOINTS.has(endpoint)
+  if ("databaseUrl" in engine) {
+    return spawnComposeEngine(engine.target, args, {
+      runFlags: databaseFree ? ["-T", "--no-deps"] : ["-T"],
+      secrets: { DATABASE_URL: engine.databaseUrl },
+    })
+  }
+  if (!databaseFree) throw new Error(`Engine ${endpoint} needs the database, which the engine image alone does not reach`)
+  return spawnEngineImage(engine.target, args)
 }
 
 /** The request's files as the engine container sees them, under the project mount. */

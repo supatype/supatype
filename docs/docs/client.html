@@ -410,7 +410,7 @@ sub.unsubscribe()</pre></div>
         <tr><td><code>stats</code></td><td><code>{}</code></td><td><code>[{ queue, available, acquired, delayed, dead, oldest_available_age, handler }]</code></td><td>Service role</td></tr>
       </tbody>
     </table></div>
-    <p><code>member</code> names one consumer: any text of 1 to 200 characters, such as a random UUID. A consumer can settle only what it holds, and another caller using the same name does not reach your messages. <code>kind</code> is <code>ack</code>, <code>retry</code>, <code>dead</code> or <code>renew</code>. <code>delay</code> and <code>after</code> are intervals as text, such as <code>"1 minute"</code>. <code>max_messages</code> is 1 to 1000, default 10. A refused call fails with code <code>42501</code>.</p>
+    <p><code>member</code> names one consumer: any text of 1 to 200 characters, such as a random UUID. A consumer can settle only what it holds. The signed-in user is part of who the consumer is, so another user giving the same name does not reach your messages. Callers whose token has no user, such as <code>anon</code>, are one consumer when they give the same name, so use a random one. <code>kind</code> is <code>ack</code>, <code>retry</code>, <code>dead</code> or <code>renew</code>. <code>delay</code> and <code>after</code> are intervals as text, such as <code>"1 minute"</code>. <code>max_messages</code> is 1 to 1000, default 10. A refused call fails with code <code>42501</code>.</p>
 
     <h2 id="functions">Functions</h2>
     <div class="cb"><div class="cb-bar"><span>typescript</span><button type="button" class="cb-copy">Copy</button></div>

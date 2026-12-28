@@ -6,7 +6,7 @@ import {
   writeFileSync,
   cpSync,
 } from "node:fs"
-import { join, resolve, relative } from "node:path"
+import { dirname, join, resolve, relative } from "node:path"
 import { gzipSync } from "node:zlib"
 import { collectSchemaSourcePaths, type SchemaSourceGraph } from "@supatype/schema-extract/type-extractor"
 import { loadConfig } from "./config.js"
@@ -164,10 +164,15 @@ export function buildSchemaSourcesPayload(
   }
 }
 
+/** Where a push made here keeps the snapshot of its schema files. */
+export function schemaSnapshotPath(cwd: string, migrationName: string): string {
+  return join(cwd, ".supatype", "schema-snapshots", `${migrationName}.tar.gz`)
+}
+
 export function cacheSchemaSourcesLocally(cwd: string, migrationName: string, gz: Buffer): void {
-  const dir = join(cwd, ".supatype", "schema-snapshots")
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, `${migrationName}.tar.gz`), gz)
+  const path = schemaSnapshotPath(cwd, migrationName)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, gz)
 }
 
 /**

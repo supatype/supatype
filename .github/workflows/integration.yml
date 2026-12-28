@@ -251,10 +251,10 @@ jobs:
       - name: Generated types are up to date
         run: |
           bash scripts/regenerate-examples.sh
-          stale="$(git status --porcelain --untracked-files=all -- examples/)"
+          stale="$(git status --porcelain --untracked-files=all -- examples/ tests/integration/supatype/generated/)"
           if [ -n "$stale" ]; then
             printf '%s\n' "$stale"
-            git diff -- examples/
+            git diff -- examples/ tests/integration/supatype/generated/
             echo "::error::Generated files are stale or missing. Run 'pnpm generate:examples' and commit the result."
             exit 1
           fi

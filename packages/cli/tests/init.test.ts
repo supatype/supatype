@@ -297,6 +297,8 @@ describe("scaffold()", () => {
     const html = readFileSync(join(tmpRoot, "dist/index.html"), "utf8")
     expect(html).toContain("Supatype")
     expect(html).toContain("supatype.github.io/supatype/")
+    expect(html).toContain('href="https://supatype.com/docs"')
+    expect(html).toContain('content="A project on Supatype, the TypeScript backend with a CMS built in."')
     expect(html).toContain("github.com/supatype")
   })
 

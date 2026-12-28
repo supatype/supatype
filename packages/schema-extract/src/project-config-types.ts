@@ -138,6 +138,17 @@ export interface SupatypeProjectConfig {
      */
     corsOrigins?: string[]
   }
+  /** The static site Supatype serves. */
+  site?: {
+    /**
+     * Origins whose pages may show the site in a frame, besides the site itself and Studio, which
+     * always may. Each is `scheme://host[:port]`; `"*"` lets any page frame it and is never a default.
+     * On Cloud the project's settings hold it, and Studio or the MCP can change it once an owner
+     * unlocks it. Self-host renders it as `SUPATYPE_SITE_FRAME_ANCESTORS`, and that variable in `.env`
+     * adds to it. Dev mode lets any page frame the site.
+     */
+    frameAncestors?: string[]
+  }
   /**
    * Where the REST response cache and Kong's ACME certificates live.
    *

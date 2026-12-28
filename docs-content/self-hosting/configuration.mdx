@@ -234,6 +234,29 @@ seconds, and replaces the default until someone presses **Reset to default**. Vi
 Before this, a standalone server with no `SUPATYPE_CORS_ALLOW_ORIGINS` allowed every origin. If a
 production web app on another origin calls your API, add its origin before upgrading.
 
+## Sites that may frame yours
+
+Outside dev mode, the site the stack serves may be shown in a frame only by its own pages and by
+Studio. To let another site embed it, list that site's origin:
+
+```typescript
+// docs:no-check (a fragment: the rest of your config stays as it is)
+// supatype.config.ts
+import { defineConfig } from "@supatype/cli"
+
+export default defineConfig({
+  project: { name: "my-project" },
+  server: { mode: "standalone" },
+  site: { frameAncestors: ["https://partner.example.com"] },
+})
+```
+
+Each entry is `scheme://host[:port]` with an `http` or `https` scheme, or `*` to let any site frame
+it, and the list may hold 50. Anything else stops the config from loading. Origins in
+`SUPATYPE_SITE_FRAME_ANCESTORS` in `.env` (comma-separated) are added to the config's; the server
+leaves out one it cannot use. Run `supatype self-host compose restart server` after changing
+either. An app the stack proxies to sets its own policy.
+
 ## Cache
 
 The API server's response cache, and the gateway's certificates once HTTPS is on, are kept in a

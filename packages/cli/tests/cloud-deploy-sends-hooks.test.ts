@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { projectConfig } from "./support/project-config.js"
 
 const steps = vi.hoisted(() => [] as string[])
@@ -10,6 +13,7 @@ vi.mock("../src/resolve-target.js", async (importOriginal) => {
     ...actual,
     resolveTarget: () => target,
     schemaPgSchema: () => "public",
+    targetListMigrations: async () => [],
     targetSchemaPush: async () => {
       steps.push("schema")
       return { message: "Migration applied." }
@@ -39,7 +43,16 @@ const { pushSchemaToLinkedProject } = await import("../src/commands/cloud.js")
  * were never sent, so a project only ever deployed ran without them, and a hook changed since the
  * last `supatype push` kept its old code. A deploy now sends what a push sends after the schema.
  */
+let cwd = ""
+
+beforeEach(() => {
+  cwd = mkdtempSync(join(tmpdir(), "supatype-deploy-hooks-"))
+  mkdirSync(join(cwd, "schema"))
+  writeFileSync(join(cwd, "schema", "index.ts"), "export {}")
+})
+
 afterEach(() => {
+  rmSync(cwd, { recursive: true, force: true })
   steps.length = 0
   vi.restoreAllMocks()
 })
@@ -47,7 +60,7 @@ afterEach(() => {
 describe("a deploy to a linked Cloud project", () => {
   it("runs push's steps after the schema: hooks, allowed origins, platform settings", async () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
-    await pushSchemaToLinkedProject(process.cwd(), { force: true, env: "production" })
+    await pushSchemaToLinkedProject(cwd, { force: true, env: "production" })
     expect(steps).toEqual(["schema", "post-apply"])
   })
 })

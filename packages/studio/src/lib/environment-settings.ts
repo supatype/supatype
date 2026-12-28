@@ -9,7 +9,7 @@ import { sameJson } from "./json.js"
  * The shapes match the Phase 7b settings contract.
  */
 
-export const SETTING_SECTIONS = ["appMcp", "publishing", "realtime"] as const
+export const SETTING_SECTIONS = ["appMcp", "publishing", "realtime", "site"] as const
 export type SettingsSection = (typeof SETTING_SECTIONS)[number]
 
 export const SETTING_SOURCES = ["config", "studio", "mcp", "default"] as const
@@ -39,6 +39,8 @@ export type DraftVisibilityRole = (typeof STUDIO_ROLE_OPTIONS)[number]
 
 export const DEFAULT_DRAFT_VISIBILITY: readonly DraftVisibilityRole[] = ["admin", "developer", "editor"]
 export const MAX_RECHECK_SECONDS = 86_400
+/** How many origins `site.frameAncestors` may hold: they all travel in one response header. */
+export const MAX_FRAME_ANCESTORS = 50
 
 /** `mcp.app.limits`: each an optional whole number of at least 1. */
 export interface AppMcpLimits {
@@ -69,6 +71,11 @@ export interface RealtimeSettings {
   recheckSeconds: number
 }
 
+export interface SiteSettings {
+  /** Origins whose pages may show the hosted site in a frame, besides the site itself and Studio. */
+  frameAncestors: string[]
+}
+
 export type SettingValue = boolean | string | string[] | number | AppMcpLimits | null
 
 /** One setting's effective value, where it comes from, and whether Studio may change it. */
@@ -94,11 +101,15 @@ export type AppMcpSection = { [K in keyof AppMcpSettings]: SettingEntry<AppMcpSe
 export type PublishingSection = { [K in keyof PublishingSettings]: SettingEntry<PublishingSettings[K]> }
 export type RealtimeSection = { [K in keyof RealtimeSettings]: SettingEntry<RealtimeSettings[K]> }
 
+export type SiteSection = { [K in keyof SiteSettings]: SettingEntry<SiteSettings[K]> }
+
 export interface EnvironmentSettingsSnapshot {
   environment: string
   appMcp: AppMcpSection
   publishing: PublishingSection
   realtime: RealtimeSection
+  /** Absent from a host that does not have the hosted site settings yet; the form then leaves the card out. */
+  site?: SiteSection
 }
 
 /**
@@ -157,6 +168,11 @@ export interface RealtimeDraft {
   recheckSeconds: string
 }
 
+export interface SiteDraft {
+  /** One origin per line, as typed. */
+  frameAncestors: string
+}
+
 type FieldParse<T> =
   | { dirty: boolean; ok: true; value: T }
   | { dirty: boolean; ok: false; error: string }
@@ -195,11 +211,18 @@ export function realtimeDraft(section: RealtimeSection): RealtimeDraft {
   return { channels: section.channels.value, recheckSeconds: String(section.recheckSeconds.value) }
 }
 
-/** A readable form of a setting value, for the config-file note beside an unlocked override. */
-export function formatSettingValue(value: SettingValue): string {
+export function siteDraft(section: SiteSection): SiteDraft {
+  return { frameAncestors: section.frameAncestors.value.join("\n") }
+}
+
+/**
+ * A readable form of a setting value, for the config-file note beside an unlocked override. An empty list
+ * means something different for each setting, so the row says what (`emptyList`).
+ */
+export function formatSettingValue(value: SettingValue, emptyList = "No roles (creators only)"): string {
   if (value === null) return "not set"
   if (typeof value === "boolean") return value ? "On" : "Off"
-  if (Array.isArray(value)) return value.length === 0 ? "No roles (creators only)" : value.join(", ")
+  if (Array.isArray(value)) return value.length === 0 ? emptyList : value.join(", ")
   if (typeof value === "object") return JSON.stringify(value)
   return String(value)
 }
@@ -380,5 +403,29 @@ export function realtimeChanges(section: RealtimeSection, draft: RealtimeDraft):
     MAX_RECHECK_SECONDS,
   )
   applyField(out, "realtime", "recheckSeconds", recheck, section.recheckSeconds.value)
+  return finishCheck(out)
+}
+
+/** The host characters a frame-ancestors source may hold; anything else could start another directive. */
+const FRAME_ORIGIN = /^https?:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/
+
+/** The typed list as origins, lower-cased, without a trailing slash and each once; or the first line that is not one. */
+function parseOriginsField(raw: string, current: readonly string[]): FieldParse<string[]> {
+  const lines = raw.split(/[\n,]/).map((line) => line.trim()).filter((line) => line !== "")
+  const origins = [...new Set(lines.map((line) => line.toLowerCase().replace(/\/$/, "")))]
+  const dirty = !sameJson(origins, [...current])
+  const bad = origins.findIndex((origin) => origin !== "*" && !FRAME_ORIGIN.test(origin))
+  if (bad !== -1) {
+    return { dirty: true, ok: false, error: `"${origins[bad]}" is not an origin. Use https://example.com with no path, or * for any site.` }
+  }
+  if (origins.length > MAX_FRAME_ANCESTORS) return { dirty: true, ok: false, error: `List at most ${MAX_FRAME_ANCESTORS} origins.` }
+  return { dirty, ok: true, value: origins }
+}
+
+/** The draft's changes and field errors for the hosted site section. */
+export function siteChanges(section: SiteSection, draft: SiteDraft): DraftCheck {
+  const out = emptyCheck()
+  const origins = parseOriginsField(draft.frameAncestors, section.frameAncestors.value)
+  applyField(out, "site", "frameAncestors", origins, section.frameAncestors.value)
   return finishCheck(out)
 }

@@ -383,7 +383,7 @@ Without the client, call the functions over HTTP: `POST /rest/v1/rpc/<function>`
 | `delete_dead` | `{ queue, ids }` | A count | Service role |
 | `stats` | `{}` | `[{ queue, available, acquired, delayed, dead, oldest_available_age, handler }]` | Service role |
 
-`member` names one consumer: any text of 1 to 200 characters, such as a random UUID. A consumer can settle only what it holds, and another caller using the same name does not reach your messages. `kind` is `ack`, `retry`, `dead` or `renew`. `delay` and `after` are intervals as text, such as `"1 minute"`. `max_messages` is 1 to 1000, default 10. A refused call fails with code `42501`.
+`member` names one consumer: any text of 1 to 200 characters, such as a random UUID. A consumer can settle only what it holds. The signed-in user is part of who the consumer is, so another user giving the same name does not reach your messages. Callers whose token has no user, such as `anon`, are one consumer when they give the same name, so use a random one. `kind` is `ack`, `retry`, `dead` or `renew`. `delay` and `after` are intervals as text, such as `"1 minute"`. `max_messages` is 1 to 1000, default 10. A refused call fails with code `42501`.
 
 <h2 id="functions">Functions</h2>
 

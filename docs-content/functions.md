@@ -118,7 +118,7 @@ Do not decode the token yourself to read a role. Until its signature is checked,
 
 <h2 id="service-role">Service role</h2>
 
-A function is a public endpoint. By default it does not receive the service-role key, which reads and writes past every access rule. The worker removes the key from the environment before any function is imported, so `Deno.env` cannot reach it either.
+A function is a public endpoint, unless it [handles a queue](/docs/queues#handler-calls). By default it does not receive the service-role key, which reads and writes past every access rule. The worker removes the key from the environment before any function is imported, so `Deno.env` cannot reach it either.
 
 To give a function the key, name it in `functions.serviceRole`. It then appears as `ctx.serviceRoleKey`.
 
@@ -276,7 +276,7 @@ Answer with what happened to each message:
 }
 ```
 
-Every key is optional, and a message you do not name is retried. An answer outside 2xx, a timeout, or a body that does not parse retries the whole batch, so a handler should be safe to run twice. A handler is still a public function: check what the body names against your own data before acting on it. See [Queues](/docs/queues#handler) for an example and the rest of the rules.
+Every key is optional, and a message you do not name is retried. An answer outside 2xx, a timeout, or a body that does not parse retries the whole batch, so a handler should be safe to run twice. A function that handles a queue [cannot be called from outside](/docs/queues#handler-calls) without the service role key. See [Queues](/docs/queues#handler) for an example and the rest of the rules.
 
 <h2 id="hooks">Model hooks</h2>
 

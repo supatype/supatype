@@ -8,8 +8,11 @@
  * (local test round 3, N7). The two used to choose differently, so the types a save wrote and the
  * ones `generate` wrote could come from two engines (decision, round 3).
  *
+ * The image runs alone: generating needs no database, so no compose file is written and no project
+ * name or database setting is read.
+ *
  * Only a host program that cannot be fetched (`BinaryUnavailable`: offline, a platform or libc with
- * no build) falls back, and only for a Docker project with no engine override, to its own compose
+ * no build) falls back, and only for a Docker project with no engine override, to its own
  * engine image. A refusal, an engine too old, or a config error is the answer as it is. A failed
  * fetch is remembered for the process, so an offline dev session does not try the download again
  * on every save, and the caller is told why once, after it has written with the image.
@@ -18,7 +21,7 @@
  * with that image, so it writes the generated files too (owner, 2026-11-15): a cached host engine
  * older than the image refused a schema the image had just pushed. Unnamed, round 3 stands.
  */
-import type { ComposeEngine } from "./engine-client.js"
+import type { ImageEngine } from "./engine-client.js"
 import { hasEngineOverride, pinnedVersion } from "./binary-cache.js"
 import { BinaryUnavailable } from "./ensure-binary.js"
 import { readEnvFile } from "./env-file.js"
@@ -28,7 +31,7 @@ import { resolveRuntimeProvider, type SupatypeProjectConfig } from "./project-co
 /** How the engine is found, replaceable in tests. */
 export interface GeneratedFilesEngineDeps {
   hostEngine: () => Promise<void>
-  composeEngine: (cwd: string, config: SupatypeProjectConfig) => Promise<ComposeEngine | undefined>
+  imageEngine: (cwd: string, config: SupatypeProjectConfig) => Promise<ImageEngine>
   /**
    * SUPATYPE_ENGINE_IMAGE from the shell, else `.env`, or undefined when neither names one or it is
    * only the line the CLI writes from `versions.engine`, which the host engine already matches.
@@ -38,7 +41,10 @@ export interface GeneratedFilesEngineDeps {
 
 const DEFAULT_DEPS: GeneratedFilesEngineDeps = {
   hostEngine: async () => (await import("./engine-client.js")).ensureEngine(),
-  composeEngine: async (cwd, config) => (await import("./dev-compose.js")).projectComposeEngine(cwd, config),
+  imageEngine: async (cwd, config) => {
+    const { schemaEngineImageForPush } = await import("./self-host-compose.js")
+    return { target: { cwd, engineImage: await schemaEngineImageForPush(config, cwd) } }
+  },
   namedImage: async (cwd, config) => {
     const named = process.env["SUPATYPE_ENGINE_IMAGE"]?.trim() || readEnvFile(cwd)["SUPATYPE_ENGINE_IMAGE"]?.trim()
     if (named === undefined || named === "") return undefined
@@ -50,7 +56,7 @@ const DEFAULT_DEPS: GeneratedFilesEngineDeps = {
 
 /** The engine to write with (undefined: the host program) and, the first time it fell back, why. */
 export interface EngineChoice {
-  engine: ComposeEngine | undefined
+  engine: ImageEngine | undefined
   fellBack?: string
 }
 
@@ -67,7 +73,7 @@ export async function generatedFilesEngine(
   deps: Partial<GeneratedFilesEngineDeps> = {},
 ): Promise<EngineChoice> {
   const use = { ...DEFAULT_DEPS, ...deps }
-  if (await pushesWithNamedImage(cwd, config, use)) return { engine: await namedImageEngine(cwd, config, use) }
+  if (await pushesWithNamedImage(cwd, config, use)) return { engine: await use.imageEngine(cwd, config) }
   const version = pinnedVersion("engine", config) ?? "this build's"
   if (unavailable.has(version)) return { engine: await imageOrThrow(cwd, config, use, undefined) }
   try {
@@ -86,27 +92,17 @@ async function pushesWithNamedImage(cwd: string, config: SupatypeProjectConfig, 
   return (await use.namedImage(cwd, config)) !== undefined
 }
 
-/** The image SUPATYPE_ENGINE_IMAGE names, as compose runs it for a push. */
-async function namedImageEngine(cwd: string, config: SupatypeProjectConfig, use: GeneratedFilesEngineDeps): Promise<ComposeEngine> {
-  const image = await use.composeEngine(cwd, config)
-  if (image === undefined) throw new Error("SUPATYPE_ENGINE_IMAGE names an engine image, but the project has no compose engine to run it")
-  return image
-}
-
 /** The project's engine image, or an error that keeps the host program's reason beside the image's. */
 async function imageOrThrow(
   cwd: string,
   config: SupatypeProjectConfig,
   use: GeneratedFilesEngineDeps,
   hostError: unknown,
-): Promise<ComposeEngine> {
-  const host = hostError === undefined ? "the engine program could not be fetched earlier" : errorMessage(hostError)
-  let image: ComposeEngine | undefined
+): Promise<ImageEngine> {
   try {
-    image = await use.composeEngine(cwd, config)
+    return await use.imageEngine(cwd, config)
   } catch (err) {
+    const host = hostError === undefined ? "the engine program could not be fetched earlier" : errorMessage(hostError)
     throw new Error(`${host}; the project's engine image could not be used either: ${errorMessage(err)}`, { cause: err })
   }
-  if (image === undefined) throw hostError instanceof Error ? hostError : new Error(host)
-  return image
 }

@@ -18,13 +18,13 @@ export type SecretsFetch = (path: string, init?: RequestInit) => Promise<Respons
  */
 export function useSecretsFetch(scope: SecretScope): SecretsFetch {
   const client = useAdminClient()
-  const { platformUrl, projectRef } = usePlatform()
+  const { platformUrl, projectRef, environment } = usePlatform()
   const name = scope.kind === "function" ? scope.name : null
   return useCallback((path, init) => {
     const base = name === null ? "/env" : `/${encodeURIComponent(name)}/env`
     if (platformUrl !== undefined && projectRef !== undefined) {
-      return projectFetch(cloudTarget(platformUrl), projectRef)(`/functions${base}${path}`, init)
+      return projectFetch(cloudTarget(platformUrl, environment), projectRef)(`/functions${base}${path}`, init)
     }
     return functionsAdminFetch(client, `${base}${path}`, init)
-  }, [client, platformUrl, projectRef, name])
+  }, [client, platformUrl, projectRef, environment, name])
 }
