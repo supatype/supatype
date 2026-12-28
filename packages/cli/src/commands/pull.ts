@@ -16,7 +16,7 @@ export function registerPull(program: Command): void {
     .option("--connection <url>", "Database connection URL (overrides config)")
     .option("--out <path>", "Write scaffold to file (default: stdout)")
     .option("--dry-run", "Print scaffold to stdout without writing files")
-    .option("--deployed", "Supatype Cloud: write what the hosted MCP deployed (schema, hooks, functions) into this project")
+    .option("--deployed", "Supatype Cloud: write what the hosted MCP or another agent deployed (schema, hooks, functions) into this project")
     .option("--env <name>", "With --deployed: the environment to read, as for push")
     .option("--force", "With --deployed: overwrite files here that differ")
     .action(async (opts: { connection?: string; out?: string; dryRun?: boolean; deployed?: boolean; env?: string; force?: boolean }) => {

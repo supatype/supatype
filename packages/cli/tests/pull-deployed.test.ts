@@ -283,3 +283,38 @@ describe("the 404 check", () => {
     expect(isNotFound(new Error("404"))).toBe(false)
   })
 })
+
+describe("which agents' functions a pull brings in", () => {
+  const source = { name: "f", entrypoint: "f/index.ts", source: "main\n", version: 1 }
+  const cloudWith = (row: object): Cloud => ({ functions: [{ name: "f", ...row }], functionSources: { f: source } })
+
+  it.each(["mcp", "builder", "something-new"])("takes a function last deployed via %s", async (lastDeployedVia) => {
+    expect(await filesToPull(fakeCloud(cloudWith({ lastDeployedVia })).ask, roots)).toHaveLength(1)
+  })
+
+  it.each([{ lastDeployedVia: "cli" }, { lastDeployedVia: "github" }, { lastDeployedVia: null }, {}])("leaves %o", async (row) => {
+    expect(await filesToPull(fakeCloud(cloudWith(row)).ask, roots)).toEqual([])
+  })
+})
+
+describe("who the pull refusal names", () => {
+  const cloud = (from: object): Cloud => ({
+    ...fullCloud(),
+    lastPush: { via: "mcp", migration: "m7", sources: [], ...from },
+    functions: [{ name: "hello", lastDeployedVia: "mcp", ...from }],
+  })
+
+  it.each([
+    [{}, "what the hosted MCP deployed"],
+    [{ agent: "builder" }, "what the Supatype app builder deployed"],
+    [{ agent: "something-new" }, "what another agent deployed"],
+  ])("words %o", async (from, words) => {
+    const files = await filesToPull(fakeCloud(cloud(from)).ask, roots)
+    expect(differingMessage(files, dir)).toContain(words)
+  })
+
+  it("names the last push's agent over a hook file", async () => {
+    const files = await filesToPull(fakeCloud(cloud({ agent: "builder" })).ask, roots)
+    expect(differingMessage(files.filter((file) => file.source === "hook"), dir)).toContain("what the Supatype app builder deployed")
+  })
+})
