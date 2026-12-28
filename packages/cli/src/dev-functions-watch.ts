@@ -161,9 +161,9 @@ export async function restartComposeFunctionsWorker(
   reason = "Function source changed",
 ): Promise<void> {
   console.log(`\n[supatype] ${reason}, restarting the functions worker...`)
-  const status = runDockerCompose(target.composePath, ["restart", "functions-worker"], target.cwd, target.project, {
-    quiet: true,
-  })
+  // --no-deps: the server's dependency on the worker says restart, which would restart it here too.
+  const args = ["restart", "--no-deps", "functions-worker"]
+  const status = runDockerCompose(target.composePath, args, target.cwd, target.project, { quiet: true })
   if (status !== 0) {
     console.warn(
       `[supatype] Could not restart the functions worker (exit ${status}). ` +
