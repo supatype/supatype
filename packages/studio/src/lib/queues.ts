@@ -68,6 +68,14 @@ LEFT JOIN pg_class k ON k.oid = to_regclass(format('%I.%I', 'queues', c.queue ||
 WHERE to_regclass('topic.share_records') IS NOT NULL
 ORDER BY c.queue`
 
+/**
+ * Whether a queue has ever been pushed. `queues.config` is created by the first push that declares a
+ * `Queue<...>`, so a project with none has no such table and `CONFIG_SQL` would fail. `to_regclass`
+ * returns NULL instead of raising when the name resolves to nothing, so this is safe to run first on
+ * any project and the queue read is skipped when there is nothing to read.
+ */
+export const QUEUES_PRESENT_SQL = `SELECT to_regclass('queues.config') IS NOT NULL AS present`
+
 export function mapHandler(value: unknown): QueueHandler | null {
   const handler = jsonColumn(value)
   if (!isJsonObject(handler) || typeof handler["function"] !== "string") return null

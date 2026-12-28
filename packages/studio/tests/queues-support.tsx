@@ -98,6 +98,11 @@ function rowsFor(query: string, backend: QueuesBackend): Record<string, unknown>
 
 function sqlAnswer(query: string, backend: QueuesBackend): Response {
   backend.queries.push(query)
+  // The existence probe never errors: to_regclass returns NULL for a missing table. A project with
+  // no queues schema answers it with present=false, and the config read is never sent.
+  if (query.includes("AS present")) {
+    return Response.json({ rows: [{ present: backend.noSchema !== true }], rowCount: 1 })
+  }
   if (backend.noSchema === true) {
     return Response.json({ error: 'relation "queues.config" does not exist (SQLSTATE 42P01)' }, { status: 400 })
   }
