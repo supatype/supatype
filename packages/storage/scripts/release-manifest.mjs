@@ -2,11 +2,11 @@
 /**
  * Write the signed-release manifests for one storage version.
  *
- * Usage: node packages/storage/scripts/release-manifest.mjs <archives-dir> <version> <latest-json-out>
+ * Usage: node packages/storage/scripts/release-manifest.mjs <archives-dir> <version>
  *
  * Writes `<archives-dir>/checksums.sha256` in sha256sum's format (`<hex>  <name>`), covering every
- * platform archive the CLI downloads, and `<latest-json-out>` in the shape every other component's
- * latest.json has. The same contract as realtime's: the CLI refuses a release without a
+ * platform archive the CLI downloads. latest.json is written later, by scripts/cdn-release.sh, and
+ * only for the newest stable release. The same contract as realtime's: the CLI refuses a release without a
  * minisign-signed checksums manifest, and published paths are immutable, so a missing platform is
  * refused here, before anything is uploaded.
  */
@@ -37,20 +37,13 @@ function checksumsManifest(dir) {
   return RELEASE_ARCHIVES.map((name) => `${sha256(join(dir, name))}  ${name}\n`).join("")
 }
 
-function latestManifest(version) {
-  const date = new Date().toISOString().slice(0, 10)
-  const checksumsUrl = `https://releases.supatype.com/storage/v${version}/checksums.sha256`
-  return `${JSON.stringify({ version, date, checksums_url: checksumsUrl })}\n`
-}
-
 function main(argv) {
-  const [dir, version, latestOut] = argv
-  if (dir === undefined || version === undefined || latestOut === undefined) {
-    throw new Error("usage: release-manifest.mjs <archives-dir> <version> <latest-json-out>")
+  const [dir, version] = argv
+  if (dir === undefined || version === undefined) {
+    throw new Error("usage: release-manifest.mjs <archives-dir> <version>")
   }
   if (!SEMVER.test(version)) throw new Error(`refusing to publish version '${version}': not a semantic version`)
   writeFileSync(join(dir, "checksums.sha256"), checksumsManifest(dir))
-  writeFileSync(latestOut, latestManifest(version))
   process.stdout.write(readFileSync(join(dir, "checksums.sha256"), "utf8"))
 }
 

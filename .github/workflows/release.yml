@@ -157,53 +157,59 @@ jobs:
         id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-  # ── Docker Hub `latest`: stable releases always move it; a prerelease (any version with a
-  #     '-') moves it only until a vX.Y.Z tag exists in the repo, then prereleases stop moving it ──
-  docker-latest-policy:
-    runs-on: ubuntu-latest
+  # ── What is already published ──────────────────────────────────────────────
+  #
+  # A rerun finishes a version instead of rebuilding it. This asks the CDN, npm and the two image
+  # registries once, and every publish job below is gated on its own flag, so a finished target
+  # costs no build and no macOS runner. A lookup that fails stops the release here: it never reads
+  # as "already published".
+  #
+  # Its move_latest only gates whole jobs. Each writer of a "latest" name asks again as it writes
+  # (scripts/release-state.mjs), because "Re-run failed jobs" reuses this job's earlier answer.
+  #
+  # A skipped job skips everything that needs it, so every job from here down states its own `if`
+  # with `!cancelled() && !failure()`.
+  published:
+    name: what is already published
     needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     outputs:
-      docker_push_latest: ${{ steps.policy.outputs.docker_push_latest }}
+      move_latest: ${{ steps.plan.outputs.move_latest }}
+      cli: ${{ steps.plan.outputs.cli }}
+      realtime: ${{ steps.plan.outputs.realtime }}
+      storage: ${{ steps.plan.outputs.storage }}
+      npm: ${{ steps.plan.outputs.npm }}
+      docker_storage: ${{ steps.plan.outputs.docker_storage }}
+      docker_realtime: ${{ steps.plan.outputs.docker_realtime }}
+      docker_functions_worker: ${{ steps.plan.outputs.docker_functions_worker }}
+      docker_studio: ${{ steps.plan.outputs.docker_studio }}
+      docker_control_plane: ${{ steps.plan.outputs.docker_control_plane }}
+      docker_schema_compile: ${{ steps.plan.outputs.docker_schema_compile }}
+      docker_site_build: ${{ steps.plan.outputs.docker_site_build }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Decide whether to update Docker Hub latest tag
-        id: policy
-        shell: bash
+      - name: Ask what this version still needs
+        id: plan
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          GHCR_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VERSION='${{ needs.prepare.outputs.version }}'
-          # The one prerelease rule every latest channel uses: a '-' anywhere in the version.
-          IS_PRE=false
-          case "$VERSION" in
-            *-*) IS_PRE=true ;;
-          esac
-
-          HAS_STABLE=false
-          while IFS= read -r t; do
-            [[ -z "${t:-}" ]] && continue
-            rest="${t#v}"
-            [[ "$rest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
-            HAS_STABLE=true
-            break
-          done < <(git tag -l 'v[0-9]*')
-
-          if [[ "$IS_PRE" != true ]] || [[ "$HAS_STABLE" != true ]]; then
-            echo "docker_push_latest=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Docker Hub latest=yes (version=${VERSION}, prerelease=${IS_PRE}, stable_tag_in_repo=${HAS_STABLE})"
-          else
-            echo "docker_push_latest=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Docker Hub latest=no, prerelease ${VERSION} will not move :latest while a stable vX.Y.Z tag exists"
-          fi
+          node scripts/release-state.mjs plan "$VERSION" | tee -a "$GITHUB_OUTPUT"
 
   # ── Build, test, and publish npm packages ───────────────────────────────────
   # The standalone CLI, from the same tag and the same version as everything else. Compiled,
   # signed and run on real hardware here, alongside the image builds, and published by cli-publish
   # below once everything it runs is out.
   cli:
-    needs: prepare
+    needs: [prepare, published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.cli == 'publish' }}
     uses: ./.github/workflows/cli-release.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
@@ -217,11 +223,11 @@ jobs:
   # that reaches users before these are published, or after one of them failed, fails every
   # `supatype dev` with "manifest unknown". This is the one list of them: every job that puts the
   # CLI in front of users (cli-publish, npm, homebrew-formula) needs this job, and so does
-  # github-release. A rerun keeps its skips: each image push is idempotent, and the CDN and npm
-  # steps skip what is already published.
+  # github-release. A job skipped because its target is already published counts as published.
   artifacts-published:
     name: every image and binary the CLI runs is published
     needs: [realtime, storage, docker-storage, docker-realtime, docker-functions-worker, docker-studio, docker-control-plane, docker-schema-compile, docker-site-build]
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     steps:
       - run: echo "realtime binaries, storage archives and all seven images are published"
@@ -234,10 +240,11 @@ jobs:
   # cannot be undone. Doing the reversible half first is the closest this can get to an atomic
   # release.
   cli-publish:
-    needs: [cli, artifacts-published]
+    needs: [prepare, published, cli, artifacts-published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.cli == 'publish' }}
     uses: ./.github/workflows/cli-publish.yml
     with:
-      version: ${{ needs.cli.outputs.version }}
+      version: ${{ needs.prepare.outputs.version }}
     secrets: inherit
 
   # The standalone realtime binaries `supatype dev` runs natively, from the same tag and version
@@ -245,7 +252,8 @@ jobs:
   # CLI: the CDN half is additive and immutable, the npm half cannot be undone, so a realtime
   # build or signing failure stops the release while it can still be superseded.
   realtime:
-    needs: prepare
+    needs: [prepare, published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.realtime == 'publish' }}
     uses: ./.github/workflows/realtime-release.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
@@ -254,16 +262,46 @@ jobs:
   # The storage service's per-platform archives `supatype dev` runs natively, published like
   # realtime's binaries and for the same reason before npm.
   storage:
-    needs: prepare
+    needs: [prepare, published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.storage == 'publish' }}
     uses: ./.github/workflows/storage-release.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
     secrets: inherit
 
+  # A rerun after everything but the last step: the files are published and only latest.json is
+  # behind, so it is written without building anything. It waits for the images, as cli-publish does.
+  latest-pointers:
+    name: move a latest.json that is behind
+    needs: [prepare, published, artifacts-published]
+    if: ${{ !cancelled() && !failure() && (needs.published.outputs.cli == 'point' || needs.published.outputs.realtime == 'point' || needs.published.outputs.storage == 'point') }}
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.CDN_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.CDN_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.CDN_AWS_REGION }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      CDN_ENDPOINT: ${{ secrets.CDN_ENDPOINT }}
+      CDN_BUCKET: ${{ secrets.CDN_BUCKET }}
+      STATES: cli=${{ needs.published.outputs.cli }} realtime=${{ needs.published.outputs.realtime }} storage=${{ needs.published.outputs.storage }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write the pointers that are behind
+        run: |
+          set -euo pipefail
+          for state in $STATES; do
+            if [ "${state#*=}" = point ]; then
+              bash scripts/cdn-release.sh latest "${state%=*}" "$VERSION"
+            fi
+          done
+
   # npm ships @supatype/cli, which runs the images and the realtime binaries at its own version,
   # so it waits for artifacts-published, and for the CDN publish (cli-publish).
   npm:
-    needs: [prepare, cli-publish, artifacts-published]
+    needs: [prepare, published, cli-publish, artifacts-published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.npm == 'publish' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -343,6 +381,11 @@ jobs:
             visual-editor
             cli
           )
+          # A prerelease (any version with a '-') never takes `latest`, which is what a bare
+          # `npm install @supatype/cli` resolves. Alphas and betas keep their own dist-tags; every
+          # other prerelease, such as an rc, goes to `next`. A stable release that is not the newest
+          # (a rerun of an old tag, or a backport) goes to `backport`.
+          NPM_PUBLISH_TAG="$(node scripts/release-state.mjs npm-tag "$VERSION")"
           # npm refuses to publish a version twice, so a rerun after a partial publish would stop
           # at the first package already out and block the GitHub release. Skip those instead.
           for pkg in "${PACKAGES[@]}"; do
@@ -357,28 +400,29 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          # A prerelease (any version with a '-') never takes `latest`, which is what a bare
-          # `npm install @supatype/cli` resolves. Alphas and betas keep their own dist-tags;
-          # every other prerelease, such as an rc, goes to `next`.
-          NPM_PUBLISH_TAG: ${{ contains(needs.prepare.outputs.version, '-') && (contains(needs.prepare.outputs.version, 'alpha') && 'alpha' || contains(needs.prepare.outputs.version, 'beta') && 'beta' || 'next') || 'latest' }}
 
   # ── Build and push Docker images ────────────────────────────────────────────
   docker-storage:
-    needs: [prepare, docker-latest-policy]
+    needs: [prepare, published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_storage != 'done' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
+        if: needs.published.outputs.docker_storage == 'build'
 
       - uses: actions/setup-node@v4
+        if: needs.published.outputs.docker_storage == 'build'
         with:
           node-version: 22
 
       - name: Set version in all packages
+        if: needs.published.outputs.docker_storage == 'build'
         run: node scripts/set-version.mjs ${{ needs.prepare.outputs.version }}
 
       - name: Install and build storage
+        if: needs.published.outputs.docker_storage == 'build'
         run: pnpm install --frozen-lockfile && pnpm --filter @supatype/storage build
 
       - uses: docker/login-action@v3
@@ -386,24 +430,17 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
-        id: meta
+      - uses: ./.github/actions/docker-release
         with:
-          images: supatype/storage
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ needs.docker-latest-policy.outputs.docker_push_latest == 'true' }}
-
-      - uses: docker/build-push-action@v5
-        with:
+          image: supatype/storage
+          version: ${{ needs.prepare.outputs.version }}
           context: packages/storage
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
 
   docker-realtime:
-    needs: [prepare, docker-latest-policy]
+    needs: [prepare, published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_realtime != 'done' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -413,25 +450,18 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
-        id: meta
+      - uses: ./.github/actions/docker-release
         with:
-          images: supatype/realtime
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ needs.docker-latest-policy.outputs.docker_push_latest == 'true' }}
-
-      - uses: docker/build-push-action@v5
-        with:
+          image: supatype/realtime
+          version: ${{ needs.prepare.outputs.version }}
           context: .
           file: packages/realtime/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
 
   docker-functions-worker:
-    needs: [prepare, docker-latest-policy]
+    needs: [prepare, published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_functions_worker != 'done' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -441,28 +471,21 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
-        id: meta
+      - uses: ./.github/actions/docker-release
         with:
-          images: supatype/functions-worker
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ needs.docker-latest-policy.outputs.docker_push_latest == 'true' }}
-
-      - uses: docker/build-push-action@v5
-        with:
+          image: supatype/functions-worker
+          version: ${{ needs.prepare.outputs.version }}
           context: packages/functions-worker
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
 
   # Supatype Cloud's schema compile (packages/schema-extract/Dockerfile). The one image published to
   # GitHub's registry rather than Docker Hub: Cloud pulls it into its own cluster.
   # A config-only request (config: { path }, no entry) has the sent supatype.config.ts evaluated in the image (empty
   # environment, time limit, only the sent files and @supatype/* importable) and answered as plain JSON; a compile never does.
   docker-schema-compile:
-    needs: [prepare, docker-latest-policy]
+    needs: [prepare, published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_schema_compile != 'done' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -476,27 +499,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
-        id: meta
+      - uses: ./.github/actions/docker-release
         with:
-          images: ghcr.io/supatype/schema-compile
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ needs.docker-latest-policy.outputs.docker_push_latest == 'true' }}
-
-      - uses: docker/build-push-action@v5
-        with:
+          image: ghcr.io/supatype/schema-compile
+          version: ${{ needs.prepare.outputs.version }}
           context: .
           file: packages/schema-extract/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
 
   # Supatype Cloud's pinned site builder (packages/site-builder/Dockerfile). Published beside
   # schema-compile to GitHub's registry; Cloud pins the image by digest.
   docker-site-build:
-    needs: [prepare, docker-latest-policy]
+    needs: [prepare, published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_site_build != 'done' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -510,25 +525,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
-        id: meta
+      - uses: ./.github/actions/docker-release
         with:
-          images: ghcr.io/supatype/site-build
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ needs.docker-latest-policy.outputs.docker_push_latest == 'true' }}
-
-      - uses: docker/build-push-action@v5
-        with:
+          image: ghcr.io/supatype/site-build
+          version: ${{ needs.prepare.outputs.version }}
           context: .
           file: packages/site-builder/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
 
   docker-studio:
-    needs: [prepare, docker-latest-policy]
+    needs: [prepare, published]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_studio != 'done' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -538,36 +545,32 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
-        id: meta
+      - uses: ./.github/actions/docker-release
         with:
-          images: supatype/studio
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ needs.docker-latest-policy.outputs.docker_push_latest == 'true' }}
-
-      - uses: docker/build-push-action@v5
-        with:
+          image: supatype/studio
+          version: ${{ needs.prepare.outputs.version }}
           context: .
           file: packages/studio/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
 
   docker-control-plane:
-    needs: [prepare, docker-latest-policy, pins]
+    needs: [prepare, published, pins]
+    if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_control_plane != 'done' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
+        if: needs.published.outputs.docker_control_plane == 'build'
 
       - uses: actions/setup-node@v4
+        if: needs.published.outputs.docker_control_plane == 'build'
         with:
           node-version: 22
 
       - name: Build self-host-control
+        if: needs.published.outputs.docker_control_plane == 'build'
         run: pnpm install --frozen-lockfile && pnpm --filter "@supatype/self-host-control..." build
 
       - uses: docker/login-action@v3
@@ -575,49 +578,47 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
-        id: meta
+      - uses: ./.github/actions/docker-release
         with:
-          images: supatype/control-plane
+          image: supatype/control-plane
+          version: ${{ needs.prepare.outputs.version }}
+          context: .
+          file: packages/self-host-control/Dockerfile
           # Explicit, so the repository-level Apache-2.0 the action detects cannot hide the engine binary
           # (BUSL-1.1) that this image also carries.
           labels: |
             org.opencontainers.image.licenses=Apache-2.0 AND BUSL-1.1
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ needs.docker-latest-policy.outputs.docker_push_latest == 'true' }}
-
-      # schema-engine is versioned on its own, so the engine image tag is not the monorepo version.
-      # It is the pinned engine release, by digest (the pins job), not :latest: :latest is
-      # whatever the engine last published, which can predate the licence files this image copies.
-      - uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: packages/self-host-control/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          # schema-engine is versioned on its own, so the engine image tag is not the monorepo version.
+          # It is the pinned engine release, by digest (the pins job), not :latest: :latest is
+          # whatever the engine last published, which can predate the licence files this image copies.
           build-args: |
             ENGINE_IMAGE=supatype/schema-engine@${{ needs.pins.outputs.engine_digest }}
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
 
   # ── GitHub Release ──────────────────────────────────────────────────────────
   github-release:
-    needs: [prepare, cli, npm, artifacts-published]
+    needs: [prepare, published, cli-publish, npm, artifacts-published]
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       # The fallback download source: when releases.supatype.com is down, the CLI starter fetches
-      # these same files from here (packages/cli/src/cli-standalone.ts). They are the build's own
-      # artefact, the one cli-publish put on the CDN, so the archives, checksums.sha256 and its
-      # minisign signature are byte for byte what the CDN serves and verify under the same key.
-      # Flat under the tag, which is how the CLI asks for them. The build job already ran every
-      # archive and the CDN verify job already read them back, so nothing is rechecked here.
-      - uses: actions/download-artifact@v4
-        with:
-          name: cli-${{ needs.cli.outputs.version }}
-          path: cli-assets
+      # these same files from here (packages/cli/src/cli-standalone.ts). They are read back from the
+      # CDN, each checked against checksums.sha256, so the archives and the manifest's minisign
+      # signature are byte for byte what the CDN serves, also on a rerun that built nothing.
+      # Flat under the tag, which is how the CLI asks for them.
+      - name: Fetch the published CLI files
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/release-state.mjs download cli "$VERSION" cli-assets
+
+      - name: Is this still the newest stable release
+        id: newest
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/release-state.mjs latest "$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -626,6 +627,7 @@ jobs:
           name: ${{ github.ref_name }}
           # A prerelease is never the repository's "latest" release on GitHub.
           prerelease: ${{ contains(needs.prepare.outputs.version, '-') }}
+          make_latest: ${{ steps.newest.outputs.move_latest }}
           generate_release_notes: true
           files: cli-assets/*
           fail_on_unmatched_files: true
@@ -640,19 +642,21 @@ jobs:
   # `if:`, and inferring "configured" from a credential's presence reports an expired token as
   # a green skip.
   #
-  # The tap has one formula and `brew upgrade` moves every user to it, so a prerelease (any
-  # version with a '-') must not replace it. verify-homebrew-install needs this job and has no
-  # always(), so it is skipped with it.
+  # The tap has one formula and `brew upgrade` moves every user to it, so only the newest stable
+  # release may replace it: not a prerelease, and not a rerun of an old tag.
+  # verify-homebrew-install runs only when this job succeeded.
   #
   # Like npm, it waits for the images and realtime binaries the CLI runs at its own version, and
   # for the CDN publish it reads the manifest from.
   homebrew-formula:
     name: Homebrew formula
-    needs: [prepare, cli-publish, artifacts-published]
+    needs: [prepare, published, cli-publish, artifacts-published]
+    if: ${{ !cancelled() && !failure() && vars.HOMEBREW_TAP_REPO != '' && needs.published.outputs.move_latest == 'true' }}
     runs-on: ubuntu-24.04
-    if: vars.HOMEBREW_TAP_REPO != '' && !contains(needs.prepare.outputs.version, '-')
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
+    outputs:
+      pushed: ${{ steps.push.outputs.pushed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -689,6 +693,7 @@ jobs:
             node packages/cli/scripts/generate-homebrew-formula.mjs "${VERSION}" published
 
       - name: Push formula to the tap
+        id: push
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
           TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'supatype/homebrew-tap' }}
@@ -699,6 +704,13 @@ jobs:
             echo "Add the token, or clear the variable to disable Homebrew publishing." >&2
             exit 1
           fi
+          # Asked again at the push: this job may be a rerun from before a newer release.
+          newest="$(node scripts/release-state.mjs latest "$VERSION")"
+          if [ "$newest" != move_latest=true ]; then
+            echo "::warning::${VERSION} is no longer the newest stable release. Leaving the formula."
+            exit 0
+          fi
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
           git clone "https://x-access-token:${GH_TOKEN}@github.com/${TAP_REPO}.git" tap
           mkdir -p tap/Formula
           cp homebrew-formula/Formula/supatype.rb tap/Formula/supatype.rb
@@ -717,7 +729,7 @@ jobs:
   verify-homebrew-install:
     name: brew install (${{ matrix.arch }})
     needs: [prepare, homebrew-formula]
-    if: vars.HOMEBREW_TAP_REPO != ''
+    if: ${{ !cancelled() && !failure() && needs.homebrew-formula.outputs.pushed == 'true' }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -763,6 +775,7 @@ jobs:
   verify-npm-install:
     name: npm install in a React 19 app (${{ matrix.os }})
     needs: [prepare, npm]
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
