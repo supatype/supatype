@@ -192,3 +192,36 @@ describe("supatype push after the hosted MCP pushed", () => {
     expect(state.pushes[0]?.optionNames).not.toContain("typesVersion")
   })
 })
+
+describe("which sources of the last push are guarded", () => {
+  const sources = [{ path: "schema/index.ts", sha256: "theirs" }]
+
+  it.each(["builder", "something-new"])("stops when the last push came via %s", async (via) => {
+    state.lastPush = { via, migration: "m1", sources }
+    await push()
+    expect(state.pushes).toEqual([])
+    expect(process.exitCode).toBe(1)
+  })
+
+  it.each([{ via: "cli" }, { via: "github" }, { via: null }, {}])("pushes after %o", async (from) => {
+    state.lastPush = { ...from, migration: "m1", sources }
+    await push()
+    expect(state.pushes).toHaveLength(1)
+  })
+
+  it.each([
+    [{ via: "mcp" }, "came from the hosted MCP,"],
+    [{ via: "mcp", agent: "builder" }, "came from the Supatype app builder,"],
+    [{ via: "mcp", agent: "something-new" }, "came from another agent,"],
+    [{ via: "something-new" }, "came from another agent,"],
+  ])("words %o over changed schema files and over changed hooks", async (from, words) => {
+    state.lastPush = { ...from, migration: "m1", sources }
+    await push()
+    expect(said.join("\n")).toContain(words)
+    said.length = 0
+    state.lastPush = { ...from, migration: "m1", sources: [{ path: "schema/index.ts", sha256: "local" }] }
+    state.hooks = { handlers: [{ name: "moderate-post", source: "x" }] }
+    await push()
+    expect(said.join("\n")).toContain(words)
+  })
+})

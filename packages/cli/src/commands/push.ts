@@ -139,7 +139,7 @@ export function registerPush(program: Command): void {
     )
     .option(
       "--force-over-mcp",
-      "Supatype Cloud: push even though the last push came from the hosted MCP and these files differ from it",
+      "Supatype Cloud: push even though the last push came from the hosted MCP or another agent and these files differ from it",
     )
     .option(
       "--force-over-newer",
@@ -347,7 +347,7 @@ export interface PushRun {
   runHooks?: boolean
   /** `--reset-auth-overrides`: a push to Cloud drops the auth settings saved in Studio first. */
   resetAuthOverrides?: boolean
-  /** `--force-over-mcp`: push to Cloud although the last push came from the hosted MCP and the files differ. */
+  /** `--force-over-mcp`: push to Cloud although the last push came from an agent and the files differ. */
   forceOverMcp?: boolean
   /** `--force-over-newer`: push although the target's newest push has schema changes this branch does not. */
   forceOverNewer?: boolean
@@ -463,7 +463,7 @@ async function pushViaTarget(
 }
 
 /**
- * Whether a push to Cloud may go on: not when the environment's last push came from the hosted MCP
+ * Whether a push to Cloud may go on: not when the environment's last push came from an agent
  * and these schema files or hook handlers differ from it (said, exit code 1), unless `--force-over-mcp`. A dry run changes
  * nothing, so it is not held back.
  */
