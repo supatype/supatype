@@ -6,7 +6,7 @@ Full page: https://supatype.com/docs/queues
 
 Needs a `supatype/postgres` image that carries pg_topics 0.2.1 or later. On an existing database, move to that image and restart: pg_topics updates itself. On Cloud, a project must be on the new Postgres image before it can push a queue.
 
-A sent message is saved to disk before `send` returns, like any row. On projects with two database servers (Growth and up), a sudden failover can lose the last moments of writes, queue messages included.
+A queued message is as durable as any other row in your database: `queues.send` waits for it to be written to the primary's disk, and on projects with a standby it has the same short asynchronous failover window as your tables.
 
 ## Queue or topic
 
@@ -22,6 +22,7 @@ Read this before choosing a queue for a job.
 
 - No exactly once. Delivery is at least once. **Write every handler so it is safe to run twice on the same message.**
 - No order is promised, and there is no priority.
+- One message can be at most 1 MB. One handler call receives at most 4 MB of messages.
 - `send` returns `{ error }` only: there is no message id.
 - A push that changes `partitions` is refused while the queue holds messages (waiting, received, delayed or dead-lettered).
 - `retention` does three things: how long the queue's log is kept, how long an unfinished message can hold that back, and the age at which dead letters are deleted. A message nobody finishes is dead-lettered, never dropped.

@@ -37,7 +37,7 @@ Each message goes through the same few states.
 
 You declare the queue in your schema and `supatype push` creates it. You can consume it with a [handler](#handler), an edge function that Supatype calls for you, or with [a loop in your own process](#consume). Studio shows what is waiting and what failed.
 
-A sent message is saved to disk before `send` returns, like any row. From SQL, that happens when your transaction commits. On projects with two database servers (Growth and up), a sudden failover can lose the last moments of writes, queue messages included.
+A queued message is as durable as any other row in your database: `queues.send` waits for it to be written to the primary's disk, and on projects with a standby it has the same short asynchronous failover window as your tables.
 
 <h2 id="limits">Limits and what queues do not do</h2>
 
@@ -47,6 +47,7 @@ Read this before you choose a queue for a job.
 - So a handler or consumer should be safe to run twice on the same message. Check in your own data whether the work is already done, or give the other service a key from the message, such as an order id, that it can use to ignore a repeat.
 - No order is promised. A message sent first can be handled second.
 - No priority. Use a second queue for urgent work.
+- One message can be at most 1 MB. One handler call receives at most 4 MB of messages.
 - `send` returns no id. A message gets one after the transaction that sent it commits.
 - A push that changes `partitions` is refused while the queue holds messages: any that are waiting, received, delayed or dead-lettered. On an empty queue the push rebuilds it.
 - `retention` does three things. It is how long the queue's log is kept, how long an unfinished message can hold that back, and the age at which dead letters are deleted. A message that nobody finishes is dead-lettered, never dropped in silence.
