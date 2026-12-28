@@ -21,10 +21,10 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.31.1` | The latest release, 2026-12-26. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.18.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.30.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
-| Postgres | `18-20.6.0` | The database image, with its extensions (`supatype/postgres`) |
+| CLI and npm packages | `0.31.2` | The latest release, 2026-12-28. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.18.1` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.32.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Postgres | `18-20.6.2` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
 The pins come from `release/images.json` in the repository, and the page is generated from it, so it is out of date only between a pin changing and the next site sync.
