@@ -19,12 +19,6 @@ import { USER_TOKEN, advance, button, choose, click, elementOf, inputProps, isol
 isolateEachTest()
 prepareEditors()
 
-// Loaded before the first test, so that a busy machine does not spend one test's time limit on
-// CodeMirror and Lexical. A test that ran out while they loaded also failed the tests after it.
-beforeAll(async () => {
-  await Promise.all([import("../../src/auto/inputs/editors/code-editor.js"), import("../../src/auto/inputs/editors/rich-text-editor.js")])
-}, 60_000)
-
 const BEARER = `Bearer ${USER_TOKEN}`
 const API_INPUTS = ["RelationInput", "HasManyInput", "FileFieldInput", "ImageInput"]
 
