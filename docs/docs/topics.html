@@ -81,6 +81,7 @@
       <li><a href="/docs/storage.html">Storage</a></li>
       <li><a href="/docs/realtime.html">Realtime</a></li>
       <li><a href="/docs/topics.html" aria-current="page">Topics</a></li>
+      <li><a href="/docs/queues.html">Queues</a></li>
       <li><a href="/docs/functions.html">Functions</a></li>
       <li><a href="/docs/server-client.html">Server client</a></li>
       <li><a href="/docs/integrations.html">Integrations</a></li>
@@ -134,6 +135,16 @@
     </ul>
     <p>A topic is the extension <a href="/postgres/pg-topics.html">pg_topics</a> behind a type in your schema. That page covers the extension on its own. This page covers topics in a Supatype project.</p>
 
+    <h2 id="queue-or-topic">Queue or topic</h2>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">You want</th><th scope="col">Use</th></tr></thead>
+      <tbody>
+        <tr><td>Work done once, by whoever is free, possibly later, retried on failure, dead-lettered after N tries</td><td><a href="/docs/queues.html"><strong>Queue</strong></a></td></tr>
+        <tr><td>A record of what happened, in order per key, read by several independent readers, replayable</td><td><strong>Topic</strong></td></tr>
+        <tr><td>Both: record the order was placed, and send the receipt</td><td>A topic for the event, a queue for the job. The handler of one may send to the other.</td></tr>
+      </tbody>
+    </table></div>
+
     <h2 id="ceiling">The ceiling</h2>
     <p>These are the extension author's numbers, from one AMD 5900X. We have not measured them ourselves.</p>
     <div class="tbl"><table>
@@ -144,7 +155,7 @@
       </tbody>
     </table></div>
     <p>One primary does all the writes. Standbys give failover and history reads only. A publish through the client is one HTTP request that runs one transaction, so expect the first row to be an upper bound, not a promise. Past that rate, use a message system built for it.</p>
-    <p>Topics are not for internal plumbing either. Webhook retries and email sending need scheduled delivery and backoff, and a topic has no "deliver later".</p>
+    <p>A topic is not a job queue. Webhook retries and email sending need delayed delivery and retries with backoff, which a <a href="/docs/queues.html">queue</a> has and a topic does not.</p>
 
     <h2 id="declare">Declare a topic</h2>
     <p>A topic is a type in your schema, like a model or a channel. <code>supatype push</code> creates the queue table, a check that rejects an event that does not match, and the generated functions that guard it. They live in a <code>topics</code> schema that the API serves as functions only. The queue tables get no API grants.</p>
@@ -171,6 +182,7 @@ export type OrderEvents = Topic&lt;"order-events", {
   }
 }&gt;</pre></div>
     <p>An event field can be <code>string</code>, <code>number</code>, <code>boolean</code>, <code>UUID</code>, <code>Timestamp</code>, a union of string literals, an optional field, a nested object, or an array of these. Anything else is refused at push. <code>key</code> must name a top-level <code>string</code> or <code>UUID</code> field of the event.</p>
+    <p><code>retention</code> takes a whole number of at least 1 and a unit: <code>second</code>, <code>minute</code>, <code>hour</code>, <code>day</code> or <code>week</code>, singular or plural, such as <code>"12 hours"</code> or <code>"2 weeks"</code>. There are no months or years.</p>
     <p>Pushing creates the topic. Removing the declaration, or changing <code>bands</code> or <code>key</code>, drops the topic and recreates it, and the log is lost. Push warns about this and asks for consent first. <code>retention</code> and <code>durability</code> change in place.</p>
 
     <h2 id="access">Who may publish and read</h2>
@@ -245,7 +257,7 @@ const { error } = await client.topics.orderEvents.publish({
       <li>No compaction, so no keep-latest-per-key log. Retention is by time and drops whole partitions.</li>
       <li>No adding bands after the topic is created. Choose <code>bands</code> up front.</li>
       <li>No Kafka Connect, Schema Registry or Kafka Streams, which need compacted topics.</li>
-      <li>No scheduled or delayed delivery, and no retries with backoff. Use something else for webhooks and email.</li>
+      <li>No scheduled or delayed delivery, and no retries with backoff. Use a <a href="/docs/queues.html">queue</a> for webhooks and email.</li>
       <li>One reader per consumer group. A group's speed is the speed of one consumer. Splitting a group's bands across readers is not offered.</li>
       <li>A key is text of 40 characters or fewer.</li>
       <li>One primary does all the writes. More machines do not raise the publish rate.</li>
@@ -253,20 +265,23 @@ const { error } = await client.topics.orderEvents.publish({
 
     <nav class="pn" aria-label="More pages">
       <a href="/docs/realtime.html"><small>PREVIOUS</small><span>Realtime</span></a>
-      <a href="/docs/functions.html" class="next"><small>NEXT</small><span>Functions</span></a>
+      <a href="/docs/queues.html" class="next"><small>NEXT</small><span>Queues</span></a>
     </nav>
   </main>
 
   <nav class="toc" aria-label="On this page">
     <span class="label">ON THIS PAGE</span>
-    <a href="#roles">The four roles</a>
-    <a href="#matrix">What each role can do</a>
-    <a href="#modes">Full access and Studio mode</a>
-    <a href="#masking">Field masking</a>
-    <a href="#send-as">Send as</a>
-    <a href="#drafts">Drafts and publishing</a>
-    <a href="#grant">Giving someone a role</a>
-    <a href="#admins">Only admins change admins</a>
+    <a href="#what">What a topic gives you</a>
+    <a href="#queue-or-topic">Queue or topic</a>
+    <a href="#ceiling">The ceiling</a>
+    <a href="#declare">Declare a topic</a>
+    <a href="#access">Who may publish and read</a>
+    <a href="#publish">Publish</a>
+    <a href="#consume">Consume</a>
+    <a href="#studio">In Studio</a>
+    <a href="#kafka">Kafka clients</a>
+    <a href="#where">Where topics run</a>
+    <a href="#not-supported">What topics do not do</a>
   </nav>
 </div>
 

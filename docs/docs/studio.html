@@ -81,6 +81,7 @@
       <li><a href="/docs/storage.html">Storage</a></li>
       <li><a href="/docs/realtime.html">Realtime</a></li>
       <li><a href="/docs/topics.html">Topics</a></li>
+      <li><a href="/docs/queues.html">Queues</a></li>
       <li><a href="/docs/functions.html">Functions</a></li>
       <li><a href="/docs/server-client.html">Server client</a></li>
       <li><a href="/docs/integrations.html">Integrations</a></li>
@@ -139,8 +140,10 @@
     <p>Signing in is not enough on its own. Every person also needs a <a href="/docs/studio-roles.html">Studio role</a>.</p>
 
     <h2 id="layout">Finding your way</h2>
-    <p>The sidebar lists, top to bottom: Dashboard and Models; Database and Media &amp; Storage; Authentication; Edge Functions, Static site, Hooks, Realtime, Webhooks and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.</p>
+    <p>The sidebar lists, top to bottom: Dashboard and Models; Database and Media &amp; Storage; Authentication; Edge Functions, Static site, Hooks, Realtime, Topics, Queues, Webhooks and Scheduled Jobs; and Plugins. Settings is pinned at the bottom.</p>
     <p>The Scheduled Jobs page lists each timed job declared under <code>schedules</code> in <code>supatype.config.ts</code>: the edge function it calls, its schedule in plain words, when it runs next, and how it last went (ok, rejected, unavailable, error or skipped, with the time and how long it took). <strong>Run now</strong> makes one call the way the timer does and shows the answer. <strong>History</strong> opens the job's stored runs, newest first, with start and finish times, duration, status, trigger and error. Runs are kept in the project database for the plan's retention window (Free 1 day, Pro 7 days, Growth 30 days, Team 90 days, Enterprise 365 days; 30 days by default on a self-hosted stack).</p>
+    <p>Supatype sets <code>X-Supatype-Schedule</code> to the job's name on the calls it makes for a timed job, <strong>Run now</strong> included. It removes that header from every request sent to the API, so a function that receives it can trust it. Other callers can still call the function, without the header, unless it <a href="/docs/queues.html#handler-calls">also handles a queue</a>. Do not expose the functions worker's port. This needs server 2.33.0 or later.<!-- TODO-VERSION --></p>
+    <p>The Topics item shows your <a href="/docs/topics.html#studio">topics</a>. The Queues item shows your <a href="/docs/queues.html#studio">queues</a>, with an Overview, a Messages view and a Dead letters view where you can requeue or delete failed messages. Runs of a queue's handler show on the Scheduled Jobs history page.</p>
     <p>The Webhooks page lists the outbound webhooks declared under a model's <code>webhooks</code> block in the schema: each one's name, model, table, events and target. <strong>Deliveries</strong> opens one webhook's stored delivery history, newest first, with the event, status, attempt count and each attempt's outcome, and <strong>Resend</strong> starts a fresh delivery cycle for a delivery with the same delivery ID.</p>
     <p>Some entries depend on who you are or where Studio runs. Authentication is hidden from editors and viewers. Realtime is hidden when the server does not offer the Realtime inspector. Static site appears only when the host (Supatype Cloud or a self-host deployment that provides it) describes a site, and its Deployments page needs a host that can list deployments.</p>
     <p>Features that are not built yet have no sidebar entry. Some pages inside a group still say a feature is coming soon: Database Wrappers, Read Replicas and Analytical Warehouse under Database, Backups there too except on Supatype Cloud, and Auth Hooks and Attack Protection under Authentication.</p>

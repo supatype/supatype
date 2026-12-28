@@ -54,6 +54,7 @@ import type {
   PhoneNumber,
   Private,
   Public,
+  Queue,
   RelatedTo,
   RichText,
   Role,
@@ -463,6 +464,26 @@ export type TicketClaimed = Topic<"ticket-claimed", {
   }
   groups: {
     desk: Private
+  }
+}>
+
+/**
+ * The job that follows the event above: email each new ticket holder a receipt.
+ *
+ * `issue-ticket` sends it, and the `send-ticket-receipt` function works it. Both run as the
+ * service role, so nothing signed in to the app can put a message on the queue.
+ */
+export type TicketReceipt = Queue<"ticket-receipt", {
+  message: {
+    reference: string
+  }
+  attempts: 5
+  access: {
+    send: Private
+    receive: Private
+  }
+  handler: {
+    function: "send-ticket-receipt"
   }
 }>
 

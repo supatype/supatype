@@ -118,7 +118,7 @@ Do not decode the token yourself to read a role. Until its signature is checked,
 
 <h2 id="service-role">Service role</h2>
 
-A function is a public endpoint. By default it does not receive the service-role key, which reads and writes past every access rule. The worker removes the key from the environment before any function is imported, so `Deno.env` cannot reach it either.
+A function is a public endpoint, unless it [handles a queue](/docs/queues#handler-calls). By default it does not receive the service-role key, which reads and writes past every access rule. The worker removes the key from the environment before any function is imported, so `Deno.env` cannot reach it either.
 
 To give a function the key, name it in `functions.serviceRole`. It then appears as `ctx.serviceRoleKey`.
 
@@ -252,6 +252,31 @@ export default mcpTool<SummariseWeekInput>(async (input, caller) => {
 `mcpTool()` returns the handler the worker expects. It reads the JSON body as the input, finds out who is calling, calls your handler, and answers `200` with what it returns as JSON. A thrown error becomes `500` with `{ "error": "..." }`, and a body that is not JSON is `400`.
 
 It finds the caller the way [Who is calling](#auth) says to: it asks the auth server. It sends the request's bearer, the short-lived token the server made for this call, to `/auth/v1/user`. If the auth server refuses it, the answer is `401` and your handler does not run. Only after the auth server accepts the token does the helper read the client and the scopes from it. A function tool only answers calls that come through the app MCP: the token the server makes for a call names the tool, and a call made straight to the function with a person's session token, or with a token made for another tool, is refused with `403` and your handler does not run. The handler's second argument is the result: `id`, `email`, `clientId`, `scopes` and `tool`, the name of the tool being called, which arrives in the `X-Supatype-Mcp-Tool` header. Nothing is signed for the function to check, because the functions worker never holds the project's signing secret. To read or write data as the person, forward the request's `Authorization` header to the API, as in [Who is calling](#auth), and the person's access rules apply to what the tool reads and writes.
+
+<h2 id="queues">Queue handlers</h2>
+
+A function can consume a [queue](/docs/queues). Name it in the queue's `handler`, and Supatype calls it with a batch of messages. The request body is:
+
+```json title="request.json"
+{
+  "queue": "send_welcome",
+  "messages": [
+    { "id": "2:418", "attempt": 1, "message": { "userId": "8d0c...", "locale": "en" }, "sentAt": "2027-01-10T09:00:00Z" }
+  ]
+}
+```
+
+Answer with what happened to each message:
+
+```json title="answer.json"
+{
+  "ack": ["2:418"],
+  "retry": [{ "id": "0:77", "after": "1 minute" }],
+  "dead": [{ "id": "1:12", "reason": "no such user" }]
+}
+```
+
+Every key is optional, and a message you do not name is retried. An answer outside 2xx, a timeout, or a body that does not parse retries the whole batch, so a handler should be safe to run twice. A function that handles a queue [cannot be called from outside](/docs/queues#handler-calls) without the service role key. See [Queues](/docs/queues#handler) for an example and the rest of the rules.
 
 <h2 id="hooks">Model hooks</h2>
 

@@ -81,6 +81,7 @@
       <li><a href="/docs/storage.html">Storage</a></li>
       <li><a href="/docs/realtime.html">Realtime</a></li>
       <li><a href="/docs/topics.html">Topics</a></li>
+      <li><a href="/docs/queues.html">Queues</a></li>
       <li><a href="/docs/functions.html" aria-current="page">Functions</a></li>
       <li><a href="/docs/server-client.html">Server client</a></li>
       <li><a href="/docs/integrations.html">Integrations</a></li>
@@ -209,7 +210,7 @@
 <p>Do not decode the token yourself to read a role. Until its signature is checked, anyone can send a payload that says <code>"role": "admin"</code>. Ask <code>/auth/v1/user</code>, as above, which checks it. <code>supatype.auth.getUser()</code> on a client you create inside a function does not help here: it reads that client's own stored session, not the request's token, so it returns no user.</p>
 
 <h2 id="service-role">Service role</h2>
-<p>A function is a public endpoint. By default it does not receive the service-role key, which reads and writes past every access rule. The worker removes the key from the environment before any function is imported, so <code>Deno.env</code> cannot reach it either.</p>
+<p>A function is a public endpoint, unless it <a href="/docs/queues.html#handler-calls">handles a queue</a>. By default it does not receive the service-role key, which reads and writes past every access rule. The worker removes the key from the environment before any function is imported, so <code>Deno.env</code> cannot reach it either.</p>
 <p>To give a function the key, name it in <code>functions.serviceRole</code>. It then appears as <code>ctx.serviceRoleKey</code>.</p>
 <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">export default</span> defineConfig({
@@ -292,6 +293,24 @@ $ npx supatype functions invoke greet --local --data '{"name":"Alex"}'</pre></di
 })</pre></div>
 <p><code>mcpTool()</code> returns the handler the worker expects. It reads the JSON body as the input, finds out who is calling, calls your handler, and answers <code>200</code> with what it returns as JSON. A thrown error becomes <code>500</code> with <code>{ "error": "..." }</code>, and a body that is not JSON is <code>400</code>.</p>
 <p>It finds the caller the way <a href="#auth">Who is calling</a> says to: it asks the auth server. It sends the request's bearer, the short-lived token the server made for this call, to <code>/auth/v1/user</code>. If the auth server refuses it, the answer is <code>401</code> and your handler does not run. Only after the auth server accepts the token does the helper read the client and the scopes from it. A function tool only answers calls that come through the app MCP: the token the server makes for a call names the tool, and a call made straight to the function with a person's session token, or with a token made for another tool, is refused with <code>403</code> and your handler does not run. The handler's second argument is the result: <code>id</code>, <code>email</code>, <code>clientId</code>, <code>scopes</code> and <code>tool</code>, the name of the tool being called, which arrives in the <code>X-Supatype-Mcp-Tool</code> header. Nothing is signed for the function to check, because the functions worker never holds the project's signing secret. To read or write data as the person, forward the request's <code>Authorization</code> header to the API, as in <a href="#auth">Who is calling</a>, and the person's access rules apply to what the tool reads and writes.</p>
+
+<h2 id="queues">Queue handlers</h2>
+<p>A function can consume a <a href="/docs/queues.html">queue</a>. Name it in the queue's <code>handler</code>, and Supatype calls it with a batch of messages. The request body is:</p>
+<div class="cb"><div class="cb-bar"><span>request.json</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>{
+  "queue": "send_welcome",
+  "messages": [
+    { "id": "2:418", "attempt": 1, "message": { "userId": "8d0c...", "locale": "en" }, "sentAt": "2027-01-10T09:00:00Z" }
+  ]
+}</pre></div>
+<p>Answer with what happened to each message:</p>
+<div class="cb"><div class="cb-bar"><span>answer.json</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>{
+  "ack": ["2:418"],
+  "retry": [{ "id": "0:77", "after": "1 minute" }],
+  "dead": [{ "id": "1:12", "reason": "no such user" }]
+}</pre></div>
+<p>Every key is optional, and a message you do not name is retried. An answer outside 2xx, a timeout, or a body that does not parse retries the whole batch, so a handler should be safe to run twice. A function that handles a queue <a href="/docs/queues.html#handler-calls">cannot be called from outside</a> without the service role key. See <a href="/docs/queues.html#handler">Queues</a> for an example and the rest of the rules.</p>
 
 <h2 id="hooks">Model hooks</h2>
 <p>A model hook is a handler the API server calls around a write to one model: to check it, change it, refuse it, or react once it has happened. Hooks run on the same Deno worker as functions, but they are not public endpoints. They live in their own <code>hooks/</code> directory at the project root, the worker serves them under a <code>hooks/</code> route, and the gateway refuses that route from outside.</p>
@@ -392,7 +411,7 @@ $ npx supatype hooks list</pre></div>
 <p>With the isolate variables set, each function loads on its first call and stays warm. Module-level state, globals and open connections belong to one function and are lost when its isolate is stopped or retired. Isolates share the worker's permissions and its container: leave room in the container memory limit for every function that could reach its limit at once (one that is stopped can hold about 275 MB until the memory is reused).</p>
 
     <nav class="pn" aria-label="More pages">
-      <a href="/docs/topics.html"><small>PREVIOUS</small><span>Topics</span></a>
+      <a href="/docs/queues.html"><small>PREVIOUS</small><span>Queues</span></a>
       <a href="/docs/server-client.html" class="next"><small>NEXT</small><span>Server client</span></a>
     </nav>
   </main>
@@ -409,6 +428,7 @@ $ npx supatype hooks list</pre></div>
     <a href="#call">Call a function</a>
     <a href="#local">Local development</a>
     <a href="#self-host">Self-host</a>
+    <a href="#queues">Queue handlers</a>
     <a href="#hooks">Model hooks</a>
     <a href="#limits">Limits</a>
   </nav>
