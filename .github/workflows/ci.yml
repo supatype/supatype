@@ -88,6 +88,10 @@ jobs:
       - name: Release image pin script
         run: bash scripts/pin.test.sh
 
+      # The integration run takes its API keys through this, and only a slow runner shows a fault.
+      - name: Integration API key loading
+        run: bash tests/integration/scripts/api-keys.test.sh
+
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
