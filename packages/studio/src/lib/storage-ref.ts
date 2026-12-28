@@ -1,5 +1,6 @@
 import type { SupatypeClient } from "@supatype/client"
 import { isJsonObject } from "./json.js"
+import { publicApiOf } from "./studio-environment.js"
 
 export interface StorageRef {
   bucket: string
@@ -94,8 +95,35 @@ export function browserStorageUrl(clientUrl: string, rawUrl: string): string {
   return `${gateway}${parsed.pathname}${parsed.search}`
 }
 
+/**
+ * `rawUrl` as the open environment serves it to a browser. Cloud's client is a proxy that reads the
+ * environment from a header, which an `<img>` or a new tab cannot send, so it answered from
+ * production: there the link is the environment's own public API. No key goes with it: a public
+ * object needs none, and a signed link's token is its credential.
+ */
+export function openStorageUrl(client: SupatypeClient, rawUrl: string): string {
+  const proxied = browserStorageUrl(client.url, rawUrl)
+  const apiUrl = publicApiOf(client)
+  const base = client.url.replace(/\/+$/, "")
+  if (apiUrl === undefined || !proxied.startsWith(`${base}${STORAGE_API}`)) return proxied
+  return `${apiUrl.replace(/\/+$/, "")}${proxied.slice(base.length)}`
+}
+
+function clientPublicUrl(client: SupatypeClient, ref: StorageRef): string {
+  return client.storage.from(ref.bucket).getPublicUrl(ref.path).data.publicUrl
+}
+
+/** The public address Studio itself loads or links to. */
 export function storagePublicUrl(client: SupatypeClient, ref: StorageRef): string {
-  return browserStorageUrl(client.url, client.storage.from(ref.bucket).getPublicUrl(ref.path).data.publicUrl)
+  return openStorageUrl(client, clientPublicUrl(client, ref))
+}
+
+/**
+ * The public address written into content (a rich text image's `src`). It is the client's own,
+ * whatever environment is open, so no environment's host is saved into a record.
+ */
+export function savedStorageUrl(client: SupatypeClient, ref: StorageRef): string {
+  return browserStorageUrl(client.url, clientPublicUrl(client, ref))
 }
 
 /** A signed URL to one object that a browser loads on its own, or why the server would not sign one. */
@@ -106,5 +134,5 @@ export async function browserSignedUrl(
 ): Promise<{ url: string | null; error: string | null }> {
   const { data, error } = await client.storage.from(ref.bucket).createSignedUrl(ref.path, expiresIn)
   if (error !== null) return { url: null, error: error.message }
-  return { url: data === null ? null : browserStorageUrl(client.url, data.signedUrl), error: null }
+  return { url: data === null ? null : openStorageUrl(client, data.signedUrl), error: null }
 }
