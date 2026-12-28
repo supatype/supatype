@@ -495,7 +495,9 @@ $$;</pre></div>
 
     <h3 id="changes-skipped">Skipped changes</h3>
     <p>The service gives up on changes it cannot read from the database. A read of the replication slot that fails 3 times at the same position, for example a transaction too large for the reading role's <code>temp_file_limit</code>, is not retried again: the service moves past everything waiting in the slot, logs the range, and carries on with later changes. The skipped changes are never delivered.</p>
-    <p>Every channel that receives row changes is then sent a <code>changes_skipped</code> notice. The channel stays <code>SUBSCRIBED</code>. The service cannot say which tables the skipped changes touched, so every such channel is told. Read your data again when it arrives:</p>
+    <h3 id="lost-slot">A lost replication slot</h3>
+    <p>Postgres can invalidate a replication slot, after which it can never be read again. That happens when the slot falls further behind than <code>max_slot_wal_keep_size</code>, and after a failover and failback: slots are not copied between the copies of a database, so a primary that returns finds its old slot invalidated. The service drops that slot and creates a new one, both when it connects and while it runs, and logs the reason and the old position. It does the same if its slot disappears. Changes between the two slots are never delivered. A slot that is only behind is kept and read. If the slot cannot be replaced, the service tries again, waiting up to 30 seconds between attempts.</p>
+    <p>Whether changes were skipped or the slot was replaced, every channel that receives row changes is then sent a <code>changes_skipped</code> notice. The channel stays <code>SUBSCRIBED</code>. The service cannot say which tables the skipped changes touched, so every such channel is told. Read your data again when it arrives:</p>
     <div class="cb"><div class="cb-bar"><span>typescript</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>supatype.realtime
   .channel(<span class="s">"comments"</span>)

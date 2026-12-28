@@ -54,3 +54,15 @@ describe("unsupportedRealtimeReason", () => {
     expect(unsupportedRealtimeReason(null)).toBeUndefined()
   })
 })
+
+describe("a 55000 that is not about wal_level", () => {
+  // Same SQLSTATE, object_not_in_prerequisite_state: an invalidated slot is replaced, not a reason
+  // to turn realtime off.
+  it("is not reported as wal_level", () => {
+    const invalidated = 'can no longer access replication slot "supatype_realtime"'
+    expect(unsupportedRealtimeReason(pgError("55000", invalidated))).toBeUndefined()
+    expect(
+      unsupportedRealtimeReason(pgError("55000", 'can no longer get changes from replication slot "s"')),
+    ).toBeUndefined()
+  })
+})
