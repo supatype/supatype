@@ -18,6 +18,8 @@ import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
 import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
 import { validateScheduleFunctions } from "../schedules-config.js"
+import { validateQueueHandlers } from "../queue-handlers.js"
+import { validateFunctionSettingsFunctions } from "@supatype/schema-extract/function-settings"
 import { buildIntegrationMaps, integrationProblemLines, webhookSecretNamesFromMaps, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
 import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
 import { siteRebuildSecretNames } from "../site-rebuild-config.js"
@@ -1187,6 +1189,8 @@ export function assertPushPreflight(cwd: string, config: SupatypeProjectConfig, 
   assertModelHooksResolve(cwd, config, ast, fail)
   assertServiceRoleGrantsResolve(cwd, config, fail)
   assertScheduleFunctionsResolve(cwd, config, fail)
+  assertQueueHandlersResolve(cwd, config, ast, fail)
+  assertFunctionSettingsResolve(cwd, config, fail)
   const maps = assertIntegrationsValid(cwd, config, ast, fail)
   assertEngineSupportsSchema(ast, pinnedVersion("engine", config))
   assertPreviewAddressesResolve(config, fail)
@@ -1297,4 +1301,21 @@ function assertScheduleFunctionsResolve(cwd: string, config: SupatypeProjectConf
   const problems = validateScheduleFunctions(config, functionsPathCandidatesFromProject(config, cwd), cwd)
   if (problems.length === 0) return
   fail("A timed job in `schedules` calls a function that does not exist.", problems, { brand: { intro: "Push" } })
+}
+
+/** Stop the push when a queue's `handler.function` is not an edge function, as for a timed job. */
+function assertQueueHandlersResolve(cwd: string, config: SupatypeProjectConfig, ast: ExtractedSchemaAstV2, fail: PreflightFail): void {
+  const problems = validateQueueHandlers(ast.queues, functionsPathCandidatesFromProject(config, cwd), cwd)
+  if (problems.length === 0) return
+  fail("A queue's handler names a function that does not exist.", problems, { brand: { intro: "Push" } })
+}
+
+/**
+ * Stop the push when `functions.settings` names a function that is not in the functions folder: the
+ * function it meant would keep the project's CORS list, in a push that reported success.
+ */
+function assertFunctionSettingsResolve(cwd: string, config: SupatypeProjectConfig, fail: PreflightFail): void {
+  const problems = validateFunctionSettingsFunctions(config, functionsPathCandidatesFromProject(config, cwd), cwd)
+  if (problems.length === 0) return
+  fail("`functions.settings` names a function that does not exist.", problems, { brand: { intro: "Push" } })
 }

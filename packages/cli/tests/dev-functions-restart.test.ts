@@ -12,6 +12,7 @@ import {
   type WatchFn,
   type WorkerHealthDeps,
 } from "../src/dev-functions-watch.js"
+import { runDockerCompose } from "../src/self-host-compose.js"
 
 /** A function copied in as a folder, and a restart that is reported only once the worker answers. */
 type Listener = (event: string, filename: string | null) => void
@@ -81,6 +82,16 @@ function healthDeps(statuses: Array<number | "down">): WorkerHealthDeps & { now:
 }
 
 const target = { composePath: "c.yml", cwd: ".", project: "p", baseUrl: "http://localhost:8000", anonKey: "anon" }
+
+describe("the restart itself", () => {
+  // The server's dependency on the worker says restart, so a plain restart would take the server too.
+  it("restarts the worker alone", async () => {
+    vi.useRealTimers()
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    await restartComposeFunctionsWorker(target, healthDeps([200]))
+    expect(runDockerCompose).toHaveBeenCalledWith("c.yml", ["restart", "--no-deps", "functions-worker"], ".", "p", { quiet: true })
+  })
+})
 
 describe("the restart report", () => {
   beforeEach(() => {

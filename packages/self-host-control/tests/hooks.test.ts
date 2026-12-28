@@ -527,6 +527,16 @@ describe("hooks deploy route", () => {
     assert.equal("schedules" in manifest(projectDir), false)
   })
 
+  test("writes each function's own CORS, and an empty map removes it", async () => {
+    const cors = { report: "self", widget: { origins: ["https://a.example"] } }
+    const res = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, function_cors: cors })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.deepEqual(manifest(projectDir)["function_cors"], cors)
+    const off = await request(baseUrl, "POST", `/projects/${PROJECT}/hooks/deploy`, { handlers: [TAG_NOTE, ADAPTER], map: MAP, function_cors: {} })
+    assert.equal(off.status, 200, JSON.stringify(off.json))
+    assert.equal("function_cors" in manifest(projectDir), false)
+  })
+
   test("refuses a job with both every and cron, and writes nothing", async () => {
     serveReport()
     const before = tree(tmp)

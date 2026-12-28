@@ -345,6 +345,19 @@ $ supatype self-host compose restart server
 
 The restart renders the compose file again and recreates the server with the new list. Owners, admins and developers can instead add the origin in Studio, on the Settings page's CORS tab, which needs no restart; a list saved there replaces the default until it is reset, and the site URL stays allowed whatever is saved. On Supatype Cloud, add it there. Each preview deployment with its own address is another origin. `supatype dev` allows every origin, so a local stack never shows this. The rest of the rules are under [Self-hosting](/docs#self-host), in Allowed origins.
 
+<h2 id="framing">Show the site inside another page</h2>
+
+When Supatype serves the site, on Cloud or on a self-hosted stack, only the site's own pages and Studio may show it in a frame. A browser refuses to show it inside any other page. To let another site embed it, list that site's origin in `supatype.config.ts`. Each entry is `scheme://host[:port]`, with no path, and the list may hold 50:
+
+```ts title="supatype.config.ts"
+// supatype.config.ts (excerpt)
+site: { frameAncestors: ["https://partner.example.com"] },
+```
+
+On Supatype Cloud, run `supatype push` to apply it. Each environment has its own list, which can also be changed in Studio, on the Environment tab of the project's settings, or by an agent through the platform MCP. While the config file sets the list, a project owner has to unlock it before Studio or the MCP can change it. On a self-hosted stack, run `supatype self-host compose restart server` to apply it. There, `SUPATYPE_SITE_FRAME_ANCESTORS` in `.env`, comma-separated, adds to the list.
+
+`"*"` lets any site embed yours, which also lets a hostile page put its own content over it to steal clicks. Use it only for a site with nothing to sign in to. A site you host elsewhere, or that Supatype proxies to, sets its own policy, and `supatype dev` lets any page frame the app.
+
 <h2 id="missing">When a value is missing</h2>
 
 At build time, `supatype build` stops before the build starts, exits 1, and lists every source it tried for each value. With nothing set, in a project that is not linked:

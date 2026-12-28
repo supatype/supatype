@@ -10,6 +10,7 @@ import {
   unsupportedRealtimeReason,
   type UnsupportedReason,
 } from "./capability.js"
+import { createSlot, dropLostSlot, slotExists, type LostSlot } from "./replication-slot.js"
 
 const { Client } = pg
 
@@ -84,7 +85,10 @@ export const MAX_FAILED_READS = 3
 const FIRST_READ_RETRY_MS = 1_000
 const MAX_READ_RETRY_MS = 30_000
 
-/** What was dropped when a slot position could not be read: both ends as Postgres wrote them. */
+/**
+ * What was missed, when a slot position could not be read or the slot itself was lost: both ends as
+ * Postgres wrote them.
+ */
 export interface SkippedChanges {
   from: string | null
   to: string | null
@@ -139,6 +143,11 @@ export class ReplicationListener {
   private failedReads = 0
   private failedAt: string | null = null
   private nextReadAt = 0
+  /** Whether this process has had a slot: one missing after that means changes were missed. */
+  private hadSlot = false
+  /** A lost slot not yet reported, kept until its replacement exists. */
+  private lost: LostSlot | null = null
+  private failedRecoveries = 0
   private onSchemaChangeCallback: (() => void) | null = null
   private sawSchemaPush = false
 
@@ -154,7 +163,7 @@ export class ReplicationListener {
     this.onChangeCallback = callback
   }
 
-  /** Fired when changes were dropped because their slot position could not be read. */
+  /** Fired when changes were missed: a slot position could not be read, or the slot was lost. */
   onChangesSkipped(callback: (skipped: SkippedChanges) => void): void {
     this.onSkipCallback = callback
   }
@@ -234,7 +243,7 @@ export class ReplicationListener {
       // the superuser question then. `publicationName` stays in the config for that eventuality.
 
       await client.query(SLOT_SESSION_SETTINGS)
-      await this.ensureSlot()
+      await this.ensureSlot(client)
     } catch (err) {
       // Leave no half-open client behind for the next attempt to trip over.
       this.client = null
@@ -308,20 +317,55 @@ export class ReplicationListener {
     }
   }
 
-  private async ensureSlot(): Promise<void> {
-    if (!this.client) return
-
-    const result = await this.client.query(
-      `SELECT 1 FROM pg_replication_slots WHERE slot_name = $1`,
-      [this.config.slotName],
-    )
-
-    if (result.rows.length === 0) {
-      await this.client.query(
-        `SELECT pg_create_logical_replication_slot($1, 'wal2json')`,
-        [this.config.slotName],
-      )
+  /**
+   * A slot to read when connecting.
+   *
+   * On the first one a failure is about what the database can do, so it is thrown. Once there is or
+   * was a slot, a failure to restore it is left to the poll: its next read fails against the lost or
+   * missing slot and restores it, with a growing wait.
+   */
+  private async ensureSlot(client: pg.Client): Promise<void> {
+    const { slotName } = this.config
+    if (!this.hadSlot && !(await slotExists(client, slotName))) {
+      await createSlot(client, slotName)
+      this.hadSlot = true
+      return
     }
+    this.hadSlot = true
+    try {
+      await this.restoreSlot(client)
+    } catch (err) {
+      this.backOffRecovery(err)
+    }
+  }
+
+  /** Replace a slot that was invalidated or has gone. True when changes were missed and reported. */
+  private async restoreSlot(client: pg.Client): Promise<boolean> {
+    const { slotName } = this.config
+    const dropped = await dropLostSlot(client, slotName)
+    if (dropped) this.lost = dropped
+    if (!(await slotExists(client, slotName))) {
+      await createSlot(client, slotName)
+      this.lost ??= { reason: "it no longer existed", position: null }
+    }
+    // Still there and not dropped: a lost slot another session holds, or a slot that is fine.
+    if (this.lost === null) return false
+    await this.reportLostSlot(client, this.lost)
+    return true
+  }
+
+  /** Say, once, that the slot was replaced: after the new one exists, so a re-read misses nothing. */
+  private async reportLostSlot(client: pg.Client, lost: LostSlot): Promise<void> {
+    // A position that cannot be asked for must not hold the report back.
+    const to = await this.slotPosition(client, SLOT_POSITION_QUERY).catch(() => null)
+    this.lost = null
+    this.clearFailedReads()
+    console.error(
+      `[realtime] replication slot "${this.config.slotName}" was lost (${lost.reason}) at ` +
+        `${positionText(lost.position)}; its replacement starts at ${positionText(to)}. ` +
+        "Subscribers did not receive the changes in between.",
+    )
+    this.onSkipCallback?.({ from: lost.position, to })
   }
 
   /**
@@ -379,8 +423,30 @@ export class ReplicationListener {
     } catch (err) {
       await client.query("ROLLBACK").catch(() => undefined)
       if (this.stopped || isTransientConnectionError(err)) throw err
-      await this.afterFailedRead(client, err)
+      await this.recoverFailedRead(client, err)
     }
+  }
+
+  /** Replace a lost slot, or count the failure against its position. Either failing backs off. */
+  private async recoverFailedRead(client: pg.Client, err: unknown): Promise<void> {
+    try {
+      if (await this.restoreSlot(client)) return
+      await this.afterFailedRead(client, err)
+    } catch (recoveryError) {
+      this.backOffRecovery(recoveryError)
+    }
+  }
+
+  /**
+   * A recovery step the database refused is tried again later, never on the next poll. A lost
+   * connection or a stop is thrown on instead, for the connection's own retry.
+   */
+  private backOffRecovery(err: unknown): void {
+    if (this.stopped || isTransientConnectionError(err)) throw err
+    this.failedRecoveries++
+    const delay = readRetryDelayMs(this.failedRecoveries)
+    this.nextReadAt = Date.now() + delay
+    console.error(`[realtime] replication recovery failed, trying again in ${delay}ms:`, err)
   }
 
   /**
@@ -410,7 +476,7 @@ export class ReplicationListener {
     this.failedAt = position
     this.failedReads++
     console.error(
-      `[realtime] replication read failed at ${position ?? "an unknown position"} ` +
+      `[realtime] replication read failed at ${positionText(position)} ` +
         `(attempt ${this.failedReads} of ${MAX_FAILED_READS}):`,
       err,
     )
@@ -433,17 +499,18 @@ export class ReplicationListener {
     const to = await this.slotPosition(client, SLOT_SKIP_QUERY)
     this.clearFailedReads()
     console.error(
-      `[realtime] changes between ${from ?? "an unknown position"} and ${to ?? "an unknown position"} could not be ` +
+      `[realtime] changes between ${positionText(from)} and ${positionText(to)} could not be ` +
         "read and were skipped. Subscribers did not receive them.",
     )
     this.onSkipCallback?.({ from, to })
   }
 
-  /** Forget the failures counted against a position: it was read, or it was skipped. */
+  /** Forget the failures counted: the slot was read, skipped forward or replaced. */
   private clearFailedReads(): void {
     this.failedReads = 0
     this.failedAt = null
     this.nextReadAt = 0
+    this.failedRecoveries = 0
   }
 
   /** The one `position` a slot query returns, or null when it returned none. */
@@ -454,13 +521,19 @@ export class ReplicationListener {
 }
 
 /**
- * How long to leave a slot position alone after its nth failed read, doubling from a second.
+ * How long to wait after the nth failed read of a position, or the nth failed recovery, doubling
+ * from a second.
  *
  * Not `withDatabaseRetry`: that sleeps inside its own loop and retries only a lost connection. This
  * is a time the poll checks, so the schema push lock and a stop are still seen while it waits.
  */
 function readRetryDelayMs(failedReads: number): number {
   return Math.min(FIRST_READ_RETRY_MS * 2 ** (failedReads - 1), MAX_READ_RETRY_MS)
+}
+
+/** A WAL position for a log line. */
+function positionText(position: string | null): string {
+  return position ?? "an unknown position"
 }
 
 /**

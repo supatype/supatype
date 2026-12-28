@@ -65,9 +65,11 @@ export interface SettingRowState {
   canUnlock: boolean
   busy: boolean
   onUnlock: () => void
+  /** What an empty list means for this setting, when it is a list of something other than roles. */
+  emptyList?: string
 }
 
-function SettingNotes({ entry, error }: { entry: SettingEntrySummary; error: string | null }): React.ReactElement {
+function SettingNotes({ entry, error, emptyList }: SettingRowState): React.ReactElement {
   return (
     <>
       {error !== null ? <p className="mt-1 text-xs text-destructive-text">{error}</p> : null}
@@ -76,7 +78,7 @@ function SettingNotes({ entry, error }: { entry: SettingEntrySummary; error: str
       ) : null}
       {entry.unlocked && entry.configValue !== null ? (
         <p className="mt-1 text-xs text-muted-foreground">
-          Config file still sets {formatSettingValue(entry.configValue)}. The unlocked value wins until the next config push.
+          Config file still sets {formatSettingValue(entry.configValue, emptyList)}. The unlocked value wins until the next config push.
         </p>
       ) : null}
     </>
@@ -120,7 +122,7 @@ export function SettingRow({ label, description, control, state }: SettingRowPro
       </Td>
       <Td className="min-w-56 px-4 py-3">
         {control}
-        <SettingNotes entry={state.entry} error={state.error} />
+        <SettingNotes {...state} />
       </Td>
       <SettingSourceCell label={label} state={state} />
     </tr>

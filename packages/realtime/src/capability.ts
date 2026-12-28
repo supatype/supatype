@@ -45,8 +45,6 @@ export type UnsupportedReason =
 
 /** SQLSTATEs that mean "this database will never support realtime as configured". */
 const UNSUPPORTED_BY_CODE: Record<string, UnsupportedReason> = {
-  // object_not_in_prerequisite_state: raised by CheckLogicalDecodingRequirements.
-  "55000": "wal_level is not logical",
   // undefined_file: the output plugin's shared library is not on the server.
   "58P01": "the wal2json output plugin is not installed",
   // insufficient_privilege: CheckSlotPermissions; only REPLICATION roles may create a slot.
@@ -68,6 +66,9 @@ export function unsupportedRealtimeReason(error: unknown): UnsupportedReason | u
 
   // Some poolers and proxies flatten the error to a message. Narrow patterns only.
   const message = error instanceof Error ? error.message : String(error ?? "")
+  // 55000 (object_not_in_prerequisite_state) also means an invalidated slot, so the code alone says
+  // nothing. The setting's name survives a translated server message.
+  if (code === "55000" && message.includes("wal_level")) return "wal_level is not logical"
   if (/wal_level.*>=.*logical|requires .*wal_level/i.test(message)) return "wal_level is not logical"
   if (/could not access file "wal2json"/i.test(message)) {
     return "the wal2json output plugin is not installed"

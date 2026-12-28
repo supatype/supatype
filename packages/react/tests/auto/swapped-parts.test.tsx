@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import React from "react"
 import { editors } from "../../src/auto/editors.js"
-import { beforeAll, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { AutoPartsProvider, type AutoParts } from "../../src/auto/parts.js"
 import { FileFieldInput } from "../../src/auto/inputs/FileFieldInput.js"
 import { RelationInput } from "../../src/auto/inputs/RelationInput.js"
 import { FieldInput } from "../../src/auto/inputs/FieldInput.js"
 import { INPUT_CASES, elementOfCase, rows, type InputCase } from "./all-inputs.js"
-import { act, advance, click, isolateEachTest, showInput, editorsLoaded } from "./support.js"
+import { act, advance, click, isolateEachTest, prepareEditors, showInput, editorsLoaded } from "./support.js"
 import { probeParts, recordingParts, type BoxCall } from "./probe-parts.js"
 
 /**
@@ -17,12 +17,7 @@ import { probeParts, recordingParts, type BoxCall } from "./probe-parts.js"
  */
 
 isolateEachTest()
-
-// jsdom measures nothing; CodeMirror asks for text rectangles when it lays out, so it is given none.
-beforeAll(() => {
-  Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] })
-  Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() })
-})
+prepareEditors()
 
 const NATIVE_CONTROLS = "button, input, select, textarea, label, img, a"
 

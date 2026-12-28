@@ -76,6 +76,20 @@ describe("the settings config writer", () => {
     expect(text).toMatch(/admin: \{\s*richText: \{/)
   })
 
+  it("writes the sites that may frame the hosted one, an empty list included", () => {
+    const text = renderConfigSettings(CONFIG, settingsConfigEdits(parseDeployedSettings({ site: { frameAncestors: ["https://partner.example.com"] } }, "test")))
+    validTypeScript(text)
+    expect(text).toMatch(/site: \{\s*frameAncestors: \["https:\/\/partner\.example\.com"\]/)
+    const emptied = renderConfigSettings(text, settingsConfigEdits(parseDeployedSettings({ site: { frameAncestors: [] } }, "test")))
+    validTypeScript(emptied)
+    expect(emptied).toMatch(/site: \{\s*frameAncestors: \[\]/)
+  })
+
+  it("refuses a deployed frame ancestor that is not an origin", () => {
+    expect(() => parseDeployedSettings({ site: { frameAncestors: ["https://a;b"] } }, "test")).toThrow("site.frameAncestors")
+    expect(() => parseDeployedSettings({ site: { colour: "red" } }, "test")).toThrow("site.colour")
+  })
+
   it("refuses a deployed rich text value of the wrong shape", () => {
     expect(() => parseDeployedSettings({ richText: { embeds: ["flickr"] } }, "test")).toThrow("admin.richText.embeds")
     expect(() => parseDeployedSettings({ richText: { imageBucket: "" } }, "test")).toThrow("admin.richText.imageBucket")

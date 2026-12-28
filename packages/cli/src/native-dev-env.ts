@@ -14,7 +14,7 @@ import { splitPassword } from "./host-database.js"
 import { configEmailEnabled, configMailerAutoconfirm, EMAIL_ENABLED_ENV, MAILER_AUTOCONFIRM_ENV } from "./mailer-autoconfirm.js"
 import { mailerProviderEnv, mailerUrlPathsEnv, withoutBlankMailerOverrides, type MailerEnvironment } from "./mailer-env.js"
 import { projectHasVersionedModels } from "./model-versioning.js"
-import { projectHasTopics } from "./project-topics.js"
+import { projectMessaging } from "./project-topics.js"
 import { nativeRolesSql } from "./native-roles-sql.js"
 import { nativeGraphqlServerEnv, nativeMaskLibraryPresent } from "./postgres-ctl.js"
 import { DENO_PORT_ENV, postgrestSchemaEnv, type SupatypeProjectConfig } from "./project-config.js"
@@ -167,7 +167,7 @@ export function nativePostgrestSchemaEnv(
   return postgrestSchemaEnv(config, {
     tier: fieldMaskingTierFromProject(cwd, config, nativeMaskLibraryPresent(pgBinDir)),
     drafts: projectHasVersionedModels(cwd, config),
-    topics: projectHasTopics(cwd, config),
+    ...projectMessaging(cwd, config),
   })
 }
 

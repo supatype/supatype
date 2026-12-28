@@ -26,6 +26,8 @@ import {
   REALTIME_CHANNEL_MODES,
   realtimeChanges,
   realtimeDraft,
+  siteChanges,
+  siteDraft,
   STUDIO_ROLE_OPTIONS,
   type AppMcpDraft,
   type AppMcpSection,
@@ -42,6 +44,7 @@ import {
   type SettingChange,
   type SettingEntrySummary,
   type SettingsSection,
+  type SiteSection,
 } from "../../lib/environment-settings.js"
 
 export interface EnvironmentSettingsProps {
@@ -702,6 +705,40 @@ function RealtimeRecheckRow({ ctx, section, form }: RealtimeRowProps): React.Rea
   )
 }
 
+function SiteCard({ ctx, section }: { ctx: EnvironmentSettingsContext; section: SiteSection }): React.ReactElement {
+  const form = useSectionForm(ctx, siteDraft(section), (draft) => siteChanges(section, draft))
+  const entry = section.frameAncestors
+  return (
+    <SectionCard
+      heading={{ title: "Hosted site", description: "How the static site this environment serves may be used by other pages." }}
+      footer={<SaveFooter label="Save hosted site" form={form} ctx={ctx} />}
+    >
+      <SettingRow
+        label="Sites that may embed this one"
+        description="Pages on these origins may show the site in a frame. The site itself and Studio always may. Enter * to allow any site."
+        control={
+          <Textarea
+            aria-label="Sites that may embed this one, one per line"
+            rows={4}
+            wrap="off"
+            spellCheck={false}
+            className="min-w-[18rem] text-xs"
+            placeholder="https://partner.example.com"
+            value={form.draft.frameAncestors}
+            readOnly={inputReadOnly(entry, ctx)}
+            disabled={ctx.busy}
+            onChange={(e) => form.edit({ frameAncestors: e.target.value })}
+          />
+        }
+        state={{
+          ...rowState(ctx, entry, form.errors["frameAncestors"] ?? null, "site", "frameAncestors"),
+          emptyList: "no other sites",
+        }}
+      />
+    </SectionCard>
+  )
+}
+
 function SettingsSections({ ctx }: { ctx: EnvironmentSettingsContext }): React.ReactElement {
   return (
     <>
@@ -718,6 +755,7 @@ function SettingsSections({ ctx }: { ctx: EnvironmentSettingsContext }): React.R
       <AppMcpCard ctx={ctx} />
       <PublishingCard ctx={ctx} />
       <RealtimeCard ctx={ctx} />
+      {ctx.snapshot.site !== undefined ? <SiteCard ctx={ctx} section={ctx.snapshot.site} /> : null}
     </>
   )
 }
@@ -727,7 +765,7 @@ function SettingsIntro(): React.ReactElement {
     <>
       <PageHeader title="Environment settings" />
       <p className="text-sm text-muted-foreground">
-        App MCP, publishing and realtime settings for this environment. A value set in supatype.config.ts wins over
+        App MCP, publishing, realtime and hosted site settings for this environment. A value set in supatype.config.ts wins over
         Studio and the MCP unless the project owner unlocks that key.
       </p>
     </>
@@ -735,7 +773,7 @@ function SettingsIntro(): React.ReactElement {
 }
 
 /**
- * Per-environment app MCP, publishing and realtime settings, with the source of each key, read-only
+ * Per-environment app MCP, publishing, realtime and hosted site settings, with the source of each key, read-only
  * config-owned keys, owner unlock and draft/save validation. The same forms on self-host and Cloud;
  * the host supplies `api`.
  */

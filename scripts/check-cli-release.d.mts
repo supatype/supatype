@@ -10,6 +10,8 @@ export interface ReleaseFacts {
   cdnHas: (path: string) => Promise<boolean>
 }
 
+export const CDN: string
+export const REGISTRY: string
 export function releaseProblems(facts: ReleaseFacts): Promise<string[]>
 export function scaffoldedPackages(initPackageJsonSource: string): string[]
 export function publishedPackages(releaseWorkflow: string): string[]

@@ -1,6 +1,6 @@
 import React, { act as reactAct, type ReactElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { afterEach, beforeEach, vi, type Mock } from "vitest"
+import { afterEach, beforeAll, beforeEach, vi, type Mock } from "vitest"
 import { createClient, type AnyDatabase, type AnyClient, type Session } from "@supatype/client"
 import type { ModelDetails, ModelDetailsDocument, ModelFieldDetails } from "@supatype/common/model-details"
 import { SupatypeProvider } from "../../src/context.js"
@@ -284,6 +284,21 @@ export function inputProps(config: ModelFieldDetails, value: unknown = null, ove
 
 /** The `data-part` an element carries, or null. */
 export const partOf = (el: Element | null): string | null => el?.getAttribute("data-part") ?? null
+
+/**
+ * Readies jsdom and the editors for a file that draws inputs with the real CodeMirror and Lexical.
+ *
+ * jsdom measures nothing, and CodeMirror asks for text rectangles when it lays out, so it is given
+ * none. Both editors are read here, once: the first read compiles a few hundred modules, which on a
+ * busy machine takes longer than one test may.
+ */
+export function prepareEditors(): void {
+  beforeAll(async () => {
+    Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] })
+    Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() })
+    await Promise.all([import("../../src/auto/inputs/editors/code-editor.js"), import("../../src/auto/inputs/editors/rich-text-editor.js")])
+  }, 120_000)
+}
 
 /** Waits for every editor an input started loading (CodeMirror, Lexical), and for the draw that follows. A load that fails settles too. */
 export async function editorsLoaded(): Promise<void> {

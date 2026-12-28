@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import React from "react"
-import { beforeAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { FieldInput } from "../../src/auto/inputs/FieldInput.js"
 import type { InputClassNames } from "../../src/auto/inputs/contract.js"
 import { editors } from "../../src/auto/editors.js"
 import { INPUT_CASES, elementOfCase, rows } from "./all-inputs.js"
 import { HasManyInput } from "../../src/auto/inputs/HasManyInput.js"
-import { advance, click, elementOf, inputProps, isolateEachTest, refusal, showInput, testField, editorsLoaded } from "./support.js"
+import { advance, click, elementOf, inputProps, isolateEachTest, prepareEditors, refusal, showInput, testField, editorsLoaded } from "./support.js"
 
 /**
  * Every input takes a `className` for its outermost element and `classNames` for what is inside,
@@ -14,11 +14,7 @@ import { advance, click, elementOf, inputProps, isolateEachTest, refusal, showIn
  */
 
 isolateEachTest()
-
-beforeAll(() => {
-  Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] })
-  Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() })
-})
+prepareEditors()
 
 const SLOTS: Required<InputClassNames> = { control: "slot-control", button: "slot-button", hint: "slot-hint", error: "slot-error", item: "slot-item" }
 

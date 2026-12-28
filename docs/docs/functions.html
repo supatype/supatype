@@ -255,6 +255,38 @@ $ npx supatype functions env list --env staging</pre></div>
 <pre><span class="k">const</span> { data, error } = <span class="k">await</span> supatype.functions.invoke(<span class="s">"greet"</span>, { body: { name: <span class="s">"Alex"</span> } })</pre></div>
 <p><code>invoke</code> also takes <code>method</code> (default <code>POST</code>) and <code>headers</code>. A JSON response is parsed and anything else comes back as text. On a <code>401</code> the client refreshes the session once and retries. More in <a href="/docs/client.html#functions">Client: Functions</a>.</p>
 
+<h2 id="cors">CORS</h2>
+<p>A function follows the project's <a href="/docs/#self-host">allowed origins</a>, like the rest of the API, and a function with no setting of its own always does. One function can differ, under <code>functions.settings</code>:</p>
+<div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">export default</span> defineConfig({
+  <span class="c">// ...</span>
+  functions: {
+    settings: {
+      <span class="c">// Only these origins, on /functions/v1/widget.</span>
+      widget: { cors: { origins: [<span class="s">"https://shop.example.com"</span>] } },
+      <span class="c">// The function's own code answers CORS.</span>
+      embed: { cors: <span class="s">"self"</span> },
+    },
+  },
+})</pre></div>
+<p>Run <code>supatype push</code> to apply it. <code>functions deploy</code> alone does not send it, and a push refuses a name that matches no function.</p>
+<ul>
+<li><code>cors: { origins: [...] }</code> replaces the project's list on that function's path. It does not add to it: the site URL, <code>api.corsOrigins</code> and a list saved in Studio no longer apply there, so name every origin the function needs. Each entry is <code>scheme://host[:port]</code> with no path, or <code>*</code> for every origin. There are no subdomain wildcards. An empty list allows no browser origin.</li>
+<li><code>cors: "self"</code> hands CORS to the function. The gateway passes the <code>OPTIONS</code> preflight to your handler and leaves your <code>Access-Control-*</code> headers as you sent them. It adds none of its own.</li>
+</ul>
+<div class="cb"><div class="cb-bar"><span>functions/embed/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">const</span> cors = {
+  <span class="s">"Access-Control-Allow-Origin"</span>: <span class="s">"*"</span>,
+  <span class="s">"Access-Control-Allow-Headers"</span>: <span class="s">"authorization, apikey, content-type, x-client-info"</span>,
+}
+
+<span class="k">export default function</span> handler(req: <span class="t">Request</span>): <span class="t">Response</span> {
+  <span class="c">// Answer the preflight first: it carries no key and no signed-in user.</span>
+  <span class="k">if</span> (req.method === <span class="s">"OPTIONS"</span>) <span class="k">return new</span> Response(<span class="k">null</span>, { status: 204, headers: cors })
+  <span class="k">return</span> Response.json({ ok: <span class="k">true</span> }, { headers: cors })
+}</pre></div>
+<p>With <code>"self"</code>, anyone can send your handler an <code>OPTIONS</code> request with no API key, so return before doing any work. An answer the gateway gives itself, such as a missing API key or a timeout, carries no CORS headers there, so a browser reports it as a CORS failure.</p>
+
 <h2 id="local">Local development</h2>
 <p><code>supatype dev</code> serves functions through the same gateway as the rest of the API when a functions directory exists. You do not run anything else.</p>
 <p>With the Native provider, Deno runs in the project folder, so a project with a <code>package.json</code> resolves <code>npm:</code> imports from its <code>node_modules</code>. Install what a function imports, such as <code>npm install postgres</code> for <code>npm:postgres</code>. Without it the call fails with <code>Could not find a matching package for 'npm:postgres' in the node_modules directory</code>. Do not turn on <code>nodeModulesDir: "auto"</code> in a <code>deno.json</code> there: Deno then rewrites <code>node_modules</code>, and <code>supatype.config.ts</code> stops loading.</p>
@@ -407,6 +439,7 @@ $ npx supatype hooks list</pre></div>
     <a href="#service-role">Service role</a>
     <a href="#env">Environment and secrets</a>
     <a href="#call">Call a function</a>
+    <a href="#cors">CORS</a>
     <a href="#local">Local development</a>
     <a href="#self-host">Self-host</a>
     <a href="#hooks">Model hooks</a>

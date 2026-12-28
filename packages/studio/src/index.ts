@@ -57,6 +57,8 @@ export {
   realtimeDraft,
   SETTING_SECTIONS,
   SETTING_SOURCE_LABEL,
+  siteChanges,
+  siteDraft,
   SETTING_SOURCES,
   SETTING_SOURCE_VARIANT,
   STUDIO_ROLE_OPTIONS,
@@ -80,6 +82,9 @@ export {
   type SettingEntry,
   type SettingEntrySummary,
   type SettingSource,
+  type SiteDraft,
+  type SiteSection,
+  type SiteSettings,
   type SettingsSection,
   type SettingValue,
 } from "./lib/environment-settings.js"
@@ -154,7 +159,7 @@ export { SupatypeIcon, SupatypeWordmark } from "./components/SupatypeLogo.js"
 //
 // Removing them drops CardHeader/CardTitle/CardDescription/CardContent, which have no equivalent
 // here and no caller anywhere.
-export { Badge, Button, Card, Dialog, Input, Select, Table, TableCard, Td, Th, tableRowClass } from "./components/ui.js"
+export { Badge, Button, Card, Dialog, Input, Select, Table, TableCard, Tabs, Td, Th, tableRowClass } from "./components/ui.js"
 
 // Widgets
 export { FieldWidget } from "./widgets/FieldWidget.js"

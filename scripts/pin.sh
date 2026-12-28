@@ -34,6 +34,8 @@
 #   - a commit with no release tag (a stack ahead of the engine release) is built from source with
 #     the release train's checkout and build, and printed as the train's engine image. With
 #     --release-only it is an error instead: a release ships a released engine.
+# --release-only also refuses a pin older than the CLI's highest ENGINE_MIN_ constant: that CLI
+# would refuse, at run time, the engine its own release ships.
 # Build output goes to stderr; stdout carries only the image reference.
 #
 # Environment:
@@ -274,6 +276,7 @@ source_image() {
 cmd_engine_image() {
   local release_only=0 sha tag repo engine_repo named
   [[ "${1:-}" == "--release-only" ]] && release_only=1
+  if [[ "$release_only" == 1 ]]; then pins check-engine-floor; fi
   sha="$(pins get engine commit)"
   tag="$(pins get engine tag)"
   repo="${ENGINE_IMAGE_REPO:-$(pins get engine image)}"
@@ -298,5 +301,5 @@ case "${1:-}" in
   latest) shift; cmd_latest "$@" ;;
   version) shift; cmd_version "$@" ;;
   engine-image) shift; cmd_engine_image "$@" ;;
-  *) sed -n '2,47p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,49p' "$0" >&2; exit 2 ;;
 esac

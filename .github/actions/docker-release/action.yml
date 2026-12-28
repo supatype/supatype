@@ -1,0 +1,95 @@
+# One release image: build and push it, unless its version tag already exists.
+#
+# A rerun must not push X.Y.Z again with new digests, so an existing version tag is kept as it is.
+# Only X.Y.Z is built and pushed. The moving tags (X.Y, latest) are then pointed at that image, on a
+# first run and on a rerun alike, which finishes a push that stopped half way. Which of them this
+# version may take is asked here (release-state.mjs). The caller checks out and logs in first.
+name: Release a Docker image
+description: Build and push a release image once, and point its moving tags at it
+
+inputs:
+  image:
+    description: Repository, e.g. supatype/storage or ghcr.io/supatype/site-build
+    required: true
+  version:
+    description: The release version, without a leading v
+    required: true
+  context:
+    description: Build context
+    required: true
+  file:
+    description: Dockerfile, when it is not <context>/Dockerfile
+    required: false
+    default: ""
+  labels:
+    description: Extra labels, one per line
+    required: false
+    default: ""
+  build-args:
+    description: Build arguments, one per line
+    required: false
+    default: ""
+  registry-token:
+    description: The GitHub token, for a ghcr.io image
+    required: false
+    default: ""
+  dockerhub-username:
+    required: false
+    default: ""
+  dockerhub-token:
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # Asked again here, not only in the `published` job: "Re-run failed jobs" reuses that job's
+    # earlier answer, and this job may have pushed the version tag before it failed.
+    - name: Look for the version tag
+      id: state
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        VERSION: ${{ inputs.version }}
+        GHCR_TOKEN: ${{ inputs.registry-token }}
+        DOCKERHUB_USERNAME: ${{ inputs.dockerhub-username }}
+        DOCKERHUB_TOKEN: ${{ inputs.dockerhub-token }}
+      run: node scripts/release-state.mjs docker "$IMAGE" "$VERSION" | tee -a "$GITHUB_OUTPUT"
+
+    - uses: docker/metadata-action@v5
+      id: meta
+      if: steps.state.outputs.state == 'build'
+      with:
+        images: ${{ inputs.image }}
+        labels: ${{ inputs.labels }}
+        tags: type=semver,pattern={{version}},value=${{ inputs.version }}
+
+    - uses: docker/build-push-action@v5
+      if: steps.state.outputs.state == 'build'
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.file }}
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        build-args: ${{ inputs.build-args }}
+
+    - name: Point the moving tags at the published image
+      if: steps.state.outputs.retag != ''
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        VERSION: ${{ inputs.version }}
+        RETAG: ${{ steps.state.outputs.retag }}
+      run: |
+        set -euo pipefail
+        for tag in $RETAG; do
+          docker buildx imagetools create --tag "$IMAGE:$tag" "$IMAGE:$VERSION"
+        done
+
+    - name: Already published
+      if: steps.state.outputs.state == 'done'
+      shell: bash
+      env:
+        REF: ${{ inputs.image }}:${{ inputs.version }}
+      run: echo "::warning::$REF is already published. Keeping it and building nothing."

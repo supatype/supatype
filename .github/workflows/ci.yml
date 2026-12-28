@@ -88,6 +88,10 @@ jobs:
       - name: Release image pin script
         run: bash scripts/pin.test.sh
 
+      # The release publishes to the CDN through scripts/cdn-release.sh, and only on a tag.
+      - name: CDN publish script
+        run: bash scripts/cdn-release.test.sh
+
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
@@ -109,6 +113,12 @@ jobs:
       # Every package's typecheck, then the root tsconfig.json (the config files beside each
       # package's build config, which no package's typecheck covers), then the functions worker,
       # which has no package.json: one beside its deno.json switches Deno to node_modules resolution.
+      #
+      # It ends by checking examples/COVERAGE.md, what the examples import against what the packages
+      # export. Report-only by design: whether an exotic primitive deserves an example is a
+      # judgement, and forcing one would produce the forty-field model the kitchen sink argues
+      # against. What is gated is that the ledger stays current: add an export and the committed
+      # numbers go stale, so the gap arrives in a diff where a person decides.
       - name: Typecheck
         run: pnpm typecheck
 
@@ -128,16 +138,6 @@ jobs:
       - name: Test
         run: pnpm turbo run test
 
-      # What the examples import, against what the packages export. Report-only by design: whether
-      # an exotic primitive deserves an example is a judgement, and forcing one would produce the
-      # forty-field model the kitchen sink argues against. What is gated is that the ledger stays
-      # current: add an export and the committed numbers go stale, so the gap arrives in a diff
-      # where a person decides.
-      - name: Example coverage ledger is up to date
-        run: |
-          node scripts/check-example-coverage.mjs --write
-          git diff --exit-code -- examples/COVERAGE.md \
-            || { echo "::error::examples/COVERAGE.md is stale. Run 'node scripts/check-example-coverage.mjs --write' and commit it."; exit 1; }
 
       # The examples that ship a front end and never proved it compiles.
       #

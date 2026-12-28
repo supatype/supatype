@@ -241,7 +241,7 @@ kill <span class="s">"$DEV_PID"</span>; wait <span class="s">"$DEV_PID"</span></
     </div>
     <div class="callout">
       <span class="callout-label">ALLOWED ORIGINS</span>
-      <p>Browsers may call the API from the origin of <code>SITE_URL</code> and from the origins in <code>api.corsOrigins</code> (<code>supatype.config.ts</code>) or <code>SUPATYPE_CORS_ALLOW_ORIGINS</code> (<code>.env</code>). Any other origin is refused. Owners, admins and developers can change the list in Studio, on the Settings page's CORS tab: a saved list is kept in the database and replaces the default until it is reset. The site URL stays allowed whatever is saved. <code>*</code> allows every origin, and only when you write it.</p>
+      <p>Browsers may call the API from the origin of <code>SITE_URL</code> and from the origins in <code>api.corsOrigins</code> (<code>supatype.config.ts</code>) or <code>SUPATYPE_CORS_ALLOW_ORIGINS</code> (<code>.env</code>). Any other origin is refused. Owners, admins and developers can change the list in Studio, on the Settings page's CORS tab: a saved list is kept in the database and replaces the default until it is reset. The site URL stays allowed whatever is saved. <code>*</code> allows every origin, and only when you write it. One edge function can have its own list, or answer CORS itself: see <a href="/docs/functions.html#cors">Functions: CORS</a>.</p>
     </div>
     <div class="callout">
       <span class="callout-label">PORTS</span>
