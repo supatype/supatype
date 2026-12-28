@@ -20,7 +20,7 @@ export function useOptionalAdminClient(): SupatypeClient | null {
   const connection = useConnection()
   if (client !== null) {
     bindEnvironment(client, environment)
-    bindPublicApi(client, environment === undefined ? undefined : connection)
+    bindPublicApi(client, environment === undefined ? undefined : connection?.apiUrl)
   }
   return client
 }

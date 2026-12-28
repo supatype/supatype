@@ -16,12 +16,12 @@ import { isolateEachTest, mount, settle, testClient, testConfig } from "./suppor
 
 // An <img>, a new tab and a previewed page send no X-Supatype-Environment, and Cloud's proxy answers
 // a request without it from production. On Cloud a storage link is therefore the open environment's
-// own public API, where a signed read also needs the public anon key.
+// own public API. A signed link's token is its whole credential there, so no key goes into the URL.
 
 const PROXY = "http://localhost/api/control-plane/projects/acme/proxy"
 const STAGING = "https://acme-staging.supatype.io"
 const CONNECTION: ProjectConnection = { apiUrl: STAGING, anonKey: "anon-staging" }
-const SIGNED = `${STAGING}/storage/v1/object/sign/secret/photo.png?token=t0k&apikey=anon-staging`
+const SIGNED = `${STAGING}/storage/v1/object/sign/secret/photo.png?token=t0k`
 
 interface Host { platform: PlatformContext; connection: ProjectConnection | undefined; url: string }
 
@@ -92,7 +92,7 @@ describe("storage links on a Cloud environment", () => {
     expect(await thumbnails(CLOUD, "pics")).toEqual([`${STAGING}/storage/v1/object/public/pics/photo.png`])
   })
 
-  it("loads a private object from that environment's API, with the anon key it asks for", async () => {
+  it("loads a private object from that environment's API, by a signed link holding its token and nothing else", async () => {
     expect(await thumbnails(CLOUD, "secret")).toEqual([SIGNED])
   })
 
@@ -116,7 +116,7 @@ describe("storage links on a Cloud environment", () => {
 describe("environment storage URLs", () => {
   function bound(url: string, connection: ProjectConnection): SupatypeClient {
     const client = testClient({ url })
-    bindPublicApi(client, connection)
+    bindPublicApi(client, connection.apiUrl)
     return client
   }
   const REF = { bucket: "pics", path: "a.png" }
@@ -126,10 +126,10 @@ describe("environment storage URLs", () => {
     expect(storagePublicUrl(client, REF)).toBe(`${STAGING}/storage/v1/object/public/pics/a.png`)
   })
 
-  it("leaves a signed link on the proxy when there is no anon key to open it with", async () => {
+  it("signs for the environment and reads from its API when the host gives no anon key", async () => {
     const client = bound(PROXY, { apiUrl: STAGING })
     const { url } = await browserSignedUrl(client, { bucket: "secret", path: "photo.png" }, 60)
-    expect(url).toBe(`${PROXY}/storage/v1/object/sign/secret/photo.png?token=t0k`)
+    expect(url).toBe(SIGNED)
   })
 
   it("saves the address content has always held, so no environment's host goes into a record", () => {

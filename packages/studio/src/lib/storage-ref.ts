@@ -61,7 +61,6 @@ export function resolveStorageObjectPath(prefix: string, name: string): string {
 /** Studio's session proxy. It holds the service key, so it answers only requests carrying the Studio session. */
 const SESSION_PROXY = "/studio/proxy"
 const STORAGE_API = "/storage/v1/"
-const SIGNED_READ = `${STORAGE_API}object/sign/`
 
 function parsedUrl(value: string): URL | null {
   try {
@@ -99,19 +98,15 @@ export function browserStorageUrl(clientUrl: string, rawUrl: string): string {
 /**
  * `rawUrl` as the open environment serves it to a browser. Cloud's client is a proxy that reads the
  * environment from a header, which an `<img>` or a new tab cannot send, so it answered from
- * production: there the link is the environment's own public API. That API asks for the anon key on
- * a signed read (not on a public object). The key is public; without one the link is left alone.
+ * production: there the link is the environment's own public API. No key goes with it: a public
+ * object needs none, and a signed link's token is its credential.
  */
 export function openStorageUrl(client: SupatypeClient, rawUrl: string): string {
   const proxied = browserStorageUrl(client.url, rawUrl)
-  const api = publicApiOf(client)
+  const apiUrl = publicApiOf(client)
   const base = client.url.replace(/\/+$/, "")
-  if (api?.apiUrl === undefined || !proxied.startsWith(`${base}${STORAGE_API}`)) return proxied
-  const path = proxied.slice(base.length)
-  const direct = `${api.apiUrl.replace(/\/+$/, "")}${path}`
-  if (!path.startsWith(SIGNED_READ)) return direct
-  if (api.anonKey === undefined || api.anonKey === "") return proxied
-  return `${direct}${direct.includes("?") ? "&" : "?"}apikey=${encodeURIComponent(api.anonKey)}`
+  if (apiUrl === undefined || !proxied.startsWith(`${base}${STORAGE_API}`)) return proxied
+  return `${apiUrl.replace(/\/+$/, "")}${proxied.slice(base.length)}`
 }
 
 function clientPublicUrl(client: SupatypeClient, ref: StorageRef): string {

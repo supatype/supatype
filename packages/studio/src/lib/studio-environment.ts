@@ -1,5 +1,4 @@
 import type { SupatypeClient } from "@supatype/client"
-import type { ProjectConnection } from "../hooks/useConnection.js"
 
 /**
  * Which data plane a raw request is about. Cloud's proxy and control plane read
@@ -22,16 +21,16 @@ export function bindEnvironment(client: SupatypeClient, environment: string | un
 }
 
 /** The public API of the environment each admin client is open on, for links that carry no header. */
-const publicApis = new WeakMap<SupatypeClient, ProjectConnection>()
+const publicApis = new WeakMap<SupatypeClient, string>()
 
-/** Record the open environment's public API, as the host's `connection` gives it. A self-host client has none. */
-export function bindPublicApi(client: SupatypeClient, api: ProjectConnection | undefined): void {
-  if (api?.apiUrl === undefined || api.apiUrl === "") publicApis.delete(client)
-  else publicApis.set(client, api)
+/** Record the open environment's public API URL, as the host gives it. A self-host client has none. */
+export function bindPublicApi(client: SupatypeClient, apiUrl: string | undefined): void {
+  if (apiUrl === undefined || apiUrl === "") publicApis.delete(client)
+  else publicApis.set(client, apiUrl)
 }
 
-/** The public API to link to for `client`, or nothing where the client's own address is the one to use. */
-export function publicApiOf(client: SupatypeClient): ProjectConnection | undefined {
+/** The public API URL to link to for `client`, or nothing where the client's own address is the one to use. */
+export function publicApiOf(client: SupatypeClient): string | undefined {
   return publicApis.get(client)
 }
 
