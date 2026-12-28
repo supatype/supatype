@@ -3,7 +3,7 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
-## 0.31.2 (2026-12-27)
+## 0.31.2 (2026-12-28)
 
 Ships with schema engine v0.18.1, server v2.32.0 and Postgres 18-20.6.2.
 
