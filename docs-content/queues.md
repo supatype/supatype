@@ -48,6 +48,8 @@ Read this before you choose a queue for a job.
 - No order is promised. A message sent first can be handled second.
 - No priority. Use a second queue for urgent work.
 - One message can be at most 1 MB. One handler call receives at most 4 MB of messages.
+- A delay cannot be longer than the queue's `retention`.
+- If the functions service cannot be reached, Supatype stops taking messages until it can, so an outage costs a message at most about one try. A queue with `attempts: 1` can therefore move a message to its dead letters during an outage. You can send it again with **Requeue** in Studio's **Dead letters** view, or with `queues.requeue` and the service role key.
 - `send` returns no id. A message gets one after the transaction that sent it commits.
 - A push that changes `partitions` is refused while the queue holds messages: any that are waiting, received, delayed or dead-lettered. On an empty queue the push rebuilds it.
 - `retention` does three things. It is how long the queue's log is kept, how long an unfinished message can hold that back, and the age at which dead letters are deleted. A message that nobody finishes is dead-lettered, never dropped in silence.
