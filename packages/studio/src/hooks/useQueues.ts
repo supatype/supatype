@@ -1,8 +1,10 @@
 import type { SupatypeClient } from "@supatype/client"
 import { isMissingTable, type DatabaseFailure } from "../lib/database-error.js"
+import { flag } from "../lib/db-rows.js"
 import {
   CONFIG_SQL,
   QUEUE_CONFIG_TABLE,
+  QUEUES_PRESENT_SQL,
   deadCountSql,
   deadSql,
   mapConfig,
@@ -31,6 +33,10 @@ export function queuesMissing(failure: DatabaseFailure | null): boolean {
 }
 
 async function readQueues(sql: Sql): Promise<QueueConfig[]> {
+  // A project with no queue has no queues.config, and selecting from it would fail with a 422 on
+  // every load. Ask whether the table exists first, which never errors, and read it only when it
+  // does.
+  if (!flag((await sql(QUEUES_PRESENT_SQL)).rows[0]?.["present"])) return []
   return (await sql(CONFIG_SQL)).rows.map(mapConfig)
 }
 

@@ -116,8 +116,23 @@ second_out="$(cli push --yes 2>&1)" || { echo "$second_out"; fail "the second pu
 echo "$second_out"
 [[ "$second_out" == *"Schema up to date"* ]] || fail "the second push did not say the schema is up to date"
 second="$(ledger)"
-[[ "$second" == "$first" ]] || fail "the second push changed the database: before $first, after $second"
-echo "  ok   no migration, the same queue objects, queues.config untouched"
+# pg_topics materializes a queue's message partitions in the queues schema on its own clock, so new
+# pg_class objects can appear between the two reads with no push behind them. What a second push must
+# not do is rebuild or rewrite an object the first push already made: every oid:relfilenode from the
+# first read must still be present after the second. New entries are pg_topics, not the push.
+# Migrations, the queue functions and queues.config must match exactly.
+IFS='|' read -r mig1 proc1 class1 conf1 <<<"$first"
+IFS='|' read -r mig2 proc2 class2 conf2 <<<"$second"
+[[ "$mig2" == "$mig1" ]] || fail "the second push added a migration: before $mig1, after $mig2"
+[[ "$proc2" == "$proc1" ]] || fail "the second push changed the queue functions: before $proc1, after $proc2"
+[[ "$conf2" == "$conf1" ]] || fail "the second push changed queues.config: before $conf1, after $conf2"
+missing=""
+IFS=',' read -ra first_objects <<<"$class1"
+for obj in "${first_objects[@]}"; do
+  [[ ",$class2," == *",$obj,"* ]] || missing="$missing $obj"
+done
+[[ -z "$missing" ]] || fail "the second push rebuilt or rewrote queue objects:$missing (before $class1, after $class2)"
+echo "  ok   no migration, no queue object rebuilt, queues.config untouched"
 
 echo "==> Types the push generated, checked against the test"
 (cd "$INTEGRATION_DIR" && pnpm exec tsc -p queues/tsconfig.json --noEmit) || fail "the test does not typecheck"

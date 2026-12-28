@@ -59,3 +59,6 @@ packages/studio/dist-demo/
 # ESM resolution finds the workspace packages. Each is removed after use; one that survives a
 # crash is never source.
 supatype-eval-*.mts
+
+# The project the queues suite scaffolds with `supatype init`.
+tests/integration/queues/queues-e2e/
