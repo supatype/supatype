@@ -5,7 +5,7 @@ no entries are missing from this file.
 
 ## 0.31.2 (2026-12-27)
 
-Ships with schema engine v0.18.0, server v2.30.0 and Postgres 18-20.6.2.
+Ships with schema engine v0.18.1, server v2.32.0 and Postgres 18-20.6.2.
 
 **Upgrade if your schema restricts who may read a field.** Postgres 20.6.1 and 20.6.2 close several ways to read the hidden value.
 
@@ -24,6 +24,8 @@ ALTER EXTENSION pg_topics UPDATE;
 * **studio:** every request a Studio opened on a staging or preview environment makes names that environment. Before, running a schedule, invoking a function, sending as a user, and the member, secret and admin pages reached production on Cloud. Images, signed file links and preview links still open production's copy.
 * **push:** a project with `admin.richText` in its config pushes to Cloud. Before, the push stopped with "richText is not a settings section".
 * **init:** the starter page has the current tagline, and its Documentation button opens the docs.
+* **access rules:** a rule that looks up its own table compares the row being read. Before, it could compare the table being searched with itself, so it could allow more than you wrote. Push your schema again after upgrading to replace the stored rules.
+* **realtime, hooks:** live updates and after-hooks recover on their own after Postgres drops their place in the change stream, for example after a database failover. Changes made while it was lost are not replayed.
 * **db check:** finds a missing `graphql_public` schema and missing `service_role` grants on a Postgres that is not our image, and `--fix` repairs them. It asks before SQL that opens existing tables to a role, and with no terminal it needs `--yes`. A database without `graphql_public` now makes the command exit 1.
 * **generate:** running the engine from an image no longer writes `.supatype/self-host` or reads `.env`.
 
