@@ -21,6 +21,7 @@ TRAIN_SUITES=(
   compose-smoke
   storage-backend
   realtime
+  queues
   validation
   kitchen-sink
   supabucks
@@ -67,6 +68,7 @@ suite_command() {
     storage-backend) echo "bash $s/storage-backend-e2e.sh" ;;
     realtime) echo "bash $s/realtime-e2e.sh" ;;
     data-plane) echo "bash $s/data-plane-e2e.sh" ;;
+    queues) echo "bash $s/queues-e2e.sh" ;;
     validation) echo "bash $s/validation-e2e.sh" ;;
     kitchen-sink) echo "bash $s/kitchen-sink-e2e.sh" ;;
     supabucks) echo "bash $s/supabucks-e2e.sh" ;;

@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["../../../ts-reset.d.ts", "./queues.test.ts", "./schema.ts", "./queues-e2e/supatype/generated/index.d.ts"],
+  "exclude": []
+}
