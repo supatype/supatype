@@ -145,6 +145,24 @@ export function postgresReleaseVersion(tag: string): string {
   return prefixedPostgresTag(tag)?.version ?? tag.replace(/^v/, "")
 }
 
+/**
+ * From this major version on, a version written without a `<pg-major>-` prefix is a supatype/postgres
+ * product release (`20.6.2`), which says nothing about the PostgreSQL it was built for.
+ */
+const FIRST_PRODUCT_VERSION = 20
+
+/**
+ * The PostgreSQL major a `versions.postgres` pin itself names: the prefix of `17-20.0.0`, or the
+ * first number of a version from before the product line (`17.2.9`, `17`). Undefined for a bare
+ * product version, which runs on the default major.
+ */
+export function postgresPinMajor(pin: string): string | undefined {
+  const tagged = postgresTagMajor(pin)
+  if (tagged !== undefined) return tagged
+  const first = /^v?(\d+)(?=[.-]|$)/.exec(pin)?.[1]
+  return first !== undefined && Number(first) < FIRST_PRODUCT_VERSION ? first : undefined
+}
+
 /** The PostgreSQL major a product-line image tag names, which a legacy version tag does not. */
 export function postgresTagMajor(tag: string): string | undefined {
   return prefixedPostgresTag(tag)?.major

@@ -7,11 +7,14 @@
  * image was running, so a pin bought a Valkey sidecar beside an image that did not need one (VK2).
  *
  * Now:
- *  - an exact `X.Y.Z` (or `vX.Y.Z`) runs `supatype/postgres:X.Y.Z` when that tag exists, and
- *    otherwise `X-latest` with a warning naming the pin, the missing tag and the image run instead;
+ *  - an exact `X.Y.Z` (or `vX.Y.Z`) from before the product line runs `supatype/postgres:X.Y.Z`
+ *    when that tag exists, and otherwise `X-latest` with a warning naming the pin, the missing tag
+ *    and the image run instead;
  *  - an exact `<pg-major>-<version>` (`17-20.0.0`) runs that tag: a product-line release no longer
  *    encodes the PostgreSQL major in its version, so the image tag carries both;
- *  - `X` or `X.Y` runs `X-latest`, never a stale `X.Y` tag;
+ *  - a bare product version (`20.6.2`) runs that release on the default major;
+ *  - `X` or `X.Y` runs the `-latest` of the major it names, or of the default one for a product
+ *    version, never a stale `X.Y` tag;
  *  - a `-latest` pin and `database.image` run as written;
  *  - the keyspace follows the image chosen, by {@link KEYSPACE_TOGGLE_SINCE}.
  *
@@ -23,7 +26,8 @@ import { pinnedVersion, VERSION_PIN_LOCAL } from "./binary-cache.js"
 import { compareVersions } from "./engine-floor.js"
 import { readEnvFile } from "./env-file.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
-import { RELEASE_IMAGES } from "./release-images.js"
+import { DEFAULT_POSTGRES_MAJOR } from "./components.js"
+import { postgresPinMajor, RELEASE_IMAGES } from "./release-images.js"
 import { PINNED_IMAGES } from "./generated/release-images.js"
 
 const REPOSITORY = "supatype/postgres"
@@ -138,8 +142,11 @@ function floatingImage(tag: string): PostgresImage {
 function exactTagOf(pin: string): string | undefined {
   const product = PRODUCT_EXACT.exec(pin)
   if (product) return `${product[1]}-${product[2]}`
-  const legacy = EXACT.exec(pin)
-  return legacy ? `${legacy[1]}.${legacy[2]}.${legacy[3]}` : undefined
+  const exact = EXACT.exec(pin)
+  if (!exact) return undefined
+  const version = `${exact[1]}.${exact[2]}.${exact[3]}`
+  // A bare product version names no PostgreSQL major, and its image tag needs one.
+  return postgresPinMajor(version) === undefined ? `${DEFAULT_POSTGRES_MAJOR}-${version}` : version
 }
 
 /** An exact pin: its own tag when it can be run, else the major's latest and a warning saying so. */
@@ -160,7 +167,7 @@ function pinnedImage(pin: string, check: PostgresTagCheck): PostgresImage {
   const tag = exactTagOf(pin)
   if (tag !== undefined) return exactImage(pin, tag, check)
   if (FLOATING.test(pin) || pin.includes("-latest")) return floatingImage(pin)
-  return floatingImage(`${pin.replace(/^v/, "").split(".")[0]}-latest`)
+  return floatingImage(`${postgresPinMajor(pin) ?? DEFAULT_POSTGRES_MAJOR}-latest`)
 }
 
 /** The image this config runs under Docker, deciding with `check` whether an exact tag exists. */
