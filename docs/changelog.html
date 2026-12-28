@@ -124,6 +124,16 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
+    <h2 id="v0-32-0">0.32.0</h2>
+    <p class="pre-release">28 December 2026</p>
+    <ul>
+      <li><strong>Queues.</strong> Declare a queue with <code>Queue&lt;&gt;</code> in your schema, then send, receive, retry and dead letter messages from the client, a function, or SQL. Studio has pages for a queue's messages, handlers and dead letters, and realtime wakes a waiting worker the moment a message lands.</li>
+      <li>On self-host, after you upgrade the database image, run <code>ALTER EXTENSION pg_keyspace UPDATE;</code> once as <code>supatype_admin</code> in the project database for the Postgres 20.7.1 hardening.</li>
+      <li>One function can set its own CORS with <code>functions.settings.&lt;name&gt;.cors</code>, so an embeddable widget reaches it without opening every endpoint to its site.</li>
+      <li>A push refuses to start when another push was planned after the schema you hold, and refuses to overwrite any agent's work.</li>
+      <li><code>supatype push --run-hooks</code> fires the after-hooks on self-host, and the server now gets 90 seconds to stop so in-flight work is not lost.</li>
+    </ul>
+
     <h2 id="v0-31-2">0.31.2</h2>
     <p class="pre-release">27 December 2026</p>
     <ul>

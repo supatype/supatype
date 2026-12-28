@@ -5,8 +5,15 @@
   <link href="https://supatype.com/changelog.xml" rel="self" />
   <link href="https://supatype.com/changelog" />
   <id>https://www.supatype.com/changelog.html</id>
-  <updated>2026-12-27T19:00:00Z</updated>
+  <updated>2026-12-28T19:00:00Z</updated>
   <author><name>Supatype Ltd</name></author>
+  <entry>
+    <title>Supatype 0.32.0</title>
+    <link href="https://supatype.com/changelog#v0-32-0" />
+    <id>https://www.supatype.com/changelog.html#v0-32-0</id>
+    <updated>2026-12-28T19:00:00Z</updated>
+    <summary>Queues: declare one with Queue&lt;&gt;, then send, receive, retry and dead letter messages from the client, a function, or SQL, with Studio pages and realtime wake. Plus per-function CORS and safer pushes.</summary>
+  </entry>
   <entry>
     <title>Supatype 0.31.2</title>
     <link href="https://supatype.com/changelog#v0-31-2" />

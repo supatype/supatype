@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.31.2 (released 2026-12-28). Engine v0.18.1, server v2.32.0, Postgres 18-20.6.2, Deno 2.9.8.
+Docs version: Supatype 0.32.0 (released 2026-12-28). Engine v0.19.0, server v2.33.1, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9319,10 +9319,10 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.31.2` | The latest release, 2026-12-28. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.18.1` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.32.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
-| Postgres | `18-20.6.2` | The database image, with its extensions (`supatype/postgres`) |
+| CLI and npm packages | `0.32.0` | The latest release, 2026-12-28. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.19.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.33.1` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
 The pins come from `release/images.json` in the repository, and the page is generated from it, so it is out of date only between a pin changing and the next site sync.
@@ -9437,6 +9437,16 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.32.0
+
+28 December 2026
+
+- **Queues.** Declare a queue with `Queue<>` in your schema, then send, receive, retry and dead letter messages from the client, a function, or SQL. Studio has pages for a queue's messages, handlers and dead letters, and realtime wakes a waiting worker the moment a message lands.
+- On self-host, after you upgrade the database image, run `ALTER EXTENSION pg_keyspace UPDATE;` once as `supatype_admin` in the project database for the Postgres 20.7.1 hardening.
+- One function can set its own CORS with `functions.settings.<name>.cors`, so an embeddable widget reaches it without opening every endpoint to its site.
+- A push refuses to start when another push was planned after the schema you hold, and refuses to overwrite any agent's work.
+- `supatype push --run-hooks` fires the after-hooks on self-host, and the server now gets 90 seconds to stop so in-flight work is not lost.
 
 ### 0.31.2
 

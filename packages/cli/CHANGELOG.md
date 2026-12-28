@@ -3,6 +3,32 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.32.0 (2026-12-28)
+
+Ships with schema engine v0.19.0, server v2.33.1 and Postgres 18-20.7.1.
+
+**Queues are new.** A queue holds messages a sender adds to and a worker takes one at a time, with retries and a dead letter table for the ones that keep failing. Declare one in your schema with `Queue<>`, push, and then send, receive, settle and release messages from the client, from a function, or from SQL. Studio has pages for a queue's messages, its handlers and its dead letters. Realtime wakes a waiting worker the moment a message lands, so it does not poll.
+
+**On self-host, upgrade your database image, then run this once as `supatype_admin` in the project database** to pick up the Postgres 20.7.1 hardening:
+
+```sql
+ALTER EXTENSION pg_keyspace UPDATE;
+```
+
+### Features
+
+* **queues:** declare a queue with `Queue<>` in your schema, the way you declare a Topic. A push creates the queue's tables and access rules and the `send`, `receive`, `settle` and `release` calls in the `queues` schema. A push stops if a queue names a handler function that does not exist. `supatype init` now shows a commented-out `Queue<>`. A queue is not available on a native Windows database, which has no `pg_topics`.
+* **queues:** the client consumes a queue with a loop that receives a batch, runs your handler, and settles or releases each message. A function can be the handler. A queue's retry backoff may be zero, which retries at once.
+* **studio:** Studio has Queues pages. They show each queue's messages, the functions that handle it, and its dead letters, and let you requeue or delete a dead letter. The SQL editor can read the `queues` schema.
+* **functions:** one function can set its own CORS. `functions.settings.<name>.cors` takes `{ origins: [...] }` to replace the project's origins for that function, or `"self"` to handle CORS in the function's own code. An embeddable widget can reach one function without opening every endpoint to its site.
+* **cli:** a push refuses to start when another push was planned after the schema you hold, and names it, so two people do not plan over each other. The CLI sends the newest migration it knows with the push, and the engine applies nothing if a newer push has landed. `--force-over-newer` goes ahead anyway. `deploy --local` to an external database makes the same check.
+
+### Bug Fixes
+
+* **cli:** a push, a `functions deploy` and a `pull --deployed` refuse to overwrite any agent's work, not only the hosted MCP's. Before, work from any other agent was overwritten with nothing said. When Cloud names the agent, the refusal says which one it was.
+* **self-host:** `supatype push --run-hooks` fires the after-hooks. Before, the flag was accepted and then dropped, so a push ran its data migrations with no hooks and said nothing.
+* **self-host:** the server gets 90 seconds to stop, and stops before the functions worker. Before, Docker killed the server after 10 seconds while it was still draining, so in-flight work was lost and its queue messages were handled again.
+
 ## 0.31.2 (2026-12-28)
 
 Ships with schema engine v0.18.1, server v2.32.0 and Postgres 18-20.6.2.

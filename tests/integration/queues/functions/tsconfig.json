@@ -1,0 +1,4 @@
+{
+  "extends": "../../functions/tsconfig.json",
+  "include": ["../../../../ts-reset.d.ts", "./**/*.ts", "../../functions/deno.d.ts"]
+}
