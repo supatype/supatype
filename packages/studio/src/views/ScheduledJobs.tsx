@@ -5,10 +5,11 @@
  */
 
 import React, { useCallback, useMemo, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { useStudioClient } from "../StudioCore.js"
 import { EmptyState } from "../components/EmptyState.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
-import { Badge, Button, LoadingRows, Notice, PageHeader, TableCard, Td, Th, tableRowClass, type BadgeVariant } from "../components/ui.js"
+import { Badge, Button, LoadingRows, Notice, PageHeader, TableCard, Td, Th, tableRowClass, } from "../components/ui.js"
 import { useApiQuery } from "../hooks/useApiQuery.js"
 import { useInterval } from "../hooks/useTabActivity.js"
 import { describeSchedule, formatDuration, formatUtc } from "../lib/schedule-words.js"
@@ -19,26 +20,13 @@ import {
   type JobEntry,
   type JobListing,
   type LastRun,
-  type RunOutcome,
   type RunRecord,
-  type RunStatus,
 } from "../lib/schedules-admin.js"
+import { QueueHandlers } from "./queues/Handlers.js"
+import { OUTCOME_VARIANT, RunBadge } from "../components/RunBadge.js"
 
 /** How often the list is read again, so a run the timer made shows without a click. */
 const REFRESH_MS = 30_000
-
-const OUTCOME_VARIANT: Record<RunOutcome, BadgeVariant> = {
-  ok: "green",
-  rejected: "red",
-  error: "red",
-  unavailable: "yellow",
-  skipped: "outline",
-}
-
-const STATUS_VARIANT: Record<RunStatus, BadgeVariant> = {
-  ...OUTCOME_VARIANT,
-  running: "blue",
-}
 
 /** The last run's outcome, when it ran and how long it took, and the reason when there is one. */
 function LastRunCell({ last }: { last: LastRun | null }): React.ReactElement {
@@ -98,21 +86,35 @@ function ListingNotice({ listing }: { listing: JobListing }): React.ReactElement
   return null
 }
 
-const RUN_STATUSES_VARIANT = STATUS_VARIANT
+const TRIGGER_WORDS: Record<RunRecord["trigger"], string> = { manual: "run now", timer: "timer", queue: "queue" }
 
-function HistoryRow({ run }: { run: RunRecord }): React.ReactElement {
-  const code = run.httpStatus === undefined ? "" : ` ${run.httpStatus}`
+/** What a queue handler run did with its batch. */
+function batchWords({ ids, acked, retried, dead }: NonNullable<RunRecord["detail"]>): string {
+  return `${ids.length} ${ids.length === 1 ? "message" : "messages"}: ${acked} acked, ${retried} retried, ${dead} dead`
+}
+
+function HistoryRow({ run, batches }: { run: RunRecord; batches: boolean }): React.ReactElement {
   return (
     <tr className={tableRowClass(false)}>
       <Td className="text-xs text-muted-foreground">{formatUtc(run.startedAt)}</Td>
       <Td className="text-xs text-muted-foreground">{run.finishedAt === null ? "still running" : formatUtc(run.finishedAt)}</Td>
       <Td className="text-xs">{formatDuration(run.durationMs)}</Td>
-      <Td>
-        <Badge variant={RUN_STATUSES_VARIANT[run.status]}>{`${run.status}${code}`}</Badge>
-      </Td>
-      <Td className="text-xs text-muted-foreground">{run.trigger === "manual" ? "run now" : "timer"}</Td>
+      <Td><RunBadge run={run} /></Td>
+      <Td className="text-xs text-muted-foreground">{TRIGGER_WORDS[run.trigger]}</Td>
+      {batches && <Td className="text-xs text-muted-foreground">{run.detail ? batchWords(run.detail) : ""}</Td>}
       <Td className="text-xs text-muted-foreground">{run.error ?? ""}</Td>
     </tr>
+  )
+}
+
+/** The history table; the Messages column is there for queue handler runs, which carry `detail`. */
+function RunTable({ runs }: { runs: RunRecord[] }): React.ReactElement {
+  const batches = runs.some((run) => Boolean(run.detail))
+  const head = <><Th>Started</Th><Th>Finished</Th><Th>Duration</Th><Th>Status</Th><Th>Trigger</Th>{batches && <Th>Messages</Th>}<Th>Error</Th></>
+  return (
+    <TableCard head={head}>
+      {runs.map((run) => <HistoryRow key={run.id} run={run} batches={batches} />)}
+    </TableCard>
   )
 }
 
@@ -133,11 +135,9 @@ function JobHistory({ jobName, onClose }: { jobName: string; onClose: () => void
       {data === null ? (
         <LoadingRows count={2} />
       ) : data.length === 0 ? (
-        <EmptyState title="No runs yet" description="Runs appear here after the timer or Run now starts this job." />
+        <EmptyState title="No runs yet" description="Runs appear here after the timer, Run now or a queued message starts this job." />
       ) : (
-        <TableCard head={<><Th>Started</Th><Th>Finished</Th><Th>Duration</Th><Th>Status</Th><Th>Trigger</Th><Th>Error</Th></>}>
-          {data.map((run) => <HistoryRow key={run.id} run={run} />)}
-        </TableCard>
+        <RunTable runs={data} />
       )}
     </div>
   )
@@ -174,7 +174,9 @@ export function ScheduledJobs(): React.ReactElement {
   const client = useStudioClient()
   const { data, error, refetch } = useApiQuery<JobListing>(() => fetchJobs(client), [client])
   const [running, setRunning] = useState<string | null>(null)
-  const [selected, setSelected] = useState<string | null>(null)
+  // A queue's Overview links here with its handler's job named, so that history starts open.
+  const [params] = useSearchParams()
+  const [selected, setSelected] = useState<string | null>(() => params.get("job"))
   const [runError, setRunError] = useState<string | null>(null)
   useInterval(refetch, REFRESH_MS)
 
@@ -204,6 +206,7 @@ export function ScheduledJobs(): React.ReactElement {
     <div className="flex flex-col gap-4">
       {runError !== null && <ErrorBanner message={runError} />}
       <JobsView listing={data} control={control} onRefresh={refetch} />
+      <QueueHandlers control={control} />
       {selected !== null && <JobHistory jobName={selected} onClose={() => setSelected(null)} />}
     </div>
   )

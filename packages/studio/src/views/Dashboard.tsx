@@ -23,6 +23,7 @@ import { RoleGate } from "../components/RoleGate.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
 import { NoModelsState } from "../components/NoModelsPlaceholder.js"
 import { TopicsHealthCard } from "./topics/HealthCard.js"
+import { QueuesCard } from "./queues/DashboardCard.js"
 
 // ─── Response bodies ──────────────────────────────────────────────────────────
 
@@ -226,6 +227,7 @@ function DashboardContent(): React.ReactElement {
             />
           ))}
           <TopicsHealthCard />
+          <QueuesCard />
         </div>
       )}
     </div>

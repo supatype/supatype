@@ -110,6 +110,18 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
       },
     ],
   },
+  queues: {
+    title: "Queues",
+    groups: [
+      {
+        items: [
+          { label: "Overview", href: "/queues" },
+          { label: "Messages", href: "/queues/messages" },
+          { label: "Dead letters", href: "/queues/dead-letters" },
+        ],
+      },
+    ],
+  },
   settings: {
     title: "Settings",
     groups: [
@@ -271,6 +283,7 @@ function getSectionId(path: string): string | null {
   if (path === "/static-site" || path.startsWith("/static-site/")) return "static-site"
   if (path === "/realtime" || path.startsWith("/realtime/")) return "realtime"
   if (path === "/topics" || path.startsWith("/topics/")) return "topics"
+  if (path === "/queues" || path.startsWith("/queues/")) return "queues"
   return null
 }
 

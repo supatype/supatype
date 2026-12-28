@@ -2,7 +2,8 @@ import React from "react"
 import { Badge, PageHeader, TableCard, Td, Th } from "../../components/ui.js"
 import { EmptyState } from "../../components/EmptyState.js"
 import { useTopicGroups } from "../../hooks/useTopics.js"
-import { displayTopic, formatDuration, type GroupRow } from "../../lib/topics.js"
+import { formatElapsed } from "../../lib/elapsed.js"
+import { displayTopic, type GroupRow } from "../../lib/topics.js"
 import { TopicsBoundary } from "./shared.js"
 
 /** Who is reading the group: the lease holder, Kafka members, or nobody. */
@@ -11,7 +12,7 @@ function Reader({ group }: { group: GroupRow }): React.ReactElement {
     return (
       <>
         <span>{group.holder}</span>
-        <div className="text-xs text-muted-foreground">lease expires in {formatDuration(group.leaseExpiresInSeconds ?? 0)}</div>
+        <div className="text-xs text-muted-foreground">lease expires in {formatElapsed(group.leaseExpiresInSeconds ?? 0)}</div>
       </>
     )
   }

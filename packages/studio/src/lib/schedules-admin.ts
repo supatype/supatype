@@ -24,13 +24,23 @@ export type RunStatus = (typeof RUN_STATUSES)[number]
 export interface RunRecord {
   id: number
   jobName: string
-  trigger: "timer" | "manual"
+  trigger: "timer" | "manual" | "queue"
   status: RunStatus
   startedAt: string
   finishedAt: string | null
   durationMs: number
   httpStatus?: number | undefined
   error?: string | undefined
+  /** What a queue handler run did with its batch; null on a timed job's run. */
+  detail?: RunDetail | null | undefined
+}
+
+/** Every message id of the batch, and how many of them were acked, retried and dead-lettered. */
+export interface RunDetail {
+  ids: string[]
+  acked: number
+  retried: number
+  dead: number
 }
 
 /** One timed job: where it points, its schedule as the manifest states it, and how it last went. */
@@ -79,16 +89,19 @@ const isJobListing: Guard<JobListing> = isShape({
   jobs: isArrayOf(isJobEntry),
 })
 
+const isRunDetail: Guard<RunDetail> = isShape({ ids: isArrayOf(isString), acked: isNumber, retried: isNumber, dead: isNumber })
+
 const isRunRecord: Guard<RunRecord> = isShape({
   id: isNumber,
   jobName: isString,
-  trigger: isOneOf(["timer", "manual"] as const),
+  trigger: isOneOf(["timer", "manual", "queue"] as const),
   status: isOneOf(RUN_STATUSES),
   startedAt: isString,
   finishedAt: nullable(isString),
   durationMs: isNumber,
   httpStatus: optional(isNumber),
   error: optional(isString),
+  detail: optional(nullable(isRunDetail)),
 })
 
 /**

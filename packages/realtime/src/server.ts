@@ -27,7 +27,7 @@ import { ChannelEnforcer } from "./channel-enforcement.js"
 import { refusals, type ChannelGrant } from "./channel-access.js"
 import { refusal, type Refusal } from "./refusal-codes.js"
 import { sendChecksAdmit } from "./send-checks.js"
-import { PgTopicListener, channelOfStamp, STAMPED_EVENT, STAMPED_PAYLOAD, isTopicChannel, type TopicStampSource } from "./topic-nudge.js"
+import { PgTopicListener, channelOfStamp, STAMPED_EVENT, STAMPED_PAYLOAD, reservedChannel, type TopicStampSource } from "./topic-nudge.js"
 import { isOutboxChange, outboxBroadcast } from "./outbox.js"
 import { DEFAULT_CHANNEL_RECHECK_SECONDS } from "./env.js"
 import { relationRefusal } from "./table-catalog.js"
@@ -183,7 +183,7 @@ export class RealtimeServer {
   private readonly guard: ChannelGuard
   /** Keeps what a socket holds in step with what it may hold: see {@link ChannelEnforcer}. */
   private readonly enforcer: ChannelEnforcer
-  /** Tells topic channels a topic was stamped, or null on a shared instance, which does not serve topics. */
+  /** Tells topic and queue channels of a stamp, or null on a shared instance, which serves neither. */
   private readonly topicStamps: TopicStampSource | null
 
   constructor(env: RealtimeEnv, deps: RealtimeServerDeps = {}) {
@@ -280,7 +280,7 @@ export class RealtimeServer {
       if (!this.env.multiTenant) void this.enforcer.afterSchemaPush()
     })
     this.startChannelEnforcement()
-    this.topicStamps?.start((payload) => this.wakeTopic(payload))
+    this.topicStamps?.start((payload) => this.wakeStamped(payload))
 
     // Listen first, then connect. The old order awaited replication before binding the port, so a
     // database that was not up yet meant no health endpoint to ask and, since the rejection reached
@@ -826,11 +826,11 @@ export class RealtimeServer {
   }
 
   /**
-   * Tell the members of a topic's channel that it was stamped. The payload is the database's
-   * `schema.topic`; one that names no topic of the topics schema is ignored. The nudge carries no
-   * event data, so who hears it is who joined, and joining was judged by the topic's own rule.
+   * Tell the members of a topic's or queue's channel that it was stamped. The payload is the
+   * database's `schema.topic`; one that names nothing of the topics or queues schema is ignored. The
+   * nudge carries no data, so who hears it is who joined, and joining was judged by its own rule.
    */
-  private wakeTopic(payload: string): void {
+  private wakeStamped(payload: string): void {
     const channel = channelOfStamp(payload)
     if (channel === null) return
     this.fanOutBroadcast({ channel, event: STAMPED_EVENT, payload: { ...STAMPED_PAYLOAD } }, null, null)
@@ -938,8 +938,8 @@ export class RealtimeServer {
     if (this.env.multiTenant) return
     const broadcast = outboxBroadcast(change)
     if (broadcast === null) return
-    // Only the topic listener speaks on a topic channel, never a function in the database.
-    if (isTopicChannel(broadcast.channel)) return
+    // Only the stamp listener speaks on a topic or queue channel, never a function in the database.
+    if (reservedChannel(broadcast.channel) !== null) return
     const holders = this.channels.getChannelClients(broadcast.channel, null)
     const grants = holders.map(({ client }) => client.subscriptions.get(broadcast.channel)?.access)
     if (!(await this.guard.mayDeliverFromDatabase(broadcast.channel, grants))) return

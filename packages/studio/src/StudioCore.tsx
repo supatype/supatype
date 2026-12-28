@@ -76,6 +76,7 @@ import { ScheduledJobs } from "./views/ScheduledJobs.js"
 import { Webhooks } from "./views/Webhooks.js"
 import { Hooks } from "./views/Hooks.js"
 import { Topics } from "./views/Topics.js"
+import { Queues } from "./views/Queues.js"
 import { PluginsMarketplace } from "./views/PluginsMarketplace.js"
 
 // Database sub-pages
@@ -268,6 +269,8 @@ const WEBHOOKS: RoleRequirement = { needs: "administer", activity: "manage webho
 const REALTIME: RoleRequirement = { needs: "realtimeInspect", activity: "use the Realtime Inspector" }
 /** Topics are read through the SQL proxy, so they are for the roles the SQL editor is. */
 const TOPICS: RoleRequirement = { needs: "sqlEditor", activity: "browse topics" }
+/** Queues are read the same way, and their functions need the service role those roles hold. */
+const QUEUES: RoleRequirement = { needs: "sqlEditor", activity: "browse queues" }
 const LOGS: RoleRequirement = { needs: "viewLogs", activity: "view logs" }
 const STATIC_SITE: RoleRequirement = { needs: "administer", activity: "see the static site" }
 
@@ -631,6 +634,9 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="topics/groups"  element={gated(TOPICS, <Topics page="groups" />)} />
               <Route path="topics/sync-errors" element={gated(TOPICS, <Topics page="sync-errors" />)} />
               <Route path="topics/connect" element={gated(TOPICS, <Topics page="connect" />)} />
+              <Route path="queues"         element={gated(QUEUES, <Queues page="overview" />)} />
+              <Route path="queues/messages" element={gated(QUEUES, <Queues page="messages" />)} />
+              <Route path="queues/dead-letters" element={gated(QUEUES, <Queues page="dead-letters" />)} />
               <Route path="plugins"        element={<PluginsMarketplace />} />
               <Route path="webhooks"       element={gated(WEBHOOKS, <Webhooks />)} />
               <Route path="jobs"           element={gated(SCHEDULED_JOBS, <ScheduledJobs />)} />

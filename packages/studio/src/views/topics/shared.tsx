@@ -1,8 +1,7 @@
 import React from "react"
-import { CodeBlock, LoadingRows } from "../../components/ui.js"
-import { EmptyState } from "../../components/EmptyState.js"
-import { ErrorBanner } from "../../components/ErrorBanner.js"
+import { DeclareFirst, DeclaredBoundary } from "../../components/Declared.js"
 import { extensionMissing } from "../../hooks/useTopics.js"
+import type { PickerOption } from "../../components/NamePicker.js"
 import type { ApiQueryResult } from "../../hooks/useApiQuery.js"
 import { displayTopic, TOPICS_SCHEMA, type TopicSummary } from "../../lib/topics.js"
 
@@ -26,13 +25,11 @@ export const DECLARE_SNIPPET = `export type OrderEvents = Topic<"order-events", 
 /** The page a project with no topics gets: how to declare one. */
 export function NoTopics(): React.ReactElement {
   return (
-    <div className="space-y-3">
-      <EmptyState
-        title="No topics yet"
-        description="A topic is an ordered, replayable log of events. Declare one in your schema and push it; it shows up here with its rate, backlog and consumer groups."
-      />
-      <CodeBlock>{DECLARE_SNIPPET}</CodeBlock>
-    </div>
+    <DeclareFirst
+      title="No topics yet"
+      description="A topic is an ordered, replayable log of events. Declare one in your schema and push it; it shows up here with its rate, backlog and consumer groups."
+      snippet={DECLARE_SNIPPET}
+    />
   )
 }
 
@@ -47,6 +44,11 @@ export function topicValue(topic: Pick<TopicSummary, "schema" | "table">): strin
   return `${topic.schema}.${topic.table}`
 }
 
+/** A topic as a choice in a page's picker. */
+export function topicOption(topic: Pick<TopicSummary, "schema" | "table">): PickerOption {
+  return { value: topicValue(topic), label: topicLabel(topic) }
+}
+
 /** The address of one topic's events. */
 export function eventsHref(topic: Pick<TopicSummary, "schema" | "table">): string {
   return `/topics/events?topic=${encodeURIComponent(topicValue(topic))}`
@@ -57,19 +59,12 @@ export function syncErrorsHref(topic: Pick<TopicSummary, "schema" | "table">): s
   return `/topics/sync-errors?topic=${encodeURIComponent(topicValue(topic))}`
 }
 
-/**
- * What a Topics page shows while its read is in flight, when it fails, and when pg_topics is not
- * installed; `children` gets the data once there is some. `empty` says the data holds no topics.
- */
+/** A Topics page's read; `empty` says the data holds no topics. */
 export function TopicsBoundary<T>({ query, empty, children }: {
   query: ApiQueryResult<T>
   empty: (data: T) => boolean
   children: (data: T) => React.ReactNode
 }): React.ReactElement {
-  const { data, loading, error, failure, refetch } = query
-  if (extensionMissing(failure)) return <NoTopics />
-  if (error !== null) return <ErrorBanner message={error} onRetry={refetch} />
-  if (loading && data === null) return <LoadingRows />
-  if (data === null || empty(data)) return <NoTopics />
-  return <>{children(data)}</>
+  const read = { query, absent: extensionMissing(query.failure), empty, placeholder: <NoTopics /> }
+  return <DeclaredBoundary read={read}>{children}</DeclaredBoundary>
 }

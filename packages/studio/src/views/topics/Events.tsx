@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { Button, Card, Input, PageHeader, Pager, Select, TableCard, Td, Th } from "../../components/ui.js"
 import { EmptyState } from "../../components/EmptyState.js"
 import { ErrorBanner } from "../../components/ErrorBanner.js"
-import { useTopicEvents, useTopicOverview, type TopicEvents, type TopicOverview } from "../../hooks/useTopics.js"
+import { useTopicEvents, useTopicOverview, type TopicEvents } from "../../hooks/useTopics.js"
 import {
   EVENTS_PAGE_SIZE,
   NO_EVENT_FILTERS,
@@ -13,12 +13,9 @@ import {
   type TopicPartition,
   type TopicSummary,
 } from "../../lib/topics.js"
-import { TopicsBoundary, topicLabel, topicValue } from "./shared.js"
-
-/** An event's value as indented JSON, whether the proxy decoded it or left it as text. */
-function asJson(value: unknown): string {
-  return JSON.stringify(value, null, 2) ?? "null"
-}
+import { JsonValue } from "../../components/JsonValue.js"
+import { NamePicker } from "../../components/NamePicker.js"
+import { TopicsBoundary, topicOption, topicValue } from "./shared.js"
 
 function EventLine({ event }: { event: TopicEvent }): React.ReactElement {
   return (
@@ -27,7 +24,7 @@ function EventLine({ event }: { event: TopicEvent }): React.ReactElement {
       <Td className="tabular-nums">{event.offset ?? "unstamped"}</Td>
       <Td className="font-mono text-xs">{event.key ?? ""}</Td>
       <Td className="text-xs text-muted-foreground whitespace-nowrap">{event.publishedAt}</Td>
-      <Td><pre className="m-0 font-mono text-xs whitespace-pre-wrap break-all">{asJson(event.value)}</pre></Td>
+      <Td><JsonValue value={event.value} /></Td>
     </tr>
   )
 }
@@ -117,14 +114,6 @@ function Results({ data, loading, page, onPage }: { data: TopicEvents | null; lo
   )
 }
 
-function TopicPicker({ overview, selected, onSelect }: { overview: TopicOverview; selected: string; onSelect: (value: string) => void }): React.ReactElement {
-  return (
-    <Select aria-label="Topic" value={selected} onChange={(e) => onSelect(e.target.value)}>
-      {overview.topics.map((topic) => <option key={topicValue(topic)} value={topicValue(topic)}>{topicLabel(topic)}</option>)}
-    </Select>
-  )
-}
-
 export function TopicsEvents(): React.ReactElement {
   const overview = useTopicOverview()
   const [params, setParams] = useSearchParams()
@@ -139,7 +128,7 @@ export function TopicsEvents(): React.ReactElement {
             <div className="space-y-4">
               <PageHeader
                 title="Events"
-                scope={<TopicPicker overview={data} selected={topicValue(topic)} onSelect={(value) => setParams({ topic: value })} />}
+                scope={<NamePicker label="Topic" options={data.topics.map(topicOption)} value={topicValue(topic)} onChange={(value) => setParams({ topic: value })} />}
               />
               <EventBrowser key={topicValue(topic)} topic={topic} />
             </div>

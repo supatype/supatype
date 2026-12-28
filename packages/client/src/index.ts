@@ -21,7 +21,9 @@ import { RealtimeClient } from "./realtime.js"
 import type { RealtimePayload } from "./realtime.js"
 import { NestedClient, type NestedTable } from "./nested.js"
 import { VersionsClient } from "./versions.js"
-import { createTopics, nudgeSource, type TopicsApi } from "./topics.js"
+import { nudgeSource } from "./consume-loop.js"
+import { createQueues, type QueuesApi } from "./queues.js"
+import { createTopics, type TopicsApi } from "./topics.js"
 import { subscribeToTable, type TableSubscribeOptions, type TableSubscription } from "./table-subscription.js"
 import { PostgrestError, SupatypeError, knownRefusalFrom, transportFailure } from "./errors.js"
 import { createRetryFetch } from "./retry.js"
@@ -73,6 +75,7 @@ export type {
   SupatypeBuckets,
   SupatypeChannels,
   SupatypeTopics,
+  SupatypeQueues,
   SupatypeChildren,
   DeclaredTopic,
   DeclaredTopics,
@@ -132,11 +135,21 @@ export type {
   TopicHandle,
   TopicsApi,
 } from "./topics.js"
+export type {
+  ConsumeQueueOptions,
+  QueueBatch,
+  QueueHandle,
+  QueueMessage,
+  QueuesApi,
+  QueueSettleFailure,
+  SendOptions,
+} from "./queues.js"
 export type { RealtimeEvent, RealtimePayload, ChannelStatus, ChannelStatusCallback, ChannelOptions, ChannelSubscription, PresenceEntry, RealtimeConnectionState, RealtimeConnectionListener } from "./realtime.js"
 export type { ChannelActionRefusal, ChannelActionRefusalCode } from "./realtime-refusals.js"
 // The bindings' shared subscription helpers are on `@supatype/client/bindings`, not here.
 export type { TableSubscribeOptions, TableSubscription } from "./table-subscription.js"
 export * from "./errors.js"
+export { QueuePermissionError, queueErrorFrom } from "./queue-errors.js"
 export { MissingClientValuesError, type ClientValue } from "./setup-fault.js"
 export { childRowAt, NestedClient, NestedWriteError } from "./nested.js"
 export { VersionsClient } from "./versions.js"
@@ -759,6 +772,22 @@ export interface SupatypeClient<TDatabase extends AnyDatabase = AugmentedDatabas
    * are `unknown`. A topic needs the `pg_topics` extension: see the Topics page of the docs.
    */
   topics: TopicsApi
+
+  /**
+   * Send to and work the queues the schema declares, as the signed-in user.
+   *
+   * ```ts
+   * await supatype.queues.sendWelcome.send({ userId, locale: "en" }, { delay: "10 minutes" })
+   *
+   * for await (const batch of supatype.queues.sendWelcome.consume({ batchSize: 10 })) {
+   *   for (const message of batch.messages) batch.ack(message)
+   * }
+   * ```
+   *
+   * Typed from the generated `SupatypeQueues`; before `supatype generate` any name works and
+   * messages are `unknown`. A queue needs the `pg_topics` extension.
+   */
+  queues: QueuesApi
   /**
    * Run a GraphQL query. `options.idempotent`: retry on a transient failure, for a query that is not
    * a mutation.
@@ -952,7 +981,7 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
   >(table: string): TableClient<TDef, TTables, TName> =>
     new TableClient<TDef, TTables, TName>(address, table, getAuthHeaders, realtime, queryCache, onUnauthorized, doFetch)
 
-  /** One call of a Postgres function, which `rpc` and the topics client both make. */
+  /** One call of a Postgres function, which `rpc` and the topics and queues clients all make. */
   const sendRpc = async (
     fn: string,
     params: unknown,
@@ -1064,6 +1093,7 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
     realtime,
     functions,
     topics: createTopics({ rpc: sendRpc, nudges: nudgeSource(realtime) }),
+    queues: createQueues({ rpc: sendRpc, nudges: nudgeSource(realtime) }),
 
     /**
      * Run a GraphQL query. Sent as a POST, so it is not retried unless `options.idempotent` says a
