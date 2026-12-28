@@ -59,7 +59,9 @@ export function isTransientConnectionError(error: unknown): boolean {
   return (
     /the database system is (starting up|shutting down|in recovery)/i.test(message) ||
     /connection terminated unexpectedly/i.test(message) ||
-    /timeout expired/i.test(message)
+    /timeout expired/i.test(message) ||
+    // node-postgres giving up on a query (db-connection.ts).
+    /query read timeout/i.test(message)
   )
 }
 

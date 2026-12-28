@@ -11,6 +11,8 @@ import {
   type UnsupportedReason,
 } from "./capability.js"
 import { createSlot, dropLostSlot, slotExists, type LostSlot } from "./replication-slot.js"
+import { CONNECTION_SETTINGS, destroyConnection, endOrDestroy } from "./db-connection.js"
+import { PROBE_AFTER_MS, readBackendId, watchBackend, type BackendId } from "./replication-liveness.js"
 
 const { Client } = pg
 
@@ -118,6 +120,8 @@ export interface ReplicationConfig {
   slotName: string
   publicationName?: string | undefined
   pollInterval: number
+  /** How long a poll may be outstanding before the database is asked after its backend. */
+  probeAfterMs?: number | undefined
 }
 
 /**
@@ -132,6 +136,8 @@ export interface ReplicationConfig {
 export class ReplicationListener {
   private config: ReplicationConfig
   private client: pg.Client | null = null
+  /** The server's side of `client`, or null when the database did not say. */
+  private backend: BackendId | null = null
   private timer: ReturnType<typeof setInterval> | null = null
   private running = false
   private stopped = false
@@ -222,10 +228,13 @@ export class ReplicationListener {
    * creation leaves a client that cannot be polled, so the retry has to cover the pair.
    */
   private async connect(): Promise<void> {
-    const client = new Client({ connectionString: this.config.databaseUrl })
+    // No query timeout: a read decodes a whole transaction before its first row, however long that
+    // takes. A dead database is noticed by asking after this backend instead (`whileWatched`).
+    const client = new Client({ connectionString: this.config.databaseUrl, ...CONNECTION_SETTINGS })
     client.on("error", (err) => {
       console.error("[realtime] replication connection error:", err)
-      this.scheduleReconnect()
+      // While connecting, the attempt's own retry handles it.
+      if (this.running && this.client === client) this.scheduleReconnect()
     })
     await client.connect()
     this.client = client
@@ -242,12 +251,15 @@ export class ReplicationListener {
       // Reinstate only alongside a decoder that consumes a publication, and expect to have to answer
       // the superuser question then. `publicationName` stays in the config for that eventuality.
 
-      await client.query(SLOT_SESSION_SETTINGS)
-      await this.ensureSlot(client)
+      this.backend = await readBackendId(client)
+      await this.whileWatched(client, async () => {
+        await client.query(SLOT_SESSION_SETTINGS)
+        await this.ensureSlot(client)
+      })
     } catch (err) {
       // Leave no half-open client behind for the next attempt to trip over.
       this.client = null
-      await client.end().catch(() => {})
+      await endOrDestroy(client).catch(() => {})
 
       // A database that cannot do logical decoding is not a transient failure and not a crash
       // either. Record the reason and stop trying; the caller keeps the service up.
@@ -267,6 +279,29 @@ export class ReplicationListener {
   }
 
   /**
+   * Run `work` on `client`, dropping the connection if it is still waiting when the database says it
+   * has no such backend. The work then fails as on any lost connection.
+   */
+  private async whileWatched<T>(client: pg.Client, work: () => Promise<T>): Promise<T> {
+    const backend = this.backend
+    if (backend === null) return work()
+    const stopWatching = watchBackend({
+      databaseUrl: this.config.databaseUrl,
+      backend,
+      afterMs: this.config.probeAfterMs ?? PROBE_AFTER_MS,
+      onGone: () => {
+        console.error(`[realtime] replication backend ${backend.pid} is gone; dropping its connection`)
+        destroyConnection(client)
+      },
+    })
+    try {
+      return await work()
+    } finally {
+      stopWatching()
+    }
+  }
+
+  /**
    * Re-establish a connection that has died under a running service.
    *
    * Without this, a database restart left realtime up and holding WebSocket clients while `poll()`
@@ -282,8 +317,10 @@ export class ReplicationListener {
     const dead = this.client
     this.client = null
 
+    // Destroyed rather than ended: a server that is gone never closes its side.
+    if (dead) destroyConnection(dead)
+
     void (async () => {
-      if (dead) await dead.end().catch(() => {})
       try {
         await withDatabaseRetry(() => this.connect(), {
           label: "realtime replication (reconnect)",
@@ -312,7 +349,7 @@ export class ReplicationListener {
       this.timer = null
     }
     if (this.client) {
-      await this.client.end()
+      await endOrDestroy(this.client)
       this.client = null
     }
   }
@@ -383,24 +420,11 @@ export class ReplicationListener {
     if (!this.running || !this.client || !this.onChangeCallback) return
     if (this.pollInFlight) return
     this.pollInFlight = true
+    const client = this.client
+    const onChange = this.onChangeCallback
 
     try {
-      if (await isSchemaPushLockHeld(this.client)) {
-        this.sawSchemaPush = true
-        return
-      }
-
-      // The lock has just been released, so the push has committed. Field rules are read
-      // from security labels and cached, and this is the moment that cache is stale.
-      if (this.sawSchemaPush) {
-        this.sawSchemaPush = false
-        this.onSchemaChangeCallback?.()
-      }
-
-      if (Date.now() < this.nextReadAt) return
-      if (!(await this.slotIsBehind(this.client))) return
-
-      await this.readOrRecover(this.client, this.onChangeCallback)
+      await this.whileWatched(client, () => this.pollOnce(client, onChange))
     } catch (err) {
       // Stopped while this poll waited on its query: the stop ended the connection, which is the
       // error, so it is expected. Native dev's Ctrl+C printed it with a stack (local test round 4).
@@ -409,10 +433,30 @@ export class ReplicationListener {
       console.error("[realtime] replication poll error:", err)
       // A lost connection is not recoverable by polling it again, which is what used to happen:
       // the same error every interval, forever, while subscribers saw silence.
-      if (isTransientConnectionError(err)) this.scheduleReconnect()
+      if (isTransientConnectionError(err) && this.client === client) this.scheduleReconnect()
     } finally {
       this.pollInFlight = false
     }
+  }
+
+  /** One poll: stand aside for a schema push, then read the slot if it holds anything. */
+  private async pollOnce(client: pg.Client, onChange: ChangeHandler): Promise<void> {
+    if (await isSchemaPushLockHeld(client)) {
+      this.sawSchemaPush = true
+      return
+    }
+
+    // The lock has just been released, so the push has committed. Field rules are read
+    // from security labels and cached, and this is the moment that cache is stale.
+    if (this.sawSchemaPush) {
+      this.sawSchemaPush = false
+      this.onSchemaChangeCallback?.()
+    }
+
+    if (Date.now() < this.nextReadAt) return
+    if (!(await this.slotIsBehind(client))) return
+
+    await this.readOrRecover(client, onChange)
   }
 
   /** Read the slot; a read the database refuses is counted against its position, not thrown. */

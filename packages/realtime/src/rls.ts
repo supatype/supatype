@@ -15,8 +15,7 @@ import { TableCatalog, type TableShape } from "./table-catalog.js"
 import { logDrop, sqlState, type DropSeverity } from "./drop-log.js"
 import type { LogLevel } from "./env.js"
 import type { ChannelDatabase, Queryable } from "./channel-db.js"
-
-const { Pool } = pg
+import { createPool, isQueryTimeout, rollback } from "./db-connection.js"
 
 /** Identifiers reach SQL quoted, never interpolated bare. */
 function quoteIdentifier(value: string): string {
@@ -84,13 +83,7 @@ export class RlsFilter implements ChannelDatabase {
     private databaseUrl: string,
     private logLevel: LogLevel = "info",
   ) {
-    this.pool = new Pool({
-      connectionString: databaseUrl,
-      max: 10,
-    })
-    this.pool.on("error", (err) => {
-      console.error("[realtime] rls pool error:", err)
-    })
+    this.pool = createPool("rls", { connectionString: databaseUrl, max: 10 })
     this.tables = new TableCatalog(this.pool)
     this.fieldMasks = new FieldMaskCatalog(this.pool, this.tables)
   }
@@ -204,10 +197,7 @@ export class RlsFilter implements ChannelDatabase {
 
   private inspectorPool(): pg.Pool {
     if (this.inspectPool) return this.inspectPool
-    const pool = new Pool({ connectionString: this.databaseUrl, max: INSPECT_POOL_MAX })
-    pool.on("error", (err) => {
-      console.error("[realtime] inspector pool error:", err)
-    })
+    const pool = createPool("inspector", { connectionString: this.databaseUrl, max: INSPECT_POOL_MAX })
     this.inspectPool = pool
     return pool
   }
@@ -277,6 +267,7 @@ export class RlsFilter implements ChannelDatabase {
     } catch (err) {
       return failed(`no database connection (SQLSTATE ${sqlState(err)})`)
     }
+    let broken: Error | undefined
     try {
       await this.beginAs(client, claims)
       const refusal = await this.visibilityRefusal(client, change, rules)
@@ -287,13 +278,13 @@ export class RlsFilter implements ChannelDatabase {
       await client.query("COMMIT")
       return verdict
     } catch (err) {
-      await client.query("ROLLBACK").catch(() => {})
+      broken = await rollback(client, err)
       // If anything fails (table gone, predicate missing, a value that will not round-trip
       // through jsonb), drop the event. A dropped event is recoverable; a leaked column is
       // not.
       return failed(`visibility check failed (SQLSTATE ${sqlState(err)})`)
     } finally {
-      client.release()
+      client.release(broken)
     }
   }
 
@@ -308,13 +299,16 @@ export class RlsFilter implements ChannelDatabase {
    */
   async asCaller<T>(claims: JwtClaims, run: (q: Queryable) => Promise<T>): Promise<T> {
     const client = await this.pool.connect()
+    let failure: unknown
     try {
       await this.beginAs(client, claims)
       await client.query(`SELECT set_config('statement_timeout', $1, true)`, [CHANNEL_CHECK_TIMEOUT_MS])
       return await run({ query: (sql, params) => client.query(sql, params === undefined ? undefined : [...params]) })
+    } catch (err) {
+      failure = err
+      throw err
     } finally {
-      await client.query("ROLLBACK").catch(() => {})
-      client.release()
+      client.release(await rollback(client, failure))
     }
   }
 
@@ -330,10 +324,14 @@ export class RlsFilter implements ChannelDatabase {
   /** Run `run` on one pooled connection as the service's own role: for questions about the project, not a caller. */
   async asService<T>(run: (q: Queryable) => Promise<T>): Promise<T> {
     const client = await this.pool.connect()
+    let broken: Error | undefined
     try {
       return await run({ query: (sql, params) => client.query(sql, params === undefined ? undefined : [...params]) })
+    } catch (err) {
+      if (err instanceof Error && isQueryTimeout(err)) broken = err
+      throw err
     } finally {
-      client.release()
+      client.release(broken)
     }
   }
 
