@@ -5,7 +5,7 @@
  */
 import { chmodSync, linkSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, lstatSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const rename = vi.hoisted(() => ({ failures: 0, calls: 0, from: [] as string[] }))
@@ -67,7 +67,8 @@ describe("writing .env", () => {
 
   it("names its temporary file so the project's .gitignore already covers it", () => {
     upsertEnvFile(dir, { A: "new" })
-    const temporary = (rename.from[0] ?? "").slice(dir.length + 1)
+    // The name alone: the file is written beside the real path, which on macOS is under /private.
+    const temporary = basename(rename.from[0] ?? "")
     expect(temporary).toMatch(/^\.env\./)
     expect(ignore().add(SUPATYPE_GITIGNORE_BLOCK).ignores(temporary)).toBe(true)
     expect(missingSupatypeIgnores(SUPATYPE_GITIGNORE_BLOCK)).toEqual([])
