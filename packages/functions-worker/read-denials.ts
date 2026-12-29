@@ -2,9 +2,11 @@
  * The files function code must not read, for `deno run --deny-read`.
  *
  * The self-host stack mounts the whole project, so that functions can import from anywhere in it.
- * The project also holds its env files and the credentials the CLI writes under `.supatype/`, and
- * this lists those, and the system's own files in {@link SYSTEM_PATHS}. entrypoint.sh, `supatype dev`
- * and `supatype functions serve` run it before the worker starts and pass what it prints to Deno.
+ * The project also holds its env files, the credentials the CLI writes under `.supatype/`, the
+ * per-function env files and the service-role key file, and this lists those, and the system's own
+ * files in {@link SYSTEM_PATHS}. entrypoint.sh, `supatype dev` and `supatype functions serve` run
+ * it before the worker starts and pass what it prints to Deno. The launcher supplies the denied
+ * per-function values to the worker in a startup snapshot.
  *
  * Deno denies by path, so a file replaced by rename stays denied, but it does not resolve links.
  * A link in the project that leads to one of these files is therefore listed too.
@@ -24,6 +26,8 @@
  *   /proc (Dockerfile, entrypoint.sh), and Supatype Cloud mounts no project and allows function code
  *   only the directories it names.
  */
+
+import { isFunctionDotenvFile, isFunctionManagedFile, managedEnvDir } from "./secret-env.ts"
 
 /**
  * On Linux, /proc shows every process's first environment, which holds the worker's secrets however
@@ -151,16 +155,67 @@ async function linksToSecrets(found: readonly string[], secrets: readonly string
   return leading
 }
 
+/** A function's route name for an entry of a functions or hooks root. */
+function routeNameOf(entry: string): string | undefined {
+  if (entry.startsWith(".") || entry.startsWith("_")) return undefined
+  return entry.endsWith(".ts") && !entry.endsWith(".d.ts") ? entry.slice(0, -3) : entry
+}
+
+/**
+ * The per-function env files and the service-role key file, whether or not the project root is
+ * mounted whole. `fn.<name>.json` paths are generated for every function name too, and
+ * `.env.<name>.local` paths when the functions root already has one, so a file created while the
+ * worker runs is still denied by path.
+ */
+export async function perFunctionSecretPaths(env: (name: string) => string | undefined): Promise<string[]> {
+  const out = new Set<string>()
+  const routeNames = new Set<string>()
+  const rootList = [
+    (env("SUPATYPE_FUNCTIONS_ROOT") ?? env("SUPATYPE_DENO_FUNCTIONS_DIR") ?? "").trim(),
+    (env("SUPATYPE_HOOKS_ROOT") ?? "").trim(),
+  ].map((root) => root.replace(/[\\/]+$/, ""))
+  for (const root of new Set(rootList.filter((root) => root !== ""))) {
+    const entries = await names(root)
+    const hasPerFunctionEnv = entries.some((entry) => isFunctionDotenvFile(entry.name))
+    const rootRoutes: string[] = []
+    for (const entry of entries) {
+      const name = entry.name
+      if (isFunctionDotenvFile(name)) out.add(`${root}/${name}`)
+      const route = routeNameOf(name)
+      if (route === undefined) continue
+      routeNames.add(route)
+      rootRoutes.push(route)
+    }
+    // Denying a file inside the functions root also denies reading that directory in Deno, so only
+    // add paths for files that do not exist yet once the root already has one. Otherwise adding a
+    // function while the worker runs could no longer list its functions.
+    if (hasPerFunctionEnv) {
+      for (const route of rootRoutes) out.add(`${root}/.env.${route}.local`)
+    }
+  }
+  const managedDir = managedEnvDir((env("SUPATYPE_FUNCTION_ENV_FILE") ?? "").trim())
+  if (managedDir !== "") {
+    for (const entry of await names(managedDir)) {
+      if (isFunctionManagedFile(entry.name)) out.add(`${managedDir}/${entry.name}`)
+    }
+    for (const route of routeNames) out.add(`${managedDir}/fn.${route}.json`)
+  }
+  const keyFile = (env("SUPATYPE_SERVICE_ROLE_KEY_FILE") ?? "").trim()
+  if (keyFile !== "") out.add(keyFile)
+  return [...out]
+}
+
 /**
  * The paths to deny: the system's, and those in the project at `root`, "" for none mounted, without
  * the ones the worker itself is told to read.
  */
-export async function deniedPaths(root: string, keep: readonly string[]): Promise<string[]> {
-  if (root === "") return [...SYSTEM_PATHS]
-  const project = comparable(await Deno.realPath(root))
+export async function deniedPaths(root: string, keep: readonly string[], extra: readonly string[] = []): Promise<string[]> {
   const kept = new Set(keep.map(comparable))
-  const secrets = [...SYSTEM_PATHS, ...(await secretPaths(project)).filter((path) => !kept.has(path))]
-  return [...new Set([...secrets, ...(await linksToSecrets(await links(project), secrets))])]
+  const secrets = [...SYSTEM_PATHS, ...extra].filter((path) => !kept.has(comparable(path)))
+  if (root === "") return [...new Set(secrets)]
+  const project = comparable(await Deno.realPath(root))
+  const all = [...secrets, ...(await secretPaths(project)).filter((path) => !kept.has(path))]
+  return [...new Set([...all, ...(await linksToSecrets(await links(project), all))])]
 }
 
 /** The files the worker's environment names for it to read, which are not to be denied. */
@@ -169,7 +224,6 @@ function workerReads(env: (name: string) => string | undefined): string[] {
   const functions = (env("SUPATYPE_FUNCTIONS_ROOT") ?? env("SUPATYPE_DENO_FUNCTIONS_DIR") ?? "").trim()
   const root = functions || (env("SUPATYPE_HOOKS_ROOT") ?? "").trim()
   return [
-    env("SUPATYPE_SERVICE_ROLE_KEY_FILE"),
     env("SUPATYPE_FUNCTION_ENV_FILE"),
     env("SUPATYPE_SHARED_ENV_FILE") ?? (root === "" ? undefined : `${root.replace(/\/$/, "")}/.env.local`),
   ].filter((path): path is string => path !== undefined && path !== "")
@@ -178,7 +232,13 @@ function workerReads(env: (name: string) => string | undefined): string[] {
 /** The value of `--deny-read`: a comma separated list, in which a comma within a path is doubled. */
 export const denyList = (paths: readonly string[]): string => paths.map((p) => p.replaceAll(",", ",,")).join(",")
 
+/** The full deny list for `root` and the worker's environment. */
+export async function denyListFor(root: string, env: (name: string) => string | undefined): Promise<string> {
+  const extra = await perFunctionSecretPaths(env)
+  return denyList(await deniedPaths(root, workerReads(env), extra))
+}
+
 if (import.meta.main) {
   const root = Deno.env.get("SUPATYPE_PROJECT_DIR") ?? ""
-  console.log(denyList(await deniedPaths(root, workerReads((name) => Deno.env.get(name)))))
+  console.log(await denyListFor(root, (name) => Deno.env.get(name)))
 }

@@ -25,6 +25,14 @@ fi
 read_denied="$(deno run --allow-read --allow-env read-denials.ts)"
 read_denied="${read_denied:+--deny-read=$read_denied}"
 
+# Per-function env files and the service-role key file are denied to the worker process (above), so
+# read them here, before it starts, and hand their values over in one startup value the worker
+# deletes before importing any handler.
+env_snapshot="$(deno run --allow-read --allow-env snapshot-env.ts)"
+export SUPATYPE_FUNCTION_ENV_SNAPSHOT="$env_snapshot"
+routes_snapshot="$(deno run --allow-read --allow-env snapshot-env.ts routes)"
+export SUPATYPE_FUNCTION_ROUTES="$routes_snapshot"
+
 heap="${FUNCTIONS_HEAP_MB:-}"
 if [ -n "$heap" ]; then
   case "$heap" in

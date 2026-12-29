@@ -17,6 +17,7 @@ export interface DenyListProject {
 export function workerDenyList(denoBin: string, workerMain: string, project: DenyListProject, run: RunDeno = (bin, args, env) => runDeno(bin, args, { env, timeout: 60_000 })): string {
   const lister = join(dirname(workerMain), "read-denials.ts")
   const env = { ...project.env, SUPATYPE_PROJECT_DIR: project.cwd }
+  delete env.SUPATYPE_FUNCTION_ENV_SNAPSHOT
   const answer = run(denoBin, ["run", "--allow-read", "--allow-env", lister], env)
   if (answer.status !== 0) {
     throw new Error(`Could not list the files functions may not read: ${answer.stderr.trim()}`)

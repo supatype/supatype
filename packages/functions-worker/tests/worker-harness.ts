@@ -3,6 +3,10 @@
  * the functions a test gives it. Outside the image's COPY of `*.ts`, so it never ships.
  */
 
+import { discoverRoutes } from "../discover.ts"
+import { denyListFor } from "../read-denials.ts"
+import { collectFunctionEnvSnapshot, managedEnvDir } from "../secret-env.ts"
+
 const MAIN = new URL("../main.ts", import.meta.url).href
 
 /** The secret every test worker is given unless its `env` sets SUPATYPE_WORKER_SECRET itself. */
@@ -94,12 +98,48 @@ async function collectStderr(stream: ReadableStream<Uint8Array>, lines: string[]
   }
 }
 
+export interface StartWorkerOptions {
+  /** Model the self-host launcher (snapshot, routes, deny-read); false leaves the raw flags alone. */
+  launcher?: boolean
+}
+
 /** Starts the worker on a free port with `env` (the whole environment) over `functions`; `flags` go to `deno run`. */
-export async function startWorker(functions: Record<string, string>, env: Record<string, string>, flags: string[] = []): Promise<Worker> {
+export async function startWorker(
+  functions: Record<string, string>,
+  env: Record<string, string>,
+  flags: string[] = [],
+  options: StartWorkerOptions = {},
+): Promise<Worker> {
   const root = await functionsRoot(functions)
+  const childEnv: Record<string, string> = {
+    SUPATYPE_WORKER_SECRET: WORKER_SECRET,
+    ...env,
+    PORT: "0",
+    SUPATYPE_FUNCTIONS_ROOT: root,
+  }
+  const args = ["run", "--allow-net", "--allow-env", "--allow-read", ...flags]
+  if (options.launcher !== false) {
+    const snapshot = await collectFunctionEnvSnapshot((name) => childEnv[name], {
+      functionsDir: root,
+      managedDir: managedEnvDir((childEnv["SUPATYPE_FUNCTION_ENV_FILE"] ?? "").trim()),
+      includeServiceRoleKey: true,
+    })
+    childEnv.SUPATYPE_FUNCTION_ENV_SNAPSHOT = JSON.stringify(snapshot)
+    const hookRoot = (childEnv["SUPATYPE_HOOKS_ROOT"] ?? "").trim()
+    const routes = {
+      functions: (await discoverRoutes(root)).map((route) => ({ name: route.name, entrypoint: route.entrypoint })),
+      hooks: hookRoot === ""
+        ? []
+        : (await discoverRoutes(hookRoot)).map((route) => ({ name: route.name, entrypoint: route.entrypoint })),
+    }
+    if (routes.functions.length > 0 || routes.hooks.length > 0) childEnv.SUPATYPE_FUNCTION_ROUTES = JSON.stringify(routes)
+    const denied = await denyListFor("", (name) => childEnv[name] ?? Deno.env.get(name))
+    if (denied !== "") args.push(`--deny-read=${denied}`)
+  }
+  args.push(MAIN)
   const child = new Deno.Command(Deno.execPath(), {
-    args: ["run", "--allow-net", "--allow-env", "--allow-read", ...flags, MAIN],
-    env: { SUPATYPE_WORKER_SECRET: WORKER_SECRET, ...env, PORT: "0", SUPATYPE_FUNCTIONS_ROOT: root },
+    args,
+    env: childEnv,
     clearEnv: true,
     stdout: "piped",
     stderr: "piped",

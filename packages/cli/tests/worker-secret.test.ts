@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { denoServeEnv } from "../src/commands/functions.js"
-import { functionsServeDenoArgs } from "../src/functions-worker-files.js"
+import { functionsServeDenoArgs, functionsWorkerEnv } from "../src/functions-worker-files.js"
 import type { DenoRun } from "../src/deno-run.js"
 import { workerDenyList } from "../src/worker-deny-list.js"
 import { nativeWorkerSecretSettings, WORKER_SECRET_ENV } from "../src/local-secrets.js"
@@ -80,6 +80,29 @@ describe("what function code may read", () => {
   it("passes the list to functions serve", () => {
     expect(functionsServeDenoArgs("main.ts", [], [], "/p/.env")).toContain("--deny-read=/p/.env")
     expect(functionsServeDenoArgs("main.ts", [], [], "").join(" ")).not.toContain("--deny-read")
+  })
+
+  it("hands per-function env, the key and routes to the worker in its startup snapshot", () => {
+    const dir = project("")
+    mkdirSync(join(dir, "functions", "hello"), { recursive: true })
+    writeFileSync(join(dir, "functions", "hello", "index.ts"), "export default () => new Response('ok')\n")
+    writeFileSync(join(dir, "functions", ".env.hello.local"), "OWN=1\n")
+    const keyPath = join(dir, "key")
+    writeFileSync(keyPath, "secret\n")
+    const env = functionsWorkerEnv({
+      cwd: dir,
+      config: config("dev"),
+      functionsDir: join(dir, "functions"),
+      keyPath,
+    })
+    const snapshot = JSON.parse(env["SUPATYPE_FUNCTION_ENV_SNAPSHOT"] ?? "{}") as {
+      dotenv?: Record<string, string>
+      serviceRoleKey?: string
+    }
+    expect(Object.values(snapshot.dotenv ?? {})).toEqual(["OWN=1\n"])
+    expect(snapshot.serviceRoleKey).toBe("secret\n")
+    const routes = JSON.parse(env["SUPATYPE_FUNCTION_ROUTES"] ?? "{}") as { functions?: Array<{ name: string }> }
+    expect(routes.functions?.map((route) => route.name)).toEqual(["hello"])
   })
 })
 
