@@ -6833,10 +6833,11 @@ There are eight tools. Every tool returns structured data. A failure comes back 
 
 A person is not at the other end to answer a prompt, so `push` decides from its arguments what `supatype push` would have asked.
 
-- A diff with no destructive operation is applied.
+- A diff that needs no one's agreement is applied.
 - A diff with a destructive operation, an operation that drops data, is refused. The refusal returns the diff and names `confirmDestructive`.
+- A diff that gives existing rows a placeholder value, or locks a large table while it is rewritten, is refused the same way. The refusal says what it would do.
 - A push to a linked environment named `production` is refused, destructive or not. This covers a linked Supatype Cloud or self-hosted environment with that name. The local stack and a direct database connection are not treated as production.
-- Both refusals lift when the call carries `confirmDestructive: true`.
+- These refusals lift when the call carries `confirmDestructive: true`.
 
 The refusal text tells the agent to show you the operations first and to pass the flag only if you agree. Nothing is applied when a push is refused.
 
@@ -6847,7 +6848,7 @@ Some refusals need a person at a terminal. The agent gets a message that says so
 - The engine is busy with another push. Try again shortly.
 - A direct database connection is missing something Supatype needs. The refusal lists the gaps.
 
-> **PRODUCTION:** `confirmDestructive: true` allows a destructive push and a push to production. Set up your agent so it asks you before it passes the flag.
+> **PRODUCTION:** `confirmDestructive: true` allows a destructive push, filling existing rows, locking a large table and a push to production. Set up your agent so it asks you before it passes the flag.
 
 ### Project MCP
 
@@ -9176,7 +9177,7 @@ Commands that use Docker first check that it answers. A Docker that says it cann
 
 | Command | Description | Useful flags |
 | --- | --- | --- |
-| `push` | Push schema to the database: diff, prompt for destructive changes, apply migration, generate types. With `--dry-run` it prints the change list and the full SQL the push would apply, then stops: nothing is applied, asked or recorded, and no `--yes` is needed. Supatype Cloud and a linked self-host server cannot write SQL without applying it, so there it prints the change list and says so | `--yes`, `--dry-run`, `--connection <url>`, `--env <name>`, `--direct` (alias `--local`), `--overwrite-drift`, `--run-hooks`, `--force-over-mcp`, `--force-over-newer` |
+| `push` | Push schema to the database: diff, prompt for risky changes, apply migration, generate types. It asks before it drops data, fills existing rows with a placeholder (a required field with no default, added to a table with rows) or locks a large table; without a terminal it refuses unless `--yes` is passed. With `--dry-run` it prints the change list and the full SQL the push would apply, then stops: nothing is applied, asked or recorded, and no `--yes` is needed. Supatype Cloud and a linked self-host server cannot write SQL without applying it, so there it prints the change list and says so | `--yes`, `--dry-run`, `--connection <url>`, `--env <name>`, `--direct` (alias `--local`), `--overwrite-drift`, `--run-hooks`, `--force-over-mcp`, `--force-over-newer` |
 | `diff` | Show planned schema changes without applying them (dry run). With `--sql` it then prints the SQL a push would apply, as `migrate` writes it | `--sql`, `--connection <url>`, `--env <name>`, `--direct` |
 | `generate` | Regenerate TypeScript types without running a migration |  |
 | `migrate` | Write the SQL a push would apply, without applying it (to preview it on screen, `supatype diff --sql` or `supatype push --dry-run` print the same SQL after the change list). Plain, it takes no lock your application waits on and the file records nothing: applied by hand, the next push finds the tables unmanaged. With `--record` the file also records the migration as a push does | `-o, --output <file>`, `--record`, `--force` |

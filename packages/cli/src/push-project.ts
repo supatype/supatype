@@ -19,7 +19,7 @@ import type { DriftedObject } from "./diff-output.js"
 import { destructiveLines } from "./destructive-consent.js"
 import { classifyPushRefusal, explainRefusal, type PushRefusal } from "./push-refusal.js"
 import { buildSchemaSourcesPayload } from "./schema-sources.js"
-import { plannedChanges } from "./diff-output.js"
+import { consentChanges, plannedChanges } from "./diff-output.js"
 import { checkStalePush, expectationOf, readPushHistory, type PushHistory } from "./stale-push.js"
 import { schemaPgSchema, targetSchemaPush, type DeployTarget } from "./resolve-target.js"
 
@@ -53,6 +53,7 @@ export const CONFIRM_FLAG = "confirmDestructive"
 
 export type PushRefusalReason =
   | "destructive"
+  | "needs-consent"
   | "production"
   | "unmanaged-tables"
   | "typed-primary-key"
@@ -87,6 +88,8 @@ export interface PlanFacts {
   warnings: string[]
   /** Whether any operation is destructive. */
   destructive: boolean
+  /** What else needs the user's say, one line each: rows filled with a placeholder, a large table locked. */
+  needsConsent: string[]
 }
 
 export type PushOutcome =
@@ -124,19 +127,26 @@ export function planFacts(project: ProjectDiff): PlanFacts {
     operations: diff.operations,
     warnings: diff.warnings ?? [],
     destructive: hasDestructiveOperation(diff),
+    needsConsent: consentChanges(diff).map((change) => change.label),
   }
 }
 
 /** The refusal for a plan that needs the flag, or undefined when it needs none. */
 function needsConfirmation(plan: PlanFacts): PushOutcome | undefined {
   const production = isProductionTarget(plan.target)
-  if (!production && !plan.destructive) return undefined
+  const consent = plan.needsConsent.length > 0
+  if (!production && !plan.destructive && !consent) return undefined
   const where = `the linked production environment (${plan.target.environment})`
-  const what = plan.destructive ? "includes destructive operations that drop data" : "changes the live schema"
+  const whats = [
+    ...(plan.destructive ? ["includes destructive operations that drop data"] : []),
+    ...(consent ? [`needs the user's agreement (${plan.needsConsent.join("; ")})`] : []),
+  ]
+  const what = whats.length > 0 ? whats.join(" and ") : "changes the live schema"
+  const reason = production ? "production" : plan.destructive ? "destructive" : "needs-consent"
   const message =
     `Nothing was applied: this push ${production ? `goes to ${where} and ` : ""}${what}. ` +
     `Show the operations to the user and, only if they agree, call push again with ${CONFIRM_FLAG}: true.`
-  return { status: "refused", reason: production ? "production" : "destructive", message, flag: CONFIRM_FLAG, ...plan }
+  return { status: "refused", reason, message, flag: CONFIRM_FLAG, ...plan }
 }
 
 /** What an engine refusal says to an agent: its reason and message, and what else it carries. */
@@ -183,6 +193,12 @@ function refusalNote(refusal: PushRefusal): RefusalNote | undefined {
       return {
         reason: "destructive",
         message: `${NOTHING_APPLIED}the engine refused ${refusal.count} destructive operation(s). Call push again with ${CONFIRM_FLAG}: true once the user agrees.`,
+        extra: { flag: CONFIRM_FLAG },
+      }
+    case "backfill":
+      return {
+        reason: "needs-consent",
+        message: `${NOTHING_APPLIED}${refusal.count} added column(s) would fill existing rows with a placeholder value. Call push again with ${CONFIRM_FLAG}: true once the user agrees.`,
         extra: { flag: CONFIRM_FLAG },
       }
     default:

@@ -48,6 +48,7 @@ import { patternProblems } from "../pattern-config-check.js"
 import { hasEngineOverride, pinnedVersion } from "../binary-cache.js"
 import {
   formatSecurityDrift,
+  consentChanges,
   isRisky,
   riskyQuestion,
   plannedChanges,
@@ -187,10 +188,11 @@ export function registerPush(program: Command): void {
       }
       // A refusal (access changed by hand, another push running, an image Docker could not pull)
       // ends with what to do about it, whichever way the push went.
-      // Unmanaged tables and lost data are spoken to by the push's own walkthrough.
+      // Unmanaged tables, lost data and filled rows are spoken to by the push's own walkthrough.
       await explainingRefusal("supatype push", () => pushWherever(cwd, config, { ast, maps, pgSchema, run, opts }), [
         "unmanaged-tables",
         "destructive",
+        "backfill",
       ])
     })
 }
@@ -439,7 +441,7 @@ async function pushViaTarget(
     await printPlanSql(diff, { cwd, config, target, ast, schema: pgSchema, connection: run.connection })
     return
   }
-  if (!(await confirmRiskyChanges(changes, run))) {
+  if (!(await confirmRiskyChanges([...changes, ...consentChanges(diff)], run))) {
     plain("Aborted.")
     return
   }

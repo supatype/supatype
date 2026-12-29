@@ -18,6 +18,7 @@ import { checkStalePush, expectationOf, readPushHistory, rememberPush } from "..
 import { nextSteps } from "../ui/next-steps.js"
 import { assertCloudAuthSettings, pushAuthSettings } from "../auth-settings-push.js"
 import { pushSettingsConfig } from "../settings-push.js"
+import { printPushWarnings } from "../engine-push-output.js"
 import { checkHooksBeforeSchema, runPostApplySteps } from "./push.js"
 
 interface CloudConfig {
@@ -192,6 +193,7 @@ export async function pushSchemaToLinkedProject(
   if (result.name !== undefined && schemaSources) await rememberPush(cwd, result.name, schemaSources.gz)
 
   info((result as { message?: string }).message ?? "Schema push completed.")
+  printPushWarnings(result)
   // What `supatype push` sends after the schema, sent by a deploy too. A deploy used to stop at the
   // schema, so a project deployed and never pushed ran without its hooks and field validators, and
   // a hook changed since the last push kept running its old code. Each step reports its own failure

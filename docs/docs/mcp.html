@@ -178,10 +178,11 @@
     <h3 id="dev-push">Push rules</h3>
     <p>A person is not at the other end to answer a prompt, so <code>push</code> decides from its arguments what <code>supatype push</code> would have asked.</p>
     <ul>
-      <li>A diff with no destructive operation is applied.</li>
+      <li>A diff that needs no one's agreement is applied.</li>
       <li>A diff with a destructive operation, an operation that drops data, is refused. The refusal returns the diff and names <code>confirmDestructive</code>.</li>
+      <li>A diff that gives existing rows a placeholder value, or locks a large table while it is rewritten, is refused the same way. The refusal says what it would do.</li>
       <li>A push to a linked environment named <code>production</code> is refused, destructive or not. This covers a linked Supatype Cloud or self-hosted environment with that name. The local stack and a direct database connection are not treated as production.</li>
-      <li>Both refusals lift when the call carries <code>confirmDestructive: true</code>.</li>
+      <li>These refusals lift when the call carries <code>confirmDestructive: true</code>.</li>
     </ul>
     <p>The refusal text tells the agent to show you the operations first and to pass the flag only if you agree. Nothing is applied when a push is refused.</p>
     <p>Some refusals need a person at a terminal. The agent gets a message that says so, and the plan with it:</p>
@@ -193,7 +194,7 @@
     </ul>
     <div class="callout warn">
       <span class="callout-label">PRODUCTION</span>
-      <p><code>confirmDestructive: true</code> allows a destructive push and a push to production. Set up your agent so it asks you before it passes the flag.</p>
+      <p><code>confirmDestructive: true</code> allows a destructive push, filling existing rows, locking a large table and a push to production. Set up your agent so it asks you before it passes the flag.</p>
     </div>
 
     <h2 id="project">Project MCP</h2>

@@ -13,8 +13,8 @@
  * terminal the refusal names `supatype rename`, which records the same answer.
  */
 import type { DiffResult, RenameCandidate } from "./engine-client.js"
-import { plannedChanges, withoutEngineForceAdvice } from "./diff-output.js"
-import { consentRefusal, engineOutputOf } from "./push-refusal.js"
+import { consentChanges, plannedChanges, withoutEngineForceAdvice } from "./diff-output.js"
+import { consentRefusal, engineOutputOf, type ConsentRefusal } from "./push-refusal.js"
 import { RENAME_JOURNAL_FILE, journalRenameWriter, renameCommandHint } from "./rename-journal.js"
 import { confirm } from "./ui/confirm.js"
 import { isInteractive } from "./ui/interactive.js"
@@ -30,8 +30,8 @@ export const DESTRUCTIVE_CHANGE_HINT =
 export const PLAIN_DROP_HINT =
   "This push would delete that data for good. To keep it, put the field back in your schema."
 
-/** Which refusal a person is shown: a table rewrite, a plain drop, or a drop that may be a rename. */
-type RefusalKind = "rewrite" | "drop" | "maybe-rename"
+/** Which refusal a person is shown: filled rows, a table rewrite, a plain drop, or a drop that may be a rename. */
+type RefusalKind = "backfill" | "rewrite" | "drop" | "maybe-rename"
 
 /**
  * A refused drop may be a rename when the engine pairs it with an add in the same push. Without the
@@ -52,6 +52,11 @@ export function destructiveLines(diff: Pick<DiffResult, "operations" | "reconcil
 export interface DestructiveConsentPolicy {
   /** `push --yes`: consent given up front. `dev` never sets it. */
   yes: boolean
+  /**
+   * Existing rows are filled with a placeholder without asking, when nothing else in the push needs
+   * consent. `dev`'s: its rows are test data, and the engine's warning says what they got.
+   */
+  fillRows?: boolean
   /** The command that applies the change on purpose, named when nothing was applied. */
   apply: string
 }
@@ -67,8 +72,10 @@ export interface RenameDeclarationWriter {
 export interface DestructiveConsentDeps {
   ask?: (question: string) => Promise<boolean>
   interactive?: () => boolean
-  /** What the push would destroy, one line each. Best effort: a failure only loses the list. */
+  /** What the push would destroy or needs consent for, one line each. Best effort: a failure only loses the list. */
   describe?: () => Promise<string[]>
+  /** Whether filling existing rows is all the push needs consent for. A failure reads as no. */
+  onlyFillsRows?: () => Promise<boolean>
   /** The drops and adds the engine says may be renames. Best effort, like `describe`. */
   renameCandidates?: () => Promise<RenameCandidate[]>
   /**
@@ -92,7 +99,11 @@ export function consentDepsFromDiff(cwd: string, diff: () => Promise<DiffResult 
   return {
     describe: async () => {
       const found = await once()
-      return found === undefined ? [] : destructiveLines(found)
+      return found === undefined ? [] : [...destructiveLines(found), ...consentChanges(found).map((change) => change.label)]
+    },
+    onlyFillsRows: async () => {
+      const items = (await once())?.consent ?? []
+      return items.length > 0 && items.every(({ key }) => key.startsWith("backfill:"))
     },
     renameCandidates: async () => (await once())?.renameCandidates ?? [],
     renameWriter: {
@@ -197,15 +208,19 @@ export class DestructiveChangeRefused extends Error {
   override readonly name = "DestructiveChangeRefused"
 }
 
-/** What dev says, in both providers: it never forces, and `push` is where data is dropped on purpose. */
+/**
+ * What dev says, in both providers: it never drops data unasked, and `push` is where data is dropped
+ * on purpose. Rows a new required field fills with a placeholder are only warned about.
+ */
 export const DEV_DESTRUCTIVE_POLICY: DestructiveConsentPolicy = {
   yes: false,
+  fillRows: true,
   apply: "supatype push --yes",
 }
 
 /**
- * Push unforced; on the engine's refusal of a destructive change or of a rewrite of a large table
- * (IN-C 3), ask in a terminal and push again with `force` on a yes. Throws
+ * Push unforced; on the engine's refusal of a destructive change, of rows filled with a placeholder
+ * or of a rewrite of a large table (IN-C 3), ask in a terminal and push again with `force` on a yes. Throws
  * {@link DestructiveChangeRefused} when nothing was applied, and rethrows every other failure as it
  * came.
  */
@@ -220,14 +235,16 @@ export async function pushConsentingToDestructive<T>(
     const output = engineOutputOf(err)
     const refusal = consentRefusal(output)
     if (refusal === null) throw err
-    if (policy.yes) return push(true)
-    const rewrite = refusal.kind === "rewrite"
-    if (rewrite) showRewrite(refusal.count, output)
+    if (policy.yes || (await fillsUnasked(refusal, policy, deps))) return push(true)
+    const { kind } = refusal
+    if (kind === "rewrite") showRewrite(refusal.count, output)
+    else if (kind === "backfill") await showBackfill(refusal.count, deps.describe)
     else await showDestruction(refusal.count, deps.describe)
-    const message = refusalMessage(output, policy, rewrite ? "rewrite" : await dropRefusalKind(deps))
+    const drops = kind === "destructive"
+    const message = refusalMessage(output, policy, drops ? await dropRefusalKind(deps) : kind)
     const interactive = (deps.interactive ?? isInteractive)()
     const ask = deps.ask ?? ((question: string) => confirm(question, { default: false }))
-    const renames = rewrite ? { written: 0, hint: [] } : await settleRenames(deps, interactive, ask)
+    const renames = drops ? await settleRenames(deps, interactive, ask) : { written: 0, hint: [] }
     if (!interactive) throw new DestructiveChangeRefused([message, ...renames.hint].join("\n"))
     const refused = new DestructiveChangeRefused(message)
     // A declaration written is a different schema: push it again, asking about what is left, with
@@ -237,10 +254,34 @@ export async function pushConsentingToDestructive<T>(
       delete again.renameWriter
       return pushConsentingToDestructive(push, policy, again)
     }
-    const question = rewrite ? "Apply it and lock the table while it is rewritten?" : "Apply it and lose that data?"
-    if (!(await ask(question))) throw refused
+    if (!(await ask(CONSENT_QUESTIONS[kind]))) throw refused
     return push(true)
   }
+}
+
+const CONSENT_QUESTIONS: Record<ConsentRefusal["kind"], string> = {
+  destructive: "Apply it and lose that data?",
+  backfill: "Apply it and fill those rows?",
+  rewrite: "Apply it and lock the table while it is rewritten?",
+}
+
+/**
+ * Whether the policy fills rows without asking and that is all the push needs: `force` allows
+ * everything, so a push that would also lock a large table is asked about.
+ */
+async function fillsUnasked(
+  refusal: ConsentRefusal,
+  policy: DestructiveConsentPolicy,
+  deps: DestructiveConsentDeps,
+): Promise<boolean> {
+  if (refusal.kind !== "backfill" || policy.fillRows !== true) return false
+  return (await deps.onlyFillsRows?.().catch(() => false)) ?? false
+}
+
+async function showBackfill(count: number, describe?: () => Promise<string[]>): Promise<void> {
+  warn(`This schema change would fill existing rows with a placeholder value, in ${count} added column(s).`)
+  const lines = await (describe?.() ?? Promise.resolve([])).catch(() => [])
+  for (const line of lines) plain(`  [!] ${line}`)
 }
 
 async function showDestruction(count: number, describe?: () => Promise<string[]>): Promise<void> {
@@ -264,6 +305,9 @@ function refusalMessage(output: string, policy: DestructiveConsentPolicy, kind: 
   const engineLine = withoutEngineForceAdvice(
     output.split(/\r?\n/).find((line) => consentRefusal(line) !== null)?.trim() ?? output.trim(),
   )
+  if (kind === "backfill") {
+    return [`Nothing was applied. ${engineLine}`, `To fill those rows with the placeholder, run \`${policy.apply}\`.`].join("\n")
+  }
   if (kind === "rewrite") {
     return [
       `Nothing was applied. ${engineLine}`,

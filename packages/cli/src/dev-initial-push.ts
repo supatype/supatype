@@ -30,6 +30,7 @@ import {
   explainRefusal,
   type PushRefusal,
   type RefusalExplanation,
+  wasAskedAbout,
 } from "./push-refusal.js"
 import { fatalError } from "./ui/fatal.js"
 import type { DockerBrandOptions } from "./docker-runtime.js"
@@ -178,14 +179,14 @@ function stopReason(failure: InitialPushFailure): RefusalExplanation | null {
 }
 
 /**
- * What refused a first push dev carries on from. A destructive refusal and a no already carry
+ * What refused a first push dev carries on from. A refusal a person was asked about and a no already carry
  * their own advice (`supatype push --yes`, the rebaseline), and an answer the CLI cannot name is
  * the engine's own words.
  */
 function explainNotApplied(failure: InitialPushFailure): RefusalExplanation {
   if (failure.kind !== "refused") return { headline: failure.message, hints: [] }
   if (failure.refusal === null) return { headline: failure.message, hints: ["Save the schema to push it again."] }
-  if (failure.refusal.kind === "destructive") return { headline: failure.message, hints: [] }
+  if (wasAskedAbout(failure.refusal)) return { headline: failure.message, hints: [] }
   return explainRefusal(failure.refusal, DEV_REFUSAL_CONTEXT)
 }
 

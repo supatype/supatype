@@ -1,3 +1,19 @@
+# Upgrading to the next release: pushes that fill existing rows ask first
+
+A required field with no default, added to a table that has rows, gives each of those rows a
+placeholder: an empty string, zero, `false` or the current time. `supatype push` used to do that
+without asking. It now shows the column, how many rows it fills and with what, and asks.
+
+- **CI and scripts:** a push without a terminal is refused and exits 1 until you pass `--yes`. To
+  choose what the rows hold instead, make the field optional or give it a default.
+- **`supatype dev`** fills the rows without asking and prints the warning. It still asks before it
+  drops data or locks a large table.
+- **Large tables on every route:** a push to Supatype Cloud, a linked server or a `--connection`
+  now asks before it locks a table of more than 100,000 rows to rewrite it, as a push to the local
+  stack already did.
+- **`supatype deploy`** does not ask: it applies the schema and prints the warnings.
+- **The MCP `push` tool** refuses both until the call carries `confirmDestructive: true`.
+
 # Upgrading to Supatype 0.33.0: the functions worker secret
 
 The functions worker now refuses model hooks, the log tail and the function list unless the call is
