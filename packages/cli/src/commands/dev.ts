@@ -74,8 +74,10 @@ import {
   ignoredJwtSecretWarning,
   KEYSPACE_USERNAME,
   nativeDbEncryptionSettings,
+  nativeWorkerSecretSettings,
   secretFingerprint,
 } from "../local-secrets.js"
+import { assertServerSignsWorkerCalls } from "../worker-secret-floor.js"
 import { keyspacePasswordOrigin, projectKeyspacePassword } from "../keyspace-password-file.js"
 import { nativeIntegrationServerEnv } from "../integrations/deploy-maps.js"
 import {
@@ -125,7 +127,7 @@ import {
   waitForDevShutdown,
 } from "../dev-shutdown.js"
 import { startNativeRealtime } from "../native-realtime.js"
-import { denoPreflightWarning, nativeWorkerDenoEnv, prepareNativeWorker } from "../native-worker.js"
+import { denoPreflightWarning, nativeWorkerDenoEnv, nativeWorkerDenyEnv, prepareNativeWorker } from "../native-worker.js"
 import { configSnapshot } from "../config-snapshot.js"
 import { refuseInsideDevApp } from "../dev-self-start.js"
 import { patchRouteManifest, recordNativeRoutes } from "../route-manifest.js"
@@ -626,7 +628,9 @@ export function registerDev(program: Command): void {
 
       // The functions worker the image runs, from the CLI's copy, on every start (native-worker.ts).
       await showDevStep("Starting services")
+      assertServerSignsWorkerCalls(config)
       const worker = await prepareNativeWorker(cwd, config)
+      const workerEnv = functionsWorkerEnv({ cwd, config, functionsDir: worker.functionsDir, keyPath: devServiceRoleKeyPath(cwd) })
       const denoWarning = denoPreflightWarning(worker.denoBin, cwd)
       if (denoWarning !== null) console.warn(denoWarning)
 
@@ -694,10 +698,12 @@ export function registerDev(program: Command): void {
         }),
         SUPATYPE_DENO_FUNCTIONS_DIR: worker.functionsDir,
         ...nativeWorkerDenoEnv(worker),
+        // What function code may not read: the project's env files and the CLI's credentials.
+        ...nativeWorkerDenyEnv(worker, { cwd, env: { ...process.env, ...workerEnv } }),
         SUPATYPE_DENO_SERVE_SCRIPT: worker.entry,
         // The server passes its environment on to Deno: the worker's, as compose gives the image,
         // functions.serviceRole included, so a function relying on the key unlisted fails here first.
-        ...functionsWorkerEnv({ cwd, config, functionsDir: worker.functionsDir, keyPath: devServiceRoleKeyPath(cwd) }),
+        ...workerEnv,
         // The server reaches the worker on 127.0.0.1; nothing else on the network should.
         SUPATYPE_FUNCTIONS_HOST: "127.0.0.1",
         // Read again on every reload, so a functions.serviceRole change applies without a restart.
@@ -751,6 +757,8 @@ export function registerDev(program: Command): void {
         ...nativeSamlEnv(cwd, config),
         // The database encryption key from .env (generated there first when missing), ENCRYPT always true or false.
         ...nativeDbEncryptionSettings(cwd),
+        // The server signs its own calls to the worker with it, and passes it to the Deno child, which checks them.
+        ...nativeWorkerSecretSettings(cwd),
         // The secrets the integration definitions name with env("NAME"), as SUPATYPE_INTEGRATION_<NAME>.
         ...nativeIntegrationServerEnv(cwd, config, providerEnvironment, (message) => console.warn(`[supatype] ${message}`)),
         ...nativeServerDotEnvLayer({ dotEnv, config, denoPort, environment: providerEnvironment }),

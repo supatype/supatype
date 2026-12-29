@@ -135,7 +135,7 @@
 <ul>
 <li>Names starting with <code>_</code> or <code>.</code> are skipped, so <code>functions/_shared/</code> holds code every function can import with a relative path.</li>
 <li><code>.d.ts</code> files are skipped.</li>
-<li><code>_logs</code> is reserved by the worker, and the gateway refuses <code>/functions/v1/hooks</code> from outside, so do not use either name.</li>
+<li><code>_logs</code> is reserved by the worker, and the gateway refuses <code>/functions/v1/hooks</code> from outside, so do not use either name. The worker also refuses <code>hooks</code> and every route starting with <code>_</code> unless the call is signed with the project's <a href="#worker-secret">worker secret</a>.</li>
 </ul>
 <p>To use another directory, set <code>functions.path</code> in <code>supatype.config.ts</code>. It resolves against the project root.</p>
 <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>
@@ -297,7 +297,8 @@ $ npx supatype functions invoke greet --local --data '{"name":"Alex"}'</pre></di
 <p><code>serve</code> listens on port <code>18472</code> by default; change it with <code>--port</code>. It loads <code>functions/.env.local</code> unless you pass <code>--env-file</code>. <code>invoke</code> sends a POST, prints the status and the response, and gives up after 30 seconds. It exits 1 when the function answers with a status of 400 or above, so a script can tell a failed call (a 404 for a function that does not exist, say) from one that worked. <code>--auth</code> adds a test token to the request, on this machine only: on a Cloud link it is refused, because it would send your Supatype Cloud session, which can manage your projects, to the function, and on a self-hosted link it is refused because there is no user token to send. Call a deployed function with a signed-in user's access token instead. With <code>--local</code>, or when no Cloud project is linked, <code>invoke</code> calls a running <code>serve</code> on <code>--port</code> (18472 by default) when one answers, and the project's dev API otherwise.</p>
 
 <h2 id="self-host">Self-host</h2>
-<p>The self-host Compose file always includes a <code>functions-worker</code> service, built from the <code>supatype/functions-worker</code> image. It mounts the project read-only and serves <code>functions/</code> from it. There is no bundle or upload step: the files on disk are what runs.</p>
+<p>The self-host Compose file always includes a <code>functions-worker</code> service, built from the <code>supatype/functions-worker</code> image. It mounts the project read-only and serves <code>functions/</code> from it. There is no bundle or upload step: the files on disk are what runs. Function code can import and read files anywhere in the project, such as a module in <code>lib/</code>. It is refused the env files at the project root (<code>.env</code>, <code>.env.local</code> and the rest) and the credentials the CLI keeps in <code>.supatype/</code>, including through a link that leads to one. <code>supatype dev</code> and <code>supatype functions serve</code> refuse the same files.</p>
+<p>The refusal is by file name, and is not a sandbox. It does not cover another spelling of a name (<code>.ENV</code>) on a filesystem that ignores case, which Docker Desktop on macOS and Windows has, or a file created after the worker started under an unusual name. Code that sets out to can also reach a file through a linked directory of a workspace or pnpm project, or, in local dev on Windows, by another of Windows' names for it. So do not run code you do not trust. The <code>.env*.local</code> files inside <code>functions/</code> are the functions' own and stay readable.</p>
 <p>The worker reads code once at startup, so restart it after changing a function:</p>
 <div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
 <pre>$ docker compose -p supatype-&lt;project&gt; -f .supatype/self-host/docker-compose.yml restart functions-worker</pre></div>
@@ -311,6 +312,20 @@ $ npx supatype functions invoke greet --local --data '{"name":"Alex"}'</pre></di
 <pre>$ npx supatype self-host compose logs --service functions-worker</pre></div>
 <p>Under <code>supatype dev</code> without Docker (native dev), functions run inside the server process, so there is no worker container to read. <code>supatype dev</code> sets <code>SUPATYPE_FUNCTIONS_LOG_TO_STDOUT</code>, and the server then prints each line a function writes to the terminal that runs <code>dev</code>, prefixed with the function name, for example <code>[hello] got a request</code>. Lines that name no function, such as Deno's own errors, are prefixed <code>[deno]</code>. The same lines stay in Studio's function logs. A server that does not have the variable set, such as Cloud or a Compose stack, prints nothing extra.</p>
 <div class="callout"><span class="callout-label">NOTE</span><p>The Compose file mounts <code>functions/</code> at the project root. Keep the default path on a self-hosted stack.</p></div>
+
+<h3 id="worker-secret">The worker secret</h3>
+<p>The routes only the platform calls (model hooks, the log tail and the function list) are refused with <code>503</code> <code>worker_secret_required</code> unless the call is signed with the project's secret. The API server signs its calls in <code>X-Supatype-Worker-Signature</code>, and never sends the secret itself. An ordinary function call needs nothing, and <code>/_health</code> stays open. Function code never sees the secret: not in <code>Deno.env</code>, not in the request's headers and not in logs.</p>
+<p>A signature is good for one call: for its method, path and query, once, for 60 seconds. The clocks of the server and the worker must agree to within that. The request body is not signed.</p>
+<p>The secret is <code>SUPATYPE_WORKER_SECRET</code> in <code>.env</code>. <code>supatype init</code> generates it, and <code>supatype dev</code> and <code>supatype self-host</code> generate it for a project that has none. There is nothing to set by hand. To change it, replace the value and run <code>supatype self-host compose up -d</code>, which restarts the server and the worker together.</p>
+<p>To call a hook yourself under <code>supatype functions serve</code>, sign the call: an HMAC-SHA256 under the secret of <code>supatype-worker-call-v1</code>, the time, a random nonce, the method, the path and the query, one to a line. The last line is empty when there is no query:</p>
+<div class="cb"><div class="cb-bar"><span>terminal</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>$ secret="$(sed -n 's/^SUPATYPE_WORKER_SECRET=//p' .env)"
+$ at="$(date +%s)"; nonce="$(openssl rand -hex 16)"
+$ signature="$(printf 'supatype-worker-call-v1\n%s\n%s\nPOST\n%s\n' "$at" "$nonce" /hooks/check-order |
+    openssl dgst -sha256 -hmac "$secret" -r | cut -d ' ' -f 1)"
+$ curl http://localhost:18472/hooks/check-order --data '{}' \
+    -H "X-Supatype-Worker-Signature: v1.$at.$nonce.$signature"</pre></div>
+<p>The server must be 2.34.0 or later. The CLI refuses a <code>versions.server</code> pin older than that. If you override the image with <code>SUPATYPE_SERVER_IMAGE</code>, move it to 2.34.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.</p>
 
 <h2 id="mcp-tool">Tools for agents</h2>
 <p>A function can be a tool for your app's <a href="/docs/mcp.html#app-custom-tools">MCP server</a>. Declare the tool in your schema with <code>function</code> set to the function's directory. The CLI then writes <code>functions/_supatype/mcp-tools.ts</code> on every push and <code>supatype dev</code>, with an input type for each tool and the <code>mcpTool()</code> helper. Do not edit that file. It is removed when no tool is backed by a function.</p>

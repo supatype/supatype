@@ -2,7 +2,7 @@ import type { Handler } from "./handler-module.ts"
 import { LoadFailedError, WorkerLimitError } from "./function-isolate.ts"
 import type { IsolatePool } from "./isolate-pool.ts"
 import { log } from "./logging.ts"
-import { errorText, jsonError } from "./responses.ts"
+import { errorText, jsonError, loadFailure, publicErrorText } from "./responses.ts"
 
 /** The status Supabase's platform answers a call it stopped for a resource limit with. */
 export const WORKER_LIMIT_STATUS = 546
@@ -27,9 +27,8 @@ export function isolatedHandler(pool: IsolatePool, key: string, routeName: strin
     } catch (err) {
       if (err instanceof WorkerLimitError) return workerLimitResponse(err, routeName)
       if (!(err instanceof LoadFailedError)) throw err
-      const message = `Function "${routeName}" failed to load: ${errorText(err)}`
-      log("error", message, { function: routeName })
-      return jsonError("function_load_failed", message, 500)
+      log("error", loadFailure(routeName, errorText(err)), { function: routeName })
+      return jsonError("function_load_failed", loadFailure(routeName, publicErrorText(err)), 500)
     }
   }
 }

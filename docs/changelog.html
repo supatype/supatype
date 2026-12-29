@@ -124,6 +124,15 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
+    <h2 id="v0-33-0">0.33.0</h2>
+    <p class="pre-release">29 December 2026</p>
+    <ul>
+      <li><strong>Signed calls to your hooks.</strong> The functions worker now runs a model hook, or shows its logs, only when your own server asks. Each request is signed with a secret of the project's own, and works once. Ordinary function calls are unchanged.</li>
+      <li>On self-host, update the CLI and run <code>supatype self-host compose up -d</code>. It adds the secret and restarts both services together. Do not use <code>compose restart</code> to upgrade.</li>
+      <li>Function code can no longer read the project's <code>.env</code> files or the CLI's saved credentials.</li>
+      <li>One very long line of function output no longer stops local functions from answering.</li>
+    </ul>
+
     <h2 id="v0-32-0">0.32.0</h2>
     <p class="pre-release">28 December 2026</p>
     <ul>

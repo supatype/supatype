@@ -5,6 +5,7 @@
  * Run with `deno task test` from packages/functions-worker.
  */
 
+import { isolateEnv, plainEnv } from "./isolate-helpers.ts"
 import { expectEqual, startWorker } from "./worker-harness.ts"
 
 const FUNCTIONS = {
@@ -51,6 +52,31 @@ Deno.test("a function that failed to load answers 500 with why, and the others s
     await worker.stop()
   }
 })
+
+/** A file that holds a secret and is no module, and functions that import it: at load, and in a call. */
+const NOT_A_MODULE = {
+  "secret/notes.env": "TOKEN=hunter2; OTHER=\u0000\n",
+  "secret/data.json": "TOKEN hunter2",
+  static: 'import "../secret/notes.env"\nexport default () => new Response("unreachable")\n',
+  json: 'import data from "../secret/data.json" with { type: "json" }\nexport default () => Response.json(data)\n',
+  dynamic: 'export default async () => Response.json(await import("../secret/notes.env"))\n',
+}
+
+for (const [mode, env] of [["in process", plainEnv()], ["in an isolate", isolateEnv()]] as const) {
+  Deno.test(`a module that does not parse ${mode} is not quoted in the answer, only in the log`, async () => {
+    const worker = await startWorker(NOT_A_MODULE, env)
+    try {
+      for (const name of ["static", "json", "dynamic"]) {
+        const { status, body } = await call(worker.origin, name)
+        expectEqual(status, 500, `${name} status`)
+        expectEqual(JSON.stringify(body).includes("hunter2"), false, `${name} answered ${JSON.stringify(body)}: quotes the file`)
+      }
+      expectEqual(worker.lines.some((line) => line.includes("hunter2")), true, "the log quotes it")
+    } finally {
+      await worker.stop()
+    }
+  })
+}
 
 // A handler that throws while serving answers 500 with its message as JSON, which a client has no
 // terminal to colour, so escape codes come out of it as they do from a load failure's. Native dev

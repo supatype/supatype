@@ -10,6 +10,6 @@ import { describe, expect, it } from "vitest"
 describe("native dev's functions worker", () => {
   it("is told to listen on 127.0.0.1, beside the rest of the worker's environment", () => {
     const dev = readFileSync(new URL("../src/commands/dev.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n")
-    expect(dev).toMatch(/\.\.\.functionsWorkerEnv\(\{[^\n]*\}\),\n(\s*\/\/[^\n]*\n)*\s*SUPATYPE_FUNCTIONS_HOST: "127\.0\.0\.1",/)
+    expect(dev).toMatch(/\.\.\.workerEnv,\n(\s*\/\/[^\n]*\n)*\s*SUPATYPE_FUNCTIONS_HOST: "127\.0\.0\.1",/)
   })
 })

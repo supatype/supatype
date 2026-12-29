@@ -5,8 +5,40 @@
 
 const MAIN = new URL("../main.ts", import.meta.url).href
 
+/** The secret every test worker is given unless its `env` sets SUPATYPE_WORKER_SECRET itself. */
+export const WORKER_SECRET = "test-worker-secret-value"
+export const SIGNATURE_HEADER = "x-supatype-worker-signature"
+
+const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
+
+/** What a signature is made of, each with a value when left out. */
+export interface Signing {
+  secret?: string
+  seconds?: number
+  nonce?: string
+}
+
+/** The platform's signature of one call, by the runtime's own HMAC rather than the worker's. */
+export async function signature(method: string, url: string, signing: Signing = {}): Promise<string> {
+  const { secret = WORKER_SECRET, seconds = Math.floor(Date.now() / 1000), nonce = hex(crypto.getRandomValues(new Uint8Array(16))) } = signing
+  const { pathname, search } = new URL(url)
+  const encoder = new TextEncoder()
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+  const text = ["supatype-worker-call-v1", seconds, nonce, method, pathname, search.slice(1)].join("\n")
+  return `v1.${seconds}.${nonce}.${hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(text))))}`
+}
+
+/** `fetch`, signed as the gateway signs a call only the platform may make. */
+export async function platformFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers)
+  headers.set(SIGNATURE_HEADER, await signature(init.method ?? "GET", url))
+  return await fetch(url, { ...init, headers })
+}
+
 export interface Worker {
   readonly origin: string
+  /** The functions directory it serves. */
+  readonly root: string
   readonly lines: string[]
   stop(signal?: Deno.Signal): Promise<void>
 }
@@ -62,12 +94,12 @@ async function collectStderr(stream: ReadableStream<Uint8Array>, lines: string[]
   }
 }
 
-/** Starts the worker on a free port with `env` (the whole environment) over `functions`. */
-export async function startWorker(functions: Record<string, string>, env: Record<string, string>): Promise<Worker> {
+/** Starts the worker on a free port with `env` (the whole environment) over `functions`; `flags` go to `deno run`. */
+export async function startWorker(functions: Record<string, string>, env: Record<string, string>, flags: string[] = []): Promise<Worker> {
   const root = await functionsRoot(functions)
   const child = new Deno.Command(Deno.execPath(), {
-    args: ["run", "--allow-net", "--allow-env", "--allow-read", MAIN],
-    env: { ...env, PORT: "0", SUPATYPE_FUNCTIONS_ROOT: root },
+    args: ["run", "--allow-net", "--allow-env", "--allow-read", ...flags, MAIN],
+    env: { SUPATYPE_WORKER_SECRET: WORKER_SECRET, ...env, PORT: "0", SUPATYPE_FUNCTIONS_ROOT: root },
     clearEnv: true,
     stdout: "piped",
     stderr: "piped",
@@ -85,7 +117,7 @@ export async function startWorker(functions: Record<string, string>, env: Record
     await Deno.remove(root, { recursive: true })
   }
   try {
-    return { origin: await watchStdout(child.stdout, lines), lines, stop }
+    return { origin: await watchStdout(child.stdout, lines), root, lines, stop }
   } catch (err) {
     await stop()
     throw err

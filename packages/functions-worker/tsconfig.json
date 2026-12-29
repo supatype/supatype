@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
+    "lib": ["ES2022", "ESNext.Array", "DOM"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
@@ -9,5 +9,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["../../ts-reset.d.ts", "main.ts", "isolate-host.ts", "deno.d.ts", "tests/*.ts"]
+  "include": ["../../ts-reset.d.ts", "main.ts", "isolate-host.ts", "read-denials.ts", "deno.d.ts", "tests/*.ts"]
 }

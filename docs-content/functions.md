@@ -25,7 +25,7 @@ Functions sit in `functions/` at the project root. Each one is either a folder w
 
 - Names starting with `_` or `.` are skipped, so `functions/_shared/` holds code every function can import with a relative path.
 - `.d.ts` files are skipped.
-- `_logs` is reserved by the worker, and the gateway refuses `/functions/v1/hooks` from outside, so do not use either name.
+- `_logs` is reserved by the worker, and the gateway refuses `/functions/v1/hooks` from outside, so do not use either name. The worker also refuses `hooks` and every route starting with `_` unless the call is signed with the project's [worker secret](#worker-secret).
 
 To use another directory, set `functions.path` in `supatype.config.ts`. It resolves against the project root.
 
@@ -243,7 +243,9 @@ $ npx supatype functions invoke greet --local --data '{"name":"Alex"}'
 
 <h2 id="self-host">Self-host</h2>
 
-The self-host Compose file always includes a `functions-worker` service, built from the `supatype/functions-worker` image. It mounts the project read-only and serves `functions/` from it. There is no bundle or upload step: the files on disk are what runs.
+The self-host Compose file always includes a `functions-worker` service, built from the `supatype/functions-worker` image. It mounts the project read-only and serves `functions/` from it. There is no bundle or upload step: the files on disk are what runs. Function code can import and read files anywhere in the project, such as a module in `lib/`. It is refused the env files at the project root (`.env`, `.env.local` and the rest) and the credentials the CLI keeps in `.supatype/`, including through a link that leads to one. `supatype dev` and `supatype functions serve` refuse the same files.
+
+The refusal is by file name, and is not a sandbox. It does not cover another spelling of a name (`.ENV`) on a filesystem that ignores case, which Docker Desktop on macOS and Windows has, or a file created after the worker started under an unusual name. Code that sets out to can also reach a file through a linked directory of a workspace or pnpm project, or, in local dev on Windows, by another of Windows' names for it. So do not run code you do not trust. The `.env*.local` files inside `functions/` are the functions' own and stay readable.
 
 The worker reads code once at startup, so restart it after changing a function:
 
@@ -272,6 +274,27 @@ Under `supatype dev` without Docker (native dev), functions run inside the serve
 :::note
 The Compose file mounts `functions/` at the project root. Keep the default path on a self-hosted stack.
 :::
+
+<h3 id="worker-secret">The worker secret</h3>
+
+The routes only the platform calls (model hooks, the log tail and the function list) are refused with `503` `worker_secret_required` unless the call is signed with the project's secret. The API server signs its calls in `X-Supatype-Worker-Signature`, and never sends the secret itself. An ordinary function call needs nothing, and `/_health` stays open. Function code never sees the secret: not in `Deno.env`, not in the request's headers and not in logs.
+
+A signature is good for one call: for its method, path and query, once, for 60 seconds. The clocks of the server and the worker must agree to within that. The request body is not signed.
+
+The secret is `SUPATYPE_WORKER_SECRET` in `.env`. `supatype init` generates it, and `supatype dev` and `supatype self-host` generate it for a project that has none. There is nothing to set by hand. To change it, replace the value and run `supatype self-host compose up -d`, which restarts the server and the worker together.
+
+To call a hook yourself under `supatype functions serve`, sign the call: an HMAC-SHA256 under the secret of `supatype-worker-call-v1`, the time, a random nonce, the method, the path and the query, one to a line. The last line is empty when there is no query:
+
+```sh
+$ secret="$(sed -n 's/^SUPATYPE_WORKER_SECRET=//p' .env)"
+$ at="$(date +%s)"; nonce="$(openssl rand -hex 16)"
+$ signature="$(printf 'supatype-worker-call-v1\n%s\n%s\nPOST\n%s\n' "$at" "$nonce" /hooks/check-order |
+    openssl dgst -sha256 -hmac "$secret" -r | cut -d ' ' -f 1)"
+$ curl http://localhost:18472/hooks/check-order --data '{}' \
+    -H "X-Supatype-Worker-Signature: v1.$at.$nonce.$signature"
+```
+
+The server must be 2.34.0 or later. The CLI refuses a `versions.server` pin older than that. If you override the image with `SUPATYPE_SERVER_IMAGE`, move it to 2.34.0 or later before the worker image: an older server does not sign its calls, so model hooks and the log tail are refused.
 
 <h2 id="mcp-tool">Tools for agents</h2>
 

@@ -33,6 +33,7 @@ import {
   functionsServeDenoArgs,
   functionsWorkerEnv,
   installFunctionsWorker,
+  WORKER_RESTART_REQUEST,
   type FunctionsWorkerProject,
 } from "../functions-worker-files.js"
 import { functionsServeKeyPath, sweepStaleServeKeyFiles, writeServiceRoleKeyFileUntilExit } from "../service-role-key-file.js"
@@ -53,6 +54,8 @@ import { error, info, plain } from "../ui/messages.js"
 import { withSpinner } from "../ui/progress.js"
 import { nextSteps } from "../ui/next-steps.js"
 import { DENO_ENV } from "../native-dev-env.js"
+import { nativeWorkerSecretSettings } from "../local-secrets.js"
+import { workerDenyList } from "../worker-deny-list.js"
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -305,11 +308,10 @@ async function serve(cwd: string, opts: { port: string; host: string; envFile: s
 
   // The functions and hooks directories are watched too, so a function added while it serves is found.
   const watchDirs = [functionsDir, hooksPathFromProject(config, cwd)].filter((dir) => existsSync(dir))
-  await runDenoServe(
-    denoBin,
-    functionsServeDenoArgs(installFunctionsWorker(), watchDirs, envArgs),
-    { cwd, env: denoServeEnv(project, opts) },
-  )
+  const workerMain = installFunctionsWorker()
+  const env = denoServeEnv(project, opts)
+  const denied = workerDenyList(denoBin, workerMain, { cwd, env })
+  await runDenoServe(denoBin, functionsServeDenoArgs(workerMain, watchDirs, envArgs, denied), { cwd, env })
 }
 
 /**
@@ -329,7 +331,7 @@ export function denoEnvFileArgs(envFilePath: string): string[] {
 async function runDenoServe(denoBin: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv }): Promise<void> {
   let status: number
   try {
-    status = await runUntilStopped(denoBin, args, opts)
+    status = await runUntilStopped(denoBin, args, { ...opts, restartOn: WORKER_RESTART_REQUEST })
   } catch (err) {
     error(`Could not start Deno: ${errorMessage(err)}`)
     process.exit(1)
@@ -398,6 +400,9 @@ export interface ServeListen {
 export function denoServeEnv(project: FunctionsWorkerProject, listen: ServeListen): NodeJS.ProcessEnv {
   const apiUrl = resolveProjectApiUrl(project.cwd, project.config)
   return {
+    // The worker refuses hooks that are not signed with the project's secret, as a caller testing one
+    // signs them. The shell's value wins over .env's.
+    ...nativeWorkerSecretSettings(project.cwd),
     ...process.env,
     ...DENO_ENV,
     PORT: listen.port,

@@ -126,17 +126,17 @@ const liveHealthDeps: WorkerHealthDeps = {
 }
 
 /**
- * True once the worker answers through the gateway. The worker has no health route and its port is
- * not published, so this asks for a function that does not exist: a worker that is up answers 404,
- * where a stopped one makes the gateway answer 502 or 503, or nothing. Anything below 500 is the
- * worker's own answer.
+ * True once the worker answers through the gateway. The worker's port is not published, and the gateway
+ * answers every `_` path itself, the worker's `/_health` among them. So this asks for a function that
+ * does not exist: a worker that is up answers 404, where a stopped one makes the gateway answer 502 or
+ * 503, or nothing. Anything below 500 is the worker's own answer.
  */
 export async function waitForWorkerHealth(
   target: Pick<ComposeWorkerTarget, "baseUrl" | "anonKey">,
   deps: WorkerHealthDeps = liveHealthDeps,
   withinMs: number = HEALTH_WITHIN_MS,
 ): Promise<boolean> {
-  const url = `${target.baseUrl.replace(/\/+$/, "")}/functions/v1/_supatype_health`
+  const url = `${target.baseUrl.replace(/\/+$/, "")}/functions/v1/supatype-worker-probe`
   const headers: Record<string, string> = target.anonKey ? { apikey: target.anonKey } : {}
   const deadline = deps.now() + withinMs
   do {

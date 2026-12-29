@@ -3,6 +3,24 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.33.0 (2026-12-29)
+
+Ships with schema engine v0.19.0, server v2.34.0 and Postgres 18-20.7.1.
+
+**The functions worker now answers its internal routes only to the server.** Model hooks, the log tail and the function list used to answer anyone who could reach the worker's port. The server now signs each call to them with a secret of the project's own, and the worker refuses a call without a good signature. A signature works once, for 60 seconds. Ordinary function calls and health checks are unchanged.
+
+**On self-host, update the CLI and run `supatype self-host compose up -d`.** The CLI adds `SUPATYPE_WORKER_SECRET` to `.env` and recreates the server and the worker together. Do not upgrade with `compose restart`, which keeps the old file and the old images. If you write your own compose file, pass the secret to both services and move the server's image first. The steps are in `UPGRADING.md`.
+
+### Features
+
+* **functions:** the worker refuses model hooks, the log tail and the function list unless the call is signed with the project's `SUPATYPE_WORKER_SECRET`. The CLI makes the secret, and gives it to the server and the worker in `supatype dev`, `supatype functions serve` and self-host.
+* **functions:** function code can no longer read the project's `.env*` files or the CLI's credentials in `.supatype/`. On Linux it cannot read `/proc` or `/sys` either, which gave away the worker's whole starting environment. This stops mistakes and most dependencies, not code that sets out to get around it. Do not run code you do not trust.
+* **cli:** a server older than 2.34.0 is refused, in `versions.server` and in a `SUPATYPE_SERVER_IMAGE` tag, because it does not sign its calls and every hooked write would fail.
+
+### Bug Fixes
+
+* **functions:** in `supatype dev`, one line of function output over 64 KB no longer stops the worker from answering.
+
 ## 0.32.0 (2026-12-28)
 
 Ships with schema engine v0.19.0, server v2.33.1 and Postgres 18-20.7.1.

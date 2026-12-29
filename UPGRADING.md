@@ -1,3 +1,31 @@
+# Upgrading to Supatype 0.33.0: the functions worker secret
+
+The functions worker now refuses model hooks, the log tail and the function list unless the call is
+signed with a per-project secret, as the API server signs its own (`SUPATYPE_WORKER_SECRET`). A
+signature is good once, for 60 seconds, so the server's and the worker's clocks must agree to within
+that. Ordinary function calls and health probes are unchanged.
+
+- **Self-host and `supatype dev`:** update the CLI and run `supatype self-host compose up -d` (or
+  `supatype dev`). The CLI adds the secret to `.env` and recreates the server and the worker
+  together. Do not use `compose restart` to upgrade: it keeps the old file and the old images.
+- **Pinned server:** a `versions.server` older than 2.34.0 is refused, and so is a
+  `SUPATYPE_SERVER_IMAGE` override tagged with an older version. An override with no version in its
+  tag (a digest, a local build) is not checked, so move it to 2.34.0 or later yourself.
+- **By hand, with a compose file of your own or one you do not render again:** put the same random
+  value in `.env` (`SUPATYPE_WORKER_SECRET=$(openssl rand -hex 32)`), and pass it to both services:
+  `SUPATYPE_WORKER_SECRET: ${SUPATYPE_WORKER_SECRET}` under `environment:` of `server` and of
+  `functions-worker`. Without it on the server nothing is signed, and without it on the worker
+  everything signed is refused. Then move the server's image first and the worker's after it. A new
+  server with an old worker works. An old server with a new worker has every hook refused, so hooked
+  writes fail.
+- **Function code is kept from the project's secrets, but not sandboxed:** reading or importing the
+  `.env*` files at the project root, the CLI's credentials in `.supatype/`, and on Linux `/proc` and
+  `/sys`, is refused by path in the self-host stack, `supatype dev` and `supatype functions serve`.
+  This stops mistakes and most dependencies. Code that sets out to can still reach a file by a path
+  the refusal does not recognise: through a linked directory of a workspace or pnpm project, or, in
+  local dev on Windows, by another of Windows' names for the file. Do not run code you do not trust.
+  Everything else in the project is readable as before.
+
 # Upgrading to Supatype 0.7.0
 
 These notes cover moving a project from engine 0.6.0 (CLI 0.3.x) to the 0.7.0 release. Read

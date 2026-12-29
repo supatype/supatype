@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { execFileSync } from "node:child_process"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { SERVER_MIN_FOR_WORKER_SECRET } from "../src/worker-secret-floor.js"
 import { PINNED_IMAGES } from "../src/generated/release-images.js"
 import { defaultComponentVersion, isReleaseVersion, KONG_IMAGE, postgresReleaseVersion, postgresTagMajor, RELEASE_IMAGES, releaseImages, VALKEY_IMAGE } from "../src/release-images.js"
 import { renderSelfHostCompose, schemaEngineImageForPush } from "../src/self-host-compose.js"
@@ -31,6 +32,12 @@ describe("release/images.json", () => {
   it("is what the CLI was generated from", () => {
     const pins: unknown = JSON.parse(readFileSync(join(REPO_ROOT, "release", "images.json"), "utf8"))
     expect(pins).toEqual(PINNED_IMAGES)
+  })
+
+  // Fails until the server release that signs its calls to the worker is pinned here: the worker built from
+  // this tree refuses hooks from any older one, so this tree must not be released before it.
+  it("pins a server that signs its calls to the functions worker", () => {
+    expect(compareVersions(PINNED_IMAGES.server.tag, SERVER_MIN_FOR_WORKER_SECRET)).toBeGreaterThanOrEqual(0)
   })
 })
 

@@ -16,6 +16,7 @@ declare namespace Deno {
 
   namespace errors {
     class NotFound extends Error {}
+    class NotADirectory extends Error {}
     class PermissionDenied extends Error {}
   }
 
@@ -60,9 +61,18 @@ declare namespace Deno {
   const build: { readonly os: "darwin" | "linux" | "android" | "windows" | "freebsd" | "netbsd" | "aix" | "solaris" | "illumos" }
   function addSignalListener(signal: "SIGTERM" | "SIGINT", handler: () => void): void
   function exit(code?: number): never
+  const pid: number
+
+  /** The worker's own stdout, written to as it is unloaded (restart-request.ts). */
+  const stdout: { writeSync(data: Uint8Array): number }
 
   // What tests/ uses to start the worker as a child process and give it a functions directory.
-  function test(name: string, fn: () => void | Promise<void>): void
+  interface TestContext {
+    step(name: string, fn: () => void | Promise<void>): Promise<boolean>
+  }
+  function test(name: string, fn: (t: TestContext) => void | Promise<void>): void
+  function test(definition: { name: string; ignore?: boolean; fn: (t: TestContext) => void | Promise<void> }): void
+  function rename(from: string, to: string): Promise<void>
   function execPath(): string
   function makeTempDir(options?: { prefix?: string }): Promise<string>
   function makeTempFile(options?: { prefix?: string; suffix?: string }): Promise<string>
@@ -77,6 +87,7 @@ declare namespace Deno {
 
   interface CommandOptions {
     args?: string[]
+    cwd?: string | URL
     env?: Record<string, string>
     clearEnv?: boolean
     stdout?: "piped" | "inherit" | "null"
@@ -87,6 +98,7 @@ declare namespace Deno {
     readonly stdout: ReadableStream<Uint8Array>
     readonly stderr: ReadableStream<Uint8Array>
     readonly status: Promise<{ success: boolean; code: number }>
+    readonly pid: number
     kill(signal?: Signal): void
   }
 

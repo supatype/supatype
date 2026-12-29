@@ -55,6 +55,8 @@ import {
   CONTROL_PLANE_SECRET_ENV,
   FORWARDING_SECRET_ENV,
   ensureForwardingSecret,
+  ensureWorkerSecret,
+  WORKER_SECRET_ENV,
   MCP_GATEWAY_KEY_ENV,
   ensureMcpDataPassword,
   ensureMcpGatewayKey,
@@ -71,6 +73,8 @@ import {
   OBJECT_STORE_SECRET_KEY_ENV,
   type ObjectStoreCredentials,
 } from "./local-secrets.js"
+import { pinnedServerVersion } from "./server-version.js"
+import { assertServerSignsWorkerCalls } from "./worker-secret-floor.js"
 import { fieldMaskingTierFromProject, type FieldMaskingTier } from "./field-masking-tier.js"
 import { readRecordedTier } from "./recorded-field-masking-tier.js"
 import { projectHasVersionedModels } from "./model-versioning.js"
@@ -108,14 +112,21 @@ import { studioRuntimeJson } from "./studio-auth-config.js"
 import { realtimeServiceDefaults, serviceSwitchServerEnv } from "./platform-settings.js"
 import { switchServices, type ServiceSwitches } from "./route-manifest.js"
 
+/** `NAME: ${ENV:?...}`: compose refuses to start the stack without `env` in .env, and names it. */
+function requiredLine(env: string, name: string = env): string {
+  return `${name}: \${${env}:?${env} is missing from .env}`
+}
+
 /**
  * The control plane secret as the server and the control plane receive it, and nobody else.
  *
  * Required rather than defaulted: a control plane without it answers nobody, so compose should
  * refuse to start the stack and say which variable is missing.
  */
-const CONTROL_PLANE_SECRET_REQUIRED =
-  `${CONTROL_PLANE_SECRET_ENV}: \${${CONTROL_PLANE_SECRET_ENV}:?${CONTROL_PLANE_SECRET_ENV} is missing from .env}`
+const CONTROL_PLANE_SECRET_REQUIRED = requiredLine(CONTROL_PLANE_SECRET_ENV)
+
+/** The worker secret, required the same way: the server signs with it and the worker checks. */
+const WORKER_SECRET_REQUIRED = requiredLine(WORKER_SECRET_ENV)
 
 /**
  * The forwarding secret (D14 option 2b), required like the control plane secret: writeSelfHostCompose
@@ -124,7 +135,7 @@ const CONTROL_PLANE_SECRET_REQUIRED =
  * `name` is what the receiving service calls it: the server reads it under its own setting name.
  */
 function forwardingSecretRequired(name: string = FORWARDING_SECRET_ENV): string {
-  return `${name}: \${${FORWARDING_SECRET_ENV}:?${FORWARDING_SECRET_ENV} is missing from .env}`
+  return requiredLine(FORWARDING_SECRET_ENV, name)
 }
 
 /**
@@ -132,16 +143,14 @@ function forwardingSecretRequired(name: string = FORWARDING_SECRET_ENV): string 
  * secret, since writeSelfHostCompose generates it first. The server admits an MCP token only on a call
  * the MCP proved with it (Decision-MCP-Token-Passthrough-2026-11-28).
  */
-const MCP_GATEWAY_KEY_REQUIRED =
-  `${MCP_GATEWAY_KEY_ENV}: \${${MCP_GATEWAY_KEY_ENV}:?${MCP_GATEWAY_KEY_ENV} is missing from .env}`
+const MCP_GATEWAY_KEY_REQUIRED = requiredLine(MCP_GATEWAY_KEY_ENV)
 
 /**
  * The keyspace password as the db, the server and Kong receive it, when the keyspace requires one
  * (`keyspacePasswordRequired`). Required rather than defaulted, like the control plane secret:
  * writeSelfHostCompose generates it first, and a stack started without it would refuse the server.
  */
-const KEYSPACE_PASSWORD_REQUIRED =
-  `${KEYSPACE_PASSWORD_ENV}: \${${KEYSPACE_PASSWORD_ENV}:?${KEYSPACE_PASSWORD_ENV} is missing from .env}`
+const KEYSPACE_PASSWORD_REQUIRED = requiredLine(KEYSPACE_PASSWORD_ENV)
 
 /**
  * The keyspace password line for a service that talks RESP to the keyspace, or nothing when it
@@ -1486,6 +1495,8 @@ ${mounts.projectReadOnly}
       # outside. One worker rather than two: a second container would cost a pod per project on
       # cloud, for isolation the route boundary already provides.
       SUPATYPE_HOOKS_ROOT: ${hooksDir}
+      # The project is mounted whole, so the worker denies function code its env files and credentials.
+      SUPATYPE_PROJECT_DIR: /project
       # What \`functions env set\` gives the project: the control plane writes it under the project it
       # mounts at /project, and the worker reads it on every call.
       SUPATYPE_FUNCTION_ENV_FILE: /project/.supatype/function-env.json
@@ -1536,6 +1547,9 @@ ${mounts.projectReadOnly}
       # Added to this worker's calls to the stack's own address, so the auth server believes the end
       # user's address they pass on. Withheld from function code by the worker.
       ${forwardingSecretRequired()}
+      # The server signs the calls only the platform makes with it (hooks, _logs, _functions), and the
+      # worker refuses those unsigned. Withheld from function code by the worker.
+      ${WORKER_SECRET_REQUIRED}
 ${dbDependency}
 ${realtimeBlock}
   control-plane:
@@ -1624,6 +1638,7 @@ ${publicEnvForCompose(config)}${serviceSwitchesForCompose(config)}      SUPATYPE
 ${serverDbConnectEnv(config, devLocal)}${kafka ? serverKafkaEnv(cwd) : ""}
       SUPATYPE_DENO_FUNCTIONS_DIR: ${functionsDir}
       SUPATYPE_FUNCTIONS_WORKER_URL: http://functions-worker:8001
+      ${WORKER_SECRET_REQUIRED}
 ${realtimeServerEnv}
       SUPATYPE_CONTROL_PLANE_URL: http://control-plane:8080
       ${CONTROL_PLANE_SECRET_REQUIRED}
@@ -2016,6 +2031,18 @@ function composeKeyspacePasswordFile(
   return checkedKeyspacePasswordFile(cwd, use, { brand: { intro: "Self-host compose" } })?.path
 }
 
+/**
+ * The server image compose runs in place of the release's, or "" for none. Compose takes each variable
+ * from the shell before `.env`, and SUPATYPE_AUTH_IMAGE, the older name, when the other is empty. A
+ * pinned version is written to `.env` as SUPATYPE_SERVER_IMAGE, so then only the shell's beats it.
+ */
+function serverImageOverride(cwd: string, config: SupatypeProjectConfig): string {
+  const fromShell = process.env["SUPATYPE_SERVER_IMAGE"] ?? ""
+  if (fromShell !== "" || pinnedServerVersion(config) !== undefined) return fromShell
+  const named = (key: string): string => process.env[key] ?? readEnvValue(cwd, key, "")
+  return named("SUPATYPE_SERVER_IMAGE") || named("SUPATYPE_AUTH_IMAGE")
+}
+
 export function writeSelfHostCompose(
   cwd: string,
   config: SupatypeProjectConfig,
@@ -2040,11 +2067,13 @@ export function writeSelfHostCompose(
       options?.functionsDatabase ?? namesComposeDatabase(readEnvValue(cwd, "SUPATYPE_FUNCTIONS_DB_URL", "")),
   }
   assertExternalUrlReachableFromContainers(config)
+  assertServerSignsWorkerCalls(config, serverImageOverride(cwd, config))
   const paths = selfHostComposePaths(cwd)
   mkdirSync(paths.dir, { recursive: true })
   // Before the file that requires it is written, so no stack is ever rendered without one.
   ensureControlPlaneSecret(cwd)
   ensureForwardingSecret(cwd)
+  ensureWorkerSecret(cwd)
   ensureMcpGatewayKey(cwd)
   ensureDbEncryptionKey(cwd)
   ensureMcpDataPassword(cwd)

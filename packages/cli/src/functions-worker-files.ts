@@ -17,6 +17,7 @@ import { discoverHandlersInDir, discoverTsFunctionsInDir, InvalidFunctionNameErr
 import { fatalError } from "./ui/fatal.js"
 import { FUNCTIONS_WORKER_SOURCE } from "./generated/functions-worker-source.js"
 import { hooksPathFromProject, serviceRoleRoutes, type SupatypeProjectConfig } from "./project-config.js"
+import type { RestartOn } from "./run-until-stopped.js"
 import { writeIfChanged } from "./write-if-changed.js"
 
 /** Where this CLI's worker source lives under `root`: one directory per distinct source. */
@@ -111,14 +112,27 @@ export function entryAdapterHash(cwd: string): string {
 /**
  * `deno run` arguments for `functions serve`: the worker under `--watch`, which reloads when a file
  * it imported changes, also watching `watchDirs`, so a function added while it serves is found.
+ * `denyRead` is what function code may not read (worker-deny-list.ts).
  */
 export function functionsServeDenoArgs(
   workerMain: string,
   watchDirs: readonly string[],
   envFileArgs: readonly string[],
+  denyRead = "",
 ): string[] {
   const watch = watchDirs.length > 0 ? `--watch=${watchDirs.join(",")}` : "--watch"
-  return ["run", "--allow-net", "--allow-env", "--allow-read", watch, ...envFileArgs, workerMain]
+  const deny = denyRead === "" ? [] : [`--deny-read=${denyRead}`]
+  return ["run", "--allow-net", "--allow-env", "--allow-read", ...deny, watch, ...envFileArgs, workerMain]
+}
+
+/**
+ * How a worker run under `--watch` asks for a new process: it takes the project's worker secret out of
+ * its environment as it starts, so a reload in the same process no longer has it. The same names as in
+ * the worker's restart-request.ts.
+ */
+export const WORKER_RESTART_REQUEST: RestartOn = {
+  request: "supatype:restart-worker",
+  tokenEnv: "SUPATYPE_WORKER_RESTART_TOKEN",
 }
 
 /** The project a local worker serves: its config, its functions directory and its key file. */

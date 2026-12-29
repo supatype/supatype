@@ -122,6 +122,28 @@ export function ensureForwardingSecret(cwd: string): void {
 }
 
 /**
+ * The secret the server signs its calls to the functions worker with, on the routes only the platform
+ * calls: hooks, the log tail and the function list. The worker refuses those unsigned. Held by those
+ * two alone and never sent; the worker withholds it from user code.
+ */
+export const WORKER_SECRET_ENV = "SUPATYPE_WORKER_SECRET"
+
+/**
+ * Generate the worker secret into `.env` when the project has none, once. A project that predates it
+ * gets one on its next `dev` or `self-host` command, and compose recreates the server and the worker.
+ */
+export function ensureWorkerSecret(cwd: string): void {
+  ensureGeneratedSecret(cwd, WORKER_SECRET_ENV)
+}
+
+/** The project's worker secret for a server or a worker run on this machine, generated into `.env` first when it has none. */
+export function nativeWorkerSecretSettings(cwd: string): Record<string, string> {
+  ensureWorkerSecret(cwd)
+  const secret = readEnvFile(cwd)[WORKER_SECRET_ENV]?.trim()
+  return secret ? { [WORKER_SECRET_ENV]: secret } : {}
+}
+
+/**
  * The key the project MCP proves its calls to the server with (Decision-MCP-Token-Passthrough-2026-11-28).
  * The server admits an MCP token only on the MCP's own routes and only on a call proved with it, so a
  * token taken from an MCP client is no use outside the MCP. Held by the server and the `mcp` service
