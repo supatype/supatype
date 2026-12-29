@@ -36,6 +36,7 @@ describe("realtime channel settings from .env", () => {
     for (const compose of [renderSelfHostCompose(config), renderSelfHostCompose(config, process.cwd(), { devLocal: true })]) {
       expect(compose).toContain("REALTIME_CHANNELS: ${REALTIME_CHANNELS:-}")
       expect(compose).toContain("REALTIME_CHANNEL_RECHECK_S: ${REALTIME_CHANNEL_RECHECK_S:-}")
+      expect(compose).toContain("REALTIME_SESSION_CHECK_S: ${REALTIME_SESSION_CHECK_S:-}")
     }
   })
 })
