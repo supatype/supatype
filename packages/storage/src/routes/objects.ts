@@ -13,6 +13,7 @@ import { createSignedToken, verifySignedToken } from "../middleware/signed-urls.
 import { folderOf, objectName, refusedName } from "../object-names.js"
 import { applyCorsHeaders } from "../middleware/cors.js"
 import { servesAnonymously } from "../bucket-access.js"
+import { objectDownloadHeaders } from "../download-headers.js"
 import { isNumber, isString, isUnknown, optional } from "../json.js"
 
 // ─── MIME type inference ─────────────────────────────────────────────────────────
@@ -536,23 +537,29 @@ async function serveObject(ctx: RequestContext, bucketId: string, objectPath: st
   }
   try {
     const obj = await store.getObject(bucketId, store.objectKey(stored.name, stored.version))
-    await sendObject(ctx, obj, cache)
+    await sendObject(ctx, obj, objectPath, cache)
   } catch (err) {
     sendServeFailure(ctx, err)
   }
 }
 
 /** The object's bytes, or the image transform the request asks for, under `cache`. */
-async function sendObject(ctx: RequestContext, obj: StoredBytes, cache: CachePolicy): Promise<void> {
+async function sendObject(
+  ctx: RequestContext,
+  obj: StoredBytes,
+  objectPath: string,
+  cache: CachePolicy,
+): Promise<void> {
   const transformOpts = parseTransformParams(ctx.url.searchParams)
   const served = transformOpts && obj.contentType.startsWith("image/")
     ? { ...(await transformImage(obj.body, transformOpts)), maxAge: config.transformCacheTtl }
     : { buffer: obj.body, contentType: obj.contentType, maxAge: DOWNLOAD_MAX_AGE }
-  ctx.res.writeHead(200, {
-    "Content-Type": served.contentType,
-    "Content-Length": String(served.buffer.length),
-    "Cache-Control": cacheControl(cache, served.maxAge),
-  })
+  ctx.res.writeHead(200, objectDownloadHeaders({
+    contentType: served.contentType,
+    length: served.buffer.length,
+    cacheControl: cacheControl(cache, served.maxAge),
+    objectPath,
+  }))
   ctx.res.end(served.buffer)
 }
 

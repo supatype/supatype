@@ -85,6 +85,19 @@ function pathAsSent(requestUrl: string | undefined, url: URL): string {
   return path.startsWith("/") ? path : url.pathname
 }
 
+/**
+ * The request URL resolved against the Host header, or null when the Host header or request target
+ * cannot be parsed. Parsing used to throw before the handler's error boundary, so one malformed
+ * Host header escaped as an unhandled rejection.
+ */
+export function requestUrl(requestUrl: string | undefined, host: string | undefined): URL | null {
+  try {
+    return new URL(requestUrl ?? "/", `http://${host ?? "localhost"}`)
+  } catch {
+    return null
+  }
+}
+
 /** The matching route, or "malformed" when the path's percent-encoding cannot be decoded. */
 function matchedOrMalformed(method: string, pathname: string): ReturnType<typeof matchRoute> | "malformed" {
   try {
@@ -153,7 +166,11 @@ export function createServer() {
       return
     }
 
-    const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`)
+    const url = requestUrl(req.url, req.headers.host)
+    if (url === null) {
+      sendJson(res, 400, { error: "Malformed request URL" })
+      return
+    }
     const method = req.method?.toUpperCase() ?? "GET"
 
     // CORS preflight: use default (permissive) headers since we don't
