@@ -1,9 +1,26 @@
 import pg from "pg"
 import { isServiceRole, type JwtPayload } from "./auth.js"
+import {
+  BULK_QUERY_TIMEOUT_MS,
+  MAINTENANCE_QUERY_TIMEOUT_MS,
+  POOL_SETTINGS,
+  rollback,
+  timed,
+} from "./db-connection.js"
 import { config } from "./env.js"
 import { isPolicyViolation, isUniqueViolation } from "./pg-errors.js"
 
-const pool = new pg.Pool({ connectionString: config.databaseUrl })
+const pool = new pg.Pool({ connectionString: config.databaseUrl, ...POOL_SETTINGS })
+
+// An error on a connection ends the process if nothing listens for it. The pool listens while a
+// connection is idle and reports it here; while one is checked out nothing does, and the query that
+// next uses it fails, which is where it is handled.
+pool.on("error", (err) => {
+  console.error("[storage] database pool error:", err)
+})
+pool.on("connect", (client) => {
+  client.on("error", () => {})
+})
 
 /** Close every pooled connection, so a database going away afterwards raises nothing here. */
 export async function closePool(): Promise<void> {
@@ -70,7 +87,8 @@ const LISTED_OBJECT_COLUMNS = "id, bucket_id, name, owner, metadata, created_at,
 // ─── Schema bootstrap ───────────────────────────────────────────────────────────
 
 export async function ensureSchema(): Promise<void> {
-  await pool.query(`
+  // An index or a column added to a large table, or a wait for its lock, takes longer than a request may.
+  await pool.query(timed(`
     CREATE SCHEMA IF NOT EXISTS storage;
 
     CREATE TABLE IF NOT EXISTS storage.buckets (
@@ -105,13 +123,13 @@ export async function ensureSchema(): Promise<void> {
     ALTER TABLE storage.buckets ADD COLUMN IF NOT EXISTS s3_bucket_policy text;
     ALTER TABLE storage.objects ADD COLUMN IF NOT EXISTS last_accessed_at timestamptz NOT NULL DEFAULT now();
     ALTER TABLE storage.objects ADD COLUMN IF NOT EXISTS version text;
-  `)
+  `, [], MAINTENANCE_QUERY_TIMEOUT_MS))
 }
 
 /** Get total storage usage across all buckets in bytes. */
 export async function getTotalStorageUsage(): Promise<number> {
   const res = await pool.query<{ total: string }>(
-    `SELECT COALESCE(SUM((metadata->>'size')::bigint), 0) AS total FROM storage.objects`,
+    timed(`SELECT COALESCE(SUM((metadata->>'size')::bigint), 0) AS total FROM storage.objects`, [], BULK_QUERY_TIMEOUT_MS),
   )
   return parseInt(res.rows[0]?.total ?? "0", 10)
 }
@@ -232,19 +250,19 @@ export async function emptyBucket(
   deleteBytes: (objects: StoredObject[]) => Promise<void>,
 ): Promise<void> {
   const client = await pool.connect()
+  let broken: Error | undefined
   try {
     await client.query("BEGIN")
     const res = await client.query<StoredObject>(
-      `DELETE FROM storage.objects WHERE bucket_id = $1 RETURNING name, version`,
-      [id],
+      timed(`DELETE FROM storage.objects WHERE bucket_id = $1 RETURNING name, version`, [id], MAINTENANCE_QUERY_TIMEOUT_MS),
     )
     await deleteBytes(res.rows)
     await client.query("COMMIT")
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => undefined)
+    broken = await rollback(client, err)
     throw err
   } finally {
-    client.release()
+    client.release(broken)
   }
 }
 
@@ -288,6 +306,27 @@ export class MissingGrant extends Error {
 }
 
 /**
+ * A COMMIT that failed without the database answering it, so the write may or may not have happened.
+ * Nothing that the committed rows would point at may be deleted on this.
+ */
+export class CommitUnknown extends Error {
+  constructor(cause: unknown) {
+    super("the database did not say whether the transaction committed", { cause })
+    this.name = "CommitUnknown"
+  }
+}
+
+/** COMMIT or ROLLBACK. An error the database answered with means it did not commit, and is left as it is. */
+async function finish(client: pg.PoolClient, end: "COMMIT" | "ROLLBACK"): Promise<void> {
+  try {
+    await client.query(end)
+  } catch (err) {
+    if (end === "ROLLBACK" || err instanceof pg.DatabaseError) throw err
+    throw new CommitUnknown(err)
+  }
+}
+
+/**
  * Run `fn` in one transaction, as the caller.
  *
  * Every read, write and delete of `storage.objects` made for a request runs through here, so the
@@ -313,17 +352,18 @@ async function asCaller<T>(
 ): Promise<T> {
   if (!CALLER_ROLES.has(jwt.role)) throw new UnknownRole(jwt.role)
   const client = await pool.connect()
+  let broken: Error | undefined
   try {
     await client.query("BEGIN")
     if (!isServiceRole(jwt)) await becomeCaller(client, jwt, privileges)
     const result = await fn(client)
-    await client.query(end)
+    await finish(client, end)
     return result
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => undefined)
+    broken = err instanceof CommitUnknown ? err : await rollback(client, err)
     throw err
   } finally {
-    client.release()
+    client.release(broken)
   }
 }
 
@@ -636,10 +676,15 @@ export async function listFolderAs(
   const params = [bucketId, query.folder, likeLiteral(query.search)]
   return asCaller(jwt, ["SELECT"], async (client) => {
     const page = await client.query<FolderEntryRow & { kind: number }>(
-      `${FOLDER_ENTRIES} ORDER BY kind, name COLLATE "C" LIMIT $4 OFFSET $5`,
-      [...params, query.limit, query.offset],
+      timed(
+        `${FOLDER_ENTRIES} ORDER BY kind, name COLLATE "C" LIMIT $4 OFFSET $5`,
+        [...params, query.limit, query.offset],
+        BULK_QUERY_TIMEOUT_MS,
+      ),
     )
-    const count = await client.query<{ total: string }>(`SELECT count(*) AS total FROM (${FOLDER_ENTRIES}) AS matching`, params)
+    const count = await client.query<{ total: string }>(
+      timed(`SELECT count(*) AS total FROM (${FOLDER_ENTRIES}) AS matching`, params, BULK_QUERY_TIMEOUT_MS),
+    )
     const entries = page.rows.map(({ kind: _kind, ...entry }) => entry)
     return { entries, total: Number(count.rows[0]?.total ?? 0) }
   })

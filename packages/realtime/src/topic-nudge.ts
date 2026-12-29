@@ -1,4 +1,5 @@
 import pg from "pg"
+import { SHORT_QUERY_SETTINGS } from "./db-connection.js"
 
 /**
  * Topic and queue wake-ups.
@@ -112,7 +113,8 @@ export class PgTopicListener implements TopicStampSource {
 
   /** A listener on `databaseUrl`. */
   static forDatabase(databaseUrl: string, log: (message: string) => void): PgTopicListener {
-    return new PgTopicListener(() => new pg.Client({ connectionString: databaseUrl }), log)
+    // Keepalive is what notices a dead server here: once listening, this connection only reads.
+    return new PgTopicListener(() => new pg.Client({ connectionString: databaseUrl, ...SHORT_QUERY_SETTINGS }), log)
   }
 
   start(onStamp: (payload: string) => void): void {

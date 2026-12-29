@@ -115,7 +115,9 @@ async function writeObject(
  * Nothing the database holds is locked while the bytes travel, so a slow upload does not hold a
  * pooled connection. The bytes being served are never touched: these go alongside them, the row
  * is switched to them on commit, and the replaced version is deleted after. Whatever fails, the
- * bytes just stored are deleted, so a failed upload leaves nothing behind.
+ * bytes just stored are deleted, so a failed upload leaves nothing behind. The one exception is a
+ * commit the database never answered: the row may point at them, so they are kept, at the cost of
+ * bytes nothing names when it did not.
  */
 async function storeAndCommit(
   ctx: RequestContext,
@@ -131,7 +133,7 @@ async function storeAndCommit(
     await store.putObject(write.bucketId, key, file.body, file.contentType)
     committed = await refusingWhenUngranted(ctx, () => db.commitUploadAs(jwt, write, upsert, version))
   } catch (err) {
-    await discard(write.bucketId, [{ name: write.name, version }])
+    if (!(err instanceof db.CommitUnknown)) await discard(write.bucketId, [{ name: write.name, version }])
     throw err
   }
   if (committed?.outcome !== "written") {

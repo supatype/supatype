@@ -44,6 +44,10 @@ describe("isTransientConnectionError", () => {
     expect(isTransientConnectionError(new Error("relation \"foo\" does not exist"))).toBe(false)
   })
 
+  it("treats node-postgres giving up on a query as transient", () => {
+    expect(isTransientConnectionError(new Error("Query read timeout"))).toBe(true)
+  })
+
   it("does not treat an arbitrary error as transient", () => {
     expect(isTransientConnectionError(new Error("boom"))).toBe(false)
     expect(isTransientConnectionError(null)).toBe(false)

@@ -9,11 +9,12 @@ const raw = { id: "b", name: "b", public: false, file_size_limit: "1000", allowe
 
 vi.mock("pg", () => {
   class Pool {
+    on(): void {}
     async query(): Promise<{ rows: unknown[] }> {
       return { rows: [raw, { ...raw, id: "c", file_size_limit: null }] }
     }
   }
-  return { default: { Pool } }
+  return { default: { Client: class {}, Pool } }
 })
 
 vi.stubEnv("JWT_SECRET", "bucket-row-numbers-test-secret")
