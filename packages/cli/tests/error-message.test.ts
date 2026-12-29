@@ -1,6 +1,6 @@
 import { connect } from "node:net"
 import { describe, expect, it } from "vitest"
-import { bodyReason, errorMessage, httpFailureText } from "../src/error-message.js"
+import { bodyReason, errorMessage, httpFailureText, redact, redactSecrets } from "../src/error-message.js"
 
 /**
  * Local test N4: an error whose message is empty printed as a blank line. Node reports a refused
@@ -97,5 +97,21 @@ describe("bodyReason", () => {
     expect(bodyReason({ error: "e" })).toBe("e")
     expect(bodyReason({ message: "  " })).toBeUndefined()
     expect(bodyReason("text")).toBeUndefined()
+  })
+})
+
+describe("redacting passwords out of connection strings", () => {
+  it("removes a password that itself contains an @", () => {
+    const redacted = redact("postgres://user:p@ss-w0rd@db.example.test:5432/app")
+    expect(redacted).toBe("postgres://user:***@db.example.test:5432/app")
+    expect(redacted).not.toContain("p@ss-w0rd")
+  })
+
+  it("removes every password in a line that carries more than one connection string", () => {
+    const line = "from postgres://a:secret-one@h1/db to postgres://b:secret-two@h2/db"
+    const redacted = redactSecrets(line, [])
+    expect(redacted).not.toContain("secret-one")
+    expect(redacted).not.toContain("secret-two")
+    expect(redacted).toBe("from postgres://a:***@h1/db to postgres://b:***@h2/db")
   })
 })
