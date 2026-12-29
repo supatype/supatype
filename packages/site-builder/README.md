@@ -91,7 +91,8 @@ per file.
 3. Builds the child environment: the container environment minus every `SUPATYPE_*` and service
    role variable, plus the manifest's public values and the declared secrets.
 4. If there is a build command, runs `<packageManager> install` in the app directory, then
-   `supatype build -- <build command...>` with that environment.
+   `supatype build -- <build command...>` with that environment. The install step alone sees
+   `NODE_ENV=development`, so `devDependencies` are installed; the build sees `production`.
 5. Checks the output has HTML and satisfies the SPA index rule, then copies it to `/output`.
 6. When `uploadUrl` is present, packs `/output` as a gzipped tar (regular files only, sorted paths)
    and uploads it to Cloud. The worker makes the uploaded draft live and marks the build succeeded
