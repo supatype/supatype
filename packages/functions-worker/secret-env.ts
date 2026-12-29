@@ -29,6 +29,10 @@ export interface FunctionRoutesSnapshot {
   hooks?: RouteEntry[]
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
 /** Parses the launcher's route list; empty when absent or malformed. */
 export function parseRouteSnapshotText(text: string | undefined): FunctionRoutesSnapshot {
   if (text === undefined || text.trim() === "") return {}
@@ -38,11 +42,10 @@ export function parseRouteSnapshotText(text: string | undefined): FunctionRoutes
   } catch {
     return {}
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {}
+  if (!isRecord(parsed)) return {}
   const out: FunctionRoutesSnapshot = {}
-  const record = parsed as Record<string, unknown>
   for (const key of ["functions", "hooks"] as const) {
-    const value = record[key]
+    const value = parsed[key]
     if (!Array.isArray(value)) continue
     const routes: RouteEntry[] = []
     for (const entry of value) {
@@ -178,26 +181,28 @@ export function parseEnvSnapshotText(text: string): FunctionEnvSnapshot {
   } catch {
     throw new Error("SUPATYPE_FUNCTION_ENV_SNAPSHOT is not valid JSON")
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  if (!isRecord(parsed)) {
     throw new Error("SUPATYPE_FUNCTION_ENV_SNAPSHOT is not an object")
   }
   const out: FunctionEnvSnapshot = {}
-  const record = parsed as Record<string, unknown>
   for (const key of ["dotenv", "managed"] as const) {
-    const value = record[key]
+    const value = parsed[key]
     if (value === undefined) continue
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    if (!isRecord(value)) {
       throw new Error(`SUPATYPE_FUNCTION_ENV_SNAPSHOT.${key} is not an object`)
     }
-    const entries = Object.entries(value)
-    if (entries.some(([, entry]) => typeof entry !== "string")) {
-      throw new Error(`SUPATYPE_FUNCTION_ENV_SNAPSHOT.${key} has a non-string value`)
+    const values: Record<string, string> = {}
+    for (const [name, entry] of Object.entries(value)) {
+      if (typeof entry !== "string") {
+        throw new Error(`SUPATYPE_FUNCTION_ENV_SNAPSHOT.${key} has a non-string value`)
+      }
+      values[name] = entry
     }
-    out[key] = Object.fromEntries(entries as [string, string][])
+    out[key] = values
   }
-  if (record.serviceRoleKey !== undefined) {
-    if (typeof record.serviceRoleKey !== "string") throw new Error("SUPATYPE_FUNCTION_ENV_SNAPSHOT.serviceRoleKey is not a string")
-    out.serviceRoleKey = record.serviceRoleKey
+  if (parsed.serviceRoleKey !== undefined) {
+    if (typeof parsed.serviceRoleKey !== "string") throw new Error("SUPATYPE_FUNCTION_ENV_SNAPSHOT.serviceRoleKey is not a string")
+    out.serviceRoleKey = parsed.serviceRoleKey
   }
   return out
 }

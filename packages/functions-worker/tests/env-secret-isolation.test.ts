@@ -17,6 +17,16 @@ function escapeForTs(value: string): string {
   return JSON.stringify(value)
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function parseBody(text: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(text)
+  if (!isRecord(value)) throw new Error(`expected a JSON object body: ${text}`)
+  return value
+}
+
 /** Reads files from the handler and returns only what it managed to read, or an error name. */
 function readerSource(paths: Record<string, string>, includeDir: boolean): string {
   const fileReads = Object.entries(paths)
@@ -153,14 +163,20 @@ for (const isolate of [false, true]) {
         const res = await fetch(`${worker.origin}/functions/v1/a`)
         const text = await res.text()
         expectEqual(res.status, 200, `status: ${text}\n${worker.output()}`)
-        const body = JSON.parse(text) as Record<string, unknown>
-        expectEqual(JSON.stringify(body.env), JSON.stringify({ SHARED: "shared", BOTH: "own", OWN: "mine" }), "ctx.env")
-        expectEqual(body.snapshotEnv, null, "snapshot env removed")
-        const reads = body.reads as Record<string, { deno: string | null; node: string | null; dir: string | null }>
-        for (const key of ["fnB", "fnA"]) {
-          expectEqual(reads[key]!.deno, null, `${key} Deno read`)
-          expectEqual(reads[key]!.node, null, `${key} node:fs read`)
-          expectEqual(reads[key]!.dir, null, `${key} directory listing`)
+        const body = parseBody(text)
+        expectEqual(JSON.stringify(body["env"]), JSON.stringify({ SHARED: "shared", BOTH: "own", OWN: "mine" }), "ctx.env")
+        expectEqual(body["snapshotEnv"], null, "snapshot env removed")
+        const reads = body["reads"]
+        expectEqual(isRecord(reads), true, "reads is an object")
+        if (isRecord(reads)) {
+          for (const key of ["fnB", "fnA"]) {
+            const read = reads[key]
+            expectEqual(isRecord(read), true, `${key} read result`)
+            if (!isRecord(read)) continue
+            expectEqual(read["deno"], null, `${key} Deno read`)
+            expectEqual(read["node"], null, `${key} node:fs read`)
+            expectEqual(read["dir"], null, `${key} directory listing`)
+          }
         }
       } finally {
         await worker.stop()
@@ -201,35 +217,47 @@ Deno.test("self-host: entrypoint blocks sibling .env.<name>.local and the servic
       const resA = await fetch(`${worker.origin}/functions/v1/a`)
       const textA = await resA.text()
       expectEqual(resA.status, 200, `status: ${textA}\n${worker.output()}`)
-      const bodyA = JSON.parse(textA) as Record<string, unknown>
+      const bodyA = parseBody(textA)
       expectEqual(
-        JSON.stringify(bodyA.env),
+        JSON.stringify(bodyA["env"]),
         JSON.stringify({ SHARED: "shared", BOTH: "own", OWN: "mine" }),
         "ctx.env for a",
       )
-      expectEqual(bodyA.hasKey, true, "a is granted the key from the snapshot")
-      expectEqual(bodyA.snapshotEnv, null, "snapshot env removed")
-      const readsA = bodyA.reads as Record<string, { deno: string | null; node: string | null }>
-      for (const key of ["envB", "envA", "keyFile"]) {
-        expectEqual(readsA[key]!.deno, null, `a ${key} Deno read`)
-        expectEqual(readsA[key]!.node, null, `a ${key} node:fs read`)
+      expectEqual(bodyA["hasKey"], true, "a is granted the key from the snapshot")
+      expectEqual(bodyA["snapshotEnv"], null, "snapshot env removed")
+      const readsA = bodyA["reads"]
+      expectEqual(isRecord(readsA), true, "a reads is an object")
+      if (isRecord(readsA)) {
+        for (const key of ["envB", "envA", "keyFile"]) {
+          const read = readsA[key]
+          expectEqual(isRecord(read), true, `a ${key} read result`)
+          if (!isRecord(read)) continue
+          expectEqual(read["deno"], null, `a ${key} Deno read`)
+          expectEqual(read["node"], null, `a ${key} node:fs read`)
+        }
       }
 
       const resB = await fetch(`${worker.origin}/functions/v1/b`)
       const textB = await resB.text()
       expectEqual(resB.status, 200, `status: ${textB}\n${worker.output()}`)
-      const bodyB = JSON.parse(textB) as Record<string, unknown>
+      const bodyB = parseBody(textB)
       expectEqual(
-        JSON.stringify(bodyB.env),
+        JSON.stringify(bodyB["env"]),
         JSON.stringify({ SHARED: "shared", BOTH: "shared", B_SECRET: "top-secret-b" }),
         "ctx.env for b",
       )
-      expectEqual(bodyB.hasKey, false, "b is not granted the key")
-      expectEqual(bodyB.snapshotEnv, null, "snapshot env removed for b")
-      const readsB = bodyB.reads as Record<string, { deno: string | null; node: string | null }>
-      for (const key of ["envB", "envA", "keyFile"]) {
-        expectEqual(readsB[key]!.deno, null, `b ${key} Deno read`)
-        expectEqual(readsB[key]!.node, null, `b ${key} node:fs read`)
+      expectEqual(bodyB["hasKey"], false, "b is not granted the key")
+      expectEqual(bodyB["snapshotEnv"], null, "snapshot env removed for b")
+      const readsB = bodyB["reads"]
+      expectEqual(isRecord(readsB), true, "b reads is an object")
+      if (isRecord(readsB)) {
+        for (const key of ["envB", "envA", "keyFile"]) {
+          const read = readsB[key]
+          expectEqual(isRecord(read), true, `b ${key} read result`)
+          if (!isRecord(read)) continue
+          expectEqual(read["deno"], null, `b ${key} Deno read`)
+          expectEqual(read["node"], null, `b ${key} node:fs read`)
+        }
       }
     } finally {
       await worker.stop()

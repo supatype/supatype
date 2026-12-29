@@ -12,6 +12,10 @@ import { DENO_RELEASE_PIN } from "../src/release-pins.js"
 import { renderSelfHostCompose, writeSelfHostCompose } from "../src/self-host-compose.js"
 import { assertServerSignsWorkerCalls, SERVER_MIN_FOR_WORKER_SECRET } from "../src/worker-secret-floor.js"
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
 /**
  * The functions worker refuses hooks, the log tail and the function list unless the server signed the
  * call with a per-project secret: compose gives it to those two and nothing else, and a server too old
@@ -95,14 +99,22 @@ describe("what function code may read", () => {
       functionsDir: join(dir, "functions"),
       keyPath,
     })
-    const snapshot = JSON.parse(env["SUPATYPE_FUNCTION_ENV_SNAPSHOT"] ?? "{}") as {
-      dotenv?: Record<string, string>
-      serviceRoleKey?: string
+    const snapshot: unknown = JSON.parse(env["SUPATYPE_FUNCTION_ENV_SNAPSHOT"] ?? "{}")
+    expect(isRecord(snapshot)).toBe(true)
+    if (!isRecord(snapshot)) throw new Error("snapshot is not an object")
+    const dotenv = snapshot["dotenv"]
+    expect(isRecord(dotenv)).toBe(true)
+    if (isRecord(dotenv)) expect(Object.values(dotenv)).toEqual(["OWN=1\n"])
+    expect(snapshot["serviceRoleKey"]).toBe("secret\n")
+
+    const routes: unknown = JSON.parse(env["SUPATYPE_FUNCTION_ROUTES"] ?? "{}")
+    expect(isRecord(routes)).toBe(true)
+    if (!isRecord(routes)) throw new Error("routes is not an object")
+    const functions = routes["functions"]
+    expect(Array.isArray(functions)).toBe(true)
+    if (Array.isArray(functions)) {
+      expect(functions.map((route) => (isRecord(route) ? route["name"] : undefined))).toEqual(["hello"])
     }
-    expect(Object.values(snapshot.dotenv ?? {})).toEqual(["OWN=1\n"])
-    expect(snapshot.serviceRoleKey).toBe("secret\n")
-    const routes = JSON.parse(env["SUPATYPE_FUNCTION_ROUTES"] ?? "{}") as { functions?: Array<{ name: string }> }
-    expect(routes.functions?.map((route) => route.name)).toEqual(["hello"])
   })
 })
 
