@@ -1,8 +1,8 @@
 # Upgrading to the next release: pushes that fill existing rows ask first
 
 A required field with no default, added to a table that has rows, gives each of those rows a
-placeholder: an empty string, zero, `false` or the current time. `supatype push` used to do that
-without asking. It now shows the column, how many rows it fills and with what, and asks.
+placeholder: an empty string, zero, `false`, empty JSON, or an enum's first value. `supatype push`
+used to do that without asking. It now shows the column, how many rows it fills and with what, and asks.
 
 - **CI and scripts:** a push without a terminal is refused and exits 1 until you pass `--yes`. To
   choose what the rows hold instead, make the field optional or give it a default.
