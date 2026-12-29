@@ -15,6 +15,7 @@ import { TableCatalog, type TableShape } from "./table-catalog.js"
 import { logDrop, sqlState, type DropSeverity } from "./drop-log.js"
 import type { LogLevel } from "./env.js"
 import type { ChannelDatabase, Queryable } from "./channel-db.js"
+import { SESSION_QUERY_TIMEOUT_MS, type SessionSource } from "./session-check.js"
 
 const { Pool } = pg
 
@@ -72,7 +73,7 @@ interface TableRules {
  * subscriber's role, with their JWT claims set via `set_config('request.jwt.claims', ...)`, so
  * realtime respects the same rules that protect the REST API.
  */
-export class RlsFilter implements ChannelDatabase {
+export class RlsFilter implements ChannelDatabase, SessionSource {
   private pool: pg.Pool
   /** The inspector's own connections, opened on first use: see {@link inspectAs}. */
   private inspectPool: pg.Pool | null = null
@@ -133,6 +134,28 @@ export class RlsFilter implements ChannelDatabase {
   async walPosition(): Promise<string | null> {
     const result = await this.pool.query<{ lsn: string | null }>("SELECT pg_current_wal_insert_lsn()::text AS lsn")
     return result.rows[0]?.lsn ?? null
+  }
+
+  /** The ids among `ids` whose session is live, as the auth server answers. See `SessionCheck`. */
+  async liveSessions(ids: string[]): Promise<ReadonlySet<string>> {
+    const query: pg.QueryConfig & { query_timeout: number } = {
+      text: "SELECT id::text AS id FROM auth.live_sessions($1::uuid[]) AS id",
+      values: [ids],
+      query_timeout: SESSION_QUERY_TIMEOUT_MS,
+    }
+    const result = await this.pool.query<{ id: string }>(query)
+    return new Set(result.rows.map((row) => row.id))
+  }
+
+  /** Read from the catalog, which answers "no" without an error for a function that is not there. */
+  async canAskSessions(): Promise<boolean> {
+    const result = await this.pool.query<{ ok: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE n.nspname = 'auth' AND p.proname = 'live_sessions'
+            AND has_schema_privilege(n.oid, 'USAGE') AND has_function_privilege(p.oid, 'EXECUTE')) AS ok`,
+    )
+    return result.rows[0]?.ok === true
   }
 
   /** Which columns of a table carry a read restriction, for filter safety checks. */
