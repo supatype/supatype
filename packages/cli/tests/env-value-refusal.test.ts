@@ -88,6 +88,15 @@ describe("functions env's local writer refuses the same", () => {
     expect(err.message).toContain("functions/.env.local")
     expect(err.message).not.toContain(SECRET)
   })
+
+  it("refuses a value that starts with a quote, naming the key and not the value", () => {
+    const injected = `'${SECRET}'SUPATYPE_JWT_SECRET=attacker-controlled`
+    const err = thrown(() => withEnvValue("A=1\n", "API_TOKEN", injected, "functions/.env.local"))
+    expect(err.message).toContain("API_TOKEN")
+    expect(err.message).toContain("functions/.env.local")
+    expect(err.message).not.toContain(SECRET)
+    expect(err.message).not.toContain("attacker-controlled")
+  })
 })
 
 describe("init's .env", () => {

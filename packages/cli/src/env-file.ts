@@ -141,7 +141,8 @@ function isKeyList(options: UpsertOptions | readonly string[]): options is reado
  * implementation rebuilt it from the assignments alone, so every comment an operator had written
  * disappeared the first time they ran anything that touched `.env`.
  *
- * A value with a line break or other control character in it is refused before the file is read
+ * A value a `.env` reader would reinterpret (a control character, a leading quote after optional
+ * whitespace, edge whitespace or whitespace before `#`) is refused before the file is read
  * ({@link assertEnvValues}), so the file is left as it was and none of `updates` is written.
  */
 export function upsertEnvFile(

@@ -6,9 +6,30 @@
  */
 const CONTROL_CHARACTER = /[\p{Cc}\p{Zl}\p{Zp}]/u
 
+/**
+ * Shapes a raw `KEY=value` line cannot carry without a dotenv reader changing the line's
+ * structure:
+ * - a quote after optional leading whitespace opens a quoted value in godotenv and Compose, and
+ *   text after its closing quote on the same line is read as the next assignment;
+ * - leading and trailing whitespace is trimmed by every reader;
+ * - whitespace before `#` starts an inline comment in every reader, and with more than one `#` the
+ *   readers disagree on which one wins.
+ * A trailing backslash, a `#` not preceded by whitespace, and quotes inside a value stay literal in
+ * all of them.
+ */
+const UNSAFE_VALUE = /^(?:\s*['"]|\s)|\s#|\s$/u
+
 /** Whether `value` holds a line break or any other control character. */
 export function hasControlCharacter(value: string): boolean {
   return CONTROL_CHARACTER.test(value)
+}
+
+/**
+ * Whether a raw `KEY=value` line would have its value boundary changed, or split into another
+ * assignment, by godotenv, Compose or the CLI.
+ */
+export function hasUnsafeEnvValue(value: string): boolean {
+  return CONTROL_CHARACTER.test(value) || UNSAFE_VALUE.test(value)
 }
 
 /**
@@ -20,15 +41,17 @@ export class EnvValueError extends Error {
 
   constructor(readonly key: string, readonly file: string) {
     super(
-      `Refused to write ${key} to ${file}: its value has a line break or another control character in it, ` +
-        `which would split it across lines of ${file}. Nothing was written. Set ${key} again on one line.`,
+      `Refused to write ${key} to ${file}: its value has a line break, a control character, ` +
+        `leading or trailing whitespace, a leading quote, or whitespace before a #, which .env ` +
+        `readers would reinterpret or split into another assignment. Nothing was written. ` +
+        `Set ${key} to a plain single-line value.`,
     )
   }
 }
 
-/** Throws {@link EnvValueError} for the first of `values` that cannot be written on one line of `file`. */
+/** Throws {@link EnvValueError} for the first of `values` that cannot be written safely to `file`. */
 export function assertEnvValues(values: Readonly<Record<string, string>>, file: string): void {
   for (const [key, value] of Object.entries(values)) {
-    if (hasControlCharacter(value)) throw new EnvValueError(key, file)
+    if (hasUnsafeEnvValue(value)) throw new EnvValueError(key, file)
   }
 }
