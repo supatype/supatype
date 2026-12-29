@@ -241,7 +241,9 @@ describe("the worker the CLI ships", () => {
   it("reads .env files with the CLI's own parser, not a copy of its rules", () => {
     const cliParser = readFileSync(new URL("../src/dotenv-parse.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n")
     expect(FUNCTIONS_WORKER_SOURCE["dotenv.ts"]?.endsWith(cliParser)).toBe(true)
-    expect(FUNCTIONS_WORKER_SOURCE["main.ts"]).toContain('import { parseEnvText } from "./dotenv.ts"')
+    expect(FUNCTIONS_WORKER_SOURCE["main.ts"]).toContain('import { prepareFunctionSecrets } from "./function-secrets.ts"')
+    expect(FUNCTIONS_WORKER_SOURCE["function-secrets.ts"]).toContain('import { parseEnvText } from "./dotenv.ts"')
+    expect(FUNCTIONS_WORKER_SOURCE["secret-env.ts"]).toContain('import { parseEnvText } from "./dotenv.ts"')
   })
 
   it("is written once per source, and rewritten when a file there was changed", () => {

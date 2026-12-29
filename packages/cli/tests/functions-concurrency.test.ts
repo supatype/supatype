@@ -31,11 +31,13 @@ describe("the functions worker", () => {
   it("does not write per-invocation values into the process environment", () => {
     // `Deno.env.set` per invocation is the mechanism, and there is no safe amount of it: the
     // environment is shared by every invocation in the isolate, so one write is enough to need the
-    // lock back. The five deletes are the service-role key's, the forwarding secret's, the worker
-    // secret's, the restart value's (restart-request.ts) and the allowlist scrub's (env-allowlist.ts),
-    // each once at start before any handler is imported; a --watch reload reads the key from its file.
-    expect(WORKER.match(/Deno\.env\.delete\(/g)).toHaveLength(5)
-    expect(MAIN).toContain('Deno.env.delete("SUPATYPE_SERVICE_ROLE_KEY")')
+    // lock back. The six deletes are the forwarding secret's (main.ts), the service-role key's and
+    // startup snapshot's (function-secrets.ts), the worker secret's (internal-gate.ts), the restart
+    // value's (restart-request.ts) and the allowlist scrub's (env-allowlist.ts), each once at start
+    // before any handler is imported; a --watch reload reads the key from its file.
+    expect(WORKER.match(/Deno\.env\.delete\(/g)).toHaveLength(6)
+    expect(FUNCTIONS_WORKER_SOURCE["function-secrets.ts"]).toContain('Deno.env.delete("SUPATYPE_SERVICE_ROLE_KEY")')
+    expect(FUNCTIONS_WORKER_SOURCE["function-secrets.ts"]).toContain("Deno.env.delete(ENV_SNAPSHOT_VAR)")
     expect(MAIN).toContain('Deno.env.delete("SUPATYPE_FORWARDING_SECRET")')
     expect(FUNCTIONS_WORKER_SOURCE["env-allowlist.ts"]).toContain("Deno.env.delete(name)")
     // The one set is the process id, written once at start: it says the worker secret has been taken, and
