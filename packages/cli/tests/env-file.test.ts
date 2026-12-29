@@ -130,6 +130,55 @@ JWT_SECRET=abc
   })
 })
 
+describe("upsertEnvFile refuses values a dotenv reader would reinterpret", () => {
+  const BEFORE = "# kept as it is\nJWT_SECRET=abc\n"
+  const INJECTED = "SUPATYPE_JWT_SECRET=attacker-controlled"
+  const QUOTED = [
+    ["a single quote", `'x'${INJECTED}`],
+    ["a double quote", `"x"${INJECTED}`],
+    ["spaces before a single quote", `  'x'${INJECTED}`],
+    ["a tab before a double quote", `\t"x"${INJECTED}`],
+    ["a non-breaking space before a single quote", `\u00a0'x'${INJECTED}`],
+    ["an em space before a double quote", `\u2003"x"${INJECTED}`],
+  ] as const
+
+  for (const [what, value] of QUOTED) {
+    it(`refuses a value with ${what} and leaves the file unchanged`, () => {
+      write(BEFORE)
+      expect(() => upsertEnvFile(dir, { SUPATYPE_SMTP_PASS: value })).toThrow(/SUPATYPE_SMTP_PASS/)
+      expect(read()).toBe(BEFORE)
+    })
+  }
+
+  it("refuses a newline injection before writing anything", () => {
+    write(BEFORE)
+    expect(() => upsertEnvFile(dir, { ANON_KEY: "fine", SUPATYPE_SMTP_PASS: `x\n${INJECTED}` })).toThrow(
+      /SUPATYPE_SMTP_PASS/,
+    )
+    expect(read()).toBe(BEFORE)
+  })
+
+  it("refuses comment markers after whitespace and leading or trailing whitespace", () => {
+    for (const value of ["x #note", "x\u00a0#note", " x", "x "]) {
+      write(BEFORE)
+      expect(() => upsertEnvFile(dir, { SUPATYPE_SMTP_PASS: value })).toThrow(/SUPATYPE_SMTP_PASS/)
+      expect(read()).toBe(BEFORE)
+    }
+  })
+
+  it("keeps ordinary values intact when the CLI reads them back", () => {
+    const values = {
+      DATABASE_URL: "postgres://u:p@h:5432/db?sslmode=require",
+      JSON_CONFIG: '{"a":"b","n":1}',
+      HASH: "abc#123",
+      TRAILING_BACKSLASH: "C:\\Users\\me\\",
+      QUOTES_INSIDE: `it's a "value"`,
+    }
+    upsertEnvFile(dir, values)
+    expect(readEnvFile(dir)).toEqual(values)
+  })
+})
+
 describe("a .env saved with a byte order mark", () => {
   // Windows tools write one: PowerShell 5's `Set-Content -Encoding utf8`, Notepad's "UTF-8 with
   // BOM". The single-key readers matched `^KEY=` against the raw text, so the first key in such a
