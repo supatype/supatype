@@ -152,6 +152,46 @@ export type Post = Model<{ id: UUID; user_id: UUID; title: Slug }, {
 }>`)
     expect(cacheOf(ast)).toEqual({ enabled: true })
   })
+
+  it("is refused on a tenanted model with no access.read", () => {
+    expect(() =>
+      extract(`
+export type Order = Model<{ id: UUID; title: Slug }, {
+  tenanted: true
+  cache: { enabled: true; public: true }
+}>`),
+    ).toThrow(/Model "Order".*cache\.public.*tenanted|Model "Order".*tenanted.*cache\.public/s)
+  })
+
+  it("is refused on a tenanted model even with a Public read rule", () => {
+    expect(() =>
+      extract(`
+export type Order = Model<{ id: UUID; title: Slug }, {
+  tenanted: true
+  access: { read: Public }
+  cache: { enabled: true; public: true }
+}>`),
+    ).toThrow(/Model "Order".*cache\.public.*tenanted|Model "Order".*tenanted.*cache\.public/s)
+  })
+
+  it("is refused on a tenanted model with a custom column and claim", () => {
+    expect(() =>
+      extract(`
+export type Order = Model<{ id: UUID; title: Slug }, {
+  tenanted: { column: "shop_id"; claim: "app_metadata.shop_id" }
+  cache: { enabled: true; public: true }
+}>`),
+    ).toThrow(/Model "Order".*cache\.public.*tenanted|Model "Order".*tenanted.*cache\.public/s)
+  })
+
+  it("still allows per-user caching on a tenanted model", () => {
+    const ast = extract(`
+export type Order = Model<{ id: UUID; title: Slug }, {
+  tenanted: true
+  cache: { enabled: true }
+}>`)
+    expect(cacheOf(ast)).toEqual({ enabled: true })
+  })
 })
 
 describe("the row cache needs something to key on", () => {
