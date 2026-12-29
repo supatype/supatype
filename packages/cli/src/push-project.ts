@@ -201,6 +201,12 @@ function refusalNote(refusal: PushRefusal): RefusalNote | undefined {
         message: `${NOTHING_APPLIED}${refusal.count} added column(s) would fill existing rows with a placeholder value. Call push again with ${CONFIRM_FLAG}: true once the user agrees.`,
         extra: { flag: CONFIRM_FLAG },
       }
+    case "widen-access":
+      return {
+        reason: "needs-consent",
+        message: `${NOTHING_APPLIED}${refusal.count} change(s) would let a role do more on tables that exist. Call push again with ${CONFIRM_FLAG}: true once the user agrees.`,
+        extra: { flag: CONFIRM_FLAG },
+      }
     default:
       return undefined
   }

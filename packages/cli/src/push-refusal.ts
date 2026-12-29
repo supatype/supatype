@@ -75,6 +75,7 @@ export type PushRefusal =
   | { kind: "typed-primary-key"; message: string }
   | { kind: "destructive"; count: number }
   | { kind: "backfill"; count: number }
+  | { kind: "widen-access"; count: number }
   | { kind: "security-drift"; objects: DriftedObject[] }
   | { kind: "engine-busy" }
   | { kind: "image-pull"; image: string | undefined; rateLimited: boolean; detail: string }
@@ -134,19 +135,23 @@ const REWRITE_WORDING = /(\d+) operation\(s\) rewrite a large table/i
  */
 const BACKFILL_WORDING = /(\d+) added column\(s\) fill existing rows/i
 
+/** The engine's refusal of an unforced push that lets a role do more on a table that exists. */
+const WIDEN_ACCESS_WORDING = /(\d+) change\(s\) widen access to existing tables/i
+
 /** A refused push a person can consent to, and what consenting to it means. */
 export interface ConsentRefusal {
   /**
-   * `destructive`: data is dropped. `backfill`: existing rows get a placeholder value. `rewrite`: a
-   * large table is locked while it is rewritten.
+   * `destructive`: data is dropped. `backfill`: existing rows get a placeholder value.
+   * `widen-access`: a role may do more on a table that exists. `rewrite`: a large table is locked
+   * while it is rewritten.
    */
-  kind: "destructive" | "backfill" | "rewrite"
+  kind: "destructive" | "backfill" | "widen-access" | "rewrite"
   count: number
 }
 
 /**
  * A refusal `push --yes` (or a yes in a terminal) applies anyway: a destructive change, rows filled
- * with a placeholder, or a rewrite of a large table. Null for any other output. A push refused for
+ * with a placeholder, wider access, or a rewrite of a large table. Null for any other output. A push refused for
  * more than one is named for the first of those, the order the engine checks them in.
  */
 export function consentRefusal(output: string): ConsentRefusal | null {
@@ -154,6 +159,8 @@ export function consentRefusal(output: string): ConsentRefusal | null {
   if (destructive !== null) return { kind: "destructive", count: destructive }
   const backfill = BACKFILL_WORDING.exec(output)
   if (backfill?.[1] !== undefined) return { kind: "backfill", count: Number(backfill[1]) }
+  const widened = WIDEN_ACCESS_WORDING.exec(output)
+  if (widened?.[1] !== undefined) return { kind: "widen-access", count: Number(widened[1]) }
   const match = REWRITE_WORDING.exec(output)
   return match?.[1] === undefined ? null : { kind: "rewrite", count: Number(match[1]) }
 }
@@ -210,6 +217,8 @@ function byWording(output: string, busyWording: boolean): PushRefusal | null {
   if (count !== null) return { kind: "destructive", count }
   const backfill = BACKFILL_WORDING.exec(output)
   if (backfill?.[1] !== undefined) return { kind: "backfill", count: Number(backfill[1]) }
+  const widened = WIDEN_ACCESS_WORDING.exec(output)
+  if (widened?.[1] !== undefined) return { kind: "widen-access", count: Number(widened[1]) }
   if (SECURITY_DRIFT_WORDING.test(output)) return { kind: "security-drift", objects: [] }
   if (DRIFT_CHANGED_WORDING.test(output)) return { kind: "drift-changed", unseen: [], gone: [] }
   if (busyWording && ENGINE_BUSY_WORDING.test(output)) return { kind: "engine-busy" }
@@ -278,6 +287,11 @@ export function explainRefusal(refusal: PushRefusal, context: RefusalContext): R
           `To fill them with the placeholder, run \`${context.applyDestructive ?? `${command} --yes`}\`.`,
         ],
       }
+    case "widen-access":
+      return {
+        headline: `This schema change would let a role do more on tables that exist: ${refusal.count} change(s). Nothing was applied.`,
+        hints: [`To allow it, run \`${context.applyDestructive ?? `${command} --yes`}\`.`],
+      }
     case "security-drift":
       return explainSecurityDrift(refusal.objects, context.overwriteDrift ?? [`${command} --overwrite-drift`])
     case "engine-busy":
@@ -345,7 +359,7 @@ export class DevPushDeclined extends Error {
 
 /** Whether `pushConsentingToDestructive` has shown this refusal, asked about it and worded its advice. */
 export function wasAskedAbout(refusal: PushRefusal): boolean {
-  return refusal.kind === "destructive" || refusal.kind === "backfill"
+  return refusal.kind === "destructive" || refusal.kind === "backfill" || refusal.kind === "widen-access"
 }
 
 /**

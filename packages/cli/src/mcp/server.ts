@@ -121,7 +121,7 @@ function registerPush({ server, cwd, deps }: ToolContext): void {
     "push",
     {
       description:
-        "Applies the schema to the database, as `supatype push`. A diff that drops data, fills existing rows with a placeholder or locks a large table, and any push to a linked production environment, is refused with the diff unless confirmDestructive is true: show the user the operations first and only then pass it. Never prompts.",
+        "Applies the schema to the database, as `supatype push`. A diff that drops data, fills existing rows with a placeholder, lets a role do more on an existing table or locks a large table, and any push to a linked production environment, is refused with the diff unless confirmDestructive is true: show the user the operations first and only then pass it. Never prompts.",
       inputSchema: {
         env: ENV_ARG,
         confirmDestructive: z.boolean().optional().describe("The user has seen the operations and agreed to destructive changes and to a push to production"),

@@ -99,6 +99,10 @@ const REWRITE = {
   key: "rewrite:items.qty",
   message: "items.qty changes its type from int4 to BIGINT: locks items while it rewrites ~120000 rows",
 }
+const WIDEN = {
+  key: "widen_access:notes.anon.read",
+  message: "anon can now read notes: all rows",
+}
 
 async function push(...args: string[]): Promise<void> {
   const program = new Command().exitOverride()
@@ -128,6 +132,7 @@ afterEach(() => {
 describe.each([
   ["rows a new required field fills", FILL],
   ["a rewrite of a large table", REWRITE],
+  ["access that widens", WIDEN],
 ])("push through a target: %s", (_name, item) => {
   it("asks in a terminal, naming it, and a no applies nothing", async () => {
     planned.consent = [item]

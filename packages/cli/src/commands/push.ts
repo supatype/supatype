@@ -188,11 +188,12 @@ export function registerPush(program: Command): void {
       }
       // A refusal (access changed by hand, another push running, an image Docker could not pull)
       // ends with what to do about it, whichever way the push went.
-      // Unmanaged tables, lost data and filled rows are spoken to by the push's own walkthrough.
+      // Unmanaged tables, lost data, filled rows and wider access are spoken to by the push's own walkthrough.
       await explainingRefusal("supatype push", () => pushWherever(cwd, config, { ast, maps, pgSchema, run, opts }), [
         "unmanaged-tables",
         "destructive",
         "backfill",
+        "widen-access",
       ])
     })
 }

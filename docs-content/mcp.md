@@ -79,7 +79,7 @@ A person is not at the other end to answer a prompt, so `push` decides from its 
 
 - A diff that needs no one's agreement is applied.
 - A diff with a destructive operation, an operation that drops data, is refused. The refusal returns the diff and names `confirmDestructive`.
-- A diff that gives existing rows a placeholder value, or locks a large table while it is rewritten, is refused the same way. The refusal says what it would do.
+- A diff that gives existing rows a placeholder value, lets a role do more on a table that exists, or locks a large table while it is rewritten, is refused the same way. The refusal says what it would do.
 - A push to a linked environment named `production` is refused, destructive or not. This covers a linked Supatype Cloud or self-hosted environment with that name. The local stack and a direct database connection are not treated as production.
 - These refusals lift when the call carries `confirmDestructive: true`.
 
@@ -93,7 +93,7 @@ Some refusals need a person at a terminal. The agent gets a message that says so
 - A direct database connection is missing something Supatype needs. The refusal lists the gaps.
 
 :::caution[Production]
-`confirmDestructive: true` allows a destructive push, filling existing rows, locking a large table and a push to production. Set up your agent so it asks you before it passes the flag.
+`confirmDestructive: true` allows a destructive push, filling existing rows, widening access, locking a large table and a push to production. Set up your agent so it asks you before it passes the flag.
 :::
 
 <h2 id="project">Project MCP</h2>

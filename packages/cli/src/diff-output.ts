@@ -194,8 +194,8 @@ export function isRisky(change: PlannedChange): boolean {
 
 /**
  * What the engine needs consent for that no operation's risk shows: rows an added column fills with
- * a placeholder, a rewrite that locks a large table, versions a new key discards. The operation
- * behind each is safe or cautious, so a push that asked only about risky operations applied them
+ * a placeholder, a role that may do more on a table, a rewrite that locks a large table, versions a
+ * new key discards. The operation behind each, where there is one, is safe or cautious, so a push that asked only about risky operations applied them
  * unasked.
  */
 export function consentChanges(diff: Pick<DiffResult, "operations" | "consent">): PlannedChange[] {

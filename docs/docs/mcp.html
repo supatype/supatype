@@ -180,7 +180,7 @@
     <ul>
       <li>A diff that needs no one's agreement is applied.</li>
       <li>A diff with a destructive operation, an operation that drops data, is refused. The refusal returns the diff and names <code>confirmDestructive</code>.</li>
-      <li>A diff that gives existing rows a placeholder value, or locks a large table while it is rewritten, is refused the same way. The refusal says what it would do.</li>
+      <li>A diff that gives existing rows a placeholder value, lets a role do more on a table that exists, or locks a large table while it is rewritten, is refused the same way. The refusal says what it would do.</li>
       <li>A push to a linked environment named <code>production</code> is refused, destructive or not. This covers a linked Supatype Cloud or self-hosted environment with that name. The local stack and a direct database connection are not treated as production.</li>
       <li>These refusals lift when the call carries <code>confirmDestructive: true</code>.</li>
     </ul>
@@ -194,7 +194,7 @@
     </ul>
     <div class="callout warn">
       <span class="callout-label">PRODUCTION</span>
-      <p><code>confirmDestructive: true</code> allows a destructive push, filling existing rows, locking a large table and a push to production. Set up your agent so it asks you before it passes the flag.</p>
+      <p><code>confirmDestructive: true</code> allows a destructive push, filling existing rows, widening access, locking a large table and a push to production. Set up your agent so it asks you before it passes the flag.</p>
     </div>
 
     <h2 id="project">Project MCP</h2>
