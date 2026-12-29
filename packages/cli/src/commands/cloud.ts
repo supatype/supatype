@@ -9,7 +9,7 @@ import { targetFetch } from "../target-client.js"
 import { isArrayOf, isShape, isString, isUnknown, nullable, optional, type Guard } from "@supatype/shared"
 import { readJsonFile } from "../json-file.js"
 import { registerEnvs, registerLinkOptions, registerUnlink, runLinkAction } from "./link-helpers.js"
-import { resolveTarget, targetSchemaPush, schemaPgSchema } from "../resolve-target.js"
+import { resolveTarget, targetSchemaDiff, targetSchemaPush, schemaPgSchema } from "../resolve-target.js"
 import { loadConfig, loadSchemaAst } from "../config.js"
 import { schemaPathFromProject } from "../project-config.js"
 import { error, info, plain, warn } from "../ui/messages.js"
@@ -18,6 +18,7 @@ import { checkStalePush, expectationOf, readPushHistory, rememberPush } from "..
 import { nextSteps } from "../ui/next-steps.js"
 import { assertCloudAuthSettings, pushAuthSettings } from "../auth-settings-push.js"
 import { pushSettingsConfig } from "../settings-push.js"
+import { confirmDeployChanges } from "../deploy-consent.js"
 import { printPushWarnings } from "../engine-push-output.js"
 import { checkHooksBeforeSchema, runPostApplySteps } from "./push.js"
 
@@ -156,7 +157,7 @@ export function isCloudLinked(cwd: string): boolean {
 
 export async function pushSchemaToLinkedProject(
   cwd: string,
-  opts?: { force?: boolean; env?: string; overwriteDrift?: boolean; resetAuthOverrides?: boolean; forceOverDeployed?: boolean; forceOverNewer?: boolean },
+  opts?: { yes?: boolean; env?: string; overwriteDrift?: boolean; resetAuthOverrides?: boolean; forceOverDeployed?: boolean; forceOverNewer?: boolean },
 ): Promise<void> {
   const config = loadConfig(cwd)
   const target = resolveTarget(cwd, { env: opts?.env })
@@ -170,10 +171,14 @@ export async function pushSchemaToLinkedProject(
   const stale = opts?.forceOverNewer === true ? undefined : await checkStalePush(cwd, config, target, history)
   if (stale?.kind === "stale") throw new Error(stale.message)
   if (stale?.kind === "unchecked") warn(stale.message)
+  const ast = withPublishing(loadSchemaAst(schemaPathFromProject(config, cwd), cwd), config)
+  // Asked before the settings are sent, so a no leaves the environment as it was.
+  if (opts?.yes !== true) {
+    await confirmDeployChanges(cwd, await targetSchemaDiff(target, ast, { schema: schemaPgSchema(cwd) }), "supatype deploy")
+  }
   // Before the schema is applied: a config Cloud cannot take is refused with nothing changed.
   assertCloudAuthSettings(config, target)
   if (await pushSettingsConfig(config, target, { forceOverDeployed: opts?.forceOverDeployed === true })) return
-  const ast = withPublishing(loadSchemaAst(schemaPathFromProject(config, cwd), cwd), config)
   // The hooks are checked with Cloud first: a deploy it would refuse stops here, before the schema.
   const hooks = await checkHooksBeforeSchema(cwd, config, target, ast)
   if (hooks === null) return
@@ -182,7 +187,8 @@ export async function pushSchemaToLinkedProject(
   const schemaSources = buildSchemaSourcesPayload(cwd)
   const result = await targetSchemaPush(target, ast, {
     cwd,
-    force: opts?.force ?? true,
+    // Consent was given above, by --yes or at the prompt.
+    force: true,
     schema: schemaPgSchema(cwd),
     // Kept with the migration, as a push's are: the next push looks here for what it would undo.
     schemaSources,
@@ -205,11 +211,11 @@ export async function pushSchemaToLinkedProject(
 export async function deploySchemaToLinkedProject(
   cwd: string,
   environment: string,
-  opts?: { overwriteDrift?: boolean; resetAuthOverrides?: boolean; forceOverNewer?: boolean },
+  opts?: { yes?: boolean; overwriteDrift?: boolean; resetAuthOverrides?: boolean; forceOverNewer?: boolean },
 ): Promise<void> {
   await pushSchemaToLinkedProject(cwd, {
-    force: true,
     env: environment,
+    ...(opts?.yes !== undefined && { yes: opts.yes }),
     ...(opts?.forceOverNewer !== undefined && { forceOverNewer: opts.forceOverNewer }),
     ...(opts?.resetAuthOverrides !== undefined && { resetAuthOverrides: opts.resetAuthOverrides }),
     ...(opts?.overwriteDrift !== undefined && { overwriteDrift: opts.overwriteDrift }),

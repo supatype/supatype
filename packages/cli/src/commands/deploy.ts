@@ -18,7 +18,7 @@ import { join, relative } from "node:path"
 import { loadConfig, loadSchemaAst } from "../config.js"
 import { pgSchema, schemaPathFromProject, type SupatypeProjectConfig } from "../project-config.js"
 import { resolveHostDatabaseUrl } from "../host-database.js"
-import { deploySchemaToLinkedProject, pushSchemaToLinkedProject } from "./cloud.js"
+import { deploySchemaToLinkedProject } from "./cloud.js"
 import { loadProjectLink, type ProjectLink } from "../link.js"
 import { resolveTarget, targetSchemaPush, type DeployTarget } from "../resolve-target.js"
 import { targetFetch } from "../target-client.js"
@@ -26,7 +26,8 @@ import { isNumber, isShape, isString, nullable, optional, readJson, type Guard }
 import type { ComposeEngine, DiffResult } from "../engine-client.js"
 import { engineRequestIn, requireEngineFeaturesIn, stackEngine } from "../stack-engine.js"
 import { isDiffResult } from "../engine-answers.js"
-import { formatSecurityDrift, plannedChanges, securityDrift } from "../diff-output.js"
+import { confirmDeployChanges } from "../deploy-consent.js"
+import { consentChanges, formatSecurityDrift, plannedChanges, securityDrift } from "../diff-output.js"
 import { OVERWRITE_DRIFT_NEED } from "../engine-ownership-gate.js"
 import {
   resolveAppConfig,
@@ -196,7 +197,7 @@ export function registerDeploy(program: Command): void {
     .option("--schema-only", "Skip app build, only push schema changes")
     .option("--skip-build", "Deploy existing build output without building")
     .option("--preview", "Deploy to a temporary preview URL")
-    .option("--yes", "Skip confirmation prompts")
+    .option("--yes", "Apply schema changes that lose data, fill existing rows, widen access or lock a large table without asking")
     .option(
       "--overwrite-drift",
       "Put back policies, grants, labels and RLS changed outside Supatype; without it the deploy refuses",
@@ -240,6 +241,8 @@ export function registerDeploy(program: Command): void {
       const resetAuthOverrides = opts.resetAuthOverrides ?? false
       const forceOverNewer = opts.forceOverNewer ?? false
 
+      const yes = opts.yes ?? false
+
       let schemaDone = false
 
       if (
@@ -248,7 +251,7 @@ export function registerDeploy(program: Command): void {
         !opts.appOnly &&
         !opts.skipBuild
       ) {
-        await explainingRefusal("supatype deploy", () => deploySchemaToLinkedProject(cwd, envName, { overwriteDrift, resetAuthOverrides, forceOverNewer }))
+        await explainingRefusal("supatype deploy", () => deploySchemaToLinkedProject(cwd, envName, { yes, overwriteDrift, resetAuthOverrides, forceOverNewer }))
         schemaDone = true
         if (opts.schemaOnly) {
           return
@@ -281,13 +284,14 @@ export function registerDeploy(program: Command): void {
             process.exit(1)
           }
 
-          if (changes.length > 0) {
+          if (changes.length > 0 || consentChanges(diff).length > 0) {
             const stale = forceOverNewer ? undefined : await checkStalePush(cwd, config, target, history)
             if (stale?.kind === "stale") {
               error(stale.message)
               process.exit(1)
             }
             if (stale?.kind === "unchecked") warn(stale.message)
+            if (!yes) await confirmDeployChanges(cwd, diff, "supatype deploy --local")
             info(`${changes.length} schema change(s) to apply.`)
             const schemaSources = buildSchemaSourcesPayload(cwd)
             const result = await explainingRefusal("supatype deploy --local", () =>
@@ -299,11 +303,6 @@ export function registerDeploy(program: Command): void {
           } else {
             info("Schema is up to date.")
           }
-        } else if (link) {
-          step("Schema Push (linked)")
-          await explainingRefusal("supatype deploy", () =>
-            pushSchemaToLinkedProject(cwd, { force: opts.yes ?? true, env: envName, overwriteDrift, resetAuthOverrides, forceOverNewer }),
-          )
         } else {
           error(
             "Not linked to Supatype Cloud. Run: supatype link\n" +

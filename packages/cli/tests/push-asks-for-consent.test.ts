@@ -90,6 +90,7 @@ vi.mock("../src/ui/confirm.js", async (importOriginal) => ({
 }))
 
 const { registerPush } = await import("../src/commands/push.js")
+const { confirmDeployChanges } = await import("../src/deploy-consent.js")
 
 const FILL = {
   key: "backfill:customers.phone",
@@ -170,5 +171,41 @@ describe("push through a target: nothing to consent to", () => {
     await push()
     expect(askMock).not.toHaveBeenCalled()
     expect(targetSchemaPush).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("supatype deploy", () => {
+  const DROP = { type: "drop_column", table: "customers", column: "fax", risk: "destructive" as const }
+
+  it.each([
+    ["fills rows", { operations: [], consent: [FILL] }, FILL.message],
+    ["rewrites a large table", { operations: [], consent: [REWRITE] }, REWRITE.message],
+    ["widens access", { operations: [], consent: [WIDEN] }, WIDEN.message],
+    ["drops a column", { operations: [DROP] }, "fax"],
+  ])("that %s asks in a terminal and stops without one, naming --yes", async (_name, diff, said) => {
+    await confirmDeployChanges("/p", diff, "supatype deploy")
+    expect(askMock).toHaveBeenCalledTimes(1)
+    expect(printed.join("\n")).toContain(said)
+
+    askMock.mockResolvedValue(false)
+    await expect(confirmDeployChanges("/p", diff, "supatype deploy")).rejects.toThrow("Nothing was deployed")
+
+    askMock.mockClear()
+    interactive.value = false
+    await expect(confirmDeployChanges("/p", diff, "supatype deploy --local")).rejects.toThrow("supatype deploy --local --yes")
+    expect(askMock).not.toHaveBeenCalled()
+  })
+
+  it("names the command that records a possible rename", async () => {
+    interactive.value = false
+    const renameCandidates = [{ kind: "column" as const, table: "customers", from: "fax", to: "phone" }]
+    await expect(confirmDeployChanges("/p", { operations: [DROP], renameCandidates }, "supatype deploy")).rejects.toThrow()
+    expect(printed.join("\n")).toContain("supatype rename customers.fax customers.phone")
+  })
+
+  it("asks nothing when nothing is risky", async () => {
+    interactive.value = false
+    await confirmDeployChanges("/p", { operations: [{ ...ADD, risk: "safe" }] }, "supatype deploy")
+    expect(askMock).not.toHaveBeenCalled()
   })
 })

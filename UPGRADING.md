@@ -15,7 +15,10 @@ asks. Removing `tenanted` or a field's rule counts. Narrowing access and new tab
 - **Large tables on every route:** a push to Supatype Cloud, a linked server or a `--connection`
   now asks before it locks a table of more than 100,000 rows to rewrite it, as a push to the local
   stack already did.
-- **`supatype deploy`** does not ask: it applies the schema and prints the warnings.
+- **`supatype deploy`** now asks too, and about dropped data, which it used to delete without a
+  question. Without a terminal it stops before it sends or builds anything, and exits 1. A CI job that
+  should apply such changes needs `supatype deploy --yes`. `--app-only` and `--skip-build` push no
+  schema, so they are unaffected.
 - **The MCP `push` tool** refuses each until the call carries `confirmDestructive: true`.
 
 # Upgrading to Supatype 0.33.0: the functions worker secret
