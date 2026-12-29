@@ -55,9 +55,9 @@ function readMatching(dir: string, accept: (name: string) => boolean): Record<st
 }
 
 export interface FunctionEnvSnapshotSources {
-  functionsDir?: string
-  managedEnvFile?: string
-  keyPath?: string
+  functionsDir?: string | undefined
+  managedEnvFile?: string | undefined
+  keyPath?: string | undefined
 }
 
 export function functionEnvSnapshot(sources: FunctionEnvSnapshotSources): FunctionEnvSnapshot | undefined {
