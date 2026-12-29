@@ -2670,7 +2670,7 @@ function parseModelMeta(
   if (literal.versions !== undefined) assertVersionsWithoutFieldRules(access, modelName)
 
   const cache = parseModelCache(metaArg, sourceFile)
-  if (cache !== undefined) assertCacheIsServable(cache, access, fields, modelName)
+  if (cache !== undefined) assertCacheIsServable(cache, access, fields, modelName, literal.tenanted)
 
   const resolved = resolveModelChildren(modelName, parseModelChildren(metaArg), parseModelMcp(metaArg), warnings)
   const mcp =
@@ -2722,8 +2722,17 @@ function assertCacheIsServable(
   access: Record<string, unknown>,
   fields: Record<string, FieldAstV2>,
   model: string,
+  tenanted: ParsedTenancy | undefined,
 ): void {
   if (cache.public === true) {
+    if (tenanted !== undefined) {
+      throw new Error(
+        `Model "${model}": \`cache.public\` cannot be used on a \`tenanted\` model. ` +
+          `Every read is filtered to the caller's tenant, so a shared public cache entry ` +
+          `would serve one tenant's rows to another. Use \`cache: { enabled: true }\` for ` +
+          `per-user entries, or remove \`tenanted\` if the table is not tenant-scoped.`,
+      )
+    }
     if (isIdentityDependent(access["read"])) {
       throw new Error(
         `Model "${model}": \`cache.public\` cannot be used with an \`access.read\` rule that ` +

@@ -24,12 +24,35 @@ interface CacheEntry<T> {
 
 const DEFAULT_MAX_ENTRIES = 256
 
-/** A string claim off the token, or undefined when the token or the claim is not readable. */
-function stringClaim(token: string, claim: "sub" | "role"): string | undefined {
+/**
+ * Standard token-refresh time claims left out of the identity key so a refreshed token for the
+ * same caller reuses entries. Every other claim, including `app_metadata.tenant` and custom
+ * claims an access rule can read, participates in the key.
+ */
+const VOLATILE_TIME_CLAIMS = new Set(["exp", "iat", "nbf"])
+
+/** A JSON object with keys sorted, so equal entries serialize the same way at every depth. */
+function canonicalEntries(entries: Array<[string, unknown]>): string {
+  const sorted = [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return `{${sorted.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`
+}
+
+/** JSON with object keys sorted at every depth, so equal claims serialize the same way. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`
+  if (value !== null && typeof value === "object") return canonicalEntries(Object.entries(value))
+  return JSON.stringify(value) ?? "null"
+}
+
+/** Fingerprint of all non-volatile claims, or undefined when the token has no readable subject. */
+function claimsFingerprint(token: string): string | undefined {
   const parts = token.split(".")
   if (parts.length !== 3) return undefined
-  const value = decodeJwtPayload(parts[1] ?? "")?.[claim]
-  return typeof value === "string" ? value : undefined
+  const payload = decodeJwtPayload(parts[1] ?? "")
+  const sub = payload?.["sub"]
+  if (!payload || typeof sub !== "string" || sub.trim() === "") return undefined
+  const stable = Object.entries(payload).filter(([key]) => !VOLATILE_TIME_CLAIMS.has(key))
+  return `claims:${sha256Hex(canonicalEntries(stable))}`
 }
 
 /**
@@ -43,7 +66,15 @@ function isResultFor<T>(result: QueryResult<unknown>): result is QueryResult<T> 
   return result.error === null
 }
 
-/** Auth component for cache keys, mirrors server IdentityForCache. */
+/**
+ * Auth component for cache keys, mirrors server IdentityForCache.
+ *
+ * The user scope includes every claim an access rule can read, so two sessions for the same
+ * subject with different tenant or custom claims do not share entries. The client cannot verify
+ * the token signature; the server does. Public scope is a shared entry and is only safe when the
+ * server allows public caching for the table, which push enforces by refusing it on
+ * caller-varying and tenanted models.
+ */
 export function identityFingerprint(
   headers: Record<string, string>,
   scope: "public" | "user",
@@ -51,10 +82,7 @@ export function identityFingerprint(
   if (scope === "public") return "global"
   const token = bearerToken(headers)
   if (!token) return "anon"
-  const role = stringClaim(token, "role")?.trim() || "authenticated"
-  const sub = stringClaim(token, "sub")?.trim()
-  if (sub) return `${role}:${sub}`
-  return sha256Hex(token).slice(0, 16)
+  return claimsFingerprint(token) ?? sha256Hex(token).slice(0, 16)
 }
 
 export function buildCacheKey(
