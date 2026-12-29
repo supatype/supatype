@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { denoServeEnv } from "../src/commands/functions.js"
-import { functionsServeDenoArgs } from "../src/functions-worker-files.js"
+import { functionsServeDenoArgs, functionsWorkerEnv } from "../src/functions-worker-files.js"
 import type { DenoRun } from "../src/deno-run.js"
 import { workerDenyList } from "../src/worker-deny-list.js"
 import { nativeWorkerSecretSettings, WORKER_SECRET_ENV } from "../src/local-secrets.js"
@@ -11,6 +11,10 @@ import { validateProjectConfig, type SupatypeProjectConfig } from "../src/projec
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
 import { renderSelfHostCompose, writeSelfHostCompose } from "../src/self-host-compose.js"
 import { assertServerSignsWorkerCalls, SERVER_MIN_FOR_WORKER_SECRET } from "../src/worker-secret-floor.js"
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
 
 /**
  * The functions worker refuses hooks, the log tail and the function list unless the server signed the
@@ -80,6 +84,37 @@ describe("what function code may read", () => {
   it("passes the list to functions serve", () => {
     expect(functionsServeDenoArgs("main.ts", [], [], "/p/.env")).toContain("--deny-read=/p/.env")
     expect(functionsServeDenoArgs("main.ts", [], [], "").join(" ")).not.toContain("--deny-read")
+  })
+
+  it("hands per-function env, the key and routes to the worker in its startup snapshot", () => {
+    const dir = project("")
+    mkdirSync(join(dir, "functions", "hello"), { recursive: true })
+    writeFileSync(join(dir, "functions", "hello", "index.ts"), "export default () => new Response('ok')\n")
+    writeFileSync(join(dir, "functions", ".env.hello.local"), "OWN=1\n")
+    const keyPath = join(dir, "key")
+    writeFileSync(keyPath, "secret\n")
+    const env = functionsWorkerEnv({
+      cwd: dir,
+      config: config("dev"),
+      functionsDir: join(dir, "functions"),
+      keyPath,
+    })
+    const snapshot: unknown = JSON.parse(env["SUPATYPE_FUNCTION_ENV_SNAPSHOT"] ?? "{}")
+    expect(isRecord(snapshot)).toBe(true)
+    if (!isRecord(snapshot)) throw new Error("snapshot is not an object")
+    const dotenv = snapshot["dotenv"]
+    expect(isRecord(dotenv)).toBe(true)
+    if (isRecord(dotenv)) expect(Object.values(dotenv)).toEqual(["OWN=1\n"])
+    expect(snapshot["serviceRoleKey"]).toBe("secret\n")
+
+    const routes: unknown = JSON.parse(env["SUPATYPE_FUNCTION_ROUTES"] ?? "{}")
+    expect(isRecord(routes)).toBe(true)
+    if (!isRecord(routes)) throw new Error("routes is not an object")
+    const functions = routes["functions"]
+    expect(Array.isArray(functions)).toBe(true)
+    if (Array.isArray(functions)) {
+      expect(functions.map((route) => (isRecord(route) ? route["name"] : undefined))).toEqual(["hello"])
+    }
   })
 })
 

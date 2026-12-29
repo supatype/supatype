@@ -199,7 +199,9 @@ function startDeno(args: readonly string[], env: Record<string, string>): Runnin
 /** Native dev's worker: the entry the CLI writes, run as the server runs it. */
 function startDevWorker(p: Project): RunningWorker {
   const entry = writeDevFunctionsEntry(p.cwd, localWorkerRoutes(p.functionsDir, p.hooksDir), p.workerMain, p.hooksDir)
-  return startDeno(["run", "--watch", "--allow-net", "--allow-env", "--allow-read", entry], devEnv(p))
+  const env = devEnv(p)
+  const denied = workerDenyList("deno", p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+  return startDeno(["run", "--watch", "--allow-net", "--allow-env", "--allow-read", `--deny-read=${denied}`, entry], env)
 }
 
 /** Calls a hook as the server does, with a signature for this one call. */
@@ -239,7 +241,9 @@ describe("the worker the CLI ships", () => {
   it("reads .env files with the CLI's own parser, not a copy of its rules", () => {
     const cliParser = readFileSync(new URL("../src/dotenv-parse.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n")
     expect(FUNCTIONS_WORKER_SOURCE["dotenv.ts"]?.endsWith(cliParser)).toBe(true)
-    expect(FUNCTIONS_WORKER_SOURCE["main.ts"]).toContain('import { parseEnvText } from "./dotenv.ts"')
+    expect(FUNCTIONS_WORKER_SOURCE["main.ts"]).toContain('import { prepareFunctionSecrets } from "./function-secrets.ts"')
+    expect(FUNCTIONS_WORKER_SOURCE["function-secrets.ts"]).toContain('import { parseEnvText } from "./dotenv.ts"')
+    expect(FUNCTIONS_WORKER_SOURCE["secret-env.ts"]).toContain('import { parseEnvText } from "./dotenv.ts"')
   })
 
   it("is written once per source, and rewritten when a file there was changed", () => {
@@ -412,7 +416,9 @@ describe.skipIf(!denoAvailable)("native dev's worker under Deno", () => {
 describe.skipIf(!denoAvailable)("functions serve's worker under Deno", () => {
   it("serves a function added while it runs, and still grants only the listed route the key", async () => {
     const p = project({ admin: REPORTS_KEY })
-    const worker = startDeno(functionsServeDenoArgs(p.workerMain, [p.functionsDir], []), devEnv(p))
+    const env = devEnv(p)
+    const denied = workerDenyList("deno", p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+    const worker = startDeno(functionsServeDenoArgs(p.workerMain, [p.functionsDir], [], denied), env)
     await worker.listening(1)
     writeFunctions(p.functionsDir, { hello: REPORTS_KEY })
     await worker.listening(2)

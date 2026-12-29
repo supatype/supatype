@@ -28,7 +28,7 @@ const OPEN_FILES = [".supatype/service-role-routes", "lib/asset.txt", "functions
  * Reads the path named in `?path=`, by file read and by each kind of import, and says how each went.
  * A path from the root is taken as it is, any other from the project.
  */
-const READER = `const outcome = (e: Error) => /Requires read access/.test(e.message) ? "denied" : e.name
+const READER = `const outcome = (e: Error) => /Requires read access|"text" is not a valid module type/.test(e.message) ? "denied" : e.name
 export default async (req: Request): Promise<Response> => {
   const path = new URL(req.url).searchParams.get("path") ?? ""
   const spec = path.startsWith("/") ? "file://" + path : new URL("../../" + path, import.meta.url).href

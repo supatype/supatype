@@ -38,7 +38,7 @@ With none of the three isolate variables set, functions run in the worker's own 
 
 `GET /_health` (also `/functions/v1/_health`) answers `200` from the worker's own event loop and is reserved, so no function can claim it. A handler that blocks the loop (`while (true) {}`) leaves it unanswered, and a Kubernetes liveness probe on it restarts the worker. Timers cannot interrupt such a handler, which is why the probe is the answer to it.
 
-Per-function env files: `{root}/.env.{name}.local`; shared: `{root}/.env.local`.
+Per-function env files: `{root}/.env.{name}.local`; shared: `{root}/.env.local`. Per-function files and the service-role key file are read before any handler loads and kept in the worker supervisor only: the self-host image and CLI deny them and pass their values in a startup snapshot, and Cloud revokes read access to its env directory after reading it. Shared env files stay live on self-host. A per-function env change is seen on the next worker start or Cloud deployment roll.
 
 Before any function is imported the worker deletes every other variable from its environment, so
 function code finds only the worker's settings, `DENO_*` and what the OS needs (the list is
