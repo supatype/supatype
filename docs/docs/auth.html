@@ -460,6 +460,11 @@ window.location.assign(data.url)
   ses_region: <span class="s">"eu-west-2"</span>, <span class="c">// optional</span>
 },</pre></div>
     <p>Without <code>ses_from</code> the server cannot send, so mail would be dropped while requests still succeed. That is why Cloud refuses the push and names <code>email.ses_from</code>.</p>
+    <h3 id="cloud-shared-sender">Cloud: the shared sender reaches only your team</h3>
+    <p>A Cloud project with no sender of its own sends through the platform's shared sender, also when <code>email.provider</code> is <code>console</code> or unset. The shared sender mails only members of the project's organisation whose email address is confirmed. A <code>+label</code> is ignored, so <code>name+test@example.com</code> counts as <code>name@example.com</code>.</p>
+    <p>A request that would mail anyone else is refused with status 400 and the error code <code>email_address_not_authorized</code>, and nothing is sent. This covers sign-up with confirmation on, invites, magic links and email codes, password reset and email change. Password sign-up with <code>enableConfirmations: false</code> sends no mail, so it works for any address.</p>
+    <p>To mail your users, add your own sender: set <code>email.provider</code> to <code>smtp</code>, <code>resend</code> or <code>ses</code> in the <code>email</code> block of <code>supatype.config.ts</code> and push, or choose the provider in Studio under <strong>Authentication &gt; Configuration &gt; Email delivery</strong>. A send-email hook (<code>auth.hooks.sendEmail</code>) does the same. To let one more person test with the shared sender, invite them to your organisation.</p>
+    <p>The shared sender also has an hourly limit for each environment, shown in Studio beside the mail settings.</p>
     <h3 id="email-settings">Email sign-in and confirmation</h3>
     <p>Two keys under <code>auth.email</code> in <code>supatype.config.ts</code> decide what email-and-password sign-in does:</p>
     <div class="cb"><div class="cb-bar"><span>supatype.config.ts</span><button type="button" class="cb-copy">Copy</button></div>

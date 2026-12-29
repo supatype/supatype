@@ -3361,6 +3361,16 @@ email: {
 
 Without `ses_from` the server cannot send, so mail would be dropped while requests still succeed. That is why Cloud refuses the push and names `email.ses_from`.
 
+#### Cloud: the shared sender reaches only your team
+
+A Cloud project with no sender of its own sends through the platform's shared sender, also when `email.provider` is `console` or unset. The shared sender mails only members of the project's organisation whose email address is confirmed. A `+label` is ignored, so `name+test@example.com` counts as `name@example.com`.
+
+A request that would mail anyone else is refused with status 400 and the error code `email_address_not_authorized`, and nothing is sent. This covers sign-up with confirmation on, invites, magic links and email codes, password reset and email change. Password sign-up with `enableConfirmations: false` sends no mail, so it works for any address.
+
+To mail your users, add your own sender: set `email.provider` to `smtp`, `resend` or `ses` in the `email` block of `supatype.config.ts` and push, or choose the provider in Studio under **Authentication > Configuration > Email delivery**. A send-email hook (`auth.hooks.sendEmail`) does the same. To let one more person test with the shared sender, invite them to your organisation.
+
+The shared sender also has an hourly limit for each environment, shown in Studio beside the mail settings.
+
 #### Email sign-in and confirmation
 
 Two keys under `auth.email` in `supatype.config.ts` decide what email-and-password sign-in does:
