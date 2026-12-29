@@ -279,11 +279,7 @@ export class RlsFilter implements ChannelDatabase {
     }
     try {
       await this.beginAs(client, claims)
-      const refusal = await this.visibilityRefusal(client, change, rules)
-      const verdict: Verdict = refusal ??
-        (rules.masks.size === 0
-          ? { send: change, redacted: NOTHING_REDACTED }
-          : await this.applyMasks(client, change, rules.masks))
+      const verdict = await this.verdictFor(client, change, rules)
       await client.query("COMMIT")
       return verdict
     } catch (err) {
@@ -341,6 +337,38 @@ export class RlsFilter implements ChannelDatabase {
     await client.query("BEGIN")
     await client.query(`SELECT set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)])
     await client.query(`SELECT set_config('role', $1, true)`, [claims.role ?? "authenticated"])
+  }
+
+  /**
+   * One change's verdict inside the subscriber's open transaction: a refusal when the row is not
+   * theirs to see, otherwise the change to send with field rules applied and its pre-update old row
+   * withheld when that old row was not theirs to see (see {@link hideUnreadableOldRow}).
+   */
+  private async verdictFor(client: pg.PoolClient, change: WalChange, rules: TableRules): Promise<Verdict> {
+    const refusal = await this.visibilityRefusal(client, change, rules)
+    if (refusal) return refusal
+    const delivered = await this.hideUnreadableOldRow(client, change, rules.shape)
+    if (rules.masks.size === 0) return { send: delivered, redacted: NOTHING_REDACTED }
+    return this.applyMasks(client, delivered, rules.masks)
+  }
+
+  /**
+   * An UPDATE's old row carries the values the row held before the change, and they go out in
+   * `payload.old`. Row visibility is judged on the new row ({@link visibilityRefusal}), so a row
+   * updated INTO a subscriber's visibility would otherwise deliver, as its old values, data the
+   * subscriber was never allowed to read. The old row is judged here the same way a DELETE's old
+   * row is, and withheld when it does not hold up. Fails closed, as a DELETE does: an old row that
+   * cannot be judged is treated as one the subscriber could not see.
+   */
+  private async hideUnreadableOldRow(
+    client: pg.PoolClient,
+    change: WalChange,
+    shape: TableShape,
+  ): Promise<WalChange> {
+    const old = change.oldRecord
+    if (change.event !== "UPDATE" || !old) return change
+    const refusal = await this.oldRowRefusal(client, change, shape, old, "pre-update row was not visible to subscriber")
+    return refusal ? { ...change, oldRecord: null } : change
   }
 
   /** Why the subscriber may not see the row at all, or null when they may. */
@@ -426,10 +454,27 @@ export class RlsFilter implements ChannelDatabase {
   ): Promise<Refusal | null> {
     const old = change.oldRecord
     if (!old) return failed("delete carries no old row")
+    return this.oldRowRefusal(client, change, shape, old, "deleted row was not visible to subscriber")
+  }
+
+  /**
+   * Whether the WAL's old tuple could have been read by the subscriber, judged by the generated
+   * `can_read_<table>` applied to it. The old row is gone (DELETE) or overwritten (UPDATE), so it
+   * cannot be re-selected; the predicate is the only way to judge it. Fails closed: a table with no
+   * generated predicate, or an old tuple the WAL did not carry whole (not `REPLICA IDENTITY FULL`),
+   * cannot be judged and is treated as not visible.
+   */
+  private async oldRowRefusal(
+    client: pg.PoolClient,
+    change: WalChange,
+    shape: TableShape,
+    old: Record<string, unknown>,
+    notVisible: string,
+  ): Promise<Refusal | null> {
     if (shape.readPredicate && shape.columns.some((column) => !(column in old))) {
       return failed("old row incomplete: the table needs REPLICA IDENTITY FULL")
     }
-    return this.rowPredicateRefusal(client, change, shape, old, "deleted row was not visible to subscriber")
+    return this.rowPredicateRefusal(client, change, shape, old, notVisible)
   }
 
   /** Judge `record` with the table's generated row predicate; a table without one fails closed. */

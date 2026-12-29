@@ -76,13 +76,27 @@ export function errorCode(err: unknown): string | undefined {
 }
 
 /**
+ * Every connection string password in `text` replaced by `***`.
+ *
+ * Global, so a line carrying more than one DSN loses every password, not just the first. The
+ * password is read to the last `@` of the authority, so one that itself contains `@` is removed
+ * whole rather than left half shown, and the match is bounded by whitespace so it never runs past
+ * the DSN into the words around it.
+ */
+const DSN_PASSWORD = /(:\/\/[^:/@\s]+:)[^\s]*(@)/g
+
+function redactDsnPasswords(text: string): string {
+  return text.replace(DSN_PASSWORD, "$1***$2")
+}
+
+/**
  * A connection string with its password removed.
  *
  * Every one of these reaches a terminal, and often a CI log. Printing a DSN to explain where
  * it came from should not be how a password ends up somewhere it is kept.
  */
 export function redact(dsn: string): string {
-  return dsn.replace(/(:\/\/[^:/@]+:)[^@]*(@)/, "$1***$2")
+  return redactDsnPasswords(dsn)
 }
 
 /** Shorter than this, a value is too likely to be an ordinary word to hide every time it appears. */
@@ -98,7 +112,7 @@ export function redactSecrets(text: string, secrets: readonly string[]): string 
     // Longest first, so a secret that contains another is hidden whole.
     .sort((a, b) => b.length - a.length)
     .reduce((out, secret) => out.split(secret).join("***"), text)
-  return hidden.replace(/(:\/\/[^:/@\s]+:)[^@\s]*(@)/g, "$1***$2")
+  return redactDsnPasswords(hidden)
 }
 
 /** The codes a refused connection carries: Node's errno, and Bun's own name for it. */
