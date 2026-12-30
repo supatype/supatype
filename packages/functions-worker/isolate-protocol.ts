@@ -57,6 +57,8 @@ export interface Usage {
   heapUsed: number
   /** Memory outside the V8 heap (ArrayBuffers). */
   external: number
+  /** When the isolate answered (sharedNow), which is not when the answer is read. */
+  at: number
 }
 
 export interface AnswerMessage {

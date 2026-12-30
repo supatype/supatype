@@ -430,13 +430,30 @@ $ npx supatype hooks list</pre></div>
 <tbody>
 <tr><td><code>SUPATYPE_FUNCTION_TIMEOUT_MS</code></td><td>The longest a whole call may take, in milliseconds. When it passes, the handler's <code>req.signal</code> aborts and the caller gets <code>504</code> with <code>{ "code": "function_timeout" }</code>. If the function has already started a streamed response, the stream ends instead, because its status has gone out. Unset: no limit.</td></tr>
 <tr><td><code>SUPATYPE_FUNCTION_FIRST_BYTE_MS</code></td><td>The longest the handler may take to return its <code>Response</code>, in milliseconds, otherwise <code>504</code> <code>function_timeout</code>. It does not cut a response that has started. Unset: no limit.</td></tr>
-<tr><td><code>SUPATYPE_FUNCTION_MEMORY_MB</code></td><td>Memory each function may use, in megabytes, for its JavaScript heap and its ArrayBuffers. A function that passes it is stopped and the caller gets <code>546</code> with <code>{ "error": "WORKER_LIMIT", "code": "worker_limit", "reason": "memory" }</code>. Other functions keep answering. Setting this, or either CPU variable, runs each function in its own isolate. Unset: no limit.</td></tr>
+<tr><td><code>SUPATYPE_FUNCTION_MEMORY_MB</code></td><td>Memory each <a href="#copies">copy of a function</a> may use, in megabytes, for its JavaScript heap and its ArrayBuffers. A function that passes it is stopped and the caller gets <code>546</code> with <code>{ "error": "WORKER_LIMIT", "code": "worker_limit", "reason": "memory" }</code>. Other functions keep answering. Setting this, or either CPU variable, runs each function in its own isolate. Unset: no limit.</td></tr>
 <tr><td><code>SUPATYPE_FUNCTION_CPU_SOFT_MS</code></td><td>CPU time, in milliseconds, after which a function's isolate is retired: calls in flight finish, and the next call starts a fresh isolate (a cold start of about 100 ms). The time adds up over the isolate's life, not per call. Unset: no soft limit.</td></tr>
 <tr><td><code>SUPATYPE_FUNCTION_CPU_HARD_MS</code></td><td>CPU time, in milliseconds, one call may use. Calls to a function share its isolate, so the isolate is stopped once one of the calls in flight must have used that much itself: a call on its own at this figure, several together at this figure for each of them, up to five times it. Every call in flight then gets <code>546</code> with <code>"reason": "cpu"</code>, and a streamed response being sent ends with an error. It works on code that never yields, such as <code>while (true) {}</code>. On a busy machine the worker can count more than the function used. Unset: no hard limit.</td></tr>
 <tr><td><code>FUNCTIONS_HEAP_MB</code></td><td>Caps the worker's V8 heap in megabytes (<code>--max-old-space-size</code>), read by the image's entrypoint. A function that goes over crashes the worker, and every function in the project with it, until the container restarts. Unset: no cap. A value that is not a positive whole number stops the container at start.</td></tr>
 </tbody></table></div>
 <p>A function that never yields, such as <code>while (true) {}</code>, holds the worker's one thread, so no timer can run and the timeout cannot fire. The worker answers <code>GET /_health</code> with <code>200</code> from the same thread, so a blocked worker stops answering it. Point a liveness probe there (Kubernetes <code>livenessProbe</code> with an HTTP GET) and a stuck worker is restarted instead of hanging the project. <code>_health</code> is reserved: no function can use that name. In <code>@supatype/client</code> a timeout arrives as an error with <code>status</code> <code>504</code> and <code>code</code> <code>"function_timeout"</code> (<code>FunctionErrorCodes.FUNCTION_TIMEOUT</code>), and a limit stop as <code>status</code> <code>546</code> with <code>code</code> <code>"worker_limit"</code> (<code>FunctionErrorCodes.WORKER_LIMIT</code>).</p>
-<p>With the isolate variables set, each function loads on its first call and stays warm. Module-level state, globals and open connections belong to one function and are lost when its isolate is stopped or retired. Isolates share the worker's permissions and its container: leave room in the container memory limit for every function that could reach its limit at once (one that is stopped can hold about 275 MB until the memory is reused).</p>
+<p>With the isolate variables set, each function loads on its first call and stays warm. Isolates share the worker's permissions and its container: leave room in the container memory limit for every function that could reach its limit at once (one that is stopped can hold about 275 MB until the memory is reused).</p>
+
+<h2 id="copies">Copies of a function</h2>
+<p>A running function is one copy of your code, and a copy runs one piece of code at a time. One copy is enough for any number of calls that wait, on a database or another service. When the copies a function has are busy computing and another call comes in, the worker starts one more, up to one for each CPU core it has. A 2 core worker runs up to two copies of a function, and a worker with one core or less runs one. Extra copies stop after about a minute with no calls. None is started while the worker is short of memory.</p>
+<p><strong>Copies do not share memory.</strong> Each has its own globals and module-level variables, and two calls in a row may reach different copies:</p>
+<ul>
+<li>A counter in a global counts only the calls its own copy got.</li>
+<li>A rate limiter that keeps its counts in a global lets through up to its limit in each copy.</li>
+<li>A cache in a global is filled once in each copy, and a value cleared in one is still there in the others.</li>
+<li>A database pool opened at module level is opened by each copy, so allow for that in its size.</li>
+</ul>
+<p>Memory like this was never guaranteed to last: a copy has always been replaced by a fresh one after a deploy, a limit or a restart, and everything in its globals went with it. Use globals only for what you can afford to lose or do twice. Keep counts, limits, locks and anything calls must agree on in your database.</p>
+<p>On Cloud the worker is told its size. On a self-hosted worker, set both variables below, along with at least one of the isolate variables above. Without them each function keeps to one copy.</p>
+<div class="tbl"><table><thead><tr><th scope="col">Variable</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>SUPATYPE_FUNCTIONS_WORKER_CORES</code></td><td>The CPU cores the worker's container may use, a part of one rounded up: the most copies a function may have. A whole number. Unset: one copy.</td></tr>
+<tr><td><code>SUPATYPE_FUNCTIONS_WORKER_MEMORY_MB</code></td><td>The container's memory limit, in megabytes. Another copy starts only while there is room for it to grow to <code>SUPATYPE_FUNCTION_MEMORY_MB</code>, which is each copy's limit. Unset: one copy.</td></tr>
+</tbody></table></div>
 
     <nav class="pn" aria-label="More pages">
       <a href="/docs/topics.html"><small>PREVIOUS</small><span>Topics</span></a>
@@ -459,6 +476,7 @@ $ npx supatype hooks list</pre></div>
     <a href="#self-host">Self-host</a>
     <a href="#hooks">Model hooks</a>
     <a href="#limits">Limits</a>
+    <a href="#copies">Copies of a function</a>
   </nav>
 </div>
 

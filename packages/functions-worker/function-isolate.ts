@@ -7,7 +7,8 @@ import type { MessagePort } from "node:worker_threads"
 import type { FunctionContext } from "./invocation.ts"
 import type { LogLine } from "./logging.ts"
 import { SharedCpu } from "./shared-cpu.ts"
-import { beatOf, headerPairs, sharedNow, streamTransfer } from "./isolate-protocol.ts"
+import type { Copy } from "./copies.ts"
+import { beatOf, headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-protocol.ts"
 import type { Beat, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 
 /** Why the worker stopped an isolate. */
@@ -41,14 +42,18 @@ interface Pending {
   endCpu(): void
 }
 
+/** How long a time each count of the CPU share covers: long enough that one short piece of work is not a busy copy. */
+const SHARE_MS = 200
+
 const HOST_URL = new URL("./isolate-host.ts", import.meta.url)
 
-export class FunctionIsolate {
+export class FunctionIsolate implements Copy {
   readonly ready: Promise<void>
-  readonly spawnedAt = performance.now()
+  /** When it last had a call. */
+  usedAt = performance.now()
   retired = false
   killReason: StopReason | undefined
-  usage: Usage = { cpuMs: 0, heapUsed: 0, external: 0 }
+  usage: Usage = { cpuMs: 0, heapUsed: 0, external: 0, at: 0 }
   /** When the isolate last answered a ping. Its other messages do not count: a loop that logs answers none. */
   lastAnswerAt = performance.now()
   /** The beats made while a ping waited and the private port delivered nothing: how many, and over how long. */
@@ -62,6 +67,10 @@ export class FunctionIsolate {
   private crashDetail = ""
   private nextId = 1
   private pingsWaiting = 0
+  /** The time counted towards the next CPU share, how much of it went on computing, and the last share. */
+  private countedMs = 0
+  private computedMs = 0
+  private share = 0
   /** Since when a ping has waited with nothing answered. */
   private waitingSince = 0
   private delivered = 0
@@ -95,12 +104,23 @@ export class FunctionIsolate {
     return this.pending.size + this.streaming + this.waiting
   }
 
+  /** How long it has answered nothing past the wait for the next ping, as of `now`. */
+  silentMs(now: number): number {
+    return Math.max(0, now - this.lastAnswerAt - POLL_MS)
+  }
+
+  /** The share of the last moments it spent computing, from 0 to 1. Answering nothing counts as computing. */
+  cpuShare(now: number): number {
+    return this.silentMs(now) > SHARE_MS ? 1 : this.share
+  }
+
   /**
    * Sends the call once the function has loaded. A call waiting for that counts as in flight, so an
    * isolate is never retired and terminated under it.
    */
   async call(req: Request, ctx: FunctionContext): Promise<Response> {
     this.waiting++
+    this.usedAt = performance.now()
     try {
       await this.ready
     } finally {
@@ -170,6 +190,7 @@ export class FunctionIsolate {
 
   private onUsage(m: Usage): void {
     this.lastAnswerAt = performance.now()
+    if (this.isReady) this.countShare(m)
     this.usage = m
     this.sharedCpu.report(m.cpuMs)
     if (this.isReady) {
@@ -180,6 +201,16 @@ export class FunctionIsolate {
     this.isReady = true
     this.cpuBaseMs = m.cpuMs
     this.settleReady?.resolve()
+  }
+
+  /** Adds the time since the last answer to the count; called before `usage` moves on to `m`. */
+  private countShare(m: Usage): void {
+    const sinceMs = m.at - this.usage.at
+    this.countedMs += sinceMs
+    this.computedMs += Math.max(m.cpuMs - this.usage.cpuMs, sinceMs - POLL_MS)
+    if (this.countedMs < SHARE_MS) return
+    this.share = this.computedMs / this.countedMs
+    this.countedMs = this.computedMs = 0
   }
 
   private onLoadFailed(message: string): void {

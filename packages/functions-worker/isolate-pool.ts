@@ -1,6 +1,11 @@
 /**
- * One warm isolate per function, and the supervisor that holds each to its limits.
+ * The warm isolates of each function, its copies, and the supervisor that holds each to its limits.
  *
+ *   copies: a function starts with one. Another starts when a call finds every one busy (copies.ts), up
+ *           to one for each core of the container and while its memory has room. No call waits for it
+ *           to load while another copy has loaded. An extra copy stops after
+ *           a minute with no calls, or sooner when the worker runs short of memory. Without the
+ *           container's size (worker-size.ts) a function keeps to one.
  *   memory: V8 stops an allocation at `resourceLimits.maxOldGenerationSizeMb`. Deno 2.9.8 ends the
  *           isolate only when that happens in top-level code; inside a handler the stop is
  *           swallowed and the isolate goes deaf (isolate-protocol.ts), so a deaf isolate is stopped
@@ -20,36 +25,55 @@ import type { LogLine } from "./logging.ts"
 import { FunctionIsolate } from "./function-isolate.ts"
 import type { StopReason } from "./function-isolate.ts"
 import type { IsolateLimits } from "./isolate-limits.ts"
+import { allBusy, chooseCopy } from "./copies.ts"
 import { POLL_MS } from "./isolate-protocol.ts"
 import { MAX_SHARERS } from "./shared-cpu.ts"
+import { WorkerMemory } from "./worker-memory.ts"
+import type { WorkerSize } from "./worker-size.ts"
 
 const MB = 1048576
 /** An isolate that goes on beating for this long, at least this many times, while its private port delivers nothing is deaf. */
 const DEAF_MS = 250
 const DEAF_BEATS = 4
+/** How long an extra copy is kept with no calls, and how long a function whose extra copy would not load goes without another. */
+const IDLE_MS = 60_000
+/** How often idle copies and the worker's memory are looked at. */
+const TIDY_MS = 1000
 
 export interface PoolOptions {
   limits: IsolateLimits
   forwardingSecret: string
+  /** The container's size; undefined keeps each function to one copy. */
+  size?: WorkerSize
+  idleMs?: number
+  /** The memory the worker holds, in megabytes: what the process says unless a test says otherwise. */
+  usedMb?: () => number
   onLog(line: LogLine): void
-  /** The pool's own events: a retire, a stop. */
+  /** The pool's own events: a copy started, retired or stopped. */
   onEvent(level: LogLine["level"], message: string, fn: string): void
 }
 
 type Breach = "retire" | { reason: StopReason; detail: string }
 
 export class IsolatePool {
-  private readonly live = new Map<string, FunctionIsolate>()
   private readonly all = new Set<FunctionIsolate>()
   private readonly timer: ReturnType<typeof setInterval>
+  private readonly memory: WorkerMemory | undefined
+  private readonly idleMs: number
+  /** Until when a function whose extra copy would not load gets no other. */
+  private readonly noExtraUntil = new Map<string, number>()
   private watchedAt = performance.now()
+  private tidiedAt = performance.now()
 
   constructor(private readonly entrypoints: Record<string, string>, private readonly options: PoolOptions) {
+    const { size, limits, usedMb, idleMs = IDLE_MS } = options
+    this.memory = size && new WorkerMemory(size.memoryMb, limits.memoryMb, usedMb)
+    this.idleMs = idleMs
     this.timer = setInterval(() => this.watch(), POLL_MS)
   }
 
   async fetch(fn: string, req: Request, ctx: FunctionContext): Promise<Response> {
-    return this.isolateFor(fn).call(req, ctx)
+    return this.copyFor(fn).call(req, ctx)
   }
 
   close(): void {
@@ -57,9 +81,37 @@ export class IsolatePool {
     for (const isolate of this.all) isolate.kill("memory")
   }
 
-  private isolateFor(fn: string): FunctionIsolate {
-    const current = this.live.get(fn)
-    if (current !== undefined && !current.retired) return current
+  /** The function's copies that take calls, the oldest first. */
+  private copiesOf(fn: string): FunctionIsolate[] {
+    return [...this.all].filter((isolate) => isolate.fn === fn && !isolate.retired)
+  }
+
+  private copyFor(fn: string): FunctionIsolate {
+    const copies = this.copiesOf(fn)
+    if (this.wantsAnother(fn, copies)) {
+      this.options.onEvent("info", `${fn}: busy, another copy started beside ${copies.length}`, fn)
+      copies.push(this.start(fn))
+    }
+    return chooseCopy(copies, this.watchedAt) ?? this.startFirst(fn)
+  }
+
+  /** A function always gets one copy. When there is no room for it, the extra copies of the others stop. */
+  private startFirst(fn: string): FunctionIsolate {
+    if (!this.hasRoom()) for (const extra of this.extras()) this.stopExtra(extra, "to make room for another function")
+    return this.start(fn)
+  }
+
+  /** Judged as of the last watch, which leaves out the time the supervisor itself was held up. */
+  private wantsAnother(fn: string, copies: FunctionIsolate[]): boolean {
+    if (copies.length >= (this.options.size?.cores ?? 1) || !allBusy(copies, this.watchedAt)) return false
+    return performance.now() >= (this.noExtraUntil.get(fn) ?? 0) && this.hasRoom()
+  }
+
+  private hasRoom(): boolean {
+    return this.memory === undefined || this.memory.hasRoom([...this.all].filter((isolate) => !isolate.isReady).length)
+  }
+
+  private start(fn: string): FunctionIsolate {
     const entrypoint = this.entrypoints[fn]
     if (entrypoint === undefined) throw new Error(`no function ${fn}`)
     const isolate = new FunctionIsolate(fn, entrypoint, {
@@ -68,19 +120,40 @@ export class IsolatePool {
       onLog: this.options.onLog,
       onGone: (gone) => this.forget(gone),
     })
-    this.live.set(fn, isolate)
     this.all.add(isolate)
     return isolate
   }
 
   private forget(gone: FunctionIsolate): void {
     this.all.delete(gone)
-    if (this.live.get(gone.fn) === gone) this.live.delete(gone.fn)
+    if (!gone.isReady && !gone.retired) this.noExtraUntil.set(gone.fn, performance.now() + IDLE_MS)
+  }
+
+  /** The copies each function could do without: all but its oldest. */
+  private extras(): FunctionIsolate[] {
+    return [...this.all].filter((isolate) => !isolate.retired && this.copiesOf(isolate.fn)[0] !== isolate)
+  }
+
+  /** Its calls finish first. */
+  private stopExtra(extra: FunctionIsolate, why: string): void {
+    this.options.onEvent("info", `${extra.fn}: a copy stopped, ${why}`, extra.fn)
+    extra.retire()
+  }
+
+  /** Stops the extra copies that are idle and, while memory is short, the newest one each time. */
+  private tidy(now: number): void {
+    if (this.memory === undefined || now < this.tidiedAt + TIDY_MS) return
+    this.tidiedAt = now
+    for (const isolate of this.all) if (isolate.inflight > 0) isolate.usedAt = now
+    for (const extra of this.extras()) if (now - extra.usedAt > this.idleMs) this.stopExtra(extra, "idle")
+    const newest = this.memory.isShort ? this.extras().at(-1) : undefined
+    if (newest !== undefined) this.stopExtra(newest, "the worker is short of memory")
   }
 
   private watch(): void {
-    const heldUpMs = Math.max(0, performance.now() - this.watchedAt - POLL_MS)
-    this.watchedAt = performance.now()
+    const now = performance.now()
+    const heldUpMs = Math.max(0, now - this.watchedAt - POLL_MS)
+    this.watchedAt = now
     for (const isolate of this.all) {
       isolate.lastAnswerAt += heldUpMs
       const breach = this.breach(isolate)
@@ -88,6 +161,7 @@ export class IsolatePool {
       else if (breach !== undefined) this.stop(isolate, breach.reason, breach.detail)
       isolate.ping()
     }
+    this.tidy(now)
   }
 
   private retire(isolate: FunctionIsolate): void {
@@ -129,8 +203,7 @@ export class IsolatePool {
 
 /** CPU since the function loaded: what the isolate last reported, plus the silence since then. */
 function cpuMs(isolate: FunctionIsolate): number {
-  const silentMs = Math.max(0, performance.now() - isolate.lastAnswerAt - POLL_MS)
-  return isolate.usage.cpuMs - isolate.cpuBaseMs + silentMs
+  return isolate.usage.cpuMs - isolate.cpuBaseMs + isolate.silentMs(performance.now())
 }
 
 /** Whether one call has used `limitMs` of CPU. Before the function has loaded no call has begun, and its loading is held to the most an isolate may run. */

@@ -20,6 +20,7 @@ import { requireHandler, type Handler } from "./handler-module.ts"
 import { isolatedHandler } from "./isolated-handler.ts"
 import { IsolatePool } from "./isolate-pool.ts"
 import { readIsolateLimits } from "./isolate-limits.ts"
+import { readWorkerSize } from "./worker-size.ts"
 import { errorText, jsonError, loadFailure, publicErrorText } from "./responses.ts"
 import { discoverRoutes, type DiscoveredRoute } from "./discover.ts"
 import { parseRouteSnapshotText } from "./secret-env.ts"
@@ -72,12 +73,19 @@ const limits = readLimits((name) => Deno.env.get(name), (message) => log("warn",
  */
 const isolateLimits = readIsolateLimits((name) => Deno.env.get(name), (message) => log("warn", message))
 
+/**
+ * The container's size, which lets a busy function have more than one isolate. Read here, before the
+ * scrub takes both variables out of the environment: function code has no use for them.
+ */
+const workerSize = readWorkerSize((name) => Deno.env.get(name), (message) => log("warn", message))
+
 /** The import URL of each function that runs in an isolate, by route name; the pool reads it on the first call. */
 const isolateEntrypoints: Record<string, string> = {}
 const isolates = isolateLimits === undefined
   ? undefined
   : new IsolatePool(isolateEntrypoints, {
     limits: isolateLimits,
+    ...(workerSize !== undefined && { size: workerSize }),
     forwardingSecret,
     onLog: emit,
     onEvent: (level, message, fn) => log(level, message, { function: fn }),
@@ -520,9 +528,9 @@ const server = internalGate.serve({
   }
 }, refuseInternal)
 // A restart of its container waited out the stop timeout without this, and must not cut off the
-// requests in flight (stop.ts). A log tail never ends on its own, so it is closed first.
+// requests in flight (stop.ts): the isolates serve those, so they are closed last. A log tail never ends
+// on its own, so it is closed first.
 exitOnStop(() => {
   closeTails()
-  isolates?.close()
-  return server.shutdown()
+  return server.shutdown().finally(() => isolates?.close())
 })
