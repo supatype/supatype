@@ -254,6 +254,7 @@ $ npx supatype functions env list --env staging</pre></div>
 <div class="cb"><div class="cb-bar"><span>typescript</span><button type="button" class="cb-copy">Copy</button></div>
 <pre><span class="k">const</span> { data, error } = <span class="k">await</span> supatype.functions.invoke(<span class="s">"greet"</span>, { body: { name: <span class="s">"Alex"</span> } })</pre></div>
 <p><code>invoke</code> also takes <code>method</code> (default <code>POST</code>) and <code>headers</code>. A JSON response is parsed and anything else comes back as text. On a <code>401</code> the client refreshes the session once and retries. More in <a href="/docs/client.html#functions">Client: Functions</a>.</p>
+<p>On Supatype Cloud, a function response that a browser would show as a page (HTML, XML or SVG) arrives as plain text on your project's <code>supatype.io</code> address. To serve web pages from a function, use your own verified domain.</p>
 
 <h2 id="cors">CORS</h2>
 <p>A function follows the project's <a href="/docs/#self-host">allowed origins</a>, like the rest of the API, and a function with no setting of its own always does. One function can differ, under <code>functions.settings</code>:</p>
