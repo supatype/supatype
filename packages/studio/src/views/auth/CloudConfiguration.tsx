@@ -12,6 +12,7 @@ import {
   type PendingChoiceSpec,
   type SettingSpec,
 } from "./CloudAuthParts.js"
+import { TextLink } from "../../components/ui.js"
 import { CloudAuthSections } from "./CloudAuthSections.js"
 
 /**
@@ -20,6 +21,7 @@ import { CloudAuthSections } from "./CloudAuthSections.js"
  */
 
 const MAIL_PROVIDERS = ["console", "smtp", "resend", "ses"] as const
+const OWN_SENDER_DOCS = "https://supatype.com/docs/auth.html#cloud-shared-sender"
 
 function accessSpecs(view: AuthSettingsView): SettingSpec[] {
   return [
@@ -71,8 +73,12 @@ function mailSecretRow(provider: string | null, editor: CloudAuthEditor): React.
 function PlatformSenderNotice({ view }: { view: AuthSettingsView }): React.ReactElement {
   return (
     <p className="text-sm text-muted-foreground">
-      Mail is sent through the platform sender until you choose a provider of your own.
-      {view.mailHourlyCap !== null ? ` It is limited to ${view.mailHourlyCap} emails per hour for this environment.` : ""}
+      Mail is sent through the platform sender, which reaches only members of your organisation with a confirmed email
+      address. Sign-up, invite, magic link, password reset and email change requests for anyone else are refused with{" "}
+      <code>email_address_not_authorized</code>. To mail your users, choose a mail provider below or add a send-email
+      hook.
+      {view.mailHourlyCap !== null ? ` The platform sender is limited to ${view.mailHourlyCap} emails per hour for this environment.` : ""}{" "}
+      <TextLink href={OWN_SENDER_DOCS} target="_blank" rel="noreferrer">Add your own sender</TextLink>
     </p>
   )
 }

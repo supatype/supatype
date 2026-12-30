@@ -940,11 +940,11 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
   // anon key for the life of the page. Realtime enforces RLS, so on a table that is not
   // anon-readable the socket reported SUBSCRIBED and delivered nothing, which is exactly the
   // failure the storage note above describes.
-  const realtime = new RealtimeClient(() => `${address()}/realtime/v1`, getAuthHeaders)
-
   const onUnauthorized = config.serviceRoleKey
     ? undefined
     : (refusedToken: string): Promise<boolean> => auth.refreshRefusedSession(refusedToken)
+
+  const realtime = new RealtimeClient(() => `${address()}/realtime/v1`, getAuthHeaders, onUnauthorized)
 
   const functions = new FunctionsClient(address, getAuthHeaders, doFetch, onUnauthorized)
   const runGraphql = createGraphqlRunner({
@@ -971,6 +971,11 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
   // both owned by this client, so the cycle is collected whole when the client is dropped.
   onIdentityChange(auth, () => {
     void realtime.reauthenticate()
+  })
+  // A refresh for the same user reconnects only a socket the server would not authenticate: one
+  // opened with a token that could not be refreshed in time.
+  auth.onAuthStateChange((event) => {
+    if (event === "TOKEN_REFRESHED") void realtime.tokenRefreshed()
   })
 
   // One place that wires a table to this client's headers, cache, auth refresh and fetch.

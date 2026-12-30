@@ -1531,7 +1531,7 @@ An insert an access rule refuses returns code `42501`. An update or delete that 
 
 When the server refuses a request with 401, the client sends it again only if the token expired or was invalid (`PGRST301`, `PGRST303` or "JWT expired"), the caller is signed in, and refreshing the session gave a new token. Any other 401 is returned as `error` after one try, including an anon write that an access rule refuses.
 
-> **NETWORK FAILURES:** A network failure on a query, `rpc`, `graphql` or a function call comes back as `error` with a code: `NETWORK_TIMEOUT`, `NETWORK_CONNECTION_REFUSED`, `NETWORK_DNS_FAILURE` or `NETWORK_ERROR`. A read still answered 429 after its last retry has code `RATE_LIMITED`. Most auth and storage calls throw instead, so wrap them in `try` when the network may fail. Three return the failure as `error` like a query: `storage.listBuckets`, `storage.createBucket` and `auth.refreshSession`. `auth.signOut` ignores a network failure and clears the session on this device anyway.
+> **NETWORK FAILURES:** A network failure on a query, `rpc`, `graphql` or a function call comes back as `error` with a code: `NETWORK_TIMEOUT`, `NETWORK_CONNECTION_REFUSED`, `NETWORK_DNS_FAILURE` or `NETWORK_ERROR`. A read still answered 429 after its last retry has code `RATE_LIMITED`. Most auth and storage calls throw instead, so wrap them in `try` when the network may fail. Four return the failure as `error` like a query: `storage.listBuckets`, `storage.createBucket`, `auth.refreshSession` and `auth.getSession`, which also returns the session it could not refresh. `auth.signOut` ignores a network failure and clears the session on this device anyway.
 
 ### Timeouts and retries
 
@@ -2939,7 +2939,7 @@ Password reset is `resetPasswordForEmail`, and `updateUser` changes the email, p
 
 `signInWithOtp` creates the user when they do not exist, unless you pass `options.createUser: false`. For a phone, pass `phone` and optionally `options.channel` (`"sms"` or `"whatsapp"`), then call `verifyOtp` with `type: "sms"`. `resend({ type, email })` or `resend({ type, phone })` sends a confirmation or code again, where `type` is `"signup"`, `"sms"`, `"email_change"` or `"phone_change"`.
 
-For a password reset, wait for `initialize()` on the page the link opens, then call `updateUser({ password })`. A recovery link, or `verifyOtp` with `type: "recovery"`, emits `PASSWORD_RECOVERY` once the session exists.
+For a password reset, wait for `initialize()` on the page the link opens. If it returns an `error`, the link was refused: say so and ask for a new one. Call `updateUser({ password })` only when there is none. A recovery link, or `verifyOtp` with `type: "recovery"`, emits `PASSWORD_RECOVERY` once the session exists.
 
 #### Auth errors
 
@@ -3012,7 +3012,7 @@ if (callbackError) console.error(callbackError.message)
 
 `signInWithOAuth` returns the URL; it does not navigate for you. `redirectTo` must be on the same host as `SITE_URL`, a loopback address, or match an entry in `SUPATYPE_URI_ALLOW_LIST` (comma-separated, globs allowed). Anything else sends the user to `SITE_URL` instead. An app on another domain, or a mobile deep link, needs an allow list entry.
 
-The web default is the implicit flow, which returns tokens in the URL fragment. Pass `flowType: "pkce"` in the options for a code exchange instead; mobile apps should always use PKCE. The client finishes either from the URL when it starts, and removes the tokens from the address bar; `initialize()` resolves once it has, with any `error` the provider sent back. Do not call `getSessionFromUrl` as well: the URL no longer carries the tokens by then, so it answers with an error.
+The web default is the implicit flow, which returns tokens in the URL fragment. Pass `flowType: "pkce"` in the options for a code exchange instead; mobile apps should always use PKCE. The client finishes either from the URL when it starts, and removes the tokens from the address bar; `initialize()` resolves once it has, with any `error` the provider sent back. Do not call `getSessionFromUrl` as well: the URL no longer carries the tokens by then, so it answers with an error. A redirect that carries an error, such as an expired link, leaves the page it opens signed out. A session already saved in the browser is kept: other tabs stay signed in, and the next page load has it.
 
 `exchangeCodeForSession(code)` does the PKCE exchange on its own. `options.scopes` asks the provider for extra scopes.
 
@@ -3023,9 +3023,16 @@ To call the provider's own API (Spotify, GitHub), read `session.providerToken` a
 A session is a short-lived access token and a refresh token.
 
 - The access token is a JWT signed with `JWT_SECRET`, valid for one hour. The client sends it as `Authorization: Bearer` on every request.
-- The client refreshes it about a minute before it expires, and again on load if a saved session has already expired. If the refresh fails, the session is cleared rather than kept with a dead token.
+- The client refreshes it about a minute before it expires, and on load or at the next request if a saved session has already expired. Calls made at once share one refresh, and in a browser with Web Locks the tabs of a site take turns.
+- Where this device's clock and the server's disagree by more than half a minute, a new token's lifetime is counted from the time it arrived.
+- Only a refusal from the auth server signs the user out: its `error_code` is `refresh_token_not_found`, `refresh_token_already_used`, `session_not_found`, `session_expired`, `user_banned` or `validation_failed`, or it says the session belongs to another OAuth client. The session is cleared and `SIGNED_OUT` fires.
+- A refresh that fails any other way keeps the session: no network, a timeout, 408, 409, 429, a 5xx, or a 4xx from a gateway or proxy in front of the auth server. The client tries again after about 1 second, doubling to about 30 seconds, or no sooner than the `Retry-After` the server asks for, up to an hour. After any other 4xx, such as a gateway's 402 or 404, the wait keeps doubling to about 10 minutes. With `autoRefreshToken` off it tries at the next request once that wait is over.
+- While the access token has expired and has not been refreshed, `getSession()` returns the session together with an `error`, and `onAuthStateChange` passes that error as a third argument. Do not treat such a token as valid. Requests still send it, and the API refuses it.
+- Tabs of a site share the stored session. Signing out in one signs the others out. A tab keeps its own user when another tab signs in as someone else: while the store holds that other user, it neither saves its own session there nor clears theirs when it signs out. With a custom `storage`, another tab's sign-out is noticed at the next refresh.
+- An `initialSession` counts as a sign-in: where the store holds another user's session that expires sooner, it replaces it.
+- A custom `storage` that drops a session after saving it reads as a sign-out.
 - Refresh tokens rotate: each refresh issues a new one.
-- `signOut` takes no arguments. It ends every session the user has on the server, not just this device's, and clears it locally.
+- `signOut()` ends every session the user has on the server, not just this device's, and clears it locally. `signOut({ scope: "local" })` ends only this session. `signOut({ scope: "others" })` ends every other one and keeps this one, and returns an `error` if the server could not be told.
 
 In the browser the session is saved to `localStorage` under `supatype.auth.session` and mirrored to a cookie named `st-auth-token`, which `@supatype/ssr` reads on the server. Set `auth: { persistSession: false }`, `storageKey` or `cookiePrefix` on `createClient` to change this. On React Native, `createNativeClient` from `@supatype/react-native` stores the session in `expo-secure-store` or AsyncStorage.
 
@@ -3360,6 +3367,16 @@ email: {
 ```
 
 Without `ses_from` the server cannot send, so mail would be dropped while requests still succeed. That is why Cloud refuses the push and names `email.ses_from`.
+
+#### Cloud: the shared sender reaches only your team
+
+A Cloud project with no sender of its own sends through the platform's shared sender, also when `email.provider` is `console` or unset. The shared sender mails only members of the project's organisation whose email address is confirmed. A `+label` is ignored, so `name+test@example.com` counts as `name@example.com`.
+
+A request that would mail anyone else is refused with status 400 and the error code `email_address_not_authorized`, and nothing is sent. This covers sign-up with confirmation on, invites, magic links and email codes, password reset and email change. Password sign-up with `enableConfirmations: false` sends no mail, so it works for any address.
+
+To mail your users, add your own sender: set `email.provider` to `smtp`, `resend` or `ses` in the `email` block of `supatype.config.ts` and push, or choose the provider in Studio under **Authentication > Configuration > Email delivery**. A send-email hook (`auth.hooks.sendEmail`) does the same. To let one more person test with the shared sender, invite them to your organisation.
+
+The shared sender also has an hourly limit for each environment, shown in Studio beside the mail settings.
 
 #### Email sign-in and confirmation
 
@@ -4322,6 +4339,8 @@ if (error) console.error(error.code, error.message)
 - **New token.** When a socket gets a new token, for example after sign-in, sign-out or a role change, every channel it holds is judged again as the new identity. A channel whose `join` rule no longer admits the user is withdrawn, with a presence leave. Changed `send` and `track` answers replace the old ones.
 - **Revocation.** If a user is removed from a table a rule reads, such as `lot_watcher`, the held channels of that declaration are judged again, in one batch a second. They are also judged again after a schema push, and every 300 seconds as a backstop. Set `REALTIME_CHANNEL_RECHECK_S` to change that interval.
 - **Expiry.** A token that expires closes the socket with 4401, as before.
+- **Sign-out.** Signing out, revoking a session, or deleting or banning a user ends live updates on sockets that are already open. The service checks every 10 seconds by default, so this takes up to about that long. The service closes them with 4401 and the reason `session ended`. The client then refreshes its session before it reconnects, and a refused refresh signs it out. If the refresh cannot reach the auth server, the session is kept and the channels come back once it succeeds. A token of an ended session that arrives later counts as no token: the service says so in its first message, and the client refreshes its session once and connects again. Set `REALTIME_SESSION_CHECK_S` to change the interval.
+- **Limits of the sign-out check.** Session time limits and inactivity limits are applied at refresh, so under those a socket still ends when its token expires. If you sign your own tokens, leave `session_id` out: a token that names a session the auth server does not have gets no live updates. The service logs a line when it refuses a token for this reason, at most once a minute. If the database cannot answer, sockets stay open until their token expires. A shared realtime service does not run the check.
 - **Database down at join.** The service fails closed. It refuses every join, open channels included, with code `unavailable` and `retryable` set, because without the database it cannot tell whether a topic is declared. Retry with a delay.
 - **Database down at a re-check.** Nobody loses a channel because a check could not run. Held channels keep their access and the check is tried again at the next interval. A new token that cannot be checked still withdraws the channels, since the old answer no longer applies.
 - **Shared instance.** A shared realtime service, which serves many projects from one database, does not enforce channel rules. It refuses a join that says `private`, with code `shared_instance`. Supatype Cloud (open beta) runs one realtime service per project.
@@ -4412,6 +4431,7 @@ The service reads these environment variables. The self-host compose file sets t
 | `SECURE_CHANNELS` | `true` | When `true`, a client must present a valid token before it can join a channel |
 | `REALTIME_CHANNELS` | unset | Set to `declared` to refuse broadcast and presence on undeclared channels whatever the database says. It can only tighten `realtime.channels` |
 | `REALTIME_CHANNEL_RECHECK_S` | 300 | Seconds between re-checks of every channel a socket holds, as a backstop to the checks made on a new token, a push and a change to a table a rule reads |
+| `REALTIME_SESSION_CHECK_S` | 10 | Seconds between checks that the sessions of open sockets still exist, so that signing out ends live updates |
 
 To set these from `supatype.config.ts` rather than the environment, use `realtime: { channels: "declared", recheckSeconds: 120 }`. Self-host renders them as the realtime service's defaults, which a value in `.env` overrides. A push to Supatype Cloud sets them on the project's realtime service (production only), and a setting you take out of the config stops applying on the next push that still sets another one.
 

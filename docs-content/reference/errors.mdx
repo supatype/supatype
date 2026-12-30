@@ -76,6 +76,7 @@ The auth server sends a machine-readable `error_code` with each error. The commo
 | `email_exists` | The email address is already in use |
 | `weak_password` | The password does not meet the requirements |
 | `email_address_invalid` | The email address is not valid |
+| `email_address_not_authorized` | The auth server may not mail this address. On Supatype Cloud the shared sender [reaches only your team](/docs/auth#cloud-shared-sender) |
 | `validation_failed` | A parameter is missing or malformed |
 | `signup_disabled` | Sign-ups are turned off |
 | `provider_disabled` | The requested OAuth provider is not enabled |
