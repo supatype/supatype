@@ -70,6 +70,13 @@ describe("placeWithin", () => {
 })
 
 describe("content inside a host's page", () => {
+  it("offers the language of a list where there are several, and nothing where there is one", async () => {
+    const locales = [{ code: "en", label: "English" }, { code: "fr", label: "French" }]
+    const several = await hostAt("/content/page", testConfig({ models: [PAGE], locale: { locales, defaultLocale: "en" } }))
+    expect(several.querySelector("[data-host] #st-locale-select")).not.toBeNull()
+    expect((await hostAt("/content/page")).querySelector("[data-host] #st-locale-select")).toBeNull()
+  })
+
   it("opens the first model, lists what else there is, and leaves out a developer's tabs", async () => {
     const container = await hostAt("/content")
     expect(at).toBe(`${BASE}/content/page`)

@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useMemo } from "react"
 import { useLocation, useNavigate, type NavigateOptions } from "react-router-dom"
 
+/** Studio's own pages that a host can show, by the last part of their address there. */
+export type StudioPageId = "content" | "data" | "users" | "functions"
+
 /**
  * Where Studio's own pages are when a host shows some of them inside a page of its own.
  *
@@ -8,7 +11,7 @@ import { useLocation, useNavigate, type NavigateOptions } from "react-router-dom
  * host's page that address would leave the host. So links and moves go through here, which gives a
  * page the host shows its address there, and leaves every other address as it is.
  */
-const SHOWN: ReadonlyArray<readonly [usual: string, within: string]> = [
+const SHOWN: ReadonlyArray<readonly [usual: string, within: StudioPageId]> = [
   ["/models", "content"],
   ["/data", "data"],
   ["/authentication/users", "users"],

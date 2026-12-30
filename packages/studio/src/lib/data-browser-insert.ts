@@ -1,6 +1,7 @@
 import type { SupatypeClient } from "@supatype/client"
 import type { ModelConfig } from "../config.js"
 import type { SaveChoice } from "../components/database/SaveChoiceDialog.js"
+import { contentChanged } from "./content-changes.js"
 import { createRecord, publish, type RecordError } from "./publishing.js"
 
 /** The table a data browser insert goes into, and the model describing it when one does. */
@@ -35,6 +36,7 @@ export async function insertRow(
   const model = target.model
   if (model?.versions?.drafts !== true) {
     const { error } = await client.from(target.table).insert(record)
+    if (error === null) contentChanged()
     return { created: error === null, drafted: false, error }
   }
   const created = await createRecord(client, model, record)

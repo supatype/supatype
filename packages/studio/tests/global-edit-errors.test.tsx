@@ -7,6 +7,7 @@ import { AdminClientContext } from "../src/hooks/useAdminClient.js"
 import { AdminConfigContext } from "../src/hooks/useAdminConfig.js"
 import { LocaleContext } from "../src/hooks/useLocale.js"
 import { GlobalEditView } from "../src/views/GlobalEditView.js"
+import { useOnContentChanged } from "../src/lib/content-changes.js"
 import { isJsonObject } from "../src/lib/json.js"
 import { elementOf, testClient, testConfig, testField } from "./support.js"
 
@@ -74,7 +75,12 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 }
 
+const heard = vi.fn()
+/** Stands beside the form, as a host's preview does, to hear of saves. */
+function Beside(): null { useOnContentChanged(heard); return null }
+
 async function open(global: GlobalConfig = SETTINGS): Promise<void> {
+  heard.mockClear()
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -84,6 +90,7 @@ async function open(global: GlobalConfig = SETTINGS): Promise<void> {
         <AdminClientContext.Provider value={testClient({ url: "http://localhost:8000/studio/proxy", token: "t" })}>
           <LocaleContext.Provider value={LOCALE}>
             <GlobalEditView global={global} />
+            <Beside />
           </LocaleContext.Provider>
         </AdminClientContext.Provider>
       </AdminConfigContext.Provider>,
@@ -121,6 +128,18 @@ function fieldError(name: string): string | null {
 }
 
 describe("saving Site settings", () => {
+  it("says that content was saved, and says nothing when it was refused", async () => {
+    stubFetch({ status: 200, body: {} })
+    await open()
+    await type("#field-title", "New title")
+    await save()
+    expect(heard).toHaveBeenCalledTimes(1)
+    stubFetch({ status: 500, body: { message: "no" } })
+    await type("#field-title", "Newer title")
+    await save()
+    expect(heard).toHaveBeenCalledTimes(1)
+  })
+
   it("puts a not-null refusal under the field it names, in words", async () => {
     stubFetch({
       status: 400,

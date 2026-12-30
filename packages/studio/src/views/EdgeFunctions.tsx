@@ -6,6 +6,7 @@ import { useIsWithin, useStudioNavigate } from "../hooks/usePlaces.js"
 import { SectionPanel, type SectionPanelContent } from "../hooks/useSectionPanel.js"
 import { Badge, Button, Card, Checkbox, Input, Select, Table, Tabs, Textarea, Th, Td, type TabItem } from "../components/ui.js"
 import { EmptyState } from "../components/EmptyState.js"
+import { FUNCTION_TABS, functionPath, functionTabOf, type FunctionTab } from "../lib/function-pages.js"
 import { useFunctionLogTail } from "../hooks/useFunctionLogTail.js"
 import { useInterval } from "../hooks/useTabActivity.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
@@ -395,11 +396,6 @@ function EnvVarsTab({ functionName }: { functionName: string }): React.ReactElem
 
 // ─── EdgeFunctions ────────────────────────────────────────────────────────────
 
-const FUNCTION_TABS = [{ id: "invoke", label: "Invoke" }, { id: "logs", label: "Logs" }, { id: "env", label: "Environment Variables" }] as const
-type FunctionTab = (typeof FUNCTION_TABS)[number]["id"]
-
-const functionPath = (name: string, tab: FunctionTab): string => `/edge-functions/${encodeURIComponent(name)}/${tab}`
-
 /** The functions, in the menu beside a host's page. Studio's own page has them in its section's menu. */
 function FunctionsNav({ functions, open }: { functions: FunctionMeta[]; open: { name: string; tab: FunctionTab } }): React.ReactElement {
   const navigate = useStudioNavigate()
@@ -419,12 +415,7 @@ export function EdgeFunctions(): React.ReactElement {
   const within = useIsWithin()
   const location = useLocation()
   const params = useParams<{ functionSlug?: string; tab?: string }>()
-  const activeTab: FunctionTab =
-    params.tab === "logs"
-      ? "logs"
-      : params.tab === "env"
-        ? "env"
-        : "invoke"
+  const activeTab = functionTabOf(params.tab)
 
   const adminFetch = useCallback(
     (path: string, init?: RequestInit) => functionsAdminFetch(client, path, init),
@@ -453,13 +444,12 @@ export function EdgeFunctions(): React.ReactElement {
     const current = params.functionSlug ? decodeURIComponent(params.functionSlug) : null
     if (current && functions.some((f) => f.name === current)) return
     // `?tab=env` is how another section sends the editor to the secrets, whichever function is first.
-    const wanted = new URLSearchParams(location.search).get("tab")
-    navigate(`/edge-functions/${encodeURIComponent(functions[0]!.name)}/${wanted === "env" || wanted === "logs" ? wanted : "invoke"}`, { replace: true })
+    navigate(functionPath(functions[0]!.name, functionTabOf(new URLSearchParams(location.search).get("tab"))), { replace: true })
   }, [functions, params.functionSlug, location.search, navigate])
 
   useEffect(() => {
     if (!params.functionSlug || params.tab) return
-    navigate(`/edge-functions/${params.functionSlug}/invoke`, { replace: true })
+    navigate(functionPath(decodeURIComponent(params.functionSlug), "invoke"), { replace: true })
   }, [params.functionSlug, params.tab, navigate])
 
   if (error) {

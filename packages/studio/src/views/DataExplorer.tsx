@@ -612,10 +612,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
   }, [client, selectedTable, tableKnown, page, pageSize, sorts, filters, countMode, defaultSort, keyNames])
 
   // A closure over `freshness`, declared below because its pause waits on this save's question.
-  const refreshRows = (): void => {
-    contentChanged()
-    freshness.refresh()
-  }
+  const refreshRows = (): void => { freshness.refresh() }
   // What the last write saved as a draft did, said above the table; cleared on a publish or table switch.
   const [draftNotice, setDraftNotice] = useState<string | null>(null)
   useEffect(() => { setDraftNotice(null) }, [selectedTable])
@@ -696,7 +693,8 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
       refuse(error, {})
     } else {
       setSelectedIds(new Set())
-      refreshRows()
+      contentChanged()
+      freshness.refresh()
       refetchTables()
     }
     setShowDeleteConfirm(false)
@@ -708,7 +706,8 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
     if (error) {
       refuse(error, {})
     } else {
-      refreshRows()
+      contentChanged()
+      freshness.refresh()
       refetchTables()
     }
   }
@@ -723,7 +722,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
     if (outcome.drafted && outcome.error === null) {
       setDraftNotice("The new record is saved as a draft. It is not live until it is published.")
     }
-    refreshRows()
+    freshness.refresh()
     refetchTables()
     return null
   }

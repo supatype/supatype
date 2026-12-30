@@ -166,7 +166,7 @@ export { Badge, Button, Card, Checkbox, Dialog, DisclosureButton, IconButton, In
 export { SectionPanel, type SectionPanelContent, type SectionPanelItem } from "./hooks/useSectionPanel.js"
 // Some of Studio's own pages, for a host to show inside a page of its own.
 export { StudioPages } from "./StudioPages.js"
-export { placeWithin } from "./hooks/usePlaces.js"
+export { placeWithin, type StudioPageId } from "./hooks/usePlaces.js"
 export { SubNav, SubNavItem } from "./hooks/useSubNav.js"
 export { FollowScroll } from "./components/FollowScroll.js"
 export { MorePopover } from "./components/MorePopover.js"

@@ -5,7 +5,7 @@ import { useStudioNavigate, useStudioPath } from "../hooks/usePlaces.js"
 import { SectionPanel, type SectionPanelContent } from "../hooks/useSectionPanel.js"
 
 /** Every model and global, by the address that edits it. */
-function entriesOf(config: AdminConfig): Array<{ label: string; path: string }> {
+export function contentEntries(config: AdminConfig): Array<{ label: string; path: string }> {
   return [
     ...config.models.map((m) => ({ label: m.labelPlural, path: `/models/${m.name}` })),
     ...config.globals.map((g) => ({ label: g.label, path: `/models/globals/${g.name}` })),
@@ -21,7 +21,7 @@ export function ContentNav(): React.ReactElement {
     title: "Content",
     icon: "text",
     empty: "Nothing to edit yet",
-    items: entriesOf(config).map(({ label, path }) => ({
+    items: contentEntries(config).map(({ label, path }) => ({
       id: path,
       label,
       selected: here === path || here.startsWith(`${path}/`),

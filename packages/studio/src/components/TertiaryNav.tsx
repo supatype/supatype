@@ -3,6 +3,7 @@
 import React from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { cn } from "../lib/utils.js"
+import { FUNCTION_TABS, functionTabOf } from "../lib/function-pages.js"
 import { NAV_RAIL } from "./ui.js"
 import { SubNavItem, useSubNavPlace } from "../hooks/useSubNav.js"
 
@@ -85,15 +86,11 @@ function getTertiaryGroups(path: string): NavGroup[] | null {
     const base = edgeFunctionsBaseFromPath(path)
     if (!base) return null
     return [{
-      items: [
-        {
-          label: "Invoke",
-          href: `${base}/invoke`,
-          activeWhen: (p) => p.startsWith(base) && !p.endsWith("/logs") && !p.endsWith("/env"),
-        },
-        { label: "Logs", href: `${base}/logs`, activeWhen: (p) => p === `${base}/logs` },
-        { label: "Environment Variables", href: `${base}/env`, activeWhen: (p) => p === `${base}/env` },
-      ],
+      items: FUNCTION_TABS.map(({ id, label }) => ({
+        label,
+        href: `${base}/${id}`,
+        activeWhen: (p) => p.startsWith(base) && functionTabOf(p.split("/")[3]) === id,
+      })),
     }]
   }
 
