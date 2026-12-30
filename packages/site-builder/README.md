@@ -48,7 +48,7 @@ per file.
   "projectRef": "stqwerty12",
   "environment": "production",
   "sourceParts": 2,
-  "uploadUrl": "https://api.supatype.com/projects/stqwerty12/site/builds/6c1d0b7f-2e3a-4d4c-9b8f-0a1b2c3d4e5f/output",
+  "uploadUrl": "https://api.supatype.com/api/v1/projects/stqwerty12/site/builds/6c1d0b7f-2e3a-4d4c-9b8f-0a1b2c3d4e5f/output",
   "build": {
     "framework": "vite",
     "packageManager": "pnpm",
@@ -75,6 +75,10 @@ per file.
 - `secrets` lists the build secret names the build receives. Only those files are read from the
   secrets directory; names starting `SUPATYPE_` and service role names are refused. Values enter the
   child process environment only and are redacted from streamed build logs.
+- `install` is `"locked"` for app builder sources and absent otherwise. Locked runs
+  `npm ci --ignore-scripts --include=dev` against the public npm registry, whatever
+  `build.packageManager` says: the source needs a package-lock.json, and no package's install
+  script runs. Any other value is refused.
 - `sourceParts` is required when reading `/source/part-*`; the entrypoint concatenates
   `part-000` through `part-<n-1>` in order and checks the shared 20 MiB compressed cap.
 - `uploadUrl` is where Cloud's one-build output upload route listens. When it is present the
