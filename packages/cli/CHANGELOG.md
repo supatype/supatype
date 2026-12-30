@@ -3,6 +3,33 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.35.0 (2026-12-30)
+
+Ships with schema engine v0.20.3, server v2.37.0 and Postgres 18-20.7.1.
+
+0.34.0 was not published, so this release carries its changes too. **Read the 0.34.0 notes below before you upgrade.** Pushes ask before they fill rows or widen access, and CI jobs may need `--yes`.
+
+### Features
+
+* **studio:** **Publish changes** lists every edit waiting to go live and publishes the ones you choose together.
+* **studio:** auto save can be switched on while you edit a record. It is off until you turn it on.
+* **studio:** a page a host adds can hold Studio's content, data, users and functions pages, and edit a record beside the site it is on.
+* **studio:** the data page puts its table list above the rows on a phone.
+* **visual-editor:** works in a preview drawn inside another page, and can show edits that are saved but not published there.
+* **schema-extract:** a compile can return the same typed client files the CLI writes.
+* **templates:** three starting points for an app builder: a web app, a brochure site and a mobile app.
+* **skills:** the Supatype skill gains a catalog of what the platform does, with a recipe for each part.
+
+### Bug Fixes
+
+* **studio:** every save updates the count of edits waiting to be published. A save of a global, a record without drafts or a cell in the data page did not.
+* **types:** an auth setting that ends with a backslash is refused with a message. It broke the line after it in the server's `.env` file.
+* **cli:** when Deno cannot be started, the error says why.
+* **site-build:** a source can be installed exactly as its lockfile says, with no install scripts, when the platform asks for it.
+* **client:** sign-in and consent screens open web and app addresses only.
+* **functions:** the worker reads its settings once, when it starts.
+* **auth:** every way of registering a sign-in client holds its redirect addresses to one rule. See the upgrade notes if you register clients yourself.
+
 ## 0.34.0 (2026-12-30)
 
 Ships with schema engine v0.20.3, server v2.35.0 and Postgres 18-20.7.1.

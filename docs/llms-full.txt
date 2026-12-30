@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.34.0 (released 2026-12-30). Engine v0.20.3, server v2.35.0, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.35.0 (released 2026-12-30). Engine v0.20.3, server v2.37.0, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9343,9 +9343,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.34.0` | The latest release, 2026-12-30. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.35.0` | The latest release, 2026-12-30. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.20.3` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.35.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Server | `v2.37.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
@@ -9461,6 +9461,16 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.35.0
+
+30 December 2026
+
+- **Publish changes.** Studio lists every edit waiting to go live, and publishes the ones you choose together.
+- Auto save can be switched on while you edit a record. It is off until you turn it on.
+- A page a host adds to Studio can hold its content, data, users and functions pages.
+- An auth setting that ends with a backslash is refused. It broke the line after it in the server's `.env` file.
+- 0.34.0 was not published, so this release carries its changes too. Pushes now ask first, and CI jobs may need `--yes`.
 
 ### 0.34.0
 

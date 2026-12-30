@@ -1,4 +1,8 @@
-# Upgrading to Supatype 0.34.0: pushes ask before they fill rows or widen access
+# Upgrading to Supatype 0.35.0: pushes ask first, and one rule for redirect addresses
+
+0.34.0 was not published. Its changes are part of 0.35.0 and are covered here.
+
+## Pushes ask before they fill rows or widen access
 
 A required field with no default, added to a table that has rows, gives each of those rows a
 placeholder: an empty string, zero, `false`, empty JSON, or an enum's first value. `supatype push`
@@ -23,6 +27,17 @@ asks. Removing `tenanted` or a field's rule counts. Narrowing access and new tab
   should apply such changes needs `supatype deploy --yes`. `--app-only` and `--skip-build` push no
   schema, so they are unaffected.
 - **The MCP `push` tool** refuses each until the call carries `confirmDestructive: true`.
+
+## Redirect addresses of sign-in clients
+
+Server 2.37.0 holds the redirect addresses of every OAuth client to one rule, stored clients included.
+There is no migration, and most projects need to do nothing.
+
+- **An address may not contain** a comma, a space or a control character.
+- **A client that registered itself** needs an `https` or loopback address. One that stored an app
+  scheme such as `myapp://` must register again. A client an administrator registered may still use one.
+- **The redirect allow list:** an `http` or `https` entry with a user name in it, such as
+  `https://user@host`, no longer matches.
 
 # Upgrading to Supatype 0.33.0: the functions worker secret
 
