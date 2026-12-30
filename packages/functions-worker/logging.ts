@@ -63,6 +63,9 @@ const realConsole = {
   error: console.error.bind(console),
 }
 
+/** Read once, as this module loads, which is before any function does. */
+const PROJECT_REF = projectRef()
+
 function projectRef(): string {
   const env = (key: string): string => Deno.env.get(key)?.trim() ?? ""
   // Self-host sets the first; cloud's templates use the managed and dedicated spellings. Falling
@@ -108,7 +111,7 @@ function baseLine(level: LogLine["level"]): Omit<LogLine, "message"> {
     timestamp: new Date().toISOString(),
     level,
     service: "functions-worker",
-    project_ref: projectRef(),
+    project_ref: PROJECT_REF,
     ...(current !== undefined && {
       request_id: current.executionId,
       function: current.functionName,
@@ -125,6 +128,11 @@ let forward: ((line: LogLine) => void) | undefined
  */
 export function forwardLines(sink: (line: LogLine) => void): void {
   forward = sink
+}
+
+/** `emit` for a line from an isolate: under this worker's project, whatever the isolate read. */
+export function relay(line: LogLine): void {
+  emit({ ...line, project_ref: PROJECT_REF })
 }
 
 /** Write one line as JSON on stdout, and give it to anybody tailing. */

@@ -28,6 +28,7 @@ async function serving(source: string, limits: IsolateLimits, test: (fn: Served)
   const pool = new IsolatePool({ fn: new URL(`file://${dir}/fn.ts`).href }, {
     limits,
     forwardingSecret: "",
+    stackOrigin: null,
     onLog: () => undefined,
     onEvent: (level, message) => level === "error" && stops.push(message),
   })

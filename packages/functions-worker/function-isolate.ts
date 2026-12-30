@@ -30,6 +30,7 @@ export interface IsolateOptions {
   /** Heap limit in megabytes, passed to V8; undefined for none. */
   memoryMb: number | undefined
   forwardingSecret: string
+  stackOrigin: string | null
   onLog(line: LogLine): void
   onGone(isolate: FunctionIsolate): void
 }
@@ -79,7 +80,7 @@ export class FunctionIsolate {
     const { port1, port2 } = new MessageChannel()
     this.port = port1
     this.worker = new Worker(HOST_URL, {
-      workerData: { entrypoint, port: port2, forwardingSecret: options.forwardingSecret },
+      workerData: { entrypoint, port: port2, forwardingSecret: options.forwardingSecret, stackOrigin: options.stackOrigin },
       transferList: [port2],
       ...(options.memoryMb !== undefined && { resourceLimits: { maxOldGenerationSizeMb: options.memoryMb } }),
     })

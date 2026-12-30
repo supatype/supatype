@@ -31,6 +31,7 @@ const DEAF_BEATS = 4
 export interface PoolOptions {
   limits: IsolateLimits
   forwardingSecret: string
+  stackOrigin: string | null
   onLog(line: LogLine): void
   /** The pool's own events: a retire, a stop. */
   onEvent(level: LogLine["level"], message: string, fn: string): void
@@ -65,6 +66,7 @@ export class IsolatePool {
     const isolate = new FunctionIsolate(fn, entrypoint, {
       memoryMb: this.options.limits.memoryMb,
       forwardingSecret: this.options.forwardingSecret,
+      stackOrigin: this.options.stackOrigin,
       onLog: this.options.onLog,
       onGone: (gone) => this.forget(gone),
     })
