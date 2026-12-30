@@ -1,8 +1,8 @@
 import React, { useContext, useEffect, useRef, useState } from "react"
-import { useNavigate } from "react-router-dom"
 import { Button } from "./ui.js"
 import { batchSummary, changeCount, PublishChangesDialog, type ListState } from "./PublishChangesDialog.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
+import { useStudioNavigate } from "../hooks/usePlaces.js"
 import { useStudioCapability } from "../hooks/useStudioCapability.js"
 import { usePublishBatch, type PublishBatch } from "../hooks/usePublishBatch.js"
 import { useWaitingChanges, type Waiting } from "../hooks/useWaitingChanges.js"
@@ -46,12 +46,12 @@ function useListing(waiting: Waiting, batch: PublishBatch) {
 
 /** What the dialog's rows are told: what is ticked and refused, and what ticking and opening do. */
 function useListState(listing: ReturnType<typeof useListing>, batch: PublishBatch, onOpen: PublishChangesButtonProps["onOpen"]): ListState {
-  const navigate = useNavigate()
+  const navigate = useStudioNavigate()
   const open = (entry: WaitingChange): void => {
     listing.close()
     const path = recordHref(entry.model, entry.recordId)
     if (onOpen !== undefined) onOpen(path)
-    else void navigate(path)
+    else navigate(path)
   }
   return { unticked: listing.unticked, refused: batch.refused, busy: batch.running, toggle: listing.toggle, open }
 }

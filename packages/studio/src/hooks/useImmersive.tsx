@@ -9,7 +9,13 @@ interface ImmersiveState {
 }
 
 /** Outside a Studio shell nothing hides, and asking to is harmless. */
-const ImmersiveContext = createContext<ImmersiveState>({ immersive: false, setImmersive: () => {}, menuOpen: false, setMenuOpen: () => {} })
+const NOTHING_HIDES: ImmersiveState = { immersive: false, setImmersive: () => {}, menuOpen: false, setMenuOpen: () => {} }
+const ImmersiveContext = createContext(NOTHING_HIDES)
+
+/** Views that would ask for the whole window are drawn in the page instead, with the menus left as they are. */
+export function StaysInPage({ children }: { children: React.ReactNode }): React.ReactElement {
+  return <ImmersiveContext.Provider value={NOTHING_HIDES}>{children}</ImmersiveContext.Provider>
+}
 
 /**
  * Holds whether the page on screen has asked for the whole window. The shell reads it with

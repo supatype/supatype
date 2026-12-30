@@ -1,6 +1,7 @@
 import React from "react"
 import { Link } from "react-router-dom"
 import { cn } from "../lib/utils.js"
+import { usePlace } from "../hooks/usePlaces.js"
 import { IconX } from "./icons.js"
 
 /* ─── Nav rail ─── */
@@ -150,7 +151,8 @@ function isRoute(target: LinkTarget): target is { to: string; href?: undefined }
  * place Studio draws either, so every link wears a face from this module.
  */
 function Anchor({ dest, ...props }: { dest: LinkTarget } & AnchorProps & { className: string; "data-ui": string }): React.ReactElement {
-  return isRoute(dest) ? <Link to={dest.to} {...props} /> : <a href={dest.href} {...props} />
+  const place = usePlace()
+  return isRoute(dest) ? <Link to={place(dest.to)} {...props} /> : <a href={dest.href} {...props} />
 }
 
 /** Where a link goes, and the rest of its props, apart. */

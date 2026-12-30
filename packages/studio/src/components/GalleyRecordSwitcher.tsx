@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
-import { useLocation, useNavigate } from "react-router-dom"
+import { useLocation } from "react-router-dom"
 import { useOutsidePress } from "@supatype/editor"
 import type { ModelConfig } from "../config.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
@@ -9,6 +9,7 @@ import { useSearchColumns } from "../hooks/useSearchColumns.js"
 import { isJsonObject } from "../lib/json.js"
 import { getLocalizedFieldValue } from "../lib/localized-field.js"
 import { modelRecordsQuery } from "../lib/model-records.js"
+import { useStudioNavigate } from "../hooks/usePlaces.js"
 import { keyFields, keyLabel, recordHref, recordIdOf } from "../lib/record-key.js"
 import { recordTitleColumn } from "../lib/record-title.js"
 import { IconChevronDown } from "./icons.js"
@@ -80,7 +81,7 @@ function useRecordChoices(model: ModelConfig, term: string): Choices {
  * language. Over unsaved edits it asks first: `leaving` is the record it would go to.
  */
 function useSwitchTo(switcher: RecordSwitch): { go: (id: string) => void; leaving: string | null; confirm: () => void; cancel: () => void } {
-  const navigate = useNavigate()
+  const navigate = useStudioNavigate()
   const { search } = useLocation()
   const [leaving, setLeaving] = useState<string | null>(null)
   const goNow = (id: string): void => { navigate(`${recordHref(switcher.model, id)}${search}`) }

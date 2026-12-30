@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useCallback } from "react"
+import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { useStudioClient } from "../StudioCore.js"
-import { useLocation, useNavigate, useParams } from "react-router-dom"
+import { useLocation, useParams } from "react-router-dom"
 import { useApiQuery } from "../hooks/useApiQuery.js"
+import { useIsWithin, useStudioNavigate } from "../hooks/usePlaces.js"
+import { SectionPanel, type SectionPanelContent } from "../hooks/useSectionPanel.js"
 import { Badge, Button, Card, Checkbox, Input, Select, Table, Tabs, Textarea, Th, Td, type TabItem } from "../components/ui.js"
 import { EmptyState } from "../components/EmptyState.js"
 import { useFunctionLogTail } from "../hooks/useFunctionLogTail.js"
@@ -393,12 +395,31 @@ function EnvVarsTab({ functionName }: { functionName: string }): React.ReactElem
 
 // ─── EdgeFunctions ────────────────────────────────────────────────────────────
 
+const FUNCTION_TABS = [{ id: "invoke", label: "Invoke" }, { id: "logs", label: "Logs" }, { id: "env", label: "Environment Variables" }] as const
+type FunctionTab = (typeof FUNCTION_TABS)[number]["id"]
+
+const functionPath = (name: string, tab: FunctionTab): string => `/edge-functions/${encodeURIComponent(name)}/${tab}`
+
+/** The functions, in the menu beside a host's page. Studio's own page has them in its section's menu. */
+function FunctionsNav({ functions, open }: { functions: FunctionMeta[]; open: { name: string; tab: FunctionTab } }): React.ReactElement {
+  const navigate = useStudioNavigate()
+  const { name, tab } = open
+  const content = useMemo((): SectionPanelContent => ({
+    title: "Functions",
+    icon: "zap",
+    empty: "No functions yet",
+    items: functions.map((fn) => ({ id: fn.name, label: fn.name, selected: fn.name === name, onSelect: () => { navigate(functionPath(fn.name, tab)) } })),
+  }), [functions, name, tab, navigate])
+  return <SectionPanel content={content} />
+}
+
 export function EdgeFunctions(): React.ReactElement {
   const client = useStudioClient()
-  const navigate = useNavigate()
+  const navigate = useStudioNavigate()
+  const within = useIsWithin()
   const location = useLocation()
   const params = useParams<{ functionSlug?: string; tab?: string }>()
-  const activeTab: "logs" | "env" | "invoke" =
+  const activeTab: FunctionTab =
     params.tab === "logs"
       ? "logs"
       : params.tab === "env"
@@ -453,7 +474,7 @@ export function EdgeFunctions(): React.ReactElement {
       <div className="flex flex-col gap-4">
         <EmptyState
           title="No functions deployed"
-          description="Run npx supatype functions deploy to deploy your first function."
+          description={within ? "Work this project does on the server will be listed here." : "Run npx supatype functions deploy to deploy your first function."}
         />
         <FunctionSecrets />
       </div>
@@ -462,6 +483,7 @@ export function EdgeFunctions(): React.ReactElement {
 
   return (
     <div className="flex h-full">
+      {within && selectedFn && <FunctionsNav functions={functions} open={{ name: selectedFn.name, tab: activeTab }} />}
       <div className="flex-1 min-w-0">
         {!selectedFn ? (
           <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
@@ -485,6 +507,7 @@ export function EdgeFunctions(): React.ReactElement {
               </div>
               <Button size="xs" onClick={refetch}>Refresh</Button>
             </div>
+            {within && <Tabs tabs={{ label: selectedFn.name, items: FUNCTION_TABS }} value={activeTab} onChange={(tab) => { navigate(functionPath(selectedFn.name, tab)) }} />}
             <div className="flex-1 overflow-auto">
               {activeTab === "invoke" && (
                 <InvokeTab

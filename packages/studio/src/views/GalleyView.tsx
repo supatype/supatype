@@ -13,6 +13,7 @@ import { FullAccessBadge } from "../components/ElevatedModeBanner.js"
 import { AskAssistantButton, type GalleyEditing } from "../components/AskAssistantButton.js"
 import { SupatypeIcon } from "../components/SupatypeLogo.js"
 import { useImmersiveMenu } from "../hooks/useImmersive.js"
+import { useIsWithin } from "../hooks/usePlaces.js"
 import { Badge, IconButton, Input, TextLink } from "../components/ui.js"
 import { getLocalizedFieldPlaceholder, getLocalizedFieldValue } from "../lib/edit-field-layout.js"
 import { splitGalleyFields, type GalleyFields } from "../lib/galley-fields.js"
@@ -256,8 +257,10 @@ function TitlePill({ subject, title, records }: { subject: GalleySubject; title:
 }
 
 /** The Supatype mark at the bar's left edge, which slides Studio's main menu in over the page, as Gutenberg's W button does. */
-function MenuButton(): React.ReactElement {
+function MenuButton(): React.ReactElement | null {
   const { open, setOpen } = useImmersiveMenu()
+  // Inside a host's page the menus were never hidden.
+  if (useIsWithin()) return null
   return (
     <IconButton label="Open Studio menu" aria-expanded={open} onClick={() => { setOpen(!open) }}>
       <SupatypeIcon size={18} />
