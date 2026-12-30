@@ -192,6 +192,22 @@ export function isRisky(change: PlannedChange): boolean {
   return change.risk !== "safe"
 }
 
+/**
+ * What the engine needs consent for that no operation's risk shows: rows an added column fills with
+ * a placeholder, a role that may do more on a table, a rewrite that locks a large table, versions a
+ * new key discards. The operation behind each, where there is one, is safe or cautious, so a push that asked only about risky operations applied them
+ * unasked.
+ */
+export function consentChanges(diff: Pick<DiffResult, "operations" | "consent">): PlannedChange[] {
+  const destructive = new Set(diff.operations.filter((op) => op.risk === "destructive").map((op) => op.type))
+  return (diff.consent ?? [])
+    .filter(({ key }) => !destructive.has(key.slice(0, key.indexOf(":"))))
+    .map(({ message }) => ({
+      label: withoutEngineForceAdvice(message).replace("push with --force", "push with --yes"),
+      risk: "cautious",
+    }))
+}
+
 /** How many risky changes a push's question names before it counts the rest. */
 const NAMED_IN_QUESTION = 2
 

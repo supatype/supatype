@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.33.0 (released 2026-12-29). Engine v0.20.2, server v2.35.0, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.34.0 (released 2026-12-30). Engine v0.20.3, server v2.35.0, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -5031,7 +5031,7 @@ A handler may import code that lives elsewhere in the project, such as `../../fu
 | `SUPATYPE_FUNCTION_FIRST_BYTE_MS` | The longest the handler may take to return its `Response`, in milliseconds, otherwise `504` `function_timeout`. It does not cut a response that has started. Unset: no limit. |
 | `SUPATYPE_FUNCTION_MEMORY_MB` | Memory each function may use, in megabytes, for its JavaScript heap and its ArrayBuffers. A function that passes it is stopped and the caller gets `546` with `{ "error": "WORKER_LIMIT", "code": "worker_limit", "reason": "memory" }`. Other functions keep answering. Setting this, or either CPU variable, runs each function in its own isolate. Unset: no limit. |
 | `SUPATYPE_FUNCTION_CPU_SOFT_MS` | CPU time, in milliseconds, after which a function's isolate is retired: calls in flight finish, and the next call starts a fresh isolate (a cold start of about 100 ms). The time adds up over the isolate's life, not per call. Unset: no soft limit. |
-| `SUPATYPE_FUNCTION_CPU_HARD_MS` | CPU time, in milliseconds, at which a function's isolate is stopped. The call in flight gets `546` with `"reason": "cpu"`, and a streamed response it was sending ends with an error. It works on code that never yields, such as `while (true) {}`. On a busy machine the worker can count more than the function used. Unset: no hard limit. |
+| `SUPATYPE_FUNCTION_CPU_HARD_MS` | CPU time, in milliseconds, one call may use. Calls to a function share its isolate, so the isolate is stopped once one of the calls in flight must have used that much itself: a call on its own at this figure, several together at this figure for each of them, up to five times it. Every call in flight then gets `546` with `"reason": "cpu"`, and a streamed response being sent ends with an error. It works on code that never yields, such as `while (true) {}`. On a busy machine the worker can count more than the function used. Unset: no hard limit. |
 | `FUNCTIONS_HEAP_MB` | Caps the worker's V8 heap in megabytes (`--max-old-space-size`), read by the image's entrypoint. A function that goes over crashes the worker, and every function in the project with it, until the container restarts. Unset: no cap. A value that is not a positive whole number stops the container at start. |
 
 A function that never yields, such as `while (true) {}`, holds the worker's one thread, so no timer can run and the timeout cannot fire. The worker answers `GET /_health` with `200` from the same thread, so a blocked worker stops answering it. Point a liveness probe there (Kubernetes `livenessProbe` with an HTTP GET) and a stuck worker is restarted instead of hanging the project. `_health` is reserved: no function can use that name. In `@supatype/client` a timeout arrives as an error with `status` `504` and `code` `"function_timeout"` (`FunctionErrorCodes.FUNCTION_TIMEOUT`), and a limit stop as `status` `546` with `code` `"worker_limit"` (`FunctionErrorCodes.WORKER_LIMIT`).
@@ -6836,10 +6836,11 @@ There are eight tools. Every tool returns structured data. A failure comes back 
 
 A person is not at the other end to answer a prompt, so `push` decides from its arguments what `supatype push` would have asked.
 
-- A diff with no destructive operation is applied.
+- A diff that needs no one's agreement is applied.
 - A diff with a destructive operation, an operation that drops data, is refused. The refusal returns the diff and names `confirmDestructive`.
+- A diff that gives existing rows a placeholder value, lets a role do more on a table that exists, or locks a large table while it is rewritten, is refused the same way. The refusal says what it would do.
 - A push to a linked environment named `production` is refused, destructive or not. This covers a linked Supatype Cloud or self-hosted environment with that name. The local stack and a direct database connection are not treated as production.
-- Both refusals lift when the call carries `confirmDestructive: true`.
+- These refusals lift when the call carries `confirmDestructive: true`.
 
 The refusal text tells the agent to show you the operations first and to pass the flag only if you agree. Nothing is applied when a push is refused.
 
@@ -6850,7 +6851,7 @@ Some refusals need a person at a terminal. The agent gets a message that says so
 - The engine is busy with another push. Try again shortly.
 - A direct database connection is missing something Supatype needs. The refusal lists the gaps.
 
-> **PRODUCTION:** `confirmDestructive: true` allows a destructive push and a push to production. Set up your agent so it asks you before it passes the flag.
+> **PRODUCTION:** `confirmDestructive: true` allows a destructive push, filling existing rows, widening access, locking a large table and a push to production. Set up your agent so it asks you before it passes the flag.
 
 ### Project MCP
 
@@ -9179,7 +9180,7 @@ Commands that use Docker first check that it answers. A Docker that says it cann
 
 | Command | Description | Useful flags |
 | --- | --- | --- |
-| `push` | Push schema to the database: diff, prompt for destructive changes, apply migration, generate types. With `--dry-run` it prints the change list and the full SQL the push would apply, then stops: nothing is applied, asked or recorded, and no `--yes` is needed. Supatype Cloud and a linked self-host server cannot write SQL without applying it, so there it prints the change list and says so | `--yes`, `--dry-run`, `--connection <url>`, `--env <name>`, `--direct` (alias `--local`), `--overwrite-drift`, `--run-hooks`, `--force-over-mcp`, `--force-over-newer` |
+| `push` | Push schema to the database: diff, prompt for risky changes, apply migration, generate types. It asks before it drops data, fills existing rows with a placeholder (a required field with no default, added to a table with rows), lets a role do more on a table that exists or locks a large table; without a terminal it refuses unless `--yes` is passed. With `--dry-run` it prints the change list and the full SQL the push would apply, then stops: nothing is applied, asked or recorded, and no `--yes` is needed. Supatype Cloud and a linked self-host server cannot write SQL without applying it, so there it prints the change list and says so | `--yes`, `--dry-run`, `--connection <url>`, `--env <name>`, `--direct` (alias `--local`), `--overwrite-drift`, `--run-hooks`, `--force-over-mcp`, `--force-over-newer` |
 | `diff` | Show planned schema changes without applying them (dry run). With `--sql` it then prints the SQL a push would apply, as `migrate` writes it | `--sql`, `--connection <url>`, `--env <name>`, `--direct` |
 | `generate` | Regenerate TypeScript types without running a migration |  |
 | `migrate` | Write the SQL a push would apply, without applying it (to preview it on screen, `supatype diff --sql` or `supatype push --dry-run` print the same SQL after the change list). Plain, it takes no lock your application waits on and the file records nothing: applied by hand, the next push finds the tables unmanaged. With `--record` the file also records the migration as a push does | `-o, --output <file>`, `--record`, `--force` |
@@ -9274,7 +9275,7 @@ Turn SAML on with `auth.sso.saml.enabled` in `supatype.config.ts` first. The `ss
 | `envs list` | List linked environments, and the default commands use: `environments` in supatype.config.ts when it names one, else this checkout&apos;s |  |
 | `envs use <name>` | Set this checkout&apos;s default environment. `environments.default` in supatype.config.ts wins over it, and `envs use` says so |  |
 | `build [command...]` | Run your app's production build with the deployment's API URL and anon key under every front-end name (VITE_, PUBLIC_, NEXT_PUBLIC_, EXPO_PUBLIC_). Runs the package.json build script unless a command follows --. Refuses to start when either value is missing | `--env <name>`, `--allow-local`, `-- <command...>` |
-| `deploy` | Deploy schema and app, Supatype Cloud by default when linked (`supatype link`); pass `--local` for engine + your database | `--env <name>` (default `production`), `--schema-only`, `--app-only`, `--skip-build`, `--preview`, `--yes`, `--overwrite-drift`, `--force-over-newer`, `--allow-local` |
+| `deploy` | Deploy schema and app, Supatype Cloud by default when linked (`supatype link`); pass `--local` for engine + your database. It asks before the same schema changes as `push`; without a terminal it stops before anything is sent or built unless `--yes` is passed | `--env <name>` (default `production`), `--schema-only`, `--app-only`, `--skip-build`, `--preview`, `--yes`, `--overwrite-drift`, `--force-over-newer`, `--allow-local` |
 | `deploy rollback` | Roll back to the previous static site deployment | `--to <id>`, `--env <name>` |
 | `deploy status` | Show current deployment status | `--env <name>` |
 | `deploy logs [version]` | Show build logs for a deployment | `--env <name>` |
@@ -9345,8 +9346,8 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.33.0` | The latest release, 2026-12-29. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.20.2` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| CLI and npm packages | `0.34.0` | The latest release, 2026-12-30. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.20.3` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.35.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
@@ -9463,6 +9464,15 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.34.0
+
+30 December 2026
+
+- **Pushes ask first.** `supatype push` and `supatype deploy` ask before they fill existing rows with a placeholder, let a role do more on a table that exists, or lock a large table. `deploy` also asks before it drops data, which it used to do without a question.
+- In CI, where nobody can answer, such a push or deploy exits 1 unless you pass `--yes`.
+- If you run 0.33.1, upgrade. On a local Docker stack it stops at these changes and cannot apply them.
+- A busy function no longer has its calls stopped for a CPU or memory limit they did not break.
 
 ### 0.33.0
 

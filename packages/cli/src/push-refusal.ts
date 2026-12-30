@@ -74,6 +74,8 @@ export type PushRefusal =
   /** A new model keyed on a column the database does not fill, which is fixed for good. */
   | { kind: "typed-primary-key"; message: string }
   | { kind: "destructive"; count: number }
+  | { kind: "backfill"; count: number }
+  | { kind: "widen-access"; count: number }
   | { kind: "security-drift"; objects: DriftedObject[] }
   | { kind: "engine-busy" }
   | { kind: "image-pull"; image: string | undefined; rateLimited: boolean; detail: string }
@@ -127,21 +129,38 @@ export function destructiveRefusal(output: string): number | null {
  */
 const REWRITE_WORDING = /(\d+) operation\(s\) rewrite a large table/i
 
+/**
+ * The engine's refusal of an unforced push that adds a required field with no default to a table
+ * with rows, which gives each of them a placeholder value.
+ */
+const BACKFILL_WORDING = /(\d+) added column\(s\) fill existing rows/i
+
+/** The engine's refusal of an unforced push that lets a role do more on a table that exists. */
+const WIDEN_ACCESS_WORDING = /(\d+) change\(s\) widen access to existing tables/i
+
 /** A refused push a person can consent to, and what consenting to it means. */
 export interface ConsentRefusal {
-  /** `destructive`: data is dropped. `rewrite`: a large table is locked while it is rewritten. */
-  kind: "destructive" | "rewrite"
+  /**
+   * `destructive`: data is dropped. `backfill`: existing rows get a placeholder value.
+   * `widen-access`: a role may do more on a table that exists. `rewrite`: a large table is locked
+   * while it is rewritten.
+   */
+  kind: "destructive" | "backfill" | "widen-access" | "rewrite"
   count: number
 }
 
 /**
- * A refusal `push --yes` (or a yes in a terminal) applies anyway: a destructive change, or a
- * rewrite of a large table. Null for any other output. A push refused for both is named for the
- * data it drops, which the engine checks first.
+ * A refusal `push --yes` (or a yes in a terminal) applies anyway: a destructive change, rows filled
+ * with a placeholder, wider access, or a rewrite of a large table. Null for any other output. A push refused for
+ * more than one is named for the first of those, the order the engine checks them in.
  */
 export function consentRefusal(output: string): ConsentRefusal | null {
   const destructive = destructiveRefusal(output)
   if (destructive !== null) return { kind: "destructive", count: destructive }
+  const backfill = BACKFILL_WORDING.exec(output)
+  if (backfill?.[1] !== undefined) return { kind: "backfill", count: Number(backfill[1]) }
+  const widened = WIDEN_ACCESS_WORDING.exec(output)
+  if (widened?.[1] !== undefined) return { kind: "widen-access", count: Number(widened[1]) }
   const match = REWRITE_WORDING.exec(output)
   return match?.[1] === undefined ? null : { kind: "rewrite", count: Number(match[1]) }
 }
@@ -196,6 +215,10 @@ function byWording(output: string, busyWording: boolean): PushRefusal | null {
   }
   const count = destructiveRefusal(output)
   if (count !== null) return { kind: "destructive", count }
+  const backfill = BACKFILL_WORDING.exec(output)
+  if (backfill?.[1] !== undefined) return { kind: "backfill", count: Number(backfill[1]) }
+  const widened = WIDEN_ACCESS_WORDING.exec(output)
+  if (widened?.[1] !== undefined) return { kind: "widen-access", count: Number(widened[1]) }
   if (SECURITY_DRIFT_WORDING.test(output)) return { kind: "security-drift", objects: [] }
   if (DRIFT_CHANGED_WORDING.test(output)) return { kind: "drift-changed", unseen: [], gone: [] }
   if (busyWording && ENGINE_BUSY_WORDING.test(output)) return { kind: "engine-busy" }
@@ -255,6 +278,19 @@ export function explainRefusal(refusal: PushRefusal, context: RefusalContext): R
       return {
         headline: `This schema change would drop data: ${refusal.count} destructive operation(s). Nothing was applied.`,
         hints: [`To drop it on purpose, run \`${context.applyDestructive ?? `${command} --yes`}\`.`],
+      }
+    case "backfill":
+      return {
+        headline: `This schema change would fill existing rows with a placeholder value, in ${refusal.count} added column(s). Nothing was applied.`,
+        hints: [
+          "Make the field optional or give it a default to choose what those rows hold.",
+          `To fill them with the placeholder, run \`${context.applyDestructive ?? `${command} --yes`}\`.`,
+        ],
+      }
+    case "widen-access":
+      return {
+        headline: `This schema change would let a role do more on tables that exist: ${refusal.count} change(s). Nothing was applied.`,
+        hints: [`To allow it, run \`${context.applyDestructive ?? `${command} --yes`}\`.`],
       }
     case "security-drift":
       return explainSecurityDrift(refusal.objects, context.overwriteDrift ?? [`${command} --overwrite-drift`])
@@ -321,6 +357,11 @@ export class DevPushDeclined extends Error {
   override readonly name = "DevPushDeclined"
 }
 
+/** Whether `pushConsentingToDestructive` has shown this refusal, asked about it and worded its advice. */
+export function wasAskedAbout(refusal: PushRefusal): boolean {
+  return refusal.kind === "destructive" || refusal.kind === "backfill" || refusal.kind === "widen-access"
+}
+
 /**
  * A dev hot reload's push failed: say what refused it and what to do, in place of the raw output.
  * dev keeps running and watching either way; saving the schema pushes again.
@@ -331,8 +372,8 @@ export function reportDevPushFailure(err: unknown): void {
     return
   }
   const refusal = classifyPushRefusal(err)
-  if (refusal === null || refusal.kind === "destructive") {
-    // A destructive refusal was already shown and asked about (`pushConsentingToDestructive`).
+  if (refusal === null || wasAskedAbout(refusal)) {
+    // A refusal a person can consent to was already shown and asked about (`pushConsentingToDestructive`).
     console.error("[supatype] Schema push failed:", errorMessage(err))
     return
   }

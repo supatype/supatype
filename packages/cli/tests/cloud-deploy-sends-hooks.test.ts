@@ -60,7 +60,7 @@ afterEach(() => {
 describe("a deploy to a linked Cloud project", () => {
   it("runs push's steps after the schema: hooks, allowed origins, platform settings", async () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
-    await pushSchemaToLinkedProject(cwd, { force: true, env: "production" })
+    await pushSchemaToLinkedProject(cwd, { yes: true, env: "production" })
     expect(steps).toEqual(["schema", "post-apply"])
   })
 })

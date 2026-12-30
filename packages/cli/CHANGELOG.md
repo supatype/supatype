@@ -3,6 +3,26 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.34.0 (2026-12-30)
+
+Ships with schema engine v0.20.3, server v2.35.0 and Postgres 18-20.7.1.
+
+**If you run 0.33.1, upgrade.** It ships an engine that refuses a push that fills existing rows with a placeholder or lets a role do more on an existing table, and a CLI that cannot ask about it. On a local Docker stack, `supatype push`, with or without `--yes`, and `supatype dev` stop at that refusal.
+
+**CI jobs may need `--yes`.** Without a terminal, `supatype push` and `supatype deploy` now exit 1 rather than apply a change they would ask about. `deploy --app-only` and `deploy --skip-build` push no schema and are unaffected. The steps are in `UPGRADING.md`.
+
+### Features
+
+* **cli:** `supatype push` asks before it fills existing rows with a placeholder (a required field with no default, added to a table with rows), lets `anon` or `authenticated` do more on a table that exists, or locks a large table to rewrite it. It names the rows, the role or the table. This holds for the local stack, a linked server, Supatype Cloud and `--connection`.
+* **cli:** `supatype deploy` asks about the same changes, and about dropped data, which it used to delete without a question. It asks before anything is sent or built.
+* **cli:** `supatype dev` fills rows and widens access without asking, and prints what changed. It still asks before it drops data or locks a large table.
+* **mcp:** the `push` tool refuses these changes until the call carries `confirmDestructive: true`, and says what would change.
+
+### Bug Fixes
+
+* **functions:** a call is no longer stopped for a CPU or memory limit it did not break. Many small calls to one function could add up to one call's limit and be stopped with a 546, and a busy machine could stop an idle function.
+* **engine:** a push no longer depends on the database's or the role's default for backslashes in strings.
+
 ## 0.33.0 (2026-12-29)
 
 Ships with schema engine v0.19.0, server v2.34.0 and Postgres 18-20.7.1.
