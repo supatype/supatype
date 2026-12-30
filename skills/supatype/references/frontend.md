@@ -660,7 +660,14 @@ linked from, such as `images.unsplash.com`); `embedProviders` limits embeds to s
 `youtube`, `vimeo` and `codesandbox`.
 
 Render a saved document with `RichText` from `@supatype/react` (or `renderRichText` from
-`@supatype/common` for an HTML string). Both take `locale` and `fallbackLocale` for a
+`@supatype/common` for an HTML string). The document goes in `content`, and `field` names its column,
+so that it can be edited on the page:
+
+```tsx
+<RichText content={post.body} field="body" as="article" />
+```
+
+Both take `locale` and `fallbackLocale` for a
 `Localized<RichText>` value, `resolveImage` to sign a private image's address,
 `embedProviders`, and `imageHosts` to leave out images from unlisted sites. Saved nodes an agent
 may write:

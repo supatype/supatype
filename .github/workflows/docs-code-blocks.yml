@@ -16,6 +16,8 @@ on:
       - "packages/**"
       - "scripts/check-docs-code-blocks.mjs"
       - "tests/docs-code-blocks/**"
+      - "skills/supatype/references/**"
+      - "scripts/check-builder-recipes.mjs"
       - ".github/workflows/docs-code-blocks.yml"
   push:
     branches: [main]
@@ -25,6 +27,8 @@ on:
       - "packages/**"
       - "scripts/check-docs-code-blocks.mjs"
       - "tests/docs-code-blocks/**"
+      - "skills/supatype/references/**"
+      - "scripts/check-builder-recipes.mjs"
   workflow_dispatch:
 
 permissions:
@@ -65,3 +69,7 @@ jobs:
 
       - name: Check code blocks
         run: node scripts/check-docs-code-blocks.mjs
+
+      # The skill's recipes are copied into people's apps, so their code must compile too.
+      - name: Check builder recipes
+        run: node scripts/check-builder-recipes.mjs
