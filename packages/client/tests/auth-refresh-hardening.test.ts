@@ -6,7 +6,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { AuthClient } from "../src/auth.js"
 import { fetchWithRetry } from "../src/fetch-with-retry.js"
-import type { AuthStorage } from "../src/types.js"
 import {
   AUTH_URL,
   HEADERS,
