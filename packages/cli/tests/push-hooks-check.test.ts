@@ -90,7 +90,7 @@ afterEach(() => {
   process.exitCode = undefined
 })
 
-const run = () => pushSchemaToLinkedProject(cwd, { force: true, env: "staging" })
+const run = () => pushSchemaToLinkedProject(cwd, { yes: true, env: "staging" })
 
 /** What a person sees on each stream when the check refuses: each stream on its own, not one merged sink. */
 async function streamsOfRefusedPush(runIt: () => Promise<unknown>): Promise<{ out: string; err: string }> {

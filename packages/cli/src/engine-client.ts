@@ -124,12 +124,23 @@ export interface DiffResult {
   warnings?: string[]
   /** Drops and adds a person may have meant as renames. Absent from engines that guessed them. */
   renameCandidates?: RenameCandidate[]
+  /**
+   * What the engine refuses without `force`, each under a `<kind>:<target>` key: destructive
+   * operations, and what no operation's risk shows (`consentChanges`). Absent from older engines.
+   */
+  consent?: ConsentItem[]
   /** What each API role may do on each model's table, now and after the push. Absent from older engines. */
   access?: RoleAccess[]
   /** What the push does to realtime channels. Absent from engines that do not emit them. */
   channels?: ChannelChange[]
   /** The realtime channel mode before and after the push, when it changes or is stated. */
   realtimeMode?: { before: RealtimeChannelMode; after: RealtimeChannelMode }
+}
+
+/** One thing a push needs a person's say for, by the key the engine knows it by. */
+export interface ConsentItem {
+  key: string
+  message: string
 }
 
 /**

@@ -98,6 +98,7 @@ export const isDiffResult: Guard<DiffResult> = isShape({
   reconcile: optional(isArrayOf(isReconcileAction)),
   warnings: optional(isStringArray),
   renameCandidates: optional(isArrayOf(isRenameCandidate)),
+  consent: optional(isArrayOf(isShape({ key: isString, message: isString }))),
   access: optional(isArrayOf(isRoleAccess)),
 })
 
