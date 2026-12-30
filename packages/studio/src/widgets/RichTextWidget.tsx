@@ -18,7 +18,7 @@ import { AdminClientContext } from "../hooks/useAdminClient.js"
 import { AdminConfigContext } from "../hooks/useAdminConfig.js"
 import { storagePublicUrl, type StorageRef } from "../lib/storage-ref.js"
 import { BucketPickerModal } from "./ImageWidget.js"
-import { BlockDepthContext, BlockPathContext } from "./block-depth.js"
+import { BlockDepthContext, BlockPathContext, RecordFieldContext, useRecordField } from "./block-depth.js"
 import { blockTypesOf } from "./BlocksWidget.js"
 import { BlockIcon } from "./BlockPicker.js"
 import { IconPlus } from "../components/icons.js"
@@ -192,7 +192,9 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
   const path = useStablePath([...useContext(BlockPathContext), config.label])
   const blockProps = useRichTextBlocks(config.name, blockTypes, { readOnly, currentLocale, defaultLocale, depth, variant, path })
   const editorTypes = useMemo(() => editorBlockTypes(blockTypes), [blockTypes])
+  const recordField = useRecordField(config.name)
   return (
+    <RecordFieldContext.Provider value={recordField}>
     <RichTextEditor
       value={value}
       onChange={handleChange}
@@ -211,5 +213,6 @@ export function RichTextWidget({ config, value, onChange, readOnly, localePlaceh
       {...(imageHosts !== undefined && { imageHosts })}
       {...(blockTypes.length > 0 && { blockTypes: editorTypes, ...blockProps, locale: currentLocale, defaultLocale })}
     />
+    </RecordFieldContext.Provider>
   )
 }
