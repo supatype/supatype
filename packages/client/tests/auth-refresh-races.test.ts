@@ -12,8 +12,19 @@ const HEADERS = { apikey: "anon" }
 
 const user = { id: "user-1", email: "a@b.com" }
 
+/** A later name expires later, as a session issued later does. */
+const expiresAt = (name: string): number => Math.floor(Date.now() / 1000) + 3600 + name.charCodeAt(0)
+
 const tokens = (name: string): Response =>
-  new Response(JSON.stringify({ access_token: `access-${name}`, refresh_token: `refresh-${name}`, expires_in: 3600, user }))
+  new Response(
+    JSON.stringify({
+      access_token: `access-${name}`,
+      refresh_token: `refresh-${name}`,
+      expires_in: 3600,
+      expires_at: expiresAt(name),
+      user,
+    }),
+  )
 
 const refused = (): Response => new Response(JSON.stringify({ error_code: "refresh_token_not_found" }), { status: 400 })
 
@@ -49,37 +60,58 @@ describe("refreshSession() and a newer session", () => {
   const held = async (client: AuthClient): Promise<string | undefined> =>
     (await client.getSession()).data.session?.accessToken
 
-  /** Answers the next request only once `release` is called. */
-  function heldBack(response: () => Response): () => void {
+  /** Holds the next request: `sent` resolves when it goes out, and `release` answers it. */
+  function heldBack(respond: () => Response | Promise<Response>): { sent: Promise<void>; release: () => void } {
     let release = (): void => {}
+    let arrived = (): void => {}
     const gate = new Promise<void>((resolve) => (release = resolve))
-    answer = () => gate.then(response)
-    return release
+    const sent = new Promise<void>((resolve) => (arrived = resolve))
+    answer = () => {
+      arrived()
+      return gate.then(respond)
+    }
+    return { sent, release }
   }
 
-  const failures: Array<[string, () => Promise<Response>]> = [
-    ["refused", async () => refused()],
+  const failures: Array<[string, () => Response | Promise<Response>]> = [
+    ["refused", refused],
     ["lost to the network", () => Promise.reject(new TypeError("fetch failed"))],
   ]
 
   it.each(failures)("keeps and adopts another tab's session when this one's refresh is %s", async (_name, fail) => {
     const storage = sharedStorage()
     const first = await tab(storage, "a")
+    const { sent, release } = heldBack(fail)
+    const refreshing = first.refreshSession()
+    await sent
     await tab(storage, "b")
-    answer = fail
 
-    const { error } = await first.refreshSession()
+    release()
+    const { error } = await refreshing
 
     expect(error).not.toBeNull()
     expect(storage.stored()).toContain("refresh-b")
     expect(await held(first)).toBe("access-b")
   })
 
+  it("takes up another tab's newer session without spending the old refresh token", async () => {
+    const storage = sharedStorage()
+    const first = await tab(storage, "a")
+    await tab(storage, "b")
+    answer = async () => refused()
+
+    const { data, error } = await first.refreshSession()
+
+    expect(error).toBeNull()
+    expect(data.session?.accessToken).toBe("access-b")
+  })
+
   it("keeps a sign-in made in this tab while the refused refresh was in flight", async () => {
     const storage = sharedStorage()
     const client = await tab(storage, "a")
-    const release = heldBack(refused)
+    const { sent, release } = heldBack(refused)
     const refreshing = client.refreshSession()
+    await sent
     answer = async () => tokens("b")
     await client.signInWithPassword({ email: user.email, password: "x" })
 
@@ -93,8 +125,9 @@ describe("refreshSession() and a newer session", () => {
   it("does not bring a signed-out session back when its refresh then succeeds", async () => {
     const storage = sharedStorage()
     const client = await tab(storage, "a")
-    const release = heldBack(() => tokens("a2"))
+    const { sent, release } = heldBack(() => tokens("a2"))
     const refreshing = client.refreshSession()
+    await sent
     answer = async () => new Response("{}")
     await client.signOut()
 

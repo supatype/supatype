@@ -46,11 +46,15 @@ import {
 } from "./json.js"
 import { decodeJwtPayload } from "./jwt.js"
 import { rethrowSetupFault } from "./setup-fault.js"
+import { isDefiniteRefusal, RefreshBackoff, retryAfterMs, timerDelayMs, withTabLock } from "./refresh-control.js"
 import { settle, type Deferred } from "./runtime-env.js"
 import { AuthRedirectError, SupatypeError, transportFailure } from "./errors.js"
 import { createMcpKeysApi, createOAuthApi, type McpKeysApi, type OAuthApi, type UserCall } from "./auth-oauth.js"
 
 export type AuthListener = (event: AuthChangeEvent, session: Session | null) => void
+
+/** What `refreshSession` answers. */
+type RefreshResult = { data: { session: Session | null }; error: SupatypeError | null }
 
 /** The OAuth provider's tokens as session fields, leaving off any the auth server did not send. */
 function providerTokens(token: unknown, refreshToken: unknown): Pick<Session, "providerToken" | "providerRefreshToken"> {
@@ -223,8 +227,12 @@ export class AuthClient {
   private readonly initialized: Promise<{ error: AuthRedirectError | null }>
   /** Pending auto-refresh timer; refreshes the access token shortly before it expires. */
   private refreshTimer: ReturnType<typeof setTimeout> | null = null
-  /** Dedupes concurrent refresh attempts (getSession + auto-refresh). */
-  private refreshInFlight: Promise<void> | null = null
+  /** Dedupes concurrent refresh attempts (getSession, auto-refresh, refreshSession). */
+  private refreshInFlight: Promise<RefreshResult> | null = null
+  /** The wait after a refresh that failed without being refused. */
+  private readonly backoff = new RefreshBackoff()
+  /** Why the last such refresh failed, until one succeeds or the session changes. */
+  private refreshFailure: SupatypeError | null = null
   /** In-memory PKCE code_verifier for the in-flight OAuth / OTP redirect. */
   private codeVerifier: string | null = null
 
@@ -375,7 +383,9 @@ export class AuthClient {
       if (this.isAccessTokenExpired(session)) {
         await this.ensureValidSessionInternal()
       }
-      this._emitEvent("SIGNED_IN", session)
+      // As it is now: the refresh may have replaced it, or been refused and signed out.
+      if (this.currentSession === null) return
+      this._emitEvent("SIGNED_IN", this.currentSession)
       if (DEBUG_AUTH) {
         console.debug("[supatype:auth] hydrated session from custom storage", {
           userId: session.user.id,
@@ -409,8 +419,9 @@ export class AuthClient {
   }
 
   /**
-   * Refresh when the access token is expired. Clears the session if refresh fails
-   * so callers never keep using a dead JWT (avoids stuck authenticated UI state).
+   * Refresh when the access token is expired. A refresh the auth server refuses signs out. One that
+   * fails any other way keeps the session, expired token and all, and is tried again later:
+   * `getSession` says so in its `error`.
    * Safe to call before REST/RPC requests; no-op when signed out or token is valid.
    */
   async ensureValidSession(): Promise<void> {
@@ -427,6 +438,7 @@ export class AuthClient {
       this._setSession(null)
       return
     }
+    if (this.backoff.waiting) return
     await this.refreshOnce()
   }
 
@@ -442,22 +454,30 @@ export class AuthClient {
     if (session === null) return false
     // Another request's refresh has already replaced it.
     if (session.accessToken !== refusedToken) return true
-    if (!this.refreshExpiredToken) return false
+    if (!this.refreshExpiredToken || this.backoff.waiting) return false
     await this.refreshOnce()
     const token = this.currentAccessToken
     return token !== null && token !== refusedToken
   }
 
-  /** One refresh at a time: a second caller waits for the one already in flight. */
-  private async refreshOnce(): Promise<void> {
-    if (this.refreshInFlight === null) {
-      this.refreshInFlight = this.refreshSession()
-        .then(() => undefined)
-        .finally(() => {
-          this.refreshInFlight = null
-        })
-    }
-    await this.refreshInFlight
+  /**
+   * One refresh at a time: a second caller is given the answer of the one in flight, and another
+   * tab waits its turn and then finds the session already refreshed.
+   */
+  private refreshOnce(): Promise<RefreshResult> {
+    this.refreshInFlight ??= withTabLock(`supatype-auth:${this.storageKey}`, () => this.refreshHeld()).finally(() => {
+      this.refreshInFlight = null
+    })
+    return this.refreshInFlight
+  }
+
+  /** Refresh the session held, unless another tab has already stored a good one in its place. */
+  private async refreshHeld(): Promise<RefreshResult> {
+    const adopted = await this.adoptNewerSession()
+    const held = this.currentSession
+    if (held === null) return { data: { session: null }, error: null }
+    if (adopted && !this.isAccessTokenExpired(held)) return { data: { session: held }, error: null }
+    return this.exchangeRefreshToken(held)
   }
 
   /** Schedule a token refresh ~60s before the current session expires. */
@@ -471,15 +491,18 @@ export class AuthClient {
     if (session === null || !session.refreshToken) return
 
     const expiryMs = this.sessionExpiresAtMs(session)
-    const delay =
-      expiryMs === null
-        ? Math.max(0, (session.expiresIn || 3600) * 1000 - 60_000)
-        : Math.max(0, expiryMs - Date.now() - 60_000)
+    this.startRefreshTimer(timerDelayMs(expiryMs === null ? (session.expiresIn || 3600) * 1000 : expiryMs - Date.now()))
+  }
 
+  private startRefreshTimer(delayMs: number): void {
+    if (this.refreshTimer !== null) clearTimeout(this.refreshTimer)
     const timer = setTimeout(() => {
       this.refreshTimer = null
-      void this.ensureValidSession()
-    }, delay)
+      // A client that leaves expired sessions for the server to refuse does not refresh them.
+      if (!this.refreshExpiredToken) return
+      // Nothing to hand a failure to here: it is kept for `getSession`, and the timer set again.
+      void this.ready.then(() => this.refreshOnce()).catch(() => undefined)
+    }, delayMs)
     this.refreshTimer = timer
     // Avoid keeping a Node process alive for this timer. A browser's timer is a number: nothing to do.
     if (typeof timer === "object" && "unref" in timer) timer.unref()
@@ -909,13 +932,23 @@ export class AuthClient {
     return { error: null }
   }
 
+  /**
+   * The session held, refreshed first if its access token has expired. When that could not be done
+   * and nothing was refused, the session comes back with an `error`: its token is not good.
+   */
   async getSession(): Promise<{
     data: { session: Session | null }
     error: SupatypeError | null
   }> {
     await this.ready
     await this.ensureValidSessionInternal()
-    return { data: { session: this.currentSession }, error: null }
+    return { data: { session: this.currentSession }, error: this.staleSessionError() }
+  }
+
+  /** Set while the session held has expired and could not be refreshed, so nobody takes it for good. */
+  private staleSessionError(): SupatypeError | null {
+    const session = this.currentSession
+    return session !== null && this.isAccessTokenExpired(session) ? this.refreshFailure : null
   }
 
   async getUser(): Promise<{
@@ -948,14 +981,11 @@ export class AuthClient {
       this._setSession(null)
       return { data: { session: null }, error: new SupatypeError({ message: "No refresh token" }) }
     }
-    return this.exchangeRefreshToken(this.currentSession)
+    return this.refreshOnce()
   }
 
   /** Trade `spent`'s refresh token for a new session. The answer is about `spent` and no other. */
-  private async exchangeRefreshToken(spent: Session): Promise<{
-    data: { session: Session | null }
-    error: SupatypeError | null
-  }> {
+  private async exchangeRefreshToken(spent: Session): Promise<RefreshResult> {
     const carried = this.carriedProviderTokens()
     try {
       const res = await this.send(`${this.url}/token?grant_type=refresh_token`, {
@@ -963,19 +993,53 @@ export class AuthClient {
         headers: this.baseHeaders,
         body: JSON.stringify({ refresh_token: spent.refreshToken }),
       })
-      if (!res.ok) {
-        const error = await this._parseError(res)
-        await this.discardSession(spent)
-        return { data: { session: null }, error }
-      }
-      return await this._parseAuthResponse(res, carried, spent)
+      if (!res.ok) return await this.refreshRefused(spent, res)
+      const answer = await this._parseAuthResponse(res, carried, spent)
+      this.clearRefreshFailure()
+      return answer
     } catch (err) {
-      // Not a refused refresh: nothing was sent, and the session may be perfectly good.
+      // No answer, or one that is not the auth server's: the session may be perfectly good.
       rethrowSetupFault(err)
-      const message = err instanceof Error ? err.message : "Refresh failed"
-      await this.discardSession(spent)
-      return { data: { session: null }, error: new SupatypeError({ message }, { cause: err }) }
+      return this.keepForLater(spent, transportFailure(err), 0)
     }
+  }
+
+  /** An error answer to a refresh: the end of the session, or a reason to ask again later. */
+  private async refreshRefused(spent: Session, res: Response): Promise<RefreshResult> {
+    const error = await this._parseError(res)
+    if (!isDefiniteRefusal(res.status)) return this.keepForLater(spent, error, retryAfterMs(res))
+    await this.discardSession(spent)
+    return { data: { session: null }, error }
+  }
+
+  private async keepForLater(spent: Session, error: SupatypeError, atLeastMs: number): Promise<RefreshResult> {
+    await this.adoptNewerSession()
+    if (this.holds(spent)) {
+      this.refreshFailure = error
+      const wait = this.backoff.failed(atLeastMs)
+      if (this.autoRefreshToken) this.startRefreshTimer(wait)
+    }
+    return { data: { session: null }, error }
+  }
+
+  private clearRefreshFailure(): void {
+    this.refreshFailure = null
+    this.backoff.reset()
+  }
+
+  /**
+   * Take up a session another tab has stored since, when it is the newer one. Its refresh token has
+   * replaced ours. An older one, which slow storage can still hold, is left where it is.
+   */
+  private async adoptNewerSession(): Promise<boolean> {
+    const held = this.currentSession
+    if (held === null) return false
+    const stored = await this.storedSession()
+    if (stored === null || !this.holds(held) || stored.refreshToken === held.refreshToken) return false
+    const storedExpiry = this.sessionExpiresAtMs(stored) ?? 0
+    if (storedExpiry <= (this.sessionExpiresAtMs(held) ?? Infinity)) return false
+    this._setSession(stored)
+    return true
   }
 
   private holds(session: Session): boolean {
@@ -1683,6 +1747,7 @@ export class AuthClient {
   _setSession(session: Session | null): void {
     const prev = this.currentSession
     this.currentSession = session
+    if (prev?.refreshToken !== session?.refreshToken) this.clearRefreshFailure()
     this.syncPersistedSession(session)
     if (session !== null) {
       this.scheduleAutoRefresh()
