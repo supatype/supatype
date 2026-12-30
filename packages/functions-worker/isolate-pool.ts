@@ -9,7 +9,8 @@
  *   CPU:    the isolate thread's CPU as it reports it (process.threadCpuUsage), plus any span in
  *           which it answered nothing (a loop that never yields), accumulated over the isolate's
  *           life. At the soft limit the isolate is retired (new calls go to a fresh one, in-flight
- *           ones finish); at the hard limit it is terminated and its calls answer 546. Silence is
+ *           ones finish). The hard limit is one call's: the isolate is terminated, and its calls
+ *           answer 546, once one of them must have used that much itself (shared-cpu.ts). Silence is
  *           counted as CPU, so a busy machine can over-count: accepted (Cloud-Limit-Enforcement-Plan).
  */
 import type { FunctionContext } from "./invocation.ts"
@@ -20,8 +21,9 @@ import type { IsolateLimits } from "./isolate-limits.ts"
 import { POLL_MS } from "./isolate-protocol.ts"
 
 const MB = 1048576
-/** An isolate that beats on, this long after its last answer on its port, is deaf. */
+/** An isolate that goes on beating for this long, at least this many times, while its private port delivers nothing is deaf. */
 const DEAF_MS = 250
+const DEAF_BEATS = 4
 
 export interface PoolOptions {
   limits: IsolateLimits
@@ -108,10 +110,12 @@ export class IsolatePool {
   private cpuBreach(isolate: FunctionIsolate): Breach | undefined {
     const { cpuSoftMs, cpuHardMs } = this.options.limits
     const cpu = cpuMs(isolate)
-    if (cpuHardMs !== undefined && cpu >= cpuHardMs) return { reason: "cpu", detail: `${cpu.toFixed(0)} ms of CPU` }
+    if (cpuHardMs !== undefined && overspent(isolate, cpu, cpuHardMs)) return { reason: "cpu", detail: `${cpu.toFixed(0)} ms of CPU` }
     // Loading is not the function's CPU: before it has loaded only the hard limit applies, which is
-    // what stops a module that loops at the top level.
-    if (cpuSoftMs !== undefined && cpu >= cpuSoftMs && isolate.isReady && !isolate.retired) return "retire"
+    // what stops a module that loops at the top level. Without a soft limit the hard one retires too,
+    // so no isolate gathers calls for ever.
+    const retireAtMs = cpuSoftMs ?? cpuHardMs
+    if (retireAtMs !== undefined && cpu >= retireAtMs && isolate.isReady && !isolate.retired) return "retire"
     return undefined
   }
 }
@@ -122,12 +126,16 @@ function cpuMs(isolate: FunctionIsolate): number {
   return isolate.usage.cpuMs - isolate.cpuBaseMs + silentMs
 }
 
+/** Whether one call has used `limitMs` of CPU. Before the function has loaded no call has begun, and its loading is held to the limit. */
+function overspent(isolate: FunctionIsolate, cpu: number, limitMs: number): boolean {
+  return isolate.isReady ? isolate.sharedCpu.overspent(cpu + isolate.cpuBaseMs, limitMs) : cpu >= limitMs
+}
+
 /**
- * Still beating from its timer long after it last answered on its port: a swallowed heap-limit
- * stop. An isolate blocked by a loop stops beating and answering together, so the gap between its
- * last beat and its last answer, not the time since either, is what tells the two apart.
+ * Beating from its timer again and again while a ping waits and its private port delivers nothing: a
+ * swallowed heap-limit stop. An isolate blocked by a loop stops beating as well, and one with a queue
+ * of calls before the ping is still being given them, so neither counts.
  */
 function isDeaf(isolate: FunctionIsolate): boolean {
-  const now = performance.now()
-  return isolate.isReady && now - isolate.lastBeatAt < DEAF_MS && isolate.lastBeatAt - isolate.lastAnswerAt > DEAF_MS
+  return isolate.isReady && isolate.stuckBeats >= DEAF_BEATS && isolate.stuckForMs > DEAF_MS
 }

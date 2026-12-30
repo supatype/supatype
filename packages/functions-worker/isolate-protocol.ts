@@ -13,11 +13,22 @@ import type { LogLine } from "./logging.ts"
  * never deliver again (tests/isolate-deno-oom.test.ts pins this).
  *   private port: calls, answers, log lines, and ping to usage. Silence here means the isolate is
  *                 busy (counted as CPU) or deaf.
- *   parentPort:   a bare beat from a timer. Beats arriving while pings go unanswered is the
- *                 swallowed-stop signature, and the isolate is stopped as over its memory.
+ *   parentPort:   a beat from a timer, with how many messages the private port has delivered. Beats
+ *                 that go on while a ping waits and that number stands still is the swallowed-stop
+ *                 signature, and the isolate is stopped as over its memory.
  */
 
-export const ALIVE_BEAT = "alive"
+/** A beat: `delivered` counts the private port's messages the isolate has been given. */
+export interface Beat {
+  type: "alive"
+  delivered: number
+}
+
+/** The beat in a message on parentPort, which function code can post to as well; undefined for anything else. */
+export function beatOf(m: unknown): Beat | undefined {
+  if (typeof m !== "object" || m === null || !("type" in m) || m.type !== "alive") return undefined
+  return "delivered" in m && typeof m.delivered === "number" ? { type: "alive", delivered: m.delivered } : undefined
+}
 /** How often the isolate beats and the supervisor pings, in milliseconds. */
 export const POLL_MS = 50
 
