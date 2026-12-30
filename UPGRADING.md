@@ -1,4 +1,4 @@
-# Upgrading to Supatype 0.35.0: a failed session refresh no longer signs out
+# Upgrading to Supatype 0.34.0: a failed session refresh no longer signs out
 
 `@supatype/client` used to clear the session when a refresh failed. It now does so only when the auth
 server itself refuses it. A network failure, a timeout, a 5xx, or a 4xx from a gateway or proxy (a
