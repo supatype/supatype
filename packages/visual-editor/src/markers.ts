@@ -3,6 +3,9 @@ import { MARKER_ATTRIBUTES, MAX_BLOCK_PATH_DEPTH, lastIndex, pathKey, type Block
 /** The data attributes a page marks its content with. They are the whole contract; the custom elements only set them. */
 export const ATTR = MARKER_ATTRIBUTES
 
+/** The page's own links and controls, which keep their click while its content is edited. */
+export const INTERACTIVE = "a,button,input,select,textarea,label,summary,[role=button]"
+
 export const BLOCKS_SELECTOR = `[${ATTR.blocks}]`
 export const BLOCK_SELECTOR = `[${ATTR.block}]`
 
@@ -33,8 +36,11 @@ function indexOf(block: Element): number | null {
   return Number.isSafeInteger(index) && index >= 0 ? index : null
 }
 
+/** The nearest `selector` at or above `from`, never one outside the record `from` belongs to. */
 function nearest(from: Element | null, selector: string): Element | null {
-  return from?.closest(selector) ?? null
+  const found = from?.closest(selector) ?? null
+  const record = from?.closest(`[${ATTR.model}]`) ?? null
+  return found !== null && (record === null || record.contains(found)) ? found : null
 }
 
 /** The location of `list`'s blocks: its own name from `name`, under the block that holds it (the `holder`) when it is nested. */
@@ -87,13 +93,13 @@ export function blocksOf(container: Element): Element[] {
 
 /** The innermost block containing `node`, or null. */
 export function blockAt(node: EventTarget | null): Element | null {
-  return node instanceof Element ? node.closest(BLOCK_SELECTOR) : null
+  return node instanceof Element ? nearest(node, BLOCK_SELECTOR) : null
 }
 
-/** The block a Studio `select` names, or null when the page has none there. */
-export function findBlock(field: string, path: readonly BlockStep[]): Element | null {
+/** The block a Studio `select` names, among `blocks`, or null when the page has none there. */
+export function findBlock(field: string, path: readonly BlockStep[], blocks: Iterable<Element> = document.querySelectorAll(BLOCK_SELECTOR)): Element | null {
   const wanted = pathKey(path)
-  for (const block of document.querySelectorAll(BLOCK_SELECTOR)) {
+  for (const block of blocks) {
     const where = blockLocation(block)
     if (where !== null && where.field === field && pathKey(where.path) === wanted) return block
   }

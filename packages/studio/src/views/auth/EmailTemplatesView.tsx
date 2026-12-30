@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import { useStudioClient } from "../../StudioCore.js"
-import { Badge, Button, Card, ConfirmButton, Input, SavedNotice, Skeleton, Textarea, type DestructiveQuestion } from "../../components/ui.js"
+import { Badge, Button, Card, ConfirmButton, Input, Notice, SavedNotice, Skeleton, Textarea, type DestructiveQuestion } from "../../components/ui.js"
 import { ErrorBanner } from "../../components/ErrorBanner.js"
 import { useEmailTemplate, type EmailTemplateState } from "../../hooks/useEmailTemplate.js"
 
@@ -57,16 +57,32 @@ function Preview({ state }: { state: EmailTemplateState }): React.ReactElement {
   )
 }
 
+/** Buttons that append a template variable to the body. */
+function Variables({ variables, setContent }: { variables: string[]; setContent: EmailTemplateState["setContent"] }): React.ReactElement {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-xs text-muted-foreground">Variables:</span>
+      {variables.map((v) => (
+        <Button key={v} variant="ghost" size="xs" className="font-mono" onClick={() => setContent((c) => c + v)}>
+          {v}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 function Editor({ state, variables }: { state: EmailTemplateState; variables: string[] }): React.ReactElement {
+  const { locked } = state.template
   return (
     <div className="space-y-3">
       <div>
         <label className="block text-xs text-muted-foreground mb-1">Subject line</label>
-        <Input type="text" value={state.template.subject} onChange={(e) => state.setSubject(e.target.value)} />
+        <Input type="text" readOnly={locked} value={state.template.subject} onChange={(e) => state.setSubject(e.target.value)} />
       </div>
       <div>
         <label className="block text-xs text-muted-foreground mb-1">Body (HTML)</label>
         <Textarea
+          readOnly={locked}
           value={state.template.content}
           onChange={(e) => {
             const next = e.target.value
@@ -75,14 +91,7 @@ function Editor({ state, variables }: { state: EmailTemplateState; variables: st
           className="min-h-[320px] resize-y"
         />
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-muted-foreground">Variables:</span>
-        {variables.map((v) => (
-          <Button key={v} variant="ghost" size="xs" className="font-mono" onClick={() => state.setContent((c) => c + v)}>
-            {v}
-          </Button>
-        ))}
-      </div>
+      {!locked && <Variables variables={variables} setContent={state.setContent} />}
     </div>
   )
 }
@@ -137,6 +146,9 @@ export function EmailTemplatesView(): React.ReactElement {
         </div>
 
         {state.error && <ErrorBanner message={state.error} />}
+        {state.template.locked && (
+          <Notice>Supatype sends these emails for you on the Free plan, so their wording is fixed: add your own email sender or upgrade your plan to change it.</Notice>
+        )}
 
         {state.loading ? (
           <div className="space-y-2">
@@ -149,7 +161,7 @@ export function EmailTemplatesView(): React.ReactElement {
           <Editor state={state} variables={TEMPLATE_VARS[selected]} />
         )}
 
-        <Actions state={state} />
+        {!state.template.locked && <Actions state={state} />}
       </div>
     </div>
   )

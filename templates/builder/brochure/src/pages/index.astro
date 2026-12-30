@@ -1,0 +1,15 @@
+---
+import PageView from "../layouts/PageView.astro"
+import Site from "../layouts/Site.astro"
+import { loadSite } from "../lib/pages"
+
+const { pages: [home] } = await loadSite()
+---
+
+{home ? (
+  <PageView page={home} />
+) : (
+  <Site title="Coming soon">
+    <main><p class="empty">Nothing here yet. Please come back soon.</p></main>
+  </Site>
+)}

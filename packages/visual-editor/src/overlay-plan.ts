@@ -26,6 +26,8 @@ export interface OverlayView {
   pointed: Element | null
   /** Where the pointer is in the viewport, null once it has left the page. */
   pointer?: Point | null
+  /** The block lists that can be added to; every one on the page when not given. */
+  lists?: Element[]
 }
 
 export interface BarPlan {
@@ -152,7 +154,7 @@ function notAtAnEnd(add: AddPlan, ends: readonly EndPlan[]): boolean {
 export function planOverlay(view: OverlayView): OverlayPlan {
   const { selected, hovered, pointed } = view
   const active = hovered ?? selected
-  const ends = planEnds(view.pointer)
+  const ends = planEnds(view.pointer, view.lists)
   return {
     ...outlineFor(view),
     bar: active === null ? null : barFor(active),

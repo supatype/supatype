@@ -8,7 +8,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { SupatypeProjectConfig } from "../src/project-config.js"
-import { generateProjectModels } from "../src/models-generator.js"
+import { generateProjectModels } from "@supatype/schema-extract/models-generator"
 import { ENGINE_ADMIN_DOCUMENT, PRIVATE_VALUES } from "./fixtures/model-details-admin.js"
 
 const engine = vi.hoisted(() => ({ adminStatus: 0 }))

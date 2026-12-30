@@ -162,7 +162,7 @@ function DemoEditor({ say }: { say: (message: string) => void }): React.ReactEle
   const sidebar = { metaFields: DEMO_META_FIELDS, onDuplicate: refuse, onDelete: refuse }
   return (
     <InspectorScope resetKey={surface}>
-      <GalleyView subject={modelSubject(DEMO_MODEL)} form={form} bar={bar} sidebar={sidebar} publishing={publishing} surface={shown} />
+      <GalleyView subject={modelSubject(DEMO_MODEL)} form={form} bar={bar} sidebar={sidebar} publishing={publishing} surface={shown} editing={{ kind: "record", unsaved: false }} />
     </InspectorScope>
   )
 }

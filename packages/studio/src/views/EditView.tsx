@@ -1,47 +1,30 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
+import React, { useState } from "react"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
+import { AutoSaveControl, AutoSaveNotes } from "../components/AutoSaveControl.js"
 import { LivePreviewPane } from "../components/LivePreviewPane.js"
-import type { PublishingInput } from "../components/PublishBar.js"
+import { RecordPrompts } from "../components/RecordQuestions.js"
 import { SlidePanel } from "../components/SlidePanel.js"
-import { Button, DestructiveAnswers, Dialog, PageError } from "../components/ui.js"
+import { Button, PageError } from "../components/ui.js"
+import { PublishChangesButton } from "../components/PublishChangesButton.js"
 import { StudioGalleyView, type GalleyBar, type GalleyRecordExtras, type GalleySurface } from "./GalleyView.js"
 import { modelSubject } from "../lib/galley-subject.js"
 import { ModeSwitch } from "../components/ModeSwitch.js"
-import type { RecordForm } from "../components/record-form.js"
 import { InspectorScope } from "../components/InspectorScope.js"
 import { PatternModelContext } from "../hooks/usePatterns.js"
 import { surfaceChoices, useEditSurface } from "../hooks/useEditViewMode.js"
 import { galleyOffered } from "../lib/galley-fields.js"
 import { useImmersive } from "../hooks/useImmersive.js"
 import { previewUrlFor } from "../lib/preview-url.js"
-import { recordTitleColumn } from "../lib/record-title.js"
 import { appOrigin } from "../lib/membership-url.js"
-import type { FieldConfig, ModelConfig } from "../config.js"
+import type { ModelConfig } from "../config.js"
 import { useAdminConfig } from "../hooks/useAdminConfig.js"
-import { keyIsEntered, readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
-import { idLabel, keyFields, recordHref, whereRecord } from "../lib/record-key.js"
-import { withLinkValues } from "../lib/relation-link.js"
-import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
-import { applyFieldAccess, applyStudioKeeps, lockedColumns, possiblyWithheldColumns, studioKeptColumns, withPossiblyWithheld } from "../lib/field-access-layout.js"
-import { useMaskableColumns } from "../hooks/useMaskableColumns.js"
-import { isOperationOffered, useStudioFieldAccess } from "../hooks/useStudioFieldAccess.js"
-import { useRecordAccess } from "../hooks/useRecordAccess.js"
-import { useStudioCapability } from "../hooks/useStudioCapability.js"
-import { getLocalizedFieldValue } from "../lib/localized-field.js"
-import { localTimestamp } from "../lib/local-datetime.js"
-import { useRecordPersist } from "../hooks/useRecordPersist.js"
-import { useBooleanStartValues } from "../hooks/useBooleanStartValues.js"
+import { idLabel, recordHref } from "../lib/record-key.js"
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
-import { fetchRecordForEditing } from "../lib/publishing.js"
 import { duplicateRecord, type RecordDraft } from "../lib/duplicate-record.js"
-import { reportLinkFailures, reportRefusal } from "../lib/write-error.js"
-import { linkValuesOf } from "../lib/junction-links.js"
-import { useJunctionLinks } from "../hooks/useJunctionLinks.js"
-import { sameValue } from "../lib/changedFields.js"
-import { useRefusal } from "../hooks/useRefusal.js"
-import { emptyRequiredFields } from "../lib/incomplete-draft.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
+import { useRecordEditor, type RecordEditorState } from "../hooks/useRecordEditor.js"
+import { useAutoSavePreference } from "../hooks/useAutoSavePreference.js"
 
 interface EditViewProps {
   model: ModelConfig
@@ -56,339 +39,84 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   // to this view. See `useShowsProjectRows`.
   useShowsProjectRows()
 
-  const client = useAdminClient()
-  const config = useAdminConfig()
-  const keyColumns = useMemo(() => keyFields(model), [model.primaryKey, model.primaryKeyColumns])
-  const { currentLocale, defaultLocale } = useLocale()
-  const [values, setValues] = useState<Record<string, unknown>>(draft?.values ?? {})
-  // The record as last loaded or saved: a save sends what differs from it.
-  const [baseline, setBaseline] = useState<Record<string, unknown> | null>(null)
-  const [loading, setLoading] = useState(!!recordId)
-  // The id names no record (no row has it, or it is not an id at all): a not-found page, not a form.
-  const [notFound, setNotFound] = useState(false)
-  // Field errors are keyed by column. Both sources land there: a bound or constraint Studio checked
-  // itself, and the server's refusal, which names the column it refused where it can.
-  const refusal = useRefusal(draft?.fieldErrors ?? {})
-  const { error, setError, fieldErrors } = refusal
+  const [autoSave, setAutoSave] = useAutoSavePreference()
+  const record = useRecordEditor({
+    model,
+    recordId,
+    draft,
+    autoSave,
+    onCreated: (id, carried) => { onNavigate(recordHref(model, id), carried) },
+    onNavigate,
+  })
+  const previewUrl = usePreviewAddress(model, record.values)
   const [previewOpen, setPreviewOpen] = useState(false)
-  // Bumped on every successful save, so publishing re-reads the history it summarises. A
-  // saved draft changes the status it shows, and nothing else tells it.
-  const [savedAt, setSavedAt] = useState(0)
-  // When a save from this form last landed. Apart from savedAt, which every act on the record bumps,
-  // so publishing does not say Saved.
-  const [savedNoticeAt, setSavedNoticeAt] = useState<number | null>(null)
-  // The form holds edits nobody has saved. State rather than a ref: the publish panel says
-  // "Changed" and offers to publish them.
-  const [dirty, setDirty] = useState(false)
-  // A draft was saved here and nothing has published or discarded it since. The panel trusts this
-  // over its history read, which a Studio role may not be able to read its own save back from.
-  const [draftSaved, setDraftSaved] = useState(false)
-  // Bumped when an act changed the record's values under the form (Discard changes), so it re-reads
-  // them without the loading screen a first open shows.
-  const [formNonce, setFormNonce] = useState(0)
-  const quietReload = useRef(false)
-  const createTimestampDefaultsApplied = useRef(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const duplicate = useDuplicate(model, record, onNavigate)
 
   const isCreate = recordId === undefined
-  // A create whose links failed to save opens its record with them in the draft, still to be saved.
-  const { load: loadLinks, opened: openedWith, write: writeLinks } = useJunctionLinks(model, isCreate ? undefined : draft, refusal)
-  useBooleanStartValues(model, isCreate, setValues)
-  const fieldAccess = useStudioFieldAccess()
-  const capability = useStudioCapability()
-  // A viewer reads records: every input read only, and nothing that writes is offered.
-  const canWrite = useContentWriteOffered()
-  // What this record lets the caller do where the table-level verdict is `row`: delete it, and read
-  // or write each column whose field rule reads the row.
-  const recordAccess = useRecordAccess(model, recordId, fieldAccess)
-  // With no field access answer, the columns a response says may be masked: a null in one may be a
-  // withheld value, so it is neither shown as an empty input nor saved.
-  const maskable = useMaskableColumns(model.tableName, fieldAccess.unavailable === true && !isCreate)
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
-  // The required fields a draft being saved leaves empty, while the editor is asked about them.
-  const [incomplete, setIncomplete] = useState<FieldConfig[] | null>(null)
-
-  useEffect(() => {
-    if (recordId !== undefined) {
-      createTimestampDefaultsApplied.current = false
-      return
-    }
-    if (createTimestampDefaultsApplied.current) return
-    createTimestampDefaultsApplied.current = true
-    setValues((prev) => {
-      let next = prev
-      for (const f of model.fields) {
-        if (f.hidden || f.readOnly || keyColumns.includes(f.name)) continue
-        const already = prev[f.name]
-        if (already !== undefined && already !== null) continue
-        if (
-          (f.widget === "datetime" || f.widget === "date") &&
-          f.options?.["studioTimestampDefault"] === "now"
-        ) {
-          if (next === prev) next = { ...prev }
-          // With the offset, as the date-time widget saves: a column without a zone keeps the
-          // editor's wall time rather than UTC's.
-          next[f.name] = localTimestamp(new Date())
-        }
-      }
-      return next
-    })
-  }, [recordId, model.fields, keyColumns])
-
-  useEffect(() => {
-    if (!recordId) return
-    if (!quietReload.current) setLoading(true)
-    quietReload.current = false
-    void (async () => {
-      try {
-        // The pending draft when the model has one, because that is what an editor is editing.
-        // The live row is what the world sees, and opening it would show the author their own
-        // unsaved-to-the-world content replaced by what they last published.
-        // The links are read alongside the record: neither waits for the other.
-        const [loaded, links] = await Promise.all([fetchRecordForEditing(client, model, recordId), loadLinks(recordId)])
-        setNotFound(loaded.notFound)
-        if (loaded.notFound) return
-        if (loaded.error !== null) {
-          setError(loaded.error)
-        } else if (loaded.values !== null) {
-          const opened = { ...withLinkValues(model, loaded.values), ...links.linked }
-          const shown = openedWith(opened)
-          setValues(shown)
-          setBaseline(opened)
-          setDirty(!sameValue(opened, shown))
-          reportLinkFailures(refusal, links.failures)
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load record")
-      } finally {
-        setLoading(false)
-      }
-    })()
-  }, [client, loadLinks, openedWith, model, recordId, formNonce])
-
-  // The columns the database's Studio guard keeps are never sent from Studio, on create or update.
-  const studioKept = useMemo(() => studioKeptColumns(model, capability.mode), [model, capability.mode])
-  const accessLocked = isCreate
-    ? []
-    : [...lockedColumns(fieldAccess, model.tableName, recordAccess.fields), ...possiblyWithheldColumns(maskable, values)]
-  const locked = [...accessLocked, ...studioKept]
-  const { saving, persist } = useRecordPersist(model, recordId, values, refusal, locked, baseline)
-
-  const handleChange = useCallback((fieldName: string, value: unknown) => {
-    setDirty(true)
-    setValues((prev) => ({ ...prev, [fieldName]: value }))
-  }, [])
-
-  /**
-   * After a write reached the record: a new one opens as itself, an existing one re-reads what
-   * summarises it, and the form re-reads its values when the act changed them under it.
-   */
-  const onChanged = (id: string, reloadForm: boolean): void => {
-    if (isCreate) {
-      onNavigate(recordHref(model, id))
-      return
-    }
-    setSavedAt(Date.now())
-    setDraftSaved(false)
-    if (!reloadForm) return
-    quietReload.current = true
-    setFormNonce((n) => n + 1)
-  }
-
-  /**
-   * The links the form holds, written once the record is saved. A write that fails leaves the form
-   * dirty for that field, its baseline at what the junction holds, so the next save sends the rest.
-   * Answers whether every link was written.
-   */
-  const saveLinkChanges = async (id: string, sent: Record<string, unknown>): Promise<boolean> => {
-    const { linked, failures, report } = await writeLinks(id, { values: sent, baseline, creating: isCreate })
-    setBaseline({ ...sent, ...linked })
-    setDirty(failures.length > 0)
-    if (report === null) return true
-    // A new record exists now: leave for its own page, carrying the links still to save.
-    if (isCreate) onNavigate(recordHref(model, id), { values: linkValuesOf(model, sent), fieldErrors: report.fieldErrors })
-    else setSavedAt(Date.now())
-    return false
-  }
-
-  const persistAndMark = async (): Promise<string | null> => {
-    const sent = values
-    const id = await persist()
-    if (id === null) return null
-    return (await saveLinkChanges(id, sent)) ? id : null
-  }
-
-  const saveNow = async () => {
-    setSavedNoticeAt(null)
-    const id = await persistAndMark()
-    if (id === null) return
-    onChanged(id, false)
-    setDraftSaved(true)
-    setSavedNoticeAt(Date.now())
-  }
-
-  // A draft may leave a required field empty, but it cannot be published until it is filled, so
-  // the editor is asked before such a draft is saved. Without drafts the database refuses the save.
-  const handleSave = async () => {
-    const missing = model.versions?.drafts === true ? emptyRequiredFields(model, values) : []
-    if (missing.length > 0) setIncomplete(missing)
-    else await saveNow()
-  }
-
-  // Asked first, in the same words as Unpublish. A refused delete reports its error and stays on
-  // the record: the client resolves a refusal rather than throwing it, so leaving for the list on
-  // any answer read as a delete that had worked.
-  const handleDelete = async () => {
-    if (!recordId) return
-    try {
-      const { error: refused } = await whereRecord(client.from(model.tableName).delete(), model, recordId)
-      if (refused) reportRefusal(refusal, refused, model.fields, values)
-      else onNavigate(`/models/${model.name}`)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete")
-    }
-  }
-
-  const handleDuplicate = async () => {
-    if (!recordId) return
-    try {
-      // A copy of a record with drafts is a new draft too: the form holds the draft's values, and
-      // inserting them as the live row put unpublished content live.
-      const outcome = await duplicateRecord(client, model, values)
-      if (outcome.kind === "created") onNavigate(recordHref(model, outcome.id))
-      else if (outcome.kind === "needsInput") onNavigate(`/models/${model.name}/create`, outcome.draft)
-      else setError(outcome.message)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to duplicate")
-    }
-  }
-
-  const keyEntered = keyIsEntered(model)
-  // Per-column access, applied to the field lists rather than inside the widgets: a column this
-  // record withholds shows the padlock, one the caller cannot write on it becomes a disabled input,
-  // and one no caller can supply is left out of a create form instead of rendered as an input
-  // nobody can satisfy.
-  const { accessibleMainFields, accessibleMetaFields } = useMemo(() => {
-    const accessible = (fields: FieldConfig[]): FieldConfig[] => {
-      const accessed = applyFieldAccess(fields, fieldAccess, model.tableName, isCreate, recordAccess.fields)
-      return readOnlyUnless(canWrite, withPossiblyWithheld(applyStudioKeeps(accessed, studioKept), maskable, values))
-    }
-    const { mainFields, metaFields } = splitEditFields(model.fields, {
-      keyColumns,
-      isCreate,
-      keyEntered,
-      timestamps: model.timestamps,
-    })
-    return { accessibleMainFields: accessible(mainFields), accessibleMetaFields: accessible(metaFields) }
-  }, [model, keyColumns, isCreate, keyEntered, canWrite, fieldAccess, recordAccess.fields, studioKept, maskable, values])
-
-  const livePreviewConfig = config.livePreview?.[model.name]
-  // Where this record renders, or "" when the project named no address for it. Computed once and
-  // shared: the pane and the share control must agree, and the pane must not mount without one.
-  // `<iframe src="">` resolves against the document's own base, which is Studio, so an entry naming
-  // neither a url nor a pattern booted a second copy of Studio inside the edit form.
-  const previewUrl =
-    livePreviewConfig === undefined
-      ? ""
-      : previewUrlFor(livePreviewConfig, values, {
-          origin: appOrigin(client.url),
-          locale: currentLocale,
-          defaultLocale,
-          localePrefix: config.livePreviewLocalePrefix,
-        })
-
   // Page mode needs a saved record and a preview link to it.
-  const offered = { galley: galleyOffered(accessibleMainFields), page: !isCreate && previewUrl !== "" }
+  const offered = { galley: galleyOffered(record.fields.mainFields), page: !isCreate && previewUrl !== "" }
   const [surface, setSurface] = useEditSurface(offered)
-  const missing = notFound && recordId !== undefined
+  const missing = record.notFound && recordId !== undefined
   // Galley takes the whole window: Studio's menus and page chrome go while it shows. A not-found
   // page has no top bar of its own, so it keeps them.
   useImmersive(!missing)
   const shownSurface: GalleySurface = surface === "page" ? { kind: "page", previewUrl } : { kind: surface }
 
-  if (loading) {
+  if (record.loading) {
     return <div className="st-edit-view st-edit-loading">Loading...</div>
   }
-  if (notFound && recordId !== undefined) {
+  if (record.notFound && recordId !== undefined) {
     return <PageError>{model.label} &quot;{idLabel(model, recordId)}&quot; not found</PageError>
   }
 
-  // Publishing lives in the top bar and the sidebar. On a model with drafts the form's save reads
-  // "Save draft", so it is there on a new record too: the first save or publish creates the record.
-  //
-  // Named once because two things read it. The preview pane has to explain the publish controls'
-  // absence, and when the two asked the question separately the pane embedded a preview page whose
-  // advice was to use a control that was not on the screen.
-  const awaitingFirstSave = isCreate || recordId === undefined
-  const title = recordTitle(model, values, currentLocale, defaultLocale)
-  const publishProps: PublishingInput = {
-    record: { model, recordId, title, ...(previewUrl !== "" && { previewUrl }) },
-    editor: { dirty, saving, savedAt, savedNoticeAt, draftSaved, onSave: () => { void handleSave() }, persist: persistAndMark, onChanged },
-    seesDrafts: canWrite && capability.seesDrafts,
-    onNavigate,
-  }
-  const recordForm: RecordForm = {
-    fields: accessibleMainFields,
-    values,
-    onChange: handleChange,
-    keyColumns,
-    currentLocale,
-    defaultLocale,
-    recordSyncKey: recordId ?? "__create__",
-    slugFollowSource: isCreate,
-    keyEditable: isCreate && keyEntered,
-    ...(Object.keys(fieldErrors).length > 0 && { fieldErrors }),
-    draftLinks: model.versions?.drafts === true,
-  }
+  const { currentLocale, defaultLocale } = record.form
+  const { canWrite, deletable } = record.fields
   const viewSwitch = offered.galley && <ModeSwitch switcher={{ label: "Editing view", items: surfaceChoices(offered) }} value={surface} onChange={setSurface} />
-  const notices = (
-    <>
-      {model.hasHooks && (
-        <div className="st-hook-indicator">
-          This {model.label.toLowerCase()} has custom logic that runs on save.
-        </div>
-      )}
-      {error && <ErrorBanner message={error} details={refusal.details} />}
-    </>
-  )
   const extras: GalleyRecordExtras = {
-    ...(livePreviewConfig !== undefined && previewUrl !== "" && { previewAction: <Button onClick={() => { setPreviewOpen(true) }}>Live preview</Button> }),
-    metaFields: accessibleMetaFields,
+    ...(previewUrl !== "" && { previewAction: <Button onClick={() => { setPreviewOpen(true) }}>Live preview</Button> }),
+    metaFields: record.fields.metaFields,
     ...(!isCreate && canWrite && {
-      onDuplicate: () => { void handleDuplicate() },
-      // Two layers: the table-level verdict withdraws the control where it is settled, and the
-      // per-record affordance answers where it is not.
-      ...(isOperationOffered(fieldAccess, model.tableName, "delete") && recordAccess.deletable !== false && {
-        onDelete: () => { setConfirmingDelete(true) },
-      }),
+      onDuplicate: () => { void duplicate() },
+      ...(deletable && { onDelete: () => { setConfirmingDelete(true) } }),
     }),
   }
   const galleyBar: GalleyBar = {
     views: viewSwitch,
-    ...(canWrite && { onSave: () => { void handleSave() } }),
-    saving,
-    savedAt: savedNoticeAt,
+    publishChanges: <PublishChangesButton />,
+    ...(canWrite && { onSave: record.save }),
+    ...(!isCreate && canWrite && {
+      autoSave: <AutoSaveControl choice={{ on: autoSave, set: setAutoSave }} live={model.versions?.drafts !== true} undo={record.undo} />,
+    }),
+    saving: record.saving,
+    savedAt: record.savedNoticeAt,
   }
+  // Publishing lives in the top bar and the sidebar. On a model with drafts the form's save reads
+  // "Save draft", so it is there on a new record too: the first save or publish creates the record.
+  const publishing = previewUrl === ""
+    ? record.publishing
+    : { ...record.publishing, record: { ...record.publishing.record, previewUrl } }
+  // With auto save on and nothing holding it back, leaving saves, so nothing is asked about.
+  const unsaved = record.leaveAsks || (isCreate && draft !== undefined)
   return (
     <div className="st-edit-view flex min-h-0 flex-1 flex-col">
-      {incomplete !== null && (
-        <IncompleteDraftQuestion fields={incomplete} act={() => { void saveNow() }} onClose={() => { setIncomplete(null) }} />
-      )}
-
-      {confirmingDelete && (
-        <DeleteQuestion title={title} act={() => { void handleDelete() }} onClose={() => { setConfirmingDelete(false) }} />
-      )}
+      <RecordPrompts
+        record={record}
+        deleting={{ asked: confirmingDelete, close: () => { setConfirmingDelete(false) }, gone: () => { onNavigate(`/models/${model.name}`) } }}
+      />
 
       <PatternModelContext.Provider value={model.name}>
        <InspectorScope resetKey={`${recordId ?? ""}|${currentLocale}|${surface}`}>
         <StudioGalleyView
           subject={modelSubject(model)}
-          form={recordForm}
+          form={record.form}
           bar={galleyBar}
-          notices={notices}
+          notices={<RecordNotices model={model} record={record} />}
           sidebar={extras}
-          publishing={publishProps}
+          publishing={publishing}
           surface={shownSurface}
-          {...(recordId !== undefined && { records: { model, recordId, dirty } })}
+          editing={{ kind: "record", recordId, unsaved }}
+          {...(recordId !== undefined && { records: { model, recordId, dirty: record.leaveAsks, onLeave: record.forget } })}
         />
        </InspectorScope>
       </PatternModelContext.Provider>
@@ -399,7 +127,7 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         when wanted and out of the way otherwise. Mounted only while open so the iframe is not
         loading a page nobody is looking at.
       */}
-      {livePreviewConfig !== undefined && previewUrl !== "" && previewOpen && (
+      {previewUrl !== "" && previewOpen && (
         <SlidePanel
           open={previewOpen}
           onClose={() => { setPreviewOpen(false) }}
@@ -407,10 +135,10 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
         >
           <LivePreviewPane
             previewUrl={previewUrl}
-            values={values}
+            values={record.values}
             model={model}
             locale={{ locale: currentLocale, defaultLocale }}
-            awaitingFirstSave={awaitingFirstSave}
+            awaitingFirstSave={isCreate}
           />
         </SlidePanel>
       )}
@@ -418,37 +146,55 @@ export function EditView({ model, recordId, draft, onNavigate }: EditViewProps):
   )
 }
 
-/** The question Delete asks, naming the record as Unpublish does. */
-function DeleteQuestion({ title, act, onClose }: { title: string; act: () => void; onClose: () => void }): React.ReactElement {
-  return (
-    <Dialog role="alertdialog" title={`Delete "${title}"?`} actions={<DestructiveAnswers label="Delete" act={act} onClose={onClose} />}>
-      <p>It is deleted for good. This cannot be undone.</p>
-    </Dialog>
-  )
+/**
+ * Where this record renders, or "" when the project named no address for it. Computed once and
+ * shared: the pane and the share control must agree, and the pane must not mount without one.
+ * `<iframe src="">` resolves against the document's own base, which is Studio, so an entry naming
+ * neither a url nor a pattern booted a second copy of Studio inside the edit form.
+ */
+function usePreviewAddress(model: ModelConfig, values: Record<string, unknown>): string {
+  const client = useAdminClient()
+  const config = useAdminConfig()
+  const { currentLocale, defaultLocale } = useLocale()
+  const livePreview = config.livePreview?.[model.name]
+  if (livePreview === undefined) return ""
+  return previewUrlFor(livePreview, values, {
+    origin: appOrigin(client.url),
+    locale: currentLocale,
+    defaultLocale,
+    localePrefix: config.livePreviewLocalePrefix,
+  })
 }
 
-/** The question Save draft asks when the draft leaves required fields empty, naming them. */
-function IncompleteDraftQuestion({ fields, act, onClose }: { fields: FieldConfig[]; act: () => void; onClose: () => void }): React.ReactElement {
-  const names = fields.map((f) => f.label).join(", ")
-  const one = fields.length === 1
-  return (
-    <Dialog title="Save an incomplete draft?" actions={<DestructiveAnswers label="Save incomplete draft" act={act} onClose={onClose} />}>
-      <p>{one ? `${names} is required and empty.` : `These required fields are empty: ${names}.`}</p>
-      <p>The draft saves, but it cannot be published until {one ? "it is" : "they are"} filled in.</p>
-    </Dialog>
-  )
+/** A copy of the record open, opened as itself, or as a create form where it could not be saved. */
+function useDuplicate(model: ModelConfig, record: RecordEditorState, onNavigate: EditViewProps["onNavigate"]): () => Promise<void> {
+  const client = useAdminClient()
+  return async () => {
+    try {
+      // A copy of a record with drafts is a new draft too: the form holds the draft's values, and
+      // inserting them as the live row put unpublished content live.
+      const outcome = await duplicateRecord(client, model, record.values)
+      if (outcome.kind === "created") onNavigate(recordHref(model, outcome.id))
+      else if (outcome.kind === "needsInput") onNavigate(`/models/${model.name}/create`, outcome.draft)
+      else record.refusal.setError(outcome.message)
+    } catch (err) {
+      record.refusal.setError(err instanceof Error ? err.message : "Failed to duplicate")
+    }
+  }
 }
 
-/** What the record is called: its first list column's value, or the model's name for it. */
-function recordTitle(
-  model: ModelConfig,
-  values: Record<string, unknown>,
-  currentLocale: string,
-  defaultLocale: string,
-): string {
-  const column = recordTitleColumn(model)
-  const field = model.fields.find((f) => f.name === column)
-  if (column === undefined || field === undefined) return `this ${model.label.toLowerCase()}`
-  const value = getLocalizedFieldValue(values[column], field.localized, currentLocale, defaultLocale)
-  return typeof value === "string" && value.trim() !== "" ? value : `this ${model.label.toLowerCase()}`
+/** What is said above the form: the hook note, a refused save, and what auto save is waiting on. */
+function RecordNotices({ model, record }: { model: ModelConfig; record: RecordEditorState }): React.ReactElement {
+  const { error, details } = record.refusal
+  return (
+    <>
+      {model.hasHooks && (
+        <div className="st-hook-indicator">
+          This {model.label.toLowerCase()} has custom logic that runs on save.
+        </div>
+      )}
+      {error && <ErrorBanner message={error} details={details} />}
+      <AutoSaveNotes waiting={record.autosave.waiting} restored={record.restored} />
+    </>
+  )
 }

@@ -106,6 +106,8 @@ export async function withPool(functions: Record<string, string>, options: Parti
   const pool = new IsolatePool(entrypoints, {
     limits: { memoryMb: 256 },
     forwardingSecret: "",
+    stackOrigin: null,
+    env: {},
     onLog: () => undefined,
     onEvent: (level, message) => (level === "error" ? stops : events).push(message),
     ...options,

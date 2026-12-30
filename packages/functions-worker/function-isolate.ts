@@ -31,6 +31,9 @@ export interface IsolateOptions {
   /** Heap limit in megabytes, passed to V8; undefined for none. */
   memoryMb: number | undefined
   forwardingSecret: string
+  stackOrigin: string | null
+  /** What the function's own `process.env` starts with. */
+  env: Record<string, string>
   onLog(line: LogLine): void
   onGone(isolate: FunctionIsolate): void
 }
@@ -88,8 +91,9 @@ export class FunctionIsolate implements Copy {
     const { port1, port2 } = new MessageChannel()
     this.port = port1
     this.worker = new Worker(HOST_URL, {
-      workerData: { entrypoint, port: port2, forwardingSecret: options.forwardingSecret },
+      workerData: { entrypoint, port: port2, forwardingSecret: options.forwardingSecret, stackOrigin: options.stackOrigin },
       transferList: [port2],
+      env: options.env,
       ...(options.memoryMb !== undefined && { resourceLimits: { maxOldGenerationSizeMb: options.memoryMb } }),
     })
     this.ready = new Promise((resolve, reject) => (this.settleReady = { resolve, reject }))

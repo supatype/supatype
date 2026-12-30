@@ -9,6 +9,31 @@ import type { OAuthApi, OAuthAuthorization, OAuthAuthorizationLookup } from "../
 
 export const CALLBACK = "http://127.0.0.1:33333/callback?code=abc&state=s"
 
+/** Addresses no consent screen may send the browser to. */
+export const REFUSED_ADDRESSES = [
+  "javascript:void(0)//?code=abc",
+  " JavaScript:void(0)",
+  "java\tscript:void(0)",
+  "data:text/html,hello",
+  "blob:https://app.example/1",
+  "vbscript:msgbox",
+  "file:///etc/hosts",
+  "about:blank",
+  "http://app.example/callback",
+  "/callback",
+  "",
+]
+
+/** Addresses a client may be answered at. */
+export const ALLOWED_ADDRESSES = [
+  CALLBACK,
+  "http://localhost:33333/callback",
+  "http://[::1]:33333/callback",
+  "https://app.example/callback?code=abc",
+  "cursor://anysphere.cursor-mcp/oauth/callback?code=abc",
+  "com.example.app://callback",
+]
+
 export function authorization(over: Partial<OAuthAuthorization> = {}): OAuthAuthorization {
   return {
     id: "auth-1",

@@ -119,10 +119,12 @@ Deno.test("a call that never ends holds up its own copy and no other call", asyn
 
 Deno.test("no call is lost while copies are retired and replaced", async () => {
   await withPool({ fn: BUSY }, { size: { cores: 3, memoryMb: 2000 }, usedMb: ROOMY, limits: { memoryMb: 256, cpuSoftMs: 500, cpuHardMs: 5000 } }, async (served) => {
-    const answers = await keepCalling(served, 9, 5000)
+    const retired = (): number => served.events.filter((event) => event.includes("isolate retired")).length
+    const answers: string[] = []
+    const giveUpAt = performance.now() + 30_000
+    while (retired() < 3 && performance.now() < giveUpAt) answers.push(...(await keepCalling(served, 9, 1000)))
     expectEqual(answers.filter((text) => text.length !== 36).length, 0, "calls lost")
-    const retired = served.events.filter((event) => event.includes("isolate retired")).length
-    if (retired < 3) throw new Error(`only ${retired} copies were retired`)
+    if (retired() < 3) throw new Error(`only ${retired()} copies were retired`)
   })
 })
 

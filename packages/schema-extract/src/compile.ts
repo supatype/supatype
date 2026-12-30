@@ -18,6 +18,7 @@ import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
 import { extractSchemaAstFromSources, loadSourceFilesFrom, type SourceReader } from "./type-extractor.js"
 import { importDiagnostics } from "./compile-imports.js"
 import { evaluateConfig, type CompileOptions } from "./compile-config.js"
+import { clientBeside, modelsOutcome } from "./generated-files.js"
 import {
   cleanSentPath,
   isOutcome,
@@ -27,6 +28,7 @@ import {
   type CompileRequest,
   type ConfigOnlyOutcome,
   type ConfigOnlyRequest,
+  type ModelsOutcome,
   type SentFile,
 } from "./compile-request.js"
 
@@ -127,10 +129,11 @@ function configOnlyOutcome(request: ConfigOnlyRequest, options: CompileOptions):
   return { ok: true, configOnly: true, ...evaluateConfig(request.config.path, request.files, options) }
 }
 
-/** What a request is answered with: a config-only request gets the config alone, any other the compile. */
-export function answerRequest(raw: unknown, options: CompileOptions = {}): CompileOutcome | ConfigOnlyOutcome {
+/** What a request is answered with: a config-only or models-only request gets that alone, any other the compile. */
+export function answerRequest(raw: unknown, options: CompileOptions = {}): CompileOutcome | ConfigOnlyOutcome | ModelsOutcome {
   const request = parseCompileRequest(raw)
   if (!isOutcome(request) && "configOnly" in request) return configOnlyOutcome(request, options)
+  if (!isOutcome(request) && "modelsOnly" in request) return modelsOutcome(request)
   return compileSchema(raw)
 }
 
@@ -138,7 +141,7 @@ export function answerRequest(raw: unknown, options: CompileOptions = {}): Compi
 export function compileSchema(raw: unknown): CompileOutcome {
   const request = parseCompileRequest(raw)
   if (isOutcome(request)) return request
-  if ("configOnly" in request) return refusal("compile_failed", "The compile request has no entry")
+  if ("configOnly" in request || "modelsOnly" in request) return refusal("compile_failed", "The compile request has no entry")
   const refused = requestRefusal(request)
   if (refused !== undefined) return refused
   const files = sentFiles(request.files)
@@ -158,5 +161,6 @@ export function compileSchema(raw: unknown): CompileOutcome {
     warnings: ast.warnings ?? [],
     compilerVersion: compilerVersion(),
     reachedFiles: [...reached].sort(),
+    ...(request.generate === true && clientBeside(ast)),
   }
 }

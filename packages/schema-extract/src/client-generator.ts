@@ -29,10 +29,10 @@ import {
   generateClientAugmentation,
   resolveTableName,
   type AstModel,
-} from "@supatype/schema-extract/augmentation-generator"
-import { astModels, isNonEmptyObject, objectAt, primaryKeyColumns } from "@supatype/schema-extract/ast-read"
-import { primaryKeyOf } from "@supatype/schema-extract/hook-columns"
-import { childEntries } from "@supatype/schema-extract/mcp-app-manifest"
+} from "./augmentation-generator.js"
+import { astModels, isNonEmptyObject, objectAt, primaryKeyColumns } from "./ast-read.js"
+import { primaryKeyOf } from "./hook-columns.js"
+import { childEntries } from "./mcp-app-manifest.js"
 import { keepsDrafts } from "./model-versioning.js"
 
 /**

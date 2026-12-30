@@ -3,6 +3,10 @@
 # Build from the repository root:
 #   docker build -f packages/schema-extract/Dockerfile -t ghcr.io/supatype/schema-compile .
 #
+# A compile that asks for it also prints the project's generated client, and a models-only request
+# prints models.ts from an admin document. @supatype/client and @supatype/common are built for their
+# types alone and are not in the image.
+#
 # The image carries the extractor and the one @supatype/types it depends on (in /app/node_modules); the
 # project's own types version is not an input. It runs as a non-root user with a read-only root filesystem, no
 # network and /tmp as the only place it writes. The entrypoint is the compile entry:
@@ -27,6 +31,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ts-reset
 COPY scripts ./scripts
 COPY packages/types ./packages/types
 COPY packages/shared ./packages/shared
+COPY packages/client ./packages/client
+COPY packages/common ./packages/common
 COPY packages/schema-extract ./packages/schema-extract
 RUN pnpm install --frozen-lockfile --filter "@supatype/schema-extract..."
 RUN pnpm --filter "@supatype/schema-extract..." build

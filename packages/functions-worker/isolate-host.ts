@@ -18,29 +18,37 @@ import { forwardLines, installStructuredLogging } from "./logging.ts"
 import type { LogLine } from "./logging.ts"
 import { headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-protocol.ts"
 import type { Beat, CallMessage, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
-import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch, stackOrigin } from "./stack-fetch.ts"
+import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch } from "./stack-fetch.ts"
 
 /** Removes `names` from the data the isolate started with, so function code cannot read them. */
 function forget(data: unknown, names: string[]): void {
   if (typeof data === "object" && data !== null) for (const name of names) Reflect.deleteProperty(data, name)
 }
 
-/** What the main thread started this isolate with; a boundary, so it is checked. */
+/** Whether `value` is what the main thread starts an isolate with; a boundary, so it is checked. */
+function isHostInit(value: unknown): value is HostInit {
+  return typeof value === "object" && value !== null &&
+    "entrypoint" in value && typeof value.entrypoint === "string" &&
+    "port" in value && value.port instanceof MessagePort &&
+    "forwardingSecret" in value && typeof value.forwardingSecret === "string" &&
+    "stackOrigin" in value && (value.stackOrigin === null || typeof value.stackOrigin === "string")
+}
+
 function hostInit(data: unknown): HostInit {
-  if (typeof data === "object" && data !== null && "entrypoint" in data && typeof data.entrypoint === "string" && "port" in data && data.port instanceof MessagePort && "forwardingSecret" in data && typeof data.forwardingSecret === "string") {
-    return { entrypoint: data.entrypoint, port: data.port, forwardingSecret: data.forwardingSecret }
-  }
-  throw new Error("isolate started without its entrypoint and port")
+  if (!isHostInit(data)) throw new Error("isolate started without its entrypoint and port")
+  const { entrypoint, port, forwardingSecret, stackOrigin } = data
+  return { entrypoint, port, forwardingSecret, stackOrigin }
 }
 
 interface HostInit {
   entrypoint: string
   port: MessagePort
   forwardingSecret: string
+  stackOrigin: string | null
 }
 
 const init: HostInit = hostInit(workerData)
-const { entrypoint, port, forwardingSecret } = init
+const { entrypoint, port, forwardingSecret, stackOrigin } = init
 forget(workerData, ["port", "forwardingSecret"])
 const postBeat = parentPort!.postMessage.bind(parentPort!)
 /** The private port's messages so far, for the beat. */

@@ -180,3 +180,5 @@ Add `@supatype/client` when wiring a frontend. `supatype dev` applies schema cha
 - **Seed data, the ledger, `runOnce`** → [references/seeding.md](references/seeding.md)
 - **Astro/Vite/Next wiring, React hooks, auth UI components** → [references/frontend.md](references/frontend.md)
 - **Production compose** → [references/self-host.md](references/self-host.md)
+- **What is built in, what needs a function and what is not possible** → [capabilities.yaml](capabilities.yaml), with a recipe per entry in [references/recipes/](references/recipes/)
+- **A hosted project without the CLI (agents, app builders)** → [references/cloud-flow.md](references/cloud-flow.md)

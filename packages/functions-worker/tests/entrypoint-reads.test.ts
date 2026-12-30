@@ -2,9 +2,8 @@
  * What function code can read when the worker is started as the image starts it (entrypoint.sh)
  * over a project mounted whole, as the self-host stack mounts it.
  */
-import { expectEqual, platformFetch, WORKER_SECRET } from "./worker-harness.ts"
-
-const WORKER_DIR = new URL("../", import.meta.url)
+import { startEntrypoint as startImage } from "./entrypoint-harness.ts"
+import { expectEqual, platformFetch } from "./worker-harness.ts"
 
 /** Credentials the CLI writes, and env files: none may be read by function code. */
 const SECRET_FILES = [
@@ -67,46 +66,12 @@ async function project(): Promise<string> {
   return root
 }
 
-/** The address the worker listens on, read from its first lines of output. */
-async function listeningOn(stdout: ReadableStream<Uint8Array>): Promise<string> {
-  const reader = stdout.getReader()
-  const decoder = new TextDecoder()
-  let text = ""
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    text += decoder.decode(chunk.value, { stream: true })
-    const found = /listening on (http:\/\/[^"\s]+)/.exec(text)
-    if (found?.[1] !== undefined) {
-      reader.releaseLock()
-      return found[1].replace("0.0.0.0", "127.0.0.1")
-    }
-  }
-  throw new Error(`worker exited before listening:\n${text}`)
-}
-
 /** Starts the image's command over the project at `root`, mounted whole unless `whole` is false. */
-async function startEntrypoint(root: string, whole = true): Promise<{ origin: string; stop: () => Promise<void> }> {
-  const child = new Deno.Command("sh", {
-    args: ["entrypoint.sh"],
-    cwd: WORKER_DIR,
-    env: {
-      PORT: "0",
-      SUPATYPE_WORKER_SECRET: WORKER_SECRET,
-      ...(whole && { SUPATYPE_PROJECT_DIR: root }),
-      SUPATYPE_FUNCTIONS_ROOT: `${root}/functions`,
-      SUPATYPE_SERVICE_ROLE_ROUTES_FILE: `${root}/.supatype/service-role-routes`,
-    },
-    stdout: "piped",
-  }).spawn()
-  const origin = await listeningOn(child.stdout)
-  const stop = async (): Promise<void> => {
-    // The shell on Windows starts Deno beside itself rather than becoming it, so killing it alone leaves Deno.
-    if (Deno.build.os === "windows") {
-      await new Deno.Command("taskkill", { args: ["/F", "/T", "/PID", String(child.pid)], stdout: "null", stderr: "null" }).spawn().status
-    } else child.kill()
-    await child.status
-    await child.stdout.cancel()
-  }
-  return { origin, stop }
+function startEntrypoint(root: string, whole = true): ReturnType<typeof startImage> {
+  return startImage(`${root}/functions`, {
+    ...(whole && { SUPATYPE_PROJECT_DIR: root }),
+    SUPATYPE_SERVICE_ROLE_ROUTES_FILE: `${root}/.supatype/service-role-routes`,
+  })
 }
 
 async function call(origin: string, route: string): Promise<string> {

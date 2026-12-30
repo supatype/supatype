@@ -52,6 +52,7 @@
     "typescript": "^5"
   },
   "devDependencies": {
+    "@supatype/common": "workspace:*",
     "@types/node": "^22",
     "vitest": "^4.0.18"
   }

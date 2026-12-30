@@ -178,6 +178,23 @@ describe("answering", () => {
   })
 })
 
+describe("an address the screen will not open", () => {
+  const address = "javascript:void(0)//?code=abc"
+
+  it.each(["Approve", "Deny"])("shows an error, and stays, when %s is answered with it", async (label) => {
+    const { view, navigate } = await show(api(found(), { data: { redirectUrl: address }, error: null }))
+    await press(view, label)
+    expect(shown(view)).toContain("This page will not open the address")
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it("shows an error, and stays, when an approved request names it", async () => {
+    const { view, navigate } = await show(api({ data: { kind: "redirect", url: address }, error: null }))
+    expect(shown(view)).toContain("This page will not open the address")
+    expect(navigate).not.toHaveBeenCalled()
+  })
+})
+
 describe("refusals", () => {
   async function refusedWith(error: SupatypeError, auth: McpConsentAuth = SIGNED_IN): Promise<string> {
     const { view, navigate } = await show(api({ data: null, error }), auth)

@@ -32,6 +32,35 @@ export interface NoModelsGuideProps {
   surface: NoModelsSurface
 }
 
+/** What the host's assistant is asked about: the record or global open in Galley, and the block selected in it. */
+export interface StudioAssistantSubject {
+  kind: "record" | "global"
+  /** The model's or global's schema name. */
+  model: string
+  /** Absent for a global or an unsaved record. */
+  recordId?: string
+  /** The record's title as the form holds it, or a global's label. Absent for an untitled record. */
+  title?: string
+  /** Absent when no block is selected. */
+  block?: {
+    /** The record field holding the block, however deeply it is nested. */
+    field: string
+    /** The block type's name. */
+    type: string
+    /** The names Studio's breadcrumb shows for the block, outermost first. Labels, not an address. */
+    path: string[]
+    /** The block's own id. Stored blocks carry none today, so Studio does not set it. */
+    id?: string
+  }
+}
+
+/** A host's assistant, offered in Galley's top bar under the host's own name for it. */
+export interface StudioAssistant {
+  label: string
+  /** Called with what is open. It may leave the page: Studio has already asked about unsaved edits. */
+  ask(subject: StudioAssistantSubject): void
+}
+
 export interface StudioExtension {
   /** Additional routes to register inside the studio layout. */
   routes?: RouteExtension[]
@@ -49,6 +78,8 @@ export interface StudioExtension {
    * commands for its project; without one Studio keeps its built-in "push your schema" text.
    */
   noModelsGuide?: React.ComponentType<NoModelsGuideProps>
+  /** A host's assistant. Without one Galley offers none. */
+  assistant?: StudioAssistant
 }
 
 export interface StudioCoreProps {

@@ -44,7 +44,7 @@ export function GalleyPage({ previewUrl, model, canWrite, form }: GalleyPageProp
 }
 
 /** The picker the page opens to add a block where it asked, or nothing while it has not. */
-function PageAdd({ bridge, model, form, canWrite }: {
+export function PageAdd({ bridge, model, form, canWrite }: {
   bridge: CanvasBridge
   model: Pick<ModelConfig, "name">
   form: RecordForm

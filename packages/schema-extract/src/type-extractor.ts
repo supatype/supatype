@@ -10,6 +10,7 @@ import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
 import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelChildren, type ParsedModelMcp } from "./model-mcp.js"
 import { assertChildrenAreServable, resolveModelChildren } from "./model-mcp-children.js"
 import { assertSourceShape } from "./model-source.js"
+import { refuseBareValues } from "./access-values.js"
 import { assertErasureIsServable, ERASURE_KEYS, type ParsedModelErasure } from "./model-erasure.js"
 import { assertSiteIsServable, SITE_KEYS, type ParsedModelSite } from "./model-site.js"
 import {
@@ -2667,6 +2668,7 @@ function parseModelMeta(
   if (literal.tenanted !== undefined) options.tenanted = literal.tenanted
 
   const access = parseModelAccess(metaArg, sourceFile, modelName, fields, resolveCtx)
+  refuseBareValues(access, modelName, fields)
   if (literal.versions !== undefined) assertVersionsWithoutFieldRules(access, modelName)
 
   const cache = parseModelCache(metaArg, sourceFile)

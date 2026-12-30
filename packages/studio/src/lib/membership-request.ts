@@ -8,6 +8,8 @@ export interface MembershipInit {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   /** Sent as JSON. */
   body?: Record<string, unknown>
+  /** Lets the request finish after the page is left. */
+  keepalive?: boolean
 }
 
 /** Why the server refused, in its own words: `message`, then `error`, then the status. */
@@ -39,6 +41,7 @@ export async function membershipRequest<T>(
       ...studioAuthHeaders(client),
     },
     ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
+    ...(init.keepalive === true && { keepalive: true }),
   })
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new Error(refusalMessage(body, res.status))

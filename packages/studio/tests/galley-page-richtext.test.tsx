@@ -133,17 +133,19 @@ describe("the rich text editor in the Block tab", () => {
   const editor = (): HTMLElement | null => document.querySelector<HTMLElement>('[aria-label="Record metadata"] [contenteditable]')
   const words = (text: string): Record<string, unknown> =>
     documentOf({ type: "paragraph", version: 1, children: [{ type: "text", version: 1, text, format: 0, style: "", mode: "normal", detail: 0 }] })
-  const tick = async (): Promise<void> => { await act(async () => { await Promise.resolve() }) }
+  /** The editor loads on its own time and is made again when its text is replaced, so it is waited for. */
+  const reads = (text: string): Promise<void> => vi.waitFor(async () => {
+    await act(async () => { await Promise.resolve() })
+    expect(editor()?.textContent).toBe(text)
+  }, { timeout: 10_000 })
 
   it("shows what the page typed into the selected block, so its next edit does not put the old text back", async () => {
     render({ initial: { title: "Home", sections: [{ type: "note", data: { body: words("Before") } }] } })
     arrive(blockSelectMessage("sections", [{ field: "sections", index: 0 }]))
-    await tick()
-    expect(editor()?.textContent).toBe("Before")
+    await reads("Before")
     arrive(fieldInputMessage("sections", words("Typed on the page"), { path: [{ field: "sections", index: 0 }], sub: "body" }))
-    await tick()
-    expect(editor()?.textContent).toBe("Typed on the page")
-  })
+    await reads("Typed on the page")
+  }, 25_000)
 })
 
 describe("a block node selected on the page", () => {

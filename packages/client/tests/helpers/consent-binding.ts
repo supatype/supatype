@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SupatypeError } from "../../src/errors.js"
 import type { OAuthApi } from "../../src/auth-oauth.js"
-import { CALLBACK, api, found, refused, type Answered, type Looked } from "./consent-fixtures.js"
+import { CALLBACK, REFUSED_ADDRESSES, api, found, refused, type Answered, type Looked } from "./consent-fixtures.js"
 
 /**
  * What every framework's `McpConsent` owes the person at the screen, as rendered in a DOM.
@@ -76,6 +76,22 @@ export function describeConsentBinding(name: string, mount: MountConsent): void 
   }
 
   describe(`${name} McpConsent`, () => {
+    it.each(["approve", "deny"])("shows an error, and stays, when %s is answered with an address it will not open", async (part) => {
+      const url = REFUSED_ADDRESSES[0] ?? ""
+      const { mounted, navigate, text } = await show(found(), {}, { data: { redirectUrl: url }, error: null })
+      await press(mounted, part)
+      expect(navigate).not.toHaveBeenCalled()
+      expect(text()).toContain("This page will not open the address")
+    })
+
+    it("shows an error, and stays, when an approved request names an address it will not open", async () => {
+      for (const url of REFUSED_ADDRESSES) {
+        const { navigate, text } = await show({ data: { kind: "redirect", url }, error: null })
+        expect(navigate).not.toHaveBeenCalled()
+        expect(text()).toContain("This page will not open the address")
+      }
+    })
+
     it("names the client and the redirect host, with the full address apart", async () => {
       const { mounted, text } = await show(found())
       expect(text()).toContain("Claude wants to access Acme Tasks as ada@example.com")

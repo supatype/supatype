@@ -16,8 +16,8 @@ import ts from "typescript"
 import { afterEach, describe, expect, it } from "vitest"
 import type { ModelDetailsDocument } from "@supatype/common"
 import { finishAdminDocument, type EngineAdminDocument } from "../src/admin-document.js"
-import { modelDetailsDocument } from "../src/model-details.js"
-import { generateProjectModels } from "../src/models-generator.js"
+import { modelDetailsDocument } from "@supatype/schema-extract/model-details"
+import { generateProjectModels } from "@supatype/schema-extract/models-generator"
 import { projectOutputPaths, writeAstDerivedOutputs } from "../src/type-generation.js"
 import {
   COVERED_WIDGETS,

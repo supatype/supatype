@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { generateProjectClient } from "../src/client-generator.js"
+import { generateProjectClient } from "@supatype/schema-extract/client-generator"
 import { projectClientImportPath } from "../src/type-generation.js"
 
 /**

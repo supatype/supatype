@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Tasks",
+    "slug": "tasks",
+    "version": "0.1.0",
+    "scheme": "tasks",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.example.tasks" },
+    "android": { "package": "com.example.tasks" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-secure-store"]
+  }
+}
