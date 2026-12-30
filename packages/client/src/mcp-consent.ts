@@ -1,5 +1,6 @@
 import { UNREADABLE_RESPONSE, type OAuthApi, type OAuthAuthorization, type OAuthClientInfo } from "./auth-oauth.js"
 import type { SupatypeError } from "./errors.js"
+import { isRedirectAddress } from "./redirect-address.js"
 import { reportThrown } from "./thrown-error.js"
 
 /**
@@ -80,6 +81,7 @@ export const CONSENT_TEXT = {
   signOut: "Sign out",
   tryAgain: "Try again",
   signOutFailed: "Could not sign you out. Try again.",
+  badRedirect: "This page will not open the address the app asked to be sent to. Close this page if you did not start this.",
   failed: "Something went wrong. Try again.",
 } as const
 
@@ -118,7 +120,7 @@ export interface ConsentControllerOptions {
   oauth: OAuthApi
   /** The `authorization_id` the auth server put in the page's address. */
   authorizationId: string
-  /** Where the browser goes once the request is answered. */
+  /** Where the browser goes once the request is answered. Only called with an address it may open. */
   navigate: (url: string) => void
 }
 
@@ -147,6 +149,11 @@ export function createConsentController(options: ConsentControllerOptions): Cons
     current = next
     for (const listener of [...listeners]) listener()
   }
+  const leave = (url: string): void => {
+    if (!isRedirectAddress(url)) return set({ kind: "refused", message: CONSENT_TEXT.badRedirect })
+    set({ kind: "leaving" })
+    navigate(url)
+  }
   const failed = (error: unknown): ConsentPhase => {
     reportThrown("McpConsent", error)
     return { kind: "refused", message: CONSENT_TEXT.failed }
@@ -165,10 +172,7 @@ export function createConsentController(options: ConsentControllerOptions): Cons
         ({ data, error }) => {
           if (mine !== generation) return
           if (error !== null) return set({ kind: "refused", message: consentRefusal(error) })
-          if (data.kind === "redirect") {
-            set({ kind: "leaving" })
-            return navigate(data.url)
-          }
+          if (data.kind === "redirect") return leave(data.url)
           set({ kind: "ask", authorization: data.authorization })
         },
         (thrown: unknown) => {
@@ -184,7 +188,7 @@ export function createConsentController(options: ConsentControllerOptions): Cons
         ({ data, error }) => {
           if (mine !== generation) return
           if (error !== null) return set({ kind: "refused", message: consentRefusal(error) })
-          navigate(data.redirectUrl)
+          leave(data.redirectUrl)
         },
         (thrown: unknown) => {
           if (mine === generation) set(failed(thrown))
