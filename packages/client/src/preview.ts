@@ -50,13 +50,16 @@ export class PreviewLinkError extends Error {
 export class PreviewCredential {
   readonly #baseUrl: Deferred<string>
   readonly #code: string
+  readonly #send: typeof fetch
   #token: string | null = null
   #expiresAtMs = 0
   #inFlight: Promise<string> | null = null
 
-  constructor(baseUrl: Deferred<string>, code: string) {
+  /** `send` carries the exchange: a page that wraps `fetch` hands over the one it had before. */
+  constructor(baseUrl: Deferred<string>, code: string, send: typeof fetch = (input, init) => fetch(input, init)) {
     this.#baseUrl = baseUrl
     this.#code = code
+    this.#send = send
   }
 
   /** A token good right now, exchanging first if the one in hand is spent. */
@@ -77,7 +80,7 @@ export class PreviewCredential {
     const endpoint = `${settle(this.#baseUrl).replace(/\/$/, "")}/preview-links/resolve`
     let response: Response
     try {
-      response = await fetch(endpoint, {
+      response = await this.#send(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: this.#code }),

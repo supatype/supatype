@@ -120,13 +120,53 @@ export interface ReadyMessage {
   type: "supatype:ready"
   v: typeof BRIDGE_VERSION
   features: BridgeFeature[]
+  /**
+   * The page marks records and can offer them to be edited. A field of its own, not a feature: an
+   * older Studio refuses a whole `ready` that names a feature it does not know.
+   */
+  records?: boolean
 }
 
-/** Studio to page: turn on-page editing chrome on or off. */
+/** A record as a page marks it: the model's name or table, and the record's id. A global has no id. */
+export interface RecordRef {
+  model: string
+  id?: string
+}
+
+/**
+ * Studio to page: turn on-page editing chrome on or off. With `record`, only that record's marked
+ * elements are edited and the rest of the page goes on working.
+ */
 export interface EditMessage {
   type: "supatype:edit"
   v: typeof BRIDGE_VERSION
   on: boolean
+  record?: RecordRef
+}
+
+/** Studio to page: outline each marked record under the pointer, and offer to edit it. */
+export interface BrowseMessage {
+  type: "supatype:browse"
+  v: typeof BRIDGE_VERSION
+  on: boolean
+  /** How large the page is drawn, where that is not 1: a page drawn at half its size gets a pencil twice as large. */
+  scale?: number
+}
+
+/** Page to Studio: the person picked a marked record, on one of its fields when `field` is given. */
+export interface RecordOpenMessage {
+  type: "supatype:record-open"
+  v: typeof BRIDGE_VERSION
+  record: RecordRef
+  field?: string
+}
+
+/** Studio to page: the record was saved, so what the page read of it is out of date. */
+export interface RecordSavedMessage {
+  type: "supatype:record-saved"
+  v: typeof BRIDGE_VERSION
+  record: RecordRef
+  fields: string[]
 }
 
 /** Studio to page: the block selected in Studio's panel, or null for none. */
@@ -230,6 +270,9 @@ export type BridgeMessage =
   | AssetUrlsMessage
   | ReadyMessage
   | EditMessage
+  | BrowseMessage
+  | RecordOpenMessage
+  | RecordSavedMessage
   | SelectMessage
   | BlockSelectMessage
   | BlockDeselectMessage
@@ -266,12 +309,29 @@ export function localeMessage(locale: string, defaultLocale: string): LocaleMess
   return { type: "supatype:locale", v: BRIDGE_VERSION, locale, defaultLocale }
 }
 
-export function readyMessage(features: readonly BridgeFeature[] = ["live"]): ReadyMessage {
-  return { type: "supatype:ready", v: BRIDGE_VERSION, features: [...features] }
+export function readyMessage(features: readonly BridgeFeature[] = ["live"], options: { records?: boolean } = {}): ReadyMessage {
+  return { type: "supatype:ready", v: BRIDGE_VERSION, features: [...features], ...options }
 }
 
-export function editMessage(on: boolean): EditMessage {
-  return { type: "supatype:edit", v: BRIDGE_VERSION, on }
+export function editMessage(on: boolean, record?: RecordRef): EditMessage {
+  return { type: "supatype:edit", v: BRIDGE_VERSION, on, ...(record !== undefined && { record }) }
+}
+
+export function browseMessage(on: boolean, scale = 1): BrowseMessage {
+  return { type: "supatype:browse", v: BRIDGE_VERSION, on, ...(scale !== 1 && { scale }) }
+}
+
+export function recordOpenMessage(record: RecordRef, field?: string): RecordOpenMessage {
+  return { type: "supatype:record-open", v: BRIDGE_VERSION, record, ...(field !== undefined && { field }) }
+}
+
+export function recordSavedMessage(record: RecordRef, fields: readonly string[]): RecordSavedMessage {
+  return { type: "supatype:record-saved", v: BRIDGE_VERSION, record, fields: [...fields] }
+}
+
+/** One string for a record, equal for equal records. */
+export function recordKey({ model, id }: RecordRef): string {
+  return JSON.stringify([model, id ?? null])
 }
 
 export function selectMessage(field: string, path: BlockPath | null): SelectMessage {
@@ -369,12 +429,14 @@ function nodeStepsAreEnds(path: BlockPath): boolean {
 
 /** A finite number: a pixel coordinate that is not NaN or infinite. */
 const isCoordinate: Guard<number> = (value): value is number => isNumber(value) && Number.isFinite(value)
+const isScale: Guard<number> = (value): value is number => isCoordinate(value) && value > 0
 
 /** A field's new value: plain text, or a saved rich text document. */
 const isInputValue: Guard<string | Record<string, unknown>> = (value): value is string | Record<string, unknown> =>
   isString(value) || isJsonObject(value)
 
 const isVersion = isOneOf([BRIDGE_VERSION])
+const isRecordRef: Guard<RecordRef> = isShape({ model: isName, id: optional(isName) })
 
 /** An object whose every value is a string. */
 const isStringMap: Guard<Record<string, string>> = (value): value is Record<string, string> =>
@@ -396,12 +458,17 @@ const GUARDS: Record<BridgeMessage["type"], Guard<BridgeMessage>> = {
     type: isOneOf(["supatype:ready"]),
     v: isVersion,
     features: isArrayOf(isOneOf(BRIDGE_FEATURES)),
+    records: optional(isBoolean),
   }),
   "supatype:edit": isShape({
     type: isOneOf(["supatype:edit"]),
     v: isVersion,
-    on: (value): value is boolean => typeof value === "boolean",
+    on: isBoolean,
+    record: optional(isRecordRef),
   }),
+  "supatype:browse": isShape({ type: isOneOf(["supatype:browse"]), v: isVersion, on: isBoolean, scale: optional(isScale) }),
+  "supatype:record-open": isShape({ type: isOneOf(["supatype:record-open"]), v: isVersion, record: isRecordRef, field: optional(isName) }),
+  "supatype:record-saved": isShape({ type: isOneOf(["supatype:record-saved"]), v: isVersion, record: isRecordRef, fields: isArrayOf(isName) }),
   "supatype:select": isShape({
     type: isOneOf(["supatype:select"]),
     v: isVersion,
@@ -535,6 +602,8 @@ export function isCloudProjectUrl(clientUrl: string): boolean {
  * the field on a block that has no marked container, `blockType` labels a block, and `field` marks a plain field.
  * `node` goes on a block rendered inside a rich text document, holding the block node's index among
  * the document root's children; the block's rich text field is named by the nearest `field` marker.
+ * `model` and `record` go together on the element that shows one record: the model's name and the
+ * record's id. A global has `model` alone. Fields and blocks inside belong to that record.
  */
 export const MARKER_ATTRIBUTES = {
   blocks: "data-supatype-blocks",
@@ -543,4 +612,6 @@ export const MARKER_ATTRIBUTES = {
   blockType: "data-supatype-block-type",
   node: "data-supatype-node",
   field: "data-supatype-field",
+  model: "data-supatype-model",
+  record: "data-supatype-record",
 } as const
