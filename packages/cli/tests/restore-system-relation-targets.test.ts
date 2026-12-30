@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { restoreSystemRelationTargets } from "../src/restore-system-relation-targets.js"
+import { restoreSystemRelationTargets } from "@supatype/schema-extract/restore-system-relation-targets"
 
 const LONG_TABLE = "conference_attendee_registration_dietary_preferences_and_requirements"
 const KEPT_TABLE = LONG_TABLE.slice(0, 63)

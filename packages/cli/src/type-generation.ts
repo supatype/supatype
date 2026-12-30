@@ -19,8 +19,8 @@ import { generateClientAugmentation } from "@supatype/schema-extract/augmentatio
 import type { ContainerEngine } from "./engine-client.js"
 import { engineRequestIn } from "./stack-engine.js"
 import { isGenerateAnswer } from "./engine-answers.js"
-import { generateProjectClient } from "./client-generator.js"
-import { generateProjectModels } from "./models-generator.js"
+import { generateProjectClient } from "@supatype/schema-extract/client-generator"
+import { generateProjectModels } from "@supatype/schema-extract/models-generator"
 import { fetchAdminDocumentOrWarn, type EngineAdminDocument } from "./admin-document.js"
 
 /** The client a project imports, beside the generated types. */
