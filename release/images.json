@@ -1,8 +1,8 @@
 {
   "engine": {
     "image": "supatype/schema-engine",
-    "tag": "v0.20.2",
-    "commit": "6f337362a95b36aae1be90f9dac3a717cea62ba1"
+    "tag": "v0.20.3",
+    "commit": "339e300737c7c0615272e8f042f653ae5a36240c"
   },
   "server": {
     "image": "supatype/server",

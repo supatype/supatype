@@ -1,4 +1,4 @@
-# Upgrading to the next release: pushes ask before they fill rows or widen access
+# Upgrading to Supatype 0.34.0: pushes ask before they fill rows or widen access
 
 A required field with no default, added to a table that has rows, gives each of those rows a
 placeholder: an empty string, zero, `false`, empty JSON, or an enum's first value. `supatype push`
