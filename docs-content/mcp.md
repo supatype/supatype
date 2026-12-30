@@ -527,19 +527,22 @@ A delete tool asks the person before it deletes. With a client that speaks MCP 2
 - `<prefix>_list` returns 1 to 100 records per call. Page with `offset`.
 - The arguments of one tool call can be at most 1048576 bytes (1 MiB), for generated and custom tools alike. A larger call is refused, naming the limit, and nothing is written.
 - A nested write holds at most 50 records, the parent included, and a bulk upsert at most 50. A custom tool has no record count of its own, only the size limit above and its 13 seconds.
-- By default each person is limited to 2 calls in flight and 60 calls a minute, and each project to 64 calls in flight. A call over a limit is refused at once, and the agent can retry. The counts are kept by each MCP service replica.
-- To change them for your project, set `limits` under `mcp.app`. `perUserInFlight` is the calls one person may have running at once, `perUserPerMinute` is the calls one person may make in a minute, and `perProjectInFlight` is the calls all your users may have running at once. Each key is optional and must be a whole number of at least 1, and a key you leave out keeps the default. `supatype push` refuses anything else and says which key to fix. When you set any, push says so, as in `custom limits: 4 per user in flight`.
+- Tool calls wait for a turn instead of being refused. Each person can have up to 10 calls running at once and 20 more waiting. When several people are waiting, turns are shared out between them, so one person's burst does not hold up everybody else.
+- How many calls run at once depends on what they do. Generated tools share the project's database connections: 8 run at once for the whole project, and one person can hold 7 of them. A Free project runs 1 at a time. Writes with child records run 3 at once, 1 for each person. Custom tools run 64 at once, 10 for each person.
+- A call waits up to 5 seconds. One that gets no turn in that time is refused. The agent is told which limit it met and that the call did not run, so it is safe to send again.
+- Each person can make 60 calls a minute. A call over that is refused at once.
+- To change these for your project, set `limits` under `mcp.app`. `perUserInFlight` is the calls one person may have running at once, `perUserPerMinute` is the calls one person may make in a minute, and `perProjectInFlight` is the calls all your users may have running at once. Each key is optional and must be a whole number of at least 1, and a key you leave out keeps the default. `perUserInFlight` and `perProjectInFlight` can only lower the numbers above. `supatype push` refuses anything else and says which key to fix. When you set any, push says so, as in `custom limits: 4 per user in flight`.
 
 ```ts title="supatype.config.ts"
 // docs:no-check (a fragment: the rest of your config stays as it is)
 mcp: {
   app: {
     enabled: true,
-    limits: { perUserInFlight: 4, perUserPerMinute: 120, perProjectInFlight: 32 },
+    limits: { perUserInFlight: 4, perUserPerMinute: 120, perProjectInFlight: 6 },
   },
 }
 ```
-- The platform sets a ceiling for each limit, and a value above it is lowered to the ceiling when the server applies it. The default ceilings are 4 calls in flight and 300 calls a minute per person, and 64 calls in flight per project, so the project limit can only be lowered. On a self-hosted stack the ceilings are `SUPATYPE_MCP_APP_MAX_CALLS_PER_USER_CEILING`, `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE_CEILING` and `SUPATYPE_MCP_APP_MAX_CALLS_PER_PROJECT_CEILING`, and the defaults come from `SUPATYPE_MCP_APP_MAX_CALLS_PER_USER`, `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE` and `SUPATYPE_MCP_APP_MAX_CALLS_PER_PROJECT`.
+- The platform holds `perUserPerMinute` to at most 300. A higher value is lowered to that when the server applies it. On a self-hosted stack the default comes from `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE` and the most a project may ask for from `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE_CEILING`, both set on the MCP service. The numbers that run at once are set on the server: `SUPATYPE_APP_MCP_REST_CALLS` for generated tools, `SUPATYPE_APP_MCP_FUNCTION_CALLS` for custom tools, `SUPATYPE_APP_MCP_CALLS_PER_USER` for one person, and `SUPATYPE_APP_MCP_WAITING_PER_USER` for how many of one person's calls may wait.
 - On Supatype Cloud a tool call counts as an API request for billing, and the billing page can tell app MCP calls from the Studio MCP's.
 
 Every call is logged with the person, the agent, the tool and the result, and a refused call is logged too. Agent sign-ins last 10 minutes and renew themselves, and signing out or revoking a connection stops data calls at once, because every data call checks the sign-in again. The exception is an API key: a revoked key can keep working for up to 30 seconds (see [API keys](#app-keys)).
