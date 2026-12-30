@@ -98,7 +98,9 @@ function setRuntimeProviders(providers: string[] | undefined): void {
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  // Each test is a new visitor. The client keeps its session in localStorage and in a cookie.
   localStorage.clear()
+  document.cookie = "st-auth-token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
   window.history.replaceState(null, "", "/studio/")
   setRuntimeProviders(undefined)
 })
