@@ -45,6 +45,7 @@ import {
   type Guard,
 } from "./json.js"
 import { decodeJwtPayload } from "./jwt.js"
+import { isWebAddress } from "./redirect-address.js"
 import { rethrowSetupFault } from "./setup-fault.js"
 import {
   isDefiniteRefusal,
@@ -765,9 +766,9 @@ export class AuthClient {
     })
     if (!res.ok) return { data: { url: "" }, error: await this._parseError(res) }
     const url = (await readJsonObject(res))["url"]
-    if (typeof url !== "string" || url === "") {
-      const message = "The auth server answered /sso without a sign-in URL"
-      return { data: { url: "" }, error: new SupatypeError({ message, status: res.status }) }
+    if (typeof url !== "string" || !isWebAddress(url)) {
+      const fault = typeof url !== "string" || url === "" ? "without a sign-in URL" : "with a sign-in URL that is not a web address"
+      return { data: { url: "" }, error: new SupatypeError({ message: `The auth server answered /sso ${fault}`, status: res.status }) }
     }
     await this.writeFlowItem(PROVIDER_SUFFIX, SSO_PROVIDER)
     if (params.options?.skipBrowserRedirect !== true && typeof window !== "undefined") window.location.assign(url)

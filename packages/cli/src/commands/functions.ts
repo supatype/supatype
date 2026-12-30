@@ -56,6 +56,7 @@ import { nextSteps } from "../ui/next-steps.js"
 import { DENO_ENV } from "../native-dev-env.js"
 import { nativeWorkerSecretSettings } from "../local-secrets.js"
 import { workerDenyList } from "../worker-deny-list.js"
+import { workerNetworkEnv } from "../worker-network-env.js"
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -311,7 +312,9 @@ async function serve(cwd: string, opts: { port: string; host: string; envFile: s
   const workerMain = installFunctionsWorker()
   const env = denoServeEnv(project, opts)
   const denied = workerDenyList(denoBin, workerMain, { cwd, env })
-  await runDenoServe(denoBin, functionsServeDenoArgs(workerMain, watchDirs, envArgs, denied), { cwd, env })
+  const network = workerNetworkEnv({ denoBin, workerMain, envFileArgs: envArgs, env })
+  const args = functionsServeDenoArgs(workerMain, watchDirs, [...network.args, ...envArgs], denied)
+  await runDenoServe(denoBin, args, { cwd, env: { ...env, ...network.env } })
 }
 
 /**
