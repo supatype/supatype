@@ -52,6 +52,22 @@ Deno.test("the isolates of other functions are left room to grow", async () => {
 /** `?wait` holds the call for three seconds; anything else computes. */
 const WAITS_OR_BUSY = `export default async (req) => { if (new URL(req.url).searchParams.has("wait")) await new Promise((r) => setTimeout(r, 3000)); else ${spin(60)}; return new Response("ok") }\n`
 
+/** `?grow` keeps 200 MB and then computes for a while, so that nobody hears of them until it is done. */
+const GROWS = `let kept\nexport default (req) => { if (new URL(req.url).searchParams.has("grow")) { kept = new Uint8Array(200 * 1048576).fill(1); ${spin(700)} } ${spin(60)}; return new Response("ok") }\n`
+
+Deno.test("a copy is not stopped for memory that another has taken within its limit and not reported yet", async () => {
+  let used = 100
+  await withPool({ fn: GROWS }, { size: { cores: 2, memoryMb: 768 }, usedMb: () => used }, async (served) => {
+    await keepCalling(served, ["fn"], 3000)
+    expectEqual(count(served.events, "another copy"), 1, "copies started")
+    const grown = served.text("fn?grow")
+    used = 300
+    await grown
+    await pause(1000)
+    expectEqual(count(served.events, "a copy stopped"), 0, "copies stopped")
+  })
+})
+
 Deno.test("when the container is about to run out the extra copies are stopped at once, and nothing else", async () => {
   let used = 100
   await withPool({ fn: WAITS_OR_BUSY, other: WAITS_OR_BUSY }, { size: { cores: 2, memoryMb: 8000 }, usedMb: () => used }, async (served) => {

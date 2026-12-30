@@ -44,6 +44,8 @@ const IDLE_MS = 60_000
 /** How often copies nobody needs are looked for, and how many times in a row more must be busy than there are cores. */
 const TIDY_MS = 1000
 const CROWDED_LOOKS = 3
+/** How many watches in a row, of those with every isolate heard from, must find too little memory before an extra copy is stopped for it. */
+const SHORT_LOOKS = 5
 /** How often the memory is looked at while the container is filling. */
 const GUARD_MS = 10
 /** The longest a call may take when no limit is set, and how long past that a retired isolate may stay. */
@@ -81,6 +83,8 @@ export class IsolatePool {
   private readonly noExtraUntil = new Map<string, number>()
   private watchedAt = performance.now()
   private tidiedAt = performance.now()
+  /** Watches in a row that found too little room for the isolates to grow. */
+  private shortLooks = 0
   /** Looks in a row that found more busy copies than cores. */
   private crowdedLooks = 0
   private guardTimer: ReturnType<typeof setTimeout> | undefined
@@ -201,9 +205,14 @@ export class IsolatePool {
   /** Looked at on every watch: a copy can take hundreds of megabytes in a second. */
   private watchMemory(): void {
     if (this.memory === undefined) return
-    const newest = this.memory.isShort([...this.all]) ? this.extras().at(-1) : undefined
-    if (newest !== undefined) this.stopForMemory(newest, "the worker is short of memory")
     this.guardContainer()
+    // Memory taken by an isolate that has not said so yet would count twice: as used, and as still to come.
+    if ([...this.all].some((isolate) => isolate.silentMs(this.watchedAt) > 0)) return
+    this.shortLooks = this.memory.isShort([...this.all]) ? this.shortLooks + 1 : 0
+    if (this.shortLooks < SHORT_LOOKS) return
+    this.shortLooks = 0
+    const newest = this.extras().at(-1)
+    if (newest !== undefined) this.stopForMemory(newest, "the worker is short of memory")
   }
 
   /**
