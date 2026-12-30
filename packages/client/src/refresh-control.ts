@@ -4,6 +4,8 @@ import { parseRetryAfter } from "./fetch-with-retry.js"
 
 const FIRST_WAIT_MS = 1_000
 const LONGEST_WAIT_MS = 30_000
+/** The same for a 4xx that refuses nothing: a billing limit or a missing route does not pass in seconds. */
+const LONGEST_REJECTED_WAIT_MS = 10 * 60_000
 /** The most a `Retry-After` is followed. A longer one is asked about again after this. */
 const LONGEST_RETRY_AFTER_MS = 60 * 60_000
 /** Waits are stretched by up to this fraction, so clients cut off together do not return together. */
@@ -53,6 +55,12 @@ export function isDefiniteRefusal(status: number, body: Record<string, unknown>)
   return textOf(body["error_description"]) !== undefined || (body["code"] === 400 && textOf(body["msg"]) !== undefined)
 }
 
+/** The longest the doubling wait grows to after an answer with `status` that refused nothing. */
+export function longestWaitMs(status: number): number {
+  const rejected = status >= 400 && status < 500 && !TRY_AGAIN_STATUSES.has(status)
+  return rejected ? LONGEST_REJECTED_WAIT_MS : LONGEST_WAIT_MS
+}
+
 /** What a `Retry-After` header asks for, in milliseconds. Zero when it asks for nothing readable. */
 export function retryAfterMs(response: Response): number {
   const seconds = parseRetryAfter(response.headers.get("Retry-After"))
@@ -71,13 +79,21 @@ export interface ScheduledTask {
   cancel(): void
 }
 
-/** Run `fire` at `atMs`, reaching a distant time in steps, as realtime's `token-expiry.ts` does. */
+/**
+ * Run `fire` at `atMs`, reaching a distant time in steps, as realtime's `token-expiry.ts` does. A
+ * step that leaves no less to wait means the clock was set back, and the wait is over.
+ */
 export function scheduleAt(atMs: number, fire: () => void): ScheduledTask {
   let timer: ReturnType<typeof setTimeout>
   const wait = (): void => {
+    const left = atMs - Date.now()
     timer = setTimeout(
-      () => (Date.now() < atMs ? wait() : fire()),
-      Math.max(0, Math.min(atMs - Date.now(), MAX_TIMER_MS)),
+      () => {
+        const rest = atMs - Date.now()
+        if (rest > 0 && rest < left) wait()
+        else fire()
+      },
+      Math.max(0, Math.min(left, MAX_TIMER_MS)),
     )
     // Avoid keeping a Node process alive for this timer. A browser's timer is a number: nothing to do.
     if (typeof timer === "object" && "unref" in timer) timer.unref()
@@ -90,15 +106,19 @@ export function scheduleAt(atMs: number, fire: () => void): ScheduledTask {
 export class RefreshBackoff {
   private stepMs = 0
   private until = 0
+  private waitMs = 0
 
+  /** More left to wait than was set means the clock was set back, and the wait is over. */
   get waiting(): boolean {
-    return Date.now() < this.until
+    const left = this.until - Date.now()
+    return left > 0 && left <= this.waitMs
   }
 
   /** Count a failure, and return how long to wait: never less than `atLeastMs`. */
-  failed(atLeastMs: number): number {
-    this.stepMs = Math.min(Math.max(this.stepMs * 2, FIRST_WAIT_MS), LONGEST_WAIT_MS)
+  failed(atLeastMs: number, longestMs = LONGEST_WAIT_MS): number {
+    this.stepMs = Math.min(Math.max(this.stepMs * 2, FIRST_WAIT_MS), longestMs)
     const wait = Math.max(this.stepMs, atLeastMs) * (1 + Math.random() * JITTER)
+    this.waitMs = wait
     this.until = Date.now() + wait
     return wait
   }

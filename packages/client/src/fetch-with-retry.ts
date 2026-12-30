@@ -84,7 +84,8 @@ async function bodyArrived(response: Response, signal: AbortSignal): Promise<voi
   const aborted = new Promise<never>((_resolve, reject) => {
     signal.addEventListener("abort", () => reject(new DOMException("The body did not arrive", "AbortError")))
   })
-  await Promise.race([response.clone().arrayBuffer(), aborted])
+  // As text: React Native has long read a body as text, and only later as bytes.
+  await Promise.race([response.clone().text(), aborted])
 }
 
 /**

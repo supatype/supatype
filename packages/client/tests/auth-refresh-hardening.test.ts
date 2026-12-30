@@ -11,12 +11,16 @@ import {
   AUTH_URL,
   HEADERS,
   STORAGE_KEY,
+  clientFor,
   fakeLocks,
+  heldBack,
   offline,
   seconds,
   sessionExpiringIn,
   sharedStorage,
+  started,
   tokens,
+  userOf,
 } from "./support/refresh.js"
 import { fakeJwt } from "./support/jwt.js"
 
@@ -39,31 +43,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-type Options = ConstructorParameters<typeof AuthClient>[2]
-
-const clientFor = (storage: AuthStorage, options: Options = {}): AuthClient =>
-  new AuthClient(AUTH_URL, HEADERS, { storage, autoRefreshToken: false, ...options })
-
-async function started(storage: AuthStorage, options: Options = {}) {
-  const client = clientFor(storage, options)
-  await client.whenReady()
-  return client
-}
-
-/** Holds the next request: `sent` resolves when it goes out, `release` answers it. */
-function heldBack(respond: () => Response) {
-  let release = (): void => {}
-  let arrived = (): void => {}
-  const gate = new Promise<void>((resolve) => (release = resolve))
-  const sent = new Promise<void>((resolve) => (arrived = resolve))
-  send.mockImplementationOnce(async () => {
-    arrived()
-    await gate
-    return respond()
-  })
-  return { sent, release }
-}
-
 /** Whether `work` has settled once `ms` have passed. */
 async function settledWithin(work: Promise<unknown>, ms: number): Promise<boolean> {
   let done = false
@@ -76,8 +55,6 @@ async function settledWithin(work: Promise<unknown>, ms: number): Promise<boolea
 }
 
 const signedOut = (): Response => new Response(null, { status: 204 })
-const userOf = (storage: { stored: () => string }): string | undefined =>
-  /"user":\{"id":"([^"]+)"/.exec(storage.stored())?.[1]
 
 describe("the tab lock", () => {
   type LockRequest = (name: string, options: { signal: AbortSignal }) => Promise<never>
@@ -292,7 +269,7 @@ describe("a session signed out in another tab", () => {
     const storage = sharedStorage(sessionExpiringIn(3600))
     const busy = await started(storage)
     const other = await started(storage)
-    const { sent, release } = heldBack(() => tokens("2"))
+    const { sent, release } = heldBack(send, () => tokens("2"))
     const refreshing = busy.refreshSession()
     await sent
     send.mockImplementation(async () => signedOut())
@@ -319,7 +296,7 @@ describe("a session signed out in another tab", () => {
   })
 
   it("is dropped at once by a tab that hears of it", async () => {
-    const heard: Array<(event: { key: string | null; newValue: string | null }) => void> = []
+    const heard: Array<(event: { key: string | null; newValue: string | null; storageArea: unknown }) => void> = []
     vi.stubGlobal("window", {
       location: { href: "http://localhost/", protocol: "http:" },
       addEventListener: (_type: string, listener: (typeof heard)[number]) => heard.push(listener),
@@ -330,7 +307,7 @@ describe("a session signed out in another tab", () => {
     client.onAuthStateChange((event) => events.push(event))
     storage.removeItem(STORAGE_KEY)
 
-    for (const listener of heard) listener({ key: STORAGE_KEY, newValue: null })
+    for (const listener of heard) listener({ key: STORAGE_KEY, newValue: null, storageArea: storage })
 
     expect(events).toContain("SIGNED_OUT")
   })
@@ -350,7 +327,7 @@ describe("another user signing in in another tab", () => {
 
   it("is not overwritten by the first tab's refresh", async () => {
     const { storage, first, signInSecond } = await twoUsers()
-    const { sent, release } = heldBack(() => tokens("a2"))
+    const { sent, release } = heldBack(send, () => tokens("a2"))
     const refreshing = first.refreshSession()
     await sent
     await signInSecond()

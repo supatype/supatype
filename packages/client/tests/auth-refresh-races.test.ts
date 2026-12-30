@@ -13,15 +13,15 @@ const HEADERS = { apikey: "anon" }
 const user = { id: "user-1", email: "a@b.com" }
 
 /** A later name expires later, as a session issued later does. */
-const expiresAt = (name: string): number => Math.floor(Date.now() / 1000) + 3600 + name.charCodeAt(0)
+const lifetime = (name: string): number => 3600 + name.charCodeAt(0)
 
 const tokens = (name: string): Response =>
   new Response(
     JSON.stringify({
       access_token: `access-${name}`,
       refresh_token: `refresh-${name}`,
-      expires_in: 3600,
-      expires_at: expiresAt(name),
+      expires_in: lifetime(name),
+      expires_at: Math.floor(Date.now() / 1000) + lifetime(name),
       user,
     }),
   )

@@ -1,5 +1,7 @@
 /** What the session-refresh suites share: a session, a token answer, shared storage and Web Locks. */
 
+import type { Mock } from "vitest"
+import { AuthClient } from "../../src/auth.js"
 import type { AuthStorage, Session } from "../../src/types.js"
 
 export const AUTH_URL = "http://localhost:18473/auth/v1"
@@ -63,3 +65,31 @@ export function fakeLocks() {
     },
   }
 }
+
+type ClientOptions = ConstructorParameters<typeof AuthClient>[2]
+
+export const clientFor = (storage: AuthStorage, options: ClientOptions = {}): AuthClient =>
+  new AuthClient(AUTH_URL, HEADERS, { storage, autoRefreshToken: false, ...options })
+
+export async function started(storage: AuthStorage, options: ClientOptions = {}): Promise<AuthClient> {
+  const client = clientFor(storage, options)
+  await client.whenReady()
+  return client
+}
+
+/** Holds the next request: `sent` resolves when it goes out, `release` answers it. */
+export function heldBack(send: Mock<typeof fetch>, respond: () => Response) {
+  let release = (): void => {}
+  let arrived = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  const sent = new Promise<void>((resolve) => (arrived = resolve))
+  send.mockImplementationOnce(async () => {
+    arrived()
+    await gate
+    return respond()
+  })
+  return { sent, release }
+}
+
+export const userOf = (storage: { stored: () => string }): string | undefined =>
+  /"user":\{"id":"([^"]+)"/.exec(storage.stored())?.[1]
