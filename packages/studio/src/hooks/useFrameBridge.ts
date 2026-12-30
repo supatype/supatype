@@ -36,6 +36,11 @@ export function useFramePost(
   }
 }
 
+/** The size the frame is drawn at against its own: a host may draw it smaller with a CSS transform. */
+export function frameScale(frame: HTMLIFrameElement): number {
+  return frame.offsetWidth > 0 ? frame.getBoundingClientRect().width / frame.offsetWidth : 1
+}
+
 /** The frame Studio created, and the address it loaded. */
 export interface PreviewFrame {
   ref: RefObject<HTMLIFrameElement | null>

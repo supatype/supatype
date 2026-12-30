@@ -1,0 +1,23 @@
+---
+import { firstImage, renderBlocks } from "../blocks/render"
+import { imageUrl } from "../lib/images"
+import type { SitePage } from "../lib/pages"
+import Site from "./Site.astro"
+
+interface Props {
+  page: SitePage
+}
+
+const { page } = Astro.props
+const image = imageUrl(page.shareImage) ?? firstImage(page.body)
+---
+
+<Site title={page.title} description={page.description} image={image}>
+  <!-- Marked as the page's record, so the preview can edit its blocks here. The sample pages have no id. -->
+  <main
+    data-supatype-model={page.id === undefined ? undefined : "Page"}
+    data-supatype-record={page.id}
+    data-supatype-blocks="body"
+    set:html={renderBlocks(page.body)}
+  />
+</Site>

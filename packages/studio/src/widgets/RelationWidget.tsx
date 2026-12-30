@@ -651,7 +651,7 @@ function PickedValue({ target, selection }: { target: RelationTarget; selection:
   const picked = selection.ids[0]
   if (!picked) return <span className="flex-1 text-[0.85rem] text-muted-foreground">{target.searchPlaceholder}</span>
   return (
-    <TextLink tone="muted" title={target.isAuthUser ? "View user" : "View record"} className="min-w-0 flex-1 text-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); selection.view(picked) }}>
+    <TextLink tone="muted" title={target.isAuthUser ? "View user" : "View record"} className="min-w-0 flex-1 text-left text-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); selection.view(picked) }}>
       <RelationChip display={selection.displayFor(picked)} loading={selection.resolving.has(picked)} />
     </TextLink>
   )

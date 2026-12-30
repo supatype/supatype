@@ -26,6 +26,7 @@ import {
   whereSnapshot,
 } from "./record-key.js"
 import { keepsAggregateVersions, restoreToVersion } from "./aggregate-versions.js"
+import { contentChanged } from "./content-changes.js"
 
 /**
  * The publishing operations, as calls rather than as SQL.
@@ -60,7 +61,7 @@ export interface RecordVersion {
   scheduled_locales: Record<string, string>
 }
 
-const isLocaleTimes = isRecordOf(isString)
+export const isLocaleTimes = isRecordOf(isString)
 
 /** A row of the snapshot table, as the engine's versions DDL declares it. */
 const isRecordVersion: Guard<RecordVersion> = isShape({
@@ -226,7 +227,7 @@ function sameContent(newer: VersionPublication, live: VersionPublication): boole
 }
 
 /** Each locale's state, from a history ordered newest first. */
-function localeStates(versions: readonly VersionPublication[], locales: string[]): Record<string, LocaleState> {
+export function localeStates(versions: readonly VersionPublication[], locales: string[]): Record<string, LocaleState> {
   const newest = versions[0] ?? null
   const states: Record<string, LocaleState> = {}
 
@@ -265,6 +266,17 @@ function liveSince(row: Record<string, unknown>, now: number): number | null {
   return Number.isNaN(time) ? null : time
 }
 
+/** Whether `values` say something in `locale`: always true of a model published as a whole. */
+export function holdsLocale(values: Record<string, unknown>, versions: ModelVersionsConfig, locale: string): boolean {
+  return (
+    locale === WHOLE_RECORD ||
+    versions.localizedColumns.some((column) => {
+      const value = values[column]
+      return isJsonObject(value) && hasContent(value[locale])
+    })
+  )
+}
+
 /**
  * Each locale's state read from the live row, for a record with no version rows.
  *
@@ -285,13 +297,7 @@ export function liveRowLocaleStates(
   const state: LocaleState = at === null ? "absent" : at <= now ? "live" : "scheduled"
   const states: Record<string, LocaleState> = {}
   for (const locale of locales) {
-    const held =
-      locale === WHOLE_RECORD ||
-      versions.localizedColumns.some((column) => {
-        const value = row[column]
-        return isJsonObject(value) && hasContent(value[locale])
-      })
-    states[locale] = held ? state : "absent"
+    states[locale] = holdsLocale(row, versions, locale) ? state : "absent"
   }
   return states
 }
@@ -429,6 +435,7 @@ async function call(
   params: Record<string, unknown>,
 ): Promise<{ error: string | null }> {
   const result = await client.rpc(fn, params, { schema: RPC_SCHEMA })
+  if (result.error === null) contentChanged()
   return { error: result.error?.message ?? null }
 }
 
@@ -472,6 +479,7 @@ export async function saveDrafts(
   if (records.some((record) => record === null)) return { error: { message: idDoesNotFit(model) } }
   const params = { model_table: model.tableName, record_ids: records, data: edit.data, publish: edit.publish }
   const result = await client.rpc("save_drafts", params, { schema: RPC_SCHEMA })
+  if (result.error === null) contentChanged()
   return { error: result.error }
 }
 
@@ -531,6 +539,7 @@ export async function createRecord(
     const params = { model_table: model.tableName, data: values }
     const result = await client.rpc("create_record", params, { schema: RPC_SCHEMA })
     if (result.error !== null) return { id: null, error: result.error }
+    contentChanged()
     return createdId(model, result.data)
   }
   // Only the key: the editor opens the new record by it, and a write returns nothing unasked.

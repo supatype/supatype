@@ -22,7 +22,7 @@ export function startRichText(ctx: EditContext): RichTextHandle {
     const session = new EditSession({ ctx, element, loc, caret })
     session.start()
     return session
-  })
+  }, (element) => ctx.holds(element))
   registry.start()
   return {
     stop() {

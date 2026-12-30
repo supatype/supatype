@@ -6,10 +6,13 @@ import type { SidebarSection, StudioCoreProps, StudioExtension } from "./types.j
 import type { AdminConfig } from "./config.js"
 import { AdminConfigContext, useAdminConfig } from "./hooks/useAdminConfig.js"
 import { NoModelsGuideContext } from "./hooks/useNoModelsGuide.js"
+import { SectionPanelProvider, useSectionPanelContent } from "./hooks/useSectionPanel.js"
+import { SubNavProvider } from "./hooks/useSubNav.js"
 import { ImmersiveProvider, useIsImmersive } from "./hooks/useImmersive.js"
 import { ImmersiveMenu } from "./components/ImmersiveMenu.js"
 import { NoModelsState } from "./components/NoModelsPlaceholder.js"
 import { ExtensionRoutesContext, routePathOf } from "./hooks/useExtensionRoutes.js"
+import { StudioAssistantContext } from "./hooks/useStudioAssistant.js"
 import { useMobileNav, type MobileNav } from "./hooks/useMobileNav.js"
 import { AdminClientContext, useAdminClient } from "./hooks/useAdminClient.js"
 import { LocaleContext, useLocaleState } from "./hooks/useLocale.js"
@@ -198,6 +201,7 @@ function StudioShell({ extensions, demoMode }: StudioLayoutProps): React.ReactEl
   const configCtx = React.useContext(AdminConfigContext)
   const mobileNav = useMobileNav()
   const immersive = useIsImmersive()
+  const hasPanel = useSectionPanelContent() !== null || hasSectionNav(pathname)
   useDocumentTitle(configCtx, pathname, extensions?.sidebarSections)
 
   if (!configCtx) {
@@ -228,7 +232,7 @@ function StudioShell({ extensions, demoMode }: StudioLayoutProps): React.ReactEl
         <div className="flex flex-col flex-1 overflow-hidden">
           {!immersive && (
             <TertiaryNav
-              leading={hasSectionNav(pathname)
+              leading={hasPanel
                 ? <SectionPanelToggle open={mobileNav.open === "section"} onToggle={() => mobileNav.toggle("section")} />
                 : undefined}
             />
@@ -244,7 +248,11 @@ function StudioShell({ extensions, demoMode }: StudioLayoutProps): React.ReactEl
 function StudioLayout(props: StudioLayoutProps): React.ReactElement {
   return (
     <ImmersiveProvider>
-      <StudioShell {...props} />
+      <SectionPanelProvider>
+        <SubNavProvider>
+          <StudioShell {...props} />
+        </SubNavProvider>
+      </SectionPanelProvider>
     </ImmersiveProvider>
   )
 }
@@ -452,7 +460,8 @@ function GlobalRoute(): React.ReactElement {
   const { name } = useParams()
   const globalConfig = config.globals.find((g) => g.name === name)
   if (!globalConfig) return <PageError>Global &quot;{name}&quot; not found</PageError>
-  return <GlobalEditView global={globalConfig} />
+  // Keyed by the global, so switching to another starts its form afresh and saves into neither other.
+  return <GlobalEditView key={globalConfig.name} global={globalConfig} />
 }
 
 function GlobalSchemaRoute(): React.ReactElement {
@@ -506,6 +515,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
     <NoModelsGuideContext.Provider value={extensions?.noModelsGuide ?? null}>
     <AdminConfigContext.Provider value={config}>
     <ExtensionRoutesContext.Provider value={served}>
+    <StudioAssistantContext.Provider value={extensions?.assistant}>
       <AdminClientContext.Provider value={client}>
         <LocaleContext.Provider value={localeState}>
           <Routes>
@@ -701,6 +711,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
           </Routes>
         </LocaleContext.Provider>
       </AdminClientContext.Provider>
+    </StudioAssistantContext.Provider>
     </ExtensionRoutesContext.Provider>
     </AdminConfigContext.Provider>
     </NoModelsGuideContext.Provider>

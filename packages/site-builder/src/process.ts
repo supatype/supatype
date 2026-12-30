@@ -40,13 +40,35 @@ export async function runLoggedCommand(spec: LoggedCommand): Promise<number> {
   return watchChild(child, spec.secrets)
 }
 
+export interface Install {
+  packageManager: string
+  appDir: string
+  env: NodeJS.ProcessEnv
+  secrets: readonly string[]
+  /** Install exactly the lockfile and run no package's scripts: what Cloud asks for app builder sources. */
+  locked: boolean
+}
+
 /**
- * Runs `<packageManager> install` in the app directory, with devDependencies: a site's build tools
- * often live there, and package managers leave them out under the image's NODE_ENV of production.
+ * `npm ci` fails when package-lock.json is missing or disagrees with package.json. Development
+ * dependencies are what the build runs, and NODE_ENV=production would otherwise leave them out.
  */
-export async function runInstall(packageManager: string, appDir: string, env: NodeJS.ProcessEnv, secrets: readonly string[]): Promise<void> {
-  const installEnv = { ...env, NODE_ENV: "development" }
-  const code = await runLoggedCommand({ command: packageManager, args: ["install"], cwd: appDir, env: installEnv, secrets })
+const LOCKED_ARGS = ["ci", "--ignore-scripts", "--include=dev", "--no-audit", "--no-fund"]
+const LOCKED_ENV = { npm_config_registry: "https://registry.npmjs.org/", npm_config_ignore_scripts: "true" }
+
+/**
+ * A site's build tools often live in devDependencies, and package managers leave those out under
+ * the image's NODE_ENV of production, so the install alone runs as development.
+ */
+function installCommand(install: Install): LoggedCommand {
+  const { packageManager, appDir: cwd, env, secrets, locked } = install
+  if (!locked) return { command: packageManager, args: ["install"], cwd, env: { ...env, NODE_ENV: "development" }, secrets }
+  return { command: "npm", args: LOCKED_ARGS, cwd, env: { ...env, ...LOCKED_ENV }, secrets }
+}
+
+/** Installs the app directory's dependencies, devDependencies included. */
+export async function runInstall(install: Install): Promise<void> {
+  const code = await runLoggedCommand(installCommand(install))
   if (code !== 0) throw new Error(`Dependency installation failed with exit code ${code}`)
 }
 

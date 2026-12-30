@@ -1,6 +1,7 @@
 import type { BlockPath } from "@supatype/client/bindings"
 import { fieldLocation } from "./field-location.js"
 import { ATTR } from "./markers.js"
+import { Scope } from "./scope.js"
 
 /** Where an edited text goes: the field, and for text inside a block its path and name. */
 export type TextInput = (field: string, text: string, target: { path?: BlockPath; sub?: string }) => void
@@ -28,7 +29,7 @@ function isPlainText(element: Element): boolean {
 }
 
 /** How far into `element`'s text the caret is, or null when the caret is not inside it. */
-function caretOffset(element: Element): number | null {
+export function caretOffset(element: Element): number | null {
   const selection = getSelection()
   const range = selection !== null && selection.rangeCount > 0 && selection.isCollapsed ? selection.getRangeAt(0) : null
   if (range === null || !element.contains(range.startContainer)) return null
@@ -87,6 +88,7 @@ export class TextEditing {
   constructor(
     private readonly input: TextInput,
     private readonly plaintext: boolean = plaintextOnlySupported(),
+    private readonly scope: Scope = new Scope(),
   ) {
     this.ring.textContent = `${FIELD}[contenteditable]{outline:0}`
     document.head.append(this.ring)
@@ -119,11 +121,45 @@ export class TextEditing {
   /** Make editable every plain text field not yet editable, and give back the ones that stopped qualifying. Call again when the page changes. */
   sync(): void {
     for (const element of [...this.original.keys()]) {
-      if (!element.isConnected || !isPlainText(element)) this.release(element)
+      if (!element.isConnected || !isPlainText(element) || !this.scope.holds(element)) this.release(element)
     }
-    for (const element of document.querySelectorAll(FIELD)) {
-      if (!this.original.has(element) && isPlainText(element)) this.claim(element)
+    for (const element of this.scope.all(FIELD)) {
+      if (!this.original.has(element) && isPlainText(element) && this.scope.canType(element)) this.claim(element)
     }
+  }
+
+  /** Show the live values in the fields not being typed in. */
+  paint(): void {
+    for (const element of this.original.keys()) this.paintField(element)
+    this.watcher.takeRecords()
+  }
+
+  private paintField(element: Element): void {
+    const value = this.scope.textFor(element)
+    if (value === undefined) return
+    if (value === null) return this.scope.unpainted(element)
+    this.scope.paintedNow(element)
+    const state = this.echoesOf(element)
+    const stale = this.acknowledge(state, value) && value !== state.typed
+    const typing = this.pending.has(element) || (element === document.activeElement && document.hasFocus())
+    if (stale || typing || element.textContent?.trim() === value.trim()) return
+    state.typed = value
+    state.sent = []
+    writeText(element, value)
+  }
+
+  /** Whether `text` is one this page sent, which with the sends before it is now done with. */
+  private acknowledge(state: { sent: string[] }, text: string): boolean {
+    const at = state.sent.lastIndexOf(text)
+    if (at >= 0) state.sent.splice(0, at + 1)
+    return at >= 0
+  }
+
+  /** Put the caret `offset` characters into `element`, or at its end, unless the person is working outside the page. */
+  focus(element: Element, offset: number | null): void {
+    if (!(element instanceof HTMLElement) || !this.has(element) || !document.hasFocus()) return
+    element.focus()
+    placeCaret(element, offset ?? element.textContent?.length ?? 0)
   }
 
   /** Stop: send what is waiting, and put every element back exactly as it was. */
@@ -139,6 +175,7 @@ export class TextEditing {
   private claim(element: Element): void {
     this.original.set(element, element.getAttribute("contenteditable"))
     element.setAttribute("contenteditable", this.plaintext ? PLAIN : "true")
+    this.scope.paintedNow(element)
     this.watcher.observe(element, { characterData: true, childList: true, subtree: true })
   }
 
@@ -217,10 +254,9 @@ export class TextEditing {
   private filterEcho(field: Element): void {
     const state = this.echoesOf(field)
     const now = field.textContent ?? ""
-    const at = state.sent.lastIndexOf(now)
-    if (at >= 0) state.sent.splice(0, at + 1)
+    const sentBefore = this.acknowledge(state, now)
     if (now === state.typed) return
-    if (at >= 0) {
+    if (sentBefore) {
       writeText(field, state.typed)
       this.watcher.takeRecords()
     } else {

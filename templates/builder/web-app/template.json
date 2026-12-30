@@ -1,0 +1,15 @@
+{
+  "key": "web-app",
+  "target": "web-app",
+  "name": "Web app",
+  "description": "Sign-up, sign-in and a private task list with a table and a form, on React and Vite.",
+  "framework": "vite",
+  "devCommand": "npm run dev",
+  "checkCommands": {
+    "typecheck": "npm run typecheck",
+    "lint": "npm run lint",
+    "build": "npm run build"
+  },
+  "outputDirectory": "dist",
+  "schemaEntry": "supatype/schema/index.ts"
+}

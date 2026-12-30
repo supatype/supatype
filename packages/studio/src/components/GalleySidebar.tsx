@@ -8,6 +8,7 @@ import { GalleySummary, linkFieldOf } from "./GalleySummary.js"
 import { IconHistory, IconX } from "./icons.js"
 import type { Publishing } from "./PublishBar.js"
 import { Button, IconButton, Tabs } from "./ui.js"
+import { RecordFieldContext } from "../widgets/block-depth.js"
 import { BlockIcon } from "../widgets/BlockPicker.js"
 import { LevelBadge } from "../widgets/BlocksWidget.js"
 
@@ -89,7 +90,8 @@ function BlockPanel({ block, onClose, footer }: { block: InspectedBlock; onClose
         <IconButton label="Close block settings" onClick={onClose}><IconX size={14} /></IconButton>
       </div>
       {block.description !== undefined && <p data-block-description className="-mt-1 mb-4 text-xs leading-relaxed text-muted-foreground">{block.description}</p>}
-      {block.fields()}
+      {/* A list nested in these fields is drawn outside its widget, so it is told the record field here. */}
+      <RecordFieldContext.Provider value={block.source?.field}>{block.fields()}</RecordFieldContext.Provider>
       {footer}
     </div>
   )

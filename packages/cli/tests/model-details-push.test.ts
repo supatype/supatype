@@ -9,7 +9,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { DeployTarget } from "../src/resolve-target.js"
-import { generateProjectModels } from "../src/models-generator.js"
+import { generateProjectModels } from "@supatype/schema-extract/models-generator"
 import { projectConfig } from "./support/project-config.js"
 import { ENGINE_ADMIN_DOCUMENT, PRIVATE_VALUES } from "./fixtures/model-details-admin.js"
 

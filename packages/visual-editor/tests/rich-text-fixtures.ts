@@ -34,6 +34,7 @@ export function fakeContext(initial: LiveData | null = null): FakeContext {
   return {
     sent,
     send: (message) => { sent.push(message) },
+    holds: () => true,
     live: () => current,
     onLive: (cb) => { liveListeners.add(cb); return () => liveListeners.delete(cb) },
     onSelect: (cb) => { selectListeners.add(cb); return () => selectListeners.delete(cb) },

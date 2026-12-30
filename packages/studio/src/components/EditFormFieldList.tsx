@@ -20,6 +20,8 @@ export interface EditFormFieldListProps {
   fieldErrors?: Record<string, string>
   /** The model keeps drafts: many-to-many fields say their links are saved at once. */
   draftLinks?: boolean
+  /** Per field, how often its value was replaced from outside: an editor that reads only as it mounts is mounted again. */
+  revisions?: Record<string, number>
 }
 
 export function EditFormFieldList({
@@ -35,12 +37,13 @@ export function EditFormFieldList({
   keyEditable = false,
   fieldErrors,
   draftLinks = false,
+  revisions,
 }: EditFormFieldListProps): React.ReactElement {
   return (
     <>
       {fields.map((fieldConfig) => (
         <FieldWidget
-          key={`${fieldConfig.name}-${currentLocale}-${variant}`}
+          key={`${fieldConfig.name}-${currentLocale}-${variant}-${revisions?.[fieldConfig.name] ?? 0}`}
           config={fieldConfig}
           {...(fieldErrors?.[fieldConfig.name] !== undefined && {
             error: fieldErrors[fieldConfig.name],

@@ -33,18 +33,9 @@ import { devServiceRoleKeyPath, writeServiceRoleKeyFile, writeServiceRoleKeyFile
 
 const WORKER_DIR = fileURLToPath(new URL("../../functions-worker/", import.meta.url))
 
-/**
- * Deno's own executable, or undefined without one. Asked of Deno through a shell on Windows, where npm
- * installs `deno` as a script that only a shell can start, and the CLI starts the executable itself.
- */
-function findDeno(): string | undefined {
-  const found = spawnSync("deno", ["eval", "console.log(Deno.execPath())"].map((arg) => (process.platform === "win32" ? `"${arg}"` : arg)), { encoding: "utf8", shell: process.platform === "win32" })
-  return found.status === 0 ? found.stdout.trim() : undefined
-}
-
-const foundDeno = findDeno()
-const denoAvailable = foundDeno !== undefined
-const denoBin = foundDeno ?? "deno"
+// Asked of Deno itself, as the commands name the program by its path. On Windows `deno` may be npm's script, which only a shell starts.
+const denoBin = String(spawnSync("deno", ["eval", "console.log(Deno.execPath())"], { encoding: "utf8", shell: process.platform === "win32" }).stdout ?? "").trim()
+const denoAvailable = denoBin !== ""
 
 const children: ChildProcess[] = []
 const dirs: string[] = []

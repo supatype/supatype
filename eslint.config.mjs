@@ -74,6 +74,9 @@ export default [
       "tests/e2e/app-mcp-agent/**",
       // The drafts project the server client's tests push: its schema imports what push resolves.
       "packages/server/tests/drafts-project/**",
+      // Apps copied out of the repo, outside the workspace: each installs and lints itself with these
+      // same rules (.github/workflows/builder-templates.yml).
+      "templates/**",
     ],
   },
   {

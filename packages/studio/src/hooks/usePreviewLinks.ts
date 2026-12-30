@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react"
+import type { SupatypeClient } from "@supatype/client"
 import { isJsonObject, isUnknown } from "../lib/json.js"
 import { membershipRequest } from "../lib/membership-request.js"
 import { useAdminClient } from "./useAdminClient.js"
@@ -43,19 +44,51 @@ export function previewRecordQuery(record: PreviewRecord): string {
     : `recordId=${encodeURIComponent(record.recordId)}`
 }
 
+export interface MintPreviewLinkOptions {
+  scope: PreviewScope
+  model?: string
+  record?: PreviewRecord
+  ttl?: number
+}
+
 export interface UsePreviewLinksReturn {
   minting: boolean
   /** Why the last call failed, kept verbatim: the server explains the refusal. */
   error: string | null
-  mint: (options: {
-    scope: PreviewScope
-    model?: string
-    record?: PreviewRecord
-    ttl?: number
-  }) => Promise<MintedPreviewLink | null>
+  mint: (options: MintPreviewLinkOptions) => Promise<MintedPreviewLink | null>
   list: (model: string, record: PreviewRecord) => Promise<PreviewLinkSummary[]>
   revoke: (id: string) => Promise<boolean>
   revokeAll: () => Promise<boolean>
+}
+
+/** Makes a link. Throws with the server's reason when it is refused. */
+export async function requestPreviewLink(
+  client: SupatypeClient,
+  options: MintPreviewLinkOptions,
+): Promise<MintedPreviewLink> {
+  const body = await membershipRequest(client, "/preview-links", isJsonObject, {
+    method: "POST",
+    body: {
+      scope: options.scope,
+      ...(options.model !== undefined && { model: options.model }),
+      ...(options.record !== undefined && previewRecordBody(options.record)),
+      ...(options.ttl !== undefined && { ttl: options.ttl }),
+    },
+  })
+  return {
+    code: String(body["code"] ?? ""),
+    id: String(body["id"] ?? ""),
+    expiresAt: String(body["expiresAt"] ?? ""),
+    scope: options.scope,
+  }
+}
+
+/** Withdraws one link. `keepalive` lets the request outlive a page that is being left. */
+export async function revokePreviewLink(client: SupatypeClient, id: string, { keepalive = false } = {}): Promise<void> {
+  await membershipRequest(client, `/preview-links/${encodeURIComponent(id)}/revoke`, isUnknown, {
+    method: "POST",
+    ...(keepalive && { keepalive }),
+  })
 }
 
 /**
@@ -83,21 +116,7 @@ export function usePreviewLinks(): UsePreviewLinksReturn {
       setMinting(true)
       setError(null)
       try {
-        const body = await membershipRequest(client, "/preview-links", isJsonObject, {
-          method: "POST",
-          body: {
-            scope: options.scope,
-            ...(options.model !== undefined && { model: options.model }),
-            ...(options.record !== undefined && previewRecordBody(options.record)),
-            ...(options.ttl !== undefined && { ttl: options.ttl }),
-          },
-        })
-        return {
-          code: String(body["code"] ?? ""),
-          id: String(body["id"] ?? ""),
-          expiresAt: String(body["expiresAt"] ?? ""),
-          scope: options.scope,
-        }
+        return await requestPreviewLink(client, options)
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not mint a preview link")
         return null
@@ -134,7 +153,7 @@ export function usePreviewLinks(): UsePreviewLinksReturn {
     async (id) => {
       setError(null)
       try {
-        await membershipRequest(client, `/preview-links/${encodeURIComponent(id)}/revoke`, isUnknown, { method: "POST" })
+        await revokePreviewLink(client, id)
         return true
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not revoke that preview link")

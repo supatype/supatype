@@ -1,0 +1,200 @@
+# What a request can be built from, one entry per user need. An app builder reads this to choose a
+# feature before writing code, and checks generated code against it.
+#
+# tier: native      the platform does it; use the feature, do not write your own
+#       recipe      not built in; write an edge function the way the recipe shows
+#       unsupported the platform cannot do it today; say so and record the request
+# targets: web-app, brochure, mobile
+# recipe: a file under references/recipes/
+# detect: JavaScript regular expressions (multiline) that show code hand-rolling a native feature.
+#         They are not applied to edge functions.
+capabilities:
+  - key: auth-screens
+    title: Sign-up, sign-in and password reset screens
+    tier: native
+    targets: [web-app, mobile]
+    features: ["@supatype/react-auth", "@supatype/react-native-auth", "useAuth"]
+    recipe: auth-screens.md
+    detect:
+      - "from [\"'](bcrypt|bcryptjs|argon2|jsonwebtoken|next-auth|passport|@clerk/[\\w-]+|@auth0/[\\w-]+|firebase/auth)[\"']"
+      - "/auth/v1/(signup|token)"
+  - key: crud-access-rules
+    title: Saved data with per-user access rules
+    tier: native
+    targets: [web-app, brochure, mobile]
+    features: ["Model<>", "access rules", "REST", "typed client"]
+    recipe: crud-access-rules.md
+    detect:
+      - "from [\"'](pg|postgres|mysql2|mongodb|mongoose|express|fastify|@prisma/client|drizzle-orm|@supabase/supabase-js|firebase/firestore)[\"']"
+      - "fetch\\([^)]*/rest/v1/"
+  - key: tables-and-forms
+    title: Tables and forms for a model
+    tier: native
+    targets: [web-app]
+    features: ["AutoTable", "AutoForm"]
+    recipe: tables-and-forms.md
+    detect:
+      - "from [\"'](@tanstack/react-table|react-hook-form|formik|react-table|ag-grid-react)[\"']"
+  - key: membership-access
+    title: Teams and organisations that share records
+    tier: native
+    targets: [web-app, mobile]
+    features: ["membership", "MemberOf<>"]
+    recipe: membership-access.md
+  - key: file-uploads
+    title: File uploads and image resizing
+    tier: native
+    targets: [web-app, brochure, mobile]
+    features: ["Bucket<>", "ImageAsset<>", "FileAsset", "storage client", "image transforms"]
+    recipe: file-uploads.md
+    detect:
+      - "from [\"'](@aws-sdk/client-s3|cloudinary|multer|uploadthing|sharp|jimp)[\"']"
+  - key: realtime
+    title: Live updates, chat and presence
+    tier: native
+    targets: [web-app, mobile]
+    features: ["postgres changes", "Channel<>", "broadcast", "presence", "useChannel"]
+    recipe: realtime.md
+    detect:
+      - "new WebSocket\\("
+      - "from [\"'](socket\\.io(-client)?|pusher(-js)?|ably|partysocket)[\"']"
+      - "setInterval\\([^\\n]*(refetch|fetch)\\("
+  - key: brochure-pages
+    title: Marketing pages edited on the page
+    tier: native
+    targets: [brochure]
+    features: ["Blocks<>", "drafts", "Galley", "data-supatype-* markers", "@supatype/visual-editor"]
+    recipe: brochure-pages.md
+    detect:
+      - "from [\"'](contentful|@sanity/client|@tinacms/[\\w-]+|@storyblok/[\\w-]+|contentlayer)[\"']"
+  - key: publishing
+    title: Drafts, publishing and scheduled posts
+    tier: native
+    targets: [web-app, brochure, mobile]
+    features: ["versions.drafts", "publish", "published_at read rules", "site.rebuild"]
+    recipe: publishing.md
+    detect:
+      - "status\\s*:\\s*[\"']draft[\"']\\s*\\|"
+      - "\\bisPublished\\s*\\??\\s*:\\s*boolean"
+  - key: search
+    title: Search that matches part of a word or phrase
+    tier: native
+    targets: [web-app, brochure, mobile]
+    features: ["ilike", "useQuery search", "AutoTable search box"]
+    recipe: search.md
+    detect:
+      - "from [\"'](fuse\\.js|minisearch|lunr|flexsearch|algoliasearch|meilisearch|typesense)[\"']"
+  - key: scheduled-jobs
+    title: Work that runs on a timer
+    tier: native
+    targets: [web-app, brochure, mobile]
+    features: ["schedules", "edge functions"]
+    recipe: scheduled-jobs.md
+    detect:
+      - "from [\"'](node-cron|cron|node-schedule|agenda|bullmq)[\"']"
+  - key: vector-fields
+    title: Storing embeddings
+    tier: native
+    targets: [web-app, mobile]
+    features: ["Vector<>", "hnsw index"]
+    recipe: vector-fields.md
+    detect:
+      - "from [\"'](@pinecone-database/pinecone|weaviate-client|@qdrant/js-client-rest|chromadb)[\"']"
+
+  - key: llm-chat
+    title: AI answers and streaming chat
+    tier: recipe
+    targets: [web-app, mobile]
+    features: ["edge functions", "function secrets"]
+    recipe: llm-chat.md
+  - key: semantic-search
+    title: Search by meaning, over up to 200 short documents
+    tier: recipe
+    targets: [web-app, mobile]
+    features: ["edge functions", "function secrets", "Vector<>"]
+    recipe: semantic-search.md
+  - key: payments
+    title: Taking payments
+    tier: recipe
+    targets: [web-app, brochure, mobile]
+    features: ["edge functions", "function secrets"]
+    recipe: payments.md
+  - key: transactional-email
+    title: Sending your own email
+    tier: recipe
+    targets: [web-app, brochure, mobile]
+    features: ["edge functions", "function secrets"]
+    recipe: transactional-email.md
+  - key: push-notifications
+    title: Push notifications to phones
+    tier: recipe
+    targets: [mobile]
+    features: ["edge functions", "model"]
+    recipe: push-notifications.md
+  # A schema webhook is recorded by an app builder plan, but its address and signing secret are only
+  # set by `supatype push`, so here a function tells the other service.
+  - key: webhooks
+    title: Telling another service when data changes
+    tier: recipe
+    targets: [web-app, brochure, mobile]
+    features: ["edge functions", "function secrets"]
+    recipe: webhooks.md
+  - key: api-proxy
+    title: Calling another company's API with a secret key
+    tier: recipe
+    targets: [web-app, brochure, mobile]
+    features: ["edge functions", "function secrets"]
+    recipe: api-proxy.md
+  - key: server-logic
+    title: Rules and calculations that must run on the server
+    tier: recipe
+    targets: [web-app, brochure, mobile]
+    features: ["edge functions", "constraints", "access rules"]
+    recipe: server-logic.md
+
+  # An app builder plan sends no handler code, so a schema that names a hook or validator is refused.
+  - key: model-hooks
+    title: Code that runs on the server around every write
+    tier: unsupported
+    targets: [web-app, brochure, mobile]
+    features: ["use access rules and constraints, or a function the app calls (server-logic)"]
+  - key: server-rendering
+    title: Server-rendered pages and API routes
+    tier: unsupported
+    targets: [web-app, brochure]
+    features: ["sites are static; use edge functions for server code"]
+  - key: long-running-work
+    title: Work beyond the function limits
+    tier: unsupported
+    targets: [web-app, brochure, mobile]
+    features: ["256 MB memory, 2 s CPU, 150 s (Free) or 400 s of wall clock"]
+  - key: durable-queues
+    title: Queues with retries or delayed delivery
+    tier: unsupported
+    targets: [web-app, brochure, mobile]
+    features: ["topics are self-host and Docker only, and have no delayed delivery", "Queue<> is not in a release"]
+  - key: ranked-search
+    title: Relevance-ranked or large-scale similarity search
+    tier: unsupported
+    targets: [web-app, brochure, mobile]
+    features: ["the client has no full-text ranking or nearest-neighbour query"]
+  - key: transactions
+    title: Several writes that must all succeed or all fail, across unrelated records
+    tier: unsupported
+    targets: [web-app, brochure, mobile]
+    features: ["a record and its children save together; anything else needs a database function"]
+  - key: multi-tenancy
+    title: Isolated tenants by sign-in (tenanted models)
+    tier: unsupported
+    targets: [web-app, mobile]
+    features: ["the tenant claim is set only by integration sign-in such as Shopify; use membership-access for teams"]
+  - key: native-app-builds
+    title: Building and submitting store apps
+    tier: unsupported
+    targets: [mobile]
+    features: ["export the source and build it with your own EAS account"]
+  - key: service-role
+    title: Code that must bypass access rules
+    tier: unsupported
+    targets: [web-app, brochure, mobile]
+    features: ["an app builder never grants functions.serviceRole"]
