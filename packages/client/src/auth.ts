@@ -948,25 +948,58 @@ export class AuthClient {
       this._setSession(null)
       return { data: { session: null }, error: new SupatypeError({ message: "No refresh token" }) }
     }
+    return this.exchangeRefreshToken(this.currentSession)
+  }
+
+  /** Trade `spent`'s refresh token for a new session. The answer is about `spent` and no other. */
+  private async exchangeRefreshToken(spent: Session): Promise<{
+    data: { session: Session | null }
+    error: SupatypeError | null
+  }> {
     const carried = this.carriedProviderTokens()
     try {
       const res = await this.send(`${this.url}/token?grant_type=refresh_token`, {
         method: "POST",
         headers: this.baseHeaders,
-        body: JSON.stringify({ refresh_token: this.currentSession.refreshToken }),
+        body: JSON.stringify({ refresh_token: spent.refreshToken }),
       })
       if (!res.ok) {
         const error = await this._parseError(res)
-        this._setSession(null)
+        await this.discardSession(spent)
         return { data: { session: null }, error }
       }
-      return await this._parseAuthResponse(res, carried)
+      return await this._parseAuthResponse(res, carried, spent)
     } catch (err) {
       // Not a refused refresh: nothing was sent, and the session may be perfectly good.
       rethrowSetupFault(err)
       const message = err instanceof Error ? err.message : "Refresh failed"
-      this._setSession(null)
+      await this.discardSession(spent)
       return { data: { session: null }, error: new SupatypeError({ message }, { cause: err }) }
+    }
+  }
+
+  private holds(session: Session): boolean {
+    return this.currentSession?.refreshToken === session.refreshToken
+  }
+
+  /**
+   * Drop `spent`, whose refresh failed. A newer session is left alone: one signed in here while the
+   * refresh was in flight stays, and one another tab stored is taken up.
+   */
+  private async discardSession(spent: Session): Promise<void> {
+    if (!this.holds(spent)) return
+    const stored = await this.storedSession()
+    if (!this.holds(spent)) return
+    this._setSession(stored !== null && stored.refreshToken !== spent.refreshToken ? stored : null)
+  }
+
+  /** What storage holds now, which another tab may have written since this one last did. */
+  private async storedSession(): Promise<Session | null> {
+    if (!this.persistSession) return null
+    try {
+      return this.useCookies ? this.loadPersistedSession() : await this.loadPersistedSessionAsync()
+    } catch {
+      return null
     }
   }
 
@@ -1687,11 +1720,13 @@ export class AuthClient {
   /**
    * Reads a token answer into the stored session. `carried` holds the provider's tokens from the
    * session this answer replaces: a refresh or an MFA step-up keeps the same sign-in, and the auth
-   * server only hands the provider's tokens over on the first answer.
+   * server only hands the provider's tokens over on the first answer. `replaces` is the session a
+   * refresh was sent for: the answer is dropped when that is no longer the one held.
    */
   private async _parseAuthResponse(
     res: Response,
     carried: Pick<Session, "providerToken" | "providerRefreshToken"> = {},
+    replaces?: Session | undefined,
   ): Promise<{
     data: { session: Session | null; user: User | null }
     error: SupatypeError | null
@@ -1717,6 +1752,11 @@ export class AuthClient {
       ...carried,
       ...providerTokens(json["provider_token"], json["provider_refresh_token"]),
       user,
+    }
+    // Signed out, or signed in again, while this was in flight.
+    if (replaces !== undefined && !this.holds(replaces)) {
+      const held = this.currentSession
+      return { data: { session: held, user: held?.user ?? null }, error: null }
     }
     this._setSession(session)
     return { data: { session, user }, error: null }
