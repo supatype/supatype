@@ -7,6 +7,7 @@ import type { AdminConfig } from "./config.js"
 import { AdminConfigContext, useAdminConfig } from "./hooks/useAdminConfig.js"
 import { NoModelsGuideContext } from "./hooks/useNoModelsGuide.js"
 import { SectionPanelProvider, useSectionPanelContent } from "./hooks/useSectionPanel.js"
+import { SubNavProvider } from "./hooks/useSubNav.js"
 import { ImmersiveProvider, useIsImmersive } from "./hooks/useImmersive.js"
 import { ImmersiveMenu } from "./components/ImmersiveMenu.js"
 import { NoModelsState } from "./components/NoModelsPlaceholder.js"
@@ -248,7 +249,9 @@ function StudioLayout(props: StudioLayoutProps): React.ReactElement {
   return (
     <ImmersiveProvider>
       <SectionPanelProvider>
-        <StudioShell {...props} />
+        <SubNavProvider>
+          <StudioShell {...props} />
+        </SubNavProvider>
       </SectionPanelProvider>
     </ImmersiveProvider>
   )

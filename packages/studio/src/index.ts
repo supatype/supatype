@@ -164,6 +164,7 @@ export { SupatypeIcon, SupatypeWordmark } from "./components/SupatypeLogo.js"
 export { Badge, Button, Card, Checkbox, Dialog, DisclosureButton, IconButton, Input, Select, Swatch, Table, TableCard, Tabs, Textarea, Td, Th, tableRowClass } from "./components/ui.js"
 
 export { SectionPanel, type SectionPanelContent, type SectionPanelItem } from "./hooks/useSectionPanel.js"
+export { SubNav, SubNavItem } from "./hooks/useSubNav.js"
 export { FollowScroll } from "./components/FollowScroll.js"
 export { MorePopover } from "./components/MorePopover.js"
 
