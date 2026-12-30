@@ -32,12 +32,23 @@ import { devServiceRoleKeyPath, writeServiceRoleKeyFile, writeServiceRoleKeyFile
 
 const WORKER_DIR = fileURLToPath(new URL("../../functions-worker/", import.meta.url))
 
-const denoAvailable = spawnSync("deno", ["--version"], { stdio: "ignore", shell: process.platform === "win32" }).status === 0
+/**
+ * Deno's own executable, or undefined without one. Asked of Deno through a shell on Windows, where npm
+ * installs `deno` as a script that only a shell can start, and the CLI starts the executable itself.
+ */
+function findDeno(): string | undefined {
+  const found = spawnSync("deno", ["eval", "console.log(Deno.execPath())"].map((arg) => (process.platform === "win32" ? `"${arg}"` : arg)), { encoding: "utf8", shell: process.platform === "win32" })
+  return found.status === 0 ? found.stdout.trim() : undefined
+}
+
+const foundDeno = findDeno()
+const denoAvailable = foundDeno !== undefined
+const denoBin = foundDeno ?? "deno"
 
 const children: ChildProcess[] = []
 const dirs: string[] = []
 
-/** Deno runs through a shell on Windows, and killing the shell leaves Deno holding its port. */
+/** On Windows the whole tree goes: what Deno started would otherwise hold its port. */
 function stop(child: ChildProcess): void {
   if (process.platform === "win32" && child.pid !== undefined) {
     spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" })
@@ -187,7 +198,7 @@ function waitForOutput(seen: CapturedOutput, pattern: RegExp, times: number): Pr
 /** Runs `deno <args>` on a free port with `env` over this process's own environment. */
 function startDeno(args: readonly string[], env: Record<string, string>): RunningWorker {
   const seen = superviseWorker(() =>
-    spawn("deno", [...args], { env: { ...process.env, PORT: "0", [WORKER_RESTART_REQUEST.tokenEnv]: RESTART_TOKEN, ...env }, shell: process.platform === "win32" }))
+    spawn(denoBin, [...args], { env: { ...process.env, PORT: "0", [WORKER_RESTART_REQUEST.tokenEnv]: RESTART_TOKEN, ...env } }))
   const printed = (pattern: RegExp, times: number): Promise<RegExpMatchArray> => waitForOutput(seen, pattern, times)
   return {
     printed,
@@ -200,7 +211,7 @@ function startDeno(args: readonly string[], env: Record<string, string>): Runnin
 function startDevWorker(p: Project): RunningWorker {
   const entry = writeDevFunctionsEntry(p.cwd, localWorkerRoutes(p.functionsDir, p.hooksDir), p.workerMain, p.hooksDir)
   const env = devEnv(p)
-  const denied = workerDenyList("deno", p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+  const denied = workerDenyList(denoBin, p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
   return startDeno(["run", "--watch", "--allow-net", "--allow-env", "--allow-read", `--deny-read=${denied}`, entry], env)
 }
 
@@ -417,7 +428,7 @@ describe.skipIf(!denoAvailable)("functions serve's worker under Deno", () => {
   it("serves a function added while it runs, and still grants only the listed route the key", async () => {
     const p = project({ admin: REPORTS_KEY })
     const env = devEnv(p)
-    const denied = workerDenyList("deno", p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+    const denied = workerDenyList(denoBin, p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
     const worker = startDeno(functionsServeDenoArgs(p.workerMain, [p.functionsDir], [], denied), env)
     await worker.listening(1)
     writeFunctions(p.functionsDir, { hello: REPORTS_KEY })
@@ -434,7 +445,7 @@ describe.skipIf(!denoAvailable)("functions serve's worker under Deno", () => {
     writeFileSync(join(p.cwd, ".env"), "SECRET=1\n")
     writeFileSync(join(p.cwd, ".supatype", "cloud.json"), "{}")
     const env = devEnv(p)
-    const denied = workerDenyList("deno", p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+    const denied = workerDenyList(denoBin, p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
     const worker = startDeno(functionsServeDenoArgs(p.workerMain, [p.functionsDir], [], denied), env)
     const base = await worker.listening(1)
     expect(await (await fetch(`${base}/functions/v1/reader`)).json()).toEqual(["NotCapable", "NotCapable"])
