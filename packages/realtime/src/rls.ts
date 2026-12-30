@@ -15,7 +15,7 @@ import { TableCatalog, type TableShape } from "./table-catalog.js"
 import { logDrop, sqlState, type DropSeverity } from "./drop-log.js"
 import type { LogLevel } from "./env.js"
 import type { ChannelDatabase, Queryable } from "./channel-db.js"
-import { SESSION_QUERY_TIMEOUT_MS, type SessionSource } from "./session-check.js"
+import { SESSION_QUERY_TIMEOUT_MS, SESSION_STATEMENT_TIMEOUT_MS, type SessionSource } from "./session-check.js"
 
 const { Pool } = pg
 
@@ -136,15 +136,31 @@ export class RlsFilter implements ChannelDatabase, SessionSource {
     return result.rows[0]?.lsn ?? null
   }
 
-  /** The ids among `ids` whose session is live, as the auth server answers. See `SessionCheck`. */
+  /**
+   * The ids among `ids` whose session is live, as the auth server answers. See `SessionCheck`.
+   *
+   * In a transaction for the statement timeout, so that a lock on the sessions table does not leave
+   * one connection after another waiting on it.
+   */
   async liveSessions(ids: string[]): Promise<ReadonlySet<string>> {
     const query: pg.QueryConfig & { query_timeout: number } = {
       text: "SELECT id::text AS id FROM auth.live_sessions($1::uuid[]) AS id",
       values: [ids],
       query_timeout: SESSION_QUERY_TIMEOUT_MS,
     }
-    const result = await this.pool.query<{ id: string }>(query)
-    return new Set(result.rows.map((row) => row.id))
+    const client = await this.pool.connect()
+    try {
+      await client.query("BEGIN")
+      await client.query("SELECT set_config('statement_timeout', $1, true)", [String(SESSION_STATEMENT_TIMEOUT_MS)])
+      const result = await client.query<{ id: string }>(query)
+      await client.query("COMMIT")
+      client.release()
+      return new Set(result.rows.map((row) => row.id))
+    } catch (err) {
+      // Closed rather than returned: it may still be waiting on the statement that failed.
+      client.release(true)
+      throw err
+    }
   }
 
   /** Read from the catalog, which answers "no" without an error for a function that is not there. */

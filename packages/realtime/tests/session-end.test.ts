@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import jwt from "jsonwebtoken"
 import { RealtimeServer, type RealtimeServerDeps } from "../src/server.js"
 import type { RealtimeEnv } from "../src/env.js"
-import { SECRET, anonKey, connect, isSystem, settle, ANY_PORT, testEnv, type Peer } from "./fixtures/socket.js"
+import { SECRET, anonKey, connect, isSystem, settle, subscribe, ANY_PORT, testEnv, type Peer } from "./fixtures/socket.js"
 import { undeclaredChannels } from "./fixtures/fake-channel-db.js"
 
 /**
@@ -258,6 +258,99 @@ describe("a socket whose session ends", () => {
 
     expect(sessions.asked).toEqual([])
   })
+
+  describe("telling the client why", () => {
+    const welcome = async (port: number, token?: string) => {
+      const peer = await connect(port, token)
+      peers.push(peer)
+      return peer.next(isSystem("ok"))
+    }
+
+    it("marks the first frame of a token whose session has ended, and no other", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      const sessions = new FakeSessions()
+      sessions.live.delete(ALICE)
+      const port = await start(sessions)
+
+      expect(await welcome(port, tokenFor(ALICE))).toMatchObject({ code: "session_ended" })
+      expect(await welcome(port, tokenFor(BOB))).not.toHaveProperty("code")
+      expect(await welcome(port)).not.toHaveProperty("code")
+    })
+
+    it("logs a refused token now and then, without the session id in full", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+      const sessions = new FakeSessions()
+      sessions.live.clear()
+      const port = await start(sessions)
+      const token = tokenFor(ALICE)
+
+      for (let i = 0; i < 3; i++) await welcome(port, token)
+
+      const lines = logged.mock.calls.map(([line]) => String(line)).filter((line) => line.includes("was refused"))
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain(ALICE.slice(0, 8))
+      expect(lines[0]).not.toContain(ALICE)
+      expect(lines[0]).not.toContain(token.slice(0, 20))
+    })
+  })
+
+  describe("that the server has told to close", () => {
+    /** Two members of one channel. The first then stops reading, as a client that ignores a close does. */
+    async function deafMember(port: number, token: string): Promise<{ deaf: Peer; other: Peer }> {
+      const deaf = await open(port, token)
+      const other = await open(port, tokenFor(BOB))
+      for (const peer of [deaf, other]) {
+        await peer.next(authenticated)
+        await subscribe(peer, "public:room")
+      }
+      deaf.ws.pause()
+      return { deaf, other }
+    }
+
+    async function heardFrom(deaf: Peer, other: Peer): Promise<number> {
+      deaf.send({ type: "broadcast", channel: "public:room", event: "late", payload: {} })
+      await pause(200)
+      await settle(other)
+      return other.frames.filter((frame) => frame.type === "broadcast").length
+    }
+
+    it("is not listened to once its session ended", async () => {
+      const sessions = new FakeSessions()
+      const port = await start(sessions)
+      const { deaf, other } = await deafMember(port, tokenFor(ALICE))
+      sessions.live.delete(ALICE)
+      await pause(PAST_A_SWEEP_MS)
+
+      expect(await heardFrom(deaf, other)).toBe(0)
+      deaf.ws.terminate()
+    })
+
+    it("is not listened to once its token expired", async () => {
+      const port = await start(new FakeSessions())
+      const brief = jwt.sign({ sub: "brief", role: "authenticated" }, SECRET, { expiresIn: 2 })
+      const { deaf, other } = await deafMember(port, brief)
+      await pause(2_200)
+
+      expect(await heardFrom(deaf, other)).toBe(0)
+      deaf.ws.terminate()
+    })
+  })
+
+  it("backs off and names the cause when the call is refused though it looks callable", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    const sessions = new FakeSessions()
+    sessions.failure = Object.assign(new Error("permission denied for table sessions"), { code: "42501" })
+    const port = await start(sessions)
+    await (await open(port, tokenFor(ALICE))).next(authenticated)
+
+    await pause(4_500)
+
+    // The connect, then the first sweep which finds it callable; the next waits twice the interval.
+    expect(sessions.asked.length).toBeLessThanOrEqual(3)
+    const lines = logged.mock.calls.map(([line]) => String(line))
+    expect(lines.filter((line) => line.includes("though it is there"))).toHaveLength(1)
+    expect(lines.find((line) => line.includes("though it is there"))).toContain("permission denied for table sessions")
+  }, 10_000)
 
   describe("watching as a viewer in the inspector", () => {
     const stream = (viewer: string): Promise<Response> =>

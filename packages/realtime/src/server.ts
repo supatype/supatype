@@ -34,7 +34,14 @@ import { relationRefusal } from "./table-catalog.js"
 import { filterIsMaskSafe } from "./field-mask.js"
 import { matchesFilter, unreadableCondition } from "./filter-match.js"
 import { TOKEN_EXPIRED_CLOSE, TokenExpiry } from "./token-expiry.js"
-import { DEFAULT_SESSION_CHECK_SECONDS, SESSION_ENDED_REASON, SessionCheck, sessionIdOf, type SessionSource } from "./session-check.js"
+import {
+  DEFAULT_SESSION_CHECK_SECONDS,
+  SESSION_ENDED_CODE,
+  SESSION_ENDED_REASON,
+  SessionCheck,
+  sessionIdOf,
+  type SessionSource,
+} from "./session-check.js"
 import { AdminServer } from "./admin/server.js"
 import { Tap, type ChangeRecord } from "./admin/tap.js"
 import type { BroadcastInput } from "./admin/broadcast.js"
@@ -488,19 +495,26 @@ export class RealtimeServer {
       this.welcome(clientId, ws, claims)
       return
     }
-    order.run(null, async () => this.welcome(clientId, ws, await this.liveClaims(claims)))
+    order.run(null, async () => {
+      const live = await this.liveClaims(claims)
+      this.welcome(clientId, ws, live, live === null)
+    })
   }
 
   /**
    * The first frame names what this server can do, so a client that needs private channels can
    * tell this server from one that would ignore the flag and admit what it believes is guarded.
+   *
+   * `sessionEnded` marks a socket whose token was not taken for that reason, so its client can
+   * refresh: the socket is not closed, so nothing else would tell it.
    */
-  private welcome(clientId: string, ws: WebSocket, claims: JwtClaims | null): void {
+  private welcome(clientId: string, ws: WebSocket, claims: JwtClaims | null, sessionEnded = false): void {
     // Gone while its session was being asked about.
     if (this.channels.getClient(clientId) === undefined) return
     if (claims) this.identify(clientId, claims)
     const message = claims ? "authenticated" : "connected, send auth message to authenticate"
-    this.send(ws, { type: "system", status: "ok", message, features: SERVER_FEATURES })
+    const why = sessionEnded ? { code: SESSION_ENDED_CODE } : {}
+    this.send(ws, { type: "system", status: "ok", message, features: SERVER_FEATURES, ...why })
   }
 
   /** Judge everything from now on by `claims`, until they expire or their session ends. */
@@ -551,7 +565,9 @@ export class RealtimeServer {
 
   private async handleMessage(clientId: string, msg: ClientMessage): Promise<void> {
     const client = this.channels.getClient(clientId)
-    if (!client) return
+    // A socket told to close is not listened to: the close handshake can take half a minute, and a
+    // client that ignores it would go on broadcasting as the user it was.
+    if (!client || client.ws.readyState !== WebSocket.OPEN) return
 
     switch (msg.type) {
       case "auth":

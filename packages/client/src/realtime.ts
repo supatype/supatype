@@ -294,6 +294,9 @@ const CONNECT_TIMEOUT_MS = 10_000
 /** How a server closes a socket whose session ended (packages/realtime `session-check.ts`). */
 const SESSION_ENDED = { code: 4401, reason: "session ended" } as const
 
+/** The code on the first frame of a socket whose token the server did not take for that reason. */
+const SESSION_ENDED_CODE = "session_ended"
+
 // ─── Realtime client ─────────────────────────────────────────────────────────
 
 export class RealtimeClient {
@@ -328,6 +331,8 @@ export class RealtimeClient {
   private serverFeatures: ReadonlySet<string> | undefined
   /** The refresh a "session ended" close asked for. The next token is read after it. */
   private sessionRefresh: Promise<unknown> | null = null
+  /** A first frame has had the session refreshed, and no socket has authenticated since. */
+  private renewedSession = false
 
   /**
    * `auth` is either a headers provider or a fixed set of headers: the same pair `QueryBuilder` and
@@ -338,8 +343,8 @@ export class RealtimeClient {
    * for the life of the page: on a table that is not anon-readable it reported SUBSCRIBED and then
    * delivered nothing, which is indistinguishable from a quiet table.
    *
-   * `onSessionEnded` is told the token of a socket the server closed because its session ended.
-   * Nothing else would refresh it, since it has not expired.
+   * `onSessionEnded` is told the token held when the server says a session ended. Nothing else would
+   * refresh it, since it has not expired.
    */
   constructor(
     url: Deferred<string>,
@@ -620,6 +625,7 @@ export class RealtimeClient {
    * reconnect it, so the SUBSCRIBED it last reported is no longer true.
    */
   disconnect(): void {
+    this.renewedSession = false
     this.abandonSocket("client disconnect")
     this.setConnection("disconnected")
     this.notifyChannels("CLOSED")
@@ -751,11 +757,36 @@ export class RealtimeClient {
   }
 
   private refreshIfSessionEnded(ws: WebSocket, event: CloseEvent): void {
-    const token = this.currentToken
-    if (this.ws !== ws || token === undefined || this.onSessionEnded === undefined) return
+    if (this.ws !== ws || this.currentToken === undefined || this.onSessionEnded === undefined) return
     if (event.code !== SESSION_ENDED.code || event.reason !== SESSION_ENDED.reason) return
-    // A refused refresh signs the auth client out, which is its own report. Reconnect either way.
-    this.sessionRefresh = this.onSessionEnded(token).catch(() => false)
+    void this.refreshHeldSession()
+  }
+
+  /**
+   * Refresh the session held now, which may be newer than the one the socket was opened with. A
+   * refused refresh signs the auth client out, which is its own report, so this never rejects.
+   */
+  private refreshHeldSession(): Promise<unknown> {
+    this.sessionRefresh = this.getHeaders()
+      .then((headers) => this.onSessionEnded?.(bearerToken(headers) ?? ""))
+      .catch(() => false)
+    return this.sessionRefresh
+  }
+
+  /**
+   * The server would not take this socket's token, its session having ended: refresh once and open
+   * another. False when that has been tried, or nothing can refresh, so the socket is used as it is.
+   */
+  private renewEndedSession(): boolean {
+    const ws = this.ws
+    if (this.renewedSession || ws === null || this.onSessionEnded === undefined) return false
+    this.renewedSession = true
+    // Nothing more it says is worth hearing: its joins are refused, and it is being replaced.
+    ws.onmessage = null
+    void this.refreshHeldSession().then(() => {
+      if (this.ws === ws) this.cycleConnection(undefined)
+    })
+    return true
   }
 
   /** `ws` closed or failed to open: forget it and reconnect with backoff, once per socket. */
@@ -809,6 +840,8 @@ export class RealtimeClient {
   }
 
   private handleSystem(msg: ServerSystemMessage): void {
+    if (msg.code === SESSION_ENDED_CODE && this.renewEndedSession()) return
+    if (msg.message === "authenticated") this.renewedSession = false
     if (this.serverFeatures === undefined && msg.status === "ok" && !msg.message.startsWith(SUBSCRIBED_TO)) {
       this.serverFeatures = new Set(msg.features ?? [])
       this.joinWaitingChannels()

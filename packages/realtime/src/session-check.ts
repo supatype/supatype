@@ -10,6 +10,18 @@ export const DEFAULT_SESSION_CHECK_SECONDS = 10
 /** How long one question to the database may take before it counts as unanswered. */
 export const SESSION_QUERY_TIMEOUT_MS = 5_000
 
+/** When the database itself gives up on the question, a lock included: before we stop waiting. */
+export const SESSION_STATEMENT_TIMEOUT_MS = 4_000
+
+/** The code on the first frame of a socket whose token was not taken because its session ended. */
+export const SESSION_ENDED_CODE = "session_ended" as const
+
+/** At most one line in this long about refused tokens. */
+const REFUSAL_LOG_MS = 60_000
+
+/** The longest wait before a refused call is tried again. */
+const MAX_BACKOFF_MS = 5 * 60_000
+
 /** The longest delay a timer holds; a longer one would fire at once. */
 const MAX_TIMER_MS = 2 ** 31 - 1
 
@@ -44,7 +56,25 @@ interface Watched {
   sessionId: string | null
 }
 
-type Problem = "unavailable" | "unanswered"
+/** "refused": the function is there and granted by the catalog's account, and the call still fails. */
+type Problem = "unavailable" | "refused" | "unanswered"
+
+const PROBLEMS: Readonly<Record<Problem, (reason: string) => string>> = {
+  unavailable: (reason) =>
+    `sign-out does not reach open sockets: auth.live_sessions cannot be called (${reason}). ` +
+    "It needs a newer server, and USAGE on schema auth for realtime's database login",
+  refused: (reason) =>
+    `sign-out does not reach open sockets: auth.live_sessions is refused though it is there: ${reason}. ` +
+    "It is tried again less often",
+  unanswered: (reason) => `sessions could not be checked, so open sockets are kept: ${reason}`,
+}
+
+/** `looked`: the catalog had just said the function can be called. */
+function problemOf(err: unknown, looked: boolean): Problem {
+  const code = errorCode(err) ?? ""
+  if (!UNAVAILABLE_CODES.has(code)) return "unanswered"
+  return looked && code === "42501" ? "refused" : "unavailable"
+}
 
 /**
  * Notices a sign-out, a revoked session or a deleted user while a socket is open.
@@ -58,6 +88,11 @@ export class SessionCheck {
   private timer: ReturnType<typeof setInterval> | null = null
   private sweeping = false
   private problem: Problem | null = null
+  /** Nothing is asked before this, while a refused call is backing off. */
+  private retryAt = 0
+  private backoffMs = 0
+  private refusalLoggedAt = Number.NEGATIVE_INFINITY
+  private refusalsUnlogged = 0
 
   constructor(
     private readonly source: SessionSource,
@@ -96,7 +131,24 @@ export class SessionCheck {
     const id = sessionIdOf(claims)
     if (id === null) return true
     const live = await this.ask([id])
-    return live === null || live.has(id)
+    const admitted = live === null || live.has(id)
+    if (!admitted) this.noteRefused(id)
+    return admitted
+  }
+
+  /** So that an owner who signs their own tokens can see why one is not taken. */
+  private noteRefused(sessionId: string): void {
+    if (Date.now() - this.refusalLoggedAt < REFUSAL_LOG_MS) {
+      this.refusalsUnlogged++
+      return
+    }
+    const others = this.refusalsUnlogged === 0 ? "" : ` (and ${this.refusalsUnlogged} more since the last such line)`
+    this.log(
+      `a token was refused: the auth server has no live session ${sessionId.slice(0, 8)}...${others}. ` +
+        "It was signed out, or you signed the token with a session_id of your own: leave session_id out",
+    )
+    this.refusalLoggedAt = Date.now()
+    this.refusalsUnlogged = 0
   }
 
   /** Ask about every session held, once, and end those that are gone. */
@@ -126,15 +178,17 @@ export class SessionCheck {
 
   /** The live ids among `ids`, or null when the database cannot say. */
   private async ask(ids: string[]): Promise<ReadonlySet<string> | null> {
+    if (Date.now() < this.retryAt) return null
+    // While it cannot be called, look before calling: a failed call is an error in the database's
+    // log, and this runs every few seconds.
+    const looked = this.problem === "unavailable" || this.problem === "refused"
     try {
-      // While it cannot be called, look before calling: a failed call is an error in the database's
-      // log, and this runs every few seconds.
-      if (this.problem === "unavailable" && !(await inTime(this.source.canAskSessions()))) return null
+      if (looked && !(await inTime(this.source.canAskSessions()))) return null
       const live = await inTime(this.source.liveSessions(ids))
       this.answered()
       return live
     } catch (err) {
-      this.failed(err)
+      this.failed(err, looked)
       return null
     }
   }
@@ -142,20 +196,22 @@ export class SessionCheck {
   private answered(): void {
     if (this.problem !== null) this.log("sessions are being checked again")
     this.problem = null
+    this.retryAt = 0
+    this.backoffMs = 0
   }
 
   /** Logged when the kind of trouble changes, not once per question. */
-  private failed(err: unknown): void {
-    const problem: Problem = UNAVAILABLE_CODES.has(errorCode(err) ?? "") ? "unavailable" : "unanswered"
+  private failed(err: unknown, looked: boolean): void {
+    const problem = problemOf(err, looked)
+    if (problem === "refused") this.backOff()
     if (problem === this.problem) return
     this.problem = problem
-    const reason = err instanceof Error ? err.message : String(err)
-    this.log(
-      problem === "unavailable"
-        ? `sign-out does not reach open sockets: auth.live_sessions cannot be called (${reason}). ` +
-            "It needs a newer server, and USAGE on schema auth for realtime's database login"
-        : `sessions could not be checked, so open sockets are kept: ${reason}`,
-    )
+    this.log(PROBLEMS[problem](err instanceof Error ? err.message : String(err)))
+  }
+
+  private backOff(): void {
+    this.backoffMs = Math.min(Math.max(this.backoffMs, this.intervalMs) * 2, MAX_BACKOFF_MS)
+    this.retryAt = Date.now() + this.backoffMs
   }
 }
 
