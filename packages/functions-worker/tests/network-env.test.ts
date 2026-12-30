@@ -45,16 +45,16 @@ async function withImage(base: Record<string, string>, configured: (at: Origins)
     await Deno.writeTextFile(`${root}/${name}/index.ts`, source)
   }
   const at = { target: target.origin, proxy: proxy.origin }
-  const unset = Object.fromEntries(NETWORK_ENV_NAMES.filter((name) => /PROXY/i.test(name)).map((name) => [name, ""]))
+  // Left out rather than set to "": Windows holds HTTP_PROXY and http_proxy as one name.
+  const inherited = Object.fromEntries(Object.entries(base).filter(([name]) => !NETWORK_ENV_NAMES.includes(name.toUpperCase())))
   try {
     const worker = await startEntrypoint(root, {
-      ...base,
-      ...unset,
+      ...inherited,
       DENO_TEST_TARGET: at.target,
       DENO_TEST_OTHER: other.origin,
       DENO_TEST_SDK_URL: "https://sdk.example",
       ...configured(at),
-    })
+    }, { clearEnv: true })
     try {
       await check(worker.origin, at)
     } finally {

@@ -24,11 +24,15 @@ async function listeningOn(stdout: ReadableStream<Uint8Array>): Promise<string> 
   throw new Error(`worker exited before listening:\n${text}`)
 }
 
-/** Starts the image's command over the functions in `functionsRoot`, with `env` over this process's own. */
-export async function startEntrypoint(functionsRoot: string, env: Record<string, string> = {}): Promise<Entrypoint> {
+/**
+ * Starts the image's command over the functions in `functionsRoot`, with `env` over this process's own.
+ * `clearEnv` starts it with `env` alone, for a test that leaves out a name the run itself set.
+ */
+export async function startEntrypoint(functionsRoot: string, env: Record<string, string> = {}, { clearEnv = false } = {}): Promise<Entrypoint> {
   const child = new Deno.Command("sh", {
     args: ["entrypoint.sh"],
     cwd: WORKER_DIR,
+    clearEnv,
     env: {
       PORT: "0",
       SUPATYPE_WORKER_SECRET: WORKER_SECRET,
