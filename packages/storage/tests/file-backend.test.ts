@@ -18,6 +18,7 @@ import { connectWhenReady, dockerAvailable, provision, sign, startPostgres, star
 const SECRET = "file-backend-test-secret-at-least-32-chars"
 const SERVICE = sign(SECRET, { role: "service_role" })
 const BUCKET = "photos"
+const ASSETS = "assets"
 
 if (!dockerAvailable) console.warn("[file-backend] Docker is not available: skipping the file backend suite")
 
@@ -41,6 +42,9 @@ beforeAll(async () => {
   const bucket = { name: BUCKET, public: true, allowed_mime_types: ["image/png"], file_size_limit: 64 * 1024 }
   const created = await call("POST", "/bucket", JSON.stringify(bucket), "application/json")
   if (created.status !== 200) throw new Error(`bucket not created: ${created.status} ${await created.text()}`)
+  const assets = { name: ASSETS, public: true, allowed_mime_types: ["text/html", "image/svg+xml"] }
+  const assetsCreated = await call("POST", "/bucket", JSON.stringify(assets), "application/json")
+  if (assetsCreated.status !== 200) throw new Error(`assets bucket not created: ${assetsCreated.status} ${await assetsCreated.text()}`)
 }, 120_000)
 
 afterAll(async () => {
@@ -97,7 +101,38 @@ describe.skipIf(!dockerAvailable)("the service on the file backend", () => {
     const res = await fetch(`${base}/object/public/${BUCKET}/cat.png?width=8&format=webp`)
     expect(res.status).toBe(200)
     expect(res.headers.get("content-type")).toBe("image/webp")
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff")
+    expect(res.headers.has("content-disposition")).toBe(false)
     expect((await sharp(Buffer.from(await res.arrayBuffer())).metadata()).width).toBe(8)
+  })
+
+  it("serves uploaded HTML and SVG as attachments with nosniff and a sandboxed CSP", async () => {
+    for (const [name, type, html] of [
+      ["page.html", "text/html", "<script>alert(1)</script>"],
+      ["icon.svg", "image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'],
+    ] as const) {
+      expect((await call("POST", `/object/${ASSETS}/${name}`, html, type)).status).toBe(200)
+      const res = await fetch(`${base}/object/public/${ASSETS}/${name}`)
+      expect(res.status).toBe(200)
+      expect(res.headers.get("content-type")).toBe(type)
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff")
+      expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="/)
+      expect(res.headers.get("content-security-policy")).toContain("sandbox")
+      expect(res.headers.get("content-security-policy")).toContain("default-src 'none'")
+      expect(await res.text()).toBe(html)
+    }
+  })
+
+  it("answers 400 for a malformed Host header without crashing", async () => {
+    const status = await new Promise<number>((resolve, reject) => {
+      const req = request(`${base}/object/public/${BUCKET}/cat.png`, { headers: { host: "[" } }, (res) => {
+        res.resume()
+        resolve(res.statusCode ?? 0)
+      })
+      req.on("error", reject)
+      req.end()
+    })
+    expect(status).toBe(400)
   })
 
   // A 404 carried no Cache-Control, so a CDN could keep it and go on answering it after the upload.

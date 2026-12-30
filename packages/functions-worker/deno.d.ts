@@ -13,6 +13,21 @@ interface DenoEnv {
 
 declare namespace Deno {
   const env: DenoEnv
+  const args: string[]
+
+  type PermissionState = "granted" | "denied" | "prompt"
+
+  namespace permissions {
+    interface PermissionDescriptor {
+      name: string
+      path?: string
+    }
+    interface PermissionStatus {
+      state: PermissionState
+    }
+    function query(descriptor: PermissionDescriptor): Promise<PermissionStatus>
+    function revoke(descriptor: PermissionDescriptor): Promise<PermissionState>
+  }
 
   namespace errors {
     class NotFound extends Error {}

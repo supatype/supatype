@@ -40,9 +40,13 @@ export async function runLoggedCommand(spec: LoggedCommand): Promise<number> {
   return watchChild(child, spec.secrets)
 }
 
-/** Runs `<packageManager> install` in the app directory. */
+/**
+ * Runs `<packageManager> install` in the app directory, with devDependencies: a site's build tools
+ * often live there, and package managers leave them out under the image's NODE_ENV of production.
+ */
 export async function runInstall(packageManager: string, appDir: string, env: NodeJS.ProcessEnv, secrets: readonly string[]): Promise<void> {
-  const code = await runLoggedCommand({ command: packageManager, args: ["install"], cwd: appDir, env, secrets })
+  const installEnv = { ...env, NODE_ENV: "development" }
+  const code = await runLoggedCommand({ command: packageManager, args: ["install"], cwd: appDir, env: installEnv, secrets })
   if (code !== 0) throw new Error(`Dependency installation failed with exit code ${code}`)
 }
 

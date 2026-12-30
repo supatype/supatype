@@ -6,8 +6,9 @@ import { MessageChannel, Worker } from "node:worker_threads"
 import type { MessagePort } from "node:worker_threads"
 import type { FunctionContext } from "./invocation.ts"
 import type { LogLine } from "./logging.ts"
-import { ALIVE_BEAT, headerPairs, streamTransfer } from "./isolate-protocol.ts"
-import type { HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
+import { SharedCpu } from "./shared-cpu.ts"
+import { beatOf, headerPairs, sharedNow, streamTransfer } from "./isolate-protocol.ts"
+import type { Beat, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 
 /** Why the worker stopped an isolate. */
 export type StopReason = "memory" | "cpu"
@@ -36,6 +37,8 @@ export interface IsolateOptions {
 interface Pending {
   resolve(res: Response): void
   reject(err: Error): void
+  /** Counts the call out of the isolate's shared CPU. */
+  endCpu(): void
 }
 
 const HOST_URL = new URL("./isolate-host.ts", import.meta.url)
@@ -46,15 +49,23 @@ export class FunctionIsolate {
   retired = false
   killReason: StopReason | undefined
   usage: Usage = { cpuMs: 0, heapUsed: 0, external: 0 }
-  /** When the isolate last answered on its private port, and last beat on the timer channel. */
+  /** When the isolate last answered a ping. Its other messages do not count: a loop that logs answers none. */
   lastAnswerAt = performance.now()
-  lastBeatAt = 0
+  /** The beats made while a ping waited and the private port delivered nothing: how many, and over how long. */
+  stuckBeats = 0
+  stuckForMs = 0
+  readonly sharedCpu = new SharedCpu()
   /** CPU the isolate had used when it finished loading: loading is not counted against the function. */
   cpuBaseMs = 0
   isReady = false
   private exited = false
   private crashDetail = ""
   private nextId = 1
+  private pingsWaiting = 0
+  /** Since when a ping has waited with nothing answered. */
+  private waitingSince = 0
+  private delivered = 0
+  private stuckSince = 0
   private streaming = 0
   private waiting = 0
   private settleReady: { resolve(): void; reject(err: Error): void } | undefined
@@ -75,7 +86,7 @@ export class FunctionIsolate {
     this.ready = new Promise((resolve, reject) => (this.settleReady = { resolve, reject }))
     this.ready.catch(() => undefined)
     this.port.on("message", (m: HostMessage) => this.onMessage(m))
-    this.worker.on("message", (m: unknown) => m === ALIVE_BEAT && (this.lastBeatAt = performance.now()))
+    this.worker.on("message", (m: unknown) => this.onBeat(beatOf(m)))
     this.worker.on("error", (e: Error) => this.onError(e))
     this.worker.on("exit", () => this.onExit())
   }
@@ -99,6 +110,8 @@ export class FunctionIsolate {
   }
 
   ping(): void {
+    if (this.pingsWaiting === 0) this.waitingSince = sharedNow()
+    this.pingsWaiting++
     this.post({ type: "ping" })
   }
 
@@ -108,7 +121,7 @@ export class FunctionIsolate {
     const body = req.body
     return new Promise((resolve, reject) => {
       if (this.exited) return reject(this.stopError())
-      this.pending.set(id, { resolve, reject })
+      this.pending.set(id, { resolve, reject, endCpu: this.sharedCpu.begin() })
       this.post({ type: "call", id, method: req.method, url: req.url, headers: headerPairs(req.headers), body, ctx }, body ? [body] : [])
       req.signal.addEventListener("abort", () => this.post({ type: "abort", id }), { once: true })
     })
@@ -129,24 +142,41 @@ export class FunctionIsolate {
     this.port.postMessage(msg, streamTransfer(transfer))
   }
 
+  private onBeat(beat: Beat | undefined): void {
+    if (beat === undefined) return
+    if (this.pingsWaiting === 0 || beat.at < this.waitingSince || beat.delivered !== this.delivered) {
+      this.delivered = beat.delivered
+      this.stuckBeats = 0
+      this.stuckSince = beat.at
+    } else this.stuckBeats++
+    this.stuckForMs = beat.at - this.stuckSince
+  }
+
   private onMessage(m: HostMessage): void {
-    this.lastAnswerAt = performance.now()
     if (m.type === "log") return this.options.onLog(m.line)
     if (m.type === "usage") return this.onUsage(m)
     if (m.type === "load-failed") return this.onLoadFailed(m.message)
     const call = this.pending.get(m.id)
     if (!call) return
     this.pending.delete(m.id)
+    // A call with a body goes on using CPU until the body ends.
+    if (m.type !== "answer" || m.body === null) call.endCpu()
     if (m.type === "answer") {
-      const body = m.body && this.trackBody(m.body)
+      const body = m.body && this.trackBody(m.body, call.endCpu)
       call.resolve(new Response(body, { status: m.status, statusText: m.statusText, headers: m.headers }))
     } else call.reject(new Error(m.message))
     this.finishRetire()
   }
 
   private onUsage(m: Usage): void {
+    this.lastAnswerAt = performance.now()
     this.usage = m
-    if (this.isReady) return
+    this.sharedCpu.report(m.cpuMs)
+    if (this.isReady) {
+      this.pingsWaiting--
+      this.waitingSince = sharedNow()
+      return
+    }
     this.isReady = true
     this.cpuBaseMs = m.cpuMs
     this.settleReady?.resolve()
@@ -167,7 +197,7 @@ export class FunctionIsolate {
    * terminating a retired isolate as soon as its handler returned would cut it off, and a body cut
    * off that way never ends: its reader waits for ever.
    */
-  private trackBody(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+  private trackBody(body: ReadableStream<Uint8Array>, endCpu: () => void): ReadableStream<Uint8Array> {
     this.streaming++
     const reader = body.getReader()
     let cut: ((err: Error) => void) | undefined
@@ -176,6 +206,7 @@ export class FunctionIsolate {
       if (!open) return
       open = false
       this.streaming--
+      endCpu()
       if (cut) this.cutBodies.delete(cut)
       this.finishRetire()
     }

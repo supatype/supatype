@@ -8,6 +8,9 @@ A push that lets `anon` or `authenticated` do more on a table that already exist
 changed from `Owner` to `Public`, used to apply without asking too. It now names who gains what, and
 asks. Removing `tenanted` or a field's rule counts. Narrowing access and new tables do not.
 
+- **If you run 0.33.1, upgrade.** It ships an engine that refuses these pushes but a CLI that cannot
+  ask about them, so on a local Docker stack `supatype push`, with or without `--yes`, and
+  `supatype dev` stop at the refusal.
 - **CI and scripts:** a push without a terminal is refused and exits 1 until you pass `--yes`. To
   choose what the rows hold instead, make the field optional or give it a default.
 - **`supatype dev`** does both without asking and prints the warnings. It still asks before it

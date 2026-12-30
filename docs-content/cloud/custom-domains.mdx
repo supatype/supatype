@@ -101,7 +101,20 @@ Your project will continue to be accessible at the default `<project ref>.supaty
 
 ## Cloudflare
 
-If your DNS is on Cloudflare, set the record to **DNS only** (grey cloud), at least until the certificate is issued. With the proxy on, Cloudflare answers with its own addresses instead of the CNAME, so verification cannot see the record.
+If your DNS is on Cloudflare, set the record to **DNS only** (grey cloud) until the domain is `active`. With the proxy on, Cloudflare answers with its own addresses instead of the CNAME, so verification cannot see the record.
+
+Once the domain is `active` you can turn the proxy on (orange cloud). The domain stays active. Set Cloudflare's SSL/TLS mode to **Full (strict)**: with **Flexible**, Cloudflare calls your project over plain HTTP, which redirects to HTTPS, and the page loops.
+
+Behind the proxy, sign-in rate limits and audit logs use the visitor's own address. Supatype reads it from Cloudflare's `CF-Connecting-IP` header, and only on connections that come from Cloudflare. Another proxy in front of your domain is not recognised: its visitors are counted under the proxy's address.
+
+## What uses your domain
+
+On a custom domain, these name that domain instead of `<project ref>.supatype.io`:
+
+- `/supatype-env.js` and `/supatype-env.json`.
+- The app MCP at `/mcp/v1`, its sign-in and its default approval page.
+
+An MCP client that connected before its sign-in address changed may need to connect again. Access tokens keep the `supatype.io` issuer on every domain, so check that value if you verify tokens yourself.
 
 ## Troubleshooting
 

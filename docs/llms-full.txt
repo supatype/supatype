@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.33.0 (released 2026-12-29). Engine v0.19.0, server v2.34.0, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.33.0 (released 2026-12-29). Engine v0.20.2, server v2.35.0, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -5028,7 +5028,7 @@ A handler may import code that lives elsewhere in the project, such as `../../fu
 | `SUPATYPE_FUNCTION_FIRST_BYTE_MS` | The longest the handler may take to return its `Response`, in milliseconds, otherwise `504` `function_timeout`. It does not cut a response that has started. Unset: no limit. |
 | `SUPATYPE_FUNCTION_MEMORY_MB` | Memory each function may use, in megabytes, for its JavaScript heap and its ArrayBuffers. A function that passes it is stopped and the caller gets `546` with `{ "error": "WORKER_LIMIT", "code": "worker_limit", "reason": "memory" }`. Other functions keep answering. Setting this, or either CPU variable, runs each function in its own isolate. Unset: no limit. |
 | `SUPATYPE_FUNCTION_CPU_SOFT_MS` | CPU time, in milliseconds, after which a function's isolate is retired: calls in flight finish, and the next call starts a fresh isolate (a cold start of about 100 ms). The time adds up over the isolate's life, not per call. Unset: no soft limit. |
-| `SUPATYPE_FUNCTION_CPU_HARD_MS` | CPU time, in milliseconds, at which a function's isolate is stopped. The call in flight gets `546` with `"reason": "cpu"`, and a streamed response it was sending ends with an error. It works on code that never yields, such as `while (true) {}`. On a busy machine the worker can count more than the function used. Unset: no hard limit. |
+| `SUPATYPE_FUNCTION_CPU_HARD_MS` | CPU time, in milliseconds, one call may use. Calls to a function share its isolate, so the isolate is stopped once one of the calls in flight must have used that much itself: a call on its own at this figure, several together at this figure for each of them, up to five times it. Every call in flight then gets `546` with `"reason": "cpu"`, and a streamed response being sent ends with an error. It works on code that never yields, such as `while (true) {}`. On a busy machine the worker can count more than the function used. Unset: no hard limit. |
 | `FUNCTIONS_HEAP_MB` | Caps the worker's V8 heap in megabytes (`--max-old-space-size`), read by the image's entrypoint. A function that goes over crashes the worker, and every function in the project with it, until the container restarts. Unset: no cap. A value that is not a positive whole number stops the container at start. |
 
 A function that never yields, such as `while (true) {}`, holds the worker's one thread, so no timer can run and the timeout cannot fire. The worker answers `GET /_health` with `200` from the same thread, so a blocked worker stops answering it. Point a liveness probe there (Kubernetes `livenessProbe` with an HTTP GET) and a stuck worker is restarted instead of hanging the project. `_health` is reserved: no function can use that name. In `@supatype/client` a timeout arrives as an error with `status` `504` and `code` `"function_timeout"` (`FunctionErrorCodes.FUNCTION_TIMEOUT`), and a limit stop as `status` `546` with `code` `"worker_limit"` (`FunctionErrorCodes.WORKER_LIMIT`).
@@ -9344,8 +9344,8 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 | Component | Version | What it is |
 | --- | --- | --- |
 | CLI and npm packages | `0.33.0` | The latest release, 2026-12-29. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.19.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.34.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Schema engine | `v0.20.2` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.35.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 

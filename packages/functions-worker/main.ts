@@ -4,8 +4,8 @@
  * the CLI carries (scripts/functions-worker-source.mjs), so a function behaves the same in each.
  */
 
-import { parseEnvText } from "./dotenv.ts"
 import { scrubProcessEnv } from "./env-allowlist.ts"
+import { prepareFunctionSecrets } from "./function-secrets.ts"
 import { HOOKS_ROUTE_PREFIX, makeInternalGate } from "./internal-gate.ts"
 import { askForRestartAtEnd } from "./restart-request.ts"
 import { isHookName } from "./routes.ts"
@@ -22,6 +22,7 @@ import { IsolatePool } from "./isolate-pool.ts"
 import { readIsolateLimits } from "./isolate-limits.ts"
 import { errorText, jsonError, loadFailure, publicErrorText } from "./responses.ts"
 import { discoverRoutes, type DiscoveredRoute } from "./discover.ts"
+import { parseRouteSnapshotText } from "./secret-env.ts"
 import {
   closeTails,
   emit,
@@ -251,25 +252,6 @@ async function serviceRoleGranted(route: string): Promise<boolean> {
 }
 
 /**
- * Take the service-role key out of the process environment, returning it for scoped re-injection.
- *
- * **Before handlers are imported**, which is the whole point: a handler's module body runs at import
- * time, so a key still in `Deno.env` then is a key any handler can copy and keep. Withholding it
- * afterwards would be theatre.
- *
- * The default is now "no admin credential". A function is a public endpoint, anyone holding the anon
- * key can invoke one, and an ambient service-role key made every one of them able to read and write
- * past every access rule in the schema. Opting in is a line in `supatype.config.ts`, which is
- * reviewable; ambient privilege is not.
- */
-async function withholdServiceRoleKey(): Promise<string> {
-  const key = Deno.env.get("SUPATYPE_SERVICE_ROLE_KEY") ?? ""
-  if (key) Deno.env.delete("SUPATYPE_SERVICE_ROLE_KEY")
-  const keyFile = (Deno.env.get("SUPATYPE_SERVICE_ROLE_KEY_FILE") ?? "").trim()
-  return keyFile ? await readServiceRoleKeyFile(keyFile) : key
-}
-
-/**
  * The forwarding secret from the environment, or "" when the project has none, taken out of it.
  *
  * Like the service-role key above, and for the same reason: it is what makes the auth server believe
@@ -281,25 +263,6 @@ function withholdForwardingSecret(): string {
   const secret = (Deno.env.get("SUPATYPE_FORWARDING_SECRET") ?? "").trim()
   Deno.env.delete("SUPATYPE_FORWARDING_SECRET")
   return secret
-}
-
-/**
- * The service-role key from `path`, or "" (no function is given it) when the file cannot be read.
- *
- * For a worker run under `deno run --watch`, as native `supatype dev` and `supatype functions serve`
- * run it. A reload evaluates this module again in the same process, whose environment the first
- * evaluation already took the key out of, so a key from the environment is there once only. The
- * file is still there however the earlier evaluation ended. Its path stays in the environment: a
- * function able to read the disk can read the file whether or not it is told where it is, and the
- * key a function is handed is still decided by serviceRoleGranted alone.
- */
-async function readServiceRoleKeyFile(path: string): Promise<string> {
-  try {
-    return (await Deno.readTextFile(path)).trim()
-  } catch (err) {
-    log("error", `No function is given the service-role key: could not read ${path} (${errorText(err)})`)
-    return ""
-  }
 }
 
 function entrypointImportUrl(entrypoint: string): string {
@@ -370,23 +333,48 @@ function logCut(kind: LimitKind, requestId: string, fnName: string): void {
 }
 
 const port = parseInt(Deno.env.get("PORT") ?? "8001", 10)
-// Order matters: withhold and scrub, then import. See withholdServiceRoleKey and env-allowlist.ts.
-const serviceRoleKey = await withholdServiceRoleKey()
-scrubProcessEnv()
 const root = functionsRoot()
-const routes = root ? await discoverRoutes(root, singleFunction()) : []
-const handlers = await loadHandlers(routes)
-
-// Hooks are namespaced so one worker can serve both without a name in `hooks/` ever shadowing, or
-// being reachable as: a public function of the same name.
 const hooksDir = hooksRoot()
 if (!root && !hooksDir) {
   throw new Error(
     "SUPATYPE_FUNCTIONS_ROOT or SUPATYPE_HOOKS_ROOT is required (a worker with neither serves nothing)",
   )
 }
+// Falls back to the hooks root: a per-hook worker has no functions directory, and the shared env file
+// is looked for beside whichever source this worker actually has.
+const normalizedFunctionsDir = root || hooksDir
+const sharedEnvPath =
+  Deno.env.get("SUPATYPE_SHARED_ENV_FILE") ?? `${normalizedFunctionsDir}/.env.local`
+const managedEnvPath = (Deno.env.get("SUPATYPE_FUNCTION_ENV_FILE") ?? "").trim()
+
+// Order matters: read every secret file and make it unreadable to handlers, then scrub, then import.
+// See function-secrets.ts and env-allowlist.ts.
+const secrets = await prepareFunctionSecrets({
+  functionsDir: normalizedFunctionsDir,
+  sharedEnvPath,
+  managedEnvPath,
+  logError: (message) => log("error", message),
+})
+const serviceRoleKey = secrets.serviceRoleKey
+const single = singleFunction()
+const routeSnapshot = parseRouteSnapshotText(Deno.env.get("SUPATYPE_FUNCTION_ROUTES"))
+const routesFor = async (dir: string, snapshot: readonly DiscoveredRoute[] | undefined): Promise<DiscoveredRoute[]> => {
+  if (dir === "") return []
+  try {
+    return await discoverRoutes(dir, single)
+  } catch (err) {
+    if (snapshot === undefined) throw err
+    return single === undefined ? [...snapshot] : snapshot.filter((route) => route.name === single)
+  }
+}
+scrubProcessEnv()
+const routes = await routesFor(root, routeSnapshot.functions)
+const handlers = await loadHandlers(routes)
+
+// Hooks are namespaced so one worker can serve both without a name in `hooks/` ever shadowing, or
+// being reachable as: a public function of the same name.
 if (hooksDir) {
-  const hookRoutes = await discoverRoutes(hooksDir, singleFunction())
+  const hookRoutes = await routesFor(hooksDir, routeSnapshot.hooks)
   const hookHandlers = await loadHandlers(hookRoutes, HOOKS_ROUTE_PREFIX)
   for (const [name, handler] of Object.entries(hookHandlers)) {
     handlers[HOOKS_ROUTE_PREFIX + name] = handler
@@ -399,7 +387,6 @@ functionsLoaded()
 // once, after both roots, so the failure means what it says, and it stays a failure, because a pod
 // serving nothing would answer 404 to the API server, which reads as the hook refusing to answer and
 // fails every write to its table.
-const single = singleFunction()
 if (single && Object.keys(handlers).length === 0) {
   throw new Error(
     `Handler "${single}" not found under ${root}` + (hooksDir ? ` or ${hooksDir}` : ""),
@@ -410,70 +397,6 @@ console.log(
   `[functions-worker] ${Object.keys(handlers).length} handler(s) on :${port}` +
     (Deno.env.get("SUPATYPE_FUNCTION_NAME") ? ` (single: ${Deno.env.get("SUPATYPE_FUNCTION_NAME")})` : ""),
 )
-
-// Falls back to the hooks root: a per-hook worker has no functions directory, and the shared env file
-// is looked for beside whichever source this worker actually has.
-const normalizedFunctionsDir = root || hooksDir
-const sharedEnvPath =
-  Deno.env.get("SUPATYPE_SHARED_ENV_FILE") ?? `${normalizedFunctionsDir}/.env.local`
-
-
-
-/** The variables in the env file at `path`, read as the CLI and compose read one; none if it is absent. */
-async function readEnvFile(path: string): Promise<Record<string, string>> {
-  if (!path) return {}
-  try {
-    return parseEnvText(await Deno.readTextFile(path))
-  } catch {
-    return {}
-  }
-}
-
-/**
- * The values `functions env set` gave a self-hosted project: the control plane's JSON map, which
- * compose names here. Without it a value set through the control plane never reached a function.
- * Read on every call, like the env files, so a set or unset is seen without a restart.
- */
-const managedEnvPath = (Deno.env.get("SUPATYPE_FUNCTION_ENV_FILE") ?? "").trim()
-
-async function readManagedEnv(path: string = managedEnvPath): Promise<Record<string, string>> {
-  if (!path) return {}
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(await Deno.readTextFile(path))
-  } catch {
-    return {}
-  }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {}
-  return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
-}
-
-/**
- * The file of one function's own managed values: `fn.<name>.json`, in the directory of the managed
- * file, in the same JSON shape. Supatype Cloud writes one per function that has secrets of its own
- * (self-host keeps them in `.env.<name>.local`). Empty when there is no managed file, or when the name
- * is not a plain function name, so a route name can never reach outside that directory.
- */
-function functionManagedEnvPath(fnName: string): string {
-  if (!managedEnvPath || !/^[A-Za-z0-9_-]+$/.test(fnName)) return ""
-  const slash = Math.max(managedEnvPath.lastIndexOf("/"), managedEnvPath.lastIndexOf("\\"))
-  return `${managedEnvPath.slice(0, slash + 1)}fn.${fnName}.json`
-}
-
-/**
- * The shared env file, then the managed values, then the function's own file, which wins, then the
- * function's own managed values, which win over all of those. They are read together: every call waits
- * for them.
- */
-async function scopedEnvForFunction(fnName: string): Promise<Record<string, string>> {
-  const [shared, managed, fnVars, fnManaged] = await Promise.all([
-    readEnvFile(sharedEnvPath),
-    readManagedEnv(),
-    readEnvFile(`${normalizedFunctionsDir}/.env.${fnName}.local`),
-    readManagedEnv(functionManagedEnvPath(fnName)),
-  ])
-  return { ...shared, ...managed, ...fnVars, ...fnManaged }
-}
 
 /**
  * The database URL a function may use, when the deployment gave the worker one: off unless the
@@ -566,7 +489,7 @@ const server = internalGate.serve({
     ...(serviceRoleKey && (await serviceRoleGranted(fnName)) && { serviceRoleKey }),
     ...(dbUrl !== undefined && { dbUrl }),
     region: Deno.env.get("SUPATYPE_REGION") ?? "local",
-    env: await scopedEnvForFunction(fnName),
+    env: await secrets.envFor(fnName),
   }
 
   const start = performance.now()

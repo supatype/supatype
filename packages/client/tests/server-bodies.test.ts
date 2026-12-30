@@ -33,8 +33,11 @@ describe("a JWT payload in base64url", () => {
     expect(decodeJwtPayload(URL_SAFE_TOKEN.split(".")[1] ?? "")).toMatchObject({ sub: "user-1", role: "authenticated" })
   })
 
-  it("keys the query cache by role and subject", () => {
-    expect(identityFingerprint({ Authorization: `Bearer ${URL_SAFE_TOKEN}` }, "user")).toBe("authenticated:user-1")
+  it("keys the query cache by all identity claims, including custom claims", () => {
+    const fingerprint = identityFingerprint({ Authorization: `Bearer ${URL_SAFE_TOKEN}` }, "user")
+    expect(fingerprint).toMatch(/^claims:[0-9a-f]{64}$/)
+    expect(fingerprint).not.toBe("authenticated:user-1")
+    expect(identityFingerprint({ Authorization: `Bearer ${URL_SAFE_TOKEN}` }, "user")).toBe(fingerprint)
   })
 
   it("is null when the segment is not JSON of an object", () => {

@@ -9,5 +9,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["../../ts-reset.d.ts", "main.ts", "isolate-host.ts", "read-denials.ts", "deno.d.ts", "tests/*.ts"]
+  "include": ["../../ts-reset.d.ts", "main.ts", "isolate-host.ts", "read-denials.ts", "snapshot-env.ts", "deno.d.ts", "tests/*.ts"]
 }

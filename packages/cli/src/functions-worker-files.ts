@@ -16,6 +16,7 @@ import { cacheRoot } from "./binary-cache.js"
 import { discoverHandlersInDir, discoverTsFunctionsInDir, InvalidFunctionNameError } from "./functions-discovery.js"
 import { fatalError } from "./ui/fatal.js"
 import { FUNCTIONS_WORKER_SOURCE } from "./generated/functions-worker-source.js"
+import { functionEnvSnapshot } from "./function-env-snapshot.js"
 import { hooksPathFromProject, serviceRoleRoutes, type SupatypeProjectConfig } from "./project-config.js"
 import type { RestartOn } from "./run-until-stopped.js"
 import { writeIfChanged } from "./write-if-changed.js"
@@ -153,12 +154,26 @@ export interface FunctionsWorkerProject {
  */
 export function functionsWorkerEnv(project: FunctionsWorkerProject): Record<string, string> {
   const { cwd, config, keyPath } = project
+  const hooksDir = hooksPathFromProject(config, cwd)
+  const snapshot = functionEnvSnapshot({
+    functionsDir: project.functionsDir,
+    managedEnvFile: process.env["SUPATYPE_FUNCTION_ENV_FILE"],
+    keyPath,
+  })
+  const routes = {
+    functions: discoverHandlersInDir(project.functionsDir).map(({ name, entrypoint }) => ({ name, entrypoint })),
+    hooks: discoverHandlersInDir(hooksDir).map(({ name, entrypoint }) => ({ name, entrypoint })),
+  }
   return {
     SUPATYPE_FUNCTIONS_ROOT: project.functionsDir,
-    SUPATYPE_HOOKS_ROOT: hooksPathFromProject(config, cwd),
+    SUPATYPE_HOOKS_ROOT: hooksDir,
     SUPATYPE_PROJECT_REF: config.project.name,
     SUPATYPE_SERVICE_ROLE_ROUTES: serviceRoleRoutes(config).join(","),
     ...(keyPath !== undefined && { SUPATYPE_SERVICE_ROLE_KEY_FILE: keyPath }),
+    ...(snapshot !== undefined && { SUPATYPE_FUNCTION_ENV_SNAPSHOT: JSON.stringify(snapshot) }),
+    ...(routes.functions.length > 0 || routes.hooks.length > 0
+      ? { SUPATYPE_FUNCTION_ROUTES: JSON.stringify(routes) }
+      : {}),
   }
 }
 

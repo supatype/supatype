@@ -14,8 +14,8 @@ const endingOf = (line: string): string => (line.endsWith("\r") ? "\r" : "")
 
 /**
  * `text` with `key` set to `value`: its first assignment replaced and any later one dropped, so the
- * file says it once, or a line added at the end when there is none. A value that cannot go on one
- * line of `file` is refused, naming `key` and `file` ({@link assertEnvValues}).
+ * file says it once, or a line added at the end when there is none. A value a `.env` reader would
+ * reinterpret is refused, naming `key` and `file` ({@link assertEnvValues}).
  */
 export function withEnvValue(text: string, key: string, value: string, file: string): string {
   assertEnvValues({ [key]: value }, file)

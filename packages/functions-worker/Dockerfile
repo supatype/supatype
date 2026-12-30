@@ -18,7 +18,7 @@ COPY deno.json *.ts ./
 # Without it the only thing standing between a broken COPY and a shipped image is a live-stack job
 # that runs on dispatch and schedule only, and the failure surfaces as a container that exits at
 # start with the gateway answering 502. That is how the broken image reached the registry.
-RUN deno check main.ts isolate-host.ts read-denials.ts
+RUN deno check main.ts isolate-host.ts read-denials.ts snapshot-env.ts
 
 # A path through a link to a directory nearer the root, and back up, gets around --deny-read
 # (read-denials.ts). These two are the base image's only such links, and nothing here uses them. The

@@ -1,7 +1,7 @@
 /**
- * Per-function isolates, CPU: SUPATYPE_FUNCTION_CPU_HARD_MS stops an isolate that has used that much
- * CPU (546, reason cpu); SUPATYPE_FUNCTION_CPU_SOFT_MS retires it, so new calls go to a fresh isolate
- * while the ones in flight finish. CPU accumulates over the isolate's life, not per call.
+ * Per-function isolates, CPU: SUPATYPE_FUNCTION_CPU_HARD_MS stops an isolate in which a call has used
+ * that much CPU (546, reason cpu); SUPATYPE_FUNCTION_CPU_SOFT_MS retires it, so new calls go to a fresh
+ * isolate while the ones in flight finish. The soft limit's CPU accumulates over the isolate's life.
  *
  * Run with `deno task test` from packages/functions-worker.
  */

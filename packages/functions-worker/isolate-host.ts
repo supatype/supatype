@@ -15,8 +15,9 @@ import { requireHandler } from "./handler-module.ts"
 import type { Handler } from "./handler-module.ts"
 import { runInvocation } from "./invocation.ts"
 import { forwardLines, installStructuredLogging } from "./logging.ts"
-import { ALIVE_BEAT, headerPairs, POLL_MS, streamTransfer } from "./isolate-protocol.ts"
-import type { CallMessage, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
+import type { LogLine } from "./logging.ts"
+import { headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-protocol.ts"
+import type { Beat, CallMessage, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch, stackOrigin } from "./stack-fetch.ts"
 
 /** Removes `names` from the data the isolate started with, so function code cannot read them. */
@@ -41,12 +42,34 @@ interface HostInit {
 const init: HostInit = hostInit(workerData)
 const { entrypoint, port, forwardingSecret } = init
 forget(workerData, ["port", "forwardingSecret"])
-const beat = parentPort!.postMessage.bind(parentPort!)
+const postBeat = parentPort!.postMessage.bind(parentPort!)
+/** The private port's messages so far, for the beat. */
+let delivered = 0
 const threadCpu: (() => { user: number; system: number }) | undefined = process.threadCpuUsage?.bind(process)
 const memoryUsage = process.memoryUsage.bind(process)
 
 function send(msg: HostMessage, transfer: ReadableStream<Uint8Array>[] = []): void {
   port.postMessage(msg, streamTransfer(transfer))
+}
+
+/** The most lines forwarded between two beats, and how many there have been since the last. */
+const MAX_LINES = 2000
+let lines = 0
+
+/**
+ * Forwards a log line. A loop that logs and never yields would bury the main thread in lines, which
+ * then never gets to stopping it, so past MAX_LINES the lines are dropped until the isolate beats
+ * again, which such a loop never lets it do.
+ */
+function forwardLine(line: LogLine): void {
+  lines++
+  if (lines < MAX_LINES) send({ type: "log", line })
+  else if (lines === MAX_LINES) send({ type: "log", line: { ...line, level: "warn", message: `more than ${MAX_LINES} log lines without a pause: the next ones are dropped` } })
+}
+
+function beat(): void {
+  lines = 0
+  postBeat({ type: "alive", at: sharedNow(), delivered } satisfies Beat)
 }
 
 function usage(): Usage {
@@ -84,6 +107,7 @@ async function answerCall(handler: Handler, msg: CallMessage, aborts: Map<number
 function listen(handler: Handler): void {
   const aborts = new Map<number, AbortController>()
   port.on("message", (msg: MainMessage) => {
+    delivered++
     if (msg.type === "ping") send({ type: "usage", ...usage() })
     else if (msg.type === "abort") aborts.get(msg.id)?.abort(new Error("function_timeout"))
     else void answerCall(handler, msg, aborts)
@@ -92,14 +116,14 @@ function listen(handler: Handler): void {
 
 async function start(): Promise<void> {
   installStructuredLogging()
-  forwardLines((line) => send({ type: "log", line }))
+  forwardLines(forwardLine)
   installStackFetch({ origin: stackOrigin, forwardingSecret })
   try {
     listen(requireHandler(await import(entrypoint)))
   } catch (err) {
     return send({ type: "load-failed", message: err instanceof Error ? err.message : String(err) })
   }
-  setInterval(() => beat(ALIVE_BEAT), POLL_MS)
+  setInterval(beat, POLL_MS)
   send({ type: "usage", ...usage() })
 }
 
