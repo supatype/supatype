@@ -1,3 +1,18 @@
+# Upgrading to Supatype 0.35.0: a failed session refresh no longer signs out
+
+`@supatype/client` used to clear the session when a refresh failed. It now does so only when the auth
+server itself refuses it. A network failure, a timeout, a 5xx, or a 4xx from a gateway or proxy (a
+bandwidth limit, a missing route) keeps the session and tries again.
+
+- **`getSession()` can return a session together with an `error`.** The access token has expired and
+  has not been refreshed yet. Check `error`, not only `data.session`, before you treat the user as
+  having a good token. This includes server rendering with `refreshExpiredToken: false`.
+- **`onAuthStateChange`** passes that error as a third argument.
+- **`SIGNED_OUT` comes later, or not at all,** where you relied on a failed refresh to send users to
+  a sign-in page while offline or during an outage.
+- **`signOut({ scope: "others" })`** keeps this device signed in.
+- **A redirect that carries an error** no longer clears a session already saved in the browser.
+
 # Upgrading to Supatype 0.34.0: pushes ask before they fill rows or widen access
 
 A required field with no default, added to a table that has rows, gives each of those rows a

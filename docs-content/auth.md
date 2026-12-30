@@ -114,7 +114,7 @@ if (callbackError) console.error(callbackError.message)
 
 `signInWithOAuth` returns the URL; it does not navigate for you. `redirectTo` must be on the same host as `SITE_URL`, a loopback address, or match an entry in `SUPATYPE_URI_ALLOW_LIST` (comma-separated, globs allowed). Anything else sends the user to `SITE_URL` instead. An app on another domain, or a mobile deep link, needs an allow list entry.
 
-The web default is the implicit flow, which returns tokens in the URL fragment. Pass `flowType: "pkce"` in the options for a code exchange instead; mobile apps should always use PKCE. The client finishes either from the URL when it starts, and removes the tokens from the address bar; `initialize()` resolves once it has, with any `error` the provider sent back. Do not call `getSessionFromUrl` as well: the URL no longer carries the tokens by then, so it answers with an error.
+The web default is the implicit flow, which returns tokens in the URL fragment. Pass `flowType: "pkce"` in the options for a code exchange instead; mobile apps should always use PKCE. The client finishes either from the URL when it starts, and removes the tokens from the address bar; `initialize()` resolves once it has, with any `error` the provider sent back. Do not call `getSessionFromUrl` as well: the URL no longer carries the tokens by then, so it answers with an error. A redirect that carries an error, such as an expired link, leaves a session already saved in the browser signed in.
 
 `exchangeCodeForSession(code)` does the PKCE exchange on its own. `options.scopes` asks the provider for extra scopes.
 
@@ -126,11 +126,12 @@ A session is a short-lived access token and a refresh token.
 
 - The access token is a JWT signed with `JWT_SECRET`, valid for one hour. The client sends it as `Authorization: Bearer` on every request.
 - The client refreshes it about a minute before it expires, and on load or at the next request if a saved session has already expired. Calls made at once share one refresh, and in a browser with Web Locks the tabs of a site take turns.
-- A token the server issued is in date, even where this device's clock says it has expired. Its lifetime is then counted from the time it arrived.
+- Where this device's clock and the server's disagree by more than half a minute, a new token's lifetime is counted from the time it arrived.
 - Only a refusal from the auth server signs the user out: its `error_code` is `refresh_token_not_found`, `refresh_token_already_used`, `session_not_found`, `session_expired`, `user_banned` or `validation_failed`, or it says the session belongs to another OAuth client. The session is cleared and `SIGNED_OUT` fires.
-- A refresh that fails any other way keeps the session: no network, a timeout, 408, 409, 429, a 5xx, or a 4xx from a gateway or proxy in front of the auth server. The client tries again after about 1 second, doubling to about 30 seconds, or no sooner than the `Retry-After` the server asks for, up to an hour. With `autoRefreshToken` off it tries at the next request once that wait is over.
+- A refresh that fails any other way keeps the session: no network, a timeout, 408, 409, 429, a 5xx, or a 4xx from a gateway or proxy in front of the auth server. The client tries again after about 1 second, doubling to about 30 seconds, or no sooner than the `Retry-After` the server asks for, up to an hour. After any other 4xx, such as a gateway's 402 or 404, the wait keeps doubling to about 10 minutes. With `autoRefreshToken` off it tries at the next request once that wait is over.
 - While the access token has expired and has not been refreshed, `getSession()` returns the session together with an `error`, and `onAuthStateChange` passes that error as a third argument. Do not treat such a token as valid. Requests still send it, and the API refuses it.
-- Tabs of a site share the stored session. Signing out in one signs the others out. A tab keeps its own user when another tab signs in as someone else, and stops saving its session, so the latest sign-in is what a reload finds.
+- Tabs of a site share the stored session. Signing out in one signs the others out. A tab keeps its own user when another tab signs in as someone else: while the store holds that other user, it neither saves its own session there nor clears theirs when it signs out. With a custom `storage`, another tab's sign-out is noticed at the next refresh.
+- An `initialSession` counts as a sign-in: where the store holds another user's session, it replaces it.
 - Refresh tokens rotate: each refresh issues a new one.
 - `signOut()` ends every session the user has on the server, not just this device's, and clears it locally. `signOut({ scope: "local" })` ends only this session. `signOut({ scope: "others" })` ends every other one and keeps this one, and returns an `error` if the server could not be told.
 
