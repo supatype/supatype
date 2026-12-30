@@ -972,6 +972,11 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
   onIdentityChange(auth, () => {
     void realtime.reauthenticate()
   })
+  // A refresh for the same user reconnects only a socket the server would not authenticate: one
+  // opened with a token that could not be refreshed in time.
+  auth.onAuthStateChange((event) => {
+    if (event === "TOKEN_REFRESHED") void realtime.tokenRefreshed()
+  })
 
   // One place that wires a table to this client's headers, cache, auth refresh and fetch.
   const tableClient = <

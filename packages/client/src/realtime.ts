@@ -297,6 +297,9 @@ const SESSION_ENDED = { code: 4401, reason: "session ended" } as const
 /** The code on the first frame of a socket whose token the server did not take for that reason. */
 const SESSION_ENDED_CODE = "session_ended"
 
+/** The first frame of a socket whose token the server did not take. */
+const NOT_AUTHENTICATED = "connected, send auth message to authenticate"
+
 // ─── Realtime client ─────────────────────────────────────────────────────────
 
 export class RealtimeClient {
@@ -333,6 +336,8 @@ export class RealtimeClient {
   private sessionRefresh: Promise<unknown> | null = null
   /** A first frame has had the session refreshed, and no socket has authenticated since. */
   private renewedSession = false
+  /** The live socket was not authenticated, so its channels are refused or see only public rows. */
+  private unauthenticated = false
 
   /**
    * `auth` is either a headers provider or a fixed set of headers: the same pair `QueryBuilder` and
@@ -419,6 +424,11 @@ export class RealtimeClient {
     // Passed on rather than resolved a second time, so the socket opens with the token that
     // justified opening it. Resolving twice left `currentToken` describing a token nobody checked.
     this.cycleConnection(token)
+  }
+
+  /** Open again a socket that was not authenticated, now that there is a newer token for it. */
+  async tokenRefreshed(): Promise<void> {
+    if (this.unauthenticated) await this.reauthenticate()
   }
 
   /**
@@ -714,6 +724,7 @@ export class RealtimeClient {
 
     this.currentToken = token
     this.serverFeatures = undefined
+    this.unauthenticated = false
     const wsUrl = token ? `${url}?token=${encodeURIComponent(token)}` : url
     const ws = new WebSocket(wsUrl)
     this.ws = ws
@@ -842,6 +853,7 @@ export class RealtimeClient {
   private handleSystem(msg: ServerSystemMessage): void {
     if (msg.code === SESSION_ENDED_CODE && this.renewEndedSession()) return
     if (msg.message === "authenticated") this.renewedSession = false
+    if (msg.message === NOT_AUTHENTICATED) this.unauthenticated = true
     if (this.serverFeatures === undefined && msg.status === "ok" && !msg.message.startsWith(SUBSCRIBED_TO)) {
       this.serverFeatures = new Set(msg.features ?? [])
       this.joinWaitingChannels()
