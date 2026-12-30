@@ -15,7 +15,7 @@ import { dirname, join, resolve } from "node:path"
 import ts from "typescript"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { generateClientAugmentation } from "@supatype/schema-extract/augmentation-generator"
-import { generateProjectClient } from "../src/client-generator.js"
+import { generateProjectClient } from "@supatype/schema-extract/client-generator"
 import { TYPESCRIPT_LIB_FILES, TYPESCRIPT_LIB_VERSION } from "@supatype/schema-extract/generated/typescript-libs"
 import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 
