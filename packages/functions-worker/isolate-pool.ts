@@ -11,7 +11,9 @@
  *           life. At the soft limit the isolate is retired (new calls go to a fresh one, in-flight
  *           ones finish). The hard limit is one call's: the isolate is terminated, and its calls
  *           answer 546, once one of them must have used that much itself (shared-cpu.ts). Silence is
- *           counted as CPU, so a busy machine can over-count: accepted (Cloud-Limit-Enforcement-Plan).
+ *           counted as CPU, so a busy machine can over-count: accepted (Cloud-Limit-Enforcement-Plan),
+ *           but not for the time the supervisor itself was held up, when it could hear no answer.
+ *           Loading is all silence, slow on a busy machine, and gets the limit MAX_SHARERS times over.
  */
 import type { FunctionContext } from "./invocation.ts"
 import type { LogLine } from "./logging.ts"
@@ -19,6 +21,7 @@ import { FunctionIsolate } from "./function-isolate.ts"
 import type { StopReason } from "./function-isolate.ts"
 import type { IsolateLimits } from "./isolate-limits.ts"
 import { POLL_MS } from "./isolate-protocol.ts"
+import { MAX_SHARERS } from "./shared-cpu.ts"
 
 const MB = 1048576
 /** An isolate that goes on beating for this long, at least this many times, while its private port delivers nothing is deaf. */
@@ -39,6 +42,7 @@ export class IsolatePool {
   private readonly live = new Map<string, FunctionIsolate>()
   private readonly all = new Set<FunctionIsolate>()
   private readonly timer: ReturnType<typeof setInterval>
+  private watchedAt = performance.now()
 
   constructor(private readonly entrypoints: Record<string, string>, private readonly options: PoolOptions) {
     this.timer = setInterval(() => this.watch(), POLL_MS)
@@ -75,7 +79,10 @@ export class IsolatePool {
   }
 
   private watch(): void {
+    const heldUpMs = Math.max(0, performance.now() - this.watchedAt - POLL_MS)
+    this.watchedAt = performance.now()
     for (const isolate of this.all) {
+      isolate.lastAnswerAt += heldUpMs
       const breach = this.breach(isolate)
       if (breach === "retire") this.retire(isolate)
       else if (breach !== undefined) this.stop(isolate, breach.reason, breach.detail)
@@ -126,9 +133,9 @@ function cpuMs(isolate: FunctionIsolate): number {
   return isolate.usage.cpuMs - isolate.cpuBaseMs + silentMs
 }
 
-/** Whether one call has used `limitMs` of CPU. Before the function has loaded no call has begun, and its loading is held to the limit. */
+/** Whether one call has used `limitMs` of CPU. Before the function has loaded no call has begun, and its loading is held to the most an isolate may run. */
 function overspent(isolate: FunctionIsolate, cpu: number, limitMs: number): boolean {
-  return isolate.isReady ? isolate.sharedCpu.overspent(cpu + isolate.cpuBaseMs, limitMs) : cpu >= limitMs
+  return isolate.isReady ? isolate.sharedCpu.overspent(cpu + isolate.cpuBaseMs, limitMs) : cpu >= limitMs * MAX_SHARERS
 }
 
 /**

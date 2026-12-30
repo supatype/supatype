@@ -7,8 +7,8 @@ import type { MessagePort } from "node:worker_threads"
 import type { FunctionContext } from "./invocation.ts"
 import type { LogLine } from "./logging.ts"
 import { SharedCpu } from "./shared-cpu.ts"
-import { beatOf, headerPairs, streamTransfer } from "./isolate-protocol.ts"
-import type { HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
+import { beatOf, headerPairs, sharedNow, streamTransfer } from "./isolate-protocol.ts"
+import type { Beat, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 
 /** Why the worker stopped an isolate. */
 export type StopReason = "memory" | "cpu"
@@ -51,7 +51,7 @@ export class FunctionIsolate {
   usage: Usage = { cpuMs: 0, heapUsed: 0, external: 0 }
   /** When the isolate last answered a ping. Its other messages do not count: a loop that logs answers none. */
   lastAnswerAt = performance.now()
-  /** The beats that came while a ping waited and the private port delivered nothing: how many, and over how long. */
+  /** The beats made while a ping waited and the private port delivered nothing: how many, and over how long. */
   stuckBeats = 0
   stuckForMs = 0
   readonly sharedCpu = new SharedCpu()
@@ -62,6 +62,8 @@ export class FunctionIsolate {
   private crashDetail = ""
   private nextId = 1
   private pingsWaiting = 0
+  /** Since when a ping has waited with nothing answered. */
+  private waitingSince = 0
   private delivered = 0
   private stuckSince = 0
   private streaming = 0
@@ -84,7 +86,7 @@ export class FunctionIsolate {
     this.ready = new Promise((resolve, reject) => (this.settleReady = { resolve, reject }))
     this.ready.catch(() => undefined)
     this.port.on("message", (m: HostMessage) => this.onMessage(m))
-    this.worker.on("message", (m: unknown) => this.onBeat(beatOf(m)?.delivered))
+    this.worker.on("message", (m: unknown) => this.onBeat(beatOf(m)))
     this.worker.on("error", (e: Error) => this.onError(e))
     this.worker.on("exit", () => this.onExit())
   }
@@ -108,6 +110,7 @@ export class FunctionIsolate {
   }
 
   ping(): void {
+    if (this.pingsWaiting === 0) this.waitingSince = sharedNow()
     this.pingsWaiting++
     this.post({ type: "ping" })
   }
@@ -139,15 +142,14 @@ export class FunctionIsolate {
     this.port.postMessage(msg, streamTransfer(transfer))
   }
 
-  private onBeat(delivered: number | undefined): void {
-    if (delivered === undefined) return
-    const now = performance.now()
-    if (this.pingsWaiting === 0 || delivered !== this.delivered) {
-      this.delivered = delivered
+  private onBeat(beat: Beat | undefined): void {
+    if (beat === undefined) return
+    if (this.pingsWaiting === 0 || beat.at < this.waitingSince || beat.delivered !== this.delivered) {
+      this.delivered = beat.delivered
       this.stuckBeats = 0
-      this.stuckSince = now
+      this.stuckSince = beat.at
     } else this.stuckBeats++
-    this.stuckForMs = now - this.stuckSince
+    this.stuckForMs = beat.at - this.stuckSince
   }
 
   private onMessage(m: HostMessage): void {
@@ -172,6 +174,7 @@ export class FunctionIsolate {
     this.sharedCpu.report(m.cpuMs)
     if (this.isReady) {
       this.pingsWaiting--
+      this.waitingSince = sharedNow()
       return
     }
     this.isReady = true

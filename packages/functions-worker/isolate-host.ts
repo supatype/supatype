@@ -16,7 +16,7 @@ import type { Handler } from "./handler-module.ts"
 import { runInvocation } from "./invocation.ts"
 import { forwardLines, installStructuredLogging } from "./logging.ts"
 import type { LogLine } from "./logging.ts"
-import { headerPairs, POLL_MS, streamTransfer } from "./isolate-protocol.ts"
+import { headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-protocol.ts"
 import type { Beat, CallMessage, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch, stackOrigin } from "./stack-fetch.ts"
 
@@ -69,7 +69,7 @@ function forwardLine(line: LogLine): void {
 
 function beat(): void {
   lines = 0
-  postBeat({ type: "alive", delivered } satisfies Beat)
+  postBeat({ type: "alive", at: sharedNow(), delivered } satisfies Beat)
 }
 
 function usage(): Usage {

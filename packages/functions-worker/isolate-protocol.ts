@@ -13,21 +13,28 @@ import type { LogLine } from "./logging.ts"
  * never deliver again (tests/isolate-deno-oom.test.ts pins this).
  *   private port: calls, answers, log lines, and ping to usage. Silence here means the isolate is
  *                 busy (counted as CPU) or deaf.
- *   parentPort:   a beat from a timer, with how many messages the private port has delivered. Beats
- *                 that go on while a ping waits and that number stands still is the swallowed-stop
- *                 signature, and the isolate is stopped as over its memory.
+ *   parentPort:   a beat from a timer, with when it was made and how many messages the private port has
+ *                 delivered. Beats made while a ping waits, with that number standing still, are the
+ *                 swallowed-stop signature, and the isolate is stopped as over its memory. When they
+ *                 were made and not when they arrive: a busy machine can hold up the main thread, and
+ *                 the beats that queued meanwhile say nothing about a ping it had not sent.
  */
 
-/** A beat: `delivered` counts the private port's messages the isolate has been given. */
+/** A beat: `at` is when it was made (sharedNow), and `delivered` counts the private port's messages the isolate has been given. */
 export interface Beat {
   type: "alive"
+  at: number
   delivered: number
 }
+
+/** Milliseconds on a clock that never goes back and that the main thread and every isolate read alike. */
+export const sharedNow: () => number = ((origin, now) => () => origin + now())(performance.timeOrigin, performance.now.bind(performance))
 
 /** The beat in a message on parentPort, which function code can post to as well; undefined for anything else. */
 export function beatOf(m: unknown): Beat | undefined {
   if (typeof m !== "object" || m === null || !("type" in m) || m.type !== "alive") return undefined
-  return "delivered" in m && typeof m.delivered === "number" ? { type: "alive", delivered: m.delivered } : undefined
+  if (!("delivered" in m) || typeof m.delivered !== "number" || !("at" in m) || typeof m.at !== "number") return undefined
+  return { type: "alive", at: m.at, delivered: m.delivered }
 }
 /** How often the isolate beats and the supervisor pings, in milliseconds. */
 export const POLL_MS = 50
