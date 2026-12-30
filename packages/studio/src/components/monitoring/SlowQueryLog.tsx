@@ -52,35 +52,39 @@ function truncateQuery(query: string, maxLength = 200): string {
   return `${normalized.slice(0, maxLength)}...`
 }
 
-/** The pg_stat_statements column each sortable field ranks by. */
+/** The reader column each sortable field ranks by. */
 const ORDER_COLUMN: Record<SortField, string> = {
-  totalTimeMs: "total_exec_time",
-  meanTimeMs: "mean_exec_time",
-  maxTimeMs: "max_exec_time",
+  totalTimeMs: "total_time_ms",
+  meanTimeMs: "mean_time_ms",
+  maxTimeMs: "max_time_ms",
   calls: "calls",
   rows: "rows",
 }
 
-/**
- * The top `limit` statements by the sorted column, ranked by the database. Ranking by total time
- * and re-sorting those in the browser left out a query with a high mean but a low total.
- */
+function safeMinDurationMs(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0
+}
+
+function safeLimit(value: number): number {
+  return Number.isFinite(value) ? Math.min(500, Math.max(1, Math.trunc(value))) : 50
+}
+
+/** Reads the rows from the slow query reader function and orders them by the active column. */
 function buildSlowQuerySQL(minDurationMs: number, limit: number, order: { field: SortField; direction: SortDirection }): string {
+  const min = safeMinDurationMs(minDurationMs)
+  const max = safeLimit(limit)
   return `
     SELECT
-      queryid::text AS query_id,
+      query_id,
       query,
       calls,
-      round(total_exec_time::numeric, 2) AS total_time_ms,
-      round(mean_exec_time::numeric, 2) AS mean_time_ms,
-      round(max_exec_time::numeric, 2) AS max_time_ms,
+      total_time_ms,
+      mean_time_ms,
+      max_time_ms,
       rows,
-      round((total_exec_time / NULLIF(sum(total_exec_time) OVER (), 0) * 100)::numeric, 2) AS time_pct
-    FROM pg_stat_statements
-    WHERE mean_exec_time >= ${minDurationMs}
-      AND query NOT LIKE '%pg_stat_statements%'
+      time_pct
+    FROM public.supatype_slow_query_statements(${min}, ${max})
     ORDER BY ${ORDER_COLUMN[order.field]} ${order.direction === "desc" ? "DESC" : "ASC"}
-    LIMIT ${limit}
   `.trim()
 }
 

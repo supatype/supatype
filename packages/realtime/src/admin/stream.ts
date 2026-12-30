@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
+import type { JwtClaims } from "../auth.js"
 import type { SecretInput } from "../jwt-secrets.js"
+import type { SessionCheck } from "../session-check.js"
 import { AdminError } from "./http.js"
 import { actorOf, viewerClaims } from "./auth.js"
 import { TAP_KINDS, Tap, TapSession, type TapFilters, type TapKind } from "./tap.js"
@@ -27,6 +30,7 @@ export interface StreamDeps {
   rules: ViewRules
   /** The secret a viewer's token must be signed with: the subscribers' secret. */
   secret: SecretInput
+  sessions?: SessionCheck | null | undefined
 }
 
 interface StreamRequest {
@@ -84,13 +88,30 @@ function admitSession(tap: Tap, actor: string): void {
   }
 }
 
-/** Open a stream on `res`, or throw an {@link AdminError} before anything is written. */
-export function openStream(req: IncomingMessage, res: ServerResponse, url: URL, deps: StreamDeps): void {
-  const request = parseStreamRequest(url)
-  const viewer = request.view === "viewer" ? viewerClaims(req, deps.secret) : null
-  if (request.view === "viewer" && viewer === null) {
+/** The viewer's claims for `view=viewer`, whose session must not have ended. Null for other views. */
+async function viewerFor(req: IncomingMessage, view: PayloadView, deps: StreamDeps): Promise<JwtClaims | null> {
+  if (view !== "viewer") return null
+  const claims = viewerClaims(req, deps.secret)
+  if (claims === null || (deps.sessions && !(await deps.sessions.admits(claims)))) {
     throw new AdminError(400, "validation_error", "view=viewer needs the viewer's verified token")
   }
+  return claims
+}
+
+/** End a viewer's stream when their session does. */
+function endWithSession(res: ServerResponse, viewer: JwtClaims, sessions: SessionCheck, end: () => void): void {
+  const id = randomUUID()
+  sessions.add(id, end)
+  sessions.watch(id, viewer)
+  res.once("close", () => sessions.remove(id))
+}
+
+/** Open a stream on `res`, or throw an {@link AdminError} before anything is written. */
+export async function openStream(req: IncomingMessage, res: ServerResponse, url: URL, deps: StreamDeps): Promise<void> {
+  const request = parseStreamRequest(url)
+  const viewer = await viewerFor(req, request.view, deps)
+  // The caller may have gone while their session was being asked about.
+  if (res.destroyed) return
   const actor = actorOf(req)
   admitSession(deps.tap, actor)
 
@@ -110,7 +131,8 @@ export function openStream(req: IncomingMessage, res: ServerResponse, url: URL, 
   const { kinds, ...exact } = request.filters
   session.writeEvent("ready", { view: request.view, rate: request.rate, filters: { ...definedOnly(exact), kinds: [...kinds].join(",") } })
   deps.tap.add(session)
-  keepAlive(req, res, session)
+  const end = keepAlive(req, res, session)
+  if (viewer && deps.sessions) endWithSession(res, viewer, deps.sessions, end)
 }
 
 function definedOnly(values: Record<string, string | undefined>): Record<string, string> {
@@ -118,7 +140,7 @@ function definedOnly(values: Record<string, string | undefined>): Record<string,
 }
 
 /** Heartbeats while open; one end for the session and the response, however it ends. */
-function keepAlive(req: IncomingMessage, res: ServerResponse, session: TapSession): void {
+function keepAlive(req: IncomingMessage, res: ServerResponse, session: TapSession): () => void {
   const heartbeat = setInterval(() => session.ping(), HEARTBEAT_MS)
   const cap = setTimeout(() => finish(), SESSION_MAX_MS)
   heartbeat.unref()
@@ -134,4 +156,5 @@ function keepAlive(req: IncomingMessage, res: ServerResponse, session: TapSessio
   }
   req.on("close", finish)
   res.on("close", finish)
+  return finish
 }

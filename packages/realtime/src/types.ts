@@ -1,6 +1,7 @@
 import type { ExactColumns } from "./exact-columns.js"
 import type { ChannelGrant } from "./channel-access.js"
 import type { RefusalCode } from "./refusal-codes.js"
+import type { SESSION_ENDED_CODE } from "./session-check.js"
 
 /** Event types for database change notifications. */
 export type ChangeEvent = "INSERT" | "UPDATE" | "DELETE"
@@ -173,7 +174,7 @@ export interface SystemMessage {
    * sentence in `message` is for people and may change; this does not. With status `ok` it is a
    * notice (`CHANGES_SKIPPED`): something the client should know about a channel it still holds.
    */
-  code?: RefusalCode | typeof CHANGES_SKIPPED | undefined
+  code?: RefusalCode | typeof CHANGES_SKIPPED | typeof SESSION_ENDED_CODE | undefined
   /** The `ref` of the request this replies to, when that request carried one. */
   ref?: string | undefined
   /**

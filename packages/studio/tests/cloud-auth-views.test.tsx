@@ -118,6 +118,14 @@ describe("the Cloud auth Configuration page", () => {
     expect(container.textContent).toContain("20")
   })
 
+  it("says the platform sender reaches only the team, with the error and how to add a sender", async () => {
+    await render(CLOUD, <ConfigurationView />)
+    expect(container.textContent).toContain("reaches only members of your organisation")
+    expect(container.textContent).toContain("email_address_not_authorized")
+    const link = [...container.querySelectorAll("a")].find((a) => a.textContent === "Add your own sender")
+    expect(link?.getAttribute("href")).toBe("https://supatype.com/docs/auth.html#cloud-shared-sender")
+  })
+
   it("flags a Studio value masking a code value and Reset sends the path", async () => {
     await render(CLOUD, <ConfigurationView />)
     expect(container.textContent).toContain("Differs from config")
