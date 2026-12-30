@@ -1,0 +1,132 @@
+@import "./theme.css";
+
+:root {
+  font-family: var(--st-font-sans);
+  color: var(--st-foreground);
+  background: var(--st-background);
+  line-height: 1.6;
+}
+
+body {
+  margin: 0;
+}
+
+header,
+main {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem;
+}
+
+nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+nav a {
+  color: var(--st-muted-foreground);
+  text-decoration: none;
+}
+
+nav a[aria-current="page"] {
+  color: var(--st-foreground);
+  font-weight: 600;
+}
+
+a {
+  color: var(--st-primary-text);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--st-ring);
+  outline-offset: 2px;
+}
+
+.button:hover {
+  background: var(--st-primary-hover);
+}
+
+.block {
+  padding: 3rem 0;
+}
+
+.block-image {
+  text-align: center;
+}
+
+.block-image img {
+  max-width: 100%;
+  height: auto;
+  border-radius: calc(var(--st-radius) + 4px);
+}
+
+.caption {
+  color: var(--st-muted-foreground);
+  font-size: 0.875rem;
+}
+
+.block-hero {
+  text-align: center;
+}
+
+h1 {
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  line-height: 1.15;
+  margin: 0 0 1rem;
+}
+
+.lede {
+  font-size: 1.25rem;
+  color: var(--st-muted-foreground);
+}
+
+.prose,
+.block-feature p {
+  white-space: pre-line;
+}
+
+.grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.block-feature {
+  padding: 1.25rem;
+  border: 1px solid var(--st-border);
+  border-radius: calc(var(--st-radius) + 4px);
+  background: var(--st-card);
+}
+
+.block-callToAction {
+  text-align: center;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.7rem 1.4rem;
+  border-radius: var(--st-radius);
+  background: var(--st-primary);
+  color: var(--st-primary-foreground);
+  text-decoration: none;
+}
+
+/* An unused optional field takes no room, but shows again while Galley makes it editable. */
+[data-supatype-field]:empty:not([contenteditable]) {
+  display: none;
+}
+
+.sample {
+  margin: 0;
+  padding: 0.4rem;
+  text-align: center;
+  background: var(--st-warning);
+  color: var(--st-warning-foreground);
+  font-size: 0.875rem;
+}
+
+.empty {
+  color: var(--st-muted-foreground);
+  text-align: center;
+  padding: 4rem 0;
+}

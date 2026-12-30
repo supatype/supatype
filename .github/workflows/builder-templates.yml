@@ -1,0 +1,55 @@
+name: Builder templates
+
+# The templates under templates/builder/ are copied out of the repo as they are, outside the pnpm
+# workspace, with their own lockfiles. Each is checked here the way it will be used.
+on:
+  pull_request:
+    paths:
+      - "templates/builder/**"
+      - "scripts/check-builder-dev-hosts.mjs"
+      - ".github/workflows/builder-templates.yml"
+  push:
+    branches: [main]
+    paths:
+      - "templates/builder/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: builder-templates-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Template ${{ matrix.template }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        template: [web-app, brochure, mobile]
+    defaults:
+      run:
+        working-directory: templates/builder/${{ matrix.template }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: templates/builder/${{ matrix.template }}/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      # Expo's dev server has no host name check to test.
+      - name: Dev server host check
+        if: matrix.template != 'mobile'
+        working-directory: .
+        run: node scripts/check-builder-dev-hosts.mjs ${{ matrix.template }}
