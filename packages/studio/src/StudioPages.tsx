@@ -28,16 +28,11 @@ function ContentPages(): React.ReactElement {
 /** A model's records. The language they are listed in is chosen here: Studio's header offers it only on its own pages. */
 function ListPage(): React.ReactElement {
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <div className="flex justify-end empty:hidden"><LocaleSwitcher /></div>
-      <div className="min-h-0 flex-1"><CollectionListRoute /></div>
+      <CollectionListRoute />
     </div>
   )
-}
-
-/** An editor fills the page to its edges, over the padding Studio gives a page. */
-function EditorPage(): React.ReactElement {
-  return <div className="-m-6 flex h-[calc(100%+3rem)] min-h-0 flex-col"><Outlet /></div>
 }
 
 /**
@@ -45,6 +40,8 @@ function EditorPage(): React.ReactElement {
  * `<base>/content`, `<base>/data`, `<base>/users` and `<base>/functions`. The host's route has to match
  * what follows `base` too ("app/*"). Links between these pages stay inside the host's page. The pages for
  * developers (a model's schema, rules and API) are not here, and an editor leaves Studio's menus on screen.
+ * An editor fills the page to its edges, so what the host puts around this has to be a column that grows
+ * ("flex min-h-0 flex-1 flex-col").
  */
 export function StudioPages({ base }: { base: string }): React.ReactElement {
   return (
@@ -55,11 +52,9 @@ export function StudioPages({ base }: { base: string }): React.ReactElement {
             <Route index element={<FirstContent />} />
             <Route path="globals" element={<FirstContent />} />
             <Route path=":model" element={<ListPage />} />
-            <Route element={<EditorPage />}>
-              <Route path="globals/:name" element={<GlobalRoute />} />
-              <Route path=":model/create" element={<CollectionCreateRoute />} />
-              <Route path=":model/*" element={<CollectionRecordRoute />} />
-            </Route>
+            <Route path="globals/:name" element={<GlobalRoute />} />
+            <Route path=":model/create" element={<CollectionCreateRoute />} />
+            <Route path=":model/*" element={<CollectionRecordRoute />} />
           </Route>
           <Route path="data" element={<DataExplorer />} />
           <Route path="users" element={<RoleGate {...PROJECT_USERS}><UsersView /></RoleGate>} />

@@ -69,7 +69,17 @@ describe("placeWithin", () => {
   })
 })
 
+const page = (c: HTMLElement): string => c.querySelector("#studio-main")?.className ?? ""
+
 describe("content inside a host's page", () => {
+  it("gives an editor the page to its edges, and a list the usual padding and notice", async () => {
+    const container = await hostAt(`/content/page/${ID}`)
+    expect(page(container)).not.toContain("p-6")
+    expect(container.textContent).not.toContain("Row Level Security does not apply")
+    const list = await hostAt("/content/page")
+    expect(page(list)).toContain("p-6")
+  })
+
   it("offers the language of a list where there are several, and nothing where there is one", async () => {
     const locales = [{ code: "en", label: "English" }, { code: "fr", label: "French" }]
     const several = await hostAt("/content/page", testConfig({ models: [PAGE], locale: { locales, defaultLocale: "en" } }))

@@ -8,7 +8,7 @@ import { AdminConfigContext, useAdminConfig } from "./hooks/useAdminConfig.js"
 import { NoModelsGuideContext } from "./hooks/useNoModelsGuide.js"
 import { SectionPanelProvider, useSectionPanelContent } from "./hooks/useSectionPanel.js"
 import { SubNavProvider } from "./hooks/useSubNav.js"
-import { ImmersiveProvider, useIsImmersive } from "./hooks/useImmersive.js"
+import { ImmersiveProvider, useIsImmersive, useIsPageFilled } from "./hooks/useImmersive.js"
 import { ImmersiveMenu } from "./components/ImmersiveMenu.js"
 import { NoModelsState } from "./components/NoModelsPlaceholder.js"
 import { ExtensionRoutesContext, routePathOf } from "./hooks/useExtensionRoutes.js"
@@ -165,12 +165,12 @@ function StudioNav({ config, extensions, mobileNav }: StudioNavProps): React.Rea
 
 /** The page itself, under the notices that describe it. */
 function StudioMain(): React.ReactElement {
-  // A full screen view (Galley) lays itself out to the window's edges, so the page's padding goes.
-  const immersive = useIsImmersive()
+  // An editor (Galley) lays itself out to the page's edges, so the page's padding goes.
+  const filled = useIsPageFilled()
   return (
     <main
       id="studio-main"
-      className={immersive ? "flex min-h-0 flex-1 flex-col overflow-hidden bg-[hsl(var(--canvas))]" : "flex-1 overflow-y-auto p-6 bg-[hsl(var(--canvas))]"}
+      className={filled ? "flex min-h-0 flex-1 flex-col overflow-hidden bg-[hsl(var(--canvas))]" : "flex-1 overflow-y-auto p-6 bg-[hsl(var(--canvas))]"}
     >
       {/* Reading past RLS is legitimate but must never be silent: an empty table
           should never leave you guessing whether it means "no rows" or "no rows
