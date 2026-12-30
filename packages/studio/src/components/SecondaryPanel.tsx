@@ -8,6 +8,7 @@ import { useApiQuery } from "../hooks/useApiQuery.js"
 import type { AdminConfig } from "../config.js"
 import { cn } from "../lib/utils.js"
 import { isJsonObject, isShape, isString, type Guard } from "../lib/json.js"
+import { functionPath, functionTabOf } from "../lib/function-pages.js"
 import { functionsAdminError, functionsAdminFetch } from "../lib/functions-admin.js"
 import { Button, IconButton, ListButton, NAV_RAIL } from "./ui.js"
 import { Icon, IconList, IconPanel, IconPlus } from "./icons.js"
@@ -562,14 +563,10 @@ function OwnPanel({ open = false, onClose, drawer = false }: PanelProps): React.
   } else if (sectionId === "functions") {
     const edgeMatch = path.match(/^\/edge-functions\/([^/]+)(?:\/([^/]+))?/)
     const selectedFnSlug = edgeMatch?.[1]
-    const tab = edgeMatch?.[2] === "logs"
-      ? "logs"
-      : edgeMatch?.[2] === "env"
-        ? "env"
-        : "invoke"
+    const tab = functionTabOf(edgeMatch?.[2])
     const items = (functionsData ?? []).map((fn) => ({
       label: fn.name,
-      href: `/edge-functions/${encodeURIComponent(fn.name)}/${tab}`,
+      href: functionPath(fn.name, tab),
       activeWhen: (currentPath: string) => {
         const m = currentPath.match(/^\/edge-functions\/([^/]+)/)
         return decodeURIComponent(m?.[1] ?? "") === fn.name

@@ -198,7 +198,7 @@ function BuiltInEntries({ hiddenItems, path, ctx }: { hiddenItems: ReadonlySet<s
 }
 
 /** The extension item a path belongs to: the longest matching href, so /foo and /foo/bar are never both current. */
-function activeExtraHref(sections: SidebarSection[], path: string): string | null {
+function activeExtraHref(sections: readonly SidebarSection[], path: string): string | null {
   const hrefs = sections.flatMap((s) => s.items).map((i) => i.href).filter((href) => path === href || path.startsWith(`${href}/`))
   return hrefs.reduce<string | null>((best, href) => (best === null || href.length > best.length ? href : best), null)
 }
@@ -279,9 +279,10 @@ function railLabel(path: string): string | undefined {
   return items.find((item) => topSegment(item.href) === segment)?.label
 }
 
-/** The label of the host's own sidebar entry for exactly `path`, so a host's page has a name too. */
+/** The label of the host's own sidebar entry that `path` belongs to, so a host's page has a name too. */
 function hostLabel(path: string, sections: readonly SidebarSection[]): string | undefined {
-  return sections.flatMap((section) => section.items).find((item) => item.href === path)?.label
+  const href = activeExtraHref(sections, path)
+  return sections.flatMap((section) => section.items).find((item) => item.href === href)?.label
 }
 
 /** The name a rail entry or a host's own entry gives `path`, if either does. */

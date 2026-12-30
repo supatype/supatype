@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
-import { useIsImmersive } from "../hooks/useImmersive.js"
+import { useIsPageFilled } from "../hooks/useImmersive.js"
 import { useStudioCapability } from "../hooks/useStudioCapability.js"
 import { Badge } from "./ui.js"
 
@@ -71,9 +71,9 @@ export function useProjectRowsOnScreen(): boolean {
  */
 export function ElevatedModeBanner(): React.ReactElement | null {
   const role = useFullAccessRole()
-  const immersive = useIsImmersive()
-  // A full screen view says it in a badge in its own top bar, so the page has one scroll bar.
-  if (immersive || role === null) return null
+  const filled = useIsPageFilled()
+  // An editor says it in a badge in its own top bar, so the page has one scroll bar.
+  if (filled || role === null) return null
   return (
     <ElevatedNotice>
       <span>

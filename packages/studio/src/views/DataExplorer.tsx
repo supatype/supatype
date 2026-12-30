@@ -6,6 +6,7 @@ import { EmptyState } from "../components/EmptyState.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { SlidePanel } from "../components/SlidePanel.js"
 import { cn } from "../lib/utils.js"
+import { contentChanged } from "../lib/content-changes.js"
 import { isJsonObject } from "../lib/json.js"
 import { Badge, Button, Card, Checkbox, CodeBlock, ConfirmButton, Input, ListButton, Select, Table, Textarea, TextLink, Th, Td, type DestructiveQuestion } from "../components/ui.js"
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
@@ -692,6 +693,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
       refuse(error, {})
     } else {
       setSelectedIds(new Set())
+      contentChanged()
       freshness.refresh()
       refetchTables()
     }
@@ -704,6 +706,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
     if (error) {
       refuse(error, {})
     } else {
+      contentChanged()
       freshness.refresh()
       refetchTables()
     }
@@ -782,17 +785,17 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
   }
 
   return (
-    <div className="flex gap-4 h-full">
+    <div className="flex gap-4 h-full max-md:flex-col">
       {/* Table selector sidebar, hidden when a specific table is already in the path */}
       {!initialTable && (
-        <div className="w-[220px] flex-shrink-0">
+        <div className="w-full flex-shrink-0 md:w-[220px]">
           <Input
             placeholder="Search tables..."
             value={tableSearch}
             onChange={(e) => setTableSearch(e.target.value)}
             className="mb-2"
           />
-          <Card className="p-1.5 flex flex-col gap-0.5 max-h-[calc(100vh-200px)] overflow-y-auto">
+          <Card className="p-1.5 flex flex-col gap-0.5 max-h-48 md:max-h-[calc(100vh-200px)] overflow-y-auto">
             {filteredTables.map((t) => (
               <ListButton key={t.name} selected={t.name === selectedTable} onClick={() => handleSelectTable(t.name)}>
                 <span className="truncate">{t.name}</span>

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import React from "react"
 import { describe, expect, it } from "vitest"
 import { browseTotal, countModeFor } from "../src/lib/browse-paging.js"
-import { renderBrowser } from "./data-browser-support.js"
-import { button, isolateEachTest } from "./support.js"
+import { useOnContentChanged } from "../src/lib/content-changes.js"
+import { editFirstRowCell, insertBody, renderBrowser } from "./data-browser-support.js"
+import { button, isolateEachTest, mount } from "./support.js"
 
 /**
  * The data browser paged over the planner's estimate of a table's size, so realtime's `message`
@@ -25,5 +27,19 @@ describe("paging the data browser", () => {
     expect(browseTotal({ count: 18, mode: "estimated", from: 0, rows: 25 }, 25)).toBe(26)
     expect(browseTotal({ count: 18, mode: "estimated", from: 25, rows: 5 }, 25)).toBe(30)
     expect(browseTotal({ count: 25, mode: "exact", from: 0, rows: 25 }, 25)).toBe(25)
+  })
+})
+
+describe("changes made in the data browser", () => {
+  it("are announced like any other save, so what is shown beside it can be read again", async () => {
+    let heard = 0
+    const Listener = (): null => { useOnContentChanged(() => { heard += 1 }); return null }
+    await mount(<Listener />)
+    const { container } = await renderBrowser()
+    expect(heard).toBe(0)
+    await editFirstRowCell(container, 1, "changed")
+    expect(heard).toBe(1)
+    await insertBody(container, "a new row")
+    expect(heard).toBe(2)
   })
 })
