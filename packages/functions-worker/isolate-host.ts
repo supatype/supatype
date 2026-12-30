@@ -19,10 +19,18 @@ import type { LogLine } from "./logging.ts"
 import { headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-protocol.ts"
 import type { Beat, CallMessage, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch } from "./stack-fetch.ts"
+import { installSourceSnapshot } from "./source-snapshot.ts"
+import type { FunctionSourceSnapshot } from "./source-snapshot.ts"
 
 /** Removes `names` from the data the isolate started with, so function code cannot read them. */
 function forget(data: unknown, names: string[]): void {
   if (typeof data === "object" && data !== null) for (const name of names) Reflect.deleteProperty(data, name)
+}
+
+/** Whether `value` is a snapshot of source text by path. */
+function isSourceSnapshot(value: unknown): value is FunctionSourceSnapshot {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  return Object.keys(value).every((key) => typeof Reflect.get(value, key) === "string")
 }
 
 /** Whether `value` is what the main thread starts an isolate with; a boundary, so it is checked. */
@@ -31,13 +39,14 @@ function isHostInit(value: unknown): value is HostInit {
     "entrypoint" in value && typeof value.entrypoint === "string" &&
     "port" in value && value.port instanceof MessagePort &&
     "forwardingSecret" in value && typeof value.forwardingSecret === "string" &&
-    "stackOrigin" in value && (value.stackOrigin === null || typeof value.stackOrigin === "string")
+    "stackOrigin" in value && (value.stackOrigin === null || typeof value.stackOrigin === "string") &&
+    "sources" in value && isSourceSnapshot(value.sources)
 }
 
 function hostInit(data: unknown): HostInit {
   if (!isHostInit(data)) throw new Error("isolate started without its entrypoint and port")
-  const { entrypoint, port, forwardingSecret, stackOrigin } = data
-  return { entrypoint, port, forwardingSecret, stackOrigin }
+  const { entrypoint, port, forwardingSecret, stackOrigin, sources } = data
+  return { entrypoint, port, forwardingSecret, stackOrigin, sources }
 }
 
 interface HostInit {
@@ -45,11 +54,12 @@ interface HostInit {
   port: MessagePort
   forwardingSecret: string
   stackOrigin: string | null
+  sources: FunctionSourceSnapshot
 }
 
 const init: HostInit = hostInit(workerData)
-const { entrypoint, port, forwardingSecret, stackOrigin } = init
-forget(workerData, ["port", "forwardingSecret"])
+const { entrypoint, port, forwardingSecret, stackOrigin, sources } = init
+forget(workerData, ["port", "forwardingSecret", "sources"])
 const postBeat = parentPort!.postMessage.bind(parentPort!)
 /** The private port's messages so far, for the beat. */
 let delivered = 0
@@ -126,6 +136,7 @@ async function start(): Promise<void> {
   installStructuredLogging()
   forwardLines(forwardLine)
   installStackFetch({ origin: stackOrigin, forwardingSecret })
+  installSourceSnapshot(sources)
   try {
     listen(requireHandler(await import(entrypoint)))
   } catch (err) {

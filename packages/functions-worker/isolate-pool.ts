@@ -32,6 +32,7 @@ import { allBusy, chooseCopy, isBusy } from "./copies.ts"
 import { POLL_MS } from "./isolate-protocol.ts"
 import { MAX_SHARERS } from "./shared-cpu.ts"
 import { SilentCpu } from "./silent-cpu.ts"
+import type { FunctionSourceSnapshot } from "./source-snapshot.ts"
 import { WorkerMemory } from "./worker-memory.ts"
 import type { WorkerSize } from "./worker-size.ts"
 
@@ -67,6 +68,8 @@ export interface PoolOptions {
   stackOrigin: string | null
   /** What each function's own `process.env` starts with, whichever ran before it. */
   env: Record<string, string>
+  /** Function sources read once when the worker started; every copy loads from this snapshot. */
+  sources?: FunctionSourceSnapshot
   onLog(line: LogLine): void
   /** The pool's own events: a copy started, retired or stopped. */
   onEvent(level: LogLine["level"], message: string, fn: string): void
@@ -157,6 +160,7 @@ export class IsolatePool {
       forwardingSecret: this.options.forwardingSecret,
       stackOrigin: this.options.stackOrigin,
       env: this.options.env,
+      ...(this.options.sources !== undefined && { sources: this.options.sources }),
       onLog: this.options.onLog,
       onGone: (gone) => this.forget(gone),
     })

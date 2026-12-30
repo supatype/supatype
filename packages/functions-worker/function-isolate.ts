@@ -8,6 +8,7 @@ import type { FunctionContext } from "./invocation.ts"
 import type { LogLine } from "./logging.ts"
 import { MAX_SHARERS, SharedCpu } from "./shared-cpu.ts"
 import type { Copy } from "./copies.ts"
+import type { FunctionSourceSnapshot } from "./source-snapshot.ts"
 import type { Holder } from "./worker-memory.ts"
 import { beatOf, headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-protocol.ts"
 import type { Beat, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
@@ -35,6 +36,8 @@ export interface IsolateOptions {
   stackOrigin: string | null
   /** What the function's own `process.env` starts with. */
   env: Record<string, string>
+  /** The sources captured at worker start, so every copy loads the same code. */
+  sources?: FunctionSourceSnapshot
   onLog(line: LogLine): void
   onGone(isolate: FunctionIsolate): void
 }
@@ -114,7 +117,13 @@ export class FunctionIsolate implements Copy, Holder {
     const { port1, port2 } = new MessageChannel()
     this.port = port1
     this.worker = new Worker(HOST_URL, {
-      workerData: { entrypoint, port: port2, forwardingSecret: options.forwardingSecret, stackOrigin: options.stackOrigin },
+      workerData: {
+        entrypoint,
+        port: port2,
+        forwardingSecret: options.forwardingSecret,
+        stackOrigin: options.stackOrigin,
+        sources: options.sources ?? {},
+      },
       transferList: [port2],
       env: options.env,
       ...(options.memoryMb !== undefined && { resourceLimits: { maxOldGenerationSizeMb: options.memoryMb } }),
