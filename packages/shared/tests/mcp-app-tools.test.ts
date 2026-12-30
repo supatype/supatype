@@ -196,7 +196,8 @@ describe("descriptions", () => {
 
 describe("list input", () => {
   const props = () => tool("task_list").inputSchema.properties
-  const HINT = "<operator>.<value> with the operator one of eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd, for example eq.value or in.(a,b)"
+  const FILTER =
+    "Each property filters that field, written <operator>.<value>, for example eq.value or in.(a,b). Operators: eq, neq, gt, gte, lt, lte, like, ilike, is, in, cs, cd. Filters are combined with AND"
 
   it("words filter, order, limit, offset and cursor as the server does", () => {
     expect(tool("task_list").inputSchema.required).toBeUndefined()
@@ -211,7 +212,7 @@ describe("list input", () => {
     expect(props()["filter"]).toMatchObject({
       type: "object",
       additionalProperties: false,
-      description: "field to filter on, as <operator>.<value>. Filters are combined with AND",
+      description: FILTER,
     })
   })
 
@@ -219,16 +220,16 @@ describe("list input", () => {
     expect(Object.keys(props()["filter"]?.properties ?? {})).toEqual(["id", "title", "status", "points", "tags", "meta", "done", "score"])
   })
 
-  it("gives a field with no description the operator hint alone, naming the operators", () => {
+  it("says nothing on a field with no description of its own", () => {
     const filter = props()["filter"]?.properties ?? {}
-    expect(filter["title"]).toEqual({ type: "string", description: HINT })
+    expect(filter["title"]).toEqual({ type: "string" })
   })
 
-  it("puts the field's description first, with a full stop added only when it has none", () => {
+  it("puts only the field's own description on its filter", () => {
     const described = { ...TASK, fields: [field("status", { description: "open or done" }), field("note", { description: "Free text." })] }
     const filter = tool("task_list", [described]).inputSchema.properties["filter"]?.properties ?? {}
-    expect(filter["status"]?.description).toBe(`open or done. ${HINT}`)
-    expect(filter["note"]?.description).toBe(`Free text. ${HINT}`)
+    expect(filter["status"]?.description).toBe("open or done")
+    expect(filter["note"]?.description).toBe("Free text.")
   })
 })
 
@@ -243,9 +244,9 @@ describe("output schemas", () => {
     expect(schema?.properties["record"]?.type).toBe("object")
   })
 
-  it("lists every exposed field in a row, each typed as the type or null, closed to others", () => {
+  it("lists every exposed field in a row, each typed as the type or null, open to columns added since", () => {
     const row = outputOf("task_get")?.properties["record"]
-    expect(row?.additionalProperties).toBe(false)
+    expect(row?.additionalProperties).toBeUndefined()
     expect(Object.keys(row?.properties ?? {})).toEqual(["id", "title", "status", "points", "tags", "meta", "done", "score"])
     expect(row?.properties?.["points"]).toEqual({ type: ["integer", "null"] })
     expect(row?.properties?.["done"]).toEqual({ type: ["boolean", "null"] })
@@ -254,9 +255,21 @@ describe("output schemas", () => {
     expect(row?.properties?.["meta"]).toEqual({})
   })
 
-  it("appends null to an enum and keeps the developer's description", () => {
+  it("lists no allowed values, since a new one must not fail an answer", () => {
     const row = outputOf("task_get")?.properties["record"]
-    expect(row?.properties?.["status"]).toEqual({ type: ["string", "null"], enum: ["open", "done", null], description: "open or done" })
+    expect(row?.properties?.["status"]).toEqual({ type: ["string", "null"], description: "open or done" })
+  })
+
+  const rowOf = (extra: Partial<ManifestMcpField>) =>
+    tool("task_get", [{ ...TASK, fields: [field("size", extra)] }]).outputSchema?.properties["record"]?.properties?.["size"]
+
+  it("names the known values in the description when it does not say them all", () => {
+    expect(rowOf({ enum: ["small", "large"] })?.description).toBe("Known values: small, large")
+    expect(rowOf({ enum: ["small", "large"], description: "How big." })?.description).toBe("How big. Known values: small, large")
+  })
+
+  it("leaves a long list of values out of the description", () => {
+    expect(rowOf({ enum: Array.from({ length: 60 }, (_, index) => `value_${index}`) })).toEqual({ type: ["string", "null"] })
   })
 
   it("describes list as the server does", () => {
@@ -264,7 +277,8 @@ describe("output schemas", () => {
     expect(schema?.additionalProperties).toBeUndefined()
     expect(schema?.required).toEqual(["records"])
     expect(Object.keys(schema?.properties ?? {})).toEqual(["records", "count", "nextCursor", "order", "truncated", "note"])
-    expect(schema?.properties["records"]).toMatchObject({ type: "array", items: { type: "object", additionalProperties: false } })
+    expect(schema?.properties["records"]).toMatchObject({ type: "array", items: { type: "object" } })
+    expect(schema?.properties["records"]?.items?.additionalProperties).toBeUndefined()
     expect(schema?.properties["count"]).toEqual({ type: "integer", description: "records matching the filter, ignoring limit and offset" })
     expect(schema?.properties["nextCursor"]).toEqual({
       type: ["string", "null"],
@@ -514,6 +528,10 @@ describe("bulk upsert", () => {
     expect(results?.type).toBe("array")
     expect(Object.keys(results?.items?.properties ?? {})).toEqual(["key", "outcome", "record"])
     expect(results?.items?.properties?.["outcome"]?.enum).toEqual(["created", "updated"])
+    expect(results?.items?.additionalProperties).toBeUndefined()
+    const keyed = { ...BULK_TASK, fields: [field("title", { enum: ["a", "b"] })] }
+    const result = tool("task_bulk", [keyed]).outputSchema?.properties["results"]?.items
+    expect(result?.properties?.["key"]).toEqual({ type: "string" })
   })
 
   it("names the key and the cap in its description", () => {
