@@ -64,7 +64,10 @@ export class MountRegistry {
   private readonly claimed = new Map<HTMLElement, Claimed>()
   private readonly observer = new MutationObserver(() => this.scan())
 
-  constructor(private readonly begin: BeginMount) {}
+  constructor(
+    private readonly begin: BeginMount,
+    private readonly holds: (element: Element) => boolean = () => true,
+  ) {}
 
   start(): void {
     this.scan()
@@ -79,6 +82,7 @@ export class MountRegistry {
   private scan(): void {
     const present = new Set<HTMLElement>()
     for (const element of document.querySelectorAll<HTMLElement>(MOUNT_SELECTOR)) {
+      if (!this.holds(element)) continue
       present.add(element)
       if (!this.claimed.has(element)) this.claim(element)
     }

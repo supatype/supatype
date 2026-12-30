@@ -33,6 +33,17 @@ describe("MountRegistry", () => {
     expect(log).toEqual(["claim", "stopped", "release"])
   })
 
+  it("leaves a mount outside what is being edited alone", () => {
+    const element = mountElement()
+    document.body.append(element)
+    answerClaims(element, [])
+    const begin = vi.fn(() => ({ stop: () => undefined }))
+    const registry = new MountRegistry(begin, () => false)
+    registry.start()
+    expect(begin).not.toHaveBeenCalled()
+    registry.stop()
+  })
+
   it("does not start editing until the site says it is ready", () => {
     const element = mountElement()
     document.body.append(element)
