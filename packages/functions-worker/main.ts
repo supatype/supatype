@@ -4,17 +4,19 @@
  * the CLI carries (scripts/functions-worker-source.mjs), so a function behaves the same in each.
  */
 
-import { scrubProcessEnv } from "./env-allowlist.ts"
+import { allowedEnv, scrubProcessEnv } from "./env-allowlist.ts"
+import { NETWORK_ENV_VAR, parseNetworkSettings } from "./network-env.ts"
 import { prepareFunctionSecrets } from "./function-secrets.ts"
 import { HOOKS_ROUTE_PREFIX, makeInternalGate } from "./internal-gate.ts"
 import { askForRestartAtEnd } from "./restart-request.ts"
 import { isHookName } from "./routes.ts"
-import { exitOnStop } from "./stop.ts"
+import { drainGraceMs, exitOnStop } from "./stop.ts"
 import {
   runInvocation,
   type FunctionContext,
 } from "./invocation.ts"
-import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch, stackOrigin } from "./stack-fetch.ts"
+import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch } from "./stack-fetch.ts"
+import { readPlatformSettings } from "./platform-settings.ts"
 import { readLimits, runWithLimits, type LimitKind } from "./limits.ts"
 import { requireHandler, type Handler } from "./handler-module.ts"
 import { isolatedHandler } from "./isolated-handler.ts"
@@ -25,19 +27,21 @@ import { discoverRoutes, type DiscoveredRoute } from "./discover.ts"
 import { parseRouteSnapshotText } from "./secret-env.ts"
 import {
   closeTails,
-  emit,
   installStructuredLogging,
   log,
+  relay,
   tailResponse,
 } from "./logging.ts"
 
 installStructuredLogging()
+// Everything below that the platform configures, read before any function can change it.
+const settings = readPlatformSettings((name) => Deno.env.get(name))
 // The forwarding secret leaves the environment now, before any handler is imported, so user code
 // cannot read it; only the patch below holds it.
 const forwardingSecret = withholdForwardingSecret()
 // Once, at startup. Hook depth and the end user's address then come from the invocation store rather
 // than from a patch applied and reverted around every call.
-installStackFetch({ origin: stackOrigin, forwardingSecret })
+installStackFetch({ origin: settings.stackOrigin, forwardingSecret })
 // Also before any handler is imported: the worker secret leaves the environment (internal-gate.ts).
 const internalGate = makeInternalGate()
 const functionsLoaded = askForRestartAtEnd()
@@ -79,7 +83,9 @@ const isolates = isolateLimits === undefined
   : new IsolatePool(isolateEntrypoints, {
     limits: isolateLimits,
     forwardingSecret,
-    onLog: emit,
+    stackOrigin: settings.stackOrigin,
+    env: { ...allowedEnv(), ...parseNetworkSettings(Deno.env.get(NETWORK_ENV_VAR)) },
+    onLog: relay,
     onEvent: (level, message, fn) => log(level, message, { function: fn }),
   })
 
@@ -175,19 +181,19 @@ async function routesFromFile(file: string): Promise<Set<string> | undefined> {
 
 /**
  * Public function routes allowed to see `SUPATYPE_SERVICE_ROLE_KEY`, looked up on every call: from
- * the file `SUPATYPE_SERVICE_ROLE_ROUTES_FILE` names once it is written, else
+ * the file `SUPATYPE_SERVICE_ROLE_ROUTES_FILE` named at start once it is written, else
  * `SUPATYPE_SERVICE_ROLE_ROUTES`. Native dev writes the file when `functions.serviceRole` changes,
  * and a self-hosted control plane on every deploy, so a route taken off the list loses the key on its
- * next call, with no restart; the environment is fixed when the worker starts. A routes file that is
- * there but cannot be read grants nothing.
+ * next call, with no restart; the list in the environment is the one read at start. A routes file
+ * that is there but cannot be read grants nothing.
  *
  * Hooks do not appear here: they get the key by default (see serviceRoleGranted). This list is for
  * the public surface, where the default is nothing.
  */
 async function serviceRoleRoutes(): Promise<Set<string>> {
-  const file = Deno.env.get("SUPATYPE_SERVICE_ROLE_ROUTES_FILE")
+  const file = settings.serviceRoleRoutesFile
   const fromFile = file ? await routesFromFile(file) : undefined
-  return fromFile ?? parseRoutes(Deno.env.get("SUPATYPE_SERVICE_ROLE_ROUTES") ?? "")
+  return fromFile ?? parseRoutes(settings.serviceRoleRoutes)
 }
 
 /** The function every entry of a hook or validator map names (table, then event or column, then the entry). */
@@ -209,7 +215,7 @@ function functionsNamed(map: unknown): string[] {
  * be read or parsed (caught mid-rewrite, say): the caller then fails closed.
  */
 async function mappedHookNames(): Promise<Set<string> | null> {
-  const path = (Deno.env.get("SUPATYPE_MANIFEST_PATH") ?? "").trim()
+  const path = settings.manifestPath
   if (!path) return null
   let parsed: unknown
   try {
@@ -321,18 +327,12 @@ async function loadHandler(route: DiscoveredRoute): Promise<Handler> {
   }
 }
 
-/** The one route a pinned worker serves (a per-function or per-hook pod), or undefined. */
-function singleFunction(): string | undefined {
-  return Deno.env.get("SUPATYPE_FUNCTION_NAME")?.trim()
-}
-
 /** Says in the log that a limit cut a call, with the variable that set it. */
 function logCut(kind: LimitKind, requestId: string, fnName: string): void {
   const variable = kind === "first_byte" ? "SUPATYPE_FUNCTION_FIRST_BYTE_MS" : "SUPATYPE_FUNCTION_TIMEOUT_MS"
   log("error", `function_timeout: ${fnName} passed ${variable}`, { request_id: requestId, function: fnName, status: 504 })
 }
 
-const port = parseInt(Deno.env.get("PORT") ?? "8001", 10)
 const root = functionsRoot()
 const hooksDir = hooksRoot()
 if (!root && !hooksDir) {
@@ -356,7 +356,7 @@ const secrets = await prepareFunctionSecrets({
   logError: (message) => log("error", message),
 })
 const serviceRoleKey = secrets.serviceRoleKey
-const single = singleFunction()
+const single = settings.functionName
 const routeSnapshot = parseRouteSnapshotText(Deno.env.get("SUPATYPE_FUNCTION_ROUTES"))
 const routesFor = async (dir: string, snapshot: readonly DiscoveredRoute[] | undefined): Promise<DiscoveredRoute[]> => {
   if (dir === "") return []
@@ -394,31 +394,20 @@ if (single && Object.keys(handlers).length === 0) {
 }
 
 console.log(
-  `[functions-worker] ${Object.keys(handlers).length} handler(s) on :${port}` +
-    (Deno.env.get("SUPATYPE_FUNCTION_NAME") ? ` (single: ${Deno.env.get("SUPATYPE_FUNCTION_NAME")})` : ""),
+  `[functions-worker] ${Object.keys(handlers).length} handler(s) on :${settings.port}` +
+    (single ? ` (single: ${single})` : ""),
 )
-
-/**
- * The database URL a function may use, when the deployment gave the worker one: off unless the
- * operator set SUPATYPE_FUNCTIONS_DB_URL (see `FunctionContext.dbUrl`). Never `DATABASE_URL`: that
- * is the stack's own connection, and the scrub removes it before any function loads.
- */
-function dbUrlForFunctions(): string | undefined {
-  const raw = Deno.env.get("SUPATYPE_DB_URL")
-  return raw === undefined || raw.trim() === "" ? undefined : raw
-}
 
 /**
  * The project's public address, handed to every function as `ctx.publicUrl` (see FunctionContext).
  *
- * Read once, at start: it never differs between invocations, and a deployment that left it unset
- * should be told once rather than on every call. The fallback is `ctx.url`, which under compose is
+ * It never differs between invocations, and a deployment that left it unset is told once rather
+ * than on every call. The fallback is `ctx.url`, which under compose is
  * an in-stack name, so a link built from it would reach nobody; the warning says so.
  */
 function resolvePublicUrl(): string {
-  const configured = (Deno.env.get("SUPATYPE_PUBLIC_URL") ?? "").trim()
-  if (configured !== "") return configured
-  const internal = Deno.env.get("SUPATYPE_URL") ?? ""
+  if (settings.publicUrl !== "") return settings.publicUrl
+  const internal = settings.url
   log(
     "warn",
     "SUPATYPE_PUBLIC_URL is not set, so ctx.publicUrl falls back to ctx.url " +
@@ -433,8 +422,6 @@ const publicUrl = resolvePublicUrl()
 // `onListen` is supplied so Deno does not print its own "Listening on …" line. That line goes to
 // stderr, which this worker's patched console reports as `level: "error"`, and on cloud `level` is
 // a Loki label, so every startup would appear in the dashboards as an error.
-// Every address in its container; `functions serve` and native dev name 127.0.0.1.
-const hostname = Deno.env.get("SUPATYPE_FUNCTIONS_HOST") ?? "0.0.0.0"
 if (!internalGate.configured) {
   log("warn", "SUPATYPE_WORKER_SECRET is not set, so hooks, _logs and _functions are refused")
 }
@@ -446,8 +433,8 @@ function refuseInternal(path: string): Response {
 }
 
 const server = internalGate.serve({
-  hostname,
-  port,
+  hostname: settings.hostname,
+  port: settings.port,
   onListen: ({ hostname, port: bound }) => {
     log("info", `functions-worker listening on http://${hostname}:${bound}`)
   },
@@ -477,18 +464,18 @@ const server = internalGate.serve({
   // to be serialised. This used to hold a lock across the whole handler, which meant the worker ran
   // one invocation at a time: a function waiting on a third-party API blocked every other function
   // in the project for as long as it waited.
-  const dbUrl = dbUrlForFunctions()
+  const { dbUrl } = settings
   const context: FunctionContext = {
     executionId: crypto.randomUUID(),
     functionName: fnName,
-    url: Deno.env.get("SUPATYPE_URL") ?? "",
+    url: settings.url,
     publicUrl,
-    anonKey: Deno.env.get("SUPATYPE_ANON_KEY") ?? "",
+    anonKey: settings.anonKey,
     // From the closure, not the environment: the key was withheld before any handler was imported,
     // and only a route the project granted it receives it here.
     ...(serviceRoleKey && (await serviceRoleGranted(fnName)) && { serviceRoleKey }),
     ...(dbUrl !== undefined && { dbUrl }),
-    region: Deno.env.get("SUPATYPE_REGION") ?? "local",
+    region: settings.region,
     env: await secrets.envFor(fnName),
   }
 
@@ -525,4 +512,4 @@ exitOnStop(() => {
   closeTails()
   isolates?.close()
   return server.shutdown()
-})
+}, undefined, drainGraceMs(settings.drainMs))

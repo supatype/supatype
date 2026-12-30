@@ -101,6 +101,7 @@ export {
   describeScopes,
   redirectHost,
 } from "./mcp-consent.js"
+export { isRedirectAddress } from "./redirect-address.js"
 export {
   CONNECTED_APPS_TEXT,
   KEY_ACCESS_CHOICES,

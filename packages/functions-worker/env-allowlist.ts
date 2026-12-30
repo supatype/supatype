@@ -67,6 +67,11 @@ function deletable(name: string): boolean {
   return name !== "" && !name.includes("=") && !name.includes("\0")
 }
 
+/** The variables function code may see, as they are now: what an isolate's own `process.env` starts with. */
+export function allowedEnv(): Record<string, string> {
+  return Object.fromEntries(Object.entries(Deno.env.toObject()).filter(([name]) => envNameAllowed(name)))
+}
+
 /** Deletes every variable off the allowlist from this process's environment. */
 export function scrubProcessEnv(): void {
   for (const name of Object.keys(Deno.env.toObject())) {

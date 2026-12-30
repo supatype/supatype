@@ -18,7 +18,7 @@ import {
   redirectHost,
   type ConsentPhase,
 } from "../src/mcp-consent.js"
-import { CALLBACK, api, authorization, found, refused } from "./helpers/consent-fixtures.js"
+import { ALLOWED_ADDRESSES, CALLBACK, REFUSED_ADDRESSES, api, authorization, found, refused } from "./helpers/consent-fixtures.js"
 
 const client = (over: Partial<ReturnType<typeof authorization>["client"]>) => authorization({ client: { ...authorization().client, ...over } }).client
 
@@ -193,5 +193,37 @@ describe("the words", () => {
     const { error } = refused(status, code)
     if (!(error instanceof SupatypeError)) throw new Error("refused() must carry a SupatypeError")
     expect(consentRefusal(error)).toContain(words)
+  })
+})
+
+describe("where the browser may be sent", () => {
+  const redirect = (url: string) => api({ data: { kind: "redirect", url }, error: null })
+  const answered = (url: string) => api(found(), { data: { redirectUrl: url }, error: null })
+
+  it.each(ALLOWED_ADDRESSES)("goes on to %j", async (url) => {
+    const { controller, navigate } = started(redirect(url))
+    controller.load()
+    await settle()
+    expect(navigate).toHaveBeenCalledWith(url)
+  })
+
+  it.each(REFUSED_ADDRESSES)("stays when an approved request names %j", async (url) => {
+    const { controller, navigate } = started(redirect(url))
+    controller.load()
+    await settle()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(controller.phase()).toEqual({ kind: "refused", message: CONSENT_TEXT.badRedirect })
+  })
+
+  it.each(["approve", "deny"] as const)("stays when the answer to %s names a refused address", async (action) => {
+    for (const url of REFUSED_ADDRESSES) {
+      const { controller, navigate } = started(answered(url))
+      controller.load()
+      await settle()
+      controller.answer(action)
+      await settle()
+      expect(navigate).not.toHaveBeenCalled()
+      expect(controller.phase()).toEqual({ kind: "refused", message: CONSENT_TEXT.badRedirect })
+    }
   })
 })
