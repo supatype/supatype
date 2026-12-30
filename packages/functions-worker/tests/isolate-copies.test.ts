@@ -154,7 +154,10 @@ Deno.test("extra copies stop, with their calls finished, when the worker runs sh
     const during = keepCalling(served, 6, 3000)
     used = 760
     expectEqual((await during).filter((text) => text.length !== 36).length, 0, "calls lost")
-    expectEqual(copiesIn(await keepCalling(served, 6, 1000)), 1, "copies after")
+    used = 100
+    const started = extrasStarted(served)
+    expectEqual(copiesIn(await keepCalling(served, 6, 2000)), 1, "copies after")
+    expectEqual(extrasStarted(served), started, "copies started as soon as there was room")
   })
 })
 
@@ -167,6 +170,15 @@ Deno.test("a function that can only be loaded once is served by one copy, and no
     expectEqual(answers.filter((text) => text.length !== 36).length, 0, "calls lost")
     expectEqual(copiesIn(answers), 1, "copies that answered")
     expectEqual(extrasStarted(served), 1, "tries")
+  })
+})
+
+Deno.test("a function whose first load failed still gets more copies once it has loaded", async () => {
+  const failsOnce = "const marker = import.meta.url.slice(7) + '.tried'\n" +
+    "try { Deno.statSync(marker) } catch { Deno.writeTextFileSync(marker, ''); throw new Error('not yet') }\n" + BUSY
+  await withPool({ fn: failsOnce }, { size: SIZE, usedMb: ROOMY }, async (served) => {
+    expectEqual(await served.text(), "not yet", "the first call")
+    await growTo(served, 2)
   })
 })
 

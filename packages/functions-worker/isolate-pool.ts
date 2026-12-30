@@ -35,7 +35,7 @@ const MB = 1048576
 /** An isolate that goes on beating for this long, at least this many times, while its private port delivers nothing is deaf. */
 const DEAF_MS = 250
 const DEAF_BEATS = 4
-/** How long an extra copy is kept with no calls, and how long a function whose extra copy would not load goes without another. */
+/** How long an extra copy is kept with no calls, and how long a function goes without another after one would not load or had to make room. */
 const IDLE_MS = 60_000
 /** How often idle copies and the worker's memory are looked at. */
 const TIDY_MS = 1000
@@ -60,7 +60,7 @@ export class IsolatePool {
   private readonly timer: ReturnType<typeof setInterval>
   private readonly memory: WorkerMemory | undefined
   private readonly idleMs: number
-  /** Until when a function whose extra copy would not load gets no other. */
+  /** Until when a function gets no other copy, because its last would not load or had to make room. */
   private readonly noExtraUntil = new Map<string, number>()
   private watchedAt = performance.now()
   private tidiedAt = performance.now()
@@ -97,7 +97,7 @@ export class IsolatePool {
 
   /** A function always gets one copy. When there is no room for it, the extra copies of the others stop. */
   private startFirst(fn: string): FunctionIsolate {
-    if (!this.hasRoom()) for (const extra of this.extras()) this.stopExtra(extra, "to make room for another function")
+    if (!this.hasRoom()) for (const extra of this.extras()) this.stopForMemory(extra, "to make room for another function")
     return this.start(fn)
   }
 
@@ -126,7 +126,11 @@ export class IsolatePool {
 
   private forget(gone: FunctionIsolate): void {
     this.all.delete(gone)
-    if (!gone.isReady && !gone.retired) this.noExtraUntil.set(gone.fn, performance.now() + IDLE_MS)
+    if (!gone.isReady && this.copiesOf(gone.fn).length > 0) this.holdBack(gone.fn)
+  }
+
+  private holdBack(fn: string): void {
+    this.noExtraUntil.set(fn, performance.now() + IDLE_MS)
   }
 
   /** The copies each function could do without: all but its oldest. */
@@ -140,6 +144,12 @@ export class IsolatePool {
     extra.retire()
   }
 
+  /** Not started again at once, or the memory would fill and empty over and over. */
+  private stopForMemory(extra: FunctionIsolate, why: string): void {
+    this.holdBack(extra.fn)
+    this.stopExtra(extra, why)
+  }
+
   /** Stops the extra copies that are idle and, while memory is short, the newest one each time. */
   private tidy(now: number): void {
     if (this.memory === undefined || now < this.tidiedAt + TIDY_MS) return
@@ -147,7 +157,7 @@ export class IsolatePool {
     for (const isolate of this.all) if (isolate.inflight > 0) isolate.usedAt = now
     for (const extra of this.extras()) if (now - extra.usedAt > this.idleMs) this.stopExtra(extra, "idle")
     const newest = this.memory.isShort ? this.extras().at(-1) : undefined
-    if (newest !== undefined) this.stopExtra(newest, "the worker is short of memory")
+    if (newest !== undefined) this.stopForMemory(newest, "the worker is short of memory")
   }
 
   private watch(): void {
