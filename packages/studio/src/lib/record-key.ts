@@ -90,6 +90,11 @@ function narrowTo<Q extends Filterable<Q>>(query: Q, model: KeyedModel, columns:
   return columns.reduce((q, column, i) => q.eq(column, values[i] ?? ""), query)
 }
 
+/** A filter's terms for one record: each column equal to its value. */
+function equals(columns: readonly string[], values: readonly string[]): string {
+  return columns.map((column, i) => `${column}.eq.${quotedValue(values[i] ?? "")}`).join(",")
+}
+
 /** `query` narrowed to any of the records `ids` name, by every column of each. Ids that name none are left out. */
 function narrowToAny<Q extends Filterable<Q>>(
   query: Q,
@@ -101,7 +106,7 @@ function narrowToAny<Q extends Filterable<Q>>(
   const named = ids.map((id) => keyValues(model, id)).filter((values) => values.length > 0)
   if (columns.length === 0 || named.length === 0) return matchNothing(query, columns[0] ?? none)
   if (columns.length === 1) return query.in(columns[0] ?? none, named.map(([value]) => value))
-  const each = named.map((values) => `and(${columns.map((column, i) => `${column}.eq.${quotedValue(values[i] ?? "")}`).join(",")})`)
+  const each = named.map((values) => `and(${equals(columns, values)})`)
   return query.or(each.join(","))
 }
 
@@ -244,6 +249,20 @@ export function whereSnapshot<Q extends Filterable<Q>>(query: Q, model: Snapshot
 /** `query` over a model's version rows narrowed to any of the records, by every key column of each. */
 export function whereAnySnapshot<Q extends Filterable<Q>>(query: Q, model: SnapshotModel, ids: readonly string[]): Q {
   return narrowToAny(query, model, snapshotColumns(model), SNAPSHOT_RECORD_ID, ids)
+}
+
+/** `query` over a model's version rows narrowed to exactly these versions; to none when none names a record. */
+export function whereAnySnapshotVersion<Q extends Filterable<Q>>(
+  query: Q,
+  model: SnapshotModel,
+  wanted: ReadonlyArray<{ recordId: string; version: number }>,
+): Q {
+  const columns = snapshotColumns(model)
+  const each = wanted.flatMap(({ recordId, version }) => {
+    const values = keyValues(model, recordId)
+    return values.length === 0 || columns.length === 0 ? [] : [`and(${equals(columns, values)},version.eq.${String(version)})`]
+  })
+  return each.length === 0 ? matchNothing(query, columns[0] ?? SNAPSHOT_RECORD_ID) : query.or(each.join(","))
 }
 
 /** The record id a version row names, as `recordIdOf` makes it from the live row; empty when the row holds no full key. */

@@ -28,6 +28,8 @@ interface PageBlock {
   field: FieldConfig
   path: BlockPath
   id: string
+  /** The block type's name. */
+  type: string
   label: string
   icon: string | undefined
 }
@@ -52,7 +54,7 @@ function blockAt(field: FieldConfig, path: BlockPath, form: RecordForm): PageBlo
   if (binding === null) return null
   const block = blockEntriesOf(getLocalizedEditValue(binding.value, binding.config.localized, form.currentLocale))[lastIndex(path)]
   const type = blockTypeNamed(blockTypesOf(binding.config.options), block?.type)
-  return { field, path, id: `${field.name}:${JSON.stringify(path)}`, label: type?.label ?? block?.type ?? "", icon: type?.icon }
+  return { field, path, id: `${field.name}:${JSON.stringify(path)}`, type: block?.type ?? "", label: type?.label ?? block?.type ?? "", icon: type?.icon }
 }
 
 /** The type of the block node selected in a rich text document, or null when the node has gone from the form. */
@@ -60,7 +62,7 @@ function selectedNodeBlock(field: FieldConfig, path: BlockPath, form: RecordForm
   const located = locateBlock({ fields: form.fields, values: form.values, locale: form.currentLocale }, field, path)
   if (located === null) return null
   const type = blockTypeNamed(located.blockTypes, located.entry.type)
-  return { field, path, id: `${field.name}:${JSON.stringify(path)}`, label: type?.label ?? located.entry.type, icon: type?.icon }
+  return { field, path, id: `${field.name}:${JSON.stringify(path)}`, type: located.entry.type, label: type?.label ?? located.entry.type, icon: type?.icon }
 }
 
 /**
@@ -84,6 +86,7 @@ export function PageInspection({ bridge, form }: { bridge: CanvasBridge; form: R
       ...(icon !== undefined && { icon }),
       depth: block.path.length,
       path: pathNames(block, latest.current.form),
+      source: { field: block.field.name, type: block.type },
       fields: () => <SelectedBlockFields field={block.field} path={block.path} latest={latest} />,
       onClose: () => { latest.current.select(null) },
     })

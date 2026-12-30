@@ -28,6 +28,10 @@ export interface RecordEditor {
   onSave: () => void
   /** Save the form as a draft, creating the record when it is new: its id, or null when refused. */
   persist: () => Promise<string | null>
+  /** Stops auto save, once any save of it has landed: a discard must not be saved over. */
+  settle?: () => Promise<void>
+  /** Starts it again after an act that did not reach the record. */
+  resume?: () => void
   /** A publishing act changed record `id`; `reloadForm` when the form must re-read its values. */
   onChanged: (id: string, reloadForm: boolean) => void
 }
@@ -117,9 +121,11 @@ export function usePublishActions(
         // refusals are the database's and are said in the editor's words like a save's.
         if (outcome.error !== null) setError(explainRefusal({ message: outcome.error }, target.model.fields, {}).banner)
         if (outcome.id !== null) editor.onChanged(outcome.id, reloadForm)
+        else editor.resume?.()
       })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Publishing failed")
+        editor.resume?.()
       })
       .finally(() => {
         setBusy(false)
@@ -143,6 +149,14 @@ async function runSteps(
   return prepared
 }
 
+/** A step that waits for auto save to stop, so what follows is not written over. */
+function settled(editor: RecordEditor): Step {
+  return async () => {
+    await editor.settle?.()
+    return { error: null }
+  }
+}
+
 function bindActions(
   ctx: Context,
   perform: (mode: Prepare, steps: Step[], reloadForm?: boolean) => void,
@@ -162,7 +176,8 @@ function bindActions(
     // Unsaved edits are dropped by re-reading the form. A saved edit is undone by restoring the
     // published version as the newest draft, which says what is live and so leaves nothing waiting.
     discard: () => {
-      perform("none", discardTo === null ? [] : [(id) => restoreVersion(client, model, id, discardTo)], true)
+      const restore: Step[] = discardTo === null ? [] : [(id) => restoreVersion(client, model, id, discardTo)]
+      perform("none", [settled(ctx.editor), ...restore], true)
     },
     unpublish: (locales) => {
       perform("snapshot", [(id) => unpublish(client, model, id, locales)])

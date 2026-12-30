@@ -13,6 +13,8 @@ export interface InspectedBlock {
   description?: string
   /** What the block sits in, outermost first, ending with the block's own name: "Article", "Callout". The page itself is not in it. */
   path?: readonly string[]
+  /** The record field holding the block and the block type's name, as the host's assistant is told. */
+  source?: { field: string; type: string }
   /** How many levels deep the block sits: 1 for a block in a top-level list. */
   depth: number
   /** Draws the block's fields, each edited in the language being edited. */

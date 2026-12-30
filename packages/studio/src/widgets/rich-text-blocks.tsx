@@ -5,7 +5,7 @@ import { blockTypeNamed } from "../lib/block-ops.js"
 import { useBlockInspector, useHasBlockInspector } from "../components/block-inspector.js"
 import { BlockFieldList, blockWithField } from "./BlockFieldList.js"
 import { BlockBody } from "./BlockBody.js"
-import { BlockDepthContext, BlockPathContext, ParentSelectedContext } from "./block-depth.js"
+import { BlockDepthContext, BlockPathContext, ParentSelectedContext, useRecordField } from "./block-depth.js"
 
 /** Where a rich text field's blocks are edited: its read-only flag, its languages and the level of blocks they sit at. */
 export interface RichTextBlockContext {
@@ -72,6 +72,7 @@ export function useInspectSelectedBlock(field: string, blockTypes: readonly Bloc
   const { inspect } = useBlockInspector()
   const ours = useRef<string | null>(null)
   const { depth, renderFields, path } = context
+  const recordField = useRecordField(field)
   return useCallback((selected) => {
     if (selected === null) {
       if (ours.current !== null) inspect(null)
@@ -88,10 +89,11 @@ export function useInspectSelectedBlock(field: string, blockTypes: readonly Bloc
       ...(blockType?.description !== undefined && { description: blockType.description }),
       path: [...path, blockType?.label ?? selected.block.type],
       depth,
+      source: { field: recordField, type: selected.block.type },
       fields: () => renderFields(selected.block, selected.onChange),
       onClose: () => { ours.current = null },
     })
-  }, [field, blockTypes, depth, renderFields, inspect, path])
+  }, [field, recordField, blockTypes, depth, renderFields, inspect, path])
 }
 
 /**

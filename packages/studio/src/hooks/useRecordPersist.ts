@@ -77,6 +77,12 @@ async function write(
   return result.error === null ? { id: recordId, error: null } : { id: null, error: result.error }
 }
 
+/** The form as of one moment: its values and the record they are compared with. */
+export interface Snapshot {
+  values: Record<string, unknown>
+  baseline: Record<string, unknown> | null
+}
+
 /**
  * Saving the form, as one call that answers with the record's id.
  *
@@ -96,11 +102,13 @@ export function useRecordPersist(
   report: RefusalReport,
   locked: readonly string[] = [],
   baseline: Record<string, unknown> | null = null,
-): { saving: boolean; persist: () => Promise<string | null> } {
+): { saving: boolean; persist: (now?: Snapshot) => Promise<string | null> } {
   const client = useAdminClient()
   const [saving, setSaving] = useState(false)
 
-  const persist = async (): Promise<string | null> => {
+  // A save that runs between renders (auto save) says what the form holds now.
+  const persist = async (now: Snapshot = { values, baseline }): Promise<string | null> => {
+    const { values, baseline } = now
     const checked = model.fields.filter((f) => !locked.includes(f.name))
     if (!passesChecks(report, checked, values, model.constraints ?? [])) return null
     setSaving(true)

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react"
-import { editMessage, pathKey, selectMessage, type BlockPath, type BridgeLocale, type BridgeMessage } from "@supatype/client/bindings"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { editMessage, pathKey, recordKey, selectMessage, type BlockPath, type BridgeLocale, type BridgeMessage, type RecordRef } from "@supatype/client/bindings"
 import type { FieldConfig, PatternConfig } from "../config.js"
 import { seedPattern } from "../lib/block-patterns.js"
 import { addableTypes, effectOf, insertEffect, insertEntriesEffect, selectionLive, type CanvasContext, type CanvasEffect, type CanvasSelection } from "../lib/canvas-actions.js"
 import { markPageWrite } from "../lib/page-writes.js"
 import { useAssetUrls } from "./useAssetUrls.js"
-import { useFrameBridge, type PreviewFrame } from "./useFrameBridge.js"
+import { frameScale, useFrameBridge, type PreviewFrame } from "./useFrameBridge.js"
 
 /** How long a page has to say `ready` before Studio concludes it has no bridge. */
 export const BRIDGE_WAIT_MS = 3000
@@ -29,6 +29,11 @@ export interface CanvasBridgeInput {
   fields: readonly FieldConfig[]
   /** False for a reader: the page is not asked to draw handles, and its writes are refused. */
   canWrite: boolean
+  /**
+   * The one record on a page that has already said `ready`: only its marked elements are edited.
+   * Absent for a frame that shows nothing but this record (Galley's Page mode).
+   */
+  editing?: RecordRef | undefined
 }
 
 /** A block the page asked to add: which field, and the path it should land at. */
@@ -57,10 +62,21 @@ function liveSelection(selection: CanvasSelection | null, ctx: CanvasContext): C
   return selection !== null && selectionLive(selection, ctx) ? selection : null
 }
 
-/** The page's point (viewport pixels inside the frame) as a point in Studio's viewport, by the frame's own position. */
+/**
+ * The page's point (viewport pixels inside the frame) as a point in Studio's viewport, by the frame's
+ * own position and the size it is drawn at: a host may draw it smaller with a CSS transform.
+ */
 function inStudioViewport(frame: PreviewFrame, point: { x: number; y: number } | undefined): { x: number; y: number } | undefined {
-  const rect = frame.ref.current?.getBoundingClientRect()
-  return point === undefined || rect === undefined ? undefined : { x: rect.left + point.x, y: rect.top + point.y }
+  const element = frame.ref.current
+  if (point === undefined || element === null) return undefined
+  const rect = element.getBoundingClientRect()
+  const scale = frameScale(element)
+  return { x: rect.left + point.x * scale, y: rect.top + point.y * scale }
+}
+
+/** The values as the page is sent them: naming the one record edited, which a draft's values may not do. */
+function useNamedValues(values: Record<string, unknown>, id: string | undefined): Record<string, unknown> {
+  return useMemo(() => (id === undefined || values["id"] !== undefined ? values : { ...values, id }), [values, id])
 }
 
 /** Starts a timer whenever `key` changes while the page has not `answered`; `onTimeout` runs if it expires. */
@@ -129,13 +145,14 @@ function useCanvasState(ctx: CanvasContext, record: Pick<CanvasRecord, "onChange
  * through its own handler (`record.onChange`), the form re-renders, and the page is sent the new
  * record by the frame bridge. Nothing here keeps a second copy of the blocks.
  */
-export function useCanvasBridge({ frame, record, fields, canWrite }: CanvasBridgeInput): CanvasBridge {
-  const [status, setStatus] = useState<PageStatus>("waiting")
+export function useCanvasBridge({ frame, record, fields, canWrite, editing }: CanvasBridgeInput): CanvasBridge {
+  const [status, setStatus] = useState<PageStatus>(editing === undefined ? "waiting" : "ready")
   const state = useCanvasState({ fields, values: record.values, locale: record.locale.locale, canWrite }, { defaultLocale: record.locale.defaultLocale, onChange: record.onChange, frame })
   const { selection, latest } = state
   const sentField = useRef<string | null>(null)
   const handler = useRef<(message: BridgeMessage) => void>(() => undefined)
-  const post = useFrameBridge(frame, { modelName: record.modelName, values: record.values, locale: record.locale }, (m) => { handler.current(m) })
+  const shown = useNamedValues(record.values, editing?.id)
+  const post = useFrameBridge(frame, { modelName: record.modelName, values: shown, locale: record.locale }, (m) => { handler.current(m) })
 
   const assets = useAssetUrls(post, record.values)
   const tellSelection = (): void => {
@@ -151,12 +168,19 @@ export function useCanvasBridge({ frame, record, fields, canWrite }: CanvasBridg
     }
     setStatus("ready")
     assets.resend()
-    if (canWrite) post(editMessage(true))
+    if (canWrite) post(editMessage(true, editing))
     tellSelection()
   }
 
   useBridgeTimeout(frame.previewUrl, status === "ready", () => { setStatus((now) => (now === "ready" ? now : "missing")) })
-  useEffect(() => { setStatus("waiting") }, [frame.previewUrl])
+  useEffect(() => { if (editing === undefined) setStatus("waiting") }, [frame.previewUrl])
+  // A page already loaded will not ask again: tell it which record now, after the values above.
+  // Editing stops with the record, before the next one's page link is mounted and says its own.
+  useEffect(() => {
+    if (editing === undefined || !canWrite) return undefined
+    post(editMessage(true, editing))
+    return () => { post(editMessage(false)) }
+  }, [editing === undefined ? "" : recordKey(editing), canWrite])
   useEffect(() => { if (status === "ready") tellSelection() }, [selection?.field, selection === null ? "" : pathKey(selection.path)])
 
   return { status, selection, select: state.setChosen, pendingAdd: state.pendingAdd, pickBlock: state.pickBlock, pickPattern: state.pickPattern, cancelAdd: state.cancelAdd }
