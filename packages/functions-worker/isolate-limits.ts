@@ -11,7 +11,7 @@ export interface IsolateLimits {
   readonly memoryMb?: number
   /** CPU time after which an isolate is retired: new calls go to a fresh one (`SUPATYPE_FUNCTION_CPU_SOFT_MS`). */
   readonly cpuSoftMs?: number
-  /** CPU time after which an isolate is stopped and its calls answer 546 (`SUPATYPE_FUNCTION_CPU_HARD_MS`). */
+  /** CPU time one call may use before its isolate is stopped and the calls in it answer 546 (`SUPATYPE_FUNCTION_CPU_HARD_MS`). */
   readonly cpuHardMs?: number
 }
 
