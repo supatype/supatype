@@ -545,6 +545,7 @@ export async function createRecord(
   // Only the key: the editor opens the new record by it, and a write returns nothing unasked.
   const result = await client.from(model.tableName).insert(values).select(keySelect(model))
   if (result.error !== null) return { id: null, error: result.error }
+  contentChanged()
   const row: unknown = Array.isArray(result.data) ? result.data[0] : undefined
   return isJsonObject(row) && keyFields(model).every((field) => row[field] != null)
     ? { id: recordIdOf(model, row), error: null }

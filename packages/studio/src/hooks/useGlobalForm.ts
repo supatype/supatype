@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import type { FieldConfig, GlobalConfig } from "../config.js"
 import type { RecordForm } from "../components/record-form.js"
+import { contentChanged } from "../lib/content-changes.js"
 import { keyIsEntered, readOnlyUnless, splitEditFields } from "../lib/edit-field-layout.js"
 import { sameValue, changedFields } from "../lib/changedFields.js"
 import { globalConfigAsModel } from "../lib/global-model-config.js"
@@ -175,6 +176,7 @@ function useGlobalWrite(writing: Writing): {
       row.setBaseline(saved)
       row.setValues((current) => (typed ? withTyped(saved, current, sent) : saved))
       landed(columns, typed)
+      if (result !== null) contentChanged()
       return true
     } catch (err) {
       problems.setError(err instanceof Error ? err.message : "Failed to save")

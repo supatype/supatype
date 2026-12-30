@@ -8,7 +8,7 @@ import { AdminConfigContext, useAdminConfig } from "./hooks/useAdminConfig.js"
 import { NoModelsGuideContext } from "./hooks/useNoModelsGuide.js"
 import { SectionPanelProvider, useSectionPanelContent } from "./hooks/useSectionPanel.js"
 import { SubNavProvider } from "./hooks/useSubNav.js"
-import { ImmersiveProvider, useIsImmersive } from "./hooks/useImmersive.js"
+import { ImmersiveProvider, useIsImmersive, useIsPageFilled } from "./hooks/useImmersive.js"
 import { ImmersiveMenu } from "./components/ImmersiveMenu.js"
 import { NoModelsState } from "./components/NoModelsPlaceholder.js"
 import { ExtensionRoutesContext, routePathOf } from "./hooks/useExtensionRoutes.js"
@@ -43,14 +43,10 @@ import { ROUTE_ALIASES } from "./lib/route-aliases.js"
 export const useStudioClient = useAdminClient
 
 import { globalConfigAsModel } from "./lib/global-model-config.js"
-import { isRecordDraft, type RecordDraft } from "./lib/duplicate-record.js"
-import { recordRouteOf } from "./lib/record-key.js"
 import { Dashboard } from "./views/Dashboard.js"
-import { ListView } from "./views/ListView.js"
-import { EditView } from "./views/EditView.js"
-import { GlobalEditView } from "./views/GlobalEditView.js"
+import { FUNCTIONS, PROJECT_USERS } from "./lib/page-roles.js"
+import { CollectionCreateRoute, CollectionListRoute, CollectionRecordRoute, GlobalRoute } from "./views/content-routes.js"
 import { MediaLibrary } from "./views/MediaLibrary.js"
-import { VersionHistory } from "./views/VersionHistory.js"
 
 // Developer tool views
 import { SchemaView } from "./views/SchemaView.js"
@@ -169,12 +165,12 @@ function StudioNav({ config, extensions, mobileNav }: StudioNavProps): React.Rea
 
 /** The page itself, under the notices that describe it. */
 function StudioMain(): React.ReactElement {
-  // A full screen view (Galley) lays itself out to the window's edges, so the page's padding goes.
-  const immersive = useIsImmersive()
+  // An editor (Galley) lays itself out to the page's edges, so the page's padding goes.
+  const filled = useIsPageFilled()
   return (
     <main
       id="studio-main"
-      className={immersive ? "flex min-h-0 flex-1 flex-col overflow-hidden bg-[hsl(var(--canvas))]" : "flex-1 overflow-y-auto p-6 bg-[hsl(var(--canvas))]"}
+      className={filled ? "flex min-h-0 flex-1 flex-col overflow-hidden bg-[hsl(var(--canvas))]" : "flex-1 overflow-y-auto p-6 bg-[hsl(var(--canvas))]"}
     >
       {/* Reading past RLS is legitimate but must never be silent: an empty table
           should never leave you guessing whether it means "no rows" or "no rows
@@ -267,11 +263,9 @@ const RESPONSE_CACHE: RoleRequirement = { needs: "administer", activity: "manage
 const SCHEMA: RoleRequirement = { needs: "schemaView", activity: "view the schema" }
 const DATABASE_SCHEMA: RoleRequirement = { needs: "schemaView", activity: "view the database schema" }
 const ACCESS_POLICIES: RoleRequirement = { needs: "schemaView", activity: "view access policies" }
-const PROJECT_USERS: RoleRequirement = { needs: "manageUsers", activity: "manage the project's users" }
 /** The SSO page reads like the members list: a viewer sees the providers, an admin changes them (issue 53). */
 const SSO_PROVIDERS: RoleRequirement = { needs: ["manageUsers", "schemaView"], activity: "view the SSO providers" }
 const API_SETTINGS: RoleRequirement = { needs: "administer", activity: "change the API settings" }
-const FUNCTIONS: RoleRequirement = { needs: "administer", activity: "manage functions" }
 const SCHEDULED_JOBS: RoleRequirement = { needs: "administer", activity: "manage scheduled jobs" }
 const WEBHOOKS: RoleRequirement = { needs: "administer", activity: "manage webhooks" }
 const REALTIME: RoleRequirement = { needs: "realtimeInspect", activity: "use the Realtime Inspector" }
@@ -314,54 +308,6 @@ function ModelsOverview(): React.ReactElement {
     return <Navigate to={`/models/${config.models[0]!.name}`} replace />
   }
   return <NoModelsState surface="models" />
-}
-
-function CollectionListRoute(): React.ReactElement {
-  const config = useAdminConfig()
-  const { model: modelName } = useParams()
-  const navigate = useNavigate()
-  const model = config.models.find((m) => m.name === modelName)
-  if (!model) return <PageError>Model &quot;{modelName}&quot; not found</PageError>
-  // Keyed by model: one list's search, sort and page are not another's, and a sort on a column the
-  // next model lacks is an error from PostgREST.
-  return <ListView key={model.name} model={model} onNavigate={(p) => navigate(p)} />
-}
-
-/** Navigates for an edit form, carrying a create form's starting values in the history entry. */
-function useEditNavigate(): (path: string, draft?: RecordDraft) => void {
-  const navigate = useNavigate()
-  return (path, draft) => navigate(path, draft === undefined ? undefined : { state: draft })
-}
-
-function CollectionCreateRoute(): React.ReactElement {
-  const config = useAdminConfig()
-  const { model: modelName } = useParams()
-  // History state is whatever the entry holds, so it is checked before it seeds the form.
-  const state: unknown = useLocation().state
-  const onNavigate = useEditNavigate()
-  const model = config.models.find((m) => m.name === modelName)
-  if (!model) return <PageError>Model &quot;{modelName}&quot; not found</PageError>
-  return <EditView model={model} draft={isRecordDraft(state) ? state : undefined} onNavigate={onNavigate} />
-}
-
-/** A record, or its version history: one path segment per key field after the model, then maybe `versions`. */
-function CollectionRecordRoute(): React.ReactElement {
-  const config = useAdminConfig()
-  const { model: modelName } = useParams()
-  const location = useLocation()
-  const { pathname } = location
-  // History state is whatever the entry holds, so it is checked before it seeds the form.
-  const state: unknown = location.state
-  const onNavigate = useEditNavigate()
-  const navigate = useNavigate()
-  const model = config.models.find((m) => m.name === modelName)
-  if (!model) return <PageError>Model &quot;{modelName}&quot; not found</PageError>
-  const record = recordRouteOf(model, pathname)
-  if (record === undefined) return <PageError>{model.label} not found</PageError>
-  if (record.versions) return <VersionHistory model={model} recordId={record.id} onNavigate={(p) => navigate(p)} />
-  // A create whose links failed to save arrives here carrying them, still to be saved.
-  // Keyed by the record, so switching to another one starts its form afresh rather than carrying this one's state.
-  return <EditView key={`${model.name}/${record.id}`} model={model} recordId={record.id} draft={isRecordDraft(state) ? state : undefined} onNavigate={onNavigate} />
 }
 
 function CollectionSchemaRoute(): React.ReactElement {
@@ -453,15 +399,6 @@ function LegacyGlobalRedirect(): React.ReactElement {
   const { name } = useParams()
   if (!name) return <Navigate to="/models/globals" replace />
   return <Navigate to={`/models/globals/${name}`} replace />
-}
-
-function GlobalRoute(): React.ReactElement {
-  const config = useAdminConfig()
-  const { name } = useParams()
-  const globalConfig = config.globals.find((g) => g.name === name)
-  if (!globalConfig) return <PageError>Global &quot;{name}&quot; not found</PageError>
-  // Keyed by the global, so switching to another starts its form afresh and saves into neither other.
-  return <GlobalEditView key={globalConfig.name} global={globalConfig} />
 }
 
 function GlobalSchemaRoute(): React.ReactElement {
