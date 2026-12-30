@@ -125,7 +125,10 @@ To call the provider's own API (Spotify, GitHub), read `session.providerToken` a
 A session is a short-lived access token and a refresh token.
 
 - The access token is a JWT signed with `JWT_SECRET`, valid for one hour. The client sends it as `Authorization: Bearer` on every request.
-- The client refreshes it about a minute before it expires, and again on load if a saved session has already expired. If the refresh fails, the session is cleared rather than kept with a dead token.
+- The client refreshes it about a minute before it expires, and on load or at the next request if a saved session has already expired. Calls made at once share one refresh, and in a browser with Web Locks the tabs of a site take turns.
+- Only a refusal signs the user out: the auth server does not know the refresh token or has revoked it, the user is banned, or it gives any other 4xx answer apart from 408, 409 and 429. The session is cleared and `SIGNED_OUT` fires.
+- A refresh that fails any other way keeps the session: no network, a timeout, 408, 409, 429 or a 5xx. The client tries again after 1 second, doubling up to 30 seconds, or after the `Retry-After` the server asks for. With `autoRefreshToken` off it tries at the next request once that wait is over.
+- While the access token has expired and could not be refreshed, `getSession()` returns the session together with an `error`. Do not treat that token as valid. Requests still send it, and the API refuses it.
 - Refresh tokens rotate: each refresh issues a new one.
 - `signOut` takes no arguments. It ends every session the user has on the server, not just this device's, and clears it locally.
 
