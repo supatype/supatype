@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import type { ChannelManager } from "../channels.js"
 import type { SecretInput } from "../jwt-secrets.js"
+import type { SessionCheck } from "../session-check.js"
 import { AdminError, sendData, sendError } from "./http.js"
 import { requireServiceRole } from "./auth.js"
 import { BroadcastLimiter, handleBroadcast, type BroadcastInput } from "./broadcast.js"
@@ -37,6 +38,8 @@ export interface AdminDeps {
   multiTenant: boolean
   /** Fan a test broadcast out to the channel, returning how many sockets it reached. */
   broadcast(input: BroadcastInput, projectRef: string | null): number
+  /** Ends a viewer's stream when their session does. Null or absent on a shared instance. */
+  sessions?: SessionCheck | null | undefined
 }
 
 interface Routed {
@@ -119,7 +122,12 @@ export class AdminServer {
         sendData(r.res, this.connections(r))
         return
       case "GET /admin/v1/stream":
-        openStream(r.req, r.res, r.url, { tap: this.deps.tap, rules: this.deps.rules, secret: r.secret })
+        await openStream(r.req, r.res, r.url, {
+          tap: this.deps.tap,
+          rules: this.deps.rules,
+          secret: r.secret,
+          sessions: this.deps.sessions,
+        })
         return
       case "POST /admin/v1/broadcast":
         await handleBroadcast(r.req, r.res, this.limiter, (input) => this.deps.broadcast(input, r.projectRef))

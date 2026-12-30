@@ -98,6 +98,11 @@ export interface RealtimeEnv {
    * {@link DEFAULT_CHANNEL_RECHECK_SECONDS}.
    */
   channelRecheckSeconds?: number | undefined
+  /**
+   * `REALTIME_SESSION_CHECK_S`: how often the sessions of open sockets are checked, so a sign-out
+   * closes them. Absent means `DEFAULT_SESSION_CHECK_SECONDS`. Unused on a shared instance.
+   */
+  sessionCheckSeconds?: number | undefined
 
   // ─── Multi-tenant (cloud mode) ────────────────────────────────────
   /** When true, this instance serves multiple projects on a shared Postgres. */
@@ -141,6 +146,8 @@ export function loadEnv(): RealtimeEnv {
     channels: parseChannelsMode(process.env["REALTIME_CHANNELS"]),
     channelRecheckSeconds:
       parseOptionalPositiveInt("REALTIME_CHANNEL_RECHECK_S", process.env["REALTIME_CHANNEL_RECHECK_S"]) ?? undefined,
+    sessionCheckSeconds:
+      parseOptionalPositiveInt("REALTIME_SESSION_CHECK_S", process.env["REALTIME_SESSION_CHECK_S"]) ?? undefined,
 
     // Multi-tenant settings
     multiTenant: process.env["MULTI_TENANT"] === "true",

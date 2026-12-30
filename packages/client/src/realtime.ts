@@ -1,4 +1,4 @@
-import { asHeadersProvider, bearerToken, type HeadersProvider } from "./query.js"
+import { asHeadersProvider, bearerToken, type HeadersProvider, type UnauthorizedHandler } from "./query.js"
 import { settle, type Deferred } from "./runtime-env.js"
 import type { ChannelName } from "./types.js"
 import { coerceRecordKinds, knownExactKinds, type ExactFields } from "./exact-values.js"
@@ -291,6 +291,15 @@ const MAX_RECONNECT_DELAY_MS = 30_000
  */
 const CONNECT_TIMEOUT_MS = 10_000
 
+/** How a server closes a socket whose session ended (packages/realtime `session-check.ts`). */
+const SESSION_ENDED = { code: 4401, reason: "session ended" } as const
+
+/** The code on the first frame of a socket whose token the server did not take for that reason. */
+const SESSION_ENDED_CODE = "session_ended"
+
+/** The first frame of a socket whose token the server did not take. */
+const NOT_AUTHENTICATED = "connected, send auth message to authenticate"
+
 // ─── Realtime client ─────────────────────────────────────────────────────────
 
 export class RealtimeClient {
@@ -323,6 +332,12 @@ export class RealtimeClient {
    * arrives, an empty set for a server that announces nothing (one that predates private channels).
    */
   private serverFeatures: ReadonlySet<string> | undefined
+  /** The refresh a "session ended" close asked for. The next token is read after it. */
+  private sessionRefresh: Promise<unknown> | null = null
+  /** A first frame has had the session refreshed, and no socket has authenticated since. */
+  private renewedSession = false
+  /** The live socket was not authenticated, so its channels are refused or see only public rows. */
+  private unauthenticated = false
 
   /**
    * `auth` is either a headers provider or a fixed set of headers: the same pair `QueryBuilder` and
@@ -332,8 +347,15 @@ export class RealtimeClient {
    * headers is read once at construction, so a socket opened before anybody signed in stayed anon
    * for the life of the page: on a table that is not anon-readable it reported SUBSCRIBED and then
    * delivered nothing, which is indistinguishable from a quiet table.
+   *
+   * `onSessionEnded` is told the token held when the server says a session ended. Nothing else would
+   * refresh it, since it has not expired.
    */
-  constructor(url: Deferred<string>, auth: Record<string, string> | HeadersProvider) {
+  constructor(
+    url: Deferred<string>,
+    auth: Record<string, string> | HeadersProvider,
+    private readonly onSessionEnded?: UnauthorizedHandler | undefined,
+  ) {
     this.base = url
     this.getHeaders = asHeadersProvider(auth)
   }
@@ -378,6 +400,7 @@ export class RealtimeClient {
 
   /** The token this socket should authenticate with, or undefined when there is none. */
   private async resolveToken(): Promise<string | undefined> {
+    await this.sessionRefresh
     const token = bearerToken(await this.getHeaders())
     return token === "" ? undefined : token
   }
@@ -401,6 +424,11 @@ export class RealtimeClient {
     // Passed on rather than resolved a second time, so the socket opens with the token that
     // justified opening it. Resolving twice left `currentToken` describing a token nobody checked.
     this.cycleConnection(token)
+  }
+
+  /** Open again a socket that was not authenticated, now that there is a newer token for it. */
+  async tokenRefreshed(): Promise<void> {
+    if (this.unauthenticated) await this.reauthenticate()
   }
 
   /**
@@ -607,6 +635,7 @@ export class RealtimeClient {
    * reconnect it, so the SUBSCRIBED it last reported is no longer true.
    */
   disconnect(): void {
+    this.renewedSession = false
     this.abandonSocket("client disconnect")
     this.setConnection("disconnected")
     this.notifyChannels("CLOSED")
@@ -695,6 +724,7 @@ export class RealtimeClient {
 
     this.currentToken = token
     this.serverFeatures = undefined
+    this.unauthenticated = false
     const wsUrl = token ? `${url}?token=${encodeURIComponent(token)}` : url
     const ws = new WebSocket(wsUrl)
     this.ws = ws
@@ -724,7 +754,10 @@ export class RealtimeClient {
       }
     }
 
-    ws.onclose = () => this.socketLost(ws)
+    ws.onclose = (event) => {
+      this.refreshIfSessionEnded(ws, event)
+      this.socketLost(ws)
+    }
 
     ws.onerror = () => {
       // An open socket's error is followed by its close. One that never opened may not be: Node's
@@ -732,6 +765,39 @@ export class RealtimeClient {
       // counted as live it was never replaced. So that one is dropped here.
       if (ws.readyState !== WebSocket.OPEN) this.socketLost(ws)
     }
+  }
+
+  private refreshIfSessionEnded(ws: WebSocket, event: CloseEvent): void {
+    if (this.ws !== ws || this.currentToken === undefined || this.onSessionEnded === undefined) return
+    if (event.code !== SESSION_ENDED.code || event.reason !== SESSION_ENDED.reason) return
+    void this.refreshHeldSession()
+  }
+
+  /**
+   * Refresh the session held now, which may be newer than the one the socket was opened with. A
+   * refused refresh signs the auth client out, which is its own report, so this never rejects.
+   */
+  private refreshHeldSession(): Promise<unknown> {
+    this.sessionRefresh = this.getHeaders()
+      .then((headers) => this.onSessionEnded?.(bearerToken(headers) ?? ""))
+      .catch(() => false)
+    return this.sessionRefresh
+  }
+
+  /**
+   * The server would not take this socket's token, its session having ended: refresh once and open
+   * another. False when that has been tried, or nothing can refresh, so the socket is used as it is.
+   */
+  private renewEndedSession(): boolean {
+    const ws = this.ws
+    if (this.renewedSession || ws === null || this.onSessionEnded === undefined) return false
+    this.renewedSession = true
+    // Nothing more it says is worth hearing: its joins are refused, and it is being replaced.
+    ws.onmessage = null
+    void this.refreshHeldSession().then(() => {
+      if (this.ws === ws) this.cycleConnection(undefined)
+    })
+    return true
   }
 
   /** `ws` closed or failed to open: forget it and reconnect with backoff, once per socket. */
@@ -785,6 +851,9 @@ export class RealtimeClient {
   }
 
   private handleSystem(msg: ServerSystemMessage): void {
+    if (msg.code === SESSION_ENDED_CODE && this.renewEndedSession()) return
+    if (msg.message === "authenticated") this.renewedSession = false
+    if (msg.message === NOT_AUTHENTICATED) this.unauthenticated = true
     if (this.serverFeatures === undefined && msg.status === "ok" && !msg.message.startsWith(SUBSCRIBED_TO)) {
       this.serverFeatures = new Set(msg.features ?? [])
       this.joinWaitingChannels()
