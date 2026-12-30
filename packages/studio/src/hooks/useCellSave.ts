@@ -3,6 +3,7 @@ import type { SupatypeClient } from "@supatype/client"
 import type { ModelConfig } from "../config.js"
 import type { RefusalInput } from "../lib/database-refusal.js"
 import { saveDrafts } from "../lib/publishing.js"
+import { contentChanged } from "../lib/content-changes.js"
 import { recordIdOf, whereRecord, type KeyedModel } from "../lib/record-key.js"
 import type { PendingCellEdit, SaveChoice } from "../components/database/SaveChoiceDialog.js"
 
@@ -54,6 +55,7 @@ async function saveLive(deps: CellSaveDeps, edit: PendingCellEdit): Promise<void
     deps.refuse(errorOf(err), data)
     return
   }
+  contentChanged()
   deps.setRows((prev) => prev.map((r) => (recordIdOf(deps.rowKey, r) === edit.rowId ? { ...r, ...data } : r)))
 }
 

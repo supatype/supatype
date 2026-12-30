@@ -6,6 +6,7 @@ import { EmptyState } from "../components/EmptyState.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { SlidePanel } from "../components/SlidePanel.js"
 import { cn } from "../lib/utils.js"
+import { contentChanged } from "../lib/content-changes.js"
 import { isJsonObject } from "../lib/json.js"
 import { Badge, Button, Card, Checkbox, CodeBlock, ConfirmButton, Input, ListButton, Select, Table, Textarea, TextLink, Th, Td, type DestructiveQuestion } from "../components/ui.js"
 import { useShowsProjectRows } from "../components/ElevatedModeBanner.js"
@@ -611,7 +612,10 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
   }, [client, selectedTable, tableKnown, page, pageSize, sorts, filters, countMode, defaultSort, keyNames])
 
   // A closure over `freshness`, declared below because its pause waits on this save's question.
-  const refreshRows = (): void => { freshness.refresh() }
+  const refreshRows = (): void => {
+    contentChanged()
+    freshness.refresh()
+  }
   // What the last write saved as a draft did, said above the table; cleared on a publish or table switch.
   const [draftNotice, setDraftNotice] = useState<string | null>(null)
   useEffect(() => { setDraftNotice(null) }, [selectedTable])
@@ -692,7 +696,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
       refuse(error, {})
     } else {
       setSelectedIds(new Set())
-      freshness.refresh()
+      refreshRows()
       refetchTables()
     }
     setShowDeleteConfirm(false)
@@ -704,7 +708,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
     if (error) {
       refuse(error, {})
     } else {
-      freshness.refresh()
+      refreshRows()
       refetchTables()
     }
   }
@@ -719,7 +723,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
     if (outcome.drafted && outcome.error === null) {
       setDraftNotice("The new record is saved as a draft. It is not live until it is published.")
     }
-    freshness.refresh()
+    refreshRows()
     refetchTables()
     return null
   }

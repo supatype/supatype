@@ -220,3 +220,5 @@ export type { PreviewDraftsAccess } from "./hooks/usePreviewDrafts.js"
 export { SiteRecordPanel } from "./components/site/SiteRecordPanel.js"
 // Every saved edit waiting to be published, listed and published together, for a host's own screen.
 export { PublishChangesButton, type PublishChangesButtonProps } from "./components/PublishChangesButton.js"
+// Hears of each save and publish made on Studio's pages, so a host can show its own view of the content again.
+export { useOnContentChanged, type ContentChange } from "./lib/content-changes.js"
