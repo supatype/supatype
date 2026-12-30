@@ -52,12 +52,14 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
   MockWS = createMockWebSocketClass()
   vi.stubGlobal("WebSocket", MockWS.MockWebSocket)
+  vi.spyOn(Math, "random").mockReturnValue(0)
   send = vi.fn<typeof fetch>(offline)
   vi.stubGlobal("fetch", send)
 })
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 

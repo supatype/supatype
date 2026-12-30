@@ -5,71 +5,21 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { AuthClient } from "../src/auth.js"
-import type { AuthStorage, Session } from "../src/types.js"
+import type { Session } from "../src/types.js"
+import {
+  AUTH_URL,
+  HEADERS,
+  fakeLocks,
+  offline,
+  sessionExpiringIn,
+  sharedStorage,
+  tokens,
+} from "./support/refresh.js"
 
-const AUTH_URL = "http://localhost:18473/auth/v1"
-const HEADERS = { apikey: "anon" }
 const NOW = new Date("2026-01-01T00:00:00Z")
 
-const user = {
-  id: "user-1",
-  email: "a@b.com",
-  role: "authenticated",
-  appMetadata: {},
-  userMetadata: {},
-  createdAt: "2024-01-01T00:00:00Z",
-  updatedAt: "2024-01-01T00:00:00Z",
-}
-
-const seconds = (): number => Math.floor(Date.now() / 1000)
-
-const sessionExpiringIn = (ttl: number, name = "1"): Session => ({
-  accessToken: `access-${name}`,
-  refreshToken: `refresh-${name}`,
-  tokenType: "bearer",
-  expiresIn: 3600,
-  expiresAt: seconds() + ttl,
-  user,
-})
-
-const tokens = (name: string, ttl = 3600): Response =>
-  new Response(
-    JSON.stringify({
-      access_token: `access-${name}`,
-      refresh_token: `refresh-${name}`,
-      expires_in: ttl,
-      expires_at: seconds() + ttl,
-      user,
-    }),
-  )
-
-const status = (code: number, headers: Record<string, string> = {}): Response =>
-  new Response(JSON.stringify({ error_code: `http_${code}`, msg: `HTTP ${code}` }), { status: code, headers })
-
-const offline = (): Promise<Response> => Promise.reject(new TypeError("fetch failed"))
-
-function sharedStorage(initial?: Session): AuthStorage & { stored: () => string } {
-  const items = new Map<string, string>()
-  if (initial !== undefined) items.set("supatype.auth.session", JSON.stringify(initial))
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => void items.set(key, value),
-    removeItem: (key) => void items.delete(key),
-    stored: () => [...items.values()].join(),
-  }
-}
-
-/** One lock per name, as `navigator.locks` gives the tabs of one origin. Node 22 has none. */
-function fakeLocks(): { request: <T>(name: string, work: () => Promise<T>) => Promise<T> } {
-  const tails = new Map<string, Promise<unknown>>()
-  return {
-    request: <T>(name: string, work: () => Promise<T>): Promise<T> => {
-      const run = (tails.get(name) ?? Promise.resolve()).then(work, work)
-      tails.set(name, run.catch(() => undefined))
-      return run
-    },
-  }
-}
+const status = (code: number, headers: Record<string, string> = {}, errorCode = `http_${code}`): Response =>
+  new Response(JSON.stringify({ error_code: errorCode, msg: `HTTP ${code}` }), { status: code, headers })
 
 let send: ReturnType<typeof vi.fn<typeof fetch>>
 
@@ -78,10 +28,13 @@ beforeEach(() => {
   send = vi.fn<typeof fetch>(offline)
   vi.stubGlobal("fetch", send)
   vi.stubGlobal("navigator", { locks: fakeLocks() })
+  vi.stubGlobal("document", { cookie: "" })
+  vi.spyOn(Math, "random").mockReturnValue(0)
 })
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -123,9 +76,13 @@ describe("a refresh that fails without a refusal", () => {
     expect(await held(client)).toBe("access-1")
   })
 
-  it.each([400, 401, 403, 404, 422])("signs out on %i", async (code) => {
+  it.each([
+    [400, "refresh_token_not_found"],
+    [400, "refresh_token_already_used"],
+    [403, "user_banned"],
+  ])("signs out on the auth server's %i %s", async (code, errorCode) => {
     const { client, storage, events } = await clientWith(sessionExpiringIn(30))
-    send.mockImplementation(async () => status(code))
+    send.mockImplementation(async () => status(code, {}, errorCode))
 
     await client.refreshSession()
 
@@ -255,7 +212,7 @@ describe("callers at once", () => {
 
 describe("starting with a stored session the server refuses", () => {
   it("does not announce it as signed in", async () => {
-    send.mockImplementation(async () => status(400))
+    send.mockImplementation(async () => status(400, {}, "session_not_found"))
     const storage = sharedStorage(sessionExpiringIn(-60))
     const client = new AuthClient(AUTH_URL, HEADERS, { storage, autoRefreshToken: false })
     const events: string[] = []
