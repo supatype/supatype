@@ -11,7 +11,8 @@ bandwidth limit, a missing route) keeps the session and tries again.
 - **`SIGNED_OUT` comes later, or not at all,** where you relied on a failed refresh to send users to
   a sign-in page while offline or during an outage.
 - **`signOut({ scope: "others" })`** keeps this device signed in.
-- **A redirect that carries an error** no longer clears a session already saved in the browser.
+- **A redirect that carries an error** no longer clears a session already saved in the browser. The page
+  it opens is signed out, and other tabs and the next page load stay signed in.
 
 # Upgrading to Supatype 0.34.0: pushes ask before they fill rows or widen access
 

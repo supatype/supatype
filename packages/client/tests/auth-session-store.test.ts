@@ -164,14 +164,47 @@ describe("signing out with another user in the store", () => {
 })
 
 describe("an initialSession over another user's stored one", () => {
-  it("is a sign-in: its refreshed tokens are saved", async () => {
-    const storage = sharedStorage(sessionExpiringIn(3600, "old", "user-2"))
+  it("is a sign-in when it is the newer: its refreshed tokens are saved", async () => {
+    const storage = sharedStorage(sessionExpiringIn(-600, "old", "user-2"))
     const client = clientFor(storage, { initialSession: sessionExpiringIn(-60) })
     send.mockImplementation(async () => tokens("new"))
 
     await client.getSession()
 
     expect(tokenOf(storage)).toBe("refresh-new")
+  })
+
+  it("leaves a newer stored session, and the tab that holds it, when it is stale", async () => {
+    const heard = listeningWindow()
+    const storage = sharedStorage(sessionExpiringIn(3600, "fresh", "user-2"))
+    const live = await started(storage)
+    // As a browser does, tell the other tabs when an item is removed.
+    const remove = storage.removeItem
+    storage.removeItem = (key) => {
+      void remove(key)
+      for (const listener of heard) listener({ key, newValue: null, storageArea: storage })
+    }
+    const client = clientFor(storage, { initialSession: sessionExpiringIn(-60, "stale") })
+    send.mockImplementation(async () => refused())
+
+    await client.getSession()
+
+    expect(tokenOf(storage)).toBe("refresh-fresh")
+    expect(live.currentAccessToken).toBe("access-fresh")
+  })
+})
+
+describe("the auth cookie", () => {
+  it("is written by the time a sign-in resolves", async () => {
+    const page = { cookie: "" }
+    vi.stubGlobal("document", page)
+    stubBrowser("https://app.example/")
+    const client = new AuthClient(AUTH_URL, HEADERS, { autoRefreshToken: false })
+    await client.whenReady()
+
+    await signIn(client, "1")
+
+    expect(page.cookie).toContain("st-auth-token=")
   })
 })
 
@@ -254,7 +287,7 @@ describe("a redirect that carries an error", () => {
   it.each([
     ["an error", REFUSED],
     ["tokens the server refuses", BAD_TOKENS],
-  ])("with %s leaves the stored session, and reports it", async (_what, href) => {
+  ])("with %s leaves the stored session and this page signed out", async (_what, href) => {
     const held: Session = sessionExpiringIn(3600)
     const { store } = stubBrowser(href, { [STORAGE_KEY]: JSON.stringify(held) })
     send.mockImplementation(answering(401))
@@ -266,8 +299,23 @@ describe("a redirect that carries an error", () => {
 
     expect(error).not.toBeNull()
     expect(store.get(STORAGE_KEY)).toContain("refresh-1")
-    expect(client.currentAccessToken).toBe("access-1")
-    expect(events).not.toContain("SIGNED_OUT")
+    expect(client.currentAccessToken).toBeNull()
+    expect(events.at(-1)).toBe("SIGNED_OUT")
+  })
+
+  it("lets nothing be changed as the stored user, and leaves other tabs signed in", async () => {
+    stubBrowser(REFUSED, { [STORAGE_KEY]: JSON.stringify(sessionExpiringIn(3600)) })
+    const other = new AuthClient(AUTH_URL, HEADERS, { autoRefreshToken: false, detectSessionInUrl: false })
+    const client = new AuthClient(AUTH_URL, HEADERS, { autoRefreshToken: false })
+    await client.initialize()
+
+    const { error } = await client.updateUser({ password: "new-password" })
+    await client.signOut()
+
+    expect(error).not.toBeNull()
+    expect(send).not.toHaveBeenCalled()
+    expect(other.currentAccessToken).toBe("access-1")
+    expect(window.localStorage.getItem(STORAGE_KEY)).toContain("refresh-1")
   })
 })
 

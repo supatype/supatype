@@ -369,16 +369,22 @@ export class AuthClient {
   }
 
   /**
-   * An `initialSession` is a deliberate sign-in: a store still holding another user's session is
-   * taken over, so that this user's refreshed tokens are saved.
+   * An `initialSession` is a deliberate sign-in: a store still holding another user's older session
+   * is taken over, so that this user's refreshed tokens are saved. A stale one takes nothing over.
    */
   private async takeOverStore(session: Session): Promise<void> {
     const stored = await this.readStored()
-    if (typeof stored !== "string" && stored.user.id !== session.user.id && this.holds(session)) {
+    if (typeof stored !== "string" && this.supersedes(session, stored) && this.holds(session)) {
       this.syncPersistedSession(session)
     } else {
       await this.confirmStored(session.refreshToken)
     }
+  }
+
+  /** Whether `session` is another user's than the `stored` one, and expires later. */
+  private supersedes(session: Session, stored: Session): boolean {
+    const later = (this.sessionExpiresAtMs(session) ?? 0) > (this.sessionExpiresAtMs(stored) ?? 0)
+    return later && stored.user.id !== session.user.id
   }
 
   /**
@@ -413,21 +419,20 @@ export class AuthClient {
    * Finish the sign-in the page's URL carries, as supabase-js's `detectSessionInUrl` does.
    *
    * The session held is set aside first, so a new sign-in is announced as `SIGNED_IN`. A refused
-   * one gives it back and leaves the store alone: anyone can send a link that carries an error.
+   * one leaves this page signed out, so that nothing it does next acts as whoever was signed in. The
+   * store is left alone: anyone can send a link that carries an error.
    */
   private async completeRedirect(): Promise<{ error: AuthRedirectError | null }> {
     const href = browserHref()
     if (href === null || !(await this.isAuthRedirect(href))) return { error: null }
     const provider = await this.takeFlowItem(PROVIDER_SUFFIX)
-    const previous = this.currentSession
     this.currentSession = null
     const { error } = await this.getSessionFromUrl(href).catch((err: unknown) => ({
       error: new SupatypeError({ message: err instanceof Error ? err.message : "Could not finish the sign-in" }, { cause: err }),
     }))
     cleanBrowserUrl(href)
     if (error === null) return { error: null }
-    this.currentSession ??= previous
-    this._emitEvent(this.currentSession === null ? "SIGNED_OUT" : "SIGNED_IN", this.currentSession)
+    if (this.currentSession === null) this.dropLocally()
     return { error: new AuthRedirectError({ ...error.toJSON(), ...(provider !== null && { provider }) }, { cause: error }) }
   }
 
@@ -1838,13 +1843,14 @@ export class AuthClient {
     })
     try {
       await storage?.setItem(this.storageKey, json)
-      await this.confirmStored(session.refreshToken)
     } catch {
       // Ignore storage write failures.
     }
     if (this.useCookies) {
       this.writeCookie(this.cookieName, cookiePayload, session.expiresAt)
     }
+    // After the cookie: a sign-in has resolved by the time the store is read back.
+    await this.confirmStored(session.refreshToken)
     if (DEBUG_AUTH) {
       console.debug("[supatype:auth] persisted session", {
         userId: session.user.id,
