@@ -1,0 +1,47 @@
+---
+import { env } from "../lib/env"
+import { loadSite } from "../lib/pages"
+import { canonicalOf, socialTags } from "../lib/seo"
+import "../styles.css"
+
+interface Props {
+  title: string
+  description?: string | null
+  /** The full address of the picture shown when the page is shared. */
+  image?: string | null
+  /** Keeps a page out of search results. */
+  hidden?: boolean
+}
+
+const { title, description = null, image = null, hidden = false } = Astro.props
+const canonical = hidden ? null : canonicalOf(env.siteUrl, Astro.url.pathname)
+const { pages, sample } = await loadSite()
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {hidden && <meta name="robots" content="noindex" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {!hidden && socialTags({ title, description, path: Astro.url.pathname, image }, env.siteUrl).map((tag) => <meta {...tag} />)}
+  </head>
+  <body>
+    {sample && <p class="sample">Sample content: no project is connected yet.</p>}
+    <header>
+      <nav aria-label="Main">
+        {pages.map((page) => (
+          <a href={page.path} data-page={page.id} aria-current={page.path === Astro.url.pathname ? "page" : undefined}>{page.title}</a>
+        ))}
+      </nav>
+    </header>
+    <slot />
+    <script>
+      // Only a framed page can be edited, so visitors do not download the editor.
+      if (window.parent !== window) void import("../scripts/galley")
+    </script>
+  </body>
+</html>

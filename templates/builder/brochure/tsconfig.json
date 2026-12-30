@@ -1,0 +1,6 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": { "exactOptionalPropertyTypes": true, "resolveJsonModule": true },
+  "include": [".astro/types.d.ts", "src", "supatype"],
+  "exclude": ["dist"]
+}

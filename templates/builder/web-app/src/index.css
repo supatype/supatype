@@ -1,0 +1,34 @@
+@import "tailwindcss";
+@import "./theme.css";
+/* The ready-made table and form ship class names, not CSS, so Tailwind has to scan them. */
+@source "../node_modules/@supatype/ui/dist";
+@source "../node_modules/@supatype/react/dist/auto";
+
+/* Utilities such as bg-primary and rounded-lg read the theme file. */
+@theme inline {
+  --color-background: var(--st-background);
+  --color-foreground: var(--st-foreground);
+  --color-card: var(--st-card);
+  --color-popover: var(--st-popover);
+  --color-muted: var(--st-muted);
+  --color-muted-foreground: var(--st-muted-foreground);
+  --color-accent: var(--st-accent);
+  --color-border: var(--st-border);
+  --color-input: var(--st-input);
+  --color-ring: var(--st-ring);
+  --color-overlay: var(--st-overlay);
+  --color-primary: var(--st-primary);
+  --color-primary-hover: var(--st-primary-hover);
+  --color-primary-foreground: var(--st-primary-foreground);
+  --color-primary-text: var(--st-primary-text);
+  --color-destructive-text: var(--st-destructive-text);
+  --font-sans: var(--st-font-sans);
+  --radius-md: calc(var(--st-radius) - 2px);
+  --radius-lg: var(--st-radius);
+  --radius-xl: calc(var(--st-radius) + 4px);
+  --spacing: var(--st-space);
+}
+
+body {
+  @apply bg-background font-sans text-foreground antialiased;
+}

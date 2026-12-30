@@ -1,0 +1,90 @@
+/*
+ * The app's look: every colour, font, radius and spacing value. Change it here and nowhere else.
+ * The names are the ones @supatype/ui reads. Keep text at 4.5:1 contrast in both modes.
+ */
+:root {
+  color-scheme: light dark;
+  --st-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --st-radius: 0.5rem;
+  --st-space: 0.25rem;
+
+  --st-background: #fafaf9;
+  --st-foreground: #1c1917;
+  --st-card: #ffffff;
+  --st-popover: #ffffff;
+  --st-secondary: #f0efed;
+  --st-secondary-foreground: #44403c;
+  --st-accent: #f0efed;
+  --st-muted: #f0efed;
+  --st-muted-foreground: #57534e;
+  --st-subtle-foreground: #6b655f;
+  --st-placeholder: #6b655f;
+  --st-background-hover: #f5f5f4;
+  --st-skeleton: #e7e5e4;
+  --st-avatar: #e7e5e4;
+  --st-table-head: #f5f5f4;
+  --st-overlay: rgb(0 0 0 / 0.5);
+  --st-input: #bbb5af;
+  --st-border: #e7e5e4;
+  --st-ring: #0f766e;
+  --st-primary: #115e59;
+  --st-primary-hover: #134e4a;
+  --st-primary-foreground: #ffffff;
+  --st-primary-text: #115e59;
+  --st-destructive: #b91c1c;
+  --st-destructive-hover: #991b1b;
+  --st-destructive-foreground: #ffffff;
+  --st-destructive-text: #b91c1c;
+  --st-success: #dcfce7;
+  --st-success-foreground: #166534;
+  --st-warning: #fef9c3;
+  --st-warning-foreground: #854d0e;
+  --st-danger: #fee2e2;
+  --st-danger-foreground: #991b1b;
+  --st-purple: #f3e8ff;
+  --st-purple-foreground: #6b21a8;
+  --st-info: #dbeafe;
+  --st-info-foreground: #1e40af;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --st-background: #171514;
+    --st-foreground: #f5f5f4;
+    --st-card: #201d1c;
+    --st-popover: #262321;
+    --st-secondary: #2c2927;
+    --st-secondary-foreground: #d6d3d1;
+    --st-accent: #2c2927;
+    --st-muted: #2c2927;
+    --st-muted-foreground: #b6afa9;
+    --st-subtle-foreground: #a8a29e;
+    --st-placeholder: #a8a29e;
+    --st-background-hover: #292524;
+    --st-skeleton: #2c2927;
+    --st-avatar: #44403c;
+    --st-table-head: #262321;
+    --st-overlay: rgb(0 0 0 / 0.65);
+    --st-input: #57534e;
+    --st-border: #35312e;
+    --st-ring: #2dd4bf;
+    --st-primary: #0f766e;
+    --st-primary-hover: #115e59;
+    --st-primary-foreground: #ffffff;
+    --st-primary-text: #5eead4;
+    --st-destructive: #f87171;
+    --st-destructive-hover: #fca5a5;
+    --st-destructive-foreground: #2a0808;
+    --st-destructive-text: #f87171;
+    --st-success: #14532d;
+    --st-success-foreground: #bbf7d0;
+    --st-warning: #713f12;
+    --st-warning-foreground: #fef08a;
+    --st-danger: #7f1d1d;
+    --st-danger-foreground: #fecaca;
+    --st-purple: #581c87;
+    --st-purple-foreground: #e9d5ff;
+    --st-info: #1e3a8a;
+    --st-info-foreground: #bfdbfe;
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "key": "mobile",
+  "target": "mobile",
+  "name": "Mobile app",
+  "description": "An Expo app with sign-up, sign-in and a private task list, previewed on the web and ready for EAS builds.",
+  "framework": "expo",
+  "devCommand": "npm run dev",
+  "checkCommands": {
+    "typecheck": "npm run typecheck",
+    "lint": "npm run lint",
+    "build": "npm run build"
+  },
+  "outputDirectory": "dist",
+  "schemaEntry": "supatype/schema/index.ts"
+}
