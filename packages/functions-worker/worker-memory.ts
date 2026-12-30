@@ -25,12 +25,7 @@ export interface Holder {
  * which is the safe side.
  */
 export class WorkerMemory {
-  /** What the process held before any isolate. */
-  private readonly ownMb: number
-
-  constructor(private readonly limitMb: number, private readonly copyMb = DEFAULT_COPY_MB, private readonly usedMb = processMemoryMb) {
-    this.ownMb = usedMb()
-  }
+  constructor(private readonly limitMb: number, private readonly copyMb = DEFAULT_COPY_MB, private readonly usedMb = processMemoryMb) {}
 
   /**
    * Whether another isolate fits beside `isolates`, were each of them to grow to the most it may hold.
@@ -54,11 +49,6 @@ export class WorkerMemory {
   /** Whether the container is about to be killed. */
   get isInDanger(): boolean {
     return this.usedMb() > this.limitMb * DANGER_SHARE
-  }
-
-  /** What the process has taken since it held no isolate. */
-  get grownMb(): number {
-    return this.usedMb() - this.ownMb
   }
 
   /** What the process would hold with each of `isolates` at its limit; one past it counts as it is. */

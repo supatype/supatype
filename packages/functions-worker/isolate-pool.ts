@@ -11,9 +11,9 @@
  *           isolate only when that happens in top-level code; inside a handler the stop is
  *           swallowed and the isolate goes deaf (isolate-protocol.ts), so a deaf isolate is stopped
  *           here as over its memory. Heap and external (ArrayBuffer) memory, which V8 does not
- *           limit, are held to the limit from what the isolate reports. Isolates within their limits
- *           can still fill the container together, and its kill ends every function, so just before
- *           that the largest isolate is stopped.
+ *           limit, are held to the limit from what the isolate reports. When the container is about to
+ *           run out all the same, every extra copy is stopped: copies never cost another function its
+ *           memory. Functions with one copy each can still fill the container, as without copies.
  *   CPU:    the isolate thread's CPU as it reports it (process.threadCpuUsage), plus any span in
  *           which it answered nothing (a loop that never yields), accumulated over the isolate's
  *           life. At the soft limit the isolate is retired (new calls go to a fresh one, in-flight
@@ -44,10 +44,6 @@ const IDLE_MS = 60_000
 /** How often copies nobody needs are looked for, and how many times in a row more must be busy than there are cores. */
 const TIDY_MS = 1000
 const CROWDED_LOOKS = 3
-/** How long after stopping an isolate to save the container its memory is given to come back. */
-const RELIEF_MS = 250
-/** After this many stops that did not end the danger the memory is not the isolates', and stopping more would only end every call. */
-const MAX_GUARD_STOPS = 10
 /** How often the memory is looked at while the container is filling. */
 const GUARD_MS = 10
 /** The longest a call may take when no limit is set, and how long past that a retired isolate may stay. */
@@ -87,11 +83,6 @@ export class IsolatePool {
   private tidiedAt = performance.now()
   /** Looks in a row that found more busy copies than cores. */
   private crowdedLooks = 0
-  /** Until when the last stop to save the container is given to work. */
-  private reliefUntil = 0
-  private grownAtStopMb = 0
-  /** Isolates stopped to save the container since it was last out of danger. */
-  private guardStops = 0
   private guardTimer: ReturnType<typeof setTimeout> | undefined
   private readonly silentCpu: SilentCpu
   private readonly retiredMs: number
@@ -186,6 +177,7 @@ export class IsolatePool {
   /** Its calls finish first. */
   private stopExtra(extra: FunctionIsolate, why: string): void {
     this.options.onEvent("info", `${extra.fn}: a copy stopped, ${why}`, extra.fn)
+    extra.isShed = true
     extra.retire()
   }
 
@@ -215,30 +207,20 @@ export class IsolatePool {
   }
 
   /**
-   * Stops the isolate that holds the most when the container is about to be killed, and the next one if
-   * memory still grows after that. Looks more often than the watch while the container is filling: five
-   * functions that each take 200 MB fill what is left of a small one between two watches.
+   * Stops every copy past a function's first at once, calls or not, when the container is about to run
+   * out: what is left is what would run without copies. Looks more often than the watch while the
+   * container is filling, for two copies can fill the rest of it between two watches.
    */
   private guardContainer(): void {
     clearTimeout(this.guardTimer)
-    if (this.memory === undefined || !this.memory.isFilling) return
-    this.guardTimer = setTimeout(() => this.guardContainer(), GUARD_MS)
-    const { grownMb } = this.memory
-    if (!this.memory.isInDanger) this.guardStops = 0
-    if (!this.memory.isInDanger || this.guardStops >= MAX_GUARD_STOPS || (performance.now() < this.reliefUntil && grownMb <= this.grownAtStopMb)) return
-    const [largest] = [...this.all].filter((isolate) => isolate.killReason === undefined).sort((a, b) => this.estimateMb(b) - this.estimateMb(a))
-    if (largest === undefined) return
-    this.reliefUntil = performance.now() + RELIEF_MS
-    this.grownAtStopMb = grownMb
-    this.guardStops++
-    this.stop(largest, "memory", "the worker was about to run out of memory, and it held the most")
-  }
-
-  /** What `isolate` holds. One that answers nothing may have grown since it last said, so it may hold all that no isolate reports. */
-  private estimateMb(isolate: FunctionIsolate): number {
-    if (isolate.silentMs(this.watchedAt) === 0 || this.memory === undefined) return isolate.heldMb
-    const heldMb = [...this.all].reduce((sum, { heldMb }) => sum + heldMb, 0)
-    return isolate.heldMb + Math.max(0, this.memory.grownMb - heldMb)
+    const spare = [...this.all].filter((isolate) => isolate.isShed && isolate.killReason === undefined).concat(this.extras())
+    if (spare.length === 0 || !this.memory?.isFilling) return
+    if (this.memory.isInDanger) {
+      for (const copy of spare) {
+        this.holdBack(copy.fn)
+        this.stop(copy, "memory", "the worker was about to run out of memory, and its function has another copy")
+      }
+    } else this.guardTimer = setTimeout(() => this.guardContainer(), GUARD_MS)
   }
 
   /** Shares out the CPU the process used since the last watch that no isolate reported, among the silent ones. */

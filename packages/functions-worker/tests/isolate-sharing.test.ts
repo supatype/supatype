@@ -18,7 +18,6 @@ const NEVER =
   "  setInterval(() => console.log('still here'), 100)\n" +
   "  return new Promise(() => {})\n" +
   "}\n"
-const holds = (mb: number): string => `const kept = Array.from({ length: ${mb} }, () => new Uint8Array(1048576).fill(1))\nexport default async () => { await new Promise((r) => setTimeout(r, 3000)); return new Response("ok " + kept.length) }\n`
 
 const AMPLE = (): number => 100
 
@@ -50,42 +49,23 @@ Deno.test("the isolates of other functions are left room to grow", async () => {
   })
 })
 
-Deno.test("when the container is about to run out the isolate that holds the most is stopped, and no other", async () => {
+/** `?wait` holds the call for three seconds; anything else computes. */
+const WAITS_OR_BUSY = `export default async (req) => { if (new URL(req.url).searchParams.has("wait")) await new Promise((r) => setTimeout(r, 3000)); else ${spin(60)}; return new Response("ok") }\n`
+
+Deno.test("when the container is about to run out the extra copies are stopped at once, and nothing else", async () => {
   let used = 100
-  await withPool({ big: holds(120), small: holds(1) }, { size: { cores: 2, memoryMb: 768 }, usedMb: () => used }, async (served) => {
-    await Promise.all([served.text("big"), served.text("small")])
-    const calls = Promise.all([served.text("big"), served.text("small")])
-    await pause(500)
-    used = 760
-    await pause(200)
+  await withPool({ fn: WAITS_OR_BUSY, other: WAITS_OR_BUSY }, { size: { cores: 2, memoryMb: 8000 }, usedMb: () => used }, async (served) => {
+    await keepCalling(served, ["fn"], 3000)
+    expectEqual(count(served.events, "another copy"), 1, "copies started")
+    const calls = ["fn?wait", "fn?wait", "other?wait"].map((target) => served.text(target))
+    await pause(300)
+    used = 7900
+    await pause(1000)
     used = 100
-    expectEqual((await calls).join(" | "), "function big was stopped: memory limit | ok 1", "answers")
+    const answers = await Promise.all(calls)
+    expectEqual(answers.slice(0, 2).sort().join(" | "), "function fn was stopped: memory limit | ok", "the function with two copies")
+    expectEqual(answers[2], "ok", "the function with one")
     expectEqual(served.stops.length, 1, "isolates stopped")
-    expectEqual(await served.text("big"), "ok 120", "the next call")
-  })
-})
-
-Deno.test("the next isolate is stopped at once when memory still grows after the first was", async () => {
-  let used = 100
-  await withPool({ big: holds(120), middle: holds(60), small: holds(1) }, { size: { cores: 2, memoryMb: 768 }, usedMb: () => used }, async (served) => {
-    const names = ["big", "middle", "small"]
-    await Promise.all(names.map((name) => served.text(name)))
-    const calls = Promise.all(names.map((name) => served.text(name)))
-    await pause(500)
-    used = 740
-    await pause(100)
-    used = 760
-    await pause(100)
-    used = 100
-    expectEqual((await calls).join(" | "), "function big was stopped: memory limit | function middle was stopped: memory limit | ok 1", "answers")
-  })
-})
-
-Deno.test("functions go on when stopping isolates does not bring the memory back", async () => {
-  await withPool({ fn: BUSY }, { size: { cores: 2, memoryMb: 768 }, usedMb: () => 760 }, async (served) => {
-    await keepCalling(served, ["fn"], 6000)
-    expectEqual(served.stops.length, 10, "isolates stopped")
-    expectEqual(await served.text(), "ok", "the next call")
   })
 })
 
@@ -108,9 +88,10 @@ Deno.test("a copy gives its core back when another function comes to need it", a
 })
 
 Deno.test("waiting for a core is not charged as CPU", async () => {
+  // Blocked for the 3 s, so that its thread's own CPU says it had no core, as a crowded machine's would.
+  const waits = "export default () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000); return new Response('ok') }\n"
   const third = (): number => 1000 + performance.now() / 3
-  const limits = { cpuHardMs: 1500 }
-  await withPool({ fn: `export default () => { ${spin(3000)}; return new Response("ok") }\n` }, { limits, processCpuMs: third }, async (served) => {
+  await withPool({ fn: waits }, { limits: { cpuHardMs: 1500 }, processCpuMs: third }, async (served) => {
     expectEqual(await served.text(), "ok", "a call that had a third of a core for 3 s")
   })
 })

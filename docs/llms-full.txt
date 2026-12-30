@@ -5058,7 +5058,7 @@ On Cloud the worker is told its size. On a self-hosted worker, set both variable
 | Variable | What it does |
 | --- | --- |
 | `SUPATYPE_FUNCTIONS_WORKER_CORES` | The CPU cores the worker's container may use, a part of one rounded up: the most copies it keeps busy at once, of all functions together. A whole number. Unset: one copy. |
-| `SUPATYPE_FUNCTIONS_WORKER_MEMORY_MB` | The container's memory limit, in megabytes. Another copy starts only while there is room for every loaded copy to grow to `SUPATYPE_FUNCTION_MEMORY_MB`. When the container is about to run out all the same, the copy that holds the most is stopped, and its calls answer `546`, so that your other functions go on. Unset: one copy, and no such stop. |
+| `SUPATYPE_FUNCTIONS_WORKER_MEMORY_MB` | The container's memory limit, in megabytes. Another copy starts only while there is room for every loaded copy to grow to `SUPATYPE_FUNCTION_MEMORY_MB`. When the container is about to run out all the same, the extra copies are stopped at once, and the calls in them answer `546`. Unset: one copy. |
 
 ## Server client
 

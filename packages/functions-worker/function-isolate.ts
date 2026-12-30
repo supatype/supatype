@@ -72,6 +72,8 @@ export class FunctionIsolate implements Copy, Holder {
   /** When it was retired. */
   retiredAt: number | undefined
   killReason: StopReason | undefined
+  /** Told to stop because its function has another copy. */
+  isShed = false
   usage: Usage = { cpuMs: 0, heapUsed: 0, heapTotal: 0, external: 0, at: 0 }
   /** When the isolate last answered a ping. Its other messages do not count: a loop that logs answers none. */
   lastAnswerAt = performance.now()
