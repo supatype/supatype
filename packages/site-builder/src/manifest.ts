@@ -24,6 +24,8 @@ export interface BuildManifest {
   secrets: string[]
   sourceParts?: number
   uploadUrl?: string
+  /** `locked`: install the lockfile exactly, with no package's scripts. Absent: install as usual. */
+  install?: "locked"
 }
 
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/
@@ -110,6 +112,12 @@ function optionalSourceParts(raw: unknown): number | undefined {
   return raw
 }
 
+/** A kind this image does not know is refused: installing as usual would drop the protection asked for. */
+function optionalInstall(raw: unknown): "locked" | undefined {
+  if (raw === undefined || raw === "locked") return raw
+  throw new Error('install must be "locked" when it is set')
+}
+
 /** Reads and checks a manifest object, throwing the first problem by field name. */
 export function parseManifest(raw: unknown): BuildManifest {
   if (!isJsonObject(raw)) throw new Error("The build manifest is not a JSON object")
@@ -117,8 +125,10 @@ export function parseManifest(raw: unknown): BuildManifest {
   const anonKey = optionalPublicValue(raw, "anonKey")
   const uploadUrl = optionalPublicValue(raw, "uploadUrl")
   const sourceParts = optionalSourceParts(raw["sourceParts"])
+  const install = optionalInstall(raw["install"])
   return {
     build: parseBuild(raw["build"]),
+    ...(install !== undefined && { install }),
     ...(apiUrl !== undefined && { apiUrl }),
     ...(anonKey !== undefined && { anonKey }),
     ...(uploadUrl !== undefined && { uploadUrl }),

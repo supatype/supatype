@@ -37,6 +37,7 @@ export {
   blockPathOf,
   blockDeselectMessage,
   blockSelectMessage,
+  browseMessage,
   editMessage,
   fieldFocusMessage,
   fieldInputMessage,
@@ -53,6 +54,9 @@ export {
   pathKey,
   previewMessageOf,
   readyMessage,
+  recordKey,
+  recordOpenMessage,
+  recordSavedMessage,
   selectMessage,
   siblingPath,
 } from "./bridge-protocol.js"
@@ -68,6 +72,7 @@ export type {
   BridgeFeature,
   BridgeLocale,
   BridgeMessage,
+  BrowseMessage,
   EditMessage,
   FieldFocusMessage,
   FieldInputMessage,
@@ -78,8 +83,12 @@ export type {
   LocaleMessage,
   AssetUrlsMessage,
   ReadyMessage,
+  RecordOpenMessage,
+  RecordRef,
+  RecordSavedMessage,
   SelectMessage,
 } from "./bridge-protocol.js"
+export { PreviewCredential } from "./preview.js"
 export {
   CONSENT_TEXT,
   READ_SCOPE,
@@ -111,3 +120,20 @@ export type {
 export type { ClientIdentity, ClientTrust, ConsentAnswer, ConsentController, ConsentControllerOptions, ConsentPhase } from "./mcp-consent.js"
 export { RICHTEXT_ATTRIBUTES, RICHTEXT_EVENTS } from "./richtext-mount.js"
 export type { SlotDetail, SlotGoneDetail } from "./richtext-mount.js"
+export {
+  draftReadMessage,
+  draftRowsMessage,
+  draftsMessage,
+  parseDraftReadMessage,
+  parseDraftRowsMessage,
+  parseDraftsMessage,
+} from "./drafts-protocol.js"
+export type {
+  DraftAnswer,
+  DraftRead,
+  DraftReadMessage,
+  DraftRowsMessage,
+  DraftsMessage,
+  DraftTable,
+  PreviewDrafts,
+} from "./drafts-protocol.js"

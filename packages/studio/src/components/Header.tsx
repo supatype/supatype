@@ -9,9 +9,9 @@ interface HeaderProps {
 export function Header({ title, actions }: HeaderProps): React.ReactElement {
   if (!title && !actions) return <>{null}</>
   return (
-    <div className="flex items-center justify-between mb-4">
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
       {title ? <h2 className="text-lg font-semibold text-foreground">{title}</h2> : <div />}
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
     </div>
   )
 }

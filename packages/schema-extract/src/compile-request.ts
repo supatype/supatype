@@ -25,7 +25,18 @@ export interface CompileRequest {
   files: SentFile[]
   /** The rename journal (`supatype/renames.json` as parsed JSON), or null/absent for none. */
   renames?: unknown
+  /** Print the generated client beside the AST. An image from before this ignores it. */
+  generate?: boolean
 }
+
+/** A request for `models.ts` alone: the engine's admin document for an AST the control plane already has. */
+export interface ModelsRequest {
+  modelsOnly: true
+  models: { admin: Record<string, unknown>; ast: Record<string, unknown> }
+}
+
+/** The answer to a {@link ModelsRequest}. */
+export type ModelsOutcome = { ok: true; modelsOnly: true; models: string }
 
 /**
  * A request with no entry: only the project config is read, because the entry comes from its `schema`
@@ -73,7 +84,7 @@ export type ConfigOnlyOutcome = { ok: true; configOnly: true } & ConfigAnswer
  * (and `sqlFile` references), the entry included. A sent file that is not reached is never stored.
  */
 export type CompileOutcome =
-  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[] }
+  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[]; client?: string }
   | { ok: false; error: CompileRefusal; message: string; diagnostics: Diagnostic[] }
 
 /**
@@ -81,7 +92,7 @@ export type CompileOutcome =
  * as a \u escape, so the line is the same bytes whatever splits or decodes the log on its way: a
  * multi-byte character cut between two reads would otherwise change the customer's text in the result.
  */
-export function resultLine(outcome: CompileOutcome | ConfigOnlyOutcome): string {
+export function resultLine(outcome: CompileOutcome | ConfigOnlyOutcome | ModelsOutcome): string {
   return JSON.stringify(outcome).replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`)
 }
 
@@ -112,10 +123,19 @@ function parseConfigRequest(value: unknown): ConfigRequest | CompileOutcome {
   return { path }
 }
 
+/** The `models` of a request, which has no entry and no config. */
+function parseModelsRequest(value: unknown): ModelsRequest | CompileOutcome {
+  const admin = isJsonObject(value) ? value["admin"] : undefined
+  const ast = isJsonObject(value) ? value["ast"] : undefined
+  if (!isJsonObject(admin) || !isJsonObject(ast)) return refusal("compile_failed", "The compile request's models must hold an admin document and an ast")
+  return { modelsOnly: true, models: { admin, ast } }
+}
+
 /** The request in `raw`, or a refusal saying what is wrong with it. */
-export function parseCompileRequest(raw: unknown): CompileRequest | ConfigOnlyRequest | CompileOutcome {
+export function parseCompileRequest(raw: unknown): CompileRequest | ConfigOnlyRequest | ModelsRequest | CompileOutcome {
   if (!isJsonObject(raw)) return refusal("compile_failed", "The compile request is not a JSON object")
-  const { entry, files, renames, config } = raw
+  const { entry, files, renames, config, generate, models } = raw
+  if (models !== undefined && entry === undefined && config === undefined) return parseModelsRequest(models)
   if (entry === undefined && config === undefined) return refusal("compile_failed", "The compile request has no entry")
   if (entry !== undefined && (typeof entry !== "string" || entry === "")) return refusal("compile_failed", "The compile request has no entry")
   if (!Array.isArray(files) || !files.every(isSentFile)) {
@@ -128,7 +148,7 @@ export function parseCompileRequest(raw: unknown): CompileRequest | ConfigOnlyRe
   }
   if (entry === undefined && configRequest !== undefined) return { configOnly: true, files, config: configRequest }
   if (typeof entry !== "string") return refusal("compile_failed", "The compile request has no entry")
-  return { entry, files, ...(renames !== undefined && { renames }) }
+  return { entry, files, ...(renames !== undefined && { renames }), ...(generate === true && { generate }) }
 }
 
 /** True when `value` is a compile outcome rather than the `T` it was being made into. */

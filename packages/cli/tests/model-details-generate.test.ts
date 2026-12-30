@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { generateProjectModels } from "../src/models-generator.js"
+import { generateProjectModels } from "@supatype/schema-extract/models-generator"
 import { projectConfig } from "./support/project-config.js"
 import { ENGINE_ADMIN_DOCUMENT } from "./fixtures/model-details-admin.js"
 

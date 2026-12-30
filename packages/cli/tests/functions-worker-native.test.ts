@@ -32,7 +32,9 @@ import { devServiceRoleKeyPath, writeServiceRoleKeyFile, writeServiceRoleKeyFile
 
 const WORKER_DIR = fileURLToPath(new URL("../../functions-worker/", import.meta.url))
 
-const denoAvailable = spawnSync("deno", ["--version"], { stdio: "ignore", shell: process.platform === "win32" }).status === 0
+// Asked of Deno itself, as the commands name the program by its path. On Windows `deno` may be npm's script, which only a shell starts.
+const denoBin = String(spawnSync("deno", ["eval", "console.log(Deno.execPath())"], { encoding: "utf8", shell: process.platform === "win32" }).stdout ?? "").trim()
+const denoAvailable = denoBin !== ""
 
 const children: ChildProcess[] = []
 const dirs: string[] = []
@@ -200,7 +202,7 @@ function startDeno(args: readonly string[], env: Record<string, string>): Runnin
 function startDevWorker(p: Project): RunningWorker {
   const entry = writeDevFunctionsEntry(p.cwd, localWorkerRoutes(p.functionsDir, p.hooksDir), p.workerMain, p.hooksDir)
   const env = devEnv(p)
-  const denied = workerDenyList("deno", p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+  const denied = workerDenyList(denoBin, p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
   return startDeno(["run", "--watch", "--allow-net", "--allow-env", "--allow-read", `--deny-read=${denied}`, entry], env)
 }
 
@@ -417,7 +419,7 @@ describe.skipIf(!denoAvailable)("functions serve's worker under Deno", () => {
   it("serves a function added while it runs, and still grants only the listed route the key", async () => {
     const p = project({ admin: REPORTS_KEY })
     const env = devEnv(p)
-    const denied = workerDenyList("deno", p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+    const denied = workerDenyList(denoBin, p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
     const worker = startDeno(functionsServeDenoArgs(p.workerMain, [p.functionsDir], [], denied), env)
     await worker.listening(1)
     writeFunctions(p.functionsDir, { hello: REPORTS_KEY })
@@ -434,7 +436,7 @@ describe.skipIf(!denoAvailable)("functions serve's worker under Deno", () => {
     writeFileSync(join(p.cwd, ".env"), "SECRET=1\n")
     writeFileSync(join(p.cwd, ".supatype", "cloud.json"), "{}")
     const env = devEnv(p)
-    const denied = workerDenyList("deno", p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+    const denied = workerDenyList(denoBin, p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
     const worker = startDeno(functionsServeDenoArgs(p.workerMain, [p.functionsDir], [], denied), env)
     const base = await worker.listening(1)
     expect(await (await fetch(`${base}/functions/v1/reader`)).json()).toEqual(["NotCapable", "NotCapable"])

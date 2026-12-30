@@ -19,6 +19,8 @@ export interface Overlay {
   render(view: OverlayView): void
   /** Draw the block being dragged, or clear it with null. */
   drawDrag(view: DragView | null): void
+  /** Draw the buttons and names `zoom` times their size, for a page shown that much smaller. */
+  drawnAt(zoom: number): void
   /** The element holding the chrome, so the editor can tell its own events from the page's. */
   host: HTMLElement
   destroy(): void
@@ -47,12 +49,14 @@ button[disabled]{opacity:.4;cursor:default}
 .add.after{transform:translate(-50%)}
 .end{position:fixed;display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:16px}
 .end>*{pointer-events:auto}
+.bar,.tag,.add,.ghost,.end>*{scale:var(--zoom,1);transform-origin:0 0}
+.end>.end-add{transform-origin:100% 50%}
 .end-line{flex:1;justify-content:flex-start;white-space:nowrap;color:#94a3b8!important;background:none!important}
 .end-add{height:24px;background:#0f172a!important;color:#fff!important}
 `
 
 /** A `div` of `className` covering `box`. */
-function boxElement(className: string, box: Box): HTMLElement {
+export function boxElement(className: string, box: Box): HTMLElement {
   const element = document.createElement("div")
   element.className = className
   element.style.left = `${box.left}px`
@@ -62,7 +66,7 @@ function boxElement(className: string, box: Box): HTMLElement {
   return element
 }
 
-function button(label: string, glyph: string, onClick: () => void, className = ""): HTMLButtonElement {
+export function button(label: string, glyph: string, onClick: () => void, className = ""): HTMLButtonElement {
   const element = document.createElement("button")
   element.type = "button"
   element.className = className
@@ -97,7 +101,7 @@ function dragHandle(field: string, path: BlockPath, actions: OverlayActions): HT
   return handle
 }
 
-function paintBar(bar: BarPlan, actions: OverlayActions): HTMLElement {
+function paintBar(bar: BarPlan, actions: OverlayActions, zoom: number): HTMLElement {
   const { field, path } = bar
   const last = lastIndex(path)
   const root = document.createElement("div")
@@ -105,7 +109,7 @@ function paintBar(bar: BarPlan, actions: OverlayActions): HTMLElement {
   root.setAttribute("role", "toolbar")
   root.setAttribute("aria-label", `${bar.label} actions`)
   root.style.left = `${Math.max(bar.box.left, 0)}px`
-  root.style.top = `${Math.max(bar.box.top - 26, 0)}px`
+  root.style.top = `${Math.max(bar.box.top - 26 * zoom, 0)}px`
   const label = document.createElement("span")
   label.className = "label"
   label.textContent = bar.label
@@ -119,12 +123,12 @@ function paintBar(bar: BarPlan, actions: OverlayActions): HTMLElement {
   return root
 }
 
-function paintTag(tag: TagPlan): HTMLElement {
+function paintTag(tag: TagPlan, zoom: number): HTMLElement {
   const element = document.createElement("div")
   element.className = "tag"
   element.textContent = tag.label
   element.style.left = `${tag.right}px`
-  element.style.top = `${Math.max(tag.top - 20, 0)}px`
+  element.style.top = `${Math.max(tag.top - 20 * zoom, 0)}px`
   return element
 }
 
@@ -158,16 +162,16 @@ function paintEnd(end: EndPlan, actions: OverlayActions): HTMLElement {
   return root
 }
 
-function paint(plan: OverlayPlan, actions: OverlayActions): HTMLElement[] {
+function paint(plan: OverlayPlan, actions: OverlayActions, zoom: number): HTMLElement[] {
   const outlines = plan.outlines.map(({ box, selected }) => boxElement(selected ? "outline selected" : "outline", box))
   return [
     ...outlines,
     ...plan.texts.map(({ box, focused }) => boxElement(focused ? "text focused" : "text", box)),
-    ...(plan.tag === null ? [] : [paintTag(plan.tag)]),
+    ...(plan.tag === null ? [] : [paintTag(plan.tag, zoom)]),
     ...plan.adds.map((add) => paintAdd(add, actions)),
     ...plan.ends.map((end) => paintEnd(end, actions)),
     // Last, so it is on top: a narrow block's add button is centred over the toolbar's Move buttons.
-    ...(plan.bar === null ? [] : [paintBar(plan.bar, actions)]),
+    ...(plan.bar === null ? [] : [paintBar(plan.bar, actions, zoom)]),
   ]
 }
 
@@ -192,34 +196,58 @@ function styleSheet(shadow: ShadowRoot): void {
   shadow.append(style)
 }
 
-/** Mount the one overlay layer: its own Shadow root, fixed to the viewport, above the page, clickable only where it has chrome. */
-export function createOverlay(actions: OverlayActions): Overlay {
+const HOST_ATTRIBUTE = "data-supatype-overlay"
+
+/** Whether `node` is edit chrome: the page sees a chrome layer's host, not what is inside it. */
+export function isChrome(node: EventTarget | null): boolean {
+  return node instanceof Element && node.closest(`[${HOST_ATTRIBUTE}]`) !== null
+}
+
+/** A layer of chrome: its own Shadow root, fixed to the viewport, above the page, clickable only where it has chrome. */
+export function createLayer(): { host: HTMLElement; shadow: ShadowRoot; layer: HTMLElement } {
   const host = document.createElement("div")
-  host.setAttribute("data-supatype-overlay", "")
+  host.setAttribute(HOST_ATTRIBUTE, "")
   host.style.cssText = `position:fixed;inset:0;z-index:${OVERLAY_LAYER};pointer-events:none`
   const shadow = host.attachShadow({ mode: "open" })
   styleSheet(shadow)
   const layer = document.createElement("div")
   layer.className = "layer"
-  const dragLayer = document.createElement("div")
-  dragLayer.className = "layer"
-  shadow.append(layer, dragLayer)
+  shadow.append(layer)
   // A press moves no focus (the button takes it on click): a blur redraws the chrome, taking the button before its click.
   layer.onmousedown = () => false
   document.body.append(host)
+  return { host, shadow, layer }
+}
+
+/** Draw a layer's buttons and names `zoom` times their size. */
+export function zoomTo(host: HTMLElement, zoom: number): void {
+  host.style.setProperty("--zoom", `${zoom}`)
+}
+
+/** Mount the editor's overlay layer. */
+export function createOverlay(actions: OverlayActions): Overlay {
+  const { host, shadow, layer } = createLayer()
+  const dragLayer = document.createElement("div")
+  dragLayer.className = "layer"
+  shadow.append(dragLayer)
   let drawn = ""
+  let zoom = 1
   return {
     host,
     render(view) {
       const plan = planOverlay(view)
-      const key = JSON.stringify(plan)
+      const key = JSON.stringify([plan, zoom])
       if (key === drawn) return
       drawn = key
-      layer.replaceChildren(...paint(plan, actions))
+      layer.replaceChildren(...paint(plan, actions, zoom))
     },
     drawDrag(view) {
       layer.style.visibility = view === null ? "" : "hidden"
       dragLayer.replaceChildren(...(view === null ? [] : paintDrag(view)))
+    },
+    drawnAt(next) {
+      zoom = next
+      zoomTo(host, zoom)
     },
     destroy: () => host.remove(),
   }

@@ -25,7 +25,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
-import { generateProjectClient } from "../src/client-generator.js"
+import { generateProjectClient } from "@supatype/schema-extract/client-generator"
 
 const ast = {
   models: [

@@ -73,8 +73,8 @@ function planFor(end: ListEnd): EndPlan[] {
 }
 
 /** Every empty list's end, and the end of the innermost list the pointer is at. */
-export function planEnds(pointer: Point | null | undefined): EndPlan[] {
-  const lists = [...document.querySelectorAll(BLOCKS_SELECTOR)].map(endOf)
+export function planEnds(pointer: Point | null | undefined, containers: Element[] = [...document.querySelectorAll(BLOCKS_SELECTOR)]): EndPlan[] {
+  const lists = containers.map(endOf)
   // Document order puts a nested list after the one around it, so the last match is the innermost.
   const pointed = !pointer ? undefined : lists.filter((end) => isAt(end, pointer)).pop()
   return lists.filter((end) => end.blocks.length === 0 || end === pointed).flatMap(planFor)

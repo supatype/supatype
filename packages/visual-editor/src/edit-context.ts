@@ -15,6 +15,8 @@ export interface LiveData {
  */
 export interface EditContext {
   send(message: BridgeMessage): void
+  /** Whether `element` is part of what is being edited. */
+  holds(element: Element): boolean
   /** The record as Studio last sent it, or null before the first one. */
   live(): LiveData | null
   onLive(cb: (live: LiveData) => void): () => void

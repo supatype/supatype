@@ -1,9 +1,10 @@
 import type { BlockPath } from "@supatype/client/bindings"
 import { DragSession, type Point } from "./drag.js"
-import { blockAt, blockLocation, findBlock } from "./markers.js"
-import { createOverlay, type Overlay } from "./overlay.js"
+import { blockAt, blockLocation, findBlock, BLOCK_SELECTOR, BLOCKS_SELECTOR, INTERACTIVE } from "./markers.js"
+import { createOverlay, isChrome, type Overlay } from "./overlay.js"
 import type { EndLine, OverlayView } from "./overlay-plan.js"
-import { TextEditing, type TextInput } from "./text.js"
+import type { Scope } from "./scope.js"
+import { plaintextOnlySupported, TextEditing, type TextInput } from "./text.js"
 
 /**
  * Text the page shows inside rich text is edited by the rich text module, which marks it with the
@@ -42,12 +43,15 @@ export class Editor {
   private readonly observer = new MutationObserver(() => this.schedule())
   private readonly listening = new AbortController()
 
-  constructor(private readonly actions: BlockActions) {
+  constructor(
+    private readonly actions: BlockActions,
+    private readonly scope: Scope,
+  ) {
     this.overlay = createOverlay({
       ...actions,
       dragStart: (field, path, at) => this.startDrag(field, path, at),
     })
-    this.text = new TextEditing(actions.input)
+    this.text = new TextEditing(actions.input, plaintextOnlySupported(), scope)
     this.observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true })
     this.listen()
   }
@@ -70,6 +74,29 @@ export class Editor {
     this.refresh()
   }
 
+  /** Highlight the block Studio names, or clear the highlight with a null path. */
+  select(field: string, path: BlockPath | null): void {
+    this.setSelected(path === null ? null : findBlock(field, path, this.scope.all(BLOCK_SELECTOR)))
+  }
+
+  /** Put the caret in a text field, when it is one that can be typed in. */
+  focus(element: Element, offset: number | null): void {
+    this.text.focus(element, offset)
+  }
+
+  /** Studio sent new values: show them, and offer the fields they now match. */
+  update(): void {
+    this.text.paint()
+    this.text.sync()
+    this.refresh()
+  }
+
+  /** The page is shown `zoom` times smaller than it is: keep the chrome its size. */
+  drawnAt(zoom: number): void {
+    this.overlay.drawnAt(zoom)
+    this.refresh()
+  }
+
   /** Draw the chrome again, now. A drag in progress keeps its chrome, or redrawing would cancel it. */
   refresh(): void {
     if (this.selected !== null && !this.selected.isConnected) this.selected = null
@@ -80,7 +107,7 @@ export class Editor {
 
   private view(): OverlayView {
     const quiet = this.hoveredRich || this.focusedRich
-    return { selected: this.selected, hovered: this.hoveredRich ? null : this.pointed, hoveredText: this.hoveredText, focusedText: this.focusedText, quiet, pointed: this.pointed, pointer: this.pointer }
+    return { selected: this.selected, hovered: this.hoveredRich ? null : this.pointed, hoveredText: this.hoveredText, focusedText: this.focusedText, quiet, pointed: this.pointed, pointer: this.pointer, lists: this.scope.all(BLOCKS_SELECTOR) }
   }
 
   /** Remove every listener and all the chrome, and give the text fields back as they were. */
@@ -99,9 +126,10 @@ export class Editor {
 
   private readonly onMoved = (): void => this.schedule()
 
-  /** An event the chrome itself raised: the page sees the overlay's host, not what is inside it. */
-  private ownEvent(event: Event): boolean {
-    return event.target === this.overlay.host
+  /** The block of what is being edited that holds `node`, or null. */
+  private blockIn(node: EventTarget | null): Element | null {
+    const block = blockAt(node)
+    return block !== null && this.scope.holds(block) ? block : null
   }
 
   /** An event inside rich text or its chrome: the rich text module owns it, so it is neither a block click nor a hover. */
@@ -115,9 +143,21 @@ export class Editor {
     return field !== null && field.closest("a") === null
   }
 
+  /**
+   * In a record, a link or control keeps its click. A field being typed in is the exception: the
+   * click is for the caret, so a link round it does not follow.
+   */
+  private leftToPage(event: MouseEvent): boolean {
+    if (this.scope.record === null || !(event.target instanceof Element)) return false
+    const field = this.text.fieldAt(event.target)
+    if (field === null) return event.target.closest(INTERACTIVE) !== null
+    if (field.closest(INTERACTIVE) !== null) event.preventDefault()
+    return false
+  }
+
   private readonly onClick = (event: MouseEvent): void => {
-    if (this.ownEvent(event) || this.richEvent(event)) return
-    const block = blockAt(event.target)
+    if (isChrome(event.target) || this.richEvent(event) || this.leftToPage(event)) return
+    const block = this.blockIn(event.target)
     const where = block === null ? null : blockLocation(block)
     if (block === null || where === null) { this.clickedOutside(); return }
     if (!this.typingClick(event)) event.preventDefault()
@@ -135,10 +175,10 @@ export class Editor {
   }
 
   private readonly onOver = (event: MouseEvent): void => {
-    if (this.ownEvent(event)) return
+    if (isChrome(event.target)) return
     const rich = this.richEvent(event)
     this.hoveredRich = rich
-    this.pointed = blockAt(event.target)
+    this.pointed = this.blockIn(event.target)
     this.hoveredText = rich ? null : this.text.fieldAt(event.target)
     this.refresh()
   }
@@ -146,7 +186,7 @@ export class Editor {
   /** Follows the pointer for the list ends. Over the chrome it holds still, so the line stays to be clicked. */
   private readonly onPointer = (event: MouseEvent): void => {
     const gone = event.type === "mouseout" && event.relatedTarget === null
-    if (this.ownEvent(event) || (event.type === "mouseout" && !gone)) return
+    if (isChrome(event.target) || (event.type === "mouseout" && !gone)) return
     this.pointer = gone ? null : { x: event.clientX, y: event.clientY }
     this.schedule()
   }
@@ -159,7 +199,7 @@ export class Editor {
 
   /** Follow a press on a block's handle until it is let go. The rest of the chrome holds still meanwhile, so the handle keeps the pointer. */
   private startDrag(field: string, path: BlockPath, at: Point): void {
-    const source = findBlock(field, path)
+    const source = findBlock(field, path, this.scope.all(BLOCK_SELECTOR))
     if (source === null) return
     this.drag?.cancel()
     this.drag = new DragSession(source, { field, path }, at, {
@@ -174,6 +214,6 @@ export class Editor {
 }
 
 /** Draw the edit chrome over the page and report what the person does with it, until destroyed. */
-export function startEditor(actions: BlockActions): Editor {
-  return new Editor(actions)
+export function startEditor(actions: BlockActions, scope: Scope): Editor {
+  return new Editor(actions, scope)
 }

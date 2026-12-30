@@ -1,0 +1,43 @@
+{
+  "name": "mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "expo start --port 8081",
+    "ios": "expo start --ios",
+    "android": "expo start --android",
+    "build": "expo export --platform web --output-dir dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 ."
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "6.1.2",
+    "@supatype/client": "0.31.2",
+    "@supatype/react": "0.31.2",
+    "@supatype/react-native": "0.31.2",
+    "@supatype/react-native-auth": "0.31.2",
+    "expo": "54.0.38",
+    "expo-secure-store": "15.0.8",
+    "expo-status-bar": "3.0.9",
+    "expo-system-ui": "6.0.9",
+    "expo-web-browser": "15.0.11",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-safe-area-context": "5.6.2",
+    "react-native-web": "0.21.2"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.0",
+    "@supatype/types": "0.31.2",
+    "@types/react": "19.1.17",
+    "babel-preset-expo": "54.0.12",
+    "eslint": "10.13.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.71.2"
+  }
+}

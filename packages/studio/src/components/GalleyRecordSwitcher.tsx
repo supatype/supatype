@@ -12,7 +12,8 @@ import { modelRecordsQuery } from "../lib/model-records.js"
 import { keyFields, keyLabel, recordHref, recordIdOf } from "../lib/record-key.js"
 import { recordTitleColumn } from "../lib/record-title.js"
 import { IconChevronDown } from "./icons.js"
-import { Button, DestructiveAnswers, Dialog, Input, ListButton, Popover } from "./ui.js"
+import { LeaveUnsavedQuestion } from "./LeaveUnsavedQuestion.js"
+import { Button, Input, ListButton, Popover } from "./ui.js"
 
 /** The record open in Galley, which the title pill switches from. */
 export interface RecordSwitch {
@@ -20,6 +21,8 @@ export interface RecordSwitch {
   recordId: string
   /** The form holds edits nobody has saved, so leaving asks first. */
   dirty: boolean
+  /** Told when the person chose to leave without saving. */
+  onLeave?: (() => void) | undefined
 }
 
 /** How many records the list shows; a search finds the rest. */
@@ -84,7 +87,11 @@ function useSwitchTo(switcher: RecordSwitch): { go: (id: string) => void; leavin
   return {
     go: (id) => { if (switcher.dirty) setLeaving(id); else goNow(id) },
     leaving,
-    confirm: () => { if (leaving !== null) goNow(leaving) },
+    confirm: () => {
+      if (leaving === null) return
+      switcher.onLeave?.()
+      goNow(leaving)
+    },
     cancel: () => { setLeaving(null) },
   }
 }
@@ -138,11 +145,7 @@ export function GalleyRecordSwitcher({ switcher, children }: { switcher: RecordS
         <IconChevronDown size={12} />
       </Button>
       {open && <RecordList switcher={switcher} within={ref} onClose={close} onPick={(id) => { close(); if (id !== switcher.recordId) to.go(id) }} />}
-      {to.leaving !== null && (
-        <Dialog title="Leave without saving?" role="alertdialog" actions={<DestructiveAnswers label="Leave without saving" act={to.confirm} onClose={to.cancel} />}>
-          <p>This {switcher.model.label.toLowerCase()} has changes nobody has saved. Leaving drops them.</p>
-        </Dialog>
-      )}
+      {to.leaving !== null && <LeaveUnsavedQuestion what={`This ${switcher.model.label.toLowerCase()}`} act={to.confirm} onClose={to.cancel} />}
     </div>
   )
 }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { isJsonObject } from "@supatype/shared"
 import { answerRequest, compileSchema } from "../src/compile.js"
 import { validateProjectConfig } from "../src/project-config-validate.js"
-import { resultLine, type CompileOutcome, type ConfigOnlyOutcome, type SentFile } from "../src/compile-request.js"
+import { resultLine, type SentFile } from "../src/compile-request.js"
 
 const SCHEMA = `
 import type { Model, Public, UUID } from "@supatype/types"
@@ -18,7 +18,7 @@ const CONFIG = "supatype.config.ts"
 
 const schemaFile: SentFile = { path: "schema/index.ts", content: SCHEMA }
 
-type Answer = CompileOutcome | ConfigOnlyOutcome
+type Answer = ReturnType<typeof answerRequest>
 
 function compile(files: SentFile[], config: unknown = { path: CONFIG }): Answer {
   return answerRequest({ files, config }, { configTimeoutMs: 20_000 })

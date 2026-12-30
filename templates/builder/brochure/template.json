@@ -1,0 +1,15 @@
+{
+  "key": "brochure",
+  "target": "brochure",
+  "name": "Brochure site",
+  "description": "A static site built from pages of blocks, with drafts, that can be edited on the page in Galley.",
+  "framework": "astro",
+  "devCommand": "npm run dev",
+  "checkCommands": {
+    "typecheck": "npm run typecheck",
+    "lint": "npm run lint",
+    "build": "npm run build"
+  },
+  "outputDirectory": "dist",
+  "schemaEntry": "supatype/schema/index.ts"
+}

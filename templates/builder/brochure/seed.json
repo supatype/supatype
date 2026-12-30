@@ -1,0 +1,46 @@
+{
+  "page": [
+    {
+      "id": "5a1d0000-0000-4000-8000-000000000001",
+      "title": "Home",
+      "slug": "home",
+      "description": "A short line about what you do, for search results.",
+      "navOrder": 0,
+      "published_at": "2026-01-01T00:00:00Z",
+      "body": [
+        {
+          "type": "hero",
+          "data": {
+            "heading": "Say what you do in one line",
+            "subheading": "Then say who it is for and why they should care.",
+            "buttonLabel": "Get in touch",
+            "buttonHref": "/contact/"
+          }
+        },
+        {
+          "type": "features",
+          "data": {
+            "heading": "What you get",
+            "items": [
+              { "type": "feature", "data": { "title": "First thing", "body": "One or two sentences about it." } },
+              { "type": "feature", "data": { "title": "Second thing", "body": "One or two sentences about it." } },
+              { "type": "feature", "data": { "title": "Third thing", "body": "One or two sentences about it." } }
+            ]
+          }
+        },
+        { "type": "callToAction", "data": { "heading": "Ready to start?", "buttonLabel": "Contact us", "buttonHref": "/contact/" } }
+      ]
+    },
+    {
+      "id": "5a1d0000-0000-4000-8000-000000000002",
+      "title": "Contact",
+      "slug": "contact",
+      "description": "How to reach us.",
+      "navOrder": 1,
+      "published_at": "2026-01-01T00:00:00Z",
+      "body": [
+        { "type": "text", "data": { "heading": "Contact", "body": "Write to hello@example.com.\nWe reply within two working days." } }
+      ]
+    }
+  ]
+}

@@ -24,6 +24,8 @@
       "import": "./dist/index.js"
     },
     "./bridge.js": "./dist/bridge.js",
+    "./drafts.js": "./dist/drafts.js",
+    "./pick.js": "./dist/pick.js",
     "./rich-text": {
       "types": "./dist/rich-text/index.d.ts",
       "import": "./dist/rich-text.js"

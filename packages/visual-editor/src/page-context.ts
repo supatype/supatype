@@ -1,5 +1,6 @@
 import type { BlockPath, BridgeMessage } from "@supatype/client/bindings"
 import type { EditContext, LiveData } from "./edit-context.js"
+import { Scope } from "./scope.js"
 
 type LiveListener = (live: LiveData) => void
 type SelectListener = (field: string, path: BlockPath | null) => void
@@ -12,7 +13,14 @@ export class PageContext implements EditContext {
   private readonly liveListeners = new Set<LiveListener>()
   private readonly selectListeners = new Set<SelectListener>()
 
+  /** What is being edited: the whole page, or one record. */
+  scope = new Scope()
+
   constructor(readonly send: (message: BridgeMessage) => void) {}
+
+  holds(element: Element): boolean {
+    return this.scope.holds(element)
+  }
 
   live(): LiveData | null {
     return this.last
@@ -45,7 +53,8 @@ export class PageContext implements EditContext {
 
   publish(live: LiveData): void {
     this.last = live
-    for (const cb of this.liveListeners) cb(live)
+    // Another record's values, sent just before editing moves there, must not reach the editors of this one.
+    if (this.scope.owns(live)) for (const cb of this.liveListeners) cb(live)
   }
 
   select(field: string, path: BlockPath | null): void {

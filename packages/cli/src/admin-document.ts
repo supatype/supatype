@@ -16,7 +16,7 @@ import { isJsonObject } from "@supatype/shared"
 import { errorMessage } from "./error-message.js"
 import { isAnyAnswer } from "./engine-answers.js"
 import type { ContainerEngine } from "./engine-client.js"
-import { restoreSystemRelationTargets } from "./restore-system-relation-targets.js"
+import { restoreSystemRelationTargets } from "@supatype/schema-extract/restore-system-relation-targets"
 import { engineRequestIn } from "./stack-engine.js"
 
 declare const unmerged: unique symbol

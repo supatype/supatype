@@ -25,7 +25,7 @@ describe.skipIf(process.platform === "win32")("NODE_ENV for each step", () => {
 
   it("installs development dependencies, which every package manager skips under production", async () => {
     const { command, dir, seen } = recorder()
-    await runInstall(command, dir, env, [])
+    await runInstall({ packageManager: command, appDir: dir, env, secrets: [], locked: false })
     expect(seen()).toBe("development install")
   })
 
