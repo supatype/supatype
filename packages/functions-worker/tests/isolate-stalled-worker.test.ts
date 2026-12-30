@@ -29,6 +29,7 @@ async function serving(source: string, limits: IsolateLimits, test: (fn: Served)
     limits,
     forwardingSecret: "",
     stackOrigin: null,
+    env: {},
     onLog: () => undefined,
     onEvent: (level, message) => level === "error" && stops.push(message),
   })

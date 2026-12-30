@@ -4,7 +4,8 @@
  * the CLI carries (scripts/functions-worker-source.mjs), so a function behaves the same in each.
  */
 
-import { scrubProcessEnv } from "./env-allowlist.ts"
+import { allowedEnv, scrubProcessEnv } from "./env-allowlist.ts"
+import { NETWORK_ENV_VAR, parseNetworkSettings } from "./network-env.ts"
 import { prepareFunctionSecrets } from "./function-secrets.ts"
 import { HOOKS_ROUTE_PREFIX, makeInternalGate } from "./internal-gate.ts"
 import { askForRestartAtEnd } from "./restart-request.ts"
@@ -83,6 +84,7 @@ const isolates = isolateLimits === undefined
     limits: isolateLimits,
     forwardingSecret,
     stackOrigin: settings.stackOrigin,
+    env: { ...allowedEnv(), ...parseNetworkSettings(Deno.env.get(NETWORK_ENV_VAR)) },
     onLog: relay,
     onEvent: (level, message, fn) => log(level, message, { function: fn }),
   })

@@ -16,6 +16,7 @@ import {
   writeDevFunctionsEntry,
 } from "../src/functions-worker-files.js"
 import { workerDenyList } from "../src/worker-deny-list.js"
+import { workerNetworkEnv } from "../src/worker-network-env.js"
 import { refreshNativeFunctionsEntry } from "../src/native-functions-watch.js"
 import { validateProjectConfig } from "../src/project-config.js"
 import { devServiceRoleKeyPath, writeServiceRoleKeyFile, writeServiceRoleKeyFileUntilExit } from "../src/service-role-key-file.js"
@@ -435,6 +436,20 @@ describe.skipIf(!denoAvailable)("functions serve's worker under Deno", () => {
     await worker.listening(2)
     // The folder and its file are two changes, so Deno may reload once more: ask until it settles.
     await eventually(async () => expectKeyOnlyForAdmin(await worker.listening(worker.count(LISTENING))))
+  }, 60_000)
+
+  it("starts every isolate with the proxy settings the serve was started with", async () => {
+    const p = project({
+      changes: 'export default () => { Deno.env.set("HTTP_PROXY", "http://changed.example"); return new Response("changed") }',
+      reports: 'export default () => Response.json([process.env.HTTP_PROXY, Deno.env.get("HTTP_PROXY") ?? null])',
+    })
+    const env = { ...devEnv(p), SUPATYPE_FUNCTION_MEMORY_MB: "256", HTTP_PROXY: "http://proxy.example" }
+    const network = workerNetworkEnv({ denoBin, workerMain: p.workerMain, envFileArgs: [], env: { ...process.env, ...env } })
+    const denied = workerDenyList(denoBin, p.workerMain, { cwd: p.cwd, env: { ...process.env, ...env } })
+    const worker = startDeno(functionsServeDenoArgs(p.workerMain, [p.functionsDir], network.args, denied), { ...env, ...network.env })
+    const base = await worker.listening(1)
+    expect(await (await fetch(`${base}/functions/v1/changes`)).text()).toBe("changed")
+    expect(await (await fetch(`${base}/functions/v1/reports`)).json()).toEqual(["http://proxy.example", null])
   }, 60_000)
 
   it("keeps function code out of the project's .env and the CLI's credentials", async () => {

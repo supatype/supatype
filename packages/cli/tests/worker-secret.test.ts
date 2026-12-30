@@ -6,6 +6,7 @@ import { denoServeEnv } from "../src/commands/functions.js"
 import { functionsServeDenoArgs, functionsWorkerEnv } from "../src/functions-worker-files.js"
 import type { DenoRun } from "../src/deno-run.js"
 import { workerDenyList } from "../src/worker-deny-list.js"
+import { workerNetworkEnv } from "../src/worker-network-env.js"
 import { nativeWorkerSecretSettings, WORKER_SECRET_ENV } from "../src/local-secrets.js"
 import { validateProjectConfig, type SupatypeProjectConfig } from "../src/project-config.js"
 import { DENO_RELEASE_PIN } from "../src/release-pins.js"
@@ -79,6 +80,23 @@ describe("what function code may read", () => {
   it("starts nothing when they cannot be listed", () => {
     const failing = (): DenoRun => ({ status: 1, stdout: "", stderr: "boom" })
     expect(() => workerDenyList("deno", "/w/main.ts", { cwd: "/p", env: {} }, failing)).toThrow(/boom/)
+  })
+
+  it("asks the local worker's own module for the network settings an isolate starts with", () => {
+    const calls: string[][] = []
+    const launch = { denoBin: "/bin/deno", workerMain: "/cache/worker/main.ts", envFileArgs: ["--env-file=/p/.env"], env: { PORT: "1" } }
+    const network = workerNetworkEnv(launch, (bin, args) => {
+      calls.push([bin, ...args])
+      return { status: 0, stdout: args.at(-1) === "values" ? '{"HTTP_PROXY":"http://proxy.example"}\n' : "HTTP_PROXY,http_proxy\n", stderr: "" }
+    })
+    expect(network).toEqual({ args: ["--ignore-env=HTTP_PROXY,http_proxy"], env: { SUPATYPE_NETWORK_ENV: '{"HTTP_PROXY":"http://proxy.example"}' } })
+    expect(calls[0]).toEqual(["/bin/deno", "run", "--allow-env", "--env-file=/p/.env", join("/cache/worker", "network-env.ts")])
+  })
+
+  it("passes nothing about the network when functions share the worker's process", () => {
+    const launch = { denoBin: "deno", workerMain: "/w/main.ts", envFileArgs: [], env: {} }
+    expect(workerNetworkEnv(launch, () => ({ status: 0, stdout: "\n", stderr: "" }))).toEqual({ args: [], env: {} })
+    expect(() => workerNetworkEnv(launch, () => ({ status: 1, stdout: "", stderr: "boom" }))).toThrow(/boom/)
   })
 
   it("passes the list to functions serve", () => {
