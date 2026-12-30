@@ -4,6 +4,7 @@
  * Run with `deno task test` from packages/functions-worker.
  */
 
+import { readPlatformSettings } from "../platform-settings.ts"
 import { readWorkerSize } from "../worker-size.ts"
 import { processMemoryMb, WorkerMemory } from "../worker-memory.ts"
 import { expectEqual } from "./worker-harness.ts"
@@ -13,7 +14,7 @@ const MEMORY = "SUPATYPE_FUNCTIONS_WORKER_MEMORY_MB"
 
 function read(env: Record<string, string>): { size: string | undefined; warnings: string[] } {
   const warnings: string[] = []
-  return { size: JSON.stringify(readWorkerSize((name) => env[name], (message) => warnings.push(message))), warnings }
+  return { size: JSON.stringify(readWorkerSize(readPlatformSettings((name) => env[name]), (message) => warnings.push(message))), warnings }
 }
 
 Deno.test("both set give the size", () => {
@@ -40,17 +41,26 @@ Deno.test("a value that is not a positive whole number is ignored with a warning
   }
 })
 
-Deno.test("a copy fits only with room for the most it may hold, and for the ones still loading", () => {
-  const holding = (usedMb: number): WorkerMemory => new WorkerMemory(768, 256, () => usedMb)
-  expectEqual(holding(512).hasRoom(0), true, "just fits")
-  expectEqual(holding(513).hasRoom(0), false, "just too much")
-  expectEqual(holding(300).hasRoom(1), false, "one is loading")
-  expectEqual(holding(0).hasRoom(0), false, "memory in use unknown")
+const memory = (usedMb: number): WorkerMemory => new WorkerMemory(1000, 256, () => usedMb)
+const holding = (...heldMb: number[]): { heldMb: number }[] => heldMb.map((mb) => ({ heldMb: mb }))
+
+Deno.test("a copy fits only with room for every isolate to grow to its limit", () => {
+  expectEqual(memory(388).hasRoom(holding(0)), true, "one that loads, just fits")
+  expectEqual(memory(389).hasRoom(holding(0)), false, "one that loads, just too much")
+  expectEqual(memory(644).hasRoom(holding(256)), true, "one at its limit takes no more")
+  expectEqual(memory(300).hasRoom(holding(6, 6)), false, "two that hold little yet")
+  expectEqual(memory(0).hasRoom([]), false, "memory in use unknown")
 })
 
-Deno.test("the worker is short of memory past nine tenths of its limit", () => {
-  expectEqual(new WorkerMemory(1000, 256, () => 900).isShort, false, "at it")
-  expectEqual(new WorkerMemory(1000, 256, () => 901).isShort, true, "past it")
+Deno.test("the worker is short of memory when its isolates may outgrow nine tenths of the container", () => {
+  expectEqual(memory(644).isShort(holding(0)), false, "at it")
+  expectEqual(memory(645).isShort(holding(0)), true, "past it")
+  expectEqual(memory(901).isShort(holding(400)), true, "one past its own limit")
+})
+
+Deno.test("the container is in danger past 95% of its memory", () => {
+  expectEqual(memory(950).isInDanger, false, "at it")
+  expectEqual(memory(951).isInDanger, true, "past it")
 })
 
 Deno.test("the memory in use can be read with the permissions the worker has", () => {

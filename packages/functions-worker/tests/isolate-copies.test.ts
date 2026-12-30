@@ -154,7 +154,7 @@ Deno.test("extra copies stop, with their calls finished, when the worker runs sh
   await withPool({ fn: BUSY }, { size: SIZE, usedMb: () => used }, async (served) => {
     await growTo(served, 2)
     const during = keepCalling(served, 6, 3000)
-    used = 760
+    used = 700
     expectEqual((await during).filter((text) => text.length !== 36).length, 0, "calls lost")
     used = 100
     const started = extrasStarted(served)

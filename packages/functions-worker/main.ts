@@ -77,11 +77,8 @@ const limits = readLimits((name) => Deno.env.get(name), (message) => log("warn",
  */
 const isolateLimits = readIsolateLimits((name) => Deno.env.get(name), (message) => log("warn", message))
 
-/**
- * The container's size, which lets a busy function have more than one isolate. Read here, before the
- * scrub takes both variables out of the environment: function code has no use for them.
- */
-const workerSize = readWorkerSize((name) => Deno.env.get(name), (message) => log("warn", message))
+/** The container's size, which lets a busy function have more than one isolate. */
+const workerSize = readWorkerSize(settings, (message) => log("warn", message))
 
 /** The import URL of each function that runs in an isolate, by route name; the pool reads it on the first call. */
 const isolateEntrypoints: Record<string, string> = {}
@@ -90,6 +87,7 @@ const isolates = isolateLimits === undefined
   : new IsolatePool(isolateEntrypoints, {
     limits: isolateLimits,
     ...(workerSize !== undefined && { size: workerSize }),
+    ...(limits.timeoutMs !== undefined && { callMs: limits.timeoutMs }),
     forwardingSecret,
     stackOrigin: settings.stackOrigin,
     env: { ...allowedEnv(), ...parseNetworkSettings(Deno.env.get(NETWORK_ENV_VAR)) },

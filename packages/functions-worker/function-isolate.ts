@@ -6,8 +6,9 @@ import { MessageChannel, Worker } from "node:worker_threads"
 import type { MessagePort } from "node:worker_threads"
 import type { FunctionContext } from "./invocation.ts"
 import type { LogLine } from "./logging.ts"
-import { SharedCpu } from "./shared-cpu.ts"
+import { MAX_SHARERS, SharedCpu } from "./shared-cpu.ts"
 import type { Copy } from "./copies.ts"
+import type { Holder } from "./worker-memory.ts"
 import { beatOf, headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-protocol.ts"
 import type { Beat, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 
@@ -43,20 +44,35 @@ interface Pending {
   reject(err: Error): void
   /** Counts the call out of the isolate's shared CPU. */
   endCpu(): void
+  /** Set once its caller has gone. */
+  dropTimer?: ReturnType<typeof setTimeout>
 }
 
 /** How long a time each count of the CPU share covers: long enough that one short piece of work is not a busy copy. */
 const SHARE_MS = 200
+/** A copy that was busy this recently still counts as needing its core: between two calls it has none. */
+const RECENT_MS = 1000
+
+/** How long a call whose caller has gone, or was told it took too long, may still take to settle. */
+const DROP_MS = 5000
+/** The answer such a call gets, which nobody reads: nginx's status for a client that closed the request. */
+const CALLER_GONE_STATUS = 499
+const MB = 1048576
 
 const HOST_URL = new URL("./isolate-host.ts", import.meta.url)
 
-export class FunctionIsolate implements Copy {
+export class FunctionIsolate implements Copy, Holder {
   readonly ready: Promise<void>
   /** When it last had a call. */
   usedAt = performance.now()
-  retired = false
+  /** When it was last seen busy (copies.ts). */
+  busyAt = -Infinity
+  /** When it last went from no call to one. */
+  private inCallSince = 0
+  /** When it was retired. */
+  retiredAt: number | undefined
   killReason: StopReason | undefined
-  usage: Usage = { cpuMs: 0, heapUsed: 0, external: 0, at: 0 }
+  usage: Usage = { cpuMs: 0, heapUsed: 0, heapTotal: 0, external: 0, at: 0 }
   /** When the isolate last answered a ping. Its other messages do not count: a loop that logs answers none. */
   lastAnswerAt = performance.now()
   /** The beats made while a ping waited and the private port delivered nothing: how many, and over how long. */
@@ -69,7 +85,12 @@ export class FunctionIsolate implements Copy {
   private exited = false
   private crashDetail = ""
   private nextId = 1
-  private pingsWaiting = 0
+  /** When each ping it has not answered was sent, the oldest first. */
+  private pings: number[] = []
+  /** CPU it may have used since its last answer, from the process's own count (silent-cpu.ts). */
+  private silentCpuMs = 0
+  /** The CPU it had reported when it was last asked. */
+  private takenCpuMs = 0
   /** The time counted towards the next CPU share, how much of it went on computing, and the last share. */
   private countedMs = 0
   private computedMs = 0
@@ -104,6 +125,14 @@ export class FunctionIsolate implements Copy {
     this.worker.on("exit", () => this.onExit())
   }
 
+  get retired(): boolean {
+    return this.retiredAt !== undefined
+  }
+
+  get heldMb(): number {
+    return (this.usage.heapTotal + this.usage.external) / MB
+  }
+
   get inflight(): number {
     return this.pending.size + this.streaming + this.waiting
   }
@@ -111,6 +140,36 @@ export class FunctionIsolate implements Copy {
   /** How long it has answered nothing past the wait for the next ping, as of `now`. */
   silentMs(now: number): number {
     return Math.max(0, now - this.lastAnswerAt - POLL_MS)
+  }
+
+  /**
+   * Whether others should leave it a core though it is not busy at this moment: it was a moment ago, or
+   * it has had calls for too short a time to say whether they compute.
+   */
+  neededCore(now: number): boolean {
+    return now - this.busyAt < RECENT_MS || (this.inflight > 0 && now - this.inCallSince < 2 * SHARE_MS)
+  }
+
+  /** The CPU it reported since the last time this was asked. */
+  takeReportedCpu(): number {
+    const ms = this.usage.cpuMs - this.takenCpuMs
+    this.takenCpuMs = this.usage.cpuMs
+    return ms
+  }
+
+  /** The process used this much CPU that may have been this isolate's, as it answered nothing. */
+  addSilentCpu(ms: number): void {
+    this.silentCpuMs += ms
+  }
+
+  /**
+   * The CPU its silence is charged as: what it can have used, for it may only have waited for a core. A
+   * part is charged whatever the process used, so code that blocks without computing is stopped too.
+   * Loading is charged whole.
+   */
+  silentCharge(now: number): number {
+    const silent = this.silentMs(now)
+    return this.isReady ? Math.max(silent / MAX_SHARERS, Math.min(silent, this.silentCpuMs)) : silent
   }
 
   /** The share of the last moments it spent computing, from 0 to 1. Answering nothing counts as computing. */
@@ -123,8 +182,9 @@ export class FunctionIsolate implements Copy {
    * isolate is never retired and terminated under it.
    */
   async call(req: Request, ctx: FunctionContext): Promise<Response> {
-    this.waiting++
     this.usedAt = performance.now()
+    if (this.inflight === 0) this.inCallSince = this.usedAt
+    this.waiting++
     try {
       await this.ready
     } finally {
@@ -134,8 +194,9 @@ export class FunctionIsolate implements Copy {
   }
 
   ping(): void {
-    if (this.pingsWaiting === 0) this.waitingSince = sharedNow()
-    this.pingsWaiting++
+    const now = sharedNow()
+    if (this.pings.length === 0) this.waitingSince = now
+    this.pings.push(now)
     this.post({ type: "ping" })
   }
 
@@ -147,19 +208,45 @@ export class FunctionIsolate implements Copy {
       if (this.exited) return reject(this.stopError())
       this.pending.set(id, { resolve, reject, endCpu: this.sharedCpu.begin() })
       this.post({ type: "call", id, method: req.method, url: req.url, headers: headerPairs(req.headers), body, ctx }, body ? [body] : [])
-      req.signal.addEventListener("abort", () => this.post({ type: "abort", id }), { once: true })
+      if (req.signal.aborted) this.abandon(id)
+      else req.signal.addEventListener("abort", () => this.abandon(id), { once: true })
     })
   }
 
-  kill(reason: StopReason): void {
+  /** Stops it at once. Without a reason its calls have all been answered for it. */
+  kill(reason?: StopReason): void {
     this.killReason ??= reason
     void this.worker.terminate()
   }
 
   /** Stop taking new calls; terminate once the ones in flight, and their bodies, have finished. */
   retire(): void {
-    this.retired = true
+    this.retiredAt ??= performance.now()
     this.finishRetire()
+  }
+
+  /** The caller has gone. The function is told, and gets a moment to end the call itself. */
+  private abandon(id: number): void {
+    this.post({ type: "abort", id })
+    const call = this.pending.get(id)
+    if (call) call.dropTimer = setTimeout(() => this.drop(id), DROP_MS)
+  }
+
+  /** A call that never settles would keep a retired isolate, and its memory, for ever. */
+  private drop(id: number): void {
+    const call = this.take(id)
+    if (!call) return
+    call.endCpu()
+    call.resolve(new Response(null, { status: CALLER_GONE_STATUS }))
+    this.finishRetire()
+  }
+
+  /** The pending call `id`, no longer pending. */
+  private take(id: number): Pending | undefined {
+    const call = this.pending.get(id)
+    this.pending.delete(id)
+    clearTimeout(call?.dropTimer)
+    return call
   }
 
   private post(msg: MainMessage, transfer: ReadableStream<Uint8Array>[] = []): void {
@@ -168,7 +255,7 @@ export class FunctionIsolate implements Copy {
 
   private onBeat(beat: Beat | undefined): void {
     if (beat === undefined) return
-    if (this.pingsWaiting === 0 || beat.at < this.waitingSince || beat.delivered !== this.delivered) {
+    if (this.pings.length === 0 || beat.at < this.waitingSince || beat.delivered !== this.delivered) {
       this.delivered = beat.delivered
       this.stuckBeats = 0
       this.stuckSince = beat.at
@@ -180,9 +267,8 @@ export class FunctionIsolate implements Copy {
     if (m.type === "log") return this.options.onLog(m.line)
     if (m.type === "usage") return this.onUsage(m)
     if (m.type === "load-failed") return this.onLoadFailed(m.message)
-    const call = this.pending.get(m.id)
-    if (!call) return
-    this.pending.delete(m.id)
+    const call = this.take(m.id)
+    if (!call) return discard(m)
     // A call with a body goes on using CPU until the body ends.
     if (m.type !== "answer" || m.body === null) call.endCpu()
     if (m.type === "answer") {
@@ -194,11 +280,11 @@ export class FunctionIsolate implements Copy {
 
   private onUsage(m: Usage): void {
     this.lastAnswerAt = performance.now()
-    if (this.isReady) this.countShare(m)
+    this.silentCpuMs = 0
+    if (this.isReady) this.countShare(m, m.at - (this.pings.shift() ?? m.at))
     this.usage = m
     this.sharedCpu.report(m.cpuMs)
     if (this.isReady) {
-      this.pingsWaiting--
       this.waitingSince = sharedNow()
       return
     }
@@ -207,11 +293,15 @@ export class FunctionIsolate implements Copy {
     this.settleReady?.resolve()
   }
 
-  /** Adds the time since the last answer to the count; called before `usage` moves on to `m`. */
-  private countShare(m: Usage): void {
+  /**
+   * Adds the time since the last answer to the count; called before `usage` moves on to `m`. The ping
+   * took `answerMs` to be answered, by the isolate's clock, so a main thread that was held up and sent
+   * none does not make it look busy.
+   */
+  private countShare(m: Usage, answerMs: number): void {
     const sinceMs = m.at - this.usage.at
     this.countedMs += sinceMs
-    this.computedMs += Math.max(m.cpuMs - this.usage.cpuMs, sinceMs - POLL_MS)
+    this.computedMs += Math.max(m.cpuMs - this.usage.cpuMs, Math.min(sinceMs, answerMs))
     if (this.countedMs < SHARE_MS) return
     this.share = this.computedMs / this.countedMs
     this.countedMs = this.computedMs = 0
@@ -275,12 +365,16 @@ export class FunctionIsolate implements Copy {
     this.exited = true
     const err = this.stopError()
     this.settleReady?.reject(err)
-    for (const call of this.pending.values()) call.reject(err)
-    this.pending.clear()
+    for (const id of [...this.pending.keys()]) this.take(id)?.reject(err)
     for (const cut of [...this.cutBodies]) cut(err)
     this.port.close()
     this.options.onGone(this)
   }
+}
+
+/** An answer nobody waits for any more: its body would otherwise stay open in the isolate. */
+function discard(m: HostMessage): void {
+  if (m.type === "answer") void m.body?.cancel().catch(() => undefined)
 }
 
 /** One chunk from the isolate's body into ours; the body's end or error ends ours, and `done` counts it out. */

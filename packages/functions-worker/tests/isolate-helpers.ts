@@ -91,6 +91,8 @@ export interface Served {
   readonly stops: string[]
   /** Everything else the pool said it did. */
   readonly events: string[]
+  /** The lines functions logged. */
+  readonly lines: string[]
 }
 
 /** Runs `test` over a pool serving `functions` (source by name) and closes it. */
@@ -103,18 +105,19 @@ export async function withPool(functions: Record<string, string>, options: Parti
   }
   const stops: string[] = []
   const events: string[] = []
+  const lines: string[] = []
   const pool = new IsolatePool(entrypoints, {
     limits: { memoryMb: 256 },
     forwardingSecret: "",
     stackOrigin: null,
     env: {},
-    onLog: () => undefined,
+    onLog: ({ message }) => lines.push(message),
     onEvent: (level, message) => (level === "error" ? stops : events).push(message),
     ...options,
   })
   const call = (target = "fn", init?: RequestInit): Promise<Response> => pool.fetch(target.split("?")[0]!, new Request(`http://worker/${target}`, init), CTX)
   try {
-    await test({ stops, events, call, text: (target) => call(target).then((res) => res.text()).catch((err: Error) => err.message) })
+    await test({ stops, events, lines, call, text: (target) => call(target).then((res) => res.text()).catch((err: Error) => err.message) })
   } finally {
     pool.close()
     await Deno.remove(dir, { recursive: true })

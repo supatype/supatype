@@ -83,7 +83,7 @@ function beat(): void {
 function usage(): Usage {
   const cpu = threadCpu?.() ?? { user: 0, system: 0 }
   const mem = memoryUsage()
-  return { cpuMs: (cpu.user + cpu.system) / 1000, heapUsed: mem.heapUsed, external: mem.external, at: sharedNow() }
+  return { cpuMs: (cpu.user + cpu.system) / 1000, heapUsed: mem.heapUsed, heapTotal: mem.heapTotal, external: mem.external, at: sharedNow() }
 }
 
 /** The call as the main thread made it: a Request from its parts, aborted when the main thread says so. */

@@ -28,7 +28,8 @@ export interface Copy {
   cpuShare(now: number): number
 }
 
-const isBusy = (copy: Copy, now: number): boolean => copy.inflight > 0 && copy.cpuShare(now) > BUSY_SHARE
+/** Whether the copy needs a core of its own. */
+export const isBusy = (copy: Copy, now: number): boolean => copy.inflight > 0 && copy.cpuShare(now) > BUSY_SHARE
 
 /**
  * The order copies are chosen in: getting through their calls, stuck, still loading. A loading copy comes

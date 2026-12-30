@@ -438,7 +438,12 @@ With the isolate variables set, each function loads on its first call and stays 
 
 <h2 id="copies">Copies of a function</h2>
 
-A running function is one copy of your code, and a copy runs one piece of code at a time. One copy is enough for any number of calls that wait, on a database or another service. When the copies a function has are busy computing and another call comes in, the worker starts one more, up to one for each CPU core it has. A 2 core worker runs up to two copies of a function, and a worker with one core or less runs one. Extra copies stop after about a minute with no calls. None is started while the worker is short of memory.
+A running function is one copy of your code, and a copy runs one piece of code at a time. One copy is enough for any number of calls that wait, on a database or another service. When the copies a function has are busy computing and another call comes in, the worker starts one more, if two things allow it:
+
+- **A free core.** All your functions share the worker's CPU cores, and it keeps no more copies busy than it has cores. A worker with one core or less runs one copy of each function.
+- **Memory.** Every function that has been called stays loaded, and each must have room to grow to its memory limit. A small worker therefore runs extra copies only while few functions are loaded.
+
+Extra copies stop after about a minute with no calls, and sooner when another function needs their core or their memory.
 
 **Copies do not share memory.** Each has its own globals and module-level variables, and two calls in a row may reach different copies:
 
@@ -453,5 +458,5 @@ On Cloud the worker is told its size. On a self-hosted worker, set both variable
 
 | Variable | What it does |
 | --- | --- |
-| `SUPATYPE_FUNCTIONS_WORKER_CORES` | The CPU cores the worker's container may use, a part of one rounded up: the most copies a function may have. A whole number. Unset: one copy. |
-| `SUPATYPE_FUNCTIONS_WORKER_MEMORY_MB` | The container's memory limit, in megabytes. Another copy starts only while there is room for it to grow to `SUPATYPE_FUNCTION_MEMORY_MB`, which is each copy's limit. Unset: one copy. |
+| `SUPATYPE_FUNCTIONS_WORKER_CORES` | The CPU cores the worker's container may use, a part of one rounded up: the most copies it keeps busy at once, of all functions together. A whole number. Unset: one copy. |
+| `SUPATYPE_FUNCTIONS_WORKER_MEMORY_MB` | The container's memory limit, in megabytes. Another copy starts only while there is room for every loaded copy to grow to `SUPATYPE_FUNCTION_MEMORY_MB`. When the container is about to run out all the same, the copy that holds the most is stopped, and its calls answer `546`, so that your other functions go on. Unset: one copy, and no such stop. |

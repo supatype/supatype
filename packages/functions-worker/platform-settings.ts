@@ -6,8 +6,10 @@
  * what another has written there.
  */
 import { stackOrigin } from "./stack-fetch.ts"
+import { CORES, MEMORY } from "./worker-size.ts"
+import type { WorkerSizeSettings } from "./worker-size.ts"
 
-export interface PlatformSettings {
+export interface PlatformSettings extends WorkerSizeSettings {
   port: number
   /** Every address in its container; `functions serve` and native dev name 127.0.0.1. */
   hostname: string
@@ -53,5 +55,7 @@ export function readPlatformSettings(env: Env): PlatformSettings {
     serviceRoleRoutesFile: text("SUPATYPE_SERVICE_ROLE_ROUTES_FILE"),
     manifestPath: text("SUPATYPE_MANIFEST_PATH").trim(),
     drainMs: env("SUPATYPE_FUNCTIONS_DRAIN_MS"),
+    workerCores: env(CORES),
+    workerMemoryMb: env(MEMORY),
   }
 }
