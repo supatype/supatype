@@ -93,6 +93,10 @@ export class SessionCheck {
   private backoffMs = 0
   private refusalLoggedAt = Number.NEGATIVE_INFINITY
   private refusalsUnlogged = 0
+  /** Sessions of arriving tokens, waiting to be asked about together. */
+  private readonly arriving = new Set<string>()
+  private nextAnswer: Promise<ReadonlySet<string> | null> | null = null
+  private lastAnswer: Promise<unknown> = Promise.resolve()
 
   constructor(
     private readonly source: SessionSource,
@@ -130,10 +134,26 @@ export class SessionCheck {
   async admits(claims: JwtClaims): Promise<boolean> {
     const id = sessionIdOf(claims)
     if (id === null) return true
-    const live = await this.ask([id])
+    const live = await this.askWithOthers(id)
     const admitted = live === null || live.has(id)
     if (!admitted) this.noteRefused(id)
     return admitted
+  }
+
+  /**
+   * One question at a time for arriving tokens: those that arrive while it is out share the next.
+   * A crowd reconnecting then holds one database connection, not all those that row checks need.
+   */
+  private askWithOthers(id: string): Promise<ReadonlySet<string> | null> {
+    this.arriving.add(id)
+    this.nextAnswer ??= this.lastAnswer.then(() => {
+      const ids = [...this.arriving]
+      this.arriving.clear()
+      this.nextAnswer = null
+      return this.ask(ids)
+    })
+    this.lastAnswer = this.nextAnswer
+    return this.nextAnswer
   }
 
   /** So that an owner who signs their own tokens can see why one is not taken. */

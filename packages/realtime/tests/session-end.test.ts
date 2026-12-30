@@ -4,6 +4,7 @@ import { RealtimeServer, type RealtimeServerDeps } from "../src/server.js"
 import type { RealtimeEnv } from "../src/env.js"
 import { SECRET, anonKey, connect, isSystem, settle, subscribe, ANY_PORT, testEnv, type Peer } from "./fixtures/socket.js"
 import { undeclaredChannels } from "./fixtures/fake-channel-db.js"
+import { SessionCheck } from "../src/session-check.js"
 
 /**
  * A sign-out, a revoked session or a deleted user reaches a socket that is already open.
@@ -383,5 +384,27 @@ describe("a socket whose session ends", () => {
       // Resolves only if the server ends the response; a stream left open times the fetch out.
       await expect(res.text()).resolves.toContain("ready")
     })
+  })
+})
+
+describe("sockets that arrive together", () => {
+  const claimsFor = (session_id: string) => ({ sub: "user", role: "authenticated", session_id })
+  const id = (n: number): string => `cccccccc-0000-4000-8000-00000000000${n}`
+
+  it("are asked about in one question, one question at a time", async () => {
+    const sessions = new FakeSessions()
+    for (const n of [1, 2, 3, 4, 5]) sessions.live.add(id(n))
+    const release = sessions.hold()
+    const check = new SessionCheck(sessions, 60_000, () => {})
+    const first = check.admits(claimsFor(id(1)))
+    await pause(10)
+
+    const rest = [2, 3, 4, 5, 9].map((n) => check.admits(claimsFor(id(n))))
+    await pause(10)
+    expect(sessions.asked).toEqual([[id(1)]])
+    release()
+
+    await expect(Promise.all([first, ...rest])).resolves.toEqual([true, true, true, true, true, false])
+    expect(sessions.asked).toEqual([[id(1)], [id(2), id(3), id(4), id(5), id(9)]])
   })
 })
