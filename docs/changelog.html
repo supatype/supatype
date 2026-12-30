@@ -124,6 +124,15 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
+    <h2 id="v0-34-0">0.34.0</h2>
+    <p class="pre-release">30 December 2026</p>
+    <ul>
+      <li><strong>Pushes ask first.</strong> <code>supatype push</code> and <code>supatype deploy</code> ask before they fill existing rows with a placeholder, let a role do more on a table that exists, or lock a large table. <code>deploy</code> also asks before it drops data, which it used to do without a question.</li>
+      <li>In CI, where nobody can answer, such a push or deploy exits 1 unless you pass <code>--yes</code>.</li>
+      <li>If you run 0.33.1, upgrade. On a local Docker stack it stops at these changes and cannot apply them.</li>
+      <li>A busy function no longer has its calls stopped for a CPU or memory limit they did not break.</li>
+    </ul>
+
     <h2 id="v0-33-0">0.33.0</h2>
     <p class="pre-release">29 December 2026</p>
     <ul>
