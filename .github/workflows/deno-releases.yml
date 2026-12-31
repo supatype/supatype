@@ -23,7 +23,7 @@ jobs:
       AWS_EC2_METADATA_DISABLED: "true"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Read pinned Deno version
         id: pin

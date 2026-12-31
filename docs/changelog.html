@@ -124,6 +124,15 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
+    <h2 id="v0-36-0">0.36.0</h2>
+    <p class="pre-release">31 December 2026</p>
+    <ul>
+      <li><strong>App MCP limits.</strong> The app MCP's tools match the server. Tool calls can wait for a turn instead of being refused, take up to 1 MiB of arguments, and a nested write holds up to 50 records. A function's own error text reaches the agent, and a new column no longer breaks a connected agent.</li>
+      <li>Studio reads slow queries through <code>supatype_slow_query_statements</code>, and CSV exports no longer carry spreadsheet formulas.</li>
+      <li>The CLI keeps the Cloud login for the control plane it belongs to, checks the PostgREST archive's checksum before running it, and native dev checks downloaded inputs before using them.</li>
+      <li>Storage, realtime and site-builder tighten type, quota, row and log checks.</li>
+    </ul>
+
     <h2 id="v0-35-0">0.35.0</h2>
     <p class="pre-release">30 December 2026</p>
     <ul>
