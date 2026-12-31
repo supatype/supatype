@@ -76,7 +76,7 @@ jobs:
       # DOCKERHUB_USERNAME, and GitHub skips a job output that contains a job's secret value.
       engine_digest: ${{ steps.engine.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # pin.sh inspects the pinned images with docker buildx imagetools inspect. Anonymous registry
       # auth is refused or rate-limited from shared runner addresses, which failed the pins gate on
@@ -143,7 +143,7 @@ jobs:
     needs: gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: node scripts/check-changelogs.mjs
 
   # ── Extract version from tag ────────────────────────────────────────────────
@@ -190,7 +190,7 @@ jobs:
       docker_schema_compile: ${{ steps.plan.outputs.docker_schema_compile }}
       docker_site_build: ${{ steps.plan.outputs.docker_site_build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Ask what this version still needs
         id: plan
@@ -286,7 +286,7 @@ jobs:
       CDN_BUCKET: ${{ secrets.CDN_BUCKET }}
       STATES: cli=${{ needs.published.outputs.cli }} realtime=${{ needs.published.outputs.realtime }} storage=${{ needs.published.outputs.storage }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Write the pointers that are behind
         run: |
@@ -304,11 +304,11 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.published.outputs.npm == 'publish' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
@@ -407,12 +407,12 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_storage != 'done' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: needs.published.outputs.docker_storage == 'build'
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: needs.published.outputs.docker_storage == 'build'
         with:
           node-version: 22
@@ -425,7 +425,7 @@ jobs:
         if: needs.published.outputs.docker_storage == 'build'
         run: pnpm install --frozen-lockfile && pnpm --filter @supatype/storage build
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -443,9 +443,9 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_realtime != 'done' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -464,9 +464,9 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_functions_worker != 'done' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -491,9 +491,9 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -517,9 +517,9 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -538,9 +538,9 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_studio != 'done' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -559,12 +559,12 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.published.outputs.docker_control_plane != 'done' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: needs.published.outputs.docker_control_plane == 'build'
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: needs.published.outputs.docker_control_plane == 'build'
         with:
           node-version: 22
@@ -573,7 +573,7 @@ jobs:
         if: needs.published.outputs.docker_control_plane == 'build'
         run: pnpm install --frozen-lockfile && pnpm --filter "@supatype/self-host-control..." build
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -602,7 +602,7 @@ jobs:
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The fallback download source: when releases.supatype.com is down, the CLI starter fetches
       # these same files from here (packages/cli/src/cli-standalone.ts). They are read back from the
@@ -621,7 +621,7 @@ jobs:
         run: node scripts/release-state.mjs latest "$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
@@ -658,7 +658,7 @@ jobs:
     outputs:
       pushed: ${{ steps.push.outputs.pushed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The manifest comes from the CDN, not from a build artefact. A formula should describe
       # what was published rather than what a job happened to have on disk, and this job runs in
@@ -785,7 +785,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
