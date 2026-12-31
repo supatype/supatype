@@ -496,9 +496,11 @@ check("the other parent's children were never touched by any of this", fieldRows
 // ---------------------------------------------------------------- 9. isolation, limits, MCP keys (phase 2)
 const bobList = await call(bobClient, "task_list", { limit: 100 })
 check("bob's agent sees none of alice's tasks", !bobList.isError && rowsOf(bobList).every((r) => String(r.external_id).startsWith("bob-")), `${rowsOf(bobList).length} rows`)
+// Server 2.39.0 queues calls for a turn instead of refusing them. With perUserInFlight 2, all 8
+// fast reads wait and answer; only a call that waits over 5 s is refused.
 const burst = await Promise.all(Array.from({ length: 8 }, () => call(bobClient, "task_list", { limit: 1 })))
-const limited = burst.filter((r) => r.isError)
-check("perUserInFlight 2 turns away part of a burst of 8", limited.length > 0 && limited.length < 8, `${limited.length} refused: ${limited[0] ? said(limited[0]) : ""}`)
+const burstErrors = burst.filter((r) => r.isError)
+check("perUserInFlight 2 makes a burst of 8 wait for a turn and all answer", burstErrors.length === 0 && burst.every((r) => rowsOf(r).length === 1), `${burstErrors.length} failed: ${burstErrors[0] ? said(burstErrors[0]) : ""}`)
 await sleep(1500)
 
 const mkKey = async (scopes) => {
