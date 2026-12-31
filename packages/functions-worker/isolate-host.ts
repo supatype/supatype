@@ -20,17 +20,42 @@ import { headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-proto
 import type { Beat, CallMessage, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch } from "./stack-fetch.ts"
 import { installSourceSnapshot } from "./source-snapshot.ts"
-import type { FunctionSourceSnapshot } from "./source-snapshot.ts"
+import type { FunctionSourceSnapshot, SourceFormat } from "./source-snapshot.ts"
 
 /** Removes `names` from the data the isolate started with, so function code cannot read them. */
 function forget(data: unknown, names: string[]): void {
   if (typeof data === "object" && data !== null) for (const name of names) Reflect.deleteProperty(data, name)
 }
 
+function isStringRecord(value: unknown): value is Readonly<Record<string, string>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  return Object.keys(value).every((key) => typeof Reflect.get(value, key) === "string")
+}
+
+function isFormatRecord(value: unknown): value is Readonly<Record<string, SourceFormat>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  return Object.keys(value).every((key) => {
+    const format: unknown = Reflect.get(value, key)
+    return format === "module" || format === "commonjs" || format === "json"
+  })
+}
+
 /** Whether `value` is a snapshot of source text by path. */
 function isSourceSnapshot(value: unknown): value is FunctionSourceSnapshot {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false
-  return Object.keys(value).every((key) => typeof Reflect.get(value, key) === "string")
+  const field = (name: string): unknown => Reflect.get(value, name)
+  const roots = field("roots")
+  if (!Array.isArray(roots) || !roots.every((root) => typeof root === "string")) return false
+  const files = field("files")
+  const bytes = field("bytes")
+  const unavailable = field("unavailable")
+  return isStringRecord(field("sources")) &&
+    isFormatRecord(field("formats")) &&
+    isStringRecord(field("verified")) &&
+    isStringRecord(field("failures")) &&
+    typeof files === "number" && Number.isFinite(files) &&
+    typeof bytes === "number" && Number.isFinite(bytes) &&
+    (unavailable === undefined || typeof unavailable === "string")
 }
 
 /** Whether `value` is what the main thread starts an isolate with; a boundary, so it is checked. */

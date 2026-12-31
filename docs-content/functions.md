@@ -454,6 +454,8 @@ Extra copies stop after about a minute with no calls, and sooner when another fu
 
 Memory like this was never guaranteed to last: a copy has always been replaced by a fresh one after a deploy, a limit or a restart, and everything in its globals went with it. Use globals only for what you can afford to lose or do twice. Keep counts, limits, locks and anything calls must agree on in your database.
 
+With isolates, the worker reads the files under `functions/` and `hooks/` once at startup and gives every copy that same snapshot, so a copy started later in the same pod runs the code the worker started with. A deploy starts a new worker, which reads the new files. CommonJS modules (`.cjs`, `.cts`) keep working. A changed `.tsx` or `.jsx` file is refused by later copies instead of running changed code. A file under either root that was not captured at startup or failed to parse is refused rather than read from disk; imports outside those roots still read from disk and are not snapshotted. The snapshot is limited to 4096 files and 16 MiB, is copied into each isolate, and logs its size at startup.
+
 On Cloud the worker is told its size. On a self-hosted worker, set both variables below, along with at least one of the isolate variables above. Without them each function keeps to one copy.
 
 | Variable | What it does |

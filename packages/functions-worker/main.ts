@@ -87,6 +87,13 @@ const hooksDir = hooksRoot()
 const sourceSnapshot = isolateLimits === undefined
   ? undefined
   : captureFunctionSources([root, hooksDir])
+if (sourceSnapshot !== undefined) {
+  if (sourceSnapshot.unavailable !== undefined) {
+    log("warn", `source snapshot unavailable, isolates load from disk: ${sourceSnapshot.unavailable}`)
+  } else {
+    log("info", `source snapshot: ${sourceSnapshot.files} file(s), ${sourceSnapshot.bytes} byte(s)`)
+  }
+}
 
 /** The import URL of each function that runs in an isolate, by route name; the pool reads it on the first call. */
 const isolateEntrypoints: Record<string, string> = {}

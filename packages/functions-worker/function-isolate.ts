@@ -8,6 +8,7 @@ import type { FunctionContext } from "./invocation.ts"
 import type { LogLine } from "./logging.ts"
 import { MAX_SHARERS, SharedCpu } from "./shared-cpu.ts"
 import type { Copy } from "./copies.ts"
+import { EMPTY_SOURCE_SNAPSHOT } from "./source-snapshot.ts"
 import type { FunctionSourceSnapshot } from "./source-snapshot.ts"
 import type { Holder } from "./worker-memory.ts"
 import { beatOf, headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-protocol.ts"
@@ -122,7 +123,7 @@ export class FunctionIsolate implements Copy, Holder {
         port: port2,
         forwardingSecret: options.forwardingSecret,
         stackOrigin: options.stackOrigin,
-        sources: options.sources ?? {},
+        sources: options.sources ?? EMPTY_SOURCE_SNAPSHOT,
       },
       transferList: [port2],
       env: options.env,

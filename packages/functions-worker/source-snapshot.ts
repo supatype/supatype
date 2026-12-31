@@ -11,6 +11,13 @@
  * ConfigMap volumes, where entries are symlinks through `..data` to a timestamped directory, so
  * links are followed only while they stay inside the root. Hidden entries are skipped, which keeps
  * env files out of the snapshot that is handed to each isolate.
+ *
+ * CommonJS files keep their CommonJS format, so `module`, `exports` and `require` still work. JSX
+ * and TSX files cannot be transformed by `stripTypeScriptTypes`, so their raw text is kept and a
+ * load is allowed only while the file on disk still matches it; a changed JSX or TSX file is refused
+ * rather than loaded changed or loaded as JavaScript. Any file under a root that is not in the
+ * snapshot is refused, so an isolate never mixes snapshot code with disk code. Files outside the
+ * roots (a shared module elsewhere in the project, for instance) are left to the runtime.
  */
 import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import type { Dirent } from "node:fs"
@@ -18,11 +25,55 @@ import * as nodeModule from "node:module"
 import { extname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-export type FunctionSourceSnapshot = Readonly<Record<string, string>>
+/** Total source bytes kept in one worker snapshot. Each isolate receives a copy. */
+export const MAX_SOURCE_SNAPSHOT_BYTES = 16 * 1024 * 1024
+/** Most captured source files in one worker snapshot. */
+export const MAX_SOURCE_SNAPSHOT_FILES = 4096
 
-/** File types served from the snapshot. TSX is left on disk: the hook parses its source as JavaScript. */
-const SOURCE_EXTENSIONS = new Set([".ts", ".mts", ".cts", ".js", ".mjs", ".cjs", ".json"])
+export type SourceFormat = "module" | "commonjs" | "json"
+
+export interface FunctionSourceSnapshot {
+  /** Sources served to a module loader, keyed by normalized path. */
+  readonly sources: Readonly<Record<string, string>>
+  /** Module format for each entry of `sources`. */
+  readonly formats: Readonly<Record<string, SourceFormat>>
+  /** Raw JSX/TSX sources whose disk copy must still match before the runtime transforms them. */
+  readonly verified: Readonly<Record<string, string>>
+  /** Files under a root that could not be captured, with the reason. */
+  readonly failures: Readonly<Record<string, string>>
+  /** Normalized roots whose files are governed by this snapshot. */
+  readonly roots: readonly string[]
+  /** Files captured into `sources` or `verified`. */
+  readonly files: number
+  /** Bytes captured into `sources` or `verified`. */
+  readonly bytes: number
+  /** Set when the runtime cannot install the loader hook, so the snapshot is inactive. */
+  readonly unavailable?: string
+}
+
+export const EMPTY_SOURCE_SNAPSHOT: FunctionSourceSnapshot = {
+  sources: {},
+  formats: {},
+  verified: {},
+  failures: {},
+  roots: [],
+  files: 0,
+  bytes: 0,
+}
+
+export interface CaptureSourceOptions {
+  maxBytes?: number
+  maxFiles?: number
+}
+
 const TYPESCRIPT_EXTENSIONS = new Set([".ts", ".mts", ".cts"])
+const VERIFY_EXTENSIONS = new Set([".tsx", ".jsx"])
+const BINARY_EXTENSIONS = new Set([
+  ".wasm", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".ttf", ".otf",
+  ".eot", ".pdf", ".zip", ".gz", ".tar", ".br", ".mp4", ".mp3", ".wav", ".ogg", ".webm", ".node",
+  ".so", ".dll", ".dylib", ".exe",
+])
+const encoder = new TextEncoder()
 
 /** The key a snapshot uses for a filesystem path, on every platform. */
 function snapshotKey(path: string): string {
@@ -34,26 +85,83 @@ function isInside(root: string, path: string): boolean {
   return path === root || path.startsWith(`${root}/`)
 }
 
-function captureFile(path: string, sources: Record<string, string>): void {
-  const ext = extname(path).toLowerCase()
-  if (!SOURCE_EXTENSIONS.has(ext)) return
-  const key = snapshotKey(path)
-  if (key in sources) return
-  try {
-    const text = readFileSync(path, "utf8")
-    sources[key] = TYPESCRIPT_EXTENSIONS.has(ext)
-      ? nodeModule.stripTypeScriptTypes(text, { mode: "transform" })
-      : text
-  } catch {
-    // A file that vanished, cannot be read or does not parse is left on disk, where loading reports it.
-  }
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
 }
 
-function walk(dir: string, realRoot: string, visiting: Set<string>, sources: Record<string, string>): void {
+interface Capture {
+  sources: Record<string, string>
+  formats: Record<string, SourceFormat>
+  verified: Record<string, string>
+  failures: Record<string, string>
+  roots: string[]
+  seen: Set<string>
+  files: number
+  bytes: number
+  maxBytes: number
+  maxFiles: number
+}
+
+function fail(capture: Capture, path: string, reason: string): void {
+  const key = snapshotKey(path)
+  if (!(key in capture.failures)) capture.failures[key] = reason
+}
+
+function addCaptured(capture: Capture, key: string, text: string, bytes: number, kind: "source" | "verified"): void {
+  if (capture.files + 1 > capture.maxFiles) {
+    throw new Error(`source snapshot has more than ${capture.maxFiles} file(s)`)
+  }
+  if (capture.bytes + bytes > capture.maxBytes) {
+    throw new Error(`source snapshot exceeds ${capture.maxBytes} bytes (at ${key})`)
+  }
+  capture.files++
+  capture.bytes += bytes
+  if (kind === "verified") capture.verified[key] = text
+  else capture.sources[key] = text
+}
+
+function captureFile(path: string, size: number, capture: Capture): void {
+  const key = snapshotKey(path)
+  if (capture.seen.has(key)) return
+  capture.seen.add(key)
+  const ext = extname(path).toLowerCase()
+  if (BINARY_EXTENSIONS.has(ext)) {
+    fail(capture, path, `unsupported binary file (${ext})`)
+    return
+  }
+  if (capture.bytes + size > capture.maxBytes) {
+    throw new Error(`source snapshot exceeds ${capture.maxBytes} bytes (at ${key})`)
+  }
+  let text: string
+  try {
+    text = readFileSync(path, "utf8")
+  } catch (err) {
+    fail(capture, path, `could not be read: ${errorMessage(err)}`)
+    return
+  }
+  const bytes = encoder.encode(text).length
+  if (VERIFY_EXTENSIONS.has(ext)) {
+    addCaptured(capture, key, text, bytes, "verified")
+    return
+  }
+  if (TYPESCRIPT_EXTENSIONS.has(ext)) {
+    try {
+      text = nodeModule.stripTypeScriptTypes(text, { mode: "transform" })
+    } catch (err) {
+      fail(capture, path, `could not parse TypeScript: ${errorMessage(err)}`)
+      return
+    }
+  }
+  addCaptured(capture, key, text, bytes, "source")
+  capture.formats[key] = ext === ".cts" || ext === ".cjs" ? "commonjs" : ext === ".json" ? "json" : "module"
+}
+
+function walk(dir: string, realRoot: string, visiting: Set<string>, capture: Capture): void {
   let entries: Dirent[]
   try {
     entries = readdirSync(dir, { withFileTypes: true })
-  } catch {
+  } catch (err) {
+    fail(capture, dir, `could not be read: ${errorMessage(err)}`)
     return
   }
   for (const entry of entries) {
@@ -62,50 +170,83 @@ function walk(dir: string, realRoot: string, visiting: Set<string>, sources: Rec
     let real: string
     try {
       real = snapshotKey(realpathSync(path))
-    } catch {
+    } catch (err) {
+      fail(capture, path, `could not be read: ${errorMessage(err)}`)
       continue
     }
-    if (!isInside(realRoot, real)) continue
+    if (!isInside(realRoot, real)) {
+      fail(capture, path, "link resolves outside the snapshot root")
+      continue
+    }
     let isDirectory: boolean
     let isFile: boolean
+    let size: number
     try {
       const info = statSync(path)
       isDirectory = info.isDirectory()
       isFile = info.isFile()
-    } catch {
+      size = info.size
+    } catch (err) {
+      fail(capture, path, `could not be read: ${errorMessage(err)}`)
       continue
     }
     if (isDirectory) {
       if (visiting.has(real)) continue
       visiting.add(real)
-      walk(path, realRoot, visiting, sources)
+      walk(path, realRoot, visiting, capture)
       visiting.delete(real)
-    } else if (isFile) captureFile(path, sources)
+    } else if (isFile) captureFile(path, size, capture)
   }
 }
 
 /** Reads every importable source under `roots` into one snapshot, keyed by normalized path. */
-export function captureFunctionSources(roots: readonly string[]): FunctionSourceSnapshot {
-  const sources: Record<string, string> = {}
+export function captureFunctionSources(
+  roots: readonly string[],
+  options: CaptureSourceOptions = {},
+): FunctionSourceSnapshot {
   // Node's synchronous loader hooks and TypeScript transform arrived together; an older runtime
-  // leaves the worker loading from disk as it did before.
-  if (typeof nodeModule.registerHooks !== "function" || typeof nodeModule.stripTypeScriptTypes !== "function") return sources
+  // leaves the worker loading from disk, which the worker reports.
+  if (typeof nodeModule.registerHooks !== "function" || typeof nodeModule.stripTypeScriptTypes !== "function") {
+    return { ...EMPTY_SOURCE_SNAPSHOT, unavailable: "node:module.registerHooks and stripTypeScriptTypes are unavailable" }
+  }
+  const capture: Capture = {
+    sources: {},
+    formats: {},
+    verified: {},
+    failures: {},
+    roots: [],
+    seen: new Set(),
+    files: 0,
+    bytes: 0,
+    maxBytes: options.maxBytes ?? MAX_SOURCE_SNAPSHOT_BYTES,
+    maxFiles: options.maxFiles ?? MAX_SOURCE_SNAPSHOT_FILES,
+  }
   for (const input of roots) {
     if (input === "") continue
-    const root = resolve(input)
+    const root = snapshotKey(resolve(input))
+    if (capture.roots.includes(root)) continue
+    capture.roots.push(root)
     let realRoot: string
     try {
       realRoot = snapshotKey(realpathSync(root))
     } catch {
       continue
     }
-    walk(root, realRoot, new Set(), sources)
+    walk(root, realRoot, new Set(), capture)
   }
-  return sources
+  return {
+    sources: capture.sources,
+    formats: capture.formats,
+    verified: capture.verified,
+    failures: capture.failures,
+    roots: capture.roots,
+    files: capture.files,
+    bytes: capture.bytes,
+  }
 }
 
-function formatOf(path: string): "module" | "json" {
-  return extname(path).toLowerCase() === ".json" ? "json" : "module"
+function underRoots(roots: readonly string[], key: string): boolean {
+  return roots.some((root) => isInside(root, key))
 }
 
 /**
@@ -113,23 +254,42 @@ function formatOf(path: string): "module" | "json" {
  * the worker captured at start, not whatever is on disk now.
  */
 export function installSourceSnapshot(snapshot: FunctionSourceSnapshot): void {
-  if (Object.keys(snapshot).length === 0) return
+  if (snapshot.unavailable !== undefined) return
+  if (snapshot.roots.length === 0 && Object.keys(snapshot.failures).length === 0) return
   if (typeof nodeModule.registerHooks !== "function") return
   nodeModule.registerHooks({
     load(url, context, next) {
-      if (url.startsWith("file:")) {
-        let key: string | undefined
-        try {
-          key = snapshotKey(fileURLToPath(url))
-        } catch {
-          key = undefined
-        }
-        if (key !== undefined) {
-          const source = snapshot[key]
-          if (source !== undefined) return { format: formatOf(key), source, shortCircuit: true }
-        }
+      if (!url.startsWith("file:")) return next(url, context)
+      let nativePath: string
+      try {
+        nativePath = fileURLToPath(url)
+      } catch {
+        return next(url, context)
       }
-      return next(url, context)
+      const key = snapshotKey(nativePath)
+      if (!underRoots(snapshot.roots, key)) return next(url, context)
+      const source = snapshot.sources[key]
+      if (source !== undefined) {
+        return { format: snapshot.formats[key] ?? "module", source, shortCircuit: true }
+      }
+      const verified = snapshot.verified[key]
+      if (verified !== undefined) {
+        let current: string
+        try {
+          current = readFileSync(nativePath, "utf8")
+        } catch (err) {
+          throw new Error(`Source snapshot: ${key} could not be read: ${errorMessage(err)}`)
+        }
+        if (current !== verified) {
+          throw new Error(`Source snapshot: ${key} changed after the worker started`)
+        }
+        return next(url, context)
+      }
+      const failure = snapshot.failures[key]
+      if (failure !== undefined) {
+        throw new Error(`Source snapshot: ${key} was not captured: ${failure}`)
+      }
+      throw new Error(`Source snapshot: ${key} is under a functions root but was not captured at worker start`)
     },
   })
 }
