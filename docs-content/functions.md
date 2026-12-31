@@ -188,6 +188,8 @@ const { data, error } = await supatype.functions.invoke("greet", { body: { name:
 
 `invoke` also takes `method` (default `POST`) and `headers`. A JSON response is parsed and anything else comes back as text. On a `401` the client refreshes the session once and retries. More in [Client: Functions](/docs/client#functions).
 
+On Supatype Cloud, a function response that a browser would show as a page (HTML, XML or SVG) arrives as plain text on your project's `supatype.io` address. To serve web pages from a function, use your own verified domain.
+
 <h2 id="cors">CORS</h2>
 
 A function follows the project's [allowed origins](/docs#self-host), like the rest of the API, and a function with no setting of its own always does. One function can differ, under `functions.settings`:
