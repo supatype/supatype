@@ -21,7 +21,7 @@ import type { Command } from "commander"
 import { spawnSync } from "node:child_process"
 import { runCaptured } from "../run-captured.js"
 import { serialRuns } from "../serial-runs.js"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
 import { hasEnvValue, projectEnvironment, readDotEnvFiles } from "../env-file.js"
 import { retireCliMailerAutoconfirm } from "../mailer-autoconfirm.js"
@@ -107,8 +107,10 @@ import { ProcessManager } from "../process-manager.js"
 import {
   markPostgrestUnpacked,
   POSTGREST_VERSION,
+  postgrestArchiveMatches,
   postgrestArchiveName,
   postgrestArchiveUrl,
+  postgrestCachedArchiveMatches,
   postgrestRuntimeRepairDue,
 } from "../postgrest-release.js"
 import { STUDIO_DEV_PORT, startStudioViteDevServer } from "../studio-dev-server.js"
@@ -1454,13 +1456,19 @@ async function resolvePostgrestBin(overridePath?: string): Promise<string | null
   const archivePath = join(cacheDir, postgrestArchiveName(platform, version))
 
   if (existsSync(binPath)) {
-    // Backfill DLLs for older cached Windows installs where only postgrest.exe
-    // was copied from the release archive.
-    if (platform.os === "windows" && postgrestRuntimeRepairDue(cacheDir, archivePath)) {
-      if (repairWindowsPostgrestRuntime(cacheDir, archivePath, binPath)) markPostgrestUnpacked(cacheDir)
-      else console.warn("[supatype] ⚠  PostgREST runtime DLL repair failed; REST API may be unavailable.")
+    if (!postgrestCachedArchiveMatches(archivePath, platform, version)) {
+      console.warn(`[supatype] ⚠  Cached PostgREST v${version} does not match its pinned checksum; downloading it again.`)
+      rmSync(binPath, { force: true })
+      rmSync(archivePath, { force: true })
+    } else {
+      // Backfill DLLs for older cached Windows installs where only postgrest.exe
+      // was copied from the release archive.
+      if (platform.os === "windows" && postgrestRuntimeRepairDue(cacheDir, archivePath)) {
+        if (repairWindowsPostgrestRuntime(cacheDir, archivePath, binPath)) markPostgrestUnpacked(cacheDir)
+        else console.warn("[supatype] ⚠  PostgREST runtime DLL repair failed; REST API may be unavailable.")
+      }
+      return binPath
     }
-    return binPath
   }
 
   // Download from GitHub releases.
@@ -1486,6 +1494,10 @@ async function resolvePostgrestBin(overridePath?: string): Promise<string | null
   }
 
   const buf = Buffer.from(await resp.arrayBuffer())
+  if (!postgrestArchiveMatches(buf, platform, version)) {
+    console.warn(`[supatype] ⚠  PostgREST v${version} archive did not match its pinned checksum. REST API will be unavailable.`)
+    return null
+  }
   writeFileSync(archivePath, buf)
 
   // Extract. The Windows zip may nest postgrest.exe inside a subdirectory, so

@@ -75,6 +75,18 @@ describe("resolving a preview address", () => {
     // Cloud. Better a visibly relative address than one confidently pointing at the wrong host.
     expect(previewUrlFor({ urlPattern: "/p/{slug}" }, post)).toBe("/p/hello-world")
   })
+
+  it.each(["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "vbscript:msgbox(1)"])(
+    "refuses the non-http address %s",
+    (urlPattern) => {
+      expect(previewUrlFor({ urlPattern }, post)).toBe("")
+      expect(previewUrlFor({ urlPattern }, post, { origin: "https://example.com" })).toBe("")
+    },
+  )
+
+  it("refuses a script address that names its own host", () => {
+    expect(previewUrlFor({ urlPattern: "javascript://example.test/%0aalert(1)" }, post, { origin: "https://example.com" })).toBe("")
+  })
 })
 
 describe("the origin a deployment serves the app from", () => {

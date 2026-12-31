@@ -1177,10 +1177,11 @@ ${seaweedPorts}`
       KONG_LUA_SSL_VERIFY_DEPTH: "2"
 ${keyspaceAuthEnv}`
     : ""
+  const kongBind = devLocal ? SELF_HOST_BIND : ""
   const kongPorts = tlsEnabled
     ? `      - "80:8000"
       - "443:8443"`
-    : `      - "${KONG_HOST_PORT}:8000"`
+    : `      - "${kongBind}${KONG_HOST_PORT}:8000"`
   // The RESP server the response cache and Kong's ACME certificates use.
   // Either a Valkey sidecar, or pg_keyspace inside the Postgres container --
   // one stateful service instead of two.

@@ -8,7 +8,8 @@
  * backported to 12 or 13.
  */
 
-import { existsSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { PlatformId } from "./binary-cache.js"
 
@@ -22,6 +23,36 @@ const POSTGREST_IMAGE_DIGEST = "sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282
 export const POSTGREST_IMAGE = `postgrest/postgrest:v${POSTGREST_VERSION}@${POSTGREST_IMAGE_DIGEST}`
 
 const POSTGREST_RELEASES = "https://github.com/PostgREST/postgrest/releases/download"
+
+/** SHA-256 of each v14.18 release archive, as the GitHub release lists them. */
+const POSTGREST_ARCHIVE_SHA256: Readonly<Record<string, string>> = {
+  "postgrest-v14.18-linux-static-x86-64.tar.xz": "98de1c0be7787aea5f5e11a25f303ea0077634d6fc1000b687bfa825fd27d299",
+  "postgrest-v14.18-macos-aarch64.tar.xz": "e38374c68b927c565b62eebfd32f7b3ce4fe8801cac41c21565a1ce7dbac85b6",
+  "postgrest-v14.18-macos-x86-64.tar.xz": "2209bae7c7d4b4e5b931c24febccbdf9dcfa685112bff1a2a21bbb2cb4e5be13",
+  "postgrest-v14.18-ubuntu-aarch64.tar.xz": "960676de3fb8102393adfff7f74d40aa131b52abe0ba63b6a5594c44c3a67569",
+  "postgrest-v14.18-windows-x86-64.zip": "f24ca175b34d1ec0f3fc6d4c778f279f70577f6b3784b19aaa321e22bc3959b9",
+}
+
+/** The pinned SHA-256 of the release archive for `platform`, or undefined for a version without pins. */
+export function postgrestArchiveSha256(platform: PlatformId, version: string = POSTGREST_VERSION): string | undefined {
+  return version === POSTGREST_VERSION ? POSTGREST_ARCHIVE_SHA256[postgrestArchiveName(platform, version)] : undefined
+}
+
+/** Whether `bytes` are the pinned release archive for `platform`. An unpinned version or platform never matches. */
+export function postgrestArchiveMatches(bytes: Uint8Array, platform: PlatformId, version: string = POSTGREST_VERSION): boolean {
+  const expected = postgrestArchiveSha256(platform, version)
+  if (expected === undefined) return false
+  return createHash("sha256").update(bytes).digest("hex") === expected
+}
+
+/** Whether the cached archive beside an unpacked binary is the pinned one. */
+export function postgrestCachedArchiveMatches(archivePath: string, platform: PlatformId, version: string = POSTGREST_VERSION): boolean {
+  try {
+    return postgrestArchiveMatches(readFileSync(archivePath), platform, version)
+  } catch {
+    return false
+  }
+}
 
 /**
  * The release archive built for `platform`.
