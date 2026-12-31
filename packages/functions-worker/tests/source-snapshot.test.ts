@@ -255,6 +255,45 @@ Deno.test("an uncaptured module under the root is refused, not loaded from disk 
   }
 })
 
+Deno.test("an import denied by read permission keeps its read denial under the snapshot", async () => {
+  const root = await Deno.makeTempDir({ prefix: "snapshot-denied-" })
+  await Deno.mkdir(`${root}/fn`)
+  await Deno.mkdir(`${root}/secret`)
+  await Deno.writeTextFile(`${root}/secret/notes.env`, "TOKEN=hunter2\n")
+  const entry = "export default async () => {\n" +
+    "  try {\n" +
+    '    await import("../secret/notes.env")\n' +
+    '    return new Response("loaded")\n' +
+    "  } catch (err) {\n" +
+    "    return new Response(err instanceof Error ? err.message : String(err))\n" +
+    "  }\n" +
+    "}\n"
+  await Deno.writeTextFile(`${root}/fn/index.ts`, entry)
+  const worker = await startWorker({}, ENV, [`--deny-read=${root}/secret`], { root, launcher: false })
+  try {
+    const call = await answer(worker.origin, "fn")
+    expectEqual(call.status, 200, "status")
+    expectEqual(call.text.includes("Requires read access"), true, `answer: ${call.text}`)
+    expectEqual(call.text.includes("was not captured"), false, `answer: ${call.text}`)
+  } finally {
+    await worker.stop("SIGKILL")
+    await Deno.remove(root, { recursive: true })
+  }
+})
+
+Deno.test("a missing import reports module not found, not an uncaptured snapshot", async () => {
+  const entry = 'import "../_shared/absent.ts"\nexport default () => new Response("unreachable")\n'
+  const worker = await startWorker({ "fn/index.ts": entry }, ENV)
+  try {
+    const call = await answer(worker.origin, "fn")
+    expectEqual(call.status, 500, "status")
+    expectEqual(call.text.includes("Module not found"), true, `answer: ${call.text}`)
+    expectEqual(/snapshot/i.test(call.text), false, `answer: ${call.text}`)
+  } finally {
+    await worker.stop("SIGKILL")
+  }
+})
+
 Deno.test("a module unreadable at worker start is refused, not loaded from disk once readable", async () => {
   const root = await Deno.makeTempDir({ prefix: "snapshot-unreadable-" })
   await Deno.mkdir(`${root}/fn`)

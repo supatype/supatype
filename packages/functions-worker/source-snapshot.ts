@@ -16,8 +16,10 @@
  * and TSX files cannot be transformed by `stripTypeScriptTypes`, so their raw text is kept and a
  * load is allowed only while the file on disk still matches it; a changed JSX or TSX file is refused
  * rather than loaded changed or loaded as JavaScript. Any file under a root that is not in the
- * snapshot is refused, so an isolate never mixes snapshot code with disk code. Files outside the
- * roots (a shared module elsewhere in the project, for instance) are left to the runtime.
+ * snapshot is refused, so an isolate never mixes snapshot code with disk code. A file missing from
+ * disk reports module not found, and a path the runtime denies reading keeps its read denial.
+ * Files outside the roots (a shared module elsewhere in the project, for instance) are left to the
+ * runtime.
  */
 import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import type { Dirent } from "node:fs"
@@ -93,6 +95,32 @@ function isInside(root: string, path: string): boolean {
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
+}
+
+function fsErrorCode(err: unknown): string | undefined {
+  if (typeof err !== "object" || err === null) return undefined
+  const code: unknown = Reflect.get(err, "code")
+  return typeof code === "string" ? code : undefined
+}
+
+function isPermissionDenied(err: unknown): boolean {
+  if (!(err instanceof Error)) return false
+  return err.name === "NotCapable" || err.name === "PermissionDenied" || /Requires (read|write) access/.test(err.message)
+}
+
+function isMissingFile(err: unknown): boolean {
+  const code = fsErrorCode(err)
+  return code === "ENOENT" || code === "ENOTDIR"
+}
+
+/**
+ * An error whose message a loader hook gives as it is. Deno prefixes an Error's name to what a hook
+ * throws, so an unnamed error keeps the runtime's own text.
+ */
+function hookError(message: string): Error {
+  const err = new Error(message)
+  err.name = ""
+  return err
 }
 
 interface Capture {
@@ -296,6 +324,15 @@ export function installSourceSnapshot(snapshot: FunctionSourceSnapshot): void {
           throw new Error(`Source snapshot: ${key} changed after the worker started`)
         }
         return next(url, context)
+      }
+      // Not in the snapshot: what the disk says now tells a missing file and a path denied by the
+      // runtime apart from a file that appeared or changed under the root.
+      try {
+        statSync(nativePath)
+      } catch (err) {
+        if (isPermissionDenied(err)) throw hookError(errorMessage(err))
+        if (isMissingFile(err)) throw hookError(`Module not found "${url}".`)
+        throw hookError(errorMessage(err))
       }
       const failure = snapshot.failures[key]
       if (failure !== undefined) {
