@@ -34,8 +34,8 @@ const CURSOR_LIFETIME = "15 minutes"
 export interface ToolProperty {
   type?: string | string[]
   format?: string
-  /** The allowed values; an output schema adds `null`, since a row's value can be null. */
-  enum?: Array<string | number | boolean | null>
+  /** The allowed values of an argument. A row in an output schema lists none. */
+  enum?: Array<string | number | boolean>
   description?: string
   items?: ToolProperty
   minimum?: number
@@ -136,30 +136,47 @@ function keyProperties(model: ManifestMcpModel): Record<string, ToolProperty> {
   )
 }
 
-/** A filter property: the field's own description, then how to write a condition. */
+/** How a filter condition is written and which operators there are, said once on the filter object. */
+const FILTER_DESCRIPTION =
+  "Each property filters that field, written <operator>.<value>, for example eq.value or in.(a,b). " +
+  `Operators: ${FILTER_OPERATORS.join(", ")}. Filters are combined with AND`
+
+/** One field of the filter. It says only what is the field's own, its description. */
 function filterProperty(field: ManifestMcpField): ToolProperty {
-  const hint = `<operator>.<value> with the operator one of ${FILTER_OPERATORS.join(", ")}, for example eq.value or in.(a,b)`
   const own = field.description ?? ""
-  if (own === "") return { type: "string", description: hint }
-  return { type: "string", description: own.endsWith(".") ? `${own} ${hint}` : `${own}. ${hint}` }
+  return { type: "string", ...(own !== "" && { description: own }) }
 }
 
-/** One record as a read returns it: every exposed field, each allowed to be null, and no others. */
+/** The most bytes of values a description is given. */
+const MAX_KNOWN_VALUES_BYTES = 200
+
+/** The description with the values known now, unless it says them all already or the list is long. */
+function describeValues(description: string, values: ReadonlyArray<string | number | boolean>): string {
+  const names = values.map(String)
+  const list = names.join(", ")
+  const said = names.every((name) => description.includes(name))
+  if (said || new TextEncoder().encode(list).length > MAX_KNOWN_VALUES_BYTES) return description
+  const lead = description === "" ? "" : `${description.replace(/\.$/, "")}. `
+  return `${lead}Known values: ${list}`
+}
+
+/**
+ * One field of a row. Its value can be null, and no allowed values are listed: a client keeps the
+ * schema, and a value added since must not fail an answer.
+ */
+function rowProperty(field: ManifestMcpField): ToolProperty {
+  const { type, enum: values, description: own = "", ...rest } = propertyOfField(field)
+  const description = describeValues(own, values ?? [])
+  return {
+    ...rest,
+    ...(type !== undefined && { type: typeof type === "string" ? [type, "null"] : type }),
+    ...(description !== "" && { description }),
+  }
+}
+
+/** One record as a read returns it: every exposed field, open to a column added since the schema was read. */
 function rowSchema(model: ManifestMcpModel): ToolProperty {
-  const properties = Object.fromEntries(
-    model.fields.map((field): [string, ToolProperty] => {
-      const property = propertyOfField(field)
-      return [
-        field.name,
-        {
-          ...property,
-          ...(typeof property.type === "string" && { type: [property.type, "null"] }),
-          ...(property.enum !== undefined && { enum: [...property.enum, null] }),
-        },
-      ]
-    }),
-  )
-  return { type: "object", properties, additionalProperties: false }
+  return { type: "object", properties: Object.fromEntries(model.fields.map((field) => [field.name, rowProperty(field)])) }
 }
 
 /** An output envelope: named properties and the required ones, with no `additionalProperties`. */
@@ -190,7 +207,7 @@ function listTool(model: ManifestMcpModel): AppMcpTool {
       type: "object",
       properties: Object.fromEntries(model.fields.map((field) => [field.name, filterProperty(field)])),
       additionalProperties: false,
-      description: "field to filter on, as <operator>.<value>. Filters are combined with AND",
+      description: FILTER_DESCRIPTION,
     },
     order: { type: "string", description: "a field name with an optional .asc or .desc" },
     limit: { type: "integer", minimum: 1, maximum: MAX_LIST_LIMIT, description: "records to return, 1 to 100. Default 20" },
@@ -409,6 +426,12 @@ function upsertKeyProperty(model: ManifestMcpModel, key: string): ToolProperty {
   return field === undefined ? { type: "string" } : propertyOfField(field)
 }
 
+/** The upsert key as a bulk result states it: with no allowed values, as in a row. */
+function resultKeyProperty(model: ManifestMcpModel, key: string): ToolProperty {
+  const { enum: _values, ...property } = upsertKeyProperty(model, key)
+  return property
+}
+
 /** One record of a bulk call: the writable fields, plus the upsert key where it is not one, which is required. */
 function bulkRecordSchema(model: ManifestMcpModel, key: string): ToolProperty {
   const properties = propertiesOf(model.fields.filter((field) => field.writable))
@@ -425,12 +448,11 @@ function bulkTool(model: ManifestMcpModel, key: string): AppMcpTool {
   const result: ToolProperty = {
     type: "object",
     properties: {
-      key: upsertKeyProperty(model, key),
+      key: resultKeyProperty(model, key),
       outcome: { type: "string", enum: ["created", "updated"] },
       record: rowSchema(model),
     },
     required: ["key", "outcome", "record"],
-    additionalProperties: false,
   }
   return {
     name: `${prefixOf(model)}_bulk`,
