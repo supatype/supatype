@@ -24,8 +24,10 @@ const databaseUrl = process.env["DATABASE_URL"]
 const SETUP = `
   ${PREAMBLE}
   ${ownedTable("rt_ticket", "category text, code text PRIMARY KEY, owner text, label text")}
+  ${readPredicate("rt_ticket")}
   INSERT INTO rt_ticket VALUES ('shared', 'T-mine', 'alice', 'own'), ('shared', 'T-theirs', 'bob', 'stranger');
   ${ownedTable("rt_pair", "a int, b int, owner text, PRIMARY KEY (a, b)")}
+  ${readPredicate("rt_pair")}
   INSERT INTO rt_pair VALUES (1, 1, 'alice'), (1, 2, 'bob');
   ${ownedTable("rt_nokey", "label text, owner text")}
   INSERT INTO rt_nokey VALUES ('x', 'alice');
