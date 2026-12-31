@@ -602,7 +602,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="commerce"     element={<ComingSoon title="Commerce" description="Order management, subscription billing, Stripe Connect payouts, and revenue analytics. Coming soon." />} />
               <Route path="analytics"    element={<ComingSoon title="Analytics" description="Auto-generated dashboards from your schema, KPI cards, time-series charts, and CSV export. Coming soon." />} />
               <Route path="branching"    element={<ComingSoon title="Branching & Environments" description="Schema-aware preview environments, branch diff view, and one-click merge. Coming soon." />} />
-              <Route path="integrations" element={<ComingSoon title="Integrations" description="Connect GitHub for CI/CD deployments and Vercel for preview environment sync. Coming soon." />} />
+              <Route path="integrations" element={<ComingSoon title="Integrations" description="Connect Vercel to sync preview deployments. Coming soon." />} />
               <Route path="audit"        element={<ComingSoon title="Audit Log" description="Immutable log of all data changes with before/after snapshots and user attribution. Coming soon." />} />
 
               {/* Legacy observability/advisor redirects */}

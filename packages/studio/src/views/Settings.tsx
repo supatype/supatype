@@ -2,10 +2,11 @@ import React, { useState, useCallback, useEffect } from "react"
 import { useStudioClient } from "../StudioCore.js"
 import { useAdminConfig } from "../hooks/useAdminConfig.js"
 import { useApiQuery } from "../hooks/useApiQuery.js"
+import { useExtensionServes } from "../hooks/useExtensionRoutes.js"
 import { useProjectProxy } from "../hooks/useProjectProxy.js"
 import { studioAuthHeaders } from "../lib/studio-auth-headers.js"
 import { bodyErrorText, type Guard, isBoolean, isJsonObject, isNumber, isShape, isString, optional, readJson, readJsonObject } from "../lib/json.js"
-import { Badge, Button, Card, CodeBlock, ConfirmButton, Input, Tabs, TextLink, type DestructiveQuestion, type TabsSpec } from "../components/ui.js"
+import { Badge, Button, ButtonLink, Card, CodeBlock, ConfirmButton, Input, Tabs, TextLink, type DestructiveQuestion, type TabsSpec } from "../components/ui.js"
 import { EmptyState } from "../components/EmptyState.js"
 import { ConnectionStringPanel } from "../components/database/ConnectionStringPanel.js"
 import { ApiCorsSettings } from "./ApiCorsSettings.js"
@@ -380,22 +381,47 @@ function DatabaseSettings({ client }: { client: StudioClient }): React.ReactElem
 
 // ─── Integrations Tab ─────────────────────────────────────────────────────────
 
+/**
+ * The host's project settings page, where a project is connected to its GitHub repository. Cloud
+ * registers this path in its Studio extension; if it moves there, it moves here too.
+ */
+const HOST_PROJECT_SETTINGS = "/cloud/settings"
+
+function IntegrationCard({ name, description, badge, children }: {
+  name: string
+  description: string
+  badge?: React.ReactNode
+  children: React.ReactNode
+}): React.ReactElement {
+  return (
+    <Card className="p-4 space-y-2">
+      <div className="flex items-center justify-between">
+        <h3 className="font-medium text-foreground">{name}</h3>
+        {badge}
+      </div>
+      <p className="text-sm text-muted-foreground">{description}</p>
+      {children}
+    </Card>
+  )
+}
+
+/** GitHub is connected on the host's own page, so its card shows only where the host serves that page. */
 function IntegrationsSettings(): React.ReactElement {
+  const hostServes = useExtensionServes()
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
-      {[
-        { name: "GitHub", desc: "Connect GitHub to enable CI/CD deployments and preview environments." },
-        { name: "Vercel", desc: "Sync preview deployments with Vercel for automatic branch previews." },
-      ].map(({ name, desc }) => (
-        <Card key={name} className="p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-medium text-foreground">{name}</h3>
-            <Badge variant="yellow">Coming soon</Badge>
-          </div>
-          <p className="text-sm text-muted-foreground">{desc}</p>
-          <Button disabled>Connect</Button>
-        </Card>
-      ))}
+      {hostServes(HOST_PROJECT_SETTINGS) && (
+        <IntegrationCard name="GitHub" description="Connect a repository to get preview environments for pull requests.">
+          <ButtonLink to={HOST_PROJECT_SETTINGS}>Open GitHub settings</ButtonLink>
+        </IntegrationCard>
+      )}
+      <IntegrationCard
+        name="Vercel"
+        description="Sync preview deployments with Vercel for automatic branch previews."
+        badge={<Badge variant="yellow">Coming soon</Badge>}
+      >
+        <Button disabled>Connect</Button>
+      </IntegrationCard>
     </div>
   )
 }
