@@ -5,8 +5,15 @@
   <link href="https://supatype.com/changelog.xml" rel="self" />
   <link href="https://supatype.com/changelog" />
   <id>https://www.supatype.com/changelog.html</id>
-  <updated>2026-12-30T20:00:00Z</updated>
+  <updated>2026-12-31T17:00:00Z</updated>
   <author><name>Supatype Ltd</name></author>
+  <entry>
+    <title>Supatype 0.36.0</title>
+    <link href="https://supatype.com/changelog#v0-36-0" />
+    <id>https://www.supatype.com/changelog.html#v0-36-0</id>
+    <updated>2026-12-31T17:00:00Z</updated>
+    <summary>App MCP tool calls wait for a turn, take up to 1 MiB of arguments, and nested writes hold up to 50 records; function errors reach the agent, and new columns do not break connected agents. Plus security and correctness fixes across CLI, Studio, storage, realtime and site-builder.</summary>
+  </entry>
   <entry>
     <title>Supatype 0.35.0</title>
     <link href="https://supatype.com/changelog#v0-35-0" />

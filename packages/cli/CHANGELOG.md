@@ -3,6 +3,22 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.36.0 (2026-12-31)
+
+Ships with schema engine v0.20.3, server v2.39.0 and Postgres 18-20.7.1.
+
+### Features
+
+* **mcp:** the app MCP's tool list matches what the server serves, and its docs state the limits: up to 1 MiB of arguments per call, 50 records in a nested write, calls that wait for a turn instead of being refused, function error text reaching the agent, and new columns no longer breaking a connected agent.
+
+### Bug Fixes
+
+* **cli:** the stored Cloud login and `SUPATYPE_ACCESS_TOKEN` are sent only to the control plane they belong to. Native dev checks the pinned PostgREST archive's checksum before extracting or running it.
+* **studio:** the slow query log reads through `public.supatype_slow_query_statements` instead of querying `pg_stat_statements` directly. CSV exports neutralise spreadsheet formulas, preview addresses must be `http` or `https`, and the Studio dev server and dev compose gateway bind to loopback by default.
+* **storage:** an upload accepts one `Content-Type` and serves anything else as an octet-stream attachment, and the storage quota is checked again under a project lock when an upload commits.
+* **realtime:** a tier 1 `INSERT` or `UPDATE` is also judged against the generated row predicate on the WAL row.
+* **site-builder:** log filtering redacts secret values and the lines that carry them.
+
 ## 0.35.0 (2026-12-30)
 
 Ships with schema engine v0.20.3, server v2.37.0 and Postgres 18-20.7.1.
