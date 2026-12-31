@@ -5,6 +5,7 @@ import { likeLiteral } from "./postgrest-search.js"
 import { createRecord, duplicateValues, type RecordError } from "./publishing.js"
 import { serializeRecordForApi } from "./recordValues.js"
 import { SQLSTATE, unquoteColumn } from "./database-error.js"
+import { explainRefusal } from "./database-refusal.js"
 
 /**
  * Duplicate: a new record from an existing one's values, valid under the table's unique rules.
@@ -37,7 +38,7 @@ export const isRecordDraft: Guard<RecordDraft> = isShape({
 export type DuplicateOutcome =
   | { kind: "created"; id: string }
   | { kind: "needsInput"; draft: RecordDraft }
-  | { kind: "failed"; message: string }
+  | { kind: "failed"; message: string; details?: string | null }
 
 /** Retries after a slug collided; each one moves past every value seen taken so far. */
 const MAX_ATTEMPTS = 5
@@ -113,6 +114,12 @@ function draftWithout(model: ModelConfig, formValues: Record<string, unknown>, c
   return { values, fieldErrors }
 }
 
+/** A copy the server would not take, in an editor's words. */
+function refused(model: ModelConfig, error: RecordError): DuplicateOutcome {
+  const { banner, details } = explainRefusal(error, model.fields, {})
+  return { kind: "failed", message: banner, details }
+}
+
 /** Create a copy of the record the form holds, or say what the editor has to fill in first. */
 export async function duplicateRecord(
   client: SupatypeClient,
@@ -128,7 +135,7 @@ export async function duplicateRecord(
       return created.id === null ? { kind: "failed", message: "No data returned" } : { kind: "created", id: created.id }
     }
     columns = uniqueViolationColumns(created.error)
-    if (columns.length === 0) return { kind: "failed", message: created.error.message }
+    if (columns.length === 0) return refused(model, created.error)
     const next = await withFreshSlugs(client, model, copy, columns)
     if (next === null) break
     copy = next

@@ -39,8 +39,8 @@ export async function publishWaitingChange(client: SupatypeClient, entry: Waitin
       version: entry.version,
       ...(entry.locales !== undefined && { locales: entry.locales }),
     })
-    if (error === null || ALREADY_LIVE.test(error)) return null
-    return explainRefusal({ message: error }, entry.model.fields, {}).banner
+    if (error === null || ALREADY_LIVE.test(error.message)) return null
+    return explainRefusal(error, entry.model.fields, {}).banner
   } catch (err) {
     return err instanceof Error ? err.message : "Publishing failed"
   }

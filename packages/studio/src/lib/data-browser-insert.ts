@@ -16,6 +16,8 @@ export interface InsertOutcome {
   /** It exists as a draft only: created on a drafts model and not published. */
   drafted: boolean
   error: RecordError | null
+  /** What to say before the refusal, when the record was made but a later step was refused. */
+  lead?: string
 }
 
 /**
@@ -44,6 +46,6 @@ export async function insertRow(
   if (choice !== "publish") return { created: true, drafted: true, error: null }
   const published = await publish(client, model, created.id)
   if (published.error === null) return { created: true, drafted: false, error: null }
-  const message = `The record was created as a draft, but publishing it was refused: ${published.error}`
-  return { created: true, drafted: true, error: { message } }
+  const lead = "The record was created as a draft, but publishing it was refused:"
+  return { created: true, drafted: true, error: published.error, lead }
 }

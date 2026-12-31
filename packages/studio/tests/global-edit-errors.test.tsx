@@ -209,6 +209,13 @@ describe("saving Site settings", () => {
     expect(calls.map((call) => call.split(" ")[0])).toEqual(["POST", "PATCH"])
   })
 
+  it("says a beforeChange hook's own words", async () => {
+    stubFetch({ status: 422, body: { message: "Stripe said: Invalid non-negative integer" } })
+    await open()
+    await save()
+    expect(banner()).toBe("Stripe said: Invalid non-negative integer")
+  })
+
   it("never shows raw SQL for a refusal it has no words for", async () => {
     stubFetch({ status: 500, body: { code: "40001", message: "could not serialize access due to concurrent update" } })
     await open()

@@ -20,7 +20,10 @@ import {
   restoreVersion,
   WHOLE_RECORD,
   type RecordVersion,
+  type Outcome,
 } from "../lib/publishing.js"
+import { useRefusal } from "../hooks/useRefusal.js"
+import { clearRefusal, reportRefusal } from "../lib/write-error.js"
 
 interface VersionHistoryProps {
   model: ModelConfig
@@ -72,7 +75,7 @@ function DraftHistoryPage({
   const [versions, setVersions] = useState<RecordVersion[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<number | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const problem = useRefusal()
   const [selected, setSelected] = useState<RecordVersion | null>(null)
 
   const reload = useCallback(async () => {
@@ -91,12 +94,12 @@ function DraftHistoryPage({
       : publishableLocales(model.versions, projectLocales.map((l) => l.code))
   const state = publishingState(versions, locales)
 
-  const run = async (version: number, act: () => Promise<{ error: string | null }>) => {
+  const run = async (version: number, act: () => Promise<Outcome>) => {
     setBusy(version)
-    setError(null)
+    clearRefusal(problem)
     const result = await act()
     if (result.error !== null) {
-      setError(result.error)
+      reportRefusal(problem, result.error, model.fields, {})
     } else {
       await reload()
     }
@@ -131,7 +134,7 @@ function DraftHistoryPage({
         }
       />
 
-      {error !== null && <ErrorBanner message={error} onRetry={() => { void reload() }} />}
+      {problem.error !== null && <ErrorBanner message={problem.error} details={problem.details} onRetry={() => { void reload() }} />}
 
       {loading ? (
         <Card className="p-6 text-sm text-muted-foreground">Loading history…</Card>
