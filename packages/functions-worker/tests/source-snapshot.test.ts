@@ -354,6 +354,19 @@ function captureError(roots: readonly string[], options: { maxBytes?: number; ma
   throw new Error("captureFunctionSources did not throw")
 }
 
+Deno.test("captureFunctionSources bounds the failures it records", async () => {
+  const root = await Deno.makeTempDir({ prefix: "snapshot-failures-" })
+  try {
+    for (let i = 0; i < 300; i++) await Deno.writeTextFile(`${root}/asset-${i}.png`, "x")
+    const snapshot = captureFunctionSources([root])
+    const recorded = Object.keys(snapshot.failures).length
+    expectEqual(recorded, 256, "recorded failures")
+    expectEqual(snapshot.files, 0, "captured files")
+  } finally {
+    await Deno.remove(root, { recursive: true })
+  }
+})
+
 Deno.test("a ConfigMap symlink mount serves the snapshot after the real file changes", async () => {
   const root = await Deno.makeTempDir({ prefix: "snapshot-configmap-" })
   const real = `${root}/..2026_11_13`

@@ -29,6 +29,11 @@ import { fileURLToPath } from "node:url"
 export const MAX_SOURCE_SNAPSHOT_BYTES = 16 * 1024 * 1024
 /** Most captured source files in one worker snapshot. */
 export const MAX_SOURCE_SNAPSHOT_FILES = 4096
+/**
+ * Most failure reasons kept in one worker snapshot. Files past the bound are still refused on load as
+ * uncaptured; only their specific reason is omitted, so the failures map cannot grow without limit.
+ */
+export const MAX_SOURCE_SNAPSHOT_FAILURES = 256
 
 export type SourceFormat = "module" | "commonjs" | "json"
 
@@ -64,6 +69,7 @@ export const EMPTY_SOURCE_SNAPSHOT: FunctionSourceSnapshot = {
 export interface CaptureSourceOptions {
   maxBytes?: number
   maxFiles?: number
+  maxFailures?: number
 }
 
 const TYPESCRIPT_EXTENSIONS = new Set([".ts", ".mts", ".cts"])
@@ -98,13 +104,17 @@ interface Capture {
   seen: Set<string>
   files: number
   bytes: number
+  failed: number
   maxBytes: number
   maxFiles: number
+  maxFailures: number
 }
 
 function fail(capture: Capture, path: string, reason: string): void {
   const key = snapshotKey(path)
-  if (!(key in capture.failures)) capture.failures[key] = reason
+  if (key in capture.failures || capture.failed >= capture.maxFailures) return
+  capture.failures[key] = reason
+  capture.failed++
 }
 
 function addCaptured(capture: Capture, key: string, text: string, bytes: number, kind: "source" | "verified"): void {
@@ -218,8 +228,10 @@ export function captureFunctionSources(
     seen: new Set(),
     files: 0,
     bytes: 0,
+    failed: 0,
     maxBytes: options.maxBytes ?? MAX_SOURCE_SNAPSHOT_BYTES,
     maxFiles: options.maxFiles ?? MAX_SOURCE_SNAPSHOT_FILES,
+    maxFailures: options.maxFailures ?? MAX_SOURCE_SNAPSHOT_FAILURES,
   }
   for (const input of roots) {
     if (input === "") continue
