@@ -554,7 +554,7 @@ $ claude mcp add --transport http supatype https://mcp.supatype.com/mcp
 
 Then run `/mcp` in Claude Code and choose `supatype` to sign in.
 
-Claude on the web and in the desktop app (claude.ai): open Settings, then Connectors, choose Add custom connector, and enter `https://mcp.supatype.com/mcp` as the URL. Claude opens a Supatype page in your browser to sign in and approve.
+Claude on the web and in the desktop app (claude.ai): open Settings, then Connectors, and find Supatype in the directory. Claude opens a Supatype page in your browser to sign in and approve.
 
 Antigravity. Add the hosted MCP server from the Antigravity App, CLI or IDE. In the CLI:
 
