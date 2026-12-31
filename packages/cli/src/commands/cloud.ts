@@ -2,8 +2,8 @@ import { withPublishing } from "../model-versioning.js"
 import type { Command } from "commander"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { DEFAULT_API_URL, pickApiUrl } from "../api-url.js"
-import { envAccessToken, loadCloudCredentials, persistCloudSession } from "../cloud-credentials.js"
+import { DEFAULT_API_URL, pickApiUrl, trimApiUrl } from "../api-url.js"
+import { cloudCredentialsForApi, envAccessToken, loadCloudCredentials, persistCloudSession } from "../cloud-credentials.js"
 import { loadProjectLink, migrateLegacyLinkFiles } from "../link.js"
 import { targetFetch } from "../target-client.js"
 import { isArrayOf, isShape, isString, isUnknown, nullable, optional, type Guard } from "@supatype/shared"
@@ -96,12 +96,22 @@ export function loadCloudConfig(cwd: string): CloudConfig | null {
   const legacyPath = resolve(cwd, ".supatype/cloud.json")
   const legacy = existsSync(legacyPath) ? readJsonFile(legacyPath, isCloudConfig) : undefined
   if (legacy !== undefined) return legacy
+  const stored = link.cloudApiUrl === undefined ? null : cloudCredentialsForApi(link.cloudApiUrl)
   return {
     apiUrl: link.cloudApiUrl ?? DEFAULT_API_URL,
-    token: link.token ?? loadCloudCredentials()?.accessToken ?? "",
+    token: link.token ?? stored?.accessToken ?? "",
     projectSlug: link.projectRef,
     ...(link.orgId !== undefined ? { orgId: link.orgId } : {}),
   }
+}
+
+/** The refresh token to renew `apiUrl`'s session, only from a login saved for that same control plane. */
+function refreshTokenFor(apiUrl: string, cwd: string): string | undefined {
+  const link = loadProjectLink(cwd)
+  const stored = cloudCredentialsForApi(apiUrl)?.refreshToken
+  const fromLink =
+    link?.cloudApiUrl !== undefined && trimApiUrl(link.cloudApiUrl) === trimApiUrl(apiUrl) ? link.refreshToken : undefined
+  return stored ?? fromLink
 }
 
 function saveCloudConfig(cwd: string, config: CloudConfig): void {
@@ -120,8 +130,7 @@ async function cloudFetch<T>(
   body?: unknown,
 ): Promise<T> {
   const cwd = process.cwd()
-  const creds = loadCloudCredentials()
-  const refreshToken = creds?.refreshToken ?? loadProjectLink(cwd)?.refreshToken
+  const refreshToken = refreshTokenFor(config.apiUrl, cwd)
   return targetFetch<T>(config.apiUrl, "/api/v1", {
     method,
     path,

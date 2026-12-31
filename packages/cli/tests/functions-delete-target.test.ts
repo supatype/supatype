@@ -17,7 +17,7 @@ const CONFIG = `export default { project: { name: "acme" }, database: { provider
 
 function link(kind: "cloud" | "self-host"): void {
   mkdirSync(join(project.dir, ".supatype"), { recursive: true })
-  const apiUrl = kind === "cloud" ? "https://api.example.test" : "https://sh.example.test"
+  const apiUrl = kind === "cloud" ? "https://api.supatype.com" : "https://sh.example.test"
   writeFileSync(
     join(project.dir, ".supatype", "link.json"),
     JSON.stringify({
@@ -73,7 +73,7 @@ describe("functions delete", () => {
     link("cloud")
     const run = await runCommand(registerFunctions, ["functions", "delete", "send-email"], project.dir)
     expect(run.exitCode).toBeUndefined()
-    expect(requests).toEqual([{ method: "DELETE", url: "https://api.example.test/api/v1/projects/acme/functions/send-email", auth: "Bearer cloud-token" }])
+    expect(requests).toEqual([{ method: "DELETE", url: "https://api.supatype.com/api/v1/projects/acme/functions/send-email", auth: "Bearer cloud-token" }])
     expect(run.output).toContain("It will return 404 immediately.")
   })
 

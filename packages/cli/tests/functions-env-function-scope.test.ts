@@ -19,7 +19,7 @@ const CONFIG = `export default { project: { name: "acme" }, database: { provider
 
 function link(kind: "cloud" | "self-host"): void {
   mkdirSync(join(project.dir, ".supatype"), { recursive: true })
-  const apiUrl = kind === "cloud" ? "https://api.example.test" : "https://sh.example.test"
+  const apiUrl = kind === "cloud" ? "https://api.supatype.com" : "https://sh.example.test"
   writeFileSync(
     join(project.dir, ".supatype", "link.json"),
     JSON.stringify({
@@ -102,9 +102,9 @@ describe("env --function on a Cloud link", () => {
     await runCommand(registerFunctions, ["functions", "env", "set", "API_KEY=v", "--function", "send-email"], project.dir)
     const unset = await runCommand(registerFunctions, ["functions", "env", "unset", "API_KEY", "--function", "send-email"], project.dir)
     expect(requests.map(({ method, url, auth }) => ({ method, url, auth }))).toEqual([
-      { method: "GET", url: "https://api.example.test/api/v1/projects/acme/functions/send-email/env", auth: "Bearer cloud-token" },
-      { method: "POST", url: "https://api.example.test/api/v1/projects/acme/functions/send-email/env", auth: "Bearer cloud-token" },
-      { method: "DELETE", url: "https://api.example.test/api/v1/projects/acme/functions/send-email/env/API_KEY", auth: "Bearer cloud-token" },
+      { method: "GET", url: "https://api.supatype.com/api/v1/projects/acme/functions/send-email/env", auth: "Bearer cloud-token" },
+      { method: "POST", url: "https://api.supatype.com/api/v1/projects/acme/functions/send-email/env", auth: "Bearer cloud-token" },
+      { method: "DELETE", url: "https://api.supatype.com/api/v1/projects/acme/functions/send-email/env/API_KEY", auth: "Bearer cloud-token" },
     ])
     expect(requests[1]?.body).toBe(JSON.stringify({ key: "API_KEY", value: "v" }))
     expect(unset.output).toContain("Removed API_KEY for function send-email on project acme.")
