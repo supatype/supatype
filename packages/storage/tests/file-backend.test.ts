@@ -148,6 +148,7 @@ describe.skipIf(!dockerAvailable)("the service on the file backend", () => {
 
   it("refuses a type the bucket does not accept, and a file over its size limit", async () => {
     expect((await call("POST", `/object/${BUCKET}/notes.txt`, "text", "text/plain")).status).toBe(415)
+    expect((await call("POST", `/object/${BUCKET}/comma.png`, await png(4), "image/png,text/html")).status).toBe(415)
     expect((await call("POST", `/object/${BUCKET}/huge.png`, Buffer.alloc(65 * 1024), "image/png")).status).toBe(413)
   })
 

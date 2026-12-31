@@ -66,6 +66,24 @@ describe("storage quota", () => {
   })
 })
 
+describe("accepted content types", () => {
+  it.each([
+    "image/png,text/html",
+    "image/png, text/html",
+    "image/png;x=1,text/html;charset=utf-8",
+  ])("refuses the comma-separated content type %s in an image bucket", async (type) => {
+    const limits = await limitsWith({})
+    const imageBucket = { ...bucket, allowed_mime_types: ["image/*"] }
+    expect(limits.validateContentType(imageBucket, type)?.status).toBe(415)
+  })
+
+  it("still accepts a single type with parameters", async () => {
+    const limits = await limitsWith({})
+    const imageBucket = { ...bucket, allowed_mime_types: ["image/*"] }
+    expect(limits.validateContentType(imageBucket, "image/png; charset=utf-8")).toBeNull()
+  })
+})
+
 describe("per-file upload size", () => {
   it("accepts a 2 GiB file when TIER_MAX_UPLOAD_SIZE and MAX_UPLOAD_SIZE are -1", async () => {
     const limits = await limitsWith({ TIER_MAX_UPLOAD_SIZE: "-1", MAX_UPLOAD_SIZE: "-1" })

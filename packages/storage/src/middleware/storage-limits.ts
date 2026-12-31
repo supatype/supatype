@@ -12,6 +12,8 @@ import type { BucketRow } from "../db.js"
 import { config } from "../env.js"
 import { sendJson } from "../server.js"
 import * as db from "../db.js"
+import { contentTypeEssence } from "../download-headers.js"
+import { effectiveStorageQuota } from "../quota.js"
 
 // ─── Tier per-file upload limits (bytes) ─────────────────────────────────────
 
@@ -20,15 +22,6 @@ const TIER_UPLOAD_LIMITS: Record<string, number> = {
   pro: 250 * 1024 * 1024,         // 250 MB
   team: 1024 * 1024 * 1024,       // 1 GB
   enterprise: -1,                  // unlimited
-}
-
-// ─── Tier storage quotas (bytes) ─────────────────────────────────────────────
-
-const TIER_STORAGE_QUOTAS: Record<string, number> = {
-  free: 1024 * 1024 * 1024,                // 1 GB
-  pro: 50 * 1024 * 1024 * 1024,            // 50 GB
-  team: 500 * 1024 * 1024 * 1024,          // 500 GB
-  enterprise: -1,                           // unlimited
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -104,7 +97,7 @@ export function validateContentType(
     return null
   }
 
-  const normalised = contentType.split(";")[0]!.trim().toLowerCase()
+  const normalised = contentTypeEssence(contentType) ?? "application/octet-stream"
 
   const allowed = bucket.allowed_mime_types.some((mime) => {
     const m = mime.toLowerCase()
@@ -128,6 +121,15 @@ export function validateContentType(
   return null
 }
 
+/** The 507 body for a project at `usage` bytes against a quota of `quota` bytes. */
+export function quotaExceededBody(usage: number, quota: number): { error: string; usage: number; quota: number } {
+  return {
+    error: `Storage quota exceeded. Current usage: ${formatBytes(usage)}, quota: ${formatBytes(quota)}. Upgrade your plan to increase storage.`,
+    usage,
+    quota,
+  }
+}
+
 /**
  * Check whether accepting a file of the given size would exceed the project's
  * total storage quota.
@@ -138,7 +140,7 @@ export async function validateStorageQuota(
   incomingBytes: number,
 ): Promise<{ status: 507; body: { error: string; usage: number; quota: number } } | null> {
   // An explicit -1 is unlimited; it used to fall back to the tier table, so it never was.
-  const quota = config.storageQuota ?? TIER_STORAGE_QUOTAS[config.projectTier] ?? -1
+  const quota = effectiveStorageQuota()
 
   // -1 means unlimited
   if (quota === -1) return null
@@ -147,14 +149,7 @@ export async function validateStorageQuota(
   const projectedUsage = currentUsage + incomingBytes
 
   if (projectedUsage > quota) {
-    return {
-      status: 507,
-      body: {
-        error: `Storage quota exceeded. Current usage: ${formatBytes(currentUsage)}, quota: ${formatBytes(quota)}. Upgrade your plan to increase storage.`,
-        usage: currentUsage,
-        quota,
-      },
-    }
+    return { status: 507, body: quotaExceededBody(currentUsage, quota) }
   }
 
   return null

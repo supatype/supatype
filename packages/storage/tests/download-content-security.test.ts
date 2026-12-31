@@ -107,6 +107,29 @@ describe("downloaded object content security", () => {
     expect(served.body.equals(body)).toBe(true)
   })
 
+  it.each([
+    "image/png,text/html",
+    "image/png, text/html",
+    "image/png;x=1,text/html;charset=utf-8",
+    "image/png,image/svg+xml",
+  ])("serves ambiguous content type %s as an octet-stream attachment", async (type) => {
+    contentType = type
+    body = Buffer.from("<script>alert(1)</script>")
+    vi.mocked(db.getBucket).mockResolvedValue(bucket("public"))
+    const served = await serve(downloadPublic, { wildcard: "upload.png" })
+    expect(served.headers.get("content-type")).toBe("application/octet-stream")
+    expectActiveProtection(served)
+  })
+
+  it("serves application/octet-stream as an attachment", async () => {
+    contentType = "application/octet-stream"
+    body = Buffer.from("unknown bytes")
+    vi.mocked(db.getBucket).mockResolvedValue(bucket("public"))
+    const served = await serve(downloadPublic, { wildcard: "upload.bin" })
+    expect(served.headers.get("content-type")).toBe("application/octet-stream")
+    expectActiveProtection(served)
+  })
+
   it("keeps safe images and PDFs inline with nosniff", async () => {
     vi.mocked(db.getBucket).mockResolvedValue(bucket("public"))
     for (const [type, wildcard] of [
