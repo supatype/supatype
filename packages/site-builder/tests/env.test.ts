@@ -125,4 +125,16 @@ describe("redactSecrets", () => {
     expect(redactSecrets("token-value and token", ["token", "token-value", ""])).toBe("*** and ***")
     expect(redactSecrets("nothing here", ["secret"])).toBe("nothing here")
   })
+
+  it("replaces a secret that ends with a newline in line-by-line output", () => {
+    expect(redactSecrets("token=MADEUPVALUE2", ["MADEUPVALUE2\n"])).toBe("token=***")
+    expect(redactSecrets("token=MADEUPVALUE3", ["MADEUPVALUE3\r\n"])).toBe("token=***")
+  })
+
+  it("replaces each non-trivial line of a multi-line secret", () => {
+    const secret = "-----A-----\nMADEUPLINE\n-----B-----\n"
+    for (const line of ["-----A-----", "MADEUPLINE", "-----B-----"]) {
+      expect(redactSecrets(`line ${line} here`, [secret])).toBe("line *** here")
+    }
+  })
 })

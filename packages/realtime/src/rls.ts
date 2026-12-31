@@ -422,12 +422,15 @@ export class RlsFilter implements ChannelDatabase, SessionSource {
   }
 
   /**
-   * Row visibility for INSERT and UPDATE under tier 1: re-select the row by its primary key
-   * under the subscriber's role.
+   * Row visibility for INSERT and UPDATE under tier 1: re-select the row by its primary key under
+   * the subscriber's role, and also judge the row the WAL carried with the generated
+   * `can_read_<table>` predicate.
    *
-   * A re-read rather than a generated `can_read_<table>` call, because the stored policies are
-   * authoritative and may include hand-written ones no generated function knows about. Tier 2
-   * cannot do this (see {@link walRecordRefusal}).
+   * The re-read is kept because the stored policies are authoritative and may include hand-written
+   * ones no generated function knows about. The predicate is required as well because the current
+   * row may differ from the one the event describes: a row written hidden and made visible later
+   * must not deliver the values it held when the change was written. Tier 2 cannot re-read the row
+   * and uses the predicate alone (see {@link walRecordRefusal}).
    *
    * The key comes from the catalog, every column of it. It used to be guessed as `id` or else
    * the first column, and on a table keyed by anything else the re-select matched any visible
@@ -449,7 +452,8 @@ export class RlsFilter implements ChannelDatabase, SessionSource {
       `SELECT 1 FROM ${relationOf(change)} WHERE ${where} LIMIT 1`,
       key.map((column) => record[column]),
     )
-    return result.rows.length > 0 ? null : denied("row not visible to subscriber")
+    if (result.rows.length === 0) return denied("row not visible to subscriber")
+    return this.rowPredicateRefusal(client, change, shape, record, "row not visible to subscriber")
   }
 
   /**

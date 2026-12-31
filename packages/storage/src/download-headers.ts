@@ -16,14 +16,26 @@ const SCRIPT_TYPES = new Set([
   "application/x-ecmascript",
 ])
 
-/** The lowercased type without parameters, as browsers compare it. */
-function essenceOf(contentType: string): string {
-  return contentType.split(";")[0]!.trim().toLowerCase()
+const TOKEN = "[!#$%&'*+\\-.^_`|~0-9A-Za-z]+"
+const QUOTED = '"(?:[^"\\\\\\x00-\\x1F\\x7F]|\\\\.)*"'
+const SINGLE_CONTENT_TYPE = new RegExp(`^${TOKEN}\\/${TOKEN}(?:[ \\t]*;[ \\t]*${TOKEN}=(?:${TOKEN}|${QUOTED}))*$`)
+
+/** The trimmed value when it is exactly one type/subtype, with optional parameters; else null. */
+export function singleContentType(contentType: string): string | null {
+  const trimmed = contentType.trim()
+  return SINGLE_CONTENT_TYPE.test(trimmed) ? trimmed : null
+}
+
+/** The lowercased type without parameters, or null when `contentType` is not a single type. */
+export function contentTypeEssence(contentType: string): string | null {
+  const valid = singleContentType(contentType)
+  return valid === null ? null : valid.split(";")[0]!.trim().toLowerCase()
 }
 
 /** Whether a browser could execute `contentType` as an active document, style or script. */
 export function isActiveContentType(contentType: string): boolean {
-  const essence = essenceOf(contentType)
+  const essence = contentTypeEssence(contentType)
+  if (essence === null) return true
   if (essence === "text/html" || essence === "text/css" || essence === "image/svg+xml") return true
   if (essence === "application/xml" || essence === "text/xml" || essence === "text/xsl") return true
   if (essence.endsWith("+xml")) return true
@@ -60,13 +72,17 @@ export function objectDownloadHeaders(download: {
   cacheControl: string
   objectPath: string
 }): Record<string, string> {
+  const validType = singleContentType(download.contentType)
+  const contentType = validType ?? "application/octet-stream"
   const headers: Record<string, string> = {
-    "Content-Type": download.contentType,
+    "Content-Type": contentType,
     "Content-Length": String(download.length),
     "Cache-Control": download.cacheControl,
     "X-Content-Type-Options": "nosniff",
   }
-  if (isActiveContentType(download.contentType)) {
+  // Invalid types and plain octet-streams download as attachments, never rendered inline.
+  const attach = validType === null || contentTypeEssence(contentType) === "application/octet-stream" || isActiveContentType(contentType)
+  if (attach) {
     headers["Content-Disposition"] = attachmentDisposition(download.objectPath)
     headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
   }

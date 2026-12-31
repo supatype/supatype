@@ -6,14 +6,14 @@ import * as store from "../object-store.js"
 import type { StoredBytes } from "../disk-store.js"
 import { parseTransformParams, transformImage, UnrenderableImageError } from "../transform.js"
 import { config } from "../env.js"
-import { getEffectiveMaxUploadSize, oversizeRefusal, uploadRefusal, validateFileSize } from "../middleware/storage-limits.js"
+import { getEffectiveMaxUploadSize, oversizeRefusal, quotaExceededBody, uploadRefusal, validateFileSize } from "../middleware/storage-limits.js"
 import { checkReadAccess } from "../middleware/access-control.js"
 import type { JwtPayload } from "../auth.js"
 import { createSignedToken, verifySignedToken } from "../middleware/signed-urls.js"
 import { folderOf, objectName, refusedName } from "../object-names.js"
 import { applyCorsHeaders } from "../middleware/cors.js"
 import { servesAnonymously } from "../bucket-access.js"
-import { objectDownloadHeaders } from "../download-headers.js"
+import { objectDownloadHeaders, singleContentType } from "../download-headers.js"
 import { isNumber, isString, isUnknown, optional } from "../json.js"
 
 // ─── MIME type inference ─────────────────────────────────────────────────────────
@@ -31,7 +31,9 @@ const MIME_MAP: Record<string, string> = {
 }
 
 function inferMime(path: string, headerValue: string): string {
-  if (headerValue && headerValue !== "application/octet-stream") return headerValue
+  if (headerValue && headerValue !== "application/octet-stream") {
+    return singleContentType(headerValue) ?? "application/octet-stream"
+  }
   const dot = path.lastIndexOf(".")
   const ext = dot !== -1 ? path.slice(dot).toLowerCase() : ""
   return MIME_MAP[ext] ?? "application/octet-stream"
@@ -101,12 +103,12 @@ async function writeObject(
   const wouldBe = await refusingWhenUngranted(ctx, () => db.checkUploadAs(jwt, write, upsert))
   if (wouldBe === undefined) return
   if (wouldBe !== "written") {
-    sendWriteOutcome(ctx, jwt, wouldBe, { bucketId, objectPath, upsert })
+    sendWriteOutcome(ctx, jwt, { outcome: wouldBe }, { bucketId, objectPath, upsert })
     return
   }
 
   const committed = await storeAndCommit(ctx, jwt, write, upsert, bytes)
-  if (committed !== undefined) sendWriteOutcome(ctx, jwt, committed.outcome, { bucketId, objectPath, upsert })
+  if (committed !== undefined) sendWriteOutcome(ctx, jwt, committed, { bucketId, objectPath, upsert })
 }
 
 /**
@@ -170,10 +172,10 @@ function callerOf(ctx: RequestContext): JwtPayload {
 function sendWriteOutcome(
   ctx: RequestContext,
   jwt: JwtPayload,
-  outcome: db.CommittedWrite["outcome"],
+  committed: db.CommittedWrite,
   target: { bucketId: string; objectPath: string; upsert: boolean },
 ): void {
-  switch (outcome) {
+  switch (committed.outcome) {
     case "written":
       sendJson(ctx.res, 200, { Key: `${target.bucketId}/${target.objectPath}` })
       return
@@ -182,6 +184,9 @@ function sendWriteOutcome(
       return
     case "refused":
       refuse(ctx, jwt, target.upsert ? "overwrite this file" : "upload to this bucket")
+      return
+    case "over_quota":
+      sendJson(ctx.res, 507, quotaExceededBody(committed.usage, committed.quota))
       return
   }
 }
