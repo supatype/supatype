@@ -331,11 +331,13 @@ Every call goes through the project's API as the person who approved it, so your
 
 <h3 id="app-reads">Reading</h3>
 
-The read tools tell the agent what to expect. `<prefix>_get` and `<prefix>_list` declare an output schema with one property for each field the agent may read, and the `describe` text you wrote for a field is on it. Each property of a `filter` carries the same text, then a reminder of how to write a condition. A `filter` or `order` that names a field that is not exposed is refused with the list of fields that are, each with its hint, so the agent can correct itself.
+The read tools tell the agent what to expect. `<prefix>_get` and `<prefix>_list` declare an output schema with one property for each field the agent may read, and the `describe` text you wrote for a field is on it. Each property of a `filter` carries the same text, and the `filter` object says once how to write a condition and which operators there are. A `filter` or `order` that names a field that is not exposed is refused with the list of fields that are, each with its hint, so the agent can correct itself.
 
 Page a large model with `cursor`, not `offset`. A list answer holds a `nextCursor`: pass it as `cursor` to get the next page, and it is `null` when there are no more records. A cursor lasts 15 minutes and works only for the person and the agent it was issued to, so a long walk survives the sign-in renewing itself but a cursor cannot be handed to anyone else. It must be sent with the same `filter` and `order` it was issued for, and not with `offset`. With no `order`, records come back by key, ascending, and the answer says so. `offset` still works, and an answer to a call that used it has no `nextCursor`.
 
-An answer is capped at 131072 bytes of JSON. When a list would be longer, whole records are dropped from the end, `truncated` is `true`, and a note tells the agent to lower `limit`, narrow the filter or page with `nextCursor`. Any other tool whose answer is over the cap returns an error that names it.
+An answer is capped at 131072 bytes of JSON. When a list would be longer, whole records are dropped from the end, `truncated` is `true`, and a note tells the agent to lower `limit`, narrow the filter or page with `nextCursor`. A create, update, delete, bulk or nested write whose records are over the cap has already been made, so it answers that it was done and not to send it again, without the records. A custom tool's answer is cut at its cap, and the text says so. A `_get` whose record is over the cap returns an error that names it.
+
+Adding a column does not break an agent that is already connected. Output schemas take properties and values they did not name, so reads keep answering. They list no allowed values: the field's description names the known ones when they are short. To filter on a new column or write it, the client has to read the tool list again.
 
 <h3 id="app-custom-tools">Custom tools</h3>
 
@@ -376,6 +378,8 @@ export default mcpTool<SummariseWeekInput>(async (input, caller) => {
 ```
 
 The caller is found by asking the auth server. `mcpTool()` sends the request's own bearer, the short-lived token the server made for this call, to `/auth/v1/user`. A bearer the auth server refuses gets `401`. Only after it accepts the token does the helper read `clientId` and `scopes` from it. So `caller` holds `id`, `email`, `clientId`, `scopes` and the `tool` name. Forward that bearer to the API and your access rules apply to the person. See [the `mcpTool()` helper](/docs/functions#mcp-tool).
+
+When the function answers with an error status, the agent gets the function's own error text: the `error` or `message` of a JSON body, or the body as text, cut after 2048 bytes. A thrown error in `mcpTool()` reaches the agent as its message, so write it for the agent to act on. The server takes the call's token out of whatever the function answers.
 
 <h3 id="app-tools-sql">SQL</h3>
 
@@ -457,7 +461,7 @@ In Studio, the bulk tool is switched off with the model's `create` operation.
 
 <h3 id="app-children">Children</h3>
 
-To write a record and its child records in one call, name the relation in `children` on the model, beside `access`. It is keyed by a `HasMany` or `HasOne` field of the model, and lists what may be done to those children with the parent: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). A `HasOne` entry is one detail row: it takes `create` and `update` only and no `max`, and it goes with its parent. Give the detail row the parent's key, `id: PrimaryKey<RelatedTo<Parent>>`, to address it by the parent. The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
+To write a record and its child records in one call, name the relation in `children` on the model, beside `access`. It is keyed by a `HasMany` or `HasOne` field of the model, and lists what may be done to those children with the parent: `create`, `update` or `delete`. `max` caps the children of that relation in one call (default and ceiling 50). One call writes at most 50 records in all, the parent included. To write more at once, such as a record with 400 child rows, declare a [custom tool](#app-custom-tools) backed by a function that takes the rows as a list and sends them to the API in one insert. A `HasOne` entry is one detail row: it takes `create` and `update` only and no `max`, and it goes with its parent. Give the detail row the parent's key, `id: PrimaryKey<RelatedTo<Parent>>`, to address it by the parent. The child's foreign key is found from its one `RelatedTo` back to this model, so you never write it. If the child has two, name the right one with `via`.
 
 Agents get only what you hand them. A relation in `children` reaches this model's tools only when you also set `mcp.children` to `true`. The tools carry `HasMany` relations only, so a model with a `HasOne` child cannot set `mcp.children`.
 
@@ -521,19 +525,24 @@ A delete tool asks the person before it deletes. With a client that speaks MCP 2
 <h3 id="app-limits">Limits</h3>
 
 - `<prefix>_list` returns 1 to 100 records per call. Page with `offset`.
-- By default each person is limited to 2 calls in flight and 60 calls a minute, and each project to 64 calls in flight. A call over a limit is refused at once, and the agent can retry. The counts are kept by each MCP service replica.
-- To change them for your project, set `limits` under `mcp.app`. `perUserInFlight` is the calls one person may have running at once, `perUserPerMinute` is the calls one person may make in a minute, and `perProjectInFlight` is the calls all your users may have running at once. Each key is optional and must be a whole number of at least 1, and a key you leave out keeps the default. `supatype push` refuses anything else and says which key to fix. When you set any, push says so, as in `custom limits: 4 per user in flight`.
+- The arguments of one tool call can be at most 1048576 bytes (1 MiB), for generated and custom tools alike. A larger call is refused, naming the limit, and nothing is written.
+- A nested write holds at most 50 records, the parent included, and a bulk upsert at most 50. A custom tool has no record count of its own, only the size limit above and its 13 seconds.
+- Tool calls wait for a turn instead of being refused. Each person can have up to 10 calls running at once and 20 more waiting. When several people are waiting, turns are shared out between them, so one person's burst does not hold up everybody else.
+- How many calls run at once depends on what they do. Generated tools share the project's database connections: 8 run at once for the whole project, and one person can hold 7 of them. A Free project runs 1 at a time. Writes with child records run 3 at once, 1 for each person. Custom tools run 64 at once, 10 for each person.
+- A call waits up to 5 seconds. One that gets no turn in that time is refused. The agent is told which limit it met and that the call did not run, so it is safe to send again.
+- Each person can make 60 calls a minute. A call over that is refused at once.
+- To change these for your project, set `limits` under `mcp.app`. `perUserInFlight` is the calls one person may have running at once, `perUserPerMinute` is the calls one person may make in a minute, and `perProjectInFlight` is the calls all your users may have running at once. Each key is optional and must be a whole number of at least 1, and a key you leave out keeps the default. `perUserInFlight` and `perProjectInFlight` can only lower the numbers above. `supatype push` refuses anything else and says which key to fix. When you set any, push says so, as in `custom limits: 4 per user in flight`.
 
 ```ts title="supatype.config.ts"
 // docs:no-check (a fragment: the rest of your config stays as it is)
 mcp: {
   app: {
     enabled: true,
-    limits: { perUserInFlight: 4, perUserPerMinute: 120, perProjectInFlight: 32 },
+    limits: { perUserInFlight: 4, perUserPerMinute: 120, perProjectInFlight: 6 },
   },
 }
 ```
-- The platform sets a ceiling for each limit, and a value above it is lowered to the ceiling when the server applies it. The default ceilings are 4 calls in flight and 300 calls a minute per person, and 64 calls in flight per project, so the project limit can only be lowered. On a self-hosted stack the ceilings are `SUPATYPE_MCP_APP_MAX_CALLS_PER_USER_CEILING`, `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE_CEILING` and `SUPATYPE_MCP_APP_MAX_CALLS_PER_PROJECT_CEILING`, and the defaults come from `SUPATYPE_MCP_APP_MAX_CALLS_PER_USER`, `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE` and `SUPATYPE_MCP_APP_MAX_CALLS_PER_PROJECT`.
+- The platform holds `perUserPerMinute` to at most 300. A higher value is lowered to that when the server applies it. On a self-hosted stack the default comes from `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE` and the most a project may ask for from `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE_CEILING`, both set on the MCP service. The numbers that run at once are set on the server: `SUPATYPE_APP_MCP_REST_CALLS` for generated tools, `SUPATYPE_APP_MCP_FUNCTION_CALLS` for custom tools, `SUPATYPE_APP_MCP_CALLS_PER_USER` for one person, and `SUPATYPE_APP_MCP_WAITING_PER_USER` for how many of one person's calls may wait.
 - On Supatype Cloud a tool call counts as an API request for billing, and the billing page can tell app MCP calls from the Studio MCP's.
 
 Every call is logged with the person, the agent, the tool and the result, and a refused call is logged too. Agent sign-ins last 10 minutes and renew themselves, and signing out or revoking a connection stops data calls at once, because every data call checks the sign-in again. The exception is an API key: a revoked key can keep working for up to 30 seconds (see [API keys](#app-keys)).
