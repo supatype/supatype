@@ -1,0 +1,16 @@
+---
+import PageView from "../layouts/PageView.astro"
+import { loadSite } from "../lib/pages"
+
+export async function getStaticPaths() {
+  const { pages } = await loadSite()
+  return pages.filter((page) => page.path !== "/").map((page) => ({ params: { slug: page.slug } }))
+}
+
+// Read here, not in getStaticPaths, so the dev server shows content as it is now.
+const { pages } = await loadSite()
+const page = pages.find((entry) => entry.slug === Astro.params.slug)
+if (page === undefined) return new Response(null, { status: 404 })
+---
+
+<PageView page={page} />

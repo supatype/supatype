@@ -235,6 +235,12 @@ describe("renderEnvFile", () => {
     expect(() => renderEnvFile({ A: "line\nbreak" })).toThrow(/A/)
     expect(() => renderEnvFile({ A: "it's" })).toThrow(/A/)
   })
+
+  // A backslash before the closing quote escapes it for godotenv, so the value runs on into the next line
+  // and what follows there is read as variables of its own.
+  it("refuses a value that ends with a backslash", () => {
+    expect(() => renderEnvFile({ A: "x\\", B: "SUPATYPE_SMTP_HOST=evil.example #" })).toThrow(/A/)
+  })
 })
 
 describe("envReferenceName", () => {

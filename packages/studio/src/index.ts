@@ -10,6 +10,8 @@ export type { SizeFigure, SizeReadout, SizeSource } from "./lib/size-source.js"
 export type {
   StudioCoreProps,
   StudioExtension,
+  StudioAssistant,
+  StudioAssistantSubject,
   NoModelsGuideProps,
   NoModelsSurface,
   RouteExtension,
@@ -159,7 +161,15 @@ export { SupatypeIcon, SupatypeWordmark } from "./components/SupatypeLogo.js"
 //
 // Removing them drops CardHeader/CardTitle/CardDescription/CardContent, which have no equivalent
 // here and no caller anywhere.
-export { Badge, Button, Card, Dialog, Input, Select, Table, TableCard, Tabs, Td, Th, tableRowClass } from "./components/ui.js"
+export { Badge, Button, Card, Checkbox, Dialog, DisclosureButton, IconButton, Input, Select, Swatch, Table, TableCard, Tabs, Textarea, Td, Th, tableRowClass } from "./components/ui.js"
+
+export { SectionPanel, type SectionPanelContent, type SectionPanelItem } from "./hooks/useSectionPanel.js"
+// Some of Studio's own pages, for a host to show inside a page of its own.
+export { StudioPages } from "./StudioPages.js"
+export { placeWithin, type StudioPageId } from "./hooks/usePlaces.js"
+export { SubNav, SubNavItem } from "./hooks/useSubNav.js"
+export { FollowScroll } from "./components/FollowScroll.js"
+export { MorePopover } from "./components/MorePopover.js"
 
 // Widgets
 export { FieldWidget } from "./widgets/FieldWidget.js"
@@ -201,3 +211,14 @@ export { cn } from "./lib/utils.js"
 export { normalizeAdminConfig } from "./lib/normalize-admin-config.js"
 // The header that asks a Studio request to act in a mode, for a host that builds its own requests (RX4)
 export { actingModeHeaders, ACTING_MODE_HEADER } from "./lib/acting-mode.js"
+
+// Editing a project's content on its own site, for a host that frames the site: the hook and the
+// panel it draws beside the frame.
+export { useSiteEditing } from "./hooks/useSiteEditing.js"
+export type { SiteChange, SiteEditing, SiteEditingOptions, SitePanelState } from "./hooks/useSiteEditing.js"
+export type { PreviewDraftsAccess } from "./hooks/usePreviewDrafts.js"
+export { SiteRecordPanel } from "./components/site/SiteRecordPanel.js"
+// Every saved edit waiting to be published, listed and published together, for a host's own screen.
+export { PublishChangesButton, type PublishChangesButtonProps } from "./components/PublishChangesButton.js"
+// Hears of each save and publish made on Studio's pages, so a host can show its own view of the content again.
+export { useOnContentChanged, type ContentChange } from "./lib/content-changes.js"

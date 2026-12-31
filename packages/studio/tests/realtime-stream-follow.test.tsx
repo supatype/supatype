@@ -32,7 +32,7 @@ function stateWith(...seqs: number[]): StreamState {
 
 /** jsdom lays nothing out, so the scroll area is given the geometry a browser would. */
 function scroller(): HTMLElement {
-  const el = container.querySelector<HTMLElement>("[data-stream-scroller]")
+  const el = container.querySelector<HTMLElement>("[data-follow-scroller]")
   if (!el) throw new Error("no stream scroll area")
   return el
 }

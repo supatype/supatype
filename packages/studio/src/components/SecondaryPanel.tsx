@@ -8,9 +8,12 @@ import { useApiQuery } from "../hooks/useApiQuery.js"
 import type { AdminConfig } from "../config.js"
 import { cn } from "../lib/utils.js"
 import { isJsonObject, isShape, isString, type Guard } from "../lib/json.js"
+import { functionPath, functionTabOf } from "../lib/function-pages.js"
 import { functionsAdminError, functionsAdminFetch } from "../lib/functions-admin.js"
-import { Button, ListButton, NAV_RAIL } from "./ui.js"
-import { IconList } from "./icons.js"
+import { Button, IconButton, ListButton, NAV_RAIL } from "./ui.js"
+import { Icon, IconList, IconPanel, IconPlus } from "./icons.js"
+import { useStoredSwitch } from "../hooks/useStoredSwitch.js"
+import { useSectionPanelContent, type SectionPanelContent } from "../hooks/useSectionPanel.js"
 import { useInspectorAvailability, type InspectorAvailability } from "../hooks/useInspectorAvailability.js"
 import { useStudioCapability } from "../hooks/useStudioCapability.js"
 import { SQL_EDITOR_HREF, sqlEditorOffered } from "../lib/sql-editor-access.js"
@@ -296,9 +299,10 @@ export function hasSectionNav(path: string): boolean {
   return getSectionId(path) !== null
 }
 
-/** Docked from `md` up; below it, an overlay under the header while `open`. */
-function panelPlacement(open: boolean): string {
-  return open ? "flex fixed top-14 left-0 h-[calc(100vh-56px)] z-50 md:static md:flex md:h-full" : "hidden md:flex"
+/** Docked from `md` up, unless it is `overlayOnly`; below it, an overlay under the header while `open`. */
+function panelPlacement(open: boolean, overlayOnly: boolean): string {
+  if (!open) return "hidden md:flex"
+  return cn("flex fixed top-14 left-0 h-[calc(100vh-56px)] z-50", overlayOnly ? "md:hidden" : "md:static md:flex md:h-full")
 }
 
 /** The phone-width button that opens this panel. Render it only where {@link hasSectionNav}. */
@@ -390,28 +394,116 @@ function buildModelsSection(config: AdminConfig | null): SectionDef {
 
 // ─── SecondaryPanel ───────────────────────────────────────────────────────────
 
+interface PanelProps {
+  /** Mobile only: show the panel as an overlay. Ignored from `md` up, where it is always docked. */
+  open?: boolean
+  onClose?: (() => void) | undefined
+  /**
+   * Drawn in the row of the main menu a full screen view slides in, at every width. The menu owns
+   * the dim backdrop and the placement, and picking an entry closes both.
+   */
+  drawer?: boolean
+}
+
+const PANEL_ITEM = "rounded-none px-4 py-1.5 text-[13px]"
+
+function PanelFrame({ title, action, open = false, drawer = false, overlayOnly = false, onClose, children }: PanelProps & {
+  title: string
+  action?: React.ReactNode
+  /** Never docked: from `md` up the panel is closed to icons, drawn apart. */
+  overlayOnly?: boolean
+  children: React.ReactNode
+}): React.ReactElement {
+  return (
+    <>
+      {/* Mobile: dismiss by tapping away, the same gesture the tier-1 sidebar already uses. */}
+      {open && !drawer && <div className="fixed inset-0 bg-black/40 z-40 md:hidden" onClick={onClose} aria-hidden="true" />}
+      <div
+        data-section-panel
+        className={cn(
+          "w-[200px] shrink-0 border-r border-border/80 bg-background flex-col h-full overflow-hidden",
+          drawer ? "flex shadow-xl" : panelPlacement(open, overlayOnly),
+        )}
+      >
+        <div className={cn(NAV_RAIL, "px-4 flex items-center justify-between gap-2")}>
+          <h2 className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground/80">{title}</h2>
+          {action}
+        </div>
+        <nav className="flex-1 overflow-y-auto py-2" style={{ scrollbarWidth: "none" }}>{children}</nav>
+      </div>
+    </>
+  )
+}
+
+/** The panel closed to icons, as wide as the main menu's rail. The names are tooltips. */
+function IconStrip({ content: { title, action, items }, icon, onOpen }: { content: SectionPanelContent; icon: string; onOpen: () => void }): React.ReactElement {
+  return (
+    <div data-section-panel className="hidden md:flex w-[52px] shrink-0 border-r border-border/80 bg-background flex-col h-full overflow-hidden">
+      <div className={cn(NAV_RAIL, "flex items-center justify-center")}>
+        <IconButton label={`Open ${title}`} onClick={onOpen}><IconPanel /></IconButton>
+      </div>
+      <nav aria-label={title} className="flex-1 overflow-y-auto px-1 py-2" style={{ scrollbarWidth: "none" }}>
+        {action && <ListButton title={action.label} aria-label={action.label} onClick={action.onClick} className="justify-center"><IconPlus size={16} /></ListButton>}
+        {items.map((item) => (
+          <ListButton key={item.id} selected={item.selected} title={item.label} aria-label={item.label} onClick={item.onSelect} className="justify-center">
+            <Icon name={icon} size={16} />
+          </ListButton>
+        ))}
+      </nav>
+    </div>
+  )
+}
+
+/** A host page's list, which closes to icons when the page names one. */
+function HostPanel({ content, ...panel }: PanelProps & { content: SectionPanelContent }): React.ReactElement {
+  const [closed, setClosed] = useStoredSwitch("supatype.studio.sectionPanelIcons")
+  const { icon } = content
+  if (icon === undefined || panel.drawer === true) return <HostList {...panel} content={content} />
+  return (
+    <>
+      {closed && <IconStrip content={content} icon={icon} onOpen={() => setClosed(false)} />}
+      {(!closed || panel.open === true) && <HostList {...panel} content={content} overlayOnly={closed} onIcons={() => setClosed(true)} />}
+    </>
+  )
+}
+
+/** The list a host page has put here (see {@link SectionPanelContent}). Picking an entry closes the overlay. */
+function HostList({ content, onIcons, ...panel }: PanelProps & { content: SectionPanelContent; overlayOnly?: boolean; onIcons?: () => void }): React.ReactElement {
+  const { title, action, items, empty } = content
+  const after = (act: () => void) => () => { act(); panel.onClose?.() }
+  const buttons = (
+    <div className="flex items-center gap-1">
+      {action && <Button size="xs" onClick={after(action.onClick)}>{action.label}</Button>}
+      {onIcons && <IconButton label="Close to icons" className="hidden md:inline-flex -mr-2" onClick={onIcons}><IconPanel /></IconButton>}
+    </div>
+  )
+  return (
+    <PanelFrame {...panel} title={title} action={buttons}>
+      {items.length === 0 && <p className="px-4 py-1.5 text-[13px] text-muted-foreground">{empty}</p>}
+      {items.map((item) => (
+        <ListButton key={item.id} selected={item.selected} onClick={after(item.onSelect)} className={PANEL_ITEM}>
+          <span className="min-w-0 truncate" title={item.label}>{item.label}</span>
+        </ListButton>
+      ))}
+    </PanelFrame>
+  )
+}
+
+/** Tier 2: the host page's own list when it has put one here, else the section's. */
+export function SecondaryPanel(props: PanelProps): React.ReactElement | null {
+  const content = useSectionPanelContent()
+  return content === null ? <OwnPanel {...props} /> : <HostPanel {...props} content={content} />
+}
+
 /**
- * Tier 2, the section's own list of items.
+ * The section's own list of items.
  *
  * Docked beside the content from `md` up. Below that the viewport cannot afford 200px of
  * permanent chrome next to a content column, so the panel becomes an overlay the caller opens:
  * at 390px the docked panel left the content roughly 190px wide, which is narrower than the
  * headings inside it and wrapped "Job Post: Cache" onto three lines.
  */
-export function SecondaryPanel({
-  open = false,
-  onClose,
-  drawer = false,
-}: {
-  /** Mobile only: show the panel as an overlay. Ignored from `md` up, where it is always docked. */
-  open?: boolean
-  onClose?: () => void
-  /**
-   * Drawn in the row of the main menu a full screen view slides in, at every width. The menu owns
-   * the dim backdrop and the placement, and picking an entry closes both.
-   */
-  drawer?: boolean
-} = {}): React.ReactElement | null {
+function OwnPanel({ open = false, onClose, drawer = false }: PanelProps): React.ReactElement | null {
   const location = useLocation()
   const navigate = useNavigate()
   const client = useStudioClient()
@@ -471,14 +563,10 @@ export function SecondaryPanel({
   } else if (sectionId === "functions") {
     const edgeMatch = path.match(/^\/edge-functions\/([^/]+)(?:\/([^/]+))?/)
     const selectedFnSlug = edgeMatch?.[1]
-    const tab = edgeMatch?.[2] === "logs"
-      ? "logs"
-      : edgeMatch?.[2] === "env"
-        ? "env"
-        : "invoke"
+    const tab = functionTabOf(edgeMatch?.[2])
     const items = (functionsData ?? []).map((fn) => ({
       label: fn.name,
-      href: `/edge-functions/${encodeURIComponent(fn.name)}/${tab}`,
+      href: functionPath(fn.name, tab),
       activeWhen: (currentPath: string) => {
         const m = currentPath.match(/^\/edge-functions\/([^/]+)/)
         return decodeURIComponent(m?.[1] ?? "") === fn.name
@@ -528,31 +616,13 @@ export function SecondaryPanel({
   const claimedHref = longestMatchingHref(section, path)
 
   return (
-    <>
-      {/* Mobile: dismiss by tapping away, the same gesture the tier-1 sidebar already uses. */}
-      {open && !drawer && (
-        <div
-          className="fixed inset-0 bg-black/40 z-40 md:hidden"
-          onClick={onClose}
-          aria-hidden="true"
-        />
-      )}
-      <div
-        data-section-panel
-        className={cn(
-          "w-[200px] shrink-0 border-r border-border/80 bg-background flex-col h-full overflow-hidden",
-          drawer ? "flex shadow-xl" : panelPlacement(open),
-        )}
-      >
-      <div className={cn(NAV_RAIL, "px-4 flex items-center justify-between gap-2")}>
-        <h2 className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-          {section.title}
-        </h2>
-        {sectionId === "storage" && bucketManagementOffered(capability) ? (
-          <Button size="xs" onClick={openCreateBucketFromSecondaryNav}>New</Button>
-        ) : null}
-      </div>
-      <nav className="flex-1 overflow-y-auto py-2" style={{ scrollbarWidth: "none" }}>
+    <PanelFrame
+      open={open}
+      drawer={drawer}
+      onClose={onClose}
+      title={section.title}
+      action={sectionId === "storage" && bucketManagementOffered(capability) && <Button size="xs" onClick={openCreateBucketFromSecondaryNav}>New</Button>}
+    >
         {section.groups.map((group, gi) => (
           <div key={gi} className={cn(gi > 0 && "mt-3")}>
             {group.label && (
@@ -590,7 +660,7 @@ export function SecondaryPanel({
                   selected={active}
                   onClick={() => { navigate(item.href); if (drawer) onClose?.() }}
                   aria-current={active ? "page" : undefined}
-                  className="rounded-none px-4 py-1.5 text-[13px]"
+                  className={PANEL_ITEM}
                 >
                   {/* One line per entry: a wrapped label reads as a nested item under the one above. */}
                   <span className="min-w-0 truncate" title={item.label}>{item.label}</span>
@@ -599,8 +669,6 @@ export function SecondaryPanel({
             })}
           </div>
         ))}
-      </nav>
-      </div>
-    </>
+    </PanelFrame>
   )
 }

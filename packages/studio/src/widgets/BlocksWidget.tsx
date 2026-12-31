@@ -6,7 +6,7 @@ import { isJsonObject } from "../lib/json.js"
 import { blockEntriesOf, blockTypeNamed, droppedBlocks, droppedIndex, duplicatedBlocks, insertedBlock, insertedBlocks, movedBlocks, removedBlock, type BlockEntry } from "../lib/block-ops.js"
 import { seedPattern } from "../lib/block-patterns.js"
 import { usePatternsFor } from "../hooks/usePatterns.js"
-import { BlockDepthContext } from "./block-depth.js"
+import { BlockDepthContext, RecordFieldContext } from "./block-depth.js"
 import type { BlockPreviewHint } from "../lib/block-preview.js"
 import { mapEngineFields } from "../lib/normalize-admin-config.js"
 import { BlockFieldList, blockWithField } from "./BlockFieldList.js"
@@ -181,6 +181,7 @@ export function BlocksWidget(props: WidgetProps): React.ReactElement {
   const { editor } = list
   const count = blockCountText(props.config.validation, editor.blocks.length)
   return (
+    <RecordFieldContext.Provider value={list.recordField}>
     <div data-block-list className="pt-2" onKeyDown={(e) => { if (e.key === "Escape" && editor.expandedIndex !== null) { e.stopPropagation(); editor.setExpandedIndex(null) } }} {...list.drag.list}>
       {props.readOnly && count !== null && <BlockCount text={count} />}
       {editor.blocks.map((block, index) => (
@@ -191,6 +192,7 @@ export function BlocksWidget(props: WidgetProps): React.ReactElement {
       ))}
       {!props.readOnly && <BlockAppender list={list} count={count !== null && <BlockCount text={count} />} />}
     </div>
+    </RecordFieldContext.Provider>
   )
 }
 

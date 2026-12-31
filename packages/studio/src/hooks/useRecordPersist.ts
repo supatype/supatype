@@ -2,6 +2,7 @@ import { useState } from "react"
 import type { SupatypeClient } from "@supatype/client"
 import type { ModelConfig } from "../config.js"
 import { useAdminClient } from "./useAdminClient.js"
+import { contentChanged } from "../lib/content-changes.js"
 import { serializeRecordForApi } from "../lib/recordValues.js"
 import { keyIsEntered } from "../lib/edit-field-layout.js"
 import { keyFields, whereRecord } from "../lib/record-key.js"
@@ -74,7 +75,15 @@ async function write(
     return drafted.error === null ? { id: recordId, error: null } : { id: null, error: { message: drafted.error } }
   }
   const result = await whereRecord(client.from(model.tableName).update(body), model, recordId)
-  return result.error === null ? { id: recordId, error: null } : { id: null, error: result.error }
+  if (result.error !== null) return { id: null, error: result.error }
+  contentChanged()
+  return { id: recordId, error: null }
+}
+
+/** The form as of one moment: its values and the record they are compared with. */
+export interface Snapshot {
+  values: Record<string, unknown>
+  baseline: Record<string, unknown> | null
 }
 
 /**
@@ -96,11 +105,13 @@ export function useRecordPersist(
   report: RefusalReport,
   locked: readonly string[] = [],
   baseline: Record<string, unknown> | null = null,
-): { saving: boolean; persist: () => Promise<string | null> } {
+): { saving: boolean; persist: (now?: Snapshot) => Promise<string | null> } {
   const client = useAdminClient()
   const [saving, setSaving] = useState(false)
 
-  const persist = async (): Promise<string | null> => {
+  // A save that runs between renders (auto save) says what the form holds now.
+  const persist = async (now: Snapshot = { values, baseline }): Promise<string | null> => {
+    const { values, baseline } = now
     const checked = model.fields.filter((f) => !locked.includes(f.name))
     if (!passesChecks(report, checked, values, model.constraints ?? [])) return null
     setSaving(true)

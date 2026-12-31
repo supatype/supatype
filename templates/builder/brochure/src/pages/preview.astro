@@ -1,0 +1,9 @@
+---
+import Site from "../layouts/Site.astro"
+---
+
+<!-- The page Galley frames. It is empty until Studio sends the record, so it can show a draft. -->
+<Site title="Preview" hidden>
+  <p class="empty" data-waiting>Open a page in Studio to see it here.</p>
+  <main data-supatype-blocks="body"></main>
+</Site>

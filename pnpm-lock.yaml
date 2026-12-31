@@ -1171,6 +1171,9 @@ importers:
         specifier: ^5
         version: 5.9.3
     devDependencies:
+      '@supatype/common':
+        specifier: workspace:*
+        version: link:../common
       '@types/node':
         specifier: ^22
         version: 22.19.13

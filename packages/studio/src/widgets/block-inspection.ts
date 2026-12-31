@@ -21,17 +21,20 @@ interface Selection {
   description: string | undefined
   /** What the list sits in, outermost first, without the block itself. */
   within: readonly string[]
+  /** The record field the list sits in, and the block's type name. */
+  source: { field: string; type: string }
 }
 
 /** Tells the sidebar which block is selected, and how to draw its fields. Runs again when the value changes so the sidebar redraws. */
 function publish(selection: Selection, live: React.RefObject<Live>): void {
-  const { listId, index, label, icon, description, within } = selection
+  const { listId, index, label, icon, description, within, source } = selection
   live.current.inspector.inspect({
     id: `${listId}/${index}`,
     label,
     ...(icon !== undefined && { icon }),
     ...(description !== undefined && { description }),
     path: [...within, label],
+    source,
     depth: live.current.editor.depth,
     fields: () => React.createElement(BlockFields, { index, editor: live.current.editor, field: live.current.field, inPlace: true }),
     onClose: () => { live.current.editor.setExpandedIndex(null) },
@@ -39,11 +42,11 @@ function publish(selection: Selection, live: React.RefObject<Live>): void {
 }
 
 /** The open block of a list and what to call it in the sidebar. */
-function selectedBlock(editor: BlockEditor): { index: number | null; label: string | undefined; icon: string | undefined; description: string | undefined } {
+function selectedBlock(editor: BlockEditor): { index: number | null; type: string | undefined; label: string | undefined; icon: string | undefined; description: string | undefined } {
   const index = editor.expandedIndex
   const block = index === null ? undefined : editor.blocks[index]
   const blockType = blockTypeNamed(editor.blockTypes, block?.type)
-  return { index, label: blockType?.label ?? block?.type, icon: blockType?.icon, description: blockType?.description }
+  return { index, type: block?.type, label: blockType?.label ?? block?.type, icon: blockType?.icon, description: blockType?.description }
 }
 
 /** Keeps this list's own selection cleared when the sidebar stops showing it (closed, or another list took it). */
@@ -73,22 +76,22 @@ function useRetractOnDeselect(active: boolean, listId: string, published: React.
  * Does nothing with no record editor above, and says so by returning false: the caller then shows
  * the selected block's fields inline instead.
  */
-export function useBlockInspection(list: { editor: BlockEditor; field: BodyContext; value: unknown }): boolean {
-  const { editor, field, value } = list
+export function useBlockInspection(list: { editor: BlockEditor; field: BodyContext; value: unknown; recordField: string }): boolean {
+  const { editor, field, value, recordField } = list
   const inspector = useBlockInspector()
   const sidebar = useHasBlockInspector()
   const listId = useId()
   const live = useRef<Live>({ inspector, editor, field })
   const published = useRef<string | null>(null)
   const within = useContext(BlockPathContext)
-  const { index, label, icon, description } = selectedBlock(editor)
+  const { index, type, label, icon, description } = selectedBlock(editor)
 
   useEffect(() => { live.current = { inspector, editor, field } })
   useEffect(() => {
-    if (!sidebar || index === null || label === undefined) return
+    if (!sidebar || index === null || label === undefined || type === undefined) return
     published.current = `${listId}/${index}`
-    publish({ listId, index, label, icon, description, within }, live)
-  }, [sidebar, listId, index, label, icon, description, within, value, field.currentLocale, field.readOnly])
+    publish({ listId, index, label, icon, description, within, source: { field: recordField, type } }, live)
+  }, [sidebar, listId, index, label, type, icon, description, within, recordField, value, field.currentLocale, field.readOnly])
   useDeselectWhenReplaced(sidebar, published, live)
   useRetractOnDeselect(sidebar && label !== undefined, listId, published, live)
   return sidebar

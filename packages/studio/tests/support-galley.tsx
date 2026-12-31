@@ -32,6 +32,7 @@ const PLAIN: GalleyViewProps = {
   sidebar: { metaFields: [] },
   publishing: null,
   surface: { kind: "form" },
+  editing: { kind: "record", recordId: "r1", unsaved: false },
 }
 
 export function FormGalley(parts: GalleyParts): React.ReactElement {

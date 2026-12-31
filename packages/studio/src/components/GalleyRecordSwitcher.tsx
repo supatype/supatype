@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
-import { useLocation, useNavigate } from "react-router-dom"
+import { useLocation } from "react-router-dom"
 import { useOutsidePress } from "@supatype/editor"
 import type { ModelConfig } from "../config.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
@@ -9,10 +9,12 @@ import { useSearchColumns } from "../hooks/useSearchColumns.js"
 import { isJsonObject } from "../lib/json.js"
 import { getLocalizedFieldValue } from "../lib/localized-field.js"
 import { modelRecordsQuery } from "../lib/model-records.js"
+import { useStudioNavigate } from "../hooks/usePlaces.js"
 import { keyFields, keyLabel, recordHref, recordIdOf } from "../lib/record-key.js"
 import { recordTitleColumn } from "../lib/record-title.js"
 import { IconChevronDown } from "./icons.js"
-import { Button, DestructiveAnswers, Dialog, Input, ListButton, Popover } from "./ui.js"
+import { LeaveUnsavedQuestion } from "./LeaveUnsavedQuestion.js"
+import { Button, Input, ListButton, Popover } from "./ui.js"
 
 /** The record open in Galley, which the title pill switches from. */
 export interface RecordSwitch {
@@ -20,6 +22,8 @@ export interface RecordSwitch {
   recordId: string
   /** The form holds edits nobody has saved, so leaving asks first. */
   dirty: boolean
+  /** Told when the person chose to leave without saving. */
+  onLeave?: (() => void) | undefined
 }
 
 /** How many records the list shows; a search finds the rest. */
@@ -77,14 +81,18 @@ function useRecordChoices(model: ModelConfig, term: string): Choices {
  * language. Over unsaved edits it asks first: `leaving` is the record it would go to.
  */
 function useSwitchTo(switcher: RecordSwitch): { go: (id: string) => void; leaving: string | null; confirm: () => void; cancel: () => void } {
-  const navigate = useNavigate()
+  const navigate = useStudioNavigate()
   const { search } = useLocation()
   const [leaving, setLeaving] = useState<string | null>(null)
   const goNow = (id: string): void => { navigate(`${recordHref(switcher.model, id)}${search}`) }
   return {
     go: (id) => { if (switcher.dirty) setLeaving(id); else goNow(id) },
     leaving,
-    confirm: () => { if (leaving !== null) goNow(leaving) },
+    confirm: () => {
+      if (leaving === null) return
+      switcher.onLeave?.()
+      goNow(leaving)
+    },
     cancel: () => { setLeaving(null) },
   }
 }
@@ -138,11 +146,7 @@ export function GalleyRecordSwitcher({ switcher, children }: { switcher: RecordS
         <IconChevronDown size={12} />
       </Button>
       {open && <RecordList switcher={switcher} within={ref} onClose={close} onPick={(id) => { close(); if (id !== switcher.recordId) to.go(id) }} />}
-      {to.leaving !== null && (
-        <Dialog title="Leave without saving?" role="alertdialog" actions={<DestructiveAnswers label="Leave without saving" act={to.confirm} onClose={to.cancel} />}>
-          <p>This {switcher.model.label.toLowerCase()} has changes nobody has saved. Leaving drops them.</p>
-        </Dialog>
-      )}
+      {to.leaving !== null && <LeaveUnsavedQuestion what={`This ${switcher.model.label.toLowerCase()}`} act={to.confirm} onClose={to.cancel} />}
     </div>
   )
 }

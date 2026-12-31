@@ -1,4 +1,4 @@
-import { createContext } from "react"
+import { createContext, useContext } from "react"
 
 /**
  * How many levels of blocks the widget being drawn sits inside: 0 outside any, 1 inside a top-level
@@ -14,3 +14,14 @@ export const BlockDepthContext = createContext(0)
 export const BlockPathContext = createContext<readonly string[]>([])
 
 export const ParentSelectedContext = createContext(false)
+
+/**
+ * The record field the outermost list of blocks belongs to. A nested list's own field is one of a
+ * block's, so this is how it names the record field it sits in.
+ */
+export const RecordFieldContext = createContext<string | undefined>(undefined)
+
+/** The record field a widget named `own` sits in: itself when nothing is around it. */
+export function useRecordField(own: string): string {
+  return useContext(RecordFieldContext) ?? own
+}

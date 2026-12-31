@@ -151,8 +151,11 @@ export interface AuthSecretRef {
 export const AUTH_CALLBACK_PATH = "/auth/v1/callback"
 
 const ENV_REFERENCE = /^env\(([A-Za-z_][A-Za-z0-9_]*)\)$/
-/** What a line of the server's .env file cannot carry. */
-const UNWRITABLE = /[\u0000-\u001f\u007f']/
+/**
+ * What a line of the server's .env file cannot carry. A backslash at the end counts: godotenv reads it as
+ * escaping the closing quote, and then takes what follows as variables of their own.
+ */
+const UNWRITABLE = /[\u0000-\u001f\u007f']|\\$/
 
 /** The variable an `env(NAME)` value names, or undefined for a literal. */
 export function envReferenceName(value: string): string | undefined {
@@ -372,7 +375,7 @@ function badRedirectUrl(value: unknown): boolean {
 function stringProblem(value: unknown, path: string): string | undefined {
   if (value === undefined) return undefined
   if (typeof value !== "string" || value.trim() === "") return `${path} must be a non-empty string`
-  if (UNWRITABLE.test(value)) return `${path} cannot contain control characters, line breaks or single quotes`
+  if (UNWRITABLE.test(value)) return `${path} cannot contain control characters, line breaks or single quotes, or end with a backslash`
   return undefined
 }
 
@@ -488,13 +491,13 @@ export function validateAuthSettings(settings: unknown, target: AuthTarget): str
 // ---------------------------------------------------------------------------
 
 function quoteEnvValue(key: string, value: string): string {
-  if (UNWRITABLE.test(value)) throw new Error(`${key} cannot be written: it holds a control character, line break or single quote`)
+  if (UNWRITABLE.test(value)) throw new Error(`${key} cannot be written: it holds a control character, line break or single quote, or ends with a backslash`)
   return `'${value}'`
 }
 
 /**
  * `KEY='value'` lines in a stable order, for the auth server's `--config-dir` (a `.env` file).
- * Single quotes mean no expansion. A value holding a single quote is refused: the server's .env parser
+ * Single quotes mean no expansion. A value holding a single quote or ending in a backslash is refused: the server's .env parser
  * (godotenv 1.5.1) mis-reads the double-quoted alternatives, as checked against the real parser.
  */
 export function renderEnvFile(env: Readonly<Record<string, string>>): string {

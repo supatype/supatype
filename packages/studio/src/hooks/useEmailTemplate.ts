@@ -17,6 +17,8 @@ export interface EmailTemplate {
   content: string
   /** When the saved edit in force was saved, or null when the configured or default template is. */
   savedAt: string | null
+  /** The server sends its default wording and refuses a save: new Free projects on Supatype's own sender. */
+  locked: boolean
 }
 
 export interface EmailTemplateState {
@@ -32,7 +34,7 @@ export interface EmailTemplateState {
   reset(): Promise<void>
 }
 
-const EMPTY: EmailTemplate = { subject: "", content: "", savedAt: null }
+const EMPTY: EmailTemplate = { subject: "", content: "", savedAt: null, locked: false }
 
 /** Read defensively: an older server sends `body` rather than `content`, and no `saved`. */
 export function templateFromResponse(raw: unknown): EmailTemplate {
@@ -42,7 +44,7 @@ export function templateFromResponse(raw: unknown): EmailTemplate {
     return typeof value === "string" ? value : ""
   }
   const savedAt = body["saved"] === true && typeof body["saved_at"] === "string" ? body["saved_at"] : null
-  return { subject: text("subject"), content: text("content") || text("body"), savedAt }
+  return { subject: text("subject"), content: text("content") || text("body"), savedAt, locked: body["wording_locked"] === true }
 }
 
 /** The server's own reason for refusing a request, or the status when it gives none. */

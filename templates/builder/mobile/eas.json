@@ -1,0 +1,9 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "development": { "distribution": "internal", "environment": "development", "android": { "buildType": "apk" } },
+    "preview": { "distribution": "internal", "environment": "preview" },
+    "production": { "autoIncrement": true, "environment": "production" }
+  },
+  "submit": { "production": {} }
+}

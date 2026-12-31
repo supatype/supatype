@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useRecordPersist } from "../src/hooks/useRecordPersist.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { useOnContentChanged } from "../src/lib/content-changes.js"
 import type { ModelConfig } from "../src/config.js"
 import { testClient, testField, testModel } from "./support.js"
 
@@ -67,6 +68,23 @@ async function save(model: ModelConfig, recordId: string | undefined, values: Re
 const PLAIN = testModel({ name: "post", tableName: "post", fields: FIELDS })
 const DRAFTS = testModel({ name: "post", tableName: "post", fields: FIELDS, versions: { drafts: true, keep: 20, versionsTable: "post_versions", localizedColumns: [] } })
 const writes = (): Sent[] => sent.filter((s) => s.method !== "GET")
+
+describe("saying that content was saved", () => {
+  function Listener({ hear }: { hear: () => void }): null { useOnContentChanged(hear); return null }
+
+  it.each([
+    ["an edit", PLAIN, "r1"], ["an edit of a model with drafts", DRAFTS, "r1"],
+    ["a new record", PLAIN, undefined], ["a new record of a model with drafts", DRAFTS, undefined],
+  ])("%s says so once", async (_what, model, recordId) => {
+    const hear = vi.fn()
+    const beside = document.createElement("div")
+    const listening = createRoot(beside)
+    act(() => listening.render(<Listener hear={hear} />))
+    await save(model, recordId, { ...LOADED, title: "Hello again" }, recordId === undefined ? null : LOADED)
+    expect(hear).toHaveBeenCalledTimes(1)
+    act(() => listening.unmount())
+  })
+})
 
 describe("saving an edit", () => {
   it("sends only the changed field", async () => {

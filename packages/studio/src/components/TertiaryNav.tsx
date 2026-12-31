@@ -3,7 +3,9 @@
 import React from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { cn } from "../lib/utils.js"
-import { NAV_RAIL, TextLink } from "./ui.js"
+import { FUNCTION_TABS, functionTabOf } from "../lib/function-pages.js"
+import { NAV_RAIL } from "./ui.js"
+import { SubNavItem, useSubNavPlace } from "../hooks/useSubNav.js"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -84,15 +86,11 @@ function getTertiaryGroups(path: string): NavGroup[] | null {
     const base = edgeFunctionsBaseFromPath(path)
     if (!base) return null
     return [{
-      items: [
-        {
-          label: "Invoke",
-          href: `${base}/invoke`,
-          activeWhen: (p) => p.startsWith(base) && !p.endsWith("/logs") && !p.endsWith("/env"),
-        },
-        { label: "Logs", href: `${base}/logs`, activeWhen: (p) => p === `${base}/logs` },
-        { label: "Environment Variables", href: `${base}/env`, activeWhen: (p) => p === `${base}/env` },
-      ],
+      items: FUNCTION_TABS.map(({ id, label }) => ({
+        label,
+        href: `${base}/${id}`,
+        activeWhen: (p) => p.startsWith(base) && functionTabOf(p.split("/")[3]) === id,
+      })),
     }]
   }
 
@@ -232,8 +230,24 @@ function getTertiaryGroups(path: string): NavGroup[] | null {
 
 // ─── TertiaryNav ──────────────────────────────────────────────────────────────
 
+/** The row itself. It slides sideways when its entries do not fit. */
+function TabRail({ leading, children }: { leading: React.ReactNode; children: React.ReactNode }): React.ReactElement {
+  return (
+    <nav
+      className={cn(NAV_RAIL, "bg-background overflow-x-auto")}
+      style={{ scrollbarWidth: "none" }}
+      aria-label="Sub-section navigation"
+    >
+      <div className="flex items-center h-full px-2 md:px-4 gap-0.5 min-w-max">
+        {leading}
+        {children}
+      </div>
+    </nav>
+  )
+}
+
 /**
- * Tier 3, the sub-tabs within a section item.
+ * Tier 3, the sub-tabs within a section item, or what a host page puts here with `SubNav`.
  *
  * `leading` is how the section-panel toggle reaches this rail on small screens. It is rendered
  * even on routes with no tabs, because the rail is the only place that toggle lives: returning
@@ -247,6 +261,11 @@ export function TertiaryNav({
   const location = useLocation()
   const navigate = useNavigate()
   const path = location.pathname
+  const setPlace = useSubNavPlace()
+
+  if (setPlace !== null) {
+    return <TabRail leading={leading}><div ref={setPlace} className="flex h-full flex-1 items-center gap-0.5" /></TabRail>
+  }
 
   const groups = getTertiaryGroups(path)
   if (!groups) {
@@ -259,58 +278,40 @@ export function TertiaryNav({
   }
 
   return (
-    <nav
-      className={cn(NAV_RAIL, "bg-background overflow-x-auto")}
-      style={{ scrollbarWidth: "none" }}
-      aria-label="Sub-section navigation"
-    >
-      <div className="flex items-center h-full px-2 md:px-4 gap-0.5 min-w-max">
-        {leading}
-        {groups.map((group, gi) => (
-          <React.Fragment key={gi}>
-            {gi > 0 && <div className="mx-3 h-4 w-px bg-border shrink-0" />}
-            {group.label && (
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50 mr-1.5">
-                {group.label}
-              </span>
-            )}
-            {group.items.map((item) => {
-              const active = item.activeWhen ? item.activeWhen(path) : path === item.href
-              if (item.unavailable !== undefined) {
-                // Disabled rather than absent. A tab that vanishes teaches nothing: somebody looking
-                // for Postgres logs concludes there are none, rather than that they are not built.
-                return (
-                  <span
-                    key={item.href}
-                    title={item.unavailable.note}
-                    aria-disabled="true"
-                    className={cn(
-                      "relative h-10 px-3 text-[13px] whitespace-nowrap flex items-center",
-                      "text-muted-foreground/50 cursor-not-allowed select-none",
-                    )}
-                  >
-                    {item.label}
-                  </span>
-                )
-              }
+    <TabRail leading={leading}>
+      {groups.map((group, gi) => (
+        <React.Fragment key={gi}>
+          {gi > 0 && <div className="mx-3 h-4 w-px bg-border shrink-0" />}
+          {group.label && (
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50 mr-1.5">
+              {group.label}
+            </span>
+          )}
+          {group.items.map((item) => {
+            const active = item.activeWhen ? item.activeWhen(path) : path === item.href
+            if (item.unavailable !== undefined) {
+              // Disabled rather than absent. A tab that vanishes teaches nothing: somebody looking
+              // for Postgres logs concludes there are none, rather than that they are not built.
               return (
-                <TextLink
+                <span
                   key={item.href}
-                  tone="muted"
-                  onClick={() => navigate(item.href)}
-                  aria-current={active ? "page" : undefined}
-                  className={cn("relative h-10 rounded-none px-3 text-[13px] whitespace-nowrap", active && "text-foreground font-medium")}
+                  title={item.unavailable.note}
+                  aria-disabled="true"
+                  className={cn(
+                    "relative h-10 px-3 text-[13px] whitespace-nowrap flex items-center",
+                    "text-muted-foreground/50 cursor-not-allowed select-none",
+                  )}
                 >
                   {item.label}
-                  {active && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                  )}
-                </TextLink>
+                </span>
               )
-            })}
-          </React.Fragment>
-        ))}
-      </div>
-    </nav>
+            }
+            return (
+              <SubNavItem key={item.href} active={active} onClick={() => navigate(item.href)}>{item.label}</SubNavItem>
+            )
+          })}
+        </React.Fragment>
+      ))}
+    </TabRail>
   )
 }

@@ -3,6 +3,11 @@ import { CLOUD_STUDIO_ORIGIN, isCloudProjectUrl, originOf } from "@supatype/clie
 /** One URL or origin, or several. */
 export type StudioOrigins = string | readonly string[]
 
+/** The space separated origins a script tag's attribute names, or undefined when the tag has none. */
+export function originList(value: string | undefined): string[] | undefined {
+  return value?.split(/\s+/).filter((origin) => origin !== "")
+}
+
 /**
  * The exact origins the bridge believes. Naming `studioOrigin` replaces the defaults, so a page can
  * narrow trust as well as widen it. With none named, Studio is at the client URL's origin, plus

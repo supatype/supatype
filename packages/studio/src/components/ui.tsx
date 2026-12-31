@@ -1,6 +1,7 @@
 import React from "react"
 import { Link } from "react-router-dom"
 import { cn } from "../lib/utils.js"
+import { usePlace } from "../hooks/usePlaces.js"
 import { IconX } from "./icons.js"
 
 /* ─── Nav rail ─── */
@@ -78,7 +79,7 @@ export function SavedNotice({ at }: { at: number | null }): React.ReactElement |
 /* ─── Button ─── */
 
 type ButtonVariant = "secondary" | "primary" | "destructive" | "ghost"
-type ButtonSize = "sm" | "md" | "xs" | "icon"
+type ButtonSize = "sm" | "md" | "xs" | "icon" | "icon-md"
 
 const buttonVariants: Record<ButtonVariant, string> = {
   secondary: "border border-border bg-secondary text-foreground hover:bg-accent",
@@ -97,6 +98,8 @@ const buttonSizes: Record<ButtonSize, string> = {
   // exports publicly, and its `size="icon"` is a 40px square. The two components already disagree
   // about `sm`, `ghost` and `secondary`; this is one more name they share and do not agree on.
   icon: "h-7 w-7 justify-center shrink-0",
+  // The height of a one-line Textarea and of an `md` button, to sit in a row with them.
+  "icon-md": "h-[2.375rem] w-[2.375rem] justify-center shrink-0",
   xs: "px-2 py-1 text-[0.7rem]",
   sm: "px-3 py-1.5 text-xs",
   md: "px-4 py-2 text-sm",
@@ -148,7 +151,8 @@ function isRoute(target: LinkTarget): target is { to: string; href?: undefined }
  * place Studio draws either, so every link wears a face from this module.
  */
 function Anchor({ dest, ...props }: { dest: LinkTarget } & AnchorProps & { className: string; "data-ui": string }): React.ReactElement {
-  return isRoute(dest) ? <Link to={dest.to} {...props} /> : <a href={dest.href} {...props} />
+  const place = usePlace()
+  return isRoute(dest) ? <Link to={place(dest.to)} {...props} /> : <a href={dest.href} {...props} />
 }
 
 /** Where a link goes, and the rest of its props, apart. */
@@ -492,7 +496,7 @@ export function Switch({ checked, onChange, label, ...props }: {
   checked: boolean
   onChange: (checked: boolean) => void
   label: string
-} & Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, "id" | "disabled">): React.ReactElement {
+} & Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, "id" | "disabled" | "aria-describedby">): React.ReactElement {
   return (
     <button
       type="button"
@@ -589,26 +593,31 @@ export function Avatar({ initials, size = "md" }: { initials: string; size?: key
 /* ─── Dialog ─── */
 
 /** The dimmed layer under a {@link Dialog} or a {@link Modal}, centring what it holds. */
-const OVERLAY = "fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+// Its own wrapping and alignment: it may be drawn inside a bar that keeps its words on one line.
+const OVERLAY = "fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 text-left whitespace-normal"
 
 /**
  * A modal question over the page: a title, what it means, and the buttons that answer it.
  *
  * The overlay and the card are the ones the database views each wrote out by hand. `role` is
  * `alertdialog` when the question guards something that cannot be taken back. Exported from the
- * package, so a host app asks its questions in the same overlay and card.
+ * package, so a host app asks its questions in the same overlay and card. With `onDismiss`, Escape
+ * closes it.
  */
 export function Dialog({
   title,
   children,
   actions,
   role = "dialog",
+  onDismiss,
 }: {
   title: string
   children: React.ReactNode
   actions: React.ReactNode
   role?: "dialog" | "alertdialog"
+  onDismiss?: (() => void) | undefined
 }): React.ReactElement {
+  useEscapeKey(() => { onDismiss?.() }, onDismiss !== undefined)
   return (
     <div className={OVERLAY}>
       <Card data-ui="dialog" role={role} aria-modal="true" aria-label={title} className="p-6 w-full max-w-md space-y-4 shadow-xl">
@@ -785,22 +794,88 @@ export function Select({
 
 /* ─── Textarea ─── */
 
+type TextareaProps = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className"> & {
+  className?: string
+  face?: "code" | "prose"
+  ref?: React.Ref<HTMLTextAreaElement>
+  /** Make the box as tall as what is in it, up to a limit it then scrolls past. */
+  autoGrow?: boolean
+  /** Makes Enter call this instead of starting a line, as a chat box does. Shift+Enter still does. */
+  onEnter?: () => void
+}
+
+/** The height of what is in the box, its border added: scrollHeight leaves that out. The class caps it. */
+function fitToContent(element: HTMLTextAreaElement): void {
+  element.style.height = "auto"
+  element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`
+}
+
+/** Calls `fit` when the box's width changes, which rewraps its text. Returns the way to stop. */
+function onWidthChange(element: HTMLElement, fit: () => void): (() => void) | undefined {
+  if (typeof ResizeObserver === "undefined") return undefined
+  let width = element.clientWidth
+  const observer = new ResizeObserver(() => {
+    // Its own height changes are reported too: only a new width is acted on.
+    if (element.clientWidth === width) return
+    width = element.clientWidth
+    fit()
+  })
+  observer.observe(element)
+  return () => observer.disconnect()
+}
+
+/** Sets the box's height to its content's, again for each new value or width. */
+function useAutoGrow(on: boolean, value: unknown): React.RefObject<HTMLTextAreaElement | null> {
+  const box = React.useRef<HTMLTextAreaElement>(null)
+  React.useLayoutEffect(() => {
+    const element = box.current
+    if (!on || element === null) return
+    fitToContent(element)
+    return onWidthChange(element, () => fitToContent(element))
+  }, [on, value])
+  return box
+}
+
+/** Enter without Shift, outside an input method's unfinished word, goes to `onEnter`. */
+function sendOnEnter(event: React.KeyboardEvent<HTMLTextAreaElement>, onEnter: (() => void) | undefined): void {
+  if (onEnter === undefined || event.defaultPrevented) return
+  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
+  event.preventDefault()
+  onEnter()
+}
+
 /**
  * A multi-line input with {@link Input}'s border and focus ring. By default in the monospace face
  * {@link CodeBlock} uses, for text that is code: a JSON payload, a query. `face="prose"` is for
  * words a person reads: a description, a summary.
  */
-export function Textarea({
-  className,
-  face = "code",
-  ...props
-}: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className"> & { className?: string; face?: "code" | "prose"; ref?: React.Ref<HTMLTextAreaElement> }): React.ReactElement {
+export function Textarea({ className, face = "code", autoGrow = false, onEnter, onKeyDown, ref, ...props }: TextareaProps): React.ReactElement {
+  const box = useAutoGrow(autoGrow, props.value)
+  React.useImperativeHandle<HTMLTextAreaElement | null, HTMLTextAreaElement | null>(ref, () => box.current, [box])
   return (
     <textarea
+      ref={box}
       data-ui="textarea"
-      className={cn("w-full px-3 py-2", FIELD_FRAME, FIELD_STATES, face === "code" && "font-mono", className)}
+      className={cn("w-full px-3 py-2", FIELD_FRAME, FIELD_STATES, face === "code" && "font-mono", autoGrow && "max-h-48 resize-none overflow-y-auto", className)}
+      onKeyDown={(e) => { onKeyDown?.(e); sendOnEnter(e, onEnter) }}
       {...props}
     />
+  )
+}
+
+/* ─── Swatch ─── */
+
+/** A colour written as a value: hex, or one of CSS's colour functions over numbers. Nothing that can fetch. */
+const PLAIN_COLOUR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\((?:[\d\s.,%/+-]|deg)*\))$/i
+
+/** One colour with its name: a sample of it beside the value. A value that is not a plain colour shows no sample. */
+export function Swatch({ label, colour }: { label: string; colour: string }): React.ReactElement {
+  return (
+    <span data-ui="swatch" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded border border-border" {...(PLAIN_COLOUR.test(colour) && { style: { backgroundColor: colour } })} />
+      <span className="text-foreground">{label}</span>
+      <span className="font-mono">{colour}</span>
+    </span>
   )
 }
 

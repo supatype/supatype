@@ -22,20 +22,15 @@ export function endUserAddress(headers: Headers): string | null {
   return null
 }
 
-/** The stack's own origin, or null when this worker was not told how to reach it. */
-export function stackOrigin(): string | null {
-  const raw = Deno.env.get("SUPATYPE_INTERNAL_URL") ?? Deno.env.get("SUPATYPE_URL")
-  if (raw === undefined || raw.trim() === "") return null
-  try {
-    return new URL(raw).origin
-  } catch {
-    return null
-  }
+/** The stack's own origin as `env` names it, or null when this worker was not told how to reach it. */
+export function stackOrigin(env: (name: string) => string | undefined): string | null {
+  const raw = env("SUPATYPE_INTERNAL_URL") ?? env("SUPATYPE_URL")
+  return raw === undefined ? null : originOf(raw)
 }
 
 export interface StackFetchOptions {
-  /** The stack's own origin, or null when this worker was not told how to reach it. Read per call. */
-  origin(): string | null
+  /** The stack's own origin, or null when this worker was not told how to reach it. */
+  origin: string | null
   /** The forwarding secret, "" when the project has none. Held here, never in the environment. */
   forwardingSecret: string
 }
@@ -87,7 +82,7 @@ async function stackFetch(
   hops: number,
 ): Promise<Response> {
   const call = currentCall()
-  const stack = options.origin()
+  const stack = options.origin
   const url = input instanceof Request ? input.url : String(input)
   const carried = call === undefined ? [] : stackHeaders(call, options.forwardingSecret)
   if (stack === null || originOf(url) !== stack || carried.length === 0) return original(input, init)

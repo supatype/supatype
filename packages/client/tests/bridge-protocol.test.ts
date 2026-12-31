@@ -9,6 +9,7 @@ import {
   blockMoveMessage,
   blockPathOf,
   blockSelectMessage,
+  browseMessage,
   editMessage,
   fieldFocusMessage,
   fieldInputMessage,
@@ -20,6 +21,9 @@ import {
   pathKey,
   previewMessageOf,
   readyMessage,
+  recordKey,
+  recordOpenMessage,
+  recordSavedMessage,
   selectMessage,
   siblingPath,
   stepIndex,
@@ -36,6 +40,13 @@ const everyMessage = [
   assetUrlsMessage({}),
   readyMessage(["live", "blocks"]),
   editMessage(true),
+  editMessage(true, { model: "Unit", id: "7" }),
+  editMessage(true, { model: "Home" }),
+  browseMessage(true),
+  browseMessage(true, 0.5),
+  recordOpenMessage({ model: "Unit", id: "7" }, "description"),
+  recordOpenMessage({ model: "Home" }),
+  recordSavedMessage({ model: "Unit", id: "7" }, ["name", "price"]),
   selectMessage("body", blockPathOf("body", 2)),
   selectMessage("body", null),
   blockSelectMessage("body", blockPathOf("body", 2, { field: "cells", index: 0 })),
@@ -250,6 +261,15 @@ describe("the text and richtext features", () => {
   })
 })
 
+describe("a page that offers its records", () => {
+  it("says so in a field of its own, which the guard keeps to a boolean", () => {
+    const ready = readyMessage(["live"], { records: true })
+    expect(parseBridgeMessage(ready)).toEqual(ready)
+    expect(ready.features).toEqual(["live"])
+    expect(parseBridgeMessage({ ...ready, records: "yes" })).toBeNull()
+  })
+})
+
 describe("asset urls", () => {
   it("are refused unless every value is a string", () => {
     expect(parseBridgeMessage({ ...assetUrlsMessage({}), urls: { a: 1 } })).toBeNull()
@@ -293,5 +313,31 @@ describe("a node step", () => {
     expect(pathKey([nodeStep])).not.toBe(pathKey([{ field: "body", index: 3 }]))
     expect(siblingPath([nodeStep], 5)).toEqual([{ field: "body", node: 5 }])
     expect(siblingPath([{ field: "body", index: 3 }], 5)).toEqual([{ field: "body", index: 5 }])
+  })
+})
+
+describe("record messages", () => {
+  const unit = { model: "Unit", id: "7" }
+
+  it("leave out the record and field that were not given", () => {
+    expect(editMessage(false)).not.toHaveProperty("record")
+    expect(recordOpenMessage(unit)).not.toHaveProperty("field")
+  })
+
+  it("are refused with a record that names no model, a numeric or empty id, or bad field names", () => {
+    for (const record of [{}, { model: "" }, { model: "Unit", id: 7 }, { model: "Unit", id: "" }]) {
+      expect(parseBridgeMessage({ ...recordOpenMessage(unit), record })).toBeNull()
+      expect(parseBridgeMessage({ ...editMessage(true, unit), record })).toBeNull()
+    }
+    expect(parseBridgeMessage({ ...recordOpenMessage(unit), field: "" })).toBeNull()
+    expect(parseBridgeMessage({ ...recordSavedMessage(unit, []), fields: [1] })).toBeNull()
+    expect(parseBridgeMessage({ ...browseMessage(true), on: "yes" })).toBeNull()
+    expect(parseBridgeMessage({ ...browseMessage(true), scale: 0 })).toBeNull()
+  })
+
+  it("key equal records the same and different records apart", () => {
+    expect(recordKey({ model: "Unit", id: "7" })).toBe(recordKey(unit))
+    expect(recordKey({ model: "Unit" })).not.toBe(recordKey(unit))
+    expect(recordKey({ model: "Unit", id: "8" })).not.toBe(recordKey(unit))
   })
 })

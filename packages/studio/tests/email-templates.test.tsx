@@ -134,3 +134,22 @@ describe("saving", () => {
     expect(container.textContent).not.toContain("Saved edit in force since")
   })
 })
+
+describe("wording the server has locked", () => {
+  it("is shown read-only with why and how to unlock it, and nothing to save or reset", async () => {
+    await render(() => Response.json({ ...DEFAULT, wording_locked: true }))
+    expect(container.textContent).toContain("add your own email sender or upgrade your plan")
+    expect(container.querySelector<HTMLInputElement>("input[type=text]")?.readOnly).toBe(true)
+    expect(container.querySelector<HTMLTextAreaElement>("textarea")?.readOnly).toBe(true)
+    expect(fieldValues()).toEqual({ subject: DEFAULT.subject, content: DEFAULT.content })
+    expect(button("Save template")).toBeUndefined()
+    expect(button("{{ .ConfirmationURL }}")).toBeUndefined()
+  })
+
+  it("is editable when the server says nothing about a lock", async () => {
+    await render(() => Response.json(DEFAULT))
+    expect(container.textContent).not.toContain("upgrade your plan")
+    expect(container.querySelector<HTMLTextAreaElement>("textarea")?.readOnly).toBe(false)
+    expect(button("Save template")).toBeDefined()
+  })
+})

@@ -189,6 +189,20 @@ describe("signInWithSSO errors", () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
+  it.each(["javascript:void(0)", "java\tscript:void(0)", "data:text/html,hello", "app://idp.example/sso", "/sso"])(
+    "returns an error, and stays, when the sign-in URL is %j",
+    async (url) => {
+      const { assign } = stubBrowser(PAGE)
+      vi.stubGlobal("fetch", fetchReturning({ url }))
+
+      const { data, error } = await new AuthClient(AUTH_URL, HEADERS).signInWithSSO({ domain: "acme.com" })
+
+      expect(error?.message).toBe("The auth server answered /sso with a sign-in URL that is not a web address")
+      expect(data.url).toBe("")
+      expect(assign).not.toHaveBeenCalled()
+    },
+  )
+
   it("refuses an answer with no URL rather than navigating nowhere", async () => {
     const { assign } = stubBrowser(PAGE)
     vi.stubGlobal("fetch", fetchReturning({}))

@@ -1277,6 +1277,8 @@ ${SERVICE_DEFAULTS}
       # seconds. Empty, the service's own defaults apply.
       REALTIME_CHANNELS: \${REALTIME_CHANNELS:-${realtimeDefaults.REALTIME_CHANNELS ?? ""}}
       REALTIME_CHANNEL_RECHECK_S: \${REALTIME_CHANNEL_RECHECK_S:-${realtimeDefaults.REALTIME_CHANNEL_RECHECK_S ?? ""}}
+      # How often, in seconds, sessions of open sockets are checked so a sign-out closes them.
+      REALTIME_SESSION_CHECK_S: \${REALTIME_SESSION_CHECK_S:-}
 ${dbDependency}`
     : `  # No \`realtime\` service: database.external.realtime is false. Subscriptions are
   # unavailable; REST, storage, auth and functions are unaffected.

@@ -20,6 +20,11 @@ export interface FetchOptions {
    * copy changes nothing.
    */
   idempotent?: boolean | undefined
+  /**
+   * Keep the timeout running until the whole body has arrived, not only the headers. For small
+   * answers: a download or a stream that takes longer than `timeout` would be cut off.
+   */
+  wholeBody?: boolean | undefined
 }
 
 /** How a request is sent: `fetch`, or the client's retrying fetch with its timeout. */
@@ -60,14 +65,27 @@ function networkFailure(err: Error, url: string, timeout: number): NetworkError 
   return new NetworkError(err.message)
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit | undefined, timeout: number): Promise<Response> {
+async function fetchWithTimeout(url: string, init: RequestInit & FetchOptions, timeout: number): Promise<Response> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeout)
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    const response = await fetch(url, { ...init, signal: controller.signal })
+    if (init.wholeBody === true) await bodyArrived(response, controller.signal)
+    return response
   } finally {
     clearTimeout(timeoutId)
   }
+}
+
+/** Read a copy of the body to its end, or fail as the request does when `signal` aborts first. */
+async function bodyArrived(response: Response, signal: AbortSignal): Promise<void> {
+  // A stand-in for a response, as tests make them, may have no body to copy.
+  if (typeof response.clone !== "function") return
+  const aborted = new Promise<never>((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new DOMException("The body did not arrive", "AbortError")))
+  })
+  // As text: React Native has long read a body as text, and only later as bytes.
+  await Promise.race([response.clone().text(), aborted])
 }
 
 /**
@@ -93,7 +111,7 @@ export async function fetchWithRetry(
     const canRetry = attempt < maxRetries
     let response: Response
     try {
-      response = await fetchWithTimeout(url, init, timeout)
+      response = await fetchWithTimeout(url, init ?? {}, timeout)
     } catch (err) {
       if (err instanceof SupatypeError) throw err
       const error = err instanceof Error ? err : new Error(String(err))

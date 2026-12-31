@@ -1,4 +1,6 @@
 export { createBridge, LIVE_EVENT } from "./bridge.js"
 export type { Bridge, BridgeOptions, LiveData } from "./bridge.js"
 export { defineElements } from "./elements.js"
+export { SAVED_EVENT } from "./saved.js"
+export type { SavedDetail } from "./saved.js"
 export type { StudioOrigins } from "./origins.js"

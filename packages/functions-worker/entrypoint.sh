@@ -33,6 +33,15 @@ export SUPATYPE_FUNCTION_ENV_SNAPSHOT="$env_snapshot"
 routes_snapshot="$(deno run --allow-read --allow-env snapshot-env.ts routes)"
 export SUPATYPE_FUNCTION_ROUTES="$routes_snapshot"
 
+# With an isolate per function, the proxy and certificate settings are the ones this container was
+# started with, for every function (network-env.ts). Functions in one process are given no flag.
+network_names="$(deno run --allow-env network-env.ts)"
+if [ -n "$network_names" ]; then
+  network_values="$(deno run --allow-env network-env.ts values)"
+  export SUPATYPE_NETWORK_ENV="$network_values"
+fi
+network_ignored="${network_names:+--ignore-env=$network_names}"
+
 heap="${FUNCTIONS_HEAP_MB:-}"
 if [ -n "$heap" ]; then
   case "$heap" in
@@ -41,6 +50,6 @@ if [ -n "$heap" ]; then
       exit 64
       ;;
   esac
-  exec deno run --v8-flags="--max-old-space-size=$heap" "$dependency_age" --allow-net --allow-env --allow-read ${read_denied:+"$read_denied"} main.ts
+  exec deno run --v8-flags="--max-old-space-size=$heap" "$dependency_age" --allow-net --allow-env ${network_ignored:+"$network_ignored"} --allow-read ${read_denied:+"$read_denied"} main.ts
 fi
-exec deno run "$dependency_age" --allow-net --allow-env --allow-read ${read_denied:+"$read_denied"} main.ts
+exec deno run "$dependency_age" --allow-net --allow-env ${network_ignored:+"$network_ignored"} --allow-read ${read_denied:+"$read_denied"} main.ts

@@ -113,17 +113,18 @@ export function entryAdapterHash(cwd: string): string {
 /**
  * `deno run` arguments for `functions serve`: the worker under `--watch`, which reloads when a file
  * it imported changes, also watching `watchDirs`, so a function added while it serves is found.
+ * `envArgs` are the flags about its environment: the env file, and worker-network-env.ts's.
  * `denyRead` is what function code may not read (worker-deny-list.ts).
  */
 export function functionsServeDenoArgs(
   workerMain: string,
   watchDirs: readonly string[],
-  envFileArgs: readonly string[],
+  envArgs: readonly string[],
   denyRead = "",
 ): string[] {
   const watch = watchDirs.length > 0 ? `--watch=${watchDirs.join(",")}` : "--watch"
   const deny = denyRead === "" ? [] : [`--deny-read=${denyRead}`]
-  return ["run", "--allow-net", "--allow-env", "--allow-read", ...deny, watch, ...envFileArgs, workerMain]
+  return ["run", "--allow-net", "--allow-env", "--allow-read", ...deny, watch, ...envArgs, workerMain]
 }
 
 /**

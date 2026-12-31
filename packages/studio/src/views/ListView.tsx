@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useContext } from "react"
 import { Header } from "../components/Header.js"
+import { PublishChangesButton } from "../components/PublishChangesButton.js"
 import { ErrorBanner } from "../components/ErrorBanner.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
@@ -35,6 +36,7 @@ import {
 import { stateLabels } from "../components/PublishBar.js"
 import { RefreshControls } from "../components/RefreshControls.js"
 import { useListFreshness, type ListFreshness } from "../hooks/useListFreshness.js"
+import { contentChanged, useOnContentChanged } from "../lib/content-changes.js"
 import { useContentWriteOffered } from "../hooks/useContentWriteOffered.js"
 import { isPossiblyWithheld } from "../lib/field-access-layout.js"
 import type { ListOrder } from "../lib/list-order.js"
@@ -170,6 +172,7 @@ function useBulkDelete(model: ModelConfig, selection: RowSelection, freshness: L
     const refused = await deleteRows(client, model, selected)
     setSelected(new Set(refused.keys()))
     setError(refusalMessage(refused, selected.size))
+    contentChanged()
     freshness.refresh()
   }
   return { error, run }
@@ -183,6 +186,8 @@ export function ListView({ model, onNavigate }: ListViewProps): React.ReactEleme
   const searchable = useSearchColumns(model)
   const list = useListRows(model, query, searchable)
   const freshness = useListFreshness(list.fetchData, { viewKey: `list.${model.name}` })
+  // Publishing many at once changes the badges of the rows on screen.
+  useOnContentChanged((change) => { if (change === "bulk-publish") freshness.refresh() })
   const selection = useRowSelection(list.rows, model)
   const bulkDelete = useBulkDelete(model, selection, freshness)
 
@@ -207,13 +212,16 @@ function ListHeader({ model, onNavigate }: ListViewProps): React.ReactElement {
     <Header
       title={model.labelPlural}
       actions={
-        // Withdrawn only on a settled deny: `row` means some records allow it, and the
-        // server is what refuses either way.
-        canWrite && isOperationOffered(fieldAccess, model.tableName, "create") ? (
-          <Button type="button" variant="primary" size="md" onClick={() => { onNavigate(`/models/${model.name}/create`) }}>
-            Create {model.label}
-          </Button>
-        ) : null
+        <>
+          <PublishChangesButton />
+          {/* Withdrawn only on a settled deny: `row` means some records allow it, and the
+              server is what refuses either way. */}
+          {canWrite && isOperationOffered(fieldAccess, model.tableName, "create") && (
+            <Button type="button" variant="primary" size="md" onClick={() => { onNavigate(`/models/${model.name}/create`) }}>
+              Create {model.label}
+            </Button>
+          )}
+        </>
       }
     />
   )

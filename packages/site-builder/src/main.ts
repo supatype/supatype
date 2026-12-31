@@ -122,11 +122,11 @@ function assertOutput(outputDir: string, spa: boolean): void {
   if (spaProblem !== null) throw new Error(spaProblem)
 }
 
-async function runBuildSteps(cliPath: string, plan: BuildPlan, env: NodeJS.ProcessEnv, secrets: Readonly<Record<string, string>>): Promise<void> {
+async function runBuildSteps(cliPath: string, plan: BuildPlan, env: NodeJS.ProcessEnv, secrets: Readonly<Record<string, string>>, locked: boolean): Promise<void> {
   process.stdout.write(`Building ${plan.framework} in ${plan.appDir} with ${plan.packageManager}.\n`)
   if (plan.buildCommand === "") return
   const secretValues = Object.values(secrets)
-  await runInstall(plan.packageManager, plan.appDir, env, secretValues)
+  await runInstall({ packageManager: plan.packageManager, appDir: plan.appDir, env, secrets: secretValues, locked })
   await runCliBuild(cliPath, plan.appDir, splitBuildCommand(plan.buildCommand), env, secretValues)
 }
 
@@ -150,7 +150,7 @@ async function build(args: EntryArgs): Promise<void> {
     const plan = resolveBuildPlan(manifest.build, sourceRoot)
     const secrets = readDeclaredSecrets(secretsDirectory(args), manifest.secrets)
     const env = buildEnv({ baseEnv: process.env, manifest, secrets })
-    await runBuildSteps(args.cliPath, plan, env, secrets)
+    await runBuildSteps(args.cliPath, plan, env, secrets, manifest.install === "locked")
     assertOutput(plan.outputDir, plan.spa)
     copyBuildOutput(plan.outputDir, args.outputDir)
     await uploadIfNeeded(args, manifest)

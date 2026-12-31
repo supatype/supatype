@@ -28,6 +28,9 @@ describe("the icons a host's pages are given", () => {
   it.each([
     ["sliders", "a project's settings page, apart from the core Settings cog"],
     ["layout", "the Static site group, apart from the globe a domains page uses"],
+    ["send", "a waiting message's Send now"],
+    ["pencil", "a waiting message's Edit"],
+    ["trash", "a waiting message's Remove"],
   ])("includes %s, %s", (name) => {
     expect(hasIcon(name)).toBe(true)
     expect(drawing(name)).not.toBe(drawing("globe"))

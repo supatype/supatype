@@ -10,8 +10,10 @@ import { usePublishing, type PublishingInput, type Publishing } from "../compone
 import { useBlockInspector } from "../components/block-inspector.js"
 import { IconChevronRight, IconLayout, IconPlus } from "../components/icons.js"
 import { FullAccessBadge } from "../components/ElevatedModeBanner.js"
+import { AskAssistantButton, type GalleyEditing } from "../components/AskAssistantButton.js"
 import { SupatypeIcon } from "../components/SupatypeLogo.js"
 import { useImmersiveMenu } from "../hooks/useImmersive.js"
+import { useIsWithin } from "../hooks/usePlaces.js"
 import { Badge, IconButton, Input, TextLink } from "../components/ui.js"
 import { getLocalizedFieldPlaceholder, getLocalizedFieldValue } from "../lib/edit-field-layout.js"
 import { splitGalleyFields, type GalleyFields } from "../lib/galley-fields.js"
@@ -31,6 +33,10 @@ export interface GalleyBar {
   onSave?: (() => void) | undefined
   saving: boolean
   savedAt: number | null
+  /** The auto save switch, beside Save; absent where nothing can save by itself. */
+  autoSave?: React.ReactNode
+  /** "Publish changes", from a view that works on the project's content; absent where there is none. */
+  publishChanges?: React.ReactNode
 }
 
 /**
@@ -61,6 +67,8 @@ export interface GalleyViewProps {
   surface: GalleySurface
   /** The saved record open here, which the title pill switches from; absent for a new record or a global. */
   records?: RecordSwitch | undefined
+  /** What is open and whether it holds unsaved edits, as the host's assistant is told. */
+  editing: GalleyEditing
 }
 
 /** Galley over a project: publishing is read from and written to it. */
@@ -73,7 +81,7 @@ export function StudioGalleyView({ publishing, ...view }: Omit<GalleyViewProps, 
  * document or form in the main column, and the record sidebar. Layout only: the edit view owns the
  * state, so save, drafts, publishing, locale and errors behave the same on every surface.
  */
-export function GalleyView({ subject, form, bar, notices, sidebar, publishing, surface, records }: GalleyViewProps): React.ReactElement {
+export function GalleyView({ subject, form, bar, notices, sidebar, publishing, surface, records, editing }: GalleyViewProps): React.ReactElement {
   const split = splitGalleyFields(subject.titleColumn, form.fields)
   const [sidebarShown, setSidebarShown] = useState(fitsDockedSidebar)
   const inserter = useDocumentInserterHost()
@@ -82,7 +90,7 @@ export function GalleyView({ subject, form, bar, notices, sidebar, publishing, s
     <DocumentInserterContext.Provider value={inserter}>
       <div className="flex min-h-0 flex-1 flex-col bg-background">
         {/* The page draws its own plus between its blocks, and the form's lists have their own: this one adds to the document. */}
-        <GalleyTopBar page={{ subject, title: titleOf(split.title, form), adds: canWrite && surface.kind === "blocks", records }} bar={bar} publishing={publishing} actions={sidebar} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
+        <GalleyTopBar page={{ subject, title: titleOf(split.title, form), adds: canWrite && surface.kind === "blocks", records, editing }} bar={bar} publishing={publishing} actions={sidebar} inserter={inserter} panel={{ shown: sidebarShown, toggle: () => { setSidebarShown(!sidebarShown) } }} />
         <div className="relative flex min-h-0 flex-1">
           <GalleyMain subject={subject} edit={{ form, fields: split, onSave: bar.onSave }} surface={surface}>
             <PublishError publishing={publishing} />{notices}
@@ -153,7 +161,7 @@ function GalleyDock({ shown, children }: { shown: boolean; children: React.React
 }
 
 /** A publishing act that was refused, said above the page so it shows with the sidebar closed. */
-function PublishError({ publishing }: { publishing: Publishing | null }): React.ReactElement | null {
+export function PublishError({ publishing }: { publishing: Publishing | null }): React.ReactElement | null {
   const message = publishing?.view.error ?? null
   return message === null ? null : <ErrorBanner message={message} />
 }
@@ -182,7 +190,7 @@ function titleOf(field: FieldConfig | undefined, form: RecordForm): string {
 
 interface GalleyTopBarProps {
   /** What is being edited, its title, whether the "+" adds a block here, and the records to switch to. */
-  page: { subject: GalleySubject; title: string; adds: boolean; records: RecordSwitch | undefined }
+  page: { subject: GalleySubject; title: string; adds: boolean; records: RecordSwitch | undefined; editing: GalleyEditing }
   bar: GalleyBar
   publishing: Publishing | null
   actions: RecordActions
@@ -197,7 +205,7 @@ interface GalleyTopBarProps {
  * menu and the button that hides the sidebar. Undo and redo are not here: the form keeps no record-level history.
  */
 function GalleyTopBar({ page, bar, publishing, actions, inserter, panel }: GalleyTopBarProps): React.ReactElement {
-  const { subject, title, adds, records } = page
+  const { subject, title, adds, records, editing } = page
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-2 py-2 lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] lg:gap-4 lg:whitespace-nowrap lg:px-4">
       <div className="flex min-w-0 items-center gap-1 md:gap-3">
@@ -211,6 +219,8 @@ function GalleyTopBar({ page, bar, publishing, actions, inserter, panel }: Galle
       <TitlePill subject={subject} title={title} records={records} />
       <div className="ml-auto flex flex-wrap items-center justify-end gap-1 md:gap-2 lg:flex-nowrap">
         <FullAccessBadge />
+        <AskAssistantButton open={{ subject, title, editing }} />
+        {bar.publishChanges}
         <GalleyActions bar={bar} publishing={publishing} actions={actions} />
         <IconButton label={panel.shown ? "Hide sidebar" : "Show sidebar"} aria-pressed={panel.shown} onClick={panel.toggle}><IconLayout size={14} /></IconButton>
       </div>
@@ -247,8 +257,10 @@ function TitlePill({ subject, title, records }: { subject: GalleySubject; title:
 }
 
 /** The Supatype mark at the bar's left edge, which slides Studio's main menu in over the page, as Gutenberg's W button does. */
-function MenuButton(): React.ReactElement {
+function MenuButton(): React.ReactElement | null {
   const { open, setOpen } = useImmersiveMenu()
+  // Inside a host's page the menus were never hidden.
+  if (useIsWithin()) return null
   return (
     <IconButton label="Open Studio menu" aria-expanded={open} onClick={() => { setOpen(!open) }}>
       <SupatypeIcon size={18} />

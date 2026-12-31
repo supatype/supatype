@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react"
 import { Badge, Button, type BadgeVariant } from "./ui.js"
 import { SharePreview } from "./SharePreview.js"
+import { useOnContentChanged } from "../lib/content-changes.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale, type LocaleState as LocaleContextValue } from "../hooks/useLocale.js"
 import { usePublishActions, type PublishActions, type RecordEditor } from "../hooks/usePublishActions.js"
@@ -53,6 +54,9 @@ function localesFor(model: ModelConfig, codes: string): string[] {
 function usePublishingState(model: ModelConfig, recordId: string | undefined, codes: string, savedAt: number): PublishingState | null {
   const client = useAdminClient()
   const [state, setState] = useState<PublishingState | null>(null)
+  // The record open may be among many published at once from the "Publish changes" list.
+  const [published, setPublished] = useState(0)
+  useOnContentChanged((change) => { if (change === "bulk-publish") setPublished((n) => n + 1) })
   useEffect(() => {
     if (recordId === undefined) return
     let cancelled = false
@@ -62,7 +66,7 @@ function usePublishingState(model: ModelConfig, recordId: string | undefined, co
     return () => {
       cancelled = true
     }
-  }, [client, model, recordId, codes, savedAt])
+  }, [client, model, recordId, codes, savedAt, published])
   return state
 }
 
