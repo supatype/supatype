@@ -11,6 +11,7 @@ import { isJsonObject, isNumber, isShape, isString, optional, safeParseJson } fr
 import { Badge, Button, Card, CodeBlock, DestructiveAnswers, Dialog, DisclosureButton, Input, Select, Table, Tabs, Th, Td, type TabItem } from "../components/ui.js"
 import { destructiveStatements } from "../lib/sql-destructive.js"
 import { sqlErrorHint } from "../lib/sql-error-hint.js"
+import { toCsv } from "../lib/sql-export.js"
 import { usePlatform } from "../hooks/usePlatform.js"
 import { ElevatedNotice } from "../components/ElevatedModeBanner.js"
 import { RoleDenied } from "../components/RoleGate.js"
@@ -311,20 +312,7 @@ function ErrorHint({ error }: { error: string }): React.ReactElement | null {
 // ─── Export Utilities ─────────────────────────────────────────────────────────
 
 function exportCsv(columns: string[], rows: Record<string, unknown>[]): void {
-  const header = columns.join(",")
-  const body = rows.map((row) =>
-    columns.map((col) => {
-      const val = row[col]
-      if (val === null || val === undefined) return ""
-      const str = String(val)
-      return str.includes(",") || str.includes('"') || str.includes("\n")
-        ? `"${str.replace(/"/g, '""')}"`
-        : str
-    }).join(",")
-  ).join("\n")
-
-  const csv = `${header}\n${body}`
-  const blob = new Blob([csv], { type: "text/csv" })
+  const blob = new Blob([toCsv(columns, rows)], { type: "text/csv" })
   const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
   a.href = url

@@ -46,7 +46,7 @@ import {
   type ProjectLink,
 } from "./link.js"
 import {
-  envAccessToken,
+  envAccessTokenFor,
   persistCloudSession,
   resolveCloudAccessToken,
   resolveCloudRefreshToken,
@@ -209,7 +209,7 @@ export function resolveTarget(cwd: string, flags: ResolveTargetFlags = {}): Depl
 
   // A token exported for CI first for a Cloud link, as `supatype link` and the cloud commands read it.
   const token =
-    (link.kind === "cloud" ? envAccessToken() ?? resolveCloudAccessToken(link) : undefined) ??
+    (link.kind === "cloud" ? envAccessTokenFor(link) ?? resolveCloudAccessToken(link) : undefined) ??
     resolveEnvironmentToken(link, envTarget)
   if (!token && flags.tokenOptional !== true) {
     throw new Error(

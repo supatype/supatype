@@ -61,7 +61,10 @@ export function previewUrlFor(
   if (pattern === undefined) return ""
 
   const filled = fillPlaceholders(withoutEmptyPrefix(pattern, context), values, context)
-  return resolveAgainst(filled === "" ? "/" : filled, context.origin)
+  const target = filled === "" ? "/" : filled
+  if (!safeAddress(target)) return ""
+  const address = resolveAgainst(target, context.origin)
+  return safeAddress(address) ? address : ""
 }
 
 /** What `{locale}` is written as: the code, nothing for the default language, or the site's own text. */
@@ -101,6 +104,14 @@ function textOf(value: unknown, context: PreviewContext): string {
     if ((typeof text === "string" && text !== "") || typeof text === "number") return String(text)
   }
   return ""
+}
+
+/** True for a path, a protocol-relative address, or an http(s) URL; never a script or data scheme. */
+function safeAddress(address: string): boolean {
+  const start = address.replace(/^[\s\u0000-\u001f]+/, "")
+  if (start.startsWith("//")) return true
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(start)) return true
+  return /^https?:\/\//i.test(start)
 }
 
 function resolveAgainst(address: string, origin?: string | undefined): string {

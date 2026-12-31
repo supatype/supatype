@@ -39,4 +39,13 @@ describe("self-host compose port publishing", () => {
     const dev = renderSelfHostCompose(config, process.cwd(), { devLocal: true })
     expect(dev).toContain(`- "127.0.0.1:\${SUPATYPE_DEV_DB_PORT:-54329}:5432"`)
   })
+
+  it("keeps the dev stack's gateway on loopback by default", () => {
+    const dev = renderSelfHostCompose(config, process.cwd(), { devLocal: true })
+    expect(dev).toContain(`- "${loopback}\${SUPATYPE_KONG_PORT:-18473}:8000"`)
+  })
+
+  it("keeps the standalone stack's gateway public", () => {
+    expect(compose).toContain('- "${SUPATYPE_KONG_PORT:-18473}:8000"')
+  })
 })

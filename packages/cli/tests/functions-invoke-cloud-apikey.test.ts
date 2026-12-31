@@ -19,7 +19,7 @@ function linkToCloud(dir: string): void {
     kind: "cloud",
     projectRef: "acme-ref",
     defaultEnvironment: "production",
-    cloudApiUrl: "https://api.example.test",
+    cloudApiUrl: "https://api.supatype.com",
     environments: { production: { name: "production", apiUrl: "https://acme-ref.example.test", linkedAt: "2026-01-01T00:00:00Z" } },
   }))
 }

@@ -39,14 +39,17 @@ const SHAPE: TableShape = {
 
 /**
  * A filter whose catalog reports one unmasked table with a read predicate, and whose pool answers
- * a fixed script: the new-row re-select is visible, and the old-row predicate returns `oldVisible`.
+ * a fixed script: the new-row re-select is visible, the new-row predicate is allowed, and the
+ * old-row predicate returns `oldVisible`.
  */
 function filterWith(oldVisible: OldRowVisible): { filter: RlsFilter; queries: Query[] } {
   const queries: Query[] = []
   const answer = (query: Query): { rows: unknown[] } => {
     queries.push(query)
     if (query.sql.includes("jsonb_populate_record") && query.sql.includes("AS visible")) {
-      return { rows: [{ visible: oldVisible }] }
+      const record: unknown = JSON.parse(String(query.params[0]))
+      const owner = typeof record === "object" && record !== null && "owner" in record ? record.owner : undefined
+      return { rows: [{ visible: oldVisible || owner === "alice" }] }
     }
     if (query.sql.includes(" FROM ") && query.sql.includes("LIMIT 1")) {
       return { rows: [{}] } // new row is visible to the subscriber

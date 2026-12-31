@@ -12,7 +12,7 @@ import {
   type ProjectLink,
 } from "./link.js"
 import { isOneOf, isShape, isString, optional } from "@supatype/shared"
-import { trimApiUrl } from "./api-url.js"
+import { DEFAULT_API_URL, trimApiUrl } from "./api-url.js"
 import { responseFailureText } from "./error-message.js"
 import { fetchWithin } from "./fetch-within.js"
 import { isPersonalAccessToken } from "./personal-access-token.js"
@@ -83,27 +83,48 @@ export function clearCloudCredentials(): void {
   }
 }
 
-/** Prefer link tokens; fall back to ~/.supatype/credentials.json for cloud. */
+/** The control plane a Cloud link names, or undefined when it names none. */
+function linkControlPlane(link: ProjectLink): string | undefined {
+  const url = link.cloudApiUrl?.trim()
+  return url ? trimApiUrl(url) : undefined
+}
+
+/** The stored Cloud login when it was saved for `apiUrl`, else null. */
+export function cloudCredentialsForApi(apiUrl: string): CloudCredentials | null {
+  const creds = loadCloudCredentials()
+  if (!creds) return null
+  return trimApiUrl(creds.apiUrl) === trimApiUrl(apiUrl) ? creds : null
+}
+
+/** Prefer link tokens; fall back to ~/.supatype/credentials.json only for the control plane it names. */
 export function resolveCloudAccessToken(link: ProjectLink): string | undefined {
   if (link.token) return link.token
   if (link.kind !== "cloud") return undefined
-  const creds = loadCloudCredentials()
-  if (!creds) return undefined
-  const linkApi = trimApiUrl(link.cloudApiUrl ?? "")
-  const credApi = trimApiUrl(creds.apiUrl)
-  if (linkApi && credApi && linkApi !== credApi) return undefined
-  return creds.accessToken
+  const linkApi = linkControlPlane(link)
+  return linkApi === undefined ? undefined : (cloudCredentialsForApi(linkApi)?.accessToken ?? undefined)
 }
 
 export function resolveCloudRefreshToken(link: ProjectLink): string | undefined {
   if (link.refreshToken) return link.refreshToken
   if (link.kind !== "cloud") return undefined
-  const creds = loadCloudCredentials()
-  if (!creds?.refreshToken) return undefined
-  const linkApi = trimApiUrl(link.cloudApiUrl ?? "")
-  const credApi = trimApiUrl(creds.apiUrl)
-  if (linkApi && credApi && linkApi !== credApi) return undefined
-  return creds.refreshToken
+  const linkApi = linkControlPlane(link)
+  return linkApi === undefined ? undefined : cloudCredentialsForApi(linkApi)?.refreshToken
+}
+
+/**
+ * Whether a Cloud link may be sent the access token from the environment: it must name a control
+ * plane, and that plane must be the default Cloud or the one the stored login was saved for.
+ */
+export function linkAcceptsEnvAccessToken(link: ProjectLink): boolean {
+  const linkApi = linkControlPlane(link)
+  if (linkApi === undefined) return false
+  return linkApi === DEFAULT_API_URL || cloudCredentialsForApi(linkApi) !== null
+}
+
+/** The access token from the environment when `link` names a control plane it may be sent to. */
+export function envAccessTokenFor(link: ProjectLink, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const token = envAccessToken(env)
+  return token !== undefined && linkAcceptsEnvAccessToken(link) ? token : undefined
 }
 
 /** Write tokens to global credentials and the current project's cloud link (if any). */
@@ -136,6 +157,7 @@ export function persistCloudSession(
 
   const link = loadProjectLink(cwd)
   if (!link || link.kind !== "cloud") return
+  if (linkControlPlane(link) !== apiUrl) return
   link.token = params.accessToken
   if (pat) {
     delete link.refreshToken

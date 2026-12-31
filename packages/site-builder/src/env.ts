@@ -89,8 +89,25 @@ export function buildEnv(input: BuildEnvInput): NodeJS.ProcessEnv {
   return { ...filterBaseEnv(baseEnv), ...publicVars, ...declared }
 }
 
-/** `text` with every non-empty secret value replaced by `***`. Pure. */
+const MIN_SECRET_LINE = 4
+
+/** Non-empty secret values and their non-trivial lines, longest first, without duplicates. */
+function secretFragments(secretValues: readonly string[]): string[] {
+  const fragments = new Set<string>()
+  for (const value of secretValues) {
+    if (value === "") continue
+    fragments.add(value)
+    for (const line of value.split(/\r?\n/)) {
+      const trimmed = line.trim()
+      if (trimmed.length < MIN_SECRET_LINE) continue
+      fragments.add(line)
+      fragments.add(trimmed)
+    }
+  }
+  return [...fragments].sort((a, b) => b.length - a.length)
+}
+
+/** `text` with every non-empty secret value and non-trivial secret line replaced by `***`. Pure. */
 export function redactSecrets(text: string, secretValues: readonly string[]): string {
-  const values = [...new Set(secretValues.filter((value) => value !== ""))].sort((a, b) => b.length - a.length)
-  return values.reduce((out, secret) => out.split(secret).join("***"), text)
+  return secretFragments(secretValues).reduce((out, secret) => out.split(secret).join("***"), text)
 }

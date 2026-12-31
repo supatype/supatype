@@ -48,7 +48,7 @@ function linkToCloud(dir: string, projectUrl = "https://acme-ref.supatype.dev"):
     kind: "cloud",
     projectRef: "acme-ref",
     defaultEnvironment: "production",
-    cloudApiUrl: "https://api.example.test",
+    cloudApiUrl: "https://api.supatype.com",
     environments: { production: { name: "production", apiUrl: projectUrl, linkedAt: "2026-01-01T00:00:00Z" } },
   }
   writeFileSync(join(dir, ".supatype", "link.json"), JSON.stringify(link))
@@ -116,7 +116,7 @@ describe("functions commands against a cloud link", () => {
     linkToCloud(project.dir)
     writeFileSync(
       join(fakeHome, ".supatype", "credentials.json"),
-      JSON.stringify({ apiUrl: "https://api.example.test", accessToken: "saved-by-login" }),
+      JSON.stringify({ apiUrl: "https://api.supatype.com", accessToken: "saved-by-login" }),
     )
     const seen: string[] = []
     vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
@@ -280,7 +280,7 @@ describe("functions deploy to Cloud when a function fails", () => {
   // try that falls back to the other paths, so where exit throws it deployed everything again.
   it("ends a failed deploy through the linked target, without deploying again another way", async () => {
     linkAndLogIn()
-    writeFileSync(join(fakeHome, ".supatype", "credentials.json"), JSON.stringify({ apiUrl: "https://api.example.test", accessToken: "saved" }))
+    writeFileSync(join(fakeHome, ".supatype", "credentials.json"), JSON.stringify({ apiUrl: "https://api.supatype.com", accessToken: "saved" }))
     platformRefusing("bye")
 
     const run = await runCommand(registerFunctions, ["functions", "deploy"], project.dir)
@@ -345,7 +345,7 @@ describe("functions invoke on a Cloud link with no session", () => {
 
   it("refuses a link that holds no API address, saying to link again, sending nothing", async () => {
     writeConfig(project.dir)
-    linkToCloud(project.dir, "https://api.example.test")
+    linkToCloud(project.dir, "https://api.supatype.com")
     const seen = invokedWith()
     const refusal = await runCommand(registerFunctions, ["functions", "invoke", "hello"], project.dir).then(
       () => "",

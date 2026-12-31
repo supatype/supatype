@@ -2,6 +2,7 @@ import pg from "pg"
 import { isServiceRole, type JwtPayload } from "./auth.js"
 import { config } from "./env.js"
 import { isPolicyViolation, isUniqueViolation } from "./pg-errors.js"
+import { effectiveStorageQuota } from "./quota.js"
 
 const pool = new pg.Pool({ connectionString: config.databaseUrl })
 
@@ -310,11 +311,13 @@ async function asCaller<T>(
   privileges: readonly Privilege[],
   fn: (client: pg.PoolClient) => Promise<T>,
   end: "COMMIT" | "ROLLBACK" = "COMMIT",
+  before?: (client: pg.PoolClient) => Promise<void>,
 ): Promise<T> {
   if (!CALLER_ROLES.has(jwt.role)) throw new UnknownRole(jwt.role)
   const client = await pool.connect()
   try {
     await client.query("BEGIN")
+    if (before) await before(client)
     if (!isServiceRole(jwt)) await becomeCaller(client, jwt, privileges)
     const result = await fn(client)
     await client.query(end)
@@ -453,10 +456,27 @@ export interface ObjectWrite {
   metadata: Record<string, unknown>
 }
 
-/** A committed write, and the version it replaced, whose bytes are now the caller's to delete. */
-export type CommittedWrite =
+/** What recording an object's row came to, before any quota refusal. */
+type WriteResult =
   | { outcome: "written"; replaced: StoredObject | null }
   | { outcome: "exists" | "refused" }
+
+/** A committed write, and the version it replaced, whose bytes are now the caller's to delete. */
+export type CommittedWrite = WriteResult | { outcome: "over_quota"; usage: number; quota: number }
+
+const QUOTA_LOCK = "storage.quota"
+
+/** A commit that would take the project past its storage quota. */
+class StorageQuotaExceeded extends Error {
+  constructor(readonly usage: number, readonly quota: number) {
+    super("storage quota exceeded")
+  }
+}
+
+function metadataSize(metadata: Record<string, unknown>): number {
+  const size = metadata["size"]
+  return typeof size === "number" && Number.isFinite(size) && size > 0 ? size : 0
+}
 
 function uploadPrivileges(upsert: boolean): Privilege[] {
   return upsert ? ["SELECT", "INSERT", "UPDATE"] : ["INSERT"]
@@ -498,12 +518,54 @@ export async function commitUploadAs(
   upsert: boolean,
   version: string,
 ): Promise<CommittedWrite> {
-  return asCaller(jwt, uploadPrivileges(upsert), async (client) => {
-    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-      `storage.objects/${write.bucketId}/${write.name}`,
-    ])
-    return writeRow(client, write, jwt.sub ?? null, upsert, version)
-  })
+  try {
+    return await asCaller(
+      jwt,
+      uploadPrivileges(upsert),
+      async (client) => {
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+          `storage.objects/${write.bucketId}/${write.name}`,
+        ])
+        return writeRow(client, write, jwt.sub ?? null, upsert, version)
+      },
+      "COMMIT",
+      (client) => checkQuotaAtCommit(client, write, upsert),
+    )
+  } catch (err) {
+    if (err instanceof StorageQuotaExceeded) return { outcome: "over_quota", usage: err.usage, quota: err.quota }
+    throw err
+  }
+}
+
+/** Serialise commits and check the projected total against the quota, on the owner connection. */
+async function checkQuotaAtCommit(client: pg.PoolClient, write: ObjectWrite, upsert: boolean): Promise<void> {
+  const quota = effectiveStorageQuota()
+  if (quota === -1) return
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [QUOTA_LOCK])
+  const usage = await storageUsageAtCommit(client, write, upsert)
+  if (usage.current - usage.replaced + metadataSize(write.metadata) > quota) {
+    throw new StorageQuotaExceeded(usage.current, quota)
+  }
+}
+
+async function storageUsageAtCommit(
+  client: pg.PoolClient,
+  write: ObjectWrite,
+  upsert: boolean,
+): Promise<{ current: number; replaced: number }> {
+  const res = await client.query<{ current: string; replaced: string }>(
+    `SELECT COALESCE(SUM((metadata->>'size')::bigint), 0) AS current,
+            CASE WHEN $3::boolean
+              THEN COALESCE(SUM(CASE WHEN bucket_id = $1 AND name = $2 THEN (metadata->>'size')::bigint ELSE 0 END), 0)
+              ELSE 0
+            END AS replaced
+       FROM storage.objects`,
+    [write.bucketId, write.name, upsert],
+  )
+  return {
+    current: parseInt(res.rows[0]?.current ?? "0", 10),
+    replaced: parseInt(res.rows[0]?.replaced ?? "0", 10),
+  }
 }
 
 /** Overwrite the object when asked to and allowed to, otherwise insert it. */
@@ -513,7 +575,7 @@ async function writeRow(
   owner: string | null,
   upsert: boolean,
   version: string | null,
-): Promise<CommittedWrite> {
+): Promise<WriteResult> {
   if (upsert) {
     const replaced = await overwriteObject(client, write, version)
     if (replaced !== undefined) return { outcome: "written", replaced }
@@ -550,7 +612,7 @@ async function insertObject(
   owner: string | null,
   upsert: boolean,
   version: string | null,
-): Promise<CommittedWrite> {
+): Promise<WriteResult> {
   try {
     await client.query(
       `INSERT INTO storage.objects (bucket_id, name, owner, metadata, version) VALUES ($1, $2, $3, $4, $5)`,

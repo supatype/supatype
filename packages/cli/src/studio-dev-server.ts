@@ -54,7 +54,7 @@ export function startStudioViteDevServer(opts: StudioDevServerOptions): ProcessM
   const basePath = opts.basePath ?? "/"
   return new ProcessManager(
     nodeExecutable(viteJs),
-    [viteJs, "--port", String(STUDIO_DEV_PORT), "--strictPort", "--host"],
+    [viteJs, "--port", String(STUDIO_DEV_PORT), "--strictPort", "--host", "127.0.0.1"],
     {
       label: "studio",
       pidDir: opts.pidDir,

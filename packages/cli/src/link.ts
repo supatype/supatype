@@ -1,6 +1,7 @@
 import { DEFAULT_API_URL, trimApiUrl } from "./api-url.js"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { writeOwnerOnlyFile } from "./service-role-key-file.js"
 import { isNumber, isOneOf, isRecordOf, isShape, isString, optional, type Guard } from "@supatype/shared"
 import { readJsonFileOrThrow } from "./json-file.js"
 import { warn } from "./ui/messages.js"
@@ -140,9 +141,8 @@ export function loadProjectLink(cwd: string): ProjectLink | null {
 }
 
 export function saveProjectLink(cwd: string, link: ProjectLink): void {
-  const dir = resolve(cwd, ".supatype")
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(linkPath(cwd), `${JSON.stringify(link, null, 2)}\n`, "utf8")
+  // The link can hold a Cloud login, so it is readable by its owner alone.
+  writeOwnerOnlyFile(linkPath(cwd), `${JSON.stringify(link, null, 2)}\n`)
 }
 
 export function isProjectLinked(cwd: string): boolean {
