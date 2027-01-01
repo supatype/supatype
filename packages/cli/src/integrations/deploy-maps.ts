@@ -13,8 +13,9 @@ import { webhookSecretNames } from "@supatype/schema-extract/model-webhooks"
 import { emailSecretNames } from "@supatype/schema-extract/model-emails"
 import type { ManifestMaps, WebhookMap } from "@supatype/shared"
 import type { IntegrationMap } from "@supatype/types"
-import { schemaPathFromProject, type SupatypeProjectConfig } from "../project-config.js"
+import { hooksPathFromProject, schemaPathFromProject, type SupatypeProjectConfig } from "../project-config.js"
 import { assertSourcesValid, SourceCheckError } from "./check.js"
+import { integrationHandlerNames, missingHandlerWarnings } from "./handler-names.js"
 import { siteRebuildSecretNames } from "../site-rebuild-config.js"
 import { compileIntegrations, IntegrationCompileError } from "./compile.js"
 import { integrationSecretNames, nativeIntegrationEnv, NO_SCHEMA_NAMES, unsetSecretWarnings, warnUnsetSchemaSecrets, type SchemaSecretNames, type SecretEnvironment } from "./secret-env.js"
@@ -128,7 +129,8 @@ export function buildIntegrationMaps(
   const integrations = compileIntegrations(loadIntegrations(cwd, config, importer))
   const maps = { ...manifestMaps(ast, config, integrations), integrations }
   const warnings = assertSourcesValid(maps.sources, integrations, ast)
-  return { maps, warnings }
+  const missing = missingHandlerWarnings(integrationHandlerNames(maps), hooksPathFromProject(config, cwd))
+  return { maps, warnings: [...warnings, ...missing] }
 }
 
 /** The lines a failed {@link buildIntegrationMaps} says, or undefined for an error that is not one of its own. */

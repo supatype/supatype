@@ -1,5 +1,6 @@
 import { isOneOf } from "@supatype/shared"
 import type { BudgetDecl, ConnectionSpec, SessionSpec } from "@supatype/types"
+import { compilePasted, PASTED_KEYS } from "./compile-pasted.js"
 import { compileClaims } from "./compile-signin.js"
 import {
   asObject,
@@ -16,8 +17,8 @@ import {
   type Raw,
 } from "./compile-values.js"
 
-const CONNECTION_KEYS = ["obtain", "keyUrl", "exchange", "renew", "swap", "response", "key", "baseUrl", "apply", "budget", "session"] as const
-const OBTAIN_STYLES = ["token-exchange", "oauth-code", "static"] as const
+const CONNECTION_KEYS = ["obtain", "keyUrl", "exchange", "renew", "swap", "response", "key", "baseUrl", "apply", "budget", "session", ...PASTED_KEYS] as const
+const OBTAIN_STYLES = ["token-exchange", "oauth-code", "static", "pasted"] as const
 const isObtainStyle = isOneOf(OBTAIN_STYLES)
 const DEFAULT_RESPONSE = {
   key: "access_token",
@@ -130,9 +131,11 @@ function compileFlows(conn: Raw, at: string): Pick<ConnectionSpec, "exchange" | 
 export function compileConnection(value: unknown, at: string): ConnectionSpec {
   const conn = readSettings(value, at, CONNECTION_KEYS)
   const obtain = compileObtain(conn["obtain"], `${at}.obtain`)
+  const pasted = compilePasted(conn, at)
   const keyUrl = optionalString(conn, "keyUrl", at)
   return {
     obtain,
+    ...pasted,
     ...(keyUrl !== undefined && { keyUrl: checkTemplate(keyUrl, `${at}.keyUrl`) }),
     ...compileFlows(conn, at),
     response: compileResponse(conn["response"], `${at}.response`),

@@ -57,6 +57,9 @@ interface HookDir {
  * as hooks, and a stack whose map names a validator it was never sent refuses every write to that
  * column.
  *
+ * `integrationHooks` are the ones the project's integrations name, which the schema does not
+ * (handler-names.ts): an event or a connection whose hook was never sent fails on every try.
+ *
  * **Named-only**, not every directory under `hooks/`: an unnamed handler would sit on the worker
  * holding the service-role key with nothing able to call it. Uploading it buys nothing and widens what
  * runs with that credential.
@@ -71,8 +74,9 @@ export function readHookUpload(
   hooksDir: string,
   ast: unknown,
   hookFiles: HookFiles,
+  integrationHooks: readonly string[] = [],
 ): HookUpload | null {
-  const names = declaredHandlerNames(ast)
+  const names = [...new Set([...declaredHandlerNames(ast), ...integrationHooks])].sort()
   if (names.length === 0) return null
   const root = relative(cwd, hooksDir) || hooksDir
   const handlers: HookHandlerUpload[] = []

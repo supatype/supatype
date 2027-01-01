@@ -2442,6 +2442,9 @@ export * from "./auth-settings.js"
 export * from "./auth-settings-groups.js"
 export type {
   BudgetDecl,
+  ConnectionDecl,
+  ConnectionDetails,
+  ConnectionDisplay,
   ConnectionSpec,
   ErasureDecl,
   ErasureMap,

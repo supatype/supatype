@@ -79,8 +79,45 @@ export interface SessionDecl {
   claims: Record<`app_metadata.${string}`, Path>
 }
 
+/** What Studio shows a person who is about to paste a key. Everything here is public. */
+export interface ConnectionDisplay {
+  /** The service's own name. */
+  title: string
+  /** What connecting it does, in a sentence. */
+  summary?: string
+  /** What the service calls the key. */
+  keyName: string
+  /** The https page where the key is made. */
+  keyUrl: string
+  /** How to make the key there, in order. */
+  steps?: readonly string[]
+  /** What the key must be allowed to do. */
+  permissions?: readonly { name: string; level: string }[]
+  /**
+   * The command that passes events on while the service cannot reach the project, as on a laptop.
+   * `{eventsUrl}` becomes the project's own address. It prints the event secret to paste.
+   */
+  listen?: string
+}
+
+/** What a setup hook may answer as `details`: what Studio shows once the key is connected. */
+export interface ConnectionDetails {
+  /** A word beside the title, such as "test". */
+  badge?: string
+  facts?: readonly { label: string; value: string }[]
+  /** What the person should know or do. */
+  notices?: readonly string[]
+}
+
 export interface ConnectionDecl {
-  obtain: "token-exchange" | "oauth-code" | "static"
+  /** "pasted": a person pastes the project's one key into Studio, and `setup` checks it. */
+  obtain: "token-exchange" | "oauth-code" | "static" | "pasted"
+  /** `obtain: "pasted"` only, and required there: the hook that checks the key and prepares the service. */
+  setup?: string
+  /** `obtain: "pasted"` only: a hook called page by page after connecting and then every `every`, one hour or more. */
+  catchUp?: { handler: string; every: IntegrationDuration }
+  /** `obtain: "pasted"` only, and required there. */
+  display?: ConnectionDisplay
   /** Template: {tenant}. */
   keyUrl?: string
   /** Templates: {tenant} {subjectToken}. */
@@ -275,7 +312,10 @@ export interface SessionSpec {
 }
 
 export interface ConnectionSpec {
-  obtain: "token-exchange" | "oauth-code" | "static"
+  obtain: ConnectionDecl["obtain"]
+  setup?: string
+  catchUp?: { handler: string; everySeconds: number }
+  display?: ConnectionDisplay
   keyUrl?: string
   exchange?: { form: Record<string, Value> }
   renew?: { form: Record<string, Value>; beforeSeconds: number; keepAliveSeconds?: number; finalStatus: number[] }
