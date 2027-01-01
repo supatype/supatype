@@ -136,6 +136,8 @@ A session is a short-lived access token and a refresh token.
 - Refresh tokens rotate: each refresh issues a new one.
 - `signOut()` ends every session the user has on the server, not just this device's, and clears it locally. `signOut({ scope: "local" })` ends only this session. `signOut({ scope: "others" })` ends every other one and keeps this one, and returns an `error` if the server could not be told.
 
+A project that signs with a shared secret (`JWT_SECRET` alone, the default) has no public key to publish, so `/auth/v1/.well-known/jwks.json` answers `{"keys":[]}`. Do not share the secret with code that only needs to check a token: send the token to `/auth/v1/user` with the anon key, as `asUser` in [`@supatype/server`](/docs/server-client#functions) does. The auth server answers `200` only for a valid token of a session that is still signed in.
+
 In the browser the session is saved to `localStorage` under `supatype.auth.session` and mirrored to a cookie named `st-auth-token`, which `@supatype/ssr` reads on the server. Set `auth: { persistSession: false }`, `storageKey` or `cookiePrefix` on `createClient` to change this. On React Native, `createNativeClient` from `@supatype/react-native` stores the session in `expo-secure-store` or AsyncStorage.
 
 ### Auth events

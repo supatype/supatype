@@ -16,6 +16,9 @@ const FUNCTIONS = {
   hello: 'export default () => new Response("hello ok")\n',
 }
 
+/** The environment of a worker in local development, which answers with why. */
+const LOCAL = { ...Deno.env.toObject(), SUPATYPE_FUNCTIONS_ERROR_DETAILS: "true" }
+
 /** The route's status and body, the body parsed when it is JSON. */
 async function call(origin: string, name: string): Promise<{ status: number; body: unknown }> {
   const res = await fetch(`${origin}/functions/v1/${name}`)
@@ -28,7 +31,7 @@ async function call(origin: string, name: string): Promise<{ status: number; bod
 }
 
 Deno.test("a function that failed to load answers 500 with why, and the others still serve", async () => {
-  const worker = await startWorker(FUNCTIONS, Deno.env.toObject())
+  const worker = await startWorker(FUNCTIONS, LOCAL)
   try {
     expectEqual((await call(worker.origin, "hello")).body, "hello ok", "hello")
     const failures: Record<string, RegExp> = {
@@ -62,7 +65,8 @@ const NOT_A_MODULE = {
   dynamic: 'export default async () => Response.json(await import("../secret/notes.env"))\n',
 }
 
-for (const [mode, env] of [["in process", plainEnv()], ["in an isolate", isolateEnv()]] as const) {
+const DETAILS = { SUPATYPE_FUNCTIONS_ERROR_DETAILS: "true" }
+for (const [mode, env] of [["in process", plainEnv(DETAILS)], ["in an isolate", isolateEnv(DETAILS)]] as const) {
   Deno.test(`a module that does not parse ${mode} is not quoted in the answer, only in the log`, async () => {
     const worker = await startWorker(NOT_A_MODULE, env)
     try {
@@ -83,7 +87,7 @@ for (const [mode, env] of [["in process", plainEnv()], ["in an isolate", isolate
 // ran a generated router that did this; it now runs this worker, which must do the same.
 Deno.test("a handler that throws answers with its message, without escape codes", async () => {
   const fails = 'export default () => { throw new Error("\u001b[31mboom\u001b[0m at work") }\n'
-  const worker = await startWorker({ fails }, Deno.env.toObject())
+  const worker = await startWorker({ fails }, LOCAL)
   try {
     const { status, body } = await call(worker.origin, "fails")
     expectEqual(status, 500, "status")

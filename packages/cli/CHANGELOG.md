@@ -3,6 +3,39 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.38.1 (2027-01-01)
+
+Ships with schema engine v0.20.3, server v2.40.1 and Postgres 18-20.7.1.
+
+See `UPGRADING.md`: an app that reads a failed function's error text may need a change.
+
+### Bug Fixes
+
+* **functions:** on a deployed project, a function that throws or does not load answers `500` with the same code, a general `message` and a `request_id`. The error's own text goes to the function's log, on a line that ends with that ID. `supatype dev` and `supatype functions serve` still answer with the text.
+* **functions:** on a deployed project, calling a function that does not exist no longer lists the ones that do.
+* **hooks:** a hook handler that throws now logs its error. Push once to apply this to a project.
+* **auth:** PKCE sign-ins accept only `S256`, which the Supatype client already sends. `plain` is refused.
+* **auth:** the OAuth discovery documents list the scopes the server really grants, and are served at the addresses clients look for on a custom domain.
+
+## 0.38.0 (2027-01-01)
+
+Ships with schema engine v0.20.3, server v2.40.0 and Postgres 18-20.7.1.
+
+See `UPGRADING.md`: a hook that acts once for each save may need a change.
+
+### Features
+
+* **hooks:** a save of more than 100 rows, or more than 1 MB of them, reaches an `afterChange` or `afterDelete` hook in several calls, one after another and in order. `ctx.part` says which one a call is, and `ctx.saveId` is the same for all of them. A large save no longer runs the server out of memory.
+* **hooks:** `rowsPerCall` on an after-hook sets how many rows each call carries, from 1 to 1,000.
+* **hooks:** when three calls in a row of one save use up their retries, the rest are kept to replay without being tried. Replaying no longer gets stuck behind calls that cannot succeed.
+* **schema:** a model can declare `emails`. This release does not send them, and push says so.
+
+### Bug Fixes
+
+* **hooks:** without logical replication an after-hook's `deliveryId` was missing although its type promised one. It now has one.
+* **hooks, webhooks:** a relation with a read rule and column names of its own (`RelatedTo<Team, { columns: ["squad"] }>`) was still sent to after-hooks and webhooks. It is now left out. Push once to apply this to a project that has one.
+* **schema:** an `Email` field on a `LocalizedModel` is typed as the single value it holds, not as a map of languages.
+
 ## 0.37.0 (2027-01-01)
 
 Ships with schema engine v0.20.3, server v2.39.0 and Postgres 18-20.7.1.
