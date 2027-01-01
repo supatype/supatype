@@ -246,6 +246,19 @@ describe("a connected integration", () => {
     expect(document.body.innerHTML).not.toContain(KEY)
   })
 
+  it("says what is lost before the key is replaced or disconnected, when something is", async () => {
+    const lost = "Subscribers lose access."
+    serve([{ ...LIVE, details: { ...LIVE.details, beforeLeaving: lost } }])
+    const { container } = await open()
+    expect(text(container)).not.toContain(lost)
+    await press(container, "Replace key")
+    expect(text(container)).toContain(lost)
+    await press(container, "Cancel")
+    expect(text(container)).not.toContain(lost)
+    await press(container, "Disconnect")
+    expect(text(document.body)).toContain(lost)
+  })
+
   it("forgets what was typed when the replace form is cancelled", async () => {
     serve([LIVE])
     const { container } = await open()

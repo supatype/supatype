@@ -5,10 +5,16 @@ import { formatUtc } from "../../lib/schedule-words.js"
 import { Button, ConfirmButton, Warning, type DestructiveQuestion } from "../ui.js"
 import { KeyForm } from "./KeyForm.js"
 
-function disconnectQuestion(title: string): DestructiveQuestion {
+function disconnectQuestion(connection: Connection): DestructiveQuestion {
+  const lost = connection.details?.beforeLeaving
   return {
-    title: `Disconnect ${title}?`,
-    detail: <p>Records already copied stay. New payments or changes at the service are no longer followed.</p>,
+    title: `Disconnect ${titleOf(connection)}?`,
+    detail: (
+      <div className="space-y-2">
+        <p>Records already copied stay. New payments or changes at the service are no longer followed.</p>
+        {lost !== undefined && <p>{lost}</p>}
+      </div>
+    ),
     answer: "Disconnect",
   }
 }
@@ -69,7 +75,7 @@ function ConnectionButtons({ connection, actions, onReplace }: {
         <Button disabled={busy} onClick={actions.checkNow}>{actions.pending === "check" ? "Asking…" : "Check now"}</Button>
       )}
       {onReplace !== undefined && <Button disabled={busy} onClick={onReplace}>Replace key</Button>}
-      <ConfirmButton variant="destructive" disabled={busy} ask={disconnectQuestion(titleOf(connection))} act={actions.disconnect}>
+      <ConfirmButton variant="destructive" disabled={busy} ask={disconnectQuestion(connection)} act={actions.disconnect}>
         Disconnect
       </ConfirmButton>
     </div>

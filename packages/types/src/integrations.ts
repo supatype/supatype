@@ -107,6 +107,8 @@ export interface ConnectionDetails {
   facts?: readonly { label: string; value: string }[]
   /** What the person should know or do. */
   notices?: readonly string[]
+  /** What is lost by going over to another account, shown before the key is replaced or disconnected. */
+  beforeLeaving?: string
 }
 
 export interface ConnectionDecl {

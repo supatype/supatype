@@ -89,12 +89,13 @@ function SubmitRow({ actions, empty, close }: {
 
 export function KeyForm({ connection, actions, close }: KeyFormProps): React.ReactElement {
   const fields = useKeyFields(actions, close?.onSaved)
-  const { integration, encryptionOn, eventsReachable } = connection
+  const { integration, encryptionOn, eventsReachable, details } = connection
 
   if (!encryptionOn) return <EncryptionOff />
   return (
     <form className="space-y-3" onSubmit={(e) => void fields.submit(e)}>
       {close !== undefined && <p className="text-xs text-muted-foreground">The old key keeps working until the new one is accepted.</p>}
+      {details?.beforeLeaving !== undefined && <Warning><p>{details.beforeLeaving}</p></Warning>}
       <SecretField id={`${integration}-key`} label={connection.display?.keyName ?? "Key"} value={fields.key} onChange={fields.setKey} />
       {!eventsReachable && (
         <>

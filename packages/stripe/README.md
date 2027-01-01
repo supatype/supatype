@@ -46,6 +46,15 @@ Connecting does the rest for you:
 Use a key from a Stripe sandbox while you try things out. When you later connect a live key, your products,
 prices and discount codes are made again in the live account, and test purchases stop unlocking things.
 
+Give each project a Stripe account of its own. Two projects on one account would change each other's prices, take
+each other's discount codes and hear of each other's sales. A live key is refused when its account already sends
+messages to another Supatype project, and a test key is taken with a warning. One Stripe login can hold many
+accounts.
+
+Going over to another live account ends access for people who subscribed through the old one, while the old account
+goes on charging them. End those subscriptions in Stripe first. Studio says so before you replace or disconnect a
+live key. A new key for the same account changes nothing.
+
 On a laptop Stripe cannot reach your project. Run the `stripe listen` command that Studio shows, and paste the
 `whsec_` secret it prints beside the key. Without it, payments are copied in once a day.
 

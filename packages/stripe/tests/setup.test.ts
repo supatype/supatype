@@ -4,12 +4,12 @@ import { record } from "../src/shared/values.js"
 import { context, post, start, type Fake } from "./fake.js"
 
 const KEY = "rk_test_abcdef1234"
-const URL = "https://shop.test/integrations/v1/events/stripe"
+const URL = "https://shop.test/events/v1/stripe"
 
 let fake: Fake
 beforeEach(() => {
   fake = start()
-  for (const path of ["subscriptions", "invoices", "payment_intents", "charges", "disputes", "events"]) fake.lists[path] = []
+  for (const path of ["subscriptions", "invoices", "payment_intents", "charges", "disputes", "events", "webhook_endpoints"]) fake.lists[path] = []
 })
 
 const call = (body: object): Promise<Response> => stripeSetup(post(body, null), context())
@@ -18,7 +18,6 @@ const connect = (over: object = {}): Promise<Response> =>
 
 describe("connecting", () => {
   it("tries the pasted key and makes the address Stripe sends messages to", async () => {
-    fake.records.set("webhook_endpoints", {})
     const res = await connect()
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
@@ -86,7 +85,35 @@ describe("connecting", () => {
 
   it("marks a live key as live", async () => {
     const res = await connect({ key: "rk_live_abcd", eventsUrl: undefined })
-    expect(await res.json()).toMatchObject({ patch: { details: { badge: "live", notices: [] } } })
+    expect(await res.json()).toMatchObject({ patch: { details: { badge: "live", notices: [], beforeLeaving: expect.stringContaining("another Stripe account") as unknown } } })
+  })
+
+  const OTHER = { id: "we_2", url: "https://other.test/events/v1/stripe" }
+
+  it.each([[URL], [undefined]])("refuses a live key whose account another project uses, with its own address %s", async (eventsUrl) => {
+    fake.lists["webhook_endpoints"] = [{ id: "we_1", url: URL }, OTHER].slice(eventsUrl === undefined ? 1 : 0)
+    const res = await connect({ key: "rk_live_abcd", eventsUrl })
+    expect(res.status).toBe(422)
+    expect(record(await res.json())["message"]).toContain("the Supatype project at other.test")
+    expect(fake.sent("webhook_endpoints")).toEqual({ supatype_check: "1" })
+  })
+
+  it("only warns about it for a test key", async () => {
+    fake.lists["webhook_endpoints"] = [OTHER]
+    const res = await connect()
+    expect(await res.json()).toMatchObject({
+      patch: { details: { badge: "test", notices: [expect.stringContaining("test key"), expect.stringContaining("other.test")] } },
+    })
+  })
+
+  it("takes a live key again for the same project, whatever else listens to the account", async () => {
+    fake.lists["webhook_endpoints"] = [{ id: "we_1", url: URL }, { id: "we_3", url: "https://crm.test/stripe" }, { id: "we_4" }]
+    expect((await connect({ key: "rk_live_abcd" })).status).toBe(200)
+  })
+
+  it("does not take a live key when it cannot tell who else uses the account", async () => {
+    fake.fail("GET /v1/webhook_endpoints", 500)
+    expect((await connect({ key: "rk_live_abcd" })).status).toBe(503)
   })
 })
 

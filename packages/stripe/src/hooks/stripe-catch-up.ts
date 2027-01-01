@@ -4,15 +4,15 @@ import { nextPlace, placeOf, type Place, type StepName } from "../shared/catch-u
 import type { FunctionContext, Row } from "../shared/context.js"
 import { customerOfUser, keepCustomer } from "../shared/customer.js"
 import { SAVED_EVENTS } from "../shared/events.js"
-import { bodyOf, current, pageOf, SendAgain } from "../shared/fetched.js"
+import { bodyOf, current, pageOf, refusalFor, SendAgain } from "../shared/fetched.js"
 import { importPrice, importProduct, retireCode } from "../shared/importing.js"
 import { isLive, stripeKey } from "../shared/key.js"
 import { match, SHELVES, type Shelf } from "../shared/matching.js"
-import { jsonOf, reply } from "../shared/net.js"
+import { jsonOf } from "../shared/net.js"
 import { eachOrPassOver } from "../shared/passing-over.js"
 import { restRead, restWrite } from "../shared/rest.js"
 import { saveEvent, saveInvoice, saveSession, saveSubscription, sessionParts, type Copy } from "../shared/save.js"
-import { enabledEvents, isTemporary, stripePath, stripePost } from "../shared/stripe.js"
+import { enabledEvents, stripePath, stripePost } from "../shared/stripe.js"
 import { list, record, text, uuid } from "../shared/values.js"
 
 interface Run {
@@ -118,13 +118,6 @@ const STEPS: Readonly<Record<StepName, Step>> = {
   endpoint: checkEndpoint,
 }
 
-/** A refusal that trying again will not change is told to the person. Anything else is tried again soon. */
-function failed(error: unknown): Response {
-  if (!(error instanceof SendAgain)) throw error
-  const { message, status } = error
-  return reply(isTemporary(status) ? 503 : 422, message)
-}
-
 export default async function stripeCatchUp(req: Request, ctx: FunctionContext): Promise<Response> {
   const asked = record(await jsonOf(req))
   const place = placeOf(text(asked["cursor"]) ?? "", Math.floor(Date.now() / 1000))
@@ -138,6 +131,6 @@ export default async function stripeCatchUp(req: Request, ctx: FunctionContext):
   try {
     return Response.json({ patch: nextPlace(place, await STEPS[place.step](run)) })
   } catch (error) {
-    return failed(error)
+    return refusalFor(error)
   }
 }

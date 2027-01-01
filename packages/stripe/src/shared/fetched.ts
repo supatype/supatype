@@ -1,6 +1,7 @@
 // Reading from Stripe where a failure means trying the whole thing again later.
 import type { FunctionContext, Row } from "./context.js"
-import { stripeGet, type StripeAnswer } from "./stripe.js"
+import { reply } from "./net.js"
+import { isTemporary, stripeGet, type StripeAnswer } from "./stripe.js"
 import { isRecord, list, text } from "./values.js"
 
 /** It could not be done now, so it is asked for again. `status` is Stripe's answer, and 0 when there was none. */
@@ -8,6 +9,13 @@ export class SendAgain extends Error {
   constructor(message: string, readonly status = 0) {
     super(message)
   }
+}
+
+/** A refusal that trying again will not change is told to the person. Anything else is tried again soon. */
+export function refusalFor(error: unknown): Response {
+  if (!(error instanceof SendAgain)) throw error
+  const { message, status } = error
+  return reply(isTemporary(status) ? 503 : 422, message)
 }
 
 export function bodyOf(answer: StripeAnswer): Record<string, unknown> {

@@ -63,6 +63,7 @@ const isDetails: Guard<ConnectionDetails> = isShape({
   badge: optional(isString),
   facts: optional(isArrayOf(isShape({ label: isString, value: isString }))),
   notices: optional(isArrayOf(isString)),
+  beforeLeaving: optional(isString),
 })
 
 const isStatus: Guard<WireStatus> = isShape(statusShape)
