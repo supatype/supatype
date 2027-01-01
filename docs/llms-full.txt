@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.38.0 (released 2027-01-01). Engine v0.20.3, server v2.40.0, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.38.1 (released 2027-01-01). Engine v0.20.3, server v2.40.1, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9456,9 +9456,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.38.0` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.38.1` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.20.3` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.40.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Server | `v2.40.1` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
@@ -9574,6 +9574,15 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.38.1
+
+1 January 2027
+
+- **Deployed functions keep error text in the log.** A function that throws or does not load now answers with a general message and a `request_id`, which is on the error's log line. An app that read the old `message`, or the list of functions in the `404`, has to change. `supatype dev` still shows the text.
+- A hook handler that throws now logs its error. Push once to apply this to a project.
+- PKCE sign-ins accept only `S256`, which the Supatype client already sends.
+- OAuth discovery lists the scopes the server really grants, and works at the addresses clients look for on a custom domain.
 
 ### 0.38.0
 
