@@ -10,7 +10,7 @@
  * {@link assertEmailFieldsAreServable} judges the fields it names once every model's relation
  * columns are known.
  */
-import { columnFieldsOf, isBoolean, isOneOf, isString, keptName, type EmailMap, type ManifestEmailEntry } from "@supatype/shared"
+import { columnFieldsOf, isBoolean, isCount, isOneOf, isString, keptName, type EmailMap, type ManifestEmailEntry } from "@supatype/shared"
 import { envReferenceName } from "@supatype/types"
 import { astModels, objectAt } from "./ast-read.js"
 import { assertDeclaredNamesAreUnique, DECLARATION_NAME } from "./declared-names.js"
@@ -21,7 +21,7 @@ export const EMAIL_EVENTS = ["create", "update"] as const
 export type EmailEvent = (typeof EMAIL_EVENTS)[number]
 export type EmailValue = string | number | boolean
 
-export const EMAIL_KEYS = ["on", "to", "when", "details", "privateDetails"] as const
+export const EMAIL_KEYS = ["on", "to", "when", "details", "privateDetails", "perAddressPerDay"] as const
 export type EmailKey = (typeof EMAIL_KEYS)[number]
 
 /** What the extractor read of one email, before it is checked. */
@@ -31,6 +31,7 @@ export interface ParsedModelEmail {
   when?: Record<string, EmailValue>
   details?: string[]
   privateDetails?: string[]
+  perAddressPerDay?: number
   unreadable?: string[]
   unknown?: string[]
 }
@@ -50,6 +51,7 @@ const WANTED: Record<EmailKey, string> = {
   when: 'an object of field names to literal values, such as { status: "confirmed" }',
   details: 'a tuple of field names such as ["name", "date"]',
   privateDetails: 'a tuple of field names such as ["note"]',
+  perAddressPerDay: "a whole number, 1 or more",
 }
 
 export const isEmailKey = isOneOf(EMAIL_KEYS)
@@ -112,12 +114,16 @@ function assertEntry(model: string, name: string, entry: ParsedModelEmail): Mode
   }
   refuseRepeats(model, `${name}.details`, entry.details ?? [])
   refuseRepeats(model, `${name}.privateDetails`, entry.privateDetails ?? [])
+  if (entry.perAddressPerDay !== undefined && !isCount(entry.perAddressPerDay)) {
+    throw new Error(`${at(model, `${name}.perAddressPerDay`)} must be ${WANTED.perAddressPerDay}.`)
+  }
   return {
     on,
     to,
     ...(entry.when !== undefined && { when: entry.when }),
     ...(entry.details !== undefined && { details: entry.details }),
     ...(entry.privateDetails !== undefined && { privateDetails: entry.privateDetails }),
+    ...(entry.perAddressPerDay !== undefined && { perAddressPerDay: entry.perAddressPerDay }),
   }
 }
 
@@ -266,12 +272,14 @@ function manifestEntry(model: string, raw: unknown): ManifestEmailEntry | undefi
   const when = Object.entries(objectAt(value, "when") ?? {}).flatMap(([field, wanted]) =>
     isEmailValue(wanted) ? [[keptName(field), wanted] as const] : [],
   )
+  const perAddressPerDay = value["perAddressPerDay"]
   return {
     model,
     events,
     ...(when.length > 0 && { when: Object.fromEntries(when) }),
     to: env === undefined ? { column: keptName(to) } : { env },
     details: Object.fromEntries(stringList(value["details"]).map((field) => [field, keptName(field)])),
+    ...(isCount(perAddressPerDay) && { perAddressPerDay }),
   }
 }
 

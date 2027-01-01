@@ -220,6 +220,7 @@ emails: {
 - `when`: equality on text, number, boolean, choice and id fields; all entries must match.
 - `details`: the fields the design may use. Scalars only: no relations, blocks, rich text, files, images, lists, JSON or localized fields.
 - `privateDetails`: a field with a field `read` rule must also be listed here to be used in `details` or `when`.
+- `perAddressPerDay`: how many times one address may get this email in a day, a whole number from 1. Left out, it is 5 for a field and has no limit for `env(NAME)`. Set 1 for a welcome email, and more for an alert one person gets often.
 - Email names are unique across models.
 
 ## Storage buckets

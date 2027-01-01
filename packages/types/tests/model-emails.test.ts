@@ -26,7 +26,7 @@ export type Accepted = Model<
         details: ["name", "guests", "startsAt", "id"]
         privateDetails: ["name"]
       }
-      made: { on: ["create", "update"]; to: "env(OWNER_EMAIL)" }
+      made: { on: ["create", "update"]; to: "env(OWNER_EMAIL)"; perAddressPerDay: 20 }
       spare: { on: readonly ["create"]; to: "backup"; details: readonly ["status"] }
     }
   }
@@ -80,6 +80,9 @@ export type WrongValue = Model<Fields, { emails: { a: { on: ["create"]; to: "ema
 
 // @ts-expect-error a value outside the choices
 export type WrongChoice = Model<Fields, { emails: { a: { on: ["create"]; to: "email"; when: { status: "done" } } } }>
+
+// @ts-expect-error a daily number in words
+export type WordyLimit = Model<Fields, { emails: { a: { on: ["create"]; to: "email"; perAddressPerDay: "5" } } }>
 
 // @ts-expect-error a relation has no value to compare
 export type WhenRelation = Model<Fields, { emails: { a: { on: ["create"]; to: "email"; when: { owner: "x" } } } }>

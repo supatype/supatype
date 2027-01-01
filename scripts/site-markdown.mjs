@@ -49,9 +49,10 @@ const docsLink = (href) => (href.startsWith("/") ? address(href) : href)
 // name, or a label such as "before: supabase-js" on a TypeScript snippet. Names that are only a
 // language or a terminal need no title of their own. A name no rule knows stops the run, rather
 // than labelling the block with a guess.
-const languageLabels = ["terminal", "typescript", "tsx"]
+const languageLabels = ["terminal", "typescript", "tsx", "http"]
 function languageOf(name, url) {
   if (name === "terminal" || name === "vm") return "sh"
+  if (name === "http") return "http"
   if (name === "typescript") return "ts"
   if (name === "tsx") return "tsx"
   if (name.endsWith(".env") || name.endsWith(".conf")) return "ini"
@@ -156,7 +157,8 @@ const blockRules = [
   [/<h2(?: id="([^"]*)")?[^>]*>([\s\S]*?)<\/h2>/g, heading(2)],
   [/<h3(?: id="([^"]*)")?[^>]*>([\s\S]*?)<\/h3>/g, heading(3)],
   [/<ul[^>]*>([\s\S]*?)<\/ul>/g, (url, style, html) => list(html, url, style)],
-  [/<p[^>]*>([\s\S]*?)<\/p>/g, (url, style, html) => inline(html, url, style)],
+  // Not a <pre>, which would take everything up to the next paragraph's end into one line of text.
+  [/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/g, (url, style, html) => inline(html, url, style)],
 ]
 
 // The page's article, from its <h1> to the previous/next links: its title and its blocks.

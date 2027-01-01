@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { dirname, isAbsolute, relative, resolve } from "node:path"
 import ts from "typescript"
-import { isJsonObject, isOneOf, parseJsonObject } from "@supatype/shared"
+import { isJsonObject, isNumber, isOneOf, parseJsonObject } from "@supatype/shared"
 import type { AuthUserOnDelete, ModelMeta } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
 import { resolveRelationColumns } from "./relation-columns.js"
@@ -5145,6 +5145,11 @@ function readEmailSetting(entry: ParsedModelEmail, key: EmailKey, node: ts.TypeN
     const when = literalRecord(node, sourceFile)
     if (when !== null) entry.when = when
     return when !== null
+  }
+  if (key === "perAddressPerDay") {
+    const count = parseDefaultLiteral(node, sourceFile)
+    if (isNumber(count)) entry.perAddressPerDay = count
+    return isNumber(count)
   }
   const names = stringTuple(node)
   if (names !== null) entry[key] = names

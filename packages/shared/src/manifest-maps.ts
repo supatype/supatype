@@ -5,7 +5,7 @@
  * body and writes the same maps. Each kept its own copy of these until both drew them from here.
  */
 import { isErasureMap, isIntegrationMap, isSourceMap, type ErasureMap, type IntegrationMap, type SourceMap } from "@supatype/types"
-import { isArrayOf, isBoolean, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape, type Guard, type Optional } from "./json.js"
+import { isArrayOf, isBoolean, isCount, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape, type Guard, type Optional } from "./json.js"
 
 /** One hook or validator entry, in the shape the server's `proxy.RouteManifest` reads. */
 export interface ManifestHookEntry {
@@ -340,6 +340,8 @@ export interface ManifestEmailEntry {
   to: { column: string } | ManifestSecretName
   /** Merge tag name (the schema field name) to column. */
   details: Record<string, string>
+  /** How many times one address may get it in a day. Absent, the server's own number. */
+  perAddressPerDay?: number
 }
 
 /** Table, then email name, to its declaration. Empty removes the key. */
@@ -357,6 +359,7 @@ const isEmailEntry = isShape({
   when: optional(isRecordOf(isWhenValue)),
   to: isRecipient,
   details: isRecordOf(isString),
+  perAddressPerDay: optional(isCount),
 })
 
 /** The `emails` map: each table to email name to its model, events, recipient and details. */
