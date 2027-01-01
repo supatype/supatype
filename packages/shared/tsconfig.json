@@ -3,7 +3,8 @@
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",
-    "composite": true
+    "composite": true,
+    "resolveJsonModule": true
   },
-  "include": ["../../ts-reset.d.ts", "src"]
+  "include": ["../../ts-reset.d.ts", "src", "src/email/blocks.json"]
 }

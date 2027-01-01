@@ -1,0 +1,413 @@
+{
+  "limits": {
+    "templateBytes": 10000,
+    "depth": 5,
+    "blocks": 100,
+    "outputBytes": 524288,
+    "subjectBytes": 998
+  },
+  "fonts": {
+    "arial": "Arial,Helvetica,sans-serif",
+    "georgia": "Georgia,Times,serif",
+    "verdana": "Verdana,Geneva,sans-serif",
+    "tahoma": "Tahoma,Geneva,sans-serif",
+    "trebuchet": "Trebuchet MS,Helvetica,sans-serif",
+    "times": "Times New Roman,Times,serif",
+    "courier": "Courier New,Courier,monospace"
+  },
+  "frame": {
+    "before": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{{subject}}</title></head><body style=\"margin:0;padding:0;background-color:{{color emailBackground \"#f4f4f5\"}}\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"{{color emailBackground \"#f4f4f5\"}}\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"{{emailWidth}}\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:{{emailWidth}}px;margin:0 auto\"><tr><td data-supatype-blocks=\"blocks\" align=\"left\" style=\"padding:20px 0;text-align:left\">",
+    "after": "</td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>"
+  },
+  "row": {
+    "before": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"{{align align \"left\"}}\" style=\"padding:{{size spacing 12 80}}px 32px;text-align:{{align align \"left\"}}\">",
+    "after": "</td></tr></table>"
+  },
+  "blocks": [
+    {
+      "name": "heading",
+      "label": "Heading",
+      "description": "A large line.",
+      "icon": "type",
+      "fields": [
+        {
+          "name": "text",
+          "label": "Text",
+          "widget": "text",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "size",
+          "label": "Size",
+          "widget": "number",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "color",
+          "label": "Colour",
+          "widget": "color",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "align",
+          "label": "Alignment",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "left",
+              "center",
+              "right"
+            ]
+          }
+        },
+        {
+          "name": "spacing",
+          "label": "Space above and below",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "0",
+              "8",
+              "12",
+              "24",
+              "40"
+            ]
+          }
+        }
+      ],
+      "template": "<h1 dir=\"auto\" data-supatype-field=\"text\" style=\"margin:0;font-family:{{emailFont}};font-size:{{size size 28 64}}px;line-height:130%;color:{{color color \"#18181b\"}};white-space:pre-line\">{{lines text}}</h1>",
+      "text": "{{lines text}}"
+    },
+    {
+      "name": "text",
+      "label": "Text",
+      "description": "A paragraph.",
+      "icon": "text",
+      "fields": [
+        {
+          "name": "text",
+          "label": "Text",
+          "widget": "textarea",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "color",
+          "label": "Colour",
+          "widget": "color",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "align",
+          "label": "Alignment",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "left",
+              "center",
+              "right"
+            ]
+          }
+        },
+        {
+          "name": "spacing",
+          "label": "Space above and below",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "0",
+              "8",
+              "12",
+              "24",
+              "40"
+            ]
+          }
+        }
+      ],
+      "template": "<p dir=\"auto\" data-supatype-field=\"text\" style=\"margin:0;font-family:{{emailFont}};font-size:16px;line-height:155%;color:{{color color \"#3f3f46\"}};white-space:pre-line\">{{lines text}}</p>",
+      "text": "{{lines text}}"
+    },
+    {
+      "name": "picture",
+      "label": "Picture",
+      "description": "A picture across the email.",
+      "icon": "image",
+      "fields": [
+        {
+          "name": "image",
+          "label": "Picture",
+          "widget": "image",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "alt",
+          "label": "Alt text",
+          "widget": "text",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "spacing",
+          "label": "Space above and below",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "0",
+              "8",
+              "12",
+              "24",
+              "40"
+            ]
+          }
+        }
+      ],
+      "template": "{{#if image}}<img src=\"{{image image}}\" alt=\"{{alt}}\" width=\"{{contentWidth}}\" style=\"display:block;width:100%;max-width:{{contentWidth}}px;height:auto;border:0\">{{/if}}",
+      "text": "{{#if image}}{{alt}}{{/if}}"
+    },
+    {
+      "name": "button",
+      "label": "Button",
+      "description": "A link to press.",
+      "icon": "link",
+      "fields": [
+        {
+          "name": "label",
+          "label": "Label",
+          "widget": "text",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "link",
+          "label": "Link",
+          "widget": "url",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "color",
+          "label": "Colour",
+          "widget": "color",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "textColor",
+          "label": "Label colour",
+          "widget": "color",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "align",
+          "label": "Alignment",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "left",
+              "center",
+              "right"
+            ]
+          }
+        },
+        {
+          "name": "spacing",
+          "label": "Space above and below",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "0",
+              "8",
+              "12",
+              "24",
+              "40"
+            ]
+          }
+        }
+      ],
+      "template": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"{{align align \"left\"}}\"><tr><td align=\"center\" bgcolor=\"{{color color \"#18181b\"}}\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"{{url link}}\" style=\"font-family:{{emailFont}};font-size:16px;font-weight:bold;color:{{color textColor \"#ffffff\"}};text-decoration:none\"><span dir=\"auto\" data-supatype-field=\"label\">{{label}}</span></a></td></tr></table>",
+      "text": "{{label}}: {{url link}}"
+    },
+    {
+      "name": "columns",
+      "label": "Two columns",
+      "description": "Two pieces of text side by side, one above the other on a phone.",
+      "icon": "grid",
+      "fields": [
+        {
+          "name": "left",
+          "label": "Left",
+          "widget": "textarea",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "right",
+          "label": "Right",
+          "widget": "textarea",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "color",
+          "label": "Colour",
+          "widget": "color",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "align",
+          "label": "Alignment",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "left",
+              "center",
+              "right"
+            ]
+          }
+        },
+        {
+          "name": "spacing",
+          "label": "Space above and below",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "0",
+              "8",
+              "12",
+              "24",
+              "40"
+            ]
+          }
+        }
+      ],
+      "template": "<!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td width=\"50%\" valign=\"top\"><![endif]--><div style=\"display:inline-block;width:100%;max-width:{{columnWidth}}px;vertical-align:top\"><p dir=\"auto\" data-supatype-field=\"left\" style=\"margin:0;padding:0 8px;font-family:{{emailFont}};font-size:15px;line-height:150%;color:{{color color \"#3f3f46\"}};white-space:pre-line\">{{lines left}}</p></div><!--[if mso]></td><td width=\"50%\" valign=\"top\"><![endif]--><div style=\"display:inline-block;width:100%;max-width:{{columnWidth}}px;vertical-align:top\"><p dir=\"auto\" data-supatype-field=\"right\" style=\"margin:0;padding:0 8px;font-family:{{emailFont}};font-size:15px;line-height:150%;color:{{color color \"#3f3f46\"}};white-space:pre-line\">{{lines right}}</p></div><!--[if mso]></td></tr></table><![endif]-->",
+      "text": "{{lines left}}\n\n{{lines right}}"
+    },
+    {
+      "name": "divider",
+      "label": "Divider",
+      "description": "A line between parts of the email.",
+      "icon": "minus",
+      "fields": [
+        {
+          "name": "color",
+          "label": "Colour",
+          "widget": "color",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "thickness",
+          "label": "Thickness",
+          "widget": "number",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "spacing",
+          "label": "Space above and below",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "0",
+              "8",
+              "12",
+              "24",
+              "40"
+            ]
+          }
+        }
+      ],
+      "template": "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td style=\"border-top:{{size thickness 1 8}}px solid {{color color \"#e4e4e7\"}};font-size:0;line-height:0\">&nbsp;</td></tr></table>",
+      "text": "----------"
+    },
+    {
+      "name": "logo",
+      "label": "Logo",
+      "description": "A small picture, usually at the top.",
+      "icon": "image",
+      "fields": [
+        {
+          "name": "image",
+          "label": "Logo",
+          "widget": "image",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "alt",
+          "label": "Alt text",
+          "widget": "text",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "width",
+          "label": "Width",
+          "widget": "number",
+          "required": false,
+          "localized": false
+        },
+        {
+          "name": "align",
+          "label": "Alignment",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "left",
+              "center",
+              "right"
+            ]
+          }
+        },
+        {
+          "name": "spacing",
+          "label": "Space above and below",
+          "widget": "select",
+          "required": false,
+          "localized": false,
+          "options": {
+            "values": [
+              "0",
+              "8",
+              "12",
+              "24",
+              "40"
+            ]
+          }
+        }
+      ],
+      "template": "{{#if image}}<img src=\"{{image image}}\" alt=\"{{alt}}\" width=\"{{size width 140 400}}\" style=\"display:inline-block;width:{{size width 140 400}}px;max-width:100%;height:auto;border:0\">{{/if}}",
+      "text": "{{#if image}}{{alt}}{{/if}}"
+    }
+  ]
+}

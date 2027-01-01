@@ -1,0 +1,5079 @@
+{
+ "pictures": {
+  "images/dunes.png": "https://files.example.com/storage/v1/object/public/images/dunes.png",
+  "images/logo.png": "https://files.example.com/storage/v1/object/public/images/logo.png",
+  "images/query.png": "https://files.example.com/storage/v1/object/public/images/query.png?a=1&b=2",
+  "images/script.png": "javascript:alert(1)"
+ },
+ "cases": [
+  {
+   "name": "every block with its settings",
+   "design": {
+    "subject": "Your booking on {{date}}",
+    "settings": {
+     "background": "#102030",
+     "font": "georgia",
+     "width": 640
+    },
+    "blocks": [
+     {
+      "type": "logo",
+      "data": {
+       "image": {
+        "bucket": "images",
+        "path": "logo.png"
+       },
+       "alt": "Harbour",
+       "width": 120,
+       "align": "center",
+       "spacing": "24"
+      }
+     },
+     {
+      "type": "picture",
+      "data": {
+       "image": {
+        "bucket": "images",
+        "path": "dunes.png"
+       },
+       "alt": "Dunes at sunset",
+       "spacing": "0"
+      }
+     },
+     {
+      "type": "heading",
+      "data": {
+       "text": "See you soon, {{name}}",
+       "size": 32,
+       "color": "#7c3aed",
+       "align": "right"
+      }
+     },
+     {
+      "type": "text",
+      "data": {
+       "text": "Your table for {{guests}} is booked on {{ date }}.\nPaid: {{paid}}\n\n{{note}}",
+       "color": "#222222",
+       "align": "left",
+       "spacing": "8"
+      }
+     },
+     {
+      "type": "button",
+      "data": {
+       "label": "See your booking, {{name}}",
+       "link": "https://example.com/bookings/{{id}}?d={{date}}#{{guests}}",
+       "color": "#7c3aed",
+       "textColor": "#fafafa",
+       "align": "center",
+       "spacing": "40"
+      }
+     },
+     {
+      "type": "divider",
+      "data": {
+       "color": "#cccccc",
+       "thickness": 3
+      }
+     },
+     {
+      "type": "columns",
+      "data": {
+       "left": "Where\n12 Harbour Street",
+       "right": "Opening times\nNoon to 11pm",
+       "color": "#111111",
+       "align": "center"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "Your booking on Friday 8 January",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Your booking on Friday 8 January</title></head><body style=\"margin:0;padding:0;background-color:#102030\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#102030\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"640\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:640px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"center\" style=\"padding:24px 32px;text-align:center\"><img src=\"https://files.example.com/storage/v1/object/public/images/logo.png\" alt=\"Harbour\" width=\"120\" style=\"display:inline-block;width:120px;max-width:100%;height:auto;border:0\"></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:0px 32px;text-align:left\"><img src=\"https://files.example.com/storage/v1/object/public/images/dunes.png\" alt=\"Dunes at sunset\" width=\"576\" style=\"display:block;width:100%;max-width:576px;height:auto;border:0\"></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"right\" style=\"padding:12px 32px;text-align:right\"><h1 dir=\"auto\" style=\"margin:0;font-family:Georgia,Times,serif;font-size:32px;line-height:130%;color:#7c3aed;white-space:pre-line\">See you soon, Sam &lt;b&gt;&quot;O&#39;Neil&quot;&lt;/b&gt; &amp; co {{secret}}</h1></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:8px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Georgia,Times,serif;font-size:16px;line-height:155%;color:#222222;white-space:pre-line\">Your table for 4 is booked on Friday 8 January.<br>Paid: true<br><br>line one<br>line two</p></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"center\" style=\"padding:40px 32px;text-align:center\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"center\"><tr><td align=\"center\" bgcolor=\"#7c3aed\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"https://example.com/bookings/42%2Fa%20b%3Fc%23d%26e%3Df?d=Friday%208%20January#4\" style=\"font-family:Georgia,Times,serif;font-size:16px;font-weight:bold;color:#fafafa;text-decoration:none\"><span dir=\"auto\">See your booking, Sam &lt;b&gt;&quot;O&#39;Neil&quot;&lt;/b&gt; &amp; co {{secret}}</span></a></td></tr></table></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td style=\"border-top:3px solid #cccccc;font-size:0;line-height:0\">&nbsp;</td></tr></table></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"center\" style=\"padding:12px 32px;text-align:center\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td width=\"50%\" valign=\"top\"><![endif]--><div style=\"display:inline-block;width:100%;max-width:288px;vertical-align:top\"><p dir=\"auto\" style=\"margin:0;padding:0 8px;font-family:Georgia,Times,serif;font-size:15px;line-height:150%;color:#111111;white-space:pre-line\">Where<br>12 Harbour Street</p></div><!--[if mso]></td><td width=\"50%\" valign=\"top\"><![endif]--><div style=\"display:inline-block;width:100%;max-width:288px;vertical-align:top\"><p dir=\"auto\" style=\"margin:0;padding:0 8px;font-family:Georgia,Times,serif;font-size:15px;line-height:150%;color:#111111;white-space:pre-line\">Opening times<br>Noon to 11pm</p></div><!--[if mso]></td></tr></table><![endif]--></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Harbour\n\nDunes at sunset\n\nSee you soon, Sam <b>\"O'Neil\"</b> & co {{secret}}\n\nYour table for 4 is booked on Friday 8 January.\nPaid: true\n\nline one\nline two\n\nSee your booking, Sam <b>\"O'Neil\"</b> & co {{secret}}: https://example.com/bookings/42%2Fa%20b%3Fc%23d%26e%3Df?d=Friday%208%20January#4\n\n----------\n\nWhere\n12 Harbour Street\n\nOpening times\nNoon to 11pm"
+   }
+  },
+  {
+   "name": "defaults only",
+   "design": {
+    "blocks": [
+     {
+      "type": "heading",
+      "data": {}
+     },
+     {
+      "type": "text",
+      "data": {}
+     },
+     {
+      "type": "picture",
+      "data": {}
+     },
+     {
+      "type": "button",
+      "data": {
+       "label": "Go",
+       "link": "https://example.com"
+      }
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "columns",
+      "data": {}
+     },
+     {
+      "type": "logo",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><h1 dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:130%;color:#18181b;white-space:pre-line\"></h1></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\"></p></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"https://example.com\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">Go</span></a></td></tr></table></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td style=\"border-top:1px solid #e4e4e7;font-size:0;line-height:0\">&nbsp;</td></tr></table></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td width=\"50%\" valign=\"top\"><![endif]--><div style=\"display:inline-block;width:100%;max-width:268px;vertical-align:top\"><p dir=\"auto\" style=\"margin:0;padding:0 8px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:150%;color:#3f3f46;white-space:pre-line\"></p></div><!--[if mso]></td><td width=\"50%\" valign=\"top\"><![endif]--><div style=\"display:inline-block;width:100%;max-width:268px;vertical-align:top\"><p dir=\"auto\" style=\"margin:0;padding:0 8px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:150%;color:#3f3f46;white-space:pre-line\"></p></div><!--[if mso]></td></tr></table><![endif]--></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Go: https://example.com\n\n----------"
+   }
+  },
+  {
+   "name": "empty design",
+   "design": {},
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "null design parts",
+   "design": {
+    "subject": null,
+    "settings": null,
+    "blocks": null
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "html and quotes in values",
+   "design": {
+    "subject": "Hello {{name}}",
+    "blocks": [
+     {
+      "type": "heading",
+      "data": {
+       "text": "{{name}}"
+      }
+     },
+     {
+      "type": "picture",
+      "data": {
+       "image": {
+        "bucket": "images",
+        "path": "dunes.png"
+       },
+       "alt": "{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "Hello Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Hello Sam &lt;b&gt;&quot;O&#39;Neil&quot;&lt;/b&gt; &amp; co {{secret}}</title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><h1 dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:130%;color:#18181b;white-space:pre-line\">Sam &lt;b&gt;&quot;O&#39;Neil&quot;&lt;/b&gt; &amp; co {{secret}}</h1></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><img src=\"https://files.example.com/storage/v1/object/public/images/dunes.png\" alt=\"Sam &lt;b&gt;&quot;O&#39;Neil&quot;&lt;/b&gt; &amp; co {{secret}}\" width=\"536\" style=\"display:block;width:100%;max-width:536px;height:auto;border:0\"></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Sam <b>\"O'Neil\"</b> & co {{secret}}\n\nSam <b>\"O'Neil\"</b> & co {{secret}}"
+   }
+  },
+  {
+   "name": "html and quotes in saved settings",
+   "design": {
+    "subject": "<script>",
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "</p><script>alert(\"x\")</script>' onmouseover='y"
+      }
+     },
+     {
+      "type": "heading",
+      "data": {
+       "text": "<!--[if mso]> -->"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "<script>",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>&lt;script&gt;</title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">&lt;/p&gt;&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;&#39; onmouseover=&#39;y</p></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><h1 dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:130%;color:#18181b;white-space:pre-line\">&lt;!--[if mso]&gt; --&gt;</h1></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "</p><script>alert(\"x\")</script>' onmouseover='y\n\n<!--[if mso]> -->"
+   }
+  },
+  {
+   "name": "a value holding a tag is not filled again",
+   "design": {
+    "subject": "{{name}}",
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": "{{secret}} {{name}} {{",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "{{secret}} {{name}} {{",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{{secret}} {{name}} {{</title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">{{secret}} {{name}} {{</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "{{secret}} {{name}} {{"
+   }
+  },
+  {
+   "name": "a setting cannot form a tag across two places",
+   "design": {
+    "blocks": [
+     {
+      "type": "columns",
+      "data": {
+       "left": "{{na",
+       "right": "me}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td width=\"50%\" valign=\"top\"><![endif]--><div style=\"display:inline-block;width:100%;max-width:268px;vertical-align:top\"><p dir=\"auto\" style=\"margin:0;padding:0 8px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:150%;color:#3f3f46;white-space:pre-line\">{{na</p></div><!--[if mso]></td><td width=\"50%\" valign=\"top\"><![endif]--><div style=\"display:inline-block;width:100%;max-width:268px;vertical-align:top\"><p dir=\"auto\" style=\"margin:0;padding:0 8px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:150%;color:#3f3f46;white-space:pre-line\">me}}</p></div><!--[if mso]></td></tr></table><![endif]--></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "{{na\n\nme}}"
+   }
+  },
+  {
+   "name": "line breaks in subject and name",
+   "design": {
+    "subject": "  Hi\r\n{{name}}\tand\u2028more\u0000\u0007\u007f\u0085  ",
+    "blocks": [
+     {
+      "type": "heading",
+      "data": {
+       "text": "{{name}}"
+      }
+     },
+     {
+      "type": "text",
+      "data": {
+       "text": "a\rb\r\nc\u2029d\u000bd"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": "x\r\nBcc: someone@example.com\u0000\ny"
+   },
+   "expect": {
+    "subject": "Hi x Bcc: someone@example.com y and more",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Hi x Bcc: someone@example.com y and more</title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><h1 dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:130%;color:#18181b;white-space:pre-line\">x<br>Bcc: someone@example.com<br>y</h1></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">a<br>b<br>c<br>dd</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "x\nBcc: someone@example.com\ny\n\na\nb\nc\ndd"
+   }
+  },
+  {
+   "name": "merge tag with odd spacing",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{name}}|{{  name  }}|{{ name }}|{{\nname\n}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": "n"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">n|n|n|n</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "n|n|n|n"
+   }
+  },
+  {
+   "name": "nested braces",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{{name}}} {{{{name}}}} {{ {{name}} }} { {name} } }} {{"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": "n"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">{n} {{n}} {{ n }} { {name} } }} {{</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "{n} {{n}} {{ n }} { {name} } }} {{"
+   }
+  },
+  {
+   "name": "escaped entities stay text",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "&lt;b&gt; &amp;amp; &#123;&#123;secret}} {{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": "&quot;&#39;{{"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">&amp;lt;b&amp;gt; &amp;amp;amp; &amp;#123;&amp;#123;secret}} &amp;quot;&amp;#39;{{</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "&lt;b&gt; &amp;amp; &#123;&#123;secret}} &quot;&#39;{{"
+   }
+  },
+  {
+   "name": "unicode, emoji and right to left",
+   "design": {
+    "subject": "Réservation 🎉 {{name}}",
+    "blocks": [
+     {
+      "type": "heading",
+      "data": {
+       "text": "{{name}} שלום مرحبا 日本語 👨‍👩‍👧 \u202e"
+      }
+     },
+     {
+      "type": "button",
+      "data": {
+       "label": "مرحبا",
+       "link": "https://example.com/é/{{name}}?q=ü+{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": "Zoë 🙂 مريم"
+   },
+   "expect": {
+    "subject": "Réservation 🎉 Zoë 🙂 مريم",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Réservation 🎉 Zoë 🙂 مريم</title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><h1 dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:130%;color:#18181b;white-space:pre-line\">Zoë 🙂 مريم שלום مرحبا 日本語 👨‍👩‍👧 \u202e</h1></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"https://example.com/é/Zo%C3%AB%20%F0%9F%99%82%20%D9%85%D8%B1%D9%8A%D9%85?q=ü+Zo%C3%AB%20%F0%9F%99%82%20%D9%85%D8%B1%D9%8A%D9%85\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">مرحبا</span></a></td></tr></table></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Zoë 🙂 مريم שלום مرحبا 日本語 👨‍👩‍👧 \u202e\n\nمرحبا: https://example.com/é/Zo%C3%AB%20%F0%9F%99%82%20%D9%85%D8%B1%D9%8A%D9%85?q=ü+Zo%C3%AB%20%F0%9F%99%82%20%D9%85%D8%B1%D9%8A%D9%85"
+   }
+  },
+  {
+   "name": "lone surrogates",
+   "design": {
+    "subject": "a\ud800b {{name}}",
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "\udc00{{name}}\ud83d"
+      }
+     },
+     {
+      "type": "button",
+      "data": {
+       "label": "x",
+       "link": "https://example.com/{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": "\ud800 🎉 \udfff"
+   },
+   "expect": {
+    "subject": "a�b � 🎉 �",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>a�b � 🎉 �</title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">�� 🎉 ��</p></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"https://example.com/%EF%BF%BD%20%F0%9F%8E%89%20%EF%BF%BD\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">x</span></a></td></tr></table></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "�� 🎉 ��\n\nx: https://example.com/%EF%BF%BD%20%F0%9F%8E%89%20%EF%BF%BD"
+   }
+  },
+  {
+   "name": "characters an address keeps",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://example.com/{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": "AZaz09-_.!~*'()@:;,$&+=/?#[]% \"<>\\^`{|}é"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"https://example.com/AZaz09-_.!~*&#39;()%40%3A%3B%2C%24%26%2B%3D%2F%3F%23%5B%5D%25%20%22%3C%3E%5C%5E%60%7B%7C%7D%C3%A9\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">Open</span></a></td></tr></table></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Open: https://example.com/AZaz09-_.!~*'()%40%3A%3B%2C%24%26%2B%3D%2F%3F%23%5B%5D%25%20%22%3C%3E%5C%5E%60%7B%7C%7D%C3%A9"
+   }
+  },
+  {
+   "name": "numbers",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{id}}|{{name}}|{{guests}}|{{date}}|{{paid}}|{{note}}|{{url}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": {
+     "$bigint": "9223372036854775807"
+    },
+    "name": 0,
+    "guests": 1.5,
+    "date": 1e-7,
+    "paid": false,
+    "note": 123456.789,
+    "url": 0.000001
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">9223372036854775807|0|1.5|1e-7|false|123456.789|0.000001</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "9223372036854775807|0|1.5|1e-7|false|123456.789|0.000001"
+   }
+  },
+  {
+   "name": "more numbers",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{id}}|{{name}}|{{guests}}|{{date}}|{{paid}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": 9007199254740991,
+    "name": -9007199254740991,
+    "guests": 0.1,
+    "date": -2.5e-10,
+    "paid": 100
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">9007199254740991|-9007199254740991|0.1|-2.5e-10|100</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "9007199254740991|-9007199254740991|0.1|-2.5e-10|100"
+   }
+  },
+  {
+   "name": "null and missing values",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "[{{name}}][{{date}}][{{guests}}]"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": null,
+    "date": ""
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">[][][]</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "[][][]"
+   }
+  },
+  {
+   "name": "inherited names are not values",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "[{{constructor}}][{{__proto__}}]"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "constructor",
+    "__proto__"
+   ],
+   "values": {},
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">[][]</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "[][]"
+   }
+  },
+  {
+   "name": "unknown merge tag",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "Hello {{ secret }}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "unknown_merge_tag",
+    "detail": "secret"
+   }
+  },
+  {
+   "name": "unknown merge tag in subject",
+   "design": {
+    "subject": "{{first name}}"
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "unknown_merge_tag",
+    "detail": "first name"
+   }
+  },
+  {
+   "name": "unknown merge tag in a link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://example.com/{{secret}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "unknown_merge_tag",
+    "detail": "secret"
+   }
+  },
+  {
+   "name": "template syntax typed by a person is a merge tag",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{#if name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "unknown_merge_tag",
+    "detail": "#if name"
+   }
+  },
+  {
+   "name": "empty merge tag",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{ }}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "unknown_merge_tag",
+    "detail": ""
+   }
+  },
+  {
+   "name": "merge tag in alt text must be known",
+   "design": {
+    "blocks": [
+     {
+      "type": "picture",
+      "data": {
+       "image": {
+        "bucket": "images",
+        "path": "dunes.png"
+       },
+       "alt": "{{secret}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "unknown_merge_tag",
+    "detail": "secret"
+   }
+  },
+  {
+   "name": "web link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "HTTPS://Example.com:8080/a?b=1&c='2'"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"HTTPS://Example.com:8080/a?b=1&amp;c=&#39;2&#39;\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">Open</span></a></td></tr></table></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Open: HTTPS://Example.com:8080/a?b=1&c='2'"
+   }
+  },
+  {
+   "name": "link with spaces around it",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "  https://example.com/x \n"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"https://example.com/x\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">Open</span></a></td></tr></table></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Open: https://example.com/x"
+   }
+  },
+  {
+   "name": "mail link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "mailto:hello@example.com"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"mailto:hello@example.com\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">Open</span></a></td></tr></table></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Open: mailto:hello@example.com"
+   }
+  },
+  {
+   "name": "mail link with a merge tag after the address",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "mailto:hello@example.com?subject=Booking%20{{id}}&body={{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"mailto:hello@example.com?subject=Booking%2042%2Fa%20b%3Fc%23d%26e%3Df&amp;body=Sam%20%3Cb%3E%22O&#39;Neil%22%3C%2Fb%3E%20%26%20co%20%7B%7Bsecret%7D%7D\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">Open</span></a></td></tr></table></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Open: mailto:hello@example.com?subject=Booking%2042%2Fa%20b%3Fc%23d%26e%3Df&body=Sam%20%3Cb%3E%22O'Neil%22%3C%2Fb%3E%20%26%20co%20%7B%7Bsecret%7D%7D"
+   }
+  },
+  {
+   "name": "mail link with no address",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "mailto:?subject={{id}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "mailto:?subject={{id}}"
+   }
+  },
+  {
+   "name": "merge tag naming who is written to",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "mailto:?to={{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "mailto:?to={{name}}"
+   }
+  },
+  {
+   "name": "tag after a query",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://example.com?{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"https://example.com?Sam%20%3Cb%3E%22O&#39;Neil%22%3C%2Fb%3E%20%26%20co%20%7B%7Bsecret%7D%7D\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">Open</span></a></td></tr></table></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "Open: https://example.com?Sam%20%3Cb%3E%22O'Neil%22%3C%2Fb%3E%20%26%20co%20%7B%7Bsecret%7D%7D"
+   }
+  },
+  {
+   "name": "javascript link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "javascript:alert(1)"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "javascript:alert(1)"
+   }
+  },
+  {
+   "name": "javascript link in capitals",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "JaVaScRiPt:alert(1)"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "JaVaScRiPt:alert(1)"
+   }
+  },
+  {
+   "name": "data link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "data:text/html;base64,PHNjcmlwdD4="
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "data:text/html;base64,PHNjcmlwdD4="
+   }
+  },
+  {
+   "name": "protocol relative link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "//evil.example.com/x"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "//evil.example.com/x"
+   }
+  },
+  {
+   "name": "relative link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "/bookings"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "/bookings"
+   }
+  },
+  {
+   "name": "merge tag as the whole link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "{{url}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "{{url}}"
+   }
+  },
+  {
+   "name": "merge tag at the start of a link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "{{name}}https://example.com"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "{{name}}https://example.com"
+   }
+  },
+  {
+   "name": "merge tag as the scheme",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "{{name}}://example.com"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "{{name}}://example.com"
+   }
+  },
+  {
+   "name": "merge tag as the host",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://{{name}}/x"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "https://{{name}}/x"
+   }
+  },
+  {
+   "name": "merge tag ending the host",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://example.com{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "https://example.com{{name}}"
+   }
+  },
+  {
+   "name": "merge tag before the host",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://{{name}}@example.com/"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "https://{{name}}@example.com/"
+   }
+  },
+  {
+   "name": "merge tag after a backslash",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://example.com\\{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "https://example.com\\{{name}}"
+   }
+  },
+  {
+   "name": "merge tag as the mail address",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "mailto:{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "mailto:{{name}}"
+   }
+  },
+  {
+   "name": "no host",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https:///x"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "https:///x"
+   }
+  },
+  {
+   "name": "nothing after mailto",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "mailto:"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "mailto:"
+   }
+  },
+  {
+   "name": "space inside",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://example.com/a b"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "https://example.com/a b"
+   }
+  },
+  {
+   "name": "line break inside",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://exa\nmple.com/"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "https://exa\nmple.com/"
+   }
+  },
+  {
+   "name": "quote inside",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "https://example.com/\"onclick=\"x"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "https://example.com/\"onclick=\"x"
+   }
+  },
+  {
+   "name": "look alike scheme",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "httpſ://example.com/"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "httpſ://example.com/"
+   }
+  },
+  {
+   "name": "empty link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": ""
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": ""
+   }
+  },
+  {
+   "name": "control characters hidden in a link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": "ja\u0000vascript:alert(1)"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "javascript:alert(1)"
+   }
+  },
+  {
+   "name": "a number for a link",
+   "design": {
+    "blocks": [
+     {
+      "type": "button",
+      "data": {
+       "label": "Open",
+       "link": 5
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_link",
+    "detail": "5"
+   }
+  },
+  {
+   "name": "bad colours",
+   "design": {
+    "settings": {
+     "background": "red;} body{x"
+    },
+    "blocks": [
+     {
+      "type": "heading",
+      "data": {
+       "text": "x",
+       "color": "expression(alert(1))"
+      }
+     },
+     {
+      "type": "text",
+      "data": {
+       "text": "x",
+       "color": "#fff"
+      }
+     },
+     {
+      "type": "button",
+      "data": {
+       "label": "x",
+       "link": "https://example.com",
+       "color": "#12345g",
+       "textColor": 7
+      }
+     },
+     {
+      "type": "divider",
+      "data": {
+       "color": [
+        "#000000"
+       ],
+       "thickness": 99
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><h1 dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:130%;color:#18181b;white-space:pre-line\">x</h1></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">x</p></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"left\"><tr><td align=\"center\" bgcolor=\"#18181b\" style=\"border-radius:6px;padding:13px 24px\"><a href=\"https://example.com\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none\"><span dir=\"auto\">x</span></a></td></tr></table></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td style=\"border-top:1px solid #e4e4e7;font-size:0;line-height:0\">&nbsp;</td></tr></table></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "x\n\nx\n\nx: https://example.com\n\n----------"
+   }
+  },
+  {
+   "name": "bad settings",
+   "design": {
+    "settings": {
+     "font": "constructor",
+     "width": 10000
+    },
+    "blocks": [
+     {
+      "type": "heading",
+      "data": {
+       "text": {
+        "a": 1
+       },
+       "size": "12px",
+       "align": "justify",
+       "spacing": -4
+      }
+     },
+     {
+      "type": "logo",
+      "data": {
+       "image": "logo.png",
+       "width": 1.5
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><h1 dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:28px;line-height:130%;color:#18181b;white-space:pre-line\"></h1></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "settings as digit strings and edges",
+   "design": {
+    "settings": {
+     "width": 480,
+     "font": "times"
+    },
+    "blocks": [
+     {
+      "type": "heading",
+      "data": {
+       "text": 12.5,
+       "size": "064",
+       "spacing": "80"
+      }
+     },
+     {
+      "type": "logo",
+      "data": {
+       "image": {
+        "bucket": "images",
+        "path": "logo.png"
+       },
+       "width": "400"
+      }
+     },
+     {
+      "type": "logo",
+      "data": {
+       "image": {
+        "bucket": "images",
+        "path": "logo.png"
+       },
+       "width": 401
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"480\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:480px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:80px 32px;text-align:left\"><h1 dir=\"auto\" style=\"margin:0;font-family:Times New Roman,Times,serif;font-size:64px;line-height:130%;color:#18181b;white-space:pre-line\">12.5</h1></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><img src=\"https://files.example.com/storage/v1/object/public/images/logo.png\" alt=\"\" width=\"400\" style=\"display:inline-block;width:400px;max-width:100%;height:auto;border:0\"></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><img src=\"https://files.example.com/storage/v1/object/public/images/logo.png\" alt=\"\" width=\"140\" style=\"display:inline-block;width:140px;max-width:100%;height:auto;border:0\"></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "12.5"
+   }
+  },
+  {
+   "name": "width out of range",
+   "design": {
+    "settings": {
+     "width": 479
+    }
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "missing picture",
+   "design": {
+    "blocks": [
+     {
+      "type": "picture",
+      "data": {
+       "image": {
+        "bucket": "images",
+        "path": "gone.png"
+       },
+       "alt": "Gone"
+      }
+     },
+     {
+      "type": "logo",
+      "data": {
+       "alt": "None"
+      }
+     },
+     {
+      "type": "picture",
+      "data": {
+       "image": null,
+       "alt": "Null"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"></td></tr></table><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "picture address is escaped",
+   "design": {
+    "blocks": [
+     {
+      "type": "picture",
+      "data": {
+       "image": {
+        "bucket": "images",
+        "path": "query.png"
+       },
+       "alt": "q"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><img src=\"https://files.example.com/storage/v1/object/public/images/query.png?a=1&amp;b=2\" alt=\"q\" width=\"536\" style=\"display:block;width:100%;max-width:536px;height:auto;border:0\"></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "q"
+   }
+  },
+  {
+   "name": "picture address that is not web",
+   "design": {
+    "blocks": [
+     {
+      "type": "picture",
+      "data": {
+       "image": {
+        "bucket": "images",
+        "path": "script.png"
+       },
+       "alt": "s"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "unknown block type",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "a"
+      }
+     },
+     {
+      "type": "coupon",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "unknown_block",
+    "detail": "coupon"
+   }
+  },
+  {
+   "name": "block with no type",
+   "design": {
+    "blocks": [
+     {}
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "unknown_block",
+    "detail": ""
+   }
+  },
+  {
+   "name": "block type naming an inherited property",
+   "design": {
+    "blocks": [
+     {
+      "type": "__proto__",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "unknown_block",
+    "detail": "__proto__"
+   }
+  },
+  {
+   "name": "block with no data",
+   "design": {
+    "blocks": [
+     {
+      "type": "text"
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\"></p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "block that is not an object",
+   "design": {
+    "blocks": [
+     "text"
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_design",
+    "detail": "blocks"
+   }
+  },
+  {
+   "name": "blocks that are not a list",
+   "design": {
+    "blocks": {}
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_design",
+    "detail": "blocks"
+   }
+  },
+  {
+   "name": "settings that are not an object",
+   "design": {
+    "settings": []
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_design",
+    "detail": "settings"
+   }
+  },
+  {
+   "name": "data that is not an object",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": "x"
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_design",
+    "detail": "data"
+   }
+  },
+  {
+   "name": "subject that is not text",
+   "design": {
+    "subject": 3
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_design",
+    "detail": "subject"
+   }
+  },
+  {
+   "name": "design that is not an object",
+   "design": [],
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_design",
+    "detail": "design"
+   }
+  },
+  {
+   "name": "value that is a list",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": [
+     "a"
+    ]
+   },
+   "expect": {
+    "error": "bad_value",
+    "detail": "name"
+   }
+  },
+  {
+   "name": "value that is an object",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": {}
+   },
+   "expect": {
+    "error": "bad_value",
+    "detail": "name"
+   }
+  },
+  {
+   "name": "value that is an unused object",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "ok"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": {}
+   },
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><p dir=\"auto\" style=\"margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:155%;color:#3f3f46;white-space:pre-line\">ok</p></td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "ok"
+   }
+  },
+  {
+   "name": "number too big to print",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": 1e+300
+   },
+   "expect": {
+    "error": "bad_value",
+    "detail": "name"
+   }
+  },
+  {
+   "name": "saved number too big to print",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": 1e+300
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_value",
+    "detail": "text"
+   }
+  },
+  {
+   "name": "saved whole number past what a browser holds",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": 16487097600474954
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "bad_value",
+    "detail": "text"
+   }
+  },
+  {
+   "name": "too many blocks",
+   "design": {
+    "blocks": [
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     },
+     {
+      "type": "divider",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "too_many_blocks",
+    "detail": "101"
+   }
+  },
+  {
+   "name": "huge saved text",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": {
+        "$repeat": [
+         "x",
+         600000
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "too_large",
+    "detail": "text"
+   }
+  },
+  {
+   "name": "huge value",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": "{{name}}"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": {
+     "$repeat": [
+      "x",
+      600000
+     ]
+    }
+   },
+   "expect": {
+    "error": "too_large",
+    "detail": "name"
+   }
+  },
+  {
+   "name": "output grows past the limit",
+   "design": {
+    "blocks": [
+     {
+      "type": "text",
+      "data": {
+       "text": {
+        "$repeat": [
+         "{{name}}",
+         1000
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "name": {
+     "$repeat": [
+      "x",
+      1000
+     ]
+    }
+   },
+   "expect": {
+    "error": "too_large",
+    "detail": "output"
+   }
+  },
+  {
+   "name": "subject too long",
+   "design": {
+    "subject": {
+     "$repeat": [
+      "é",
+      500
+     ]
+    }
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "error": "too_large",
+    "detail": "output"
+   }
+  },
+  {
+   "name": "subject at the limit",
+   "design": {
+    "subject": {
+     "$repeat": [
+      "é",
+      499
+     ]
+    }
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "expect": {
+    "subject": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé</title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "template: if and else",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {
+       "a": "yes",
+       "zero": 0,
+       "off": false,
+       "list": [],
+       "object": {}
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{#if a}}<b>{{a}}</b>{{else}}none{{/if}}{{#if zero}}z{{else}}Z{{/if}}{{#if off}}o{{else}}O{{/if}}{{#if list}}l{{else}}L{{/if}}{{#if object}}j{{else}}J{{/if}}{{ #if   a }}{{ a }}{{ /if }}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><b>yes</b>ZOLJyes</td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "template: five deep",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {
+       "a": true
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{#if a}}{{#if a}}{{#if a}}{{#if a}}{{#if a}}x{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\">x</td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "template: a developer block",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {
+       "code": "<c>",
+       "n": "8",
+       "l": "https://example.com"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "<div data-supatype-field=\"code\">{{code}}</div>{{size n 7 9}}{{align a \"center\"}}{{color c \"#abcdef\"}}{{url l}}",
+     "text": "{{lines code}}"
+    }
+   ],
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\"><div>&lt;c&gt;</div>8center#abcdefhttps://example.com</td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": "<c>"
+   }
+  },
+  {
+   "name": "template: shared settings win over saved data",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {
+       "emailFont": "x;}",
+       "contentWidth": "x"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{emailFont}}|{{contentWidth}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "subject": "",
+    "html": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title></title></head><body style=\"margin:0;padding:0;background-color:#f4f4f5\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#f4f4f5\"><tr><td align=\"center\" style=\"padding:24px 12px\"><!--[if mso]><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"600\"><tr><td><![endif]--><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:600px;margin:0 auto\"><tr><td align=\"left\" style=\"padding:20px 0;text-align:left\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td align=\"left\" style=\"padding:12px 32px;text-align:left\">Arial,Helvetica,sans-serif|536</td></tr></table></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>",
+    "text": ""
+   }
+  },
+  {
+   "name": "unclosed tag naming emoji",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "{{🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉"
+   }
+  },
+  {
+   "name": "stray close before an unclosed tag",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "a}} {{b",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "}} without {{"
+   }
+  },
+  {
+   "name": "template: a value repeated past the limit",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {
+       "a": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}{{a}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "too_large",
+    "detail": "output"
+   }
+  },
+  {
+   "name": "template: refuses raw output",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{{a}}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "{{{a}}}"
+   }
+  },
+  {
+   "name": "template: refuses partial",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{> a}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "> a"
+   }
+  },
+  {
+   "name": "template: refuses loop",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{#each a}}{{/each}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "#each a"
+   }
+  },
+  {
+   "name": "template: refuses helper",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{log a}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "log a"
+   }
+  },
+  {
+   "name": "template: refuses helper with two",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{color a b}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "color a b"
+   }
+  },
+  {
+   "name": "template: refuses comment",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{! a }}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "! a "
+   }
+  },
+  {
+   "name": "template: refuses unless",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{#unless a}}{{/unless}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "#unless a"
+   }
+  },
+  {
+   "name": "template: refuses path",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{a.b}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "a.b"
+   }
+  },
+  {
+   "name": "template: refuses this",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{this.a}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "this.a"
+   }
+  },
+  {
+   "name": "template: refuses unclosed if",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{#if a}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "{{#if}} without {{/if}}"
+   }
+  },
+  {
+   "name": "template: refuses stray end",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{/if}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "{{/if}} without {{#if}}"
+   }
+  },
+  {
+   "name": "template: refuses stray else",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{else}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "{{else}} without {{#if}}"
+   }
+  },
+  {
+   "name": "template: refuses two elses",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{#if a}}{{else}}{{else}}{{/if}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "{{else}} without {{#if}}"
+   }
+  },
+  {
+   "name": "template: refuses unclosed tag",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{a",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "{{a"
+   }
+  },
+  {
+   "name": "template: refuses stray close",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "a}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "}} without {{"
+   }
+  },
+  {
+   "name": "template: refuses nested braces",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{ {{a}} }}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "{{ {{a}} }}"
+   }
+  },
+  {
+   "name": "template: refuses six deep",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{#if a}}{{#if a}}{{#if a}}{{#if a}}{{#if a}}{{#if a}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "too many nested {{#if}}"
+   }
+  },
+  {
+   "name": "template: refuses empty",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": ""
+   }
+  },
+  {
+   "name": "template: refuses text filter",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{text a}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "text a"
+   }
+  },
+  {
+   "name": "template: refuses bad argument",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{color a \"red\"}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "color a \"red\""
+   }
+  },
+  {
+   "name": "template: refuses argument to url",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{url a \"x\"}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "url a \"x\""
+   }
+  },
+  {
+   "name": "template: refuses spaced argument",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{align a \"le ft\"}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "align a \"le ft\""
+   }
+  },
+  {
+   "name": "template: refuses triple stash filter",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{{url a}}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "{{{url a}}}"
+   }
+  },
+  {
+   "name": "template: refuses too long",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "the template is too long"
+   }
+  },
+  {
+   "name": "template: refuses if without a field",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{#if}}{{/if}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "#if"
+   }
+  },
+  {
+   "name": "template: refuses else as a field",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "{{lines else}}",
+     "text": ""
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "lines else"
+   }
+  },
+  {
+   "name": "template: refuses a bad text template",
+   "design": {
+    "blocks": [
+     {
+      "type": "own",
+      "data": {}
+     }
+    ]
+   },
+   "tags": [
+    "id",
+    "name",
+    "guests",
+    "date",
+    "paid",
+    "note",
+    "url"
+   ],
+   "values": {
+    "id": "42/a b?c#d&e=f",
+    "name": "Sam <b>\"O'Neil\"</b> & co {{secret}}",
+    "guests": 4,
+    "date": "Friday 8 January",
+    "paid": true,
+    "note": "line one\r\nline two",
+    "url": "javascript:alert(1)",
+    "secret": "never sent"
+   },
+   "custom": [
+    {
+     "name": "own",
+     "label": "Own \"<block>\"",
+     "description": "",
+     "icon": "",
+     "fields": [],
+     "template": "ok",
+     "text": "{{> a}}"
+    }
+   ],
+   "expect": {
+    "error": "bad_template",
+    "detail": "> a"
+   }
+  }
+ ]
+}
