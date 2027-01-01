@@ -216,8 +216,10 @@ export type AfterDeleteRow<T extends HookedTable> = Omit<
 
 /**
  * An after-hook runs once the write has committed, for every writer: the API, Studio, SQL and
- * functions alike. One call carries every row one transaction changed in one table with one
- * operation, so a bulk insert arrives as a single call.
+ * functions alike. Its rows are the ones one transaction changed in one table with one operation.
+ * Up to `rowsPerCall` of them (100 unless the schema sets it) arrive in a single call. A save with
+ * more rows, or more than 1 MB of them, is sent in several calls, one after another and in order, and
+ * `part` says which one this is.
  *
  * Values are in the JSON shape PostgREST returns for the same row.
  *
@@ -225,21 +227,38 @@ export type AfterDeleteRow<T extends HookedTable> = Omit<
  */
 interface AfterHookBase extends HookBase {
   /**
-   * `commitLSN:schema.table:operation`: the same for every delivery of one call. Keep the ones you
-   * have handled and drop a repeat.
+   * `commitLSN:schema.table:operation`, and for a save sent in several calls the rows this one
+   * carries, such as `:201-300`. The same for every delivery of one call. Keep the ones you have
+   * handled and drop a repeat.
    */
   readonly deliveryId: string
+  /** `commitLSN:schema.table:operation`: the same for every call of one save. */
+  readonly saveId: string
+  readonly part: SavePart
+}
+
+/**
+ * Which of a save's calls this is. Most saves fit in one call, and are part 1 of 1 with `last` true.
+ *
+ * `last` means every earlier call was made, not that every one succeeded: one that used up its
+ * retries is set aside and the calls after it still come.
+ */
+export interface SavePart {
+  /** Counted from 1. */
+  readonly number: number
+  readonly total: number
+  readonly last: boolean
 }
 
 export type AfterChangeContext<T extends HookedTable> =
   | (AfterHookBase & {
       readonly operation: "insert"
-      /** Every row the transaction inserted into this table. */
+      /** The rows the transaction inserted into this table, or this part of them. */
       readonly rows: AfterChangeRow<T>[]
     })
   | (AfterHookBase & {
       readonly operation: "update"
-      /** Every row the transaction updated in this table, as it is now. */
+      /** The rows the transaction updated in this table, or this part of them, as they are now. */
       readonly rows: AfterChangeRow<T>[]
       /** Aligned by index: `old[i]` is `rows[i]` as it was before the update. */
       readonly old: AfterChangeRow<T>[]
@@ -247,7 +266,7 @@ export type AfterChangeContext<T extends HookedTable> =
 
 export type AfterDeleteContext<T extends HookedTable> = AfterHookBase & {
   readonly operation: "delete"
-  /** Every row the transaction deleted from this table, as it was. */
+  /** The rows the transaction deleted from this table, or this part of them, as they were. */
   readonly old: AfterDeleteRow<T>[]
 }
 
@@ -386,16 +405,20 @@ type AnyHandler = (ctx: never) => unknown
  * A hook's context from the server's payload. `previousPath` is the server callback **path** for
  * pre-write rows, absent when there are none to fetch: a path rather than a URL because the server
  * does not know its own in-network address, while this worker is already told how to reach the stack.
- * `old` and `deliveryId` come only to an after-hook.
+ * `old`, `deliveryId`, `saveId` and `part` come only to an after-hook.
  */
 function hookContext(
   wire: Record<string, unknown>,
-  signature: string | null,
+  headers: Headers,
   fn: FunctionContext | undefined,
 ): Record<string, unknown> {
+  const signature = headers.get("webhook-signature")
+  const after = (headers.get("x-supatype-hook") ?? "").startsWith("after")
   const filter = text(wire, "filter")
   const previousPath = text(wire, "previousPath")
-  const deliveryId = text(wire, "deliveryId")
+  // A database without logical replication sends each call once and gives it no id.
+  const deliveryId = text(wire, "deliveryId") ?? (after ? crypto.randomUUID() : undefined)
+  const saveId = text(wire, "saveId") ?? deliveryId
   return {
     // First, so nothing in the function context can overwrite a field of the hook's own.
     ...(fn !== undefined && fn),
@@ -404,6 +427,9 @@ function hookContext(
     user: wire["user"] ?? null,
     requestId: text(wire, "requestId") ?? "",
     ...(deliveryId !== undefined && { deliveryId }),
+    ...(saveId !== undefined && { saveId }),
+    // A server that does not split a save names no part: the call is the whole of it.
+    ...(after && { part: wire["part"] ?? { number: 1, total: 1, last: true } }),
     ...(wire["rows"] !== undefined && { rows: wire["rows"] }),
     ...(wire["old"] !== undefined && { old: wire["old"] }),
     ...(wire["patch"] !== undefined && { patch: wire["patch"] }),
@@ -442,7 +468,7 @@ export function hook(handler: AnyHandler): (req: Request, fn?: FunctionContext) 
     const wire = await payload(req)
     if (wire === null) return json({ message: "Hook payload was not JSON" }, 400)
 
-    const ctx = hookContext(wire, req.headers.get("webhook-signature"), fn)
+    const ctx = hookContext(wire, req.headers, fn)
     if (!isHandlerContext(ctx)) return json({ message: "Hook context was not built" }, 500)
 
     let verdict: unknown

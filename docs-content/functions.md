@@ -357,6 +357,7 @@ export type Post = Model<{
 | `timeout` | Milliseconds to wait for an answer. Default `2000`. |
 | `onUnavailable` | What to do when the hook does not answer: a timeout, a connection failure, a `5xx`, a thrown error or an unreadable body. `"reject"` refuses the write, `"log"` lets it through and logs. Defaults to `"reject"` for `before*` hooks and `"log"` for `after*` hooks. |
 | `columns` | `after*` hooks only. `"safe"`, the default, leaves every column with a field `read` rule out of the hook's rows; `"all"` keeps them. |
+| `rowsPerCall` | `after*` hooks only. The most rows one call carries, from 1 to 1,000. Default `100`. A save with more rows is sent in several calls. A call with more rows takes longer, so raise `timeout` with it. |
 
 `supatype push` refuses a schema whose hook names a directory with no `index.ts`, so a typo cannot leave a hook that never fires.
 
@@ -395,9 +396,11 @@ The type argument is the table name. `BeforeChange`, `AfterChange`, `BeforeDelet
 | `table`, `operation` | The table and `insert`, `update` or `delete`. |
 | `user` | `sub`, `role` and `email` from the caller's verified token, or `null` for an anonymous caller and for an `after*` hook on a write made outside the API. |
 | `requestId` | Matches the request in the server logs. |
-| `rows` | An insert's rows, always an array. On `afterChange`, every row one transaction wrote to the table with that operation, always present and in the JSON shape PostgREST returns, so a bulk insert is one call. |
+| `rows` | An insert's rows, always an array. On `afterChange`, the rows one transaction wrote to the table with that operation, always present and in the JSON shape PostgREST returns. A save of more than 100 rows comes in several calls, and `part` says which one this is. |
 | `old` | On an `afterChange` update and on `afterDelete`: the rows as they were before. On an update, `old[i]` is `rows[i]` as it was. |
-| `deliveryId` | On `after*` hooks: `commitLSN:schema.table:operation`, the same on every delivery of one call. Delivery is at least once, so keep the ids you have handled if a repeat would do harm. |
+| `deliveryId` | On `after*` hooks: `commitLSN:schema.table:operation`, the same on every delivery of one call. For one part of a large save it ends with the rows the part holds, such as `:201-300`. Delivery is at least once, so keep the ids you have handled if a repeat would do harm. |
+| `part` | On `after*` hooks: `{ number, total, last }`, which of a save's calls this is. A save of up to 100 rows is `{ number: 1, total: 1, last: true }`. To do something once for a whole save, check `part.last`. |
+| `saveId` | On `after*` hooks: the same for every part of one save. |
 | `patch` | An update's changes. |
 | `filter` | The request's filter on an update or delete, such as `id=eq.42`. A hook cannot change it. |
 | `previous()` | Before an update or delete: fetches the rows about to change, up to 100, with `truncated: true` when there were more. They come back as stored, without field masking, so do not copy them into a refusal message. |
@@ -411,7 +414,8 @@ A handler may import code that lives elsewhere in the project, such as `../../fu
 ### How hooks run
 
 - The server reads the whole request body before any hook runs. A body over 1 MiB on a write to a hooked table is refused, rather than written without the hook.
-- An `after*` hook runs once the write has committed. A delivery it does not answer is retried with backoff, then logged, and never reaches the caller. Its rows leave out restricted columns unless it declares `columns: "all"`.
+- An `after*` hook runs once the write has committed. A delivery it does not answer is tried five times with backoff, then kept on the server to send again, and never reaches the caller. Its rows leave out restricted columns unless it declares `columns: "all"`.
+- A save of more than 100 rows, or more than 1 MB of them, reaches an `after*` hook in several calls, one at a time and in order. Each is retried by itself. `part` and `saveId` on the context tell the calls of one save apart, and `rowsPerCall` changes the number of rows.
 - A hook may write through the API, and those writes fire hooks too. A chain more than four hooks deep is refused with status `508`, so a hook that writes to its own table cannot loop forever.
 - On a Docker stack the `functions-worker` container mounts `hooks/` next to `functions/`. When `supatype dev` runs on Docker, the worker restarts when a hook file changes. On a self-hosted stack, restart it after changing a hook, as for functions.
 

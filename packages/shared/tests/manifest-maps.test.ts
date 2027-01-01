@@ -32,6 +32,8 @@ describe("the hook deploy contract", () => {
     expect(isHookDeployBody({ handlers: [{ name: "h" }] })).toBe(false)
     expect(isHookMap({ t: { beforeChange: { function: "h", onUnavailable: "reject" } } })).toBe(true)
     expect(isHookMap({ t: { beforeChange: { timeout: 5 } } })).toBe(false)
+    expect(isHookMap({ t: { afterChange: { function: "h", rowsPerCall: 250 } } })).toBe(true)
+    expect(isHookMap({ t: { afterChange: { function: "h", rowsPerCall: "250" } } })).toBe(false)
     expect(isCacheMap({ t: { maxTtl: "60" } })).toBe(false)
   })
 

@@ -143,7 +143,13 @@ export function manifestHooks(ast: unknown): Record<string, Record<string, Manif
     const declared = entry.value["onUnavailable"]
     const onUnavailable =
       declared === "reject" || declared === "log" ? declared : entry.key.startsWith("before") ? "reject" : "log"
-    return { function: entry.function, timeout: timeoutOf(entry), onUnavailable }
+    const rowsPerCall = entry.value["rowsPerCall"]
+    return {
+      function: entry.function,
+      timeout: timeoutOf(entry),
+      onUnavailable,
+      ...(typeof rowsPerCall === "number" && { rowsPerCall }),
+    }
   })
 }
 

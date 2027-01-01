@@ -144,15 +144,16 @@ After-hooks run once the change is committed, so they get the rows themselves in
 `afterChange` and `afterDelete` read committed changes from the database's change log (logical
 replication), not from the API's reply. So they fire for every writer, and the rows are always there.
 
-One call carries **every row one transaction changed in one table with one operation**. A bulk insert
-of 500 rows is one call with 500 `rows`, and a transaction that inserts into `posts` and updates
-`authors` makes one call for each.
+A call carries the rows **one transaction changed in one table with one operation**. A bulk insert of 50
+rows is one call with 50 `rows`, and a transaction that inserts into `posts` and updates `authors` makes
+one call for each. A save of more than 100 rows [comes in parts](#large-saves-come-in-parts).
 
 | Field | `afterChange` insert | `afterChange` update | `afterDelete` |
 |---|---|---|---|
 | `rows` | the inserted rows | the rows as they are now | none |
 | `old` | none | the same rows as they were before, `old[i]` being `rows[i]` | the deleted rows |
 | `deliveryId` | always | always | always |
+| `saveId`, `part` | always | always | always |
 
 Values are in the **JSON shape PostgREST returns** for the same row: a timestamp is an ISO string, a
 `bigint` or `numeric` is a number, a JSON column is its JSON. So the generated row types hold, and a
@@ -178,15 +179,172 @@ const notify: AfterChange<"posts"> = async (ctx) => {
 export default hook(notify)
 ```
 
+### Large saves come in parts
+
+One transaction can change a hundred thousand rows, and a hook has a time limit. So a save with more
+than **100 rows** is sent in several calls of up to 100, and `ctx.part` says which one each is:
+
+| A transaction that inserts | Your hook is called | `ctx.part` |
+|---|---|---|
+| 1 row | once, with 1 row | `{ number: 1, total: 1, last: true }` |
+| 100 rows | once, with 100 rows | `{ number: 1, total: 1, last: true }` |
+| 250 rows | 3 times, with 100, 100 and 50 rows | `number` is 1, 2, 3, `total` is 3, `last` is true on the third |
+
+A call also never carries more than 1 MB of rows, so a save of a few very large rows can be split too.
+A single row larger than that is sent in a call of its own.
+
+What you can rely on:
+
+- **Every row arrives**, and no row is in two parts.
+- **Parts of one save come one at a time and in order.** Part 2 is not sent until part 1 has answered
+  or used up its retries. Different tables in one transaction run side by side.
+- **Each part is retried on its own.** A part that fails does not send the others again.
+- **`ctx.saveId` is the same for every part** of one save, and `ctx.deliveryId` is different for each.
+
+**A very large save holds later ones back.** The change log is read in order, so hooks, outbound webhooks
+and content rebuilds for later changes wait until every part has been sent. 100,000 rows are 1,000 calls,
+which is about 17 minutes for a hook that takes a second over each. Make the hook quick, raise
+[`rowsPerCall`](#more-rows-in-each-call), or load that much data in several transactions.
+
+A hook that treats each row by itself, such as one that indexes or forwards rows, needs no change. Three
+kinds of hook need a little care.
+
+#### Do something once, at the end
+
+Without a check, a message sent after each call is sent once for each part. Look at `ctx.part.last`:
+
+```typescript
+// docs:no-check: hooks/reindex-posts/index.ts
+import { hook, type AfterChange } from "../_supatype/hooks.ts"
+
+const reindex: AfterChange<"posts"> = async (ctx) => {
+  await fetch("https://search.example.com/index", {
+    method: "POST",
+    body: JSON.stringify({ rows: ctx.rows }),
+  })
+  if (ctx.part.last) {
+    await fetch("https://search.example.com/refresh", { method: "POST" })
+  }
+}
+
+export default hook(reindex)
+```
+
+`last` means every earlier part was **sent**, not that every one **succeeded**. If the final step must
+wait until all the work is done, count the finished parts, as below.
+
+#### Totals for the whole save
+
+`ctx.rows.length` is the size of this part, not of the save. To add up a whole save, keep one line for
+each part in a table of your own, and finish when all of them are there:
+
+```typescript
+// docs:no-check: schema/index.ts
+export type ImportPart = Model<{
+  delivery_id: NaturalKey<string>
+  save_id: string
+  amount: Int
+}, { tableName: "import_parts"; access: { read: Private; create: Private } }>
+```
+
+```typescript
+// docs:no-check: hooks/total-orders/index.ts
+import { hook, type AfterChange } from "../_supatype/hooks.ts"
+
+const total: AfterChange<"orders"> = async (ctx) => {
+  const table = `${ctx.url}/rest/v1/import_parts`
+  const headers = {
+    apikey: ctx.serviceRoleKey ?? "",
+    Authorization: `Bearer ${ctx.serviceRoleKey}`,
+    "Content-Type": "application/json",
+  }
+
+  // One line for each part. A repeat of this call writes the same line again, so nothing counts twice.
+  const amount = ctx.rows.reduce((sum, row) => sum + row.amount, 0)
+  const saved = await fetch(table, {
+    method: "POST",
+    headers: { ...headers, Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify({ delivery_id: ctx.deliveryId, save_id: ctx.saveId, amount }),
+  })
+  if (!saved.ok) throw new Error(`Could not record this part: ${saved.status}`)
+
+  const res = await fetch(`${table}?save_id=eq.${encodeURIComponent(ctx.saveId)}&select=amount`, { headers })
+  if (!res.ok) throw new Error(`Could not read the parts: ${res.status}`)
+  const parts: { amount: number }[] = await res.json()
+  if (parts.length < ctx.part.total) return
+
+  const sum = parts.reduce((all, part) => all + part.amount, 0)
+  console.log(`${ctx.saveId} added ${sum} in all`)
+}
+
+export default hook(total)
+```
+
+Counting the lines, rather than waiting for `last`, also gives the right answer when one part failed and
+was sent again later. Throwing on a failed write matters too: it is what makes the server try that part
+again.
+
+#### Remembering what was handled
+
+Delivery is at least once, so a part can repeat. If the server restarts halfway through a save, it starts
+that save again from part 1, with the same `deliveryId` for each part. A hook that keeps the ids it has
+handled must keep **`deliveryId`**. Keeping `saveId` instead would skip every part after the first.
+
+The ids follow the rows in each part, so they change if `rowsPerCall` does. Change it when no large save
+is being sent.
+
+#### More rows in each call
+
+Set `rowsPerCall` on the hook, from 1 to 1,000:
+
+```typescript
+hooks: {
+  afterChange: { function: "index-post", rowsPerCall: 500, timeout: 10000 }
+}
+```
+
+**Raise `timeout` with it.** A hook that takes 1 second for 100 rows takes about 5 seconds for 500, and
+the default limit is 2 seconds. A part that runs out of time is retried from its first row, so a number
+that is too high does the same work again and again and then fails. A hook that makes one request for each
+row should stay at 100, or send its rows together in one request.
+
+Lower it, even to 1, for a hook that calls something slow. `supatype push` refuses a number outside 1 to
+1,000. The 1 MB limit applies whatever you set.
+
+#### Imports and synced records
+
+An import run as one transaction is one save, so it is split as above. An import that commits after every
+batch, and the first copy of an [integration](/docs/integrations#firstcopy), which saves a page of records
+at a time, are many smaller saves, each with its own `saveId` and its own `last`. A payment or other event
+that arrives by itself is a save of its own and is one call.
+
 ### Delivery is at least once
 
 A call is delivered until your hook answers, with retries and backoff, and the change log only moves
-on once it has. Nothing is lost if the server restarts, but the same call can arrive **twice**. Each
-carries a `deliveryId`, `commitLSN:schema.table:operation`, the same on every delivery of that call.
+on once it has, or once its retries are used up. Nothing is lost if the server restarts, but the same call
+can arrive **twice**. Each carries a `deliveryId`, `commitLSN:schema.table:operation`, the same on every
+delivery of that call. For one part of a large save it ends with the rows the part holds, such as
+`:201-300`.
 Dedupe **per call**: a hook whose effect must not repeat (an email, a charge, a counter) records the
 ids it has handled and skips one it has seen, for example with a unique key on a table of handled ids.
 A repeat repeats the whole call, every row of it, so record the id once the call's work is done, not
 per row. A hook that only overwrites something, such as a search index entry, needs nothing extra.
+
+A call that used up its five attempts is **kept** on the server, with its rows, so you can fix the hook and
+send it again. Each part of a large save is kept by itself. When three parts in a row have used up their
+attempts, the hook is taken to be down: the rest of that save is kept without being tried, so one broken
+hook holds the others up for as short a time as it can. With the service-role key:
+
+```http
+GET  /admin/v1/hooks/dead-letters?function=index-post
+POST /admin/v1/hooks/dead-letters/replay    { "function": "index-post" }
+POST /admin/v1/hooks/dead-letters/discard   { "ids": [41, 42] }
+```
+
+A replay runs for up to a minute or 100 calls, and answers `"more": true` when there are others. Run it again
+until there are none, or until every result is `failed` or `skipped`. Those that failed longest ago go
+first. A call over 1 MB, which only a single very large row can be, is recorded without its contents and
+cannot be replayed. An update counts the row twice, as it was and as it is.
 
 ### Restricted columns stay out
 
@@ -221,7 +379,9 @@ Some external Postgres cannot do logical replication (`wal_level` is not `logica
 plugin is not allowed, or the server's role lacks `REPLICATION`). There, after-hooks **fall back to the
 request path**: after an API write succeeds, the server reads the written rows back as the service role,
 strips restricted columns the same way, and calls your hook. That works for every write through the
-API and **misses writes made outside it**. `supatype db check` and `supatype doctor` say which path
+API and **misses writes made outside it**. There a request is always one call, whatever its size, and
+`rowsPerCall` has no effect. It is sent once and not retried, so its `deliveryId` and `saveId` are new
+each time. `supatype db check` and `supatype doctor` say which path
 your database gives you, and why.
 
 A table with an after-hook logs whole old rows to the change log (`REPLICA IDENTITY FULL`), so that
@@ -309,7 +469,7 @@ that silently stopped running must not pass writes through, so the caller gets a
 does not happen. After: the write already happened, so there is nothing left to fail.
 
 An `after*` hook's failure never reaches the caller, and it only runs at all for a committed write. A
-delivery it does not answer is retried with backoff, then logged.
+delivery it does not answer is retried with backoff, then [kept to send again](#delivery-is-at-least-once).
 
 ## When a hook writes
 
@@ -349,7 +509,8 @@ default 2s timeout sits well below the Free plan's 10s function time limit, so a
 instead of occupying a slot.
 
 An after-hook adds nothing to the write's own latency, since it runs after commit, but each delivery
-is still a function invocation, and its table writes more WAL (see above).
+is still a function invocation, and its table writes more WAL (see above). A large save is one invocation
+for each part, so an import of 10,000 rows is 100 invocations, or 10 with `rowsPerCall: 1000`.
 
 Hooks are worth this on the tables that need them. `hooks` on every model is an easy and expensive
 mistake.
