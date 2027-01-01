@@ -124,6 +124,17 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
+    <h2 id="v0-39-0">0.39.0</h2>
+    <p class="pre-release">1 January 2027</p>
+    <ul>
+      <li><strong>Declared emails can be sent.</strong> The emails a model declares go out through your project's own mail account. Sending is off until you turn it on. On a self-hosted stack set <code>SUPATYPE_MAILER_RECORD_EMAILS=true</code>. See <a href="/docs/schema#emails">Emails</a>.</li>
+      <li>An email needs a published design, set through the server's admin API. Studio has no page for them yet.</li>
+      <li>An email's <code>when</code> takes the checks <code>neq</code>, <code>gt</code>, <code>lt</code>, <code>in</code> and <code>empty</code>.</li>
+      <li><code>perAddressPerDay</code> sets how many times one address may get an email in a day. A project sends at most 100 an hour, and the rest wait.</li>
+      <li>A negative default such as <code>Default&lt;Int, -5&gt;</code> was dropped. It is now applied on your next push.</li>
+      <li>Scheduling a version gives the same answer as publishing it.</li>
+    </ul>
+
     <h2 id="v0-38-1">0.38.1</h2>
     <p class="pre-release">1 January 2027</p>
     <ul>
