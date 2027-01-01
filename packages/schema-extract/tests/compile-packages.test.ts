@@ -6,6 +6,7 @@ import { isJsonObject } from "@supatype/shared"
 import { answerRequest, compileSchema } from "../src/compile.js"
 import type { CompileOutcome, SentFile } from "../src/compile-request.js"
 import { readFeaturePackage } from "../src/feature-packages.js"
+import { hooksModuleSource } from "../src/hooks-generator.js"
 
 const PACKAGE_SCHEMA = `
 import type { Model, Public, UUID } from "@supatype/types"
@@ -37,9 +38,9 @@ const FEATURE = {
 
 const FILES: Record<string, string> = {
   "schema/index.ts": PACKAGE_SCHEMA,
-  "dist/hooks/stripe-price.ts": "export default 'price'\n",
+  "dist/hooks/stripe-price.ts": 'import { hooks } from "../_supatype/hooks.ts"\nexport default hooks\n',
   "dist/functions/stripe-checkout.ts": "export default 'checkout'\n",
-  "starters/hooks/payment-succeeded.ts": "export default 'yours'\n",
+  "starters/hooks/payment-succeeded.ts": 'import { hooks } from "../_supatype/hooks.ts"\nexport default hooks\n',
   "dist/integrations.json": JSON.stringify(DEFINITIONS),
 }
 
@@ -97,13 +98,19 @@ describe("schema compile: a feature package the compiler carries", () => {
       {
         name: "@supatype/stripe",
         version: "9.8.7",
-        hooks: { "stripe-price": "export default 'price'\n" },
+        hooks: { "stripe-price": 'import { hooks } from "./_supatype-hooks.ts"\nexport default hooks\n' },
         functions: { "stripe-checkout": "export default 'checkout'\n" },
-        starters: { "payment-succeeded": "export default 'yours'\n" },
+        starters: { "payment-succeeded": 'import { hooks } from "./_supatype-hooks.ts"\nexport default hooks\n' },
         serviceRole: ["stripe-checkout"],
         integrations: DEFINITIONS,
       },
     ])
+  })
+
+  it("sends the hooks module the handlers import, written for this schema", () => {
+    const outcome = accepted(compile([entry(USES_PACKAGE)]))
+    expect(outcome.hooksAdapter).toBe(hooksModuleSource(outcome.ast))
+    expect(outcome.hooksAdapter).toContain("stripe_prices")
   })
 
   it("names only sent files as reached", () => {
@@ -142,6 +149,7 @@ describe("schema compile: a feature package the compiler carries", () => {
 export type Post = Model<{ id: UUID }, { tableName: "posts"; access: { read: Public } }>`
     const outcome = accepted(compile([entry(own)]))
     expect(outcome).not.toHaveProperty("packages")
+    expect(outcome).not.toHaveProperty("hooksAdapter")
     expect(outcome.ast).not.toHaveProperty("featurePackages")
   })
 })

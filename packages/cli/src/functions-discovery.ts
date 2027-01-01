@@ -94,3 +94,16 @@ export function discoverFunctionsOrExit(functionsDir: string): DiscoveredFunctio
     throw err
   }
 }
+
+/** Function directory names available to be used as hooks. */
+export function availableFunctions(hooksDir: string): string[] {
+  if (!existsSync(hooksDir)) return []
+  return readdirSync(hooksDir)
+    .filter((entry) => !entry.startsWith("_") && !entry.startsWith("."))
+    .filter((entry) => {
+      const full = join(hooksDir, entry)
+      // A function is a directory with an index.ts, matching how the worker discovers them.
+      return statSync(full).isDirectory() && existsSync(join(full, "index.ts"))
+    })
+    .sort()
+}

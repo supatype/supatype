@@ -8,7 +8,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, readFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
-import { FUNCTION_CONTEXT_INTERFACE } from "./functions-deno-types.js"
+import { FUNCTION_CONTEXT_INTERFACE } from "@supatype/schema-extract/function-context"
 import type { ManifestMcpTool, ManifestMcpToolSchema } from "@supatype/shared"
 import { mcpToolsOf } from "./mcp-tools.js"
 

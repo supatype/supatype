@@ -21,6 +21,7 @@ import { extractSchemaAstFromSources, loadSourceFilesFrom, type SourceReader } f
 import { importDiagnostics } from "./compile-imports.js"
 import { carriedPackages, compiledPackage } from "./compile-packages.js"
 import type { FeaturePackage } from "./feature-packages.js"
+import { hooksModuleSource } from "./hooks-generator.js"
 import { evaluateConfig, type CompileOptions } from "./compile-config.js"
 import { clientBeside, modelsOutcome } from "./generated-files.js"
 import {
@@ -154,7 +155,7 @@ function successOutcome(
     compilerVersion: compilerVersion(),
     reachedFiles: [...reached].sort(),
     ...(generate === true && clientBeside(ast)),
-    ...(used.length > 0 && { packages: used.map(compiledPackage) }),
+    ...(used.length > 0 && { packages: used.map(compiledPackage), hooksAdapter: hooksModuleSource(ast) }),
   }
 }
 

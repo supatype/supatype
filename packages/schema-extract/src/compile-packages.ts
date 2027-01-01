@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs"
 import { join, relative } from "node:path"
-import { isJsonObject, isRecordOf, parseJsonObject } from "@supatype/shared"
+import { flattenHookSource, isJsonObject, isRecordOf, parseJsonObject } from "@supatype/shared"
 import { featureSchemaPackage, findFeaturePackage, handlerSources, type FeaturePackage } from "./feature-packages.js"
 import type { CompiledPackage } from "./compile-request.js"
 import type { SourceReader } from "./type-extractor.js"
@@ -53,14 +53,19 @@ function integrationsOf(pkg: FeaturePackage): Record<string, object> {
   return parsed.value
 }
 
-/** Everything `pkg` brings to a project, with its sources as it ships them. */
+/** The handlers in `dir`, importing the adapter from beside them, which is where Cloud keeps it. */
+function hookSources(dir: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(handlerSources(dir)).map(([name, source]) => [name, flattenHookSource(source)]))
+}
+
+/** Everything `pkg` brings to a project. */
 export function compiledPackage(pkg: FeaturePackage): CompiledPackage {
   return {
     name: pkg.name,
     version: pkg.version,
-    hooks: handlerSources(pkg.handlers.hooks),
+    hooks: hookSources(pkg.handlers.hooks),
     functions: handlerSources(pkg.handlers.functions),
-    starters: handlerSources(pkg.starters),
+    starters: hookSources(pkg.starters),
     serviceRole: pkg.serviceRole,
     integrations: integrationsOf(pkg),
   }

@@ -83,7 +83,7 @@ export type ConfigOnlyOutcome = { ok: true; configOnly: true } & ConfigAnswer
 export interface CompiledPackage {
   name: string
   version: string
-  /** Handler name to its one-module source, as are the next two. */
+  /** Handler name to its one-module source, as are the next two. Each may import the adapter beside it. */
   hooks: Record<string, string>
   functions: Record<string, string>
   /** Hooks written once, which are the project's own from then on. */
@@ -97,10 +97,11 @@ export interface CompiledPackage {
 /**
  * On success `reachedFiles` is the sorted `/` paths of the sent files the entry reached through imports
  * (and `sqlFile` references), the entry included. A sent file that is not reached is never stored.
- * `packages` is there only when the schema uses a feature package.
+ * `packages` is there only when the schema uses a feature package, and `hooksAdapter` with it: the project's
+ * typed hooks module, as a push from the CLI sends it, which the package's handlers import.
  */
 export type CompileOutcome =
-  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[]; client?: string; packages?: CompiledPackage[] }
+  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[]; client?: string; packages?: CompiledPackage[]; hooksAdapter?: string }
   | { ok: false; error: CompileRefusal; message: string; diagnostics: Diagnostic[] }
 
 /**

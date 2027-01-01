@@ -1,6 +1,6 @@
 /** The hooks a project's integrations run, which the schema does not name and a deploy has to carry. */
 import type { IntegrationMap, IntegrationSpec, SourceMap } from "@supatype/types"
-import { availableFunctions } from "../model-hooks.js"
+import { availableFunctions } from "../functions-discovery.js"
 
 function namedBy(integration: IntegrationSpec): string[] {
   const { events, connection } = integration

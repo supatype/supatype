@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url"
 import ts from "typescript"
 import { afterEach, describe, expect, it } from "vitest"
 import { isShape } from "@supatype/shared"
-import { generateHooksModule } from "../src/hooks-generator.js"
+import { generateHooksModule } from "@supatype/schema-extract/hooks-generator"
 import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { expectShape } from "./support/json.js"
 
