@@ -2258,7 +2258,7 @@ type EmailFieldKeys<TFields extends Record<string, unknown>> = Extract<{
 }[keyof TFields], string>
 
 /** What `when` may compare a field with: its own value type, for a text, number or boolean field. */
-type EmailWhenValue<V> = V extends bigint ? number : V extends string | number | boolean ? V : never
+type EmailWhenValue<V> = V extends bigint ? number | `${bigint}` : V extends string | number | boolean ? V : never
 
 /** One declared email. See {@link ModelMeta.emails}. */
 export interface ModelEmailOptions<TFields extends Record<string, unknown> = Record<string, unknown>> {

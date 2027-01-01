@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from "vitest"
-import type { Email, Int, LocalizedModel, Model, ModelEmails, Optional, RelatedTo, Timestamp, UUID, WithTimestamps } from "../src/index.js"
+import type { BigInt, Email, Int, LocalizedModel, Model, ModelEmails, Optional, RelatedTo, Timestamp, UUID, WithTimestamps } from "../src/index.js"
 
 // Every `@ts-expect-error` here is an error an editor must show. `typecheck` fails on one that is not.
 type Person = Model<{ id: UUID }>
@@ -31,6 +31,15 @@ export type Accepted = Model<
     }
   }
 >
+
+// A string is the only exact way to write a number past what JavaScript holds.
+export type AcceptedBigInt = Model<
+  { id: UUID; total: BigInt },
+  { emails: { made: { on: ["create"]; when: { total: "9007199254740993" }; to: "env(TO)" }; small: { on: ["create"]; when: { total: 5 }; to: "env(TO)" } } }
+>
+
+// @ts-expect-error text that is not a whole number
+export type WrongBigInt = Model<{ id: UUID; total: BigInt }, { emails: { a: { on: ["create"]; when: { total: "many" }; to: "env(TO)" } } }>
 
 export type AcceptedComposite = Model<
   WithTimestamps<{ id: UUID }>,

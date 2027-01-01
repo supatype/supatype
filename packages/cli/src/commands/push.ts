@@ -20,8 +20,9 @@ import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.j
 import { validateScheduleFunctions } from "../schedules-config.js"
 import { validateQueueHandlers } from "../queue-handlers.js"
 import { validateFunctionSettingsFunctions } from "@supatype/schema-extract/function-settings"
-import { buildIntegrationMaps, integrationProblemLines, emailSecretNamesFromMaps, webhookSecretNamesFromMaps, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
+import { buildIntegrationMaps, integrationProblemLines, webhookSecretNamesFromMaps, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
 import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
+import { emailSecretNamesFromMap } from "@supatype/schema-extract/model-emails"
 import { warnEmailsNotSent } from "../integrations/emails-not-sent.js"
 import { siteRebuildSecretNames } from "../site-rebuild-config.js"
 import { checkServiceRoleRoutes, serviceRoleProblemLines } from "../service-role-check.js"
@@ -601,7 +602,7 @@ async function pushSecretsFor(
     target,
     projectEnvironment(cwd),
     siteRebuildSecretNames(config),
-    { webhooks: webhookSecretNamesFromMaps(carried.maps.webhooks), emails: emailSecretNamesFromMaps(carried.maps.emails) },
+    { webhooks: webhookSecretNamesFromMaps(carried.maps.webhooks), emails: emailSecretNamesFromMap(carried.maps.emails) },
   )
 }
 

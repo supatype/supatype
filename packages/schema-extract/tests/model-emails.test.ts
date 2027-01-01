@@ -1,26 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { manifestMaps } from "../src/manifest-maps.js"
 import { emailSecretNames, manifestEmails } from "../src/model-emails.js"
-import { extractSchemaAstFromTypes } from "../src/type-extractor.js"
-
-const dirs: string[] = []
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
-})
+import { extractSource } from "./support/extract.js"
 
 const IMPORTS =
   'import type { Model, UUID, Public, Email, Optional, Role, Int, RichText, RelatedTo, HasMany, Blocks, Block, Localized, Timestamp, Decimal, WithTimestamps } from "@supatype/types"'
 
-function extract(body: string): ReturnType<typeof extractSchemaAstFromTypes> {
-  const dir = mkdtempSync(join(tmpdir(), "supatype-emails-"))
-  dirs.push(dir)
-  const schemaPath = join(dir, "schema.ts")
-  writeFileSync(schemaPath, `${IMPORTS}\n\n${body}\n`, "utf8")
-  return extractSchemaAstFromTypes(schemaPath, dir)
-}
+const extract = (body: string): ReturnType<typeof extractSource> => extractSource(`${IMPORTS}\n\n${body}\n`)
 
 const FIELDS = `{
   id: UUID
@@ -49,7 +35,7 @@ export type Booking = Model<${FIELDS}, {
 }>`
 
 const one = (body: string): string => `{ confirmed: ${body} }`
-const booking = (ast: ReturnType<typeof extractSchemaAstFromTypes>): unknown =>
+const booking = (ast: ReturnType<typeof extractSource>): unknown =>
   ast?.models.find((model) => model.name === "Booking")?.annotations.platform.emails
 
 const HIDDEN = `{ read: Public; fields: { secretNote: { read: Role<"admin"> }; owner: { read: Role<"admin"> } } }`
@@ -147,11 +133,11 @@ describe("refusing what push cannot serve", () => {
     expect(() => extract(schema(one(body), HIDDEN))).toThrow(message)
   })
 
-  it("refuses a restricted relation column that a declared field holds", () => {
+  it.each(["author", "author_id"])("refuses a restricted relation column that a declared field holds, ruled as %s", (ruled) => {
     const body = `
       ${PERSON}
       export type Booking = Model<{ id: UUID; writer_id: UUID; author: RelatedTo<Person, { columns: ["writer_id"] }> }, {
-        access: { read: Public; fields: { author: { read: Role<"admin"> } } }
+        access: { read: Public; fields: { ${ruled}: { read: Role<"admin"> } } }
         emails: { made: { on: ["create"]; to: "env(TO)"; details: ["writer_id"] } }
       }>`
     expect(() => extract(body)).toThrow('names "writer_id", which has a read rule')

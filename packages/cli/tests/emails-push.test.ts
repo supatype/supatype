@@ -4,7 +4,8 @@ import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ExtractedSchemaAstV2 } from "@supatype/schema-extract/schema-ast-v2"
 import { assertPushPreflight } from "../src/commands/push.js"
-import { emailSecretNamesFromMaps, nativeIntegrationServerEnv, projectIntegrationSecretNames } from "../src/integrations/deploy-maps.js"
+import { emailSecretNamesFromMap } from "@supatype/schema-extract/model-emails"
+import { nativeIntegrationServerEnv, projectIntegrationSecretNames } from "../src/integrations/deploy-maps.js"
 import { pushIntegrationSecrets } from "../src/integrations/secrets-push.js"
 import { schemaPathFromProject } from "../src/project-config.js"
 import { projectConfig } from "./support/project-config.js"
@@ -40,11 +41,11 @@ describe("the recipient variable of an email", () => {
   it("is read from the maps, once, and not for a column recipient", () => {
     const entry = { model: "Booking", events: ["create" as const], details: {} }
     expect(
-      emailSecretNamesFromMaps({
+      emailSecretNamesFromMap({
         booking: { a: { ...entry, to: { env: "OWNER_EMAIL" } }, b: { ...entry, to: { env: "OWNER_EMAIL" } }, c: { ...entry, to: { column: "email" } } },
       }),
     ).toEqual(["OWNER_EMAIL"])
-    expect(emailSecretNamesFromMaps(undefined)).toEqual([])
+    expect(emailSecretNamesFromMap(undefined)).toEqual([])
   })
 
   it("is passed to the server, for compose and for native dev, and named when unset", () => {

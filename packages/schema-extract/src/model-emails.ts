@@ -10,7 +10,7 @@
  * {@link assertEmailFieldsAreServable} judges the fields it names once every model's relation
  * columns are known.
  */
-import { columnFieldsOf, foreignKeyColumns, isOneOf, keptName, type EmailMap, type ManifestEmailEntry } from "@supatype/shared"
+import { columnFieldsOf, isBoolean, isOneOf, isString, keptName, type EmailMap, type ManifestEmailEntry } from "@supatype/shared"
 import { envReferenceName } from "@supatype/types"
 import { astModels, objectAt } from "./ast-read.js"
 import { assertDeclaredNamesAreUnique, DECLARATION_NAME } from "./declared-names.js"
@@ -44,13 +44,6 @@ export interface ParsedModelEmails {
 type Model = ExtractedSchemaAstV2["models"][number]
 type Fields = Record<string, Record<string, unknown>>
 
-/** The field kinds that read as one value in an email. */
-const DETAIL_KINDS: ReadonlySet<string> = new Set([
-  "text", "email", "url", "slug", "color", "ip", "cidr", "macaddr", "uuid", "enum", "boolean",
-  "integer", "smallInt", "bigInt", "float", "serial", "bigSerial", "decimal", "money",
-  "datetime", "timestamp", "date", "interval",
-])
-
 const WANTED: Record<EmailKey, string> = {
   on: 'a tuple of events such as ["create", "update"]',
   to: 'an Email field name or an env("NAME") reference',
@@ -60,7 +53,7 @@ const WANTED: Record<EmailKey, string> = {
 }
 
 export const isEmailKey = isOneOf(EMAIL_KEYS)
-const isEmailEvent = (value: string): value is EmailEvent => (EMAIL_EVENTS as readonly string[]).includes(value)
+const isEmailEvent = isOneOf(EMAIL_EVENTS)
 const isEmailValue = (value: unknown): value is EmailValue =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean"
 
@@ -148,21 +141,6 @@ interface EmailFacts {
   email: ModelEmailAst
 }
 
-/**
- * The columns with a field `read` rule. A rule written on a relation (`author` or `author_id`) also
- * hides the columns that relation is stored in, which a declared field may be.
- */
-function restrictedColumns(model: Model): Set<string> {
-  const rules = objectAt(model, "annotations", "platform", "access", "fields") ?? {}
-  const restricted = new Set(modelHookColumns(model).restrictedColumns.map(keptName))
-  for (const [key, rule] of Object.entries(rules)) {
-    const relation = model.fields[key.replace(/_id$/, "")]
-    if (objectAt(rule)?.["read"] === undefined || relation?.["kind"] !== "relation") continue
-    for (const column of foreignKeyColumns(key.replace(/_id$/, ""), relation)) restricted.add(column)
-  }
-  return restricted
-}
-
 function fieldOf(facts: EmailFacts, setting: string, field: string): Record<string, unknown> {
   const meta = Object.hasOwn(facts.columns, field) ? facts.columns[field] : undefined
   if (meta === undefined) {
@@ -204,7 +182,6 @@ function checkDetails(facts: EmailFacts): void {
   }
 }
 
-const isString = (value: EmailValue): boolean => typeof value === "string"
 const isWhole = (value: EmailValue): boolean => Number.isSafeInteger(value)
 const isStringOrNumber = (value: EmailValue): boolean => typeof value === "string" || Number.isFinite(value)
 
@@ -219,8 +196,11 @@ const WHEN_VALUES: Record<string, { fits: (value: EmailValue) => boolean; wanted
   integer: WHOLE_VALUE, smallInt: WHOLE_VALUE, serial: WHOLE_VALUE,
   bigInt: EXACT_VALUE, bigSerial: EXACT_VALUE, decimal: EXACT_VALUE, money: EXACT_VALUE,
   float: { fits: (value) => Number.isFinite(value), wanted: "a number" },
-  boolean: { fits: (value) => typeof value === "boolean", wanted: "true or false" },
+  boolean: { fits: isBoolean, wanted: "true or false" },
 }
+
+/** The field kinds that read as one value in an email: what `when` compares, and times. */
+const DETAIL_KINDS: ReadonlySet<string> = new Set([...Object.keys(WHEN_VALUES), "enum", "datetime", "timestamp", "date", "interval"])
 
 function valueRule(meta: Record<string, unknown>): { fits: (value: EmailValue) => boolean; wanted: string } | undefined {
   const kind = kindOf(meta)
@@ -258,7 +238,7 @@ export function assertEmailFieldsAreServable(ast: { models: Model[] }): void {
     const emails = model.annotations.platform.emails
     if (emails === undefined) continue
     const columns = columnFieldsOf({ fields: model.fields, options: model.options })
-    const restricted = restrictedColumns(model)
+    const restricted = new Set(modelHookColumns(model).restrictedColumns.map(keptName))
     for (const [name, email] of Object.entries(emails)) {
       const facts = { model: model.name, name, columns, restricted, email }
       checkRecipient(facts)
@@ -312,13 +292,16 @@ export function manifestEmails(ast: unknown): EmailMap {
   return out
 }
 
-/** Every environment variable an email's recipient names, de-duplicated and sorted. */
-export function emailSecretNames(ast: unknown): string[] {
+/** Every environment variable the recipients in `emails` name, each once, sorted. */
+export function emailSecretNamesFromMap(emails: EmailMap | undefined): string[] {
   const names = new Set<string>()
-  for (const entries of Object.values(manifestEmails(ast))) {
+  for (const entries of Object.values(emails ?? {})) {
     for (const entry of Object.values(entries)) {
       if ("env" in entry.to) names.add(entry.to.env)
     }
   }
   return [...names].sort()
 }
+
+/** {@link emailSecretNamesFromMap} for the extracted AST. */
+export const emailSecretNames = (ast: unknown): string[] => emailSecretNamesFromMap(manifestEmails(ast))

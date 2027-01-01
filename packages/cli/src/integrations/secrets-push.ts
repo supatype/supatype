@@ -21,7 +21,7 @@ import { TargetApiError, targetFetch } from "../target-client.js"
 import { targetRequest } from "../target-request.js"
 import { info, warn } from "../ui/messages.js"
 import { withSpinner } from "../ui/progress.js"
-import { integrationSecretNames, setSecretValues, unsetSecretWarnings, warnUnsetSchemaSecrets, type SchemaSecretNames, type SecretEnvironment } from "./secret-env.js"
+import { integrationSecretNames, NO_SCHEMA_NAMES, setSecretValues, unsetSecretWarnings, warnUnsetSchemaSecrets, type SchemaSecretNames, type SecretEnvironment } from "./secret-env.js"
 
 /** The answer to a push: the names whose stored value was kept because this machine had none. */
 interface SecretsAnswer {
@@ -84,7 +84,7 @@ export async function pushIntegrationSecrets(
   target: DeployTarget,
   environment: SecretEnvironment,
   targetNames: readonly string[] = [],
-  schemaNames: SchemaSecretNames = { webhooks: [], emails: [] },
+  schemaNames: SchemaSecretNames = NO_SCHEMA_NAMES,
 ): Promise<boolean> {
   const others = [...targetNames, ...schemaNames.webhooks, ...schemaNames.emails]
   if (Object.keys(integrations).length === 0 && others.length === 0) return false
@@ -95,7 +95,7 @@ export async function pushIntegrationSecrets(
     for (const name of targetNames.filter((item) => !Object.hasOwn(setSecretValues([item], environment), item))) {
       warn(`${name} is not set; the site rebuild target will not be reached`)
     }
-    warnUnsetSchemaSecrets(schemaNames, (name) => Object.hasOwn(setSecretValues([name], environment), name), warn)
+    warnUnsetSchemaSecrets(schemaNames, environment, warn)
   }
   return false
 }

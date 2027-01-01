@@ -11,13 +11,13 @@ import { manifestMaps } from "@supatype/schema-extract/manifest-maps"
 import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { webhookSecretNames } from "@supatype/schema-extract/model-webhooks"
 import { emailSecretNames } from "@supatype/schema-extract/model-emails"
-import type { EmailMap, ManifestMaps, WebhookMap } from "@supatype/shared"
+import type { ManifestMaps, WebhookMap } from "@supatype/shared"
 import type { IntegrationMap } from "@supatype/types"
 import { schemaPathFromProject, type SupatypeProjectConfig } from "../project-config.js"
 import { assertSourcesValid, SourceCheckError } from "./check.js"
 import { siteRebuildSecretNames } from "../site-rebuild-config.js"
 import { compileIntegrations, IntegrationCompileError } from "./compile.js"
-import { integrationSecretNames, nativeIntegrationEnv, unsetSecretWarnings, warnUnsetSchemaSecrets, type SchemaSecretNames, type SecretEnvironment } from "./secret-env.js"
+import { integrationSecretNames, nativeIntegrationEnv, NO_SCHEMA_NAMES, unsetSecretWarnings, warnUnsetSchemaSecrets, type SchemaSecretNames, type SecretEnvironment } from "./secret-env.js"
 import { IntegrationLoadError, loadIntegrations, type DefinitionImporter } from "./load.js"
 
 /** Every manifest map for a schema, with the project's compiled definitions among them. */
@@ -77,19 +77,6 @@ export function webhookSecretNamesFromMaps(webhooks: WebhookMap | undefined): st
   return [...names].sort()
 }
 
-/** Every recipient variable the declared emails name, each once, sorted. */
-export function emailSecretNamesFromMaps(emails: EmailMap | undefined): string[] {
-  const names = new Set<string>()
-  for (const entries of Object.values(emails ?? {})) {
-    for (const entry of Object.values(entries)) {
-      if ("env" in entry.to) names.add(entry.to.env)
-    }
-  }
-  return [...names].sort()
-}
-
-const NO_SCHEMA_NAMES: SchemaSecretNames = { webhooks: [], emails: [] }
-
 /** Read the schema's variable names for compose and native dev; a schema error leaves them out. */
 export function schemaSecretNames(cwd: string, config: SupatypeProjectConfig, warn: (message: string) => void): SchemaSecretNames {
   const schemaPath = schemaPathFromProject(config, cwd)
@@ -120,7 +107,7 @@ export function nativeIntegrationServerEnv(
     warn(`${name} is not set; the site rebuild target will not be reached`)
   }
   const schema = schemaSecretNames(cwd, config, warn)
-  warnUnsetSchemaSecrets(schema, (name) => environment[name] !== undefined && environment[name] !== "", warn)
+  warnUnsetSchemaSecrets(schema, environment, warn)
   return nativeIntegrationEnv(
     [...new Set([...integrationSecretNames(integrations), ...targetNames, ...schema.webhooks, ...schema.emails])].sort(),
     environment,

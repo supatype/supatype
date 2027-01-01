@@ -90,15 +90,18 @@ export interface SchemaSecretNames {
   emails: readonly string[]
 }
 
+export const NO_SCHEMA_NAMES: SchemaSecretNames = { webhooks: [], emails: [] }
+
 /** What is said of a schema variable with no value, by the declaration that names it. */
 const UNSET_SCHEMA_SECRET: Record<keyof SchemaSecretNames, string> = {
   webhooks: "a webhook will not be reached",
   emails: "an email will not be sent",
 }
 
-/** Warn once for each schema variable `isSet` says has no value. */
-export function warnUnsetSchemaSecrets(names: SchemaSecretNames, isSet: (name: string) => boolean, warn: (message: string) => void): void {
+/** Warn once for each schema variable `environment` has no value for. */
+export function warnUnsetSchemaSecrets(names: SchemaSecretNames, environment: SecretEnvironment, warn: (message: string) => void): void {
   for (const kind of ["webhooks", "emails"] as const) {
-    for (const name of names[kind].filter((item) => !isSet(item))) warn(`${name} is not set; ${UNSET_SCHEMA_SECRET[kind]}`)
+    const set = setSecretValues(names[kind], environment)
+    for (const name of names[kind].filter((item) => !Object.hasOwn(set, item))) warn(`${name} is not set; ${UNSET_SCHEMA_SECRET[kind]}`)
   }
 }
