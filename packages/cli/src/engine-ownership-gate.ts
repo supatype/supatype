@@ -65,6 +65,9 @@ export const OWNERSHIP_FEATURES = [
   // A schema's `Queue<>` declarations. An engine without it drops `queues` and pushes the rest, so
   // every send would fail on a schema that is not there.
   "queues",
+  // A schema's `emails`. An engine without it ignores the key, so the `email` schema the server keeps
+  // designs in would never be made.
+  "emails",
 ] as const
 
 export type OwnershipFeature = (typeof OWNERSHIP_FEATURES)[number]
@@ -163,6 +166,12 @@ export function queuesNeed(ast: unknown): FeatureNeed[] {
   return [{ feature: "queues", flag: `queues (${named.join(", ")})` }]
 }
 
+/** What sending `ast` needs for its emails: none when it declares no email. */
+export function emailsNeed(ast: unknown): FeatureNeed[] {
+  if (!isJsonObject(ast) || !Array.isArray(ast["emails"]) || ast["emails"].length === 0) return []
+  return [{ feature: "emails", flag: `emails (${ast["emails"].map(String).join(", ")})` }]
+}
+
 /** The `mcp_tools` of an AST, as far as the gate needs them: their names. */
 function sqlToolsOf(ast: Record<string, unknown>): EngineMcpToolAst[] | undefined {
   const tools = ast["mcp_tools"]
@@ -176,6 +185,7 @@ export function schemaFeatureNeeds(ast: unknown): FeatureNeed[] {
     ...identityColumnsNeed(ast),
     ...privateChannelsNeed(ast),
     ...queuesNeed(ast),
+    ...emailsNeed(ast),
     ...mcpSqlToolsNeed(isJsonObject(ast) ? sqlToolsOf(ast) : undefined),
   ]
 }
