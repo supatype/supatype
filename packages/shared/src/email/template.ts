@@ -4,6 +4,7 @@
  * template cannot run code or run for ever. `internal/emailrender` in the server parses the same way.
  */
 import { utf8ByteLength } from "../identifier-names.js"
+import { isOneOf } from "../json.js"
 import { EmailRenderError } from "./errors.js"
 
 export const FILTER_NAMES = ["text", "lines", "url", "image", "color", "align", "size"] as const
@@ -44,7 +45,7 @@ const ARGUMENTS: Partial<Record<FilterName, readonly RegExp[]>> = {
 }
 
 const refuse = (what: string): EmailRenderError => new EmailRenderError("bad_template", what)
-const isFilter = (name: string): name is FilterName => FILTER_NAMES.some((filter) => filter === name)
+const isFilter = isOneOf(FILTER_NAMES)
 
 function fieldName(token: string | undefined, tag: string): string {
   if (token === undefined || !NAME.test(token) || token === "else" || token === "if") throw refuse(tag)

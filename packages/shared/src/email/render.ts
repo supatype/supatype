@@ -3,7 +3,7 @@
  * `internal/emailrender` draws the same bytes from the same design.
  */
 import { isJsonObject } from "../json.js"
-import { COMPILED_BLOCKS, compileBlocks, EMAIL_BLOCKS, EMAIL_FONTS, EMAIL_LIMITS, FRAME, ROW, type CompiledBlock, type EmailBlockDefinition } from "./blocks.js"
+import { COMPILED_BLOCKS, compileBlocks, EMAIL_FONTS, EMAIL_LIMITS, FRAME, ROW, type CompiledBlock, type EmailBlockDefinition } from "./blocks.js"
 import { EmailRenderError } from "./errors.js"
 import { Filled, fillPieces, fillTemplate, Output, type Context, type Data, type Mode } from "./fill.js"
 import type { TemplateNode } from "./template.js"

@@ -1,5 +1,5 @@
 /** The blocks, read from `blocks.json`. The server embeds a byte for byte copy of that file. */
-import { isArrayOf, isNumber, isOneOf, isRecordOf, isShape, isString, optional, type FromShape } from "../json.js"
+import { isArrayOf, isBoolean, isNumber, isOneOf, isRecordOf, isShape, isString, optional, type FromShape } from "../json.js"
 import { EmailRenderError } from "./errors.js"
 import file from "./blocks.json" with { type: "json" }
 import { parseTemplate, type TemplateNode } from "./template.js"
@@ -9,8 +9,8 @@ const isField = isShape({
   name: isString,
   label: isString,
   widget: isWidget,
-  required: isOneOf([true, false]),
-  localized: isOneOf([true, false]),
+  required: isBoolean,
+  localized: isBoolean,
   options: optional(isRecordOf(isArrayOf(isString))),
 })
 const entryShape = {
@@ -23,9 +23,10 @@ const entryShape = {
   text: isString,
 }
 export const isEmailBlock = isShape(entryShape)
+const limitsShape = { templateBytes: isNumber, depth: isNumber, blocks: isNumber, outputBytes: isNumber, subjectBytes: isNumber }
 const isPair = isShape({ before: isString, after: isString })
 const isFile = isShape({
-  limits: isShape({ templateBytes: isNumber, depth: isNumber, blocks: isNumber, outputBytes: isNumber, subjectBytes: isNumber }),
+  limits: isShape(limitsShape),
   fonts: isRecordOf(isString),
   frame: isPair,
   row: isPair,
@@ -34,7 +35,7 @@ const isFile = isShape({
 
 /** One block: its name and fields, as Studio reads them, and its templates for HTML and plain text. */
 export type EmailBlockDefinition = FromShape<typeof entryShape>
-export type EmailLimits = FromShape<{ templateBytes: typeof isNumber; depth: typeof isNumber; blocks: typeof isNumber; outputBytes: typeof isNumber; subjectBytes: typeof isNumber }>
+export type EmailLimits = FromShape<typeof limitsShape>
 
 export interface CompiledBlock {
   label: string
