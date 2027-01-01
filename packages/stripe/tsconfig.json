@@ -6,7 +6,8 @@
     "declarationMap": false,
     "allowImportingTsExtensions": true,
     "lib": ["ES2022", "DOM"],
-    "types": ["node"]
+    "types": ["node"],
+    "rootDirs": ["src", "starters"]
   },
-  "include": ["../../ts-reset.d.ts", "src", "schema", "tests"]
+  "include": ["../../ts-reset.d.ts", "src", "schema", "starters", "tests"]
 }

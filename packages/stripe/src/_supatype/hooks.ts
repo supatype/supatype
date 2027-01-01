@@ -23,6 +23,15 @@ export type AfterChangeContext = FunctionContext &
     | { readonly operation: "update"; readonly rows?: Row[]; readonly old?: Row[] }
   )
 
+/** What the starter is written against: in a project this is typed by the table it names. */
+export type AfterChange<Table extends "stripe_payments"> = (
+  ctx: FunctionContext & {
+    readonly table?: Table
+    readonly operation: "insert" | "update"
+    readonly rows: { readonly id: string; readonly imported: boolean }[]
+  },
+) => Promise<void>
+
 export type BeforeDeleteContext = FunctionContext & {
   readonly operation: "delete"
   readonly filter: string
@@ -39,7 +48,7 @@ export type BeforeDeleteVerdict = Record<string, never> | { readonly reject: str
 
 export interface HookHandlers {
   readonly beforeChange?: (ctx: BeforeChangeContext) => Promise<BeforeChangeVerdict>
-  readonly afterChange?: (ctx: AfterChangeContext) => Promise<void>
+  readonly afterChange?: ((ctx: AfterChangeContext) => Promise<void>) | AfterChange<"stripe_payments">
   readonly beforeDelete?: (ctx: BeforeDeleteContext) => Promise<BeforeDeleteVerdict>
 }
 

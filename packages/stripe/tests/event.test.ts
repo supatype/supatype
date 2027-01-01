@@ -61,7 +61,7 @@ describe("what is saved", () => {
         current_period_end: new Date(1_800_000_000_000).toISOString(),
         cancel_at_period_end: false,
         user_id: USER,
-        synced_at: expect.any(String),
+        synced_at: expect.any(String) as unknown,
       },
     ])
   })

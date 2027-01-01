@@ -88,7 +88,7 @@ describe("products", () => {
   it.each(["stripe_prices", "stripe_discounts"])("are not deleted while %s still point at them", async (table) => {
     fake.tables[table] = [{ id: "x", product_id: "p9" }]
     const verdict = await products.beforeDelete(removal([{ id: "p9", stripe_id: "prod_9" }]))
-    expect(verdict).toMatchObject({ reject: expect.stringContaining("first") })
+    expect(verdict).toMatchObject({ reject: expect.stringContaining("first") as unknown })
     expect(fake.stripeCalls()).toEqual([])
   })
 })
@@ -162,7 +162,7 @@ describe.each([
   })
 
   it("sends nothing for a caller who may delete nothing", async () => {
-    expect(await hook.beforeDelete(removal([]))).toMatchObject({ reject: expect.stringContaining("could not be read") })
+    expect(await hook.beforeDelete(removal([]))).toMatchObject({ reject: expect.stringContaining("could not be read") as unknown })
     expect(fake.calls).toEqual([])
   })
 
