@@ -55,12 +55,9 @@ function pastedSecret(secret: string | null): Endpoint | Response {
   return { secret, state: {} }
 }
 
-function detailsOf(key: string, secret: string | null): Row {
+function detailsOf(key: string): Row {
   const live = isLive(key)
-  const notices = [
-    ...(live ? [] : ["This is a test key, so no real money moves."]),
-    ...(secret === null ? ["Stripe cannot reach this project, so payments are only copied in once a day."] : []),
-  ]
+  const notices = live ? [] : ["This is a test key, so no real money moves."]
   return { badge: live ? "live" : "test", facts: [{ label: "Key", value: `ends in ${key.slice(-4)}` }], notices }
 }
 
@@ -75,7 +72,7 @@ async function connect(ctx: FunctionContext, key: string, asked: Row): Promise<R
   const endpoint = url === null ? pastedSecret(text(asked["eventSecret"])) : await makeEndpoint(given, url, events)
   if (endpoint instanceof Response) return endpoint
   const { secret, state } = endpoint
-  return Response.json({ patch: { ...(secret !== null && { eventSecret: secret }), details: detailsOf(key, secret), state } })
+  return Response.json({ patch: { ...(secret !== null && { eventSecret: secret }), details: detailsOf(key), state } })
 }
 
 async function disconnect(ctx: FunctionContext, key: string, state: Row): Promise<Response> {

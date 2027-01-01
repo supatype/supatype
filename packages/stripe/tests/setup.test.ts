@@ -26,7 +26,7 @@ describe("connecting", () => {
         details: {
           badge: "test",
           facts: [{ label: "Key", value: "ends in 1234" }],
-          notices: ["This is a test key, so no real money moves.", "Stripe cannot reach this project, so payments are only copied in once a day."],
+          notices: ["This is a test key, so no real money moves."],
         },
         state: { endpoint: expect.stringMatching(/^we_/) as unknown },
       },
@@ -85,7 +85,7 @@ describe("connecting", () => {
   })
 
   it("marks a live key as live", async () => {
-    const res = await connect({ key: "rk_live_abcd", eventsUrl: undefined, eventSecret: "whsec_abc" })
+    const res = await connect({ key: "rk_live_abcd", eventsUrl: undefined })
     expect(await res.json()).toMatchObject({ patch: { details: { badge: "live", notices: [] } } })
   })
 })

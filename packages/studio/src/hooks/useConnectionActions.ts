@@ -1,0 +1,59 @@
+import { useState } from "react"
+import { useStudioClient } from "../StudioCore.js"
+import { checkNow, connectKey, disconnect, type Connection, type PastedKey } from "../lib/integrations-admin.js"
+
+export type PendingAction = "connect" | "disconnect" | "check"
+
+export interface ConnectionActions {
+  pending: PendingAction | null
+  error: string | null
+  /** The events address to remove at the service by hand, when the last change could not. */
+  leftover: string | null
+  dismissLeftover: () => void
+  /** Resolves true when the server accepted the key. */
+  connect: (pasted: PastedKey) => Promise<boolean>
+  disconnect: () => void
+  checkNow: () => void
+}
+
+type Runner = Pick<ConnectionActions, "pending" | "error" | "leftover" | "dismissLeftover"> & {
+  run: (action: PendingAction, request: () => Promise<Connection>) => Promise<boolean>
+}
+
+/** Runs one change at a time and keeps what came of it. */
+function useRunner(apply: (answer: Connection) => void): Runner {
+  const [pending, setPending] = useState<PendingAction | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [leftover, setLeftover] = useState<string | null>(null)
+
+  const run = async (action: PendingAction, request: () => Promise<Connection>): Promise<boolean> => {
+    setPending(action)
+    setError(null)
+    setLeftover(null)
+    try {
+      const answer = await request()
+      setLeftover(answer.leftover === true ? answer.eventsUrl : null)
+      apply(answer)
+      return true
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The request did not work. Try again.")
+      return false
+    } finally {
+      setPending(null)
+    }
+  }
+
+  return { pending, error, leftover, dismissLeftover: () => setLeftover(null), run }
+}
+
+/** The changes a person can make to one integration's connection. */
+export function useConnectionActions(integration: string, apply: (answer: Connection) => void): ConnectionActions {
+  const client = useStudioClient()
+  const { run, ...state } = useRunner(apply)
+  return {
+    ...state,
+    connect: (pasted) => run("connect", () => connectKey(client, integration, pasted)),
+    disconnect: () => void run("disconnect", () => disconnect(client, integration)),
+    checkNow: () => void run("check", () => checkNow(client, integration)),
+  }
+}
