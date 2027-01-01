@@ -483,11 +483,18 @@ The second argument also takes these options:
 | `cache` | Says how reads of the model may be cached |
 | `site` | Rebuilds your static site when a row of the model changes: `site: { rebuild: true }`, and `visibleAt` naming the date field that makes a row appear by time. See [Rebuild when content changes](https://supatype.com/docs/deploying-your-frontend#content-rebuilds) |
 | `webhooks` | Declares outbound webhooks for the model's committed creates, updates and deletes. Each entry maps a webhook name (unique across models) to `{ on: ["create", "update", "delete"], url, secret }`: `url` is an https URL or an env name written `"env(POST_WEBHOOK_URL)"`, and `secret` is an env name written `"env(POST_WEBHOOK_SECRET)"` holding a Standard Webhooks `whsec_` secret |
+| `emails` | Declares emails sent when a record is created or changed. Nothing sends them yet. See [Emails](https://supatype.com/docs/schema#emails) |
 | `mcp` | Opts the model in to the [app MCP](https://supatype.com/docs/mcp#app), so the people who use your app can reach it through their agent: a `description`, the `expose`d operations, an optional `toolPrefix` and `fields`. A model with no `mcp` block has no MCP tools |
 
 An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need them. `using` picks the method: `"btree"` (the default), `"gin"`, `"gist"`, `"hnsw"` or `"brin"`. An `"hnsw"` index is for `Vector` fields only. Its `distance` is `"cosine"` (the default), `"l2"` or `"innerProduct"`. A `distance` on any other index is refused.
 
 `supatype dev` applies each save. `supatype push` applies the schema to another database. `supatype diff` shows the change without applying it.
+
+### Emails
+
+**Declaring an email sends nothing yet.** `supatype push` checks the declaration and says so.
+
+`import type { Model, UUID, Email, Int, Public } from "@supatype/types" export type Booking = Model<{ id: UUID name: string email: Email guests: Int status: "pending" | "confirmed" }, { access: { create: Public } emails: { bookingConfirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name", "guests", "id"] } newBooking: { on: ["create"]; to: "env(OWNER_EMAIL)"; details: ["name"] } } }>` SettingMeans `on``"create"`, `"update"` or both. Required `to`An `Email` field of the model, or `"env(NAME)"` for a fixed address. Required `when`Field values the record must have, all of them, compared for equality. Text, number, true or false, choice and id fields `details`The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields `privateDetails`A field with a `read` rule is refused in `details` and `when` unless it is also listed here Each email name is unique across models.
 
 ### Field types
 

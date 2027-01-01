@@ -698,21 +698,21 @@ type OwnerColumnTag =
   | "primitive:CreatedBy"
   | "primitive:UpdatedBy"
 /**
- * True when a field is declared `UUID` or `SupatypeAuthUserId`.
+ * True when a field is declared with one of the type tags `TTags`.
  *
  * Read from the presence of the tag's key, not by assignability: the tag is optional, so a plain
- * `string` is assignable to `UUID` and would otherwise count as an owner column.
+ * `string` is assignable to `UUID` and would otherwise count as one.
  */
-type IsOwnerColumn<V> = typeof SUPATYPE_TYPE extends keyof V
+type HasTypeTag<V, TTags extends string> = typeof SUPATYPE_TYPE extends keyof V
   ? V extends { readonly [SUPATYPE_TYPE]?: { readonly tag: infer TTag } }
-    ? [TTag] extends [OwnerColumnTag]
+    ? [TTag] extends [TTags]
       ? true
       : false
     : false
   : false
 /** Fields declared `UUID` or `SupatypeAuthUserId`, `id` included, with modifiers (`Optional<UUID>`) unwrapped. */
 type OwnerColumnKeys<TFields extends Record<string, unknown>> = Extract<{
-  [K in keyof TFields]-?: IsOwnerColumn<NonNullable<UnwrapModelFieldType<TFields[K]>>> extends true
+  [K in keyof TFields]-?: HasTypeTag<NonNullable<UnwrapModelFieldType<TFields[K]>>, OwnerColumnTag> extends true
     ? K
     : never
 }[keyof TFields], string>
@@ -1559,6 +1559,7 @@ type FileAssetLocalizedOption<V> =
  * dropping the `Unique`.
  */
 type ApplyAutoLocalizedField<V> =
+  HasTypeTag<V, "primitive:Email"> extends true ? V :
   V extends { readonly __modifier: infer TName extends string; readonly __inner: infer TInner }
     ? TName extends "NotLocalized"
       ? TInner
@@ -1930,6 +1931,29 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    */
   webhooks?: ModelWebhooks
   /**
+   * Emails sent when a record of this model is created or changed.
+   *
+   * ```typescript
+   * emails: {
+   *   bookingConfirmed: {
+   *     on: ["update"],
+   *     when: { status: "confirmed" },
+   *     to: "email",
+   *     details: ["name", "guests", "date"],
+   *   },
+   *   newBooking: { on: ["create"], to: "env(OWNER_EMAIL)", details: ["name"] },
+   * }
+   * ```
+   *
+   * Each email name is unique across the project. `to` is an `Email` field of this model, or
+   * `env(NAME)` for a fixed address. `details` lists the fields the design may use; one with a field
+   * `read` rule must also be in `privateDetails`, as must one that `when` compares. `when` is plain
+   * equality, and every entry must match.
+   *
+   * Declaring an email sends nothing yet: this release records the declaration only.
+   */
+  emails?: ModelEmails<TFields>
+  /**
    * What the app MCP exposes of this model to the app's own signed-in users.
    *
    * ```typescript
@@ -2223,6 +2247,57 @@ export interface ModelWebhookOptions {
 /** The webhooks declared on one model, keyed by a project-unique name. */
 export type ModelWebhooks = Readonly<Record<string, ModelWebhookOptions>>
 
+/** One operation a model email is sent on. See {@link ModelMeta.emails}. */
+export type ModelEmailEvent = "create" | "update"
+
+/** The fields declared `Email`, with modifiers (`Optional<Email>`) unwrapped. */
+type EmailFieldKeys<TFields extends Record<string, unknown>> = Extract<{
+  [K in keyof TFields]-?: HasTypeTag<NonNullable<UnwrapModelFieldType<TFields[K]>>, "primitive:Email"> extends true
+    ? K
+    : never
+}[keyof TFields], string>
+
+/** What `when` may compare a field with: its own value type, for a text, number or boolean field. */
+type EmailWhenValue<V> = V extends bigint ? number | `${bigint}` : V extends string | number | boolean ? V : never
+
+/** One declared email. See {@link ModelMeta.emails}. */
+export interface ModelEmailOptions<TFields extends Record<string, unknown> = Record<string, unknown>> {
+  /** Operations that send the email. */
+  readonly on: readonly ModelEmailEvent[]
+  /** An `Email` field of this model, or `env(NAME)` for a fixed address. */
+  readonly to: EmailFieldKeys<TFields> | `env(${string})`
+  /** Field values the record must have, all of them. On an update, sent when it starts to match. */
+  readonly when?: {
+    readonly [K in keyof TFields & string]?: EmailWhenValue<NonNullable<UnwrapModelFieldType<TFields[K]>>>
+  }
+  /** The fields the email's design may use. */
+  readonly details?: readonly (keyof TFields & string)[]
+  /** Fields with a read rule that `details` or `when` may use anyway. */
+  readonly privateDetails?: readonly (keyof TFields & string)[]
+}
+
+/** The emails declared on one model, keyed by a project-unique name. */
+export type ModelEmails<TFields extends Record<string, unknown> = Record<string, unknown>> = Readonly<
+  Record<string, ModelEmailOptions<TFields>>
+>
+
+/**
+ * Makes a `when` key that names no field an error. A type argument is not checked for extra
+ * properties, so `when: { status: "x", nmae: "y" }` would otherwise pass beside a good key.
+ */
+type RefuseUnknownWhenKeys<TFields, TMeta> = {
+  readonly emails?: {
+    // The wide `ModelMeta` names no email, so there is nothing to check in it.
+    readonly [N in keyof EmailsOf<TMeta> as string extends N ? never : N]: {
+      // Shared with every email, so one without `when` still has a property in common.
+      readonly on?: unknown
+      readonly when?: Readonly<Record<Exclude<WhenKeys<EmailsOf<TMeta>[N]>, keyof TFields>, never>>
+    }
+  }
+}
+type EmailsOf<TMeta> = TMeta extends { readonly emails?: infer TEmails } ? NonNullable<TEmails> : {}
+type WhenKeys<TEmail> = TEmail extends { readonly when?: infer TWhen } ? keyof NonNullable<TWhen> : never
+
 /** Retention and behaviour for a versioned model. See {@link ModelMeta.versions}. */
 export type ModelVersionsOptions<TFields extends Record<string, unknown> = Record<string, unknown>> = {
   /**
@@ -2340,7 +2415,10 @@ export type LocalizedModelMeta<TFields extends Record<string, unknown>> = ModelM
   autoLocalize?: true
 }
 
-export type Model<TFields extends Record<string, unknown>, TMeta extends ModelMeta<TFields> = {}> =
+export type Model<
+  TFields extends Record<string, unknown>,
+  TMeta extends ModelMeta<TFields> & RefuseUnknownWhenKeys<TFields, TMeta> = {},
+> =
   SpreadOptionalModelFields<TFields> & {
     readonly [SUPATYPE_MODEL]?: {
       readonly fields: TFields
@@ -2354,7 +2432,8 @@ export type Model<TFields extends Record<string, unknown>, TMeta extends ModelMe
  */
 export type LocalizedModel<
   TFields extends Record<string, unknown>,
-  TMeta extends LocalizedModelMeta<TFields> = {},
+  TMeta extends LocalizedModelMeta<TFields> &
+    RefuseUnknownWhenKeys<ApplyAutoLocalizedFields<TFields>, TMeta> = {},
 > = Model<ApplyAutoLocalizedFields<TFields>, TMeta>
 
 export * from "./public-env.js"

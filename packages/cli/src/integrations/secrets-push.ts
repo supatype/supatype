@@ -21,7 +21,7 @@ import { TargetApiError, targetFetch } from "../target-client.js"
 import { targetRequest } from "../target-request.js"
 import { info, warn } from "../ui/messages.js"
 import { withSpinner } from "../ui/progress.js"
-import { integrationSecretNames, setSecretValues, unsetSecretWarnings, type SecretEnvironment } from "./secret-env.js"
+import { integrationSecretNames, NO_SCHEMA_NAMES, setSecretValues, unsetSecretWarnings, warnUnsetSchemaSecrets, type SchemaSecretNames, type SecretEnvironment } from "./secret-env.js"
 
 /** The answer to a push: the names whose stored value was kept because this machine had none. */
 interface SecretsAnswer {
@@ -74,7 +74,7 @@ async function sendToCloud(
 }
 
 /**
- * The step: send the secrets to Cloud (the integrations' and the site rebuild target's, `targetNames`), warn about a name with no value for a stack this machine runs,
+ * The step: send the secrets to Cloud (the integrations', the site rebuild target's, `targetNames`, and the schema's own, `schemaNames`), warn about a name with no value for a stack this machine runs,
  * and do nothing for a project with no integration definitions or a linked self-host server. True when
  * the step failed. `environment` is what `env("NAME")` resolves against: the caller's, so `.env` is
  * read once by whoever owns the push.
@@ -84,19 +84,18 @@ export async function pushIntegrationSecrets(
   target: DeployTarget,
   environment: SecretEnvironment,
   targetNames: readonly string[] = [],
-  webhookNames: readonly string[] = [],
+  schemaNames: SchemaSecretNames = NO_SCHEMA_NAMES,
 ): Promise<boolean> {
-  if (Object.keys(integrations).length === 0 && targetNames.length === 0 && webhookNames.length === 0) return false
-  const names = [...new Set([...integrationSecretNames(integrations), ...targetNames, ...webhookNames])].sort()
+  const others = [...targetNames, ...schemaNames.webhooks, ...schemaNames.emails]
+  if (Object.keys(integrations).length === 0 && others.length === 0) return false
+  const names = [...new Set([...integrationSecretNames(integrations), ...others])].sort()
   if (target.mode === "cloud") return sendToCloud(names, target, environment)
   if (target.mode === "local" || target.mode === "direct") {
     for (const warning of unsetSecretWarnings(integrations, environment)) warn(warning)
     for (const name of targetNames.filter((item) => !Object.hasOwn(setSecretValues([item], environment), item))) {
       warn(`${name} is not set; the site rebuild target will not be reached`)
     }
-    for (const name of webhookNames.filter((item) => !Object.hasOwn(setSecretValues([item], environment), item))) {
-      warn(`${name} is not set; a webhook will not be reached`)
-    }
+    warnUnsetSchemaSecrets(schemaNames, environment, warn)
   }
   return false
 }

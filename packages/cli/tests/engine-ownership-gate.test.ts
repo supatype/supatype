@@ -336,6 +336,22 @@ describe("schemaFeatureNeeds()", () => {
   })
 })
 
+describe("schemaFeatureNeeds() for emails", () => {
+  const needs = schemaFeatureNeeds({ models: [], emails: ["bookingConfirmed", "newBooking"] })
+
+  it("needs emails for a declared email, naming each, and nothing without one", () => {
+    expect(needs).toEqual([{ feature: "emails", flag: "emails (bookingConfirmed, newBooking)" }])
+    expect(schemaFeatureNeeds({ models: [], emails: [] })).toEqual([])
+  })
+
+  it("is refused by an engine without it, and accepted by one with it", () => {
+    expect(() => assertSupported({ features: new Set(ALL), source: "engine" }, needs)).toThrow(
+      "this Supatype engine does not support emails (bookingConfirmed, newBooking); update it",
+    )
+    expect(() => assertSupported({ features: new Set([...ALL, "emails"]), source: "engine" }, needs)).not.toThrow()
+  })
+})
+
 describe("schemaFeatureNeeds() for queues", () => {
   const AST = { models: [], queues: [{ name: "send-welcome" }, { name: "resize" }] }
 

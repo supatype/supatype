@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ErasureMap, IntegrationMap, SourceMap } from "@supatype/types"
-import { applyManifestMaps, checkDeployMaps, childKind, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isChild, isMcpAppMap, isMcpChild, isModelMap, isScheduleMap, isSiteRebuildMap, isSiteRebuildTargetMap, isTableMap, unflattenHookSource, type HookDeployBody, type ManifestChild, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
+import { applyManifestMaps, checkDeployMaps, childKind, flattenHookSource, isCacheMap, isHookDeployAnswer, isHookDeployBody, isHookMap, isChild, isMcpAppMap, isMcpChild, isModelMap, isScheduleMap, isEmailMap, isSiteRebuildMap, isSiteRebuildTargetMap, isTableMap, unflattenHookSource, type HookDeployBody, type ManifestChild, type ManifestMcpApp, type ManifestMcpChild, type ManifestMcpModel, type ManifestMcpTool } from "../src/index.js"
 
 /**
  * The CLI and the self-host control plane write the manifest's maps and read the hook deploy body;
@@ -366,5 +366,31 @@ describe("schema-declared webhooks", () => {
     expect(checkDeployMaps({ webhooks: envUrl })).toMatchObject({ webhooks: envUrl })
     expect(checkDeployMaps({ webhooks: { posts: { postEvents: { ...webhooks.posts.postEvents, events: [] } } } })).toHaveProperty("problem")
     expect(checkDeployMaps({ webhooks: { posts: { postEvents: { ...webhooks.posts.postEvents, secret: "whsec_value" } } } })).toHaveProperty("problem")
+  })
+})
+
+describe("schema-declared emails", () => {
+  const entry = { model: "Booking", events: ["update"] as Array<"create" | "update">, to: { column: "email" }, details: { name: "name" } }
+  const emails = { booking: { confirmed: { ...entry, when: { status: "confirmed" } } } }
+
+  it("accepts an email map in a deploy body and writes it into the manifest", () => {
+    const body: HookDeployBody = { emails }
+    expect(isHookDeployBody(body)).toBe(true)
+    expect(checkDeployMaps(body)).toMatchObject({ emails })
+    const manifest: Record<string, unknown> = {}
+    expect(applyManifestMaps(manifest, { emails })).toBe(true)
+    expect(manifest).toEqual({ emails })
+    expect(applyManifestMaps(manifest, { emails: {} })).toBe(true)
+    expect(manifest).toEqual({})
+  })
+
+  it("takes an env recipient and refuses delete, an empty event list and a literal address", () => {
+    const map = (change: object): unknown => ({ booking: { made: { ...entry, ...change } } })
+    expect(isEmailMap(map({ to: { env: "OWNER_EMAIL" } }))).toBe(true)
+    expect(isEmailMap(map({ events: ["delete"] }))).toBe(false)
+    expect(isEmailMap(map({ events: [] }))).toBe(false)
+    expect(isEmailMap(map({ to: "someone@example.com" }))).toBe(false)
+    expect(isEmailMap(map({ when: { status: ["a"] } }))).toBe(false)
+    expect(checkDeployMaps({ emails: map({ events: [] }) })).toHaveProperty("problem")
   })
 })

@@ -22,6 +22,8 @@ import { validateQueueHandlers } from "../queue-handlers.js"
 import { validateFunctionSettingsFunctions } from "@supatype/schema-extract/function-settings"
 import { buildIntegrationMaps, integrationProblemLines, webhookSecretNamesFromMaps, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
 import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
+import { emailSecretNamesFromMap } from "@supatype/schema-extract/model-emails"
+import { warnEmailsNotSent } from "../integrations/emails-not-sent.js"
 import { siteRebuildSecretNames } from "../site-rebuild-config.js"
 import { checkServiceRoleRoutes, serviceRoleProblemLines } from "../service-role-check.js"
 import { fatalError, type FatalOptions } from "../ui/fatal.js"
@@ -600,7 +602,7 @@ async function pushSecretsFor(
     target,
     projectEnvironment(cwd),
     siteRebuildSecretNames(config),
-    webhookSecretNamesFromMaps(carried.maps.webhooks),
+    { webhooks: webhookSecretNamesFromMaps(carried.maps.webhooks), emails: emailSecretNamesFromMap(carried.maps.emails) },
   )
 }
 
@@ -1198,6 +1200,7 @@ export function assertPushPreflight(cwd: string, config: SupatypeProjectConfig, 
   assertQueueHandlersResolve(cwd, config, ast, fail)
   assertFunctionSettingsResolve(cwd, config, fail)
   const maps = assertIntegrationsValid(cwd, config, ast, fail)
+  warnEmailsNotSent(ast)
   assertEngineSupportsSchema(ast, pinnedVersion("engine", config))
   assertPreviewAddressesResolve(config, fail)
   assertPatternsValid(config, ast, fail)

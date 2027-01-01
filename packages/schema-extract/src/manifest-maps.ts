@@ -15,6 +15,7 @@ import { manifestModels } from "./model-summary.js"
 import { manifestMcpApp, pgSchemaOf } from "./mcp-app-manifest.js"
 import { manifestSiteRebuild, manifestSiteRebuildTarget } from "./model-site.js"
 import { manifestWebhooks } from "./model-webhooks.js"
+import { manifestEmails } from "./model-emails.js"
 import { manifestSources } from "./model-source.js"
 import type { ManifestConfigInput } from "./mcp-app-settings.js"
 import { manifestSchedules } from "./schedules-manifest.js"
@@ -125,6 +126,7 @@ export function manifestMaps(ast: unknown, config: ManifestConfigInput, integrat
     site_rebuild: manifestSiteRebuild(ast),
     site_rebuild_target: manifestSiteRebuildTarget(config),
     webhooks: manifestWebhooks(ast),
+    emails: manifestEmails(ast),
   }
 }
 
@@ -213,6 +215,8 @@ export interface HookDeployMaps {
   site_rebuild_target: ManifestMaps["site_rebuild_target"]
   /** Schema-declared outbound webhooks, by table then webhook name. Empty clears the target's. */
   webhooks: NonNullable<ManifestMaps["webhooks"]>
+  /** Declared emails, by table then email name. Empty clears the target's. */
+  emails: NonNullable<ManifestMaps["emails"]>
   /** The integration definitions, by name. Present only when `maps` carried them. */
   integrations?: ManifestMaps["integrations"]
 }
@@ -239,6 +243,7 @@ export function deployMapsOf(maps: ManifestMaps): HookDeployMaps {
     site_rebuild: maps.site_rebuild,
     site_rebuild_target: maps.site_rebuild_target,
     webhooks: maps.webhooks ?? {},
+    emails: maps.emails ?? {},
   }
 }
 

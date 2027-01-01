@@ -329,6 +329,37 @@ const isWebhookEntry = isShape({
 /** The `webhooks` map: each table to webhook name to its model, events, url and secret name. */
 export const isWebhookMap = isRecordOf(isRecordOf(isWebhookEntry))
 
+/** One declared email, as the manifest's `emails` key carries it. */
+export interface ManifestEmailEntry {
+  model: string
+  events: ("create" | "update")[]
+  /** Column to the value it must equal; all must match. */
+  when?: Record<string, string | number | boolean>
+  to: { column: string } | ManifestSecretName
+  /** Merge tag name (the schema field name) to column. */
+  details: Record<string, string>
+}
+
+/** Table, then email name, to its declaration. Empty removes the key. */
+export type EmailMap = Record<string, Record<string, ManifestEmailEntry>>
+
+const isEmailEventList = (value: unknown): value is ("create" | "update")[] =>
+  isArrayOf(isOneOf(["create", "update"] as const))(value) && value.length > 0
+const isColumnName = isShape({ column: isString })
+const isRecipient = (value: unknown): value is { column: string } | ManifestSecretName => isColumnName(value) || isSecretName(value)
+const isWhenValue = (value: unknown): value is string | number | boolean =>
+  typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+const isEmailEntry = isShape({
+  model: isString,
+  events: isEmailEventList,
+  when: optional(isRecordOf(isWhenValue)),
+  to: isRecipient,
+  details: isRecordOf(isString),
+})
+
+/** The `emails` map: each table to email name to its model, events, recipient and details. */
+export const isEmailMap = isRecordOf(isRecordOf(isEmailEntry))
+
 /** The `site_rebuild` map: each entry names its model, its sites and, when set, its visibility column. */
 export const isSiteRebuildMap = isRecordOf(
   isShape({
@@ -391,6 +422,8 @@ export interface ManifestMaps {
   site_rebuild_target: SiteRebuildTargetMap
   /** Schema-declared outbound webhooks, by table then webhook name. Empty when none are declared. */
   webhooks?: WebhookMap
+  /** Declared emails, by table then email name. Empty when none are declared. */
+  emails?: EmailMap
 }
 
 const isHookEntry = isShape({
@@ -621,6 +654,12 @@ export const DEPLOY_MAPS = [
     guard: isWebhookMap,
     expects: "table to webhook name to its model, events, url (string or { env }) and secret ({ env })",
   },
+  {
+    key: "emails",
+    bodyKey: "emails",
+    guard: isEmailMap,
+    expects: "table to email name to its model, events, to ({ column } or { env }), details and optionally when",
+  },
 ] as const satisfies readonly { key: keyof ManifestMaps; bodyKey: string; guard: Guard<unknown>; expects: string }[]
 
 /** The key a deploy body sends a map under. */
@@ -643,6 +682,7 @@ const MAP_BODY_SHAPE: Record<DeployMapBodyKey, Optional<unknown>> = {
   site_rebuild: optional(isUnknown),
   site_rebuild_target: optional(isUnknown),
   webhooks: optional(isUnknown),
+  emails: optional(isUnknown),
 }
 
 const HOOK_DEPLOY_BODY = {
