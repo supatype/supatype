@@ -1,4 +1,5 @@
 import { currentInvocation } from "./invocation.ts"
+import { runtime } from "./runtime.ts"
 
 /**
  * Structured invocation logging, and a live tail over it.
@@ -67,7 +68,7 @@ const realConsole = {
 const PROJECT_REF = projectRef()
 
 function projectRef(): string {
-  const env = (key: string): string => Deno.env.get(key)?.trim() ?? ""
+  const env = (key: string): string => runtime.env.get(key)?.trim() ?? ""
   // Self-host sets the first; cloud's templates use the managed and dedicated spellings. Falling
   // back to "unknown" rather than "" keeps the Loki label present, since a line with no
   // `project_ref` is indexed under no project and is effectively lost.
@@ -76,7 +77,7 @@ function projectRef(): string {
 
 const TAIL_BUFFER_LINES = Math.max(
   0,
-  parseInt(Deno.env.get("SUPATYPE_LOG_TAIL_BUFFER") ?? "500", 10) || 500,
+  parseInt(runtime.env.get("SUPATYPE_LOG_TAIL_BUFFER") ?? "500", 10) || 500,
 )
 
 const buffer: LogLine[] = []

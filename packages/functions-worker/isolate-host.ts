@@ -20,6 +20,7 @@ import { headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-proto
 import type { Beat, CallMessage, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch } from "./stack-fetch.ts"
 import { installSourceSnapshot } from "./source-snapshot.ts"
+import { runtime } from "./runtime.ts"
 import type { FunctionSourceSnapshot, SourceFormat } from "./source-snapshot.ts"
 
 /** Removes `names` from the data the isolate started with, so function code cannot read them. */
@@ -163,7 +164,7 @@ async function start(): Promise<void> {
   installStackFetch({ origin: stackOrigin, forwardingSecret })
   installSourceSnapshot(sources)
   try {
-    listen(requireHandler(await import(entrypoint)))
+    listen(requireHandler(await runtime.importModule(entrypoint)))
   } catch (err) {
     return send({ type: "load-failed", message: err instanceof Error ? err.message : String(err) })
   }

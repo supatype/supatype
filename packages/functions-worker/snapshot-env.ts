@@ -8,6 +8,7 @@
  * denies reading that directory. The worker deletes the secret snapshot before importing handlers.
  */
 import { discoverRoutes } from "./discover.ts"
+import { runtime } from "./runtime.ts"
 import { collectFunctionEnvSnapshot, type FunctionRoutesSnapshot } from "./secret-env.ts"
 
 /** The functions and hooks routes under the roots `env` names, discovered before the deny applies. */
@@ -25,9 +26,9 @@ export async function collectFunctionRoutes(env: (name: string) => string | unde
   return routes
 }
 
-if (import.meta.main) {
-  const env = (name: string): string | undefined => Deno.env.get(name)
-  if (Deno.args[0] === "routes") {
+if (runtime.isMainModule(import.meta.url)) {
+  const env = (name: string): string | undefined => runtime.env.get(name)
+  if (runtime.args[0] === "routes") {
     console.log(JSON.stringify(await collectFunctionRoutes(env)))
   } else {
     console.log(JSON.stringify(await collectFunctionEnvSnapshot(env, { includeServiceRoleKey: true })))

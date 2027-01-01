@@ -27,6 +27,7 @@
  *   only the directories it names.
  */
 
+import { runtime, type RuntimeDirEntry } from "./runtime.ts"
 import { isFunctionDotenvFile, isFunctionManagedFile, managedEnvDir } from "./secret-env.ts"
 
 /**
@@ -34,7 +35,7 @@ import { isFunctionDotenvFile, isFunctionManagedFile, managedEnvDir } from "./se
  * soon the worker deletes them, and the whole filesystem under another name. /sys is full of links
  * to directories, which lead back to /proc (see above), and has nothing for a function.
  */
-const SYSTEM_PATHS: readonly string[] = Deno.build.os === "linux" ? ["/proc", "/sys"] : []
+const SYSTEM_PATHS: readonly string[] = runtime.os === "linux" ? ["/proc", "/sys"] : []
 
 /** How many files or directories are looked at together: a large project has more than may be open at once. */
 const AT_ONCE = 64
@@ -63,11 +64,11 @@ const STATE_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
   ["kafka", /\.key$/],
 ]
 
-async function names(dir: string): Promise<Deno.DirEntry[]> {
+async function names(dir: string): Promise<RuntimeDirEntry[]> {
   try {
-    return await Array.fromAsync(Deno.readDir(dir))
+    return await Array.fromAsync(runtime.fs.readDir(dir))
   } catch (err) {
-    if (err instanceof Deno.errors.NotFound || err instanceof Deno.errors.NotADirectory) return []
+    if (runtime.fs.isNotFound(err) || runtime.fs.isNotADirectory(err)) return []
     throw err
   }
 }
@@ -96,7 +97,7 @@ interface Folder {
 }
 
 /** The folder to look into for `entry` of `folder`, if any. */
-function folderFor(folder: Folder, entry: Deno.DirEntry): Folder | undefined {
+function folderFor(folder: Folder, entry: RuntimeDirEntry): Folder | undefined {
   const path = `${folder.path}/${entry.name}`
   if (!entry.isDirectory || entry.name === ".git") return undefined
   if (entry.name === "node_modules") return { path, packageDepth: 0 }
@@ -137,7 +138,7 @@ function overlaps(a: string, b: string): boolean {
 /** Whether following `link` can reach a secret. One that leads nowhere yet is taken to. */
 async function leadsToSecret(link: string, secrets: readonly string[]): Promise<boolean> {
   try {
-    const target = await Deno.realPath(link)
+    const target = await runtime.fs.realPath(link)
     return secrets.some((secret) => overlaps(target, secret))
   } catch {
     return true
@@ -213,7 +214,7 @@ export async function deniedPaths(root: string, keep: readonly string[], extra: 
   const kept = new Set(keep.map(comparable))
   const secrets = [...SYSTEM_PATHS, ...extra].filter((path) => !kept.has(comparable(path)))
   if (root === "") return [...new Set(secrets)]
-  const project = comparable(await Deno.realPath(root))
+  const project = comparable(await runtime.fs.realPath(root))
   const all = [...secrets, ...(await secretPaths(project)).filter((path) => !kept.has(path))]
   return [...new Set([...all, ...(await linksToSecrets(await links(project), all))])]
 }
@@ -238,7 +239,7 @@ export async function denyListFor(root: string, env: (name: string) => string | 
   return denyList(await deniedPaths(root, workerReads(env), extra))
 }
 
-if (import.meta.main) {
-  const root = Deno.env.get("SUPATYPE_PROJECT_DIR") ?? ""
-  console.log(await denyListFor(root, (name) => Deno.env.get(name)))
+if (runtime.isMainModule(import.meta.url)) {
+  const root = runtime.env.get("SUPATYPE_PROJECT_DIR") ?? ""
+  console.log(await denyListFor(root, (name) => runtime.env.get(name)))
 }

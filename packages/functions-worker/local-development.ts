@@ -4,4 +4,6 @@
  * passes on only the variables it knows, so this is set here. main.ts reads it once, at start, and no
  * deployed worker imports this file.
  */
-Deno.env.set("SUPATYPE_FUNCTIONS_ERROR_DETAILS", "true")
+import { runtime } from "./runtime.ts"
+
+runtime.env.set("SUPATYPE_FUNCTIONS_ERROR_DETAILS", "true")

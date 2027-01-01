@@ -2,6 +2,10 @@
 
 External Deno runtime for edge functions. **supatype-server** proxies `/functions/v1` here when `SUPATYPE_FUNCTIONS_WORKER_URL` is set (self-host Compose, managed cloud).
 
+## Runtime layer
+
+All host operations the worker needs are behind the contract in `runtime.ts`, with the Deno adapter in `runtime-deno.ts`: process environment, filesystem, read permissions, the HTTP listener, signals and exit, stdout, main-module detection and module loading. Shared worker modules import only that contract and never name `Deno`, so another host (Node, Bun) is one adapter module and the selection in `runtime.ts`. Request and Response, fetch, streams, timers, structured logging, error answers, usage metrics and handler loading are shared modules built on Web APIs and the contract. The adapter binds host functions before any function code is imported and returns a frozen object, so function code sharing the process cannot replace the worker's own host operations. `tests/runtime.test.ts` covers the contract and keeps shared modules free of `Deno` references.
+
 ## Isolation modes
 
 | `SUPATYPE_FUNCTION_NAME` | Behaviour |

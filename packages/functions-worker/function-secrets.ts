@@ -11,6 +11,7 @@
  *   be removed with it. If a secret file with content would still be readable, startup fails.
  */
 import { parseEnvText } from "./dotenv.ts"
+import { runtime, type RuntimePermissionState } from "./runtime.ts"
 import {
   collectFunctionEnvSnapshot,
   functionManagedEnvPath,
@@ -42,15 +43,15 @@ export interface PrepareSecretsOptions {
 }
 
 function takeSnapshotEnv(): FunctionEnvSnapshot {
-  const raw = Deno.env.get(ENV_SNAPSHOT_VAR)
+  const raw = runtime.env.get(ENV_SNAPSHOT_VAR)
   if (raw === undefined) return {}
-  Deno.env.delete(ENV_SNAPSHOT_VAR)
+  runtime.env.delete(ENV_SNAPSHOT_VAR)
   return parseEnvSnapshotText(raw)
 }
 
 async function readTextOrUndefined(path: string): Promise<string | undefined> {
   try {
-    return await Deno.readTextFile(path)
+    return await runtime.fs.readTextFile(path)
   } catch {
     return undefined
   }
@@ -66,9 +67,9 @@ async function readManagedEnvFile(path: string): Promise<Record<string, string>>
   return text === undefined ? {} : parseManagedEnvText(text)
 }
 
-async function permissionState(path: string): Promise<Deno.PermissionState> {
+async function permissionState(path: string): Promise<RuntimePermissionState> {
   try {
-    return (await Deno.permissions.query({ name: "read", path })).state
+    return await runtime.permissions.readState(path)
   } catch {
     return "denied"
   }
@@ -96,7 +97,7 @@ function overlaps(a: string, b: string): boolean {
 
 function runtimeDir(): string {
   const path = decodeURIComponent(new URL("./", import.meta.url).pathname)
-  return Deno.build.os === "windows" && /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path
+  return runtime.os === "windows" && /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path
 }
 
 async function revokeExact(path: string): Promise<void> {
@@ -107,7 +108,7 @@ async function revokeExact(path: string): Promise<void> {
   const parent = parentDir(path)
   if (parent !== undefined && (await permissionState(parent)) === "granted") return
   try {
-    await Deno.permissions.revoke({ name: "read", path })
+    await runtime.permissions.revokeRead(path)
   } catch {
     // Verified by the caller after every revocation.
   }
@@ -115,7 +116,7 @@ async function revokeExact(path: string): Promise<void> {
 
 async function fileExists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path)
+    await runtime.fs.stat(path)
     return true
   } catch {
     return false
@@ -124,7 +125,7 @@ async function fileExists(path: string): Promise<boolean> {
 
 async function readKeyFile(path: string, logError: (message: string) => void): Promise<string> {
   try {
-    return (await Deno.readTextFile(path)).trim()
+    return (await runtime.fs.readTextFile(path)).trim()
   } catch (err) {
     logError(`No function is given the service-role key: could not read ${path} (${err instanceof Error ? err.message : String(err)})`)
     return ""
@@ -140,7 +141,7 @@ interface SecretFiles {
 async function listMatching(dir: string, accept: (name: string) => boolean): Promise<string[]> {
   if (dir === "") return []
   try {
-    const entries = await Array.fromAsync(Deno.readDir(dir))
+    const entries = await Array.fromAsync(runtime.fs.readDir(dir))
     return entries.filter((entry) => accept(entry.name)).map((entry) => snapshotPath(`${dir}/${entry.name}`))
   } catch {
     return []
@@ -179,7 +180,7 @@ async function protectSecretFiles(options: PrepareSecretsOptions, files: SecretF
 }
 
 async function collectFromDisk(snapshot: FunctionEnvSnapshot, options: PrepareSecretsOptions): Promise<FunctionEnvSnapshot> {
-  const disk = await collectFunctionEnvSnapshot((name) => Deno.env.get(name), {
+  const disk = await collectFunctionEnvSnapshot((name) => runtime.env.get(name), {
     functionsDir: options.functionsDir,
     managedDir: managedEnvDir(options.managedEnvPath),
   })
@@ -200,9 +201,9 @@ async function resolveServiceRoleKey(
 export async function prepareFunctionSecrets(options: PrepareSecretsOptions): Promise<PreparedSecrets> {
   const snapshot = takeSnapshotEnv()
   const merged = await collectFromDisk(snapshot, options)
-  const keyEnv = Deno.env.get("SUPATYPE_SERVICE_ROLE_KEY") ?? ""
-  if (keyEnv) Deno.env.delete("SUPATYPE_SERVICE_ROLE_KEY")
-  const keyFile = (Deno.env.get("SUPATYPE_SERVICE_ROLE_KEY_FILE") ?? "").trim()
+  const keyEnv = runtime.env.get("SUPATYPE_SERVICE_ROLE_KEY") ?? ""
+  if (keyEnv) runtime.env.delete("SUPATYPE_SERVICE_ROLE_KEY")
+  const keyFile = (runtime.env.get("SUPATYPE_SERVICE_ROLE_KEY_FILE") ?? "").trim()
   const serviceRoleKey = await resolveServiceRoleKey(merged, keyFile, keyEnv, options.logError)
   const sharedBefore = await readTextOrUndefined(options.sharedEnvPath) ?? ""
   const managedSharedBefore = options.managedEnvPath === "" ? "" : await readTextOrUndefined(options.managedEnvPath) ?? ""

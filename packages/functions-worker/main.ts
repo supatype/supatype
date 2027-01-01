@@ -27,6 +27,7 @@ import { errorText, failureAnswers, jsonError, loadFailure, publicErrorText, wit
 import { captureFunctionSources } from "./source-snapshot.ts"
 import { discoverRoutes, type DiscoveredRoute } from "./discover.ts"
 import { parseRouteSnapshotText } from "./secret-env.ts"
+import { runtime, type RuntimeFileInfo } from "./runtime.ts"
 import {
   closeTails,
   installStructuredLogging,
@@ -37,7 +38,7 @@ import {
 
 installStructuredLogging()
 // Everything below that the platform configures, read before any function can change it.
-const settings = readPlatformSettings((name) => Deno.env.get(name))
+const settings = readPlatformSettings((name) => runtime.env.get(name))
 // The forwarding secret leaves the environment now, before any handler is imported, so user code
 // cannot read it; only the patch below holds it.
 const forwardingSecret = withholdForwardingSecret()
@@ -70,7 +71,7 @@ function healthResponse(): Response {
 }
 
 /** The limits `SUPATYPE_FUNCTION_TIMEOUT_MS` and `SUPATYPE_FUNCTION_FIRST_BYTE_MS` set; none when unset. */
-const limits = readLimits((name) => Deno.env.get(name), (message) => log("warn", message))
+const limits = readLimits((name) => runtime.env.get(name), (message) => log("warn", message))
 
 /**
  * What each function's isolate is held to, or undefined when none of `SUPATYPE_FUNCTION_MEMORY_MB`,
@@ -78,7 +79,7 @@ const limits = readLimits((name) => Deno.env.get(name), (message) => log("warn",
  * this process, as they always have (a self-hosted stack, and native dev, which needs a change to a
  * function file to restart it).
  */
-const isolateLimits = readIsolateLimits((name) => Deno.env.get(name), (message) => log("warn", message))
+const isolateLimits = readIsolateLimits((name) => runtime.env.get(name), (message) => log("warn", message))
 
 /** The container's size, which lets a busy function have more than one isolate. */
 const workerSize = readWorkerSize(settings, (message) => log("warn", message))
@@ -108,7 +109,7 @@ const isolates = isolateLimits === undefined
     ...(sourceSnapshot !== undefined && { sources: sourceSnapshot }),
     forwardingSecret,
     stackOrigin: settings.stackOrigin,
-    env: { ...allowedEnv(), ...parseNetworkSettings(Deno.env.get(NETWORK_ENV_VAR)) },
+    env: { ...allowedEnv(), ...parseNetworkSettings(runtime.env.get(NETWORK_ENV_VAR)) },
     onLog: relay,
     onEvent: (level, message, fn) => log(level, message, { function: fn }),
   })
@@ -144,8 +145,8 @@ function functionListResponse(handlers: Record<string, Handler>): Response {
  */
 function functionsRoot(): string {
   const root = (
-    Deno.env.get("SUPATYPE_FUNCTIONS_ROOT") ??
-    Deno.env.get("SUPATYPE_DENO_FUNCTIONS_DIR") ??
+    runtime.env.get("SUPATYPE_FUNCTIONS_ROOT") ??
+    runtime.env.get("SUPATYPE_DENO_FUNCTIONS_DIR") ??
     ""
   ).trim()
   if (!root) return ""
@@ -162,7 +163,7 @@ function functionsRoot(): string {
  * a stale manifest could empty.
  */
 function hooksRoot(): string {
-  const root = (Deno.env.get("SUPATYPE_HOOKS_ROOT") ?? "").trim()
+  const root = (runtime.env.get("SUPATYPE_HOOKS_ROOT") ?? "").trim()
   if (!root) return ""
   return root.endsWith("/") ? root.slice(0, -1) : root
 }
@@ -186,16 +187,16 @@ let routesFileRead: { mtime: number; size: number; routes: Set<string> } | null 
  * there but cannot be read.
  */
 async function routesFromFile(file: string): Promise<Set<string> | undefined> {
-  let info: Deno.FileInfo
+  let info: RuntimeFileInfo
   try {
-    info = await Deno.stat(file)
+    info = await runtime.fs.stat(file)
   } catch (err) {
-    return err instanceof Deno.errors.NotFound ? undefined : new Set()
+    return runtime.fs.isNotFound(err) ? undefined : new Set()
   }
   const mtime = info.mtime?.getTime() ?? -1
   if (routesFileRead !== null && routesFileRead.mtime === mtime && routesFileRead.size === info.size) return routesFileRead.routes
   try {
-    routesFileRead = { mtime, size: info.size, routes: parseRoutes(await Deno.readTextFile(file)) }
+    routesFileRead = { mtime, size: info.size, routes: parseRoutes(await runtime.fs.readTextFile(file)) }
   } catch {
     routesFileRead = null
     return new Set()
@@ -243,7 +244,7 @@ async function mappedHookNames(): Promise<Set<string> | null> {
   if (!path) return null
   let parsed: unknown
   try {
-    parsed = JSON.parse(await Deno.readTextFile(path))
+    parsed = JSON.parse(await runtime.fs.readTextFile(path))
   } catch {
     return null
   }
@@ -290,8 +291,8 @@ async function serviceRoleGranted(route: string): Promise<boolean> {
  * calls to the stack's own address.
  */
 function withholdForwardingSecret(): string {
-  const secret = (Deno.env.get("SUPATYPE_FORWARDING_SECRET") ?? "").trim()
-  Deno.env.delete("SUPATYPE_FORWARDING_SECRET")
+  const secret = (runtime.env.get("SUPATYPE_FORWARDING_SECRET") ?? "").trim()
+  runtime.env.delete("SUPATYPE_FORWARDING_SECRET")
   return secret
 }
 
@@ -341,7 +342,7 @@ async function loadHandlers(routes: DiscoveredRoute[], prefix = ""): Promise<Rec
 async function loadHandler(route: DiscoveredRoute): Promise<Handler> {
   try {
     // A module loaded by URL is typed `any`; read its exports as unknown until checked.
-    const mod: unknown = await import(entrypointImportUrl(route.entrypoint))
+    const mod: unknown = await runtime.importModule(entrypointImportUrl(route.entrypoint))
     return requireHandler(mod)
   } catch (err) {
     const logged = loadFailure(route.name, errorText(err))
@@ -369,8 +370,8 @@ if (!root && !hooksDir) {
 // is looked for beside whichever source this worker actually has.
 const normalizedFunctionsDir = root || hooksDir
 const sharedEnvPath =
-  Deno.env.get("SUPATYPE_SHARED_ENV_FILE") ?? `${normalizedFunctionsDir}/.env.local`
-const managedEnvPath = (Deno.env.get("SUPATYPE_FUNCTION_ENV_FILE") ?? "").trim()
+  runtime.env.get("SUPATYPE_SHARED_ENV_FILE") ?? `${normalizedFunctionsDir}/.env.local`
+const managedEnvPath = (runtime.env.get("SUPATYPE_FUNCTION_ENV_FILE") ?? "").trim()
 
 // Order matters: read every secret file and make it unreadable to handlers, then scrub, then import.
 // See function-secrets.ts and env-allowlist.ts.
@@ -382,7 +383,7 @@ const secrets = await prepareFunctionSecrets({
 })
 const serviceRoleKey = secrets.serviceRoleKey
 const single = settings.functionName
-const routeSnapshot = parseRouteSnapshotText(Deno.env.get("SUPATYPE_FUNCTION_ROUTES"))
+const routeSnapshot = parseRouteSnapshotText(runtime.env.get("SUPATYPE_FUNCTION_ROUTES"))
 const routesFor = async (dir: string, snapshot: readonly DiscoveredRoute[] | undefined): Promise<DiscoveredRoute[]> => {
   if (dir === "") return []
   try {

@@ -13,6 +13,7 @@
  */
 import { envNameAllowed } from "./env-allowlist.ts"
 import { readIsolateLimits } from "./isolate-limits.ts"
+import { runtime } from "./runtime.ts"
 
 export const NETWORK_ENV_VAR = "SUPATYPE_NETWORK_ENV"
 
@@ -56,7 +57,7 @@ export function parseNetworkSettings(text: string | undefined): Record<string, s
   return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
 }
 
-if (import.meta.main) {
-  const env = (name: string): string | undefined => Deno.env.get(name)
-  console.log(Deno.args[0] === "values" ? JSON.stringify(networkSettings(env)) : ignoredNetworkNames(env))
+if (runtime.isMainModule(import.meta.url)) {
+  const env = (name: string): string | undefined => runtime.env.get(name)
+  console.log(runtime.args[0] === "values" ? JSON.stringify(networkSettings(env)) : ignoredNetworkNames(env))
 }

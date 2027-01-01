@@ -22,6 +22,7 @@
  */
 
 import { makeCallVerifier, SIGNATURE_HEADER, type SignedCall } from "./call-signature.ts"
+import { runtime, type RuntimeServer } from "./runtime.ts"
 
 const SECRET_ENV = "SUPATYPE_WORKER_SECRET"
 /** What a hook's handler is keyed under, and the first segment of its path. The gateway refuses it on the public path. */
@@ -37,7 +38,7 @@ export const HOOKS_ROUTE_PREFIX = "hooks/"
 const TAKEN_ENV = "SUPATYPE_WORKER_SECRET_TAKEN_BY"
 
 const apply = Reflect.apply
-const serve = Deno.serve.bind(Deno)
+const serve = runtime.serve.bind(runtime)
 const PlainRequest = Request
 const PlainHeaders = Headers
 const PlainURL = URL
@@ -103,13 +104,13 @@ function signedCall(method: string, url: string): SignedCall {
 
 /** Takes the secret out of the environment and returns it, or "" when none is configured. */
 function withholdWorkerSecret(): string {
-  if (Deno.env.get(TAKEN_ENV) === String(Deno.pid)) {
+  if (runtime.env.get(TAKEN_ENV) === String(runtime.pid)) {
     console.log("A file changed: the worker needs a new process. If it was started by hand, stop it and start it again")
-    Deno.exit(0)
+    runtime.exit(0)
   }
-  const secret = (Deno.env.get(SECRET_ENV) ?? "").trim()
-  Deno.env.delete(SECRET_ENV)
-  if (secret !== "") Deno.env.set(TAKEN_ENV, String(Deno.pid))
+  const secret = (runtime.env.get(SECRET_ENV) ?? "").trim()
+  runtime.env.delete(SECRET_ENV)
+  if (secret !== "") runtime.env.set(TAKEN_ENV, String(runtime.pid))
   return secret
 }
 
@@ -136,12 +137,12 @@ export interface ListenOptions {
 export interface InternalGate {
   /** Whether a secret was configured: without one, every internal route is refused. */
   readonly configured: boolean
-  /** `Deno.serve`, with the check in front of `handler`, which never sees the signature header. */
+  /** The runtime's serve, with the check in front of `handler`, which never sees the signature header. */
   serve(
     options: ListenOptions,
     handler: (req: Request, route: string) => Promise<Response>,
     refuse: (path: string) => Response,
-  ): Deno.HttpServer
+  ): RuntimeServer
 }
 
 /** Makes the gate. Call it before any handler is imported. */
