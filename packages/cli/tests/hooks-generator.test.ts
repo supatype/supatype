@@ -231,13 +231,52 @@ export default hook(moderate)
     expect(output).toBe("")
   })
 
-  it("hands the worker's second argument to the handler", async () => {
+  async function loadHook(): Promise<HookFactory> {
     const dir = mkdtempSync(join(tmpdir(), "supatype-hookrun-"))
     dirs.push(dir)
     const source = generateHooksModule(astFor(HOOKED_SCHEMA)) ?? ""
     writeFileSync(join(dir, "hooks.mjs"), ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText, "utf8")
     const loaded: unknown = await import(pathToFileURL(join(dir, "hooks.mjs")).href)
-    const { hook } = expectShape(loaded, isShape({ hook: isHookFactory }))
+    return expectShape(loaded, isShape({ hook: isHookFactory })).hook
+  }
+
+  /** What a handler is given for `payload` sent as `event`. */
+  async function contextFor(event: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    let seen: Record<string, unknown> = {}
+    const run = (await loadHook())((ctx) => { seen = ctx; return {} })
+    const req = new Request("http://worker/hook", { method: "POST", headers: { "X-Supatype-Hook": event }, body: JSON.stringify(payload) })
+    expect((await run(req, WORKER_CONTEXT)).status).toBe(200)
+    return seen
+  }
+
+  it("tells an after-hook which part of a save it has", async () => {
+    const part = { number: 3, total: 180, last: false }
+    const ctx = await contextFor("afterChange", { table: "posts", operation: "insert", rows: [], deliveryId: "0/1:public.posts:insert:201-300", saveId: "0/1:public.posts:insert", part })
+    expect(ctx["part"]).toEqual(part)
+    expect(ctx["saveId"]).toBe("0/1:public.posts:insert")
+  })
+
+  it("calls it the whole save when the server does not split, so a handler never has to check", async () => {
+    const whole = { number: 1, total: 1, last: true }
+    const older = await contextFor("afterDelete", { table: "posts", operation: "delete", old: [], deliveryId: "0/1:public.posts:delete" })
+    expect(older["part"]).toEqual(whole)
+    expect(older["saveId"]).toBe("0/1:public.posts:delete")
+    expect((await contextFor("afterChange", { table: "posts", operation: "insert", rows: [] }))["part"]).toEqual(whole)
+    expect(await contextFor("beforeChange", { table: "posts", operation: "insert", rows: [] })).not.toHaveProperty("part")
+  })
+
+  it("gives a call the server did not number an id of its own", async () => {
+    const wire = { table: "posts", operation: "insert", rows: [] }
+    const first = await contextFor("afterChange", wire)
+    const second = await contextFor("afterChange", wire)
+    expect(first["deliveryId"]).toMatch(/^[0-9a-f-]{36}$/)
+    expect(first["saveId"]).toBe(first["deliveryId"])
+    expect(second["deliveryId"]).not.toBe(first["deliveryId"])
+    expect(await contextFor("beforeChange", wire)).not.toHaveProperty("deliveryId")
+  })
+
+  it("hands the worker's second argument to the handler", async () => {
+    const hook = await loadHook()
     let seen: Record<string, unknown> = {}
     const run = hook((ctx) => { seen = ctx; return {} })
     const req = new Request("http://worker/hook", { method: "POST", body: JSON.stringify({ table: "posts", operation: "insert", rows: [] }) })
@@ -292,6 +331,9 @@ export type Post = Model<{ id: UUID; title: string; secretNote: string }, {
 const notify: AfterChange<"posts"> = async (ctx) => {
   const titles: string[] = ctx.rows.map((r) => r.title)
   const key: string = ctx.deliveryId
+  const save: string = ctx.saveId
+  const { number, total, last }: { number: number; total: number; last: boolean } = ctx.part
+  void [save, number, total, last]
   if (ctx.operation === "update") {
     const before: string[] = ctx.old.map((r) => r.title)
     void before
@@ -363,6 +405,7 @@ export default audit
   it("says what one call holds and how its delivery id is built", () => {
     const module = generateHooksModule(astFor(RESTRICTED_SCHEMA)) ?? ""
     expect(module).toContain("one transaction")
+    expect(module).toContain("sent in several calls")
     expect(module).toContain("`old[i]` is `rows[i]` as it was")
     expect(module).toContain("`commitLSN:schema.table:operation`")
     expect(module).toContain("in the JSON shape PostgREST returns")

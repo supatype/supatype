@@ -1,3 +1,18 @@
+# Upgrading to Supatype 0.38.0: large saves reach after-hooks in parts
+
+An `afterChange` or `afterDelete` hook used to get every row of a transaction in one call, however many
+there were. A save of more than 100 rows, or more than 1 MB of them, now comes in several calls, in
+order. It needs a server that splits saves. An older one still sends everything at once.
+
+- **A hook that treats each row by itself** needs no change.
+- **A hook that acts once for each save**, such as one that sends a message or adds up a total, now runs
+  once for each part. Check `ctx.part.last`, or add up the parts by `ctx.saveId`. The
+  [hooks guide](https://supatype.com/docs/schema/hooks#large-saves-come-in-parts) shows both.
+- **To get more rows in each call**, set `rowsPerCall` on the hook, up to 1,000, and raise its `timeout`
+  with it.
+- **Function calls:** each part counts as one.
+- Run `supatype generate` to get `part` and `saveId` in the hook types.
+
 # Upgrading to Supatype 0.35.0: pushes ask first, and one rule for redirect addresses
 
 0.34.0 was not published. Its changes are part of 0.35.0 and are covered here.

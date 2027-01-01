@@ -15,6 +15,12 @@ describe("ModelMeta.hooks", () => {
     expectTypeOf<{ function: "guard"; columns: "all" }>().not.toExtend<NonNullable<Hooks["beforeDelete"]>>()
   })
 
+  it("lets an after-hook set its rows per call, and no other hook", () => {
+    expectTypeOf<{ function: "notify"; rowsPerCall: 250 }>().toExtend<NonNullable<Hooks["afterChange"]>>()
+    expectTypeOf<{ function: "purge"; rowsPerCall: 1 }>().toExtend<NonNullable<Hooks["afterDelete"]>>()
+    expectTypeOf<{ function: "moderate"; rowsPerCall: 250 }>().not.toExtend<NonNullable<Hooks["beforeChange"]>>()
+  })
+
   it("accepts no other value for columns", () => {
     expectTypeOf<{ function: "notify"; columns: "every" }>().not.toExtend<NonNullable<Hooks["afterChange"]>>()
   })
