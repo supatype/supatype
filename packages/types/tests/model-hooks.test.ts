@@ -21,6 +21,14 @@ describe("ModelMeta.hooks", () => {
     expectTypeOf<{ function: "moderate"; rowsPerCall: 250 }>().not.toExtend<NonNullable<Hooks["beforeChange"]>>()
   })
 
+  it("lets an after-hook opt out of waiting for large saves, and no other hook", () => {
+    expectTypeOf<{ function: "index"; waitForLargeSaves: false }>().toExtend<NonNullable<Hooks["afterChange"]>>()
+    expectTypeOf<{ function: "purge"; waitForLargeSaves: true }>().toExtend<NonNullable<Hooks["afterDelete"]>>()
+    expectTypeOf<{ function: "moderate"; waitForLargeSaves: false }>().not.toExtend<NonNullable<Hooks["beforeChange"]>>()
+    expectTypeOf<{ function: "guard"; waitForLargeSaves: false }>().not.toExtend<NonNullable<Hooks["beforeDelete"]>>()
+    expectTypeOf<{ function: "index"; waitForLargeSaves: "no" }>().not.toExtend<NonNullable<Hooks["afterChange"]>>()
+  })
+
   it("accepts no other value for columns", () => {
     expectTypeOf<{ function: "notify"; columns: "every" }>().not.toExtend<NonNullable<Hooks["afterChange"]>>()
   })

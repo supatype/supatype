@@ -5026,6 +5026,7 @@ export type Post = Model<{
 | `onUnavailable` | What to do when the hook does not answer: a timeout, a connection failure, a `5xx`, a thrown error or an unreadable body. `"reject"` refuses the write, `"log"` lets it through and logs. Defaults to `"reject"` for `before*` hooks and `"log"` for `after*` hooks. |
 | `columns` | `after*` hooks only. `"safe"`, the default, leaves every column with a field `read` rule out of the hook's rows; `"all"` keeps them. |
 | `rowsPerCall` | `after*` hooks only. The most rows one call carries, from 1 to 1,000. Default `100`. A save with more rows is sent in several calls. A call with more rows takes longer, so raise `timeout` with it. |
+| `waitForLargeSaves` | `after*` hooks only. Default `true`: while a save of more than 10 calls is [waiting in the queue](https://supatype.com/docs/schema/hooks#very-large-saves-wait-in-a-queue), later saves on the same table wait behind it for this function. With `false` they go straight out, and the hook may get an older row after a newer one. |
 
 `supatype push` refuses a schema whose hook names a directory with no `index.ts`, so a typo cannot leave a hook that never fires.
 

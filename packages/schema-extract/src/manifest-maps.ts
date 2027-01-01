@@ -149,6 +149,8 @@ export function manifestHooks(ast: unknown): Record<string, Record<string, Manif
       timeout: timeoutOf(entry),
       onUnavailable,
       ...(typeof rowsPerCall === "number" && { rowsPerCall }),
+      // The server waits unless told not to, so only `false` is written.
+      ...(entry.value["waitForLargeSaves"] === false && { waitForLargeSaves: false }),
     }
   })
 }

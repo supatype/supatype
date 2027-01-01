@@ -402,6 +402,7 @@ $ curl http://localhost:18472/hooks/check-order --data '{}' \
 <tr><td><code>onUnavailable</code></td><td>What to do when the hook does not answer: a timeout, a connection failure, a <code>5xx</code>, a thrown error or an unreadable body. <code>"reject"</code> refuses the write, <code>"log"</code> lets it through and logs. Defaults to <code>"reject"</code> for <code>before*</code> hooks and <code>"log"</code> for <code>after*</code> hooks.</td></tr>
 <tr><td><code>columns</code></td><td><code>after*</code> hooks only. <code>"safe"</code>, the default, leaves every column with a field <code>read</code> rule out of the hook's rows; <code>"all"</code> keeps them.</td></tr>
 <tr><td><code>rowsPerCall</code></td><td><code>after*</code> hooks only. The most rows one call carries, from 1 to 1,000. Default <code>100</code>. A save with more rows is sent in several calls. A call with more rows takes longer, so raise <code>timeout</code> with it.</td></tr>
+<tr><td><code>waitForLargeSaves</code></td><td><code>after*</code> hooks only. Default <code>true</code>: while a save of more than 10 calls is <a href="/docs/schema/hooks#very-large-saves-wait-in-a-queue">waiting in the queue</a>, later saves on the same table wait behind it for this function. With <code>false</code> they go straight out, and the hook may get an older row after a newer one.</td></tr>
 </tbody></table></div>
 <p><code>supatype push</code> refuses a schema whose hook names a directory with no <code>index.ts</code>, so a typo cannot leave a hook that never fires.</p>
 <h3>Write the handler</h3>

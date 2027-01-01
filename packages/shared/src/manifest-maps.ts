@@ -14,6 +14,8 @@ export interface ManifestHookEntry {
   onUnavailable?: "reject" | "log"
   /** The most rows one after-hook call carries. Absent means the server's default. */
   rowsPerCall?: number
+  /** `false` lets later saves pass a large one still being sent. Absent means they wait. */
+  waitForLargeSaves?: boolean
 }
 
 /** One table's cache declaration, as the manifest carries it. */
@@ -433,6 +435,7 @@ const isHookEntry = isShape({
   timeout: optional(isNumber),
   onUnavailable: optional(isOneOf(["reject", "log"])),
   rowsPerCall: optional(isNumber),
+  waitForLargeSaves: optional(isBoolean),
 })
 
 /** A hook or validator map: every entry names its function. */

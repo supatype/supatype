@@ -3019,6 +3019,8 @@ interface ParsedModelHook {
   columns?: "all"
   /** An after-hook's own number of rows a call; absent means the server's default. */
   rowsPerCall?: number
+  /** Only ever `false`: waiting behind a large save is the default, so `true` is not carried. */
+  waitForLargeSaves?: false
 }
 
 /**
@@ -3144,7 +3146,73 @@ function parseRowsPerCall(node: ts.TypeNode, place: HookPlace): number {
   return value
 }
 
-/** A hook or validator entry; `columns` is read only for an after-hook, the one place it means anything. */
+/** An after-hook's `waitForLargeSaves`. Refused like `rowsPerCall`, so a typo cannot pass as the default. */
+function parseWaitForLargeSaves(node: ts.TypeNode, place: HookPlace): boolean {
+  const named = `Model "${place.model}": \`${place.path}.waitForLargeSaves\``
+  if (!place.afterHook) {
+    throw new Error(`${named} has no meaning: only an after-hook's saves can be queued. Remove it.`)
+  }
+  const kind = ts.isLiteralTypeNode(node) ? node.literal.kind : undefined
+  if (kind !== ts.SyntaxKind.TrueKeyword && kind !== ts.SyntaxKind.FalseKeyword) {
+    throw new Error(
+      `${named} must be true or false. It is whether later saves wait while a very large one is sent, ` +
+        "true when left out.",
+    )
+  }
+  return kind === ts.SyntaxKind.TrueKeyword
+}
+
+/** The options written in a hook's object form, by name. */
+function hookOptionNodes(node: ts.TypeLiteralNode): Map<string, ts.TypeNode> {
+  const options = new Map<string, ts.TypeNode>()
+  for (const member of node.members) {
+    if (!ts.isPropertySignature(member) || !member.type) continue
+    const key = getPropertyName(member.name)
+    if (key) options.set(key, member.type)
+  }
+  return options
+}
+
+/** A string literal that is not blank, which is what a function name has to be. */
+function functionName(node: ts.TypeNode | undefined): string | undefined {
+  const value = node ? literalStringType(node) : null
+  return value !== null && value.trim().length > 0 ? value : undefined
+}
+
+/** The options every hook and validator takes. */
+function commonHookOptions(
+  options: Map<string, ts.TypeNode>,
+  sourceFile: ts.SourceFile,
+): Pick<ParsedModelHook, "timeout" | "onUnavailable"> {
+  const timeoutNode = options.get("timeout")
+  const timeout = timeoutNode ? parseNumericTypeArg(timeoutNode, sourceFile) : undefined
+  const unavailableNode = options.get("onUnavailable")
+  const onUnavailable = unavailableNode ? literalStringType(unavailableNode) : null
+  return {
+    ...(timeout !== undefined && { timeout }),
+    ...((onUnavailable === "reject" || onUnavailable === "log") && { onUnavailable }),
+  }
+}
+
+/** The options that mean something only on an after-hook. */
+function afterHookOptions(
+  options: Map<string, ts.TypeNode>,
+  place: HookPlace,
+): Pick<ParsedModelHook, "columns" | "rowsPerCall" | "waitForLargeSaves"> {
+  const columns = options.get("columns")
+  const rows = options.get("rowsPerCall")
+  const wait = options.get("waitForLargeSaves")
+  const allColumns = place.afterHook && columns !== undefined && literalStringType(columns) === "all"
+  const rowsPerCall = rows ? parseRowsPerCall(rows, place) : undefined
+  const waits = wait ? parseWaitForLargeSaves(wait, place) : true
+  return {
+    ...(allColumns && { columns: "all" as const }),
+    ...(rowsPerCall !== undefined && { rowsPerCall }),
+    ...(!waits && { waitForLargeSaves: false as const }),
+  }
+}
+
+/** A hook or validator entry; the after-hook options are read only for an after-hook, where they mean something. */
 function parseModelHookValue(
   node: ts.TypeNode,
   sourceFile: ts.SourceFile,
@@ -3156,38 +3224,10 @@ function parseModelHookValue(
   }
   if (!ts.isTypeLiteralNode(node)) return null
 
-  let fn: string | undefined
-  let timeout: number | undefined
-  let onUnavailable: "reject" | "log" | undefined
-  let allColumns = false
-  let rowsPerCall: number | undefined
-
-  for (const member of node.members) {
-    if (!ts.isPropertySignature(member) || !member.type) continue
-    const key = getPropertyName(member.name)
-    if (key === "function") {
-      const value = literalStringType(member.type)
-      if (value !== null && value.trim().length > 0) fn = value
-    } else if (key === "timeout") {
-      timeout = parseNumericTypeArg(member.type, sourceFile)
-    } else if (key === "onUnavailable") {
-      const value = literalStringType(member.type)
-      if (value === "reject" || value === "log") onUnavailable = value
-    } else if (key === "columns") {
-      allColumns = place.afterHook && literalStringType(member.type) === "all"
-    } else if (key === "rowsPerCall") {
-      rowsPerCall = parseRowsPerCall(member.type, place)
-    }
-  }
-
-  if (fn === undefined) return null
-  return {
-    function: fn,
-    ...(timeout !== undefined && { timeout }),
-    ...(onUnavailable !== undefined && { onUnavailable }),
-    ...(allColumns && { columns: "all" as const }),
-    ...(rowsPerCall !== undefined && { rowsPerCall }),
-  }
+  const options = hookOptionNodes(node)
+  const extras = { ...commonHookOptions(options, sourceFile), ...afterHookOptions(options, place) }
+  const fn = functionName(options.get("function"))
+  return fn === undefined ? null : { function: fn, ...extras }
 }
 
 /**
