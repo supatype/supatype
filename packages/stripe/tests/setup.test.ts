@@ -88,6 +88,14 @@ describe("connecting", () => {
     expect(await res.json()).toMatchObject({ patch: { details: { badge: "live", notices: [], beforeLeaving: expect.stringContaining("another Stripe account") as unknown } } })
   })
 
+  it("takes only a test key on a staging or preview copy, and asks Stripe nothing about a live one", async () => {
+    const res = await connect({ key: "rk_live_abcd", nonProduction: true })
+    expect(res.status).toBe(422)
+    expect(record(await res.json())["message"]).toContain("only a test key")
+    expect(fake.calls).toEqual([])
+    expect((await connect({ nonProduction: true })).status).toBe(200)
+  })
+
   const OTHER = { id: "we_2", url: "https://other.test/events/v1/stripe" }
 
   it.each([[URL], [undefined]])("refuses a live key whose account another project uses, with its own address %s", async (eventsUrl) => {

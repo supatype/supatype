@@ -57,6 +57,10 @@ const sharedRefusal = (host: string): Response =>
   reply(422, `This Stripe account already takes payments for the Supatype project at ${host}. Use a separate Stripe account for ` +
     "each project. If that one has gone or has moved, delete its webhook in Stripe and try again")
 
+/** A copy of a project for trying things out must not move real money. */
+const COPY_REFUSAL = "This is a staging or preview copy of your project, so it takes only a test key, which starts with rk_test_. " +
+  "Connect your live key in production"
+
 async function makeEndpoint(ctx: FunctionContext, url: string, events: string[]): Promise<Endpoint | Response> {
   const answer = await stripePost(ctx, "webhook_endpoints", {
     url,
@@ -88,6 +92,7 @@ function detailsOf(key: string, other: string | null): Row {
 async function connect(ctx: FunctionContext, key: string, asked: Row): Promise<Response> {
   const wrong = wrongKind(key)
   if (wrong !== null) return reply(422, wrong)
+  if (asked["nonProduction"] === true && isLive(key)) return reply(422, COPY_REFUSAL)
   const given = withKey(ctx, key)
   const refusal = await refusalOf(given)
   if (refusal !== null) return refusal
