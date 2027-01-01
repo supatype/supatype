@@ -9,10 +9,10 @@ import {
 import * as catalogue from "../shared/catalogue.js"
 import type { FunctionContext, Row } from "../shared/context.js"
 import { changedTerms, isSet, problem } from "../shared/discount-terms.js"
-import { makeCode } from "../shared/make-code.js"
+import { makeCode, usesOf } from "../shared/make-code.js"
 import { restRead } from "../shared/rest.js"
 import { stripeGet, stripePath } from "../shared/stripe.js"
-import { list, record, text } from "../shared/values.js"
+import { list, text } from "../shared/values.js"
 
 async function taken(ctx: FunctionContext, code: string): Promise<string | null> {
   const answer = await stripeGet(ctx, `promotion_codes?active=true&limit=1&code=${encodeURIComponent(code)}`)
@@ -22,7 +22,7 @@ async function taken(ctx: FunctionContext, code: string): Promise<string | null>
 
 async function createNew(ctx: FunctionContext, row: Row, id: string): Promise<catalogue.Made> {
   const used = await taken(ctx, String(row["code"] ?? ""))
-  return used === null ? makeCode(ctx, row, `${id}-new`, 0) : { reject: used }
+  return used === null ? makeCode(ctx, row, id, "new", 0) : { reject: used }
 }
 
 /** Uses so far, across every Stripe code this row has had. Refuses when the limit leaves none. */
@@ -30,8 +30,7 @@ async function usedUp(ctx: FunctionContext, oldId: string | null, next: Row): Pr
   if (oldId === null) return 0
   const answer = await stripeGet(ctx, stripePath("promotion_codes", oldId))
   if (!answer.ok) return { reject: answer.reason }
-  const earlier = Number(record(answer.body["metadata"])["used_before"] ?? 0)
-  const used = earlier + Number(answer.body["times_redeemed"] ?? 0)
+  const used = usesOf(answer.body)
   if (!isSet(next["max_uses"]) || Number(next["max_uses"]) > used) return used
   return { reject: `This code has been used ${used} times. Set its limit above ${used} to change it` }
 }
@@ -55,7 +54,7 @@ async function replace(ctx: FunctionContext, old: Row, patch: Row): Promise<Befo
   if (wrong !== null) return { reject: wrong }
   const used = await usedUp(ctx, oldId, next)
   if (typeof used !== "number") return used
-  const made = await makeCode(ctx, next, `${String(old["id"])}-${oldId ?? "none"}`, used)
+  const made = await makeCode(ctx, next, String(old["id"]), oldId ?? "none", used)
   if ("reject" in made) return made
   if (oldId !== null && old["active"] === true) {
     const off = await catalogue.setActive(ctx, "promotion_codes", oldId, false)

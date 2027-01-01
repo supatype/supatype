@@ -166,6 +166,7 @@ function matches(row: Row, params: URLSearchParams): boolean {
     if (rule === "is.null") return (row[column] ?? null) === null
     if (rule.startsWith("lt.")) return String(row[column]) < rule.slice(3)
     if (rule === "is.true") return row[column] === true
+    if (rule === "is.false") return row[column] === false
     if (rule === "not.is.null") return row[column] !== null && row[column] !== undefined
     throw new Error(`the fake does not know ${rule}`)
   })

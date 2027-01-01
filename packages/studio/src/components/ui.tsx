@@ -538,6 +538,15 @@ export function Notice({ children }: { children: React.ReactNode }): React.React
   return <Card className="px-4 py-3 text-xs text-muted-foreground">{children}</Card>
 }
 
+/** An amber card about something that the person should know or act on. */
+export function Warning({ children }: { children: React.ReactNode }): React.ReactElement {
+  return (
+    <Card role="status" className="border-amber-500/30 bg-amber-500/5 px-4 py-3 space-y-2 text-xs text-foreground">
+      {children}
+    </Card>
+  )
+}
+
 /* ─── Popover ─── */
 
 /**

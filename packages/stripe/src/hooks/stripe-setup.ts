@@ -4,7 +4,9 @@ import type { FunctionContext, Row } from "../shared/context.js"
 import { isLive, withKey } from "../shared/key.js"
 import { jsonOf, reply } from "../shared/net.js"
 import { PERMISSIONS, type Permission } from "../shared/permissions.js"
-import { STRIPE_VERSION, stripeDelete, stripeGet, stripePath, stripePost, type StripeAnswer } from "../shared/stripe.js"
+import {
+  enabledEvents, isTemporary, STRIPE_VERSION, stripeDelete, stripeGet, stripePath, stripePost, type StripeAnswer,
+} from "../shared/stripe.js"
 import { list, record, text } from "../shared/values.js"
 
 const LIMITED_KEY = /^rk_(test|live)_\w+$/
@@ -31,7 +33,7 @@ async function refusalOf(ctx: FunctionContext): Promise<Response | null> {
   const answers = await Promise.all(PERMISSIONS.map((permission) => tryOut(ctx, permission)))
   const statuses = answers.map((answer) => (answer.ok ? 200 : answer.status))
   if (statuses.includes(401)) return reply(422, "Stripe does not recognise this key")
-  if (statuses.some((status) => status === 0 || status === 429 || status >= 500)) {
+  if (statuses.some(isTemporary)) {
     return reply(503, "Stripe could not be asked about this key")
   }
   const missing = PERMISSIONS.filter((_, i) => statuses[i] === 403).map(({ name, level }) => `${name} (${level})`)
@@ -43,9 +45,9 @@ async function makeEndpoint(ctx: FunctionContext, url: string, events: string[])
     url,
     api_version: STRIPE_VERSION,
     description: "Supatype",
-    ...Object.fromEntries(events.map((type, i) => [`enabled_events[${i}]`, type])),
+    ...enabledEvents(events),
   })
-  if (!answer.ok) return reply(answer.status === 0 || answer.status >= 500 ? 503 : 422, answer.reason)
+  if (!answer.ok) return reply(isTemporary(answer.status) ? 503 : 422, answer.reason)
   return { secret: text(answer.body["secret"]), state: { endpoint: answer.body["id"] } }
 }
 

@@ -55,6 +55,7 @@ export function subscriptionRow(subscription: Row): Row {
     // A planned cancellation can arrive as a date alone.
     cancel_at_period_end: subscription["cancel_at_period_end"] === true || typeof subscription["cancel_at"] === "number",
     user_id: userOf(subscription["metadata"]),
+    test: subscription["livemode"] === false,
   }
 }
 

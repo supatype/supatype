@@ -2,7 +2,7 @@
 import type { BeforeChangeVerdict, BeforeDeleteContext, BeforeDeleteVerdict, PreviousRows } from "../_supatype/hooks.ts"
 import type { FunctionContext, Row } from "./context.js"
 import { stripeKey } from "./key.js"
-import { restRead } from "./rest.js"
+import { restRead, restWrite } from "./rest.js"
 import { stripePath, stripePost, type Resource, type StripeAnswer } from "./stripe.js"
 import { text } from "./values.js"
 
@@ -18,6 +18,16 @@ export function madeBy(answer: StripeAnswer): Made {
 export async function notConnected(ctx: FunctionContext): Promise<{ reject: string } | null> {
   const held = await stripeKey(ctx)
   return "key" in held ? null : { reject: held.reason }
+}
+
+export async function rowOf(ctx: FunctionContext, table: string, id: string): Promise<Row | null> {
+  return (await restRead(ctx, `${table}?id=eq.${id}&select=*`))[0] ?? null
+}
+
+/** Only while the row still names `old`, as someone may be saving it now. */
+export async function pointAt(ctx: FunctionContext, table: string, id: string, old: string | null, stripeId: string): Promise<void> {
+  const still = old === null ? "is.null" : `eq.${encodeURIComponent(old)}`
+  await restWrite(ctx, `${table}?id=eq.${id}&stripe_id=${still}`, { method: "PATCH", body: { stripe_id: stripeId } })
 }
 
 /** Whether a row holds this Stripe record already. */

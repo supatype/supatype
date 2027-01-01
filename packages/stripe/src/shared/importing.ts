@@ -1,60 +1,67 @@
 // Brings in the products and prices a Stripe account had before it was connected.
-import { rowHolding } from "./catalogue.js"
+import { pointAt, rowHolding, rowOf, stripeProductOf } from "./catalogue.js"
 import type { FunctionContext, Row } from "./context.js"
-import { bodyOf } from "./fetched.js"
-import { CURRENCIES, fromMinorUnits } from "./money.js"
-import { RestError, restWrite } from "./rest.js"
+import { bodyOf, current } from "./fetched.js"
+import { chargesTheSame, priceRow } from "./price-terms.js"
+import { restWrite } from "./rest.js"
 import { stripePath, stripePost, type Resource } from "./stripe.js"
-import { record, text } from "./values.js"
+import { record, text, uuid } from "./values.js"
 
-/** One that carries a row's id was made by this project, or by another one on the same Stripe account. */
-const isOurs = (object: Row): boolean => text(record(object["metadata"])["supatype_id"]) !== null
-
-/** A row that the database will not take is left out, so that one odd product cannot stop all the others. */
-async function added(ctx: FunctionContext, table: string, row: Row): Promise<Row | undefined> {
-  try {
-    return (await restWrite(ctx, table, { method: "POST", body: row }))[0]
-  } catch (error) {
-    if (!(error instanceof RestError) || error.status >= 500) throw error
-    console.error(`${String(row["stripe_id"])} was not copied in: ${error.message}`)
-    return undefined
-  }
-}
+/** Set on one that was made by this project, or by another one on the same Stripe account. */
+const markOn = (object: Row): string | null => text(record(object["metadata"])["supatype_id"])
 
 /** The row is found again if an earlier try got as far as saving it. */
 async function bringIn(ctx: FunctionContext, resource: Resource, table: string, row: Row): Promise<void> {
   const stripeId = String(row["stripe_id"])
-  const id = (await rowHolding(ctx, table, stripeId)) ?? text((await added(ctx, table, row))?.["id"])
+  const held = await rowHolding(ctx, table, stripeId)
+  const id = held ?? text((await restWrite(ctx, table, { method: "POST", body: row }))[0]?.["id"])
   if (id !== null) bodyOf(await stripePost(ctx, stripePath(resource, stripeId), { "metadata[supatype_id]": id }))
 }
 
+/**
+ * Going back to an account that was connected before: a row whose record this account does not have points
+ * again at the one it was made as here, so that no second one is made.
+ */
+async function takeBack(
+  ctx: FunctionContext,
+  resource: Resource,
+  table: string,
+  object: Row,
+  fits: (row: Row) => Promise<boolean>,
+): Promise<void> {
+  const id = uuid(markOn(object))
+  const row = id === null ? null : await rowOf(ctx, table, id)
+  if (id === null || row === null) return
+  const held = text(row["stripe_id"])
+  if (held === object["id"] || (held !== null && (await current(ctx, stripePath(resource, held))) !== null)) return
+  if (await fits(row)) await pointAt(ctx, table, id, held, String(object["id"]))
+}
+
 export async function importProduct(ctx: FunctionContext, product: Row): Promise<void> {
-  if (isOurs(product) || product["active"] !== true) return
+  if (markOn(product) !== null) return takeBack(ctx, "products", "stripe_products", product, async () => true)
+  if (product["active"] !== true) return
   const row = { name: product["name"], description: text(product["description"]), active: true, stripe_id: product["id"] }
   await bringIn(ctx, "products", "stripe_products", row)
 }
 
-/** How often a price is charged, or null for a way of charging that a price here cannot say. */
-function everyOf(price: Row): string | null {
-  if (price["type"] === "one_time") return "once"
-  const { interval, interval_count: count, usage_type: usage } = record(price["recurring"])
-  return count === 1 && usage === "licensed" && (interval === "month" || interval === "year") ? interval : null
-}
-
-/** Null for a price with tiers, one the buyer names, one in fractions of a penny, or one in another currency. */
-function priceRow(price: Row, productId: string): Row | null {
-  const minor = price["unit_amount"]
-  const currency = CURRENCIES.find((code) => code === price["currency"])
-  const every = everyOf(price)
-  const plain = price["billing_scheme"] === "per_unit" && (price["transform_quantity"] ?? null) === null
-  if (!plain || typeof minor !== "number" || currency === undefined || every === null) return null
-  const amount = fromMinorUnits(minor, currency)
-  return { product_id: productId, amount, currency, every, active: price["active"] === true, stripe_id: price["id"] }
-}
-
 export async function importPrice(ctx: FunctionContext, price: Row): Promise<void> {
-  if (isOurs(price)) return
+  if (markOn(price) !== null) {
+    // A row has had one price for each amount it was ever set to. Only the one it says now will do.
+    return takeBack(ctx, "prices", "stripe_prices", price, async (row) =>
+      chargesTheSame(row, price, await stripeProductOf(ctx, row["product_id"])))
+  }
   const productId = await rowHolding(ctx, "stripe_products", String(price["product"]))
   const row = productId === null ? null : priceRow(price, productId)
   if (row !== null) await bringIn(ctx, "prices", "stripe_prices", row)
+}
+
+/**
+ * Switches off a working code that was made for a row which now has another one, as after a time connected to
+ * another account. No row shows such a code, so nobody could switch it off in Studio.
+ */
+export async function retireCode(ctx: FunctionContext, code: Row): Promise<void> {
+  const id = uuid(markOn(code))
+  const row = id === null ? null : await rowOf(ctx, "stripe_discounts", id)
+  if (row === null || row["stripe_id"] === code["id"]) return
+  bodyOf(await stripePost(ctx, stripePath("promotion_codes", String(code["id"])), { active: "false" }))
 }

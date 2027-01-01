@@ -7,17 +7,9 @@ import {
   type BeforeDeleteVerdict,
 } from "../_supatype/hooks.ts"
 import * as catalogue from "../shared/catalogue.js"
-import type { Row } from "../shared/context.js"
 import { makePrice } from "../shared/make.js"
-import { toMinorUnits } from "../shared/money.js"
+import { termsOf } from "../shared/price-terms.js"
 import { text } from "../shared/values.js"
-
-/** What Stripe cannot change on a price once it is made. */
-function termsOf(row: Row): string {
-  const currency = String(row["currency"])
-  const amount = toMinorUnits(row["amount"], currency) ?? String(row["amount"])
-  return [amount, currency, row["every"], row["product_id"]].join("|")
-}
 
 async function update(ctx: Extract<BeforeChangeContext, { operation: "update" }>): Promise<BeforeChangeVerdict> {
   const found = await catalogue.changingOne(ctx, "price")

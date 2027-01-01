@@ -42,6 +42,8 @@ export type Connection = Omit<WireStatus, "display" | "details"> & {
   details?: ConnectionDetails
 }
 
+export const titleOf = ({ display, integration }: Connection): string => display?.title ?? integration
+
 export interface PastedKey {
   key: string
   eventSecret?: string

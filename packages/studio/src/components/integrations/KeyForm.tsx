@@ -3,8 +3,7 @@ import type { Connection, PastedKey } from "../../lib/integrations-admin.js"
 import type { ConnectionActions } from "../../hooks/useConnectionActions.js"
 import { CopyableString } from "../CopyableString.js"
 import { ErrorBanner } from "../ErrorBanner.js"
-import { Button, Input } from "../ui.js"
-import { Warning } from "./Warning.js"
+import { Button, Input, Warning } from "../ui.js"
 
 /** A labelled box for a value that is sent once and never shown. */
 function SecretField({ id, label, value, onChange }: {

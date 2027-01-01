@@ -1,7 +1,6 @@
 /** The hooks a project's integrations run, which the schema does not name and a deploy has to carry. */
-import { existsSync } from "node:fs"
-import { join } from "node:path"
 import type { IntegrationMap, IntegrationSpec, SourceMap } from "@supatype/types"
+import { availableFunctions } from "../model-hooks.js"
 
 function namedBy(integration: IntegrationSpec): string[] {
   const { events, connection } = integration
@@ -20,7 +19,8 @@ export function integrationHandlerNames(maps: { integrations: IntegrationMap; so
 
 /** A line for each of `names` with no hook in `hooksDir`: what the server would call is not there. */
 export function missingHandlerWarnings(names: readonly string[], hooksDir: string): string[] {
+  const present = new Set(availableFunctions(hooksDir))
   return names
-    .filter((name) => !existsSync(join(hooksDir, name, "index.ts")))
+    .filter((name) => !present.has(name))
     .map((name) => `An integration names the hook "${name}", which this project does not have. What needs it fails until you add it.`)
 }

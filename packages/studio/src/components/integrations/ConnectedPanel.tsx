@@ -1,10 +1,9 @@
 import React, { useState } from "react"
-import type { Connection } from "../../lib/integrations-admin.js"
+import { titleOf, type Connection } from "../../lib/integrations-admin.js"
 import type { ConnectionActions } from "../../hooks/useConnectionActions.js"
 import { formatUtc } from "../../lib/schedule-words.js"
-import { Button, ConfirmButton, type DestructiveQuestion } from "../ui.js"
+import { Button, ConfirmButton, Warning, type DestructiveQuestion } from "../ui.js"
 import { KeyForm } from "./KeyForm.js"
-import { Warning } from "./Warning.js"
 
 function disconnectQuestion(title: string): DestructiveQuestion {
   return {
@@ -63,7 +62,6 @@ function ConnectionButtons({ connection, actions, onReplace }: {
   actions: ConnectionActions
   onReplace?: () => void
 }): React.ReactElement {
-  const title = connection.display?.title ?? connection.integration
   const busy = actions.pending !== null
   return (
     <div className="flex flex-wrap gap-2">
@@ -71,7 +69,7 @@ function ConnectionButtons({ connection, actions, onReplace }: {
         <Button disabled={busy} onClick={actions.checkNow}>{actions.pending === "check" ? "Asking…" : "Check now"}</Button>
       )}
       {onReplace !== undefined && <Button disabled={busy} onClick={onReplace}>Replace key</Button>}
-      <ConfirmButton variant="destructive" disabled={busy} ask={disconnectQuestion(title)} act={actions.disconnect}>
+      <ConfirmButton variant="destructive" disabled={busy} ask={disconnectQuestion(titleOf(connection))} act={actions.disconnect}>
         Disconnect
       </ConfirmButton>
     </div>

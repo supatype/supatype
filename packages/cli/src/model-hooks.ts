@@ -40,7 +40,7 @@ export {
 } from "@supatype/schema-extract/manifest-maps"
 
 /** Function directory names available to be used as hooks. */
-function availableFunctions(hooksDir: string): string[] {
+export function availableFunctions(hooksDir: string): string[] {
   if (!existsSync(hooksDir)) return []
   return readdirSync(hooksDir)
     .filter((entry) => !entry.startsWith("_") && !entry.startsWith("."))
@@ -263,17 +263,7 @@ export function hooksReport(cwd: string, hooksDir: string, ast: unknown): HooksR
     }
   }
 
-  const known = new Set(
-    existsSync(hooksDir)
-      ? readdirSync(hooksDir).filter(
-          (entry) =>
-            !entry.startsWith("_") &&
-            !entry.startsWith(".") &&
-            statSync(join(hooksDir, entry)).isDirectory() &&
-            existsSync(join(hooksDir, entry, "index.ts")),
-        )
-      : [],
-  )
+  const known = new Set(availableFunctions(hooksDir))
 
   return {
     declared,

@@ -15,6 +15,13 @@ export type StripeAnswer =
   | { ok: true; body: Record<string, unknown> }
   | { ok: false; status: number; reason: string; missing?: string }
 
+/** Whether trying the same thing again later could work. */
+export const isTemporary = (status: number): boolean => status === 0 || status === 429 || status >= 500
+
+/** The event types as Stripe's form wants them, on a webhook endpoint. */
+export const enabledEvents = (events: readonly string[]): Record<string, string> =>
+  Object.fromEntries(events.map((type, i) => [`enabled_events[${i}]`, type]))
+
 /** Whether Stripe refused because it has no such record as the one given in `field`. */
 export const isMissing = (answer: StripeAnswer, field: string): boolean => !answer.ok && answer.missing === field
 

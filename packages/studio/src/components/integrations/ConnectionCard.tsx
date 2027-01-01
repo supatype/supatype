@@ -1,13 +1,12 @@
 import React from "react"
-import type { Connection } from "../../lib/integrations-admin.js"
+import { titleOf, type Connection } from "../../lib/integrations-admin.js"
 import { useConnectionActions } from "../../hooks/useConnectionActions.js"
 import { ErrorBanner } from "../ErrorBanner.js"
 import { CopyableString } from "../CopyableString.js"
-import { Badge, Button, Card } from "../ui.js"
+import { Badge, Button, Card, Warning } from "../ui.js"
 import { ConnectedPanel } from "./ConnectedPanel.js"
 import { KeyForm } from "./KeyForm.js"
 import { KeySteps } from "./KeySteps.js"
-import { Warning } from "./Warning.js"
 
 function Leftover({ address, onDismiss }: { address: string; onDismiss: () => void }): React.ReactElement {
   return (
@@ -30,7 +29,7 @@ function Heading({ connection }: { connection: Connection }): React.ReactElement
   return (
     <div>
       <div className="flex items-center gap-2">
-        <h2 className="text-base font-semibold text-foreground">{display?.title ?? connection.integration}</h2>
+        <h2 className="text-base font-semibold text-foreground">{titleOf(connection)}</h2>
         {connected && details?.badge !== undefined && <Badge variant="blue">{details.badge}</Badge>}
       </div>
       {!connected && display?.summary !== undefined && <p className="text-[0.8rem] text-muted-foreground mt-1">{display.summary}</p>}
@@ -42,7 +41,7 @@ function Heading({ connection }: { connection: Connection }): React.ReactElement
 export function ConnectionCard({ connection, email, apply }: ConnectionCardProps): React.ReactElement {
   const actions = useConnectionActions(connection.integration, apply)
   const { display, connected } = connection
-  const title = display?.title ?? connection.integration
+  const title = titleOf(connection)
 
   return (
     <Card className="p-4 space-y-3" role="region" aria-label={title}>

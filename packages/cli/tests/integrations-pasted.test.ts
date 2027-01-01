@@ -39,7 +39,7 @@ describe("a pasted connection", () => {
       setup: "pay-setup",
       catchUp: { handler: "pay-catch-up", everySeconds: 86400 },
       display: connection().display,
-      response: expect.any(Object),
+      response: expect.any(Object) as unknown,
       baseUrl: "https://api.pay.example.com",
       apply: { header: "Authorization", format: "Bearer {key}" },
     })

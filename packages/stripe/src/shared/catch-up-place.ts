@@ -1,9 +1,9 @@
 // Where a run of the nightly check has got to. The server keeps it as text between two calls.
 import { record, text } from "./values.js"
 
-/** The first run copies everything Stripe has. */
+/** The first run copies everything Stripe has. Test purchases go first, as they must stop counting at once. */
 const COPY_ALL = [
-  "products", "prices", "matchProducts", "matchPrices", "matchCodes",
+  "tests", "products", "prices", "codes", "matchProducts", "matchPrices", "matchCodes",
   "customers", "subscriptions", "sessions", "invoices", "leftovers", "endpoint",
 ] as const
 /** Every later one goes through what happened since the last. */
@@ -31,7 +31,7 @@ const stepsOf = (all: boolean): readonly StepName[] => (all ? COPY_ALL : CATCH_U
 
 function begin(since: number | null, now: number): Place {
   const all = since === null || now - since > EVENTS_KEPT
-  return { all, step: all ? "products" : "events", after: null, started: now, since: since ?? now }
+  return { all, step: all ? "tests" : "events", after: null, started: now, since: since ?? now }
 }
 
 /** An hour is gone over twice, for events that Stripe was slow to list. */

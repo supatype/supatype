@@ -4,6 +4,7 @@ import type { FunctionContext, Row } from "./context.js"
 import { isSet, problem } from "./discount-terms.js"
 import { minorOrRefusal } from "./money.js"
 import { idempotencyKey, stripePost } from "./stripe.js"
+import { record } from "./values.js"
 
 type Part = { form: Record<string, string> } | { reject: string }
 
@@ -39,14 +40,20 @@ async function coupon(ctx: FunctionContext, row: Row, prefix: string): Promise<M
   return madeBy(await stripePost(ctx, "coupons", form, await idempotencyKey(`coupon-${prefix}`, form)))
 }
 
+/** Uses of a Stripe code and of the ones it took the place of. */
+export const usesOf = (code: Row): number =>
+  Number(record(code["metadata"])["used_before"] ?? 0) + Number(code["times_redeemed"] ?? 0)
+
 /**
  * The coupon holds the discount and the promotion code is what a buyer types. The id kept is the code's.
  * Every code starts switched off: this runs before the row is saved, and before the database has checked
- * who is saving, so only afterChange makes a code work. `used` counts the uses of the codes it replaces.
+ * who is saving, so only afterChange makes a code work. `after` is the code it replaces, and `used` how often
+ * that one and the ones before it were used.
  */
-export async function makeCode(ctx: FunctionContext, row: Row, prefix: string, used: number): Promise<Made> {
+export async function makeCode(ctx: FunctionContext, row: Row, id: string, after: string, used: number): Promise<Made> {
   const wrong = problem(row)
   if (wrong !== null) return { reject: wrong }
+  const prefix = `${id}-${after}`
   const made = await coupon(ctx, row, prefix)
   if ("reject" in made) return made
   const form = {
@@ -54,6 +61,7 @@ export async function makeCode(ctx: FunctionContext, row: Row, prefix: string, u
     "promotion[coupon]": made.id,
     code: String(row["code"]),
     active: "false",
+    "metadata[supatype_id]": id,
     "metadata[used_before]": String(used),
     ...(isSet(row["max_uses"]) && { max_redemptions: String(Number(row["max_uses"]) - used) }),
     ...(isSet(row["ends_at"]) && { expires_at: String(Math.floor(Date.parse(String(row["ends_at"])) / 1000)) }),

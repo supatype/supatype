@@ -61,6 +61,7 @@ describe("what is saved", () => {
         price: PRICE,
         current_period_end: new Date(1_800_000_000_000).toISOString(),
         cancel_at_period_end: false,
+        test: false,
         user_id: USER,
         synced_at: expect.any(String) as unknown,
       },
@@ -68,9 +69,9 @@ describe("what is saved", () => {
   })
 
   it("reads a planned cancellation that arrives as a date", async () => {
-    fake.records.set("subscriptions/sub_1", subscription({ cancel_at: 1_800_000_000 }))
+    fake.records.set("subscriptions/sub_1", subscription({ cancel_at: 1_800_000_000, livemode: false }))
     await deliver("customer.subscription.updated", { id: "sub_1" })
-    expect(fake.rows("stripe_subscriptions")[0]).toMatchObject({ cancel_at_period_end: true })
+    expect(fake.rows("stripe_subscriptions")[0]).toMatchObject({ cancel_at_period_end: true, test: true })
   })
 
   it("treats a user id that is not a uuid as none", async () => {
@@ -113,6 +114,7 @@ describe("an older fetch", () => {
       price: PRICE,
       current_period_end: "2027-01-15T08:00:00+00:00",
       cancel_at_period_end: false,
+      test: false,
       user_id: USER,
       synced_at: "2999-01-01T00:00:00+00:00",
     }

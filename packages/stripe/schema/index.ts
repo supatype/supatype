@@ -104,6 +104,7 @@ export type StripeSubscription = Model<{
   current_period_end: Optional<Timestamp>
   cancel_at_period_end: Default<boolean, false>
   user_id: Optional<SupatypeAuthUserId>
+  test: Default<boolean, false>
   synced_at: Timestamp
 }, {
   tableName: "stripe_subscriptions"
