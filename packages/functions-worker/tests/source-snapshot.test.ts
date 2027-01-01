@@ -15,6 +15,8 @@ const ENV = isolateEnv({
   SUPATYPE_FUNCTION_CPU_HARD_MS: "60000",
   SUPATYPE_FUNCTIONS_WORKER_CORES: "2",
   SUPATYPE_FUNCTIONS_WORKER_MEMORY_MB: "768",
+  // The refusals asserted here are read from the answer, as local development gives them.
+  SUPATYPE_FUNCTIONS_ERROR_DETAILS: "true",
 })
 
 const BURN = "{ const end = performance.now() + 100; while (performance.now() < end) { /* work */ } }"

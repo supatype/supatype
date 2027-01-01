@@ -3041,6 +3041,8 @@ A session is a short-lived access token and a refresh token.
 - Refresh tokens rotate: each refresh issues a new one.
 - `signOut()` ends every session the user has on the server, not just this device's, and clears it locally. `signOut({ scope: "local" })` ends only this session. `signOut({ scope: "others" })` ends every other one and keeps this one, and returns an `error` if the server could not be told.
 
+A project that signs with a shared secret (`JWT_SECRET` alone, the default) has no public key to publish, so `/auth/v1/.well-known/jwks.json` answers `{"keys":[]}`. Do not share the secret with code that only needs to check a token: send the token to `/auth/v1/user` with the anon key, as `asUser` in [`@supatype/server`](https://supatype.com/docs/server-client#functions) does. The auth server answers `200` only for a valid token of a session that is still signed in.
+
 In the browser the session is saved to `localStorage` under `supatype.auth.session` and mirrored to a cookie named `st-auth-token`, which `@supatype/ssr` reads on the server. Set `auth: { persistSession: false }`, `storageKey` or `cookiePrefix` on `createClient` to change this. On React Native, `createNativeClient` from `@supatype/react-native` stores the session in `expo-secure-store` or AsyncStorage.
 
 #### Auth events
@@ -4685,7 +4687,47 @@ export default async function handler(req: Request, ctx: FunctionContext): Promi
 }
 ```
 
-A thrown error becomes a `500` with `{ "error": "function_error", "message": "..." }`. An unknown name returns `404` with the list of available functions.
+#### Errors
+
+A thrown error becomes a `500` with the code `function_error`, and a function that did not load answers `500` with `function_load_failed`. An unknown name returns `404` with `not_found`. How much the answer says depends on where the function runs.
+
+A deployed project, on Supatype Cloud or on the Compose stack `self-host compose up` starts, keeps the error's text and its list of functions to itself:
+
+`response.json`:
+
+```json
+{
+  "error": "function_error",
+  "message": "The function failed while handling the request. The function logs have the details.",
+  "request_id": "0f6a2c1e-8d4b-4f57-9a31-2b7c5e9d4a10"
+}
+```
+
+Under `supatype dev` and `supatype functions serve`, `message` is the error's own text, there is no `request_id`, and the `404` lists the functions in `available`.
+
+To tell the caller why a call did not work, return a response. The worker sends what you return as it is, everywhere. For an error you caught, log it too:
+
+`functions/send-invite/index.ts`:
+
+```ts
+export default async function handler(req: Request): Promise<Response> {
+  const { email } = (await req.json()) as { email?: string }
+  if (!email) return Response.json({ message: "Send an email address" }, { status: 400 })
+  try {
+    await fetch("https://mail.example.com/invites", { method: "POST", body: email })
+  } catch (err) {
+    console.error(err)
+    return Response.json({ message: "The invite could not be sent" }, { status: 502 })
+  }
+  return Response.json({ sent: true })
+}
+```
+
+The `request_id` is `ctx.executionId`. The log line holding the error's text ends with `(request_id: ...)`, so search the logs for the id:
+
+- Supatype Cloud: `supatype functions logs <name>`, which reads the recent lines.
+- A linked self-hosted server: `supatype functions logs <name>` shows lines as they arrive, so leave it running and make the call again.
+- The Compose stack: `supatype self-host compose logs --service functions-worker`.
 
 ### The context object
 

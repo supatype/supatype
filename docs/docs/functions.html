@@ -171,7 +171,35 @@
   <span class="k">const</span> { name } = (<span class="k">await</span> req.json()) <span class="k">as</span> { name?: <span class="t">string</span> }
   <span class="k">return</span> Response.json({ greeting: <span class="s">`Hello, ${name ?? "there"}`</span>, region: ctx.region })
 }</pre></div>
-<p>A thrown error becomes a <code>500</code> with <code>{ "error": "function_error", "message": "..." }</code>. An unknown name returns <code>404</code> with the list of available functions.</p>
+<h3 id="errors">Errors</h3>
+<p>A thrown error becomes a <code>500</code> with the code <code>function_error</code>, and a function that did not load answers <code>500</code> with <code>function_load_failed</code>. An unknown name returns <code>404</code> with <code>not_found</code>. How much the answer says depends on where the function runs.</p>
+<p>A deployed project, on Supatype Cloud or on the Compose stack <code>self-host compose up</code> starts, keeps the error's text and its list of functions to itself:</p>
+<div class="cb"><div class="cb-bar"><span>response.json</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>{
+  <span class="s">"error"</span>: <span class="s">"function_error"</span>,
+  <span class="s">"message"</span>: <span class="s">"The function failed while handling the request. The function logs have the details."</span>,
+  <span class="s">"request_id"</span>: <span class="s">"0f6a2c1e-8d4b-4f57-9a31-2b7c5e9d4a10"</span>
+}</pre></div>
+<p>Under <code>supatype dev</code> and <code>supatype functions serve</code>, <code>message</code> is the error's own text, there is no <code>request_id</code>, and the <code>404</code> lists the functions in <code>available</code>.</p>
+<p>To tell the caller why a call did not work, return a response. The worker sends what you return as it is, everywhere. For an error you caught, log it too:</p>
+<div class="cb"><div class="cb-bar"><span>functions/send-invite/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre><span class="k">export default async function</span> handler(req: <span class="t">Request</span>): <span class="t">Promise</span>&lt;<span class="t">Response</span>&gt; {
+  <span class="k">const</span> { email } = (<span class="k">await</span> req.json()) <span class="k">as</span> { email?: <span class="t">string</span> }
+  <span class="k">if</span> (!email) <span class="k">return</span> Response.json({ message: <span class="s">"Send an email address"</span> }, { status: 400 })
+  <span class="k">try</span> {
+    <span class="k">await</span> fetch(<span class="s">"https://mail.example.com/invites"</span>, { method: <span class="s">"POST"</span>, body: email })
+  } <span class="k">catch</span> (err) {
+    console.error(err)
+    <span class="k">return</span> Response.json({ message: <span class="s">"The invite could not be sent"</span> }, { status: 502 })
+  }
+  <span class="k">return</span> Response.json({ sent: <span class="k">true</span> })
+}</pre></div>
+<p>The <code>request_id</code> is <code>ctx.executionId</code>. The log line holding the error's text ends with <code>(request_id: ...)</code>, so search the logs for the id:</p>
+<ul>
+  <li>Supatype Cloud: <code>supatype functions logs &lt;name&gt;</code>, which reads the recent lines.</li>
+  <li>A linked self-hosted server: <code>supatype functions logs &lt;name&gt;</code> shows lines as they arrive, so leave it running and make the call again.</li>
+  <li>The Compose stack: <code>supatype self-host compose logs --service functions-worker</code>.</li>
+</ul>
 
 <h2 id="context">The context object</h2>
 <p>The second argument carries what the function needs about its call and its project.</p>

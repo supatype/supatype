@@ -23,7 +23,7 @@ import { isolatedHandler } from "./isolated-handler.ts"
 import { IsolatePool } from "./isolate-pool.ts"
 import { readIsolateLimits } from "./isolate-limits.ts"
 import { readWorkerSize } from "./worker-size.ts"
-import { errorText, jsonError, loadFailure, publicErrorText } from "./responses.ts"
+import { errorText, failureAnswers, jsonError, loadFailure, publicErrorText, withRequestId } from "./responses.ts"
 import { captureFunctionSources } from "./source-snapshot.ts"
 import { discoverRoutes, type DiscoveredRoute } from "./discover.ts"
 import { parseRouteSnapshotText } from "./secret-env.ts"
@@ -41,6 +41,8 @@ const settings = readPlatformSettings((name) => Deno.env.get(name))
 // The forwarding secret leaves the environment now, before any handler is imported, so user code
 // cannot read it; only the patch below holds it.
 const forwardingSecret = withholdForwardingSecret()
+/** What a function that threw or did not load answers (platform-settings.ts, errorDetails). */
+const failed = failureAnswers(settings.errorDetails)
 // Once, at startup. Hook depth and the end user's address then come from the invocation store rather
 // than from a patch applied and reverted around every call.
 installStackFetch({ origin: settings.stackOrigin, forwardingSecret })
@@ -113,8 +115,8 @@ const isolates = isolateLimits === undefined
 
 /**
  * The public functions this worker serves, by name: what the server's function list asks for, and
- * what a 404 offers as `available`. A hook is procedural and the gateway refuses its route from
- * outside, so it is neither listed nor suggested.
+ * what a 404 offers as `available` in local development. A hook is procedural and the gateway refuses
+ * its route from outside, so it is neither listed nor suggested.
  */
 function publicFunctionNames(handlers: Record<string, Handler>): string[] {
   return Object.keys(handlers)
@@ -323,7 +325,7 @@ async function loadHandlers(routes: DiscoveredRoute[], prefix = ""): Promise<Rec
     if (isolates === undefined) handlers[route.name] = await loadHandler(route)
     else {
       isolateEntrypoints[prefix + route.name] = entrypointImportUrl(route.entrypoint)
-      handlers[route.name] = isolatedHandler(isolates, prefix + route.name, route.name)
+      handlers[route.name] = isolatedHandler(isolates, prefix + route.name, route.name, failed)
     }
   }
 
@@ -332,10 +334,9 @@ async function loadHandlers(routes: DiscoveredRoute[], prefix = ""): Promise<Rec
 
 /**
  * The route's handler, or, when its module fails to import or exports no handler, one that answers
- * the route with a 500 saying why. The first such module used to stop the worker starting, so one
- * broken function took every function in the project down with it. The message goes out as JSON,
- * so the escape codes come out of it: a client has no terminal to colour. The source it quotes stays
- * in the log.
+ * the route with a 500 ({@link failureAnswers}). The first such module used to stop the worker
+ * starting, so one broken function took every function in the project down with it. Each call logs
+ * why under its own request id. The source a message quotes stays in the log.
  */
 async function loadHandler(route: DiscoveredRoute): Promise<Handler> {
   try {
@@ -343,9 +344,13 @@ async function loadHandler(route: DiscoveredRoute): Promise<Handler> {
     const mod: unknown = await import(entrypointImportUrl(route.entrypoint))
     return requireHandler(mod)
   } catch (err) {
-    log("error", loadFailure(route.name, errorText(err)), { function: route.name })
-    const message = loadFailure(route.name, publicErrorText(err))
-    return () => jsonError("function_load_failed", message, 500)
+    const logged = loadFailure(route.name, errorText(err))
+    log("error", logged, { function: route.name })
+    const why = loadFailure(route.name, publicErrorText(err))
+    return (_req, ctx) => {
+      log("error", withRequestId(logged, ctx.executionId), { function: route.name, request_id: ctx.executionId })
+      return failed("function_load_failed", why, ctx.executionId)
+    }
   }
 }
 
@@ -477,7 +482,9 @@ const server = internalGate.serve({
   }
   if (!fnName || !handlers[fnName]) {
     const message = fnName ? `Function "${fnName}" not found` : "No function specified"
-    return jsonError("not_found", message, 404, { available: publicFunctionNames(handlers) })
+    // The names are for a developer working locally; a deployed project does not list itself.
+    const listed = settings.errorDetails ? { available: publicFunctionNames(handlers) } : {}
+    return jsonError("not_found", message, 404, listed)
   }
 
   // Nothing goes into the process environment, so nothing has to be taken back out and nothing has
@@ -517,13 +524,13 @@ const server = internalGate.serve({
     })
     return response
   } catch (err) {
-    log("error", errorText(err), {
+    log("error", withRequestId(errorText(err), context.executionId), {
       request_id: context.executionId,
       function: fnName,
       status: 500,
       duration_ms: Number((performance.now() - start).toFixed(1)),
     })
-    return jsonError("function_error", publicErrorText(err), 500)
+    return failed("function_error", publicErrorText(err), context.executionId)
   }
 }, refuseInternal)
 // A restart of its container waited out the stop timeout without this, and must not cut off the

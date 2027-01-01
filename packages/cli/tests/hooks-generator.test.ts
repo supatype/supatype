@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { execFileSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import ts from "typescript"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { isShape } from "@supatype/shared"
 import { generateHooksModule } from "../src/hooks-generator.js"
 import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
@@ -251,6 +251,25 @@ export default hook(moderate)
     // The hook's own fields are untouched, and a payload cannot be overwritten by the context.
     expect(seen["table"]).toBe("posts")
     expect(seen["operation"]).toBe("insert")
+  })
+})
+
+describe("a hook handler that throws", () => {
+  it("logs the whole error, which only the function log keeps", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "supatype-hookthrow-"))
+    dirs.push(dir)
+    const source = generateHooksModule(astFor(HOOKED_SCHEMA)) ?? ""
+    writeFileSync(join(dir, "hooks.mjs"), ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText, "utf8")
+    const loaded: unknown = await import(pathToFileURL(join(dir, "hooks.mjs")).href)
+    const { hook } = expectShape(loaded, isShape({ hook: isHookFactory }))
+    const failure = new Error("boom in the hook")
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const req = new Request("http://worker/hook", { method: "POST", body: JSON.stringify({ table: "posts", operation: "insert", rows: [] }) })
+
+    expect((await hook(() => { throw failure })(req)).status).toBe(500)
+
+    expect(logged).toHaveBeenCalledWith(failure)
+    logged.mockRestore()
   })
 })
 

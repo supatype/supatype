@@ -73,7 +73,43 @@ export default async function handler(req: Request, ctx: FunctionContext): Promi
 }
 ```
 
-A thrown error becomes a `500` with `{ "error": "function_error", "message": "..." }`. An unknown name returns `404` with the list of available functions.
+<h3 id="errors">Errors</h3>
+
+A thrown error becomes a `500` with the code `function_error`, and a function that did not load answers `500` with `function_load_failed`. An unknown name returns `404` with `not_found`. How much the answer says depends on where the function runs.
+
+A deployed project, on Supatype Cloud or on the Compose stack `self-host compose up` starts, keeps the error's text and its list of functions to itself:
+
+```json title="response.json"
+{
+  "error": "function_error",
+  "message": "The function failed while handling the request. The function logs have the details.",
+  "request_id": "0f6a2c1e-8d4b-4f57-9a31-2b7c5e9d4a10"
+}
+```
+
+Under `supatype dev` and `supatype functions serve`, `message` is the error's own text, there is no `request_id`, and the `404` lists the functions in `available`.
+
+To tell the caller why a call did not work, return a response. The worker sends what you return as it is, everywhere. For an error you caught, log it too:
+
+```ts title="functions/send-invite/index.ts"
+export default async function handler(req: Request): Promise<Response> {
+  const { email } = (await req.json()) as { email?: string }
+  if (!email) return Response.json({ message: "Send an email address" }, { status: 400 })
+  try {
+    await fetch("https://mail.example.com/invites", { method: "POST", body: email })
+  } catch (err) {
+    console.error(err)
+    return Response.json({ message: "The invite could not be sent" }, { status: 502 })
+  }
+  return Response.json({ sent: true })
+}
+```
+
+The `request_id` is `ctx.executionId`. The log line holding the error's text ends with `(request_id: ...)`, so search the logs for the id:
+
+- Supatype Cloud: `supatype functions logs <name>`, which reads the recent lines.
+- A linked self-hosted server: `supatype functions logs <name>` shows lines as they arrive, so leave it running and make the call again.
+- The Compose stack: `supatype self-host compose logs --service functions-worker`.
 
 <h2 id="context">The context object</h2>
 
