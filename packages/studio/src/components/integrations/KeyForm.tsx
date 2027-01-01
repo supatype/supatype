@@ -2,6 +2,7 @@ import React, { useState } from "react"
 import type { Connection, PastedKey } from "../../lib/integrations-admin.js"
 import type { ConnectionActions } from "../../hooks/useConnectionActions.js"
 import { CopyableString } from "../CopyableString.js"
+import { ErrorBanner } from "../ErrorBanner.js"
 import { Button, Input } from "../ui.js"
 import { Warning } from "./Warning.js"
 
@@ -14,7 +15,7 @@ function SecretField({ id, label, value, onChange }: {
 }): React.ReactElement {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-[0.8rem] text-muted-foreground">{label}</label>
+      <label htmlFor={id} className="block first-letter:uppercase text-[0.8rem] text-muted-foreground">{label}</label>
       <Input id={id} type="password" autoComplete="off" className="font-mono text-xs" value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   )
@@ -102,6 +103,7 @@ export function KeyForm({ connection, actions, close }: KeyFormProps): React.Rea
           <SecretField id={`${integration}-event-secret`} label="Message secret (optional)" value={fields.secret} onChange={fields.setSecret} />
         </>
       )}
+      {actions.keyError !== null && <ErrorBanner message={actions.keyError} />}
       <SubmitRow actions={actions} empty={fields.key.trim() === ""} close={close} />
     </form>
   )

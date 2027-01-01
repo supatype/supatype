@@ -28,7 +28,7 @@ export function stripe(options: StripeOptions = {}): IntegrationDefinition {
       display: {
         title: "Stripe",
         summary: "Take one-off and subscription payments on Stripe's own page.",
-        keyName: "Restricted key",
+        keyName: "restricted key",
         keyUrl: "https://dashboard.stripe.com/apikeys",
         steps: [
           "Open your API keys in Stripe. Use a sandbox while you try things out.",

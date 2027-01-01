@@ -41,7 +41,7 @@ function CheckState({ catchUp }: { catchUp: NonNullable<Connection["catchUp"]> }
       <p className="text-xs text-muted-foreground">
         {completedAt === undefined ? "The first copy has not finished yet." : `Last check finished ${formatUtc(completedAt)}.`}
         {status === "running" && " Checking now."}
-        {status === "due" && ` Next check ${formatUtc(nextAt)}.`}
+        {status === "due" && (Date.parse(nextAt) <= Date.now() ? " It starts in a moment." : ` Next check ${formatUtc(nextAt)}.`)}
       </p>
       {lastError !== undefined && <Warning><p>The last check had a problem: {lastError}</p></Warning>}
     </>

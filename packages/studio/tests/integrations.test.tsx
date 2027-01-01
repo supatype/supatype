@@ -159,7 +159,8 @@ describe("an integration that is not connected", () => {
     const { container } = await open()
     await type(keyBox(container), KEY)
     await press(container, "Connect")
-    expect(container.querySelector('[data-ui="error-banner-message"]')?.textContent).toBe(message)
+    // Beside the button that was pressed: the top of the card can be a screen away.
+    expect(container.querySelector('form [data-ui="error-banner-message"]')?.textContent).toBe(message)
     expect(keyBox(container).value).toBe(KEY)
     expect(button(container, "Connect").disabled).toBe(false)
   })
@@ -195,6 +196,13 @@ describe("a connected integration", () => {
       expect(text(container)).toContain(words)
     }
     expect(container.querySelector("input")).toBeNull()
+  })
+
+  it("says a check that is due is about to start, not that it is next at a time gone by", async () => {
+    serve([{ ...LIVE, catchUp: { status: "due", nextAt: PAST } }])
+    const { container } = await open()
+    expect(text(container)).toContain("It starts in a moment.")
+    expect(text(container)).not.toContain("Next check")
   })
 
   it("leaves out someone it does not know, and shows the last check's problem", async () => {

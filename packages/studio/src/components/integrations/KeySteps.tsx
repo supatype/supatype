@@ -35,7 +35,7 @@ export function KeySteps({ display }: { display: ConnectionDisplay }): React.Rea
       )}
       {isHttps(keyUrl) && (
         <p>
-          <TextLink href={keyUrl} target="_blank" rel="noopener noreferrer">Get your {keyName}</TextLink>
+          <TextLink href={keyUrl} target="_blank" rel="noopener noreferrer">Make your {keyName}</TextLink>
         </p>
       )}
       {permissions.length > 0 && <Permissions permissions={permissions} />}
