@@ -204,6 +204,24 @@ export type PlacesOfInterest = Model<{
 `labelPlural` is inflected from `label` when omitted. Labels are presentation only and never cause a
 migration.
 
+## Emails
+
+`emails` in the model options declares email sent when a record is created or changed. **Nothing sends them yet**: `supatype push` checks the block and says so. Do not tell a user their app will send email because of it.
+
+```typescript
+emails: {
+  bookingConfirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name", "guests", "id"] }
+  newBooking: { on: ["create"]; to: "env(OWNER_EMAIL)"; details: ["name"] }
+}
+```
+
+- `on`: `"create"` and/or `"update"`. There is no `"delete"`.
+- `to`: an `Email` field of the model, or `"env(NAME)"`.
+- `when`: equality on text, number, boolean, choice and id fields; all entries must match.
+- `details`: the fields the design may use. Scalars only: no relations, blocks, rich text, files, images, lists, JSON or localized fields.
+- `privateDetails`: a field with a field `read` rule must also be listed here to be used in `details` or `when`.
+- Email names are unique across models.
+
 ## Storage buckets
 
 ```typescript

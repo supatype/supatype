@@ -21,6 +21,7 @@ import { pushSettingsConfig } from "../settings-push.js"
 import { confirmDeployChanges } from "../deploy-consent.js"
 import { printPushWarnings } from "../engine-push-output.js"
 import { checkHooksBeforeSchema, runPostApplySteps } from "./push.js"
+import { warnEmailsNotSent } from "../integrations/emails-not-sent.js"
 
 interface CloudConfig {
   apiUrl: string
@@ -181,6 +182,7 @@ export async function pushSchemaToLinkedProject(
   if (stale?.kind === "stale") throw new Error(stale.message)
   if (stale?.kind === "unchecked") warn(stale.message)
   const ast = withPublishing(loadSchemaAst(schemaPathFromProject(config, cwd), cwd), config)
+  warnEmailsNotSent(ast)
   // Asked before the settings are sent, so a no leaves the environment as it was.
   if (opts?.yes !== true) {
     await confirmDeployChanges(cwd, await targetSchemaDiff(target, ast, { schema: schemaPgSchema(cwd) }), "supatype deploy")

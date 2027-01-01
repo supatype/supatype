@@ -9,6 +9,7 @@
 import { keptName, type ManifestSecretName, type ManifestWebhookEntry, type WebhookMap } from "@supatype/shared"
 import { envReferenceName } from "@supatype/types"
 import { astModels, objectAt } from "./ast-read.js"
+import { assertDeclaredNamesAreUnique, DECLARATION_NAME } from "./declared-names.js"
 import type { ModelWebhooksAst } from "./schema-ast-v2.js"
 
 export const WEBHOOK_EVENTS = ["create", "update", "delete"] as const
@@ -18,7 +19,6 @@ function isWebhookEvent(value: string): value is WebhookEvent {
   return (WEBHOOK_EVENTS as readonly string[]).includes(value)
 }
 
-const WEBHOOK_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/
 const WEBHOOK_KEYS = ["on", "url", "secret"] as const
 
 /** What the extractor read of one webhook entry, before it is checked. */
@@ -34,12 +34,6 @@ export interface ParsedModelWebhook {
 export interface ParsedModelWebhooks {
   entries?: Record<string, ParsedModelWebhook>
   unreadable?: string[]
-}
-
-function envReferenceNameStrict(value: string): string | undefined {
-  const name = envReferenceName(value)
-  if (name === undefined) return undefined
-  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : undefined
 }
 
 function refuseUnreadable(model: string, parsed: ParsedModelWebhooks): void {
@@ -68,7 +62,7 @@ function refuseUnreadable(model: string, parsed: ParsedModelWebhooks): void {
 }
 
 function assertEntry(model: string, name: string, entry: ParsedModelWebhook): ModelWebhooksAst[string] {
-  if (!WEBHOOK_NAME.test(name)) {
+  if (!DECLARATION_NAME.test(name)) {
     throw new Error(`Model "${model}": \`webhooks.${name}\` is not a webhook name: letters, digits, "-" and "_", starting with a letter, at most 64 characters.`)
   }
   const events = entry.on
@@ -103,7 +97,7 @@ function assertEntry(model: string, name: string, entry: ParsedModelWebhook): Mo
     }
   }
   const secret = entry.secret
-  if (secret === undefined || envReferenceNameStrict(secret) === undefined) {
+  if (secret === undefined || envReferenceName(secret) === undefined) {
     throw new Error(
       `Model "${model}": \`webhooks.${name}.secret\` must name an environment variable as env("NAME"), not hold the secret.`,
     )
@@ -135,16 +129,7 @@ export function assertWebhooksAreServable(
 
 /** Refuse the same webhook name on two models: the admin API addresses deliveries by name. */
 export function assertWebhookNamesAreUnique(ast: { models: Array<{ name: string; annotations?: { platform?: { webhooks?: ModelWebhooksAst } } }> }): void {
-  const owner = new Map<string, string>()
-  for (const model of ast.models) {
-    for (const name of Object.keys(model.annotations?.platform?.webhooks ?? {})) {
-      const previous = owner.get(name)
-      if (previous !== undefined) {
-        throw new Error(`Webhooks must have unique names across models: "${name}" is declared on both "${previous}" and "${model.name}".`)
-      }
-      owner.set(name, model.name)
-    }
-  }
+  assertDeclaredNamesAreUnique(ast.models, "webhooks", "Webhooks")
 }
 
 function manifestURL(url: string): string | ManifestSecretName {

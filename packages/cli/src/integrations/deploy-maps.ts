@@ -10,13 +10,14 @@ import { existsSync } from "node:fs"
 import { manifestMaps } from "@supatype/schema-extract/manifest-maps"
 import { extractSchemaAstFromTypes } from "@supatype/schema-extract/type-extractor"
 import { webhookSecretNames } from "@supatype/schema-extract/model-webhooks"
-import type { ManifestMaps, WebhookMap } from "@supatype/shared"
+import { emailSecretNames } from "@supatype/schema-extract/model-emails"
+import type { EmailMap, ManifestMaps, WebhookMap } from "@supatype/shared"
 import type { IntegrationMap } from "@supatype/types"
 import { schemaPathFromProject, type SupatypeProjectConfig } from "../project-config.js"
 import { assertSourcesValid, SourceCheckError } from "./check.js"
 import { siteRebuildSecretNames } from "../site-rebuild-config.js"
 import { compileIntegrations, IntegrationCompileError } from "./compile.js"
-import { integrationSecretNames, nativeIntegrationEnv, unsetSecretWarnings, type SecretEnvironment } from "./secret-env.js"
+import { integrationSecretNames, nativeIntegrationEnv, unsetSecretWarnings, warnUnsetSchemaSecrets, type SchemaSecretNames, type SecretEnvironment } from "./secret-env.js"
 import { IntegrationLoadError, loadIntegrations, type DefinitionImporter } from "./load.js"
 
 /** Every manifest map for a schema, with the project's compiled definitions among them. */
@@ -51,13 +52,15 @@ export function compiledIntegrationsOrWarn(cwd: string, config: SupatypeProjectC
  */
 export function projectIntegrationSecretNames(cwd: string, config: SupatypeProjectConfig, warn: (message: string) => void): string[] {
   const compiled = compiledIntegrationsOrWarn(cwd, config, warn)
-  // The site rebuild target and schema webhooks ride the same road: the server reads each name as
+  const schema = schemaSecretNames(cwd, config, warn)
+  // The site rebuild target, schema webhooks and email recipients ride the same road: the server reads each name as
   // SUPATYPE_INTEGRATION_<NAME>.
   return [
     ...new Set([
       ...(compiled === undefined ? [] : integrationSecretNames(compiled)),
       ...siteRebuildSecretNames(config),
-      ...webhookSecretNamesFromSchema(cwd, config, warn),
+      ...schema.webhooks,
+      ...schema.emails,
     ]),
   ].sort()
 }
@@ -74,16 +77,29 @@ export function webhookSecretNamesFromMaps(webhooks: WebhookMap | undefined): st
   return [...names].sort()
 }
 
-/** Read the schema's webhook variable names for compose and native dev; a schema error leaves them out. */
-export function webhookSecretNamesFromSchema(cwd: string, config: SupatypeProjectConfig, warn: (message: string) => void): string[] {
+/** Every recipient variable the declared emails name, each once, sorted. */
+export function emailSecretNamesFromMaps(emails: EmailMap | undefined): string[] {
+  const names = new Set<string>()
+  for (const entries of Object.values(emails ?? {})) {
+    for (const entry of Object.values(entries)) {
+      if ("env" in entry.to) names.add(entry.to.env)
+    }
+  }
+  return [...names].sort()
+}
+
+const NO_SCHEMA_NAMES: SchemaSecretNames = { webhooks: [], emails: [] }
+
+/** Read the schema's variable names for compose and native dev; a schema error leaves them out. */
+export function schemaSecretNames(cwd: string, config: SupatypeProjectConfig, warn: (message: string) => void): SchemaSecretNames {
   const schemaPath = schemaPathFromProject(config, cwd)
-  if (!existsSync(schemaPath)) return []
+  if (!existsSync(schemaPath)) return NO_SCHEMA_NAMES
   try {
     const ast = extractSchemaAstFromTypes(schemaPath, cwd)
-    return ast === null ? [] : webhookSecretNames(ast)
+    return ast === null ? NO_SCHEMA_NAMES : { webhooks: webhookSecretNames(ast), emails: emailSecretNames(ast) }
   } catch {
-    warn("the project's webhook secrets could not be read from the schema")
-    return []
+    warn("the project's webhook and email variables could not be read from the schema")
+    return NO_SCHEMA_NAMES
   }
 }
 
@@ -103,12 +119,10 @@ export function nativeIntegrationServerEnv(
   for (const name of targetNames.filter((item) => environment[item] === undefined || environment[item] === "")) {
     warn(`${name} is not set; the site rebuild target will not be reached`)
   }
-  const webhookNames = webhookSecretNamesFromSchema(cwd, config, warn)
-  for (const name of webhookNames.filter((item) => environment[item] === undefined || environment[item] === "")) {
-    warn(`${name} is not set; a webhook will not be reached`)
-  }
+  const schema = schemaSecretNames(cwd, config, warn)
+  warnUnsetSchemaSecrets(schema, (name) => environment[name] !== undefined && environment[name] !== "", warn)
   return nativeIntegrationEnv(
-    [...new Set([...integrationSecretNames(integrations), ...targetNames, ...webhookNames])].sort(),
+    [...new Set([...integrationSecretNames(integrations), ...targetNames, ...schema.webhooks, ...schema.emails])].sort(),
     environment,
   )
 }

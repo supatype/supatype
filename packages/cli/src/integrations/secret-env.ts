@@ -83,3 +83,22 @@ export function unsetSecretWarnings(integrations: IntegrationMap, environment: S
       .map((name) => `${name} is not set; integration ${integration} will refuse signed requests`)
   })
 }
+
+/** The variables a schema's own declarations name. */
+export interface SchemaSecretNames {
+  webhooks: readonly string[]
+  emails: readonly string[]
+}
+
+/** What is said of a schema variable with no value, by the declaration that names it. */
+const UNSET_SCHEMA_SECRET: Record<keyof SchemaSecretNames, string> = {
+  webhooks: "a webhook will not be reached",
+  emails: "an email will not be sent",
+}
+
+/** Warn once for each schema variable `isSet` says has no value. */
+export function warnUnsetSchemaSecrets(names: SchemaSecretNames, isSet: (name: string) => boolean, warn: (message: string) => void): void {
+  for (const kind of ["webhooks", "emails"] as const) {
+    for (const name of names[kind].filter((item) => !isSet(item))) warn(`${name} is not set; ${UNSET_SCHEMA_SECRET[kind]}`)
+  }
+}
