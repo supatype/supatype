@@ -3,8 +3,10 @@ import type { FunctionContext } from "../shared/context.js"
 import { jsonOf, reply, send } from "../shared/net.js"
 import { signedInFunction, type Visit } from "../shared/signed-in.js"
 import { returnUrl } from "../shared/site.js"
-import { stripePost } from "../shared/stripe.js"
+import { isMissing, stripePost } from "../shared/stripe.js"
 import { list, record, text } from "../shared/values.js"
+
+const NOTHING = "There is nothing to manage yet"
 
 /** Read with the caller's own token, so the owner rule decides whose customer this can be. */
 async function ownCustomer(ctx: FunctionContext, user: Caller): Promise<string | null> {
@@ -18,8 +20,9 @@ async function portal(ctx: FunctionContext, { user, site, body }: Visit): Promis
   const back = returnUrl(site, body["returnPath"])
   if (back === null) return reply(400, "A return path starts with one / and stays on this site")
   const customer = await ownCustomer(ctx, user)
-  if (customer === null) return reply(404, "There is nothing to manage yet")
-  const answer = await stripePost(ctx.env, "billing_portal/sessions", { customer, return_url: back })
+  if (customer === null) return reply(404, NOTHING)
+  const answer = await stripePost(ctx, "billing_portal/sessions", { customer, return_url: back })
+  if (isMissing(answer, "customer")) return reply(404, NOTHING)
   const url = answer.ok ? text(answer.body["url"]) : null
   if (url === null) throw new Error(answer.ok ? "Stripe answered without a page" : answer.reason)
   return Response.json({ url })

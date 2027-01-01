@@ -9,83 +9,26 @@ import {
 import * as catalogue from "../shared/catalogue.js"
 import type { FunctionContext, Row } from "../shared/context.js"
 import { changedTerms, isSet, problem } from "../shared/discount-terms.js"
-import { minorOrRefusal } from "../shared/money.js"
+import { makeCode } from "../shared/make-code.js"
 import { restRead } from "../shared/rest.js"
-import { idempotencyKey, stripeGet, stripePath, stripePost } from "../shared/stripe.js"
+import { stripeGet, stripePath } from "../shared/stripe.js"
 import { list, record, text } from "../shared/values.js"
 
-type Part = { form: Record<string, string> } | { reject: string }
-
-function worth(row: Row): Part {
-  if (isSet(row["percent_off"])) return { form: { percent_off: String(row["percent_off"]) } }
-  const currency = String(row["currency"])
-  const amount = minorOrRefusal(row["amount_off"], currency)
-  return "reject" in amount ? amount : { form: { amount_off: amount.minor, currency } }
-}
-
-/** A discount limited to a product that Stripe does not have must not quietly apply to everything. */
-async function limit(ctx: FunctionContext, productId: unknown): Promise<Part> {
-  if (!isSet(productId)) return { form: {} }
-  const stripeId = await catalogue.stripeProductOf(ctx, productId)
-  return stripeId === null
-    ? { reject: "That product is not in Stripe yet" }
-    : { form: { "applies_to[products][0]": stripeId } }
-}
-
-async function coupon(ctx: FunctionContext, row: Row, prefix: string): Promise<catalogue.Made> {
-  const amount = worth(row)
-  if ("reject" in amount) return amount
-  const product = await limit(ctx, row["product_id"])
-  if ("reject" in product) return product
-  const lasts = String(row["lasts"] ?? "once")
-  const form = {
-    ...amount.form,
-    ...product.form,
-    name: String(row["code"]),
-    duration: lasts === "months" ? "repeating" : lasts,
-    ...(lasts === "months" && { duration_in_months: String(row["months"]) }),
-  }
-  return catalogue.madeBy(await stripePost(ctx.env, "coupons", form, await idempotencyKey(`coupon-${prefix}`, form)))
-}
-
-/**
- * The coupon holds the discount and the promotion code is what a buyer types. The id kept is the code's.
- * Every code starts switched off: this runs before the row is saved, and before the database has checked
- * who is saving, so only afterChange makes a code work. `used` counts the uses of the codes it replaces.
- */
-async function create(ctx: FunctionContext, row: Row, prefix: string, used: number): Promise<catalogue.Made> {
-  const wrong = problem(row)
-  if (wrong !== null) return { reject: wrong }
-  const made = await coupon(ctx, row, prefix)
-  if ("reject" in made) return made
-  const form = {
-    "promotion[type]": "coupon",
-    "promotion[coupon]": made.id,
-    code: String(row["code"]),
-    active: "false",
-    "metadata[used_before]": String(used),
-    ...(isSet(row["max_uses"]) && { max_redemptions: String(Number(row["max_uses"]) - used) }),
-    ...(isSet(row["ends_at"]) && { expires_at: String(Math.floor(Date.parse(String(row["ends_at"])) / 1000)) }),
-  }
-  const key = await idempotencyKey(`code-${prefix}`, form)
-  return catalogue.madeBy(await stripePost(ctx.env, "promotion_codes", form, key))
-}
-
 async function taken(ctx: FunctionContext, code: string): Promise<string | null> {
-  const answer = await stripeGet(ctx.env, `promotion_codes?active=true&limit=1&code=${encodeURIComponent(code)}`)
+  const answer = await stripeGet(ctx, `promotion_codes?active=true&limit=1&code=${encodeURIComponent(code)}`)
   if (!answer.ok) return answer.reason
   return list(answer.body["data"]).length === 0 ? null : "Stripe said: that code is already in use"
 }
 
 async function createNew(ctx: FunctionContext, row: Row, id: string): Promise<catalogue.Made> {
   const used = await taken(ctx, String(row["code"] ?? ""))
-  return used === null ? create(ctx, row, `${id}-new`, 0) : { reject: used }
+  return used === null ? makeCode(ctx, row, `${id}-new`, 0) : { reject: used }
 }
 
 /** Uses so far, across every Stripe code this row has had. Refuses when the limit leaves none. */
 async function usedUp(ctx: FunctionContext, oldId: string | null, next: Row): Promise<number | { reject: string }> {
   if (oldId === null) return 0
-  const answer = await stripeGet(ctx.env, stripePath("promotion_codes", oldId))
+  const answer = await stripeGet(ctx, stripePath("promotion_codes", oldId))
   if (!answer.ok) return { reject: answer.reason }
   const earlier = Number(record(answer.body["metadata"])["used_before"] ?? 0)
   const used = earlier + Number(answer.body["times_redeemed"] ?? 0)
@@ -112,10 +55,10 @@ async function replace(ctx: FunctionContext, old: Row, patch: Row): Promise<Befo
   if (wrong !== null) return { reject: wrong }
   const used = await usedUp(ctx, oldId, next)
   if (typeof used !== "number") return used
-  const made = await create(ctx, next, `${String(old["id"])}-${oldId ?? "none"}`, used)
+  const made = await makeCode(ctx, next, `${String(old["id"])}-${oldId ?? "none"}`, used)
   if ("reject" in made) return made
   if (oldId !== null && old["active"] === true) {
-    const off = await catalogue.setActive(ctx.env, "promotion_codes", oldId, false)
+    const off = await catalogue.setActive(ctx, "promotion_codes", oldId, false)
     if ("reject" in off) return off
   }
   return { patch: { ...patch, stripe_id: made.id } }
@@ -125,7 +68,7 @@ async function replace(ctx: FunctionContext, old: Row, patch: Row): Promise<Befo
 async function toggle(ctx: FunctionContext, old: Row, next: Row): Promise<BeforeChangeVerdict> {
   const oldId = text(old["stripe_id"])
   if (next["active"] === old["active"] || oldId === null) return {}
-  if (next["active"] !== true) return catalogue.setActive(ctx.env, "promotion_codes", oldId, false)
+  if (next["active"] !== true) return catalogue.setActive(ctx, "promotion_codes", oldId, false)
   const clash = await taken(ctx, String(next["code"]))
   return clash === null ? {} : { reject: clash }
 }
@@ -138,10 +81,10 @@ async function update(ctx: Extract<BeforeChangeContext, { operation: "update" }>
 }
 
 async function beforeChange(ctx: BeforeChangeContext): Promise<BeforeChangeVerdict> {
-  const refusal = catalogue.notConnected(ctx.env)
+  const refusal = await catalogue.notConnected(ctx)
   if (refusal !== null) return refusal
   if (ctx.operation === "update") return update(ctx)
-  return catalogue.insertEach(ctx.rows, (row, id) => createNew(ctx, row, id))
+  return catalogue.insertEach(ctx, "stripe_discounts", ctx.rows, (row, id) => createNew(ctx, row, id))
 }
 
 /**
@@ -151,12 +94,12 @@ async function beforeChange(ctx: BeforeChangeContext): Promise<BeforeChangeVerdi
 async function settle(ctx: FunctionContext, row: Row, old: Row | undefined): Promise<void> {
   const id = text(row["stripe_id"])
   const before = text(old?.["stripe_id"])
-  if (before !== null && before !== id) await catalogue.switchInStripe(ctx.env, "promotion_codes", [before], false)
+  if (before !== null && before !== id) await catalogue.switchInStripe(ctx, "promotion_codes", [before], false)
   if (id === null || (before === id && old?.["active"] === row["active"])) return
   const path = `stripe_discounts?id=eq.${encodeURIComponent(String(row["id"]))}&select=stripe_id,active`
   const [now] = await restRead(ctx, path)
   if (now?.["stripe_id"] !== id) return
-  await catalogue.switchInStripe(ctx.env, "promotion_codes", [id], now["active"] === true)
+  await catalogue.switchInStripe(ctx, "promotion_codes", [id], now["active"] === true)
 }
 
 async function afterChange(ctx: AfterChangeContext): Promise<void> {

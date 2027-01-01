@@ -5,22 +5,12 @@ import {
   type BeforeDeleteContext,
   type BeforeDeleteVerdict,
 } from "../_supatype/hooks.ts"
-import { changing, insertEach, madeBy, notConnected, switchOffBeforeDelete, type Made } from "../shared/catalogue.js"
-import type { Env, FunctionContext, Row } from "../shared/context.js"
+import { changing, insertEach, notConnected, switchOffBeforeDelete } from "../shared/catalogue.js"
+import type { FunctionContext, Row } from "../shared/context.js"
+import { makeProduct } from "../shared/make.js"
 import { restRead } from "../shared/rest.js"
-import { idempotencyKey, stripePath, stripePost } from "../shared/stripe.js"
+import { stripePath, stripePost } from "../shared/stripe.js"
 import { text } from "../shared/values.js"
-
-async function create(env: Env, row: Row, id: string): Promise<Made> {
-  const description = text(row["description"])
-  const form = {
-    name: text(row["name"]) ?? "",
-    active: String(row["active"] ?? true),
-    ...(description !== null && { description }),
-    "metadata[supatype_id]": id,
-  }
-  return madeBy(await stripePost(env, "products", form, await idempotencyKey(`product-${id}`, form)))
-}
 
 /** Only what Stripe keeps a copy of. An empty description clears Stripe's. */
 function changes(patch: Row): Record<string, string> {
@@ -39,17 +29,17 @@ async function update(ctx: Extract<BeforeChangeContext, { operation: "update" }>
   for (const row of found.rows) {
     const id = text(row["stripe_id"])
     if (id === null) continue
-    const answer = await stripePost(ctx.env, stripePath("products", id), form)
+    const answer = await stripePost(ctx, stripePath("products", id), form)
     if (!answer.ok) return { reject: answer.reason }
   }
   return {}
 }
 
 async function beforeChange(ctx: BeforeChangeContext): Promise<BeforeChangeVerdict> {
-  const refusal = notConnected(ctx.env)
+  const refusal = await notConnected(ctx)
   if (refusal !== null) return refusal
   if (ctx.operation === "update") return update(ctx)
-  return insertEach(ctx.rows, (row, id) => create(ctx.env, row, id))
+  return insertEach(ctx, "stripe_products", ctx.rows, (row, id) => makeProduct(ctx, row, id))
 }
 
 /**

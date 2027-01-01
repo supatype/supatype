@@ -24,22 +24,32 @@ import { stripe } from "@supatype/stripe"
 export default stripe()
 ```
 
-Give your functions these values, in `functions/.env.local` or with `supatype functions env set`:
-
-| Name | What it is |
-|---|---|
-| `STRIPE_SECRET_KEY` | A restricted Stripe key. Without it nothing is sent to Stripe |
-| `SITE_ADDRESS` | Your site, such as `https://shop.example.com`. Buyers are only ever sent back here. `SITE_URL` is used when it is not set |
-
-`STRIPE_WEBHOOK_SECRET`, the signing secret of your Stripe webhook, belongs with the integration's
-secrets.
+Set `SITE_ADDRESS` to your site, such as `https://shop.example.com`, in `functions/.env.local` or with
+`supatype functions env set`. Buyers are only ever sent back there. `SITE_URL` is used when it is not set.
 
 Then run `supatype push`. On a server, also run `supatype functions deploy`: the checkout and billing
 page functions are not live there until you do.
 
-### What the key needs
+### Connect Stripe
 
-Make a restricted key in Stripe with these permissions and no others:
+Open **Integrations** in Studio, choose Stripe and paste a restricted key. Studio lists what the key must be
+allowed to do, and names anything that is missing. The key is checked first, then stored encrypted. Keys are
+only kept when your database's encryption is on.
+
+Connecting does the rest for you:
+
+- Stripe is told where to send its messages. There is no webhook to set up.
+- Products and prices you already have in Stripe are copied into Studio, and so are your subscriptions, orders,
+  paid invoices, and the customers whose `user_id` metadata is the id of one of your users.
+- Every night, anything that was missed is copied in and Stripe is made to match Studio again.
+
+Use a key from a Stripe sandbox while you try things out. When you later connect a live key, your products,
+prices and discount codes are made again in the live account, and test purchases stop unlocking things.
+
+On a laptop Stripe cannot reach your project. Run the `stripe listen` command that Studio shows, and paste the
+`whsec_` secret it prints beside the key. Without it, payments are copied in once a day.
+
+### What the key needs
 
 | Permission | Level | Used for |
 |---|---|---|
@@ -50,11 +60,19 @@ Make a restricted key in Stripe with these permissions and no others:
 | Customers | Write | One customer for each user |
 | Checkout Sessions | Write | Opening a checkout, and reading it back |
 | Customer portal | Write | Opening the billing page |
+| Webhook Endpoints, Event Destinations | Write | Having Stripe send its messages to your project |
 | Subscriptions | Read | Saving a subscription |
 | Invoices | Read | Recording a subscription payment |
 | PaymentIntents | Read | Reading a one-off payment |
 | Charges and Refunds | Read | Noticing a full refund |
 | Disputes | Read | Noticing a chargeback |
+| Events | Read | Finding what was missed |
+
+### Without Studio
+
+Set `STRIPE_SECRET_KEY` with your functions' values, and `STRIPE_WEBHOOK_SECRET` with the integration's
+secrets. You then make the webhook in Stripe yourself, nothing is copied in, and there is no nightly check. A
+key connected in Studio is used in place of these.
 
 ## Take a payment
 
@@ -127,11 +145,22 @@ export default stripe({ handlers: { "invoice.payment_failed": "email-about-faile
 
 The types the package saves itself cannot be given a handler. Put a hook on the table instead.
 
+## What is copied in
+
+- Prices charged once, monthly or yearly, for a fixed amount in a currency offered here. Others are left alone.
+- A product or price that another Supatype project made in the same Stripe account is left alone.
+- Discount codes are not copied in. Make them in Studio.
+- Subscriptions and orders belong to a user only when Stripe holds that user's id, as `user_id` in the
+  metadata. Nobody is matched by email, because an email address can be claimed by someone else.
+- A payment from before you connected has `imported` set, so your payment hook can leave it out.
+
 ## Good to know
 
 - A change made with plain SQL does not run hooks before it, so Stripe is not told.
 - A discount code is switched on just after it is saved, not before.
 - Editing a code that has been used leaves only the uses that remain under its limit.
 - A product with prices or discount codes cannot be deleted until they are. Turn it off instead.
+- While a discount code is being made again in another account, its uses start from zero.
+- Messages with your own handlers are not part of the nightly check. Stripe itself tries those for three days.
 - Currencies with three decimal places are not offered.
 - Current subscribers keep the old amount when you change a price.

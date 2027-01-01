@@ -44,7 +44,7 @@
     "hooks": "./dist/hooks",
     "functions": "./dist/functions",
     "starters": "./starters/hooks",
-    "serviceRole": ["stripe-checkout"]
+    "serviceRole": ["stripe-checkout", "stripe-portal"]
   },
   "scripts": {
     "build": "node scripts/build.mjs",

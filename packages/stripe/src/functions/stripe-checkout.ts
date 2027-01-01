@@ -1,10 +1,11 @@
 import type { Caller } from "../shared/caller.js"
 import type { FunctionContext, Row } from "../shared/context.js"
+import { customerOfUser, keepCustomer } from "../shared/customer.js"
 import { reply } from "../shared/net.js"
-import { restRead, restWrite } from "../shared/rest.js"
+import { restRead } from "../shared/rest.js"
 import { signedInFunction, type Visit } from "../shared/signed-in.js"
 import { returnUrl } from "../shared/site.js"
-import { stripePost } from "../shared/stripe.js"
+import { isMissing, stripePost, type StripeAnswer } from "../shared/stripe.js"
 import { text, uuid } from "../shared/values.js"
 
 interface Order {
@@ -44,43 +45,26 @@ async function onSale(ctx: FunctionContext, priceId: string): Promise<Price | nu
   return products.length === 0 ? null : { id, recurring: price["every"] !== "once" }
 }
 
-/** One of Stripe's answer's strings, or an error that carries Stripe's reason to the log. */
-async function ask(
-  ctx: FunctionContext,
-  path: string,
-  form: Record<string, string>,
-  idempotencyKey?: string,
-): Promise<(field: string) => string> {
-  const answer = await stripePost(ctx.env, path, form, idempotencyKey)
+function partOf(answer: StripeAnswer, field: string): string {
   if (!answer.ok) throw new Error(answer.reason)
-  return (field) => {
-    const value = text(answer.body[field])
-    if (value === null) throw new Error(`Stripe answered without a ${field}`)
-    return value
-  }
+  const value = text(answer.body[field])
+  if (value === null) throw new Error(`Stripe answered without a ${field}`)
+  return value
 }
 
-/** One Stripe customer for each user: the idempotency key covers two clicks at once. */
-async function customerOf(ctx: FunctionContext, user: Caller): Promise<string> {
-  const [known] = await restRead(ctx, `stripe_customers?user_id=eq.${user.id}&select=stripe_id`)
-  const existing = text(known?.["stripe_id"])
-  if (existing !== null) return existing
+/** The idempotency key covers two clicks at once, which would otherwise make two customers. */
+async function newCustomer(ctx: FunctionContext, user: Caller, old: string | null): Promise<string> {
   const form = { ...(user.email !== null && { email: user.email }), "metadata[user_id]": user.id }
-  const id = (await ask(ctx, "customers", form, `customer-${user.id}`))("id")
-  await restWrite(ctx, "stripe_customers?on_conflict=user_id", {
-    method: "POST",
-    body: { stripe_id: id, user_id: user.id },
-    duplicates: "ignore-duplicates",
-  })
+  const id = partOf(await stripePost(ctx, "customers", form, `customer-${user.id}-${old ?? "new"}`), "id")
+  await keepCustomer(ctx, user.id, id, old)
   return id
 }
 
-async function openSession(ctx: FunctionContext, user: Caller, order: Order, price: Price): Promise<Response> {
+function sessionForm(user: Caller, order: Order, price: Price): Record<string, string> {
   // Copied on to the subscription or payment, so later messages still say who paid.
   const carrier = price.recurring ? "subscription_data" : "payment_intent_data"
-  const session = await ask(ctx, "checkout/sessions", {
+  return {
     mode: price.recurring ? "subscription" : "payment",
-    customer: await customerOf(ctx, user),
     "line_items[0][price]": price.id,
     "line_items[0][quantity]": String(order.quantity),
     "metadata[user_id]": user.id,
@@ -88,8 +72,17 @@ async function openSession(ctx: FunctionContext, user: Caller, order: Order, pri
     allow_promotion_codes: "true",
     success_url: order.successUrl,
     cancel_url: order.cancelUrl,
-  })
-  return Response.json({ id: session("id"), url: session("url") })
+  }
+}
+
+async function openSession(ctx: FunctionContext, user: Caller, order: Order, price: Price): Promise<Response> {
+  const form = sessionForm(user, order, price)
+  const open = (customer: string) => stripePost(ctx, "checkout/sessions", { ...form, customer })
+  const known = await customerOfUser(ctx, user.id)
+  let answer = await open(known ?? (await newCustomer(ctx, user, null)))
+  // The account that is connected now may be another one, or someone deleted the customer in Stripe.
+  if (known !== null && isMissing(answer, "customer")) answer = await open(await newCustomer(ctx, user, known))
+  return Response.json({ id: partOf(answer, "id"), url: partOf(answer, "url") })
 }
 
 async function checkout(ctx: FunctionContext, { user, site, body }: Visit): Promise<Response> {

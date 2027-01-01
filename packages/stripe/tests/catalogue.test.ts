@@ -20,7 +20,10 @@ const removal = (old: Row[], env = {}): BeforeDeleteContext => ({
   previous: async () => ({ rows: old, truncated: false }),
 })
 
-const insert = (row: Row, env = {}): BeforeChangeContext => ({ ...context(env), operation: "insert", rows: [row] })
+/** A row that names its Stripe record already. */
+const copyIn = (row: Row, env = {}): BeforeChangeContext => ({ ...context(env), operation: "insert", rows: [row] })
+
+const insert = ({ stripe_id: _, ...row }: Row, env = {}): BeforeChangeContext => copyIn(row, env)
 
 const update = (old: Row[], patch: Row, env = {}): BeforeChangeContext => ({
   ...context(env),
@@ -51,7 +54,7 @@ describe.each([
     const refused = { reject: "Stripe is not connected yet" }
     expect(await hook.beforeChange(insert(row, env))).toEqual(refused)
     expect(await hook.beforeChange(update([row], { active: false }, env))).toEqual(refused)
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
   })
 })
 
@@ -60,7 +63,15 @@ describe("products", () => {
     const verdict = await products.beforeChange(insert({ id: "p2", name: "Book" }))
     expect(verdict).toEqual({ rows: [{ id: "p2", name: "Book", stripe_id: "prod_1" }] })
     expect(fake.sent("products")).toEqual({ name: "Book", active: "true", "metadata[supatype_id]": "p2" })
-    expect(fake.calls[0]?.headers.get("idempotency-key")).toMatch(/^product-p2-/)
+    expect(fake.asked[0]?.headers.get("idempotency-key")).toMatch(/^product-p2-/)
+  })
+
+  it("copied in from Stripe are saved as they are, and one duplicated in Studio gets its own record", async () => {
+    const copied = { id: "p2", name: "Old", stripe_id: "prod_old" }
+    expect(await products.beforeChange(copyIn(copied))).toEqual({ rows: [copied] })
+    expect(fake.stripeCalls()).toEqual([])
+    const verdict = await products.beforeChange(copyIn({ id: "p3", name: "Plan", stripe_id: "prod_9" }))
+    expect(verdict).toEqual({ rows: [{ id: "p3", name: "Plan", stripe_id: "prod_1" }] })
   })
 
   it("are not saved when Stripe refuses them", async () => {
@@ -77,7 +88,7 @@ describe("products", () => {
   it("send nothing when the caller may change no row", async () => {
     const verdict = await products.beforeChange(update([], { name: "Renamed by a stranger" }))
     expect(verdict).toEqual({ reject: "That product could not be read, so nothing was changed" })
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
   })
 
   it("are archived before they are deleted", async () => {
@@ -114,9 +125,17 @@ describe("prices", () => {
     expect(back).toEqual({ patch: { amount: 9, stripe_id: "price_2" } })
   })
 
+  it("are saved when Stripe never had the old one, as after connecting another account", async () => {
+    const swapped = { ...PRICE, stripe_id: "price_new" }
+    fake.fail("/v1/prices/price_old", 404)
+    await expect(prices.afterChange({ ...context(), operation: "update", rows: [swapped], old: [PRICE] })).resolves.toBeUndefined()
+    fake.fail("/v1/prices/price_old", 500)
+    await expect(prices.afterChange({ ...context(), operation: "update", rows: [swapped], old: [PRICE] })).rejects.toThrow()
+  })
+
   it("cope with an after-hook that is told neither rows nor old rows", async () => {
     await expect(prices.afterChange({ ...context(), operation: "update" })).resolves.toBeUndefined()
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
   })
 
   it("retire the old price only after the new one is saved", async () => {
@@ -140,7 +159,7 @@ describe("prices", () => {
   it("are changed one at a time, and archived before they are deleted", async () => {
     const two = await prices.beforeChange(update([PRICE, PRICE], { amount: "1" }))
     expect(two).toEqual({ reject: "Change one price at a time" })
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
     expect(await prices.beforeDelete(removal([PRICE]))).toEqual({})
     expect(fake.sent("prices/price_old")).toEqual({ active: "false" })
   })
@@ -163,7 +182,7 @@ describe.each([
 
   it("sends nothing for a caller who may delete nothing", async () => {
     expect(await hook.beforeDelete(removal([]))).toMatchObject({ reject: expect.stringContaining("could not be read") as unknown })
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
   })
 
   it("is refused without a key", async () => {
@@ -184,7 +203,7 @@ describe("discount codes", () => {
     expect(verdict).toMatchObject({ rows: [{ id: "d2", stripe_id: "promo_2" }] })
     expect(fake.sent("promotion_codes")).toMatchObject({ code: "HALF", active: "false" })
     expect(fake.sent("coupons")).toMatchObject({ percent_off: "50", "applies_to[products][0]": "prod_9" })
-    const keys = fake.calls.filter((call) => call.method === "POST").map((call) => call.headers.get("idempotency-key"))
+    const keys = fake.asked.filter((call) => call.method === "POST").map((call) => call.headers.get("idempotency-key"))
     expect(keys).toEqual([expect.stringMatching(/^coupon-d2-new-/), expect.stringMatching(/^code-d2-new-/)])
     const saved = { ...row, stripe_id: "promo_2" }
     fake.tables["stripe_discounts"] = [saved]
@@ -210,7 +229,7 @@ describe("discount codes", () => {
     [{ lasts: "months" }, "Say how many months it lasts"],
   ])("are refused when they make no sense: %o", async (change, reason) => {
     expect(await discounts.beforeChange(update([CODE], change))).toEqual({ reject: reason })
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
   })
 })
 
@@ -239,7 +258,7 @@ describe("changing a discount code's terms", () => {
     fake.records.set("promotion_codes", { data: [{ id: "promo_7" }] })
     const verdict = await discounts.beforeChange(update([CODE], { code: "OTHER" }))
     expect(verdict).toEqual({ reject: "Stripe said: that code is already in use" })
-    expect(fake.calls.filter((call) => call.method === "POST")).toEqual([])
+    expect(fake.asked.filter((call) => call.method === "POST")).toEqual([])
   })
 
   it.each([
@@ -249,7 +268,7 @@ describe("changing a discount code's terms", () => {
   ])("is not a change when %o is the same value written differently", async (patch) => {
     const old = { ...CODE, max_uses: 5, ends_at: "2030-01-01T00:00:00Z" }
     expect(await discounts.beforeChange(update([old], patch))).toEqual({})
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
   })
 
   const used = (times: number, before?: string): void => {
@@ -274,7 +293,7 @@ describe("changing a discount code's terms", () => {
     used(5)
     const verdict = await discounts.beforeChange(update([{ ...CODE, max_uses: 5 }], { percent_off: "25" }))
     expect(verdict).toEqual({ reject: "This code has been used 5 times. Set its limit above 5 to change it" })
-    expect(fake.calls.filter((call) => call.method === "POST")).toEqual([])
+    expect(fake.asked.filter((call) => call.method === "POST")).toEqual([])
     await discounts.beforeChange(update([{ ...CODE, max_uses: 5 }], { max_uses: 8 }))
     expect(fake.sent("promotion_codes")).toMatchObject({ max_redemptions: "3" })
   })
@@ -285,7 +304,7 @@ describe("switching a discount code on", () => {
 
   it("waits until the row is saved", async () => {
     expect(await discounts.beforeChange(update([OFF], { active: true }))).toEqual({})
-    expect(fake.calls.filter((call) => call.method === "POST")).toEqual([])
+    expect(fake.asked.filter((call) => call.method === "POST")).toEqual([])
     fake.tables["stripe_discounts"] = [CODE]
     await discounts.afterChange({ ...context(), operation: "update", old: [OFF], rows: [CODE] })
     expect(fake.sent("promotion_codes/promo_old")).toEqual({ active: "true" })
@@ -333,6 +352,6 @@ describe("switching a discount code on", () => {
 
   it("leaves Stripe alone after an edit that changes nothing it holds", async () => {
     await discounts.afterChange({ ...context(), operation: "update", old: [CODE], rows: [CODE] })
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
   })
 })

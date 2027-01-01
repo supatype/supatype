@@ -55,6 +55,7 @@ describe("what is saved", () => {
     await deliver("customer.subscription.updated", { id: "sub_1", status: "active", metadata: { user_id: "forged" } })
     expect(fake.rows("stripe_subscriptions")).toEqual([
       {
+        id: "row_1",
         stripe_id: "sub_1",
         status: "canceled",
         price: PRICE,
@@ -81,12 +82,12 @@ describe("what is saved", () => {
   it.each(["../../v1/customers", "sub_1/../cus_1", "sub_1?x=1", ""])("never puts the id %j in a URL", async (id) => {
     const res = await deliver("customer.subscription.updated", { id })
     expect(res.status).toBe(200)
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
   })
 
   it("ignores a type it does not save, and a record Stripe does not have", async () => {
     await deliver("payment_intent.created", { id: "pi_1" })
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
     const res = await deliver("customer.subscription.deleted", { id: "sub_gone" })
     expect(res.status).toBe(200)
     expect(fake.rows("stripe_subscriptions")).toEqual([])
@@ -160,6 +161,7 @@ describe("payments", () => {
     await deliver("checkout.session.completed", { id: "cs_1" })
     expect(fake.rows("stripe_payments")).toEqual([
       {
+        id: "row_1",
         stripe_id: "cs_1",
         user_id: USER,
         amount: "19.99",
@@ -170,7 +172,7 @@ describe("payments", () => {
         imported: false,
       },
     ])
-    const writes = fake.calls.filter((call) => call.url.pathname === "/rest/v1/stripe_payments")
+    const writes = fake.asked.filter((call) => call.url.pathname === "/rest/v1/stripe_payments")
     expect(writes.map((call) => call.method)).toEqual(["POST", "POST", "POST"])
     expect(writes[0]?.headers.get("prefer")).toContain("resolution=ignore-duplicates")
   })
@@ -326,7 +328,7 @@ describe("when something is down", () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     const res = await deliver("invoice.paid", { id: "in_1" }, { STRIPE_SECRET_KEY: undefined })
     expect(res.status).toBe(503)
-    expect(fake.calls).toEqual([])
+    expect(fake.asked).toEqual([])
   })
 
   it("fails when the database does, so the message is sent again", async () => {

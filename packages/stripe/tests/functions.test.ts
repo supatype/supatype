@@ -48,7 +48,7 @@ describe("checkout", () => {
   it.each([null, "anon-key", "forged"])("refuses the token %s with 401 before reading anything", async (token) => {
     const res = await checkout(post({ price: PRICE }, token), context())
     expect(res.status).toBe(401)
-    expect(fake.calls.filter((call) => call.url.pathname !== "/auth/v1/user")).toEqual([])
+    expect(fake.asked.filter((call) => call.url.pathname !== "/auth/v1/user")).toEqual([])
   })
 
   it.each([0, 100, 1.5, "2", -1])("refuses the quantity %j", async (quantity) => {
@@ -87,9 +87,25 @@ describe("checkout", () => {
     await buy()
     await buy()
     expect(fake.stripeCalls().filter((call) => call === "POST customers")).toHaveLength(1)
-    const made = fake.calls.find((call) => call.url.pathname === "/v1/customers")
-    expect(made?.headers.get("idempotency-key")).toBe(`customer-${USER}`)
+    const made = fake.asked.find((call) => call.url.pathname === "/v1/customers")
+    expect(made?.headers.get("idempotency-key")).toBe(`customer-${USER}-new`)
+    expect(fake.rows("stripe_customers")).toEqual([{ id: "row_1", stripe_id: "cus_1", user_id: USER }])
+  })
+
+  it("makes a new customer when this Stripe account does not have the one kept", async () => {
+    fake.tables["stripe_customers"] = [{ stripe_id: "cus_elsewhere", user_id: USER }]
+    fake.failMissing("checkout/sessions", "customer")
+    expect((await buy()).status).toBe(200)
+    expect(session()["customer"]).toBe("cus_1")
     expect(fake.rows("stripe_customers")).toEqual([{ stripe_id: "cus_1", user_id: USER }])
+  })
+
+  it("does not make a customer when it is something else that is missing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    fake.tables["stripe_customers"] = [{ stripe_id: "cus_9", user_id: USER }]
+    fake.failMissing("checkout/sessions", "line_items[0][price]")
+    expect((await buy()).status).toBe(502)
+    expect(fake.stripeCalls()).toEqual(["POST checkout/sessions"])
   })
 
   it("takes the site address from SITE_URL when there is no SITE_ADDRESS", async () => {
@@ -136,7 +152,7 @@ describe("portal", () => {
     expect(await res.json()).toEqual({ url: "https://stripe.test/bps_1" })
     const form = { customer: "cus_mine", return_url: "https://shop.test/account" }
     expect(fake.sent("billing_portal/sessions")).toEqual(form)
-    const read = fake.calls.find((call) => call.url.pathname === "/rest/v1/stripe_customers")
+    const read = fake.asked.find((call) => call.url.pathname === "/rest/v1/stripe_customers")
     expect(read?.headers.get("authorization")).toBe("Bearer user-token")
   })
 
@@ -148,5 +164,11 @@ describe("portal", () => {
 
   it("has nothing to manage for someone who never paid", async () => {
     expect((await open()).status).toBe(404)
+  })
+
+  it("says there is nothing to manage when this Stripe account does not have the customer", async () => {
+    fake.tables["stripe_customers"] = [{ stripe_id: "cus_elsewhere", user_id: USER }]
+    fake.failMissing("billing_portal/sessions", "customer")
+    expect((await portal(post({}), context())).status).toBe(404)
   })
 })

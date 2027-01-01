@@ -1,22 +1,9 @@
 import { defineIntegration, env } from "@supatype/cli"
 import type { IntegrationDefinition } from "@supatype/types"
+import { SAVED_EVENTS, type SavedEventType } from "./shared/events.js"
+import { PERMISSIONS } from "./shared/permissions.js"
 
-/** The Stripe messages this package saves into its own tables. */
-export const SAVED_EVENTS = [
-  "checkout.session.completed",
-  "checkout.session.async_payment_succeeded",
-  "customer.subscription.created",
-  "customer.subscription.updated",
-  "customer.subscription.deleted",
-  "invoice.paid",
-  "charge.refunded",
-  "charge.dispute.created",
-  "charge.dispute.funds_withdrawn",
-  "charge.dispute.funds_reinstated",
-  "charge.dispute.closed",
-] as const
-
-export type SavedEventType = (typeof SAVED_EVENTS)[number]
+export { SAVED_EVENTS, type SavedEventType }
 
 /** Message type to the handler in `hooks/` that takes it. The saved types are not yours to take. */
 export type StripeHandlers = Readonly<Record<string, string>> & { readonly [Type in SavedEventType]?: never }
@@ -33,6 +20,25 @@ export function stripe(options: StripeOptions = {}): IntegrationDefinition {
   }
   return defineIntegration({
     name: "stripe",
+    connection: {
+      obtain: "pasted",
+      setup: "stripe-setup",
+      catchUp: { handler: "stripe-catch-up", every: "24h" },
+      baseUrl: "https://api.stripe.com",
+      display: {
+        title: "Stripe",
+        summary: "Take one-off and subscription payments on Stripe's own page.",
+        keyName: "Restricted key",
+        keyUrl: "https://dashboard.stripe.com/apikeys",
+        steps: [
+          "Open your API keys in Stripe. Use a sandbox while you try things out.",
+          "Create a restricted key with the permissions below and no others.",
+          "Copy the key, which starts with rk_, and paste it here.",
+        ],
+        permissions: PERMISSIONS.map(({ name, level }) => ({ name, level })),
+        listen: "stripe listen --forward-to {eventsUrl}",
+      },
+    },
     events: {
       signature: { style: "timestamp-hmac-hex", header: "Stripe-Signature", secret: env("STRIPE_WEBHOOK_SECRET") },
       id: { body: "id" },

@@ -1,21 +1,22 @@
-import type { Env } from "./context.js"
+import type { Env, FunctionContext } from "./context.js"
+import { stripeKey } from "./key.js"
 import { jsonOf, send } from "./net.js"
 import { record, text } from "./values.js"
 
 export const STRIPE_VERSION = "2025-09-30.clover"
-export const NOT_CONNECTED = "Stripe is not connected yet"
 const BUSY_TRIES = 5
 const BUSY_WAIT_MS = 400
 
-/** `status` is 0 when Stripe never answered. `reason` is a sentence that is safe to show and to log. */
+/**
+ * `status` is 0 when Stripe never answered. `reason` is a sentence that is safe to show and to log.
+ * `missing` names the field whose record Stripe does not have, when that is what was wrong.
+ */
 export type StripeAnswer =
   | { ok: true; body: Record<string, unknown> }
-  | { ok: false; status: number; reason: string }
+  | { ok: false; status: number; reason: string; missing?: string }
 
-/** The one place the key is read, so moving it to an encrypted store changes this and nothing else. */
-export function stripeKey(env: Env): string | null {
-  return text(env["STRIPE_SECRET_KEY"])
-}
+/** Whether Stripe refused because it has no such record as the one given in `field`. */
+export const isMissing = (answer: StripeAnswer, field: string): boolean => !answer.ok && answer.missing === field
 
 /** The override exists for tests. Anything but a local name is ignored, so the key cannot be sent away. */
 function apiBase(env: Env): string {
@@ -32,13 +33,14 @@ function redact(message: string, key: string): string {
 
 interface Call {
   path: string
+  method?: "DELETE"
   form?: Record<string, string>
   idempotencyKey?: string
 }
 
 function requestOf(key: string, call: Call): RequestInit {
   return {
-    method: call.form === undefined ? "GET" : "POST",
+    method: call.method ?? (call.form === undefined ? "GET" : "POST"),
     headers: {
       authorization: `Bearer ${key}`,
       "stripe-version": STRIPE_VERSION,
@@ -51,44 +53,51 @@ function requestOf(key: string, call: Call): RequestInit {
 async function answerOf(res: Response, key: string): Promise<StripeAnswer> {
   const body = record(await jsonOf(res))
   if (res.ok) return { ok: true, body }
-  const said = text(record(body["error"])["message"]) ?? `it answered ${res.status}`
-  return { ok: false, status: res.status, reason: `Stripe said: ${redact(said, key)}` }
+  const error = record(body["error"])
+  const said = text(error["message"]) ?? `it answered ${res.status}`
+  const missing = error["code"] === "resource_missing" ? text(error["param"]) : null
+  return { ok: false, status: res.status, reason: `Stripe said: ${redact(said, key)}`, ...(missing !== null && { missing }) }
 }
 
-async function ask(env: Env, call: Call, tries = BUSY_TRIES): Promise<StripeAnswer> {
-  const key = stripeKey(env)
-  if (key === null) return { ok: false, status: 0, reason: NOT_CONNECTED }
+async function ask(ctx: FunctionContext, call: Call, tries = BUSY_TRIES): Promise<StripeAnswer> {
+  const held = await stripeKey(ctx)
+  if (!("key" in held)) return { ok: false, status: 0, reason: held.reason }
+  const { key } = held
   let res: Response
   try {
-    res = await send(`${apiBase(env)}/v1/${call.path}`, requestOf(key, call))
+    res = await send(`${apiBase(ctx.env)}/v1/${call.path}`, requestOf(key, call))
   } catch {
     return { ok: false, status: 0, reason: "Stripe could not be reached" }
   }
   // Two clicks at once share an idempotency key. Stripe answers the second 409 until the first is done.
   if (res.status === 409 && call.idempotencyKey !== undefined && tries > 1) {
     await new Promise((done) => setTimeout(done, BUSY_WAIT_MS))
-    return ask(env, call, tries - 1)
+    return ask(ctx, call, tries - 1)
   }
   return answerOf(res, key)
 }
 
-export type Resource = "products" | "prices" | "promotion_codes"
+export type Resource = "products" | "prices" | "promotion_codes" | "webhook_endpoints"
 
 export function stripePath(resource: Resource, id: string): string {
   return `${resource}/${encodeURIComponent(id)}`
 }
 
-export function stripeGet(env: Env, path: string): Promise<StripeAnswer> {
-  return ask(env, { path })
+export function stripeGet(ctx: FunctionContext, path: string): Promise<StripeAnswer> {
+  return ask(ctx, { path })
+}
+
+export function stripeDelete(ctx: FunctionContext, path: string): Promise<StripeAnswer> {
+  return ask(ctx, { path, method: "DELETE" })
 }
 
 export function stripePost(
-  env: Env,
+  ctx: FunctionContext,
   path: string,
   form: Record<string, string>,
   idempotencyKey?: string,
 ): Promise<StripeAnswer> {
-  return ask(env, { path, form, ...(idempotencyKey !== undefined && { idempotencyKey }) })
+  return ask(ctx, { path, form, ...(idempotencyKey !== undefined && { idempotencyKey }) })
 }
 
 /** Stripe refuses a key reused with other values, so the values are part of the key. */

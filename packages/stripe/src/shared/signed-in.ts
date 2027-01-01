@@ -3,7 +3,7 @@ import { callerOf, type Caller } from "./caller.js"
 import type { FunctionContext, Row } from "./context.js"
 import { jsonOf, reply } from "./net.js"
 import { siteAddress } from "./site.js"
-import { NOT_CONNECTED, stripeKey } from "./stripe.js"
+import { stripeKey } from "./key.js"
 import { record } from "./values.js"
 
 export interface Visit {
@@ -17,7 +17,8 @@ type Handle = (ctx: FunctionContext, visit: Visit) => Promise<Response>
 async function admit(req: Request, ctx: FunctionContext, handle: Handle): Promise<Response> {
   const user = await callerOf(req, ctx)
   if (user === null) return reply(401, "Sign in first")
-  if (stripeKey(ctx.env) === null) return reply(503, NOT_CONNECTED)
+  const held = await stripeKey(ctx)
+  if (!("key" in held)) return reply(503, held.reason)
   const site = siteAddress(ctx.env)
   if (site === null) return reply(500, "Set SITE_ADDRESS to the address of your site")
   return handle(ctx, { user, site, body: record(await jsonOf(req)) })

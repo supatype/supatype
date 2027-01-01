@@ -1,8 +1,9 @@
 // What the product, price and discount hooks share.
 import type { BeforeChangeVerdict, BeforeDeleteContext, BeforeDeleteVerdict, PreviousRows } from "../_supatype/hooks.ts"
-import type { Env, FunctionContext, Row } from "./context.js"
+import type { FunctionContext, Row } from "./context.js"
+import { stripeKey } from "./key.js"
 import { restRead } from "./rest.js"
-import { NOT_CONNECTED, stripeKey, stripePath, stripePost, type Resource, type StripeAnswer } from "./stripe.js"
+import { stripePath, stripePost, type Resource, type StripeAnswer } from "./stripe.js"
 import { text } from "./values.js"
 
 export type Made = { id: string } | { reject: string }
@@ -14,19 +15,34 @@ export function madeBy(answer: StripeAnswer): Made {
 }
 
 /** Refuses the save before anything is read or sent. */
-export function notConnected(env: Env): { reject: string } | null {
-  return stripeKey(env) === null ? { reject: NOT_CONNECTED } : null
+export async function notConnected(ctx: FunctionContext): Promise<{ reject: string } | null> {
+  const held = await stripeKey(ctx)
+  return "key" in held ? null : { reject: held.reason }
 }
 
-/** Makes each new row in Stripe first, so a row Stripe refuses is never saved. */
+/** Whether a row holds this Stripe record already. */
+export async function rowHolding(ctx: FunctionContext, table: string, stripeId: string): Promise<string | null> {
+  const [held] = await restRead(ctx, `${table}?stripe_id=eq.${encodeURIComponent(stripeId)}&select=id&limit=1`)
+  return text(held?.["id"])
+}
+
+/**
+ * Makes each new row in Stripe first, so a row Stripe refuses is never saved. One that names a Stripe
+ * record no row has was copied in from Stripe, and is saved as it is. One that names a record another row
+ * has is that row duplicated in Studio, and needs a record of its own.
+ */
 export async function insertEach(
+  ctx: FunctionContext,
+  table: string,
   rows: Row[],
   make: (row: Row, id: string) => Promise<Made>,
 ): Promise<BeforeChangeVerdict> {
   const saved: Row[] = []
   for (const row of rows) {
     const id = text(row["id"]) ?? crypto.randomUUID()
-    const made = await make(row, id)
+    const named = text(row["stripe_id"])
+    const copiedIn = named !== null && (await rowHolding(ctx, table, named)) === null
+    const made = copiedIn ? { id: named } : await make(row, id)
     if ("reject" in made) return made
     saved.push({ ...row, id, stripe_id: made.id })
   }
@@ -65,18 +81,21 @@ export async function changingOne(
   return row === undefined || second !== undefined ? { reject: `Change one ${what} at a time` } : { row }
 }
 
-export async function setActive(env: Env, resource: Resource, id: string, active: boolean): Promise<BeforeChangeVerdict> {
-  const answer = await stripePost(env, stripePath(resource, id), { active: String(active) })
+export async function setActive(ctx: FunctionContext, resource: Resource, id: string, active: boolean): Promise<BeforeChangeVerdict> {
+  const answer = await stripePost(ctx, stripePath(resource, id), { active: String(active) })
   return answer.ok ? {} : { reject: answer.reason }
 }
 
-/** For after-hooks, which cannot refuse: a failure throws, so it is logged and tried again. */
-export async function switchInStripe(env: Env, resource: Resource, stripeIds: unknown[], active: boolean): Promise<void> {
+/**
+ * For after-hooks, which cannot refuse: a failure throws, so it is logged and tried again. One that Stripe
+ * does not have is off already, as after connecting another account.
+ */
+export async function switchInStripe(ctx: FunctionContext, resource: Resource, stripeIds: unknown[], active: boolean): Promise<void> {
   for (const value of stripeIds) {
     const id = text(value)
     if (id === null) continue
-    const answer = await setActive(env, resource, id, active)
-    if ("reject" in answer) throw new Error(String(answer["reject"]))
+    const answer = await stripePost(ctx, stripePath(resource, id), { active: String(active) })
+    if (!answer.ok && (active || answer.status !== 404)) throw new Error(answer.reason)
   }
 }
 
@@ -98,7 +117,7 @@ export async function switchOffBeforeDelete(
     if (refusal !== null) return { reject: refusal }
     const id = text(row["stripe_id"])
     if (id === null) continue
-    const answer = await stripePost(ctx.env, stripePath(resource, id), { active: "false" })
+    const answer = await stripePost(ctx, stripePath(resource, id), { active: "false" })
     if (!answer.ok && answer.status !== 404) return { reject: answer.reason }
   }
   return {}

@@ -18,14 +18,26 @@ export interface Call {
 
 type Answer = [status: number, body: unknown]
 
+const KEY_PATH = "/integrations/v1/connections/stripe/key"
+
 const PREFIX: Record<string, string> = {
   products: "prod",
   prices: "price",
   customers: "cus",
   coupons: "co",
   promotion_codes: "promo",
+  webhook_endpoints: "we",
   "checkout/sessions": "cs",
   "billing_portal/sessions": "bps",
+}
+
+const NOT_FOUND: Answer = [404, { error: { message: "No such object" } }]
+
+/** One page, as Stripe gives it. */
+function listed(all: Row[], params: URLSearchParams): Row {
+  const from = all.findIndex((row) => row["id"] === params.get("starting_after")) + 1
+  const to = from + Number(params.get("limit") ?? 10)
+  return { data: all.slice(from, to), has_more: to < all.length }
 }
 
 export class Fake {
@@ -33,14 +45,29 @@ export class Fake {
   tables: Record<string, Row[]> = {}
   /** Records Stripe holds, by the path they are fetched at. */
   records = new Map<string, Row>()
+  /** Lists Stripe holds, by path, newest first. */
+  lists: Record<string, Row[]> = {}
   /** Authorization header to the user it belongs to. */
   users = new Map<string, Row>([["Bearer user-token", { id: USER, email: "a@example.test" }]])
+  /** The key a person connected in Studio, as the server answers for it. 404 is a project with none. */
+  connection: Answer = [404, { code: "no_connection" }]
   private failures: { match: string; answer: Answer; times: number }[] = []
   private replays = new Map<string, Row>()
   private made = 0
 
   fail(match: string, status = 400, message = "amount too small", times = 1): void {
     this.failures.push({ match, answer: [status, { error: { message } }], times })
+  }
+
+  /** Stripe has no such record as the one sent in `param`. */
+  failMissing(path: string, param: string): void {
+    const error = { code: "resource_missing", param, message: "No such record" }
+    this.failures.push({ match: `/v1/${path}`, answer: [400, { error }], times: 1 })
+  }
+
+  /** Every call but the one that asks the server for the key. */
+  get asked(): Call[] {
+    return this.calls.filter((call) => call.url.pathname !== KEY_PATH)
   }
 
   /** Calls to Stripe, as "POST prices/price_1". */
@@ -74,6 +101,7 @@ export class Fake {
 
   private answer(call: Call): Answer {
     const { pathname } = call.url
+    if (pathname === KEY_PATH) return this.connection
     const failure = this.failures.find((f) => f.times > 0 && `${call.method} ${pathname}`.includes(f.match))
     if (failure !== undefined) {
       failure.times -= 1
@@ -89,6 +117,7 @@ export class Fake {
 
   private stripe(call: Call, path: string): Answer {
     if (call.method === "GET") return this.fetched(call, path)
+    if (call.method === "DELETE") return this.records.delete(path) ? [200, { deleted: true }] : NOT_FOUND
     const prefix = PREFIX[path]
     if (prefix === undefined) return [200, { ...call.form, id: path.split("/").at(-1) }]
     const replay = call.headers.get("idempotency-key")
@@ -102,16 +131,18 @@ export class Fake {
 
   private fetched(call: Call, path: string): Answer {
     const isList = path === "checkout/sessions" || path === "disputes"
+    const all = this.lists[path]
+    if (all !== undefined) return [200, listed(all, call.url.searchParams)]
     const found = this.records.get(isList ? `${path}${call.url.search}` : path)
     if (found !== undefined) return [200, found]
-    return path === "promotion_codes" ? [200, { data: [] }] : [404, { error: { message: "No such object" } }]
+    return path === "promotion_codes" ? [200, { data: [] }] : NOT_FOUND
   }
 
   private rest(call: Call, table: string): Row[] {
     const rows = this.rows(table)
     const conflict = call.url.searchParams.get("on_conflict")
     if (call.method === "POST") {
-      const row = record(JSON.parse(call.body))
+      const row: Row = { id: `row_${rows.length + 1}`, ...record(JSON.parse(call.body)) }
       if (conflict !== null && rows.some((held) => held[conflict] === row[conflict])) return []
       rows.push(row)
       return [row]
@@ -127,8 +158,12 @@ export class Fake {
 
 function matches(row: Row, params: URLSearchParams): boolean {
   return [...params].every(([column, rule]) => {
-    if (column === "select" || column === "on_conflict" || column === "limit") return true
+    if (["select", "on_conflict", "limit", "order"].includes(column)) return true
     if (rule.startsWith("eq.")) return String(row[column]) === rule.slice(3)
+    if (rule.startsWith("neq.")) return String(row[column]) !== rule.slice(4)
+    if (rule.startsWith("gt.")) return String(row[column]) > rule.slice(3)
+    if (rule.startsWith("like.")) return String(row[column]).startsWith(rule.slice(5, -1))
+    if (rule === "is.null") return (row[column] ?? null) === null
     if (rule.startsWith("lt.")) return String(row[column]) < rule.slice(3)
     if (rule === "is.true") return row[column] === true
     if (rule === "not.is.null") return row[column] !== null && row[column] !== undefined

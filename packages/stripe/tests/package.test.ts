@@ -23,12 +23,12 @@ describe("what the platform reads", () => {
       hooks: "./dist/hooks",
       functions: "./dist/functions",
       starters: "./starters/hooks",
-      serviceRole: ["stripe-checkout"],
+      serviceRole: ["stripe-checkout", "stripe-portal"],
     })
   })
 
   it.each([
-    ["hooks", ["stripe-discount.ts", "stripe-event.ts", "stripe-price.ts", "stripe-product.ts"]],
+    ["hooks", ["stripe-catch-up.ts", "stripe-discount.ts", "stripe-event.ts", "stripe-price.ts", "stripe-product.ts", "stripe-setup.ts"]],
     ["functions", ["stripe-checkout.ts", "stripe-portal.ts"]],
   ])("ships each of the %s as one module that imports only the project's adapter", (kind, files) => {
     expect(readdirSync(`${root}/dist/${kind}`)).toEqual(files)

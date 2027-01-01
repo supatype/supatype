@@ -2,14 +2,20 @@ import type { FunctionContext, Row } from "./context.js"
 import { jsonOf, send } from "./net.js"
 import { isRecord, list } from "./values.js"
 
-function serviceHeaders(ctx: FunctionContext): Record<string, string> {
+export function serviceHeaders(ctx: FunctionContext): Record<string, string> {
   const key = ctx.serviceRoleKey
   if (key === undefined) throw new Error("This handler has not been given the service role")
   return { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }
 }
 
+export class RestError extends Error {
+  constructor(readonly status: number) {
+    super(`The database API answered ${status}`)
+  }
+}
+
 async function rowsOf(res: Response): Promise<Row[]> {
-  if (!res.ok) throw new Error(`The database API answered ${res.status}`)
+  if (!res.ok) throw new RestError(res.status)
   return list(await jsonOf(res)).filter(isRecord)
 }
 
