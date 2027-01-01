@@ -10,16 +10,16 @@
  * {@link assertEmailFieldsAreServable} judges the fields it names once every model's relation
  * columns are known.
  */
-import { columnFieldsOf, isBoolean, isCount, isOneOf, isString, keptName, type EmailMap, type ManifestEmailEntry } from "@supatype/shared"
+import { columnFieldsOf, isCount, isEmailCondition, isOneOf, keptName, type EmailCondition, type EmailMap, type ManifestEmailEntry } from "@supatype/shared"
 import { envReferenceName } from "@supatype/types"
 import { astModels, objectAt } from "./ast-read.js"
 import { assertDeclaredNamesAreUnique, DECLARATION_NAME } from "./declared-names.js"
+import { assertCondition, conditionProblem, DETAIL_KINDS, type ParsedCondition } from "./email-conditions.js"
 import { modelHookColumns } from "./hook-columns.js"
 import type { ExtractedSchemaAstV2, ModelEmailAst, ModelEmailsAst } from "./schema-ast-v2.js"
 
 export const EMAIL_EVENTS = ["create", "update"] as const
 export type EmailEvent = (typeof EMAIL_EVENTS)[number]
-export type EmailValue = string | number | boolean
 
 export const EMAIL_KEYS = ["on", "to", "when", "details", "privateDetails", "perAddressPerDay"] as const
 export type EmailKey = (typeof EMAIL_KEYS)[number]
@@ -28,7 +28,7 @@ export type EmailKey = (typeof EMAIL_KEYS)[number]
 export interface ParsedModelEmail {
   on?: string[]
   to?: string
-  when?: Record<string, EmailValue>
+  when?: Record<string, ParsedCondition>
   details?: string[]
   privateDetails?: string[]
   perAddressPerDay?: number
@@ -48,7 +48,7 @@ type Fields = Record<string, Record<string, unknown>>
 const WANTED: Record<EmailKey, string> = {
   on: 'a tuple of events such as ["create", "update"]',
   to: 'an Email field name or an env("NAME") reference',
-  when: 'an object of field names to literal values, such as { status: "confirmed" }',
+  when: 'an object of field names to values or checks, such as { status: "confirmed"; guests: { gt: 10 } }',
   details: 'a tuple of field names such as ["name", "date"]',
   privateDetails: 'a tuple of field names such as ["note"]',
   perAddressPerDay: "a whole number, 1 or more",
@@ -56,8 +56,6 @@ const WANTED: Record<EmailKey, string> = {
 
 export const isEmailKey = isOneOf(EMAIL_KEYS)
 const isEmailEvent = isOneOf(EMAIL_EVENTS)
-const isEmailValue = (value: unknown): value is EmailValue =>
-  typeof value === "string" || typeof value === "number" || typeof value === "boolean"
 
 const at = (model: string, path: string): string => `Model "${model}": \`emails.${path}\``
 
@@ -103,15 +101,26 @@ function checkedRecipient(model: string, name: string, to: string | undefined): 
   return to
 }
 
+function checkedWhen(model: string, name: string, when: Record<string, ParsedCondition>): Record<string, EmailCondition> {
+  const entries = Object.entries(when)
+  if (entries.length === 0) {
+    throw new Error(`${at(model, `${name}.when`)} is empty. Name a field and its value, or remove it.`)
+  }
+  return Object.fromEntries(
+    entries.map(([field, condition]) => [
+      field,
+      assertCondition(condition, (check) => at(model, [name, "when", field, ...(check === undefined ? [] : [check])].join("."))),
+    ]),
+  )
+}
+
 function assertEntry(model: string, name: string, entry: ParsedModelEmail): ModelEmailAst {
   if (!DECLARATION_NAME.test(name)) {
     throw new Error(`${at(model, name)} is not an email name: letters, digits, "-" and "_", starting with a letter, at most 64 characters.`)
   }
   const on = checkedEvents(model, name, entry.on)
   const to = checkedRecipient(model, name, entry.to)
-  if (entry.when !== undefined && Object.keys(entry.when).length === 0) {
-    throw new Error(`${at(model, `${name}.when`)} is empty. Name a field and its value, or remove it.`)
-  }
+  const when = entry.when === undefined ? undefined : checkedWhen(model, name, entry.when)
   refuseRepeats(model, `${name}.details`, entry.details ?? [])
   refuseRepeats(model, `${name}.privateDetails`, entry.privateDetails ?? [])
   if (entry.perAddressPerDay !== undefined && !isCount(entry.perAddressPerDay)) {
@@ -120,7 +129,7 @@ function assertEntry(model: string, name: string, entry: ParsedModelEmail): Mode
   return {
     on,
     to,
-    ...(entry.when !== undefined && { when: entry.when }),
+    ...(when !== undefined && { when }),
     ...(entry.details !== undefined && { details: entry.details }),
     ...(entry.privateDetails !== undefined && { privateDetails: entry.privateDetails }),
     ...(entry.perAddressPerDay !== undefined && { perAddressPerDay: entry.perAddressPerDay }),
@@ -188,42 +197,13 @@ function checkDetails(facts: EmailFacts): void {
   }
 }
 
-const isWhole = (value: EmailValue): boolean => Number.isSafeInteger(value)
-const isStringOrNumber = (value: EmailValue): boolean => typeof value === "string" || Number.isFinite(value)
-
-const TEXT_VALUE = { fits: isString, wanted: "a string" }
-const WHOLE_VALUE = { fits: isWhole, wanted: "a whole number" }
-const EXACT_VALUE = { fits: isStringOrNumber, wanted: "a string or a number" }
-
-/** The kinds `when` can compare, and the value each takes. Times are left out: equality on them never matches in practice. */
-const WHEN_VALUES: Record<string, { fits: (value: EmailValue) => boolean; wanted: string }> = {
-  text: TEXT_VALUE, email: TEXT_VALUE, url: TEXT_VALUE, slug: TEXT_VALUE, color: TEXT_VALUE,
-  ip: TEXT_VALUE, cidr: TEXT_VALUE, macaddr: TEXT_VALUE, uuid: TEXT_VALUE,
-  integer: WHOLE_VALUE, smallInt: WHOLE_VALUE, serial: WHOLE_VALUE,
-  bigInt: EXACT_VALUE, bigSerial: EXACT_VALUE, decimal: EXACT_VALUE, money: EXACT_VALUE,
-  float: { fits: (value) => Number.isFinite(value), wanted: "a number" },
-  boolean: { fits: isBoolean, wanted: "true or false" },
-}
-
-/** The field kinds that read as one value in an email: what `when` compares, and times. */
-const DETAIL_KINDS: ReadonlySet<string> = new Set([...Object.keys(WHEN_VALUES), "enum", "datetime", "timestamp", "date", "interval"])
-
-function valueRule(meta: Record<string, unknown>): { fits: (value: EmailValue) => boolean; wanted: string } | undefined {
-  const kind = kindOf(meta)
-  if (kind !== "enum") return WHEN_VALUES[kind]
-  const values = Array.isArray(meta["values"]) ? meta["values"].filter(isEmailValue) : []
-  return {
-    fits: (value) => values.includes(value),
-    wanted: `one of ${values.map((value) => JSON.stringify(value)).join(", ")}`,
-  }
-}
-
 function checkWhen(facts: EmailFacts): void {
-  for (const [field, value] of Object.entries(facts.email.when ?? {})) {
+  for (const [field, condition] of Object.entries(facts.email.when ?? {})) {
     const meta = fieldOf(facts, "when", field)
-    const rule = valueRule(meta)
-    if (rule === undefined) refuseKind(facts, "when", field, kindOf(meta))
-    if (!rule.fits(value)) throw new Error(`${at(facts.model, `${facts.name}.when.${field}`)} must be ${rule.wanted}.`)
+    const kind = kindOf(meta)
+    if (!DETAIL_KINDS.has(kind)) refuseKind(facts, "when", field, kind)
+    const problem = conditionProblem(condition, kind, meta["values"])
+    if (problem !== undefined) throw new Error(`${at(facts.model, `${facts.name}.when.${field}`)}${problem}`)
     refuseHidden(facts, "when", field)
   }
 }
@@ -270,7 +250,7 @@ function manifestEntry(model: string, raw: unknown): ManifestEmailEntry | undefi
   if (value === undefined || typeof to !== "string" || events.length === 0) return undefined
   const env = envReferenceName(to)
   const when = Object.entries(objectAt(value, "when") ?? {}).flatMap(([field, wanted]) =>
-    isEmailValue(wanted) ? [[keptName(field), wanted] as const] : [],
+    isEmailCondition(wanted) ? [[keptName(field), wanted] as const] : [],
   )
   const perAddressPerDay = value["perAddressPerDay"]
   return {

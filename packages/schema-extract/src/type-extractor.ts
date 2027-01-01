@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { dirname, isAbsolute, relative, resolve } from "node:path"
 import ts from "typescript"
-import { isJsonObject, isNumber, isOneOf, parseJsonObject } from "@supatype/shared"
+import { isJsonObject, isNumber, isOneOf, parseJsonObject, type EmailValue } from "@supatype/shared"
 import type { AuthUserOnDelete, ModelMeta } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
 import { resolveRelationColumns } from "./relation-columns.js"
@@ -23,9 +23,9 @@ import {
   assertEmailsAreDeclared,
   isEmailKey,
   type EmailKey,
-  type EmailValue,
   type ParsedModelEmail,
 } from "./model-emails.js"
+import type { ParsedCondition } from "./email-conditions.js"
 import { assertVersionIncludesAreServable } from "./model-versions-include.js"
 import { assertWriteRulesAreServable } from "./write-rules.js"
 import {
@@ -651,15 +651,13 @@ function parseDefaultLiteral(
     if (lit.kind === ts.SyntaxKind.TrueKeyword) return true
     if (lit.kind === ts.SyntaxKind.FalseKeyword) return false
     if (lit.kind === ts.SyntaxKind.NullKeyword) return null
+    if (ts.isPrefixUnaryExpression(lit) && lit.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(lit.operand)) {
+      return -Number(lit.operand.text)
+    }
   }
   if (node.kind === ts.SyntaxKind.TrueKeyword) return true
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false
   if (node.kind === ts.SyntaxKind.NullKeyword) return null
-  // Negative numeric literals appear as PrefixUnaryExpression in some TS versions.
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken) {
-    const inner = parseDefaultLiteral(node.operand, sourceFile)
-    if (typeof inner === "number") return -inner
-  }
   return undefined
 }
 
@@ -5120,18 +5118,29 @@ function parseNamedBlock<TEntry>(
 
 // ─── emails declaration ──────────────────────────────────────────────────────
 
-/** `when: { field: literal }` as written, or null when any part of it is not a literal. */
-function literalRecord(node: ts.TypeNode, sourceFile: ts.SourceFile): Record<string, EmailValue> | null {
+/** An object type's members, each read with `read`, or null when any part of it cannot be read. */
+function readMembers<T>(node: ts.TypeNode, read: (type: ts.TypeNode) => T | null): Record<string, T> | null {
   if (!ts.isTypeLiteralNode(node)) return null
-  const out: Array<[string, EmailValue]> = []
+  const out: Array<[string, T]> = []
   for (const member of node.members) {
-    if (!ts.isPropertySignature(member) || !member.type) return null
-    const key = getPropertyName(member.name)
-    const value = parseDefaultLiteral(member.type, sourceFile)
-    if (key === null || value === undefined || value === null) return null
+    const key = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    const value = ts.isPropertySignature(member) && member.type ? read(member.type) : null
+    if (key === null || value === null) return null
     out.push([key, value])
   }
   return Object.fromEntries(out)
+}
+
+/** `when: { status: "confirmed"; guests: { gt: 10 }; city: { in: ["Leeds", "York"] } }` as written. */
+function parseEmailWhen(node: ts.TypeNode, sourceFile: ts.SourceFile): Record<string, ParsedCondition> | null {
+  const literal = (type: ts.TypeNode): EmailValue | null => parseDefaultLiteral(type, sourceFile) ?? null
+  const check = (type: ts.TypeNode): EmailValue | EmailValue[] | null => {
+    const tuple = ts.isTypeOperatorNode(type) ? type.type : type
+    if (!ts.isTupleTypeNode(tuple)) return literal(type)
+    const values = tuple.elements.map(literal).filter((value) => value !== null)
+    return values.length === tuple.elements.length ? values : null
+  }
+  return readMembers<ParsedCondition>(node, (type) => literal(type) ?? readMembers(type, check))
 }
 
 /** Read one setting into `entry`. False when what was written is not what the setting takes. */
@@ -5142,7 +5151,7 @@ function readEmailSetting(entry: ParsedModelEmail, key: EmailKey, node: ts.TypeN
     return to !== null
   }
   if (key === "when") {
-    const when = literalRecord(node, sourceFile)
+    const when = parseEmailWhen(node, sourceFile)
     if (when !== null) entry.when = when
     return when !== null
   }

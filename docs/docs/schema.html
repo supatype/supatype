@@ -188,13 +188,42 @@ export type Booking = Model&lt;{
       <tbody>
         <tr><td><code>on</code></td><td><code>"create"</code>, <code>"update"</code> or both. Required</td></tr>
         <tr><td><code>to</code></td><td>An <code>Email</code> field of the model, or <code>"env(NAME)"</code> for a fixed address. Required</td></tr>
-        <tr><td><code>when</code></td><td>Field values the record must have, all of them, compared for equality. Text, number, true or false, choice and id fields</td></tr>
+        <tr><td><code>when</code></td><td>What the record must hold, all of it. A plain value means equal to it. Checks go in an object: see <a href="#email-conditions">Conditions</a></td></tr>
         <tr><td><code>details</code></td><td>The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields</td></tr>
         <tr><td><code>privateDetails</code></td><td>A field with a <code>read</code> rule is refused in <code>details</code> and <code>when</code> unless it is also listed here</td></tr>
         <tr><td><code>perAddressPerDay</code></td><td>How many times one address may get this email in a day: a whole number, 1 or more. Left out, it is 5 for a field and has no limit for <code>env(NAME)</code></td></tr>
       </tbody>
     </table></div>
     <p>Each email name is unique across models.</p>
+
+    <h3 id="email-conditions">Conditions</h3>
+    <p>Every entry of <code>when</code> must be true, and so must every check in one entry. On an update, the email is sent when the record starts to match, not on each later edit.</p>
+    <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>import type { Model, UUID, Email, Int, Optional, Public, Timestamp } from "@supatype/types"
+
+export type Booking = Model&lt;{
+  id: UUID
+  email: Email
+  guests: Int
+  status: "pending" | "confirmed" | "cancelled"
+  paidAt: Optional&lt;Timestamp&gt;
+}, {
+  access: { create: Public }
+  emails: {
+    largeBooking: { on: ["create", "update"]; when: { guests: { gt: 10 }; status: { neq: "cancelled" } }; to: "env(OWNER_EMAIL)" }
+    paid: { on: ["update"]; when: { paidAt: { empty: false }; status: { in: ["pending", "confirmed"] } }; to: "email" }
+  }
+}&gt;</pre></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Check</th><th>True when the field</th></tr></thead>
+      <tbody>
+        <tr><td><code>neq</code></td><td>is not this value. A field with no value passes</td></tr>
+        <tr><td><code>gt</code>, <code>lt</code></td><td>is more, or less, than this number. Number fields only</td></tr>
+        <tr><td><code>in</code></td><td>is one of these values</td></tr>
+        <tr><td><code>empty</code></td><td><code>true</code>: has no value or an empty text. <code>false</code>: is filled in</td></tr>
+      </tbody>
+    </table></div>
+    <p>A value works on text, number, true or false, choice and id fields. A date or time field takes only <code>empty</code>.</p>
 
     <h2 id="fields">Field types</h2>
     <p>Every field is required (<code>NOT NULL</code>) unless you wrap it in <code>Optional&lt;&gt;</code>. Use <code>Optional&lt;&gt;</code>, not <code>?</code>.</p>

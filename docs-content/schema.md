@@ -89,12 +89,43 @@ export type Booking = Model<{
 | --- | --- |
 | `on` | `"create"`, `"update"` or both. Required |
 | `to` | An `Email` field of the model, or `"env(NAME)"` for a fixed address. Required |
-| `when` | Field values the record must have, all of them, compared for equality. Text, number, true or false, choice and id fields |
+| `when` | What the record must hold, all of it. A plain value means equal to it. Checks go in an object: see [Conditions](#email-conditions) |
 | `details` | The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields |
 | `privateDetails` | A field with a `read` rule is refused in `details` and `when` unless it is also listed here |
 | `perAddressPerDay` | How many times one address may get this email in a day: a whole number, 1 or more. Left out, it is 5 for a field and has no limit for `env(NAME)` |
 
 Each email name is unique across models.
+
+<h3 id="email-conditions">Conditions</h3>
+
+Every entry of `when` must be true, and so must every check in one entry. On an update, the email is sent when the record starts to match, not on each later edit.
+
+```ts title="schema/index.ts"
+import type { Model, UUID, Email, Int, Optional, Public, Timestamp } from "@supatype/types"
+
+export type Booking = Model<{
+  id: UUID
+  email: Email
+  guests: Int
+  status: "pending" | "confirmed" | "cancelled"
+  paidAt: Optional<Timestamp>
+}, {
+  access: { create: Public }
+  emails: {
+    largeBooking: { on: ["create", "update"]; when: { guests: { gt: 10 }; status: { neq: "cancelled" } }; to: "env(OWNER_EMAIL)" }
+    paid: { on: ["update"]; when: { paidAt: { empty: false }; status: { in: ["pending", "confirmed"] } }; to: "email" }
+  }
+}>
+```
+
+| Check | True when the field |
+| --- | --- |
+| `neq` | is not this value. A field with no value passes |
+| `gt`, `lt` | is more, or less, than this number. Number fields only |
+| `in` | is one of these values |
+| `empty` | `true`: has no value or an empty text. `false`: is filled in |
+
+A value works on text, number, true or false, choice and id fields. A date or time field takes only `empty`.
 
 <h2 id="fields">Field types</h2>
 
