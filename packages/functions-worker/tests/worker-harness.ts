@@ -103,6 +103,8 @@ export interface StartWorkerOptions {
   launcher?: boolean
   /** Serve an existing functions root instead of writing `functions`; it is left in place on stop. */
   root?: string
+  /** The entry `deno run` is given, in place of main.ts. */
+  entry?: string
 }
 
 /** Starts the worker on a free port with `env` (the whole environment) over `functions`; `flags` go to `deno run`. */
@@ -139,7 +141,7 @@ export async function startWorker(
     const denied = await denyListFor("", (name) => childEnv[name] ?? Deno.env.get(name))
     if (denied !== "") args.push(`--deny-read=${denied}`)
   }
-  args.push(MAIN)
+  args.push(options.entry ?? MAIN)
   const child = new Deno.Command(Deno.execPath(), {
     args,
     env: childEnv,

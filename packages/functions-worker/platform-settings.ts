@@ -33,6 +33,12 @@ export interface PlatformSettings extends WorkerSizeSettings {
   manifestPath: string
   /** How long requests in flight get on a stop, as `SUPATYPE_FUNCTIONS_DRAIN_MS` spells it. */
   drainMs: string | undefined
+  /**
+   * Whether a caller is told why a function failed, and which functions there are when it asks for one
+   * that is not there. Only local development sets SUPATYPE_FUNCTIONS_ERROR_DETAILS to "true";
+   * anything else keeps the text to the log and lists nothing.
+   */
+  errorDetails: boolean
 }
 
 type Env = (name: string) => string | undefined
@@ -57,5 +63,6 @@ export function readPlatformSettings(env: Env): PlatformSettings {
     drainMs: env("SUPATYPE_FUNCTIONS_DRAIN_MS"),
     workerCores: env(CORES),
     workerMemoryMb: env(MEMORY),
+    errorDetails: env("SUPATYPE_FUNCTIONS_ERROR_DETAILS") === "true",
   }
 }

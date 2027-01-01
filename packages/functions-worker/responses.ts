@@ -28,6 +28,9 @@ export function publicErrorText(err: unknown): string {
 /** What a function whose module did not load says, in the log and in its answers. */
 export const loadFailure = (name: string, why: string): string => `Function "${name}" failed to load: ${why}`
 
+/** The text of a failed call's log line. The id is in it because the log views show the message alone. */
+export const withRequestId = (text: string, requestId: string): string => `${text} (request_id: ${requestId})`
+
 /** A JSON error answer, `{ error: code, message, ...extra }`, as every route of the worker gives one. */
 export function jsonError(code: string, message: string, status: number, extra: Record<string, unknown> = {}): Response {
   return new Response(JSON.stringify({ error: code, message, ...extra }), {
@@ -35,3 +38,24 @@ export function jsonError(code: string, message: string, status: number, extra: 
     headers: { "Content-Type": "application/json" },
   })
 }
+
+/** The two ways a function itself fails a call. */
+export type FailureCode = "function_error" | "function_load_failed"
+
+/** What a caller is told in place of the error's own text, which may hold anything the code held. */
+const GENERAL_MESSAGES: Record<FailureCode, string> = {
+  function_error: "The function failed while handling the request. The function logs have the details.",
+  function_load_failed: "The function could not be loaded. The function logs have the details.",
+}
+
+/** The 500 for a function that threw or did not load; `why` is its error's text, `requestId` the call's. */
+export type FailureAnswer = (code: FailureCode, why: string, requestId: string) => Response
+
+/**
+ * The worker's {@link FailureAnswer}. With `details`, for local development, the caller is told
+ * `why`; without, a general message and the id the log lines of the call carry.
+ */
+export const failureAnswers = (details: boolean): FailureAnswer => (code, why, requestId) =>
+  details
+    ? jsonError(code, why, 500)
+    : jsonError(code, GENERAL_MESSAGES[code], 500, { request_id: requestId })

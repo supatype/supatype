@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.37.0 (released 2027-01-01). Engine v0.20.3, server v2.39.0, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.38.1 (released 2027-01-01). Engine v0.20.3, server v2.40.1, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -3103,6 +3103,8 @@ A session is a short-lived access token and a refresh token.
 - Refresh tokens rotate: each refresh issues a new one.
 - `signOut()` ends every session the user has on the server, not just this device's, and clears it locally. `signOut({ scope: "local" })` ends only this session. `signOut({ scope: "others" })` ends every other one and keeps this one, and returns an `error` if the server could not be told.
 
+A project that signs with a shared secret (`JWT_SECRET` alone, the default) has no public key to publish, so `/auth/v1/.well-known/jwks.json` answers `{"keys":[]}`. Do not share the secret with code that only needs to check a token: send the token to `/auth/v1/user` with the anon key, as `asUser` in [`@supatype/server`](https://supatype.com/docs/server-client#functions) does. The auth server answers `200` only for a valid token of a session that is still signed in.
+
 In the browser the session is saved to `localStorage` under `supatype.auth.session` and mirrored to a cookie named `st-auth-token`, which `@supatype/ssr` reads on the server. Set `auth: { persistSession: false }`, `storageKey` or `cookiePrefix` on `createClient` to change this. On React Native, `createNativeClient` from `@supatype/react-native` stores the session in `expo-secure-store` or AsyncStorage.
 
 #### Auth events
@@ -4747,7 +4749,47 @@ export default async function handler(req: Request, ctx: FunctionContext): Promi
 }
 ```
 
-A thrown error becomes a `500` with `{ "error": "function_error", "message": "..." }`. An unknown name returns `404` with the list of available functions.
+#### Errors
+
+A thrown error becomes a `500` with the code `function_error`, and a function that did not load answers `500` with `function_load_failed`. An unknown name returns `404` with `not_found`. How much the answer says depends on where the function runs.
+
+A deployed project, on Supatype Cloud or on the Compose stack `self-host compose up` starts, keeps the error's text and its list of functions to itself:
+
+`response.json`:
+
+```json
+{
+  "error": "function_error",
+  "message": "The function failed while handling the request. The function logs have the details.",
+  "request_id": "0f6a2c1e-8d4b-4f57-9a31-2b7c5e9d4a10"
+}
+```
+
+Under `supatype dev` and `supatype functions serve`, `message` is the error's own text, there is no `request_id`, and the `404` lists the functions in `available`.
+
+To tell the caller why a call did not work, return a response. The worker sends what you return as it is, everywhere. For an error you caught, log it too:
+
+`functions/send-invite/index.ts`:
+
+```ts
+export default async function handler(req: Request): Promise<Response> {
+  const { email } = (await req.json()) as { email?: string }
+  if (!email) return Response.json({ message: "Send an email address" }, { status: 400 })
+  try {
+    await fetch("https://mail.example.com/invites", { method: "POST", body: email })
+  } catch (err) {
+    console.error(err)
+    return Response.json({ message: "The invite could not be sent" }, { status: 502 })
+  }
+  return Response.json({ sent: true })
+}
+```
+
+The `request_id` is `ctx.executionId`. The log line holding the error's text ends with `(request_id: ...)`, so search the logs for the id:
+
+- Supatype Cloud: `supatype functions logs <name>`, which reads the recent lines.
+- A linked self-hosted server: `supatype functions logs <name>` shows lines as they arrive, so leave it running and make the call again.
+- The Compose stack: `supatype self-host compose logs --service functions-worker`.
 
 ### The context object
 
@@ -9485,9 +9527,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.37.0` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.38.1` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.20.3` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.39.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Server | `v2.40.1` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
@@ -9603,6 +9645,25 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.38.1
+
+1 January 2027
+
+- **Deployed functions keep error text in the log.** A function that throws or does not load now answers with a general message and a `request_id`, which is on the error's log line. An app that read the old `message`, or the list of functions in the `404`, has to change. `supatype dev` still shows the text.
+- A hook handler that throws now logs its error. Push once to apply this to a project.
+- PKCE sign-ins accept only `S256`, which the Supatype client already sends.
+- OAuth discovery lists the scopes the server really grants, and works at the addresses clients look for on a custom domain.
+
+### 0.38.0
+
+1 January 2027
+
+- **Large saves reach after-hooks in parts.** A save of more than 100 rows, or more than 1 MB of them, now comes in several calls, in order. `ctx.part` says which one a call is. A hook that acts once for each save may need a change: see [the hooks guide](https://supatype.com/docs/schema/hooks#large-saves-come-in-parts).
+- `rowsPerCall` on an after-hook sets how many rows each call carries, from 1 to 1,000.
+- When a hook is down, the rest of a large save is kept to replay. Replaying no longer gets stuck behind calls that cannot succeed.
+- A relation with a read rule and column names of its own was still sent to after-hooks and webhooks. It is now left out. Push once if your schema has one.
+- A model can declare `emails`. This release does not send them yet.
 
 ### 0.37.0
 
