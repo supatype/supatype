@@ -339,8 +339,8 @@ A save of 10 calls or fewer goes straight out and is never queued.
 
 #### Later saves on the same table wait
 
-A later save on the **same table** for the **same function** waits behind a queued one, so a hook never
-sees an older value after a newer one.
+A later save on the **same table** for the **same function** waits behind a queued one, so the import's
+older values do not arrive after a newer one.
 
 Without that wait, this could happen. An import sets 50,000 prices to 10, and is still being sent when
 someone changes one product's price to 12. The 12 reaches your hook at once, and then the part holding
